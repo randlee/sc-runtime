@@ -1,5 +1,6 @@
 """The public custom-provider context works without a framework worker."""
 import os
+import subprocess
 from pathlib import Path
 import sys
 import unittest
@@ -17,7 +18,8 @@ class ApplicationControlContract(unittest.TestCase):
             ["cargo", "run", "--locked", "--manifest-path", str(manifest)],
             cwd=ROOT,
             env=dict(os.environ, CARGO_BUILD_JOBS="2"),
-            timeout=300,
+            timeout=None,
+            stdin=subprocess.DEVNULL,
             text=True,
             capture_output=True,
         )

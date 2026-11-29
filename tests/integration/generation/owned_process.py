@@ -279,7 +279,9 @@ def _terminate_windows_job(kernel, handle, identities):
 
 
 def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_output=False, check=False):
-    """Run a command in an owned tree; timeout and failure clean up descendants."""
+    """Run in an owned tree; None leaves timing to the outer job guard."""
+    if timeout is None and stdin != subprocess.DEVNULL:
+        raise ValueError("no-deadline commands require DEVNULL stdin")
     nested = _is_nested()
     if os.name != "nt" and not nested:
         _check_session_inspection()
@@ -288,13 +290,15 @@ def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_ou
         config = root / "command.json"
         start = root / "start"
         status = root / "status"
-        config.write_text(json.dumps({"args": list(map(str, args)), "start": str(start), "status": str(status)}))
+        config.write_text(json.dumps({"args": list(map(str, args)), "start": str(start), "status": str(status),
+                                      "stdin_gate": timeout is None}))
         child_env = dict(os.environ if env is None else env)
         child_env.pop(_MARKER, None)
         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
             child = subprocess.Popen(
                 [sys.executable, str(Path(__file__).resolve()), "--launch", str(config)], cwd=cwd,
-                env=child_env, stdin=stdin, stdout=out if capture_output else None,
+                env=child_env, stdin=subprocess.PIPE if timeout is None else stdin,
+                stdout=out if capture_output else None,
                 stderr=err if capture_output else None, start_new_session=(os.name != "nt" and not nested),
             )
             job = None
@@ -303,12 +307,16 @@ def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_ou
             try:
                 if os.name == "nt":
                     job = _windows_job(child)
-                start.touch()
-                deadline = time.monotonic() + timeout
+                if timeout is None:
+                    child.stdin.write(b"1")
+                    child.stdin.close()
+                else:
+                    start.touch()
+                deadline = None if timeout is None else time.monotonic() + timeout
                 while not status.exists():
                     if job is not None:
                         _retain_windows_identities(*job)
-                    if time.monotonic() >= deadline:
+                    if deadline is not None and time.monotonic() >= deadline:
                         timed_out = True
                         break
                     time.sleep(0.02)
@@ -358,11 +366,15 @@ def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_ou
 def _launch(config_path):
     config = json.loads(Path(config_path).read_text())
     start, status = Path(config["start"]), Path(config["status"])
-    deadline = time.monotonic() + 30
-    while not start.exists():
-        if time.monotonic() >= deadline:
+    if config.get("stdin_gate", False):
+        if sys.stdin.buffer.read(1) != b"1":
             return 1
-        time.sleep(0.02)
+    else:
+        deadline = time.monotonic() + 30
+        while not start.exists():
+            if time.monotonic() >= deadline:
+                return 1
+            time.sleep(0.02)
     os.environ[_MARKER] = "job" if os.name == "nt" else str(os.getsid(0))
     if os.name != "nt":
         def abort(_signum, _frame):
@@ -373,7 +385,8 @@ def _launch(config_path):
                 time.sleep(1)
         signal.signal(signal.SIGTERM, abort)
     try:
-        result_code = subprocess.run(config["args"], check=False).returncode
+        result_code = subprocess.run(config["args"], check=False,
+                                     stdin=subprocess.DEVNULL if config.get("stdin_gate", False) else None).returncode
     except OSError as error:
         print(f"owned command failed to start: {error}", file=sys.stderr)
         result_code = 127

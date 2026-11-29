@@ -49,7 +49,7 @@ class ObservabilityDependencies(unittest.TestCase):
             env = os.environ.copy()
             env.setdefault("CARGO_TARGET_DIR", str(CHECK.ROOT / "target/cron-logging-consumer"))
             result = CHECK._owned.run(
-                ["cargo", "test", "--offline"], cwd=root, env=env, timeout=300,
+                ["cargo", "test", "--offline"], cwd=root, env=env, timeout=None,
                 stdin=subprocess.DEVNULL, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

@@ -19,6 +19,29 @@ run = owned_process.run
 
 
 class OwnedProcessTests(unittest.TestCase):
+    def test_unbounded_command_retains_output_and_exit_status(self):
+        result = run([sys.executable, "-c", "print('owned completion')"],
+                     timeout=None, stdin=subprocess.DEVNULL, check=True, capture_output=True, text=True)
+        self.assertEqual(result.stdout.strip(), "owned completion")
+        self.assertEqual(result.returncode, 0)
+        with self.assertRaises(subprocess.CalledProcessError):
+            run([sys.executable, "-c", "raise SystemExit(7)"],
+                timeout=None, stdin=subprocess.DEVNULL, check=True, capture_output=True, text=True)
+
+    def test_unbounded_launcher_refuses_start_when_parent_gate_closes(self):
+        with tempfile.TemporaryDirectory(prefix="owned-gate-") as temp:
+            root = Path(temp)
+            target = root / "target-ran"
+            config = root / "command.json"
+            config.write_text(json.dumps({
+                "args": [sys.executable, "-c", "import pathlib,sys; pathlib.Path(sys.argv[1]).touch()", str(target)],
+                "start": str(root / "start"), "status": str(root / "status"), "stdin_gate": True,
+            }))
+            result = subprocess.run([sys.executable, str(Path(owned_process.__file__)), "--launch", str(config)],
+                                    input=b"", capture_output=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertFalse(target.exists())
+
     def test_empty_membership_does_not_complete_unsignaled_retained_identity(self):
         self.assertFalse(owned_process._windows_physical_complete(0, [0, 258]))
         self.assertFalse(owned_process._windows_physical_complete(1, [0]))

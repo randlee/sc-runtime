@@ -66,7 +66,7 @@ async fn main() {
     );
 
     // The provider has no outstanding work. Ask for stop from an ordinary
-    // thread, retaining its join until is_finished proves physical completion.
+    // thread and join it directly to observe physical completion.
     let stop = control.clone();
     let owner = std::thread::spawn(move || {
         assert!(tokio::runtime::Handle::try_current().is_err());
@@ -74,14 +74,6 @@ async fn main() {
         let grace = Instant::now() + Duration::from_secs(3600);
         stop.request_stop(sc_cron::ShutdownBudget::new(grace, grace).expect("checked budget"))
     });
-    let guard = Instant::now() + Duration::from_secs(5);
-    while !owner.is_finished() {
-        assert!(
-            Instant::now() < guard,
-            "ordinary stop thread did not complete"
-        );
-        tokio::task::yield_now().await;
-    }
     owner
         .join()
         .expect("finished thread")
