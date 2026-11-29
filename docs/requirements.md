@@ -99,7 +99,7 @@ each waits until a project asks for it.
 The GitHub repository `randlee/sc-runtime` MUST contain one Cargo workspace,
 declared in the root `Cargo.toml`.
 
-The workspace members MUST be exactly these library crates. Amended 2026-10-25 ([ADR-RUN-0012](architecture.md), [ADR-RUN-0013](architecture.md)): `sc-runtime-db-sqlite` and `sc-cron` are members. `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](requirements.md); feature-off generated builds do not link it.
+The workspace members MUST be exactly these crates. Amended 2026-10-25 ([ADR-RUN-0012](architecture.md), [ADR-RUN-0013](architecture.md)): `sc-runtime-db-sqlite` and `sc-cron` are members. `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](requirements.md); feature-off generated builds do not link it.
 
 | Member path | Crate name | Purpose |
 |---|---|---|
@@ -169,8 +169,8 @@ are not valid Rust until rendered.
    A missing directory is not a member. At the close of sprint `b-1` the glob
    resolves to `crates/sc-config`, `crates/sc-transport`, `crates/sc-command`,
    `crates/sc-runtime`, and `crates/sc-runtime-db-sqlite`. Sprint `b-3` adds
-   `crates/sc-cron` and does not edit `Cargo.toml`. The member set is then
-   the six crates in the table above.
+   `crates/sc-cron` and does not edit `Cargo.toml`. The member set is the
+   crates in the table above.
    `cargo metadata --no-deps --format-version 1` lists those packages and
    lists no package whose manifest path is under `template/`. Amended
    2026-10-25.
@@ -460,8 +460,7 @@ minimum checks and no longer sufficient proof. All tool-crate exclusions remain.
 This requirement is decided in this document; the sc-runtime design does not
 state it.
 
-1. For each workspace crate (`sc-config`, `sc-transport`, `sc-command`,
-   `sc-runtime`, and, from the 2026-10-25 amendment, `sc-runtime-db-sqlite` and `sc-cron`)
+1. For each workspace member in the table of [REQ-RUN-0001](requirements.md)
    the repository MUST contain a boundary manifest: one or more TOML files under `boundaries/<crate>/` at the
    repository root, in the format read by the `sc-lint-boundary` tool.
 2. The manifest format, as observed in the sc-lint repository, is TOML with
@@ -520,8 +519,8 @@ criterion 5 `cargo tree` checks. sc-lint 0.8.0 cannot fail a crates.io edge,
 so b-13's types-only rule is measured with direct-depth `cargo tree` checks
 for `sc-runtime` and `sc-cron`; each may print `sc-observability-types ` but
 must print no direct `sc-observability ` or `sc-observability-otlp ` line.
-`allowed_dependents` is empty for `sc-config`, `sc-runtime`,
-`sc-runtime-db-sqlite`, and `sc-cron`; it is `sc-runtime` for
+`allowed_dependents` is `sc-config-py` only for `sc-config`; it is empty for
+`sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, and `sc-cron`; it is `sc-runtime` for
 `sc-transport`, and temporarily runtime+cron for `sc-command` under ADR-RUN-0017. The edge `sc-runtime` -> `sc-config` is absent, so it is not an
 `allowed_dependents` entry and it is a `forbidden_edges` entry
 `sc-runtime -> sc-config`. The measurement is the sprint a-1 evidence record
@@ -572,12 +571,8 @@ built in parallel without touching each other.
 
 ### Success Criteria
 
-1. `boundaries/sc-config/`, `boundaries/sc-transport/`,
-   `boundaries/sc-command/`, `boundaries/sc-runtime/`,
-   `boundaries/sc-runtime-db-sqlite/`, and `boundaries/sc-cron/` each exist
-   and contain at least one `.toml` file. The six workspace members are
-   `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`,
-   `sc-runtime-db-sqlite`, and `sc-cron`.
+1. For each workspace member in the table of REQ-RUN-0001,
+   `boundaries/<crate>/` exists and contains at least one `.toml` file.
 2. Each manifest's `forbidden_edges` lists `"<owner> -> <target>"` strings
    only when `<target>` is a workspace member of that crate's lint tree at
    the sprint that creates the manifest (the inter-crate forbidden edges
@@ -588,8 +583,9 @@ built in parallel without touching each other.
    `forbidden_edges` on sc-lint 0.8.0; criterion 5 enforces those names with
    `cargo tree`. The obligation-3 table states the full policy. No manifest of
    `sc-config`, `sc-transport` or `sc-command` lists another workspace crate
-   under `allowed_dependencies`. `allowed_dependents` is empty for `sc-config`,
-   `sc-runtime`, `sc-runtime-db-sqlite`, and `sc-cron`, and is `sc-runtime`
+   under `allowed_dependencies`. `allowed_dependents` is `sc-config-py` only for
+   `sc-config`, is empty for `sc-config-py`, `sc-runtime`,
+   `sc-runtime-db-sqlite`, and `sc-cron`, and is `sc-runtime`
    only for `sc-transport` and `sc-command`. The absent `sc-runtime` →
    `sc-config` edge is not copied into
    `allowed_dependents`. Sprint a-1 recorded this split in
@@ -599,8 +595,7 @@ built in parallel without touching each other.
 4. Negative check: adding `sc-transport` as a dependency of `sc-command` in a
    scratch branch makes `just lint` exit non-zero with a boundary violation
    naming that edge.
-5. For each of the six workspace members `sc-config`, `sc-transport`,
-   `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, and `sc-cron`,
+5. For each crate with a row in the obligation 3 table,
    `cargo tree -p <crate> -e normal --prefix none` prints no line beginning
    with `<name> ` (the name followed by a space) for any `<name>` in that
    crate's "Forbidden edges" cell. For `sc-transport` and `sc-command` the
@@ -1366,7 +1361,7 @@ crate-wide ban on process spawning in
 `std::process::Command` and `tokio::process`) to the `Client` code, and
 amending [NFR-TRN-0001](sc-transport/requirements.md) if a dependency is
 added. A new library crate requires amending
-[REQ-RUN-0001](requirements.md) (exactly four workspace crates),
+[REQ-RUN-0001](requirements.md),
 [REQ-RUN-0005](requirements.md), [ADR-RUN-0002](architecture.md) and
 [ADR-RUN-0003](architecture.md), and the crate must itself satisfy
 [NFR-RUN-0001](requirements.md).  

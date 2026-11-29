@@ -100,6 +100,16 @@ environment where `import yaml` fails.
    `#[pyclass]` and no `create_exception!`.
 6. `pyright --strict` passes on a typed example that calls both functions
    and reads both forms of the result value.
+7. `load_files` with a required file that is absent returns `ok` false
+   with `code` `CFG.MISSING_DEFAULT`; with the same file marked optional
+   it returns `ok` true.
+8. With no file, `defaults` holding a nested object, a list, a float, a
+   `bool` and `None` comes back equal in `value`, and each provenance row
+   is a list `[key_path, kind, name]` whose `key_path` is a list of `str`.
+9. One test per keyword argument of `load_standard` and `load_files`
+   sets it and observes its effect on the result.
+10. A `defaults` value that `json.dumps` rejects raises `TypeError` or
+    `ValueError` and no load runs.
 
 ---
 
@@ -116,7 +126,6 @@ environment where `import yaml` fails.
    | Key | Value |
    |---|---|
    | `code` | the stable code, for example `CFG.PARSE` |
-   | `kind` | the variant name, for example `Parse` |
    | `message` | the `Display` text |
    | `recovery` | the recovery step |
 2. The binding contains no code for a single variant. A variant added to
@@ -135,7 +144,8 @@ keeps one source for them. A caller branches on `code`.
 
 1. Python tests trigger a missing required file, a malformed file, two
    files for one stem and an invalid family name, and assert `code`,
-   `kind`, and that `message` names the path or name at fault.
+   that `message` names the path or name at fault, and that `recovery`
+   is not empty.
 2. Inspection: `crates/sc-config-py/src` names no `ConfigError` variant.
 
 ---

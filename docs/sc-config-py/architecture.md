@@ -34,7 +34,7 @@ that is in `sc-config`.
 2. The result value is a plain `dict`: `{"ok": True, "value": ...}` or
    `{"ok": False, "error": {...}}`
    ([REQ-CFGPY-0001](requirements.md)). The error is a `dict` built from
-   the Rust error's own `code`, `kind`, `Display` text and recovery step
+   the Rust error's own `code`, `Display` text and recovery step
    ([REQ-CFGPY-0002](requirements.md)).
 3. The binding defines no class and no exception, has no code for a
    single error variant, and converts no values itself: values cross the
