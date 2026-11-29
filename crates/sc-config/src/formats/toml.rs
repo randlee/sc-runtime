@@ -24,7 +24,7 @@ pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
             path: path.to_owned(),
             line,
             column,
-            message: error.to_string(),
+            message: error.message().to_owned(),
         }
     })?;
     convert(path, value, 0)

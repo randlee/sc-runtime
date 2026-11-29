@@ -35,6 +35,21 @@ fn parse_error(dir: &TempDir, name: &str, bytes: impl AsRef<[u8]>) -> ConfigErro
     error
 }
 
+#[cfg(feature = "toml")]
+#[test]
+fn toml_parse_error_does_not_expose_source_line() {
+    let dir = TempDir::new();
+    let error = parse_error(
+        &dir,
+        "secret.toml",
+        "valid = 1\nsecret = [SENTINEL_SECRET\n",
+    );
+    let text = error.to_string();
+    assert!(!text.contains("SENTINEL_SECRET"), "{text}");
+    assert!(!text.contains('\n'), "{text}");
+    assert!(matches!(error, ConfigError::Parse { line: 2, column, .. } if column > 0));
+}
+
 #[test]
 fn unknown_extensions_and_json_duplicates_keep_existing_behavior() {
     let dir = TempDir::new();
