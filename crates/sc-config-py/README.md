@@ -37,10 +37,28 @@ Error kinds and fields mirror Rust, including `name` and the underlying
 Rust enum when building; the Python tests compare it to their kind coverage.
 Panics inside the binding are caught and become `Internal`/`CFGPY.INTERNAL`.
 
-Build a production wheel with `maturin build --release -m
-crates/sc-config-py/Cargo.toml`. The stub and typing marker ship in the wheel.
-CI also builds a separate wheel with `--features test-hooks` to test actual
-panic containment and native diagnostic translation for variants the public
-JSON-valued loader cannot produce. That wheel is for tests only and is never
-uploaded as a production artifact. `tests/check_production.py` verifies those
-hooks are absent from production wheels.
+## Building and testing
+
+From the repository root, with maturin 1.14.1 or newer installed:
+
+```sh
+just test sc-config-py-wheel
+```
+
+This one recipe is the validation command for the crate. It builds the
+production wheel into `target/sc-config-py-wheel/dist/` and a second wheel with
+`--features test-hooks` into `target/sc-config-py-wheel/test-dist/`, installs
+them in a fresh virtual environment without PyYAML, and runs
+`tests/check_production.py`, pyright and the Python tests. CI calls the same
+recipe on every platform.
+
+The Python tests need the test-hooks wheel: it adds native fault injection to
+test actual panic containment and diagnostic translation for variants the
+public JSON-valued loader cannot produce. Running `python -m unittest` against
+a production wheel fails those tests. The test-hooks wheel is for tests only
+and is never uploaded as a production artifact; `tests/check_production.py`
+verifies the hooks are absent from the production wheel. The stub and typing
+marker ship in the wheel.
+
+To build only a production wheel, run `maturin build --release -m
+crates/sc-config-py/Cargo.toml`.
