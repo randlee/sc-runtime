@@ -270,6 +270,56 @@ fn toml_dates_bom_and_rejections() {
     }
 }
 
+#[cfg(feature = "toml")]
+#[test]
+fn toml_integers_cover_i64_and_u64_and_reject_beyond() {
+    let dir = TempDir::new();
+    assert_eq!(
+        read(
+            &dir,
+            "a.toml",
+            "min = -9223372036854775808\n\
+             imax = 9223372036854775807\n\
+             above = 9223372036854775808\n\
+             umax = 18446744073709551615\n\
+             grouped = +18_446_744_073_709_551_615\n\
+             hex = 0xFFFF_FFFF_FFFF_FFFF\n\
+             oct = 0o1777777777777777777777\n\
+             bin = 0b1000000000000000000000000000000000000000000000000000000000000000\n\
+             nested = [{ v = 18446744073709551615 }]\n\
+             f = 1.5\n"
+        )
+        .unwrap(),
+        json!({
+            "min": i64::MIN,
+            "imax": i64::MAX,
+            "above": 9_223_372_036_854_775_808_u64,
+            "umax": u64::MAX,
+            "grouped": u64::MAX,
+            "hex": u64::MAX,
+            "oct": u64::MAX,
+            "bin": 9_223_372_036_854_775_808_u64,
+            "nested": [{"v": u64::MAX}],
+            "f": 1.5,
+        })
+    );
+    for (input, expected_column) in [
+        ("a = 1\nb = 18446744073709551616", 5),
+        ("a = 1\nb = -9223372036854775809", 5),
+        ("a = 1\nb = 0x10000000000000000", 5),
+        ("a = 1\nb = [1, 18446744073709551616]", 9),
+        ("a = 1\nb = 1e999", 5),
+        ("a = 1\nb = nan", 5),
+    ] {
+        match parse_error(&dir, "bad.toml", input) {
+            ConfigError::Parse { line, column, .. } => {
+                assert_eq!((line, column), (2, expected_column), "{input}");
+            }
+            other => panic!("{other}"),
+        }
+    }
+}
+
 #[cfg(any(feature = "yaml", feature = "toml"))]
 #[test]
 fn non_utf8_and_parser_locations_are_typed() {
