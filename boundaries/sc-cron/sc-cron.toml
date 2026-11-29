@@ -60,9 +60,5 @@ forbidden = []
 allowed_test_double_paths = ["crates/sc-cron-commands/tests/support/operation_double.rs"]
 forbidden_test_bypasses = []
 
-[enforcement]
-lint_rules = []
-review_gates = []
-
 [status]
 state = "concrete_landed"

@@ -1,7 +1,7 @@
 # Managed by sc-lint; regenerate with `sc-lint init --just`, then re-apply
 # sc-runtime maintainer profiles below (REQ-RUN-0004 / REQ-RUN-0005).
 [tool.sc-lint]
-minimum_version = "0.8.6"
+minimum_version = "0.8.9"
 
 # Source-maintainer checks (this repository). Generated applications use the
 # consumer template from sprint a-6 with the same minimum_version floor.
