@@ -21,6 +21,9 @@ else:
 the supplied context. `defaults` is below those slots and `flags` is above them.
 `aliases` maps variable names to lists of key segments; `accepts` maps product
 names to lists of accepted key paths. Environment prefixes apply in list order.
+Applied environment and alias key paths accept at most 64 segments, reusing
+the nesting figure in [REQ-CFG-0012 item 9](../../docs/sc-config/requirements.md#req-cfg-0012-yaml-and-toml-input-limits-and-typed-errors).
+Longer paths return `Override` / `CFG.OVERRIDE` with the variable name.
 Paths accept strings and `os.PathLike` objects. `environment=None` snapshots
 `os.environ` at the call; an explicit dictionary is the only environment used.
 

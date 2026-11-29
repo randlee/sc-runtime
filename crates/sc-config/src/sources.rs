@@ -289,11 +289,18 @@ fn parse_value(raw: &str) -> Value {
     serde_json::from_str(raw).unwrap_or_else(|_| Value::String(raw.to_owned()))
 }
 
+// Reuse REQ-CFG-0012 item 9's 64-level nesting figure for constructed paths.
+// The walk is iterative, but Value cloning and dropping still recurse.
+const MAX_KEY_PATH_SEGMENTS: usize = 64;
+
 /// Sets `value` at `path`, creating missing objects on the way.
 ///
-/// Fails on an empty path or empty segment, or when the walk meets a value
-/// that is not an object.
+/// Fails before creating objects when the path exceeds 64 segments. Also fails
+/// on an empty path/segment or when the walk meets a non-object.
 fn set_path(root: &mut Value, path: &[String], value: Value) -> Result<(), ()> {
+    if path.len() > MAX_KEY_PATH_SEGMENTS {
+        return Err(());
+    }
     let Some((leaf, parents)) = path.split_last() else {
         return Err(());
     };

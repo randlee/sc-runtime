@@ -49,7 +49,7 @@ pub enum ConfigError {
         /// Cargo feature needed to read the file.
         feature: &'static str,
     },
-    /// An environment override key path is empty or walks through a non-object.
+    /// An environment override path exceeds 64 segments, is empty, or meets a non-object.
     Override {
         /// Full environment variable name.
         variable: String,
@@ -156,7 +156,7 @@ impl ConfigError {
                 "Enable the named Cargo feature, or use an enabled format."
             }
             Self::Override { .. } => {
-                "Remove the empty path segment, or change the variable so its path does not walk through a non-object value."
+                "Use at most 64 non-empty path segments, and avoid walking through a non-object value."
             }
             Self::Deserialize { .. } => {
                 "Align the merged JSON with the requested type. The error lists the files and variables that were applied."
