@@ -339,8 +339,9 @@ crate.
    are not added to `sc-config` behind a Cargo feature. The format features
    add parsing code only: no runtime, thread, task or I/O beyond the file
    read that already happens.
-6. `boundaries/sc-config/sc-config.toml` has an empty `allowed_dependents`
-   list, and `allowed_dependencies` is `serde`, `serde_json`,
+6. In `boundaries/sc-config/sc-config.toml`, `allowed_dependents` is
+   `sc-config-py` only ([REQ-RUN-0005](../requirements.md)), and
+   `allowed_dependencies` is `serde`, `serde_json`,
    `serde-saphyr` and `toml`. Its
    `forbidden_edges` and the forbidden-name policy are owned by that manifest
    and [REQ-RUN-0005](../requirements.md); `cargo tree -p sc-config -e normal --prefix none`
