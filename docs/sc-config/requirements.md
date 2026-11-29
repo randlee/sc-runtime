@@ -1,9 +1,9 @@
 # `sc-config` Requirements
 
-**ID Range:** REQ-CFG-0001 through REQ-CFG-0010; NFR-CFG-0001 through NFR-CFG-0003  
+**ID Range:** REQ-CFG-0001 through REQ-CFG-0012; NFR-CFG-0001 through NFR-CFG-0003  
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-11-22  
+**Last Updated:** 2026-11-28  
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -34,6 +34,7 @@ they agree on the endpoint and the instance root.
 | REQ-CFG-0001 through REQ-CFG-0004 | Requirements | Active |
 | REQ-CFG-0005 through REQ-CFG-0009 | Requirements: layered engine ([ADR-CFG-0004](architecture.md)) | Proposed |
 | REQ-CFG-0010 | Requirements: standard layer order ([ADR-CFG-0005](architecture.md)) | Proposed |
+| REQ-CFG-0011 through REQ-CFG-0012 | Requirements: YAML and TOML file formats (phase e) | Approved Phase E target |
 | NFR-CFG-0001 through NFR-CFG-0003 | Non-functional requirements | Active |
 
 ---
@@ -41,6 +42,8 @@ they agree on the endpoint and the instance root.
 ## REQ-CFG-0001: `load` merges `default.json` and `local.json`
 
 **Status:** Active  
+
+**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** unchanged by the `yaml` and `toml` features: `load` and `Loader` read only `config/default.json` and `config/local.json`, as JSON ([REQ-CFG-0011](requirements.md) item 7).
 
 **Proposed amendment:** [ADR-CFG-0004](architecture.md) and [REQ-CFG-0008](requirements.md) re-express this behaviour on the layered engine without changing it. Until they are Active this item stands as written.
 
@@ -471,6 +474,8 @@ for the tests of any program that uses it.
 
 **Status:** Active  
 
+**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** failure 3 covers any format a `FileSource` parses ([REQ-CFG-0011](requirements.md)): `Parse { path, line, column, message }` keeps its fields, with line and column from the parser of that format. Two new failures are in [REQ-CFG-0009](requirements.md).
+
 **Proposed amendment:** [REQ-CFG-0009](requirements.md) adds variants and makes `ConfigError` `#[non_exhaustive]`; existing variants are unchanged, except that `MissingDefault` is returned for any absent required file, not only `default.json`. Until it is Active this item stands as written.
 
 ### Requirement Statement
@@ -632,6 +637,8 @@ Tests live in `crates/sc-config/tests` and use `ValueSource`
 
 **Status:** Proposed  
 
+**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** item 1 becomes: "`FileSource::new(path)` reads one file and parses it by its extension, as [REQ-CFG-0011](requirements.md) states; a `.json` file keeps the parsing and error rules of REQ-CFG-0001 and REQ-CFG-0004. A path that exists but is not a regular file is `ConfigError::Read`." The Rationale sentence "Other formats and other naming schemes are a consumer's own `LayerSource`, not options here" becomes "YAML and TOML are built-in behind the `yaml` and `toml` features (REQ-CFG-0011); other formats and naming schemes are a consumer's own `LayerSource`."
+
 ### Requirement Statement
 
 This item covers the three sources `sc-config` ships. Each implements
@@ -757,6 +764,8 @@ Running `Loader` on the engine leaves one pipeline.
 
 **Status:** Proposed  
 
+**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** item 2's table gains two rows, each with a stable code and recovery step in the [ADR-CFG-0001](architecture.md) inventory: `AmbiguousFile { paths }` with code `CFG.AMBIGUOUS_FILE` ([REQ-CFG-0011](requirements.md) item 5), and `UnsupportedFormat { path, extension, feature }` with code `CFG.UNSUPPORTED_FORMAT` (REQ-CFG-0011 items 3 and 4). `ConfigError` is already `#[non_exhaustive]`, so the additions are not breaking.
+
 ### Requirement Statement
 
 1. `ConfigError` stays the crate's only error type and becomes
@@ -791,6 +800,8 @@ callers.
 ## REQ-CFG-0010: `StandardLayers` enforces one layer order
 
 **Status:** Proposed  
+
+**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** item 7 reads `<product>.<ext>` and `<product>.local.<ext>` in place of `<product>.json` and `<product>.local.json`, where `<ext>` is chosen per stem by [REQ-CFG-0011](requirements.md) item 5. `<product>` and `<product>.local` are different stems, so `settings.yaml` beside `settings.local.json` is allowed. Folders (item 6) are unchanged: a tool's file is `<project_root>/.<family>/<tool>.<ext>`, for example `.sc/plan-anchor.yaml` with family `sc` and product `plan-anchor` (owner ruling 2026-11-28: consumers move their files; there is no per-tool sub-folder).
 
 ### Requirement Statement
 
@@ -877,6 +888,143 @@ Tests use temporary directories passed with `with_home`,
    `SC_PROJECT=p` gives `project` = `"p"`. With `.env(["SC_AGENT_"])` also called and
    `SC_AGENT_PROJECT=q`, `project` is still `"p"`: aliases apply after the
    prefixes, whatever the call order.
+
+---
+
+## REQ-CFG-0011: `FileSource` picks the parser by extension
+
+**Status:** Approved Phase E target, 2026-11-28; implementation planned in e-1  
+
+### Requirement Statement
+
+This item covers how `FileSource` ([REQ-CFG-0006](requirements.md)) and
+`StandardLayers` ([REQ-CFG-0010](requirements.md)) handle file formats.
+
+1. The extension of the path, compared ASCII case-insensitively, picks the
+   parser: `.json` uses `serde_json`; `.yaml` and `.yml` use `serde-saphyr`
+   when the `yaml` feature is enabled; `.toml` uses `toml` when the `toml`
+   feature is enabled.
+2. Every parser produces one `serde_json::Value`. Merge, `accepts`,
+   provenance and deserialisation never see the format
+   ([ADR-CFG-0002](architecture.md)).
+3. A `.yaml`, `.yml` or `.toml` path whose feature is not enabled returns
+   `ConfigError::UnsupportedFormat { path, extension, feature }`, naming
+   the feature to enable. This check comes before the absent-file check,
+   so `.optional()` does not hide it.
+4. A path with any other extension, or with none, is read as JSON, as
+   today (REQ-CFG-0006 item 1). This release breaks no existing caller:
+   the only consumer outside this crate, sc-agent
+   (`crates/sc-agent/src/lib.rs`), passes `sc-agent.json`, `decidr.json`
+   and `decidr.local.json` (checked 2026-11-28 with
+   `grep -rn "FileSource::new"` over sc-runtime and sc-agent).
+5. `StandardLayers` looks for each stem (`<product>` and
+   `<product>.local`, REQ-CFG-0010 item 7) with every extension that is
+   enabled: `.json` always, `.yaml` and `.yml` with `yaml`, `.toml` with
+   `toml`. When none exists, the slot reads nothing for that stem. When one
+   exists, it is read. When two or more exist in one folder,
+   `ConfigError::AmbiguousFile { paths }` lists every path found, in
+   byte order. A file whose extension is not enabled is not looked for,
+   so a default build behaves exactly as before.
+6. A UTF-8 byte-order mark at the start of a YAML or TOML file is
+   accepted; other non-UTF-8 content is `Parse`, as for JSON.
+7. `load` and `Loader` stay JSON-only: they read `config/default.json` and
+   `config/local.json` ([REQ-CFG-0001](requirements.md)) whatever features
+   are enabled.
+8. One internal table, with one row per extension (extension, feature,
+   parser function returning `serde_json::Value`), is the only place a
+   format is named. `FileSource` dispatch, the probe list of item 5 and the
+   `UnsupportedFormat` text all read it, so adding a format is a one-row
+   change. The table is not public.
+9. `ConfigError::AmbiguousFile` and `ConfigError::UnsupportedFormat` exist
+   in every build, whatever features are enabled.
+
+### Rationale
+
+Owner request (GitHub #165, verbatim): "expose yml parsing and create
+sc-config wheel that supports .sc/ config yml parsing in addition to yml
+parsing options for consuming sc-runtime apps". GitHub #152 asks for TOML
+for hand-edited files that need comments. Parsing to `serde_json::Value`
+keeps one merge and one deserialise for all formats. Refusing two files
+for one stem avoids a silent precedence rule between formats.
+
+### Success Criteria
+
+Tests run with `--all-features` unless stated.
+
+1. One document written as JSON, YAML and TOML, with no null value (TOML
+   has none), resolves to equal values and equal provenance rows apart
+   from the path.
+2. `x.json` and `x.yaml` in one project folder return `AmbiguousFile` with
+   both paths; so do `x.yaml` and `x.yml`. `x.yaml` with `x.local.json`
+   loads, the local file winning.
+3. Built without `yaml`, `FileSource::new("a.yaml").optional()` returns
+   `UnsupportedFormat` naming `yaml`, whether or not the file exists.
+4. `FileSource::new("a.conf")` and `FileSource::new("a")` holding
+   `{"x":1}` load `x` = `1` as JSON in every build.
+5. Default-feature build: a project folder holding `p.json` and `p.yaml`
+   loads `p.json` and ignores `p.yaml`.
+6. `Loader` with `config/default.yaml` and no `default.json` returns
+   `MissingDefault`.
+
+---
+
+## REQ-CFG-0012: YAML and TOML input limits and typed errors
+
+**Status:** Approved Phase E target, 2026-11-28; implementation planned in e-1  
+
+### Requirement Statement
+
+This item covers the content rules for YAML and TOML files. Each failure
+below is `ConfigError::Parse` with the file path, the line and column the
+parser reports (1-based; `0` when the parser gives none), and a message
+naming the rule.
+
+1. YAML is read with the YAML 1.2 core schema. `yes`, `no`, `on`, `off`
+   and their capitalised forms are strings; `0123` is the integer `123`;
+   `~` and `null` are null; a timestamp-looking scalar is a string.
+2. A YAML file holds exactly one document. An empty file, or a second
+   document, is `Parse`.
+3. YAML aliases are allowed with these limits, set through
+   `serde_saphyr::Budget`: at most 64 alias uses per file. Exceeding it is
+   `Parse`.
+4. YAML merge keys (`<<`) are `Parse`. Tags other than the core-schema
+   tags are `Parse`.
+5. A mapping key that is not a string is `Parse`, in YAML. TOML keys are
+   always strings.
+6. A duplicate key in one mapping or table is `Parse` in YAML and in
+   TOML. JSON is unchanged: `serde_json` keeps the last value
+   (criterion 6).
+7. A value `serde_json::Value` cannot hold is `Parse`: YAML or TOML
+   `inf`, `-inf` and `nan`; an integer outside `i64` and `u64`.
+8. A TOML date, time or date-time becomes its RFC 3339 string.
+9. Nesting depth is at most 64 in YAML (counted after alias expansion) and
+   in TOML; deeper is `Parse`. JSON is unchanged: `serde_json`'s own
+   recursion limit of 128 applies, as today.
+
+### Rationale
+
+YAML 1.1 typing silently turns `NO` into `false`. Aliases can expand a
+small file into a very large value, so expansion is capped. Rejecting
+values that `serde_json::Value` cannot hold keeps the one merged value
+exact. The limits are fixed numbers so tests and consumers can rely on
+them; no consumer has asked to change them.
+
+### Success Criteria
+
+1. `country: NO`, `flag: yes`, `id: 0123` and `when: 2001-12-14` load as
+   `"NO"`, `"yes"`, `123` and `"2001-12-14"`.
+2. A file with `---` separating two documents, and an empty file, return
+   `Parse`.
+3. A file with 65 alias uses, and a file nested 65 deep after expansion,
+   return `Parse`; 64 of each loads.
+4. A `<<` merge key, a `!!binary` tag and a key `1: a` each return `Parse`.
+5. A duplicate key returns `Parse` in YAML and in TOML.
+6. A JSON file `{"a":1,"a":2}` loads `a` = `2` (existing behaviour,
+   unchanged).
+7. YAML `.inf`, TOML `nan` and YAML `18446744073709551616` each return
+   `Parse`.
+8. TOML `d = 1979-05-27T07:32:00Z` loads as the string
+   `"1979-05-27T07:32:00Z"`.
 
 ---
 
@@ -970,6 +1118,18 @@ code.
 ## NFR-CFG-0002: `sc-config` depends only on `serde` and `serde_json`
 
 **Status:** Active  
+
+**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** when Active, this item is replaced as follows.
+
+- Title: "`sc-config` depends on `serde` and `serde_json`, plus two optional format crates".
+- Statement 1: the `[dependencies]` table MUST contain exactly `serde`, `serde_json`, and two optional entries: `serde-saphyr` (`optional = true`, `default-features = false`, features `["deserialize"]`) and `toml` (`optional = true`).
+- Statement 2: `[features]` MUST be exactly `default = []`, `yaml = ["dep:serde-saphyr"]` and `toml = ["dep:toml"]`. No other optional dependency and no target-specific dependency table may be added.
+- Statements 3 and 4 are unchanged.
+- Success criterion 1: the table has those four keys, the two format crates are optional, and there is no `[target.*.dependencies]` table.
+- Success criterion 2 is kept for the default-feature build: `cargo tree -p sc-config -e normal --depth 1` lists only `serde` and `serde_json`.
+- New success criterion 2a: `cargo tree -p sc-config -e normal --depth 1 --all-features` lists only `serde`, `serde_json`, `serde-saphyr` and `toml`.
+- Success criterion 3 runs twice, without and with `--all-features`, so no forbidden name (`sc-observability`, `sc-observability-otlp`, `tokio`, `sc-transport`, `sc-command`, `sc-runtime`, `thiserror`, `anyhow`) arrives through the format crates' own dependencies.
+- New consequence: cargo unifies features across one build, so when one crate in a build enables `yaml` or `toml`, every crate in that build that uses `sc-config` gets that parser. Only parser code is added; no runtime, thread or I/O changes.
 
 ### Requirement Statement
 
