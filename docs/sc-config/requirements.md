@@ -911,8 +911,12 @@ This item covers how `FileSource` ([REQ-CFG-0006](requirements.md)) and
    `ConfigError::UnsupportedFormat { path, extension, feature }`, naming
    the feature to enable. This check comes before the absent-file check,
    so `.optional()` does not hide it.
-4. A path with any other extension, or with none, returns
-   `UnsupportedFormat` with `feature` empty. It is never read as JSON.
+4. A path with any other extension, or with none, is read as JSON, as
+   today (REQ-CFG-0006 item 1). This release breaks no existing caller:
+   the only consumer outside this crate, sc-agent
+   (`crates/sc-agent/src/lib.rs`), passes `sc-agent.json`, `decidr.json`
+   and `decidr.local.json` (checked 2026-11-28 with
+   `grep -rn "FileSource::new"` over sc-runtime and sc-agent).
 5. `StandardLayers` looks for each stem (`<product>` and
    `<product>.local`, REQ-CFG-0010 item 7) with every extension that is
    enabled: `.json` always, `.yaml` and `.yml` with `yaml`, `.toml` with
@@ -926,6 +930,13 @@ This item covers how `FileSource` ([REQ-CFG-0006](requirements.md)) and
 7. `load` and `Loader` stay JSON-only: they read `config/default.json` and
    `config/local.json` ([REQ-CFG-0001](requirements.md)) whatever features
    are enabled.
+8. One internal table, with one row per extension (extension, feature,
+   parser function returning `serde_json::Value`), is the only place a
+   format is named. `FileSource` dispatch, the probe list of item 5 and the
+   `UnsupportedFormat` text all read it, so adding a format is a one-row
+   change. The table is not public.
+9. `ConfigError::AmbiguousFile` and `ConfigError::UnsupportedFormat` exist
+   in every build, whatever features are enabled.
 
 ### Rationale
 
@@ -948,8 +959,8 @@ Tests run with `--all-features` unless stated.
    loads, the local file winning.
 3. Built without `yaml`, `FileSource::new("a.yaml").optional()` returns
    `UnsupportedFormat` naming `yaml`, whether or not the file exists.
-4. `FileSource::new("a.ini")` and `FileSource::new("a")` return
-   `UnsupportedFormat` with an empty feature.
+4. `FileSource::new("a.conf")` and `FileSource::new("a")` holding
+   `{"x":1}` load `x` = `1` as JSON in every build.
 5. Default-feature build: a project folder holding `p.json` and `p.yaml`
    loads `p.json` and ignores `p.yaml`.
 6. `Loader` with `config/default.yaml` and no `default.json` returns
@@ -974,21 +985,21 @@ naming the rule.
 2. A YAML file holds exactly one document. An empty file, or a second
    document, is `Parse`.
 3. YAML aliases are allowed with these limits, set through
-   `serde_saphyr::Budget`: at most 64 alias uses per file and nesting
-   depth at most 64, counting after alias expansion. Exceeding either is
+   `serde_saphyr::Budget`: at most 64 alias uses per file. Exceeding it is
    `Parse`.
 4. YAML merge keys (`<<`) are `Parse`. Tags other than the core-schema
    tags are `Parse`.
 5. A mapping key that is not a string is `Parse`, in YAML. TOML keys are
    always strings.
-6. A duplicate key in one mapping or table is `Parse`, in all three
-   formats. For JSON this is new: `serde_json` keeps the last value, and
-   this item does not change JSON (criterion 6 records the current
-   behaviour).
+6. A duplicate key in one mapping or table is `Parse` in YAML and in
+   TOML. JSON is unchanged: `serde_json` keeps the last value
+   (criterion 6).
 7. A value `serde_json::Value` cannot hold is `Parse`: YAML or TOML
    `inf`, `-inf` and `nan`; an integer outside `i64` and `u64`.
 8. A TOML date, time or date-time becomes its RFC 3339 string.
-9. TOML nesting depth is at most 64; deeper is `Parse`.
+9. Nesting depth is at most 64 in YAML (counted after alias expansion) and
+   in TOML; deeper is `Parse`. JSON is unchanged: `serde_json`'s own
+   recursion limit of 128 applies, as today.
 
 ### Rationale
 

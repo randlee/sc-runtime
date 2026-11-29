@@ -111,7 +111,10 @@ environment where `import yaml` fails.
    `key`, `paths`, `extension`, `feature`, `origin`). Paths are `str`.
    Fields the variant does not carry are `None`.
 4. `str(error)` is the Rust `Display` text.
-5. A variant added later in Rust maps to its own kind; until the binding
+5. The single source of the kind list is the Rust constant the binding
+   exports, built from `ConfigError` in Rust; item 1 lists its value at
+   this release, and the parity test (criterion 2) reads the constant.
+6. A variant added later in Rust maps to its own kind; until the binding
    knows it, it maps to `Internal` with the Rust `Display` text, never to a
    crash.
 
