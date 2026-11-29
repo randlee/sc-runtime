@@ -201,7 +201,7 @@ class ObservabilityDependencies(unittest.TestCase):
 
     def test_metadata_timeout_uses_validated_tree_owner(self):
         with mock.patch.object(CHECK._owned, "run", side_effect=subprocess.TimeoutExpired("cargo", 1)) as run:
-            with self.assertRaisesRegex(RuntimeError, "workspace.*timed out.*terminated and reaped"):
+            with self.assertRaisesRegex(RuntimeError, "workspace.*timed out.*leader reaped"):
                 CHECK.run_metadata(["cargo"], ".", "workspace", timeout=1)
             self.assertEqual(run.call_args.kwargs["timeout"], 1)
             self.assertEqual(run.call_args.kwargs["stdin"], subprocess.DEVNULL)

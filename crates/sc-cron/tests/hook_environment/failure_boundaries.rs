@@ -289,7 +289,7 @@ fn authorized_fifo_without_writer_is_rejected_before_open_and_runtime_shutdown_i
                 "--nocapture",
             ])
             .env("SC_CRON_FIFO_CHILD", "1"),
-        Duration::from_secs(300),
+        super::owned_child::FAILURE_GUARD,
     );
     assert!(
         output.status.success(),
@@ -309,7 +309,7 @@ fn fifo_without_writer_child() {
     let file = root.path().join("no-writer.env");
     let output = super::owned_child::output(
         std::process::Command::new("mkfifo").arg(&file),
-        Duration::from_secs(300),
+        super::owned_child::FAILURE_GUARD,
     );
     assert!(output.status.success(), "mkfifo");
     let runtime = tokio::runtime::Runtime::new().expect("runtime");

@@ -6,13 +6,14 @@ cleanup of descendants after their root has already exited; the returned
 """
 
 from enum import Enum
+import errno
 import os
 import signal
 import subprocess
 import tempfile
 
 _MARKER = "SC_RUNTIME_TEST_OWNED_SESSION"
-_REAP_GUARD = 300  # Failure-only guard for a child or taskkill that will not exit.
+FAILURE_GUARD = 1800  # Failure-only guard for a child or taskkill that will not exit.
 
 
 class Cleanup(Enum):
@@ -40,7 +41,7 @@ def _kill(process, nested):
         return
     if os.name == "nt":
         result = subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                                capture_output=True, timeout=_REAP_GUARD)
+                                capture_output=True, timeout=FAILURE_GUARD)
         if result.returncode and process.poll() is None:
             process.kill()
             raise RuntimeError(f"taskkill failed for pid {process.pid}: {result.stderr!r}")
@@ -49,13 +50,16 @@ def _kill(process, nested):
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
+        except PermissionError as error:
+            if error.errno != errno.EPERM:
+                raise
 
 
-def _reap(process):
+def _reap(process, group=None):
     try:
-        return process.wait(timeout=_REAP_GUARD)
+        return process.wait(timeout=FAILURE_GUARD)
     except subprocess.TimeoutExpired as error:
-        raise RuntimeError(f"HANG reaping owned pid {process.pid}") from error
+        raise RuntimeError(f"HANG reaping owned leader pid {process.pid} in group {process.pid if group is None else group}") from error
 
 
 def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_output=False, check=False):
@@ -63,13 +67,15 @@ def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_ou
     child_env = dict(os.environ if env is None else env)
     nested = bool(os.environ.get(_MARKER))
     child_env[_MARKER] = "1"
-    guard = _REAP_GUARD if timeout is None else timeout
+    guard = FAILURE_GUARD if timeout is None else timeout
     options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" and not nested else {}
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         process = subprocess.Popen(args, cwd=cwd, env=child_env, stdin=stdin,
                                    stdout=out if capture_output else None,
                                    stderr=err if capture_output else None,
                                    start_new_session=os.name != "nt" and not nested, **options)
+        group = ("unavailable (outer Windows owner)" if nested and os.name == "nt"
+                 else os.getpgrp() if nested else process.pid)
         expired = False
         try:
             try:
@@ -79,11 +85,11 @@ def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_ou
             finally:
                 if not nested or process.poll() is None:
                     _kill(process, nested)
-                _reap(process)
+                _reap(process, group)
         except BaseException:
             if process.poll() is None:
                 process.kill()
-                _reap(process)
+                _reap(process, group)
             raise
         stdout = stderr = None
         if capture_output:

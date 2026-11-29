@@ -13,7 +13,7 @@ fn supervised(name: &str) -> bool {
             "--nocapture",
         ])
         .env("SC_C5_OWNED_TEST", name);
-    let output = owned_child::output(&mut command, Duration::from_secs(20));
+    let output = owned_child::output(&mut command, owned_child::FAILURE_GUARD);
     assert!(
         output.status.success(),
         "owned test failed: {}\n{}",
@@ -690,9 +690,7 @@ async fn generation_fenced_terminal_cleanup_has_independent_admission_while_comm
     let context = control.operation_context();
     clock.wait_parks_above(0).await;
     clock.advance_settled(chrono::Duration::seconds(60)).await;
-    tokio::time::timeout(Duration::from_secs(5), job.entered.notified())
-        .await
-        .unwrap();
+    job.entered.notified().await;
     let (release, holder) = hold(Arc::clone(scheduler.store()));
     let _holder = HeldConnection(Some(release.clone()), Some(holder));
     let command = {

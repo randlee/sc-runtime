@@ -50,7 +50,7 @@ async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
     }))
     .unwrap()
     .unwrap();
-    let observed = tokio::time::timeout(Duration::from_secs(30), async {
+    let observed = tokio::time::timeout(owned_child::FAILURE_GUARD, async {
         // This witness belongs to the retained runtime timer, not synchronous
         // request_stop. Controlled time cannot reach G before timer admission.
         timer.timer_armed.notified().await;

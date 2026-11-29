@@ -1,5 +1,6 @@
 """Causal witnesses for the shared test command owner."""
 import os
+import errno
 import queue
 import signal
 import socket
@@ -15,7 +16,7 @@ except ModuleNotFoundError:
     import owned_process
 
 run = owned_process.run
-GUARD = 300  # Failure-only test hang guard.
+GUARD = owned_process.FAILURE_GUARD  # Failure-only test hang guard.
 
 
 class OwnedProcessTests(unittest.TestCase):
@@ -23,6 +24,35 @@ class OwnedProcessTests(unittest.TestCase):
         result = run([sys.executable, "-c", "print('owned completion')"], timeout=GUARD,
                      stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True)
         self.assertEqual(result.stdout, "owned completion\n")
+
+    @unittest.skipUnless(os.name == "posix", "killpg is a Unix primitive")
+    def test_exiting_group_permission_error_still_reaps_the_leader(self):
+        child = mock.Mock(pid=123)
+        child.poll.return_value = 0
+        child.returncode = 0
+        child.wait.return_value = 0
+        with mock.patch.object(owned_process.subprocess, "Popen", return_value=child), \
+             mock.patch.object(owned_process.os, "killpg", side_effect=PermissionError(errno.EPERM, "exiting group")):
+            result = run(["controlled"], timeout=GUARD)
+        self.assertEqual(result.returncode, 0)
+        child.wait.assert_called_with(timeout=owned_process.FAILURE_GUARD)
+
+    @unittest.skipUnless(os.name == "posix", "killpg is a Unix primitive")
+    def test_other_permission_failures_are_preserved(self):
+        child = mock.Mock(pid=123)
+        child.poll.return_value = 0
+        failure = PermissionError(errno.EACCES, "denied")
+        with mock.patch.object(owned_process.subprocess, "Popen", return_value=child), \
+             mock.patch.object(owned_process.os, "killpg", side_effect=failure):
+            with self.assertRaises(PermissionError) as caught:
+                run(["controlled"], timeout=GUARD)
+        self.assertIs(caught.exception, failure)
+
+    def test_reap_expiry_names_the_leader_and_group(self):
+        child = mock.Mock(pid=123)
+        child.wait.side_effect = subprocess.TimeoutExpired("controlled", GUARD)
+        with self.assertRaisesRegex(RuntimeError, "pid 123.*group 123"):
+            owned_process._reap(child)
 
     def witness(self, failure, runner=run):
         listener = socket.socket()
@@ -47,9 +77,14 @@ class OwnedProcessTests(unittest.TestCase):
                     connection.sendall(b"1")
                     ready.set()
                     stage = "observe descendant exit"
-                    if not connection.recv(1):
+                    try:
+                        closing = connection.recv(1)
+                    except ConnectionResetError:
+                        closing = b""
+                    if not closing:
                         exited.set()
             except BaseException as error:
+                print(f"observer {stage} failed: {error!r}", file=sys.stderr, flush=True)
                 messages.put(AssertionError(f"{stage} failed: {error}"))
                 ready.set()
 

@@ -9,7 +9,7 @@ pub(super) fn supervised(name: &str) -> bool {
     command
         .args(["--exact", name, "--nocapture"])
         .env("SC_C5_CONSUMER_OWNED_TEST", name);
-    let output = owned_child::output(&mut command, std::time::Duration::from_secs(30));
+    let output = owned_child::output(&mut command, owned_child::FAILURE_GUARD);
     assert!(
         output.status.success(),
         "owned consumer failed: {}\n{}",

@@ -6,6 +6,9 @@ use std::time::Duration;
 
 use super::supervisor::{ChildEnv, ChildSpec, supervise};
 
+// Failure-only guard, above cold builds; readiness and correctness use causal signals.
+pub(super) const FAILURE_GUARD: Duration = Duration::from_secs(1800);
+
 /// Run an owned child; the timer is a failure-only hang guard.
 pub(super) fn output(command: &mut Command, guard: Duration) -> Output {
     output_with_input(command, guard, b"")
@@ -127,7 +130,7 @@ mod tests {
             .args(["--exact", &name, "--nocapture"])
             .env(FLAG, "1")
             .env("SC_CRON_SUPERVISOR_VALUE", "selected");
-        let result = output_with_input(&command, Duration::from_secs(20), b"payload");
+        let result = output_with_input(&command, FAILURE_GUARD, b"payload");
         assert!(
             result.status.success(),
             "{}",

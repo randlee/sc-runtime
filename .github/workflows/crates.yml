@@ -43,6 +43,7 @@ jobs:
 
   crates:
     name: just lint and just test
+    timeout-minutes: 90
     needs: ci-scope
     runs-on: ubuntu-latest
     env:
@@ -173,6 +174,7 @@ jobs:
 
   cron-environment-windows:
     name: Windows hook environment execution
+    timeout-minutes: 90
     needs: ci-scope
     if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
     runs-on: windows-latest
