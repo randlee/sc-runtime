@@ -58,6 +58,9 @@ production wheel into `target/sc-config-py-wheel/dist/` and a second wheel with
 them in a fresh virtual environment without PyYAML, and runs
 `tests/check_production.py`, pyright and the Python tests. CI calls the same
 recipe on every platform.
+It also rebuilds a source archive outside the checkout and runs the production
+checks in a separate fresh virtual environment, verifying that the rebuilt
+wheel retains its typing files.
 
 The Python tests need the test-hooks wheel: it adds native fault injection to
 test actual panic containment and diagnostic translation for variants the

@@ -14,3 +14,7 @@ classifiers = ["Programming Language :: Python :: 3", "Programming Language :: R
 [tool.maturin]
 module-name = "sc_config"
 features = ["pyo3/extension-module"]
+include = [
+    { path = "sc_config.pyi", format = "sdist" },
+    { path = "py.typed", format = "sdist" },
+]
