@@ -34,42 +34,50 @@ provenance and coded errors without PyYAML or a tool-specific loader
 ## REQ-CFGPY-0001: Every function returns a result value, as Rust returns `Result<T, ConfigError>`
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
-1. The module exports two functions and nothing else that a caller uses:
-   `load_standard(family, products, *, project_root=None, home=None,
-   system_dir=None, environment=None, env_prefixes=None, aliases=None,
-   accepts=None, defaults=None, flags=None)` over `StandardLayers`
-   ([REQ-CFG-0010](../sc-config/requirements.md)), and
-   `load_files(files, *, environment=None, env_prefixes=None,
-   defaults=None)` over `Layers` with one `FileSource` per entry, each
-   `(path, optional: bool)`.
-2. Each function returns a plain `dict`, the result value, and does not
-   raise for a configuration failure:
-   - success: `{"ok": True, "value": <merged value>, "provenance": <rows>}`
-   - failure: `{"ok": False, "error": <error value>}`
+Definitions: The module is the Python module `sc_config`. The binding is the crate `crates/sc-config-py`. The wheel is the `sc-config` wheel, the Python package built from the binding that installs the module. A platform is one of the platforms that [NFR-CFGPY-0001](requirements.md) names. `py.typed` is the empty marker file that tells a Python type checker that a package carries its own type information. A stub is a Python `.pyi` file that holds type annotations and no code. A class is any Python class; a result class, an error class and an exception type are each a class. `StandardLayers`, `Layers` and `FileSource` are public types of the Rust crate `sc-config`. `serde_json` is the Rust crate that reads and writes JSON. A cargo feature is an entry of the `[features]` table of `crates/sc-config-py/Cargo.toml` other than `default = []`. Value-conversion code is code that converts between Python objects and `serde_json::Value`. `load_standard` is the function `load_standard(family, products, *, project_root=None, home=None, system_dir=None, environment=None, env_prefixes=None, aliases=None, accepts=None, defaults=None, flags=None)`. `load_files` is the function `load_files(files, *, environment=None, env_prefixes=None, defaults=None)`, where each entry of `files` is `(path, optional: bool)`. A function is `load_standard` or `load_files`. The result value is the plain `dict` that a function returns. The success form of the result value is `{"ok": True, "value": <merged value>, "provenance": <rows>}`. The failure form of the result value is `{"ok": False, "error": <error value>}`. The merged value is the `dict`, `list`, `str`, `int`, `float`, `bool` or `None` that Python's `json.loads` gives for the merged `serde_json::Value`. A provenance row is one entry of `<rows>`.
 
-   The merged value is the `dict`, `list`, `str`, `int`, `float`, `bool`
-   or `None` that Python's `json.loads` gives for the merged
-   `serde_json::Value`. Each provenance row is `[key_path, kind, name]`
-   ([REQ-CFG-0007](../sc-config/requirements.md)).
-3. The module defines no class: no result class, no error class and no
-   exception type.
-4. `environment` is a `dict[str, str]`. When it is `None`, the function
-   takes a snapshot of `os.environ` at the call and passes it as the
-   explicit environment; Rust never reads the process environment
-   ([REQ-CFG-0006](../sc-config/requirements.md) item 4).
-5. A wrong argument type or shape raises `TypeError` or `ValueError`
-   before loading. These are programming errors, not configuration
-   failures.
-6. `defaults` and `flags` take any value `json.dumps` accepts. The binding
-   moves values across the boundary as JSON text, using Python's `json`
-   module and `serde_json`; it has no value-conversion code of its own.
-7. The binding has no cargo feature, and one wheel is built per platform.
-   No build of the wheel contains code that exists only for tests.
-8. The wheel ships `py.typed` and a stub that types both functions and
-   the result value.
+A wrong argument type or shape is a programming error, not a configuration failure.
+
+**MUST statements:**
+
+- The module MUST export `load_standard`.
+- The module MUST export `load_files`.
+- `load_standard` MUST load over `StandardLayers` ([REQ-CFG-0010](../sc-config/requirements.md)).
+- `load_files` MUST load over `Layers`.
+- `load_files` MUST give `Layers` one `FileSource` per entry of `files`.
+- Each function MUST return the result value.
+- On success, the result value MUST have the success form.
+- On a configuration failure, the result value MUST have the failure form.
+- Each provenance row MUST be `[key_path, kind, name]` ([REQ-CFG-0007](../sc-config/requirements.md)).
+- `environment` MUST be a `dict[str, str]`.
+- When `environment` is `None`, the function MUST take a snapshot of `os.environ` at the call.
+- When `environment` is `None`, the function MUST pass the snapshot of `os.environ` as the explicit environment.
+- When an argument has a wrong type or shape, the function MUST raise `TypeError` or `ValueError` before loading.
+- `defaults` MUST take any value `json.dumps` accepts.
+- `flags` MUST take any value `json.dumps` accepts.
+- The binding MUST move values across the boundary as JSON text.
+- The binding MUST use Python's `json` module to move values across the boundary.
+- The binding MUST use `serde_json` to move values across the boundary.
+- One wheel MUST be built per platform.
+- The wheel MUST ship `py.typed`.
+- The wheel MUST ship a stub.
+- The stub MUST type `load_standard`.
+- The stub MUST type `load_files`.
+- The stub MUST type the result value.
+
+**MUST NOT statements:**
+
+- The module MUST NOT export anything else that a caller uses.
+- A function MUST NOT raise for a configuration failure.
+- The module MUST NOT define a class.
+- Rust MUST NOT read the process environment ([REQ-CFG-0006](../sc-config/requirements.md) item 4).
+- The binding MUST NOT have value-conversion code of its own.
+- The binding MUST NOT have a cargo feature.
+- A build of the wheel MUST NOT contain code that exists only for tests.
 
 ### Rationale
 
@@ -116,22 +124,35 @@ environment where `import yaml` fails.
 ## REQ-CFGPY-0002: The error value is the Rust error's own code and text
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
-1. The error value is a `dict` with these keys, each read from the Rust
-   `ConfigError` ([REQ-CFG-0004](../sc-config/requirements.md),
-   [REQ-CFG-0009](../sc-config/requirements.md)):
+Definitions: The error value is the `<error value>` of the failure form of the result value ([REQ-CFGPY-0001](requirements.md)). The binding is the crate `crates/sc-config-py`. A variant is a variant of the Rust enum `ConfigError`. A caller is Python code that calls `load_standard` or `load_files` ([REQ-CFGPY-0001](requirements.md)).
 
-   | Key | Value |
-   |---|---|
-   | `code` | the stable code, for example `CFG.PARSE` |
-   | `message` | the `Display` text |
-   | `recovery` | the recovery step |
-2. The binding contains no code for a single variant. A variant added to
-   `ConfigError` later reaches Python with no change to the binding.
-3. A key may be added to the error value later. A caller MUST ignore keys
-   it does not know.
+Key table. Each value is read from the Rust `ConfigError`
+([REQ-CFG-0004](../sc-config/requirements.md),
+[REQ-CFG-0009](../sc-config/requirements.md)):
+
+| Key | Value |
+|---|---|
+| `code` | the stable code, for example `CFG.PARSE` |
+| `message` | the `Display` text |
+| `recovery` | the recovery step |
+
+A key may be added to the error value later.
+
+**MUST statements:**
+
+- The error value MUST be a `dict`.
+- The error value MUST have every key of the key table.
+- The binding MUST read the value of each key of the key table from the Rust `ConfigError`.
+- A variant added to `ConfigError` later MUST reach Python with no change to the binding.
+- A caller MUST ignore keys it does not know.
+
+**MUST NOT statements:**
+
+- The binding MUST NOT contain code for a single variant.
 
 ### Rationale
 
@@ -153,23 +174,28 @@ keeps one source for them. A caller branches on `code`.
 ## NFR-CFGPY-0001: Wheel tags and platforms
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
-1. Wheels are built with maturin against PyO3 `abi3-py311` and tagged
-   `cp311-abi3`.
-2. One wheel per platform: `manylinux_2_28_x86_64`,
-   `manylinux_2_28_aarch64`, `macosx_11_0_x86_64`, `macosx_11_0_arm64`,
-   `win_amd64`, `win_arm64`, plus an sdist.
-3. The wheel enables `sc-config`'s `yaml` and `toml` features.
-4. Asset names are `sc_config-<version>-cp311-abi3-<platform>.whl`,
-   published with a `checksums.txt` of SHA-256 lines, so the
-   checksum-verified install used by plan-anchor's
-   `install_sc_decidr_ci.py` works unchanged apart from the names.
-5. The crate is `publish = false`; it reaches users only as a wheel.
-6. The `[dependencies]` table of `crates/sc-config-py/Cargo.toml` contains
-   exactly `sc-config`, `pyo3` and `serde_json`
-   ([REQ-RUN-0005](../requirements.md) item 4).
+Definitions: The crate is `crates/sc-config-py`. The wheel is the wheel built from the crate. maturin is the command-line tool that builds Python wheels from a Rust crate. PyO3 is the Rust library `pyo3` for writing Python extension modules. `abi3-py311` is the `pyo3` cargo feature that builds against Python's stable ABI for Python 3.11 and later. An sdist is a Python source distribution, an archive of the source that the wheel is built from. The allowed dependencies are `sc-config`, `pyo3` and `serde_json`. `cp311-abi3` is the wheel tag for CPython 3.11 and later on the stable ABI. An asset is a file attached to the GitHub Release. In an asset name, `<version>` is the version of the wheel and `<platform>` is one of the platforms. `publish = false` is the `[package]` setting in `crates/sc-config-py/Cargo.toml` that stops cargo from publishing the crate to a registry. The platforms are `manylinux_2_28_x86_64`, `manylinux_2_28_aarch64`, `macosx_11_0_x86_64`, `macosx_11_0_arm64`, `win_amd64` and `win_arm64`.
+
+The asset names and the checksum file are set so that the checksum-verified
+install used by plan-anchor's `install_sc_decidr_ci.py` works unchanged apart
+from the names. The crate reaches users only as a wheel.
+
+**MUST statements:**
+
+- Wheels MUST be built with maturin against PyO3 `abi3-py311`.
+- Wheels MUST be tagged `cp311-abi3`.
+- One wheel MUST be built per platform.
+- An sdist MUST be built.
+- The wheel MUST enable `sc-config`'s `yaml` feature.
+- The wheel MUST enable `sc-config`'s `toml` feature.
+- Asset names MUST be `sc_config-<version>-cp311-abi3-<platform>.whl`.
+- The assets MUST be published with a `checksums.txt` of SHA-256 lines.
+- The crate MUST be `publish = false`.
+- The `[dependencies]` table of `crates/sc-config-py/Cargo.toml` MUST contain exactly the allowed dependencies ([REQ-RUN-0005](../requirements.md) item 4).
 
 ### Rationale
 
@@ -179,6 +205,6 @@ consumers reuse one install pattern.
 ### Success Criteria
 
 1. The release workflow produces exactly the six wheels and the sdist,
-   with the names in item 4.
+   with the asset names this record requires.
 2. Each wheel installs with `pip install --no-index` on its platform and
    `import sc_config` loads a YAML file there.

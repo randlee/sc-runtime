@@ -36,17 +36,15 @@ pair, not only sc-runtime ones.
 ## REQ-TRN-0001: Endpoint resolution order in `sc-transport`
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
-The crate `sc-transport` (`crates/sc-transport`) MUST expose one public
-endpoint resolver that both a daemon binary and a CLI binary call to learn
-where the daemon listens. The resolver's result MUST be one of exactly two
-cases: a Unix domain socket (UDS) path, or a TCP socket address. In the
-crate's public-surface sketch these are `Endpoint::Uds(PathBuf)` and
-`Endpoint::Tcp(SocketAddr)`, produced by `resolve_endpoint(...)`.
+In the crate's public-surface sketch the two cases of the resolver's result
+are `Endpoint::Uds(PathBuf)` and `Endpoint::Tcp(SocketAddr)`, produced by
+`resolve_endpoint(...)`.
 
-The resolver MUST pick the first source below that supplies a value. This
+The source table below lists the sources in precedence order. This
 precedence order is decided in this document; the sc-runtime design lists the
 sources (`--endpoint`, `SC_ENDPOINT`, config, platform default) but not their
 order.
@@ -58,16 +56,12 @@ order.
 | 3 | the endpoint from the caller's configuration | The caller passes it as an argument. The crate MUST NOT depend on `sc-config`. |
 | 4 | the platform default | Computed by the crate, see below. |
 
-The resolver MUST accept the `SC_ENDPOINT` value as an explicit input, so
-that a caller or a test can supply it without changing the process
-environment. The crate MAY also offer a convenience form of the resolver
-that reads the variable itself. That form MUST read it with
-`std::env::var_os("SC_ENDPOINT")`, MUST NOT use `std::env::var` or
-`std::env::vars`, and MUST then call the explicit-input form. Both points
-are decided in this document; the sc-runtime design names `SC_ENDPOINT` as a
+The crate MAY also offer a convenience form of the resolver
+that reads the variable itself. The explicit `SC_ENDPOINT` input and the
+convenience form are decided in this document; the sc-runtime design names `SC_ENDPOINT` as a
 source but does not say who reads it.
 
-The platform default MUST be:
+The platform-default table:
 
 | Platform | Default endpoint |
 |---|---|
@@ -83,32 +77,22 @@ is `LOCALAPPDATA`. The path is `<base>/<app>`
 The Windows address `127.0.0.1` is stated by the sc-runtime design. That the
 Windows port comes from the caller's configuration is decided in this
 document: the design states "port from config" for cross-host TCP and names
-no port for the Windows default. The crate MUST NOT contain a literal TCP
-port number that it uses as a default; TCP ports come only from an override
-or from the caller's configuration ([ADR-TRN-0002](architecture.md)).
+no port for the Windows default.
 
-The endpoint and instance-root portion of a project's configuration MUST be
-one public type exported by `sc-transport` with default features, and that
-type MUST implement `serde::Deserialize`. This follows from two other binding
-facts: the CLI and the daemon must give the resolver the same configuration
+That the endpoint and instance-root portion of a project's configuration is
+one public `serde::Deserialize` type of this crate follows from two other
+binding facts: the CLI and the daemon must give the resolver the same configuration
 value, and a CLI MUST NOT depend on `sc-runtime`, so it cannot name
-`sc_runtime::DaemonConfig`. `DaemonConfig` embeds this type
+`sc_runtime::DaemonConfig`. `DaemonConfig` embeds that public type
 ([REQ-RT-0001](../sc-runtime/requirements.md),
 [REQ-RT-0008](../sc-runtime/requirements.md)); a CLI's configuration uses it
 directly. The resolver takes source 3 and the explicit instance root from a
-value of this type or from its fields.
+value of that public type or from its fields.
 
-A source value that cannot be parsed as an endpoint MUST produce an `Err` of
-the crate's error enum `TransportError`. The resolver MUST NOT panic and MUST
-NOT silently fall through to the next source in that case.
-
-The crate MUST also provide, with default features, the reverse conversion:
-from a resolved endpoint to the string form accepted by `--endpoint` and
-`SC_ENDPOINT`. Parsing the rendered string MUST yield an endpoint equal to
-the original. Any code that needs that string, including
+Any code that needs the string form of a resolved endpoint, including
 `sc_runtime::testing::DaemonFixture`
-([REQ-RT-0006](../sc-runtime/requirements.md)), obtains it from this
-conversion and does not format it itself. This follows from REQ-RT-0006 and
+([REQ-RT-0006](../sc-runtime/requirements.md)), obtains it from the
+reverse conversion and does not format it itself. This follows from REQ-RT-0006 and
 [REQ-RT-0008](../sc-runtime/requirements.md), which bar `sc-runtime` from
 holding endpoint logic. The conversion is `Display` and `FromStr` on
 `Endpoint`: `uds:<path>` and `tcp:<socket-addr>`. `tcp:` takes a literal
@@ -145,6 +129,48 @@ Pinned by sprint a-3:
 Whether the project template writes a default TCP port into generated
 configuration stays with [REQ-RUN-0301](../requirements.md). This crate does
 not decide that.
+
+**MUST statements:**
+
+- The crate `sc-transport` (`crates/sc-transport`) MUST expose one public
+  endpoint resolver that both a daemon binary and a CLI binary call to learn
+  where the daemon listens.
+- The resolver's result MUST be one of exactly two cases: a Unix domain
+  socket (UDS) path, or a TCP socket address.
+- The resolver MUST pick the first source in the source table that supplies
+  a value.
+- The resolver MUST accept the `SC_ENDPOINT` value as an explicit input, so
+  that a caller or a test can supply it without changing the process
+  environment.
+- The convenience form of the resolver MUST read the `SC_ENDPOINT` variable
+  with `std::env::var_os("SC_ENDPOINT")`.
+- After reading the variable, the convenience form of the resolver MUST
+  call the explicit-input form.
+- The platform default MUST be the default endpoint that the
+  platform-default table gives for the platform.
+- The endpoint and instance-root portion of a project's configuration MUST
+  be one public type exported by `sc-transport` with default features.
+- The public type that holds the endpoint and instance-root portion of a
+  project's configuration MUST implement `serde::Deserialize`.
+- A source value that cannot be parsed as an endpoint MUST produce an `Err`
+  of the crate's error enum `TransportError`.
+- The crate MUST also provide, with default features, the reverse
+  conversion: from a resolved endpoint to the string form accepted by
+  `--endpoint` and `SC_ENDPOINT`.
+- Parsing the string rendered by the reverse conversion MUST yield an
+  endpoint equal to the original.
+
+**MUST NOT statements:**
+
+- The convenience form of the resolver MUST NOT use `std::env::var` or
+  `std::env::vars`.
+- The crate MUST NOT contain a literal TCP port number that it uses as a
+  default; TCP ports come only from an override or from the caller's
+  configuration ([ADR-TRN-0002](architecture.md)).
+- The resolver MUST NOT panic when a source value cannot be parsed as an
+  endpoint.
+- The resolver MUST NOT silently fall through to the next source when a
+  source value cannot be parsed as an endpoint.
 
 ### Rationale
 
@@ -208,6 +234,7 @@ resolves the daemon's bind endpoint only through this resolver
 ## REQ-TRN-0002: Instance root directory resolution in `sc-transport`
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -215,35 +242,13 @@ The instance root is the one directory that holds a daemon's run-time files
 for one application and one operating-system user: the UDS socket file
 `daemon.sock` and the singleton lock file `daemon.lock`.
 
-The crate `sc-transport` MUST expose a public function that takes an
-application name (an [`AppName`](architecture.md), such as `"my-app"`) and
-returns the default instance root path for that application and the current
-user. The function is `instance_root(&AppName) -> Result<PathBuf, TransportError>`.
+The public function that returns the default instance root is `instance_root(&AppName) -> Result<PathBuf, TransportError>`.
 The crate-private function `instance_root_from_base(&AppName, Option<&Path>)`
 is the path builder that receives the per-user base. It is not a facade item.
 
-The default instance root MUST be a per-user location: two different
-operating-system users MUST get different paths for the same application
-name. Two different application names MUST give different paths for the same
-user. The same application name and user MUST give the same path on every
-call. The function MUST compute the path at run time from the operating
-system or environment. The source MUST NOT contain a literal home-directory
-or temp-directory path such as `/tmp` or `/Users/...`.
-
-Every public function of the crate that uses an instance root (endpoint
-resolution in particular) MUST also accept an explicitly supplied instance
-root path, and MUST use that path unchanged in place of the default when it
-is supplied.
-
-Failure to determine the default location MUST be returned as an `Err` of
-the crate's error enum `TransportError`. The function MUST NOT panic.
-
-The default path MUST be built by one function inside the crate that
-receives the per-user base location as an input (a path, or "absent"), so
-that the per-user property and the failure case can be tested without
-changing the process environment. The public function obtains the base
-location from the operating system or environment and calls that function.
-This structure is decided in this document.
+The public function obtains the base location from the operating system or
+environment and calls the one function inside the crate that builds the
+default path. This structure is decided in this document.
 
 The default base is decided by sprint a-3:
 
@@ -263,6 +268,37 @@ The default base is decided by sprint a-3:
 and `AsRef<str>`. It does not implement `Deref`. Tests load
 `tests/fixtures/app-name-vectors.json` and do not embed a second list.
 
+**MUST statements:**
+
+- The crate `sc-transport` MUST expose a public function that takes an
+  application name (an [`AppName`](architecture.md), such as `"my-app"`) and
+  returns the default instance root path for that application and the current
+  user.
+- The default instance root MUST be a per-user location: two different
+  operating-system users MUST get different paths for the same application
+  name.
+- Two different application names MUST give different paths for the same
+  user.
+- The same application name and user MUST give the same path on every call.
+- The function MUST compute the path at run time from the operating system
+  or environment.
+- Every public function of the crate that uses an instance root (endpoint
+  resolution in particular) MUST also accept an explicitly supplied instance
+  root path.
+- Every public function of the crate that uses an instance root (endpoint
+  resolution in particular) MUST use an explicitly supplied instance root
+  path unchanged in place of the default when it is supplied.
+- Failure to determine the default location MUST be returned as an `Err` of
+  the crate's error enum `TransportError`.
+- The default path MUST be built by one function inside the crate that
+  receives the per-user base location as an input (a path, or "absent").
+
+**MUST NOT statements:**
+
+- The source MUST NOT contain a literal home-directory or temp-directory
+  path such as `/tmp` or `/Users/...`.
+- The function MUST NOT panic.
+
 ### Rationale
 
 The socket and the daemon lock live in the instance root, so the directory
@@ -271,7 +307,9 @@ must derive it the same way or the CLI looks for the socket in the wrong
 place. The explicit override exists for tests: every test that touches the
 filesystem or starts a daemon must use its own tempdir as instance root so
 that tests run in parallel and never touch a developer's real daemon
-([NFR-RUN-0005](../requirements.md)).
+([NFR-RUN-0005](../requirements.md)). The path-building function receives
+the per-user base location as an input so that the per-user property and the
+failure case can be tested without changing the process environment.
 
 ### Success Criteria
 
@@ -302,30 +340,18 @@ that tests run in parallel and never touch a developer's real daemon
 ## REQ-TRN-0003: UDS and TCP listener binding behind the `server` feature
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
-When the cargo feature `server` of the crate `sc-transport` is enabled, the
-crate MUST expose a public function that takes a resolved endpoint (a UDS
-path or a TCP socket address) and returns a bound listener. In the crate's
-public-surface sketch these are `bind(&Endpoint) -> Result<Listener, TransportError>`
+In the crate's public-surface sketch the public function and the bound
+listener are `bind(&Endpoint) -> Result<Listener, TransportError>`
 and `Listener`. `Listener` is one type for both transports. `local_endpoint`
 returns the bound `Endpoint` (`TransportError::Bind` if the TCP address
 cannot be read). A TCP port of `0` is reported as the port the operating
 system assigned. `Listener` implements `axum::serve::Listener`.
 
-The returned listener MUST be accepted by `axum::serve` (axum 0.8) together
-with an ordinary `axum::Router`. The router and its handlers MUST NOT need
-any change, type parameter or wrapper that depends on whether the listener
-is UDS or TCP.
-
-For a UDS endpoint the function MUST bind a Unix domain socket at the given
-path. For a TCP endpoint the function MUST bind the given socket address.
-When the TCP port is `0` the listener MUST let the caller read the actual
-bound address.
-
-One process MUST be able to hold a UDS listener and a TCP listener from this
-same time and serve the same router on both. v0.1 `TransportConfig` describes
+v0.1 `TransportConfig` describes
 exactly one endpoint. It has no `additional_endpoints` field. A later
 dual-bind adds a field on that type. v0.1 does not ignore a reserved value.
 Calling `bind` twice remains valid. Whether `sc_runtime::Daemon::builder()`
@@ -333,19 +359,42 @@ uses two listeners is owned by
 [REQ-RT-0001](../sc-runtime/requirements.md); a-5 copies the one-listener
 decision into the root documents. This crate's dual-bind question is closed.
 
-A bind failure (for example the address is in use, or the directory does not
-exist) MUST be returned as an `Err` of the crate's error enum
-`TransportError`. The function MUST NOT panic.
-
-The function and the listener type MUST NOT exist in a build without the
-`server` feature.
-
 A bind failure is `TransportError::Bind` (`TRANSPORT.BIND`). The endpoint
 lock already being held is `TransportError::EndpointBusy`
 (`TRANSPORT.ENDPOINT_BUSY`). On a non-Unix target, `bind` of a UDS endpoint
 returns `TransportError::UnsupportedEndpoint`
 (`TRANSPORT.UNSUPPORTED_ENDPOINT`). Recovery tells the caller to use a
 `tcp:` endpoint. The parent directory is not created.
+
+**MUST statements:**
+
+- When the cargo feature `server` of the crate `sc-transport` is enabled,
+  the crate MUST expose a public function that takes a resolved endpoint (a
+  UDS path or a TCP socket address) and returns a bound listener.
+- The returned listener MUST be accepted by `axum::serve` (axum 0.8)
+  together with an ordinary `axum::Router`.
+- For a UDS endpoint the function MUST bind a Unix domain socket at the
+  given path.
+- For a TCP endpoint the function MUST bind the given socket address.
+- When the TCP port is `0` the listener MUST let the caller read the actual
+  bound address.
+- One process MUST be able to hold a UDS listener and a TCP listener from
+  this same time and serve the same router on both.
+- A bind failure (for example the address is in use, or the directory does
+  not exist) MUST be returned as an `Err` of the crate's error enum
+  `TransportError`.
+
+**MUST NOT statements:**
+
+- The router and its handlers MUST NOT need any change that depends on
+  whether the listener is UDS or TCP.
+- The router and its handlers MUST NOT need any type parameter that depends
+  on whether the listener is UDS or TCP.
+- The router and its handlers MUST NOT need any wrapper that depends on
+  whether the listener is UDS or TCP.
+- The function MUST NOT panic.
+- The function and the listener type MUST NOT exist in a build without the
+  `server` feature.
 
 ### Rationale
 
@@ -381,6 +430,7 @@ uses this crate must not link axum.
 ## REQ-TRN-0004: UDS socket file permissions and stale-file replacement
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -388,34 +438,21 @@ This requirement applies to the listener-binding function of the crate
 `sc-transport` (sketched as `bind(&Endpoint)`, behind the `server` cargo
 feature) when the endpoint is a UDS path.
 
-1. After a successful bind the socket file MUST be accessible only to the
-   operating-system user that owns the process: the file's permission bits
-   for group and for others MUST all be zero (`mode & 0o077 == 0`). These
-   permissions are the only access control on a UDS listener
-   ([ADR-TRN-0005](architecture.md)).
-2. Before inspecting or removing an existing UDS socket file, `bind` MUST
-   acquire a nonblocking OS-exclusive endpoint lock at the sibling path
-   `<socket-path>.lock`. The returned `Listener` MUST retain that lock for
-   its lifetime. Failure to acquire it is a typed bind error and MUST NOT
-   inspect, remove, or replace the socket file. The lock path is formed by
-   appending the literal `.lock` to the full socket path, not by replacing
-   its extension.
-3. Once it holds the endpoint lock, `bind` MUST remove an existing stale
-   socket file and bind the new socket at the same path. It MUST NOT fail
-   with "address in use" merely because a socket file was left by a process
-   that no longer holds the endpoint lock. It MUST NOT use a connect probe
-   or process check to infer liveness.
-4. Cleanup MUST remove the socket only while the same `Listener` still holds
-   the endpoint lock. A failed competing bind or its cleanup MUST NOT remove
-   another listener's socket. This endpoint lock is distinct from
-   `<instance-root>/daemon.lock`: the runtime lock serializes one application
-   instance before stores open, while the endpoint lock protects an arbitrary
-   overridden UDS path shared by otherwise different instance roots. The
-   endpoint-lock file is never deleted; releasing the OS lock is sufficient
-   and avoids a remove/recreate inode race.
+The socket file's permission bits are the only access control on a UDS
+listener ([ADR-TRN-0005](architecture.md)).
 
-Points 2, 3 and 4 are decided in this document
-([ADR-TRN-0006](architecture.md)); the sc-runtime design states only that
+The endpoint-lock path is formed by appending the literal `.lock` to the
+full socket path, not by replacing its extension.
+
+The endpoint lock is distinct from `<instance-root>/daemon.lock`: the
+runtime lock serializes one application instance before stores open, while
+the endpoint lock protects an arbitrary overridden UDS path shared by
+otherwise different instance roots. The endpoint-lock file is never
+deleted; releasing the OS lock is sufficient and avoids a remove/recreate
+inode race.
+
+The endpoint-lock, stale-file replacement and cleanup statements are decided
+in this document ([ADR-TRN-0006](architecture.md)); the sc-runtime design states only that
 file permissions restrict access to the user.
 
 `<instance-root>` is the per-application, per-user directory resolved by
@@ -432,6 +469,32 @@ The socket file mode is `0o600`. The mode is set on the socket file only.
 The instance-root directory is left unchanged. When the existing path is not
 a socket, `bind` returns `TransportError::NotASocket`
 (`TRANSPORT.NOT_A_SOCKET`) and leaves the path in place.
+
+**MUST statements:**
+
+- After a successful bind the socket file MUST be accessible only to the
+  operating-system user that owns the process: the file's permission bits for
+  group and for others MUST all be zero (`mode & 0o077 == 0`).
+- Before inspecting or removing an existing UDS socket file, `bind` MUST
+  acquire a nonblocking OS-exclusive endpoint lock at the sibling path
+  `<socket-path>.lock`.
+- The returned `Listener` MUST retain the endpoint lock for its lifetime.
+- Once it holds the endpoint lock, `bind` MUST remove an existing stale
+  socket file.
+- Once it holds the endpoint lock, `bind` MUST bind the new socket at the
+  same path as the stale socket file it removed.
+- Cleanup MUST remove the socket only while the same `Listener` still holds
+  the endpoint lock.
+
+**MUST NOT statements:**
+
+- Failure to acquire the endpoint lock is a typed bind error and MUST NOT
+  inspect, remove, or replace the socket file.
+- `bind` MUST NOT fail with "address in use" merely because a socket file
+  was left by a process that no longer holds the endpoint lock.
+- `bind` MUST NOT use a connect probe or process check to infer liveness.
+- A failed competing bind or its cleanup MUST NOT remove another listener's
+  socket.
 
 ### Rationale
 
@@ -467,11 +530,13 @@ instance roots may resolve to the same overridden socket path.
 ## REQ-TRN-0005: Typed HTTP client `Client` built on reqwest
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
-The crate `sc-transport` MUST expose, in its default build (no cargo
-features), a public HTTP client type. In the design sketch it is used as:
+Definitions: The client methods are `get` and `post`.
+
+In the design sketch the public HTTP client type is used as:
 
 ```rust
 let client = sc_transport::Client::new(endpoint)?;
@@ -479,27 +544,17 @@ let widget: Envelope<Widget> =
     client.post("/ops/widget.create", &CreateWidget { name }).await?;
 ```
 
-1. `Client::new(endpoint)` MUST take an endpoint (a UDS path or a TCP
-   address) and nothing else. It does not take an application name.
-   `DaemonNotRunning` carries no suggested action
-   ([REQ-TRN-0006](requirements.md)). The endpoint argument is the value
-   returned by the endpoint resolver of [REQ-TRN-0001](requirements.md).
-   `Client::new` MUST NOT perform any endpoint resolution of its own: it
-   MUST NOT read `SC_ENDPOINT`, configuration or the instance root.
-2. It MUST build a `reqwest::Client` (reqwest 0.13). For a UDS endpoint it
-   MUST configure it with `reqwest::ClientBuilder::unix_socket(path)`. For a
-   TCP endpoint it MUST use the base URL `http://<ip>:<port>`. The UDS base
-   URL is `http://localhost`.
-3. `get(path)` MUST send an HTTP `GET` to `path` on that endpoint.
-4. `post(path, &body)` MUST send an HTTP `POST` to `path` with `body`
-   serialised as JSON, for any `B: serde::Serialize`.
-5. Both methods MUST be `async`, MUST deserialise the JSON response body
-   into the caller-chosen type `T`, for any `T: serde::de::DeserializeOwned`,
-   and MUST return `Result<T, TransportError>`. Deserialisation runs for
-   every HTTP status, including non-2xx. A body that is `T` is `Ok(T)`.
-6. The crate MUST NOT name or depend on any concrete response type such as
-   `Envelope<T>`; the caller chooses `T`.
-7. No method may panic; every failure is a `TransportError` value.
+`Client::new(endpoint)` does not take an application name.
+`DaemonNotRunning` carries no suggested action
+([REQ-TRN-0006](requirements.md)). The endpoint argument is the value
+returned by the endpoint resolver of [REQ-TRN-0001](requirements.md).
+
+The UDS base URL is `http://localhost`.
+
+Deserialisation runs for every HTTP status, including non-2xx. A body that
+is `T` is `Ok(T)`. The caller chooses `T`.
+
+No method may panic; every failure is a `TransportError` value.
 
 The constructor signature is
 `Client::new(endpoint: Endpoint) -> Result<Client, TransportError>`.
@@ -512,6 +567,37 @@ and default headers. v0.1 does not define that type. `Client::new` stays the
 handoff constructor. On a non-Unix target, `Client::new` with a UDS endpoint
 returns `TransportError::Request`. The resolver may still return that UDS
 endpoint.
+
+**MUST statements:**
+
+- The crate `sc-transport` MUST expose, in its default build (no cargo
+  features), a public HTTP client type.
+- `Client::new(endpoint)` MUST take exactly one argument, an endpoint (a UDS path or a
+  TCP address).
+- `Client::new` MUST build a `reqwest::Client` (reqwest 0.13).
+- For a UDS endpoint `Client::new` MUST configure the `reqwest::Client` with
+  `reqwest::ClientBuilder::unix_socket(path)`.
+- For a TCP endpoint `Client::new` MUST use the base URL
+  `http://<ip>:<port>`.
+- `get(path)` MUST send an HTTP `GET` to `path` on the endpoint given to
+  `Client::new`.
+- `post(path, &body)` MUST send an HTTP `POST` to `path` with `body`
+  serialised as JSON, for any `B: serde::Serialize`.
+- Each client method MUST be `async`.
+- Each client method MUST deserialise the JSON response body into the
+  caller-chosen type `T`, for any `T: serde::de::DeserializeOwned`.
+- Each client method MUST return `Result<T, TransportError>`.
+
+**MUST NOT statements:**
+
+- `Client::new` MUST NOT perform any endpoint resolution of its own.
+- `Client::new` MUST NOT read `SC_ENDPOINT`.
+- `Client::new` MUST NOT read configuration.
+- `Client::new` MUST NOT read the instance root
+  ([REQ-TRN-0002](requirements.md)).
+- The crate MUST NOT name any concrete response type such as `Envelope<T>`.
+- The crate MUST NOT depend on any concrete response type such as
+  `Envelope<T>`.
 
 ### Rationale
 
@@ -545,44 +631,55 @@ the two crates must stay independent so either can be used alone
 ## REQ-TRN-0006: Typed error `DaemonNotRunning` (`DAEMON.NOT_RUNNING`)
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
-The error enum `TransportError` of the crate `sc-transport` MUST have a
-variant `DaemonNotRunning`.
-
-1. The client ([REQ-TRN-0005](requirements.md): `Client::new`, `get`,
-   `post`) MUST return `TransportError::DaemonNotRunning` from the first
-   `get` or `post` when it cannot open
-   a connection to the endpoint for one of these reasons: the UDS socket
-   file does not exist; the UDS socket file exists but nothing is listening
-   (connection refused); the TCP connection is refused.
-2. `DaemonNotRunning` MUST carry `code: &'static str`, exactly
-   `DAEMON.NOT_RUNNING`, the endpoint, and the cause. `code()` returns
-   `DAEMON.NOT_RUNNING`. The variant has no `suggested_action`, no
+- `code()` returns
+   `DAEMON.NOT_RUNNING`. The `DaemonNotRunning` variant has no `suggested_action`, no
    `AppName`, no `sc_observability_types::ErrorCode`, and no `Remediation`.
    This crate does not name `daemon start`. a-6 maps the string to
    `ErrorCode` and owns `suggested_action` for every `TransportError`.
-3. The `Client` MUST NOT start the daemon, spawn any process, or retry in
-   order to wait for a daemon. Phase A's generated CLI is report-only.
+- Phase A's generated CLI is report-only.
    Deferred [REQ-RUN-0206](../requirements.md) preserves a possible later
    optional auto-start layer outside this transport boundary.
-4. A response body that cannot be deserialised into the requested type MUST
-   produce `TransportError::ResponseDecode` (`TRANSPORT.RESPONSE_DECODE`),
-   which carries the HTTP status, the cause, and `body_preview` (a lossy
-   UTF-8 prefix of at most 512 bytes of the body). A body that deserialises
-   as `T` is `Ok(T)` for every HTTP status.
-5. Connect timeout and request timeout are each two seconds and are not
+- A body that deserialises as `T` is `Ok(T)` for every HTTP status.
+- Connect timeout and request timeout are each two seconds and are not
    caller-configurable in v0.1. The extension point is `ClientOptions` in
    [ADR-TRN-0001](architecture.md). A timeout is `TransportError::TimedOut`
    (`TRANSPORT.TIMED_OUT`).
-6. A client failure that is neither a missing socket, nor connection
+- A client failure that is neither a missing socket, nor connection
    refused, nor a timeout, nor a decode failure is `TransportError::Request`
    (`TRANSPORT.REQUEST`). A UDS path that is a directory is `Request`.
 
 The inventory of every `TransportError` variant is the error-inventory
 table in [ADR-TRN-0001](architecture.md). [ADR-TRN-0003](architecture.md)
 records the same table as the decision for `DaemonNotRunning`.
+
+**MUST statements:**
+
+- The error enum `TransportError` of the crate `sc-transport` MUST have a
+  variant `DaemonNotRunning`.
+- The client ([REQ-TRN-0005](requirements.md): `Client::new`, `get`, `post`)
+  MUST return `TransportError::DaemonNotRunning` from the first `get` or
+  `post` when it cannot open a connection to the endpoint for one of these
+  reasons: the UDS socket file does not exist; the UDS socket file exists but
+  nothing is listening (connection refused); the TCP connection is refused.
+- `DaemonNotRunning` MUST carry `code: &'static str`.
+- The `code` field of `DaemonNotRunning` MUST be exactly
+  `DAEMON.NOT_RUNNING`.
+- `DaemonNotRunning` MUST carry the endpoint.
+- `DaemonNotRunning` MUST carry the cause.
+- A response body that cannot be deserialised into the requested type MUST
+  produce `TransportError::ResponseDecode` (`TRANSPORT.RESPONSE_DECODE`),
+  which carries the HTTP status, the cause, and `body_preview` (a lossy UTF-8
+  prefix of at most 512 bytes of the body).
+
+**MUST NOT statements:**
+
+- The `Client` MUST NOT start the daemon.
+- The `Client` MUST NOT spawn any process.
+- The `Client` MUST NOT retry in order to wait for a daemon.
 
 ### Rationale
 
@@ -627,41 +724,54 @@ live. a-6 maps the string and chooses `suggested_action`, including any
 ## NFR-TRN-0001: `sc-transport` links axum only behind `server`
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
-In `crates/sc-transport/Cargo.toml`:
-
-1. There MUST be a cargo feature named `server`.
-2. `server` MUST NOT be in the `default` feature list.
-3. `axum` MUST be declared `optional = true` and MUST be enabled only by the
-   `server` feature.
-4. With default features the direct non-dev dependencies MUST be exactly
-   `tokio`, `reqwest`, `serde`, and `serde_json`. `tokio` and `reqwest` are
-   stated by the sc-runtime design. `serde` follows from the crate's own API:
-   the client methods are bounded by `serde::Serialize` and
-   `serde::de::DeserializeOwned` ([REQ-TRN-0005](requirements.md)) and the
-   configuration type implements `serde::Deserialize`
-   ([REQ-TRN-0001](requirements.md)). `serde_json` decodes a buffered body so
-   `ResponseDecode` can keep `body_preview`. The list does not name
-   `sc-observability-types`. `allowed_dependencies` does not include it.
-   `server` still adds only `axum`.
-5. With the `server` feature the direct non-dev dependencies MUST be exactly
-   those four plus `axum`.
-6. The default build MUST NOT have `axum` anywhere in its normal dependency
-   tree.
-7. All listener-binding code MUST be compiled only under
-   `#[cfg(feature = "server")]`.
+`tokio` and `reqwest` are stated by the sc-runtime design. `serde` follows from the crate's own API:
+the client methods are bounded by `serde::Serialize` and
+`serde::de::DeserializeOwned` ([REQ-TRN-0005](requirements.md)) and the
+configuration type implements `serde::Deserialize`
+([REQ-TRN-0001](requirements.md)). `serde_json` decodes a buffered body so
+`ResponseDecode` can keep `body_preview`. The list of default-feature direct
+non-dev dependencies does not name `sc-observability-types`.
+`allowed_dependencies` does not include it. `server` still adds only `axum`.
 
 This item is the owner of the list of third-party crates `sc-transport` may
 depend on. [REQ-RUN-0005](../requirements.md) owns the workspace-internal
 and forbidden edges and refers here for the third-party list.
 
-The crate MUST build and pass its tests both with and without the feature.
-`just test` MUST run both `cargo test -p sc-transport` and
-`cargo test -p sc-transport --features server`
-([REQ-RUN-0004](../requirements.md)), because `cargo test --workspace`
-alone builds this crate only with `server` enabled.
+**MUST statements:**
+
+- In `crates/sc-transport/Cargo.toml` there MUST be a cargo feature named
+  `server`.
+- In `crates/sc-transport/Cargo.toml`, `axum` MUST be declared
+  `optional = true`.
+- In `crates/sc-transport/Cargo.toml`, `axum` MUST be enabled only by the
+  `server` feature.
+- In `crates/sc-transport/Cargo.toml`, with default features the direct
+  non-dev dependencies MUST be exactly `tokio`, `reqwest`, `serde`, and
+  `serde_json`.
+- In `crates/sc-transport/Cargo.toml`, with the `server` feature the direct
+  non-dev dependencies MUST be exactly those four (`tokio`, `reqwest`,
+  `serde`, and `serde_json`) plus `axum`.
+- All listener-binding code MUST be compiled only under
+  `#[cfg(feature = "server")]`.
+- The crate MUST build without the `server` feature.
+- The crate MUST build with the `server` feature.
+- The crate MUST pass its tests without the `server` feature.
+- The crate MUST pass its tests with the `server` feature.
+- `just test` MUST run `cargo test -p sc-transport`
+  ([REQ-RUN-0004](../requirements.md)).
+- `just test` MUST run `cargo test -p sc-transport --features server`
+  ([REQ-RUN-0004](../requirements.md)).
+
+**MUST NOT statements:**
+
+- In `crates/sc-transport/Cargo.toml`, `server` MUST NOT be in the `default`
+  feature list.
+- The default build MUST NOT have `axum` anywhere in its normal dependency
+  tree.
 
 ### Rationale
 
@@ -673,7 +783,9 @@ is opt-in. Cargo unifies features across one build, so under
 `cargo build --workspace` this crate is compiled with `server` for every
 member; whether such builds are exempt or the crate must be split is an
 OPEN owned by [NFR-RUN-0001](../requirements.md). The criteria below are
-therefore all run with `-p sc-transport`.
+therefore all run with `-p sc-transport`. `just test` runs both test
+commands because `cargo test --workspace` alone builds this crate only with
+`server` enabled.
 
 ### Success Criteria
 
@@ -698,17 +810,31 @@ therefore all run with `-p sc-transport`.
 ## NFR-TRN-0002: No `hyperlocal`, custom connector or hand-written HTTP
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
-The crate `sc-transport` MUST make every client HTTP request, over UDS and
-over TCP, through `reqwest` 0.13. For UDS it MUST use
-`reqwest::ClientBuilder::unix_socket(path)`.
+Definitions: A connector is a type that opens the connection, for example a
+`UnixStream`, for a hyper or tower HTTP client. A raw stream is a
+`UnixStream` or `TcpStream` that this crate's own code reads or writes
+directly.
 
-The crate MUST NOT depend on `hyperlocal`. It MUST NOT implement its own
-hyper or tower connector (for example a type implementing
-`tower::Service<Uri>` or hyper-util's `Connect`). It MUST NOT write or parse
-HTTP messages on a raw `UnixStream` or `TcpStream`.
+**MUST statements:**
+
+- The crate `sc-transport` MUST make every client HTTP request over UDS
+  through `reqwest` 0.13.
+- The crate `sc-transport` MUST make every client HTTP request over TCP
+  through `reqwest` 0.13.
+- For UDS the crate `sc-transport` MUST use
+  `reqwest::ClientBuilder::unix_socket(path)`.
+
+**MUST NOT statements:**
+
+- The crate MUST NOT depend on `hyperlocal`.
+- The crate MUST NOT implement its own hyper or tower connector (for example
+  a type implementing `tower::Service<Uri>` or hyper-util's `Connect`).
+- The crate MUST NOT write HTTP messages on a raw stream.
+- The crate MUST NOT parse HTTP messages on a raw stream.
 
 ### Rationale
 
@@ -733,12 +859,11 @@ Standard crates used the documented way mean less code to own and review.
 ## NFR-TRN-0003: `sc-transport` depends on no other workspace crate
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
-`crates/sc-transport/Cargo.toml` MUST NOT list any of these crates
-under `[dependencies]`, `[dev-dependencies]`, `[build-dependencies]` or any
-target-specific dependency table, with any feature set:
+The forbidden-crate table:
 
 | Forbidden crate | What it is |
 |---|---|
@@ -753,7 +878,7 @@ target-specific dependency table, with any feature set:
 
 The list is owned by [REQ-RUN-0005](../requirements.md), which states the
 workspace-internal and forbidden edges of all four crates; this item applies
-it to `sc-transport` and MUST stay identical to it.
+it to `sc-transport`.
 
 The crate's boundary manifest under the repository directory
 `boundaries/sc-transport/` is a TOML file. Sprint a-3 lints it as a
@@ -780,6 +905,18 @@ would make sc-lint 0.8.0 exit 3.
 and `serde_json`. `axum` is absent from that list because the manifest has no
 feature key; [NFR-TRN-0001](requirements.md) checks it with `cargo tree`.
 `sc-lint-boundary` checks inter-crate edges and the public facade list only.
+
+**MUST statements:**
+
+- The forbidden-crate list of this item MUST stay identical to the list
+  owned by [REQ-RUN-0005](../requirements.md).
+
+**MUST NOT statements:**
+
+- `crates/sc-transport/Cargo.toml` MUST NOT list any of the crates in the
+  forbidden-crate table under `[dependencies]`, `[dev-dependencies]`,
+  `[build-dependencies]` or any target-specific dependency table, with any
+  feature set.
 
 ### Rationale
 
@@ -820,12 +957,14 @@ workspace depends on it ([ADR-RUN-0004](../architecture.md)).
 ## NFR-TRN-0004: `sc-transport` returns `TransportError`, never panics
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
-Every public function and method of the crate `sc-transport` that can fail
-MUST return `Result<T, TransportError>`, where `TransportError` is one public
-`enum` defined in this crate. Public functions return that enum only.
+Definitions: An opaque error type is an error type whose variants a caller
+cannot branch on.
+
+Public functions return the `TransportError` enum only.
 `TransportCause` is the `cause` payload and the `Error::source` value. It
 is not a function's `Err` type.
 
@@ -833,24 +972,32 @@ The rule is owned by [NFR-RUN-0009](../requirements.md), which applies to
 every library crate of the workspace; this item applies it to
 `sc-transport` and adds no exception. The sc-runtime design states the rule
 for `sc-config` only; applying it to `sc-transport` is decided in this
-document. Non-test code of `sc-transport` MUST
-NOT use any of the following where it is reachable from a public function:
-`unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`,
-panicking `[]` indexing. A comment does not make such a use acceptable.
+document. A comment does not make a use of a banned construct acceptable.
 
 No public function or method may panic because of caller input (for example
 an unparseable endpoint string or a missing path) or because of environment
 state (for example a missing directory, a refused connection or an
 unreadable environment variable).
 
-Public signatures MUST NOT use opaque error types such as `anyhow::Error` or
-`Box<dyn std::error::Error>`.
-
 Every variant, its stable code, its cause payload, and its recovery are the
 error-inventory table in [ADR-TRN-0001](architecture.md). The variants are
 `InvalidName`, `InvalidEndpoint`, `MissingTcpPort`,
 `InstanceRootUnavailable`, `DaemonNotRunning`, `ResponseDecode`, `TimedOut`,
 `Request`, `Bind`, `EndpointBusy`, and `NotASocket`.
+
+**MUST statements:**
+
+- Every public function and method of the crate `sc-transport` that can fail
+  MUST return `Result<T, TransportError>`, where `TransportError` is one
+  public `enum` defined in this crate.
+
+**MUST NOT statements:**
+
+- Non-test code of `sc-transport` MUST NOT use any of the following where it
+  is reachable from a public function: `unwrap`, `expect`, `panic!`,
+  `unreachable!`, `todo!`, `unimplemented!`, panicking `[]` indexing.
+- Public signatures MUST NOT use opaque error types such as `anyhow::Error`
+  or `Box<dyn std::error::Error>`.
 
 ### Rationale
 

@@ -15,8 +15,19 @@ Its requirements are in [`requirements.md`](requirements.md). Only
 ## ADR-CFGPY-0001: The wheel is a thin binding that returns result values
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-11-29  
-**Source:** Owner, 2026-11-28 ("typed errors as values" means following Rust's `Result<T, E>`) and 2026-11-29 (the wheel is an easy, tested interface to the Rust code, not a layer of code that needs infrastructure; no wrapper types). Reference implementation: the sc-decidr wheel, `crates/sc-agent-py` in sc-agent.
+
+### Related Documents
+
+Reference implementation: the sc-decidr wheel, `crates/sc-agent-py` in sc-agent.
+
+Enforced by: the inspection criteria of
+[REQ-CFGPY-0001](requirements.md) (criterion 5) and
+[REQ-CFGPY-0002](requirements.md) (criterion 2), and architecture review.
+
+Related: [ADR-CFG-0001](../sc-config/architecture.md),
+[ADR-RUN-0022](../architecture.md).
 
 ### Context
 
@@ -25,6 +36,10 @@ one property per error field, an exception type, its own argument parser,
 its own conversion between Python and JSON values, panic catching, and a
 cargo feature and second wheel that existed only to test those. None of
 that is in `sc-config`.
+
+The problem is that the wheel had become a layer of code that needs its own
+infrastructure, when it exists to be an easy, tested interface to the Rust
+code.
 
 ### Decision
 
@@ -47,13 +62,25 @@ that is in `sc-config`.
 6. A rule or a check that belongs to configuration loading goes into
    `sc-config`, where Rust callers get it too, not into the binding.
 
+### Rationale
+
+Source: Owner, 2026-11-28 ("typed errors as values" means following Rust's `Result<T, E>`) and 2026-11-29 (the wheel is an easy, tested interface to the Rust code, not a layer of code that needs infrastructure; no wrapper types).
+
 ### Consequences
+
+**Positive:**
 
 - A new `ConfigError` variant, a new file format or a new layer reaches
   Python without a change to the binding.
+
+**Negative:**
+
 - A Python caller does not get one attribute per error field. It gets the
   code and the message, which names the file, line or variable. A key can
-  be added to the error value later (REQ-CFGPY-0002 item 3).
+  be added to the error value later (REQ-CFGPY-0002).
+
+**Neutral:**
+
 - A Rust panic surfaces as PyO3's `PanicException`. `sc-config` does not
   panic on input ([NFR-CFG-0001](../sc-config/requirements.md)), so a
   panic is a bug and is not turned into a configuration error.
@@ -67,10 +94,3 @@ that is in `sc-config`.
   as values.
 - Hand-written conversion between Python objects and `serde_json::Value`.
   Rejected: Python's `json` module and `serde_json` already do it.
-
-**Enforced by:** the inspection criteria of
-[REQ-CFGPY-0001](requirements.md) (criterion 5) and
-[REQ-CFGPY-0002](requirements.md) (criterion 2), and architecture review.
-
-**Related:** [ADR-CFG-0001](../sc-config/architecture.md),
-[ADR-RUN-0022](../architecture.md).
