@@ -96,15 +96,8 @@ fn convert(
                 {
                     return Err(fail("exactly one nonempty YAML document is required"));
                 }
-                // Only an unquoted `<<` in key position is a merge key.
-                let key = frames
-                    .last()
-                    .is_some_and(|frame| frame.value.is_object() && frame.key.is_none());
-                if key && raw == "<<" && style == ScalarStyle::Plain && tag.is_none() {
-                    return Err(fail("YAML merge keys are not allowed"));
-                }
                 let value =
-                    scalar(&raw, style, tag.as_deref()).map_err(|message| fail(&message))?;
+                    node(frames.last(), &raw, style, tag.as_deref()).map_err(|m| fail(&m))?;
                 (anchor, value)
             }
             Event::Alias(anchor) => {
@@ -153,6 +146,21 @@ fn insert(
         _ => return Err("invalid collection"),
     }
     Ok(())
+}
+
+/// A scalar's value. Only an unquoted, untagged `<<` in key position is a
+/// merge key (REQ-CFG-0012 item 4).
+fn node(
+    parent: Option<&Frame>,
+    raw: &str,
+    style: ScalarStyle,
+    tag: Option<&Tag>,
+) -> Result<Value, String> {
+    let key = parent.is_some_and(|frame| frame.value.is_object() && frame.key.is_none());
+    if key && raw == "<<" && style == ScalarStyle::Plain && tag.is_none() {
+        return Err("YAML merge keys are not allowed".to_owned());
+    }
+    scalar(raw, style, tag)
 }
 
 fn scalar(raw: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<Value, String> {
