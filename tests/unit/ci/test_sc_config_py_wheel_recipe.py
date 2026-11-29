@@ -75,6 +75,19 @@ class RecipeWiringTests(unittest.TestCase):
         for direct in ("run_wheel_checks.py", "unittest", "pyright", "maturin build", "check_production.py"):
             self.assertNotIn(direct, workflow, f"{direct} must run inside the just recipe")
 
+    def test_every_platform_installs_the_same_pinned_just(self):
+        workflow = (ROOT / ".github/workflows/sc-config-py.yml").read_text()
+        steps = workflow.split("      - name: Install just")[1:]
+        self.assertEqual(len(steps), 2)
+        action, arm64 = (step.split("      - name:")[0].split("      #")[0] for step in steps)
+        self.assertIn("if: matrix.platform != 'win_arm64'", action)
+        self.assertIn("just-version: '1.58.0'", action)
+        self.assertIn("if: matrix.platform == 'win_arm64'", arm64)
+        self.assertIn("JUST_ARCHIVE: just-1.58.0-aarch64-pc-windows-msvc.zip", arm64)
+        self.assertRegex(arm64, r"JUST_SHA256: [0-9a-f]{64}\n")
+        self.assertIn("sha256sum --check --strict", arm64)
+        for weakened in ("continue-on-error", "|| true"):
+            self.assertNotIn(weakened, workflow)
 
 if __name__ == "__main__":
     unittest.main()
