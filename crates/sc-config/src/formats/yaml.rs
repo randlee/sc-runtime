@@ -96,6 +96,13 @@ fn convert(
                 {
                     return Err(fail("exactly one nonempty YAML document is required"));
                 }
+                // Only an unquoted `<<` in key position is a merge key.
+                let key = frames
+                    .last()
+                    .is_some_and(|frame| frame.value.is_object() && frame.key.is_none());
+                if key && raw == "<<" && style == ScalarStyle::Plain && tag.is_none() {
+                    return Err(fail("YAML merge keys are not allowed"));
+                }
                 let value =
                     scalar(&raw, style, tag.as_deref()).map_err(|message| fail(&message))?;
                 (anchor, value)
@@ -140,9 +147,6 @@ fn insert(
                 let Value::String(key) = value else {
                     return Err("mapping keys must be strings");
                 };
-                if key == "<<" {
-                    return Err("YAML merge keys are not allowed");
-                }
                 frame.key = Some(key);
             }
         },
@@ -156,10 +160,7 @@ fn scalar(raw: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<Value, Str
     if tagged("seq") || tagged("map") {
         return Err("scalar has a collection tag".to_owned());
     }
-    if tagged("str")
-        || tag.is_some_and(non_specific)
-        || (tag.is_none() && style != ScalarStyle::Plain)
-    {
+    if tagged("str") || (tag.is_none() && style != ScalarStyle::Plain) {
         return Ok(raw.into());
     }
     if tagged("int") || (tag.is_none() && integer(raw).is_some()) {
@@ -215,9 +216,6 @@ fn validate_tag(event: &Event<'_>) -> Result<(), &'static str> {
     let Some(tag) = event.tag() else {
         return Ok(());
     };
-    if non_specific(tag) {
-        return Ok(());
-    }
     if !tag.is_yaml_core_schema() {
         return Err("only YAML core-schema tags are allowed");
     }
@@ -233,10 +231,6 @@ fn validate_tag(event: &Event<'_>) -> Result<(), &'static str> {
         return Err("core-schema tag does not match node kind");
     }
     Ok(())
-}
-
-fn non_specific(tag: &Tag) -> bool {
-    tag.parts() == ("", "!")
 }
 
 /// Recognize core integer spellings before untyped inference can round a large

@@ -516,10 +516,10 @@ fn yaml_plain_strings_do_not_get_reparsed_as_documents() {
         read(
             &dir,
             "a.yaml",
-            "a: ---\nb: ...\nc: 1e2\nd: 1.0\ne: -0.5\nf: 0xFF\ng: 0o77\nh: NaN\ni: e\nj: .\nk: .iNF\nl: .nAn\nm: ++.inf\nn: -0x10\no: +0o77\np: ! true\nq: ! [1]\nr: ! {d: 1}\n! 1: a\n"
+            "a: ---\nb: ...\nc: 1e2\nd: 1.0\ne: -0.5\nf: 0xFF\ng: 0o77\nh: NaN\ni: e\nj: .\nk: .iNF\nl: .nAn\nm: ++.inf\nn: -0x10\no: +0o77\n"
         )
         .unwrap(),
-        json!({"a":"---","b":"...","c":100.0,"d":1.0,"e":-0.5,"f":255,"g":63,"h":"NaN","i":"e","j":".","k":".iNF","l":".nAn","m":"++.inf","n":"-0x10","o":"+0o77","p":"true","q":[1],"r":{"d":1},"1":"a"})
+        json!({"a":"---","b":"...","c":100.0,"d":1.0,"e":-0.5,"f":255,"g":63,"h":"NaN","i":"e","j":".","k":".iNF","l":".nAn","m":"++.inf","n":"-0x10","o":"+0o77"})
     );
 }
 
@@ -605,4 +605,40 @@ fn yaml_limit_messages_name_the_rule() {
         message("a: 1\n---\nb: 2\n".to_owned()),
         "YAML document count exceeds 1"
     );
+}
+
+#[cfg(feature = "yaml")]
+#[test]
+fn yaml_merge_key_is_only_the_unquoted_spelling_and_bare_tags_are_rejected() {
+    let dir = TempDir::new();
+    // REQ-CFG-0012 item 4: `<<` as a merge key is `Parse`; a string key spelled
+    // `<<` is an ordinary key.
+    for input in ["<<: {b: 2}\n", "a: 1\n<<: {b: 2}\n", "a: {<<: {b: 2}}\n"] {
+        let ConfigError::Parse { message, .. } = parse_error(&dir, "a.yaml", input) else {
+            panic!("{input}");
+        };
+        assert_eq!(message, "YAML merge keys are not allowed", "{input}");
+    }
+    for (input, value) in [
+        ("\"<<\": 1\n", json!({"<<": 1})),
+        ("'<<': 1\n", json!({"<<": 1})),
+        ("!!str <<: 1\n", json!({"<<": 1})),
+        ("v: <<\n", json!({"v": "<<"})),
+        ("[<<]\n", json!(["<<"])),
+    ] {
+        assert_eq!(read(&dir, "a.yaml", input).unwrap(), value, "{input}");
+    }
+    // Item 4: a tag other than a core-schema tag is `Parse`; bare `!` and `!!merge` are two.
+    for input in [
+        "p: ! true\n",
+        "q: ! [1]\n",
+        "r: ! {d: 1}\n",
+        "! 1: a\n",
+        "!!merge <<: {b: 2}\n",
+    ] {
+        let ConfigError::Parse { message, .. } = parse_error(&dir, "a.yaml", input) else {
+            panic!("{input}");
+        };
+        assert_eq!(message, "only YAML core-schema tags are allowed", "{input}");
+    }
 }
