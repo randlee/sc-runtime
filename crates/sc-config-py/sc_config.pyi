@@ -1,63 +1,27 @@
 from collections.abc import Sequence as _Sequence
 from os import PathLike as _PathLike
-from typing import Final as _Final, TypeAlias as _TypeAlias
+from typing import Literal as _Literal, TypedDict as _TypedDict, TypeAlias as _TypeAlias
 
 _Json: _TypeAlias = None | bool | int | float | str | list[_Json] | dict[str, _Json]
 _Path: _TypeAlias = str | _PathLike[str]
-_Row: _TypeAlias = tuple[tuple[str, ...], str, str]
+# JSON arrays are heterogeneous: each row is [list[str], str, str].
+_Row: _TypeAlias = list[list[str] | str]
 
-ERROR_VARIANTS: _Final[tuple[str, ...]]
+class _Error(_TypedDict):
+    code: str
+    message: str
+    recovery: str
 
-class Error:
-    @property
-    def kind(self) -> str: ...
-    @property
-    def code(self) -> str: ...
-    @property
-    def recovery(self) -> str | None: ...
-    @property
-    def path(self) -> str | None: ...
-    @property
-    def line(self) -> int | None: ...
-    @property
-    def column(self) -> int | None: ...
-    @property
-    def message(self) -> str | None: ...
-    @property
-    def variable(self) -> str | None: ...
-    @property
-    def files(self) -> list[str] | None: ...
-    @property
-    def variables(self) -> list[str] | None: ...
-    @property
-    def key(self) -> str | None: ...
-    @property
-    def paths(self) -> list[str] | None: ...
-    @property
-    def extension(self) -> str | None: ...
-    @property
-    def feature(self) -> str | None: ...
-    @property
-    def origin(self) -> dict[str, _Json] | None: ...
-    @property
-    def name(self) -> str | None: ...
-    @property
-    def source(self) -> OSError | None: ...
-    def __str__(self) -> str: ...
+class _Success(_TypedDict):
+    ok: _Literal[True]
+    value: _Json
+    provenance: list[_Row]
 
-class ConfigError(Exception):
-    error: Error
+class _Failure(_TypedDict):
+    ok: _Literal[False]
+    error: _Error
 
-class Result:
-    def is_ok(self) -> bool: ...
-    def is_err(self) -> bool: ...
-    @property
-    def value(self) -> _Json: ...
-    @property
-    def error(self) -> Error | None: ...
-    @property
-    def provenance(self) -> list[_Row] | None: ...
-    def unwrap(self) -> _Json: ...
+_LoadResult: _TypeAlias = _Success | _Failure
 
 def load_standard(
     family: str, products: _Sequence[str], *,
@@ -68,13 +32,13 @@ def load_standard(
     env_prefixes: _Sequence[str] | None = None,
     aliases: dict[str, _Sequence[str]] | None = None,
     accepts: dict[str, _Sequence[_Sequence[str]]] | None = None,
-    defaults: _Json = None,
-    flags: _Json = None,
-) -> Result: ...
+    defaults: object = None,
+    flags: object = None,
+) -> _LoadResult: ...
 
 def load_files(
     files: _Sequence[tuple[_Path, bool]], *,
     environment: dict[str, str] | None = None,
     env_prefixes: _Sequence[str] | None = None,
-    defaults: _Json = None,
-) -> Result: ...
+    defaults: object = None,
+) -> _LoadResult: ...

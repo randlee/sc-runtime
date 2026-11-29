@@ -82,9 +82,9 @@ jobs:
       - name: Install maturin
         shell: bash
         run: python -m pip install '${{ runner.os == 'Linux' && 'maturin[zig]==1.14.1' || 'maturin==1.14.1' }}'
-      # One recipe builds the production and test-hooks wheels and runs the
+      # One recipe builds the production wheel and runs the
       # installed-wheel checks (no PyYAML, strict typing, Python tests).
-      - name: Build and test both wheels
+      - name: Build and test the production wheel
         shell: bash
         env:
           SC_CONFIG_PY_TARGET: ${{ matrix.target }}

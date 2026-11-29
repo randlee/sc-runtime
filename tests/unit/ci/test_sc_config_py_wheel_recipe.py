@@ -3,6 +3,7 @@
 import importlib.util
 import re
 import sys
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -23,7 +24,7 @@ driver = load_driver()
 
 class BuildCommandTests(unittest.TestCase):
     def test_host_build_has_no_target_or_compatibility(self):
-        command = driver.build_command(["maturin"], Path("out"), {}, hooks=False)
+        command = driver.build_command(["maturin"], Path("out"), {})
         self.assertEqual(command[:4], ["maturin", "build", "--release", "--locked"])
         self.assertEqual(command[command.index("--manifest-path") + 1],
                          str(ROOT / "crates" / "sc-config-py" / "Cargo.toml"))
@@ -34,7 +35,7 @@ class BuildCommandTests(unittest.TestCase):
 
     def test_matrix_settings_select_target_and_manylinux(self):
         environ = {"SC_CONFIG_PY_TARGET": "aarch64-unknown-linux-gnu", "SC_CONFIG_PY_MANYLINUX": "2_28"}
-        command = driver.build_command(["python", "-m", "maturin"], Path("out"), environ, hooks=False)
+        command = driver.build_command(["python", "-m", "maturin"], Path("out"), environ)
         self.assertEqual(command[command.index("--target") + 1], "aarch64-unknown-linux-gnu")
         self.assertEqual(command[command.index("--compatibility") + 1], "manylinux_2_28")
         self.assertIn("--zig", command)
@@ -42,12 +43,8 @@ class BuildCommandTests(unittest.TestCase):
 
     def test_empty_settings_are_unset(self):
         environ = {"SC_CONFIG_PY_TARGET": "", "SC_CONFIG_PY_MANYLINUX": ""}
-        self.assertEqual(driver.build_command(["maturin"], Path("out"), environ, hooks=False),
-                         driver.build_command(["maturin"], Path("out"), {}, hooks=False))
-
-    def test_only_the_hooks_wheel_enables_test_hooks(self):
-        command = driver.build_command(["maturin"], Path("out"), {}, hooks=True)
-        self.assertEqual(command[command.index("--features") + 1], "test-hooks")
+        self.assertEqual(driver.build_command(["maturin"], Path("out"), environ),
+                         driver.build_command(["maturin"], Path("out"), {}))
 
     def test_missing_maturin_is_a_named_fault(self):
         with self.assertRaisesRegex(driver.WheelTestError, "WHEEL.TOOL_MISSING"):
@@ -57,13 +54,24 @@ class BuildCommandTests(unittest.TestCase):
         self.assertEqual(driver.maturin_command(find_spec=lambda _name: None, which=lambda _name: "/bin/maturin"),
                          ["/bin/maturin"])
 
-    def test_check_arguments_cover_both_wheels(self):
-        args = driver.check_args(Path("dist"), Path("test-dist"), Path("venv"), "win_amd64")
-        self.assertEqual(args, ["--production", "dist", "--hooks", "test-dist",
+    def test_check_arguments_cover_the_production_wheel(self):
+        args = driver.check_args(Path("dist"), Path("venv"), "win_amd64")
+        self.assertEqual(args, ["--production", "dist",
                                 "--platform", "win_amd64", "--venv", "venv"])
 
 
 class RecipeWiringTests(unittest.TestCase):
+    def test_binding_has_only_two_functions_and_no_own_features(self):
+        crate = ROOT / "crates/sc-config-py"
+        manifest = tomllib.loads((crate / "Cargo.toml").read_text())
+        self.assertEqual(manifest.get("features", {}), {"default": []})
+        self.assertEqual(set(manifest["dependencies"]), {"sc-config", "pyo3", "serde_json"})
+        self.assertEqual(sorted(p.name for p in (crate / "src").glob("*.rs")), ["lib.rs"])
+        source = (crate / "src/lib.rs").read_text()
+        self.assertEqual(source.count("#[pyfunction("), 2)
+        for removed in ("#[pyclass]", "create_exception!", "catch_unwind", "ConfigError::", "ERROR_VARIANTS", "test-hooks"):
+            self.assertNotIn(removed, source)
+
     def test_justfile_arm_runs_the_driver(self):
         justfile = (ROOT / "Justfile").read_text()
         self.assertRegex(justfile, rf'layer == "{ARM}" \{{ python \+ " {re.escape(SCRIPT)}" \}}')

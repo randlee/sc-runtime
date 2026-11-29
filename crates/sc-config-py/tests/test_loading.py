@@ -1,5 +1,7 @@
-"""Real filesystem and environment behavior through the installed native wheel."""
+"""Real file and environment inputs through the installed production wheel."""
 import importlib
+import importlib.resources
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -15,74 +17,146 @@ class LoadingTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
 
-    def test_no_pyyaml_dependency(self):
+    def standard(self, **kwargs):
+        context = {"project_root": self.root / "project", "home": self.root / "user",
+                   "system_dir": self.root / "system", "environment": {}}
+        context.update(kwargs)
+        return sc_config.load_standard("sc", ["p"], **context)
+
+    def file(self, name, text):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_production_exports_and_installed_typing_without_pyyaml(self):
+        self.assertEqual(set(sc_config.__all__), {"load_standard", "load_files"})
+        for old in ["Result", "Error", "ConfigError", "ERROR_VARIANTS", "_panic_for_test", "_error_for_test"]:
+            self.assertFalse(hasattr(sc_config, old), old)
         with self.assertRaises(ModuleNotFoundError):
             importlib.import_module("yaml")
+        root = importlib.resources.files(sc_config)
+        self.assertTrue(root.joinpath("py.typed").is_file())
+        self.assertTrue(any(path.name.endswith(".pyi") for path in root.iterdir()))
 
-    def test_standard_local_env_and_provenance(self):
-        folder = self.root / ".sc"
-        folder.mkdir()
-        project = folder / "plan-anchor.yaml"
-        local = folder / "plan-anchor.local.yaml"
-        project.write_text("x: 0\nproject: true\nlocal: false\n", encoding="utf-8")
-        local.write_text("x: 2\nlocal: true\n", encoding="utf-8")
-        result = sc_config.load_standard("sc", ["plan-anchor"], project_root=self.root,
+    def test_project_root_and_local_yaml_with_environment_provenance(self):
+        project = self.file(".sc/plan-anchor.yaml", "x: 0\nproject: true\nlocal: false\n")
+        local = self.file(".sc/plan-anchor.local.yaml", "x: 2\nlocal: true\n")
+        result = sc_config.load_standard("sc", ["plan-anchor"], project_root=self.root, home=self.root / "no-user", system_dir=self.root / "no-system",
             environment={"PLAN_ANCHOR_X": "1"}, env_prefixes=["PLAN_ANCHOR_"])
-        self.assertIsInstance(result, sc_config.Result)
-        self.assertTrue(result.is_ok())
-        self.assertFalse(result.is_err())
-        self.assertIsNone(result.error)
-        self.assertEqual(result.value, {"x": 1, "project": True, "local": True})
-        self.assertIs(result.unwrap(), result.value)
-        self.assertEqual(result.provenance, [
-            (("local",), "file", str(local)), (("project",), "file", str(project)),
-            (("x",), "env", "PLAN_ANCHOR_X"),
+        self.assertIs(type(result), dict)
+        self.assertIs(result["ok"], True)
+        self.assertEqual(result["value"], {"x": 1, "project": True, "local": True})
+        self.assertEqual(result["provenance"], [
+            [["local"], "file", str(local)], [["project"], "file", str(project)],
+            [["x"], "env", "PLAN_ANCHOR_X"],
         ])
+        for row in result["provenance"]:
+            self.assertIs(type(row), list)
+            self.assertIs(type(row[0]), list)
+            self.assertTrue(all(isinstance(segment, str) for segment in row[0]))
 
-    def test_file_order_formats_aliases_accepts_and_slots(self):
-        (self.root / "p.json").write_text('{"x":1,"keep":true}', encoding="utf-8")
-        (self.root / "p.toml").write_text("x = 2\n", encoding="utf-8")
-        result = sc_config.load_files([(self.root / "p.json", False), (self.root / "p.toml", False),
-            (self.root / "absent.yaml", True)], environment={"APP_X": "3"}, env_prefixes=["APP_"], defaults={"other": []})
-        self.assertEqual(result.unwrap(), {"x": 3, "keep": True, "other": []})
-        result = sc_config.load_standard("sc", ["p"], home=self.root, environment={"EXACT": "4"},
-            aliases={"EXACT": ["x"]}, accepts={"p": [["x"], ["keep"]]}, flags={"x": 5})
-        # The two competing home stems are intentionally refused, not silently ordered.
-        self.assertEqual(result.error.kind, "AmbiguousFile")
-        (self.root / "p.toml").unlink()
-        result = sc_config.load_standard("sc", ["p"], home=self.root, environment={"EXACT": "4"},
-            aliases={"EXACT": ["x"]}, accepts={"p": [["x"], ["keep"]]})
-        self.assertEqual(result.unwrap(), {"x": 4, "keep": True})
-        result = sc_config.load_standard("sc", ["p"], home=self.root, environment={"EXACT": "4"},
-            aliases={"EXACT": ["x"]}, accepts={"p": [["x"], ["keep"]]}, flags={"x": 5})
-        self.assertEqual(result.unwrap(), {"x": 5, "keep": True})
+    def test_home_selects_user_folder(self):
+        path = self.file("user/p.json", '{"home":true}')
+        result = self.standard(home=path.parent)
+        self.assertEqual(result["value"], {"home": True})
+        self.assertEqual(result["provenance"], [[["home"], "file", str(path)]])
 
-    def test_environment_none_is_a_call_time_snapshot(self):
-        with patch.dict(os.environ, {"SC_CONFIG_PY_TEST_X": "1"}):
-            result = sc_config.load_files([], env_prefixes=["SC_CONFIG_PY_TEST_"])
-            os.environ["SC_CONFIG_PY_TEST_X"] = "2"
-            self.assertEqual(result.unwrap(), {"x": 1})
-            self.assertEqual(sc_config.load_files([], env_prefixes=["SC_CONFIG_PY_TEST_"]).unwrap(), {"x": 2})
-            self.assertEqual(sc_config.load_files([], environment={}, env_prefixes=["SC_CONFIG_PY_TEST_"]).unwrap(), {})
+    def test_system_dir_selects_system_folder(self):
+        path = self.file("system/p.toml", "system = true")
+        self.assertEqual(self.standard(system_dir=path.parent)["value"], {"system": True})
 
-    def test_json_inputs_are_copied_and_precise(self):
-        supplied = {"large": 18446744073709551615, "nested": [True, None, 1.5]}
+    def test_products_select_requested_stems_in_order(self):
+        self.file("user/first.json", '{"x":1}')
+        path = self.file("user/second.json", '{"x":2}')
+        result = sc_config.load_standard("sc", ["first", "second"], home=path.parent, project_root=self.root / "project",
+                                         system_dir=self.root / "system", environment={})
+        self.assertEqual(result["value"], {"x": 2})
+
+    def test_family_selects_project_folder(self):
+        self.file(".other/p.json", '{"family":true}')
+        result = sc_config.load_standard("other", ["p"], project_root=self.root, home=self.root / "user",
+                                         system_dir=self.root / "system", environment={})
+        self.assertEqual(result["value"], {"family": True})
+
+    def test_standard_environment_is_explicit(self):
+        result = sc_config.load_standard("sc", [], environment={"EXACT": "7"}, aliases={"EXACT": ["x"]})
+        self.assertEqual(result["value"], {"x": 7})
+
+    def test_standard_env_prefixes_select_and_order_overrides(self):
+        result = sc_config.load_standard("sc", [], environment={"A_X": "1", "B_X": "2"}, env_prefixes=["A_", "B_"])
+        self.assertEqual(result["value"], {"x": 2})
+
+    def test_aliases_apply_after_prefixes(self):
+        result = sc_config.load_standard("sc", [], environment={"SC_X": "1", "EXACT": "2"},
+                                        env_prefixes=["SC_"], aliases={"EXACT": ["x"]})
+        self.assertEqual(result["value"], {"x": 2})
+        self.assertEqual(result["provenance"], [[["x"], "env", "EXACT"]])
+
+    def test_accepts_rejects_unknown_file_keys(self):
+        path = self.file("user/p.yaml", "bad: true")
+        result = self.standard(home=path.parent, accepts={"p": [["allowed"]]})
+        self.assertIs(result["ok"], False)
+        self.assertEqual(result["error"]["code"], "CFG.UNKNOWN_KEY")
+        self.assertIn("bad", result["error"]["message"])
+
+    def test_standard_defaults_supply_values_below_files(self):
+        path = self.file("user/p.json", '{"x":2}')
+        result = self.standard(home=path.parent, defaults={"x": 1, "retained": True})
+        self.assertEqual(result["value"], {"x": 2, "retained": True})
+
+    def test_flags_win_over_files_and_environment(self):
+        path = self.file("user/p.json", '{"x":1}')
+        result = sc_config.load_standard("sc", ["p"], home=path.parent, project_root=self.root / "project",
+                                        system_dir=self.root / "system", environment={"SC_X": "2"},
+                                        env_prefixes=["SC_"], flags={"x": 3})
+        self.assertEqual(result["value"], {"x": 3})
+        self.assertEqual(result["provenance"], [[["x"], "flag", "flags"]])
+
+    def test_files_order_includes_toml_and_yaml(self):
+        first = self.file("a.yaml", "x: 1\nkeep: true")
+        second = self.file("b.toml", "x = 2")
+        result = sc_config.load_files([(first, False), (second, False)], environment={})
+        self.assertEqual(result["value"], {"x": 2, "keep": True})
+
+    def test_files_environment_is_explicit(self):
+        result = sc_config.load_files([], environment={"SC_X": "3"}, env_prefixes=["SC_"])
+        self.assertEqual(result["value"], {"x": 3})
+
+    def test_files_env_prefixes_select_and_order_overrides(self):
+        result = sc_config.load_files([], environment={"A_X": "1", "B_X": "2"}, env_prefixes=["A_", "B_"])
+        self.assertEqual(result["value"], {"x": 2})
+
+    def test_environment_none_snapshots_each_function_at_call_time(self):
+        for load in [lambda: sc_config.load_files([], env_prefixes=["SC_CONFIG_PY_TEST_"]),
+                     lambda: sc_config.load_standard("sc", [], environment=None, env_prefixes=["SC_CONFIG_PY_TEST_"])]:
+            with self.subTest(load=load), patch.dict(os.environ, {"SC_CONFIG_PY_TEST_X": "1"}):
+                result = load()
+                os.environ["SC_CONFIG_PY_TEST_X"] = "2"
+                self.assertEqual(result["value"], {"x": 1})
+                self.assertEqual(load()["value"], {"x": 2})
+        with patch.dict(os.environ, {"SC_CONFIG_PY_TEST_X": "9"}):
+            for result in [sc_config.load_files([], environment={}, env_prefixes=["SC_CONFIG_PY_TEST_"]),
+                           sc_config.load_standard("sc", [], environment={}, env_prefixes=["SC_CONFIG_PY_TEST_"])]:
+                self.assertEqual(result["value"], {})
+
+    def test_files_defaults_round_trip_stdlib_json_and_copy_inputs(self):
+        supplied = {"large": 18446744073709551615, "nested": [True, None, 1.5, {"x": "y"}]}
         result = sc_config.load_files([], defaults=supplied, environment={})
+        expected = json.loads(json.dumps(supplied))
         supplied["nested"].append("later")
-        self.assertEqual(result.unwrap(), {"large": 18446744073709551615, "nested": [True, None, 1.5]})
-        path = self.root / "null.yaml"
-        path.write_text("null", encoding="utf-8")
-        result = sc_config.load_files([(path, False)], environment={})
-        self.assertTrue(result.is_ok())
-        self.assertIsNone(result.value)
-        self.assertIsNone(result.unwrap())
+        self.assertEqual(result["value"], expected)
+        # stdlib JSON accepts tuples and converts integer object keys to strings.
+        result = sc_config.load_files([], defaults={1: (True, None)}, environment={})
+        self.assertEqual(result["value"], {"1": [True, None]})
+        path = self.file("null.yaml", "null")
+        self.assertEqual(sc_config.load_files([(path, False)], environment={})["value"], None)
 
     def test_bad_argument_types_and_shapes_raise_before_loading(self):
         with self.assertRaises(TypeError):
             sc_config.load_standard(1, [], environment={})
-        for kwargs in [{"environment": {"X": 1}}, {"defaults": {1: "bad key"}},
-            {"defaults": object()}, {"unknown": True}, {"env_prefixes": 1},
-            {"defaults": {"bad": float("nan")}}, {"defaults": 2**100}]:
+        for kwargs in [{"environment": {"X": 1}}, {"defaults": object()}, {"unknown": True},
+                       {"env_prefixes": 1}, {"defaults": {"bad": float("nan")}}]:
             with self.subTest(kwargs=kwargs), self.assertRaises((TypeError, ValueError)):
                 sc_config.load_files([(self.root / "missing.json", False)], **kwargs)
         for files in [[("bad.json",)], [(1, False)], [("bad.json", "false")]]:
@@ -90,8 +164,11 @@ class LoadingTests(unittest.TestCase):
                 sc_config.load_files(files, environment={})
         cyclic = []
         cyclic.append(cyclic)
-        with self.assertRaises(ValueError):
-            sc_config.load_files([], defaults=cyclic, environment={})
+        for keyword in ["defaults", "flags"]:
+            for value in [object(), cyclic]:
+                with self.subTest(keyword=keyword, value=type(value)), self.assertRaises((TypeError, ValueError)):
+                    # Invalid family would return a config dictionary if loading ran first.
+                    sc_config.load_standard("", [], environment={}, **{keyword: value})
 
 
 if __name__ == "__main__":

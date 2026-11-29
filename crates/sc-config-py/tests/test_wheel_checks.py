@@ -29,12 +29,12 @@ class WheelCommandTests(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0, "", "")
 
         with tempfile.TemporaryDirectory() as temp, \
-             mock.patch.object(checks, "wheel", side_effect=[Path("production.whl"), Path("hooks.whl")]), \
+             mock.patch.object(checks, "wheel", return_value=Path("production.whl")), \
              mock.patch.object(checks._owned, "run", side_effect=completed) as owner:
             environment = Path(temp) / "venv"
-            checks.main(["--production", "production", "--hooks", "hooks",
+            checks.main(["--production", "production",
                          "--platform", "controlled-platform", "--venv", str(environment)])
-            self.assertEqual(owner.call_count, 7)
+            self.assertEqual(owner.call_count, 5)
             self.assertEqual(owner.call_args_list[0].args[0],
                              [sys.executable, "-m", "venv", str(environment.resolve())])
             for call in owner.call_args_list:
@@ -88,13 +88,13 @@ class WheelCommandTests(unittest.TestCase):
             return subprocess.CompletedProcess(command, 9 if len(calls) == 3 else 0, "", "")
 
         with tempfile.TemporaryDirectory() as temp, \
-             mock.patch.object(checks, "wheel", side_effect=[Path("production.whl"), Path("hooks.whl")]), \
+             mock.patch.object(checks, "wheel", return_value=Path("production.whl")), \
              mock.patch.object(checks._owned, "run", side_effect=completed):
             with self.assertRaises(subprocess.CalledProcessError):
-                checks.main(["--production", "production", "--hooks", "hooks",
+                checks.main(["--production", "production",
                              "--platform", "controlled-platform", "--venv", str(Path(temp) / "venv")])
         self.assertEqual(len(calls), 3)
-        self.assertEqual(calls[-1][-1], str(checks.ROOT / "tests/check_production.py"))
+        self.assertEqual(calls[-1][-1], "pyright==1.1.407")
 
 
 if __name__ == "__main__":

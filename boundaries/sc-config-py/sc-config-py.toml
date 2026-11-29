@@ -5,7 +5,7 @@ name = "sc-config-py"
 
 [public]
 facade = "sc_config_py::python_module"
-notes = "Python module sc_config: load_standard, load_files, Result, Error, ConfigError, ERROR_VARIANTS; Rust entry initializes the extension only"
+notes = "Python module sc_config exposes load_standard and load_files; plain result dictionaries contain JSON values, provenance, or code/message/recovery errors; Rust entry initializes the extension only"
 
 [implementation]
 type = "marker"

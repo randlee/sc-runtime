@@ -1,16 +1,12 @@
 #!/usr/bin/env python3
 """`just test sc-config-py-wheel`: check checkout and relocated-sdist wheels.
 
-Builds the production wheel and the `test-hooks` wheel of `crates/sc-config-py`
-with maturin, then runs `crates/sc-config-py/tests/run_wheel_checks.py`, which
-installs them in a fresh PyYAML-free venv and runs the production check,
-pyright and the Python tests. Also exports an sdist, rebuilds it outside the
-checkout and runs the production checks in a separate fresh venv.
+Builds one production variant, installs it in a fresh PyYAML-free venv and
+runs the Python tests and strict typing. Also exports an sdist, rebuilds it
+outside the checkout, deletes its sources and tests that wheel in another venv.
 
-Persistent outputs go under `target/sc-config-py-wheel/`, emptied first:
-`dist/` (production wheel), `test-dist/` (test-hooks wheel, never shipped) and
-`venv/`. The source-rebuild check uses `sdist/`, `sdist-wheel/` and `sdist-venv/`;
-its extracted sources live in a temporary directory outside the checkout.
+Outputs live in `target/sc-config-py-wheel/`, emptied first: `dist/`, `venv/`,
+`sdist/`, `sdist-wheel/` and `sdist-venv/`. Extracted sources are temporary.
 
 Optional environment, set by CI for each matrix entry:
 
@@ -64,7 +60,7 @@ def maturin_command(find_spec=importlib.util.find_spec, which=shutil.which):
     return [found]
 
 
-def build_command(maturin, out, environ, *, hooks, relocated=False):
+def build_command(maturin, out, environ, *, relocated=False):
     """The maturin build of one wheel, from the optional `SC_CONFIG_PY_*` settings."""
     command = [*maturin, "build", "--release"]
     if relocated:
@@ -80,8 +76,6 @@ def build_command(maturin, out, environ, *, hooks, relocated=False):
     manylinux = environ.get("SC_CONFIG_PY_MANYLINUX")
     if manylinux:
         command += ["--compatibility", f"manylinux_{manylinux}", "--zig"]
-    if hooks:
-        command += ["--features", "test-hooks"]
     return command
 
 
@@ -116,7 +110,7 @@ def rebuild_sdist(owned, maturin, environ):
         if len(projects) != 1:
             raise WheelTestError(f"WHEEL.SDIST_LAYOUT expected one exported pyproject, found {projects}")
         owned.run(
-            build_command(maturin, wheels, environ, hooks=False, relocated=True),
+            build_command(maturin, wheels, environ, relocated=True),
             timeout=BUILD_TIMEOUT, cwd=projects[0].parent, stdin=subprocess.DEVNULL, check=True,
         )
     return wheels
@@ -136,13 +130,13 @@ def check_sdist_wheel(checks, directory, platform):
     python = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
     checks.run(python, "-m", "pip", "install", "--no-index", "--no-deps", wheel,
                timeout=checks.INSTALL_TIMEOUT)
-    checks.run(python, CRATE / "tests" / "check_production.py", timeout=checks.CHECK_TIMEOUT)
+    checks.run(python, "-m", "unittest", "discover", "-s", CRATE / "tests", timeout=checks.CHECK_TIMEOUT)
     checks.wheel(directory, platform)
 
 
-def check_args(dist, test_dist, venv, platform):
+def check_args(dist, venv, platform):
     return [
-        "--production", str(dist), "--hooks", str(test_dist),
+        "--production", str(dist),
         "--platform", platform, "--venv", str(venv),
     ]
 
@@ -151,19 +145,18 @@ def main(environ=None):
     environ = os.environ if environ is None else environ
     owned = load_owned_process()
     checks = load_checks()
-    dist, test_dist, venv = OUTPUT / "dist", OUTPUT / "test-dist", OUTPUT / "venv"
+    dist, venv = OUTPUT / "dist", OUTPUT / "venv"
     try:
         maturin = maturin_command()
         if OUTPUT.exists():
             shutil.rmtree(OUTPUT)
-        for out, hooks in ((dist, False), (test_dist, True)):
-            owned.run(
-                build_command(maturin, out, environ, hooks=hooks), timeout=BUILD_TIMEOUT,
-                cwd=REPO_ROOT, stdin=subprocess.DEVNULL, check=True,
-            )
+        owned.run(
+            build_command(maturin, dist, environ), timeout=BUILD_TIMEOUT,
+            cwd=REPO_ROOT, stdin=subprocess.DEVNULL, check=True,
+        )
         platform = environ.get("SC_CONFIG_PY_PLATFORM") or built_platform(dist)
         check_sdist_wheel(checks, rebuild_sdist(owned, maturin, environ), platform)
-        checks.main(check_args(dist, test_dist, venv, platform))
+        checks.main(check_args(dist, venv, platform))
     except WheelTestError as error:
         print(error, file=sys.stderr)
         return 2
