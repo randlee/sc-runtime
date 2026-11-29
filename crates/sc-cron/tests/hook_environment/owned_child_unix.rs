@@ -80,24 +80,49 @@ impl Drop for Session {
 }
 
 fn inspect_session(id: u32, deadline: Instant) -> std::io::Result<()> {
+    inspect_session_with(id, deadline, false)
+}
+
+fn inspect_session_native(id: u32, deadline: Instant) -> std::io::Result<()> {
+    inspect_session_with(id, deadline, true)
+}
+
+fn inspect_session_with(id: u32, deadline: Instant, native_only: bool) -> std::io::Result<()> {
     if Instant::now() >= deadline {
         return Err(std::io::Error::other(
             "owned session inspection deadline exhausted",
         ));
     }
-    let mut inspector = Command::new(super::super::python_program())
-        .args([BRIDGE, "stop", &id.to_string()])
+    let mut inspector = Command::new(super::super::python_program());
+    inspector.args([
+        BRIDGE,
+        if native_only { "stop-native" } else { "stop" },
+        &id.to_string(),
+    ]);
+    inspect_command(&mut inspector, deadline)
+}
+
+fn inspect_command(inspector: &mut Command, deadline: Instant) -> std::io::Result<()> {
+    let mut stdout = tempfile::tempfile()?;
+    let mut stderr = tempfile::tempfile()?;
+    let mut child = inspector
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stdout(Stdio::from(stdout.try_clone()?))
+        .stderr(Stdio::from(stderr.try_clone()?))
         .spawn()?;
-    if bounded_wait(&mut inspector, deadline)?.success() {
-        Ok(())
-    } else {
-        Err(std::io::Error::other(
-            "owned session inspection or descendant cleanup failed",
-        ))
+    let status = bounded_wait(&mut child, deadline);
+    if matches!(&status, Ok(result) if result.success()) {
+        return Ok(());
     }
+    let detail = match status {
+        Ok(status) => format!("inspector exited with {status}"),
+        Err(error) => format!("{error}"),
+    };
+    Err(std::io::Error::other(format!(
+        "owned session inspection or descendant cleanup failed: {detail}; stdout: {}; stderr: {}",
+        String::from_utf8_lossy(&read(&mut stdout)),
+        String::from_utf8_lossy(&read(&mut stderr)),
+    )))
 }
 
 fn bounded_wait(child: &mut Child, deadline: Instant) -> std::io::Result<ExitStatus> {
@@ -171,6 +196,7 @@ struct OutputOwner {
     session: Session,
     reader: Option<std::thread::JoinHandle<()>>,
     preflight_failure: bool,
+    native_cleanup: bool,
     output: std::sync::Arc<std::sync::Mutex<Vec<u8>>>,
 }
 
@@ -178,6 +204,8 @@ impl OutputOwner {
     fn finish(&mut self) -> std::io::Result<()> {
         let result = if self.preflight_failure {
             self.session.reap(Instant::now() + CLEANUP)
+        } else if self.native_cleanup {
+            self.session.stop_with(inspect_session_native)
         } else {
             self.session.stop()
         };
@@ -263,6 +291,7 @@ fn output_impl(
         session,
         reader: None,
         preflight_failure: false,
+        native_cleanup: causal,
         output: Arc::clone(&captured),
     };
     if let Some(reader) = pipe_reader {

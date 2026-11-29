@@ -202,6 +202,21 @@ fn expired_inspector_is_physically_reaped_before_error_returns() {
 }
 
 #[test]
+fn failed_inspector_reports_captured_stdout_and_stderr() {
+    let mut command = Command::new("/bin/sh");
+    command.args([
+        "-c",
+        "printf inspector_stdout; printf inspector_stderr >&2; exit 7",
+    ]);
+    let error =
+        inspect_command(&mut command, Instant::now() + CLEANUP).expect_err("inspector must fail");
+    let message = error.to_string();
+    assert!(message.contains("inspector_stdout"), "{message}");
+    assert!(message.contains("inspector_stderr"), "{message}");
+    assert!(message.contains("7"), "{message}");
+}
+
+#[test]
 fn missing_session_inspection_refuses_before_actual_command_launch() {
     let root = tempfile::tempdir().expect("preflight witness");
     let launched = root.path().join("launched");

@@ -45,7 +45,7 @@ def launch(request_path):
 if __name__ == "__main__":
     if sys.argv[1] == "launch":
         sys.exit(launch(sys.argv[2]))
-    if sys.argv[1] == "stop":
-        _stop_owned_session(int(sys.argv[2]))
+    if sys.argv[1] in ("stop", "stop-native"):
+        _stop_owned_session(int(sys.argv[2]), native_only=sys.argv[1] == "stop-native")
         sys.exit(0)
     sys.exit(2)

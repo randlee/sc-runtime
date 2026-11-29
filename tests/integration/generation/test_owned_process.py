@@ -53,6 +53,14 @@ class OwnedProcessTests(unittest.TestCase):
             owned_process._check_session_inspection(native_only=True)
 
     @unittest.skipIf(os.name == "nt", "Unix session inspection only")
+    def test_native_only_cleanup_never_spawns_ps(self):
+        with mock.patch.object(owned_process.os, "killpg"), \
+             mock.patch.object(owned_process, "_session_listing", side_effect=AssertionError("unexpected ps")), \
+             mock.patch.object(owned_process, "_native_session_processes", return_value=[(77, "R")]) as native:
+            owned_process._stop_owned_session(77, native_only=True)
+        native.assert_called_once_with(77)
+
+    @unittest.skipIf(os.name == "nt", "Unix session inspection only")
     def test_unavailable_session_inspection_refuses_before_launch(self):
         # Mock the ps inspection separately from the target launcher Popen.
         with mock.patch.object(owned_process, "_is_nested", return_value=False), \

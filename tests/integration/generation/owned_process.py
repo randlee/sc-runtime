@@ -153,7 +153,7 @@ def _check_session_inspection(*, native_only=False):
         raise RuntimeError("owned command refused: Unix session inspection unavailable") from error
 
 
-def _stop_owned_session(leader):
+def _stop_owned_session(leader, *, native_only=False):
     """Stop all ordinary process groups in our pinned Unix session."""
     inspection_error = None
     try:
@@ -161,7 +161,7 @@ def _stop_owned_session(leader):
         deadline = time.monotonic() + 10
         while True:
             processes = None
-            if inspection_error is None:
+            if inspection_error is None and not native_only:
                 try:
                     listing = _session_listing()
                     processes = [(int(fields[0]), fields[1])
