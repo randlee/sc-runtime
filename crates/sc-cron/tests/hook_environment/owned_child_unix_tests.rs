@@ -41,7 +41,20 @@ sys.exit(7 if mode == 'failure' else 0)
         })
     }));
     if mode == "panic" {
-        assert!(result.is_err());
+        match result {
+            Ok(output) => panic!(
+                "expected injected caller assertion after readiness; caller returned {:?}; stderr: {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr)
+            ),
+            Err(payload) => {
+                let message = payload
+                    .downcast_ref::<&str>()
+                    .copied()
+                    .or_else(|| payload.downcast_ref::<String>().map(String::as_str));
+                assert_eq!(message, Some("injected caller assertion after readiness"));
+            }
+        }
     } else {
         let output = result.expect("completed caller");
         if mode == "launch_failure" {
@@ -77,17 +90,19 @@ fn assert_reclaimed(root: &std::path::Path) {
     let mut inspect = Command::new("ps")
         .args(["-axo", "pid=,stat="])
         .stdout(Stdio::from(captured.try_clone().expect("inspection clone")))
-        .stderr(Stdio::null())
+        .stderr(Stdio::from(
+            captured.try_clone().expect("inspection stderr clone"),
+        ))
         .stdin(Stdio::null())
         .spawn()
         .expect("inspect processes");
-    assert!(
-        bounded_wait(&mut inspect, Instant::now() + CLEANUP)
-            .expect("bounded process inspection")
-            .success()
-    );
+    let result = bounded_wait(&mut inspect, Instant::now() + CLEANUP);
     let bytes = read(&mut captured);
     let listing = String::from_utf8_lossy(&bytes);
+    assert!(
+        matches!(&result, Ok(status) if status.success()),
+        "process inspection failed or expired: {result:?}; captured output: {listing}"
+    );
     for line in listing.lines() {
         let mut fields = line.split_whitespace();
         let Some(pid) = fields.next().and_then(|value| value.parse::<u32>().ok()) else {
