@@ -129,6 +129,9 @@ carry a source location.
 | `default.json` is absent | `CFG.MISSING_DEFAULT` | `MissingDefault.path`, the full path looked up | Create that file and load again. |
 | A present file cannot be read | `CFG.READ` | `Read.path` and `Read.source` (`std::io::Error`) | Make the file readable, or replace a directory at that path with a file. |
 | File content is not valid JSON, including non-UTF-8 | `CFG.PARSE` | `Parse.path`, `Parse.line`, `Parse.column`, and `Parse.message` | Fix the JSON at that line and column. The file must be UTF-8. |
+| (phase e, proposed) File content breaks the rules of its format, YAML or TOML included ([REQ-CFG-0012](requirements.md)) | `CFG.PARSE` | as above | Fix the file at that line and column; the message names the rule. |
+| (phase e, proposed) Two or more files for one stem in one folder | `CFG.AMBIGUOUS_FILE` | `AmbiguousFile.paths`, every path found | Keep one file per stem and delete or rename the others. |
+| (phase e, proposed) Extension not supported, or its feature not enabled | `CFG.UNSUPPORTED_FORMAT` | `UnsupportedFormat.path`, `.extension`, `.feature` | Enable the named feature, or use `.json`, `.yaml`, `.yml` or `.toml`. |
 | Override path is empty or walks through a non-object | `CFG.OVERRIDE` | `Override.variable`, the full variable name | Drop the empty segment, or change the name so the path does not descend through a scalar, array, or null. |
 | Merged document does not match `T` | `CFG.DESERIALIZE` | `Deserialize.message`, `Deserialize.files`, and `Deserialize.variables` | Align the merged JSON with `T`. The listed files and variables are the inputs that were applied. |
 | Prefix-matching environment entry is not Unicode | `CFG.NON_UNICODE` | `NonUnicode.variable`, the name as `OsString` | Use a Unicode name and value. Names that do not start with the prefix are ignored. |
@@ -278,6 +281,15 @@ behaviour.
 ## ADR-CFG-0003: `sc-config` is synchronous with two dependencies
 
 **Status:** Active  
+
+**Proposed amendment (phase e):** owner decision 2026-11-28: YAML and TOML go behind optional features on `sc-config` itself, chosen over a separate crate. When Active:
+
+- Title: "`sc-config` is synchronous; two dependencies plus two optional format crates".
+- Decision 1: `[dependencies]` holds `serde` and `serde_json`, plus optional `serde-saphyr` (feature `yaml`) and `toml` (feature `toml`), as [NFR-CFG-0002](requirements.md) states. No other dependency.
+- Decision 5 is unchanged. Reload, notification and async never go behind a feature. The format features add parsing code only: no runtime, thread, task or I/O beyond the file read that already happens.
+- Decision 6: `allowed_dependencies` in `boundaries/sc-config/sc-config.toml` becomes `serde`, `serde_json`, `serde-saphyr` and `toml`.
+- New consequence: feature unification turns a parser on for every `sc-config` user in a build that enables it. This is accepted because a parser brings no runtime and no forbidden crate (NFR-CFG-0002 criterion 3, run with `--all-features`).
+- The Alternatives entry that rejects features is narrowed to async and reload.
 **Decision Date:** 2026-09-19  
 **Source:** sc-runtime design, 2026-09-19 (dependency list; reload, notification and async deferred)  
 
@@ -401,7 +413,9 @@ precedence, a separate error type without codes and a per-layer decode into
    products, env prefix, aliases) when they build a stack. The built-in
    sources have only the options their consumers use (`optional`,
    `accepts`, `alias`): no format hook, no size cap, no environment naming
-   options ([REQ-CFG-0006](requirements.md)).
+   options ([REQ-CFG-0006](requirements.md)). *Proposed amendment (phase e):*
+   "no format hook" becomes "no format hook beyond the built-in `yaml` and
+   `toml` features ([REQ-CFG-0011](requirements.md))".
 3. Layers fold as `serde_json::Value` with the one `merge`, and the result
    is deserialised into `T` once. An environment value and a file value for
    the same setting therefore reach `T` the same way.
@@ -483,6 +497,9 @@ sc-agent ships several products (CLIs and wheels) that share one folder,
 3. The family names the folder and each product names its files:
    `~/.<family>/<product>.json` and `<project_root>/.<family>/<product>.json`,
    each overridden by `<product>.local.json` in the same folder.
+   *Proposed amendment (phase e):* `.json` becomes the enabled extension
+   found for that stem ([REQ-CFG-0011](requirements.md) item 5). There is no
+   per-tool sub-folder: a tool is a product (owner ruling 2026-11-28).
 4. The consumer passes the home override, system folder and project root.
    `sc-config` derives only the user folder: a consumer-nameable
    `<FAMILY>_HOME` variable relocates it (so several apps and instances
