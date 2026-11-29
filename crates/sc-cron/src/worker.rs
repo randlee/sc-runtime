@@ -914,6 +914,10 @@ where
                 if !self.end(&schedule, &reason, correlation.clone()).await {
                     self.rebuild_later();
                 }
+                #[cfg(test)]
+                if let Some(controller) = &self.controller {
+                    controller.end_processed.notify_one();
+                }
                 return true;
             }
             Ok(Report::Disable(reason)) => {

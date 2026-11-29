@@ -95,13 +95,16 @@ def check_cron_manifest(manifest):
             raise ValueError(f"cron feature {feature} activates sc-command")
 
 
-def run_metadata(command, cwd, context, timeout=120):
-    """Bound Cargo and all owned descendants using the shared validated helper."""
+def run_metadata(command, cwd, context, timeout=None):
+    """Resolve the graph before checking it; the owner supplies a HANG backstop."""
     try:
         result = _owned.run(command, cwd=cwd, timeout=timeout, stdin=subprocess.DEVNULL,
                             capture_output=True, text=True)
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(f"{context}: Cargo metadata timed out after {timeout}s; owned tree terminated and reaped") from exc
+        raise RuntimeError(
+            f"{context}: Cargo metadata timed out after {exc.timeout}s; owned tree terminated and reaped; "
+            f"stdout: {exc.stdout!r}; stderr: {exc.stderr!r}"
+        ) from exc
     except (OSError, RuntimeError, TimeoutError, subprocess.SubprocessError) as exc:
         raise RuntimeError(f"{context}: owned Cargo metadata execution or cleanup failed: {exc}") from exc
     if result.returncode:

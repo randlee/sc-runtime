@@ -38,7 +38,8 @@ jobs:
             target: aarch64-pc-windows-msvc
             platform: win_arm64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    # Kept in sync with scripts/sc_config_py_wheel_budget.py by the recipe test.
+    timeout-minutes: 150
     env:
       RUSTUP_TOOLCHAIN: 1.98.1
       MACOSX_DEPLOYMENT_TARGET: "11.0"

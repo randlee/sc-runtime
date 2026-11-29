@@ -650,6 +650,8 @@ where
             controller: Arc::clone(&self.core.controller),
             cooperative,
             task: Some(task),
+            #[cfg(test)]
+            joined_for_test: None,
             feeds: Arc::clone(&self.coord.feeds),
             logger: Arc::clone(&self.coord.logger),
         }
@@ -884,6 +886,8 @@ pub struct WorkerHandle {
     controller: Arc<crate::operation::Controller>,
     cooperative: bool,
     task: Option<JoinHandle<()>>,
+    #[cfg(test)]
+    joined_for_test: Option<Result<(), tokio::task::JoinError>>,
     feeds: Arc<AtomicUsize>,
     logger: SharedCanonicalLog,
 }
@@ -915,6 +919,8 @@ impl WorkerHandle {
                 controller: Arc::new(crate::operation::Controller::new()),
                 cooperative: false,
                 task: Some(task),
+                #[cfg(test)]
+                joined_for_test: None,
                 feeds: Arc::new(AtomicUsize::new(outstanding_feeds)),
                 logger,
             },
@@ -1000,6 +1006,11 @@ impl WorkerHandle {
     #[must_use]
     pub fn is_finished(&self) -> bool {
         self.task.as_ref().is_none_or(JoinHandle::is_finished)
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn wait_for_physical_completion(&mut self) {
+        self.joined_for_test = Some(self.task.take().expect("worker task").await);
     }
 }
 

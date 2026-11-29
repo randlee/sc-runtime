@@ -66,14 +66,22 @@ async fn main() {
     );
 
     // The provider has no outstanding work. Ask for stop from an ordinary
-    // thread and join it directly to observe physical completion.
+    // thread and wait for its physical completion event before joining.
     let stop = control.clone();
+    let (finished, completion) = std::sync::mpsc::channel();
     let owner = std::thread::spawn(move || {
+        struct Completion(std::sync::mpsc::Sender<()>);
+        impl Drop for Completion {
+            fn drop(&mut self) { let _ = self.0.send(()); }
+        }
+        let _completion = Completion(finished);
         assert!(tokio::runtime::Handle::try_current().is_err());
         assert!(sc_cron::WorkerStopControl::new().is_err());
         let grace = Instant::now() + Duration::from_secs(3600);
         stop.request_stop(sc_cron::ShutdownBudget::new(grace, grace).expect("checked budget"))
     });
+    completion.recv_timeout(Duration::from_secs(300))
+        .expect("HANG waiting for ordinary-thread stop completion");
     owner
         .join()
         .expect("finished thread")

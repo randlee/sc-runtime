@@ -148,12 +148,12 @@ trait FixtureProcess {
 }
 
 // Failures from inspection or kill remain failures even when EOF follows.
-fn stop_fixture(process: &mut impl FixtureProcess) -> Result<(), String> {
+fn stop_fixture(process: &mut impl FixtureProcess, join_reader: bool) -> Result<(), String> {
     let mut failure = None;
     match process.exited() {
         Ok(true) => {
             return process
-                .reap(false)
+                .reap(join_reader)
                 .map_err(|_| "fixture cleanup: status inspection failed".into());
         }
         Ok(false) => {}
@@ -163,10 +163,24 @@ fn stop_fixture(process: &mut impl FixtureProcess) -> Result<(), String> {
         failure.get_or_insert("fixture cleanup: child kill failed");
         return Err(failure.expect("kill failure").into());
     }
-    if process.reap(false).is_err() {
+    if process.reap(join_reader).is_err() {
         failure.get_or_insert("fixture cleanup: status inspection failed");
     }
     failure.map_or(Ok(()), |message| Err(message.into()))
+}
+
+fn failed_fixture(process: &mut impl FixtureProcess, completion: Completion) -> String {
+    let join_reader = matches!(
+        completion,
+        Completion::ReadFailed | Completion::Disconnected
+    );
+    match stop_fixture(process, join_reader) {
+        Ok(()) if matches!(completion, Completion::Expired) => {
+            "fixture timed out; child killed and reaped".into()
+        }
+        Ok(()) => format!("fixture {completion:?}; child killed and reaped"),
+        Err(error) => error,
+    }
 }
 
 struct FixtureChild {
@@ -307,17 +321,8 @@ fn wait_fixture_child(
         ));
     }
     if !matches!(completion, Completion::Eof) {
-        let result = stop_fixture(&mut child);
-        return match result {
-            Ok(()) if matches!(completion, Completion::Expired) => {
-                Err("fixture timed out; child killed and reaped".into())
-            }
-            Ok(()) => Err(format!(
-                "fixture {completion:?}; child killed and reaped; output: {}",
-                child.output()
-            )),
-            Err(error) => Err(format!("{error}; output: {}", child.output())),
-        };
+        let message = failed_fixture(&mut child, completion);
+        return Err(format!("{message}; output: {}", child.output()));
     }
     let status = child
         .child
@@ -378,7 +383,11 @@ fn fixture_timeout_kills_and_reaps_child() {
         panic!("fixture stdin closed before termination");
     }
     let error = wait_fixture_child(NAME, |events| fixture_completion(events, true)).unwrap_err();
-    assert_eq!(error, "fixture timed out; child killed and reaped");
+    assert!(
+        error.contains("fixture timed out; child killed and reaped"),
+        "{error}"
+    );
+    assert!(error.contains("SC_ADAPTER_CHILD_READY"), "{error}");
 }
 
 #[test]
@@ -420,7 +429,7 @@ fn cleanup_preserves_inspection_and_kill_failure_after_observed_exit() {
             terminated: false,
             reaped: false,
         };
-        assert_eq!(stop_fixture(&mut process).unwrap_err(), expected);
+        assert_eq!(stop_fixture(&mut process, false).unwrap_err(), expected);
         assert!(process.terminated);
         assert_eq!(process.reaped, !kill_failed);
     }
@@ -428,16 +437,39 @@ fn cleanup_preserves_inspection_and_kill_failure_after_observed_exit() {
 
 #[test]
 fn channel_reports_read_failure_and_disconnection() {
+    #[derive(Default)]
+    struct ChildState {
+        killed: bool,
+        reaped: bool,
+        reader_joined: bool,
+    }
+    impl FixtureProcess for ChildState {
+        fn exited(&mut self) -> std::io::Result<bool> {
+            Ok(false)
+        }
+        fn terminate(&mut self) -> std::io::Result<()> {
+            self.killed = true;
+            Ok(())
+        }
+        fn reap(&mut self, join_reader: bool) -> std::io::Result<()> {
+            self.reaped = true;
+            self.reader_joined = join_reader;
+            Ok(())
+        }
+    }
     let (sender, receiver) = mpsc::channel();
     sender
         .send(FixtureEvent::ReadFailed)
         .expect("send injected failure");
-    assert_eq!(fixture_completion(&receiver, false), Completion::ReadFailed);
+    let mut child = ChildState::default();
+    let message = failed_fixture(&mut child, fixture_completion(&receiver, false));
+    assert_eq!(message, "fixture ReadFailed; child killed and reaped");
+    assert!(child.killed && child.reaped && child.reader_joined);
     drop(sender);
-    assert_eq!(
-        fixture_completion(&receiver, false),
-        Completion::Disconnected
-    );
+    let mut child = ChildState::default();
+    let message = failed_fixture(&mut child, fixture_completion(&receiver, false));
+    assert_eq!(message, "fixture Disconnected; child killed and reaped");
+    assert!(child.killed && child.reaped && child.reader_joined);
 }
 
 #[test]

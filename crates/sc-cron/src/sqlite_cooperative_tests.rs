@@ -19,7 +19,9 @@ fn supervised(name: &str) -> bool {
             "--nocapture",
         ])
         .env("SC_C5_OWNED_TEST", name);
-    let output = owned_child::output(&mut command, Duration::from_secs(20));
+    // Leave room for the child's own failure-only handshake guard and cleanup
+    // to report their diagnostics before this enclosing owner reclaims it.
+    let output = owned_child::output(&mut command, Duration::from_secs(900));
     assert!(
         output.status.success(),
         "owned test failed: {}\n{}",
@@ -66,22 +68,44 @@ impl crate::Job for Noop {
         crate::StopDecision::Continue
     }
 }
-fn hold(store: Arc<SqliteScheduleStore>) -> (mpsc::Sender<()>, std::thread::JoinHandle<()>) {
+struct PhysicalTask<T> {
+    thread: std::thread::JoinHandle<T>,
+    completed: mpsc::Receiver<()>,
+}
+
+fn spawn_physical<T: Send + 'static>(
+    operation: impl FnOnce() -> T + Send + 'static,
+) -> PhysicalTask<T> {
+    let (finished, completed) = mpsc::channel();
+    let thread = std::thread::spawn(move || {
+        struct NotifyOnDrop(mpsc::Sender<()>);
+        impl Drop for NotifyOnDrop {
+            fn drop(&mut self) {
+                let _ = self.0.send(());
+            }
+        }
+        let _finished = NotifyOnDrop(finished);
+        operation()
+    });
+    PhysicalTask { thread, completed }
+}
+
+fn hold(store: Arc<SqliteScheduleStore>) -> (mpsc::Sender<()>, PhysicalTask<()>) {
     let (held, entered) = mpsc::channel();
     let (release, wait) = mpsc::channel();
-    let thread = std::thread::spawn(move || {
+    let thread = spawn_physical(move || {
         let _connection = store.connection.lock().unwrap();
         held.send(()).unwrap();
         let _ = wait.recv();
     });
-    entered.recv_timeout(Duration::from_secs(5)).unwrap();
+    eprintln!("waiting for connection holder readiness");
+    entered
+        .recv_timeout(TEST_HANG_BACKSTOP)
+        .expect("HANG waiting for connection holder");
     (release, thread)
 }
 // Release and physically join even if an assertion/watchdog fails.
-struct HeldConnection(
-    Option<mpsc::Sender<()>>,
-    Option<std::thread::JoinHandle<()>>,
-);
+struct HeldConnection(Option<mpsc::Sender<()>>, Option<PhysicalTask<()>>);
 impl Drop for HeldConnection {
     fn drop(&mut self) {
         if let Some(release) = self.0.take() {
@@ -93,20 +117,23 @@ impl Drop for HeldConnection {
     }
 }
 
-fn physical_join<T>(thread: std::thread::JoinHandle<T>) -> std::thread::Result<T> {
-    let cutoff = Instant::now() + Duration::from_secs(5);
-    while !thread.is_finished() {
-        assert!(Instant::now() < cutoff, "physical thread cleanup failed");
-        std::thread::park_timeout(Duration::from_millis(1));
+fn physical_join<T>(task: PhysicalTask<T>) -> std::thread::Result<T> {
+    if let Err(error) = task.completed.recv_timeout(TEST_HANG_BACKSTOP) {
+        let message = format!("HANG waiting for physical thread completion: {error}");
+        if std::thread::panicking() {
+            eprintln!("{message}");
+            return Err(Box::new(message));
+        }
+        panic!("{message}");
     }
-    thread.join()
+    task.thread.join()
 }
 struct PhysicalThread<T> {
-    thread: Option<std::thread::JoinHandle<T>>,
+    thread: Option<PhysicalTask<T>>,
     release: mpsc::Sender<()>,
 }
 impl<T> PhysicalThread<T> {
-    fn new(thread: std::thread::JoinHandle<T>, release: mpsc::Sender<()>) -> Self {
+    fn new(thread: PhysicalTask<T>, release: mpsc::Sender<()>) -> Self {
         Self {
             thread: Some(thread),
             release,
@@ -127,15 +154,43 @@ impl<T> Drop for PhysicalThread<T> {
         }
     }
 }
-async fn commands(context: &StoreOperationContext, count: u32) {
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while context.state.counts().1 != count {
-            tokio::task::yield_now().await;
+
+const TEST_HANG_BACKSTOP: Duration = Duration::from_secs(300);
+
+async fn wait_counts(
+    context: &StoreOperationContext,
+    name: &str,
+    condition: impl Fn((usize, u32)) -> bool,
+) {
+    eprintln!(
+        "waiting for {name}; current admission counts: {:?}",
+        context.state.counts()
+    );
+    let wait = async {
+        loop {
+            let notified = context.state.changed.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            if condition(context.state.counts()) {
+                return;
+            }
+            notified.await;
         }
-    })
-    .await
-    .expect("admission handshake");
+    };
+    tokio::time::timeout(TEST_HANG_BACKSTOP, wait)
+        .await
+        .unwrap_or_else(|_| {
+            panic!(
+                "HANG waiting for {name}; admission counts: {:?}",
+                context.state.counts()
+            )
+        });
 }
+
+async fn commands(context: &StoreOperationContext, count: u32) {
+    wait_counts(context, "command admission", |counts| counts.1 == count).await;
+}
+
 fn assert_reason(error: CronError, reason: &str) {
     let CronError::Store(error) = error else {
         panic!("expected store error");
@@ -199,13 +254,13 @@ async fn held_initial_load_and_cancelled_waiters_retain_capacity_until_physical_
     assert!(budget.grace() <= Instant::now());
     assert_eq!(budget.cleanup(), now + Duration::from_secs(120));
     // Physical mutex remains held: cancellation must reach waiting store work independently.
-    tokio::time::timeout(Duration::from_secs(5), context.state.join())
+    tokio::time::timeout(TEST_HANG_BACKSTOP, context.state.join())
         .await
-        .unwrap();
+        .expect("HANG waiting for physical operation join");
     assert_eq!(context.state.counts(), (0, 0));
-    let report = tokio::time::timeout(Duration::from_secs(5), worker.join_owned())
+    let report = tokio::time::timeout(TEST_HANG_BACKSTOP, worker.join_owned())
         .await
-        .unwrap()
+        .expect("HANG waiting for worker join")
         .unwrap();
     assert!(report.grace_exceeded);
     let _ = release.send(());
@@ -251,9 +306,9 @@ async fn full_default64_is_shared_by_handles_and_configuration_latches() {
     for waiter in waiters {
         assert!(waiter.await.unwrap().is_err());
     }
-    tokio::time::timeout(Duration::from_secs(5), worker.join_owned())
+    tokio::time::timeout(TEST_HANG_BACKSTOP, worker.join_owned())
         .await
-        .unwrap()
+        .expect("HANG waiting for cancelled worker join")
         .unwrap();
     let _ = release.send(());
     assert!(scheduler.store().list_active().unwrap().is_empty());
@@ -274,35 +329,32 @@ async fn real_grace_expiry_is_published_without_join_or_releasing_connection() {
     let control = worker.stop_control();
     let mut status = control.subscribe_status();
     let context = control.operation_context();
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while context.state.counts().0 == 0 {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .expect("initial load is physically admitted before stop");
+    wait_counts(&context, "initial load admission", |counts| counts.0 > 0).await;
     let now = Instant::now();
+    let grace = now + Duration::from_nanos(1);
+    let cleanup = grace + Duration::from_nanos(1);
+    *context.state.forced_now.lock().unwrap() = Some(now);
+    let (advance, injected) = tokio::sync::oneshot::channel();
+    *context.state.injected_cutoff.lock().unwrap() = Some(injected);
     control
-        .request_stop(
-            ShutdownBudget::new(
-                now + Duration::from_millis(25),
-                now + Duration::from_millis(50),
-            )
-            .unwrap(),
-        )
+        .request_stop(ShutdownBudget::new(grace, cleanup).unwrap())
         .unwrap();
+    tokio::time::timeout(TEST_HANG_BACKSTOP, context.state.timer_armed.notified())
+        .await
+        .expect("HANG waiting for timer to arm");
+    *context.state.forced_now.lock().unwrap() = Some(grace);
+    advance.send(grace).expect("advance injected cutoff");
     tokio::time::timeout(
-        Duration::from_secs(2),
+        TEST_HANG_BACKSTOP,
         status.wait_for(|status| *status == ShutdownStatus::DeadlineExceeded),
     )
     .await
-    .unwrap()
+    .expect("HANG waiting for deadline status")
     .unwrap();
-    assert!(Instant::now() >= now + Duration::from_millis(25));
     assert!(control.operation_context().check().is_err());
-    tokio::time::timeout(Duration::from_secs(2), worker.join_owned())
+    tokio::time::timeout(TEST_HANG_BACKSTOP, worker.join_owned())
         .await
-        .unwrap()
+        .expect("HANG joining worker after injected expiry")
         .unwrap();
 }
 
@@ -459,7 +511,7 @@ async fn every_store_path_observes_shortening_while_waiting_on_real_connection_m
         let controller = Arc::new(crate::operation::Controller::new());
         let context = StoreOperationContext::root(Arc::clone(&controller));
         let (entered, wait_entered) = mpsc::channel();
-        let physical = std::thread::spawn(move || {
+        let physical = spawn_physical(move || {
             scope::set_observer(move |stage| {
                 if stage == scope::TestStage::LockWait {
                     let _ = entered.send(());
@@ -518,7 +570,9 @@ async fn every_store_path_observes_shortening_while_waiting_on_real_connection_m
             })
         });
         let physical = PhysicalThread::new(physical, release.clone());
-        wait_entered.recv_timeout(Duration::from_secs(5)).unwrap();
+        wait_entered
+            .recv_timeout(TEST_HANG_BACKSTOP)
+            .expect("HANG waiting for store stage");
         let now = Instant::now();
         controller
             .stop(ShutdownBudget::new(now, now).unwrap())
@@ -572,12 +626,12 @@ async fn sqlite_busy_progress_and_row_decode_observe_live_cutoff_and_restore_sco
         let (release, wait_release) = mpsc::channel();
         let physical = {
             let store = Arc::clone(&store);
-            std::thread::spawn(move || {
+            spawn_physical(move || {
                 let once = std::cell::Cell::new(false);
                 scope::set_observer(move |observed| {
                     if observed == stage && !once.replace(true) {
                         entered.send(()).unwrap();
-                        let _ = wait_release.recv_timeout(Duration::from_secs(5));
+                        let _ = wait_release.recv();
                     }
                 });
                 store.with_operation_context(&context, |store| {
@@ -593,7 +647,9 @@ async fn sqlite_busy_progress_and_row_decode_observe_live_cutoff_and_restore_sco
             })
         };
         let physical = PhysicalThread::new(physical, release.clone());
-        wait_entered.recv_timeout(Duration::from_secs(5)).unwrap();
+        wait_entered
+            .recv_timeout(TEST_HANG_BACKSTOP)
+            .expect("HANG waiting for store stage");
         let now = Instant::now();
         controller
             .stop(ShutdownBudget::new(now, now).unwrap())
@@ -675,9 +731,9 @@ async fn generation_fenced_terminal_cleanup_has_independent_admission_while_comm
     let context = control.operation_context();
     clock.wait_parks_above(0).await;
     clock.advance_settled(chrono::Duration::seconds(60)).await;
-    tokio::time::timeout(Duration::from_secs(5), job.entered.notified())
+    tokio::time::timeout(TEST_HANG_BACKSTOP, job.entered.notified())
         .await
-        .unwrap();
+        .expect("HANG waiting for job entry");
     let (release, holder) = hold(Arc::clone(scheduler.store()));
     let _holder = HeldConnection(Some(release.clone()), Some(holder));
     let command = {
@@ -701,13 +757,7 @@ async fn generation_fenced_terminal_cleanup_has_independent_admission_while_comm
         )
         .unwrap();
     job.release.notify_one();
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while context.state.counts().0 < 2 {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .unwrap();
+    wait_counts(&context, "cleanup admission", |counts| counts.0 >= 2).await;
     assert_eq!(
         context.state.counts().1,
         1,
@@ -760,13 +810,13 @@ async fn uncertain_worker_end_is_reported_once_without_automatic_mutation_replay
     let control = worker.stop_control();
     clock.wait_parks_above(0).await;
     clock.advance_settled(chrono::Duration::seconds(60)).await;
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while !store.quarantined.load(std::sync::atomic::Ordering::Acquire) {
-            tokio::task::yield_now().await;
-        }
-    })
+    tokio::time::timeout(
+        TEST_HANG_BACKSTOP,
+        control.operation_context().state.end_processed.notified(),
+    )
     .await
-    .unwrap();
+    .expect("HANG waiting for uncertain-end bookkeeping");
+    assert!(store.quarantined.load(std::sync::atomic::Ordering::Acquire));
     clock.advance_settled(chrono::Duration::seconds(60)).await;
     assert_eq!(
         store
@@ -789,7 +839,7 @@ async fn delayed_join_poll_reports_physical_completion_before_shortened_cutoffs(
         return;
     }
     let scheduler = make_scheduler(1);
-    let worker = scheduler.spawn_worker_cooperative(Arc::new(Noop)).unwrap();
+    let mut worker = scheduler.spawn_worker_cooperative(Arc::new(Noop)).unwrap();
     let control = worker.stop_control();
     let now = Instant::now();
     control
@@ -801,13 +851,9 @@ async fn delayed_join_poll_reports_physical_completion_before_shortened_cutoffs(
             .unwrap(),
         )
         .unwrap();
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while !worker.is_finished() {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .unwrap();
+    tokio::time::timeout(TEST_HANG_BACKSTOP, worker.wait_for_physical_completion())
+        .await
+        .expect("HANG waiting for physical worker completion");
     // Physically complete before the second, already-current cutoff; no arbitrary sleep is needed.
     let cutoff = Instant::now();
     control

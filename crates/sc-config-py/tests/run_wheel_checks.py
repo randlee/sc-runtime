@@ -13,9 +13,13 @@ _spec = importlib.util.spec_from_file_location(
 _owned = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_owned)
 
-VENV_TIMEOUT = 120
-INSTALL_TIMEOUT = 300
-CHECK_TIMEOUT = 120
+_budget_spec = importlib.util.spec_from_file_location(
+    "sc_config_py_wheel_budget", REPO_ROOT / "scripts/sc_config_py_wheel_budget.py")
+_budget = importlib.util.module_from_spec(_budget_spec)
+_budget_spec.loader.exec_module(_budget)
+VENV_TIMEOUT = _budget.VENV_SECONDS
+INSTALL_TIMEOUT = _budget.INSTALL_SECONDS
+CHECK_TIMEOUT = _budget.CHECK_CHILD_SECONDS
 
 
 def show_output(stdout, stderr):

@@ -32,6 +32,15 @@ impl Session {
         &mut self,
         inspect: impl FnOnce(u32, Instant) -> std::io::Result<()>,
     ) -> std::io::Result<()> {
+        self.stop_with_control(inspect, Instant::now, || false)
+    }
+
+    fn stop_with_control(
+        &mut self,
+        inspect: impl FnOnce(u32, Instant) -> std::io::Result<()>,
+        now: impl Fn() -> Instant + Copy,
+        expire: impl Fn() -> bool + Copy,
+    ) -> std::io::Result<()> {
         if self.cleaned {
             return Ok(());
         }
@@ -42,11 +51,11 @@ impl Session {
         }
         let deadline = *self
             .cleanup_deadline
-            .get_or_insert_with(|| Instant::now() + CAUSAL_HANG_BACKSTOP);
+            .get_or_insert_with(|| now() + CAUSAL_HANG_BACKSTOP);
         // An inspector gets only part of this one cleanup budget. A failed
         // inspector must still leave time to terminate and reap our launcher.
         let reserve = deadline
-            .saturating_duration_since(Instant::now())
+            .saturating_duration_since(now())
             .min(Duration::from_secs(1));
         let inspection = inspect(self.child_mut().id(), deadline - reserve);
         if let Err(error) = inspection {
@@ -54,17 +63,26 @@ impl Session {
             // Inspection failure leaves descendant completion unconfirmed, so
             // retain that error even after the direct owner is physically reaped.
             let _ = self.child_mut().start_kill();
-            return match self.reap(deadline) {
+            return match self.reap_with_control(deadline, now, expire) {
                 Ok(()) => Err(error),
                 Err(cleanup) => Err(std::io::Error::other(format!(
                     "{error}; launcher cleanup failed: {cleanup}"
                 ))),
             };
         }
-        self.reap(deadline)
+        self.reap_with_control(deadline, now, expire)
     }
 
-    fn reap(&mut self, _deadline: Instant) -> std::io::Result<()> {
+    fn reap(&mut self, deadline: Instant) -> std::io::Result<()> {
+        self.reap_with_control(deadline, Instant::now, || false)
+    }
+
+    fn reap_with_control(
+        &mut self,
+        deadline: Instant,
+        now: impl Fn() -> Instant,
+        expire: impl Fn() -> bool,
+    ) -> std::io::Result<()> {
         let mut child = self.child.take().expect("owned child");
         let pid = child.id();
         let (sender, receiver) = std::sync::mpsc::channel();
@@ -72,7 +90,12 @@ impl Session {
             let result = child.inner_mut().wait();
             let _ = sender.send((child, result));
         });
-        let (child, result) = match receiver.recv_timeout(CAUSAL_HANG_BACKSTOP) {
+        let event = if expire() || now() >= deadline {
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+        } else {
+            receiver.recv_timeout(deadline.saturating_duration_since(now()))
+        };
+        let (child, result) = match event {
             Ok(value) => value,
             Err(error) => {
                 let _ = nix::sys::signal::kill(
@@ -206,7 +229,7 @@ pub(super) fn output(
     timeout: Duration,
     expire: impl Fn() -> bool,
 ) -> Output {
-    output_impl(command, timeout, expire, false, false)
+    output_impl(command, timeout, expire, false, true)
 }
 
 // This hook changes only readiness observation; expiry and cleanup share the
@@ -248,6 +271,18 @@ fn event_diagnostic(event: &Result<WitnessEvent, std::sync::mpsc::RecvTimeoutErr
     }
 }
 
+fn phase_failure(
+    phase: &str,
+    guard: Duration,
+    event: &Result<WitnessEvent, std::sync::mpsc::RecvTimeoutError>,
+) -> String {
+    if matches!(event, Err(std::sync::mpsc::RecvTimeoutError::Timeout)) {
+        format!("HANG: {phase} backstop expired after {guard:?}")
+    } else {
+        format!("EOF or failure during {phase}: {}", event_diagnostic(event))
+    }
+}
+
 fn wait_reader_eof(
     done: &std::sync::mpsc::Receiver<()>,
     guard: Duration,
@@ -264,7 +299,7 @@ fn wait_reader_eof(
 impl OutputOwner {
     fn finish(&mut self) -> std::io::Result<()> {
         let result = if self.preflight_failure {
-            self.session.reap(Instant::now() + CLEANUP)
+            self.session.reap(Instant::now() + CAUSAL_HANG_BACKSTOP)
         } else if self.launcher_eof {
             self.session.stop_with(inspect_session_dead)
         } else if self.native_cleanup {
@@ -322,7 +357,7 @@ fn assert_cleanup_result(cleanup: std::io::Result<()>, result: &Output) {
 
 fn output_impl(
     command: &mut Command,
-    timeout: Duration,
+    _timeout: Duration,
     expire: impl Fn() -> bool,
     causal: bool,
     native_preflight: bool,
@@ -345,6 +380,7 @@ fn output_impl(
         "cwd": command.get_current_dir().map(|path| bytes(path.as_os_str())),
         "env": command.get_envs().map(|(key,value)| (bytes(key),value.map(bytes))).collect::<Vec<_>>(),
         "native_preflight": native_preflight,
+        "inject_preflight_failure": !native_preflight,
         "stderr_path": stderr_path,
     });
     std::fs::write(&request, serde_json::to_vec(&config).expect("request JSON"))
@@ -460,11 +496,7 @@ fn output_impl(
             let _ = done_sender.send(());
         }));
     }
-    let guard = if causal {
-        CAUSAL_HANG_BACKSTOP
-    } else {
-        timeout
-    };
+    let guard = CAUSAL_HANG_BACKSTOP;
     let mut diagnostic = String::new();
     let mut ready_seen = false;
     let event = loop {
@@ -476,10 +508,7 @@ fn output_impl(
     let mut started = matches!(event, Ok(WitnessEvent::LaunchReady));
     if !started {
         owned.launcher_eof = matches!(event, Ok(WitnessEvent::Eof | WitnessEvent::LauncherEof));
-        diagnostic = format!(
-            "HANG or EOF before launcher readiness: {}",
-            event_diagnostic(&event)
-        );
+        diagnostic = phase_failure("launcher readiness", guard, &event);
         if let Ok(raw) = std::fs::read(root.path().join("status"))
             && let Ok(value) = serde_json::from_slice::<serde_json::Value>(&raw)
         {
@@ -509,10 +538,7 @@ fn output_impl(
             }
         } else {
             owned.launcher_eof = matches!(event, Ok(WitnessEvent::Eof | WitnessEvent::LauncherEof));
-            diagnostic = format!(
-                "HANG or EOF before causal readiness: {}",
-                event_diagnostic(&event)
-            );
+            diagnostic = phase_failure("causal readiness", guard, &event);
             started = false;
         }
     } else if started {
@@ -534,10 +560,7 @@ fn output_impl(
             other => {
                 owned.launcher_eof =
                     matches!(other, Ok(WitnessEvent::Eof | WitnessEvent::LauncherEof));
-                diagnostic = format!(
-                    "HANG or EOF before completion: {}",
-                    event_diagnostic(&other)
-                );
+                diagnostic = phase_failure("completion", guard, &other);
                 ExitStatus::from_raw(1 << 8)
             }
         }
@@ -555,10 +578,8 @@ fn output_impl(
         .extend_from_slice(&control_output.lock().expect("control output lock"));
     if !diagnostic.is_empty() {
         result.stderr.extend_from_slice(diagnostic.as_bytes());
-        if causal {
-            result.stderr.extend_from_slice(b"\ncaptured stdout:\n");
-            result.stderr.extend_from_slice(&result.stdout);
-        }
+        result.stderr.extend_from_slice(b"\ncaptured stdout:\n");
+        result.stderr.extend_from_slice(&result.stdout);
     }
     assert_cleanup_result(cleanup, &result);
     result

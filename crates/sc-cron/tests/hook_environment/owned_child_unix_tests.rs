@@ -227,6 +227,18 @@ fn cleanup_failure_reports_original_command_result() {
 }
 
 #[test]
+fn backstop_diagnostic_names_phase_and_duration() {
+    let diagnostic = phase_failure(
+        "completion",
+        CAUSAL_HANG_BACKSTOP,
+        &Err(std::sync::mpsc::RecvTimeoutError::Timeout),
+    );
+    assert!(diagnostic.contains("completion"), "{diagnostic}");
+    assert!(diagnostic.contains("300s"), "{diagnostic}");
+    assert!(diagnostic.contains("backstop expired"), "{diagnostic}");
+}
+
+#[test]
 fn normal_completion_reclaims_ready_descendants_in_distinct_groups() {
     witness("success");
 }
@@ -244,46 +256,79 @@ fn caller_panic_reclaims_ready_descendants_in_distinct_groups() {
     witness("panic");
 }
 
+type StderrReader = (
+    std::sync::Arc<std::sync::Mutex<Vec<u8>>>,
+    std::sync::mpsc::Receiver<std::io::Result<()>>,
+    std::thread::JoinHandle<()>,
+);
+
+fn stderr_reader<R: Read + Send + 'static>(mut stderr: R) -> StderrReader {
+    let captured = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let output = std::sync::Arc::clone(&captured);
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        let mut buffer = [0; 4096];
+        let result = loop {
+            match stderr.read(&mut buffer) {
+                Ok(0) => break Ok(()),
+                Ok(n) => output
+                    .lock()
+                    .expect("stderr lock")
+                    .extend_from_slice(&buffer[..n]),
+                Err(error) => break Err(error),
+            }
+        };
+        let _ = sender.send(result);
+    });
+    (captured, receiver, reader)
+}
+
 fn await_child_ready(owned: &mut Session) {
+    await_child_ready_with(owned, Session::stop)
+}
+
+fn await_child_ready_with(
+    owned: &mut Session,
+    cleanup_child: impl FnOnce(&mut Session) -> std::io::Result<()>,
+) {
     let child = (owned.child_mut().inner_mut() as &mut dyn std::any::Any)
         .downcast_mut::<std::process::Child>()
         .expect("native child");
     let mut stdout = child.stdout.take().expect("child readiness pipe");
-    let mut stderr = child.stderr.take().expect("child stderr pipe");
+    let stderr = child.stderr.take().expect("child stderr pipe");
     let (sender, receiver) = std::sync::mpsc::channel();
     let reader = std::thread::spawn(move || {
         let mut signal = [0];
         let result = stdout.read_exact(&mut signal).map(|()| signal);
         let _ = sender.send(result);
     });
-    let (stderr_sender, stderr_receiver) = std::sync::mpsc::channel();
-    let stderr_reader = std::thread::spawn(move || {
-        let mut output = String::new();
-        let result = stderr.read_to_string(&mut output).map(|_| output);
-        let _ = stderr_sender.send(result);
-    });
+    let (captured, stderr_receiver, stderr_reader) = stderr_reader(stderr);
     let result = receiver.recv_timeout(CAUSAL_HANG_BACKSTOP);
     if !matches!(result, Ok(Ok([b'1']))) {
-        let cleanup = owned.stop();
-        let mut output = String::new();
+        let cleanup = cleanup_child(owned);
+        let mut stderr_error = String::new();
         if !matches!(result, Err(std::sync::mpsc::RecvTimeoutError::Timeout)) {
             reader.join().expect("readiness reader");
         }
-        if owned.cleaned {
-            match stderr_receiver.recv_timeout(CAUSAL_HANG_BACKSTOP) {
-                Ok(Ok(stderr)) => {
-                    output = stderr;
-                    stderr_reader.join().expect("stderr reader");
-                }
-                other => output = format!("HANG or error reading stderr: {other:?}"),
+        match stderr_receiver.recv_timeout(CAUSAL_HANG_BACKSTOP) {
+            Ok(Ok(())) => {
+                stderr_reader.join().expect("stderr reader");
             }
+            Ok(Err(error)) => {
+                stderr_error = format!("read error: {error}");
+                stderr_reader.join().expect("stderr reader");
+            }
+            Err(error) => stderr_error = format!("HANG or error reading stderr: {error}"),
         }
+        let output = String::from_utf8_lossy(&captured.lock().expect("stderr lock")).into_owned();
         let kind = if matches!(result, Err(std::sync::mpsc::RecvTimeoutError::Timeout)) {
             "HANG"
         } else {
             "EOF"
         };
-        panic!("{kind} before child readiness: {result:?}; cleanup: {cleanup:?}; stderr: {output}");
+        panic!(
+            "{kind} before child readiness: {result:?}; cleanup: {cleanup:?}; stderr: {output}; {stderr_error}"
+        );
     }
     reader.join().expect("readiness reader");
 }
@@ -304,12 +349,99 @@ fn early_exit_reports_stderr_even_if_session_cleanup_fails() {
         cleaned: false,
     };
     let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        await_child_ready(&mut owned)
+        await_child_ready_with(&mut owned, |session| {
+            let _ = session.child_mut().start_kill();
+            session.reap(Instant::now() + CAUSAL_HANG_BACKSTOP)?;
+            Err(std::io::Error::other("injected cleanup failure"))
+        })
     }))
     .expect_err("early exit must fail readiness");
     let message = failure.downcast_ref::<String>().expect("failure message");
     assert!(message.contains("early_exit_stderr"), "{message}");
+    assert!(message.contains("injected cleanup failure"), "{message}");
     assert!(owned.cleaned, "early exit was not reaped: {message}");
+}
+
+#[test]
+fn stderr_reader_retains_partial_output_before_error_or_eof() {
+    struct ControlledReader {
+        first: bool,
+        entered: std::sync::mpsc::Sender<()>,
+        release: std::sync::mpsc::Receiver<()>,
+    }
+    impl Read for ControlledReader {
+        fn read(&mut self, output: &mut [u8]) -> std::io::Result<usize> {
+            if self.first {
+                self.first = false;
+                output[..7].copy_from_slice(b"partial");
+                return Ok(7);
+            }
+            self.entered.send(()).expect("reader entered");
+            self.release.recv().expect("release reader");
+            Err(std::io::Error::other("injected read error"))
+        }
+    }
+    let (entered, ready) = std::sync::mpsc::channel();
+    let (release, gate) = std::sync::mpsc::channel();
+    let (captured, done, reader) = stderr_reader(ControlledReader {
+        first: true,
+        entered,
+        release: gate,
+    });
+    ready
+        .recv_timeout(CAUSAL_HANG_BACKSTOP)
+        .expect("reader entered second read");
+    assert!(matches!(
+        done.try_recv(),
+        Err(std::sync::mpsc::TryRecvError::Empty)
+    ));
+    assert_eq!(&*captured.lock().expect("stderr lock"), b"partial");
+    release.send(()).expect("release");
+    assert!(
+        done.recv_timeout(CAUSAL_HANG_BACKSTOP)
+            .expect("reader completed")
+            .is_err()
+    );
+    reader.join().expect("reader joined");
+    assert_eq!(&*captured.lock().expect("stderr lock"), b"partial");
+}
+
+#[test]
+fn cleanup_control_uses_injected_clock_and_expiry() {
+    let mut command = Command::new(super::super::super::python_program());
+    command
+        .args([
+            "-c",
+            "import os,threading; os.write(1,b'1'); threading.Event().wait()",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut wrapped = CommandWrap::from(command);
+    wrapped.wrap(ProcessSession);
+    let mut owned = Session {
+        child: Some(wrapped.spawn().expect("controlled child")),
+        cleanup_deadline: None,
+        cleaned: false,
+    };
+    await_child_ready(&mut owned);
+    let now = Instant::now();
+    owned.cleanup_deadline = Some(now + CLEANUP);
+    let result = owned.stop_with_control(
+        |_, deadline| {
+            assert_eq!(deadline, now + CLEANUP - Duration::from_secs(1));
+            Ok(())
+        },
+        || now,
+        || true,
+    );
+    assert!(
+        result
+            .expect_err("injected expiry")
+            .to_string()
+            .contains("HANG")
+    );
+    assert!(owned.cleaned, "injected expiry did not reap the child");
 }
 
 #[test]

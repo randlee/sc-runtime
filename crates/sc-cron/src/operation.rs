@@ -26,6 +26,12 @@ pub(crate) struct Controller {
     runtime: Mutex<Option<tokio::runtime::Handle>>,
     #[cfg(test)]
     pub(crate) timer_armed: Notify,
+    #[cfg(test)]
+    pub(crate) injected_cutoff: Mutex<Option<tokio::sync::oneshot::Receiver<Instant>>>,
+    #[cfg(test)]
+    pub(crate) forced_now: Mutex<Option<Instant>>,
+    #[cfg(test)]
+    pub(crate) end_processed: Notify,
 }
 impl std::fmt::Debug for Controller {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -56,12 +62,29 @@ impl Controller {
             runtime: Mutex::new(None),
             #[cfg(test)]
             timer_armed: Notify::new(),
+            #[cfg(test)]
+            injected_cutoff: Mutex::new(None),
+            #[cfg(test)]
+            forced_now: Mutex::new(None),
+            #[cfg(test)]
+            end_processed: Notify::new(),
         }
     }
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+    fn cutoff_now(&self, timer: bool) -> Instant {
+        #[cfg(test)]
+        if let Some(now) = *self.forced_now.lock().unwrap() {
+            return now;
+        }
+        if timer {
+            tokio::time::Instant::now().into_std()
+        } else {
+            Instant::now()
+        }
     }
     pub(crate) fn bind_runtime(&self, runtime: tokio::runtime::Handle) {
         *self
@@ -152,7 +175,7 @@ impl Controller {
                     let Some(budget) = owner.budget() else {
                         return;
                     };
-                    let now = tokio::time::Instant::now().into_std();
+                    let now = owner.cutoff_now(true);
                     owner.interrupt_if_expired_at(now);
                     let cutoff = if now < budget.grace {
                         budget.grace
@@ -163,6 +186,15 @@ impl Controller {
                     };
                     #[cfg(test)]
                     owner.timer_armed.notify_one();
+                    #[cfg(test)]
+                    let injected = owner.injected_cutoff.lock().unwrap().take();
+                    #[cfg(test)]
+                    if let Some(injected) = injected {
+                        if let Ok(now) = injected.await {
+                            owner.interrupt_if_expired_at(now);
+                        }
+                        continue;
+                    }
                     tokio::select! {
                         _ = tokio::time::timeout_at(cutoff.into(), std::future::pending::<()>()) => {},
                         _ = lifecycle.changed() => {}
@@ -173,7 +205,7 @@ impl Controller {
         Ok(())
     }
     fn interrupt_if_expired(&self) {
-        self.interrupt_if_expired_at(Instant::now());
+        self.interrupt_if_expired_at(self.cutoff_now(false));
     }
     fn interrupt_if_expired_at(&self, now: Instant) {
         let handles = {
@@ -261,6 +293,8 @@ impl Controller {
         if command {
             state.commands += 1;
         }
+        #[cfg(test)]
+        self.changed.notify_waiters();
         Ok(PhysicalGuard {
             state: Arc::clone(&self.state),
             changed: Arc::clone(&self.changed),

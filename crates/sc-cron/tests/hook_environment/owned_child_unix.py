@@ -3,82 +3,22 @@
 import json
 import os
 from pathlib import Path
-import select
 import signal
 import sys
-import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from tests.integration.generation.owned_process import _check_session_inspection, _launch, _native_session_processes, _stop_owned_session
+from tests.integration.generation.owned_process import _check_session_inspection, _launch, _stop_owned_session
 
 
 def stop_event(session, *, leader_exited=False):
-    """Reclaim a pinned session, observing each descendant's actual exit."""
-    deadline = time.monotonic() + 300  # Failure-only HANG backstop.
+    """Use the common event-driven session owner, including on interruption."""
     def abort(_signum, _frame):
         raise TimeoutError("HANG: session inspector was interrupted")
     previous = signal.signal(signal.SIGTERM, abort)
     try:
-        if not leader_exited:
-            os.killpg(session, signal.SIGSTOP)
-        while True:
-            live = [pid for pid, state in _native_session_processes(session)
-                    if pid != session and not state.startswith("Z")]
-            if not live:
-                return
-            for pid in live:
-                try:
-                    if os.getsid(pid) != session:
-                        continue
-                except ProcessLookupError:
-                    continue
-                if sys.platform == "darwin":
-                    queue = select.kqueue()
-                    try:
-                        try:
-                            event = select.kevent(pid, filter=select.KQ_FILTER_PROC,
-                                                 flags=select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
-                                                 fflags=select.KQ_NOTE_EXIT)
-                            queue.control([event], 0, 0)
-                            os.kill(pid, signal.SIGKILL)
-                        except ProcessLookupError:
-                            continue
-                        if not queue.control(None, 1, max(0, deadline - time.monotonic())):
-                            raise TimeoutError(f"HANG awaiting descendant {pid}; survivors: {live}")
-                    finally:
-                        queue.close()
-                elif sys.platform.startswith("linux"):
-                    try:
-                        fd = os.pidfd_open(pid)
-                    except ProcessLookupError:
-                        continue
-                    try:
-                        try:
-                            os.kill(pid, signal.SIGKILL)
-                        except ProcessLookupError:
-                            continue
-                        if not select.select([fd], [], [], max(0, deadline - time.monotonic()))[0]:
-                            raise TimeoutError(f"HANG awaiting descendant {pid}; survivors: {live}")
-                    finally:
-                        os.close(fd)
-                else:
-                    raise OSError("event-driven session cleanup supports Linux and macOS")
+        _stop_owned_session(session, native_only=True, leader_exited=leader_exited)
     finally:
-        try:
-            for pid, state in _native_session_processes(session):
-                if pid != session and not state.startswith("Z"):
-                    try:
-                        if os.getsid(pid) == session:
-                            os.kill(pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
-        finally:
-            if not leader_exited:
-                try:
-                    os.killpg(session, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-            signal.signal(signal.SIGTERM, previous)
+        signal.signal(signal.SIGTERM, previous)
 
 
 def launch(request_path):
@@ -101,7 +41,9 @@ def launch(request_path):
             os.environ[key] = decode(value)
     root = request_path.parent
     try:
-        _check_session_inspection(native_only=True) if request.get("native_preflight") else _check_session_inspection()
+        if request.get("inject_preflight_failure"):
+            raise RuntimeError("owned command refused: Unix session inspection unavailable (injected)")
+        _check_session_inspection(native_only=True)
     except RuntimeError as error:
         print(str(error), file=sys.stderr)
         # Publish atomically: the Rust side polls for "status" and must never

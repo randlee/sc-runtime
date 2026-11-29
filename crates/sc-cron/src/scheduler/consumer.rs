@@ -130,6 +130,20 @@ impl WorkerHandle {
     /// # Errors
     /// Reports a worker panic; arbitrary native code may prolong physical completion.
     pub async fn join_owned(mut self) -> Result<crate::ShutdownReport, CronError> {
+        #[cfg(test)]
+        let joined = if let Some(joined) = self.joined_for_test.take() {
+            joined.map_err(|error| {
+                StoreError::new(StoreErrorKind::Other, "worker_join_failed").with_source(error)
+            })
+        } else {
+            match self.task.take() {
+                Some(task) => task.await.map_err(|error| {
+                    StoreError::new(StoreErrorKind::Other, "worker_join_failed").with_source(error)
+                }),
+                None => Ok(()),
+            }
+        };
+        #[cfg(not(test))]
         let joined = match self.task.take() {
             Some(task) => task.await.map_err(|error| {
                 StoreError::new(StoreErrorKind::Other, "worker_join_failed").with_source(error)

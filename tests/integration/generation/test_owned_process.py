@@ -1,12 +1,16 @@
 """Fault witnesses for owned test subprocess trees; no daemon is involved."""
 
 import json
+import io
 import os
+import queue
 import select
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -20,7 +24,125 @@ except ModuleNotFoundError:
 run = owned_process.run
 
 
+class ExitObserver:
+    def __init__(self, pid):
+        self.pid = pid
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+            self.kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+            self.kernel.OpenProcess.restype = wintypes.HANDLE
+            self.kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            self.kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+            self.kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+            self.handle = self.kernel.OpenProcess(0x100000, False, pid)
+            if not self.handle:
+                raise ctypes.WinError(ctypes.get_last_error())
+        elif sys.platform == "darwin":
+            self.handle = select.kqueue()
+            event = select.kevent(pid, filter=select.KQ_FILTER_PROC,
+                                  flags=select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
+                                  fflags=select.KQ_NOTE_EXIT)
+            self.handle.control([event], 0, 0)
+        elif sys.platform.startswith("linux") and hasattr(os, "pidfd_open"):
+            self.handle = os.pidfd_open(pid)
+        else:
+            raise RuntimeError("owned witness process-exit notifications unavailable")
+
+    def wait(self, guard=300):
+        if os.name == "nt":
+            result = self.kernel.WaitForSingleObject(self.handle, int(guard * 1000))
+            if result != 0:
+                raise AssertionError(f"HANG or failure waiting for process {self.pid}: {result}")
+        elif sys.platform == "darwin":
+            if not self.handle.control(None, 1, guard):
+                raise AssertionError(f"HANG waiting for process {self.pid}")
+        elif not select.select([self.handle], [], [], guard)[0]:
+            raise AssertionError(f"HANG waiting for process {self.pid}")
+
+    def close(self):
+        if os.name == "nt":
+            self.kernel.CloseHandle(self.handle)
+        elif sys.platform == "darwin":
+            self.handle.close()
+        else:
+            os.close(self.handle)
+
+
 class OwnedProcessTests(unittest.TestCase):
+    def test_stale_enumerator_confirms_vanished_identity_without_busy_polling(self):
+        with mock.patch.object(owned_process, "_native_session_processes", return_value=[(22, "R")]) as listing, \
+             mock.patch.object(owned_process.os, "getsid", side_effect=ProcessLookupError(), create=True), \
+             mock.patch.object(owned_process.os, "killpg", create=True):
+            owned_process._stop_owned_session(11, _now=lambda: 0)
+        self.assertLessEqual(listing.call_count, 3)
+
+    def test_reused_pid_is_observed_before_stale_identity_is_discarded(self):
+        events = mock.Mock()
+        events.control.side_effect = [[], [object()]]
+        with mock.patch.object(owned_process, "_native_session_processes",
+                               side_effect=[[(22, "R")], [(22, "R")], [], []]), \
+             mock.patch.object(owned_process.os, "getsid", side_effect=[ProcessLookupError(), 11], create=True), \
+             mock.patch.object(owned_process.os, "killpg", create=True), \
+             mock.patch.object(owned_process.os, "kill", create=True) as kill, \
+             mock.patch.object(owned_process.sys, "platform", "darwin"), \
+             mock.patch.object(owned_process.select, "kqueue", return_value=events, create=True), \
+             mock.patch.object(owned_process.select, "kevent", return_value=object(), create=True), \
+             mock.patch.multiple(owned_process.select, KQ_FILTER_PROC=1, KQ_EV_ADD=2,
+                                 KQ_EV_ONESHOT=4, KQ_NOTE_EXIT=8, create=True):
+            owned_process._stop_owned_session(11, _now=lambda: 0)
+        kill.assert_called_once_with(22, signal.SIGKILL)
+        self.assertEqual(events.control.call_count, 2)
+
+    def test_linux_cleanup_signals_the_retained_process_identity(self):
+        with mock.patch.object(owned_process, "_native_session_processes",
+                               side_effect=[[(22, "R")], [], []]), \
+             mock.patch.object(owned_process.sys, "platform", "linux"), \
+             mock.patch.object(owned_process.os, "getsid", return_value=11, create=True), \
+             mock.patch.object(owned_process.os, "killpg", create=True), \
+             mock.patch.object(owned_process.os, "pidfd_open", return_value=42, create=True), \
+             mock.patch.object(owned_process.os, "close") as close, \
+             mock.patch.object(owned_process.signal, "pidfd_send_signal", create=True) as send, \
+             mock.patch.object(owned_process.select, "select", return_value=([42], [], [])):
+            owned_process._stop_owned_session(11, _now=lambda: 0)
+        send.assert_called_once_with(42, signal.SIGKILL)
+        close.assert_called_once_with(42)
+
+    def test_forwarding_preserves_live_writer_offset(self):
+        with tempfile.TemporaryFile() as captured:
+            os.write(captured.fileno(), b"original")
+            writer_fd = os.dup(captured.fileno())
+            release, written = threading.Event(), threading.Event()
+            def write_later():
+                if release.wait(300):
+                    os.write(writer_fd, b"-later")
+                    written.set()
+                os.close(writer_fd)
+            writer = threading.Thread(target=write_later)
+            writer.start()
+            def let_writer_finish():
+                release.set()
+                self.assertTrue(written.wait(300), "HANG waiting for live writer")
+            class Source:
+                def fileno(self):
+                    let_writer_finish()
+                    return captured.fileno()
+                def seek(self, offset):
+                    result = captured.seek(offset)
+                    let_writer_finish()
+                    return result
+                def read(self, size):
+                    return captured.read(size)
+            output = io.StringIO()
+            try:
+                owned_process._forward_captured_output(Source(), output, 64)
+                self.assertEqual(output.getvalue(), "original-later")
+                self.assertEqual(owned_process._capture_snapshot(captured, 64), b"original-later")
+            finally:
+                release.set()
+                writer.join(300)
+                self.assertFalse(writer.is_alive(), "HANG reclaiming live writer")
+
     @unittest.skipIf(os.name == "nt", "Unix session liveness witness")
     def test_owner_sigkill_reclaims_ready_session(self):
         target = ("import os,threading; "
@@ -77,26 +199,94 @@ class OwnedProcessTests(unittest.TestCase):
             run([sys.executable, "-c", code], timeout=300,
                 stdin=subprocess.DEVNULL, capture_output=True, text=True)
 
+    def test_nested_owner_setup_failure_reaps_launcher_without_killing_caller(self):
+        launch = subprocess.Popen
+        children = []
+
+        def spawn(*args, **kwargs):
+            if children and os.name != "nt":
+                raise OSError("injected owner setup failure")
+            child = launch(*args, **kwargs)
+            children.append(child)
+            return child
+
+        with mock.patch.object(owned_process, "_is_nested", return_value=True), \
+             mock.patch.object(owned_process.subprocess, "Popen", side_effect=spawn), \
+             mock.patch.object(owned_process.os, "killpg", side_effect=AssertionError("killed caller"), create=True), \
+             mock.patch.object(owned_process, "_windows_job", side_effect=OSError("injected owner setup failure")):
+            with self.assertRaisesRegex(OSError, "injected owner setup failure"):
+                run([sys.executable, "-c", "pass"], timeout=300, stdin=subprocess.DEVNULL)
+        self.assertEqual(len(children), 1)
+        self.assertIsNotNone(children[0].poll(), "launcher was not reaped")
+
+
     def test_unbounded_command_retains_output_and_exit_status(self):
-        result = run([sys.executable, "-c", "print('owned completion')"],
-                     timeout=None, stdin=subprocess.DEVNULL, check=True, capture_output=True, text=True)
-        self.assertEqual(result.stdout.strip(), "owned completion")
-        self.assertEqual(result.returncode, 0)
-        with self.assertRaises(subprocess.CalledProcessError):
-            run([sys.executable, "-c", "raise SystemExit(7)"],
-                timeout=None, stdin=subprocess.DEVNULL, check=True, capture_output=True, text=True)
+        driver = ("import json,subprocess,sys\nsys.stdin.buffer.read(1)\n"
+                  "from tests.integration.generation import owned_process as owner\n"
+                  "a=owner.run([sys.executable,'-c',\"print('owned completion')\"],timeout=None,stdin=subprocess.DEVNULL,capture_output=True,text=True)\n"
+                  "try:\n owner.run([sys.executable,'-c','raise SystemExit(7)'],timeout=None,stdin=subprocess.DEVNULL,capture_output=True,text=True,check=True)\n"
+                  "except subprocess.CalledProcessError as error:\n code=error.returncode\n"
+                  "else:\n raise AssertionError('nonzero exit was accepted')\n"
+                  "print(json.dumps([a.returncode,a.stdout,code]))\n")
+        with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+            child = subprocess.Popen([sys.executable, "-c", driver], stdin=subprocess.PIPE,
+                                     stdout=out, stderr=err, start_new_session=os.name != "nt")
+            job = owned_process._windows_job(child) if os.name == "nt" else None
+            try:
+                child.stdin.write(b"1")
+                child.stdin.close()
+                code = owned_process._wait_process(child, "no-deadline witness")
+            finally:
+                if job is not None:
+                    kernel, handle, identities, port = job
+                    try:
+                        owned_process._terminate_windows_job(kernel, handle, identities, port)
+                    finally:
+                        for identity in identities.values():
+                            kernel.CloseHandle(identity)
+                        kernel.CloseHandle(port)
+                        kernel.CloseHandle(handle)
+            out.seek(0)
+            err.seek(0)
+            stdout, stderr = out.read().decode(), err.read().decode()
+            self.assertEqual(code, 0, stdout + stderr)
+            self.assertEqual(json.loads(stdout), [0, "owned completion\n", 7])
+
+    def test_no_deadline_requires_devnull(self):
+        with self.assertRaisesRegex(ValueError, "require DEVNULL"):
+            run([sys.executable, "-c", "pass"], timeout=None, stdin=None)
 
     def test_unbounded_launcher_refuses_start_when_parent_gate_closes(self):
         with tempfile.TemporaryDirectory(prefix="owned-gate-") as temp:
             root = Path(temp)
             target = root / "target-ran"
+            listener = socket.socket()
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            port = listener.getsockname()[1]
+            expired = threading.Event()
+            def observe():
+                connection, _ = listener.accept()
+                with connection:
+                    if connection.recv(1) == b"R":
+                        expired.set()
+            observer = threading.Thread(target=observe)
+            observer.start()
             config = root / "command.json"
             config.write_text(json.dumps({
-                "args": [sys.executable, "-c", "import pathlib,sys; pathlib.Path(sys.argv[1]).touch()", str(target)],
+                "args": [sys.executable, "-c", "import pathlib,socket,sys; pathlib.Path(sys.argv[1]).touch(); socket.create_connection(('127.0.0.1',int(sys.argv[2]))).sendall(b'R')", str(target), str(port)],
                 "start": str(root / "start"), "status": str(root / "status"), "stdin_gate": True,
             }))
-            result = subprocess.run([sys.executable, str(Path(owned_process.__file__)), "--launch", str(config)],
-                                    input=b"", capture_output=True)
+            try:
+                result = run([sys.executable, str(Path(owned_process.__file__)), "--launch", str(config)],
+                             timeout=300, stdin=subprocess.DEVNULL, capture_output=True, _expiry=expired)
+            finally:
+                if not expired.is_set():
+                    with socket.create_connection(("127.0.0.1", port)) as cancel:
+                        cancel.sendall(b"C")
+                observer.join(300)
+                listener.close()
+                self.assertFalse(observer.is_alive(), "HANG reclaiming gate observer")
             self.assertEqual(result.returncode, 1)
             self.assertFalse(target.exists())
 
@@ -104,6 +294,29 @@ class OwnedProcessTests(unittest.TestCase):
         self.assertFalse(owned_process._windows_physical_complete(0, [0, 258]))
         self.assertFalse(owned_process._windows_physical_complete(1, [0]))
         self.assertTrue(owned_process._windows_physical_complete(0, [0, 0]))
+
+    def test_windows_cleanup_uses_job_exit_and_process_signal_events(self):
+        import ctypes
+        from ctypes import wintypes
+        class Function:
+            def __init__(self, call):
+                self.call = call
+            def __call__(self, *args):
+                return self.call(*args)
+        messages = iter((6, 4))
+        calls = []
+        def completion(_port, message, _key, _value, _guard):
+            value = next(messages)
+            ctypes.cast(message, ctypes.POINTER(wintypes.DWORD)).contents.value = value
+            calls.append(value)
+            return True
+        kernel = type("Kernel", (), {})()
+        kernel.TerminateJobObject = Function(lambda *_: True)
+        kernel.GetQueuedCompletionStatus = Function(completion)
+        kernel.WaitForSingleObject = Function(lambda handle, _guard: 0 if handle == 44 else 0xFFFFFFFF)
+        with mock.patch.object(owned_process, "_retain_windows_identities"):
+            owned_process._terminate_windows_job(kernel, 1, {123: 44}, 2, _now=lambda: 0)
+        self.assertEqual(calls, [6, 4])
 
     @unittest.skipIf(os.name == "nt", "Unix session inspection only")
     def test_native_only_preflight_does_not_spawn_ps(self):
@@ -113,16 +326,15 @@ class OwnedProcessTests(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "Unix session inspection only")
     def test_native_only_cleanup_never_spawns_ps(self):
         with mock.patch.object(owned_process.os, "killpg"), \
-             mock.patch.object(owned_process, "_session_listing", side_effect=AssertionError("unexpected ps")), \
+             mock.patch.object(owned_process.subprocess, "run", side_effect=AssertionError("unexpected ps")), \
              mock.patch.object(owned_process, "_native_session_processes", return_value=[(77, "R")]) as native:
             owned_process._stop_owned_session(77, native_only=True)
-        native.assert_called_once_with(77)
+        native.assert_called_with(77)
 
     @unittest.skipIf(os.name == "nt", "Unix session inspection only")
     def test_unavailable_session_inspection_refuses_before_launch(self):
-        # Mock the ps inspection separately from the target launcher Popen.
         with mock.patch.object(owned_process, "_is_nested", return_value=False), \
-             mock.patch.object(owned_process.subprocess, "run", side_effect=PermissionError("ps denied")), \
+             mock.patch.object(owned_process, "_native_session_processes", side_effect=PermissionError("inspection denied")), \
              mock.patch.object(owned_process.subprocess, "Popen") as launch:
             with self.assertRaisesRegex(RuntimeError, "Unix session inspection unavailable"):
                 run([sys.executable, "-c", "pass"], timeout=5)
@@ -130,9 +342,7 @@ class OwnedProcessTests(unittest.TestCase):
 
     @unittest.skipIf(os.name == "nt", "Unix session inspection only")
     def test_unavailable_native_inspection_refuses_before_launch(self):
-        listed = subprocess.CompletedProcess([], 0, stdout=f"{os.getpid()} R\n")
         with mock.patch.object(owned_process, "_is_nested", return_value=False), \
-             mock.patch.object(owned_process, "_session_listing", return_value=listed), \
              mock.patch.object(owned_process, "_native_session_processes", side_effect=OSError("native unavailable")), \
              mock.patch.object(owned_process.subprocess, "Popen") as launch:
             with self.assertRaisesRegex(RuntimeError, "Unix session inspection unavailable"):
@@ -158,147 +368,134 @@ class OwnedProcessTests(unittest.TestCase):
             proc.return_value.iterdir.return_value = entries
             self.assertEqual(owned_process._native_session_processes(77), [(123, "S"), (124, "Z")])
 
-    def postlaunch_inspection_failure(self, failure):
-        with tempfile.TemporaryDirectory(prefix="owned-inspection-fault-") as temp:
-            root = Path(temp)
-            ready, identities = root / "ready", root / "identities"
-            target = root / "target.py"
-            target.write_text(
-                "import json,os,pathlib,subprocess,sys,time\n"
-                "ready=pathlib.Path(sys.argv[1])\n"
-                "code='import os,pathlib,sys,threading; pathlib.Path(sys.argv[1]).write_text(str(os.getpid())); threading.Event().wait()'\n"
-                "child=subprocess.Popen([sys.executable,'-c',code,str(ready)],process_group=0)\n"
-                "deadline=time.monotonic()+5\n"
-                "while not ready.exists():\n"
-                " if time.monotonic()>=deadline: raise RuntimeError('descendant readiness failed')\n"
-                " time.sleep(.01)\n"
-                "pathlib.Path(sys.argv[2]).write_text(json.dumps([child.pid,os.getsid(0)]))\n"
-            )
-            original = owned_process._session_listing
-            calls = 0
-
-            def inspection():
-                nonlocal calls
-                calls += 1
-                if calls == 1:
-                    return original()
-                if isinstance(failure, str):
-                    return subprocess.CompletedProcess([], 0, stdout=failure)
-                raise failure
-
-            try:
-                with mock.patch.object(owned_process, "_is_nested", return_value=False), \
-                     mock.patch.object(owned_process, "_session_listing", side_effect=inspection):
-                    expected = ValueError if isinstance(failure, str) else type(failure)
-                    with self.assertRaises(expected) as caught:
-                        run([sys.executable, str(target), str(ready), str(identities)],
-                            timeout=8, check=True, capture_output=True)
-                if not isinstance(failure, str):
-                    self.assertIs(caught.exception, failure, "cleanup must retain the actual inspection failure")
-                self.assertEqual(calls, 2, "failed external inspection must not be retried")
-                self.assertTrue(ready.exists(), "inspection fault preceded acknowledged descendant")
-                descendant, _session = json.loads(identities.read_text())
-                self.assert_exited(descendant)
-            finally:
-                # This separate native owner also reclaims the deliberately
-                # broken implementation used by the negative control.
-                if identities.exists():
-                    _descendant, session = json.loads(identities.read_text())
-                    self.reclaim_witness_session(session)
-
     def reclaim_witness_session(self, session):
-        deadline = time.monotonic() + 10
-        while True:
-            active = [(pid, state) for pid, state in owned_process._native_session_processes(session)
-                      if not state.startswith("Z")]
-            if not active:
-                return
-            for pid, _state in active:
-                try:
-                    if os.getsid(pid) == session:
-                        os.kill(pid, 9)
-                except ProcessLookupError:
-                    pass
-            if time.monotonic() >= deadline:
-                raise TimeoutError("negative witness did not physically exit")
-            time.sleep(.02)
+        owned_process._stop_owned_session(session, leader_exited=True)
 
     @unittest.skipIf(os.name == "nt", "Unix session inspection only")
-    def test_postlaunch_inspector_spawn_failure_reaps_other_group(self):
-        self.postlaunch_inspection_failure(OSError("postlaunch ps unavailable"))
+    def test_postlaunch_native_inspection_failure_reaps_other_group(self):
+        for failure in (OSError("native inspection failed"), PermissionError("native inspection denied"),
+                        [(123,)], ValueError("malformed native inspection")):
+            with self.subTest(failure=failure):
+                self.witness("success", new_group=True, inspection_failure=failure)
 
-    @unittest.skipIf(os.name == "nt", "Unix session inspection only")
-    def test_postlaunch_inspector_nonzero_reaps_other_group(self):
-        self.postlaunch_inspection_failure(subprocess.CalledProcessError(7, ["ps"]))
-
-    @unittest.skipIf(os.name == "nt", "Unix session inspection only")
-    def test_postlaunch_inspector_timeout_reaps_other_group(self):
-        self.postlaunch_inspection_failure(subprocess.TimeoutExpired(["ps"], 2))
-
-    @unittest.skipIf(os.name == "nt", "Unix session inspection only")
-    def test_postlaunch_inspector_malformed_output_reaps_other_group(self):
-        self.postlaunch_inspection_failure("not-a-pid R\n")
-
-    def assert_exited(self, pid):
-        if os.name == "nt":
-            import ctypes
-            from ctypes import wintypes
-            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-            kernel.OpenProcess.restype = wintypes.HANDLE
-            kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-            kernel.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
-            kernel.CloseHandle.argtypes = [wintypes.HANDLE]
-            handle = kernel.OpenProcess(0x1000 | 0x100000, False, pid)
-            if not handle:
-                return
-            kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
-            result = kernel.WaitForSingleObject(handle, 0)
-            kernel.CloseHandle(handle)
-            self.assertEqual(result, 0, f"owned process {pid} remained active when run returned")
-            return
-        else:
+    def witness(self, failure, new_group=False, runner=run, nested=False, capture=False,
+                inspection_failure=None):
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        port = listener.getsockname()[1]
+        observed = queue.Queue()
+        expiry = threading.Event()
+        def observe():
+            observers = []
             try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
-                return
-            probe = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, timeout=2)
-            if not probe.stdout.strip() or probe.stdout.strip().startswith("Z"):
-                return
-        self.fail(f"owned witness process {pid} survived cleanup")
+                connection, _ = listener.accept()
+                with connection:
+                    stream = connection.makefile("rb")
+                    line = stream.readline()
+                    if line == b"CANCEL\n":
+                        observed.put(([], None))
+                        return
+                    pids = json.loads(line)
+                    observers = [ExitObserver(pid) for pid in pids]
+                    observed.put((observers, None))
+                    connection.sendall(b"1")
+                    if not failure and not nested:
+                        expiry.set()
+            except BaseException as error:
+                for observer in observers:
+                    observer.close()
+                observed.put(([], error))
+                expiry.set()
+        watcher = threading.Thread(target=observe)
+        watcher.start()
+        code = (
+            "import json,os,socket,subprocess,sys,threading\n"
+            + ("if os.name != 'nt': assert str(os.getsid(0))==os.environ['SC_RUNTIME_TEST_OWNED_SESSION']\n" if nested else "")
+            + ("print('nested captured stdout',flush=True); print('nested captured stderr',file=sys.stderr,flush=True)\n" if capture else "")
+            +
+            "child_code=\"import os,sys,threading; print(os.getpid(),flush=True); threading.Event().wait()\"\n"
+            "options={}\n"
+            "if sys.argv[2]=='1':\n"
+            " if os.name=='nt': options['creationflags']=subprocess.CREATE_NEW_PROCESS_GROUP\n"
+            " else: options['process_group']=0\n"
+            "child=subprocess.Popen([sys.executable,'-c',child_code],stdout=subprocess.PIPE,text=True,**options)\n"
+            "descendant=int(child.stdout.readline())\n"
+            "with socket.create_connection(('127.0.0.1',int(sys.argv[1]))) as connection:\n"
+            " connection.sendall((json.dumps([os.getpid(),descendant])+'\\n').encode()); assert connection.recv(1)==b'1'\n"
+            + ("socket.create_connection(('127.0.0.1',int(sys.argv[3]))).close()\n" if nested and not failure else "")
+            + ("raise SystemExit(0)\n" if failure == "success" else
+               "raise SystemExit(7)\n" if failure else "threading.Event().wait()\n")
+        )
+        try:
+            args = [sys.executable, "-c", code, str(port), "1" if new_group else "0"]
+            if nested:
+                wrapper = (
+                    "import os,socket,subprocess,sys,threading\n"
+                    "from tests.integration.generation.owned_process import run\n"
+                    "if sys.argv[4]=='1' and os.name != 'nt': os.setpgid(0,0)\n"
+                    "listener=socket.socket(); listener.bind(('127.0.0.1',0)); listener.listen(1)\n"
+                    "expiry=threading.Event()\n"
+                    "def wait():\n listener.accept()[0].close(); expiry.set()\n"
+                    "threading.Thread(target=wait,daemon=True).start()\n"
+                    "try:\n run([sys.executable,'-c',sys.argv[1],sys.argv[2],sys.argv[3],str(listener.getsockname()[1])],"
+                    f"timeout=300,stdin=subprocess.DEVNULL,check=True,_expiry=expiry,capture_output={capture})\n"
+                    "except (subprocess.CalledProcessError,subprocess.TimeoutExpired) as error:\n"
+                    " if error.stdout: sys.stdout.buffer.write(error.stdout); sys.stdout.buffer.flush()\n"
+                    " if error.stderr: sys.stderr.buffer.write(error.stderr); sys.stderr.buffer.flush()\n"
+                    " raise\n"
+                )
+                args = [sys.executable, "-c", wrapper, code, str(port),
+                        "1" if new_group else "0", "1" if new_group else "0"]
+            if inspection_failure is not None:
+                original = owned_process._native_session_processes
+                calls = 0
 
+                def inspect(session):
+                    nonlocal calls
+                    calls += 1
+                    if calls == 2:
+                        if isinstance(inspection_failure, BaseException):
+                            raise inspection_failure
+                        return inspection_failure
+                    return original(session)
 
-    def witness(self, failure, new_group=False, runner=run):
-        with tempfile.TemporaryDirectory(prefix="owned-witness-") as temp:
-            root = Path(temp)
-            ready = root / "ready"
-            pidfile = root / "pids"
-            grandchild = root / "grandchild.py"
-            grandchild.write_text("import os, pathlib, sys, time\npathlib.Path(sys.argv[1]).write_text(str(os.getpid()))\nwhile True: time.sleep(1)\n")
-            parent = root / "parent.py"
-            parent.write_text(
-                "import json, os, pathlib, subprocess, sys, time\n"
-                "r=pathlib.Path(sys.argv[1]); opts={'process_group':0} if sys.argv[4]=='1' and os.name!='nt' else {}; p=subprocess.Popen([sys.executable,sys.argv[2],str(r)], **opts)\n"
-                "deadline=time.monotonic()+5\n"
-                "while not r.exists():\n"
-                " if time.monotonic()>deadline: raise RuntimeError('ready timeout')\n"
-                " time.sleep(.01)\n"
-                "pathlib.Path(sys.argv[3]).write_text(json.dumps([os.getpid(), p.pid]))\n"
-                + ("sys.exit(0)\n" if failure == "success" else "sys.exit(7)\n" if failure else "while True: time.sleep(1)\n")
-            )
-            args = [sys.executable, str(parent), str(ready), str(grandchild), str(pidfile), "1" if new_group else "0"]
-            if failure == "success":
-                result = runner(args, timeout=8, check=True, capture_output=True)
+                with mock.patch.object(owned_process, "_native_session_processes", side_effect=inspect):
+                    with self.assertRaisesRegex(RuntimeError, "owned cleanup failed"):
+                        runner(args, timeout=300, check=True, capture_output=True)
+                self.assertGreaterEqual(calls, 2)
+            elif failure == "success":
+                result = runner(args, timeout=300, check=True, capture_output=True, _expiry=expiry)
                 self.assertEqual(result.returncode, 0)
-            elif failure:
-                with self.assertRaises(subprocess.CalledProcessError):
-                    runner(args, timeout=8, check=True, capture_output=True)
+            elif failure or nested:
+                with self.assertRaises(subprocess.CalledProcessError) as caught:
+                    runner(args, timeout=300, check=True, capture_output=True, _expiry=expiry)
+                if capture:
+                    self.assertIn(b"nested captured stdout", caught.exception.stdout)
+                    self.assertIn(b"nested captured stderr", caught.exception.stderr)
             else:
-                with self.assertRaises(subprocess.TimeoutExpired):
-                    runner(args, timeout=3, check=True, capture_output=True)
-            self.assertTrue(ready.exists(), "grandchild never acknowledged readiness")
-            direct, descendant = json.loads(pidfile.read_text())
-            self.assert_exited(direct)
-            self.assert_exited(descendant)
+                with self.assertRaises(owned_process.InjectedExpiry):
+                    runner(args, timeout=300, check=True, capture_output=True, _expiry=expiry)
+            observers, error = observed.get(timeout=300)
+            if error:
+                raise error
+            self.assertEqual(len(observers), 2, "witness did not acknowledge both processes")
+            try:
+                for observer in observers:
+                    observer.wait(0)
+            finally:
+                for observer in observers:
+                    observer.close()
+        finally:
+            if watcher.is_alive():
+                try:
+                    with socket.create_connection(("127.0.0.1", port)) as cancel:
+                        cancel.sendall(b"CANCEL\n")
+                except OSError:
+                    pass
+            watcher.join(300)
+            listener.close()
+            self.assertFalse(watcher.is_alive(), "HANG reclaiming readiness observer")
 
     def test_success_cleans_ready_descendant(self):
         self.witness("success")
@@ -316,47 +513,10 @@ class OwnedProcessTests(unittest.TestCase):
         self.witness(True, new_group=True)
 
     def test_nested_timeout_aborts_enclosing_tree(self):
-        with tempfile.TemporaryDirectory(prefix="owned-nested-") as temp:
-            root = Path(temp)
-            ready = root / "ready"
-            witness = root / "witness.py"
-            witness.write_text(
-                "import os, pathlib, sys, time\n"
-                "pathlib.Path(sys.argv[1]).write_text(str(os.getpid()))\n"
-                "while True: time.sleep(1)\n"
-            )
-            code = (
-                "import sys; from tests.integration.generation.owned_process import run; "
-                "run([sys.executable, sys.argv[1], sys.argv[2]], timeout=1)"
-            )
-            with self.assertRaises(subprocess.CalledProcessError):
-                run([sys.executable, "-c", code, str(witness), str(ready)],
-                    cwd=Path(__file__).resolve().parents[3], timeout=8, check=True, capture_output=True)
-            self.assertTrue(ready.exists(), "nested child never acknowledged readiness")
-            self.assert_exited(int(ready.read_text()))
+        self.witness(False, nested=True)
 
     def test_nested_failure_aborts_ready_descendant(self):
-        with tempfile.TemporaryDirectory(prefix="owned-nested-failure-") as temp:
-            root = Path(temp)
-            ready = root / "ready"
-            witness = root / "witness.py"
-            witness.write_text(
-                "import os, pathlib, subprocess, sys, time\n"
-                "p=subprocess.Popen([sys.executable, '-c', "
-                "'import os,pathlib,sys,time; pathlib.Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(60)', sys.argv[1]])\n"
-                "r=pathlib.Path(sys.argv[1]); deadline=time.monotonic()+5\n"
-                "while not r.exists():\n"
-                " if time.monotonic()>deadline: raise RuntimeError('ready timeout')\n"
-                " time.sleep(.01)\n"
-                "sys.exit(7)\n"
-            )
-            code = ("import sys; from tests.integration.generation.owned_process import run; "
-                    "run([sys.executable, sys.argv[1], sys.argv[2]], timeout=8, check=True)")
-            with self.assertRaises(subprocess.CalledProcessError):
-                run([sys.executable, "-c", code, str(witness), str(ready)],
-                    cwd=Path(__file__).resolve().parents[3], timeout=10, check=True, capture_output=True)
-            self.assertTrue(ready.exists(), "nested grandchild never acknowledged readiness")
-            self.assert_exited(int(ready.read_text()))
+        self.witness(True, nested=True)
 
     @unittest.skipIf(os.name == "nt", "Unix session identity only")
     def test_nested_detection_uses_session_in_distinct_process_group(self):
@@ -367,96 +527,16 @@ class OwnedProcessTests(unittest.TestCase):
 
     @unittest.skipIf(os.name == "nt", "Unix session identity only")
     def test_nested_other_group_keeps_owned_session_and_reaps_descendant(self):
-        with tempfile.TemporaryDirectory(prefix="owned-nested-other-group-") as temp:
-            root = Path(temp)
-            ready, expected = root / "ready", root / "expected-session"
-            target = root / "target.py"
-            target.write_text(
-                "import os,pathlib,subprocess,sys,time\n"
-                "ready=pathlib.Path(sys.argv[1])\n"
-                "code='import json,os,pathlib,sys,threading; pathlib.Path(sys.argv[1]).write_text(json.dumps([os.getpid(),os.getsid(0)])); threading.Event().wait()'\n"
-                "child=subprocess.Popen([sys.executable,'-c',code,str(ready)],process_group=0)\n"
-                "deadline=time.monotonic()+5\n"
-                "while not ready.exists():\n"
-                " if time.monotonic()>=deadline: raise RuntimeError('nested descendant readiness failed')\n"
-                " time.sleep(.01)\n"
-                "sys.exit(7)\n"
-            )
-            code = (
-                "import os,pathlib,sys; pathlib.Path(sys.argv[3]).write_text(str(os.getsid(0))); "
-                "os.setpgid(0,0); from tests.integration.generation.owned_process import run; "
-                "run([sys.executable,sys.argv[1],sys.argv[2]],timeout=8,check=True)"
-            )
-            try:
-                with self.assertRaises(subprocess.CalledProcessError):
-                    run([sys.executable, "-c", code, str(target), str(ready), str(expected)],
-                        cwd=Path(__file__).resolve().parents[3], timeout=10,
-                        check=True, capture_output=True)
-                self.assertTrue(ready.exists(), "nested descendant never acknowledged readiness")
-                descendant, session = json.loads(ready.read_text())
-                self.assert_exited(descendant)
-                self.assertEqual(session, int(expected.read_text()), "nested helper escaped its owned session")
-            finally:
-                if ready.exists():
-                    _descendant, session = json.loads(ready.read_text())
-                    self.reclaim_witness_session(session)
+        self.witness(True, new_group=True, nested=True)
 
     def test_success_preserves_output(self):
-        result = run([sys.executable, "-c", "print('ok')"], timeout=5, check=True, capture_output=True, text=True)
+        result = run([sys.executable, "-c", "print('ok')"], timeout=300, check=True, capture_output=True, text=True)
         self.assertEqual(result.stdout.strip(), "ok")
 
     def test_nested_capture_survives_failure_and_causal_expiry(self):
-        repo = Path(__file__).resolve().parents[3]
-        for mode in ("failure", "expiry"):
-            with self.subTest(mode=mode), tempfile.TemporaryDirectory(prefix="nested-capture-") as temp:
-                root = Path(temp)
-                ready, returned = root / "ready", root / "returned"
-                leaf, caller = root / "leaf.py", root / "caller.py"
-                leaf.write_text(
-                    "import pathlib,sys,threading\n"
-                    "print('nested captured stdout',flush=True)\n"
-                    "print('nested captured stderr',file=sys.stderr,flush=True)\n"
-                    "pathlib.Path(sys.argv[1]).touch()\n"
-                    + ("raise SystemExit(7)\n" if mode == "failure" else "threading.Event().wait()\n")
-                )
-                caller.write_text(
-                    "import importlib.util,pathlib,subprocess,sys\n"
-                    f"spec=importlib.util.spec_from_file_location('nested_owner',{str(Path('tests/integration/generation/owned_process.py').resolve())!r})\n"
-                    "owner=importlib.util.module_from_spec(spec); spec.loader.exec_module(owner)\n"
-                    "ready,returned=map(pathlib.Path,sys.argv[2:4])\n"
-                    "first=True\n"
-                    "def causal_clock():\n"
-                    " global first\n"
-                    " if first:\n"
-                    "  first=False; return 0\n"
-                    " return 31 if ready.exists() else 0\n"
-                    "expiry=sys.argv[4]=='expiry'\n"
-                    "if expiry: owner.time.monotonic=causal_clock\n"
-                    "try:\n"
-                    " result=owner.run([sys.executable,sys.argv[1],str(ready)],timeout=30 if expiry else None,stdin=subprocess.DEVNULL,capture_output=True,text=True)\n"
-                    "except subprocess.TimeoutExpired as error:\n"
-                    " returned.touch()\n"
-                    " print(error.stdout or '',end='',flush=True)\n"
-                    " print(error.stderr or '',end='',file=sys.stderr,flush=True)\n"
-                    " raise\n"
-                    "else:\n"
-                    " returned.touch()\n"
-                    " print(result.stdout,end='',flush=True)\n"
-                    " print(result.stderr,end='',file=sys.stderr,flush=True)\n"
-                    " result.check_returncode()\n"
-                )
-                # The real guard detects a stalled test; expiry inside the
-                # caller is an injected clock transition after both streams
-                # have been flushed and readiness has been published.
-                result = run([sys.executable, str(caller), str(leaf), str(ready),
-                              str(returned), mode], cwd=repo, timeout=60,
-                             stdin=subprocess.DEVNULL, capture_output=True, text=True)
-                self.assertTrue(ready.exists(), result.stderr)
-                self.assertNotEqual(result.returncode, 0)
-                if os.name != "nt":
-                    self.assertFalse(returned.exists(), "nested abort was bypassed")
-                self.assertIn("nested captured stdout", result.stdout)
-                self.assertIn("nested captured stderr", result.stderr)
+        for failure in (True, False):
+            with self.subTest(failure=failure):
+                self.witness(failure, nested=True, capture=True)
 
 
 if __name__ == "__main__":

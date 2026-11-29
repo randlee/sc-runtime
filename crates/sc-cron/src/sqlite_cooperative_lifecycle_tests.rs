@@ -19,7 +19,7 @@ async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
                 scope::set_commit_gate(move |after| {
                     if after {
                         let _ = entered.send(());
-                        let _ = wait.recv_timeout(Duration::from_secs(5));
+                        let _ = wait.recv();
                     }
                 });
                 store.with_operation_context(&context, |store| {
@@ -36,16 +36,16 @@ async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
             })
             .await
     });
-    tokio::task::spawn_blocking(move || ready.recv_timeout(Duration::from_secs(5)))
+    tokio::task::spawn_blocking(move || ready.recv_timeout(TEST_HANG_BACKSTOP))
         .await
-        .unwrap()
-        .unwrap();
+        .expect("commit-gate observer failed")
+        .expect("HANG waiting for commit gate");
     let mut status = control.subscribe_status();
     let now = tokio::time::Instant::now().into_std();
     let grace = now + Duration::from_secs(10);
     let cleanup = now + Duration::from_secs(20);
     let other = control.clone();
-    physical_join(std::thread::spawn(move || {
+    physical_join(spawn_physical(move || {
         other.request_stop(ShutdownBudget::new(grace, cleanup).unwrap())
     }))
     .unwrap()
@@ -65,7 +65,7 @@ async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
     // A second stop occurs only after the timer observation is recorded; it
     // cannot make a missing timer pass. Release native work on failure too.
     let other = control.clone();
-    let shortened = physical_join(std::thread::spawn(move || {
+    let shortened = physical_join(spawn_physical(move || {
         other.request_stop(
             ShutdownBudget::new(
                 Instant::now() + Duration::from_secs(2),
@@ -103,9 +103,9 @@ async fn cooperative_duplicate_start_is_typed_and_original_worker_still_joins() 
         matches!(refused, Err(CronError::Store(ref e)) if e.context()=="worker_already_running")
     );
     worker.stop_control().cancel_now();
-    tokio::time::timeout(Duration::from_secs(5), worker.join_owned())
+    tokio::time::timeout(TEST_HANG_BACKSTOP, worker.join_owned())
         .await
-        .unwrap()
+        .expect("HANG waiting for cooperative worker join")
         .unwrap();
 }
 
@@ -157,14 +157,18 @@ fn physical_permit_survives_shutdown_of_its_async_runtime() {
         cloned
             .run(guard, move || {
                 entered.send(()).unwrap();
-                let _ = wait.recv_timeout(Duration::from_secs(5));
+                let _ = wait.recv();
                 Ok(())
             })
             .await
     });
-    ready.recv_timeout(Duration::from_secs(5)).unwrap();
+    ready
+        .recv_timeout(TEST_HANG_BACKSTOP)
+        .expect("HANG waiting for ready event");
     runtime.shutdown_background();
-    worker_stopped.recv_timeout(Duration::from_secs(5)).unwrap();
+    worker_stopped
+        .recv_timeout(TEST_HANG_BACKSTOP)
+        .expect("HANG waiting for worker exit event");
     assert_eq!(controller.counts(), (1, 1));
     let next = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -177,9 +181,9 @@ fn physical_permit_survives_shutdown_of_its_async_runtime() {
                 .is_err()
         );
         let _ = release.send(());
-        tokio::time::timeout(Duration::from_secs(5), controller.join())
+        tokio::time::timeout(TEST_HANG_BACKSTOP, controller.join())
             .await
-            .unwrap();
+            .expect("HANG waiting for physical controller join");
         assert_eq!(controller.counts(), (0, 0));
     });
 }
@@ -293,7 +297,7 @@ async fn assertion_unwind_releases_and_joins_ignored_cancellation_fixture() {
     let holder = HeldConnection(Some(release.clone()), Some(holder));
     let (entered, ready) = mpsc::channel();
     let (done, finished) = mpsc::channel();
-    let physical = std::thread::spawn(move || {
+    let physical = spawn_physical(move || {
         entered.send(()).unwrap();
         // This direct legacy call deliberately ignores cooperative cancellation.
         let result = store.list_active();
@@ -301,7 +305,9 @@ async fn assertion_unwind_releases_and_joins_ignored_cancellation_fixture() {
         result
     });
     let physical = PhysicalThread::new(physical, release);
-    ready.recv_timeout(Duration::from_secs(5)).unwrap();
+    ready
+        .recv_timeout(TEST_HANG_BACKSTOP)
+        .expect("HANG waiting for ready event");
     let control = crate::WorkerStopControl::new().unwrap();
     control.cancel_now();
     assert!(matches!(
@@ -313,7 +319,9 @@ async fn assertion_unwind_releases_and_joins_ignored_cancellation_fixture() {
         panic!("injected assertion after native readiness");
     }));
     assert!(failure.is_err());
-    finished.recv_timeout(Duration::from_secs(5)).unwrap();
+    finished
+        .recv_timeout(TEST_HANG_BACKSTOP)
+        .expect("HANG waiting for completion event");
     drop(holder);
 }
 
@@ -336,9 +344,11 @@ fn queued_closures_keep_permits_and_recheck_scope_before_first_physical_store_ca
         let (release, wait_release) = mpsc::channel();
         let occupied = tokio::task::spawn_blocking(move || {
             entered.send(()).unwrap();
-            let _ = wait_release.recv_timeout(Duration::from_secs(5));
+            let _ = wait_release.recv();
         });
-        wait_entered.recv_timeout(Duration::from_secs(5)).unwrap();
+        wait_entered
+            .recv_timeout(TEST_HANG_BACKSTOP)
+            .expect("HANG waiting for transaction stage");
         let scheduler = Arc::new(make_scheduler(1));
         let worker = scheduler.spawn_worker_cooperative(Arc::new(Noop)).unwrap();
         let control = worker.stop_control();

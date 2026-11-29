@@ -34,10 +34,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CRATE = REPO_ROOT / "crates" / "sc-config-py"
 OUTPUT = REPO_ROOT / "target" / "sc-config-py-wheel"
-# Failure guards for a command tree that stops making progress, not timing
-# assertions: a cold release build takes minutes, the checks well under one.
-BUILD_TIMEOUT = 3600
-CHECK_TIMEOUT = 1800
+_budget_spec = importlib.util.spec_from_file_location("sc_config_py_wheel_budget", REPO_ROOT / "scripts/sc_config_py_wheel_budget.py")
+_budget = importlib.util.module_from_spec(_budget_spec)
+_budget_spec.loader.exec_module(_budget)
+BUILD_TIMEOUT = _budget.BUILD_SECONDS
+CHECK_TIMEOUT = _budget.CHECK_SECONDS
 
 
 class WheelTestError(Exception):
@@ -104,9 +105,9 @@ def built_platform(directory):
 
 def rebuild_sdist(owned, maturin, environ):
     sdists, wheels = OUTPUT / "sdist", OUTPUT / "sdist-wheel"
-    owned.run(
+    run_step(owned,
         [*maturin, "sdist", "--manifest-path", str(CRATE / "Cargo.toml"), "--out", str(sdists)],
-        timeout=BUILD_TIMEOUT, cwd=REPO_ROOT, stdin=subprocess.DEVNULL, check=True,
+        BUILD_TIMEOUT,
     )
     archives = sorted(sdists.glob("sc_config-*.tar.gz"))
     if len(archives) != 1:
@@ -116,9 +117,9 @@ def rebuild_sdist(owned, maturin, environ):
         projects = list(Path(temp).glob("*/pyproject.toml"))
         if len(projects) != 1:
             raise WheelTestError(f"WHEEL.SDIST_LAYOUT expected one exported pyproject, found {projects}")
-        owned.run(
+        run_step(owned,
             build_command(maturin, wheels, environ, hooks=False, relocated=True),
-            timeout=BUILD_TIMEOUT, cwd=projects[0].parent, stdin=subprocess.DEVNULL, check=True,
+            BUILD_TIMEOUT, cwd=projects[0].parent,
         )
     return wheels
 
@@ -145,8 +146,27 @@ def check_command(dist, test_dist, venv, platform):
     ]
 
 
+def run_step(owned, command, timeout, *, cwd=REPO_ROOT):
+    """Forward diagnostics for completion, failure, and the failure-only guard."""
+    def forward(stdout, stderr):
+        for stream, data in ((sys.stdout, stdout), (sys.stderr, stderr)):
+            if data:
+                stream.write(data.decode(errors="replace") if isinstance(data, bytes) else data)
+                stream.flush()
+
+    try:
+        result = owned.run(command, timeout=timeout, cwd=cwd,
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    except subprocess.TimeoutExpired as error:
+        forward(error.stdout, error.stderr)
+        raise
+    forward(result.stdout, result.stderr)
+    result.check_returncode()
+
+
 def main(environ=None):
     environ = os.environ if environ is None else environ
+    _budget.validate()
     owned = load_owned_process()
     dist, test_dist, venv = OUTPUT / "dist", OUTPUT / "test-dist", OUTPUT / "venv"
     try:
@@ -154,16 +174,10 @@ def main(environ=None):
         if OUTPUT.exists():
             shutil.rmtree(OUTPUT)
         for out, hooks in ((dist, False), (test_dist, True)):
-            owned.run(
-                build_command(maturin, out, environ, hooks=hooks), timeout=BUILD_TIMEOUT,
-                cwd=REPO_ROOT, stdin=subprocess.DEVNULL, check=True,
-            )
+            run_step(owned, build_command(maturin, out, environ, hooks=hooks), BUILD_TIMEOUT)
         platform = environ.get("SC_CONFIG_PY_PLATFORM") or built_platform(dist)
         check_sdist_wheel(rebuild_sdist(owned, maturin, environ), platform)
-        owned.run(
-            check_command(dist, test_dist, venv, platform), timeout=CHECK_TIMEOUT,
-            cwd=REPO_ROOT, stdin=subprocess.DEVNULL, check=True,
-        )
+        run_step(owned, check_command(dist, test_dist, venv, platform), CHECK_TIMEOUT)
     except WheelTestError as error:
         print(error, file=sys.stderr)
         return 2

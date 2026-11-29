@@ -1,9 +1,13 @@
 """The sc-config wheel is built and tested through one `just test` arm (REQ-RUN-0004)."""
 
 import importlib.util
+import contextlib
+import io
 import re
+import subprocess
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -65,6 +69,40 @@ class BuildCommandTests(unittest.TestCase):
 
 
 class RecipeWiringTests(unittest.TestCase):
+    def test_expired_step_forwards_captured_output(self):
+        error = subprocess.TimeoutExpired(["build"], 1200, output=b"partial out", stderr=b"partial err")
+        owner = mock.Mock()
+        owner.run.side_effect = error
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            with self.assertRaises(subprocess.TimeoutExpired) as caught:
+                driver.run_step(owner, ["build"], driver.BUILD_TIMEOUT)
+        self.assertIs(caught.exception, error)
+        self.assertEqual(stdout.getvalue(), "partial out")
+        self.assertEqual(stderr.getvalue(), "partial err")
+
+    def test_job_budget_contains_stage_backstops_and_setup_upload_allowance(self):
+        """The 300 s allowance is not a cumulative timer across CI steps."""
+        budget = driver._budget
+        budget.validate()
+        workflow = (ROOT / ".github/workflows/sc-config-py.yml").read_text()
+        job = re.search(r"^    timeout-minutes: (\d+)$", workflow, re.MULTILINE)
+        arm_step = re.search(
+            r"- name: Install just \(Windows arm64\).*?timeout-minutes: (\d+)",
+            workflow, re.DOTALL,
+        )
+        self.assertIsNotNone(job)
+        self.assertIsNotNone(arm_step)
+        self.assertEqual(int(job.group(1)), budget.JOB_MINUTES)
+        self.assertEqual(int(arm_step.group(1)) * 60, budget.WINDOWS_JUST_SECONDS)
+        self.assertLess(budget.CHECK_CHILD_SUM + budget.CLEANUP_SECONDS, budget.CHECK_SECONDS)
+        self.assertLess(
+            budget.WINDOWS_JUST_SECONDS + 4 * budget.BUILD_SECONDS
+            + budget.SDIST_CHECK_SUM + budget.CHECK_SECONDS + budget.OTHER_SETUP_UPLOAD_ALLOWANCE_SECONDS
+            + budget.CLEANUP_SECONDS,
+            budget.JOB_SECONDS,
+        )
+
     def test_justfile_arm_runs_the_driver(self):
         justfile = (ROOT / "Justfile").read_text()
         self.assertRegex(justfile, rf'layer == "{ARM}" \{{ python \+ " {re.escape(SCRIPT)}" \}}')
