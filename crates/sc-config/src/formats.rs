@@ -86,26 +86,22 @@ pub(crate) fn probe(folder: &Path, stem: &str) -> Result<Option<PathBuf>, Config
 }
 
 fn json(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
-    serde_json::from_slice(bytes).map_err(|error| ConfigError::Parse {
-        path: path.to_owned(),
-        line: error.line(),
-        column: error.column(),
-        message: error.to_string(),
-    })
+    serde_json::from_slice(bytes)
+        .map_err(|error| failure(path, error.line(), error.column(), error.to_string()))
 }
 
 #[cfg(any(feature = "yaml", feature = "toml"))]
 fn text<'a>(path: &Path, bytes: &'a [u8]) -> Result<&'a str, ConfigError> {
-    let text = std::str::from_utf8(bytes).map_err(|error| failure(path, error.to_string()))?;
+    let text =
+        std::str::from_utf8(bytes).map_err(|error| failure(path, 0, 0, error.to_string()))?;
     Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
 }
 
-#[cfg(any(feature = "yaml", feature = "toml"))]
-fn failure(path: &Path, message: impl Into<String>) -> ConfigError {
+fn failure(path: &Path, line: usize, column: usize, message: impl Into<String>) -> ConfigError {
     ConfigError::Parse {
         path: path.to_owned(),
-        line: 0,
-        column: 0,
+        line,
+        column,
         message: message.into(),
     }
 }

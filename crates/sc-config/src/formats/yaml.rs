@@ -21,7 +21,7 @@ pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
     )
     .map_err(|error| scan_error(path, error))?;
     if let Some(breach) = &report.breached {
-        return Err(super::failure(path, limit(breach, &budget)));
+        return Err(super::failure(path, 0, 0, limit(breach, &budget)));
     }
     convert(path, input, &budget, &report)
 }
@@ -62,12 +62,8 @@ fn convert(
     };
     for event in Parser::new_from_str(input) {
         let (event, span) = event.map_err(|error| scan_error(path, error))?;
-        let fail = |message: &str| ConfigError::Parse {
-            path: path.to_owned(),
-            line: span.start.line(),
-            column: span.start.col() + 1,
-            message: message.to_owned(),
-        };
+        let fail =
+            |message: &str| super::failure(path, span.start.line(), span.start.col() + 1, message);
         validate_tag(&event).map_err(fail)?;
         let (anchor, value) = match event {
             Event::SequenceStart(_, anchor, _) => {
@@ -120,7 +116,7 @@ fn convert(
         }
         insert(&mut frames, &mut root, value).map_err(fail)?;
     }
-    root.ok_or_else(|| super::failure(path, "exactly one nonempty YAML document is required"))
+    root.ok_or_else(|| super::failure(path, 0, 0, "exactly one nonempty YAML document is required"))
 }
 
 fn insert(
@@ -327,10 +323,10 @@ fn usage(value: &Value) -> (usize, usize, usize) {
 }
 
 fn scan_error(path: &Path, error: serde_saphyr::granit_parser::ScanError) -> ConfigError {
-    ConfigError::Parse {
-        path: path.to_owned(),
-        line: error.marker().line(),
-        column: error.marker().col() + 1,
-        message: error.to_string(),
-    }
+    super::failure(
+        path,
+        error.marker().line(),
+        error.marker().col() + 1,
+        error.to_string(),
+    )
 }

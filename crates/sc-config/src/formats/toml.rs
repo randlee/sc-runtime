@@ -43,12 +43,7 @@ fn located(
             )
         })
         .unwrap_or((0, 0));
-    ConfigError::Parse {
-        path: path.to_owned(),
-        line,
-        column,
-        message: message.into(),
-    }
+    super::failure(path, line, column, message)
 }
 
 fn convert(value: Spanned<DeValue<'_>>, depth: usize) -> Result<Value, Rejected> {

@@ -345,7 +345,10 @@ fn non_utf8_and_parser_locations_are_typed() {
             continue;
         }
         let name = format!("a.{ext}");
-        parse_error(&dir, &name, [0xff, 0xfe]);
+        match parse_error(&dir, &name, [0xff, 0xfe]) {
+            ConfigError::Parse { line, column, .. } => assert_eq!((line, column), (0, 0)),
+            other => panic!("{other}"),
+        }
         let error = parse_error(&dir, &name, malformed);
         match error {
             ConfigError::Parse { line, column, .. } => {
