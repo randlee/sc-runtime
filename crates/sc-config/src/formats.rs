@@ -19,42 +19,30 @@ struct Format {
     parser: Option<Parser>,
 }
 
-macro_rules! optional_parser {
-    ($feature:literal, $parser:path) => {{
-        #[cfg(feature = $feature)]
-        {
-            Some($parser as Parser)
+macro_rules! row {
+    ($extension:literal, $feature:literal, $parser:path) => {
+        Format {
+            extension: $extension,
+            feature: $feature,
+            #[cfg(feature = $feature)]
+            parser: Some($parser),
+            #[cfg(not(feature = $feature))]
+            parser: None,
         }
-        #[cfg(not(feature = $feature))]
-        {
-            None
-        }
-    }};
+    };
 }
 
 // This is the only extension/feature/parser inventory. Unknown extensions use
-// the first (always enabled) entry's parser, preserving historical JSON reads.
+// the JSON parser directly, preserving historical JSON reads.
 const FORMATS: &[Format] = &[
     Format {
         extension: "json",
         feature: "",
         parser: Some(json),
     },
-    Format {
-        extension: "yaml",
-        feature: "yaml",
-        parser: optional_parser!("yaml", yaml::parse),
-    },
-    Format {
-        extension: "yml",
-        feature: "yaml",
-        parser: optional_parser!("yaml", yaml::parse),
-    },
-    Format {
-        extension: "toml",
-        feature: "toml",
-        parser: optional_parser!("toml", toml::parse),
-    },
+    row!("yaml", "yaml", yaml::parse),
+    row!("yml", "yaml", yaml::parse),
+    row!("toml", "toml", toml::parse),
 ];
 
 pub(crate) fn parser(path: &Path) -> Result<Parser, ConfigError> {
