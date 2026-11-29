@@ -401,7 +401,7 @@ that plain `cargo generate` works without the driver, and therefore runs
 A workflow file under `.github/workflows/` (the crate CI workflow) MUST run
 `just lint` and `just test` at the repository root on every pull request.
 
-`just lint` with no profile runs the sc-lint 0.8.6 full profile through
+`just lint` with no profile runs the sc-lint full profile through
 `.sc-lint/bootstrap.py` and `sc-lint.toml`: `sc-lint lint sc-boundary` (the
 `boundary` lint), line-counts, `cargo fmt --all -- --check`,
 `cargo clippy --workspace --exclude sc-cron --all-targets -- -D warnings`, and
@@ -1984,19 +1984,23 @@ use and the path CI tests cannot drift apart.
 
 ---
 
-## REQ-RUN-0307: sc-lint 0.8.6 consumer install
+## REQ-RUN-0307: sc-lint consumer install
 
 **Status:** Active  
 
 ### Requirement Statement
 
-Every SC repository exposes the same base `just` commands. sc-lint 0.8.6
-installs them. The placeholder `Justfile` and the prototype-handoff order are
+Every SC repository exposes the same base `just` commands. sc-lint installs
+them. The minimum sc-lint version is `0.8.9`, for this repository and for a
+generated project. This item is the only record that states that number;
+other records refer to it. The placeholder `Justfile` and the prototype-handoff order are
 retired.
 
 1. The install command is `sc-lint init --just`.
-2. The template commits `template/sc-lint.toml` with `minimum_version` 0.8.6
-   and `template/.sc-lint/bootstrap.py`. `sc-lint.toml` is the consumer pin.
+2. The template commits `template/sc-lint.toml`, whose `minimum_version` is
+   the minimum version above, and `template/.sc-lint/bootstrap.py`. The
+   `sc-lint.toml` at the repository root MUST set the same
+   `minimum_version`. `sc-lint.toml` is the consumer pin.
    The only additional invocation wiring is the three analyzer entries below.
 3. The public recipes are `setup`, `lint`, `test`, and `upgrade`.
 4. The consumer-owned recipe `db-prepare` regenerates the checked-in `sqlx`
@@ -2025,9 +2029,10 @@ remain after a later init.
 
 ### Success Criteria
 
-1. `template/sc-lint.toml` sets `minimum_version` to `0.8.6`, and
-   `template/.sc-lint/bootstrap.py` exists. `template/` contains no
-   placeholder `Justfile` that stands in for this install.
+1. `template/sc-lint.toml` and the root `sc-lint.toml` each set
+   `minimum_version` to `0.8.9`, and `template/.sc-lint/bootstrap.py`
+   exists. `template/` contains no placeholder `Justfile` that stands in
+   for this install.
 2. In a project generated from `wizard/fixtures/sqlite-mcp.json`,
    `just --list` shows `setup`, `lint`, `test`, `upgrade`, and `db-prepare`.
 3. In that project `just lint` and `just test` exit 0 with no edits.
@@ -2046,7 +2051,7 @@ remain after a later init.
    configuration-derived application crate/edge inventory (ADR-RUN-0005).
 
 
-Current invocation contract (sc-lint **0.8.6** for repository and consumer):
+Current invocation contract, for repository and consumer:
 
 ```toml
 [[tool.sc-lint.lint]]
@@ -2069,7 +2074,7 @@ After setup it is consumer-owned: later setup/upgrade and repeated
 `sc-lint init --just` must preserve policy edits, analyzer declarations, both
 profiles and `db-prepare`. Bootstrap execution receipts must identify all three
 exact analyzer commands and zero statuses; TOML inspection alone is insufficient.
-ADR-RUN-0005 records the active 0.8.6 contract. Native repeated initialization
+ADR-RUN-0005 records the active contract. Native repeated initialization
 must succeed while preserving customized consumer files. Historical Phase C
 evidence records the 0.8.4 exit-3 behavior and remains unchanged.
 
@@ -4201,8 +4206,8 @@ The `cargo-generate` template under `template/` MUST NOT contain:
   as snapshots of `openapi.json`, of the MCP `tools/list` result or of the
   clap command model.
 
-The template commits the sc-lint 0.8.6 consumer install:
-`template/sc-lint.toml` (`minimum_version` 0.8.6) and
+The template commits the sc-lint consumer install of
+[REQ-RUN-0307](requirements.md): `template/sc-lint.toml` and
 `template/.sc-lint/bootstrap.py`, installed with `sc-lint init --just`.
 Public recipes are `setup`, `lint`, `test`, and `upgrade`. The
 consumer-owned recipe `db-prepare` survives a later init. Those files and
@@ -4240,7 +4245,8 @@ rule changes from sc-lint and nothing in this repository changes.
    `rustfmt.toml`, `.rustfmt.toml`, `deny.toml`, copied maintainer manifests,
    any `*.just` file.
 2. `grep -rn "^\[lints\|^\[workspace.lints" template` prints nothing.
-3. `template/sc-lint.toml` sets `minimum_version` to `0.8.6`, and
+3. `template/sc-lint.toml` sets `minimum_version` to the version
+   [REQ-RUN-0307](requirements.md) states, and
    `template/.sc-lint/bootstrap.py` exists. `template/` contains no
    placeholder `Justfile`. Recipe names are checked by REQ-RUN-0307.
 4. `template/` contains no snapshot file of `openapi.json`, of MCP

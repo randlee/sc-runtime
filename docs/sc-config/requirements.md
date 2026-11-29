@@ -3,7 +3,7 @@
 **ID Range:** REQ-CFG-0001 through REQ-CFG-0012; NFR-CFG-0001 through NFR-CFG-0003  
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-11-28  
+**Last Updated:** 2026-11-29  
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -21,8 +21,9 @@ sets its status to Active.
 
 ## Purpose
 
-`sc-config` gives any Rust program its configuration: JSON files with
-environment-variable overrides, deserialised into the caller's own serde types.
+`sc-config` gives any Rust program its configuration: JSON files, and YAML
+and TOML files behind optional features, with environment-variable overrides,
+deserialised into the caller's own serde types.
 It is useful on its own, outside any sc-runtime daemon. In a generated project
 both the daemon and the CLI use it to load the same config files, which is how
 they agree on the endpoint and the instance root.
@@ -32,9 +33,9 @@ they agree on the endpoint and the instance root.
 | Range | Area | Status |
 |---|---|---|
 | REQ-CFG-0001 through REQ-CFG-0004 | Requirements | Active |
-| REQ-CFG-0005 through REQ-CFG-0009 | Requirements: layered engine ([ADR-CFG-0004](architecture.md)) | Proposed |
-| REQ-CFG-0010 | Requirements: standard layer order ([ADR-CFG-0005](architecture.md)) | Proposed |
-| REQ-CFG-0011 through REQ-CFG-0012 | Requirements: YAML and TOML file formats (phase e) | Approved Phase E target |
+| REQ-CFG-0005 through REQ-CFG-0009 | Requirements: layered engine ([ADR-CFG-0004](architecture.md)) | Active |
+| REQ-CFG-0010 | Requirements: standard layer order ([ADR-CFG-0005](architecture.md)) | Active |
+| REQ-CFG-0011 through REQ-CFG-0012 | Requirements: YAML and TOML file formats (phase e) | Active |
 | NFR-CFG-0001 through NFR-CFG-0003 | Non-functional requirements | Active |
 
 ---
@@ -43,15 +44,12 @@ they agree on the endpoint and the instance root.
 
 **Status:** Active  
 
-**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** unchanged by the `yaml` and `toml` features: `load` and `Loader` read only `config/default.json` and `config/local.json`, as JSON ([REQ-CFG-0011](requirements.md) item 7).
-
-**Proposed amendment:** [ADR-CFG-0004](architecture.md) and [REQ-CFG-0008](requirements.md) re-express this behaviour on the layered engine without changing it. Until they are Active this item stands as written.
-
 ### Requirement Statement
 
 This item covers the file layer of the `sc-config` crate (`crates/sc-config`).
 The design fixes the two file names and that `local.json` is gitignored. The
-merge rules below are decided in this document.
+merge rules below are decided in this document. `Loader` runs these rules on
+the layered engine without changing them ([REQ-CFG-0008](requirements.md)).
 
 The crate MUST export this function:
 
@@ -181,14 +179,13 @@ equality, so key order is irrelevant.
 
 **Status:** Active  
 
-**Proposed amendment:** [ADR-CFG-0004](architecture.md) and [REQ-CFG-0008](requirements.md) re-express this behaviour on the layered engine without changing it. Until they are Active this item stands as written.
-
 ### Requirement Statement
 
 This item covers the environment layer of the `sc-config` crate
 (`crates/sc-config`). The design fixes only that JSON config files have
 environment-variable overrides. The naming scheme, the value parsing and the
-path rules below are decided in this document.
+path rules below are decided in this document. `Loader` runs these rules on
+the layered engine without changing them ([REQ-CFG-0008](requirements.md)).
 
 Overrides are applied to the `serde_json::Value` produced by merging
 `config/default.json` and `config/local.json`
@@ -474,14 +471,12 @@ for the tests of any program that uses it.
 
 **Status:** Active  
 
-**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** failure 3 covers any format a `FileSource` parses ([REQ-CFG-0011](requirements.md)): `Parse { path, line, column, message }` keeps its fields, with line and column from the parser of that format. Two new failures are in [REQ-CFG-0009](requirements.md).
-
-**Proposed amendment:** [REQ-CFG-0009](requirements.md) adds variants and makes `ConfigError` `#[non_exhaustive]`; existing variants are unchanged, except that `MissingDefault` is returned for any absent required file, not only `default.json`. Until it is Active this item stands as written.
-
 ### Requirement Statement
 
 This item covers the public error enum `ConfigError` of the `sc-config` crate
 (`crates/sc-config`). It is the error type of `load` and of `Loader::load`.
+The variants added to it, and its `#[non_exhaustive]` attribute, are stated in
+[REQ-CFG-0009](requirements.md).
 
 `ConfigError` MUST have one distinct variant for each failure in this table.
 Each variant MUST carry the listed data as typed fields, not only inside a
@@ -489,9 +484,9 @@ message string.
 
 | # | Failure | Data the variant MUST carry |
 |---|---|---|
-| 1 | `default.json` does not exist in the config directory | the full path that was looked for |
+| 1 | a required file does not exist; for `load` and `Loader` the required file is `default.json` in the config directory | the full path that was looked for |
 | 2 | `default.json` or `local.json` exists but cannot be read (for example permission denied, or the path is a directory) | the file path |
-| 3 | a file's content is not valid JSON; this includes content that is not valid UTF-8, because JSON text is UTF-8 | the file path, and the line and column reported by `serde_json::Error::line()` and `column()` |
+| 3 | a file's content is not valid in the format its `FileSource` parses ([REQ-CFG-0011](requirements.md)); this includes content that is not valid UTF-8 | the file path, and the line and column reported by the parser of that format; for JSON these are `serde_json::Error::line()` and `column()` |
 | 4 | an environment override cannot be applied because its key path passes through a value that is not a JSON object | the full environment variable name |
 | 5 | the merged document does not deserialise into the caller's type `T` | the message of the `serde_json::Error`, the paths of the files that were read, and the names of the environment variables that were applied |
 
@@ -499,7 +494,7 @@ message string.
 2. A `local.json` that exists but cannot be read MUST produce failure 2, not
    be skipped.
 3. Failure 1 and failure 2 MUST be distinct variants: "file not found" for
-   `default.json` is failure 1, every other I/O error is failure 2.
+   a required file is failure 1, every other I/O error is failure 2.
    The failure 2 variant SHOULD also carry the underlying `std::io::Error` or
    its `std::io::ErrorKind`.
 4. `ConfigError` MUST implement `std::fmt::Debug`, `std::fmt::Display` and
@@ -566,7 +561,7 @@ directory and an in-memory environment.
 
 ## REQ-CFG-0005: One layered engine over caller-supplied sources
 
-**Status:** Proposed  
+**Status:** Active  
 
 ### Requirement Statement
 
@@ -635,9 +630,7 @@ Tests live in `crates/sc-config/tests` and use `ValueSource`
 
 ## REQ-CFG-0006: Built-in file, environment and value sources
 
-**Status:** Proposed  
-
-**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** item 1 becomes: "`FileSource::new(path)` reads one file and parses it by its extension, as [REQ-CFG-0011](requirements.md) states; a `.json` file keeps the parsing and error rules of REQ-CFG-0001 and REQ-CFG-0004. A path that exists but is not a regular file is `ConfigError::Read`." The Rationale sentence "Other formats and other naming schemes are a consumer's own `LayerSource`, not options here" becomes "YAML and TOML are built-in behind the `yaml` and `toml` features (REQ-CFG-0011); other formats and naming schemes are a consumer's own `LayerSource`."
+**Status:** Active  
 
 ### Requirement Statement
 
@@ -646,8 +639,9 @@ This item covers the three sources `sc-config` ships. Each implements
 
 **`FileSource`**
 
-1. `FileSource::new(path)` reads one JSON file with the parsing and error
-   rules of [REQ-CFG-0001](requirements.md) and
+1. `FileSource::new(path)` reads one file and parses it by its extension,
+   as [REQ-CFG-0011](requirements.md) states; a `.json` file keeps the
+   parsing and error rules of [REQ-CFG-0001](requirements.md) and
    [REQ-CFG-0004](requirements.md). A path that exists but is not a regular
    file is `ConfigError::Read`.
 2. A file is required by default: absent is `ConfigError::MissingDefault
@@ -685,8 +679,9 @@ This item covers the three sources `sc-config` ships. Each implements
 
 These are the sources the template and sc-agent use. An environment value
 and a file value for the same setting reach `T` the same way, through the
-one merged value. Other formats and other naming schemes are a consumer's
-own `LayerSource`, not options here. `accepts` is sc-agent's per-file key
+one merged value. YAML and TOML are built-in behind the `yaml` and `toml`
+features ([REQ-CFG-0011](requirements.md)); other formats and naming schemes
+are a consumer's own `LayerSource`. `accepts` is sc-agent's per-file key
 set (REQ-SAG-0019).
 
 ### Success Criteria
@@ -706,7 +701,7 @@ set (REQ-SAG-0019).
 
 ## REQ-CFG-0007: Per-leaf provenance
 
-**Status:** Proposed  
+**Status:** Active  
 
 ### Requirement Statement
 
@@ -742,13 +737,13 @@ sc-agent's `config show` needs to say where each setting came from.
 
 ## REQ-CFG-0008: `Loader` runs on the layered engine, unchanged
 
-**Status:** Proposed  
+**Status:** Active  
 
 ### Requirement Statement
 
-`Loader::load` MUST run on `Layers` ([REQ-CFG-0005](requirements.md)), and
-every behaviour of [REQ-CFG-0001](requirements.md) through
-[REQ-CFG-0004](requirements.md) is unchanged.
+`Loader::load` MUST run on `Layers` ([REQ-CFG-0005](requirements.md)) and
+MUST behave as [REQ-CFG-0001](requirements.md) through
+[REQ-CFG-0004](requirements.md) state.
 
 ### Rationale
 
@@ -762,15 +757,14 @@ Running `Loader` on the engine leaves one pipeline.
 
 ## REQ-CFG-0009: New `ConfigError` variants
 
-**Status:** Proposed  
-
-**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** item 2's table gains two rows, each with a stable code and recovery step in the [ADR-CFG-0001](architecture.md) inventory: `AmbiguousFile { paths }` with code `CFG.AMBIGUOUS_FILE` ([REQ-CFG-0011](requirements.md) item 5), and `UnsupportedFormat { path, extension, feature }` with code `CFG.UNSUPPORTED_FORMAT` (REQ-CFG-0011 items 3 and 4). `ConfigError` is already `#[non_exhaustive]`, so the additions are not breaking.
+**Status:** Active  
 
 ### Requirement Statement
 
-1. `ConfigError` stays the crate's only error type and becomes
+1. `ConfigError` is the crate's only error type and is
    `#[non_exhaustive]`.
-2. It gains these variants, each with a stable code and a recovery step in
+2. In addition to the variants of [REQ-CFG-0004](requirements.md), it has
+   these variants, each with a stable code and a recovery step in
    the [ADR-CFG-0001](architecture.md) inventory and a `Display` that names
    the path, key or source it carries:
 
@@ -778,10 +772,15 @@ Running `Loader` on the engine leaves one pipeline.
    |---|---|
    | `UnknownKey { path, key }` | `CFG.UNKNOWN_KEY` |
    | `SourceFailed { origin: Source, message }` | `CFG.SOURCE` |
+   | `AmbiguousFile { paths }` | `CFG.AMBIGUOUS_FILE` |
+   | `UnsupportedFormat { path, extension, feature }` | `CFG.UNSUPPORTED_FORMAT` |
 
    A consumer's `LayerSource` reports its own failure as `SourceFailed`.
-3. Existing variants and their fields are unchanged; `MissingDefault`
-   now means any absent required file.
+   `AmbiguousFile` is returned as [REQ-CFG-0011](requirements.md) item 5
+   states. `UnsupportedFormat` is returned as REQ-CFG-0011 item 3 states.
+3. The variants of REQ-CFG-0004 and their fields are unchanged.
+   `MissingDefault` is returned for any absent required file
+   (REQ-CFG-0004 failure 1).
 
 ### Rationale
 
@@ -799,9 +798,7 @@ callers.
 
 ## REQ-CFG-0010: `StandardLayers` enforces one layer order
 
-**Status:** Proposed  
-
-**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** item 7 reads `<product>.<ext>` and `<product>.local.<ext>` in place of `<product>.json` and `<product>.local.json`, where `<ext>` is chosen per stem by [REQ-CFG-0011](requirements.md) item 5. `<product>` and `<product>.local` are different stems, so `settings.yaml` beside `settings.local.json` is allowed. Folders (item 6) are unchanged: a tool's file is `<project_root>/.<family>/<tool>.<ext>`, for example `.sc/plan-anchor.yaml` with family `sc` and product `plan-anchor` (owner ruling 2026-11-28: consumers move their files; there is no per-tool sub-folder).
+**Status:** Active  
 
 ### Requirement Statement
 
@@ -839,13 +836,19 @@ This item covers `StandardLayers`, the stack products use
    `<home>/.<family>/`, where `<home>` is `USERPROFILE` on Windows and
    `HOME` elsewhere, from the context's environment. Project and Local are
    `<project_root>/.<family>/`. A slot whose folder is not set reads
-   nothing.
-7. Files: in every folder, each product's `<product>.json` is read in list
-   order, then each product's `<product>.local.json` in list order, so a
-   local file wins. In the project folder the `.json` files are the
-   `Project` slot and the `.local.json` files are the `Local` slot; in the
-   system and user folders both belong to that folder's slot. Every file is
-   an optional `FileSource`.
+   nothing. There is no per-tool sub-folder: a tool's file is
+   `<project_root>/.<family>/<tool>.<ext>`, for example
+   `.sc/plan-anchor.yaml` with family `sc` and product `plan-anchor`.
+7. Files: in every folder, each product's `<product>.<ext>` is read in list
+   order, then each product's `<product>.local.<ext>` in list order, so a
+   local file wins. `<ext>` is chosen per stem by
+   [REQ-CFG-0011](requirements.md) item 5. `<product>` and
+   `<product>.local` are different stems, so `settings.yaml` beside
+   `settings.local.json` is allowed. In the project folder the
+   `<product>.<ext>` files are the `Project` slot and the
+   `<product>.local.<ext>` files are the `Local` slot; in the system and
+   user folders both belong to that folder's slot. Every file is an
+   optional `FileSource`.
 8. `.accepts(product, paths)` applies `FileSource::accepts` to that
    product's files in every slot; a product not in the context is ignored.
 9. `.alias(variable, path)` adds an alias to the `Env` slot; calling it
@@ -856,8 +859,9 @@ This item covers `StandardLayers`, the stack products use
 If each product picks its own order and paths, products built on
 `sc-config` behave differently. One builder with fixed slots and
 consumer-given names (family, products, env prefix, aliases) makes them
-behave the same and keeps the folder layout `~/.<family>/<product>.json`
-that sc-agent uses.
+behave the same and keeps the folder layout `~/.<family>/<product>.<ext>`
+that sc-agent uses. The owner ruled on 2026-11-28 that consumers move their
+files into this layout, so there is no per-tool sub-folder.
 
 ### Success Criteria
 
@@ -893,7 +897,7 @@ Tests use temporary directories passed with `with_home`,
 
 ## REQ-CFG-0011: `FileSource` picks the parser by extension
 
-**Status:** Approved Phase E target, 2026-11-28; implementation planned in e-1  
+**Status:** Active  
 
 ### Requirement Statement
 
@@ -911,12 +915,7 @@ This item covers how `FileSource` ([REQ-CFG-0006](requirements.md)) and
    `ConfigError::UnsupportedFormat { path, extension, feature }`, naming
    the feature to enable. This check comes before the absent-file check,
    so `.optional()` does not hide it.
-4. A path with any other extension, or with none, is read as JSON, as
-   today (REQ-CFG-0006 item 1). This release breaks no existing caller:
-   the only consumer outside this crate, sc-agent
-   (`crates/sc-agent/src/lib.rs`), passes `sc-agent.json`, `decidr.json`
-   and `decidr.local.json` (checked 2026-11-28 with
-   `grep -rn "FileSource::new"` over sc-runtime and sc-agent).
+4. A path with any other extension, or with none, is read as JSON.
 5. `StandardLayers` looks for each stem (`<product>` and
    `<product>.local`, REQ-CFG-0010 item 7) with every extension that is
    enabled: `.json` always, `.yaml` and `.yml` with `yaml`, `.toml` with
@@ -939,6 +938,12 @@ This item covers how `FileSource` ([REQ-CFG-0006](requirements.md)) and
    in every build, whatever features are enabled.
 
 ### Rationale
+
+Reading a path with an unknown extension as JSON (item 4) breaks no
+existing caller: the only consumer outside this crate, sc-agent
+(`crates/sc-agent/src/lib.rs`), passes `sc-agent.json`, `decidr.json` and
+`decidr.local.json` (checked 2026-11-28 with `grep -rn "FileSource::new"`
+over sc-runtime and sc-agent).
 
 Owner request (GitHub #165, verbatim): "expose yml parsing and create
 sc-config wheel that supports .sc/ config yml parsing in addition to yml
@@ -970,7 +975,7 @@ Tests run with `--all-features` unless stated.
 
 ## REQ-CFG-0012: YAML and TOML input limits and typed errors
 
-**Status:** Approved Phase E target, 2026-11-28; implementation planned in e-1  
+**Status:** Active  
 
 ### Requirement Statement
 
@@ -986,7 +991,10 @@ naming the rule.
    document, is `Parse`.
 3. YAML aliases are allowed with these limits, set through
    `serde_saphyr::Budget`: at most 64 alias uses per file. Exceeding it is
-   `Parse`.
+   `Parse`. The other limits of the library's default budget (for example
+   its node, event and total-scalar-size limits) also apply; a breach of
+   any of them is reported as `Parse`; their values are the library's and
+   are not part of this crate's contract.
 4. YAML merge keys (`<<`) are `Parse`. Tags other than the core-schema
    tags are `Parse`.
 5. A mapping key that is not a string is `Parse`, in YAML. TOML keys are
@@ -1115,21 +1123,9 @@ code.
 
 ---
 
-## NFR-CFG-0002: `sc-config` depends only on `serde` and `serde_json`
+## NFR-CFG-0002: `sc-config` depends on `serde` and `serde_json`, plus two optional format crates
 
 **Status:** Active  
-
-**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** when Active, this item is replaced as follows.
-
-- Title: "`sc-config` depends on `serde` and `serde_json`, plus two optional format crates".
-- Statement 1: the `[dependencies]` table MUST contain exactly `serde`, `serde_json`, and two optional entries: `serde-saphyr` (`optional = true`, `default-features = false`, features `["deserialize"]`) and `toml` (`optional = true`).
-- Statement 2: `[features]` MUST be exactly `default = []`, `yaml = ["dep:serde-saphyr"]` and `toml = ["dep:toml"]`. No other optional dependency and no target-specific dependency table may be added.
-- Statements 3 and 4 are unchanged.
-- Success criterion 1: the table has those four keys, the two format crates are optional, and there is no `[target.*.dependencies]` table.
-- Success criterion 2 is kept for the default-feature build: `cargo tree -p sc-config -e normal --depth 1` lists only `serde` and `serde_json`.
-- New success criterion 2a: `cargo tree -p sc-config -e normal --depth 1 --all-features` lists only `serde`, `serde_json`, `serde-saphyr` and `toml`.
-- Success criterion 3 runs twice, without and with `--all-features`, so no forbidden name (`sc-observability`, `sc-observability-otlp`, `tokio`, `sc-transport`, `sc-command`, `sc-runtime`, `thiserror`, `anyhow`) arrives through the format crates' own dependencies.
-- New consequence: cargo unifies features across one build, so when one crate in a build enables `yaml` or `toml`, every crate in that build that uses `sc-config` gets that parser. Only parser code is added; no runtime, thread or I/O changes.
 
 ### Requirement Statement
 
@@ -1141,9 +1137,11 @@ this workspace, the forbidden edges, and the boundary manifest under
 third-party list.
 
 1. The `[dependencies]` table of `crates/sc-config/Cargo.toml` MUST contain
-   exactly two entries: `serde` and `serde_json`.
-2. `[dependencies]` MUST NOT contain optional dependencies or
-   target-specific dependency tables that add a third crate.
+   exactly `serde`, `serde_json`, and two optional entries: `serde-saphyr`
+   (`optional = true`, `default-features = false`, features
+   `["deserialize"]`) and `toml` (`optional = true`).
+2. The `[features]` table MUST be exactly `default = []`,
+   `yaml = ["dep:serde-saphyr"]` and `toml = ["dep:toml"]`.
 3. The `ConfigError` type MUST be written by hand. `thiserror` and `anyhow`
    MUST NOT be added.
 4. The forbidden edges of `sc-config` are `sc-observability`,
@@ -1153,6 +1151,8 @@ third-party list.
    `sc-lint-boundary` checks, are stated in
    [REQ-RUN-0005](../requirements.md). This item adds only the `cargo tree`
    check in criterion 3.
+5. `crates/sc-config/Cargo.toml` MUST NOT contain any other optional
+   dependency or any target-specific dependency table.
 
 **Decided:** `[dev-dependencies]` is empty. Tests create a private directory
 under `std::env::temp_dir` and remove it when the test ends. No third test
@@ -1167,24 +1167,36 @@ independent of `sc-config`.
 well as every daemon. A configuration crate that pulled in an async runtime or
 a logging stack would add compile time and binary size to every small tool
 that only wants to read a JSON file, and would make initialisation order
-circular: logging is configured from the values this crate loads.
+circular: logging is configured from the values this crate loads. The two
+format crates are optional, so a default build still has only `serde` and
+`serde_json`. Cargo unifies features across one build, so when one crate in
+a build enables `yaml` or `toml`, every crate in that build that uses
+`sc-config` gets that parser. Only parser code is added; no runtime, thread
+or I/O changes.
 
 ### Success Criteria
 
 1. Inspection of `crates/sc-config/Cargo.toml`: the `[dependencies]` table has
-   the keys `serde` and `serde_json` and no others, and the file has no
+   the keys `serde`, `serde_json`, `serde-saphyr` and `toml` and no others,
+   `serde-saphyr` and `toml` are optional, and the file has no
    `[target.*.dependencies]` table.
-2. `cargo tree -p sc-config -e normal --depth 1` lists `serde` and
-   `serde_json` as the only direct dependencies.
-3. `cargo tree -p sc-config -e normal --prefix none` prints no line beginning
-   with `<name> ` (the crate name followed by a space) for each of these
-   names: `sc-observability`, `sc-observability-otlp`, `tokio`,
-   `sc-transport`, `sc-command`, `sc-runtime`, `thiserror`, `anyhow`. The
-   match is on the start of the line because the first line of the output
-   holds the checkout path, which may itself contain `sc-runtime`.
+2. `cargo tree -p sc-config -e normal --depth 1`, run with default features,
+   lists `serde` and `serde_json` as the only direct dependencies.
+3. `cargo tree -p sc-config -e normal --prefix none`, run once without and
+   once with `--all-features`, prints no line beginning with `<name> ` (the
+   crate name followed by a space) for each of these names:
+   `sc-observability`, `sc-observability-otlp`, `tokio`, `sc-transport`,
+   `sc-command`, `sc-runtime`, `thiserror`, `anyhow`. The second run shows
+   that no forbidden name arrives through the format crates' own
+   dependencies. The match is on the start of the line because the first
+   line of the output holds the checkout path, which may itself contain
+   `sc-runtime`.
 4. The boundary manifest under `boundaries/sc-config/` and the
    `sc-lint-boundary` run are checked by the criteria of
    [REQ-RUN-0005](../requirements.md).
+5. `cargo tree -p sc-config -e normal --depth 1 --all-features` lists
+   `serde`, `serde_json`, `serde-saphyr` and `toml` as the only direct
+   dependencies.
 
 ---
 
