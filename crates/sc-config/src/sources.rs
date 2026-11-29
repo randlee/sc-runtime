@@ -28,6 +28,8 @@ pub struct FileSource {
     path: PathBuf,
     optional: bool,
     accepts: Option<Vec<Vec<String>>>,
+    /// `false` only for `Loader`, which reads a FIFO or a device as it always has.
+    regular_only: bool,
 }
 
 impl FileSource {
@@ -37,6 +39,7 @@ impl FileSource {
             path: path.into(),
             optional: false,
             accepts: None,
+            regular_only: true,
         }
     }
 
@@ -62,9 +65,16 @@ impl FileSource {
         self
     }
 
+    /// Reads whatever is at the path, without refusing a non-regular file.
+    pub(crate) fn any_file_kind(mut self) -> Self {
+        self.regular_only = false;
+        self
+    }
+
     fn read(&self) -> Result<Option<Value>, ConfigError> {
         let parser = crate::formats::parser(&self.path)?;
-        if let Ok(metadata) = std::fs::metadata(&self.path)
+        if self.regular_only
+            && let Ok(metadata) = std::fs::metadata(&self.path)
             && !metadata.is_file()
         {
             return Err(ConfigError::Read {
