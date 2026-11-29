@@ -1,5 +1,7 @@
 # Phase E: Release
 
+> **Superseded legacy plan.** This is the original uppercase Phase E (0.1.0 release) from `docs/plan/project-plan.md`; it is not the current phase e. The current phase e (sc-config YAML/TOML formats and the sc-config Python wheel) is planned in beads: [`docs/plan/phase-e.jsonl`](../phase-e.jsonl), indexed in [`docs/project-plan.md`](../../project-plan.md).
+
 **Version target:** 0.1.0
 **Entry state:** Phase D complete (v0.1.0-beta.1 tagged)
 **Exit state:** All workspace crates published to crates.io at v0.1.0; three SC consumer tools updated to published version

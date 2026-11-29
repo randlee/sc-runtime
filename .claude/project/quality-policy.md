@@ -11,7 +11,7 @@ their own prompts.
 - Requirements index: `docs/requirements.md`
 - Architecture index: `docs/architecture.md`
 - Framework charter (multi-consumer posture): `docs/framework-charter.md`
-- Project plan: `docs/project-plan.md` when present (not yet created)
+- Project plan: `docs/project-plan.md`
 - Team protocol: `docs/team-protocol.md`
 - Crate docs: `docs/<crate>/requirements.md` and
   `docs/<crate>/architecture.md`
@@ -95,7 +95,7 @@ Early Phase A work may exist only as plans and bootstrap lint files.
 | --- | --- |
 | `docs/requirements.md`, `docs/architecture.md` | Every review |
 | `docs/project-plan.md` | When present; not required before first phase plan lands |
-| `docs/plans/phase-<phase>/` | Plan and sprint reviews for that phase |
+| `docs/plans/phase-<phase>/`, or for a phase planned in beads the plan file `docs/plan/phase-<phase>.jsonl` (sprints are beads; no sprint markdown) | Plan and sprint reviews for that phase |
 | `docs/<crate>/requirements.md`, `docs/<crate>/architecture.md` | Sprint owns or references that crate |
 | `crates/<crate>/` | Sprint deliverable includes that crate |
 | `boundaries/<crate>/*.toml` | Sprint deliverable includes boundary manifests (see below) |

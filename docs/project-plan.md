@@ -126,3 +126,18 @@ Historical Windows/Monty diagnostic `run-x8d.1.3` remains OPEN/unresolved under 
 | c-4 runtime ecosystem authorized release | [sprint-c-4](plans/phase-c/sprint-c-4-runtime-ecosystem-release.md) | complete | `sprint/c-4-runtime-ecosystem-release` |
 | c-5 cron consumer compatibility | [sprint-c-5](plans/phase-c/sprint-c-5-cron-consumer-compatibility.md) | complete | `sprint/c-5-cron-consumer-compatibility` |
 | c-6 standard cron commands | [sprint-c-6](plans/phase-c/sprint-c-6-standard-cron-commands.md) | complete | `sprint/c-6-standard-cron-commands` |
+
+## Phase e
+
+Phase e adds YAML and TOML file sources to sc-config (closing #152) and the
+sc-config Python wheel as a prerelease (closing #165). The plan is held in
+beads: the plan file is [`plan/phase-e.jsonl`](plan/phase-e.jsonl) and the
+dependency diagram is [`plan/phase-E/phase-e-dag.html`](plan/phase-E/phase-e-dag.html).
+The legacy [Phase E release plan](plan/phase-E/phase-E-plan.md) is a different,
+superseded plan.
+
+| Sprint | Scope | Status | Branch |
+| --- | --- | --- | --- |
+| e-1 config formats | sc-config `yaml`/`toml` features and format-dispatched file source | in QA | `sprint/e-1-config-formats` |
+| e-2 config wheel | sc-config-py PyO3 wheel with Result-style API | in QA | `sprint/e-2-config-wheel` |
+| e-3 config release | Python channel, prerelease, then crates.io and PyPI | not started | `sprint/e-3-config-release` |
