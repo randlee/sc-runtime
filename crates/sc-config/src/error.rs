@@ -24,16 +24,30 @@ pub enum ConfigError {
         /// Underlying I/O failure.
         source: std::io::Error,
     },
-    /// A configuration file is not valid JSON, including content that is not UTF-8.
+    /// A configuration file is not valid in its format, including content that is not UTF-8.
     Parse {
         /// Path of the file that failed to parse.
         path: PathBuf,
-        /// 1-based line reported by the JSON parser.
+        /// 1-based line reported by the parser, or 0 when unavailable.
         line: usize,
-        /// 1-based column reported by the JSON parser.
+        /// 1-based column reported by the parser, or 0 when unavailable.
         column: usize,
         /// Parser message.
         message: String,
+    },
+    /// Multiple enabled files exist for one stem in a folder.
+    AmbiguousFile {
+        /// Every competing path, sorted by encoded bytes.
+        paths: Vec<PathBuf>,
+    },
+    /// The path names a format whose feature is disabled.
+    UnsupportedFormat {
+        /// Path requested, even when the file is absent.
+        path: PathBuf,
+        /// Extension as supplied by the caller.
+        extension: String,
+        /// Cargo feature needed to read the file.
+        feature: &'static str,
     },
     /// An environment override key path is empty or walks through a non-object.
     Override {
@@ -82,6 +96,8 @@ impl ConfigError {
             Self::MissingDefault { .. } => "CFG.MISSING_DEFAULT",
             Self::Read { .. } => "CFG.READ",
             Self::Parse { .. } => "CFG.PARSE",
+            Self::AmbiguousFile { .. } => "CFG.AMBIGUOUS_FILE",
+            Self::UnsupportedFormat { .. } => "CFG.UNSUPPORTED_FORMAT",
             Self::Override { .. } => "CFG.OVERRIDE",
             Self::Deserialize { .. } => "CFG.DESERIALIZE",
             Self::InvalidName { .. } => "APP.INVALID_NAME",
@@ -99,7 +115,11 @@ impl ConfigError {
                 "Make the file readable, or replace a directory at that path with a file."
             }
             Self::Parse { .. } => {
-                "Fix the JSON at the reported line and column. The file must be UTF-8."
+                "Fix the file at the reported line and column. The file must be UTF-8."
+            }
+            Self::AmbiguousFile { .. } => "Keep one file per stem; delete or rename the others.",
+            Self::UnsupportedFormat { .. } => {
+                "Enable the named Cargo feature, or use an enabled format."
             }
             Self::Override { .. } => {
                 "Remove the empty path segment, or change the variable so its path does not walk through a non-object value."
@@ -145,7 +165,25 @@ impl fmt::Display for ConfigError {
                 message,
             } => write!(
                 formatter,
-                "{}: invalid JSON in {} at line {line} column {column}: {message}; {}",
+                "{}: invalid configuration in {} at line {line} column {column}: {message}; {}",
+                self.code(),
+                path.display(),
+                self.recovery()
+            ),
+            Self::AmbiguousFile { paths } => write!(
+                formatter,
+                "{}: competing configuration files: {}; {}",
+                self.code(),
+                join_list(paths.iter().map(|path| path.display())),
+                self.recovery()
+            ),
+            Self::UnsupportedFormat {
+                path,
+                extension,
+                feature,
+            } => write!(
+                formatter,
+                "{}: cannot read {} with extension {extension}; enable feature `{feature}`; {}",
                 self.code(),
                 path.display(),
                 self.recovery()

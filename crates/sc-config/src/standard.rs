@@ -2,7 +2,8 @@
 //!
 //! The slots, lowest first: defaults, system, user, project, local,
 //! environment, flags. A family names the folder and each product names its
-//! files:
+//! files (the enabled extension is selected per stem; competing files are
+//! [`ConfigError::AmbiguousFile`]):
 //!
 //! - system: `<system_dir>/<product>.json`
 //! - user: `<home>/.<family>/<product>.json` (see [`StandardContext::with_home`])
@@ -22,7 +23,7 @@ use serde_json::Value;
 
 use crate::app_name::AppName;
 use crate::error::ConfigError;
-use crate::layers::{LayerSource, Layers, Resolved};
+use crate::layers::{Layer, LayerSource, Layers, Resolved};
 use crate::provenance::Source;
 use crate::sources::{EnvSource, FileSource, ValueSource, strs};
 
@@ -377,8 +378,8 @@ impl StandardLayers {
         sources
     }
 
-    /// The file sources of a file slot: `.json` files, then `.local.json` files.
-    fn files(&self, slot: Slot) -> Vec<FileSource> {
+    /// The file stems of a slot: plain files, then local files.
+    fn files(&self, slot: Slot) -> Vec<StemSource> {
         if !self.filled.contains(&slot) {
             return Vec::new();
         }
@@ -393,7 +394,7 @@ impl StandardLayers {
         let Some(folder) = folder else {
             return Vec::new();
         };
-        let suffixes = [(plain, ".json"), (local, ".local.json")];
+        let suffixes = [(plain, ""), (local, ".local")];
         let mut files = Vec::new();
         for (wanted, suffix) in suffixes {
             if !wanted {
@@ -406,11 +407,30 @@ impl StandardLayers {
         files
     }
 
-    fn product_file(&self, folder: &Path, product: &AppName, suffix: &str) -> FileSource {
-        let file = FileSource::new(folder.join(format!("{product}{suffix}"))).optional();
-        match self.accepts.get(product) {
-            Some(paths) => file.with_accepted(Some(paths.clone())),
-            None => file,
+    fn product_file(&self, folder: &Path, product: &AppName, suffix: &str) -> StemSource {
+        StemSource {
+            folder: folder.to_owned(),
+            stem: format!("{product}{suffix}"),
+            accepted: self.accepts.get(product).cloned(),
         }
+    }
+}
+
+/// Probe when this layer is reached, retaining the engine's first-error order.
+struct StemSource {
+    folder: PathBuf,
+    stem: String,
+    accepted: Option<Vec<Vec<String>>>,
+}
+
+impl LayerSource for StemSource {
+    fn load(&self, base: &Value) -> Result<Option<Layer>, ConfigError> {
+        let Some(path) = crate::formats::probe(&self.folder, &self.stem)? else {
+            return Ok(None);
+        };
+        FileSource::new(path)
+            .optional()
+            .with_accepted(self.accepted.clone())
+            .load(base)
     }
 }

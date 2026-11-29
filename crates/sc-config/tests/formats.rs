@@ -1,0 +1,415 @@
+#[path = "support/mod.rs"]
+mod support;
+
+use sc_config::{AppName, ConfigError, FileSource, Layers, StandardContext, StandardLayers};
+use serde_json::{Value, json};
+use support::{TempDir, write_file};
+
+fn read(dir: &TempDir, name: &str, bytes: impl AsRef<[u8]>) -> Result<Value, ConfigError> {
+    write_file(dir.path(), name, bytes);
+    Layers::new()
+        .push(FileSource::new(dir.path().join(name)))
+        .load()
+}
+
+fn standard(dir: &TempDir) -> StandardLayers {
+    StandardLayers::new(
+        StandardContext::new(
+            AppName::new("family").unwrap(),
+            vec![AppName::new("p").unwrap()],
+            vec![],
+        )
+        .with_home(dir.path()),
+    )
+}
+
+#[cfg(any(feature = "yaml", feature = "toml"))]
+fn parse_error(dir: &TempDir, name: &str, bytes: impl AsRef<[u8]>) -> ConfigError {
+    let error = read(dir, name, bytes).unwrap_err();
+    assert_eq!(error.code(), "CFG.PARSE", "{error}");
+    assert!(
+        error
+            .to_string()
+            .contains(&dir.path().join(name).display().to_string())
+    );
+    error
+}
+
+#[test]
+fn unknown_extensions_and_json_duplicates_keep_existing_behavior() {
+    let dir = TempDir::new();
+    for name in ["a", "a.conf", "a.JSON"] {
+        assert_eq!(
+            read(&dir, name, r#"{"a":1,"a":2}"#).unwrap(),
+            json!({"a":2})
+        );
+    }
+}
+
+#[test]
+fn disabled_formats_fail_before_optional_missing_check() {
+    let dir = TempDir::new();
+    let disabled = [
+        ("yaml", "yaml", cfg!(feature = "yaml")),
+        ("yml", "yaml", cfg!(feature = "yaml")),
+        ("toml", "toml", cfg!(feature = "toml")),
+    ];
+    for (extension, feature, enabled) in disabled {
+        if enabled {
+            continue;
+        }
+        for present in [false, true] {
+            let extension = extension.to_ascii_uppercase();
+            let path = dir.path().join(format!("{present}.{extension}"));
+            if present {
+                std::fs::write(&path, "{}").unwrap();
+            }
+            let error = Layers::new()
+                .push(FileSource::new(&path).optional())
+                .load::<Value>()
+                .unwrap_err();
+            assert_eq!(error.code(), "CFG.UNSUPPORTED_FORMAT");
+            assert!(error.to_string().contains(feature));
+            assert!(error.to_string().contains(&path.display().to_string()));
+            match error {
+                ConfigError::UnsupportedFormat {
+                    path: actual,
+                    extension: actual_ext,
+                    feature: actual_feature,
+                } => {
+                    assert_eq!(actual, path);
+                    assert_eq!(actual_ext, extension);
+                    assert_eq!(actual_feature, feature);
+                }
+                other => panic!("{other}"),
+            }
+        }
+    }
+}
+
+#[test]
+fn loader_keeps_its_json_names() {
+    let dir = TempDir::new();
+    write_file(dir.path(), "default.yaml", "a: 1");
+    assert!(matches!(
+        support::load_value(dir.path(), "p", &[]),
+        Err(ConfigError::MissingDefault { .. })
+    ));
+    write_file(dir.path(), "default.json", r#"{"a":2}"#);
+    write_file(dir.path(), "local.toml", "a = 3");
+    assert_eq!(
+        support::load_value(dir.path(), "p", &[]).unwrap(),
+        json!({"a":2})
+    );
+}
+
+#[test]
+fn standard_ignores_disabled_extensions() {
+    let dir = TempDir::new();
+    write_file(dir.path(), "p.json", r#"{"a":2}"#);
+    if !cfg!(feature = "yaml") {
+        write_file(dir.path(), "p.yaml", "a: 3");
+        write_file(dir.path(), "p.yml", "a: 4");
+    }
+    if !cfg!(feature = "toml") {
+        write_file(dir.path(), "p.toml", "a = 5");
+    }
+    assert_eq!(
+        standard(&dir).user().load::<Value>().unwrap(),
+        json!({"a":2})
+    );
+}
+
+#[cfg(feature = "yaml")]
+#[test]
+fn yaml_core_schema_bom_and_case_insensitive_extensions() {
+    let dir = TempDir::new();
+    let value = read(&dir, "a.YmL", "\u{feff}country: NO\nflag: yes\nid: 0123\nwhen: 2001-12-14\na: ~\nb: null\nc: true\nd: -0123\n").unwrap();
+    assert_eq!(
+        value,
+        json!({"country":"NO","flag":"yes","id":123,"when":"2001-12-14","a":null,"b":null,"c":true,"d":-123})
+    );
+}
+
+#[cfg(feature = "yaml")]
+#[test]
+fn yaml_rejects_disallowed_documents_and_values() {
+    let dir = TempDir::new();
+    for input in [
+        "",
+        " # only a comment\n",
+        "---\n",
+        "a: 1\n---\nb: 2",
+        "a: 1\na: 2",
+        "a: {b: 1, b: 2}",
+        "a: &a {x: 1}\nb: {<<: *a}",
+        "a: !!binary SGk=",
+        "a: !!timestamp 2001-12-14",
+        "a: !custom hi",
+        "1: a",
+        "true: a",
+        "[a]: b",
+        "a: .inf",
+        "a: -.inf",
+        "a: .nan",
+        "a: 18446744073709551616",
+        "a: -9223372036854775809",
+        "a: 0x10000000000000000",
+        "a: !!int 18446744073709551616",
+    ] {
+        parse_error(&dir, "bad.yaml", input);
+    }
+    for input in [
+        "null",
+        "~",
+        "a: null",
+        "a: \"18446744073709551616\"",
+        "a: !!str 18446744073709551616",
+        "a: 18446744073709551615\nb: -9223372036854775808",
+    ] {
+        assert!(read(&dir, "ok.yaml", input).is_ok(), "{input}");
+    }
+}
+
+#[cfg(feature = "yaml")]
+#[test]
+fn yaml_alias_and_depth_boundaries_are_exact() {
+    let dir = TempDir::new();
+    for aliases in [64, 65] {
+        let input = format!("a: &a 1\nb: [{}]", vec!["*a"; aliases].join(","));
+        if aliases == 64 {
+            assert!(read(&dir, "a.yaml", input).is_ok());
+        } else {
+            parse_error(&dir, "a.yaml", input);
+        }
+    }
+    for depth in [64, 65] {
+        let input = format!("{}0{}", "[".repeat(depth), "]".repeat(depth));
+        if depth == 64 {
+            assert!(read(&dir, "a.yaml", input).is_ok());
+        } else {
+            parse_error(&dir, "a.yaml", input);
+        }
+        // Alias expansion adds depth that is not visible in the raw event stream.
+        let input = format!(
+            "a: &a [0]\nb: {}*a{}",
+            "[".repeat(depth - 2),
+            "]".repeat(depth - 2)
+        );
+        if depth == 64 {
+            assert!(read(&dir, "a.yaml", input).is_ok());
+        } else {
+            parse_error(&dir, "a.yaml", input);
+        }
+    }
+}
+
+#[cfg(feature = "toml")]
+#[test]
+fn toml_dates_bom_and_rejections() {
+    let dir = TempDir::new();
+    assert_eq!(
+        read(
+            &dir,
+            "a.ToMl",
+            "\u{feff}d = 1979-05-27T07:32:00Z\ndate = 1979-05-27\ntime = 07:32:00\n"
+        )
+        .unwrap(),
+        json!({"d":"1979-05-27T07:32:00Z","date":"1979-05-27","time":"07:32:00"})
+    );
+    for input in [
+        "a = 1\na = 2",
+        "a = nan",
+        "a = inf",
+        "a = -inf",
+        "a = 18446744073709551616",
+    ] {
+        parse_error(&dir, "bad.toml", input);
+    }
+    for depth in [64, 65] {
+        // The document table is one nesting level.
+        let input = format!("a = {}0{}", "[".repeat(depth - 1), "]".repeat(depth - 1));
+        if depth == 64 {
+            assert!(read(&dir, "a.toml", input).is_ok());
+        } else {
+            parse_error(&dir, "a.toml", input);
+        }
+        let input = format!("{} = 0", vec!["a"; depth].join("."));
+        if depth == 64 {
+            assert!(read(&dir, "a.toml", input).is_ok());
+        } else {
+            parse_error(&dir, "a.toml", input);
+        }
+    }
+}
+
+#[cfg(any(feature = "yaml", feature = "toml"))]
+#[test]
+fn non_utf8_and_parser_locations_are_typed() {
+    let dir = TempDir::new();
+    let cases = [
+        ("yaml", cfg!(feature = "yaml"), "a: 1\nb: [}"),
+        ("toml", cfg!(feature = "toml"), "a = 1\nb = }"),
+    ];
+    for (ext, enabled, malformed) in cases {
+        if !enabled {
+            continue;
+        }
+        let name = format!("a.{ext}");
+        parse_error(&dir, &name, [0xff, 0xfe]);
+        let error = parse_error(&dir, &name, malformed);
+        match error {
+            ConfigError::Parse { line, column, .. } => {
+                assert_eq!(line, 2);
+                assert!(column > 0);
+            }
+            other => panic!("{other}"),
+        }
+    }
+}
+
+#[cfg(feature = "yaml")]
+#[test]
+fn standard_ambiguity_lists_all_paths_and_local_stems_remain_distinct() {
+    let dir = TempDir::new();
+    for names in [["p.json", "p.yaml"], ["p.yaml", "p.yml"]] {
+        for name in names {
+            write_file(dir.path(), name, "{}");
+        }
+        let error = standard(&dir).user().load::<Value>().unwrap_err();
+        assert_eq!(error.code(), "CFG.AMBIGUOUS_FILE");
+        let mut expected: Vec<_> = names.iter().map(|name| dir.path().join(name)).collect();
+        expected.sort();
+        for path in &expected {
+            assert!(error.to_string().contains(&path.display().to_string()));
+        }
+        match error {
+            ConfigError::AmbiguousFile { paths } => assert_eq!(paths, expected),
+            other => panic!("{other}"),
+        }
+        for name in names {
+            std::fs::remove_file(dir.path().join(name)).unwrap();
+        }
+    }
+    write_file(dir.path(), "p.yaml", "a: 1\nb: 1");
+    write_file(dir.path(), "p.local.json", r#"{"a":2}"#);
+    assert_eq!(
+        standard(&dir).user().load::<Value>().unwrap(),
+        json!({"a":2,"b":1})
+    );
+}
+
+#[cfg(all(feature = "yaml", feature = "toml"))]
+#[test]
+fn formats_share_merge_provenance_accepts_and_deserialization() {
+    let dir = TempDir::new();
+    let documents = [
+        ("a.json", r#"{"a":{"b":1,"c":[true,"x"]},"d":2}"#),
+        ("a.yaml", "a: {b: 1, c: [true, x]}\nd: 2"),
+        ("a.toml", "d = 2\n[a]\nb = 1\nc = [true, 'x']"),
+    ];
+    let mut expected = None;
+    for (name, text) in documents {
+        write_file(dir.path(), name, text);
+        let path = dir.path().join(name);
+        let resolved = Layers::new()
+            .push(FileSource::new(&path))
+            .push(sc_config::ValueSource::new(
+                sc_config::Source::flag("flags"),
+                json!({"a":{"b":3}}),
+            ))
+            .resolve()
+            .unwrap();
+        let rows: Vec<_> = resolved
+            .rows()
+            .into_iter()
+            .map(|row| {
+                if row.source.kind == sc_config::SourceKind::File {
+                    assert_eq!(row.source, sc_config::Source::file(&path));
+                }
+                (row.path, row.value, row.source.kind)
+            })
+            .collect();
+        assert_eq!(
+            resolved.deserialize::<Value>().unwrap(),
+            json!({"a":{"b":3,"c":[true,"x"]},"d":2})
+        );
+        if let Some(expected) = &expected {
+            assert_eq!(&rows, expected);
+        } else {
+            expected = Some(rows);
+        }
+        let error = Layers::new()
+            .push(FileSource::new(&path).accepts([["a"]]))
+            .load::<Value>()
+            .unwrap_err();
+        assert!(matches!(error, ConfigError::UnknownKey { key, .. } if key == "d"));
+    }
+}
+
+#[cfg(feature = "yaml")]
+#[test]
+fn yaml_aliases_and_core_tags_preserve_exact_values() {
+    let dir = TempDir::new();
+    assert_eq!(read(&dir, "a.yaml", "a: &a {x: 0123}\nb: *a\nc: !!int '0123'\nd: !!str 0123\ne: !!float 1\nf: !!bool true\ng: !!null null\nh: \"\"\ni: |\n  quoted text\n").unwrap(),
+        json!({"a":{"x":123},"b":{"x":123},"c":123,"d":"0123","e":1.0,"f":true,"g":null,"h":"","i":"quoted text\n"}));
+    for input in [
+        "a: !!bool invalid",
+        "a: !!seq scalar",
+        "a: !!map scalar",
+        "a: !!int nope",
+        "a: &a [*a]",
+        "---\n---\n",
+        "a: 1\n---\n",
+    ] {
+        parse_error(&dir, "bad.yaml", input);
+    }
+}
+
+#[cfg(all(feature = "yaml", feature = "toml"))]
+#[test]
+fn project_probes_every_enabled_extension_and_all_competing_paths() {
+    let dir = TempDir::new();
+    let folder = dir.path().join(".family");
+    std::fs::create_dir(&folder).unwrap();
+    let context = || {
+        StandardContext::new(
+            AppName::new("family").unwrap(),
+            vec![AppName::new("p").unwrap()],
+            vec![],
+        )
+        .with_project_root(dir.path())
+    };
+    for (name, value) in [
+        ("p.json", "{}"),
+        ("p.yaml", "{}"),
+        ("p.yml", "{}"),
+        ("p.toml", ""),
+    ] {
+        write_file(&folder, name, value);
+    }
+    let error = StandardLayers::new(context())
+        .project()
+        .load::<Value>()
+        .unwrap_err();
+    match error {
+        ConfigError::AmbiguousFile { paths } => assert_eq!(
+            paths,
+            ["p.json", "p.toml", "p.yaml", "p.yml"].map(|name| folder.join(name))
+        ),
+        other => panic!("{other}"),
+    }
+    for name in ["p.json", "p.yaml", "p.yml"] {
+        std::fs::remove_file(folder.join(name)).unwrap();
+    }
+    write_file(&folder, "p.toml", "a = 1\n");
+    write_file(&folder, "p.local.yaml", "a: 2\n");
+    assert_eq!(
+        StandardLayers::new(context())
+            .local()
+            .project()
+            .load::<Value>()
+            .unwrap(),
+        json!({"a":2})
+    );
+}

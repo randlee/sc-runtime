@@ -36,7 +36,7 @@ letters are upper-cased, and both `-` and `_` become `_`, then `__`.
 as `default.json` over `local.json` (objects merge key by key, everything else
 is replaced) and deserialises the result into your type once.
 
-- `FileSource::new(path)` reads one JSON file. It is required unless
+- `FileSource::new(path)` reads one file, choosing the parser by extension. It is required unless
   `.optional()`; `.accepts([["a"], ["b", "c"]])` rejects keys outside those
   key paths with `ConfigError::UnknownKey`.
 - `EnvSource::new(prefix, environment)` applies variables whose names start
@@ -48,6 +48,22 @@ is replaced) and deserialises the result into your type once.
   file formats). Report your own failure with `ConfigError::SourceFailed`.
 - `Layers::resolve()` returns `Resolved`; `Resolved::rows()` names the source
   of every leaf, for a `config show` style command.
+
+## File formats
+
+The default build reads JSON. Enable `yaml` for `.yaml` and `.yml`, or `toml`
+for `.toml`; extensions on explicit `FileSource` paths ignore ASCII case.
+Unknown extensions and paths without extensions still use JSON. A disabled
+format returns `CFG.UNSUPPORTED_FORMAT` even for an absent optional file.
+`load` and `Loader` always read `default.json` and `local.json`.
+
+All formats share the merge, accepted-key and provenance rules. YAML uses the
+1.2 core schema with exactly one nonempty document, at most 64 aliases, and
+nesting depth at most 64 after expansion. YAML merge keys, non-core tags,
+non-string mapping keys, and duplicate keys are rejected. TOML has the same
+depth limit and rejects duplicate keys. Non-finite numbers and integers
+outside JSON's integer range fail with `CFG.PARSE`; TOML dates and times
+become strings. YAML and TOML accept a leading UTF-8 BOM.
 
 ## Standard layer order
 
@@ -77,7 +93,10 @@ let value: serde_json::Value = StandardLayers::new(context)
 # }
 ```
 
-Each product reads `<product>.json`, then `<product>.local.json`, from:
+Each product probes `<product>.<ext>`, then `<product>.local.<ext>`, using
+all enabled extensions. Multiple files for one stem in the same folder return
+`CFG.AMBIGUOUS_FILE`, listing every competing path. Different stems may use
+different formats. The folders are:
 
 - system: the folder you pass to `with_system_dir`. `sc-config` has no
   built-in location. Recommended: `/etc/<family>/` on Unix and

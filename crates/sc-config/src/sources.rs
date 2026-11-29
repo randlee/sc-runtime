@@ -9,7 +9,7 @@ use crate::error::ConfigError;
 use crate::layers::{Layer, LayerSource};
 use crate::provenance::{Source, leaves};
 
-/// One JSON file.
+/// One file, parsed by extension with the enabled format features.
 ///
 /// The file is required unless [`optional`](Self::optional) is called.
 ///
@@ -31,7 +31,7 @@ pub struct FileSource {
 }
 
 impl FileSource {
-    /// Reads the JSON file at `path`.
+    /// Reads the file at `path`; unknown extensions are parsed as JSON.
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Self {
             path: path.into(),
@@ -63,6 +63,7 @@ impl FileSource {
     }
 
     fn read(&self) -> Result<Option<Value>, ConfigError> {
+        let parser = crate::formats::parser(&self.path)?;
         let bytes = match std::fs::read(&self.path) {
             Ok(bytes) => bytes,
             Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
@@ -81,14 +82,7 @@ impl FileSource {
                 });
             }
         };
-        serde_json::from_slice(&bytes)
-            .map(Some)
-            .map_err(|error| ConfigError::Parse {
-                path: self.path.clone(),
-                line: error.line(),
-                column: error.column(),
-                message: error.to_string(),
-            })
+        parser(&self.path, &bytes).map(Some)
     }
 
     fn check_accepted(&self, value: &Value) -> Result<(), ConfigError> {
