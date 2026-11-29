@@ -635,7 +635,11 @@ fn yaml_parse_messages_name_the_rule_the_limit_and_the_key() {
     // Rules broken at one place name the key and say where.
     assert_eq!(
         report("a: 1\nb:\n  c: 1\n  c: 2\n"),
-        (4, 6, "duplicate mapping key \"c\"".to_owned())
+        (4, 6, "key \"b\": duplicate mapping key \"c\"".to_owned())
+    );
+    assert_eq!(
+        report("a: 1\na: 2\n"),
+        (2, 4, "duplicate mapping key \"a\"".to_owned())
     );
     assert_eq!(
         report("ok: 1\nratio: .inf\n"),
@@ -705,4 +709,53 @@ fn non_utf8_content_reports_where_the_invalid_byte_is() {
         );
         assert!(message.contains("invalid utf-8"), "{message}");
     }
+}
+
+#[cfg(feature = "yaml")]
+#[test]
+fn yaml_messages_name_the_key_for_sequence_tag_and_alias_failures() {
+    let dir = TempDir::new();
+    let report = |input: &str| parse_report(&dir, "a.yaml", input);
+
+    // A rejected scalar inside a sequence is under the sequence's key.
+    assert_eq!(
+        report("ok: 1\na: [1, .inf]\n"),
+        (
+            2,
+            8,
+            "key \"a\": non-finite numbers cannot be represented in JSON".to_owned()
+        )
+    );
+    // The tag rule.
+    assert_eq!(
+        report("a:\n  b: !custom 1\n"),
+        (
+            2,
+            14,
+            "key \"b\": only YAML core-schema tags are allowed".to_owned()
+        )
+    );
+    // Depth added by expanding an alias.
+    let deep = format!("a: &a [0]\nb: {}*a{}", "[".repeat(63), "]".repeat(63));
+    let (line, _, message) = report(&deep);
+    assert_eq!(
+        (line, message.as_str()),
+        (
+            2,
+            "key \"b\": nesting depth exceeds 64 after alias expansion"
+        )
+    );
+    // The node and byte budget of expanded aliases.
+    let mut bomb = String::from("a0: &a0 [0]\n");
+    for i in 1..20 {
+        bomb.push_str(&format!("a{i}: &a{i} [*a{}, *a{}]\n", i - 1, i - 1));
+    }
+    let (line, _, message) = report(&bomb);
+    assert_eq!(
+        message,
+        format!(
+            "key \"a{}\": expanded YAML exceeds node or scalar byte budget",
+            line - 1
+        )
+    );
 }

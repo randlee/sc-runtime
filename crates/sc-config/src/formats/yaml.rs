@@ -69,13 +69,17 @@ fn convert(
     };
     for event in Parser::new_from_str(input) {
         let (event, span) = event.map_err(|error| scan_error(path, error))?;
-        let fail = |message: &str| ConfigError::Parse {
+        // Every failure at a place names the nearest key it is under.
+        let fail = |frames: &[Frame], message: &str| ConfigError::Parse {
             path: path.to_owned(),
             line: span.start.line(),
             column: span.start.col() + 1,
-            message: message.to_owned(),
+            message: match frames.iter().rev().find_map(|frame| frame.key.as_deref()) {
+                Some(key) => format!("key {key:?}: {message}"),
+                None => message.to_owned(),
+            },
         };
-        validate_tag(&event).map_err(fail)?;
+        validate_tag(&event).map_err(|message| fail(&frames, message))?;
         let (anchor, value) = match event {
             Event::SequenceStart(_, anchor, _) => {
                 frames.push(Frame {
@@ -95,7 +99,7 @@ fn convert(
             }
             Event::SequenceEnd | Event::MappingEnd => {
                 let Some(frame) = frames.pop() else {
-                    return Err(fail("unmatched collection end"));
+                    return Err(fail(&frames, "unmatched collection end"));
                 };
                 (frame.anchor, frame.value)
             }
@@ -105,32 +109,39 @@ fn convert(
                     && style == ScalarStyle::Plain
                     && tag.is_none()
                 {
-                    return Err(fail("exactly one nonempty YAML document is required"));
+                    return Err(fail(
+                        &frames,
+                        "exactly one nonempty YAML document is required",
+                    ));
                 }
-                let value = scalar(&raw, style, tag.as_deref()).map_err(|message| {
-                    // A value scalar is under the pending key of its mapping.
-                    match frames.last().and_then(|frame| frame.key.as_deref()) {
-                        Some(key) => fail(&format!("key {key:?}: {message}")),
-                        None => fail(&message),
-                    }
-                })?;
+                let value = scalar(&raw, style, tag.as_deref())
+                    .map_err(|message| fail(&frames, &message))?;
                 (anchor, value)
             }
             Event::Alias(anchor) => {
                 let Some(value) = anchors.get(&anchor) else {
-                    return Err(fail("recursive or unknown YAML alias"));
+                    return Err(fail(&frames, "recursive or unknown YAML alias"));
                 };
                 (
                     0,
-                    expansion.copy(value, budget, frames.len()).map_err(fail)?,
+                    expansion
+                        .copy(value, budget, frames.len())
+                        .map_err(|message| fail(&frames, message))?,
                 )
             }
             _ => continue,
         };
         if anchor != 0 {
-            anchors.insert(anchor, expansion.copy(&value, budget, 0).map_err(fail)?);
+            anchors.insert(
+                anchor,
+                expansion
+                    .copy(&value, budget, 0)
+                    .map_err(|message| fail(&frames, message))?,
+            );
         }
-        insert(&mut frames, &mut root, value).map_err(|message| fail(&message))?;
+        if let Err(message) = insert(&mut frames, &mut root, value) {
+            return Err(fail(&frames, &message));
+        }
     }
     root.ok_or_else(|| super::failure(path, "exactly one nonempty YAML document is required"))
 }
