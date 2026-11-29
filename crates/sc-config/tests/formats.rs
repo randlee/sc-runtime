@@ -151,6 +151,9 @@ fn yaml_rejects_disallowed_documents_and_values() {
         "[a]: b",
         "a: .inf",
         "a: -.inf",
+        "a: +.Inf",
+        "a: .NaN",
+        "a: .NAN",
         "a: .nan",
         "a: 18446744073709551616",
         "a: -9223372036854775809",
@@ -433,10 +436,10 @@ fn yaml_plain_strings_do_not_get_reparsed_as_documents() {
         read(
             &dir,
             "a.yaml",
-            "a: ---\nb: ...\nc: 1e2\nd: 1.0\ne: -0.5\nf: 0xFF\ng: 0o77\nh: NaN\ni: e\nj: .\n"
+            "a: ---\nb: ...\nc: 1e2\nd: 1.0\ne: -0.5\nf: 0xFF\ng: 0o77\nh: NaN\ni: e\nj: .\nk: .iNF\nl: .nAn\nm: ++.inf\n"
         )
         .unwrap(),
-        json!({"a":"---","b":"...","c":100.0,"d":1.0,"e":-0.5,"f":255,"g":63,"h":"NaN","i":"e","j":"."})
+        json!({"a":"---","b":"...","c":100.0,"d":1.0,"e":-0.5,"f":255,"g":63,"h":"NaN","i":"e","j":".","k":".iNF","l":".nAn","m":"++.inf"})
     );
 }
 

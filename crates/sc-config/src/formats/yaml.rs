@@ -176,10 +176,11 @@ fn scalar(raw: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<Value, Str
             Err("invalid core null".to_owned())
         };
     }
-    let special = raw
-        .trim_start_matches(['+', '-'])
-        .eq_ignore_ascii_case(".inf")
-        || raw.eq_ignore_ascii_case(".nan");
+    let infinity = matches!(
+        raw.strip_prefix(['+', '-']).unwrap_or(raw),
+        ".inf" | ".Inf" | ".INF"
+    );
+    let special = infinity || matches!(raw, ".nan" | ".NaN" | ".NAN");
     let float = raw
         .chars()
         .all(|c| c.is_ascii_digit() || matches!(c, '+' | '-' | '.' | 'e' | 'E'))
