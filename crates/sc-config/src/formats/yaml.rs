@@ -106,7 +106,7 @@ fn convert(
             _ => continue,
         };
         if anchor != 0 {
-            anchors.insert(anchor, value.clone());
+            anchors.insert(anchor, expansion.copy(&value, budget, 0).map_err(fail)?);
         }
         insert(&mut frames, &mut root, value).map_err(fail)?;
     }
@@ -264,7 +264,7 @@ fn integer(raw: &str) -> Option<Option<Value>> {
     Some(value)
 }
 
-/// Account for alias copies against the same limits as the raw stream.
+/// Charge retained anchor and expanded alias copies before allocating them.
 struct Expansion {
     nodes: usize,
     bytes: usize,
@@ -290,7 +290,7 @@ impl Expansion {
     }
 }
 
-/// Inspect already bounded values iteratively before copying an alias.
+/// Inspect already bounded values iteratively before retaining a copy.
 fn usage(value: &Value) -> (usize, usize, usize) {
     let mut pending = vec![(value, 0usize)];
     let (mut depth, mut nodes, mut bytes) = (0, 0usize, 0usize);

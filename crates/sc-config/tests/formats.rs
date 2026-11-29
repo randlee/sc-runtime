@@ -510,6 +510,35 @@ fn yaml_plain_strings_do_not_get_reparsed_as_documents() {
 
 #[cfg(feature = "yaml")]
 #[test]
+fn yaml_anchor_retention_is_bounded_without_alias_uses() {
+    let dir = TempDir::new();
+    // Each enclosing anchor retains another copy of the same large sequence.
+    // Raw input stays below the node/depth limits and contains no alias uses.
+    let mut input = (0..62).map(|i| format!("&a{i} [")).collect::<String>();
+    input.push_str(&vec!["0"; 5_000].join(","));
+    input.push_str(&"]".repeat(62));
+    let error = read(&dir, "anchors.yaml", input)
+        .err()
+        .expect("retained anchor copies must share the YAML allocation budget");
+    assert_eq!(error.code(), "CFG.PARSE");
+    assert!(matches!(error, ConfigError::Parse { message, .. } if message.contains("budget")));
+}
+
+#[cfg(feature = "yaml")]
+#[test]
+fn yaml_nested_anchor_copies_preserve_values_within_budget() {
+    let dir = TempDir::new();
+    let value = read(
+        &dir,
+        "anchors.yaml",
+        "a: &outer [&inner [1, 2]]\nb: *outer\nc: *inner\n",
+    )
+    .unwrap();
+    assert_eq!(value, json!({"a": [[1, 2]], "b": [[1, 2]], "c": [1, 2]}));
+}
+
+#[cfg(feature = "yaml")]
+#[test]
 fn yaml_expansion_is_bounded_before_copying_alias_values() {
     let dir = TempDir::new();
     let mut input = String::from("a0: &a0 [0]\n");
