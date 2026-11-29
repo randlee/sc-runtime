@@ -48,6 +48,7 @@ impl Field {
 pub(crate) struct Error {
     kind: &'static str,
     code: &'static str,
+    recovery: Option<&'static str>,
     display: String,
     fields: BTreeMap<&'static str, Field>,
 }
@@ -57,12 +58,13 @@ macro_rules! diagnostics {
         impl Error {
             pub(crate) fn from_core(error: ConfigError) -> Self {
                 let code = error.code();
+                let recovery = Some(error.recovery());
                 let display = error.to_string();
                 let (kind, fields): (&'static str, BTreeMap<_, _>) = match error {
                     $(ConfigError::$variant { $($field),* } => (stringify!($variant), $body)),*,
                     _ => return Self::internal(display),
                 };
-                Self { kind, code, display, fields }
+                Self { kind, code, recovery, display, fields }
             }
         }
     };
@@ -97,6 +99,7 @@ impl Error {
         Self {
             kind: "Internal",
             code: "CFGPY.INTERNAL",
+            recovery: None,
             display: message.clone(),
             fields: fields([("message", text(message))]),
         }
@@ -111,6 +114,9 @@ macro_rules! getters {
             fn kind(&self) -> &str { self.kind }
             #[getter]
             fn code(&self) -> &str { self.code }
+            /// The Rust recovery step, or `None` when the failure is not a `ConfigError`.
+            #[getter]
+            fn recovery(&self) -> Option<&str> { self.recovery }
             fn __str__(&self) -> &str { &self.display }
             $(#[getter]
             fn $field(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {

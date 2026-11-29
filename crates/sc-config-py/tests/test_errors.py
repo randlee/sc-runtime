@@ -37,6 +37,13 @@ class ErrorTests(unittest.TestCase):
         self.assertIsNone(error.line)
         self.assertIn(str(path), str(error))
 
+    def test_recovery_is_the_rust_recovery_step(self):
+        error = sc_config.load_files([(self.root / "missing.json", False)], environment={}).error
+        self.assertEqual(error.recovery, "Create that file and load again.")
+        self.assertTrue(str(error).endswith("; " + error.recovery))
+        with self.assertRaises(AttributeError):
+            error.recovery = "changed"
+
     def test_kind_Read(self):
         path = self.root / "directory.json"
         path.mkdir()
@@ -110,6 +117,8 @@ class ErrorTests(unittest.TestCase):
         self.assertEqual(result.error.kind, "Internal")
         self.assertEqual(result.error.code, "CFGPY.INTERNAL")
         self.assertIn("injected native test panic", result.error.message)
+        self.assertIsNone(result.error.recovery)
+        self.assertEqual(str(result.error), result.error.message)
         with self.assertRaises(sc_config.ConfigError) as caught:
             result.unwrap()
         self.assertIs(caught.exception.error, result.error)

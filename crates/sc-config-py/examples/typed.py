@@ -8,7 +8,8 @@ def describe(error: sc_config.Error) -> str:
         error.files, error.variables, error.key, error.paths, error.extension,
         error.feature, error.origin, error.name, error.source,
     )
-    return f"{error.kind} {error.code}: {error}; {fields}"
+    recovery: str | None = error.recovery
+    return f"{error.kind} {error.code}: {error}; {recovery}; {fields}"
 
 
 def inspect(result: sc_config.Result) -> None:
