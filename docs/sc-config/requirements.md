@@ -34,7 +34,7 @@ they agree on the endpoint and the instance root.
 | REQ-CFG-0001 through REQ-CFG-0004 | Requirements | Active |
 | REQ-CFG-0005 through REQ-CFG-0009 | Requirements: layered engine ([ADR-CFG-0004](architecture.md)) | Proposed |
 | REQ-CFG-0010 | Requirements: standard layer order ([ADR-CFG-0005](architecture.md)) | Proposed |
-| REQ-CFG-0011 through REQ-CFG-0012 | Requirements: YAML and TOML file formats (phase e) | Proposed |
+| REQ-CFG-0011 through REQ-CFG-0012 | Requirements: YAML and TOML file formats (phase e) | Approved Phase E target |
 | NFR-CFG-0001 through NFR-CFG-0003 | Non-functional requirements | Active |
 
 ---
@@ -43,7 +43,7 @@ they agree on the endpoint and the instance root.
 
 **Status:** Active  
 
-**Proposed amendment (phase e):** unchanged by the `yaml` and `toml` features: `load` and `Loader` read only `config/default.json` and `config/local.json`, as JSON ([REQ-CFG-0011](requirements.md) item 7).
+**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** unchanged by the `yaml` and `toml` features: `load` and `Loader` read only `config/default.json` and `config/local.json`, as JSON ([REQ-CFG-0011](requirements.md) item 7).
 
 **Proposed amendment:** [ADR-CFG-0004](architecture.md) and [REQ-CFG-0008](requirements.md) re-express this behaviour on the layered engine without changing it. Until they are Active this item stands as written.
 
@@ -474,7 +474,7 @@ for the tests of any program that uses it.
 
 **Status:** Active  
 
-**Proposed amendment (phase e):** failure 3 covers any format a `FileSource` parses ([REQ-CFG-0011](requirements.md)): `Parse { path, line, column, message }` keeps its fields, with line and column from the parser of that format. Two new failures are in [REQ-CFG-0009](requirements.md).
+**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** failure 3 covers any format a `FileSource` parses ([REQ-CFG-0011](requirements.md)): `Parse { path, line, column, message }` keeps its fields, with line and column from the parser of that format. Two new failures are in [REQ-CFG-0009](requirements.md).
 
 **Proposed amendment:** [REQ-CFG-0009](requirements.md) adds variants and makes `ConfigError` `#[non_exhaustive]`; existing variants are unchanged, except that `MissingDefault` is returned for any absent required file, not only `default.json`. Until it is Active this item stands as written.
 
@@ -637,7 +637,7 @@ Tests live in `crates/sc-config/tests` and use `ValueSource`
 
 **Status:** Proposed  
 
-**Proposed amendment (phase e):** item 1 becomes: "`FileSource::new(path)` reads one file and parses it by its extension, as [REQ-CFG-0011](requirements.md) states; a `.json` file keeps the parsing and error rules of REQ-CFG-0001 and REQ-CFG-0004. A path that exists but is not a regular file is `ConfigError::Read`." The Rationale sentence "Other formats and other naming schemes are a consumer's own `LayerSource`, not options here" becomes "YAML and TOML are built-in behind the `yaml` and `toml` features (REQ-CFG-0011); other formats and naming schemes are a consumer's own `LayerSource`."
+**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** item 1 becomes: "`FileSource::new(path)` reads one file and parses it by its extension, as [REQ-CFG-0011](requirements.md) states; a `.json` file keeps the parsing and error rules of REQ-CFG-0001 and REQ-CFG-0004. A path that exists but is not a regular file is `ConfigError::Read`." The Rationale sentence "Other formats and other naming schemes are a consumer's own `LayerSource`, not options here" becomes "YAML and TOML are built-in behind the `yaml` and `toml` features (REQ-CFG-0011); other formats and naming schemes are a consumer's own `LayerSource`."
 
 ### Requirement Statement
 
@@ -764,7 +764,7 @@ Running `Loader` on the engine leaves one pipeline.
 
 **Status:** Proposed  
 
-**Proposed amendment (phase e):** item 2's table gains two rows, each with a stable code and recovery step in the [ADR-CFG-0001](architecture.md) inventory: `AmbiguousFile { paths }` with code `CFG.AMBIGUOUS_FILE` ([REQ-CFG-0011](requirements.md) item 5), and `UnsupportedFormat { path, extension, feature }` with code `CFG.UNSUPPORTED_FORMAT` (REQ-CFG-0011 items 3 and 4). `ConfigError` is already `#[non_exhaustive]`, so the additions are not breaking.
+**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** item 2's table gains two rows, each with a stable code and recovery step in the [ADR-CFG-0001](architecture.md) inventory: `AmbiguousFile { paths }` with code `CFG.AMBIGUOUS_FILE` ([REQ-CFG-0011](requirements.md) item 5), and `UnsupportedFormat { path, extension, feature }` with code `CFG.UNSUPPORTED_FORMAT` (REQ-CFG-0011 items 3 and 4). `ConfigError` is already `#[non_exhaustive]`, so the additions are not breaking.
 
 ### Requirement Statement
 
@@ -801,7 +801,7 @@ callers.
 
 **Status:** Proposed  
 
-**Proposed amendment (phase e):** item 7 reads `<product>.<ext>` and `<product>.local.<ext>` in place of `<product>.json` and `<product>.local.json`, where `<ext>` is chosen per stem by [REQ-CFG-0011](requirements.md) item 5. `<product>` and `<product>.local` are different stems, so `settings.yaml` beside `settings.local.json` is allowed. Folders (item 6) are unchanged: a tool's file is `<project_root>/.<family>/<tool>.<ext>`, for example `.sc/plan-anchor.yaml` with family `sc` and product `plan-anchor` (owner ruling 2026-11-28: consumers move their files; there is no per-tool sub-folder).
+**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** item 7 reads `<product>.<ext>` and `<product>.local.<ext>` in place of `<product>.json` and `<product>.local.json`, where `<ext>` is chosen per stem by [REQ-CFG-0011](requirements.md) item 5. `<product>` and `<product>.local` are different stems, so `settings.yaml` beside `settings.local.json` is allowed. Folders (item 6) are unchanged: a tool's file is `<project_root>/.<family>/<tool>.<ext>`, for example `.sc/plan-anchor.yaml` with family `sc` and product `plan-anchor` (owner ruling 2026-11-28: consumers move their files; there is no per-tool sub-folder).
 
 ### Requirement Statement
 
@@ -893,7 +893,7 @@ Tests use temporary directories passed with `with_home`,
 
 ## REQ-CFG-0011: `FileSource` picks the parser by extension
 
-**Status:** Proposed  
+**Status:** Approved Phase E target, 2026-11-28; implementation planned in e-1  
 
 ### Requirement Statement
 
@@ -970,7 +970,7 @@ Tests run with `--all-features` unless stated.
 
 ## REQ-CFG-0012: YAML and TOML input limits and typed errors
 
-**Status:** Proposed  
+**Status:** Approved Phase E target, 2026-11-28; implementation planned in e-1  
 
 ### Requirement Statement
 
@@ -1119,7 +1119,7 @@ code.
 
 **Status:** Active  
 
-**Proposed amendment (phase e):** when Active, this item is replaced as follows.
+**Approved amendment (phase e, 2026-11-28; implementation planned in e-1):** when Active, this item is replaced as follows.
 
 - Title: "`sc-config` depends on `serde` and `serde_json`, plus two optional format crates".
 - Statement 1: the `[dependencies]` table MUST contain exactly `serde`, `serde_json`, and two optional entries: `serde-saphyr` (`optional = true`, `default-features = false`, features `["deserialize"]`) and `toml` (`optional = true`).

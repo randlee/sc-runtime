@@ -26,14 +26,14 @@ provenance and typed errors without PyYAML or a tool-specific loader
 
 | Range | Area | Status |
 |---|---|---|
-| REQ-CFGPY-0001 through REQ-CFGPY-0002 | Requirements | Proposed |
-| NFR-CFGPY-0001 | Non-functional: wheel tags and platforms | Proposed |
+| REQ-CFGPY-0001 through REQ-CFGPY-0002 | Requirements | Approved Phase E target |
+| NFR-CFGPY-0001 | Non-functional: wheel tags and platforms | Approved Phase E target |
 
 ---
 
 ## REQ-CFGPY-0001: Results are values, mirroring `Result<T, ConfigError>`
 
-**Status:** Proposed  
+**Status:** Approved Phase E target, 2026-11-28; implementation planned in e-2  
 
 ### Requirement Statement
 
@@ -96,7 +96,7 @@ environment where `import yaml` fails.
 
 ## REQ-CFGPY-0002: One Python error kind per `ConfigError` variant
 
-**Status:** Proposed  
+**Status:** Approved Phase E target, 2026-11-28; implementation planned in e-2  
 
 ### Requirement Statement
 
@@ -136,7 +136,7 @@ documentation the same.
 
 ## NFR-CFGPY-0001: Wheel tags and platforms
 
-**Status:** Proposed  
+**Status:** Approved Phase E target, 2026-11-28; implementation planned in e-2 and e-3  
 
 ### Requirement Statement
 
