@@ -1,0 +1,3 @@
+{"sprint": "cfg-1"}
+{"sprint": "cfg-2", "depends_on": ["cfg-1"]}
+{"sprint": "cfg-3", "depends_on": ["cfg-2"]}
