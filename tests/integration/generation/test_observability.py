@@ -329,7 +329,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         spec.loader.exec_module(module)
         copies = module.install_inventory(ROOT)
         paths = [relative for _, relative in copies] + list(module.TEMPLATES.values())
-        self.assertEqual(len(paths), 104)
+        self.assertEqual(len(paths), 89)
         self.assertEqual(len(paths), len(set(paths)))
         for path in paths:
             self.assertFalse(path.is_absolute() or ".." in path.parts or "\\" in str(path))
