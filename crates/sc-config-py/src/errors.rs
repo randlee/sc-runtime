@@ -31,14 +31,31 @@ impl Field {
                 Ok(list.into_any().unbind())
             }
             Self::Io(error) => {
+                let text = error.to_string();
                 let error = match error.raw_os_error() {
-                    Some(errno) => PyOSError::new_err((errno, error.to_string())),
-                    None => PyOSError::new_err(error.to_string()),
+                    Some(code) => os_error(py, code, text),
+                    None => PyOSError::new_err(text),
                 };
                 Ok(error.into_value(py).into_any())
             }
         }
     }
+}
+
+/// The `OSError` Python raises for the OS error `code`, with its subclass.
+///
+/// `raw_os_error` is a Win32 code on Windows, not an errno. Python takes it as
+/// the fourth argument, `winerror`, and derives `errno` and the subclass from
+/// it; the first argument is then ignored.
+#[cfg(windows)]
+fn os_error(py: Python<'_>, code: i32, text: String) -> PyErr {
+    PyOSError::new_err((0, text, py.None(), code))
+}
+
+/// The `OSError` Python raises for the errno `code`, with its subclass.
+#[cfg(not(windows))]
+fn os_error(_py: Python<'_>, code: i32, text: String) -> PyErr {
+    PyOSError::new_err((code, text))
 }
 
 /// A read-only Python diagnostic carrying the original Rust variant fields.
