@@ -83,10 +83,16 @@ def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_ou
                 if callable(original):
                     handlers.callback(signal.signal, number, original)
                     signal.signal(number, lambda number, _frame: pending.append(number))
-        process = subprocess.Popen(args, cwd=cwd, env=child_env, stdin=stdin,
-                                   stdout=out if capture_output else None,
-                                   stderr=err if capture_output else None,
-                                   start_new_session=os.name != "nt" and not nested, **options)
+        try:
+            process = subprocess.Popen(args, cwd=cwd, env=child_env, stdin=stdin,
+                                       stdout=out if capture_output else None,
+                                       stderr=err if capture_output else None,
+                                       start_new_session=os.name != "nt" and not nested, **options)
+        except BaseException:
+            handlers.close()
+            for number in pending:
+                signal.raise_signal(number)
+            raise
         try:
             try:
                 handlers.close()

@@ -69,7 +69,7 @@ class OwnedProcessTests(unittest.TestCase):
             raise SystemExit(128 + number)
 
         def launch(*_args, **_kwargs):
-            os.kill(os.getpid(), signal.SIGTERM)
+            signal.raise_signal(signal.SIGTERM)
             return child
 
         original = signal.signal(signal.SIGTERM, stop)
@@ -98,6 +98,29 @@ class OwnedProcessTests(unittest.TestCase):
                 with self.assertRaises(OSError) as caught:
                     run(["controlled"], timeout=GUARD)
             self.assertIs(caught.exception, failure)
+            self.assertIs(signal.getsignal(signal.SIGTERM), stop)
+        finally:
+            signal.signal(signal.SIGTERM, original)
+
+    @unittest.skipUnless(os.name == "posix", "constructor cancellation uses Unix handlers")
+    def test_constructor_failure_replays_deferred_signal(self):
+        observed = []
+
+        def stop(number, _frame):
+            observed.append(number)
+            raise SystemExit(128 + number)
+
+        def launch(*_args, **_kwargs):
+            signal.raise_signal(signal.SIGTERM)
+            raise OSError("controlled launch failure after signal")
+
+        original = signal.signal(signal.SIGTERM, stop)
+        try:
+            with mock.patch.object(owned_process.subprocess, "Popen", side_effect=launch):
+                with self.assertRaises(SystemExit) as caught:
+                    run(["controlled"], timeout=GUARD)
+            self.assertEqual(caught.exception.code, 128 + signal.SIGTERM)
+            self.assertEqual(observed, [signal.SIGTERM])
             self.assertIs(signal.getsignal(signal.SIGTERM), stop)
         finally:
             signal.signal(signal.SIGTERM, original)
