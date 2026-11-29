@@ -48,6 +48,60 @@ class OwnedProcessTests(unittest.TestCase):
                 run(["controlled"], timeout=GUARD)
         self.assertIs(caught.exception, failure)
 
+    @unittest.skipUnless(os.name == "posix", "nested group lookup uses getpgrp")
+    def test_group_setup_failure_does_not_launch_unprotected_child(self):
+        failure = RuntimeError("controlled group lookup failure")
+        with mock.patch.dict(os.environ, {owned_process._MARKER: "1"}), \
+             mock.patch.object(owned_process.os, "getpgrp", side_effect=failure), \
+             mock.patch.object(owned_process.subprocess, "Popen") as launch:
+            with self.assertRaises(RuntimeError) as caught:
+                run(["controlled"], timeout=GUARD)
+        self.assertIs(caught.exception, failure)
+        launch.assert_not_called()
+
+    @unittest.skipUnless(os.name == "posix", "constructor cancellation uses Unix group signals")
+    def test_constructor_cancellation_restores_handler_and_reaps(self):
+        child = mock.Mock(pid=123, returncode=-signal.SIGKILL)
+        child.poll.return_value = -signal.SIGKILL
+        child.wait.return_value = -signal.SIGKILL
+
+        def stop(number, _frame):
+            raise SystemExit(128 + number)
+
+        def launch(*_args, **_kwargs):
+            os.kill(os.getpid(), signal.SIGTERM)
+            return child
+
+        original = signal.signal(signal.SIGTERM, stop)
+        try:
+            with mock.patch.dict(os.environ, {}, clear=True), \
+                 mock.patch.object(owned_process.subprocess, "Popen", side_effect=launch), \
+                 mock.patch.object(owned_process.os, "killpg") as kill:
+                with self.assertRaises(SystemExit) as caught:
+                    run(["controlled"], timeout=GUARD)
+            self.assertEqual(caught.exception.code, 128 + signal.SIGTERM)
+            self.assertIs(signal.getsignal(signal.SIGTERM), stop)
+            kill.assert_called_once_with(child.pid, signal.SIGKILL)
+            child.wait.assert_called_once_with(timeout=GUARD)
+        finally:
+            signal.signal(signal.SIGTERM, original)
+
+    @unittest.skipUnless(os.name == "posix", "constructor cancellation uses Unix handlers")
+    def test_constructor_failure_restores_handler(self):
+        def stop(_number, _frame):
+            pass
+
+        original = signal.signal(signal.SIGTERM, stop)
+        failure = OSError("controlled launch failure")
+        try:
+            with mock.patch.object(owned_process.subprocess, "Popen", side_effect=failure):
+                with self.assertRaises(OSError) as caught:
+                    run(["controlled"], timeout=GUARD)
+            self.assertIs(caught.exception, failure)
+            self.assertIs(signal.getsignal(signal.SIGTERM), stop)
+        finally:
+            signal.signal(signal.SIGTERM, original)
+
     def test_reap_expiry_names_the_leader_and_group(self):
         child = mock.Mock(pid=123)
         child.wait.side_effect = subprocess.TimeoutExpired("controlled", GUARD)

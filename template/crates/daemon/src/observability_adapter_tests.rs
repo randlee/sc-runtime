@@ -143,23 +143,16 @@ fn reap_fixture(
     waiter: std::thread::JoinHandle<()>,
     reader: Option<std::thread::JoinHandle<()>>,
     kill: impl FnOnce() -> Result<std::process::Child, String>,
-) -> Result<String, String> {
-    let (status, action, kill_error) = match finished.try_recv() {
+) -> Result<(std::process::ExitStatus, String), String> {
+    let (status, action, kill_report) = match finished.try_recv() {
         Ok(status) => (status, "child already exited; reaped", None),
         Err(mpsc::TryRecvError::Empty) => {
             let killer = kill();
             let completion = finished.recv_timeout(BACKSTOP);
             // A single nonblocking check reports the signal utility's state;
             // target completion above is the physical-reap witness.
-            let kill_report = killer.and_then(|mut child| {
-                let pid = child.id();
-                match child.try_wait() {
-                    Ok(Some(status)) if !status.success() => {
-                        Err(format!("kill command pid {pid}: {status}"))
-                    }
-                    Ok(status) => Ok(format!("kill command pid {pid}: {status:?}")),
-                    Err(error) => Err(format!("kill command pid {pid} status: {error}")),
-                }
+            let kill_report = killer.map(|mut child| {
+                format!("kill command pid {}: {:?}", child.id(), child.try_wait())
             });
             let status = completion.map_err(|error| {
                 format!("fixture completion failed: {error}; kill result: {kill_report:?}")
@@ -168,7 +161,7 @@ fn reap_fixture(
         }
         Err(error) => return Err(format!("fixture completion failed: {error}")),
     };
-    status.map_err(|error| format!("fixture wait failed: {error}"))?;
+    let status = status.map_err(|error| format!("fixture wait failed: {error}"))?;
     waiter
         .join()
         .map_err(|_| "fixture waiter panicked".to_string())?;
@@ -177,14 +170,17 @@ fn reap_fixture(
             .join()
             .map_err(|_| "fixture reader panicked".to_string())?;
     }
-    match kill_error {
-        Some(Err(error)) => Err(format!("{action}; {error}")),
-        Some(Ok(report)) => Ok(format!("{action}; {report}")),
-        None => Ok(action.into()),
-    }
+    let report = match kill_report {
+        Some(report) => format!("{action}; kill result: {report:?}"),
+        None => action.into(),
+    };
+    Ok((status, report))
 }
 
-fn wait_fixture_child(name: &str, stop_on_ready: bool) -> Result<(), String> {
+fn wait_fixture_child(
+    name: &str,
+    stop_on_ready: bool,
+) -> Result<(std::process::ExitStatus, String), String> {
     let marker =
         tempfile::tempdir().map_err(|error| format!("fixture marker directory: {error}"))?;
     let done = marker.path().join("completed");
@@ -229,7 +225,7 @@ fn wait_fixture_child(name: &str, stop_on_ready: bool) -> Result<(), String> {
             let cleanup = reap_fixture(&finished, waiter, Some(reader), || kill_fixture(pid));
             return Err(format!(
                 "fixture readiness failed for pid {pid}: {error}; {}",
-                cleanup.unwrap_or_else(|error| error)
+                cleanup.map(|(_, report)| report).unwrap_or_else(|error| error)
             ));
         }
         reader
@@ -248,9 +244,12 @@ fn wait_fixture_child(name: &str, stop_on_ready: bool) -> Result<(), String> {
         Ok(status) => status.map_err(|error| format!("fixture wait failed: {error}"))?,
         Err(error) => {
             let cleanup = reap_fixture(&finished, waiter, None, || kill_fixture(pid));
+            if forced {
+                return cleanup;
+            }
             return Err(format!(
                 "fixture guard expired for pid {pid}: {error}; {}",
-                cleanup.unwrap_or_else(|error| error)
+                cleanup.map(|(_, report)| report).unwrap_or_else(|error| error)
             ));
         }
     };
@@ -263,7 +262,7 @@ fn wait_fixture_child(name: &str, stop_on_ready: bool) -> Result<(), String> {
     if std::fs::read(&done).ok().as_deref() != Some(b"completed") {
         return Err("fixture did not execute its exact test".into());
     }
-    Ok(())
+    Ok((status, "child completed".into()))
 }
 
 fn bounded_fixture(name: &str, scenario: fn()) {
@@ -286,8 +285,9 @@ fn fixture_guard_kills_and_reaps_ready_child() {
         let _ = std::io::stdin().read(&mut byte);
         panic!("fixture stdin closed before termination");
     }
-    let error = wait_fixture_child(NAME, true).unwrap_err();
-    assert!(error.contains("kill requested; child reaped"), "{error}");
+    let (status, report) = wait_fixture_child(NAME, true).expect("guard cleanup");
+    assert!(report.contains("kill requested; child reaped"), "{report}");
+    assert!(!status.success(), "guarded child succeeded: {status}; {report}");
 }
 
 #[test]
@@ -297,10 +297,11 @@ fn fixture_already_exited_does_not_claim_a_kill() {
         .send(Ok(std::process::ExitStatus::default()))
         .unwrap();
     let waiter = std::thread::spawn(|| {});
-    let action = reap_fixture(&finished, waiter, None, || {
+    let (status, action) = reap_fixture(&finished, waiter, None, || {
         panic!("must not kill an exited child")
     })
     .expect("completed child");
+    assert!(status.success());
     assert_eq!(action, "child already exited; reaped");
     assert!(!action.contains("kill"));
 }

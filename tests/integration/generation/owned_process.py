@@ -5,12 +5,14 @@ cleanup of descendants after their root has already exited; the returned
 ``cleanup`` marker makes that limitation observable.
 """
 
+from contextlib import ExitStack
 from enum import Enum
 import errno
 import os
 import signal
 import subprocess
 import tempfile
+import threading
 
 _MARKER = "SC_RUNTIME_TEST_OWNED_SESSION"
 FAILURE_GUARD = 1800  # Failure-only guard for a child or taskkill that will not exit.
@@ -69,16 +71,27 @@ def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_ou
     child_env[_MARKER] = "1"
     guard = FAILURE_GUARD if timeout is None else timeout
     options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" and not nested else {}
-    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+    group = ("unavailable (outer Windows owner)" if nested and os.name == "nt"
+             else os.getpgrp() if nested else None)
+    expired = False
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err, ExitStack() as handlers:
+        pending = []
+        # Defer Python handlers until Popen has returned a child we can reclaim.
+        if os.name == "posix" and threading.current_thread() is threading.main_thread():
+            for number in (signal.SIGTERM, signal.SIGINT):
+                original = signal.getsignal(number)
+                if callable(original):
+                    handlers.callback(signal.signal, number, original)
+                    signal.signal(number, lambda number, _frame: pending.append(number))
         process = subprocess.Popen(args, cwd=cwd, env=child_env, stdin=stdin,
                                    stdout=out if capture_output else None,
                                    stderr=err if capture_output else None,
                                    start_new_session=os.name != "nt" and not nested, **options)
-        group = ("unavailable (outer Windows owner)" if nested and os.name == "nt"
-                 else os.getpgrp() if nested else process.pid)
-        expired = False
         try:
             try:
+                handlers.close()
+                for number in pending:
+                    signal.raise_signal(number)
                 _wait(process, guard)
             except subprocess.TimeoutExpired:
                 expired = True
