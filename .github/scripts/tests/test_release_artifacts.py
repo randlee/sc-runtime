@@ -14,8 +14,10 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from unittest.mock import patch
 
 import pytest
+from test_fail_closed_probes import extract_run_block
 
 
 # Local fixture commands should finish quickly; bound hangs on every platform.
@@ -247,6 +249,10 @@ def scripts_root() -> Path:
     return repo_root() / ".github" / "scripts"
 
 
+sys.path.insert(0, str(scripts_root()))
+import release_manifest as release_manifest_module
+
+
 def test_release_artifact_cli_stays_below_the_script_line_ceiling() -> None:
     cli_lines = (scripts_root() / "release_artifacts.py").read_text(
         encoding="utf-8"
@@ -286,6 +292,10 @@ def run_release_archive_packager(
         "}))\n",
         encoding="utf-8",
     )
+    (scripts_dir / "archive_verification.py").write_bytes((scripts_root() / "archive_verification.py").read_bytes())
+    fixture_manifest = tmp_path / "release" / "manifest.toml"
+    fixture_manifest.parent.mkdir()
+    fixture_manifest.write_text("schema_version = 1\n", encoding="utf-8")
     release_dir = tmp_path / "target" / target_name / "release"
     release_dir.mkdir(parents=True)
     (release_dir / expected_filename).write_text("fixture", encoding="utf-8")
@@ -309,6 +319,7 @@ def run_release_archive_packager(
         check=False,
         timeout=TEST_COMMAND_TIMEOUT_SECONDS,
     )
+    assert result.returncode == 0, result.stderr
     assert output.read_text(encoding="utf-8").startswith("ARCHIVE=fixture_1.5.0_")
     return result
 
@@ -507,14 +518,9 @@ def run_release_gate_readiness(
 
 def release_tag_step_shell() -> str:
     """Extract the executed shell body that creates or safely reuses a release tag."""
-    workflow = release_workflow_text()
-    step = workflow.split("      - name: Ensure tag is correct or create it\n", 1)[1].split(
-        "\n  build:\n", 1
-    )[0]
-    body = step.split("        run: |\n", 1)[1]
-    lines = body.splitlines()
-    assert all(not line or line.startswith("          ") for line in lines)
-    return "\n".join(line[10:] if line else "" for line in lines)
+    import yaml
+    steps = yaml.safe_load(release_workflow_text())["jobs"]["gate-and-tag"]["steps"]
+    return next(step["run"] for step in steps if step.get("id") == "release-ref")
 
 
 def run_release_tag_step(
@@ -695,6 +701,7 @@ def run_release_preflight_channel_results_shell(
         **os.environ,
         "OWNERSHIP": "success",
         "IMMUTABLE_RELEASES": "success",
+        "PUBLICATION_CONTINUITY": "success",
         "RELEASE_METADATA": "success",
         "RELEASE_TAG": "v1.5.0",
         "REPOSITORY_SECRETS": "success",
@@ -929,7 +936,7 @@ def test_crates_leg_is_separate_and_independently_retryable() -> None:
     crates_text = crates_publish_workflow_text()
 
     # The GitHub Release leg must not depend on crates.io publication.
-    assert "needs: [gate-and-tag, build, build-python-wheels, build-python-sdists, build-npm]" in release_text
+    assert "needs: [gate-and-tag, build, build-python-wheels, build-python-sdists, build-npm, go-verified]" in release_text
     assert "needs: [gate-and-tag, build, publish," not in release_text
 
     assert "workflow_dispatch:" in crates_text
@@ -975,6 +982,23 @@ def test_release_archive_packager_executes_windows_suffix_logic(
         assert packaged.namelist() == [
             f"fixture_1.5.0_{target_name}/bin/{expected_filename}"
         ]
+
+
+@pytest.mark.parametrize(("target_name", "expected_filename"), [
+    ("x86_64-pc-windows-gnu", "fixture.exe"),
+    ("x86_64-pc-windows-msvc", "fixture.exe"),
+    ("x86_64-unknown-linux-gnu", "fixture"),
+])
+def test_suffix_fixture_supports_installed_archive_verifier(tmp_path, monkeypatch, target_name, expected_filename):
+    monkeypatch.syspath_prepend(str(scripts_root()))
+    from archive_verification import extend_workflow
+    original = release_workflow_text()
+    opted = extend_workflow(original, {"archive_verification": ["unused-consumer-verifier", "{stage_dir}"]})
+    monkeypatch.setattr(sys.modules[__name__], "release_workflow_text", lambda: opted)
+    result = run_release_archive_packager(tmp_path, target_name=target_name, expected_filename=expected_filename)
+    assert result.returncode == 0, result.stderr
+    with zipfile.ZipFile(tmp_path / f"fixture_1.5.0_{target_name}.zip") as archive:
+        assert archive.namelist() == [f"fixture_1.5.0_{target_name}/bin/{expected_filename}"]
 
 
 def test_github_release_leg_is_detect_and_skip(tmp_path: Path) -> None:
@@ -1045,6 +1069,11 @@ def test_no_single_repo_concerns_leak_into_kit_workflows_actions_or_scripts() ->
     )
     kit_scripts = (
         "bootstrap_sc_compose.py",
+        "publication_continuity.py",
+        "go_release.py",
+        "archive_verification.py",
+        "rc_python_compatibility.py",
+        "publication_inventory.py",
         "setup_sc_lint_source.py",
         "release_artifacts.py",
         "release_manifest.py",
@@ -1200,12 +1229,12 @@ def test_winget_leg_probes_before_submitting_and_pins_the_releaser() -> None:
     assert "grep -Eqi 'HTTP 404|Not Found'" in text
     assert "is indeterminate (not a confirmed 404); failing closed" in text
     assert "incomplete_results" in text
-    # The third-party releaser must be pinned to an immutable commit SHA.
-    assert (
-        "uses: vedantmgoyal2009/winget-releaser@4ffc7888bffd451b357355dc214d43bb9f23917e # v2"
-        in text
-    )
-    assert "winget-releaser@v2\n" not in text
+    # Komac is pinned by URL and sha256 (2.17+ reuses stale nested paths); the
+    # unpinned winget-releaser action must not come back.
+    assert "uses: vedantmgoyal2009/winget-releaser" not in text
+    assert "cargo binstall" not in text
+    assert "komac-2.16.0-x86_64-unknown-linux-gnu.tar.gz" in text
+    assert "7d2707fa6210f2789a3702de49fbd150b736dbf426ee0b9bc8e098736f9fd82d" in text
 
 
 def test_crates_already_published_detection_uses_exact_version_lookup() -> None:
@@ -1551,6 +1580,105 @@ def test_validate_manifest_requires_manifest_driven_scoop_channel_inputs(tmp_pat
     assert "[channels.scoop] missing required keys: manifest_template" in result.stderr
 
 
+def _validate_scoop_binary_setting(tmp_path: Path, setting: str) -> subprocess.CompletedProcess[str]:
+    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace(
+            'binary = "bin/fixture"\n', setting, 1
+        ),
+        encoding="utf-8",
+    )
+    return subprocess.run(
+        [
+            sys.executable,
+            str(scripts_root() / "release_artifacts.py"),
+            "validate-manifest",
+            "--manifest",
+            str(manifest),
+            "--workspace-toml",
+            str(workspace),
+        ],
+        cwd=tmp_path,
+        text=True,
+        capture_output=True,
+        check=False,
+        timeout=TEST_COMMAND_TIMEOUT_SECONDS,
+    )
+
+
+def test_validate_manifest_accepts_scoop_binaries_list(tmp_path: Path) -> None:
+    result = _validate_scoop_binary_setting(tmp_path, 'binaries = ["fixture"]\n')
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("setting", "message"),
+    [
+        ('binary = "bin/fixture"\nbinaries = ["fixture"]\n', "exactly one of binary or binaries"),
+        ("", "exactly one of binary or binaries"),
+        ("binaries = []\n", "non-empty list of unique strings"),
+        ('binaries = ["fixture", "fixture"]\n', "non-empty list of unique strings"),
+        ('binaries = ["undeclared"]\n', "undeclared release binary(s): undeclared"),
+    ],
+)
+def test_validate_manifest_rejects_invalid_scoop_binaries(
+    tmp_path: Path, setting: str, message: str
+) -> None:
+    result = _validate_scoop_binary_setting(tmp_path, setting)
+    assert result.returncode != 0
+    assert message in result.stderr
+
+
+def _scoop_render_variables(tmp_path: Path, channel: dict[str, object]) -> dict[str, object]:
+    """Run the workflow's variable step with curl stubbed; return its render variables."""
+    script = extract_run_block(
+        scoop_publish_workflow_text(), "name: Prepare checked-render variables"
+    )
+    stub_bin = tmp_path / "stub-bin"
+    stub_bin.mkdir()
+    curl = stub_bin / "curl"
+    curl.write_text(
+        '#!/usr/bin/env bash\nwhile [ "$1" != "-o" ]; do shift; done\nprintf archive > "$2"\n',
+        encoding="utf-8",
+    )
+    curl.chmod(0o755)
+    config = {
+        "project": {
+            "archive_prefix": "example",
+            "description": "d",
+            "homepage": "https://example.invalid",
+            "license": "MIT",
+        },
+        "channel": {"installer_target": "windows", **channel},
+        "release_targets": {"windows": {"target": "x86_64-pc-windows-msvc", "archive": "zip"}},
+    }
+    subprocess.run(
+        ["bash", "-c", script],
+        cwd=tmp_path,
+        env={
+            "PATH": f"{stub_bin}{os.pathsep}{os.environ['PATH']}",
+            "CHANNEL_CONFIG": json.dumps(config),
+            "RELEASE_REPOSITORY": "example/example",
+            "RELEASE_TAG": "v1.2.3",
+            "RELEASE_VERSION": "1.2.3",
+            "RUNNER_TEMP": str(tmp_path),
+        },
+        check=True,
+        timeout=TEST_COMMAND_TIMEOUT_SECONDS,
+    )
+    return json.loads((tmp_path / "scoop-vars.json").read_text(encoding="utf-8"))
+
+
+def test_scoop_workflow_renders_one_shim_per_listed_binary(tmp_path: Path) -> None:
+    variables = _scoop_render_variables(tmp_path, {"binaries": ["example", "example-helper"]})
+    assert variables["binary"] == ["bin/example.exe", "bin/example-helper.exe"]
+
+
+def test_scoop_workflow_keeps_single_binary_string_without_opt_in(tmp_path: Path) -> None:
+    variables = _scoop_render_variables(tmp_path, {"binary": "custom/path/example.exe"})
+    assert variables["binary"] == "custom/path/example.exe"
+
+
 def test_validate_manifest_rejects_unknown_renderer_target(tmp_path: Path) -> None:
     workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
     manifest.write_text(
@@ -1647,10 +1775,10 @@ def test_verify_python_release_assets_accepts_manifest_declared_wheels_and_sdist
 
 
 def assert_manifest_crates_and_channels(manifest: dict) -> None:
-    """Check ordered crate declarations and every configured channel."""
-    crates = [entry for entry in manifest["crates"] if entry.get("publish", True)]
+    """Check declared publish order, independent of TOML declaration order."""
+    crates = sorted((entry for entry in manifest["crates"] if entry.get("publish", True)),
+                    key=lambda entry: entry["publish_order"])
     orders = [entry["publish_order"] for entry in crates]
-    assert orders == sorted(orders)
     assert len(orders) == len(set(orders))
     names = [entry["package"] for entry in crates]
     positions = {name: names.index(name) for name in names}
@@ -1678,8 +1806,9 @@ def test_release_manifest_publishes_sc_sha_before_its_consumers() -> None:
     assert_manifest_crates_and_channels(require_manifest_crates())
 
 
+@pytest.mark.parametrize("reverse", [False, True])
 @pytest.mark.parametrize("channels", [None, {}, {"pypi": {"workflow": "publish.yml", "dispatch_inputs": {}}}])
-def test_manifest_crate_checks_accept_optional_and_configured_channels(channels: dict | None) -> None:
+def test_manifest_crate_checks_accept_optional_and_configured_channels(channels: dict | None, reverse: bool) -> None:
     crates = [
         {"artifact": name, "package": name, "cargo_toml": f"{name}/Cargo.toml",
          "publish_order": order, "wait_after_publish_seconds": 0}
@@ -1688,6 +1817,8 @@ def test_manifest_crate_checks_accept_optional_and_configured_channels(channels:
     manifest = {"crates": crates}
     if channels is not None:
         manifest["channels"] = channels
+    if reverse:
+        manifest["crates"] = list(reversed(crates))
     assert_manifest_crates_and_channels(manifest)
     crates[1]["publish_order"] = 1
     with pytest.raises(AssertionError):
@@ -2196,7 +2327,8 @@ def test_public_registry_check_plan_assigns_named_agents_and_normalizes_python_n
     crates = [entry for entry in checks if entry["channel"] == "crates_io"]
     pypi = [entry for entry in checks if entry["channel"] == "pypi"]
     assert [entry["name"] for entry in crates] == [
-        entry["package"] for entry in manifest["crates"]
+        entry["package"] for entry in sorted(manifest["crates"], key=lambda entry: (entry["publish_order"], entry["artifact"]))
+        if entry.get("publish", True)
     ]
     assert all(entry["agent"] == "crates-io-publisher" for entry in crates)
     assert all(entry["version_policy"] == "must_be_absent" for entry in crates)
@@ -2206,6 +2338,29 @@ def test_public_registry_check_plan_assigns_named_agents_and_normalizes_python_n
         assert all(entry["agent"] == "pypi-publisher" for entry in pypi)
         assert all("_" not in entry["normalized_name"] for entry in pypi)
         assert any(entry["version_policy"] == "informational" for entry in pypi)
+
+
+def test_registry_plan_obeys_publish_order_with_shuffled_declarations(tmp_path):
+    _, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"], include_python=False)
+    text = manifest.read_text()
+    blocks = re.findall(r"\[\[crates\]\]\n.*?(?=\n\[|\Z)", text, re.S)
+    assert len(blocks) == 2
+    unpublished = blocks[0].replace('sc-composer', 'unpublished').replace('publish = true', 'publish = false').replace('publish_order = 1', 'publish_order = 0')
+    text = text.replace(blocks[0], 'CRATE_PLACEHOLDER').replace(blocks[1], blocks[0]).replace('CRATE_PLACEHOLDER', unpublished + "\n" + blocks[1])
+    manifest.write_text(text)
+    assert_manifest_crates_and_channels(tomllib.loads(text))
+    result = run_fixture_command(tmp_path, "public-registry-check-plan", "--version", "1.4.2", manifest=manifest)
+    assert result.returncode == 0, result.stderr
+    checks = json.loads(result.stdout)["checks"]
+    assert [entry["name"] for entry in checks if entry["channel"] == "crates_io"] == ["sc-composer", "sc-compose"]
+    plan = run_fixture_command(tmp_path, "list-publish-plan", manifest=manifest)
+    assert plan.returncode == 0, plan.stderr
+    assert plan.stdout.splitlines() == ["sc-composer|0", "sc-compose|0"]
+    # An unpublished crate must not trigger even a registry lookup.
+    with patch.object(release_manifest_module, "registry_version_state", return_value="absent") as lookup:
+        assert release_manifest_module.check_version_publication(manifest, "1.4.2", "") == ([], [])
+    assert lookup.call_count == 2
+    assert all("unpublished" not in call.args[0] for call in lookup.call_args_list)
 
 
 def test_public_registry_inquiry_plan_is_contract_derived_and_read_only() -> None:
@@ -2582,7 +2737,12 @@ def test_root_release_workflow_threads_retry_provenance_and_builds_from_main() -
     assert 'git tag "$tag" "$main_sha"' in workflow
     assert "build_ref: ${{ steps.release-ref.outputs.build_ref }}" in workflow
     assert workflow.count('echo "build_ref=$main_sha" >> "$GITHUB_OUTPUT"') == 1
-    assert workflow.count("needs.gate-and-tag.outputs.build_ref") == 10
+    import yaml
+    jobs = yaml.safe_load(workflow)["jobs"]
+    for name in ("build", "publish", "release-plan", "build-python-wheels", "build-python-sdists",
+                 "build-npm", "publish-testpypi", "release", "go-plan", "build-go-modules", "go-verified"):
+        checkout = next(step for step in jobs[name]["steps"] if step.get("uses", "").startswith("actions/checkout@"))
+        assert checkout["with"]["ref"] == "${{ needs.gate-and-tag.outputs.build_ref }}", name
     assert "gate-and-tag.outputs.release_ref" not in workflow
     assert "ref: ${{ needs.gate-and-tag.outputs.release_tag }}" not in workflow
     assert "ref: ${{ needs.gate-and-tag.outputs.release_ref }}" not in workflow
@@ -2828,6 +2988,26 @@ def test_release_channel_templates_render_to_valid_ruby_and_json(tmp_path: Path)
     manifest = json.loads(scoop)
     assert manifest["description"] == 'Quoted "description"'
     assert manifest["architecture"]["64bit"]["bin"] == "bin/sc-compose.exe"
+    assert '"bin": "bin/sc-compose.exe"' in scoop
+
+    multiple = render_release_template(
+        tmp_path,
+        "release/scoop/manifest.json.j2",
+        {
+            "version": "1.4.2",
+            "description": "d",
+            "homepage": "https://github.com/randlee/sc-compose",
+            "license": "MIT",
+            "windows_url": "https://example.invalid/windows.zip",
+            "windows_sha256": "d" * 64,
+            "extract_dir": "sc-compose_1.4.2_x86_64-pc-windows-msvc",
+            "binary": ["bin/sc-compose.exe", "bin/sc-compose-daemon.exe"],
+        },
+    )
+    assert json.loads(multiple)["architecture"]["64bit"]["bin"] == [
+        "bin/sc-compose.exe",
+        "bin/sc-compose-daemon.exe",
+    ]
 
 
 def test_homebrew_formula_tracks_and_binaries_are_documented() -> None:

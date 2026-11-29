@@ -67,6 +67,20 @@ def load_manifest(path: Path, *, with_channel_contracts: bool = False) -> dict:
         "npm_packages": data.get("npm_packages", []),
         "channels": data.get("channels", {}),
     }
+    if "archive_verification" in data:
+        from archive_verification import configuration
+        manifest["archive_verification"] = configuration(data)
+    if "rc_python_compatibility" in data:
+        from rc_python_compatibility import configuration
+        configuration(data)
+        manifest["rc_python_compatibility"] = data["rc_python_compatibility"]
+    if "go_modules" in data:
+        from go_release import configuration
+        manifest["go_modules"] = configuration(data)
+    if "publication_continuity" in data:
+        from publication_continuity import configuration
+        configuration(data)
+        manifest["publication_continuity"] = data["publication_continuity"]
     # Optional: the prerelease skill's table is validated only when declared.
     if "prerelease" in data:
         manifest["prerelease"] = data["prerelease"]
@@ -530,6 +544,30 @@ def _validate_homebrew_formulas(
     return formulas
 
 
+def _validate_scoop_binaries(channel: dict, available_binaries: set[str]) -> None:
+    """Require exactly one of Scoop's single binary path or its list of release binaries."""
+    if ("binary" in channel) == ("binaries" in channel):
+        raise SystemExit("[channels.scoop] must define exactly one of binary or binaries")
+    if "binary" in channel:
+        if not isinstance(channel["binary"], str) or not channel["binary"]:
+            raise SystemExit("[channels.scoop].binary must be a non-empty string")
+        return
+    binaries = channel["binaries"]
+    if (
+        not isinstance(binaries, list)
+        or not binaries
+        or not all(isinstance(binary, str) and binary for binary in binaries)
+        or len(set(binaries)) != len(binaries)
+    ):
+        raise SystemExit("[channels.scoop].binaries must be a non-empty list of unique strings")
+    undeclared = sorted(set(binaries) - available_binaries)
+    if undeclared:
+        raise SystemExit(
+            "[channels.scoop].binaries references undeclared release binary(s): "
+            + ", ".join(undeclared)
+        )
+
+
 def _homebrew_formulas_for_tag(
     channel: dict, tag: str, available_binaries: set[str] | None = None
 ) -> list[dict]:
@@ -632,6 +670,8 @@ def check_version_publication(
     }
     unexpected, preserved = [], []
     for crate in manifest["crates"]:
+        if not crate.get("publish", True):
+            continue
         check = _public_registry_checks(
             manifest["channel_contracts"], "crates_io", crate["package"], version
         )[0]
@@ -707,6 +747,12 @@ def _channel_preflight_result(
             "requirements": [requirement],
             "status": _preflight_outcome_status(outcomes.get(outcome_key)),
         })
+    if channel.get("publication_continuity"):
+        checks.append({
+            "kind": "publication_continuity",
+            "requirements": ["preserve previous publications or record user-approved deprecations"],
+            "status": _preflight_outcome_status(outcomes.get("publication_continuity")),
+        })
     for key, outcome_key, fallback_key in (
         ("repository_secrets", "repository_secret_channels", "repository_secrets"),
         ("environment_secrets", "environment_secrets", None),
@@ -747,6 +793,8 @@ def cmd_list_publish_plan(args: object) -> int:
     """Render the ordered plan, retaining the legacy fields unless requested."""
     manifest = load_manifest(Path(args.manifest))
     for crate in manifest["crates"]:
+        if not crate.get("publish", True):
+            continue
         row = f"{crate['package']}|{crate['wait_after_publish_seconds']}"
         if args.include_manifest:
             row += f"|{crate['cargo_toml']}"
