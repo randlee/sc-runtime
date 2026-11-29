@@ -44,7 +44,8 @@ the overridden path is the key path of that variable. A path is replaced
 whole when the existing value at the path is replaced by the override value,
 whatever the type of the existing value. The splitting rule, the
 value-parsing rule, the application order and the override errors are those
-of [REQ-CFG-0002](REQ-CFG-0002.md) items 4 onward: the splitting of the
+of [REQ-CFG-0002](REQ-CFG-0002.md), from the split of the name after the
+prefix onward: the splitting of the
 variable name on `__` into a key path, the parsing of the value as JSON or
 as a string, the order in which variables are applied and the errors
 returned. The JSON rules of a record are the parsing and error rules that the record

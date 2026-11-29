@@ -21,15 +21,15 @@ Definitions: `StandardLayers` is the builder type of `sc-config` that
 products load configuration with; a method written with a leading dot and
 no owner is a method of `StandardLayers`. The standard slots are
 `Defaults`, `System`, `User`, `Project`, `Local`, `Env` and `Flags`, and a
-slot is one of them. Slot order is that order, lowest first: a value from a
-later slot replaces the value of the same key from an earlier slot. The
+slot is one of them. Slot order is that order, lowest first; how the layers of
+the slots merge is what REQ-CFG-0005 states. The
 slot methods are the seven methods of `StandardLayers`, one per standard
 slot: `.defaults(value)`, `.system()`, `.user()`, `.project()`,
 `.local()`, `.env(prefixes)`, `.flags(value)`; a slot is called when its
 slot method is called. `self` is the `StandardLayers` value a method is
 called on and `Self` is the type `StandardLayers`. Call order is the order in which the consumer calls
 methods. `prefixes` is the consumer's list of literal env prefixes, one
-per product (REQ-CFG-0006 item 4), and list order is the order of the items
+per product (the literal `EnvSource` prefix of REQ-CFG-0006), and list order is the order of the items
 in a list the consumer gives, which for files is the order of `products`. An alias maps one exact variable name to a
 key path (REQ-CFG-0006). `Layers` is the layered engine of REQ-CFG-0005 and
 `LayerSource` is the public source trait of REQ-CFG-0005. The stack is the
@@ -113,8 +113,8 @@ A tool is a product, and `<tool>` is the name of that product.
 - In every folder, every `<product>.local.<ext>` file MUST be read after
   every `<product>.<ext>` file.
 - For each stem, `<ext>` MUST be the extension of the file that the
-  `StandardLayers` look-up of [REQ-CFG-0011](REQ-CFG-0011.md) item 5 finds
-  for that stem.
+  same-stem file look-up of [REQ-CFG-0011](REQ-CFG-0011.md) finds for that
+  stem.
 - `<product>` and `<product>.local` MUST be different stems.
 - In the project folder the `<product>.<ext>` files MUST belong to the
   `Project` slot.

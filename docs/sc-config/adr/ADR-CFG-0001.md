@@ -73,7 +73,7 @@ carry a source location.
 | A present file cannot be read | `CFG.READ` | `Read.path` and `Read.source` (`std::io::Error`) | Make the file readable, or replace a directory at that path with a file. |
 | File content breaks the rules of its format (JSON, or YAML or TOML under [REQ-CFG-0012](../requirements/REQ-CFG-0012.md)), including non-UTF-8 | `CFG.PARSE` | `Parse.path`, `Parse.line`, `Parse.column`, and `Parse.message` | Fix the file at that line and column; the message names the rule. The file must be UTF-8. |
 | Two or more files for one stem in one folder | `CFG.AMBIGUOUS_FILE` | `AmbiguousFile.paths`, every path found | Keep one file per stem and delete or rename the others. |
-| A `.yaml`, `.yml` or `.toml` file whose feature is not enabled ([REQ-CFG-0011](../requirements/REQ-CFG-0011.md) item 3) | `CFG.UNSUPPORTED_FORMAT` | `UnsupportedFormat.path`, `.extension`, `.feature` | Enable the named feature, or use a `.json` file. |
+| A `.yaml`, `.yml` or `.toml` file whose feature is not enabled (the feature-not-enabled rule of [REQ-CFG-0011](../requirements/REQ-CFG-0011.md)) | `CFG.UNSUPPORTED_FORMAT` | `UnsupportedFormat.path`, `.extension`, `.feature` | Enable the named feature, or use a `.json` file. |
 | Override path is empty or walks through a non-object | `CFG.OVERRIDE` | `Override.variable`, the full variable name | Drop the empty segment, or change the name so the path does not descend through a scalar, array, or null. |
 | Merged document does not match `T` | `CFG.DESERIALIZE` | `Deserialize.message`, `Deserialize.files`, and `Deserialize.variables` | Align the merged JSON with `T`. The listed files and variables are the inputs that were applied. |
 | Prefix-matching environment entry is not Unicode | `CFG.NON_UNICODE` | `NonUnicode.variable`, the name as `OsString` | Use a Unicode name and value. Names that do not start with the prefix are ignored. |
@@ -126,7 +126,7 @@ panicking constructs and opaque error types in the public API.
 
 Source: sc-runtime design, 2026-09-19; applies the repository rule that library errors are typed values ([ADR-RUN-0006](../../architecture.md)); the `ConfigError` variant set is decided in this document
 
-Amended by: [ADR-CFG-0004](#adr-cfg-0004-one-layered-engine-consumers-extend-it-with-sources-and-names) item 5 amends items 3 and 4 and adds the inventory rows marked ADR-CFG-0004 above.
+Amended by: [ADR-CFG-0004](ADR-CFG-0004.md), in its amendment decision, amends the variant-set decision and the typed-fields decision of this record and adds the inventory rows marked ADR-CFG-0004 above.
 
 - [NFR-CFG-0001](../requirements/NFR-CFG-0001.md): public API returns
   `Result<T, ConfigError>`; no panics

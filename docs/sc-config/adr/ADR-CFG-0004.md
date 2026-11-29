@@ -2,7 +2,7 @@
 
 **Status:** Active  
 **Version:** 1.0.0  
-**Created:** 2026-09-19  
+**Created:** 2026-11-22  
 **Last Updated:** 2026-11-29  
 **Owner:** sc-runtime maintainers  
 
@@ -21,7 +21,8 @@ environment.
 The problem is that sc-agent needs more than those three layers (flags
 above the environment, several files, aliased variables, per-file key sets
 and per-leaf provenance), and PR #153 met that need with a second loader
-whose per-layer decode into `T` ADR-CFG-0002 item 4 forbids.
+whose per-layer decode into `T` the deserialise-once decision of
+ADR-CFG-0002 forbids.
 
 ### Decision
 
@@ -43,12 +44,14 @@ whose per-layer decode into `T` ADR-CFG-0002 item 4 forbids.
 5. This ADR amends ADR-CFG-0002 and ADR-CFG-0001 as follows:
    - ADR-CFG-0002 Context: the layers are caller-defined; the three-layer
      stack is `Loader`'s ([REQ-CFG-0008](../requirements/REQ-CFG-0008.md)).
-   - ADR-CFG-0002 item 3: `EnvSource` applies the same override rules as
+   - ADR-CFG-0002's environment-override decision: `EnvSource` applies the same override rules as
      a layer over the value below it. The result is identical.
-   - ADR-CFG-0001 items 3 and 4 and inventory: `ConfigError` becomes
+   - ADR-CFG-0001's variant-set decision, its typed-fields decision and
+     its inventory: `ConfigError` becomes
      `#[non_exhaustive]` and gains the variants of
-     [REQ-CFG-0009](../requirements/REQ-CFG-0009.md); item 4 reads "the path, variable or
-     source at fault". Item 3 and the `CFG.MISSING_DEFAULT` row read "a
+     [REQ-CFG-0009](../requirements/REQ-CFG-0009.md); the typed-fields decision reads "the path, variable or
+     source at fault". The variant-set decision and the
+     `CFG.MISSING_DEFAULT` row read "a
      required file is absent" in place of "`default.json` is absent".
 6. New public enums, and new public structs with public fields, are
    `#[non_exhaustive]`, so a later field or variant does not break callers.
@@ -59,7 +62,7 @@ sc-agent needs more: flags above the environment, several
 files, aliased variables, per-file key sets and per-leaf provenance. PR #153
 met that with a second loader that had a closed source enum, a fixed
 precedence, a separate error type without codes and a per-layer decode into
-`T`, which ADR-CFG-0002 item 4 forbids.
+`T`, which the deserialise-once decision of ADR-CFG-0002 forbids.
 
 ### Consequences
 
@@ -82,7 +85,8 @@ precedence, a separate error type without codes and a per-layer decode into
   needs them, and each one is
   specification, code and error handling. A consumer that does need one
   writes a `LayerSource`.
-- Per-layer typed validation. Rejected by ADR-CFG-0002 item 4; provenance
+- Per-layer typed validation. Rejected by the deserialise-once decision of
+  ADR-CFG-0002; provenance
   attributes errors instead.
 
 ### Implementation
@@ -95,9 +99,9 @@ new public enum or field-bearing struct without `#[non_exhaustive]`.
 
 ### Related Documents
 
-Source: extensibility review of PR #153 (`sc-config` `layers`, sc-agent team), 2026-11-22; owner rulings of 2026-11-22 (extension points are a trait and consumer-given names; no options beyond those). Amends [ADR-CFG-0002](ADR-CFG-0002.md) Context and item 3, and [ADR-CFG-0001](ADR-CFG-0001.md) items 3 and 4 and its inventory, as stated in Decision item 5
+Source: extensibility review of PR #153 (`sc-config` `layers`, sc-agent team), 2026-11-22; owner rulings of 2026-11-22 (extension points are a trait and consumer-given names; no options beyond those). Amends [ADR-CFG-0002](ADR-CFG-0002.md) Context and its environment-override decision, and the variant-set decision, the typed-fields decision and the inventory of [ADR-CFG-0001](ADR-CFG-0001.md), as stated in the amendment decision of this record
 
 - [ADR-CFG-0001](ADR-CFG-0001.md), [ADR-CFG-0002](ADR-CFG-0002.md):
-  amended by item 5
+  amended by the amendment decision of this record
 - [ADR-CFG-0005](ADR-CFG-0005.md): the standard stack built on this engine
 - [REQ-CFG-0005](../requirements/REQ-CFG-0005.md) through [REQ-CFG-0009](../requirements/REQ-CFG-0009.md)

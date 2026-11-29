@@ -24,7 +24,8 @@ the public typed error enum of `sc-config`. Written by hand means that the
 implementations of `ConfigError` use no derive macro from another crate.
 `thiserror` and `anyhow` are error-helper crates. An optional dependency is
 an entry of the `[dependencies]` table with `optional = true`. A
-target-specific dependency table is a `[target.*.dependencies]` table.
+target-specific dependency table is any dependency table that is specific
+to a target; a `[target.*.dependencies]` table is one.
 
 This item binds `crates/sc-config/Cargo.toml`. It is the owner of the list of
 third-party crates `sc-config` may depend on. The edges between the crates of

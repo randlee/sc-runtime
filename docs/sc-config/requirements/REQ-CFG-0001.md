@@ -14,7 +14,7 @@
 
 ### Requirement Statement
 
-Definitions: The crate is the `sc-config` crate (`crates/sc-config`). `load` is the function `pub fn load<T: serde::de::DeserializeOwned>(app: AppName) -> Result<T, ConfigError>` that the crate exports. `T` is the caller's type in that signature, and `ConfigError` is the crate's public error enum ([REQ-CFG-0004](REQ-CFG-0004.md)). `config/default.json` is the file `default.json` in the directory `config` resolved against the process's current working directory. `config/local.json` is the file `local.json` in the same directory as `config/default.json`. To parse a file as one JSON document is to parse the file's bytes as one JSON document into a `serde_json::Value`, which is what the function `serde_json::from_slice` does. The `default.json` value is the `serde_json::Value` parsed from `config/default.json`, and the `local.json` value is the `serde_json::Value` parsed from `config/local.json`. `merge(base, overlay)` is the function defined in the `merge(base, overlay)` table. The merge is the merging of the `local.json` value over the `default.json` value, and the merged value is the result of the merge. The environment-variable overrides of app `app` are the overrides that [REQ-CFG-0002](REQ-CFG-0002.md) defines for the app name `app`. The final value is the merged value after the environment-variable overrides of app `app` are applied. `serde_json::from_value::<T>` is the `serde_json` function that deserialises a `serde_json::Value` into `T`.
+Definitions: The crate is the `sc-config` crate (`crates/sc-config`). `load` is the function `pub fn load<T: serde::de::DeserializeOwned>(app: AppName) -> Result<T, ConfigError>` that the crate exports. `T` is the caller's type in that signature, and `ConfigError` is the crate's public error enum ([REQ-CFG-0004](REQ-CFG-0004.md)). `config/default.json` is the file `default.json` in the directory `config` resolved against the process's current working directory. `config/local.json` is the file `local.json` in the same directory as `config/default.json`. `serde_json::from_slice` is the `serde_json` function that parses bytes as one JSON document into a `serde_json::Value`. The `default.json` value is the `serde_json::Value` parsed from `config/default.json`, and the `local.json` value is the `serde_json::Value` parsed from `config/local.json`. `merge(base, overlay)` is the function defined in the `merge(base, overlay)` table. The merge is the merging of the `local.json` value over the `default.json` value, and the merged value is the result of the merge. The environment-variable overrides of app `app` are the overrides that [REQ-CFG-0002](REQ-CFG-0002.md) defines for the app name `app`. The final value is the merged value after the environment-variable overrides of app `app` are applied. `serde_json::from_value::<T>` is the `serde_json` function that deserialises a `serde_json::Value` into `T`.
 
 This item covers the file layer of the `sc-config` crate (`crates/sc-config`).
 The design fixes the two file names and that `local.json` is gitignored. The
@@ -32,7 +32,8 @@ pub fn load<T: serde::de::DeserializeOwned>(app: AppName) -> Result<T, ConfigErr
 letters, digits, `-`, and `_` fails in that constructor with
 `ConfigError::InvalidName` and stable code `APP.INVALID_NAME`. It does not
 reach `load`. The name still selects only the environment-variable prefix
-(entry 9). Display is `as_str` or `AsRef<str>`. The type does not implement
+(the rule that the `app` argument does not change which files are read).
+Display is `as_str` or `AsRef<str>`. The type does not implement
 `Deref`.
 
 When `config/local.json` is absent, the result is built from
@@ -98,8 +99,10 @@ beneath it.
 - When `config/local.json` exists, `load` MUST read `config/local.json`.
 - `config/default.json` MUST be read as bytes.
 - `config/local.json` MUST be read as bytes.
-- `config/default.json` MUST be parsed as one JSON document.
-- `config/local.json` MUST be parsed as one JSON document.
+- `config/default.json` MUST be parsed as one JSON document into a
+  `serde_json::Value` (`serde_json::from_slice`).
+- `config/local.json` MUST be parsed as one JSON document into a
+  `serde_json::Value` (`serde_json::from_slice`).
 - `load` MUST merge the `local.json` value over the `default.json` value with
   `merge(base, overlay)`.
 - After the merge, `load` MUST apply the environment-variable overrides of app
@@ -154,4 +157,4 @@ equality, so key order is irrelevant.
 9. A unit test loads one temporary config directory twice with an empty
    environment, once for app `my-app` and once for app `other-app`, and
    asserts the two results are equal: the app name does not change which
-   files are read (entry 9).
+   files are read (the `app`-argument rule of this record).

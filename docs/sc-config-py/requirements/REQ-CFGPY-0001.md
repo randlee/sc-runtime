@@ -50,7 +50,7 @@ A wrong argument type or shape is a programming error, not a configuration failu
 - The module MUST NOT export anything else that a caller uses.
 - A function MUST NOT raise for a configuration failure.
 - The module MUST NOT define a class.
-- Rust MUST NOT read the process environment ([REQ-CFG-0006](../../sc-config/requirements.md) item 4).
+- Rust MUST NOT read the process environment (the no-environment-read rule of [REQ-CFG-0006](../../sc-config/requirements/REQ-CFG-0006.md)).
 - The binding MUST NOT have value-conversion code of its own.
 - The binding MUST NOT have a cargo feature.
 - A build of the wheel MUST NOT contain code that exists only for tests.

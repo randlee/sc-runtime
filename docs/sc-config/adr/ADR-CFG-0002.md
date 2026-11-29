@@ -51,8 +51,8 @@ crate to ship a derive macro to generate one.
 6. JSON is always available. YAML and TOML are parsed only when the optional
    features `yaml` and `toml` are enabled
    ([REQ-CFG-0011](../requirements/REQ-CFG-0011.md), [REQ-CFG-0012](../requirements/REQ-CFG-0012.md)). Every
-   format is converted to one `serde_json::Value` before merging, so items 1
-   to 5 apply to every format unchanged. Each format is one module that
+   format is converted to one `serde_json::Value` before merging, so the
+   decisions above apply to every format unchanged. Each format is one module that
    turns file text into a `serde_json::Value` or a `Parse` error, so adding
    a format changes no merge code.
 7. YAML text is read from the `serde-saphyr` event parser, and this crate
@@ -119,7 +119,7 @@ the behaviour.
 
 Source: sc-runtime design, 2026-09-19 (JSON files with environment overrides); merge strategy and environment-variable naming scheme decided in this document
 
-Amended by: [ADR-CFG-0004](#adr-cfg-0004-one-layered-engine-consumers-extend-it-with-sources-and-names) item 5 amends the Context and item 3. The other items stay binding, and the Enforced-by check of one `serde_json::from_value::<T>` call applies to the single call in `Resolved::deserialize`.
+Amended by: [ADR-CFG-0004](ADR-CFG-0004.md), in its amendment decision, amends the Context and the environment-override decision of this record. The other decisions stay binding, and the Enforced-by check of one `serde_json::from_value::<T>` call applies to the single call in `Resolved::deserialize`.
 
 - [REQ-CFG-0001](../requirements/REQ-CFG-0001.md): file layers and the `merge` rules
 - [REQ-CFG-0002](../requirements/REQ-CFG-0002.md): environment-variable naming, value parsing

@@ -52,8 +52,9 @@ naming the rule.
 
 The values of the other limits of the library's default budget are the
 library's and are not part of this crate's contract. TOML keys are always
-strings. JSON duplicate-key handling and JSON nesting depth are unchanged:
-the two JSON statements below state what `serde_json` does today.
+strings. For a duplicate key, JSON is unchanged: `serde_json` keeps the
+last value (criterion 6). For nesting depth, JSON is unchanged:
+`serde_json`'s own recursion limit of 128 applies, as today.
 
 **MUST statements:**
 
@@ -77,8 +78,6 @@ the two JSON statements below state what `serde_json` does today.
 - A mapping key that is not a string MUST be `Parse`, in YAML.
 - A duplicate key in one YAML mapping MUST be `Parse`.
 - A duplicate key in one TOML table MUST be `Parse`.
-- For a duplicate key in a JSON file, `serde_json` MUST keep the last value
-  (Success Criteria item 6).
 - A value that `serde_json::Value` cannot hold MUST be `Parse`.
 - A TOML date MUST become its RFC 3339 string.
 - A TOML time MUST become its RFC 3339 string.
@@ -87,8 +86,6 @@ the two JSON statements below state what `serde_json` does today.
 - Nesting depth in TOML MUST be at most 64.
 - Nesting deeper than 64 in YAML MUST be `Parse`.
 - Nesting deeper than 64 in TOML MUST be `Parse`.
-- For JSON nesting depth, `serde_json`'s own recursion limit of 128 MUST
-  apply.
 
 ### Rationale
 

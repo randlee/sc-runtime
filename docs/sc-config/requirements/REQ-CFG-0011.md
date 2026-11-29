@@ -32,7 +32,8 @@ default build enables neither feature. A gated extension is `.yaml` or
 enabled extensions are `.json` always, `.yaml` and `.yml` with `yaml`,
 `.toml` with `toml`. A stem is a file name without its extension, and the
 stems `StandardLayers` looks for are `<product>` and `<product>.local`
-(REQ-CFG-0010 item 7). The absent-file check is the `FileSource` check
+(the `<product>.<ext>` and `<product>.local.<ext>` file rule of
+REQ-CFG-0010). The absent-file check is the `FileSource` check
 that the file exists, which `.optional()` turns from an error into reading
 nothing (REQ-CFG-0006). Byte order is the order of the paths sorted by
 comparing their bytes. A UTF-8 byte-order mark is the three bytes that
@@ -123,7 +124,8 @@ Because `FileSource` dispatch, the `StandardLayers` probe list and the
 `UnsupportedFormat` text all read the internal table, adding a format is a
 one-row change.
 
-Reading a path with an unknown extension as JSON (item 4) breaks no
+Reading a path with an unknown extension as JSON (the read-as-JSON rule of this
+record) breaks no
 existing caller: the only consumer outside this crate, sc-agent
 (`crates/sc-agent/src/lib.rs`), passes `sc-agent.json`, `decidr.json` and
 `decidr.local.json` (checked 2026-11-28 with `grep -rn "FileSource::new"`

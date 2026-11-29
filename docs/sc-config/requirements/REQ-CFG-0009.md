@@ -29,10 +29,10 @@ implements to supply a source of its own. `SourceFailed`, `AmbiguousFile`,
 `UnsupportedFormat` and `UnknownKey` are the variants in the new-variant
 table, and `MissingDefault` is a variant of REQ-CFG-0004. REQ-CFG-0004
 failure 1 is the failure that a required file does not exist. The new
-variants are the four variants listed in the new-variant table. A stem is a
-file name without its extension; REQ-CFG-0011 item 5 states how
-`StandardLayers` looks for each stem with every enabled extension, and a
-folder is a directory that `StandardLayers` looks in.
+variants are the four variants listed in the new-variant table. The
+ambiguous-file case and the feature-not-enabled case are the cases in which
+[REQ-CFG-0011](REQ-CFG-0011.md) states that `AmbiguousFile` and
+`UnsupportedFormat`, in that order, are returned.
 
 The new-variant table:
 
@@ -57,10 +57,10 @@ The new-variant table:
   the path, key or source the variant carries.
 - When the `LayerSource` of a consumer fails, the `LayerSource` MUST report
   the failure as `SourceFailed`.
-- When two or more files of one stem exist in one folder, `AmbiguousFile`
-  MUST be returned, as [REQ-CFG-0011](REQ-CFG-0011.md) item 5 states.
-- When the feature for a `.yaml`, `.yml` or `.toml` path is not enabled,
-  `UnsupportedFormat` MUST be returned, as REQ-CFG-0011 item 3 states.
+- `AmbiguousFile` MUST be returned in the ambiguous-file case that
+  [REQ-CFG-0011](REQ-CFG-0011.md) states.
+- `UnsupportedFormat` MUST be returned in the feature-not-enabled case that
+  REQ-CFG-0011 states.
 - The variants of REQ-CFG-0004 MUST be unchanged.
 - The fields of the variants of REQ-CFG-0004 MUST be unchanged.
 - `MissingDefault` MUST be returned for any absent required file

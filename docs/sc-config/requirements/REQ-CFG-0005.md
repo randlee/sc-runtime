@@ -14,7 +14,7 @@
 
 ### Requirement Statement
 
-Definitions: `Ok(None)` from a source's `load` means the source is absent and contributes nothing. `Layers` is the stack type of the layered engine, `Layer` is one layer, and `LayerSource` is the trait that a source implements. A source is a value added to a `Layers` stack with `Layers::push(source)`, and a source's `load` is the `load` method of `LayerSource`. An object-safe trait is a trait that can be used as a trait object, here `dyn LayerSource`. An unsealed trait is a trait that code outside the `sc-config` crate can implement, so `LayerSource` is unsealed when code outside the `sc-config` crate is able to implement `LayerSource`. Lowest first is push order, starting with the source that was pushed first. The value accumulated so far, also called the accumulated value, starts as `{}` and is the result of folding every layer below. The final value is the accumulated value after the highest layer is folded. `Resolved` is the type that `Layers::resolve()` returns, `resolve()` is short for `Layers::resolve()`, and `Resolved::deserialize::<T>()` is the method of `Resolved` that deserialises the final value into the caller's type `T`. `serde_json::from_value::<T>` is the `serde_json` function that deserialises a `serde_json::Value` into `T`. `ConfigError` is the crate's public error enum ([REQ-CFG-0004](REQ-CFG-0004.md)), and `Err` is the error result of a source's `load`.
+Definitions: `Ok(None)` from a source's `load` means the source is absent and contributes nothing. `Layers` is the stack type of the layered engine, `Layer` is one layer, and `LayerSource` is the trait that a source implements. A source is a value added to a `Layers` stack with `Layers::push(source)`, and a source's `load` is the `load` method of `LayerSource`. An object-safe trait is a trait that can be used as a trait object. An unsealed trait is a trait that code outside the `sc-config` crate can implement, so `LayerSource` is unsealed when code outside the `sc-config` crate is able to implement `LayerSource`. Lowest first is push order, starting with the source that was pushed first. The value accumulated so far, also called the accumulated value, starts as `{}` and is the result of folding every layer below. The final value is the accumulated value after the highest layer is folded. `Resolved` is the type that `Layers::resolve()` returns, `resolve()` is short for `Layers::resolve()`, and `Resolved::deserialize::<T>()` is the method of `Resolved` that deserialises the final value into the caller's type `T`. `serde_json::from_value::<T>` is the `serde_json` function that deserialises a `serde_json::Value` into `T`. `ConfigError` is the crate's public error enum ([REQ-CFG-0004](REQ-CFG-0004.md)), and `Err` is the error result of a source's `load`.
 
 This item covers the layered engine of `sc-config` (`crates/sc-config`):
 `Layers`, the `LayerSource` trait and `Layer`. `Loader`
@@ -44,7 +44,8 @@ other load pipeline ([ADR-CFG-0004](../adr/ADR-CFG-0004.md)).
    `Deserialize.variables` list the files and variables that contributed
    (REQ-CFG-0004 criterion 7).
 5. No layer is deserialised into `T` on its own
-   ([ADR-CFG-0002](../adr/ADR-CFG-0002.md) item 4).
+   (the deserialise-once decision of
+   [ADR-CFG-0002](../adr/ADR-CFG-0002.md)).
 
 **MUST statements:**
 

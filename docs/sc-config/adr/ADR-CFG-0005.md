@@ -2,7 +2,7 @@
 
 **Status:** Active  
 **Version:** 1.0.0  
-**Created:** 2026-09-19  
+**Created:** 2026-11-22  
 **Last Updated:** 2026-11-29  
 **Owner:** sc-runtime maintainers  
 
@@ -35,7 +35,8 @@ behave differently.
    `~/.<family>/<product>.<ext>` and
    `<project_root>/.<family>/<product>.<ext>`, each overridden by
    `<product>.local.<ext>` in the same folder. `<ext>` is the enabled
-   extension found for that stem ([REQ-CFG-0011](../requirements/REQ-CFG-0011.md) item 5).
+   extension found for that stem (the same-stem file look-up of
+   [REQ-CFG-0011](../requirements/REQ-CFG-0011.md)).
    There is no per-tool sub-folder: a tool is a product.
 4. The consumer passes the home override, system folder and project root.
    `sc-config` derives only the user folder: a consumer-nameable
@@ -58,8 +59,7 @@ own paths, and products built on `sc-config` would behave differently.
   in the same order.
 - sc-agent fills defaults, user, local, env (prefix plus aliases such as
   `SC_PROJECT`) and flags, with products `[sc-agent, decidr]`.
-- The cost is that a consumer cannot reorder slots, and that a consumer
-  must pass the home override, system folder and project root itself.
+- The cost is that a consumer cannot reorder slots.
 - The system folder has no built-in location. The crate README and the
   rustdoc of `with_system_dir` recommend `/etc/<family>/` on Unix and
   `%ProgramData%\<family>\` on Windows.

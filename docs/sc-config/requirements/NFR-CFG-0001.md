@@ -29,32 +29,27 @@ assertion macros are `assert!`, `assert_eq!` and `assert_ne!`.
 This item binds all code under `crates/sc-config/src`.
 
 The panic rule for the four library crates of this repository is owned by
-[NFR-RUN-0009](../../requirements.md). That rule is the first MUST NOT
-statement below (entry 4). There is no allowance for a
-commented exception. Test code is exempt. This item applies that rule to
-`sc-config` and adds the crate-specific entries 5 and 6.
+[NFR-RUN-0009](../../requirements.md). That rule is the ban on the banned
+panicking constructs in code reachable from a public function. There is no
+allowance for a commented exception. Test code is exempt. This item applies
+that rule to `sc-config` and adds two crate-specific rules, each stricter
+than the repository rule and decided in this document: the ban on assertion
+macros, and the ban on `std::env::vars()` with the rule to use
+`std::env::vars_os()`.
 
-1. `Result<T, ConfigError>` is the return type the first MUST statement
-   below requires. In Rust this is the
-   discriminated union the design calls for: the caller receives either the
-   value or a typed error and must handle both.
-2. No public function or method may return `Option` to signal failure, return
-   a boxed or opaque error (`Box<dyn Error>`, `anyhow::Error`), or report
-   failure by printing or logging.
-3. No code path reachable from a public function or method may panic, for any
-   input: any app name, any directory path, any file content, any environment
-   content including variables that are not valid Unicode.
-4. The panic rule of [NFR-RUN-0009](../../requirements.md) and the indexed-access
-   rule: the first MUST NOT statement and the second MUST statement below.
-5. Stricter than the repository rule, decided in this document: the second
-   MUST NOT statement below.
-6. Stricter than the repository rule, decided in this document: the third
-   MUST NOT statement and the third MUST statement below.
-7. Implementations of standard traits on public types (`Display`, `Debug`,
-   `std::error::Error`, `From`) are not "public methods" for entry 1, but
-   entries 3, 4 and 5 apply to them.
-8. Code inside `#[cfg(test)]` modules and under `crates/sc-config/tests/` is
-   exempt from entries 4 and 5.
+In Rust, `Result<T, ConfigError>` is the discriminated union the design
+calls for: the caller receives either the value or a typed error and must
+handle both.
+
+Implementations of standard traits on public types (`Display`, `Debug`,
+`std::error::Error`, `From`) are not "public methods" for the
+`Result<T, ConfigError>` return rule, but the no-panic rule, the ban on
+banned panicking constructs, the indexed-access rule and the ban on
+assertion macros apply to them.
+
+Code inside `#[cfg(test)]` modules and under `crates/sc-config/tests/` is
+exempt from the ban on banned panicking constructs, the indexed-access rule
+and the ban on assertion macros.
 
 Decided in this document: Only an operation that can fail returns `Result<T, ConfigError>`.
 `Loader::new` stores a validated `AppName` plus the caller's directory and
@@ -74,6 +69,14 @@ environment, so it returns `Loader`. `AppName::new` can fail and returns
 
 **MUST NOT statements:**
 
+- A public function or method MUST NOT return `Option` to signal failure.
+- A public function or method MUST NOT return a boxed or opaque error
+  (`Box<dyn Error>`, `anyhow::Error`).
+- A public function or method MUST NOT report failure by printing or
+  logging.
+- A code path reachable from a public function or method MUST NOT panic, for
+  any input: any app name, any directory path, any file content, any
+  environment content including variables that are not valid Unicode.
 - Code reachable from a public function MUST NOT use a banned panicking
   construct.
 - Code reachable from a public function MUST NOT use an assertion macro.
