@@ -1014,8 +1014,8 @@ naming the rule.
 YAML 1.1 typing silently turns `NO` into `false`. Aliases can expand a
 small file into a very large value, so expansion is capped. Rejecting
 values that `serde_json::Value` cannot hold keeps the one merged value
-exact. The limits are fixed numbers so tests and consumers can rely on
-them; no consumer has asked to change them.
+exact. The limits this item states are fixed numbers so tests and
+consumers can rely on them; no consumer has asked to change them.
 
 ### Success Criteria
 

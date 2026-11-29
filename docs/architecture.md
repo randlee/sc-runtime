@@ -3227,9 +3227,9 @@ usage documentation with one selected-default recipe and the c-5 store-example
 link; c-4 consumes it through real generated and registry-only composition.
 No new plugin framework, automatic job start or private wiring is required.
 
-## ADR-RUN-0020: New designs start from ports and adapters with four added rules
+## ADR-RUN-0022: New designs start from ports and adapters with four added rules
 
-**Status:** Active  
+**Status:** Proposed  
 **Decision Date:** 2026-11-29  
 **Source:** Owner, 2026-11-29. The pattern and its rules are those of the
 Hexide guideline (`randlee/hexide`, `README.md` at commit `d21b2a7`). That
