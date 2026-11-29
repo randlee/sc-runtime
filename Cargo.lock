@@ -2127,7 +2127,7 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "sc-command"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "axum",
  "rmcp",
@@ -2141,7 +2141,7 @@ dependencies = [
 
 [[package]]
 name = "sc-config"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde-saphyr",
@@ -2151,7 +2151,7 @@ dependencies = [
 
 [[package]]
 name = "sc-config-py"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "pyo3",
  "sc-config",
@@ -2160,7 +2160,7 @@ dependencies = [
 
 [[package]]
 name = "sc-cron"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2183,7 +2183,7 @@ dependencies = [
 
 [[package]]
 name = "sc-cron-commands"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "sc-command",
  "sc-cron",
@@ -2230,7 +2230,7 @@ dependencies = [
 
 [[package]]
 name = "sc-runtime"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "axum",
  "fd-lock",
@@ -2251,7 +2251,7 @@ dependencies = [
 
 [[package]]
 name = "sc-runtime-db-sqlite"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "rusqlite",
  "tempfile",
@@ -2259,7 +2259,7 @@ dependencies = [
 
 [[package]]
 name = "sc-transport"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "axum",
  "reqwest",

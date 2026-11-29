@@ -9,6 +9,14 @@ function reads `default.json`, merges an optional `local.json`, then applies
 environment variables prefixed by the application name. It returns
 `ConfigError` instead of panicking.
 
+For the 0.4 release, select formats in `Cargo.toml`:
+
+```toml
+sc-config = { version = "0.4", features = ["yaml", "toml"] }
+```
+
+Both features are optional; omit either to exclude its parser.
+
 ```rust,no_run
 use sc_config::{load, AppName};
 use serde::Deserialize;

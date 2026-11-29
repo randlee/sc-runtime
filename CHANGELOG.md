@@ -9,6 +9,22 @@ a minor bump may break the API). All published crates share one version:
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
+## [0.4.0] - Unreleased
+
+### Added
+
+- **sc-config:** optional `yaml` and `toml` features add YAML and TOML
+  configuration files to the existing synchronous layered loader. JSON remains
+  available without either feature.
+- **sc-config for Python:** the `sc-config` wheel provides `load_standard`
+  and `load_files`, with configuration failures and per-value provenance
+  returned as dictionaries. The wheel enables YAML and TOML without PyYAML.
+
+### Changed
+
+- **Workspace:** the shared crate version moves to 0.4.0. Update related
+  `sc-*` dependencies together to avoid mixing incompatible shared types.
+
 ## [0.3.0] - Unreleased
 
 ### Breaking
@@ -129,4 +145,5 @@ Releases before 0.3.0 are described in `site/announcements/`.
   Slotted Nanoservice PRD draft (#144, #149), sc-config layered design
   (#154).
 
+[0.4.0]: https://github.com/randlee/sc-runtime/compare/v0.3.0...develop
 [0.3.0]: https://github.com/randlee/sc-runtime/compare/v0.2.0...develop

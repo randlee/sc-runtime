@@ -3,6 +3,9 @@
 Load JSON, YAML and TOML through the synchronous Rust `sc-config` engine.
 Python 3.11 or newer is required; PyYAML is not required.
 
+After the 0.4.0 release is published, install it with
+`python -m pip install sc-config==0.4.0` and import it as `sc_config`.
+
 ```python
 import sc_config
 
@@ -38,6 +41,8 @@ loads `(path, optional)` pairs in order. Paths accept strings and `os.PathLike`
 objects. An absent required file returns `CFG.MISSING_DEFAULT`; an absent
 optional file is skipped. `environment=None` snapshots Python's `os.environ`
 at the call; an explicit dictionary supplies the entire environment.
+On Unix, a non-Unicode value for a matching variable returns
+`CFG.NON_UNICODE`; a non-matching variable is ignored.
 
 Defaults and flags pass through Python's `json.dumps` and Rust's JSON parser;
 results pass back through Python's `json.loads`. Wrong argument types and
