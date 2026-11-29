@@ -279,6 +279,21 @@ def _terminate_windows_job(kernel, handle, identities):
         time.sleep(0.02)
 
 
+def _forward_captured_output(source, stream, limit):
+    source.seek(0)
+    data = source.read(limit + 1)
+    clipped = data[:limit]
+    if len(data) > limit:
+        clipped += b"\n[owned captured output truncated]\n"
+    binary = getattr(stream, "buffer", None)
+    if binary is not None:
+        binary.write(clipped)
+        binary.flush()
+    else:
+        stream.write(clipped.decode(errors="replace"))
+        stream.flush()
+
+
 def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_output=False, check=False):
     """Run in an owned tree; None leaves timing to the outer job guard."""
     if timeout is None and stdin != subprocess.DEVNULL:
@@ -346,7 +361,17 @@ def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_ou
                 if nested and os.name != "nt" and (timed_out or result != 0):
                     # Abort the enclosing owned tree as well: descendants may
                     # still hold the driver's captured output pipes open.
-                    os.killpg(int(os.environ[_MARKER]), signal.SIGTERM)
+                    try:
+                        if capture_output:
+                            # The caller dies with this group. Retain the
+                            # command's diagnostics before aborting it.
+                            _forward_captured_output(out, sys.stdout, 32 * 1024 * 1024)
+                            _forward_captured_output(err, sys.stderr, 65536)
+                            reason = ("timed out" if timed_out else
+                                      f"failed with exit status {result}")
+                            print(f"owned nested command {reason}", file=sys.stderr, flush=True)
+                    finally:
+                        os.killpg(int(os.environ[_MARKER]), signal.SIGTERM)
             out.seek(0)
             err.seek(0)
             stdout = out.read(32 * 1024 * 1024 + 1) if capture_output else None

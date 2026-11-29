@@ -347,6 +347,59 @@ class OwnedProcessTests(unittest.TestCase):
         result = run([sys.executable, "-c", "print('ok')"], timeout=5, check=True, capture_output=True, text=True)
         self.assertEqual(result.stdout.strip(), "ok")
 
+    def test_nested_capture_survives_failure_and_causal_expiry(self):
+        repo = Path(__file__).resolve().parents[3]
+        for mode in ("failure", "expiry"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory(prefix="nested-capture-") as temp:
+                root = Path(temp)
+                ready, returned = root / "ready", root / "returned"
+                leaf, caller = root / "leaf.py", root / "caller.py"
+                leaf.write_text(
+                    "import pathlib,sys,threading\n"
+                    "print('nested captured stdout',flush=True)\n"
+                    "print('nested captured stderr',file=sys.stderr,flush=True)\n"
+                    "pathlib.Path(sys.argv[1]).touch()\n"
+                    + ("raise SystemExit(7)\n" if mode == "failure" else "threading.Event().wait()\n")
+                )
+                caller.write_text(
+                    "import importlib.util,pathlib,subprocess,sys\n"
+                    f"spec=importlib.util.spec_from_file_location('nested_owner',{str(Path('tests/integration/generation/owned_process.py').resolve())!r})\n"
+                    "owner=importlib.util.module_from_spec(spec); spec.loader.exec_module(owner)\n"
+                    "ready,returned=map(pathlib.Path,sys.argv[2:4])\n"
+                    "first=True\n"
+                    "def causal_clock():\n"
+                    " global first\n"
+                    " if first:\n"
+                    "  first=False; return 0\n"
+                    " return 31 if ready.exists() else 0\n"
+                    "expiry=sys.argv[4]=='expiry'\n"
+                    "if expiry: owner.time.monotonic=causal_clock\n"
+                    "try:\n"
+                    " result=owner.run([sys.executable,sys.argv[1],str(ready)],timeout=30 if expiry else None,stdin=subprocess.DEVNULL,capture_output=True,text=True)\n"
+                    "except subprocess.TimeoutExpired as error:\n"
+                    " returned.touch()\n"
+                    " print(error.stdout or '',end='',flush=True)\n"
+                    " print(error.stderr or '',end='',file=sys.stderr,flush=True)\n"
+                    " raise\n"
+                    "else:\n"
+                    " returned.touch()\n"
+                    " print(result.stdout,end='',flush=True)\n"
+                    " print(result.stderr,end='',file=sys.stderr,flush=True)\n"
+                    " result.check_returncode()\n"
+                )
+                # The real guard detects a stalled test; expiry inside the
+                # caller is an injected clock transition after both streams
+                # have been flushed and readiness has been published.
+                result = run([sys.executable, str(caller), str(leaf), str(ready),
+                              str(returned), mode], cwd=repo, timeout=60,
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True)
+                self.assertTrue(ready.exists(), result.stderr)
+                self.assertNotEqual(result.returncode, 0)
+                if os.name != "nt":
+                    self.assertFalse(returned.exists(), "nested abort was bypassed")
+                self.assertIn("nested captured stdout", result.stdout)
+                self.assertIn("nested captured stderr", result.stderr)
+
 
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(OwnedProcessTests)
