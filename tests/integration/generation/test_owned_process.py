@@ -2,6 +2,8 @@
 
 import json
 import os
+import select
+import signal
 import subprocess
 import sys
 import tempfile
@@ -19,6 +21,62 @@ run = owned_process.run
 
 
 class OwnedProcessTests(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "Unix session liveness witness")
+    def test_owner_sigkill_reclaims_ready_session(self):
+        target = ("import os,threading; "
+                  "print('READY', os.getpid(), os.getsid(0), flush=True); "
+                  "threading.Event().wait()")
+        driver = ("import subprocess,sys; from tests.integration.generation.owned_process import run; "
+                  "run([sys.executable,'-c',sys.argv[1]], timeout=None, stdin=subprocess.DEVNULL)")
+        owner = subprocess.Popen([sys.executable, "-c", driver, target],
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 start_new_session=True, cwd=Path(__file__).resolve().parents[3])
+        session = None
+        output = bytearray()
+        try:
+            deadline = time.monotonic() + 300  # Failure-only HANG guard.
+            while b"\n" not in output:
+                readable, _, _ = select.select([owner.stdout], [], [], max(0, deadline - time.monotonic()))
+                if not readable:
+                    self.fail(f"HANG before owner readiness; output: {bytes(output)!r}")
+                chunk = os.read(owner.stdout.fileno(), 4096)
+                if not chunk:
+                    self.fail(f"EOF before owner readiness; output: {bytes(output)!r}")
+                output.extend(chunk)
+            marker, pid, session = output.splitlines()[0].decode().split()
+            self.assertEqual(marker, "READY", bytes(output))
+            pid, session = int(pid), int(session)
+            owner.kill()
+            owner.wait(timeout=300)
+            while True:
+                readable, _, _ = select.select([owner.stdout], [], [], max(0, deadline - time.monotonic()))
+                if not readable:
+                    self.fail(f"HANG reclaiming orphan session {session}; output: {bytes(output)!r}")
+                chunk = os.read(owner.stdout.fileno(), 4096)
+                if not chunk:
+                    break
+                output.extend(chunk)
+                if b"Traceback" in output:
+                    self.fail(f"watchdog failed: {bytes(output)!r}")
+            self.assertFalse(any(item == pid and not state.startswith("Z")
+                                 for item, state in owned_process._native_session_processes(session)), bytes(output))
+        finally:
+            if owner.poll() is None:
+                owner.kill()
+                owner.wait(timeout=300)
+            if session is not None:
+                self.reclaim_witness_session(session)
+            owner.stdout.close()
+
+    @unittest.skipIf(os.name == "nt", "Unix launcher signal witness")
+    def test_dead_launcher_is_detected_and_reports_output(self):
+        code = ("import os,signal,sys,threading; "
+                "print('launcher-ready', flush=True); "
+                "os.kill(os.getppid(), signal.SIGKILL); threading.Event().wait()")
+        with self.assertRaisesRegex(RuntimeError, "owned launcher exited.*launcher-ready"):
+            run([sys.executable, "-c", code], timeout=300,
+                stdin=subprocess.DEVNULL, capture_output=True, text=True)
+
     def test_unbounded_command_retains_output_and_exit_status(self):
         result = run([sys.executable, "-c", "print('owned completion')"],
                      timeout=None, stdin=subprocess.DEVNULL, check=True, capture_output=True, text=True)

@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -153,11 +154,15 @@ def _check_session_inspection(*, native_only=False):
         raise RuntimeError("owned command refused: Unix session inspection unavailable") from error
 
 
-def _stop_owned_session(leader, *, native_only=False):
+def _stop_owned_session(leader, *, native_only=False, leader_exited=False, exclude_pid=None):
     """Stop all ordinary process groups in our pinned Unix session."""
     inspection_error = None
     try:
-        os.killpg(leader, signal.SIGSTOP)
+        if not leader_exited:
+            try:
+                os.killpg(leader, signal.SIGSTOP)
+            except ProcessLookupError:
+                pass
         deadline = time.monotonic() + 10
         while True:
             processes = None
@@ -176,7 +181,7 @@ def _stop_owned_session(leader, *, native_only=False):
                 processes = _native_session_processes(leader)
             active = []
             for pid, state in processes:
-                if pid == leader or state.startswith("Z"):
+                if pid == leader or pid == exclude_pid or state.startswith("Z"):
                     continue
                 try:
                     if os.getsid(pid) == leader:
@@ -195,10 +200,11 @@ def _stop_owned_session(leader, *, native_only=False):
                 raise TimeoutError("owned session descendants did not exit")
             time.sleep(0.02)
     finally:
-        try:
-            os.killpg(leader, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+        if not leader_exited:
+            try:
+                os.killpg(leader, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
     if inspection_error is not None:
         # run's finally reaps the pinned launcher before this error escapes.
         raise inspection_error
@@ -295,48 +301,90 @@ def _forward_captured_output(source, stream, limit):
 
 
 def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_output=False, check=False):
+    previous = {}
+    if os.name != "nt" and threading.current_thread() is threading.main_thread():
+        def interrupted(signum, _frame):
+            raise SystemExit(128 + signum)
+        for signum in (signal.SIGTERM, signal.SIGHUP):
+            previous[signum] = signal.signal(signum, interrupted)
+    try:
+        return _run(args, timeout=timeout, cwd=cwd, env=env, stdin=stdin,
+                    text=text, capture_output=capture_output, check=check)
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
+
+
+def _run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_output=False, check=False):
     """Run in an owned tree; None leaves timing to the outer job guard."""
     if timeout is None and stdin != subprocess.DEVNULL:
         raise ValueError("no-deadline commands require DEVNULL stdin")
     nested = _is_nested()
     if os.name != "nt" and not nested:
-        _check_session_inspection()
+        _check_session_inspection(native_only=True)
     with tempfile.TemporaryDirectory(prefix="sc-test-owned-") as temp:
         root = Path(temp)
         config = root / "command.json"
         start = root / "start"
         status = root / "status"
+        gate_read = gate_write = None
+        if os.name != "nt":
+            gate_read, gate_write = os.pipe()
+        stdin_gate = os.name == "nt" and stdin == subprocess.DEVNULL
         config.write_text(json.dumps({"args": list(map(str, args)), "start": str(start), "status": str(status),
-                                      "stdin_gate": timeout is None}))
+                                      "stdin_gate": stdin_gate, "gate_fd": gate_read}))
         child_env = dict(os.environ if env is None else env)
         child_env.pop(_MARKER, None)
         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-            child = subprocess.Popen(
-                [sys.executable, str(Path(__file__).resolve()), "--launch", str(config)], cwd=cwd,
-                env=child_env, stdin=subprocess.PIPE if timeout is None else stdin,
-                stdout=out if capture_output else None,
-                stderr=err if capture_output else None, start_new_session=(os.name != "nt" and not nested),
-            )
+            try:
+                child = subprocess.Popen(
+                    [sys.executable, str(Path(__file__).resolve()), "--launch", str(config)], cwd=cwd,
+                    env=child_env, stdin=subprocess.PIPE if stdin_gate else stdin,
+                    stdout=out if capture_output else None,
+                    stderr=err if capture_output else None, start_new_session=(os.name != "nt" and not nested),
+                    **({"pass_fds": (gate_read,)} if gate_read is not None else {}),
+                )
+            except BaseException:
+                if gate_read is not None:
+                    os.close(gate_read)
+                    os.close(gate_write)
+                raise
+            if gate_read is not None:
+                os.close(gate_read)
             job = None
             timed_out = False
+            launcher_exit = None
             result = None
             try:
                 if os.name == "nt":
                     job = _windows_job(child)
-                if timeout is None:
+                if gate_write is not None:
+                    os.write(gate_write, b"1")
+                elif stdin_gate:
                     child.stdin.write(b"1")
-                    child.stdin.close()
+                    child.stdin.flush()
                 else:
                     start.touch()
                 deadline = None if timeout is None else time.monotonic() + timeout
                 while not status.exists():
                     if job is not None:
                         _retain_windows_identities(*job)
+                    if os.name == "nt":
+                        launcher_exit = child.poll()
+                    else:
+                        launcher_exit = os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+                    if launcher_exit is not None:
+                        # The launcher publishes the status atomically before
+                        # exiting; check again after observing its exit.
+                        if not status.exists():
+                            break
+                        launcher_exit = None
+                        break
                     if deadline is not None and time.monotonic() >= deadline:
                         timed_out = True
                         break
                     time.sleep(0.02)
-                if not timed_out:
+                if not timed_out and launcher_exit is None:
                     result = json.loads(status.read_text())["returncode"]
             finally:
                 # The launcher stays alive until cleanup, pinning the process-group ID.
@@ -350,7 +398,8 @@ def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_ou
                                 kernel.CloseHandle(process)
                             kernel.CloseHandle(handle)
                     elif not nested and os.name != "nt":
-                        _stop_owned_session(child.pid)
+                        _stop_owned_session(child.pid, native_only=True,
+                                            leader_exited=launcher_exit is not None)
                     else:
                         try:
                             child.kill()
@@ -358,6 +407,10 @@ def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_ou
                             pass
                 finally:
                     child.wait(timeout=10)
+                    if gate_write is not None:
+                        os.close(gate_write)
+                    elif stdin_gate:
+                        child.stdin.close()
                 if nested and os.name != "nt" and (timed_out or result != 0):
                     # Abort the enclosing owned tree as well: descendants may
                     # still hold the driver's captured output pipes open.
@@ -383,6 +436,8 @@ def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_ou
                 stderr = stderr.decode(errors="replace") if stderr is not None else None
             if timed_out:
                 raise subprocess.TimeoutExpired(args, timeout, output=stdout, stderr=stderr)
+            if launcher_exit is not None:
+                raise RuntimeError(f"owned launcher exited before publishing status: {launcher_exit}; stdout: {stdout!r}; stderr: {stderr!r}")
             completed = subprocess.CompletedProcess(args, result, stdout, stderr)
             if check:
                 completed.check_returncode()
@@ -392,7 +447,14 @@ def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_ou
 def _launch(config_path):
     config = json.loads(Path(config_path).read_text())
     start, status = Path(config["start"]), Path(config["status"])
-    if config.get("stdin_gate", False):
+    gate_fd = config.get("gate_fd")
+    if gate_fd is not None:
+        with os.fdopen(gate_fd, "rb", buffering=0) as gate:
+            if gate.read(1) != b"1":
+                return 1
+            subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--watch", str(os.getsid(0))],
+                             stdin=gate, process_group=0)
+    elif config.get("stdin_gate", False):
         if sys.stdin.buffer.read(1) != b"1":
             return 1
     else:
@@ -428,4 +490,8 @@ def _launch(config_path):
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--launch":
         sys.exit(_launch(sys.argv[2]))
+    if len(sys.argv) == 3 and sys.argv[1] == "--watch" and os.name != "nt":
+        if sys.stdin.buffer.read(1) == b"":
+            _stop_owned_session(int(sys.argv[2]), native_only=True, exclude_pid=os.getpid())
+        sys.exit(0)
     sys.exit(2)

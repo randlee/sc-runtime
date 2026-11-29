@@ -47,10 +47,22 @@ class ObservabilityDependencies(unittest.TestCase):
             consumer = next(p for p in metadata["packages"] if p["name"] == "cron-logging-consumer")
             self.assertNotIn("sc-command", [d["name"] for d in consumer["dependencies"]])
             env = os.environ.copy()
-            env.setdefault("CARGO_TARGET_DIR", str(CHECK.ROOT / "target/cron-logging-consumer"))
-            result = CHECK._owned.run(
-                ["cargo", "test", "--offline"], cwd=root, env=env, timeout=None,
-                stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            env["CARGO_TARGET_DIR"] = str(root / "target")
+            def guarded(args):
+                try:
+                    return CHECK._owned.run(
+                        args, cwd=root, env=env, timeout=300,
+                        stdin=subprocess.DEVNULL, capture_output=True, text=True)
+                except subprocess.TimeoutExpired as error:
+                    self.fail(f"HANG in {args!r}; stdout: {error.stdout!r}; stderr: {error.stderr!r}")
+            build = guarded(["cargo", "test", "--offline", "--no-run", "--message-format=json"])
+            self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
+            executables = [event["executable"] for line in build.stdout.splitlines()
+                           if (event := json.loads(line)).get("reason") == "compiler-artifact"
+                           and event.get("executable") and event.get("profile", {}).get("test")
+                           and event.get("target", {}).get("name") == "facade"]
+            self.assertEqual(len(executables), 1, build.stdout + build.stderr)
+            result = guarded([executables[0]])
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_actual_workspace_normal_and_build_graph_for_all_libraries(self):
