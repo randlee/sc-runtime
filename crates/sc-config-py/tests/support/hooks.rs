@@ -14,6 +14,17 @@ fn _panic_for_test(py: Python<'_>) -> PyResult<ConfigResult> {
 
 #[pyfunction]
 fn _error_for_test(py: Python<'_>, kind: &str) -> PyResult<ConfigResult> {
+    // `ConfigError` has no variant the binding does not list, so the wildcard
+    // arm of `Error::from_core` cannot be reached with a real value. This
+    // fixture calls the constructor that arm calls, with a real error's
+    // recovery and Display text.
+    if kind == "Unlisted" {
+        let error = ConfigError::InvalidName {
+            name: "fixture name".into(),
+        };
+        let translated = crate::errors::Error::unlisted(error.recovery(), error.to_string());
+        return crate::boundary(py, || ConfigResult::failure(py, translated));
+    }
     let error = match kind {
         "Deserialize" => ConfigError::Deserialize {
             message: "fixture type mismatch".into(),

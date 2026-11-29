@@ -57,13 +57,13 @@ macro_rules! diagnostics {
             pub(crate) fn from_core(error: ConfigError) -> Self {
                 let kind = error.kind();
                 let code = error.code();
-                let recovery = Some(error.recovery());
+                let recovery = error.recovery();
                 let display = error.to_string();
                 let fields = match error {
                     $(ConfigError::$variant { $($field),* } => $body),*,
-                    _ => return Self::internal(display),
+                    _ => return Self::unlisted(recovery, display),
                 };
-                Self { kind, code, recovery, display, fields }
+                Self { kind, code, recovery: Some(recovery), display, fields }
             }
         }
     };
@@ -94,6 +94,16 @@ diagnostics! {
 }
 
 impl Error {
+    /// A `ConfigError` variant this binding does not list yet: kind `Internal`
+    /// with the variant's own recovery step and `Display` text.
+    pub(crate) fn unlisted(recovery: &'static str, display: String) -> Self {
+        Self {
+            recovery: Some(recovery),
+            ..Self::internal(display)
+        }
+    }
+
+    /// A caught panic. It is not a `ConfigError`, so it has no recovery step.
     pub(crate) fn internal(message: String) -> Self {
         Self {
             kind: "Internal",
@@ -113,7 +123,8 @@ macro_rules! getters {
             fn kind(&self) -> &str { self.kind }
             #[getter]
             fn code(&self) -> &str { self.code }
-            /// The Rust recovery step, or `None` when the failure is not a `ConfigError`.
+            /// The recovery step of the Rust `ConfigError`, listed variant or not.
+            /// `None` only for a caught panic, which is not a `ConfigError`.
             #[getter]
             fn recovery(&self) -> Option<&str> { self.recovery }
             fn __str__(&self) -> &str { &self.display }

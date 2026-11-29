@@ -111,6 +111,15 @@ class ErrorTests(unittest.TestCase):
         self.assertEqual(set(sc_config.ERROR_VARIANTS), cases)
         self.assertEqual(len(sc_config.ERROR_VARIANTS), len(cases))
 
+    def test_unlisted_rust_variant_keeps_its_recovery_and_display(self):
+        error = sc_config._error_for_test("Unlisted").error
+        self.assertEqual((error.kind, error.code), ("Internal", "CFGPY.INTERNAL"))
+        self.assertEqual(error.recovery, "Use 1 to 64 bytes of ASCII letters, digits, '-', and '_' .")
+        self.assertTrue(str(error).startswith("APP.INVALID_NAME: "))
+        self.assertIn("fixture name", str(error))
+        self.assertTrue(str(error).endswith("; " + error.recovery))
+        self.assertEqual(error.message, str(error))
+
     def test_actual_native_panic_is_an_internal_result(self):
         result = sc_config._panic_for_test()
         self.assertTrue(result.is_err())

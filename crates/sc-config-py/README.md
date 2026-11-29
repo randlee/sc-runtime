@@ -39,8 +39,10 @@ Error kinds and fields mirror Rust, including `name` and the underlying
 `OSError` on read errors. `ERROR_VARIANTS` is generated from the dependency's
 Rust enum when building; the Python tests compare it to their kind coverage.
 `Error.recovery` is the Rust recovery step for the failure, the same text that
-ends `str(error)`. Panics inside the binding are caught and become
-`Internal`/`CFGPY.INTERNAL`, whose `recovery` is `None`.
+ends `str(error)`. A Rust variant this wheel does not list yet becomes
+`Internal`/`CFGPY.INTERNAL` and keeps its Rust `str` and `recovery`. Panics
+inside the binding are caught and also become `Internal`; only they have a
+`recovery` of `None`.
 
 ## Building and testing
 
