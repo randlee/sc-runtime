@@ -3,8 +3,11 @@
 import importlib.util
 import re
 import sys
+import subprocess
+import tempfile
 import tomllib
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -58,6 +61,37 @@ class BuildCommandTests(unittest.TestCase):
         args = driver.check_args(Path("dist"), Path("venv"), "win_amd64")
         self.assertEqual(args, ["--production", "dist",
                                 "--platform", "win_amd64", "--venv", "venv"])
+
+
+class OutputIsolationTests(unittest.TestCase):
+    def test_overlapping_invocations_preserve_both_output_trees(self):
+        # Re-enter at the build boundary to overlap lifetimes without a race.
+        outputs = []
+        owner, checks = mock.Mock(), mock.Mock()
+
+        def build(command, **_options):
+            out = Path(command[command.index("--out") + 1])
+            out.mkdir(parents=True, exist_ok=True)
+            marker = out / f"in-flight-{len(outputs)}"
+            marker.write_text("retained")
+            outputs.append(out)
+            if len(outputs) == 1:
+                self.assertEqual(driver.main({}), 0)
+                self.assertTrue(marker.is_file(), "second invocation deleted in-flight output")
+            return subprocess.CompletedProcess(command, 0)
+
+        owner.run.side_effect = build
+        with tempfile.TemporaryDirectory() as temp, \
+             mock.patch.object(driver, "OUTPUT", Path(temp) / "wheel"), \
+             mock.patch.object(driver, "load_owned_process", return_value=owner), \
+             mock.patch.object(driver, "load_checks", return_value=checks), \
+             mock.patch.object(driver, "maturin_command", return_value=["controlled-maturin"]), \
+             mock.patch.object(driver, "built_platform", return_value="controlled-platform"), \
+             mock.patch.object(driver, "rebuild_sdist", return_value=Path("rebuilt")), \
+             mock.patch.object(driver, "check_sdist_wheel"):
+            self.assertEqual(driver.main({}), 0)
+            self.assertEqual(len(outputs), 2)
+            self.assertNotEqual(outputs[0], outputs[1])
 
 
 class RecipeWiringTests(unittest.TestCase):

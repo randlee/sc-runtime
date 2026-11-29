@@ -38,7 +38,8 @@ jobs:
             target: aarch64-pc-windows-msvc
             platform: win_arm64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    # Three one-hour build/export bounds, checks, cleanup and setup margin.
+    timeout-minutes: 300
     env:
       RUSTUP_TOOLCHAIN: 1.98.1
       MACOSX_DEPLOYMENT_TARGET: "11.0"
@@ -91,6 +92,11 @@ jobs:
           SC_CONFIG_PY_PLATFORM: ${{ matrix.platform }}
           SC_CONFIG_PY_MANYLINUX: ${{ runner.os == 'Linux' && '2_28' || '' }}
         run: just test sc-config-py-wheel
+      - name: Stage production wheel
+        shell: bash
+        run: |
+          mkdir -p target/sc-config-py-wheel/dist
+          cp -f target/sc-config-py-wheel/run-*/dist/*.whl target/sc-config-py-wheel/dist/
       - name: Source distribution
         if: matrix.platform == 'manylinux_2_28_x86_64'
         uses: PyO3/maturin-action@v1
