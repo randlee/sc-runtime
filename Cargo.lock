@@ -2150,6 +2150,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sc-config-py"
+version = "0.3.0"
+dependencies = [
+ "pyo3",
+ "sc-config",
+ "serde_json",
+ "syn 3.0.9",
+ "toml",
+]
+
+[[package]]
 name = "sc-cron"
 version = "0.3.0"
 dependencies = [
