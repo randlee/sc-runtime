@@ -136,6 +136,20 @@ impl FixtureProcess for Child {
 // A kill/status failure is retained even if subsequent observation proves exit.
 #[cfg(test)]
 fn stop_fixture(process: &mut impl FixtureProcess, until: Instant) -> Result<(), String> {
+    stop_fixture_with(
+        process,
+        || Instant::now() >= until,
+        || {
+            std::thread::sleep(Duration::from_millis(1)); // allow: test-only bounded isolated fixture cleanup
+        },
+    )
+}
+
+fn stop_fixture_with(
+    process: &mut impl FixtureProcess,
+    deadline_reached: impl Fn() -> bool,
+    pause: impl Fn(),
+) -> Result<(), String> {
     let mut failure = None;
     match process.exited() {
         Ok(true) => return Ok(()),
@@ -153,10 +167,10 @@ fn stop_fixture(process: &mut impl FixtureProcess, until: Instant) -> Result<(),
                 failure.get_or_insert("fixture cleanup: status inspection failed");
             }
         }
-        if Instant::now() >= until {
+        if deadline_reached() {
             return Err("fixture cleanup: physical reap deadline exceeded".into());
         }
-        std::thread::sleep(Duration::from_millis(1)); // allow: test-only bounded isolated fixture cleanup
+        pause();
     }
 }
 
@@ -207,12 +221,16 @@ async fn wait_fixture_child(name: &str, deadline: Duration) -> Result<(), String
                 return Ok(());
             }
             None if Instant::now() >= run_until => {
-                stop_fixture(&mut child.child, child.until)?;
-                return Err("fixture timed out; child killed and reaped".into());
+                return fixture_timed_out(|| stop_fixture(&mut child.child, child.until));
             }
             None => tokio::time::sleep(Duration::from_millis(10)).await, // allow: test-only bounded owned-child watchdog
         }
     }
+}
+
+fn fixture_timed_out(cleanup: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    cleanup()?;
+    Err("fixture timed out; child killed and reaped".into())
 }
 
 #[cfg(test)]
@@ -242,8 +260,41 @@ fn fixture_timeout_kills_and_reaps_child() {
             std::thread::park();
         }
     }
-    let error = run_fixture_child(NAME, Duration::from_millis(100)).unwrap_err();
+    struct ControlledProcess {
+        observations: std::collections::VecDeque<bool>,
+        terminated: bool,
+    }
+    impl FixtureProcess for ControlledProcess {
+        fn exited(&mut self) -> std::io::Result<bool> {
+            Ok(self
+                .observations
+                .pop_front()
+                .expect("controlled observation"))
+        }
+        fn terminate(&mut self) -> std::io::Result<()> {
+            self.terminated = true;
+            Ok(())
+        }
+    }
+    let mut process = ControlledProcess {
+        observations: [false, false, true].into(),
+        terminated: false,
+    };
+    let error = fixture_timed_out(|| stop_fixture_with(&mut process, || false, || {})).unwrap_err();
     assert_eq!(error, "fixture timed out; child killed and reaped");
+    assert!(process.terminated);
+    assert!(process.observations.is_empty());
+
+    // A real child cannot finish on its own; wait confirms the kill was reaped.
+    let mut child = Command::new(std::env::current_exe().expect("test executable"))
+        .args(["--exact", NAME, "--nocapture"])
+        .env("SC_ADAPTER_FIXTURE", NAME)
+        .stdin(Stdio::null())
+        .spawn()
+        .expect("fixture child");
+    child.kill().expect("kill fixture child");
+    assert!(!child.wait().expect("reap fixture child").success());
+    assert!(child.try_wait().expect("reaped status").is_some());
 }
 
 #[test]
