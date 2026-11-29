@@ -1,0 +1,80 @@
+"""The sc-config wheel is built and tested through one `just test` arm (REQ-RUN-0004)."""
+
+import importlib.util
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+ARM = "sc-config-py-wheel"
+SCRIPT = "scripts/run_sc_config_py_wheel_test.py"
+
+
+def load_driver():
+    spec = importlib.util.spec_from_file_location("sc_config_py_wheel_test", ROOT / SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+driver = load_driver()
+
+
+class BuildCommandTests(unittest.TestCase):
+    def test_host_build_has_no_target_or_compatibility(self):
+        command = driver.build_command(["maturin"], Path("out"), {}, hooks=False)
+        self.assertEqual(command[:4], ["maturin", "build", "--release", "--locked"])
+        self.assertEqual(command[command.index("--manifest-path") + 1],
+                         str(ROOT / "crates" / "sc-config-py" / "Cargo.toml"))
+        self.assertEqual(command[command.index("--out") + 1], "out")
+        self.assertEqual(command[command.index("--interpreter") + 1], sys.executable)
+        for absent in ("--target", "--compatibility", "--zig", "--features"):
+            self.assertNotIn(absent, command)
+
+    def test_matrix_settings_select_target_and_manylinux(self):
+        environ = {"SC_CONFIG_PY_TARGET": "aarch64-unknown-linux-gnu", "SC_CONFIG_PY_MANYLINUX": "2_28"}
+        command = driver.build_command(["python", "-m", "maturin"], Path("out"), environ, hooks=False)
+        self.assertEqual(command[command.index("--target") + 1], "aarch64-unknown-linux-gnu")
+        self.assertEqual(command[command.index("--compatibility") + 1], "manylinux_2_28")
+        self.assertIn("--zig", command)
+        self.assertNotIn("--features", command)
+
+    def test_empty_settings_are_unset(self):
+        environ = {"SC_CONFIG_PY_TARGET": "", "SC_CONFIG_PY_MANYLINUX": ""}
+        self.assertEqual(driver.build_command(["maturin"], Path("out"), environ, hooks=False),
+                         driver.build_command(["maturin"], Path("out"), {}, hooks=False))
+
+    def test_only_the_hooks_wheel_enables_test_hooks(self):
+        command = driver.build_command(["maturin"], Path("out"), {}, hooks=True)
+        self.assertEqual(command[command.index("--features") + 1], "test-hooks")
+
+    def test_missing_maturin_is_a_named_fault(self):
+        with self.assertRaisesRegex(driver.WheelTestError, "WHEEL.TOOL_MISSING"):
+            driver.maturin_command(find_spec=lambda _name: None, which=lambda _name: None)
+        self.assertEqual(driver.maturin_command(find_spec=lambda _name: object()),
+                         [sys.executable, "-m", "maturin"])
+        self.assertEqual(driver.maturin_command(find_spec=lambda _name: None, which=lambda _name: "/bin/maturin"),
+                         ["/bin/maturin"])
+
+    def test_check_command_runs_the_wheel_checks_on_both_wheels(self):
+        command = driver.check_command(Path("dist"), Path("test-dist"), Path("venv"), "win_amd64")
+        self.assertEqual(command[:2], [sys.executable, str(ROOT / "crates/sc-config-py/tests/run_wheel_checks.py")])
+        self.assertEqual(command[2:], ["--production", "dist", "--hooks", "test-dist",
+                                       "--platform", "win_amd64", "--venv", "venv"])
+
+
+class RecipeWiringTests(unittest.TestCase):
+    def test_justfile_arm_runs_the_driver(self):
+        justfile = (ROOT / "Justfile").read_text()
+        self.assertRegex(justfile, rf'layer == "{ARM}" \{{ python \+ " {re.escape(SCRIPT)}" \}}')
+
+    def test_workflow_tests_only_through_the_recipe(self):
+        workflow = (ROOT / ".github/workflows/sc-config-py.yml").read_text()
+        self.assertIn(f"run: just test {ARM}\n", workflow)
+        for direct in ("run_wheel_checks.py", "unittest", "pyright", "maturin build", "check_production.py"):
+            self.assertNotIn(direct, workflow, f"{direct} must run inside the just recipe")
+
+
+if __name__ == "__main__":
+    unittest.main()
