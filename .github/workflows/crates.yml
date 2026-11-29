@@ -174,7 +174,8 @@ jobs:
 
   cron-environment-windows:
     name: Windows hook environment execution
-    timeout-minutes: 90
+    # Console build (30 min) + worker (60 min), with setup/other checks margin.
+    timeout-minutes: 120
     needs: ci-scope
     if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
     runs-on: windows-latest

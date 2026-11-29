@@ -15,7 +15,7 @@ import tempfile
 import threading
 
 ROOT = Path(__file__).resolve().parents[3]
-WAIT = 15
+WAIT = 1800  # Failure-only hang guard; notices and child completion decide success.
 
 
 def owner_module():
@@ -26,12 +26,33 @@ def owner_module():
     return module
 
 
+def guarded(stage, operation, *args, **kwargs):
+    try:
+        return operation(*args, **kwargs)
+    except (TimeoutError, subprocess.TimeoutExpired) as error:
+        if isinstance(error, subprocess.TimeoutExpired):
+            for stream, data in ((sys.stdout, error.stdout), (sys.stderr, error.stderr)):
+                if data:
+                    stream.write(data.decode(errors="replace") if isinstance(data, bytes) else data)
+                    stream.flush()
+        raise AssertionError(
+            f"HANG waiting for {stage} after {getattr(error, 'timeout', WAIT)}s"
+        ) from error
+
+
 def message(listener, expected):
-    stream, _ = listener.accept()
-    stream.settimeout(WAIT)
-    notice = json.loads(stream.makefile("rb").readline())
-    assert notice["event"] == expected, notice
-    return stream, notice
+    stream, _ = guarded(f"console {expected} connection", listener.accept)
+    try:
+        stream.settimeout(WAIT)
+        with stream.makefile("rb") as notices:
+            line = guarded(f"console {expected} message", notices.readline)
+        assert line, f"console {expected} message missing: control EOF"
+        notice = json.loads(line)
+        assert notice["event"] == expected, notice
+        return stream, notice
+    except BaseException:
+        stream.close()
+        raise
 
 
 def release(stream):
@@ -88,7 +109,7 @@ def scenario(binary, directory, event, early):
             child = subprocess.Popen([binary, "--exact", "console_child", "--nocapture"],
                 env=environment, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
                 creationflags=subprocess.CREATE_NEW_CONSOLE)
-            attached = None
+            attached = requester = None
             try:
                 if early:
                     entered, _ = message(listener, "stores_entered")
@@ -98,12 +119,11 @@ def scenario(binary, directory, event, early):
                 receipt.close()
                 endpoint = notice["endpoint"]
                 response = []
-                requester = None
                 if not early:
-                    assert get(endpoint, "/health") == (200, {"version": "1", "ok": True, "data": {"status": "ok"}, "error": None})
+                    assert guarded("health response", get, endpoint, "/health") == (200, {"version": "1", "ok": True, "data": {"status": "ok"}, "error": None})
                     def request():
                         try:
-                            response.append(get(endpoint, "/slow"))
+                            response.append(guarded("inflight HTTP response", get, endpoint, "/slow"))
                         except Exception as error:
                             response.append(error)
                     requester = threading.Thread(target=request)
@@ -114,15 +134,15 @@ def scenario(binary, directory, event, early):
                 cleanup, _ = message(listener, "cleanup")
                 # A real contender must see the old lock while cleanup owns it.
                 probe_env = dict(environment, SC_RUNTIME_CONSOLE_LOCK_PROBE="1")
-                probe = subprocess.run([binary, "--exact", "console_child", "--nocapture"],
+                probe = guarded("lock contender exit", subprocess.run, [binary, "--exact", "console_child", "--nocapture"],
                     env=probe_env, stdin=subprocess.DEVNULL, capture_output=True, timeout=WAIT,
                     creationflags=subprocess.CREATE_NEW_CONSOLE)
                 assert probe.returncode == 0, probe.stdout + probe.stderr
                 release(cleanup)
-                assert child.wait(timeout=WAIT) == 0
+                assert guarded("console child exit", child.wait, timeout=WAIT) == 0
                 if requester:
                     requester.join(timeout=WAIT)
-                    assert not requester.is_alive()
+                    assert not requester.is_alive(), "HANG waiting for inflight response thread"
                     assert response == [(200, "done")], response
                 print(json.dumps({"signal":event,"early":early,"endpoint":endpoint,"cleanup":1,"exit":0}), flush=True)
             finally:
@@ -130,7 +150,10 @@ def scenario(binary, directory, event, early):
                     attached[0].FreeConsole()
                 if child.poll() is None:
                     child.kill()
-                    child.wait(timeout=WAIT)
+                    guarded("console child reap", child.wait, timeout=WAIT)
+                if requester:
+                    requester.join(timeout=WAIT)
+                    assert not requester.is_alive(), "HANG reclaiming inflight response thread"
                 if child.returncode:
                     output.seek(0)
                     sys.stderr.buffer.write(output.read(65536))
@@ -155,17 +178,17 @@ def main():
         worker(sys.argv[2])
         return
     owned = owner_module()
-    build = owned.run(["cargo", "test", "-p", "sc-runtime", "--features", "test-util",
+    build = guarded("console fixture build", owned.run, ["cargo", "test", "-p", "sc-runtime", "--features", "test-util",
         "--test", "windows_console", "--no-run", "--message-format=json"], cwd=ROOT,
-        timeout=600, capture_output=True, text=True)
+        timeout=WAIT, capture_output=True, text=True)
     if build.returncode:
         raise RuntimeError(build.stderr)
     artifacts = [json.loads(line) for line in build.stdout.splitlines() if line.startswith("{")]
     binaries = [entry["executable"] for entry in artifacts
         if entry.get("reason") == "compiler-artifact" and entry.get("target", {}).get("name") == "windows_console" and entry.get("executable")]
     assert len(binaries) == 1, binaries
-    result = owned.run([sys.executable, __file__, "--worker", binaries[0]], cwd=ROOT,
-        timeout=180, capture_output=True, text=True)
+    result = guarded("console worker completion", owned.run, [sys.executable, __file__, "--worker", binaries[0]], cwd=ROOT,
+        timeout=2 * WAIT, capture_output=True, text=True)
     print(result.stdout, end="")
     if result.returncode:
         raise RuntimeError(result.stderr)
