@@ -1,11 +1,13 @@
 # sc-config
 
-`sc-config` 0.1.0 is published on crates.io under the MIT license. The repository is <https://github.com/randlee/sc-runtime>.
+`sc-config` is published on crates.io under the MIT license. The repository is <https://github.com/randlee/sc-runtime>.
 
-`sc-config` loads typed JSON configuration for one application. It reads
-`default.json`, merges an optional `local.json`, then applies environment
-variables prefixed by the application name. The loader is synchronous and
-returns `ConfigError` instead of panicking.
+`sc-config` loads typed configuration from JSON and, with the optional `yaml`
+and `toml` features, YAML and TOML files. Its synchronous layered engine
+supports environment overrides and per-value provenance. The `load` convenience
+function reads `default.json`, merges an optional `local.json`, then applies
+environment variables prefixed by the application name. It returns
+`ConfigError` instead of panicking.
 
 ```rust,no_run
 use sc_config::{load, AppName};
@@ -33,7 +35,7 @@ letters are upper-cased, and both `-` and `_` become `_`, then `__`.
 
 `Loader` is a preset on one layered engine. `Layers` holds an ordered list of
 `LayerSource`s, lowest first. It merges their JSON values with the same rule
-as `default.json` over `local.json` (objects merge key by key, everything else
+as `local.json` over `default.json` (objects merge key by key, everything else
 is replaced) and deserialises the result into your type once.
 
 - `FileSource::new(path)` reads one file, choosing the parser by extension. It is required unless
@@ -57,13 +59,10 @@ Unknown extensions and paths without extensions still use JSON. A disabled
 format returns `CFG.UNSUPPORTED_FORMAT` even for an absent optional file.
 `load` and `Loader` always read `default.json` and `local.json`.
 
-All formats share the merge, accepted-key and provenance rules. YAML uses the
-1.2 core schema with exactly one nonempty document, at most 64 aliases, and
-nesting depth at most 64 after expansion. YAML merge keys, non-core tags,
-non-string mapping keys, and duplicate keys are rejected. TOML has the same
-depth limit and rejects duplicate keys. Non-finite numbers and integers
-outside JSON's integer range fail with `CFG.PARSE`; TOML dates and times
-become strings. YAML and TOML accept a leading UTF-8 BOM.
+All formats share the merge, accepted-key and provenance rules. TOML rejects
+duplicate keys, limits nesting depth to 64, and converts dates and times to
+strings. Non-finite numbers and integers outside JSON's integer range fail
+with `CFG.PARSE`.
 
 ## Standard layer order
 
@@ -106,5 +105,6 @@ different formats. The folders are:
   context's environment, if not empty; that variable is never applied as a
   setting; else `~/.<family>/`, where `~` is `HOME`
   (`USERPROFILE` on Windows).
-- project: `<project_root>/.<family>/`. The `.json` files are the project
-  slot and the `.local.json` files are the local slot.
+- project: `<project_root>/.<family>/`. Files named `<product>.<ext>` fill
+  the project slot and `<product>.local.<ext>` fill the local slot, using
+  enabled extensions.

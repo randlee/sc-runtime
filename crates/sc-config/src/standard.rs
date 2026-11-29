@@ -5,13 +5,15 @@
 //! files (the enabled extension is selected per stem; competing files are
 //! [`ConfigError::AmbiguousFile`]):
 //!
-//! - system: `<system_dir>/<product>.json`
-//! - user: `<home>/.<family>/<product>.json` (see [`StandardContext::with_home`])
-//! - project: `<project_root>/.<family>/<product>.json`
-//! - local: `<project_root>/.<family>/<product>.local.json`
+//! - system: `<system_dir>/<product>.<ext>`
+//! - user: `<home>/.<family>/<product>.<ext>` (see [`StandardContext::with_home`])
+//! - project: `<project_root>/.<family>/<product>.<ext>`
+//! - local: `<project_root>/.<family>/<product>.local.<ext>`
 //!
-//! In the system and user folders `<product>.local.json` is also read, after
-//! the `.json` files of the same folder, so a local file wins.
+//! JSON (`.json`) is always enabled; YAML (`.yaml` or `.yml`) requires the
+//! `yaml` feature, and TOML (`.toml`) requires the `toml` feature. In the
+//! system and user folders, `<product>.local.<ext>` is also read after
+//! `<product>.<ext>`, so a local file wins.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
