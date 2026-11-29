@@ -150,7 +150,10 @@ fn scalar(raw: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<Value, Str
     if tagged("seq") || tagged("map") {
         return Err("scalar has a collection tag".to_owned());
     }
-    if tagged("str") || (tag.is_none() && style != ScalarStyle::Plain) {
+    if tagged("str")
+        || tag.is_some_and(non_specific)
+        || (tag.is_none() && style != ScalarStyle::Plain)
+    {
         return Ok(raw.into());
     }
     if tagged("int") || (tag.is_none() && integer(raw).is_some()) {
@@ -206,6 +209,9 @@ fn validate_tag(event: &Event<'_>) -> Result<(), &'static str> {
     let Some(tag) = event.tag() else {
         return Ok(());
     };
+    if non_specific(tag) {
+        return Ok(());
+    }
     if !tag.is_yaml_core_schema() {
         return Err("only YAML core-schema tags are allowed");
     }
@@ -223,6 +229,10 @@ fn validate_tag(event: &Event<'_>) -> Result<(), &'static str> {
     Ok(())
 }
 
+fn non_specific(tag: &Tag) -> bool {
+    tag.parts() == ("", "!")
+}
+
 /// Recognize core integer spellings before untyped inference can round a large
 /// integer to f64 or parse a leading-zero decimal as a float.
 fn integer(raw: &str) -> Option<Option<Value>> {
@@ -237,7 +247,10 @@ fn integer(raw: &str) -> Option<Option<Value>> {
     } else {
         (10, unsigned)
     };
-    if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
+    if (radix != 10 && unsigned.len() != raw.len())
+        || digits.is_empty()
+        || !digits.chars().all(|c| c.is_digit(radix))
+    {
         return None;
     }
     let magnitude = u64::from_str_radix(digits, radix).ok();

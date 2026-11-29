@@ -436,10 +436,10 @@ fn yaml_plain_strings_do_not_get_reparsed_as_documents() {
         read(
             &dir,
             "a.yaml",
-            "a: ---\nb: ...\nc: 1e2\nd: 1.0\ne: -0.5\nf: 0xFF\ng: 0o77\nh: NaN\ni: e\nj: .\nk: .iNF\nl: .nAn\nm: ++.inf\n"
+            "a: ---\nb: ...\nc: 1e2\nd: 1.0\ne: -0.5\nf: 0xFF\ng: 0o77\nh: NaN\ni: e\nj: .\nk: .iNF\nl: .nAn\nm: ++.inf\nn: -0x10\no: +0o77\np: ! true\nq: ! [1]\nr: ! {d: 1}\n! 1: a\n"
         )
         .unwrap(),
-        json!({"a":"---","b":"...","c":100.0,"d":1.0,"e":-0.5,"f":255,"g":63,"h":"NaN","i":"e","j":".","k":".iNF","l":".nAn","m":"++.inf"})
+        json!({"a":"---","b":"...","c":100.0,"d":1.0,"e":-0.5,"f":255,"g":63,"h":"NaN","i":"e","j":".","k":".iNF","l":".nAn","m":"++.inf","n":"-0x10","o":"+0o77","p":"true","q":[1],"r":{"d":1},"1":"a"})
     );
 }
 
