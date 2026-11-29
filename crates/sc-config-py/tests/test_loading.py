@@ -140,6 +140,35 @@ class LoadingTests(unittest.TestCase):
                            sc_config.load_standard("sc", [], environment={}, env_prefixes=["SC_CONFIG_PY_TEST_"])]:
                 self.assertEqual(result["value"], {})
 
+    @unittest.skipUnless(os.name == "posix", "Unix filesystem surrogate escapes")
+    def test_explicit_non_unicode_matching_value_returns_error(self):
+        invalid = os.fsdecode(b"\xff")
+        for load in (lambda env: sc_config.load_files([], environment=env, env_prefixes=["SC_TEST_"]),
+                     lambda env: self.standard(environment=env, env_prefixes=["SC_TEST_"])):
+            with self.subTest(load=load):
+                result = load({"SC_TEST_VALUE": invalid})
+                self.assertIs(result["ok"], False)
+                self.assertEqual(result["error"]["code"], "CFG.NON_UNICODE")
+
+    @unittest.skipUnless(os.name == "posix", "Unix filesystem surrogate escapes")
+    def test_explicit_non_unicode_nonmatching_value_is_ignored(self):
+        invalid = os.fsdecode(b"\xff")
+        for load in (lambda env: sc_config.load_files([], environment=env, env_prefixes=["SC_TEST_"]),
+                     lambda env: self.standard(environment=env, env_prefixes=["SC_TEST_"])):
+            with self.subTest(load=load):
+                result = load({"OTHER_VALUE": invalid, "SC_TEST_VALUE": "7"})
+                self.assertIs(result["ok"], True)
+                self.assertEqual(result["value"], {"value": 7})
+
+    @unittest.skipUnless(os.name == "posix", "Unix filesystem surrogate escapes")
+    def test_environment_none_preserves_non_unicode_snapshot(self):
+        invalid = os.fsdecode(b"\xff")
+        with patch.dict(os.environ, {"SC_TEST_VALUE": invalid}, clear=True):
+            for result in (sc_config.load_files([], env_prefixes=["SC_TEST_"]),
+                           self.standard(environment=None, env_prefixes=["SC_TEST_"])):
+                self.assertIs(result["ok"], False)
+                self.assertEqual(result["error"]["code"], "CFG.NON_UNICODE")
+
     def test_files_defaults_round_trip_stdlib_json_and_copy_inputs(self):
         supplied = {"large": 18446744073709551615, "nested": [True, None, 1.5, {"x": "y"}]}
         result = sc_config.load_files([], defaults=supplied, environment={})

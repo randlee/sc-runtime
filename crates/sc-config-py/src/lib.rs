@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 
 type Aliases = HashMap<String, Vec<String>>;
 type Accepts = HashMap<String, Vec<Vec<String>>>;
+type Environment = HashMap<OsString, OsString>;
 
 fn decode(value: Option<&Bound<'_, PyAny>>) -> PyResult<Option<Value>> {
     value
@@ -30,7 +31,7 @@ fn decode(value: Option<&Bound<'_, PyAny>>) -> PyResult<Option<Value>> {
 
 fn environment(
     py: Python<'_>,
-    supplied: Option<HashMap<String, String>>,
+    supplied: Option<Environment>,
 ) -> PyResult<Vec<(OsString, OsString)>> {
     let values = match supplied {
         Some(values) => values,
@@ -40,10 +41,7 @@ fn environment(
             .call_method0("copy")?
             .extract()?,
     };
-    Ok(values
-        .into_iter()
-        .map(|(key, value)| (key.into(), value.into()))
-        .collect())
+    Ok(values.into_iter().collect())
 }
 
 fn finish(py: Python<'_>, result: Result<Resolved, ConfigError>) -> PyResult<Py<PyAny>> {
@@ -82,7 +80,7 @@ fn load_standard(
     project_root: Option<PathBuf>,
     home: Option<PathBuf>,
     system_dir: Option<PathBuf>,
-    environment: Option<HashMap<String, String>>,
+    environment: Option<Environment>,
     env_prefixes: Option<Vec<String>>,
     aliases: Option<Aliases>,
     accepts: Option<Accepts>,
@@ -144,7 +142,7 @@ fn load_standard(
 fn load_files(
     py: Python<'_>,
     files: Vec<(PathBuf, bool)>,
-    environment: Option<HashMap<String, String>>,
+    environment: Option<Environment>,
     env_prefixes: Option<Vec<String>>,
     defaults: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
