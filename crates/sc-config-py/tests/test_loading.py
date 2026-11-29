@@ -146,6 +146,13 @@ class LoadingTests(unittest.TestCase):
         expected = json.loads(json.dumps(supplied))
         supplied["nested"].append("later")
         self.assertEqual(result["value"], expected)
+        self.assertEqual(result["provenance"], [
+            [["large"], "default", "defaults"], [["nested"], "default", "defaults"],
+        ])
+        for row in result["provenance"]:
+            self.assertIs(type(row), list)
+            self.assertIs(type(row[0]), list)
+            self.assertTrue(all(isinstance(segment, str) for segment in row[0]))
         # stdlib JSON accepts tuples and converts integer object keys to strings.
         result = sc_config.load_files([], defaults={1: (True, None)}, environment={})
         self.assertEqual(result["value"], {"1": [True, None]})
