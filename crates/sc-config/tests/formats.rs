@@ -12,6 +12,7 @@ fn read(dir: &TempDir, name: &str, bytes: impl AsRef<[u8]>) -> Result<Value, Con
         .load()
 }
 
+#[cfg(feature = "yaml")]
 fn standard(dir: &TempDir) -> StandardLayers {
     StandardLayers::new(
         StandardContext::new(
