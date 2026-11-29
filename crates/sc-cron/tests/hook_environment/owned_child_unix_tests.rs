@@ -1,68 +1,68 @@
 //! Real cross-group descendants acknowledge readiness before release or expiry.
 use super::*;
-use std::cell::Cell;
 
 fn witness(mode: &str) {
     let root = tempfile::tempdir().expect("session witness");
     let path = root.path().join("target.py");
-    std::fs::write(
-        &path,
-        r#"import json, os, pathlib, subprocess, sys, time
+    std::fs::write(&path, r#"import json, os, pathlib, subprocess, sys, threading
 root=pathlib.Path(sys.argv[1])
 mode=sys.argv[2]
 if mode == 'grandchild':
-    (root/'grandchild-ready').write_text(str(os.getpid()))
-    while True: time.sleep(.01)
+    print(os.getpid(), flush=True)
+    threading.Event().wait()
 if mode == 'child':
-    grandchild=subprocess.Popen([sys.executable,__file__,str(root),'grandchild'],process_group=0)
-    while not (root/'grandchild-ready').exists(): time.sleep(.01)
-    temporary=root/'child-ready.tmp'
-    temporary.write_text(json.dumps([os.getpid(),grandchild.pid]))
-    temporary.replace(root/'child-ready')
-    while True: time.sleep(.01)
-child=subprocess.Popen([sys.executable,__file__,str(root),'child'],process_group=0)
-while not (root/'child-ready').exists(): time.sleep(.01)
-pids=[os.getpid(),*json.loads((root/'child-ready').read_text())]
-temporary=root/'ready.tmp'
-temporary.write_text(json.dumps(pids))
-temporary.replace(root/'pids')
-while not (root/'release').exists(): time.sleep(.01)
+    grandchild=subprocess.Popen([sys.executable,__file__,str(root),'grandchild'],process_group=0,stdout=subprocess.PIPE,text=True)
+    grandchild_pid=int(grandchild.stdout.readline())
+    print(json.dumps([os.getpid(),grandchild_pid]), flush=True)
+    threading.Event().wait()
+child=subprocess.Popen([sys.executable,__file__,str(root),'child'],process_group=0,stdout=subprocess.PIPE,text=True)
+pids=[os.getpid(),*json.loads(child.stdout.readline())]
+(root/'pids').write_text(json.dumps(pids))
+print('SC_WITNESS_READY', flush=True)
+if os.read(0,1) != b'1': sys.exit(8)
 sys.exit(7 if mode == 'failure' else 0)
-"#,
-    )
-    .expect("target script");
-    let ready = Cell::new(false);
-    let mut command = Command::new(super::super::super::python_program());
-    command.arg(&path).arg(root.path()).arg(mode);
+"#).expect("target script");
+    let mut command = if mode == "launch_failure" {
+        Command::new(root.path().join("missing-executable"))
+    } else {
+        Command::new(super::super::super::python_program())
+    };
+    command.arg(path).arg(root.path()).arg(mode);
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        output(&mut command, super::super::super::common::WAIT, || {
-            if root.path().join("pids").exists() && !ready.get() {
-                ready.set(true);
-                if mode == "panic" {
-                    panic!("injected caller assertion after readiness");
-                }
-                if mode != "expiry" {
-                    std::fs::write(root.path().join("release"), b"release")
-                        .expect("release ready target");
-                }
+        output_causal(&mut command, || {
+            assert!(
+                root.path().join("pids").exists(),
+                "expiry check preceded readiness"
+            );
+            if mode == "panic" {
+                panic!("injected caller assertion after readiness");
             }
-            mode == "expiry" && ready.get()
+            mode == "expiry"
         })
     }));
-    assert!(ready.get(), "caller returned before causal readiness");
     if mode == "panic" {
         assert!(result.is_err());
     } else {
-        let result = result.expect("completed caller");
+        let output = result.expect("completed caller");
+        if mode == "launch_failure" {
+            assert!(!output.status.success());
+            assert!(
+                String::from_utf8_lossy(&output.stderr).contains("owned command failed to start"),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert!(!root.path().join("pids").exists());
+            return;
+        }
         assert_eq!(
-            result.status.code(),
+            output.status.code(),
             Some(match mode {
                 "failure" => 7,
                 "expiry" => 124,
                 _ => 0,
             }),
             "{}",
-            String::from_utf8_lossy(&result.stderr)
+            String::from_utf8_lossy(&output.stderr)
         );
     }
     assert_reclaimed(root.path());
@@ -103,6 +103,11 @@ fn assert_reclaimed(root: &std::path::Path) {
 }
 
 #[test]
+fn causal_launch_failure_reports_captured_stderr() {
+    witness("launch_failure");
+}
+
+#[test]
 fn normal_completion_reclaims_ready_descendants_in_distinct_groups() {
     witness("success");
 }
@@ -120,39 +125,70 @@ fn caller_panic_reclaims_ready_descendants_in_distinct_groups() {
     witness("panic");
 }
 
+fn await_child_ready(owned: &mut Session) {
+    let child = (owned.child.inner_mut() as &mut dyn std::any::Any)
+        .downcast_mut::<std::process::Child>()
+        .expect("native child");
+    let mut stdout = child.stdout.take().expect("child readiness pipe");
+    let mut stderr = child.stderr.take().expect("child stderr pipe");
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        let mut signal = [0];
+        let result = stdout.read_exact(&mut signal).map(|()| signal);
+        let _ = sender.send(result);
+    });
+    let result = receiver.recv_timeout(CAUSAL_HANG_BACKSTOP);
+    if !matches!(result, Ok(Ok([b'1']))) {
+        let cleanup = owned.stop();
+        let mut output = String::new();
+        if cleanup.is_ok() {
+            reader.join().expect("readiness reader");
+            stderr
+                .read_to_string(&mut output)
+                .expect("read child stderr");
+        }
+        let kind = if matches!(result, Err(std::sync::mpsc::RecvTimeoutError::Timeout)) {
+            "HANG"
+        } else {
+            "EOF"
+        };
+        panic!("{kind} before child readiness: {result:?}; cleanup: {cleanup:?}; stderr: {output}");
+    }
+    reader.join().expect("readiness reader");
+}
+
 #[test]
 fn expired_inspector_is_physically_reaped_before_error_returns() {
-    let root = tempfile::tempdir().expect("inspector witness");
-    let ready = root.path().join("ready");
     let mut command = Command::new(super::super::super::python_program());
-    command.args([
+    command
+        .args([
             "-c",
-            "import pathlib,sys,threading; pathlib.Path(sys.argv[1]).touch(); threading.Event().wait()",
+            "import os,threading; os.write(1,b\"1\"); threading.Event().wait()",
         ])
-        .arg(&ready)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     // The owner, including assertion unwinding, controls this ready child's lifetime.
     let mut wrapped = CommandWrap::from(command);
     wrapped.wrap(ProcessSession);
     let mut owned = Session {
         child: wrapped.spawn().expect("inspector"),
-        cleanup_deadline: Some(Instant::now() + CLEANUP),
+        cleanup_deadline: None,
         cleaned: false,
     };
-    let deadline = owned.cleanup_deadline.expect("existing cleanup deadline");
+    await_child_ready(&mut owned);
+    let deadline = Instant::now() + CLEANUP;
+    owned.cleanup_deadline = Some(deadline);
     let inspector = (owned.child.inner_mut() as &mut dyn std::any::Any)
         .downcast_mut::<std::process::Child>()
         .expect("ProcessSession directly wraps the native inspector");
-    let result = bounded_wait_with(inspector, deadline, || ready.exists());
+    let result = bounded_wait_with(inspector, deadline, || true);
     owned.cleaned = owned
         .child
         .inner_mut()
         .try_wait()
         .expect("observe inspector")
         .is_some();
-    assert!(ready.exists(), "expiry preceded readiness");
     assert!(result.is_err(), "stalled inspector reported success");
     assert!(
         owned
@@ -186,20 +222,17 @@ fn missing_session_inspection_refuses_before_actual_command_launch() {
 #[test]
 fn inspector_failure_reaps_pinned_launcher_before_returning_error() {
     for failure in ["spawn failed", "status failed", "nonzero status"] {
-        let root = tempfile::tempdir().expect("launcher witness");
-        let ready = root.path().join("ready");
         // Only owner termination releases this launcher. An independent exit
         // timer could otherwise hide a missing reap after parent descheduling.
         let mut command = Command::new(super::super::super::python_program());
         command
             .args([
                 "-c",
-                "import pathlib,sys,threading; pathlib.Path(sys.argv[1]).touch(); threading.Event().wait()",
+                "import os,threading; os.write(1,b\"1\"); threading.Event().wait()",
             ])
-            .arg(&ready)
             .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
         let mut wrapped = CommandWrap::from(command);
         wrapped.wrap(ProcessSession);
         let mut owned = Session {
@@ -207,14 +240,7 @@ fn inspector_failure_reaps_pinned_launcher_before_returning_error() {
             cleanup_deadline: None,
             cleaned: false,
         };
-        let ready_deadline = Instant::now() + CLEANUP;
-        while !ready.exists() {
-            assert!(
-                Instant::now() < ready_deadline,
-                "launcher readiness expired"
-            );
-            std::thread::park_timeout(POLL);
-        }
+        await_child_ready(&mut owned);
         let failure = owned.stop_with(|_, _| Err(std::io::Error::other(failure)));
         let reaped_at_return = owned
             .child

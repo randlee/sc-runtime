@@ -48,6 +48,11 @@ class OwnedProcessTests(unittest.TestCase):
         self.assertTrue(owned_process._windows_physical_complete(0, [0, 0]))
 
     @unittest.skipIf(os.name == "nt", "Unix session inspection only")
+    def test_native_only_preflight_does_not_spawn_ps(self):
+        with mock.patch.object(owned_process.subprocess, "run", side_effect=AssertionError("unexpected ps")):
+            owned_process._check_session_inspection(native_only=True)
+
+    @unittest.skipIf(os.name == "nt", "Unix session inspection only")
     def test_unavailable_session_inspection_refuses_before_launch(self):
         # Mock the ps inspection separately from the target launcher Popen.
         with mock.patch.object(owned_process, "_is_nested", return_value=False), \

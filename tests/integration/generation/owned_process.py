@@ -138,13 +138,14 @@ def _mac_session_processes(session):
     return result
 
 
-def _check_session_inspection():
+def _check_session_inspection(*, native_only=False):
     try:
-        listing = _session_listing()
         own_pid = os.getpid()
-        if not any(line.split() and line.split()[0] == str(own_pid)
-                   for line in listing.stdout.splitlines()):
-            raise RuntimeError("ps did not list the current process")
+        if not native_only:
+            listing = _session_listing()
+            if not any(line.split() and line.split()[0] == str(own_pid)
+                       for line in listing.stdout.splitlines()):
+                raise RuntimeError("ps did not list the current process")
         session = os.getsid(own_pid)
         if not any(pid == own_pid for pid, _state in _native_session_processes(session)):
             raise RuntimeError("native inspector did not list the current process")
@@ -393,6 +394,8 @@ def _launch(config_path):
     temporary = status.with_suffix(".tmp")
     temporary.write_text(json.dumps({"returncode": result_code}))
     os.replace(temporary, status)
+    if config.get("notify_status", False):
+        print(f"SC_WITNESS_STATUS {result_code}", flush=True)
     while True:
         time.sleep(1)
 

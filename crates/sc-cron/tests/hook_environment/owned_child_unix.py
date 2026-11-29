@@ -23,18 +23,19 @@ def launch(request_path):
             os.environ[key] = decode(value)
     root = request_path.parent
     try:
-        _check_session_inspection()
+        _check_session_inspection(native_only=True) if request.get("native_preflight") else _check_session_inspection()
     except RuntimeError as error:
         print(str(error), file=sys.stderr)
         # Publish atomically: the Rust side polls for "status" and must never
         # read a partly written file.
         temporary = root / "status.tmp"
-        temporary.write_text(json.dumps({"returncode": 127}))
+        temporary.write_text(json.dumps({"returncode": 127, "preflight_failure": True}))
         os.replace(temporary, root / "status")
         return 127
     config = root / "launcher.json"
     config.write_text(json.dumps({"args": [decode(raw) for raw in request["args"]],
-                                  "start": str(root / "start"), "status": str(root / "status")}))
+                                  "start": str(root / "start"), "status": str(root / "status"),
+                                  "notify_status": request.get("native_preflight", False)}))
     # Rust already assigned the session before the launcher's first instruction.
     # _launch keeps that identity alive after command completion until cleanup.
     (root / "ready").touch()
