@@ -119,18 +119,29 @@ fn loader_keeps_its_json_names() {
 }
 
 #[test]
-fn standard_ignores_disabled_extensions() {
+fn project_ignores_disabled_extensions() {
     let dir = TempDir::new();
-    write_file(dir.path(), "p.json", r#"{"a":2}"#);
+    let folder = dir.path().join(".family");
+    std::fs::create_dir(&folder).unwrap();
+    write_file(&folder, "p.json", r#"{"a":2}"#);
     if !cfg!(feature = "yaml") {
-        write_file(dir.path(), "p.yaml", "a: 3");
-        write_file(dir.path(), "p.yml", "a: 4");
+        write_file(&folder, "p.yaml", "a: 3");
+        write_file(&folder, "p.yml", "a: 4");
     }
     if !cfg!(feature = "toml") {
-        write_file(dir.path(), "p.toml", "a = 5");
+        write_file(&folder, "p.toml", "a = 5");
     }
+    let context = StandardContext::new(
+        AppName::new("family").unwrap(),
+        vec![AppName::new("p").unwrap()],
+        vec![],
+    )
+    .with_project_root(dir.path());
     assert_eq!(
-        standard(&dir).user().load::<Value>().unwrap(),
+        StandardLayers::new(context)
+            .project()
+            .load::<Value>()
+            .unwrap(),
         json!({"a":2})
     );
 }
