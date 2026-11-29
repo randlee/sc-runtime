@@ -1,6 +1,7 @@
 """Native isolated console-event proof with the shared bounded process-tree owner."""
 from __future__ import annotations
 
+from concurrent.futures import Future
 import ctypes
 from ctypes import wintypes
 import http.client
@@ -8,6 +9,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import select
 import socket
 import subprocess
 import sys
@@ -40,7 +42,27 @@ def guarded(stage, operation, *args, **kwargs):
         ) from error
 
 
-def message(listener, expected):
+def observe_exit(child, notice, completion):
+    try:
+        completion.set_result(child.wait(timeout=WAIT))
+    except BaseException as error:
+        completion.set_exception(error)
+    finally:
+        notice.close()
+
+
+def message(listener, expected, exited=None):
+    if exited is not None:
+        channel, completion = exited
+        # One blocking wait: a control connection or the observer's exit EOF.
+        ready, _, _ = guarded(f"console {expected} connection", select.select,
+                              [listener, channel], [], [], WAIT)
+        assert ready, f"HANG waiting for console {expected} connection after {WAIT}s"
+        if channel in ready:
+            channel.settimeout(WAIT)
+            assert guarded(f"console {expected} exit EOF", channel.recv, 1) == b""
+            status = guarded(f"console {expected} child-exit observation", completion.result, timeout=WAIT)
+            raise AssertionError(f"console child exited with {status} before {expected} connection (EOF)")
     stream, _ = guarded(f"console {expected} connection", listener.accept)
     try:
         stream.settimeout(WAIT)
@@ -105,17 +127,22 @@ def scenario(binary, directory, event, early):
             SC_RUNTIME_CONSOLE_CONTROL="%s:%s" % listener.getsockname())
         if early:
             environment["SC_RUNTIME_CONSOLE_EARLY"] = "1"
-        with tempfile.TemporaryFile() as output:
+        exit_reader, exit_writer = socket.socketpair()
+        with exit_reader, exit_writer, tempfile.TemporaryFile() as output:
+            completion = Future()
+            exited = (exit_reader, completion)
+            attached = requester = observer = None
             child = subprocess.Popen([binary, "--exact", "console_child", "--nocapture"],
                 env=environment, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
                 creationflags=subprocess.CREATE_NEW_CONSOLE)
-            attached = requester = None
             try:
+                observer = threading.Thread(target=observe_exit, args=(child, exit_writer, completion))
+                observer.start()
                 if early:
-                    entered, _ = message(listener, "stores_entered")
+                    entered, _ = message(listener, "stores_entered", exited)
                     attached = console_sender(child.pid, event)
                     release(entered)
-                receipt, notice = message(listener, "bound")
+                receipt, notice = message(listener, "bound", exited)
                 receipt.close()
                 endpoint = notice["endpoint"]
                 response = []
@@ -128,10 +155,10 @@ def scenario(binary, directory, event, early):
                             response.append(error)
                     requester = threading.Thread(target=request)
                     requester.start()
-                    inflight, _ = message(listener, "inflight")
+                    inflight, _ = message(listener, "inflight", exited)
                     attached = console_sender(child.pid, event)
                     release(inflight)
-                cleanup, _ = message(listener, "cleanup")
+                cleanup, _ = message(listener, "cleanup", exited)
                 # A real contender must see the old lock while cleanup owns it.
                 probe_env = dict(environment, SC_RUNTIME_CONSOLE_LOCK_PROBE="1")
                 probe = guarded("lock contender exit", subprocess.run, [binary, "--exact", "console_child", "--nocapture"],
@@ -154,6 +181,9 @@ def scenario(binary, directory, event, early):
                 if requester:
                     requester.join(timeout=WAIT)
                     assert not requester.is_alive(), "HANG reclaiming inflight response thread"
+                if observer is not None and observer.ident is not None:
+                    observer.join(timeout=WAIT)
+                    assert not observer.is_alive(), "HANG reclaiming console child-exit observer"
                 if child.returncode:
                     output.seek(0)
                     sys.stderr.buffer.write(output.read(65536))

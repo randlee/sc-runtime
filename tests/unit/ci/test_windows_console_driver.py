@@ -1,9 +1,12 @@
 """Controlled witnesses for the native console driver's message decisions."""
+from concurrent.futures import Future
 import importlib.util
 import io
 from pathlib import Path
 import socket
 import subprocess
+import sys
+import threading
 import unittest
 from unittest import mock
 
@@ -23,17 +26,18 @@ class ConsoleMessageTests(unittest.TestCase):
         return listener, stream
 
     def test_cleanup_notice_is_the_completion_signal(self):
-        receiver, sender = socket.socketpair()
-        with receiver, sender:
-            sender.settimeout(driver.WAIT)
-            sender.sendall(b'{"event":"cleanup"}\n')
-            listener = mock.Mock()
-            listener.accept.return_value = (receiver, ("controlled", 0))
-            stream, notice = driver.message(listener, "cleanup")
-            self.assertEqual(notice, {"event": "cleanup"})
-            driver.release(stream)
-            with sender.makefile("rb") as releases:
-                self.assertEqual(releases.readline(), b"release\n")
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            listener.settimeout(driver.WAIT)
+            reader, writer = socket.socketpair()
+            with reader, writer, socket.create_connection(listener.getsockname(), timeout=driver.WAIT) as sender:
+                sender.sendall(b'{"event":"cleanup"}\n')
+                stream, notice = driver.message(listener, "cleanup", (reader, Future()))
+                self.assertEqual(notice, {"event": "cleanup"})
+                driver.release(stream)
+                with sender.makefile("rb") as releases:
+                    self.assertEqual(releases.readline(), b"release\n")
 
     def test_eof_before_notice_names_the_pending_event(self):
         listener, stream = self.listener(io.BytesIO())
@@ -86,3 +90,66 @@ class ConsoleMessageTests(unittest.TestCase):
              mock.patch.object(driver, "scenario", side_effect=scenario):
             driver.worker("controlled")
         self.assertEqual(len(children), 6)
+
+    def early_exit(self, during_receive):
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            listener.settimeout(driver.WAIT)
+            reader, writer = socket.socketpair()
+            with reader, writer:
+                child = subprocess.Popen(
+                    [sys.executable, "-c", "import sys; assert sys.stdin.buffer.read(1)==b'x'; raise SystemExit(7)"],
+                    stdin=subprocess.PIPE,
+                )
+                completion = Future()
+                observer = threading.Thread(target=driver.observe_exit, args=(child, writer, completion))
+                original_select = driver.select.select
+
+                def release_child(*args):
+                    child.stdin.write(b"x")
+                    child.stdin.flush()
+                    child.stdin.close()
+                    return original_select(*args)
+
+                try:
+                    if not during_receive:
+                        child.stdin.write(b"x")
+                        child.stdin.flush()
+                        child.stdin.close()
+                        self.assertEqual(child.wait(timeout=driver.WAIT), 7)
+                    observer.start()
+                    with mock.patch.object(driver.select, "select", side_effect=(
+                        release_child if during_receive else original_select
+                    )):
+                        with self.assertRaisesRegex(AssertionError, "child exited with 7 before cleanup connection.*EOF"):
+                            driver.message(listener, "cleanup", (reader, completion))
+                    self.assertEqual(completion.result(timeout=driver.WAIT), 7)
+                finally:
+                    if child.poll() is None:
+                        child.kill()
+                    child.wait(timeout=driver.WAIT)
+                    if not child.stdin.closed:
+                        child.stdin.close()
+                    if observer.ident is not None:
+                        observer.join(timeout=driver.WAIT)
+                        self.assertFalse(observer.is_alive(), "HANG reclaiming controlled exit observer")
+
+    def test_child_exit_before_receive_wakes_cleanup_as_eof(self):
+        self.early_exit(False)
+
+    def test_child_exit_when_receive_starts_wakes_cleanup_as_eof(self):
+        self.early_exit(True)
+
+    def test_observer_guard_is_not_reported_as_a_child_exit(self):
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            reader, writer = socket.socketpair()
+            with reader, writer:
+                child = mock.Mock()
+                child.wait.side_effect = subprocess.TimeoutExpired("controlled", driver.WAIT)
+                completion = Future()
+                driver.observe_exit(child, writer, completion)
+                with self.assertRaisesRegex(AssertionError, "HANG.*cleanup child-exit observation"):
+                    driver.message(listener, "cleanup", (reader, completion))
