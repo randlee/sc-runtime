@@ -162,6 +162,9 @@ fn yaml_rejects_disallowed_documents_and_values() {
     for input in [
         "null",
         "~",
+        "\"\"",
+        "---\n\"\"\n",
+        "!!str",
         "a: null",
         "a: \"18446744073709551616\"",
         "a: !!str 18446744073709551616",
@@ -185,6 +188,12 @@ fn yaml_alias_and_depth_boundaries_are_exact() {
     }
     for depth in [64, 65] {
         let input = format!("{}0{}", "[".repeat(depth), "]".repeat(depth));
+        if depth == 64 {
+            assert!(read(&dir, "a.yaml", input).is_ok());
+        } else {
+            parse_error(&dir, "a.yaml", input);
+        }
+        let input = format!("{}0{}", "{a: ".repeat(depth), "}".repeat(depth));
         if depth == 64 {
             assert!(read(&dir, "a.yaml", input).is_ok());
         } else {
@@ -441,4 +450,26 @@ fn yaml_expansion_is_bounded_before_copying_alias_values() {
     }
     let error = parse_error(&dir, "bomb.yaml", input);
     assert!(error.to_string().contains("budget"));
+}
+
+#[test]
+fn enabled_formats_reject_directories_even_when_optional() {
+    let dir = TempDir::new();
+    for (ext, enabled) in [
+        ("json", true),
+        ("yaml", cfg!(feature = "yaml")),
+        ("toml", cfg!(feature = "toml")),
+    ] {
+        if !enabled {
+            continue;
+        }
+        let path = dir.path().join(format!("directory.{ext}"));
+        std::fs::create_dir(&path).unwrap();
+        let error = Layers::new()
+            .push(FileSource::new(&path).optional())
+            .load::<Value>()
+            .unwrap_err();
+        assert!(matches!(error, ConfigError::Read { .. }));
+        assert!(error.to_string().contains(&path.display().to_string()));
+    }
 }

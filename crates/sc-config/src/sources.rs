@@ -64,6 +64,17 @@ impl FileSource {
 
     fn read(&self) -> Result<Option<Value>, ConfigError> {
         let parser = crate::formats::parser(&self.path)?;
+        if let Ok(metadata) = std::fs::metadata(&self.path)
+            && !metadata.is_file()
+        {
+            return Err(ConfigError::Read {
+                path: self.path.clone(),
+                source: std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "configuration path is not a regular file",
+                ),
+            });
+        }
         let bytes = match std::fs::read(&self.path) {
             Ok(bytes) => bytes,
             Err(source) if source.kind() == std::io::ErrorKind::NotFound => {

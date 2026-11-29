@@ -46,8 +46,10 @@ fn convert(
     let mut frames: Vec<Frame> = Vec::new();
     let mut anchors = BTreeMap::new();
     let mut root = None;
-    let mut expanded_nodes = report.nodes;
-    let mut expanded_bytes = report.total_scalar_bytes;
+    let mut expansion = Expansion {
+        nodes: report.nodes,
+        bytes: report.total_scalar_bytes,
+    };
     for event in Parser::new_from_str(input) {
         let (event, span) = event.map_err(|error| scan_error(path, error))?;
         let fail = |message: &str| ConfigError::Parse {
@@ -81,7 +83,11 @@ fn convert(
                 (frame.anchor, frame.value)
             }
             Event::Scalar(raw, style, anchor, tag) => {
-                if frames.is_empty() && span.start == span.end {
+                if frames.is_empty()
+                    && span.start == span.end
+                    && style == ScalarStyle::Plain
+                    && tag.is_none()
+                {
                     return Err(fail("exactly one nonempty YAML document is required"));
                 }
                 let value =
@@ -92,18 +98,10 @@ fn convert(
                 let Some(value) = anchors.get(&anchor) else {
                     return Err(fail("recursive or unknown YAML alias"));
                 };
-                let (depth, nodes, bytes) = usage(value);
-                if frames.len().saturating_add(depth) > budget.max_depth {
-                    return Err(fail("nesting depth exceeds 64 after alias expansion"));
-                }
-                expanded_nodes = expanded_nodes.saturating_add(nodes);
-                expanded_bytes = expanded_bytes.saturating_add(bytes);
-                if expanded_nodes > budget.max_nodes
-                    || expanded_bytes > budget.max_total_scalar_bytes
-                {
-                    return Err(fail("expanded YAML exceeds node or scalar byte budget"));
-                }
-                (0, value.clone())
+                (
+                    0,
+                    expansion.copy(value, budget, frames.len()).map_err(fail)?,
+                )
             }
             _ => continue,
         };
@@ -250,6 +248,32 @@ fn integer(raw: &str) -> Option<Option<Value>> {
         magnitude.map(Value::from)
     };
     Some(value)
+}
+
+/// Account for alias copies against the same limits as the raw stream.
+struct Expansion {
+    nodes: usize,
+    bytes: usize,
+}
+
+impl Expansion {
+    fn copy(
+        &mut self,
+        value: &Value,
+        budget: &serde_saphyr::Budget,
+        parents: usize,
+    ) -> Result<Value, &'static str> {
+        let (depth, nodes, bytes) = usage(value);
+        if parents.saturating_add(depth) > budget.max_depth {
+            return Err("nesting depth exceeds 64 after alias expansion");
+        }
+        self.nodes = self.nodes.saturating_add(nodes);
+        self.bytes = self.bytes.saturating_add(bytes);
+        if self.nodes > budget.max_nodes || self.bytes > budget.max_total_scalar_bytes {
+            return Err("expanded YAML exceeds node or scalar byte budget");
+        }
+        Ok(value.clone())
+    }
 }
 
 /// Inspect already bounded values iteratively before copying an alias.
