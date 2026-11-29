@@ -3,6 +3,12 @@ set windows-shell := ["cmd.exe", "/c"]
 
 python := if os_family() == "windows" { "python" } else { "python3" }
 
+# Hand edit (not from `sc-lint init --just`; re-apply after regenerating until
+# sc-lint adopts it upstream): on Unix, `bash -lc` steps source
+# scripts/python-env.sh so they use .sc-lint/venv's Python, not /usr/bin/python3.
+export SC_RUNTIME_ROOT := justfile_directory()
+export BASH_ENV := if os_family() == "windows" { "" } else { justfile_directory() / "scripts/python-env.sh" }
+
 # The `full` profile runs boundary, line-counts, fmt, clippy
 # (`-D warnings` and `-D clippy::await_holding_lock`), sc-portability,
 # sc-runtime, function-length, identity-literals, compatibility, the
