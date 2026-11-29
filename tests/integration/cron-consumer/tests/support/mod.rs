@@ -1,12 +1,6 @@
+use sc_cron::process as supervisor;
 #[path = "../../../../../crates/sc-cron/tests/hook_environment/owned_child.rs"]
 mod owned_child;
-#[cfg(windows)]
-mod common {
-    pub(super) const WAIT: std::time::Duration = std::time::Duration::from_secs(5);
-}
-fn python_program() -> &'static str {
-    if cfg!(windows) { "python" } else { "python3" }
-}
 pub(super) fn supervised(name: &str) -> bool {
     if std::env::var("SC_C5_CONSUMER_OWNED_TEST").as_deref() == Ok(name) {
         return false;

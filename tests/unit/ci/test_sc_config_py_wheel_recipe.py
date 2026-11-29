@@ -57,11 +57,10 @@ class BuildCommandTests(unittest.TestCase):
         self.assertEqual(driver.maturin_command(find_spec=lambda _name: None, which=lambda _name: "/bin/maturin"),
                          ["/bin/maturin"])
 
-    def test_check_command_runs_the_wheel_checks_on_both_wheels(self):
-        command = driver.check_command(Path("dist"), Path("test-dist"), Path("venv"), "win_amd64")
-        self.assertEqual(command[:2], [sys.executable, str(ROOT / "crates/sc-config-py/tests/run_wheel_checks.py")])
-        self.assertEqual(command[2:], ["--production", "dist", "--hooks", "test-dist",
-                                       "--platform", "win_amd64", "--venv", "venv"])
+    def test_check_arguments_cover_both_wheels(self):
+        args = driver.check_args(Path("dist"), Path("test-dist"), Path("venv"), "win_amd64")
+        self.assertEqual(args, ["--production", "dist", "--hooks", "test-dist",
+                                "--platform", "win_amd64", "--venv", "venv"])
 
 
 class RecipeWiringTests(unittest.TestCase):

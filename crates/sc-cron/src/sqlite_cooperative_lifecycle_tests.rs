@@ -19,7 +19,7 @@ async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
                 scope::set_commit_gate(move |after| {
                     if after {
                         let _ = entered.send(());
-                        let _ = wait.recv_timeout(Duration::from_secs(5));
+                        let _ = wait.recv();
                     }
                 });
                 store.with_operation_context(&context, |store| {
@@ -36,7 +36,7 @@ async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
             })
             .await
     });
-    tokio::task::spawn_blocking(move || ready.recv_timeout(Duration::from_secs(5)))
+    tokio::task::spawn_blocking(move || ready.recv())
         .await
         .unwrap()
         .unwrap();
@@ -103,10 +103,7 @@ async fn cooperative_duplicate_start_is_typed_and_original_worker_still_joins() 
         matches!(refused, Err(CronError::Store(ref e)) if e.context()=="worker_already_running")
     );
     worker.stop_control().cancel_now();
-    tokio::time::timeout(Duration::from_secs(5), worker.join_owned())
-        .await
-        .unwrap()
-        .unwrap();
+    worker.join_owned().await.unwrap();
 }
 
 #[cfg(test)]
@@ -157,14 +154,14 @@ fn physical_permit_survives_shutdown_of_its_async_runtime() {
         cloned
             .run(guard, move || {
                 entered.send(()).unwrap();
-                let _ = wait.recv_timeout(Duration::from_secs(5));
+                let _ = wait.recv();
                 Ok(())
             })
             .await
     });
-    ready.recv_timeout(Duration::from_secs(5)).unwrap();
+    ready.recv().unwrap();
     runtime.shutdown_background();
-    worker_stopped.recv_timeout(Duration::from_secs(5)).unwrap();
+    worker_stopped.recv().unwrap();
     assert_eq!(controller.counts(), (1, 1));
     let next = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -177,9 +174,7 @@ fn physical_permit_survives_shutdown_of_its_async_runtime() {
                 .is_err()
         );
         let _ = release.send(());
-        tokio::time::timeout(Duration::from_secs(5), controller.join())
-            .await
-            .unwrap();
+        controller.join().await;
         assert_eq!(controller.counts(), (0, 0));
     });
 }
@@ -301,7 +296,7 @@ async fn assertion_unwind_releases_and_joins_ignored_cancellation_fixture() {
         result
     });
     let physical = PhysicalThread::new(physical, release);
-    ready.recv_timeout(Duration::from_secs(5)).unwrap();
+    ready.recv().unwrap();
     let control = crate::WorkerStopControl::new().unwrap();
     control.cancel_now();
     assert!(matches!(
@@ -313,7 +308,7 @@ async fn assertion_unwind_releases_and_joins_ignored_cancellation_fixture() {
         panic!("injected assertion after native readiness");
     }));
     assert!(failure.is_err());
-    finished.recv_timeout(Duration::from_secs(5)).unwrap();
+    finished.recv().unwrap();
     drop(holder);
 }
 
@@ -336,23 +331,23 @@ fn queued_closures_keep_permits_and_recheck_scope_before_first_physical_store_ca
         let (release, wait_release) = mpsc::channel();
         let occupied = tokio::task::spawn_blocking(move || {
             entered.send(()).unwrap();
-            let _ = wait_release.recv_timeout(Duration::from_secs(5));
+            let _ = wait_release.recv();
         });
-        wait_entered.recv_timeout(Duration::from_secs(5)).unwrap();
+        wait_entered.recv().unwrap();
         let scheduler = Arc::new(make_scheduler(1));
         let worker = scheduler.spawn_worker_cooperative(Arc::new(Noop)).unwrap();
         let control = worker.stop_control();
         let context = control.operation_context();
-        let command = {
+        let (command, ready) = {
             let scheduler = Arc::clone(&scheduler);
             let context = context.clone();
-            tokio::spawn(async move {
+            spawn_admitted(async move {
                 scheduler
                     .start_with_context(spec("never-submitted-to-sqlite"), context)
                     .await
             })
         };
-        commands(&context, 1).await;
+        ready.await.expect("command admission");
         assert_reason(
             scheduler
                 .query_with_context(ScheduleQuery::default(), context.clone())

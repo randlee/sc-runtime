@@ -904,10 +904,6 @@ class StandardCronCompositionTests(unittest.TestCase):
             '../../../../../crates/sc-cron/tests/hook_environment/owned_child.rs',
             (ROOT/"crates/sc-cron/tests/hook_environment/owned_child.rs").as_posix())
         (proof/"tests/support/mod.rs").write_text(support)
-        build=(source/"build.rs").read_text().replace(
-            '../../../crates/sc-cron/tests/hook_environment',
-            (ROOT/"crates/sc-cron/tests/hook_environment").as_posix())
-        (proof/"build.rs").write_text(build)
         run(["cargo","test","--manifest-path",str(proof/"Cargo.toml"),"--test","application_schema"],
             cwd=app,env=env,timeout=600,check=True)
 

@@ -4,10 +4,10 @@ import json
 import os
 from pathlib import Path
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -16,21 +16,26 @@ ROOT = Path(__file__).resolve().parents[3]
 class ReleaseContractRunnerTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix", "SIGTERM ownership witness uses Unix sessions")
     def test_ready_hanging_installer_is_stopped_before_environment_cleanup(self):
-        with tempfile.TemporaryDirectory(prefix="release-contract-witness-") as directory:
+        with tempfile.TemporaryDirectory(prefix="release-contract-witness-") as directory, socket.socket() as listener:
             root = Path(directory)
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            listener.settimeout(10)  # Failure-only readiness guard.
             ready, cleanup = root / "ready.json", root / "cleanup.json"
             child = root / "child.py"
             child.write_text(
-                "import json, os, pathlib, sys, time\n"
+                "import json, os, pathlib, socket, sys, time\n"
                 "pathlib.Path(sys.argv[1]).write_text(json.dumps({'pids':[int(sys.argv[2]),os.getpid()],'sid':os.getsid(0)}))\n"
+                "with socket.create_connection(('127.0.0.1', int(sys.argv[3])), timeout=10) as sock:\n"
+                "    sock.sendall(b'R'); assert sock.recv(1) == b'!';\n"
                 "while True: time.sleep(1)\n"
             )
             installer = root / "installer.py"
             installer.write_text(
                 f"#!{sys.executable}\n"
                 "import os, pathlib, subprocess, sys, time\n"
-                f"child={str(child)!r}; ready={str(ready)!r}\n"
-                "subprocess.Popen([sys.executable, child, ready, str(os.getpid())], process_group=0)\n"
+                f"child={str(child)!r}; ready={str(ready)!r}; port={listener.getsockname()[1]}\n"
+                "subprocess.Popen([sys.executable, child, ready, str(os.getpid()), str(port)])\n"
                 "while True: time.sleep(1)\n"
             )
             creator = root / "creator.py"
@@ -71,10 +76,17 @@ sys.exit(module.main())
                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True,
             )
             try:
-                deadline = time.monotonic() + 10
-                while not ready.exists() and process.poll() is None and time.monotonic() < deadline:
-                    time.sleep(0.01)
-                self.assertTrue(ready.exists(), "installer descendant never acknowledged readiness")
+                try:
+                    connection, _ = listener.accept()
+                except TimeoutError as error:
+                    self.fail(f"installer descendant readiness accept timed out: {error}")
+                with connection:
+                    connection.settimeout(10)
+                    try:
+                        self.assertEqual(connection.recv(1), b"R", "installer descendant readiness")
+                    except TimeoutError as error:
+                        self.fail(f"installer descendant readiness receive timed out: {error}")
+                    connection.sendall(b"!")
                 self.assertIsNone(process.poll(), "controller exited before cancellation")
                 self.assertEqual(len(list(root.glob("sc-release-contracts-*"))), 1)
                 process.send_signal(signal.SIGTERM)

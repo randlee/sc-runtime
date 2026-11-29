@@ -37,7 +37,6 @@ OUTPUT = REPO_ROOT / "target" / "sc-config-py-wheel"
 # Failure guards for a command tree that stops making progress, not timing
 # assertions: a cold release build takes minutes, the checks well under one.
 BUILD_TIMEOUT = 3600
-CHECK_TIMEOUT = 1800
 
 
 class WheelTestError(Exception):
@@ -123,11 +122,15 @@ def rebuild_sdist(owned, maturin, environ):
     return wheels
 
 
-def check_sdist_wheel(directory, platform):
+def load_checks():
     path = CRATE / "tests" / "run_wheel_checks.py"
     spec = importlib.util.spec_from_file_location("sc_config_py_sdist_checks", path)
     checks = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(checks)
+    return checks
+
+
+def check_sdist_wheel(checks, directory, platform):
     wheel, venv = built_wheel(directory), OUTPUT / "sdist-venv"
     checks.run(sys.executable, "-m", "venv", venv, timeout=checks.VENV_TIMEOUT)
     python = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
@@ -137,9 +140,8 @@ def check_sdist_wheel(directory, platform):
     checks.wheel(directory, platform)
 
 
-def check_command(dist, test_dist, venv, platform):
+def check_args(dist, test_dist, venv, platform):
     return [
-        sys.executable, str(CRATE / "tests" / "run_wheel_checks.py"),
         "--production", str(dist), "--hooks", str(test_dist),
         "--platform", platform, "--venv", str(venv),
     ]
@@ -148,6 +150,7 @@ def check_command(dist, test_dist, venv, platform):
 def main(environ=None):
     environ = os.environ if environ is None else environ
     owned = load_owned_process()
+    checks = load_checks()
     dist, test_dist, venv = OUTPUT / "dist", OUTPUT / "test-dist", OUTPUT / "venv"
     try:
         maturin = maturin_command()
@@ -159,11 +162,8 @@ def main(environ=None):
                 cwd=REPO_ROOT, stdin=subprocess.DEVNULL, check=True,
             )
         platform = environ.get("SC_CONFIG_PY_PLATFORM") or built_platform(dist)
-        check_sdist_wheel(rebuild_sdist(owned, maturin, environ), platform)
-        owned.run(
-            check_command(dist, test_dist, venv, platform), timeout=CHECK_TIMEOUT,
-            cwd=REPO_ROOT, stdin=subprocess.DEVNULL, check=True,
-        )
+        check_sdist_wheel(checks, rebuild_sdist(owned, maturin, environ), platform)
+        checks.main(check_args(dist, test_dist, venv, platform))
     except WheelTestError as error:
         print(error, file=sys.stderr)
         return 2

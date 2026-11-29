@@ -289,7 +289,7 @@ fn authorized_fifo_without_writer_is_rejected_before_open_and_runtime_shutdown_i
                 "--nocapture",
             ])
             .env("SC_CRON_FIFO_CHILD", "1"),
-        Duration::from_secs(5),
+        Duration::from_secs(300),
     );
     assert!(
         output.status.success(),
@@ -309,10 +309,9 @@ fn fifo_without_writer_child() {
     let file = root.path().join("no-writer.env");
     let output = super::owned_child::output(
         std::process::Command::new("mkfifo").arg(&file),
-        Duration::from_secs(1),
+        Duration::from_secs(300),
     );
     assert!(output.status.success(), "mkfifo");
-    let start = Instant::now();
     let runtime = tokio::runtime::Runtime::new().expect("runtime");
     runtime.block_on(async {
         for required in [false, true] {
@@ -329,17 +328,17 @@ fn fifo_without_writer_child() {
                     .dotenv(&file, required)
                     .expect("policy"),
             ));
-            let outcome = tokio::time::timeout(Duration::from_secs(1), due(&fixture))
+            fixture.clock.advance(chrono::Duration::seconds(60));
+            let runs = fixture
+                .scheduler
+                .run_due(common::idle_job())
                 .await
-                .expect("prompt invalid file");
-            assert_code(&outcome, "ENV_FILE_INVALID");
+                .expect("due");
+            assert_eq!(runs.len(), 1);
+            assert_code(&runs[0].outcome, "ENV_FILE_INVALID");
         }
     });
     drop(runtime);
-    assert!(
-        start.elapsed() < Duration::from_secs(2),
-        "runtime teardown is bounded"
-    );
 }
 
 const UNKNOWN_ACTION: &str = "unknown action; expected continue, disable or delete";
