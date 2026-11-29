@@ -66,3 +66,23 @@ class ConsoleMessageTests(unittest.TestCase):
                 driver.guarded("worker completion", mock.Mock(side_effect=expired))
         self.assertEqual(stdout.getvalue(), "child output")
         self.assertEqual(stderr.getvalue(), "child error")
+
+    def test_worker_clears_inherited_ignore_before_spawning_children(self):
+        ignored, children = True, []
+        kernel = mock.Mock()
+
+        def set_handler(handler, ignore):
+            nonlocal ignored
+            self.assertIsNone(handler)
+            ignored = bool(ignore)
+            return 1
+
+        def scenario(*args):
+            self.assertFalse(ignored, "console child would inherit ignored Ctrl-C")
+            children.append(args)
+
+        kernel.SetConsoleCtrlHandler.side_effect = set_handler
+        with mock.patch.object(driver.ctypes, "WinDLL", return_value=kernel, create=True), \
+             mock.patch.object(driver, "scenario", side_effect=scenario):
+            driver.worker("controlled")
+        self.assertEqual(len(children), 6)

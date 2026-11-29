@@ -159,7 +159,17 @@ def scenario(binary, directory, event, early):
                     sys.stderr.buffer.write(output.read(65536))
 
 
+def enable_ctrl_c_inheritance():
+    # The outer process group disables Ctrl-C; children must inherit it enabled.
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.SetConsoleCtrlHandler.argtypes = [ctypes.c_void_p, wintypes.BOOL]
+    kernel.SetConsoleCtrlHandler.restype = wintypes.BOOL
+    if not kernel.SetConsoleCtrlHandler(None, False):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
 def worker(binary):
+    enable_ctrl_c_inheritance()
     for event in (0, 1):  # real CTRL_C_EVENT and CTRL_BREAK_EVENT
         with tempfile.TemporaryDirectory(prefix="runtime-console-") as temporary:
             directory = Path(temporary)
