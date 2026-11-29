@@ -86,8 +86,16 @@ class RecipeWiringTests(unittest.TestCase):
         self.assertIn("JUST_ARCHIVE: just-1.58.0-aarch64-pc-windows-msvc.zip", arm64)
         self.assertRegex(arm64, r"JUST_SHA256: [0-9a-f]{64}\n")
         self.assertIn("sha256sum --check --strict", arm64)
+        # A stalled download fails with curl's error inside the step limit.
+        limits = {name: int(re.search(rf"{name}:? (\d+)\b", arm64).group(1))
+                  for name in ("--connect-timeout", "--max-time", "--retry", "timeout-minutes")}
+        self.assertLessEqual(limits["--connect-timeout"], limits["--max-time"])
+        attempts = limits["--retry"] + 1
+        backoff = sum(2 ** n for n in range(limits["--retry"]))
+        self.assertLess(attempts * limits["--max-time"] + backoff, limits["timeout-minutes"] * 60)
         for weakened in ("continue-on-error", "|| true"):
             self.assertNotIn(weakened, workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

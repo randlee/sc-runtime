@@ -57,8 +57,12 @@ jobs:
           just-version: '1.58.0'
       # setup-just v2 has no Windows arm64 target; install the same release's
       # prebuilt binary, verified against the checksum in its SHA256SUMS.
+      # Each download attempt is bounded: 30 s to connect, 120 s in total. With
+      # the first attempt and 3 retries (1 + 2 + 4 s apart) curl fails within
+      # 4 x 120 + 7 = 487 s, inside the step's 10 minute limit.
       - name: Install just (Windows arm64)
         if: matrix.platform == 'win_arm64'
+        timeout-minutes: 10
         shell: bash
         env:
           JUST_ARCHIVE: just-1.58.0-aarch64-pc-windows-msvc.zip
@@ -66,7 +70,8 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          curl --fail --silent --show-error --location --retry 3 --output "$JUST_ARCHIVE" \
+          curl --fail --silent --show-error --location \
+            --connect-timeout 30 --max-time 120 --retry 3 --output "$JUST_ARCHIVE" \
             "https://github.com/casey/just/releases/download/1.58.0/$JUST_ARCHIVE"
           echo "$JUST_SHA256  $JUST_ARCHIVE" | sha256sum --check --strict
           mkdir just-bin
