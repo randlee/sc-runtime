@@ -51,6 +51,9 @@ class LoadingTests(unittest.TestCase):
         self.assertEqual(result.error.kind, "AmbiguousFile")
         (self.root / "p.toml").unlink()
         result = sc_config.load_standard("sc", ["p"], home=self.root, environment={"EXACT": "4"},
+            aliases={"EXACT": ["x"]}, accepts={"p": [["x"], ["keep"]]})
+        self.assertEqual(result.unwrap(), {"x": 4, "keep": True})
+        result = sc_config.load_standard("sc", ["p"], home=self.root, environment={"EXACT": "4"},
             aliases={"EXACT": ["x"]}, accepts={"p": [["x"], ["keep"]]}, flags={"x": 5})
         self.assertEqual(result.unwrap(), {"x": 5, "keep": True})
 
