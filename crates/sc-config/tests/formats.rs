@@ -629,6 +629,38 @@ fn yaml_limit_messages_name_the_rule() {
 
 #[cfg(feature = "yaml")]
 #[test]
+fn yaml_plain_merge_key_aliases_are_rejected() {
+    let dir = TempDir::new();
+    for (input, expected_line) in [
+        ("a: &m <<\n*m : {b: 2}\n", 2),
+        ("a: &m <<\nnested:\n  *m : {b: 2}\n", 3),
+    ] {
+        let error = parse_error(&dir, "alias.yaml", input);
+        assert!(error.to_string().contains("merge"));
+        assert!(matches!(error, ConfigError::Parse { line, column, .. }
+            if line == expected_line && column > 0));
+    }
+}
+
+#[cfg(feature = "yaml")]
+#[test]
+fn yaml_quoted_merge_key_aliases_remain_strings() {
+    let dir = TempDir::new();
+    for spelling in ["'<<'", "\"<<\"", "!!str <<"] {
+        let input = format!("a: &m {spelling}\n*m : {{b: 2}}\n");
+        assert_eq!(
+            read(&dir, "alias.yaml", input).unwrap(),
+            json!({"a":"<<","<<":{"b":2}})
+        );
+    }
+    assert_eq!(
+        read(&dir, "alias.yaml", "a: &m <<\nb: *m\n").unwrap(),
+        json!({"a":"<<","b":"<<"})
+    );
+}
+
+#[cfg(feature = "yaml")]
+#[test]
 fn yaml_merge_key_is_only_the_unquoted_spelling_and_bare_tags_are_rejected() {
     let dir = TempDir::new();
     // REQ-CFG-0012 item 4: `<<` as a merge key is `Parse`; a string key spelled

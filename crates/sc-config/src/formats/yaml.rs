@@ -39,6 +39,11 @@ fn limit(breach: &serde_saphyr::budget::BudgetBreach, budget: &serde_saphyr::Bud
     }
 }
 
+struct Anchor {
+    value: Value,
+    merge_key: bool,
+}
+
 // Retain a collection's anchor until it closes. Raw stream limits come from
 // Budget; check expanded depth and remaining allocation budget before copying.
 enum Frame {
@@ -53,7 +58,7 @@ fn convert(
     report: &serde_saphyr::budget::BudgetReport,
 ) -> Result<Value, ConfigError> {
     let mut frames: Vec<(usize, Frame)> = Vec::new();
-    let mut anchors = BTreeMap::new();
+    let mut anchors: BTreeMap<usize, Anchor> = BTreeMap::new();
     let mut root = None;
     let mut expansion = Expansion {
         nodes: report.nodes,
@@ -64,6 +69,10 @@ fn convert(
         let fail =
             |message: &str| super::failure(path, span.start.line(), span.start.col() + 1, message);
         validate_tag(&event).map_err(fail)?;
+        let merge_key = is_merge_key(&event, &anchors);
+        if merge_key && matches!(frames.last(), Some((_, Frame::Map(_, None)))) {
+            return Err(fail("YAML merge keys are not allowed"));
+        }
         let completed = match event {
             Event::SequenceStart(_, anchor, _) => {
                 frames.push((anchor, Frame::Seq(Vec::new())));
@@ -88,22 +97,19 @@ fn convert(
                 {
                     return Err(fail("exactly one nonempty YAML document is required"));
                 }
-                let value = node(
-                    frames.last().map(|(_, frame)| frame),
-                    &raw,
-                    style,
-                    tag.as_deref(),
-                )
-                .map_err(|message| fail(&message))?;
+                let value =
+                    scalar(&raw, style, tag.as_deref()).map_err(|message| fail(&message))?;
                 Some((anchor, value))
             }
             Event::Alias(anchor) => {
-                let Some(value) = anchors.get(&anchor) else {
+                let Some(stored) = anchors.get(&anchor) else {
                     return Err(fail("recursive or unknown YAML alias"));
                 };
                 Some((
                     0,
-                    expansion.copy(value, budget, frames.len()).map_err(fail)?,
+                    expansion
+                        .copy(&stored.value, budget, frames.len())
+                        .map_err(fail)?,
                 ))
             }
             _ => None,
@@ -112,7 +118,13 @@ fn convert(
             continue;
         };
         if anchor != 0 {
-            anchors.insert(anchor, expansion.copy(&value, budget, 0).map_err(fail)?);
+            anchors.insert(
+                anchor,
+                Anchor {
+                    value: expansion.copy(&value, budget, 0).map_err(fail)?,
+                    merge_key,
+                },
+            );
         }
         insert(&mut frames, &mut root, value).map_err(fail)?;
     }
@@ -147,19 +159,13 @@ fn insert(
     Ok(())
 }
 
-/// A scalar's value. Only an unquoted, untagged `<<` in key position is a
-/// merge key (REQ-CFG-0012 item 4).
-fn node(
-    parent: Option<&Frame>,
-    raw: &str,
-    style: ScalarStyle,
-    tag: Option<&Tag>,
-) -> Result<Value, String> {
-    let key = matches!(parent, Some(Frame::Map(_, None)));
-    if key && raw == "<<" && style == ScalarStyle::Plain && tag.is_none() {
-        return Err("YAML merge keys are not allowed".to_owned());
+/// Aliases keep whether their scalar was an unquoted, untagged `<<`.
+fn is_merge_key(event: &Event<'_>, anchors: &BTreeMap<usize, Anchor>) -> bool {
+    match event {
+        Event::Scalar(raw, ScalarStyle::Plain, _, None) => raw == "<<",
+        Event::Alias(anchor) => anchors.get(anchor).is_some_and(|stored| stored.merge_key),
+        _ => false,
     }
-    scalar(raw, style, tag)
 }
 
 fn scalar(raw: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<Value, String> {
