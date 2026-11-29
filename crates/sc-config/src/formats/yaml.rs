@@ -41,10 +41,9 @@ fn limit(breach: &serde_saphyr::budget::BudgetBreach, budget: &serde_saphyr::Bud
 
 // Retain a collection's anchor until it closes. Raw stream limits come from
 // Budget; check expanded depth and remaining allocation budget before copying.
-struct Frame {
-    anchor: usize,
-    value: Value,
-    key: Option<String>,
+enum Frame {
+    Seq(Vec<Value>),
+    Map(Map<String, Value>, Option<String>),
 }
 
 fn convert(
@@ -53,7 +52,7 @@ fn convert(
     budget: &serde_saphyr::Budget,
     report: &serde_saphyr::budget::BudgetReport,
 ) -> Result<Value, ConfigError> {
-    let mut frames: Vec<Frame> = Vec::new();
+    let mut frames: Vec<(usize, Frame)> = Vec::new();
     let mut anchors = BTreeMap::new();
     let mut root = None;
     let mut expansion = Expansion {
@@ -65,29 +64,22 @@ fn convert(
         let fail =
             |message: &str| super::failure(path, span.start.line(), span.start.col() + 1, message);
         validate_tag(&event).map_err(fail)?;
-        let (anchor, value) = match event {
+        let completed = match event {
             Event::SequenceStart(_, anchor, _) => {
-                frames.push(Frame {
-                    anchor,
-                    value: Value::Array(Vec::new()),
-                    key: None,
-                });
-                continue;
+                frames.push((anchor, Frame::Seq(Vec::new())));
+                None
             }
             Event::MappingStart(_, anchor, _) => {
-                frames.push(Frame {
-                    anchor,
-                    value: Value::Object(Map::new()),
-                    key: None,
-                });
-                continue;
+                frames.push((anchor, Frame::Map(Map::new(), None)));
+                None
             }
-            Event::SequenceEnd | Event::MappingEnd => {
-                let Some(frame) = frames.pop() else {
-                    return Err(fail("unmatched collection end"));
+            Event::SequenceEnd | Event::MappingEnd => frames.pop().map(|(anchor, frame)| {
+                let value = match frame {
+                    Frame::Seq(values) => Value::Array(values),
+                    Frame::Map(values, _) => Value::Object(values),
                 };
-                (frame.anchor, frame.value)
-            }
+                (anchor, value)
+            }),
             Event::Scalar(raw, style, anchor, tag) => {
                 if frames.is_empty()
                     && span.start == span.end
@@ -96,20 +88,28 @@ fn convert(
                 {
                     return Err(fail("exactly one nonempty YAML document is required"));
                 }
-                let value =
-                    node(frames.last(), &raw, style, tag.as_deref()).map_err(|m| fail(&m))?;
-                (anchor, value)
+                let value = node(
+                    frames.last().map(|(_, frame)| frame),
+                    &raw,
+                    style,
+                    tag.as_deref(),
+                )
+                .map_err(|message| fail(&message))?;
+                Some((anchor, value))
             }
             Event::Alias(anchor) => {
                 let Some(value) = anchors.get(&anchor) else {
                     return Err(fail("recursive or unknown YAML alias"));
                 };
-                (
+                Some((
                     0,
                     expansion.copy(value, budget, frames.len()).map_err(fail)?,
-                )
+                ))
             }
-            _ => continue,
+            _ => None,
+        };
+        let Some((anchor, value)) = completed else {
+            continue;
         };
         if anchor != 0 {
             anchors.insert(anchor, expansion.copy(&value, budget, 0).map_err(fail)?);
@@ -120,17 +120,17 @@ fn convert(
 }
 
 fn insert(
-    frames: &mut [Frame],
+    frames: &mut [(usize, Frame)],
     root: &mut Option<Value>,
     value: Value,
 ) -> Result<(), &'static str> {
-    let Some(frame) = frames.last_mut() else {
+    let Some((_, frame)) = frames.last_mut() else {
         *root = Some(value);
         return Ok(());
     };
-    match &mut frame.value {
-        Value::Array(values) => values.push(value),
-        Value::Object(values) => match frame.key.take() {
+    match frame {
+        Frame::Seq(values) => values.push(value),
+        Frame::Map(values, pending) => match pending.take() {
             Some(key) => {
                 if values.insert(key, value).is_some() {
                     return Err("duplicate mapping key");
@@ -140,10 +140,9 @@ fn insert(
                 let Value::String(key) = value else {
                     return Err("mapping keys must be strings");
                 };
-                frame.key = Some(key);
+                *pending = Some(key);
             }
         },
-        _ => return Err("invalid collection"),
     }
     Ok(())
 }
@@ -156,7 +155,7 @@ fn node(
     style: ScalarStyle,
     tag: Option<&Tag>,
 ) -> Result<Value, String> {
-    let key = parent.is_some_and(|frame| frame.value.is_object() && frame.key.is_none());
+    let key = matches!(parent, Some(Frame::Map(_, None)));
     if key && raw == "<<" && style == ScalarStyle::Plain && tag.is_none() {
         return Err("YAML merge keys are not allowed".to_owned());
     }
@@ -165,9 +164,6 @@ fn node(
 
 fn scalar(raw: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<Value, String> {
     let tagged = |suffix| tag.is_some_and(|tag| tag.is_yaml_core_schema_tag(suffix));
-    if tagged("seq") || tagged("map") {
-        return Err("scalar has a collection tag".to_owned());
-    }
     if tagged("str") || (tag.is_none() && style != ScalarStyle::Plain) {
         return Ok(raw.into());
     }

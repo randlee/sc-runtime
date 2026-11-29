@@ -160,6 +160,24 @@ fn yaml_core_schema_bom_and_case_insensitive_extensions() {
 
 #[cfg(feature = "yaml")]
 #[test]
+fn yaml_empty_nested_collections_and_anchors_preserve_shape() {
+    let dir = TempDir::new();
+    for (input, expected) in [
+        (
+            "empty_sequence: &s []\nempty_mapping: &m {}\nnested: [*s, *m, {a: [[], {}]}]\n",
+            json!({"empty_sequence":[],"empty_mapping":{},"nested":[[],{},{"a":[[],{}]}]}),
+        ),
+        (
+            "[&s [], &m {}, {nested: [*s, *m]}]",
+            json!([[],{}, {"nested":[[],{}]}]),
+        ),
+    ] {
+        assert_eq!(read(&dir, "collections.yaml", input).unwrap(), expected);
+    }
+}
+
+#[cfg(feature = "yaml")]
+#[test]
 fn yaml_rejects_disallowed_documents_and_values() {
     let dir = TempDir::new();
     for input in [
@@ -172,6 +190,8 @@ fn yaml_rejects_disallowed_documents_and_values() {
         "a: &a {x: 1}\nb: {<<: *a}",
         "a: !!binary SGk=",
         "a: !!timestamp 2001-12-14",
+        "a: !!seq scalar",
+        "a: !!map scalar",
         "a: !custom hi",
         "1: a",
         "true: a",
