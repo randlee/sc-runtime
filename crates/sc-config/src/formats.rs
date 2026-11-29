@@ -108,31 +108,11 @@ fn json(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
 
 #[cfg(any(feature = "yaml", feature = "toml"))]
 fn text<'a>(path: &Path, bytes: &'a [u8]) -> Result<&'a str, ConfigError> {
-    let text = std::str::from_utf8(bytes).map_err(|error| {
-        // Everything before the first invalid byte is valid UTF-8.
-        let valid = std::str::from_utf8(&bytes[..error.valid_up_to()]).unwrap_or("");
-        let (line, column) = position(valid.strip_prefix('\u{feff}').unwrap_or(valid));
-        ConfigError::Parse {
-            path: path.to_owned(),
-            line,
-            column,
-            message: error.to_string(),
-        }
-    })?;
+    let text = std::str::from_utf8(bytes).map_err(|error| failure(path, error.to_string()))?;
     Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
 }
 
-/// The 1-based line and column of the character that follows `prefix`.
 #[cfg(any(feature = "yaml", feature = "toml"))]
-fn position(prefix: &str) -> (usize, usize) {
-    (
-        prefix.bytes().filter(|byte| *byte == b'\n').count() + 1,
-        prefix.rsplit('\n').next().unwrap_or("").chars().count() + 1,
-    )
-}
-
-/// A failure of the whole file, which has no line or column.
-#[cfg(feature = "yaml")]
 fn failure(path: &Path, message: impl Into<String>) -> ConfigError {
     ConfigError::Parse {
         path: path.to_owned(),

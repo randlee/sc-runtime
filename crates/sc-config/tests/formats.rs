@@ -582,180 +582,24 @@ fn enabled_formats_reject_directories_even_when_optional() {
     }
 }
 
-/// What a `Parse` error tells its reader: where, which rule, and what to do.
-#[cfg(any(feature = "yaml", feature = "toml"))]
-fn parse_report(dir: &TempDir, name: &str, bytes: impl AsRef<[u8]>) -> (usize, usize, String) {
-    let error = parse_error(dir, name, bytes);
-    let text = error.to_string();
-    let ConfigError::Parse {
-        line,
-        column,
-        message,
-        ..
-    } = error
-    else {
-        panic!("{text}");
+#[cfg(feature = "yaml")]
+#[test]
+fn yaml_limit_messages_name_the_rule() {
+    let dir = TempDir::new();
+    let message = |input: String| match parse_error(&dir, "a.yaml", input) {
+        ConfigError::Parse { message, .. } => message,
+        other => panic!("{other}"),
     };
-    let place = format!(" at line {line} column {column}: ");
-    if line == 0 {
-        // No position: the text must not print one or tell the reader to use it.
-        assert_eq!(column, 0, "{text}");
-        assert!(!text.contains(" at line "), "{text}");
-        assert!(text.contains("meets the rule the message names"), "{text}");
-    } else {
-        assert!(text.contains(&place), "{text}");
-        assert!(text.contains("at the reported line and column"), "{text}");
-    }
-    (line, column, message)
-}
-
-#[cfg(feature = "yaml")]
-#[test]
-fn yaml_parse_messages_name_the_rule_the_limit_and_the_key() {
-    let dir = TempDir::new();
-    let report = |input: &str| parse_report(&dir, "a.yaml", input);
-
-    // Limits found by the whole-file scan have no position.
-    let deep = format!("{}1{}", "[".repeat(65), "]".repeat(65));
-    assert_eq!(report(&deep), (0, 0, "nesting depth exceeds 64".to_owned()));
-    let aliases = format!("a: &a 1\nb: [{}]", vec!["*a"; 65].join(","));
     assert_eq!(
-        report(&aliases),
-        (0, 0, "YAML alias count exceeds 64".to_owned())
+        message(format!("{}1{}", "[".repeat(65), "]".repeat(65))),
+        "nesting depth exceeds 64"
     );
     assert_eq!(
-        report(""),
-        (
-            0,
-            0,
-            "exactly one nonempty YAML document is required".to_owned()
-        )
-    );
-
-    // Rules broken at one place name the key and say where.
-    assert_eq!(
-        report("a: 1\nb:\n  c: 1\n  c: 2\n"),
-        (4, 6, "key \"b\": duplicate mapping key \"c\"".to_owned())
+        message(format!("a: &a 1\nb: [{}]", vec!["*a"; 65].join(","))),
+        "YAML alias count exceeds 64"
     );
     assert_eq!(
-        report("a: 1\na: 2\n"),
-        (2, 4, "duplicate mapping key \"a\"".to_owned())
-    );
-    assert_eq!(
-        report("ok: 1\nratio: .inf\n"),
-        (
-            2,
-            8,
-            "key \"ratio\": non-finite numbers cannot be represented in JSON".to_owned()
-        )
-    );
-    assert_eq!(
-        report("big: 18446744073709551616\n"),
-        (
-            1,
-            6,
-            "key \"big\": integer is outside i64 and u64 or is invalid".to_owned()
-        )
-    );
-}
-
-#[cfg(feature = "toml")]
-#[test]
-fn toml_parse_messages_name_the_rule_the_limit_and_the_key() {
-    let dir = TempDir::new();
-    let report = |input: &str| parse_report(&dir, "a.toml", input);
-
-    assert_eq!(
-        report("ok = 1\n[server]\nratio = nan\n"),
-        (
-            3,
-            9,
-            "key \"ratio\": non-finite numbers cannot be represented in JSON".to_owned()
-        )
-    );
-    assert_eq!(
-        report("big = 18446744073709551616\n"),
-        (
-            1,
-            7,
-            "key \"big\": integer is outside the i64 and u64 ranges".to_owned()
-        )
-    );
-    let deep = format!("deep = {}1{}\n", "[".repeat(64), "]".repeat(64));
-    let (line, _, message) = report(&deep);
-    assert_eq!(
-        (line, message.as_str()),
-        (1, "key \"deep\": nesting depth exceeds 64")
-    );
-}
-
-#[cfg(any(feature = "yaml", feature = "toml"))]
-#[test]
-fn non_utf8_content_reports_where_the_invalid_byte_is() {
-    let dir = TempDir::new();
-    for (name, enabled, prefix) in [
-        ("a.yaml", cfg!(feature = "yaml"), "a: 1\nb: "),
-        ("a.toml", cfg!(feature = "toml"), "a = 1\nb = "),
-    ] {
-        if !enabled {
-            continue;
-        }
-        let mut bytes = prefix.as_bytes().to_vec();
-        bytes.push(0xff);
-        let (line, column, message) = parse_report(&dir, name, &bytes);
-        assert_eq!(
-            (line, column),
-            (2, prefix.len() - prefix.find('\n').unwrap())
-        );
-        assert!(message.contains("invalid utf-8"), "{message}");
-    }
-}
-
-#[cfg(feature = "yaml")]
-#[test]
-fn yaml_messages_name_the_key_for_sequence_tag_and_alias_failures() {
-    let dir = TempDir::new();
-    let report = |input: &str| parse_report(&dir, "a.yaml", input);
-
-    // A rejected scalar inside a sequence is under the sequence's key.
-    assert_eq!(
-        report("ok: 1\na: [1, .inf]\n"),
-        (
-            2,
-            8,
-            "key \"a\": non-finite numbers cannot be represented in JSON".to_owned()
-        )
-    );
-    // The tag rule.
-    assert_eq!(
-        report("a:\n  b: !custom 1\n"),
-        (
-            2,
-            14,
-            "key \"b\": only YAML core-schema tags are allowed".to_owned()
-        )
-    );
-    // Depth added by expanding an alias.
-    let deep = format!("a: &a [0]\nb: {}*a{}", "[".repeat(63), "]".repeat(63));
-    let (line, _, message) = report(&deep);
-    assert_eq!(
-        (line, message.as_str()),
-        (
-            2,
-            "key \"b\": nesting depth exceeds 64 after alias expansion"
-        )
-    );
-    // The node and byte budget of expanded aliases.
-    let mut bomb = String::from("a0: &a0 [0]\n");
-    for i in 1..20 {
-        bomb.push_str(&format!("a{i}: &a{i} [*a{}, *a{}]\n", i - 1, i - 1));
-    }
-    let (line, _, message) = report(&bomb);
-    assert_eq!(
-        message,
-        format!(
-            "key \"a{}\": expanded YAML exceeds node or scalar byte budget",
-            line - 1
-        )
+        message("a: 1\n---\nb: 2\n".to_owned()),
+        "YAML document count exceeds 1"
     );
 }

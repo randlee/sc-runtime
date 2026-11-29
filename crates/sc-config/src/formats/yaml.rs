@@ -26,7 +26,7 @@ pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
     convert(path, input, &budget, &report)
 }
 
-/// Names the limit a file broke. The scan reports no position for it.
+/// Names the REQ-CFG-0012 limit a file broke.
 fn limit(breach: &serde_saphyr::budget::BudgetBreach, budget: &serde_saphyr::Budget) -> String {
     use serde_saphyr::budget::BudgetBreach as Breach;
     match breach {
@@ -35,14 +35,7 @@ fn limit(breach: &serde_saphyr::budget::BudgetBreach, budget: &serde_saphyr::Bud
         Breach::Documents { .. } => {
             format!("YAML document count exceeds {}", budget.max_documents)
         }
-        Breach::Anchors { .. } => format!("YAML anchor count exceeds {}", budget.max_anchors),
-        Breach::Nodes { .. } => format!("YAML node count exceeds {}", budget.max_nodes),
-        Breach::Events { .. } => format!("YAML event count exceeds {}", budget.max_events),
-        Breach::ScalarBytes { .. } => format!(
-            "YAML scalar text exceeds {} bytes",
-            budget.max_total_scalar_bytes
-        ),
-        _ => "YAML document exceeds a parser limit".to_owned(),
+        _ => format!("YAML budget exceeded: {breach:?}"),
     }
 }
 
@@ -69,17 +62,13 @@ fn convert(
     };
     for event in Parser::new_from_str(input) {
         let (event, span) = event.map_err(|error| scan_error(path, error))?;
-        // Every failure at a place names the nearest key it is under.
-        let fail = |frames: &[Frame], message: &str| ConfigError::Parse {
+        let fail = |message: &str| ConfigError::Parse {
             path: path.to_owned(),
             line: span.start.line(),
             column: span.start.col() + 1,
-            message: match frames.iter().rev().find_map(|frame| frame.key.as_deref()) {
-                Some(key) => format!("key {key:?}: {message}"),
-                None => message.to_owned(),
-            },
+            message: message.to_owned(),
         };
-        validate_tag(&event).map_err(|message| fail(&frames, message))?;
+        validate_tag(&event).map_err(fail)?;
         let (anchor, value) = match event {
             Event::SequenceStart(_, anchor, _) => {
                 frames.push(Frame {
@@ -99,7 +88,7 @@ fn convert(
             }
             Event::SequenceEnd | Event::MappingEnd => {
                 let Some(frame) = frames.pop() else {
-                    return Err(fail(&frames, "unmatched collection end"));
+                    return Err(fail("unmatched collection end"));
                 };
                 (frame.anchor, frame.value)
             }
@@ -109,44 +98,36 @@ fn convert(
                     && style == ScalarStyle::Plain
                     && tag.is_none()
                 {
-                    return Err(fail(
-                        &frames,
-                        "exactly one nonempty YAML document is required",
-                    ));
+                    return Err(fail("exactly one nonempty YAML document is required"));
                 }
-                let value = scalar(&raw, style, tag.as_deref())
-                    .map_err(|message| fail(&frames, &message))?;
+                let value =
+                    scalar(&raw, style, tag.as_deref()).map_err(|message| fail(&message))?;
                 (anchor, value)
             }
             Event::Alias(anchor) => {
                 let Some(value) = anchors.get(&anchor) else {
-                    return Err(fail(&frames, "recursive or unknown YAML alias"));
+                    return Err(fail("recursive or unknown YAML alias"));
                 };
                 (
                     0,
-                    expansion
-                        .copy(value, budget, frames.len())
-                        .map_err(|message| fail(&frames, message))?,
+                    expansion.copy(value, budget, frames.len()).map_err(fail)?,
                 )
             }
             _ => continue,
         };
         if anchor != 0 {
-            anchors.insert(
-                anchor,
-                expansion
-                    .copy(&value, budget, 0)
-                    .map_err(|message| fail(&frames, message))?,
-            );
+            anchors.insert(anchor, expansion.copy(&value, budget, 0).map_err(fail)?);
         }
-        if let Err(message) = insert(&mut frames, &mut root, value) {
-            return Err(fail(&frames, &message));
-        }
+        insert(&mut frames, &mut root, value).map_err(fail)?;
     }
     root.ok_or_else(|| super::failure(path, "exactly one nonempty YAML document is required"))
 }
 
-fn insert(frames: &mut [Frame], root: &mut Option<Value>, value: Value) -> Result<(), String> {
+fn insert(
+    frames: &mut [Frame],
+    root: &mut Option<Value>,
+    value: Value,
+) -> Result<(), &'static str> {
     let Some(frame) = frames.last_mut() else {
         *root = Some(value);
         return Ok(());
@@ -155,22 +136,21 @@ fn insert(frames: &mut [Frame], root: &mut Option<Value>, value: Value) -> Resul
         Value::Array(values) => values.push(value),
         Value::Object(values) => match frame.key.take() {
             Some(key) => {
-                if values.contains_key(&key) {
-                    return Err(format!("duplicate mapping key {key:?}"));
+                if values.insert(key, value).is_some() {
+                    return Err("duplicate mapping key");
                 }
-                values.insert(key, value);
             }
             None => {
                 let Value::String(key) = value else {
-                    return Err("mapping keys must be strings".to_owned());
+                    return Err("mapping keys must be strings");
                 };
                 if key == "<<" {
-                    return Err("YAML merge keys are not allowed".to_owned());
+                    return Err("YAML merge keys are not allowed");
                 }
                 frame.key = Some(key);
             }
         },
-        _ => return Err("invalid collection".to_owned()),
+        _ => return Err("invalid collection"),
     }
     Ok(())
 }

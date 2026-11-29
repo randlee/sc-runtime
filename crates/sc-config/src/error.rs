@@ -148,9 +148,6 @@ impl ConfigError {
             Self::Read { .. } => {
                 "Make the file readable, or replace a directory at that path with a file."
             }
-            Self::Parse { line: 0, .. } => {
-                "Fix the file so it meets the rule the message names. The file must be UTF-8."
-            }
             Self::Parse { .. } => {
                 "Fix the file at the reported line and column. The file must be UTF-8."
             }
@@ -202,14 +199,11 @@ impl ConfigError {
                 line,
                 column,
                 message,
-            } => {
-                write!(formatter, "invalid configuration in {}", path.display())?;
-                // Line 0 means the failure has no position in the file.
-                if *line > 0 {
-                    write!(formatter, " at line {line} column {column}")?;
-                }
-                write!(formatter, ": {message}")
-            }
+            } => write!(
+                formatter,
+                "invalid configuration in {} at line {line} column {column}: {message}",
+                path.display(),
+            ),
             Self::AmbiguousFile { paths } => write!(
                 formatter,
                 "competing configuration files: {}",
