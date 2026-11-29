@@ -1,5 +1,7 @@
 """Error parity: real inputs where reachable, labeled native translation fixtures otherwise."""
+import errno
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 
@@ -51,6 +53,34 @@ class ErrorTests(unittest.TestCase):
         self.assertEqual(error.path, str(path))
         self.assertIsInstance(error.source, OSError)
         self.assertIsNone(error.message)
+
+    def test_read_source_is_the_os_error_python_raises_for_that_failure(self):
+        """A real OS read failure on each platform keeps its `OSError` subclass."""
+        if sys.platform == "win32":
+            import msvcrt
+
+            # Another handle's byte-range lock makes ReadFile fail with
+            # ERROR_LOCK_VIOLATION (33), which Python maps to EACCES.
+            path = self.root / "locked.json"
+            path.write_bytes(b"{}")
+            with open(path, "r+b") as holder:
+                msvcrt.locking(holder.fileno(), msvcrt.LK_NBLCK, 2)
+                try:
+                    error = self.error(sc_config.load_files([(path, False)], environment={}), "Read", "CFG.READ")
+                finally:
+                    holder.seek(0)
+                    msvcrt.locking(holder.fileno(), msvcrt.LK_UNLCK, 2)
+            self.assertIsInstance(error.source, PermissionError)
+            self.assertEqual((error.source.winerror, error.source.errno), (33, errno.EACCES))
+        else:
+            # A regular file used as a directory fails with ENOTDIR.
+            parent = self.root / "file.json"
+            parent.write_bytes(b"{}")
+            path = parent / "child.json"
+            error = self.error(sc_config.load_files([(path, False)], environment={}), "Read", "CFG.READ")
+            self.assertIsInstance(error.source, NotADirectoryError)
+            self.assertEqual(error.source.errno, errno.ENOTDIR)
+        self.assertEqual(error.path, str(path))
 
     def test_kind_Parse(self):
         path = self.root / "bad.yaml"
