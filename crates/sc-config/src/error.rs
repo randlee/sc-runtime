@@ -143,21 +143,23 @@ impl ConfigError {
 
 impl fmt::Display for ConfigError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}: ", self.code())?;
+        self.fmt_cause(formatter)?;
+        write!(formatter, "; {}", self.recovery())
+    }
+}
+
+impl ConfigError {
+    fn fmt_cause(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingDefault { path } => write!(
                 formatter,
-                "{}: required configuration file not found: {}; {}",
-                self.code(),
+                "required configuration file not found: {}",
                 path.display(),
-                self.recovery()
             ),
-            Self::Read { path, source } => write!(
-                formatter,
-                "{}: cannot read {}: {source}; {}",
-                self.code(),
-                path.display(),
-                self.recovery()
-            ),
+            Self::Read { path, source } => {
+                write!(formatter, "cannot read {}: {source}", path.display(),)
+            }
             Self::Parse {
                 path,
                 line,
@@ -165,17 +167,13 @@ impl fmt::Display for ConfigError {
                 message,
             } => write!(
                 formatter,
-                "{}: invalid configuration in {} at line {line} column {column}: {message}; {}",
-                self.code(),
+                "invalid configuration in {} at line {line} column {column}: {message}",
                 path.display(),
-                self.recovery()
             ),
             Self::AmbiguousFile { paths } => write!(
                 formatter,
-                "{}: competing configuration files: {}; {}",
-                self.code(),
+                "competing configuration files: {}",
                 join_list(paths.iter().map(|path| path.display())),
-                self.recovery()
             ),
             Self::UnsupportedFormat {
                 path,
@@ -183,55 +181,36 @@ impl fmt::Display for ConfigError {
                 feature,
             } => write!(
                 formatter,
-                "{}: cannot read {} with extension {extension}; enable feature `{feature}`; {}",
-                self.code(),
+                "cannot read {} with extension {extension}; enable feature `{feature}`",
                 path.display(),
-                self.recovery()
             ),
-            Self::Override { variable } => write!(
-                formatter,
-                "{}: cannot apply environment variable {variable}; {}",
-                self.code(),
-                self.recovery()
-            ),
+            Self::Override { variable } => {
+                write!(formatter, "cannot apply environment variable {variable}",)
+            }
             Self::Deserialize {
                 message,
                 files,
                 variables,
             } => write!(
                 formatter,
-                "{}: configuration does not match the requested type: {message}; files: {}; variables: {}; {}",
-                self.code(),
+                "configuration does not match the requested type: {message}; files: {}; variables: {}",
                 join_list(files.iter().map(|path| path.display())),
                 join_list(variables.iter()),
-                self.recovery()
             ),
-            Self::InvalidName { name } => write!(
-                formatter,
-                "{}: application name `{name}` is invalid; {}",
-                self.code(),
-                self.recovery()
-            ),
+            Self::InvalidName { name } => {
+                write!(formatter, "application name `{name}` is invalid",)
+            }
             Self::NonUnicode { variable } => write!(
                 formatter,
-                "{}: environment variable {} is not valid Unicode; {}",
-                self.code(),
+                "environment variable {} is not valid Unicode",
                 variable.to_string_lossy(),
-                self.recovery()
             ),
-            Self::UnknownKey { path, key } => write!(
-                formatter,
-                "{}: key {key} in {} is not accepted; {}",
-                self.code(),
-                path.display(),
-                self.recovery()
-            ),
-            Self::SourceFailed { origin, message } => write!(
-                formatter,
-                "{}: source {origin} failed: {message}; {}",
-                self.code(),
-                self.recovery()
-            ),
+            Self::UnknownKey { path, key } => {
+                write!(formatter, "key {key} in {} is not accepted", path.display(),)
+            }
+            Self::SourceFailed { origin, message } => {
+                write!(formatter, "source {origin} failed: {message}",)
+            }
         }
     }
 }

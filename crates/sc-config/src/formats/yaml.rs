@@ -10,63 +10,53 @@ use crate::ConfigError;
 
 pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
     let input = super::text(path, bytes)?;
-    let options = options();
-    // Enforce document/alias/expanded-depth budgets and duplicate/merge policy
-    // before conversion. IgnoredAny avoids a second recursive value allocation.
-    serde_saphyr::from_str_with_options::<serde::de::IgnoredAny>(input, options)
-        .map_err(|error| parser_error(path, error))?;
-    convert(path, input)
-}
-
-fn options() -> serde_saphyr::Options {
-    serde_saphyr::options! {
-        budget: serde_saphyr::budget! { max_aliases: 64, max_depth: 64, max_documents: 1 },
-        strict_booleans: true,
-        duplicate_keys: serde_saphyr::DuplicateKeyPolicy::Error,
-        merge_keys: serde_saphyr::MergeKeyPolicy::Error,
-        reject_unsupported_tags: true,
-        non_finite_float_policy: serde_saphyr::NonFiniteFloatPolicy::Reject,
+    let mut budget = serde_saphyr::Budget::default();
+    budget.max_aliases = 64;
+    budget.max_depth = 64;
+    budget.max_documents = 1;
+    let report = serde_saphyr::budget::check_yaml_budget(
+        input,
+        budget.clone(),
+        serde_saphyr::budget::EnforcingPolicy::AllContent,
+    )
+    .map_err(|error| scan_error(path, error))?;
+    if let Some(breach) = &report.breached {
+        return Err(super::failure(
+            path,
+            format!("YAML budget exceeded: {breach:?}"),
+        ));
     }
+    convert(path, input, &budget, &report)
 }
 
-fn parser_error(path: &Path, error: serde_saphyr::Error) -> ConfigError {
-    let (line, column) = error
-        .location()
-        .map(|loc| (loc.line() as usize, loc.column() as usize))
-        .unwrap_or((0, 0));
-    ConfigError::Parse {
-        path: path.to_owned(),
-        line,
-        column,
-        message: error.to_string(),
-    }
-}
-
-// Retain a collection's anchor until it closes. Aliases copy only fully built
-// values, with expansion and depth already bounded by the serde-saphyr Budget.
+// Retain a collection's anchor until it closes. Raw stream limits come from
+// Budget; check expanded depth and remaining allocation budget before copying.
 struct Frame {
     anchor: usize,
     value: Value,
     key: Option<String>,
 }
 
-fn convert(path: &Path, input: &str) -> Result<Value, ConfigError> {
+fn convert(
+    path: &Path,
+    input: &str,
+    budget: &serde_saphyr::Budget,
+    report: &serde_saphyr::budget::BudgetReport,
+) -> Result<Value, ConfigError> {
     let mut frames: Vec<Frame> = Vec::new();
     let mut anchors = BTreeMap::new();
     let mut root = None;
+    let mut expanded_nodes = report.nodes;
+    let mut expanded_bytes = report.total_scalar_bytes;
     for event in Parser::new_from_str(input) {
-        let (event, span) = event.map_err(|error| super::failure(path, error.to_string()))?;
+        let (event, span) = event.map_err(|error| scan_error(path, error))?;
         let fail = |message: &str| ConfigError::Parse {
             path: path.to_owned(),
             line: span.start.line(),
             column: span.start.col() + 1,
             message: message.to_owned(),
         };
-        if let Some(tag) = event.tag()
-            && !tag.is_yaml_core_schema()
-        {
-            return Err(fail("only YAML core-schema tags are allowed"));
-        }
+        validate_tag(&event).map_err(fail)?;
         let (anchor, value) = match event {
             Event::SequenceStart(_, anchor, _) => {
                 frames.push(Frame {
@@ -99,10 +89,21 @@ fn convert(path: &Path, input: &str) -> Result<Value, ConfigError> {
                 (anchor, value)
             }
             Event::Alias(anchor) => {
-                let Some(value) = anchors.get(&anchor).cloned() else {
+                let Some(value) = anchors.get(&anchor) else {
                     return Err(fail("recursive or unknown YAML alias"));
                 };
-                (0, value)
+                let (depth, nodes, bytes) = usage(value);
+                if frames.len().saturating_add(depth) > budget.max_depth {
+                    return Err(fail("nesting depth exceeds 64 after alias expansion"));
+                }
+                expanded_nodes = expanded_nodes.saturating_add(nodes);
+                expanded_bytes = expanded_bytes.saturating_add(bytes);
+                if expanded_nodes > budget.max_nodes
+                    || expanded_bytes > budget.max_total_scalar_bytes
+                {
+                    return Err(fail("expanded YAML exceeds node or scalar byte budget"));
+                }
+                (0, value.clone())
             }
             _ => continue,
         };
@@ -148,6 +149,9 @@ fn insert(
 
 fn scalar(raw: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<Value, String> {
     let tagged = |suffix| tag.is_some_and(|tag| tag.is_yaml_core_schema_tag(suffix));
+    if tagged("seq") || tagged("map") {
+        return Err("scalar has a collection tag".to_owned());
+    }
     if tagged("str") || (tag.is_none() && style != ScalarStyle::Plain) {
         return Ok(raw.into());
     }
@@ -156,21 +160,68 @@ fn scalar(raw: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<Value, Str
             .flatten()
             .ok_or_else(|| "integer is outside i64 and u64 or is invalid".to_owned());
     }
-    // Scalar conversion stays with serde-saphyr's schema and explicit tag
-    // validation. The bounded single-scalar parse cannot recurse through files.
-    let input = if let Some(tag) = tag {
-        format!(
-            "!<{}{}> {}",
-            tag.handle(),
-            tag.suffix(),
-            serde_json::to_string(raw).map_err(|e| e.to_string())?
-        )
-    } else {
-        raw.to_owned()
+    let boolean = match raw {
+        "true" | "True" | "TRUE" => Some(true),
+        "false" | "False" | "FALSE" => Some(false),
+        _ => None,
     };
-    let value: Value = serde_saphyr::from_str_with_options(&input, options())
-        .map_err(|error| error.to_string())?;
-    Ok(value)
+    if tagged("bool") || (tag.is_none() && boolean.is_some()) {
+        return boolean
+            .map(Value::Bool)
+            .ok_or_else(|| "invalid core boolean".to_owned());
+    }
+    let null = matches!(raw, "" | "~" | "null" | "Null" | "NULL");
+    if tagged("null") || (tag.is_none() && null) {
+        return if null {
+            Ok(Value::Null)
+        } else {
+            Err("invalid core null".to_owned())
+        };
+    }
+    let special = raw
+        .trim_start_matches(['+', '-'])
+        .eq_ignore_ascii_case(".inf")
+        || raw.eq_ignore_ascii_case(".nan");
+    let float = raw
+        .chars()
+        .all(|c| c.is_ascii_digit() || matches!(c, '+' | '-' | '.' | 'e' | 'E'))
+        && raw.contains(['.', 'e', 'E']);
+    if tagged("float") || (tag.is_none() && (special || float)) {
+        if special {
+            return Err("non-finite numbers cannot be represented in JSON".to_owned());
+        }
+        match raw.parse::<f64>() {
+            Ok(value) => {
+                return serde_json::Number::from_f64(value)
+                    .map(Value::Number)
+                    .ok_or_else(|| "non-finite numbers cannot be represented in JSON".to_owned());
+            }
+            Err(_) if tagged("float") => return Err("invalid core float".to_owned()),
+            Err(_) => {}
+        }
+    }
+    Ok(raw.into())
+}
+
+fn validate_tag(event: &Event<'_>) -> Result<(), &'static str> {
+    let Some(tag) = event.tag() else {
+        return Ok(());
+    };
+    if !tag.is_yaml_core_schema() {
+        return Err("only YAML core-schema tags are allowed");
+    }
+    let valid_kind = match event {
+        Event::SequenceStart(..) => tag.is_yaml_core_schema_tag("seq"),
+        Event::MappingStart(..) => tag.is_yaml_core_schema_tag("map"),
+        Event::Scalar(..) => {
+            !tag.is_yaml_core_schema_tag("seq") && !tag.is_yaml_core_schema_tag("map")
+        }
+        _ => false,
+    };
+    if !valid_kind {
+        return Err("core-schema tag does not match node kind");
+    }
+    Ok(())
 }
 
 /// Recognize core integer spellings before untyped inference can round a large
@@ -199,4 +250,39 @@ fn integer(raw: &str) -> Option<Option<Value>> {
         magnitude.map(Value::from)
     };
     Some(value)
+}
+
+/// Inspect already bounded values iteratively before copying an alias.
+fn usage(value: &Value) -> (usize, usize, usize) {
+    let mut pending = vec![(value, 0usize)];
+    let (mut depth, mut nodes, mut bytes) = (0, 0usize, 0usize);
+    while let Some((value, parent_depth)) = pending.pop() {
+        nodes = nodes.saturating_add(1);
+        match value {
+            Value::Array(values) => {
+                depth = depth.max(parent_depth + 1);
+                pending.extend(values.iter().map(|value| (value, parent_depth + 1)));
+            }
+            Value::Object(values) => {
+                depth = depth.max(parent_depth + 1);
+                for (key, value) in values {
+                    nodes = nodes.saturating_add(1);
+                    bytes = bytes.saturating_add(key.len());
+                    pending.push((value, parent_depth + 1));
+                }
+            }
+            Value::String(value) => bytes = bytes.saturating_add(value.len()),
+            _ => {}
+        }
+    }
+    (depth, nodes, bytes)
+}
+
+fn scan_error(path: &Path, error: serde_saphyr::granit_parser::ScanError) -> ConfigError {
+    ConfigError::Parse {
+        path: path.to_owned(),
+        line: error.marker().line(),
+        column: error.marker().col() + 1,
+        message: error.to_string(),
+    }
 }

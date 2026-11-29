@@ -358,6 +358,8 @@ fn yaml_aliases_and_core_tags_preserve_exact_values() {
         "a: !!seq scalar",
         "a: !!map scalar",
         "a: !!int nope",
+        "a: !!str [b]",
+        "a: !!str {b: c}",
         "a: &a [*a]",
         "---\n---\n",
         "a: 1\n---\n",
@@ -412,4 +414,31 @@ fn project_probes_every_enabled_extension_and_all_competing_paths() {
             .unwrap(),
         json!({"a":2})
     );
+}
+
+#[cfg(feature = "yaml")]
+#[test]
+fn yaml_plain_strings_do_not_get_reparsed_as_documents() {
+    let dir = TempDir::new();
+    assert_eq!(
+        read(
+            &dir,
+            "a.yaml",
+            "a: ---\nb: ...\nc: 1e2\nd: 1.0\ne: -0.5\nf: 0xFF\ng: 0o77\nh: NaN\ni: e\nj: .\n"
+        )
+        .unwrap(),
+        json!({"a":"---","b":"...","c":100.0,"d":1.0,"e":-0.5,"f":255,"g":63,"h":"NaN","i":"e","j":"."})
+    );
+}
+
+#[cfg(feature = "yaml")]
+#[test]
+fn yaml_expansion_is_bounded_before_copying_alias_values() {
+    let dir = TempDir::new();
+    let mut input = String::from("a0: &a0 [0]\n");
+    for i in 1..20 {
+        input.push_str(&format!("a{i}: &a{i} [*a{}, *a{}]\n", i - 1, i - 1));
+    }
+    let error = parse_error(&dir, "bomb.yaml", input);
+    assert!(error.to_string().contains("budget"));
 }
