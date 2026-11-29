@@ -518,8 +518,7 @@ fn yaml_anchor_retention_is_bounded_without_alias_uses() {
     input.push_str(&vec!["0"; 5_000].join(","));
     input.push_str(&"]".repeat(62));
     let error = read(&dir, "anchors.yaml", input)
-        .err()
-        .expect("retained anchor copies must share the YAML allocation budget");
+        .expect_err("retained anchor copies must share the YAML allocation budget");
     assert_eq!(error.code(), "CFG.PARSE");
     assert!(matches!(error, ConfigError::Parse { message, .. } if message.contains("budget")));
 }
