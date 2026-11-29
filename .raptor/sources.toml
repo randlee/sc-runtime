@@ -2,8 +2,14 @@ schema_version = "1.0.0"
 
 [[sources]]
 root = "docs"
-include = ["requirements.md", "architecture.md", "*/requirements.md", "*/architecture.md"]
+include = ["requirements.md", "architecture.md", "*/requirements.md", "*/architecture.md", "*/requirements/*.md", "*/adr/*.md"]
 exclude = [
+  "sc-config/requirements.md",
+  "sc-config/architecture.md",
+  "sc-transport/requirements.md",
+  "sc-transport/architecture.md",
+  "sc-config-py/requirements.md",
+  "sc-config-py/architecture.md",
   "sc-cron/architecture.md",
   "sc-runtime-db-sqlite/architecture.md",
   "sc-runtime-cli/requirements.md",
