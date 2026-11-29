@@ -2156,8 +2156,6 @@ dependencies = [
  "pyo3",
  "sc-config",
  "serde_json",
- "syn 3.0.9",
- "toml",
 ]
 
 [[package]]

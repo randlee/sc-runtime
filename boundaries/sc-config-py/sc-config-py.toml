@@ -18,7 +18,7 @@ roots = ["python_module"]
 
 [dependencies]
 allowed_dependents = []
-allowed_dependencies = ["sc-config", "pyo3", "serde_json", "syn", "toml"]
+allowed_dependencies = ["sc-config", "pyo3", "serde_json"]
 forbidden_edges = ["sc-config-py -> sc-cron-commands", "sc-config-py -> sc-command", "sc-config-py -> sc-transport", "sc-config-py -> sc-runtime", "sc-config-py -> sc-cron", "sc-config-py -> sc-runtime-db-sqlite"]
 
 [references]

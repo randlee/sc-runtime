@@ -11,8 +11,6 @@ use pyo3::types::PyList;
 use sc_config_core::ConfigError;
 use serde_json::{Value, json};
 
-include!(concat!(env!("OUT_DIR"), "/error_variants.rs"));
-
 enum Field {
     Json(Value),
     Os(OsString),
@@ -57,11 +55,12 @@ macro_rules! diagnostics {
     ($($variant:ident { $($field:ident),* } => $body:expr),* $(,)?) => {
         impl Error {
             pub(crate) fn from_core(error: ConfigError) -> Self {
+                let kind = error.kind();
                 let code = error.code();
                 let recovery = Some(error.recovery());
                 let display = error.to_string();
-                let (kind, fields): (&'static str, BTreeMap<_, _>) = match error {
-                    $(ConfigError::$variant { $($field),* } => (stringify!($variant), $body)),*,
+                let fields = match error {
+                    $(ConfigError::$variant { $($field),* } => $body),*,
                     _ => return Self::internal(display),
                 };
                 Self { kind, code, recovery, display, fields }

@@ -89,6 +89,40 @@ pub enum ConfigError {
     },
 }
 
+// One list drives both inventory and matching. Keeping this match exhaustive
+// makes adding an enum variant without updating the inventory a compile error.
+macro_rules! error_kinds {
+    ($($variant:ident),+ $(,)?) => {
+        impl ConfigError {
+            /// Names of every configuration error variant, independent of enabled formats.
+            ///
+            /// Bindings use this inventory to detect missing variant coverage.
+            pub const KINDS: &'static [&'static str] = &[$(stringify!($variant)),+];
+
+            /// Returns this error's Rust variant name.
+            pub const fn kind(&self) -> &'static str {
+                match self {
+                    $(Self::$variant { .. } => stringify!($variant)),+
+                }
+            }
+        }
+    };
+}
+
+error_kinds! {
+    MissingDefault,
+    Read,
+    Parse,
+    AmbiguousFile,
+    UnsupportedFormat,
+    Override,
+    Deserialize,
+    InvalidName,
+    NonUnicode,
+    UnknownKey,
+    SourceFailed,
+}
+
 impl ConfigError {
     /// Returns the stable code for this failure.
     pub fn code(&self) -> &'static str {

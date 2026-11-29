@@ -235,7 +235,10 @@ pub fn python_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<errors::Error>()?;
     module.add_class::<ConfigResult>()?;
     module.add("ConfigError", py.get_type::<ConfigError>())?;
-    module.add("ERROR_VARIANTS", PyTuple::new(py, errors::ERROR_VARIANTS)?)?;
+    module.add(
+        "ERROR_VARIANTS",
+        PyTuple::new(py, sc_config_core::ConfigError::KINDS)?,
+    )?;
     module.add_function(wrap_pyfunction!(load_standard, module)?)?;
     module.add_function(wrap_pyfunction!(load_files, module)?)?;
     let exports = vec![
