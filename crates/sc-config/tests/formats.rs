@@ -581,3 +581,128 @@ fn enabled_formats_reject_directories_even_when_optional() {
         assert!(error.to_string().contains(&path.display().to_string()));
     }
 }
+
+/// What a `Parse` error tells its reader: where, which rule, and what to do.
+#[cfg(any(feature = "yaml", feature = "toml"))]
+fn parse_report(dir: &TempDir, name: &str, bytes: impl AsRef<[u8]>) -> (usize, usize, String) {
+    let error = parse_error(dir, name, bytes);
+    let text = error.to_string();
+    let ConfigError::Parse {
+        line,
+        column,
+        message,
+        ..
+    } = error
+    else {
+        panic!("{text}");
+    };
+    let place = format!(" at line {line} column {column}: ");
+    if line == 0 {
+        // No position: the text must not print one or tell the reader to use it.
+        assert_eq!(column, 0, "{text}");
+        assert!(!text.contains(" at line "), "{text}");
+        assert!(text.contains("meets the rule the message names"), "{text}");
+    } else {
+        assert!(text.contains(&place), "{text}");
+        assert!(text.contains("at the reported line and column"), "{text}");
+    }
+    (line, column, message)
+}
+
+#[cfg(feature = "yaml")]
+#[test]
+fn yaml_parse_messages_name_the_rule_the_limit_and_the_key() {
+    let dir = TempDir::new();
+    let report = |input: &str| parse_report(&dir, "a.yaml", input);
+
+    // Limits found by the whole-file scan have no position.
+    let deep = format!("{}1{}", "[".repeat(65), "]".repeat(65));
+    assert_eq!(report(&deep), (0, 0, "nesting depth exceeds 64".to_owned()));
+    let aliases = format!("a: &a 1\nb: [{}]", vec!["*a"; 65].join(","));
+    assert_eq!(
+        report(&aliases),
+        (0, 0, "YAML alias count exceeds 64".to_owned())
+    );
+    assert_eq!(
+        report(""),
+        (
+            0,
+            0,
+            "exactly one nonempty YAML document is required".to_owned()
+        )
+    );
+
+    // Rules broken at one place name the key and say where.
+    assert_eq!(
+        report("a: 1\nb:\n  c: 1\n  c: 2\n"),
+        (4, 6, "duplicate mapping key \"c\"".to_owned())
+    );
+    assert_eq!(
+        report("ok: 1\nratio: .inf\n"),
+        (
+            2,
+            8,
+            "key \"ratio\": non-finite numbers cannot be represented in JSON".to_owned()
+        )
+    );
+    assert_eq!(
+        report("big: 18446744073709551616\n"),
+        (
+            1,
+            6,
+            "key \"big\": integer is outside i64 and u64 or is invalid".to_owned()
+        )
+    );
+}
+
+#[cfg(feature = "toml")]
+#[test]
+fn toml_parse_messages_name_the_rule_the_limit_and_the_key() {
+    let dir = TempDir::new();
+    let report = |input: &str| parse_report(&dir, "a.toml", input);
+
+    assert_eq!(
+        report("ok = 1\n[server]\nratio = nan\n"),
+        (
+            3,
+            9,
+            "key \"ratio\": non-finite numbers cannot be represented in JSON".to_owned()
+        )
+    );
+    assert_eq!(
+        report("big = 18446744073709551616\n"),
+        (
+            1,
+            7,
+            "key \"big\": integer is outside the i64 and u64 ranges".to_owned()
+        )
+    );
+    let deep = format!("deep = {}1{}\n", "[".repeat(64), "]".repeat(64));
+    let (line, _, message) = report(&deep);
+    assert_eq!(
+        (line, message.as_str()),
+        (1, "key \"deep\": nesting depth exceeds 64")
+    );
+}
+
+#[cfg(any(feature = "yaml", feature = "toml"))]
+#[test]
+fn non_utf8_content_reports_where_the_invalid_byte_is() {
+    let dir = TempDir::new();
+    for (name, enabled, prefix) in [
+        ("a.yaml", cfg!(feature = "yaml"), "a: 1\nb: "),
+        ("a.toml", cfg!(feature = "toml"), "a = 1\nb = "),
+    ] {
+        if !enabled {
+            continue;
+        }
+        let mut bytes = prefix.as_bytes().to_vec();
+        bytes.push(0xff);
+        let (line, column, message) = parse_report(&dir, name, &bytes);
+        assert_eq!(
+            (line, column),
+            (2, prefix.len() - prefix.find('\n').unwrap())
+        );
+        assert!(message.contains("invalid utf-8"), "{message}");
+    }
+}

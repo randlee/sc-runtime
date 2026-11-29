@@ -13,10 +13,12 @@ use toml::de::{DeFloat, DeInteger, DeTable, DeValue};
 
 use crate::ConfigError;
 
-/// A value the parser accepted and JSON cannot hold, with where it is.
+/// A value the parser accepted and JSON cannot hold, with where it is and the
+/// innermost table key it is under.
 struct Rejected {
     span: Range<usize>,
     message: &'static str,
+    key: Option<String>,
 }
 
 pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
@@ -24,8 +26,13 @@ pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
     let document = DeTable::parse(input)
         .map_err(|error| located(path, input, error.span(), error.message()))?;
     let span = document.span();
-    table(document.into_inner(), span, 0)
-        .map_err(|rejected| located(path, input, Some(rejected.span), rejected.message))
+    table(document.into_inner(), span, 0).map_err(|rejected| {
+        let message = match &rejected.key {
+            Some(key) => format!("key {key:?}: {}", rejected.message),
+            None => rejected.message.to_owned(),
+        };
+        located(path, input, Some(rejected.span), message)
+    })
 }
 
 fn located(
@@ -36,12 +43,7 @@ fn located(
 ) -> ConfigError {
     let (line, column) = span
         .and_then(|span| input.get(..span.start))
-        .map(|prefix| {
-            (
-                prefix.bytes().filter(|byte| *byte == b'\n').count() + 1,
-                prefix.rsplit('\n').next().unwrap_or("").chars().count() + 1,
-            )
-        })
+        .map(super::position)
         .unwrap_or((0, 0));
     ConfigError::Parse {
         path: path.to_owned(),
@@ -58,11 +60,13 @@ fn convert(value: Spanned<DeValue<'_>>, depth: usize) -> Result<Value, Rejected>
         DeValue::Integer(value) => integer(&value).ok_or(Rejected {
             span,
             message: "integer is outside the i64 and u64 ranges",
+            key: None,
         }),
         DeValue::Boolean(value) => Ok(value.into()),
         DeValue::Float(value) => float(&value).ok_or(Rejected {
             span,
             message: "non-finite numbers cannot be represented in JSON",
+            key: None,
         }),
         DeValue::Datetime(value) => Ok(value.to_string().into()),
         DeValue::Array(values) => {
@@ -82,7 +86,14 @@ fn table(values: DeTable<'_>, span: Range<usize>, depth: usize) -> Result<Value,
     values
         .into_iter()
         .map(|(key, value)| {
-            convert(value, depth + 1).map(|value| (key.into_inner().into_owned(), value))
+            let key = key.into_inner().into_owned();
+            match convert(value, depth + 1) {
+                Ok(value) => Ok((key, value)),
+                Err(rejected) => Err(Rejected {
+                    key: rejected.key.or(Some(key)),
+                    ..rejected
+                }),
+            }
         })
         .collect::<Result<serde_json::Map<_, _>, _>>()
         .map(Value::Object)
@@ -107,6 +118,7 @@ fn check_depth(span: &Range<usize>, depth: usize) -> Result<(), Rejected> {
         return Err(Rejected {
             span: span.clone(),
             message: "nesting depth exceeds 64",
+            key: None,
         });
     }
     Ok(())

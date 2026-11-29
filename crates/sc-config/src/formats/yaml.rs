@@ -21,12 +21,29 @@ pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
     )
     .map_err(|error| scan_error(path, error))?;
     if let Some(breach) = &report.breached {
-        return Err(super::failure(
-            path,
-            format!("YAML budget exceeded: {breach:?}"),
-        ));
+        return Err(super::failure(path, limit(breach, &budget)));
     }
     convert(path, input, &budget, &report)
+}
+
+/// Names the limit a file broke. The scan reports no position for it.
+fn limit(breach: &serde_saphyr::budget::BudgetBreach, budget: &serde_saphyr::Budget) -> String {
+    use serde_saphyr::budget::BudgetBreach as Breach;
+    match breach {
+        Breach::Depth { .. } => format!("nesting depth exceeds {}", budget.max_depth),
+        Breach::Aliases { .. } => format!("YAML alias count exceeds {}", budget.max_aliases),
+        Breach::Documents { .. } => {
+            format!("YAML document count exceeds {}", budget.max_documents)
+        }
+        Breach::Anchors { .. } => format!("YAML anchor count exceeds {}", budget.max_anchors),
+        Breach::Nodes { .. } => format!("YAML node count exceeds {}", budget.max_nodes),
+        Breach::Events { .. } => format!("YAML event count exceeds {}", budget.max_events),
+        Breach::ScalarBytes { .. } => format!(
+            "YAML scalar text exceeds {} bytes",
+            budget.max_total_scalar_bytes
+        ),
+        _ => "YAML document exceeds a parser limit".to_owned(),
+    }
 }
 
 // Retain a collection's anchor until it closes. Raw stream limits come from
@@ -90,8 +107,13 @@ fn convert(
                 {
                     return Err(fail("exactly one nonempty YAML document is required"));
                 }
-                let value =
-                    scalar(&raw, style, tag.as_deref()).map_err(|message| fail(&message))?;
+                let value = scalar(&raw, style, tag.as_deref()).map_err(|message| {
+                    // A value scalar is under the pending key of its mapping.
+                    match frames.last().and_then(|frame| frame.key.as_deref()) {
+                        Some(key) => fail(&format!("key {key:?}: {message}")),
+                        None => fail(&message),
+                    }
+                })?;
                 (anchor, value)
             }
             Event::Alias(anchor) => {
@@ -108,16 +130,12 @@ fn convert(
         if anchor != 0 {
             anchors.insert(anchor, expansion.copy(&value, budget, 0).map_err(fail)?);
         }
-        insert(&mut frames, &mut root, value).map_err(fail)?;
+        insert(&mut frames, &mut root, value).map_err(|message| fail(&message))?;
     }
     root.ok_or_else(|| super::failure(path, "exactly one nonempty YAML document is required"))
 }
 
-fn insert(
-    frames: &mut [Frame],
-    root: &mut Option<Value>,
-    value: Value,
-) -> Result<(), &'static str> {
+fn insert(frames: &mut [Frame], root: &mut Option<Value>, value: Value) -> Result<(), String> {
     let Some(frame) = frames.last_mut() else {
         *root = Some(value);
         return Ok(());
@@ -126,21 +144,22 @@ fn insert(
         Value::Array(values) => values.push(value),
         Value::Object(values) => match frame.key.take() {
             Some(key) => {
-                if values.insert(key, value).is_some() {
-                    return Err("duplicate mapping key");
+                if values.contains_key(&key) {
+                    return Err(format!("duplicate mapping key {key:?}"));
                 }
+                values.insert(key, value);
             }
             None => {
                 let Value::String(key) = value else {
-                    return Err("mapping keys must be strings");
+                    return Err("mapping keys must be strings".to_owned());
                 };
                 if key == "<<" {
-                    return Err("YAML merge keys are not allowed");
+                    return Err("YAML merge keys are not allowed".to_owned());
                 }
                 frame.key = Some(key);
             }
         },
-        _ => return Err("invalid collection"),
+        _ => return Err("invalid collection".to_owned()),
     }
     Ok(())
 }
