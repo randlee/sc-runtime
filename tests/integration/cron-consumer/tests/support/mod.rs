@@ -1,5 +1,6 @@
 #[path = "../../../../../crates/sc-cron/tests/hook_environment/owned_child.rs"]
 mod owned_child;
+#[cfg(windows)]
 mod common {
     pub(super) const WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 }

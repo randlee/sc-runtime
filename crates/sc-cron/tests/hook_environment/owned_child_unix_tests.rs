@@ -1,6 +1,20 @@
 //! Real cross-group descendants acknowledge readiness before release or expiry.
 use super::*;
 
+fn witness_python() -> std::path::PathBuf {
+    let root = std::path::Path::new(BRIDGE)
+        .ancestors()
+        .nth(5)
+        .expect("bridge repository root");
+    let python = root.join(".sc-lint/venv/bin/python3");
+    assert!(
+        python.is_file(),
+        "test Python is unavailable at {}; run just setup",
+        python.display()
+    );
+    python
+}
+
 fn witness(mode: &str) {
     let root = tempfile::tempdir().expect("session witness");
     let path = root.path().join("target.py");
@@ -25,7 +39,7 @@ sys.exit(7 if mode == 'failure' else 0)
     let mut command = if mode == "launch_failure" {
         Command::new(root.path().join("missing-executable"))
     } else {
-        Command::new(super::super::super::python_program())
+        Command::new(witness_python())
     };
     command.arg(path).arg(root.path()).arg(mode);
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -87,7 +101,7 @@ fn assert_reclaimed(root: &std::path::Path) {
     // A regular file and nonblocking bounded wait prevent an observation pipe
     // from turning a failed cleanup into another hanging test.
     let mut captured = tempfile::tempfile().expect("inspection output");
-    let mut inspect = Command::new("ps")
+    let inspect = Command::new("ps")
         .args(["-axo", "pid=,stat="])
         .stdout(Stdio::from(captured.try_clone().expect("inspection clone")))
         .stderr(Stdio::from(
@@ -96,7 +110,7 @@ fn assert_reclaimed(root: &std::path::Path) {
         .stdin(Stdio::null())
         .spawn()
         .expect("inspect processes");
-    let result = bounded_wait(&mut inspect, Instant::now() + CLEANUP);
+    let result = bounded_wait(inspect, Instant::now() + CLEANUP);
     let bytes = read(&mut captured);
     let listing = String::from_utf8_lossy(&bytes);
     assert!(
@@ -123,6 +137,96 @@ fn causal_launch_failure_reports_captured_stderr() {
 }
 
 #[test]
+fn ordinary_output_waits_for_completion_event() {
+    let mut command = Command::new("/bin/sh");
+    command.args([
+        "-c",
+        "printf 'ordinary_outputSC_WITNESS_STATUS 123'; exit 7",
+    ]);
+    let result = output(&mut command, CAUSAL_HANG_BACKSTOP, || false);
+    assert_eq!(
+        result.status.code(),
+        Some(7),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(result.stdout, b"ordinary_outputSC_WITNESS_STATUS 123");
+}
+
+#[test]
+fn ordinary_output_reports_launcher_eof() {
+    let mut command = Command::new(super::super::super::python_program());
+    command.args([
+        "-c",
+        "import os,signal,threading; print('target-ready', end='', flush=True); os.kill(os.getppid(), signal.SIGKILL); threading.Event().wait()",
+    ]);
+    let result = output(&mut command, CAUSAL_HANG_BACKSTOP, || false);
+    assert!(
+        !result.status.success(),
+        "unexpected completion: {result:?}"
+    );
+    assert!(
+        String::from_utf8_lossy(&result.stderr).contains("EOF"),
+        "{result:?}"
+    );
+    assert!(
+        String::from_utf8_lossy(&result.stdout).contains("target-ready"),
+        "{result:?}"
+    );
+}
+
+#[test]
+fn ordinary_output_injected_expiry_follows_launch_event() {
+    let mut command = Command::new(super::super::super::python_program());
+    command.args(["-c", "import threading; threading.Event().wait()"]);
+    let result = output(&mut command, CAUSAL_HANG_BACKSTOP, || true);
+    assert_eq!(
+        result.status.code(),
+        Some(124),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+}
+
+#[test]
+fn retained_writer_reports_injected_reader_expiry_with_output() {
+    let (mut pipe, writer) = std::io::pipe().expect("pipe");
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        pipe.read_to_end(&mut bytes).expect("read pipe");
+        sender.send(()).expect("report EOF");
+    });
+    let captured = std::sync::Mutex::new(b"captured before EOF".to_vec());
+    let failure = wait_reader_eof(&receiver, Duration::ZERO, &captured).expect_err("held writer");
+    assert!(
+        failure.to_string().contains("captured before EOF"),
+        "{failure}"
+    );
+    drop(writer);
+    wait_reader_eof(&receiver, CAUSAL_HANG_BACKSTOP, &captured).expect("EOF after release");
+    reader.join().expect("reader exit");
+}
+
+#[test]
+fn cleanup_failure_reports_original_command_result() {
+    let result = Output {
+        status: ExitStatus::from_raw(7 << 8),
+        stdout: b"original stdout".to_vec(),
+        stderr: b"original stderr".to_vec(),
+    };
+    let failure = std::panic::catch_unwind(|| {
+        assert_cleanup_result(Err(std::io::Error::other("HANG during cleanup")), &result);
+    })
+    .expect_err("cleanup failure must fail the witness");
+    let message = failure.downcast_ref::<String>().expect("failure message");
+    assert!(message.contains("HANG during cleanup"), "{message}");
+    assert!(message.contains("original stdout"), "{message}");
+    assert!(message.contains("original stderr"), "{message}");
+    assert!(message.contains("7"), "{message}");
+}
+
+#[test]
 fn normal_completion_reclaims_ready_descendants_in_distinct_groups() {
     witness("success");
 }
@@ -141,7 +245,7 @@ fn caller_panic_reclaims_ready_descendants_in_distinct_groups() {
 }
 
 fn await_child_ready(owned: &mut Session) {
-    let child = (owned.child.inner_mut() as &mut dyn std::any::Any)
+    let child = (owned.child_mut().inner_mut() as &mut dyn std::any::Any)
         .downcast_mut::<std::process::Child>()
         .expect("native child");
     let mut stdout = child.stdout.take().expect("child readiness pipe");
@@ -152,15 +256,27 @@ fn await_child_ready(owned: &mut Session) {
         let result = stdout.read_exact(&mut signal).map(|()| signal);
         let _ = sender.send(result);
     });
+    let (stderr_sender, stderr_receiver) = std::sync::mpsc::channel();
+    let stderr_reader = std::thread::spawn(move || {
+        let mut output = String::new();
+        let result = stderr.read_to_string(&mut output).map(|_| output);
+        let _ = stderr_sender.send(result);
+    });
     let result = receiver.recv_timeout(CAUSAL_HANG_BACKSTOP);
     if !matches!(result, Ok(Ok([b'1']))) {
         let cleanup = owned.stop();
         let mut output = String::new();
-        if cleanup.is_ok() {
+        if !matches!(result, Err(std::sync::mpsc::RecvTimeoutError::Timeout)) {
             reader.join().expect("readiness reader");
-            stderr
-                .read_to_string(&mut output)
-                .expect("read child stderr");
+        }
+        if owned.cleaned {
+            match stderr_receiver.recv_timeout(CAUSAL_HANG_BACKSTOP) {
+                Ok(Ok(stderr)) => {
+                    output = stderr;
+                    stderr_reader.join().expect("stderr reader");
+                }
+                other => output = format!("HANG or error reading stderr: {other:?}"),
+            }
         }
         let kind = if matches!(result, Err(std::sync::mpsc::RecvTimeoutError::Timeout)) {
             "HANG"
@@ -170,6 +286,30 @@ fn await_child_ready(owned: &mut Session) {
         panic!("{kind} before child readiness: {result:?}; cleanup: {cleanup:?}; stderr: {output}");
     }
     reader.join().expect("readiness reader");
+}
+
+#[test]
+fn early_exit_reports_stderr_even_if_session_cleanup_fails() {
+    let mut command = Command::new("/bin/sh");
+    command
+        .args(["-c", "printf early_exit_stderr >&2; exit 7"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut wrapped = CommandWrap::from(command);
+    wrapped.wrap(ProcessSession);
+    let mut owned = Session {
+        child: Some(wrapped.spawn().expect("early exit witness")),
+        cleanup_deadline: None,
+        cleaned: false,
+    };
+    let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        await_child_ready(&mut owned)
+    }))
+    .expect_err("early exit must fail readiness");
+    let message = failure.downcast_ref::<String>().expect("failure message");
+    assert!(message.contains("early_exit_stderr"), "{message}");
+    assert!(owned.cleaned, "early exit was not reaped: {message}");
 }
 
 #[test]
@@ -187,19 +327,20 @@ fn expired_inspector_is_physically_reaped_before_error_returns() {
     let mut wrapped = CommandWrap::from(command);
     wrapped.wrap(ProcessSession);
     let mut owned = Session {
-        child: wrapped.spawn().expect("inspector"),
+        child: Some(wrapped.spawn().expect("inspector")),
         cleanup_deadline: None,
         cleaned: false,
     };
     await_child_ready(&mut owned);
-    let deadline = Instant::now() + CLEANUP;
+    let now = Instant::now();
+    let deadline = now + CLEANUP;
     owned.cleanup_deadline = Some(deadline);
-    let inspector = (owned.child.inner_mut() as &mut dyn std::any::Any)
+    let inspector = (owned.child_mut().inner_mut() as &mut dyn std::any::Any)
         .downcast_mut::<std::process::Child>()
         .expect("ProcessSession directly wraps the native inspector");
-    let result = bounded_wait_with(inspector, deadline, || true);
+    let result = bounded_wait_with(inspector, deadline, || now, || true);
     owned.cleaned = owned
-        .child
+        .child_mut()
         .inner_mut()
         .try_wait()
         .expect("observe inspector")
@@ -207,7 +348,7 @@ fn expired_inspector_is_physically_reaped_before_error_returns() {
     assert!(result.is_err(), "stalled inspector reported success");
     assert!(
         owned
-            .child
+            .child_mut()
             .inner_mut()
             .try_wait()
             .expect("inspect actual exit")
@@ -240,13 +381,25 @@ fn missing_session_inspection_refuses_before_actual_command_launch() {
         .args(["-c", "printf launched > \"$1\"", "inspection-witness"])
         .arg(&launched)
         .env("PATH", "");
-    let result = output(&mut command, super::super::super::common::WAIT, || false);
+    let result = output_impl(&mut command, CAUSAL_HANG_BACKSTOP, || false, true, false);
     assert!(
         !result.status.success(),
-        "preflight failure must refuse dispatch"
+        "preflight failure must refuse dispatch: status {:?}; stderr {}",
+        result.status,
+        String::from_utf8_lossy(&result.stderr)
     );
-    assert!(!launched.exists(), "uninspectable command was launched");
-    assert!(String::from_utf8_lossy(&result.stderr).contains("session inspection unavailable"));
+    assert!(
+        !launched.exists(),
+        "uninspectable command was launched: status {:?}; stderr {}",
+        result.status,
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&result.stderr).contains("session inspection unavailable"),
+        "status {:?}; stderr {}",
+        result.status,
+        String::from_utf8_lossy(&result.stderr)
+    );
 }
 
 #[test]
@@ -266,14 +419,14 @@ fn inspector_failure_reaps_pinned_launcher_before_returning_error() {
         let mut wrapped = CommandWrap::from(command);
         wrapped.wrap(ProcessSession);
         let mut owned = Session {
-            child: wrapped.spawn().expect("owned launcher"),
+            child: Some(wrapped.spawn().expect("owned launcher")),
             cleanup_deadline: None,
             cleaned: false,
         };
         await_child_ready(&mut owned);
         let failure = owned.stop_with(|_, _| Err(std::io::Error::other(failure)));
         let reaped_at_return = owned
-            .child
+            .child_mut()
             .inner_mut()
             .try_wait()
             .expect("observe physical launcher completion")
@@ -281,7 +434,7 @@ fn inspector_failure_reaps_pinned_launcher_before_returning_error() {
         // Also own the deliberately broken implementation's failure path, so
         // the negative test cannot leak a child when its assertion fails.
         if !reaped_at_return {
-            let _ = owned.child.inner_mut().kill();
+            let _ = owned.child_mut().inner_mut().kill();
             owned
                 .reap(owned.cleanup_deadline.expect("existing cleanup deadline"))
                 .expect("negative witness physical cleanup");
