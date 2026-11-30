@@ -2,6 +2,7 @@
 from __future__ import annotations
 import argparse
 import importlib.util
+import io
 import json
 import os
 import re
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+from unittest import mock
 
 from tests.integration.generation.generate_owned import cargo_generate
 
@@ -27,6 +29,17 @@ def load_file(name, path):
 
 
 OWNED = load_file("ecosystem_owned", ROOT / "tests/integration/generation/owned_process.py")
+
+
+def run_cargo(command, **options):
+    try:
+        return OWNED.run(command, **options)
+    except subprocess.TimeoutExpired as error:
+        for stream, data in ((sys.stdout, error.stdout), (sys.stderr, error.stderr)):
+            if data:
+                stream.write(data.decode(errors="replace") if isinstance(data, bytes) else data)
+                stream.flush()
+        raise
 
 
 def verify_identities(metadata, roots, expected_versions=FROZEN):
@@ -59,13 +72,31 @@ def verify_identities(metadata, roots, expected_versions=FROZEN):
 
 
 def metadata(root):
-    process = OWNED.run(["cargo", "metadata", "--locked", "--format-version", "1", "--all-features"],
-        cwd=root, timeout=120, check=True, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    process = run_cargo(["cargo", "metadata", "--locked", "--format-version", "1", "--all-features"],
+        cwd=root, timeout=OWNED.FAILURE_GUARD, check=True, capture_output=True, text=True, stdin=subprocess.DEVNULL)
     return json.loads(process.stdout)
 
 
 def root_version():
     return tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+
+
+class CargoGuardDiagnosticsTests(unittest.TestCase):
+    def test_expiry_retains_captured_output_and_original_error(self):
+        for stdout, stderr in ((b"partial metadata", b"waiting for cargo lock"),
+                               ("partial metadata", "waiting for cargo lock")):
+            with self.subTest(stdout_type=type(stdout).__name__):
+                error = subprocess.TimeoutExpired("cargo metadata", OWNED.FAILURE_GUARD,
+                                                output=stdout, stderr=stderr)
+                captured_out, captured_err = io.StringIO(), io.StringIO()
+                with mock.patch.object(OWNED, "run", side_effect=error), \
+                     mock.patch.object(sys, "stdout", captured_out), \
+                     mock.patch.object(sys, "stderr", captured_err):
+                    with self.assertRaises(subprocess.TimeoutExpired) as caught:
+                        metadata(ROOT)
+                self.assertIs(caught.exception, error)
+                self.assertEqual(captured_out.getvalue(), "partial metadata")
+                self.assertEqual(captured_err.getvalue(), "waiting for cargo lock")
 
 
 class RuntimeIdentityTests(unittest.TestCase):
@@ -76,9 +107,9 @@ class RuntimeIdentityTests(unittest.TestCase):
         # The existing portable owner bounds Cargo lock/fetch waits and reaps
         # the complete process tree, including descendants holding output open.
         manifest = ROOT / "crates/sc-runtime-db-sqlite/tests/fixtures/sqlx-resolve/Cargo.toml"
-        process = OWNED.run(
+        process = run_cargo(
             ["cargo", "metadata", "--format-version", "1", "--locked", "--manifest-path", str(manifest)],
-            cwd=ROOT, timeout=120, check=True, capture_output=True, text=True,
+            cwd=ROOT, timeout=OWNED.FAILURE_GUARD, check=True, capture_output=True, text=True,
             stdin=subprocess.DEVNULL,
         )
         document = json.loads(process.stdout)
@@ -117,17 +148,17 @@ class RuntimeIdentityTests(unittest.TestCase):
         for name in ["sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands"]:
             manifest = tomllib.loads((ROOT / "crates" / name / "Cargo.toml").read_text())
             version = manifest["package"]["version"]
-            self.assertEqual(root_version() if isinstance(version, dict) else version, "0.3.0")
+            self.assertEqual(root_version() if isinstance(version, dict) else version, "0.4.0")
             for template in ["Cargo.toml", "workspace.template.toml"]:
                 spec = tomllib.loads((ROOT / "template" / template).read_text())
-                self.assertEqual(spec["workspace"]["dependencies"][name]["version"], "0.3.0")
+                self.assertEqual(spec["workspace"]["dependencies"][name]["version"], root_version())
         root = tomllib.loads((ROOT / "Cargo.toml").read_text())
-        self.assertEqual(root["workspace"]["package"]["version"], "0.3.0")
+        self.assertEqual(root["workspace"]["package"]["version"], "0.4.0")
 
     def test_former_utoipa5_router_is_rejected_at_public_composition_seam(self):
         fixture = ROOT / "crates/sc-runtime/tests/fixtures/utoipa5-router/Cargo.toml"
-        process = OWNED.run(["cargo", "check", "--manifest-path", str(fixture), "--locked"],
-            cwd=ROOT, timeout=180, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        process = run_cargo(["cargo", "check", "--manifest-path", str(fixture), "--locked"],
+            cwd=ROOT, timeout=OWNED.FAILURE_GUARD, capture_output=True, text=True, stdin=subprocess.DEVNULL)
         self.assertNotEqual(process.returncode, 0)
         diagnostic = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", process.stderr)
         self.assertIn("error[E0308]: mismatched types", diagnostic)
@@ -156,8 +187,8 @@ class GenericProjectionTests(unittest.TestCase):
             cli = "cron-projection-probe-cli"
             forbidden = {"axum", "rmcp", "sqlx", "sc-runtime", "sc-cron", "rusqlite", "monty", "utoipa", "utoipa-axum", "schemars"}
             for options in ([], ["--no-default-features"]):
-                tree = OWNED.run(["cargo", "tree", "-p", cli, *options, "-e", "normal", "--prefix", "none"],
-                    cwd=app, timeout=120, check=True, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                tree = run_cargo(["cargo", "tree", "-p", cli, *options, "-e", "normal", "--prefix", "none"],
+                    cwd=app, timeout=OWNED.FAILURE_GUARD, check=True, capture_output=True, text=True, stdin=subprocess.DEVNULL)
                 names = {line.split()[0] for line in tree.stdout.splitlines() if line.split()}
                 self.assertFalse(names & forbidden, tree.stdout)
             verify_identities(metadata(app), ["sc-runtime", "cron-projection-probe-daemon"])
@@ -166,8 +197,8 @@ class GenericProjectionTests(unittest.TestCase):
             shutil.copyfile(ROOT / "tests/contracts/phase-c/executor_double.rs", support / "executor_double.rs")
             target = app / "crates/cli/tests/c3_cron_projections.rs"
             shutil.copyfile(ROOT / "tests/contracts/phase-c/projection_tests.rs", target)
-            result = OWNED.run(["cargo", "test", "-p", "cron-projection-probe-cli", "--test", "c3_cron_projections"],
-                cwd=app, timeout=900, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            result = run_cargo(["cargo", "test", "-p", "cron-projection-probe-cli", "--test", "c3_cron_projections"],
+                cwd=app, timeout=OWNED.FAILURE_GUARD, capture_output=True, text=True, stdin=subprocess.DEVNULL)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("test result: ok.", result.stdout)
 

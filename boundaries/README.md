@@ -2,8 +2,9 @@
 
 Each library crate owns a TOML manifest under `boundaries/<crate>/`, enforced
 by `sc-lint lint sc-boundary` ([REQ-RUN-0005](../docs/requirements.md)).
-`[dependencies].allowed_dependents` is empty for `sc-config` and
-`sc-runtime`, and `sc-runtime` only for `sc-transport` and `sc-command`.
+`[dependencies].allowed_dependents` is `sc-config-py` for `sc-config`, empty
+for `sc-config-py` and `sc-runtime`, and `sc-runtime` only for `sc-transport`
+and `sc-command`.
 
 | Crate | Sprint that creates manifest |
 | --- | --- |

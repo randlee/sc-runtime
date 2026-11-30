@@ -68,7 +68,7 @@ class ConsumerProfileTests(unittest.TestCase):
                      'LOCALAPPDATA', 'APPDATA', 'UV_CACHE_DIR', 'PIP_CACHE_DIR', 'CARGO_HOME'):
             Path(env[name]).mkdir(parents=True, exist_ok=True)
         # A deliberate incompatible PATH installation makes setup prove a fresh
-        # managed install even on hosts already running 0.8.6. It is never used
+        # managed install even on hosts already running 0.8.9. It is never used
         # for analyzer acceptance and must remain byte-for-byte unchanged.
         ambient = state / 'ambient'
         ambient.mkdir()
@@ -123,6 +123,7 @@ class ConsumerProfileTests(unittest.TestCase):
                 policies = [tomllib.loads(p.read_text()) for p in (root / 'boundaries').glob('*/*.toml')]
                 self.assertEqual({p['owner_package'] for p in policies}, packages)
                 for policy in policies:
+                    self.assertNotIn("enforcement", policy)
                     self.assertTrue(set(policy['dependencies']['allowed_dependencies']) <= packages)
                     self.assertTrue(set(policy['dependencies']['allowed_dependents']) <= packages)
                 roles = {p.parent.name: tomllib.loads(p.read_text())['package']['name']
@@ -167,7 +168,7 @@ class ConsumerProfileTests(unittest.TestCase):
         self.assertTrue(binary.is_file())
         self.assertTrue(binary.is_relative_to(self.state / 'install'))
         version = json.loads(self.command(root, str(binary), 'version', '--json'))
-        self.assertEqual(version['data']['version'], '0.8.6')
+        self.assertEqual(version['data']['version'], '0.8.9')
         receipt_env = dict(self.env)
         receipt_env['PATH'] = str(binary.parent) + os.pathsep + receipt_env['PATH']
         for profile in ((), ('default',), ('full',)):

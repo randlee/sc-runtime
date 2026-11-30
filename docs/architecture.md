@@ -3,7 +3,7 @@
 **ID Range:** ADR-RUN-0001 through ADR-RUN-0402  
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-09-19  
+**Last Updated:** 2026-11-29  
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -119,11 +119,12 @@ workspace-internal edges and the forbidden edges.
 | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
 |---|---|---|
 | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
+| `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
 | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
 | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
 | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for injected canonical events. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
 | `sc-runtime-db-sqlite` | none | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
-| `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` 0.2.0 for Phase C (initial release 0.1.1), defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
+| `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
 
 `sc-observability-types` is allowed on `sc-command`, `sc-runtime`, and
 `sc-cron`; command temporarily owns the contract and runtime/cron construct canonical events from the published values.
@@ -133,8 +134,9 @@ crates.io names and other non-member targets are enforced by criterion 5 of
 [REQ-RUN-0005](requirements.md) (`cargo tree`). sc-lint 0.8.0 cannot fail a
 crates.io edge, so direct-depth cargo-tree checks prove `sc-runtime` and
 `sc-cron` link the types crate but not the full logging runtime.
-`allowed_dependents` is empty for `sc-config`, `sc-runtime`,
-`sc-runtime-db-sqlite`, and `sc-cron`; it is `sc-runtime` for
+`allowed_dependents` is empty for `sc-config-py`, `sc-runtime`,
+`sc-runtime-db-sqlite`, and `sc-cron`; it is `sc-config-py` only for
+`sc-config` ([ADR-CFG-0003](sc-config/architecture.md) decision 6), `sc-runtime` for
 `sc-transport`, and temporarily `sc-runtime` plus `sc-cron` for `sc-command`
 under ADR-RUN-0017. The
 edge `sc-runtime` -> `sc-config` is absent. It is not an `allowed_dependents`
@@ -232,9 +234,8 @@ types dependency to `=1.5.0`; root/runtime/cron caret 1.5.0 requirements unify
 with it. This exact-pin exception bounds the inspected validator and type
 identity but prevents resolution with consumer requirements for newer types.
 
-Permit only cron's normal `sc-command` 0.2.0 Phase C edge (initial-release
-0.1.1 retained as historical evidence) with defaults disabled and no
-features. Command allowed_dependents becomes exactly runtime+cron. Runtime
+Permit only cron's normal `sc-command` edge, at the shared workspace
+version, with defaults disabled and no features. Command allowed_dependents becomes exactly runtime+cron. Runtime
 uses its existing server-enabled command edge. Restore the original cron
 forbidden edge and runtime-only command dependent at cleanup. All other
 workspace boundaries, all five SDK normal/build/transitive full-runtime/OTLP
@@ -564,11 +565,12 @@ as its own selection.
    | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
    |---|---|---|
    | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
+   | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
    | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
    | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
    | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for injected canonical events. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
    | `sc-runtime-db-sqlite` | none | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
-   | `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` 0.2.0 for Phase C (initial release 0.1.1), defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
+   | `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
 
 `sc-observability-types` is allowed on `sc-command`, `sc-runtime`, and
 `sc-cron`; command temporarily owns the contract and runtime/cron construct canonical events from the published values.
@@ -577,8 +579,9 @@ list only workspace-member targets in that lint tree; crates.io names use
 criterion 5 `cargo tree` checks (see sprint a-1 evidence). sc-lint 0.8.0
 cannot fail a crates.io edge, so direct-depth cargo-tree checks prove that
 `sc-runtime` and `sc-cron` contain the types crate but not the full runtime.
-`allowed_dependents` is empty for `sc-config`, `sc-runtime`,
-`sc-runtime-db-sqlite`, and `sc-cron`; it is `sc-runtime` for
+`allowed_dependents` is empty for `sc-config-py`, `sc-runtime`,
+`sc-runtime-db-sqlite`, and `sc-cron`; it is `sc-config-py` only for
+`sc-config` ([ADR-CFG-0003](sc-config/architecture.md) decision 6), `sc-runtime` for
 `sc-transport`, and temporarily `sc-runtime` plus `sc-cron` for `sc-command`
 under ADR-RUN-0017. The
 edge `sc-runtime` -> `sc-config` is absent. It is not an `allowed_dependents`
@@ -694,9 +697,11 @@ enforced by the `just test` recipe ([REQ-RUN-0004](requirements.md)).
   `sc-command`; axum and rmcp only behind `server`.
 - [NFR-RT-0003](sc-runtime/requirements.md): allowed dependencies of `sc-runtime`, the only
   assembler.
-- [ADR-CFG-0003](sc-config/architecture.md): rejects a cargo feature in `sc-config` because
-  of feature unification. Workspace-wide builds of a generated project are
-  exempt from the CLI link rule; the feature stays.
+- [ADR-CFG-0003](sc-config/architecture.md): keeps reload, notification and async out of
+  cargo features in `sc-config` because of feature unification. The only
+  features of `sc-config` are the optional file-format parsers `yaml` and
+  `toml`. Workspace-wide builds of a generated project are exempt from the
+  CLI link rule.
 - [ADR-RUN-0303](architecture.md): the crate graph of a generated project.
 
 ---
@@ -799,7 +804,7 @@ for the order in point 4.
 
 **Status:** Active  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: the shared `just` system and the inverted sc-lint hand-off stated by the owner. Sprint a-1 retired the placeholder `Justfile` and the prototype-handoff order and recorded the historical sc-lint 0.8.0 consumer install. The active consumer contract is sc-lint 0.8.6. Point 6 (boundary manifests and `sc-lint-boundary` for this repository's own crates) is decided in this document
+**Source:** sc-runtime design, 2026-09-19: the shared `just` system and the inverted sc-lint hand-off stated by the owner. Sprint a-1 retired the placeholder `Justfile` and the prototype-handoff order and recorded the historical sc-lint 0.8.0 consumer install. The active consumer contract is the sc-lint version [REQ-RUN-0307](requirements.md) states. Point 6 (boundary manifests and `sc-lint-boundary` for this repository's own crates) is decided in this document
 
 ### Context
 
@@ -821,9 +826,10 @@ be upgraded.
    consumer pin. It is not a hand-written clippy, rustfmt, deny, or
    `boundaries/` policy.
 2. This repository MUST NOT build surface-snapshot or adapter-drift tooling.
-3. A generated project gets its `just` and lint install from sc-lint 0.8.6.
+3. A generated project gets its `just` and lint install from sc-lint.
    The install command is `sc-lint init --just`. The template commits
-   `template/sc-lint.toml` with `minimum_version` 0.8.6 and
+   `template/sc-lint.toml`, with the `minimum_version` that
+   [REQ-RUN-0307](requirements.md) states, and
    `template/.sc-lint/bootstrap.py`.
 4. The public recipes are `setup`, `lint`, `test`, and `upgrade`. The
    consumer-owned recipe `db-prepare` MUST survive repeated `sc-lint init`.
@@ -861,12 +867,12 @@ a later init. a-6 owns the generated install.
 
 **Enforced by:** [NFR-RUN-0006](requirements.md), checked by inspecting the contents of
 `template/` for lint configuration, boundary rules and `just` modules;
-`req-qa` on [REQ-RUN-0307](requirements.md) (the sc-lint 0.8.6 consumer install); `req-qa` on
+`req-qa` on [REQ-RUN-0307](requirements.md) (the sc-lint consumer install); `req-qa` on
 [REQ-RUN-0005](requirements.md) for point 6.
 
 ### Related Documents
 
-- [REQ-RUN-0307](requirements.md): sc-lint 0.8.6 consumer install and its recipe names.
+- [REQ-RUN-0307](requirements.md): sc-lint consumer install, its minimum version and its recipe names.
 - [NFR-RUN-0006](requirements.md): the template carries no lint knowledge.
 - [REQ-RUN-0004](requirements.md): this repository's own `just lint`, `just test` and
   `just new <dest>`.
@@ -3223,3 +3229,80 @@ physical ownership and truthful error/outcome duties. C-6 extends existing
 usage documentation with one selected-default recipe and the c-5 store-example
 link; c-4 consumes it through real generated and registry-only composition.
 No new plugin framework, automatic job start or private wiring is required.
+
+## ADR-RUN-0022: New designs start from ports and adapters with four added rules
+
+**Status:** Proposed  
+**Decision Date:** 2026-11-29  
+**Source:** Owner, 2026-11-29. The pattern and its rules are those of the
+Hexide guideline (`randlee/hexide`, `README.md` at commit `d21b2a7`). That
+guideline is a draft, so the rules that bind this repository are restated in
+this record, and this record does not change when the guideline does.
+
+### Context
+
+The existing ADRs of this repository already decide parts of one pattern
+without naming it: errors are returned as values
+([ADR-RUN-0006](architecture.md)), the crate graph has a fixed direction
+([ADR-RUN-0003](architecture.md)), and `sc-cron` takes its row limit as a
+value and does not read configuration ([ADR-RUN-0014](architecture.md)).
+Reviews of phase e found the same capability written several times, in tests
+and across languages, because no record said that a capability has one
+implementation. This record names the pattern and states the rules a new
+design is measured against.
+
+### Decision
+
+1. The reference pattern for this repository is hexagonal architecture (ports
+   and adapters) with onion-style layering. A **port** is a public trait, or
+   plain types, through which a capability is consumed. A **driven adapter**
+   implements a port for one technology. A **driving adapter** (a CLI, a
+   language binding, a server) calls the library and holds no logic of its
+   own. The **composition root** is the entry point that builds the adapters
+   and passes them in.
+2. **Flat layers.** Crates in the same layer of the crate graph MUST NOT
+   depend on each other. When one needs a capability of another, the port is
+   placed in a lower layer, one crate implements it, and the composition root
+   passes it to the other.
+3. **Data over code.** A thing that varies (a file format, a provider, a
+   limit, a policy) MUST be a value or one adapter module. Adding one MUST
+   NOT require an edit to the code that the existing ones share.
+4. **Errors as values.** A fallible public operation MUST return a result
+   value whose error type carries a stable code. A panic is a bug.
+5. **One source of truth.** A fact (a constant, a limit, a default, a rule, a
+   capability) MUST be stated or implemented in one place. A second
+   implementation of the same capability, in another language or for another
+   platform, is allowed only when the first cannot be called from there, and
+   the reason is written where the second one lives.
+6. These rules bind a design, a plan, and a change that adds a crate, a
+   public item, a dependency edge or an implementation of a capability. They
+   do not require existing code to be rewritten. Existing code that departs
+   from a rule is brought into line when a change replaces it.
+7. A departure from rules 2 to 5 is allowed. It MUST be stated, with its
+   reason, in the ADR or requirement that governs the code. An unstated
+   departure is a review finding.
+8. An earlier Active ADR of this repository prevails where it and this record
+   differ. The difference is a stated departure under decision 7.
+
+### Consequences
+
+A review checks a new edge, a new public item and a new copy of a capability
+against decisions 2 to 5, and asks for the stated reason when one departs.
+Code is not written for a rule alone: a port is added when two crates need
+it, not before. The first application is the test harness for child
+processes, which is cut to one implementation over
+`sc_cron::process::supervise` with one stated Python departure.
+
+### Enforced by
+
+Decision 2: the boundary manifests and `sc-lint-boundary`
+([REQ-RUN-0005](requirements.md)). Decision 4:
+[ADR-RUN-0006](architecture.md) and each crate's error requirement.
+Decisions 3, 5 and 7: architecture review of each plan and each change; no
+tool checks them.
+
+### Related Documents
+
+- [ADR-RUN-0003](architecture.md), [ADR-RUN-0006](architecture.md),
+  [ADR-RUN-0014](architecture.md).
+- [REQ-RUN-0005](requirements.md).

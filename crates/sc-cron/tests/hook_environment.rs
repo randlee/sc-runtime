@@ -1,6 +1,7 @@
 //! Shared policy, store, resolver, Python/Monty/CLI parity and redaction canaries.
 #![expect(clippy::expect_used, reason = "integration assertions")]
 mod common;
+use sc_cron::process as supervisor;
 #[cfg(test)]
 #[path = "hook_environment/failure_boundaries.rs"]
 mod failure_boundaries;

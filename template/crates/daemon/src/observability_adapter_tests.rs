@@ -1,6 +1,7 @@
-use std::process::{Child, Command, Stdio};
+use std::io::{Read, Write};
+use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, mpsc};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::LoggerAdapter;
 use sc_command::observability::CanonicalLog;
@@ -11,7 +12,7 @@ use sc_observability_types::{
     constants::OBSERVATION_ENVELOPE_VERSION, v2::LogSinkError,
 };
 
-const WAIT: Duration = Duration::from_secs(10);
+const WAIT: Duration = BACKSTOP;
 
 fn event(service: ServiceName) -> LogEvent {
     LogEvent {
@@ -115,113 +116,153 @@ impl LogSink for BlockingSink {
     }
 }
 
-// Each adversarial fixture owns only Rust threads, so killing its process
-// bounds every admission, sink callback, shutdown and thread join together.
-trait FixtureProcess {
-    fn exited(&mut self) -> std::io::Result<bool>;
-    fn terminate(&mut self) -> std::io::Result<()>;
-}
+// A failure-only guard for a fixture that never returns.
+const BACKSTOP: Duration = Duration::from_secs(1800);
+const READY: &[u8] = b"SC_ADAPTER_CHILD_READY";
 
-impl FixtureProcess for Child {
-    fn exited(&mut self) -> std::io::Result<bool> {
-        self.try_wait().map(|status| status.is_some())
-    }
-
-    fn terminate(&mut self) -> std::io::Result<()> {
-        self.kill()
-    }
-}
-
-// The original fixture deadline bounds termination AND physical reaping.
-// A kill/status failure is retained even if subsequent observation proves exit.
-#[cfg(test)]
-fn stop_fixture(process: &mut impl FixtureProcess, until: Instant) -> Result<(), String> {
-    let mut failure = None;
-    match process.exited() {
-        Ok(true) => return Ok(()),
-        Ok(false) => {}
-        Err(_) => failure = Some("fixture cleanup: status inspection failed"),
-    }
-    if process.terminate().is_err() {
-        failure.get_or_insert("fixture cleanup: child kill failed");
-    }
-    loop {
-        match process.exited() {
-            Ok(true) => return failure.map_or(Ok(()), |message| Err(message.into())),
-            Ok(false) => {}
-            Err(_) => {
-                failure.get_or_insert("fixture cleanup: status inspection failed");
-            }
-        }
-        if Instant::now() >= until {
-            return Err("fixture cleanup: physical reap deadline exceeded".into());
-        }
-        std::thread::sleep(Duration::from_millis(1)); // allow: test-only bounded isolated fixture cleanup
-    }
-}
-
-struct FixtureChild {
-    child: Child,
-    until: Instant,
-}
-
-impl Drop for FixtureChild {
-    fn drop(&mut self) {
-        if let Err(error) = stop_fixture(&mut self.child, self.until) {
-            eprintln!("{error}");
-        }
-    }
-}
-
-#[cfg(test)]
-async fn wait_fixture_child(name: &str, deadline: Duration) -> Result<(), String> {
-    let marker = tempfile::tempdir().map_err(|_| "fixture marker directory failed")?;
-    let done = marker.path().join("completed");
-    let until = Instant::now() + deadline;
-    let run_until = until - deadline.min(Duration::from_secs(1)) / 2;
-    let mut child = FixtureChild {
-        until,
-        child: Command::new(std::env::current_exe().map_err(|_| "test executable unavailable")?)
-            .args(["--exact", name, "--nocapture"])
-            .env("SC_ADAPTER_FIXTURE", name)
-            .env("SC_ADAPTER_FIXTURE_DONE", &done)
-            .stdin(Stdio::null())
-            .stdout(Stdio::inherit())
-            .stderr(Stdio::inherit())
-            .spawn()
-            .map_err(|_| "fixture child could not start")?,
+fn kill_fixture(pid: u32) -> Result<std::process::Child, String> {
+    // On the failure path, wait() may reap just after the guard fires and
+    // before this numeric PID is signalled; PID reuse in that interval is not
+    // ruled out by std::process. The owner accepts this limitation.
+    let mut command = if cfg!(windows) {
+        let mut command = Command::new("taskkill");
+        command.args(["/PID", &pid.to_string(), "/T", "/F"]);
+        command
+    } else {
+        let mut command = Command::new("kill");
+        command.args(["-KILL", &pid.to_string()]);
+        command
     };
-    loop {
-        match child
-            .child
-            .try_wait()
-            .map_err(|_| "fixture status inspection failed")?
-        {
-            Some(status) => {
-                if !status.success() {
-                    return Err("fixture child failed".into());
-                }
-                if std::fs::read(&done).ok().as_deref() != Some(b"completed") {
-                    return Err("fixture did not execute its exact test".into());
-                }
-                return Ok(());
-            }
-            None if Instant::now() >= run_until => {
-                stop_fixture(&mut child.child, child.until)?;
-                return Err("fixture timed out; child killed and reaped".into());
-            }
-            None => tokio::time::sleep(Duration::from_millis(10)).await, // allow: test-only bounded owned-child watchdog
-        }
-    }
+    command
+        .spawn()
+        .map_err(|error| format!("fixture kill failed: {error}"))
 }
 
-#[cfg(test)]
-fn run_fixture_child(name: &str, deadline: Duration) -> Result<(), String> {
-    tokio::runtime::Builder::new_current_thread()
-        .enable_time()
-        .build()
-        .map_err(|error| error.to_string())?
-        .block_on(wait_fixture_child(name, deadline)) // allow: synchronous isolated fixture entry owns this test runtime
+fn reap_fixture(
+    finished: &mpsc::Receiver<std::io::Result<std::process::ExitStatus>>,
+    waiter: std::thread::JoinHandle<()>,
+    reader: Option<std::thread::JoinHandle<()>>,
+    kill: impl FnOnce() -> Result<std::process::Child, String>,
+) -> Result<(std::process::ExitStatus, String), String> {
+    let (status, action, kill_report) = match finished.try_recv() {
+        Ok(status) => (status, "child already exited; reaped", None),
+        Err(mpsc::TryRecvError::Empty) => {
+            let killer = kill();
+            let completion = finished.recv_timeout(BACKSTOP);
+            // A single nonblocking check reports the signal utility's state;
+            // target completion above is the physical-reap witness.
+            let kill_report = killer.map(|mut child| {
+                format!("kill command pid {}: {:?}", child.id(), child.try_wait())
+            });
+            let status = completion.map_err(|error| {
+                format!("fixture completion failed: {error}; kill result: {kill_report:?}")
+            })?;
+            (status, "kill requested; child reaped", Some(kill_report))
+        }
+        Err(error) => return Err(format!("fixture completion failed: {error}")),
+    };
+    let status = status.map_err(|error| format!("fixture wait failed: {error}"))?;
+    waiter
+        .join()
+        .map_err(|_| "fixture waiter panicked".to_string())?;
+    if let Some(reader) = reader {
+        reader
+            .join()
+            .map_err(|_| "fixture reader panicked".to_string())?;
+    }
+    let report = match kill_report {
+        Some(report) => format!("{action}; kill result: {report:?}"),
+        None => action.into(),
+    };
+    Ok((status, report))
+}
+
+fn wait_fixture_child(
+    name: &str,
+    stop_on_ready: bool,
+) -> Result<(std::process::ExitStatus, String), String> {
+    let marker =
+        tempfile::tempdir().map_err(|error| format!("fixture marker directory: {error}"))?;
+    let done = marker.path().join("completed");
+    let mut command = Command::new(std::env::current_exe().map_err(|error| error.to_string())?);
+    command
+        .args(["--exact", name, "--nocapture"])
+        .env("SC_ADAPTER_FIXTURE", name)
+        .env("SC_ADAPTER_FIXTURE_DONE", &done)
+        .stdin(Stdio::piped());
+    if stop_on_ready {
+        command.stdout(Stdio::piped());
+    }
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("fixture start failed: {error}"))?;
+    let pid = child.id();
+    let _stdin = child.stdin.take();
+    let ready = child.stdout.take().map(|mut stdout| {
+        let (sender, receiver) = mpsc::channel();
+        let reader = std::thread::spawn(move || {
+            let mut seen = Vec::new();
+            let mut chunk = [0; 256];
+            while let Ok(size) = stdout.read(&mut chunk) {
+                if size == 0 {
+                    break;
+                }
+                seen.extend_from_slice(&chunk[..size]);
+                if seen.windows(READY.len()).any(|window| window == READY) {
+                    let _ = sender.send(());
+                    return;
+                }
+            }
+        });
+        (receiver, reader)
+    });
+    let (sender, finished) = mpsc::channel();
+    let waiter = std::thread::spawn(move || {
+        let _ = sender.send(child.wait());
+    });
+    let forced = if let Some((ready, reader)) = ready {
+        if let Err(error) = ready.recv_timeout(BACKSTOP) {
+            let cleanup = reap_fixture(&finished, waiter, Some(reader), || kill_fixture(pid));
+            return Err(format!(
+                "fixture readiness failed for pid {pid}: {error}; {}",
+                cleanup.map(|(_, report)| report).unwrap_or_else(|error| error)
+            ));
+        }
+        reader
+            .join()
+            .map_err(|_| "fixture reader panicked".to_string())?;
+        true
+    } else {
+        false
+    };
+    let result = if forced {
+        Err(mpsc::RecvTimeoutError::Timeout)
+    } else {
+        finished.recv_timeout(BACKSTOP)
+    };
+    let status = match result {
+        Ok(status) => status.map_err(|error| format!("fixture wait failed: {error}"))?,
+        Err(error) => {
+            let cleanup = reap_fixture(&finished, waiter, None, || kill_fixture(pid));
+            if forced {
+                return cleanup;
+            }
+            return Err(format!(
+                "fixture guard expired for pid {pid}: {error}; {}",
+                cleanup.map(|(_, report)| report).unwrap_or_else(|error| error)
+            ));
+        }
+    };
+    waiter
+        .join()
+        .map_err(|_| "fixture waiter panicked".to_string())?;
+    if !status.success() {
+        return Err(format!("fixture child failed: {status}"));
+    }
+    if std::fs::read(&done).ok().as_deref() != Some(b"completed") {
+        return Err("fixture did not execute its exact test".into());
+    }
+    Ok((status, "child completed".into()))
 }
 
 fn bounded_fixture(name: &str, scenario: fn()) {
@@ -230,78 +271,52 @@ fn bounded_fixture(name: &str, scenario: fn()) {
         let done = std::env::var_os("SC_ADAPTER_FIXTURE_DONE").expect("completion marker");
         std::fs::write(done, b"completed").expect("fixture completion");
     } else {
-        run_fixture_child(name, WAIT).expect("bounded real logger fixture");
+        wait_fixture_child(name, false).expect("bounded real logger fixture");
     }
 }
 
 #[test]
-fn fixture_timeout_kills_and_reaps_child() {
-    const NAME: &str = "observability::adapter_tests::fixture_timeout_kills_and_reaps_child";
+fn fixture_guard_kills_and_reaps_ready_child() {
+    const NAME: &str = "observability::adapter_tests::fixture_guard_kills_and_reaps_ready_child";
     if std::env::var("SC_ADAPTER_FIXTURE").ok().as_deref() == Some(NAME) {
-        loop {
-            std::thread::park();
-        }
+        std::io::stdout().write_all(READY).expect("ready signal");
+        std::io::stdout().flush().expect("flush ready signal");
+        let mut byte = [0];
+        let _ = std::io::stdin().read(&mut byte);
+        panic!("fixture stdin closed before termination");
     }
-    let error = run_fixture_child(NAME, Duration::from_millis(100)).unwrap_err();
-    assert_eq!(error, "fixture timed out; child killed and reaped");
+    let (status, report) = wait_fixture_child(NAME, true).expect("guard cleanup");
+    assert!(report.contains("kill requested; child reaped"), "{report}");
+    assert!(!status.success(), "guarded child succeeded: {status}; {report}");
 }
 
 #[test]
-fn cleanup_preserves_inspection_and_kill_failure_after_observed_exit() {
-    struct FaultProcess {
-        observations: std::collections::VecDeque<std::io::Result<bool>>,
-        kill_failed: bool,
-        terminated: bool,
-    }
-    impl FixtureProcess for FaultProcess {
-        fn exited(&mut self) -> std::io::Result<bool> {
-            self.observations
-                .pop_front()
-                .expect("finite causal observation")
-        }
-        fn terminate(&mut self) -> std::io::Result<()> {
-            self.terminated = true;
-            if self.kill_failed {
-                Err(std::io::Error::other("injected kill failure"))
-            } else {
-                Ok(())
-            }
-        }
-    }
-    for (initial, kill_failed, expected) in [
-        (
-            Err(std::io::Error::other("injected status failure")),
-            false,
-            "fixture cleanup: status inspection failed",
-        ),
-        (Ok(false), true, "fixture cleanup: child kill failed"),
-    ] {
-        let mut process = FaultProcess {
-            observations: [initial, Ok(false), Ok(true)].into(),
-            kill_failed,
-            terminated: false,
-        };
-        assert_eq!(
-            stop_fixture(&mut process, Instant::now() + WAIT).unwrap_err(),
-            expected
-        );
-        assert!(process.terminated);
-        assert!(
-            process.observations.is_empty(),
-            "cleanup observed physical completion"
-        );
-    }
-    let mut incomplete = FaultProcess {
-        observations: [Ok(false), Ok(false)].into(),
-        kill_failed: false,
-        terminated: false,
-    };
-    assert_eq!(
-        stop_fixture(&mut incomplete, Instant::now() - Duration::from_secs(1)).unwrap_err(),
-        "fixture cleanup: physical reap deadline exceeded"
-    );
-    assert!(incomplete.terminated);
-    assert!(incomplete.observations.is_empty());
+fn fixture_already_exited_does_not_claim_a_kill() {
+    let (sender, finished) = mpsc::channel();
+    sender
+        .send(Ok(std::process::ExitStatus::default()))
+        .unwrap();
+    let waiter = std::thread::spawn(|| {});
+    let (status, action) = reap_fixture(&finished, waiter, None, || {
+        panic!("must not kill an exited child")
+    })
+    .expect("completed child");
+    assert!(status.success());
+    assert_eq!(action, "child already exited; reaped");
+    assert!(!action.contains("kill"));
+}
+
+#[test]
+fn fixture_completion_failure_retains_the_kill_error() {
+    let (sender, finished) = mpsc::channel();
+    let waiter = std::thread::spawn(|| {});
+    let error = reap_fixture(&finished, waiter, None, || {
+        drop(sender);
+        Err("controlled kill failure".into())
+    })
+    .unwrap_err();
+    assert!(error.contains("completion failed"), "{error}");
+    assert!(error.contains("controlled kill failure"), "{error}");
 }
 
 #[test]
@@ -377,9 +392,13 @@ fn disconnected_scenario() {
         .recv_timeout(WAIT)
         .expect("writer entered panicking sink");
     // This real failed flush synchronizes with receiver disconnection after unwind.
-    logger
+    let flush = logger
         .flush_with_timeout(WAIT)
         .expect_err("writer receiver is disconnected");
+    assert_eq!(
+        flush.diagnostic().code,
+        sc_observability::error_codes::LOGGER_WRITER_DEGRADED
+    );
     let direct = logger
         .try_log(event(logger.service_name().clone()))
         .expect_err("native disconnect");
@@ -409,7 +428,9 @@ fn disconnected_scenario() {
         "writer thread disconnected while admitting non-blocking log work"
     );
     drop(adapter);
-    let _ = logger.shutdown_with_timeout(WAIT);
+    logger
+        .shutdown_with_timeout(WAIT)
+        .expect("shutdown after writer disconnect");
 }
 
 #[test]

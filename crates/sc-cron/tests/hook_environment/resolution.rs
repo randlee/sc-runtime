@@ -319,7 +319,7 @@ fn daemon_environment_is_read_only_at_execution_and_python_never_inherits_unlist
             .env("SC_ENV_UNLISTED", "unlisted-secret")
             .env("ATM_IDENTITY", "daemon-identity")
             .env("ATM_TEAM", "daemon-team"),
-        super::common::WAIT,
+        super::owned_child::FAILURE_GUARD,
     );
     assert!(
         output.status.success(),
@@ -408,7 +408,7 @@ fn invalid_nonunicode_or_oversized_allowlisted_process_values_fail_without_captu
                 .args(["--exact", "resolution::invalid_process_child"])
                 .env("SC_CRON_ENV_CHILD", "invalid")
                 .env("SC_ENV_INVALID", value),
-            super::common::WAIT,
+            super::owned_child::FAILURE_GUARD,
         );
         assert!(
             output.status.success(),

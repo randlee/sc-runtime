@@ -1,0 +1,33 @@
+boundary_id = "BOUNDARY-sc-config-py"
+owner_package = "sc-config-py"
+owner_crate_path = "sc_config_py"
+name = "sc-config-py"
+
+[public]
+facade = "sc_config_py::python_module"
+notes = "Python module sc_config exposes load_standard and load_files; plain result dictionaries contain JSON values, provenance, or code/message/recovery errors; Rust entry initializes the extension only"
+
+[implementation]
+type = "marker"
+module = "sc_config_py"
+visibility = "public"
+constructor = "none"
+
+[composition]
+roots = ["python_module"]
+
+[dependencies]
+allowed_dependents = []
+allowed_dependencies = ["sc-config", "pyo3", "serde_json"]
+forbidden_edges = ["sc-config-py -> sc-cron-commands", "sc-config-py -> sc-command", "sc-config-py -> sc-transport", "sc-config-py -> sc-runtime", "sc-config-py -> sc-cron", "sc-config-py -> sc-runtime-db-sqlite"]
+
+[references]
+scope = "outside_owner_crate"
+forbidden = []
+
+[testing]
+allowed_test_double_paths = []
+forbidden_test_bypasses = []
+
+[status]
+state = "concrete_landed"

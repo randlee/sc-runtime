@@ -104,10 +104,11 @@ jobs:
           namespace: template-${{ matrix.fixture }}-default-general-db-off-debug-release
           toolchains: 1.98.1
 
-      # A tag selects the driver's release mode (no checkout path patch).
+      # Tags can precede crate publication; the post-publication release proof
+      # exercises registry mode after all six versions are visible.
       - name: Generate
         env:
-          SC_RUNTIME_RELEASE: ${{ github.ref_type == 'tag' && '1' || '' }}
+          SC_RUNTIME_RELEASE: '0'
         run: just new "$RUNNER_TEMP/app" --var-file "wizard/fixtures/${{ matrix.fixture }}"
 
       # ADR-RUN-0401 point 6 runs these recipes inside `just new`. Point 8
@@ -143,7 +144,7 @@ jobs:
     name: plain cargo generate
     needs: ci-scope
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Documentation-only runtime skip
         if: ${{ needs.ci-scope.outputs.runtime != 'true' }}

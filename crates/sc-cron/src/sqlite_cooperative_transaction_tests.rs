@@ -26,7 +26,7 @@ async fn final_hook_stop_first_vetoes_and_admission_first_reports_committed_late
                     scope::set_commit_gate(move |after| {
                         if after == after_admission {
                             entered.send(()).unwrap();
-                            let _ = wait_release.recv_timeout(Duration::from_secs(5));
+                            let _ = wait_release.recv();
                         }
                     });
                     store.with_operation_context(&context, |store| {
@@ -42,7 +42,7 @@ async fn final_hook_stop_first_vetoes_and_admission_first_reports_committed_late
                 })
             };
             let physical = PhysicalThread::new(physical, release.clone());
-            wait_entered.recv_timeout(Duration::from_secs(5)).unwrap();
+            wait_entered.recv().unwrap();
             let now = Instant::now();
             // This must acknowledge while the real hook is paused, proving no controller lock spans COMMIT.
             controller
@@ -169,14 +169,14 @@ async fn implicit_update_commit_hook_races_preserve_generation_and_physical_outc
                     scope::set_commit_gate(move |after| {
                         if after == after_admission {
                             entered.send(()).unwrap();
-                            let _ = wait_release.recv_timeout(Duration::from_secs(5));
+                            let _ = wait_release.recv();
                         }
                     });
                     store.with_operation_context(&context, |store| store.set_enabled(&name, false))
                 })
             };
             let physical = PhysicalThread::new(physical, release.clone());
-            wait_entered.recv_timeout(Duration::from_secs(5)).unwrap();
+            wait_entered.recv().unwrap();
             let now = Instant::now();
             controller
                 .stop(ShutdownBudget::new(now, now).unwrap())

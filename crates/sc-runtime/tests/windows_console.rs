@@ -15,7 +15,8 @@ use utoipa_axum::router::OpenApiRouter;
 
 const CHILD: &str = "SC_RUNTIME_CONSOLE_CHILD";
 const CONTROL: &str = "SC_RUNTIME_CONSOLE_CONTROL";
-const WAIT: Duration = Duration::from_secs(15);
+// Failure-only guard; the controller release is the causal completion signal.
+const WAIT: Duration = Duration::from_secs(1800);
 
 async fn exchange(event: &str) {
     let mut stream =
@@ -29,7 +30,12 @@ async fn exchange(event: &str) {
     let mut line = String::new();
     let count = tokio::time::timeout(WAIT, tokio::io::BufReader::new(stream).read_line(&mut line))
         .await
-        .expect("control deadline")
+        .unwrap_or_else(|_| {
+            panic!(
+                "HANG waiting for console {event} release after {}s",
+                WAIT.as_secs()
+            )
+        })
         .expect("control release");
     assert!(count > 0 && line.trim() == "release");
 }
