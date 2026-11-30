@@ -145,6 +145,7 @@ class ConsoleMessageTests(unittest.TestCase):
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             listener.listen()
+            listener.settimeout(driver.WAIT)
             reader, writer = socket.socketpair()
             with reader, writer:
                 child = mock.Mock()
