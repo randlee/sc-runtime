@@ -27,13 +27,38 @@ stable `code`, Display `message` and `recovery`. Callers should ignore future
 unknown error keys. Provenance rows are JSON lists `[key_path, kind, name]`,
 where `key_path` is a list of string segments.
 
+| Error key | Meaning |
+| --- | --- |
+| `code` | Stable code identifying the failure. |
+| `message` | Human-readable diagnostic. |
+| `recovery` | Suggested next step. |
+
+Common codes are `CFG.MISSING_DEFAULT` (required file absent), `CFG.READ`
+(unreadable file), `CFG.PARSE` (invalid input), `CFG.AMBIGUOUS_FILE`
+(competing files), `CFG.UNSUPPORTED_FORMAT`, `CFG.OVERRIDE`, `CFG.NON_UNICODE`,
+`CFG.UNKNOWN_KEY`, and `APP.INVALID_NAME`. The core also defines
+`CFG.DESERIALIZE` and `CFG.SOURCE`.
+
+| Provenance kind | Name identifies |
+| --- | --- |
+| `file` | File path. |
+| `env` | Environment variable. |
+| `default` | Built-in default. |
+| `flag` | Supplied flag value. |
+
 `load_standard(family, products, *, project_root=None, home=None,
 system_dir=None, environment=None, env_prefixes=None, aliases=None,
 accepts=None, defaults=None, flags=None)` fills system, user, project, local
 and environment slots using the supplied context. `defaults` is below those
 slots and `flags` is above them. `aliases` maps variable names to key segment
 lists; `accepts` maps product names to lists of accepted key paths. Environment
-prefixes apply in list order. Applied environment and alias paths accept at
+prefixes apply in list order. For each product, system and user folders probe
+`<product>.<ext>` and `<product>.local.<ext>`; the project folder is
+`<project_root>/.<family>/` with the same names. The system folder is the
+supplied `system_dir`; the user folder is `home`, then `<FAMILY>_HOME`, then
+`~/.<family>/`. Extensions are `json`, `yaml`, `yml`, and `toml`; multiple
+files for one stem in one folder return `CFG.AMBIGUOUS_FILE`.
+Applied environment and alias paths accept at
 most 64 segments, using the core's limit.
 
 `load_files(files, *, environment=None, env_prefixes=None, defaults=None)`

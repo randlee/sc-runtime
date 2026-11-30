@@ -151,7 +151,7 @@ class RuntimeIdentityTests(unittest.TestCase):
             self.assertEqual(root_version() if isinstance(version, dict) else version, "0.4.0")
             for template in ["Cargo.toml", "workspace.template.toml"]:
                 spec = tomllib.loads((ROOT / "template" / template).read_text())
-                self.assertEqual(spec["workspace"]["dependencies"][name]["version"], "0.3.0")
+                self.assertEqual(spec["workspace"]["dependencies"][name]["version"], root_version())
         root = tomllib.loads((ROOT / "Cargo.toml").read_text())
         self.assertEqual(root["workspace"]["package"]["version"], "0.4.0")
 

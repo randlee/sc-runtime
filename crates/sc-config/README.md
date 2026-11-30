@@ -15,7 +15,7 @@ For the 0.4 release, select formats in `Cargo.toml`:
 sc-config = { version = "0.4", features = ["yaml", "toml"] }
 ```
 
-Both features are optional; omit either to exclude its parser.
+Both features are optional, but Cargo feature unification can enable a parser through another dependency, changing which files `StandardLayers` probes.
 
 ```rust,no_run
 use sc_config::{load, AppName};
@@ -66,6 +66,11 @@ for `.toml`; extensions on explicit `FileSource` paths ignore ASCII case.
 Unknown extensions and paths without extensions still use JSON. A disabled
 format returns `CFG.UNSUPPORTED_FORMAT` even for an absent optional file.
 `load` and `Loader` always read `default.json` and `local.json`.
+
+YAML accepts one document using the YAML 1.2 core schema: `yes`, `no`, `on`,
+`off`, and dates are strings. It permits at most 64 aliases and nesting depth
+64; merge keys, non-core tags, non-string or duplicate keys, non-finite
+numbers, and numbers outside JSON's range are rejected.
 
 All formats share the merge, accepted-key and provenance rules. TOML rejects
 duplicate keys, limits nesting depth to 64, and converts dates and times to

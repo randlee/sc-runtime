@@ -298,7 +298,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             self.assertEqual({p["name"] for p in packages}, expected)
             for item in packages:
                 self.assertTrue((item["source"] or "").startswith("registry+"), item)
-                expected_version = "1.5.0" if item["name"].startswith("sc-observability") else "0.3.0"
+                expected_version = "1.5.0" if item["name"].startswith("sc-observability") else "0.4.0"
                 self.assertEqual(item["version"], expected_version)
             for feature in ("cron", "monty"):
                 run_owned(["cargo", "+1.98.1", "test", "-p", package, "--features", feature],
@@ -347,8 +347,8 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
     def test_release_contract_sources(self):
         manifest = tomllib.loads((ROOT / "template/Cargo.toml").read_text())
         dependencies = manifest["workspace"]["dependencies"]
-        for name in ("sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron"):
-            self.assertEqual(dependencies[name]["version"], "0.3.0")
+        for name in ("sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands"):
+            self.assertEqual(dependencies[name]["version"], "0.4.0")
             self.assertNotIn("path", dependencies[name])
         for name in ("sc-observability", "sc-observability-types"):
             self.assertEqual(dependencies[name]["version"], "=1.5.0")
@@ -373,8 +373,8 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         command = ("SC_RUNTIME_REGISTRY_PROOF=1 python3 -m unittest "
                    "tests.integration.generation.test_observability.GeneratedObservabilityIntegration.test_release_mode_uses_registry")
         guide = (ROOT / "docs/development/sc-publish.md").read_text()
-        self.assertIn("after all five publications", guide)
-        self.assertLess(guide.index("after all five publications"), guide.index(command))
+        self.assertIn("after all six publications", guide)
+        self.assertLess(guide.index("after all six publications"), guide.index(command))
         plan = (ROOT / "docs/plans/phase-b/sprint-b-18-template-observability-integration.md").read_text()
         self.assertLess(plan.index("Deferred release validation (`run-h0h`)"), plan.index(command))
         run_owned([sys.executable, "-m", "unittest", "tests.integration.generation.test_driver.DriverTests.test_release_mode_skips_the_patch"], cwd=ROOT, check=True, timeout=30)

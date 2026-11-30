@@ -1,6 +1,11 @@
 """Release-fixture identity checks shared by checkout and registry qualification."""
 import json
 import unittest
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+WORKSPACE_VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
 
 PUBLIC = {"sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands"}
 CRATES_IO_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
@@ -27,7 +32,9 @@ def check_daemon_closure(metadata, *, registry):
     for name in PUBLIC:
         matches = [p for p in reachable if p["name"] == name]
         assert len(matches) == 1, (name, matches)
-        assert matches[0]["version"] == "0.3.0", matches[0]
+        assert matches[0]["version"] == WORKSPACE_VERSION, matches[0]
+        if not registry:
+            assert matches[0].get("source") is None, matches[0]
         if registry:
             assert matches[0].get("source") == CRATES_IO_SOURCE, matches[0]
     return {p["name"]: p["version"] for p in reachable if p["name"] in PUBLIC | ECOSYSTEM}
@@ -36,7 +43,7 @@ def check_daemon_closure(metadata, *, registry):
 class IdentityGuardTests(unittest.TestCase):
     def test_reachable_duplicate_fails_even_when_a_root_identity_is_valid(self):
         packages = [{"id": "daemon", "name": "sample-daemon", "version": "0.1.1", "source": None}]
-        packages += [{"id": name, "name": name, "version": "0.3.0", "source": CRATES_IO_SOURCE}
+        packages += [{"id": name, "name": name, "version": WORKSPACE_VERSION, "source": CRATES_IO_SOURCE}
                      for name in PUBLIC | ECOSYSTEM]
         packages.append({"id": "old-rmcp", "name": "rmcp", "version": "0.8.0", "source": CRATES_IO_SOURCE})
         nodes = [{"id": p["id"], "deps": []} for p in packages]
@@ -48,11 +55,23 @@ class IdentityGuardTests(unittest.TestCase):
     def metadata(source=CRATES_IO_SOURCE):
         packages = [{"id": "path+file:///consumer#sample-daemon@0.1.1",
                      "name": "sample-daemon", "version": "0.1.1", "source": None}]
-        packages += [{"id": f"{source}#{name}@0.3.0", "name": name,
-                      "version": "0.3.0", "source": source} for name in sorted(PUBLIC | ECOSYSTEM)]
+        packages += [{"id": f"{source}#{name}@{WORKSPACE_VERSION}", "name": name,
+                      "version": WORKSPACE_VERSION, "source": source} for name in sorted(PUBLIC | ECOSYSTEM)]
         nodes = [{"id": p["id"], "deps": []} for p in packages]
         nodes[0]["deps"] = [{"pkg": p["id"], "dep_kinds": [{"kind": None}]} for p in packages[1:]]
         return {"packages": packages, "resolve": {"nodes": nodes}}
+
+    def test_checkout_rejects_published_or_old_crates(self):
+        metadata = self.metadata(None)
+        check_daemon_closure(metadata, registry=False)
+        package = next(p for p in metadata["packages"] if p["name"] == "sc-cron")
+        package["version"] = "0.3.0"
+        with self.assertRaises(AssertionError):
+            check_daemon_closure(metadata, registry=False)
+        package["version"] = WORKSPACE_VERSION
+        package["source"] = CRATES_IO_SOURCE
+        with self.assertRaises(AssertionError):
+            check_daemon_closure(metadata, registry=False)
 
     def test_actual_crates_io_cargo_source_is_accepted(self):
         identities = check_daemon_closure(self.metadata(), registry=True)

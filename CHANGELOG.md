@@ -11,6 +11,19 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ## [0.4.0] - Unreleased
 
+### Breaking
+
+- **sc-config:** explicit `.yaml`, `.yml`, and `.toml` paths now select their
+  format instead of being parsed as JSON. A disabled format returns
+  `CFG.UNSUPPORTED_FORMAT`, even for an absent optional file. Enable the format
+  feature or rename JSON inputs; check matches for the new `UnsupportedFormat`
+  and `AmbiguousFile` variants. Cargo feature unification can enable additional
+  formats and make standard-layer file probing ambiguous; keep one file per stem.
+- **sc-config:** non-regular file paths return `CFG.READ`, and environment
+  override paths are limited to 64 segments. Replace non-regular inputs and
+  shorten longer paths. `Parse` and `Override` display text has changed; use
+  stable error codes rather than matching message text.
+
 ### Added
 
 - **sc-config:** optional `yaml` and `toml` features add YAML and TOML
@@ -18,14 +31,15 @@ Releases before 0.3.0 are described in `site/announcements/`.
   available without either feature.
 - **sc-config for Python:** the `sc-config` wheel provides `load_standard`
   and `load_files`, with configuration failures and per-value provenance
-  returned as dictionaries. The wheel enables YAML and TOML without PyYAML.
+  returned in dictionaries: success has a list of provenance rows. The wheel
+  enables YAML and TOML without PyYAML.
 
 ### Changed
 
 - **Workspace:** the shared crate version moves to 0.4.0. Update related
   `sc-*` dependencies together to avoid mixing incompatible shared types.
 
-## [0.3.0] - Unreleased
+## [0.3.0] - 2026-11-23
 
 ### Breaking
 
@@ -146,4 +160,4 @@ Releases before 0.3.0 are described in `site/announcements/`.
   (#154).
 
 [0.4.0]: https://github.com/randlee/sc-runtime/compare/v0.3.0...develop
-[0.3.0]: https://github.com/randlee/sc-runtime/compare/v0.2.0...develop
+[0.3.0]: https://github.com/randlee/sc-runtime/compare/v0.2.0...v0.3.0
