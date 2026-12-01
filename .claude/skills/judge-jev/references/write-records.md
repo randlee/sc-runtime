@@ -1,6 +1,6 @@
 ---
 name: write-records
-version: 0.10.0
+version: 0.11.4
 description: How to get a REQ, NFR or ADR record written from a list of what it requires, in place of editing its text - when to use it, the two prompt templates, who fills them, how the candidates are measured and accepted.
 ---
 
@@ -69,6 +69,10 @@ jq -r '"tenets \(.tenets | length), conflicts \(.conflicts | length), terms with
 - `conflicts` above 0: the record requires something a PRD clause forbids. Stop work on this record and list it for the owner with the conflict. Do not write around it.
 - More than 8 tenets: go on, and list the record as one the owner may want divided into several records. Never create a record id.
 - Do not edit `tenets.json`. A tenet you think is wrong goes back to the tenets writer, once, with the reason.
+
+## 1b. Definitions
+
+Before any candidate is judged, put every term of `$X/tenets.json` whose `meaning` is not `null` into a definitions file attached to this record, as [definitions.md](definitions.md) says ("Add a term"): `jj:term` is the term's `name`, `jj:text` its `meaning`. Reuse a term that already has a definition. Then run `doctor --index <index>`. Jev credits a term only when the request carries it as a definition (#170); a `Definitions:` paragraph is not enough, so the writers do not write one.
 
 ## 2. Write
 
