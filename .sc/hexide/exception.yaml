@@ -2,6 +2,6 @@
 - id: X1
   applies_to: crates/sc-runtime-db-sqlite
   rule: minimal (default 13)
-  statement: Do not remove crates/sc-runtime-db-sqlite, even though nothing in this repository references it.
+  statement: Do not remove crates/sc-runtime-db-sqlite, even though no other crate or template file depends on it (the workspace, lint config, boundaries and records do reference it).
   reason: It will be used by template consumers and integrated into sc-runtime more thoroughly in the future.
   source: Rand, 2026-12-01 14:05 PT

@@ -23,7 +23,7 @@ QA: `run-phase-f.qa.1` (light QA incl. flaky-test-qa, plus hexide-reviewer on to
 
 ## Moved out of phase-f (epic `run-later-hexide`)
 
-Design-only, feature, or breaking-change items: hex-cron-trigger-port, hex-transport-extensibility, run-phase-f.1 (daemon readiness line), hex-cron-surface (public-API trim, incl. gating the pub test hooks), hex-cron-store-boundary (rusqlite type in the public contract), hex-runtime-fixture (merging pub `start*` fns), `later-spawner` (the Spawner port part of hex-cron-time), and widening the sc-config `LayerSource` port.
+Design-only, feature, or breaking-change items: hex-cron-trigger-port, hex-transport-extensibility, run-phase-f.1 (daemon readiness line), hex-cron-surface (public-API trim, incl. gating the pub test hooks), hex-cron-store-boundary (rusqlite type in the public contract), hex-runtime-fixture (merging pub `start*` fns), `later-spawner` (the Spawner port part of hex-cron-time), and widening the sc-config `LayerSource` port. `cron.w1-hooks` (test-hooks feature gating) is closed as dropped with hex-cron-surface; `cron.w1-clock` uses `#[cfg(test)]` hooks or the existing `test-utils` feature.
 
 ## Decisions for Rand (yes/no)
 
