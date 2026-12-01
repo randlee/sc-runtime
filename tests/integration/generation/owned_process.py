@@ -1,6 +1,8 @@
 """Test command owner: process groups on Unix, taskkill trees on Windows.
 
-Nested owners use the enclosing group. On Windows, taskkill cannot guarantee
+Nested owners use the enclosing group. On Unix a descendant that calls setsid()
+escapes the owned group and cannot be reclaimed by killpg; this accepted limit
+also applies to nested owners. On Windows, taskkill cannot guarantee
 cleanup of descendants after their root has already exited; the returned
 ``cleanup`` marker makes that limitation observable.
 """

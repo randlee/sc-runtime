@@ -6,7 +6,6 @@ import unittest
 from unittest import mock
 import subprocess
 import json
-import os
 import shutil
 import tempfile
 
@@ -46,10 +45,8 @@ class ObservabilityDependencies(unittest.TestCase):
             CHECK.check_isolated_graph(metadata)
             consumer = next(p for p in metadata["packages"] if p["name"] == "cron-logging-consumer")
             self.assertNotIn("sc-command", [d["name"] for d in consumer["dependencies"]])
-            env = os.environ.copy()
-            env.setdefault("CARGO_TARGET_DIR", str(CHECK.ROOT / "target/cron-logging-consumer"))
             result = CHECK._owned.run(
-                ["cargo", "test", "--offline"], cwd=root, env=env, timeout=None,
+                ["cargo", "test", "--offline"], cwd=root, timeout=None,
                 stdin=subprocess.DEVNULL, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

@@ -1,4 +1,5 @@
 """Real file and environment inputs through the installed production wheel."""
+from collections import UserDict
 import importlib
 import importlib.resources
 import json
@@ -104,6 +105,9 @@ class LoadingTests(unittest.TestCase):
         path = self.file("user/p.json", '{"x":2}')
         result = self.standard(home=path.parent, defaults={"x": 1, "retained": True})
         self.assertEqual(result["value"], {"x": 2, "retained": True})
+        explicit = sc_config.load_files([], defaults={"retained": True}, environment={})
+        self.assertEqual([row for row in result["provenance"] if row[0] == ["retained"]],
+                         explicit["provenance"])
 
     def test_flags_win_over_files_and_environment(self):
         path = self.file("user/p.json", '{"x":1}')
@@ -187,6 +191,25 @@ class LoadingTests(unittest.TestCase):
         self.assertEqual(result["value"], {"1": [True, None]})
         path = self.file("null.yaml", "null")
         self.assertEqual(sc_config.load_files([(path, False)], environment={})["value"], None)
+
+    def test_sequence_inputs_and_concrete_dict_maps(self):
+        path = self.file("user/p.json", '{"x":0}')
+        for sequence in (list, tuple):
+            with self.subTest(sequence=sequence.__name__):
+                result = sc_config.load_standard("sc", sequence(["p"]), home=path.parent,
+                    project_root=self.root / "project", system_dir=self.root / "system",
+                    environment={"SC_X": "1", "EXACT": "2"},
+                    env_prefixes=sequence(["SC_"]), aliases={"EXACT": sequence(["x"])},
+                    accepts={"p": sequence([sequence(["x"])])})
+                self.assertEqual(result["value"], {"x": 2})
+                result = sc_config.load_files(sequence([(path, False)]),
+                    environment={"SC_X": "3"}, env_prefixes=sequence(["SC_"]))
+                self.assertEqual(result["value"], {"x": 3})
+        for keyword in ("environment", "aliases", "accepts"):
+            with self.subTest(keyword=keyword), self.assertRaises(TypeError):
+                self.standard(**{keyword: UserDict()})
+        with self.assertRaises(TypeError):
+            sc_config.load_files([], environment=UserDict())
 
     def test_bad_argument_types_and_shapes_raise_before_loading(self):
         with self.assertRaises(TypeError):

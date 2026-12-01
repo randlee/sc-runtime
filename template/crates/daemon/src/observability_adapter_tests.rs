@@ -164,14 +164,14 @@ fn reap_fixture(
     let status = status.map_err(|error| format!("fixture wait failed: {error}"))?;
     waiter
         .join()
-        .map_err(|_| "fixture waiter panicked".to_string())?;
+        .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
     if let Some(reader) = reader {
         reader
             .join()
-            .map_err(|_| "fixture reader panicked".to_string())?;
+            .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
     }
     let report = match kill_report {
-        Some(report) => format!("{action}; kill result: {report:?}"),
+        Some(report) => format!("{action}; kill result: {}", report?),
         None => action.into(),
     };
     Ok((status, report))
@@ -225,12 +225,14 @@ fn wait_fixture_child(
             let cleanup = reap_fixture(&finished, waiter, Some(reader), || kill_fixture(pid));
             return Err(format!(
                 "fixture readiness failed for pid {pid}: {error}; {}",
-                cleanup.map(|(_, report)| report).unwrap_or_else(|error| error)
+                cleanup
+                    .map(|(_, report)| report)
+                    .unwrap_or_else(|error| error)
             ));
         }
         reader
             .join()
-            .map_err(|_| "fixture reader panicked".to_string())?;
+            .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
         true
     } else {
         false
@@ -249,13 +251,15 @@ fn wait_fixture_child(
             }
             return Err(format!(
                 "fixture guard expired for pid {pid}: {error}; {}",
-                cleanup.map(|(_, report)| report).unwrap_or_else(|error| error)
+                cleanup
+                    .map(|(_, report)| report)
+                    .unwrap_or_else(|error| error)
             ));
         }
     };
     waiter
         .join()
-        .map_err(|_| "fixture waiter panicked".to_string())?;
+        .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
     if !status.success() {
         return Err(format!("fixture child failed: {status}"));
     }
@@ -287,7 +291,10 @@ fn fixture_guard_kills_and_reaps_ready_child() {
     }
     let (status, report) = wait_fixture_child(NAME, true).expect("guard cleanup");
     assert!(report.contains("kill requested; child reaped"), "{report}");
-    assert!(!status.success(), "guarded child succeeded: {status}; {report}");
+    assert!(
+        !status.success(),
+        "guarded child succeeded: {status}; {report}"
+    );
 }
 
 #[test]
@@ -317,6 +324,45 @@ fn fixture_completion_failure_retains_the_kill_error() {
     .unwrap_err();
     assert!(error.contains("completion failed"), "{error}");
     assert!(error.contains("controlled kill failure"), "{error}");
+}
+
+#[test]
+fn fixture_kill_spawn_failure_is_reported_after_target_completion() {
+    let (sender, finished) = mpsc::channel();
+    let waiter = std::thread::spawn(|| {});
+    let error = reap_fixture(&finished, waiter, None, || {
+        sender
+            .send(Ok(std::process::ExitStatus::default()))
+            .unwrap();
+        Err("controlled kill spawn failure".into())
+    })
+    .unwrap_err();
+    assert_eq!(error, "controlled kill spawn failure");
+}
+
+#[test]
+fn fixture_join_preserves_the_original_panic_payload() {
+    for waiter_panics in [true, false] {
+        let (sender, finished) = mpsc::channel();
+        sender
+            .send(Ok(std::process::ExitStatus::default()))
+            .unwrap();
+        let waiter = std::thread::spawn(move || {
+            if waiter_panics {
+                panic!("original fixture panic");
+            }
+        });
+        let reader =
+            (!waiter_panics).then(|| std::thread::spawn(|| panic!("original fixture panic")));
+        let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            reap_fixture(&finished, waiter, reader, || panic!("already exited"))
+        }))
+        .expect_err("join must propagate the fixture panic");
+        assert_eq!(
+            panic.downcast_ref::<&str>(),
+            Some(&"original fixture panic")
+        );
+    }
 }
 
 #[test]

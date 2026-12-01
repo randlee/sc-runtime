@@ -41,4 +41,9 @@ def load_files(
     environment: dict[str, str] | None = None,
     env_prefixes: _Sequence[str] | None = None,
     defaults: object = None,
-) -> _LoadResult: ...
+) -> _LoadResult:
+    """Merge defaults, files in caller order, then env_prefixes in caller order.
+
+    Later sources override earlier ones; optional missing files are skipped.
+    """
+    ...

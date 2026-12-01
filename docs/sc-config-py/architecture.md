@@ -74,3 +74,13 @@ that is in `sc-config`.
 
 **Related:** [ADR-CFG-0001](../sc-config/architecture.md),
 [ADR-RUN-0022](../architecture.md).
+
+## Explicit file loading
+
+`load_standard` uses `StandardLayers` for the standard slots and paths.
+`load_files` uses raw `Layers` because its caller supplies an ordered list of
+explicit paths rather than products in standard folders. It adds defaults
+first, then the files in caller order, then environment prefixes in caller
+order; later sources override earlier ones. This preserves the explicit-file
+API in REQ-CFGPY-0001 without adding standard-folder discovery
+([ADR-CFG-0005 decision 5](../sc-config/architecture.md#adr-cfg-0005-products-use-one-standard-layer-order)).
