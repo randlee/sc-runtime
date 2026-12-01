@@ -366,6 +366,7 @@ impl EnvironmentReferenceResolver for StopActionResolver {
 }
 
 async fn assert_unknown_action_boundary(hook: HookTarget, secret: &str, worker: bool) {
+    let python = matches!(&hook, HookTarget::Python { .. });
     let mut fixture = common::Fixture::new();
     let recorder = Arc::new(sc_command::observability::RecordingCanonicalLog::new(
         sc_observability_types::ServiceName::new("stop-reply-canary").expect("service"),
@@ -380,16 +381,23 @@ async fn assert_unknown_action_boundary(hook: HookTarget, secret: &str, worker: 
         HookEnvironmentHost::new()
             .with_reference_resolver(Arc::new(StopActionResolver(secret.to_owned()))),
     );
-    let row = fixture.start(spec(
+    let mut schedule = spec(
         "invalid-action",
         hook,
         HookEnvironment::new()
             .reference("KEY", "external-stop-action")
             .expect("reference"),
-    ));
+    );
+    if python {
+        // This is not a timeout scenario; the parent guard bounds the child.
+        schedule.timeout = RunTimeout::new(super::owned_child::FAILURE_GUARD).expect("hook budget");
+    }
+    let row = fixture.start(schedule);
     let expected_detail = format!("stop check: HOST_REPLY: {UNKNOWN_ACTION}; {REPLY_RECOVERY}");
     let expected = RunOutcome::Failed(expected_detail.clone());
-    let outcome = if worker {
+    let outcome = if python {
+        python_unknown_action_outcome(&fixture, &row, &expected, worker).await
+    } else if worker {
         let handle = tokio::time::timeout(common::WAIT, fixture.worker(common::idle_job()))
             .await
             .expect("worker startup");
@@ -443,8 +451,59 @@ async fn assert_unknown_action_boundary(hook: HookTarget, secret: &str, worker: 
     }
 }
 
+// Called only in the owned Python scenario child, whose parent owns the hang guard.
+async fn python_unknown_action_outcome(
+    fixture: &common::Fixture,
+    row: &Schedule,
+    expected: &RunOutcome,
+    worker: bool,
+) -> RunOutcome {
+    if worker {
+        let mut writes = fixture.store.subscribe_writes();
+        let handle = fixture.worker(common::idle_job()).await;
+        fixture.clock.advance(chrono::Duration::seconds(60));
+        writes
+            .wait_for(|writes| {
+                writes.iter().any(|write| {
+                    matches!(write, common::Write::Run { id, outcome, changed: true }
+                        if *id == row.id && outcome == expected)
+                })
+            })
+            .await
+            .expect("worker write signal");
+        common::shutdown(handle).await;
+        fixture.row(row).last_outcome.expect("worker recorded")
+    } else {
+        fixture.clock.advance(chrono::Duration::seconds(60));
+        let runs = fixture
+            .scheduler
+            .run_due(common::idle_job())
+            .await
+            .expect("due");
+        assert_eq!(runs.len(), 1);
+        runs[0].outcome.clone()
+    }
+}
+
 #[tokio::test]
 async fn python_unknown_stop_actions_are_value_free_in_records_and_terminal_events() {
+    const CHILD: &str = "SC_CRON_UNKNOWN_STOP_ACTION_CHILD";
+    const TEST: &str = "failure_boundaries::python_unknown_stop_actions_are_value_free_in_records_and_terminal_events";
+    if std::env::var(CHILD).as_deref() != Ok("1") {
+        let output = super::owned_child::output(
+            std::process::Command::new(std::env::current_exe().expect("test executable"))
+                .args(["--exact", TEST, "--nocapture"])
+                .env(CHILD, "1"),
+            super::owned_child::FAILURE_GUARD,
+        );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            output.status.success() && stdout.contains(&format!("test {TEST} ... ok")),
+            "Python scenario child failed or did not run; stdout: {stdout}; stderr: {stderr}"
+        );
+        return;
+    }
     let root = tempfile::tempdir().expect("hook root");
     let module = python_file(
         root.path(),

@@ -158,6 +158,11 @@ impl RecordingStore {
         self.writes.borrow().clone()
     }
 
+    /// Subscribe to completed writes; the caller owns its wait and failure guard.
+    pub fn subscribe_writes(&self) -> watch::Receiver<Vec<Write>> {
+        self.writes.subscribe()
+    }
+
     pub async fn wait_write(&self, what: &str, condition: impl Fn(&Write) -> bool) {
         wait_on(&self.writes, what, |writes| writes.iter().any(&condition)).await;
     }
