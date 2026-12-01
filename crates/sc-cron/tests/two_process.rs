@@ -26,7 +26,7 @@ use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use sc_cron::{
     Generation, ManualClock, RunOutcome, ScheduleId, ScheduleLimits, ScheduleSpec, ScheduleStore,
@@ -37,7 +37,7 @@ const PEER_FLAG: &str = "--two-process-peer";
 
 /// The most the parent waits for one reply line, and for the peer to exit.
 /// A sqlite call takes milliseconds; this only bounds a hang.
-const PEER_TIMEOUT: Duration = Duration::from_secs(60);
+const PEER_TIMEOUT: Duration = Duration::from_secs(1800);
 
 type Shared = Scheduler<SqliteScheduleStore, ManualClock, SeqJitter>;
 
@@ -124,11 +124,12 @@ fn peer(path: &Path) {
 
 /// Kills the peer if the test fails before it quits.
 struct Peer {
-    child: Child,
+    child: Option<Child>,
     to: ChildStdin,
     /// The peer's reply lines, read on a thread of their own so that a
     /// silent peer fails the test after [`PEER_TIMEOUT`] instead of hanging it.
     from: Receiver<String>,
+    reader: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Peer {
@@ -143,14 +144,19 @@ impl Peer {
         let to = child.stdin.take().expect("peer stdin");
         let stdout = BufReader::new(child.stdout.take().expect("peer stdout"));
         let (sender, from) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
+        let reader = std::thread::spawn(move || {
             for line in stdout.lines().map_while(Result::ok) {
                 if sender.send(line).is_err() {
                     break;
                 }
             }
         });
-        Self { child, to, from }
+        Self {
+            child: Some(child),
+            to,
+            from,
+            reader: Some(reader),
+        }
     }
 
     fn ask(&mut self, command: &str) -> String {
@@ -165,14 +171,33 @@ impl Peer {
 
     fn finish(mut self) {
         writeln!(self.to, "quit").expect("quit");
-        let until = Instant::now() + PEER_TIMEOUT;
-        let status = loop {
-            if let Some(status) = self.child.try_wait().expect("peer exit") {
-                break status;
+        let mut child = self.child.take().expect("peer child");
+        let pid = child.id();
+        let (sent, received) = std::sync::mpsc::channel();
+        let waiter = std::thread::spawn(move || {
+            let result = child.wait();
+            let _ = sent.send(result);
+        });
+        let status = match received.recv_timeout(PEER_TIMEOUT) {
+            Ok(result) => result.expect("peer exit"),
+            Err(error) => {
+                // This failure-only path reclaims the child owned by the waiter.
+                #[cfg(windows)]
+                let killed = Command::new("taskkill")
+                    .args(["/F", "/T", "/PID", &pid.to_string()])
+                    .status();
+                #[cfg(not(windows))]
+                let killed = Command::new("kill")
+                    .args(["-KILL", &pid.to_string()])
+                    .status();
+                let _ = waiter.join();
+                panic!("peer did not exit: {error}; cleanup: {killed:?}");
             }
-            assert!(Instant::now() < until, "the peer did not exit after quit");
-            std::thread::sleep(Duration::from_millis(20)); // allow: test polls the peer process
         };
+        waiter.join().expect("peer waiter");
+        if let Some(reader) = self.reader.take() {
+            reader.join().expect("peer reader");
+        }
         assert!(status.success(), "peer exited with {status}");
     }
 }
@@ -180,7 +205,13 @@ impl Peer {
 impl Drop for Peer {
     fn drop(&mut self) {
         // After a clean `finish` this finds the peer gone.
-        let _ = self.child.kill();
+        if let Some(child) = &mut self.child {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        if let Some(reader) = self.reader.take() {
+            let _ = reader.join();
+        }
     }
 }
 

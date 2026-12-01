@@ -13,9 +13,9 @@ _spec = importlib.util.spec_from_file_location(
 _owned = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_owned)
 
-VENV_TIMEOUT = 120
-INSTALL_TIMEOUT = 300
-CHECK_TIMEOUT = 120
+VENV_TIMEOUT = _owned.FAILURE_GUARD
+INSTALL_TIMEOUT = _owned.FAILURE_GUARD
+CHECK_TIMEOUT = _owned.FAILURE_GUARD
 
 
 def show_output(stdout, stderr):

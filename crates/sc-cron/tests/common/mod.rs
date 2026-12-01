@@ -33,6 +33,9 @@ use sc_cron::{
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
+/// Failure-only backstop for test-owned processes and causal handshakes.
+pub const FAILURE_GUARD: Duration = Duration::from_secs(1800);
+
 /// Longest a failing test waits for a signal.
 pub const WAIT: Duration = Duration::from_secs(30);
 

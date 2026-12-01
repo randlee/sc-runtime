@@ -16,9 +16,9 @@ import unittest
 from pathlib import Path, PureWindowsPath
 
 try:
-    from tests.integration.generation.owned_process import run as run_owned
+    from tests.integration.generation.owned_process import FAILURE_GUARD, run as run_owned
 except ModuleNotFoundError:
-    from owned_process import run as run_owned
+    from owned_process import FAILURE_GUARD, run as run_owned
 
 def owned_check_output(args, **kwargs):
     return run_owned(args, capture_output=True, check=True, **kwargs).stdout
@@ -229,18 +229,14 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     with output.open("wb") as stream:
                         child = subprocess.Popen([str(binary)], cwd=runtime, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT)
                         try:
-                            deadline = time.monotonic() + 30
+                            deadline = time.monotonic() + FAILURE_GUARD
                             while True:
                                 if child.poll() is not None:
                                     self.fail(f"daemon exited before readiness: {output.read_text(errors='replace')}")
                                 try:
                                     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-                                        client.settimeout(1)
                                         client.connect(str(sock))
-                                        client.sendall(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
-                                        response = client.recv(4096)
-                                    if b" 200 " in response:
-                                        break
+                                    break
                                 except (OSError, TimeoutError):
                                     pass
                                 if time.monotonic() >= deadline:

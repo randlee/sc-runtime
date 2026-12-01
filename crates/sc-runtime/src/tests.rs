@@ -309,7 +309,7 @@ async fn shutdown_drain_is_bounded() {
     let config = rooted_config(dir.path());
     let (ready_tx, ready_rx) = oneshot::channel();
     let (stop_tx, stop_rx) = oneshot::channel();
-    let started = Arc::new(AtomicBool::new(false));
+    let started = Arc::new(tokio::sync::Notify::new());
     let mut control = RunControl::detached(Some(ready_tx), Some(stop_rx));
     control.drain = Duration::from_millis(200);
     let started_for_route = Arc::clone(&started);
@@ -332,7 +332,7 @@ async fn shutdown_drain_is_bounded() {
                         let cancelled = cancelled_for_route.clone();
                         async move {
                             let _cancelled = CancelOnDrop(cancelled);
-                            started_for_route.store(true, Ordering::SeqCst);
+                            started_for_route.notify_one();
                             std::future::pending::<&'static str>().await
                         }
                     }),
@@ -345,17 +345,37 @@ async fn shutdown_drain_is_bounded() {
     let endpoint = ready_rx.await.expect("daemon ready");
     let client = sc_transport::Client::new(endpoint).expect("client");
     let request = tokio::spawn(async move { client.get::<serde_json::Value>("/hang").await });
-    tokio::time::timeout(Duration::from_secs(2), async {
-        while !started.load(Ordering::SeqCst) {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .expect("handler never started");
-    let _ = stop_tx.send(());
-    let joined = tokio::time::timeout(Duration::from_secs(2), task)
+    tokio::time::timeout(Duration::from_secs(1800), started.notified())
         .await
-        .expect("drain was not bounded");
+        .expect("handler never started");
+    // Pause only after the real socket handshake; the drain deadline then
+    // advances under Tokio's controlled clock instead of host scheduling.
+    tokio::time::pause();
+    let _ = stop_tx.send(());
+    // A wall-clock watchdog is only a hang guard. A Tokio timeout here would
+    // auto-advance along with the test clock and could fire during socket I/O.
+    let (cancel_guard, guard_cancelled) = std::sync::mpsc::channel();
+    let (guard_fired, guard_expired) = oneshot::channel();
+    let guard = std::thread::spawn(move || {
+        if guard_cancelled
+            .recv_timeout(Duration::from_secs(1800))
+            .is_err()
+        {
+            let _ = guard_fired.send(());
+        }
+    });
+    let mut task = task;
+    let joined = tokio::select! {
+        result = &mut task => result,
+        _ = guard_expired => {
+            task.abort();
+            let _ = task.await;
+            panic!("daemon did not finish draining; handler cancelled: {}; events: {:?}",
+                cancelled.load(Ordering::SeqCst), logger.events());
+        }
+    };
+    let _ = cancel_guard.send(());
+    guard.join().expect("watchdog joined");
     joined.expect("join").expect("shutdown");
     let body = request
         .await

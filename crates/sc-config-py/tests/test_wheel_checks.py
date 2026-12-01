@@ -39,7 +39,7 @@ class WheelCommandTests(unittest.TestCase):
                              [sys.executable, "-m", "venv", str(environment.resolve())])
             for call in owner.call_args_list:
                 self.assertTrue(math.isfinite(call.kwargs["timeout"]))
-                self.assertGreater(call.kwargs["timeout"], 0)
+                self.assertEqual(call.kwargs["timeout"], checks._owned.FAILURE_GUARD)
                 self.assertTrue(call.kwargs["capture_output"])
                 self.assertTrue(call.kwargs["text"])
                 self.assertEqual(call.kwargs["stdin"], subprocess.DEVNULL)

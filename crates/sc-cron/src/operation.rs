@@ -26,6 +26,11 @@ pub(crate) struct Controller {
     runtime: Mutex<Option<tokio::runtime::Handle>>,
     #[cfg(test)]
     pub(crate) timer_armed: Notify,
+    // Test-only causal witnesses; these do not change admission or shutdown.
+    #[cfg(test)]
+    pub(crate) cleanup_admitted: Notify,
+    #[cfg(test)]
+    pub(crate) worker_completed: Notify,
 }
 impl std::fmt::Debug for Controller {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -56,6 +61,10 @@ impl Controller {
             runtime: Mutex::new(None),
             #[cfg(test)]
             timer_armed: Notify::new(),
+            #[cfg(test)]
+            cleanup_admitted: Notify::new(),
+            #[cfg(test)]
+            worker_completed: Notify::new(),
         }
     }
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -261,6 +270,10 @@ impl Controller {
         if command {
             state.commands += 1;
         }
+        #[cfg(test)]
+        if cleanup {
+            self.cleanup_admitted.notify_one();
+        }
         Ok(PhysicalGuard {
             state: Arc::clone(&self.state),
             changed: Arc::clone(&self.changed),
@@ -314,6 +327,8 @@ impl Controller {
     pub(crate) fn worker_finished(&self) {
         self.lock().worker_finished = true;
         self.changed.notify_waiters();
+        #[cfg(test)]
+        self.worker_completed.notify_one();
     }
     pub(crate) fn completion_times(&self) -> (Option<Instant>, Option<Instant>) {
         let state = self.lock();

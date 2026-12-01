@@ -545,35 +545,57 @@ mod tests {
         assert!(!router_debug_has_path(&router, OPENAPI));
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn slow_handler_returns_request_timeout() {
+        use tower::ServiceExt;
+
         let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+        let entered = Arc::new(tokio::sync::Notify::new());
+        let handler_entered = Arc::clone(&entered);
         let router = with_request_timeout(
             axum::Router::new()
                 .route("/fast", get(|| async { "ok" }))
-                .route("/slow", get(std::future::pending::<&'static str>)),
+                .route(
+                    "/slow",
+                    get(move || {
+                        let entered = Arc::clone(&handler_entered);
+                        async move {
+                            entered.notify_one();
+                            std::future::pending::<&'static str>().await
+                        }
+                    }),
+                ),
             Duration::from_millis(200),
             shutdown_rx,
             Duration::from_secs(30),
         );
-        let (addr, _handle) = serve_test_router(router).await;
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(2))
-            .build()
-            .expect("client");
-        let fast = client
-            .get(format!("http://{addr}/fast"))
-            .send()
+        let fast = router
+            .clone()
+            .oneshot(
+                axum::http::Request::builder()
+                    .uri("/fast")
+                    .body(axum::body::Body::empty())
+                    .unwrap(),
+            )
             .await
-            .expect("fast");
-        assert_eq!(fast.status(), reqwest::StatusCode::OK);
-        let slow = client
-            .get(format!("http://{addr}/slow"))
-            .send()
+            .unwrap();
+        assert_eq!(fast.status(), axum::http::StatusCode::OK);
+        let slow = tokio::spawn(
+            router.oneshot(
+                axum::http::Request::builder()
+                    .uri("/slow")
+                    .body(axum::body::Body::empty())
+                    .unwrap(),
+            ),
+        );
+        entered.notified().await;
+        tokio::time::advance(Duration::from_millis(200)).await;
+        let response = slow.await.unwrap().unwrap();
+        let status = response.status();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
             .await
-            .expect("slow");
-        let status = slow.status();
-        let body: serde_json::Value = slow.json().await.expect("envelope");
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_unavailable_envelope(
             &status,
             &body,
