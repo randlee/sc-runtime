@@ -2,6 +2,7 @@
 
 mod app_name;
 mod error;
+mod formats;
 mod layers;
 mod load;
 mod provenance;

@@ -6,12 +6,13 @@ import shutil
 import sys
 from pathlib import Path
 import tempfile
+import tomllib
 import unittest
 import jsonschema
 
 from tests.integration.generation.generate_owned import cargo_generate
 from tests.integration.generation.owned_process import run
-from tests.integration.release.test_published_runtime_ecosystem import check_daemon_closure
+from tests.integration.release.test_published_runtime_ecosystem import PUBLIC, WORKSPACE_VERSION, check_daemon_closure
 
 ROOT = Path(__file__).resolve().parents[3]
 RUST_PROOF = r'''
@@ -886,6 +887,13 @@ class StandardCronCompositionTests(unittest.TestCase):
             metadata = run(["cargo","+1.98.1","metadata",*(["--locked"] if registry else []),"--format-version","1","--all-features"],
                            cwd=app,env=env,timeout=120,check=True,capture_output=True,text=True)
             check_daemon_closure(json.loads(metadata.stdout),registry=registry)
+            if not registry:
+                lock = tomllib.loads((app / "Cargo.lock").read_text())
+                for name in PUBLIC:
+                    matches = [package for package in lock["package"] if package["name"] == name]
+                    self.assertEqual(len(matches), 1, (name, matches))
+                    self.assertEqual(matches[0]["version"], WORKSPACE_VERSION, matches[0])
+                    self.assertNotIn("source", matches[0])
             self.run_documented_consumer_schema(app, env, registry)
 
     def run_documented_consumer_schema(self, app, env, registry):
@@ -897,17 +905,13 @@ class StandardCronCompositionTests(unittest.TestCase):
         for relative in ("src/lib.rs", "tests/application_schema.rs"):
             shutil.copyfile(source/relative,proof/relative)
         manifest=(source/"Cargo.toml").read_text()
-        dependency='version = "=0.3.0"' if registry else 'path = '+json.dumps(str(ROOT/"crates/sc-cron"))
+        dependency=f'version = "={WORKSPACE_VERSION}"' if registry else 'path = '+json.dumps(str(ROOT/"crates/sc-cron"))
         manifest=manifest.replace('path = "../../../crates/sc-cron"',dependency)
         (proof/"Cargo.toml").write_text(manifest)
         support=(source/"tests/support/mod.rs").read_text().replace(
             '../../../../../crates/sc-cron/tests/hook_environment/owned_child.rs',
             (ROOT/"crates/sc-cron/tests/hook_environment/owned_child.rs").as_posix())
         (proof/"tests/support/mod.rs").write_text(support)
-        build=(source/"build.rs").read_text().replace(
-            '../../../crates/sc-cron/tests/hook_environment',
-            (ROOT/"crates/sc-cron/tests/hook_environment").as_posix())
-        (proof/"build.rs").write_text(build)
         run(["cargo","test","--manifest-path",str(proof/"Cargo.toml"),"--test","application_schema"],
             cwd=app,env=env,timeout=600,check=True)
 

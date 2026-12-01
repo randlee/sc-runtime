@@ -1,0 +1,20 @@
+[build-system]
+requires = ["maturin>=1.14.1"]
+build-backend = "maturin"
+
+[project]
+name = "sc-config"
+requires-python = ">=3.11"
+dynamic = ["version"]
+description = "Layered configuration with typed errors as values, backed by sc-config"
+readme = "README.md"
+license = "MIT"
+classifiers = ["Programming Language :: Python :: 3", "Programming Language :: Rust", "Typing :: Typed"]
+
+[tool.maturin]
+module-name = "sc_config"
+features = ["pyo3/extension-module"]
+include = [
+    { path = "sc_config.pyi", format = "sdist" },
+    { path = "py.typed", format = "sdist" },
+]

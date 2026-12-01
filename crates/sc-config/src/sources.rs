@@ -9,7 +9,7 @@ use crate::error::ConfigError;
 use crate::layers::{Layer, LayerSource};
 use crate::provenance::{Source, leaves};
 
-/// One JSON file.
+/// One file, parsed by extension with the enabled format features.
 ///
 /// The file is required unless [`optional`](Self::optional) is called.
 ///
@@ -28,15 +28,18 @@ pub struct FileSource {
     path: PathBuf,
     optional: bool,
     accepts: Option<Vec<Vec<String>>>,
+    /// `false` only for `Loader`, which reads a FIFO or a device as it always has.
+    regular_only: bool,
 }
 
 impl FileSource {
-    /// Reads the JSON file at `path`.
+    /// Reads the file at `path`; unknown extensions are parsed as JSON.
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Self {
             path: path.into(),
             optional: false,
             accepts: None,
+            regular_only: true,
         }
     }
 
@@ -62,7 +65,26 @@ impl FileSource {
         self
     }
 
+    /// Reads whatever is at the path, without refusing a non-regular file.
+    pub(crate) fn any_file_kind(mut self) -> Self {
+        self.regular_only = false;
+        self
+    }
+
     fn read(&self) -> Result<Option<Value>, ConfigError> {
+        let parser = crate::formats::parser(&self.path)?;
+        if self.regular_only
+            && let Ok(metadata) = std::fs::metadata(&self.path)
+            && !metadata.is_file()
+        {
+            return Err(ConfigError::Read {
+                path: self.path.clone(),
+                source: std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "configuration path is not a regular file",
+                ),
+            });
+        }
         let bytes = match std::fs::read(&self.path) {
             Ok(bytes) => bytes,
             Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
@@ -81,14 +103,7 @@ impl FileSource {
                 });
             }
         };
-        serde_json::from_slice(&bytes)
-            .map(Some)
-            .map_err(|error| ConfigError::Parse {
-                path: self.path.clone(),
-                line: error.line(),
-                column: error.column(),
-                message: error.to_string(),
-            })
+        parser(&self.path, &bytes).map(Some)
     }
 
     fn check_accepted(&self, value: &Value) -> Result<(), ConfigError> {
@@ -274,11 +289,18 @@ fn parse_value(raw: &str) -> Value {
     serde_json::from_str(raw).unwrap_or_else(|_| Value::String(raw.to_owned()))
 }
 
+// Reuse REQ-CFG-0012 item 9's 64-level nesting figure for constructed paths.
+// The walk is iterative, but Value cloning and dropping still recurse.
+const MAX_KEY_PATH_SEGMENTS: usize = 64;
+
 /// Sets `value` at `path`, creating missing objects on the way.
 ///
-/// Fails on an empty path or empty segment, or when the walk meets a value
-/// that is not an object.
+/// Fails before creating objects when the path exceeds 64 segments. Also fails
+/// on an empty path/segment or when the walk meets a non-object.
 fn set_path(root: &mut Value, path: &[String], value: Value) -> Result<(), ()> {
+    if path.len() > MAX_KEY_PATH_SEGMENTS {
+        return Err(());
+    }
     let Some((leaf, parents)) = path.split_last() else {
         return Err(());
     };

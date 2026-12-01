@@ -54,8 +54,12 @@ impl Loader {
     /// then the environment variables of the app.
     fn layers(&self) -> Layers {
         Layers::new()
-            .push(FileSource::new(self.config_dir.join("default.json")))
-            .push(FileSource::new(self.config_dir.join("local.json")).optional())
+            .push(FileSource::new(self.config_dir.join("default.json")).any_file_kind())
+            .push(
+                FileSource::new(self.config_dir.join("local.json"))
+                    .optional()
+                    .any_file_kind(),
+            )
             .push(EnvSource::new(
                 self.app.env_prefix(),
                 self.environment.clone(),

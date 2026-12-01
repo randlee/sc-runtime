@@ -10,7 +10,7 @@ import tomllib
 import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
-# Repo-only preflight reuses the validated session/Windows Job owner. Resolve
+# Repo-only preflight reuses the shared process-group/taskkill owner. Resolve
 # from this file, never the caller's cwd; marker state is set only in children.
 _owned_spec = importlib.util.spec_from_file_location(
     "sc_runtime_owned_commands", ROOT / "tests/integration/generation/owned_process.py")
@@ -57,7 +57,7 @@ def check_command_manifest(manifest):
 
 def check_cron_manifest(manifest):
     """Enforce the single, defaults-off temporary command edge."""
-    expected = {"version": "0.3.0", "path": "../sc-command", "default-features": False}
+    expected = {"version": "0.4.0", "path": "../sc-command", "default-features": False}
     deps = manifest.get("dependencies", {})
     if deps.get("sc-command") != expected:
         raise ValueError("cron requires the exact defaults-off sc-command normal dependency")
@@ -82,7 +82,7 @@ def check_cron_manifest(manifest):
                 if global_dev and alias == "sc-cron" and spec == {"path": ".", "features": ["test-utils"]}:
                     continue
                 raise ValueError("cron workspace self edge must be exactly checkout-only dev test-utils")
-            expected_version = "0.3.0"
+            expected_version = "0.4.0"
             if spec.get("version") != expected_version:
                 raise ValueError(f"cron path dependency {alias} must match frozen package version {expected_version}")
     for kind in ("dependencies", "build-dependencies", "dev-dependencies"):
@@ -95,13 +95,13 @@ def check_cron_manifest(manifest):
             raise ValueError(f"cron feature {feature} activates sc-command")
 
 
-def run_metadata(command, cwd, context, timeout=120):
+def run_metadata(command, cwd, context, timeout=_owned.FAILURE_GUARD):
     """Bound Cargo and all owned descendants using the shared validated helper."""
     try:
         result = _owned.run(command, cwd=cwd, timeout=timeout, stdin=subprocess.DEVNULL,
                             capture_output=True, text=True)
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(f"{context}: Cargo metadata timed out after {timeout}s; owned tree terminated and reaped") from exc
+        raise RuntimeError(f"{context}: Cargo metadata timed out after {timeout}s; owned leader reaped") from exc
     except (OSError, RuntimeError, TimeoutError, subprocess.SubprocessError) as exc:
         raise RuntimeError(f"{context}: owned Cargo metadata execution or cleanup failed: {exc}") from exc
     if result.returncode:

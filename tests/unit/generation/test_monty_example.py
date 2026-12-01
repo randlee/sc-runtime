@@ -44,7 +44,7 @@ class MontyExampleTests(unittest.TestCase):
             dependencies = tomllib.loads((ROOT / "template" / name).read_text())["workspace"]["dependencies"]
             self.assertEqual({name for name in dependencies if name in INTERNAL}, INTERNAL)
             for name in INTERNAL:
-                self.assertEqual(dependencies[name]["version"], "0.3.0")
+                self.assertEqual(dependencies[name]["version"], "0.4.0")
             for name in ("sc-observability", "sc-observability-types"):
                 self.assertEqual(dependencies[name]["version"], "=1.5.0")
         with tempfile.TemporaryDirectory(prefix="runtime-default-features-") as temporary:
@@ -133,7 +133,7 @@ class MontyExampleTests(unittest.TestCase):
     def test_canonical_shim_needs_no_generation_mode(self):
         workflow = (ROOT / ".github/workflows/template.yml").read_text()
         self.assertNotIn("--development-observability", workflow)
-        self.assertIn("SC_RUNTIME_RELEASE: ${{ github.ref_type == 'tag' && '1' || '' }}", workflow)
+        self.assertIn("SC_RUNTIME_RELEASE: '0'", workflow)
         self.assertIn('run: python3 scripts/new_project.py --patch-checkout "$RUNNER_TEMP/plain"', workflow)
         self.assertIn('new dest *args:', (ROOT / "Justfile").read_text())
         self.assertIn('scripts/new_project.py {{dest}} {{args}}', (ROOT / "Justfile").read_text())

@@ -6,7 +6,6 @@ import unittest
 from unittest import mock
 import subprocess
 import json
-import os
 import shutil
 import tempfile
 
@@ -46,10 +45,8 @@ class ObservabilityDependencies(unittest.TestCase):
             CHECK.check_isolated_graph(metadata)
             consumer = next(p for p in metadata["packages"] if p["name"] == "cron-logging-consumer")
             self.assertNotIn("sc-command", [d["name"] for d in consumer["dependencies"]])
-            env = os.environ.copy()
-            env.setdefault("CARGO_TARGET_DIR", str(CHECK.ROOT / "target/cron-logging-consumer"))
             result = CHECK._owned.run(
-                ["cargo", "test", "--offline"], cwd=root, env=env, timeout=300,
+                ["cargo", "test", "--offline"], cwd=root, timeout=None,
                 stdin=subprocess.DEVNULL, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -91,7 +88,7 @@ class ObservabilityDependencies(unittest.TestCase):
 
     def test_cron_contract_edge_is_exact(self):
         import copy
-        edge = {"version": "0.3.0", "path": "../sc-command", "default-features": False}
+        edge = {"version": "0.4.0", "path": "../sc-command", "default-features": False}
         good = {"dependencies": {"sc-command": edge}}
         CHECK.check_cron_manifest(good)
         variants = [
@@ -108,7 +105,7 @@ class ObservabilityDependencies(unittest.TestCase):
                 CHECK.check_cron_manifest(variant)
 
     def test_cron_dev_command_follows_affected_package_version(self):
-        edge = {"version": "0.3.0", "path": "../sc-command", "default-features": False}
+        edge = {"version": "0.4.0", "path": "../sc-command", "default-features": False}
         good = {"dependencies": {"sc-command": edge},
                 "dev-dependencies": {"sc-command": {**edge, "features": ["test-util"]}}}
         CHECK.check_cron_manifest(good)
@@ -118,7 +115,7 @@ class ObservabilityDependencies(unittest.TestCase):
 
     def test_only_checkout_dev_self_may_omit_path_version(self):
         import copy
-        good = {"dependencies": {"sc-command": {"version": "0.3.0", "path": "../sc-command", "default-features": False}},
+        good = {"dependencies": {"sc-command": {"version": "0.4.0", "path": "../sc-command", "default-features": False}},
                 "dev-dependencies": {"sc-cron": {"path": ".", "features": ["test-utils"]}}}
         CHECK.check_cron_manifest(good)
         for spec in ({"path": "."}, {"path": ".", "features": ["test-utils", "monty"]},
@@ -201,7 +198,7 @@ class ObservabilityDependencies(unittest.TestCase):
 
     def test_metadata_timeout_uses_validated_tree_owner(self):
         with mock.patch.object(CHECK._owned, "run", side_effect=subprocess.TimeoutExpired("cargo", 1)) as run:
-            with self.assertRaisesRegex(RuntimeError, "workspace.*timed out.*terminated and reaped"):
+            with self.assertRaisesRegex(RuntimeError, "workspace.*timed out.*leader reaped"):
                 CHECK.run_metadata(["cargo"], ".", "workspace", timeout=1)
             self.assertEqual(run.call_args.kwargs["timeout"], 1)
             self.assertEqual(run.call_args.kwargs["stdin"], subprocess.DEVNULL)

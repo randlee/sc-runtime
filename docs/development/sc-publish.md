@@ -110,9 +110,9 @@ migration version strategy.
 
 Pre-publication consumer preflight runs static release source contracts and
 its active dependency guard. It cannot execute the registry-only generated
-proof before the five internal crates are published. The qualified kit has no
+proof before all six internal crates are published. The qualified kit has no
 consumer command hook after the crate-publication stage. The later `run-h0h`
-release owner must run the explicit proof after all five publications and
+release owner must run the explicit proof after all six publications and
 before accepting the same-source release/tag evidence:
 
 ```sh

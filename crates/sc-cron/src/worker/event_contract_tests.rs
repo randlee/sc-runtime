@@ -297,7 +297,8 @@ fn python_resolved_target_carries_the_same_arc_through_run_target() {
         serde_json::json!({}),
     )
     .unwrap();
-    spec.hook = crate::HookTarget::python("/tmp/b15-hook.py").unwrap();
+    let root = tempfile::tempdir().expect("hook root");
+    spec.hook = crate::HookTarget::python(root.path().join("b15-hook.py")).unwrap();
     let row = scheduler.start(spec).unwrap();
     let job: Arc<dyn crate::Job> = Arc::new(Idle);
     let before = Arc::strong_count(&logger);
