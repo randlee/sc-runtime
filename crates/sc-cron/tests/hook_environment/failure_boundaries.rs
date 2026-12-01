@@ -6,18 +6,21 @@ const LOCATOR: &str = "provider://qa1-private-locator-canary";
 
 #[test]
 fn public_deserialization_errors_omit_rejected_values_and_unknown_fields() {
+    let root = tempfile::tempdir().expect("dotenv root");
+    let file = serde_json::to_string(&root.path().join("file")).expect("dotenv path");
     for document in [
         r#"{"dotenv":"provider://qa1-private-locator-canary","variables":{}}"#,
         r#"{"dotenv":[{"path":true,"required":true}],"variables":{}}"#,
-        r#"{"dotenv":[{"path":"/tmp/file","required":"qa1-resolved-panic-value-canary"}],"variables":{}}"#,
+        r#"{"dotenv":[{"path":FILE_PATH,"required":"qa1-resolved-panic-value-canary"}],"variables":{}}"#,
         r#"{"dotenv":[],"variables":{},"provider://qa1-private-locator-canary":"qa1-resolved-panic-value-canary"}"#,
-        r#"{"dotenv":[{"path":"/tmp/file","required":true,"provider://qa1-private-locator-canary":true}],"variables":{}}"#,
+        r#"{"dotenv":[{"path":FILE_PATH,"required":true,"provider://qa1-private-locator-canary":true}],"variables":{}}"#,
         r#"{"dotenv":[],"variables":{"KEY":{"reference":false}}}"#,
         r#"{"dotenv":[],"variables":{"KEY":{"set":"qa1-resolved-panic-value-canary","reference":"provider://qa1-private-locator-canary"}}}"#,
         r#"{"dotenv":[],"variables":{"KEY":{"clear":false}}}"#,
         r#"{"dotenv":[],"variables":{"KEY":{"set":"qa1-resolved-panic-value-canary"},"KEY":{"clear":true}}}"#,
     ] {
-        let error = serde_json::from_str::<HookEnvironment>(document).expect_err("reject wire");
+        let document = document.replace("FILE_PATH", &file);
+        let error = serde_json::from_str::<HookEnvironment>(&document).expect_err("reject wire");
         for detail in [error.to_string(), format!("{error:?}")] {
             assert!(detail.contains("invalid hook environment"), "{detail}");
             for rejected in [PANIC_VALUE, LOCATOR, "unknown field", "invalid type"] {

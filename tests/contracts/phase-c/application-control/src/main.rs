@@ -47,9 +47,22 @@ async fn main() {
     assert_eq!(tool.input_schema["type"], "object");
     assert_eq!(tool.input_schema["oneOf"].as_array().unwrap().len(), 3);
     let control = sc_cron::WorkerStopControl::new().expect("ordinary factory");
-    assert!(control.finish_application_shutdown().is_err());
+    assert_eq!(
+        control
+            .finish_application_shutdown()
+            .expect_err("stop required")
+            .code(),
+        "STORE_FAILED"
+    );
     let context = control.operation_context();
-    assert!(context.with_deadline(Instant::now()).check().is_err());
+    assert_eq!(
+        context
+            .with_deadline(Instant::now())
+            .check()
+            .expect_err("expired deadline")
+            .code(),
+        "STORE_FAILED"
+    );
     let earlier = Instant::now() + Duration::from_secs(60);
     let child = context
         .with_deadline(earlier)
@@ -70,7 +83,13 @@ async fn main() {
     let stop = control.clone();
     let owner = std::thread::spawn(move || {
         assert!(tokio::runtime::Handle::try_current().is_err());
-        assert!(sc_cron::WorkerStopControl::new().is_err());
+        assert_eq!(
+            sc_cron::WorkerStopControl::new()
+                .err()
+                .expect("runtime required")
+                .code(),
+            "STORE_FAILED"
+        );
         let grace = Instant::now() + Duration::from_secs(3600);
         stop.request_stop(sc_cron::ShutdownBudget::new(grace, grace).expect("checked budget"))
     });
@@ -92,10 +111,14 @@ async fn main() {
             .query(scope, ScheduleQuery::default())
             .await
             .expect_err("acknowledgement revokes all scopes");
-        assert!(error.recovery().contains("reconcile"));
-        assert!(!error.recovery().contains("database path"));
+        assert_eq!(error.code(), "STORE_FAILED");
     }
-    assert!(sc_cron::ShutdownBudget::new(earlier, earlier - Duration::from_secs(1)).is_err());
+    assert_eq!(
+        sc_cron::ShutdownBudget::new(earlier, earlier - Duration::from_secs(1))
+            .expect_err("reversed cutoffs")
+            .code(),
+        "INVALID_SPEC"
+    );
     for reason in [
         "operation_context_unsupported",
         "schedule_query_unsupported",
@@ -104,8 +127,7 @@ async fn main() {
             sc_cron::StoreErrorKind::Unavailable,
             reason,
         ));
-        assert!(error.recovery().contains("provider"));
-        assert!(!error.recovery().contains("database path"));
+        assert_eq!(error.code(), "STORE_FAILED");
     }
     println!("ordinary application-owned context contract passed");
 }

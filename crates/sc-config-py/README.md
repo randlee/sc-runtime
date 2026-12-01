@@ -96,3 +96,8 @@ To build a production wheel alone:
 ```sh
 maturin build --release -m crates/sc-config-py/Cargo.toml
 ```
+
+The strict typing example is `examples/typed.py`; `pyrightconfig.json` selects
+it with strict mode and Python 3.11. The wheel check runs Pyright against the
+installed wheel. Map arguments are concrete `dict` objects; annotate their
+inner `Sequence` values explicitly when preparing dictionaries separately.
