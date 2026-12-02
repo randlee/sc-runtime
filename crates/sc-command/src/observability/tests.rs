@@ -65,8 +65,8 @@ fn noop_keeps_valid_names_and_falls_back_for_invalid_names() {
 fn command_accepts_registry_codes_and_remediation_without_conversion() {
     let code = ErrorCode::new_static("SHIM.IDENTITY");
     let remediation = Remediation::recoverable("Retry the test.", [] as [&str; 0]);
-    let error = crate::OpError::new(crate::ErrorKind::Internal, code.clone(), "test")
-        .with_remediation(remediation.clone());
+    let mut error = crate::OpError::new(crate::ErrorKind::Internal, code.clone(), "test");
+    error.remediation = Some(remediation.clone());
     let returned_code: ErrorCode = error.code;
     let returned_remediation: Option<Remediation> = error.remediation;
     assert_eq!(returned_code, code);

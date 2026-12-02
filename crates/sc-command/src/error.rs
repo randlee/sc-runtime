@@ -1,6 +1,6 @@
 //! Typed operation error carried in an [`Envelope`](crate::Envelope).
 
-use crate::constants::{ALL_KINDS, JUSTIFICATION_KEY};
+use crate::constants::{ALL_KINDS, JUSTIFICATION_KEY, OP_ERROR_KEYS};
 
 use std::fmt;
 
@@ -10,8 +10,7 @@ use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
-use crate::DISCRIMINANT_CODE;
-use crate::exact::{require_exact_keys, required};
+use crate::exact::{discriminant, require_exact_keys, required};
 
 /// Coarse class of an [`OpError`]. The HTTP status is a pure function of this
 /// class.
@@ -68,12 +67,6 @@ impl ErrorKind {
             Self::Unavailable => 503,
             Self::Internal => 500,
         }
-    }
-
-    /// Returns whether this kind maps to a 4xx status.
-    #[must_use]
-    pub const fn is_caller_error(self) -> bool {
-        matches!(self, Self::InvalidInput | Self::NotFound | Self::Conflict)
     }
 
     const fn wire_name(self) -> &'static str {
@@ -178,13 +171,6 @@ impl OpError {
             suggestion,
             std::iter::empty::<String>(),
         ));
-        self
-    }
-
-    /// Attaches remediation from `sc-observability-types`.
-    #[must_use]
-    pub fn with_remediation(mut self, remediation: Remediation) -> Self {
-        self.remediation = Some(remediation);
         self
     }
 
@@ -345,21 +331,16 @@ fn op_error_from_value(value: Value) -> Result<OpError, String> {
     let map = match value {
         Value::Object(map) => map,
         _ => {
-            return Err(format!("{DISCRIMINANT_CODE}: error must be a JSON object"));
+            return Err(discriminant("error must be a JSON object"));
         }
     };
-    require_exact_keys(
-        &map,
-        &["kind", "code", "message", "details", "suggested_action"],
-    )?;
+    require_exact_keys(&map, &OP_ERROR_KEYS)?;
     let kind = from_json_value::<ErrorKind>(required(&map, "kind")?)?;
     let code = from_json_value::<ErrorCode>(required(&map, "code")?)?;
     let message = match required(&map, "message")? {
         Value::String(message) => message.clone(),
         _ => {
-            return Err(format!(
-                "{DISCRIMINANT_CODE}: message must be a JSON string"
-            ));
+            return Err(discriminant("message must be a JSON string"));
         }
     };
     let details = match required(&map, "details")? {
@@ -383,8 +364,8 @@ fn remediation_from_wire(value: &Value) -> Result<Option<Remediation>, String> {
         Value::String(text) => Ok(Some(Remediation::Recoverable {
             steps: RecoverableSteps::first(text.clone()),
         })),
-        _ => Err(format!(
-            "{DISCRIMINANT_CODE}: suggested_action must be a JSON string or null"
+        _ => Err(discriminant(
+            "suggested_action must be a JSON string or null",
         )),
     }
 }
@@ -393,7 +374,7 @@ fn from_json_value<T>(value: &Value) -> Result<T, String>
 where
     T: DeserializeOwned,
 {
-    T::deserialize(value).map_err(|error| format!("{DISCRIMINANT_CODE}: {error}"))
+    T::deserialize(value).map_err(discriminant)
 }
 
 #[cfg(feature = "schema")]
@@ -445,7 +426,7 @@ impl schemars::JsonSchema for OpError {
         serde_json::Map::from_iter([
             ("type".into(), serde_json::json!("object")),
             ("additionalProperties".into(), serde_json::json!(false)),
-            ("required".into(), serde_json::json!(["kind","code","message","details","suggested_action"])),
+            ("required".into(), serde_json::json!(OP_ERROR_KEYS)),
             ("properties".into(), serde_json::json!({
                 "kind":ErrorKind::json_schema(generator),"code":{"type":"string"},"message":{"type":"string"},
                 "details":{"type":["object","array","string","number","boolean","null"]},
@@ -458,14 +439,14 @@ impl schemars::JsonSchema for OpError {
 impl utoipa::PartialSchema for OpError {
     fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
         use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, SchemaType, Type};
-        ObjectBuilder::new()
-            .schema_type(Type::Object)
-            .additional_properties(Some(AdditionalProperties::FreeForm(false)))
-            .required("kind")
-            .required("code")
-            .required("message")
-            .required("details")
-            .required("suggested_action")
+        OP_ERROR_KEYS
+            .into_iter()
+            .fold(
+                ObjectBuilder::new()
+                    .schema_type(Type::Object)
+                    .additional_properties(Some(AdditionalProperties::FreeForm(false))),
+                |builder, key| builder.required(key),
+            )
             .property("kind", ErrorKind::schema())
             .property("code", ObjectBuilder::new().schema_type(Type::String))
             .property("message", ObjectBuilder::new().schema_type(Type::String))
