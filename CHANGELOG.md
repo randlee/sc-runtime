@@ -13,6 +13,13 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Breaking
 
+- **sc-runtime-db-sqlite:** the four tuning constants (`CHANNEL_CAPACITY`,
+  `BATCH_TIME_BUDGET`, `WRITE_DEADLINE`, `SHUTDOWN_JOIN`) are private. Remove
+  their imports; `SqliteWriter::open`, `execute` and `transaction` retain their
+  fixed policy and signatures. `SqliteWriterError::ReplyTypeMismatch` and its
+  `DBSQ.REPLY_TYPE_MISMATCH` code are removed: typed reply closures prevent
+  that state. Remove matches or constructors for that variant; actual writer
+  exits, including body panics, still return `ChannelClosed`.
 - **sc-cron:** `HookOutput::stop_decision` and `HookOutput::run_outcome` are
   private implementation details. Use `PythonHook` through the scheduler or
   interpret the public `HookOutput` fields in a direct caller.
@@ -26,6 +33,9 @@ Releases before 0.3.0 are described in `site/announcements/`.
   for application behavior.
 - **sc-cron (`monty`):** the `monty-test-handshake` feature is removed. Enable
   `monty` and coordinate tests through registered `MontyHostRegistry` callbacks.
+- **sc-runtime:** MCP JSON body read errors now return HTTP 400 when the
+  configured size limit was not exceeded; oversized bodies still return 413.
+  Handle other body read failures separately from oversized requests.
 - **sc-transport (`server`):** UDS socket paths that are symbolic links are
   rejected as `NotASocket`, including dangling links. Replace a link with a
   socket path rather than matching the previous bind failure or allowing the

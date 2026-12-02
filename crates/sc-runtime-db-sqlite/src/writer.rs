@@ -1,4 +1,3 @@
-use std::any::Any;
 use std::fmt;
 use std::path::Path;
 #[cfg(test)]
@@ -11,18 +10,18 @@ use std::time::{Duration, Instant};
 use crate::SqlValue;
 #[cfg(test)]
 use crate::batch::TestQueue;
-use crate::batch::{self, Job, Reply, ReplySlot, TransactionBody, WriterParts};
+use crate::batch::{self, Job, ReplySlot, WriterParts};
 use crate::error::SqliteWriterError;
 use crate::{CHANNEL_CAPACITY, SHUTDOWN_JOIN, WRITE_DEADLINE};
 
 /// Handle for the single rusqlite writer thread.
 ///
 /// Clones share the thread. Dropping the last handle asks the thread to exit
-/// and joins it for up to [`SHUTDOWN_JOIN`].
+/// and joins it for up to five seconds.
 ///
 /// `open`, `execute`, and `transaction` block the calling thread. From async
 /// code, call them inside `tokio::task::spawn_blocking`. Do not drop the last
-/// handle on a runtime worker: the join blocks for up to [`SHUTDOWN_JOIN`].
+/// handle on a runtime worker: the join blocks for up to five seconds.
 /// This crate does not add an async wrapper.
 ///
 /// The writer thread is named `sqlite-writer:<file name>`, using the path's
@@ -149,7 +148,7 @@ impl SqliteWriter {
         let job = Job::Execute(batch::ExecuteWork {
             sql: sql.to_owned(),
             params: params.to_vec(),
-            reply: Reply::Rows(ReplySlot::new(sender)),
+            reply: ReplySlot::new(sender),
         });
         self.enqueue(job)?;
         batch::wait_reply(&receiver, self.shared.deadline, started)
@@ -165,7 +164,7 @@ impl SqliteWriter {
     /// The body must use only the [`crate::WriterConn`] it is given. Do not
     /// capture a [`SqliteWriter`]: `execute` or `transaction` on a captured
     /// handle waits for this body to finish, and the body is waiting on that
-    /// call, so the caller blocks until [`crate::WRITE_DEADLINE`]. Do not drop
+    /// call, so the caller blocks until the ten second reply deadline. Do not drop
     /// the last [`SqliteWriter`] from the body. That drop joins the writer
     /// thread from the writer thread.
     ///
@@ -180,8 +179,6 @@ impl SqliteWriter {
     /// An error returned by `body` is returned to this caller after the rest of
     /// the outer batch commits or fails. A panic inside `body` closes the writer,
     /// and this call returns [`SqliteWriterError::ChannelClosed`].
-    /// [`SqliteWriterError::ReplyTypeMismatch`] means the reply value was not
-    /// `T`. That mismatch does not panic, and it is not `ChannelClosed`.
     pub fn transaction<T, F>(&self, body: F) -> Result<T, SqliteWriterError>
     where
         F: for<'a> FnOnce(&mut crate::WriterConn<'a>) -> Result<T, SqliteWriterError>
@@ -191,16 +188,8 @@ impl SqliteWriter {
     {
         let started = Instant::now();
         let (sender, receiver) = mpsc::sync_channel(1);
-        let wrapped: TransactionBody = Box::new(move |connection| {
-            body(connection).map(|value| Box::new(value) as Box<dyn Any + Send>)
-        });
-        let job = Job::Transaction {
-            body: wrapped,
-            reply: Reply::Value(ReplySlot::new(sender)),
-        };
-        self.enqueue(job)?;
-        let boxed = batch::wait_reply(&receiver, self.shared.deadline, started)?;
-        downcast_transaction_reply(boxed)
+        self.enqueue(Job::transaction(body, ReplySlot::new(sender)))?;
+        batch::wait_reply(&receiver, self.shared.deadline, started)
     }
 
     /// Enqueues a job that panics on the writer thread before commit.
@@ -208,13 +197,7 @@ impl SqliteWriter {
     /// Every caller queued with that batch receives [`SqliteWriterError::ChannelClosed`].
     #[cfg(test)]
     pub(crate) fn panic_for_test(&self) -> Result<(), SqliteWriterError> {
-        let started = Instant::now();
-        let (sender, receiver) = mpsc::sync_channel(1);
-        let job = Job::Panic {
-            reply: Reply::Unit(ReplySlot::new(sender)),
-        };
-        self.enqueue(job)?;
-        batch::wait_reply(&receiver, self.shared.deadline, started)
+        self.transaction::<(), _>(|_| panic!("sqlite writer panicked before commit"))
     }
 
     #[cfg(test)]
@@ -276,15 +259,6 @@ fn join_after_completion(
     }
 }
 
-fn downcast_transaction_reply<T: 'static>(
-    boxed: Box<dyn Any + Send>,
-) -> Result<T, SqliteWriterError> {
-    match boxed.downcast::<T>() {
-        Ok(value) => Ok(*value),
-        Err(_) => Err(SqliteWriterError::ReplyTypeMismatch),
-    }
-}
-
 fn writer_thread_name(path: &Path) -> String {
     let base = path
         .file_name()
@@ -324,20 +298,5 @@ mod tests {
         });
         release_tx.send(()).expect("worker detached");
         finished_rx.recv().expect("worker finished");
-    }
-
-    #[test]
-    fn transaction_reply_downcast_returns_the_body_type() {
-        let boxed: Box<dyn Any + Send> = Box::new("ok".to_owned());
-        let value = downcast_transaction_reply::<String>(boxed).expect("same type");
-        assert_eq!(value, "ok");
-    }
-
-    #[test]
-    fn transaction_reply_type_mismatch_is_not_channel_closed() {
-        let boxed: Box<dyn Any + Send> = Box::new(1_u32);
-        let error = downcast_transaction_reply::<String>(boxed).expect_err("type mismatch");
-        assert!(matches!(error, SqliteWriterError::ReplyTypeMismatch));
-        assert_ne!(error.code(), SqliteWriterError::ChannelClosed.code());
     }
 }

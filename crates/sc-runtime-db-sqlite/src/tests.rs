@@ -140,20 +140,6 @@ fn error_display_and_source() {
             .is_some()
     );
     assert_eq!(commit.code(), "DBSQ.COMMIT");
-    assert_eq!(
-        SqliteWriterError::ReplyTypeMismatch.to_string(),
-        "DBSQ.REPLY_TYPE_MISMATCH: transaction reply type mismatch; Do not retry a non-idempotent write until you check the database. The transaction reply was not the type the body returned."
-    );
-    assert_eq!(
-        SqliteWriterError::ReplyTypeMismatch.code(),
-        "DBSQ.REPLY_TYPE_MISMATCH"
-    );
-    assert!(
-        SqliteWriterError::ReplyTypeMismatch
-            .recovery()
-            .contains("was not the type")
-    );
-    assert!(std::error::Error::source(&SqliteWriterError::ReplyTypeMismatch).is_none());
 }
 
 #[test]
@@ -473,4 +459,81 @@ fn single_failing_execute_returns_sqlite_error_and_changes_nothing() {
         )
         .expect("following insert");
     assert_eq!(names(&path), vec!["valid".to_owned()]);
+}
+
+#[test]
+fn transaction_returns_an_owned_value_after_commit() {
+    struct OwnedReply(Box<str>);
+    let (dir, writer) = file_writer();
+    writer
+        .execute("CREATE TABLE item (id INTEGER PRIMARY KEY, name TEXT)", &[])
+        .expect("create");
+    let reply = writer
+        .transaction(|connection| {
+            connection.execute("INSERT INTO item (id, name) VALUES (1, 'committed')", &[])?;
+            Ok(OwnedReply("typed reply".into()))
+        })
+        .expect("typed transaction");
+    assert_eq!(&*reply.0, "typed reply");
+    assert_eq!(names(&dir.path().join("db.sqlite")), ["committed"]);
+}
+
+#[test]
+fn outer_commit_failure_reaches_successes_without_overwriting_body_errors() {
+    let (dir, writer) = file_writer();
+    writer
+        .execute("CREATE TABLE parent (id INTEGER PRIMARY KEY)", &[])
+        .expect("parent");
+    writer.execute("CREATE TABLE child (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED)", &[]).expect("child");
+    let held = hold(&writer);
+    let mut writes = Vec::new();
+    for id in 1..=2 {
+        let caller = writer.clone();
+        writes.push(thread::spawn(move || {
+            caller.execute(
+                "INSERT INTO child (id, parent_id) VALUES (?1, 999)",
+                &[SqlValue::Integer(id)],
+            )
+        }));
+        wait_until_queued(&writer, id as usize);
+    }
+    let caller = writer.clone();
+    let failed_body = thread::spawn(move || {
+        caller.transaction(|connection| {
+            connection.execute("INSERT INTO missing_table (n) VALUES (1)", &[])
+        })
+    });
+    wait_until_queued(&writer, 3);
+    held.release().expect("release hold");
+    let errors: Vec<_> = writes
+        .into_iter()
+        .map(|call| {
+            call.join()
+                .expect("execute caller")
+                .expect_err("deferred FK fails commit")
+        })
+        .collect();
+    let [
+        SqliteWriterError::Commit { source: first, .. },
+        SqliteWriterError::Commit { source: second, .. },
+    ] = errors.as_slice()
+    else {
+        panic!("successful statements must report commit failure: {errors:?}");
+    };
+    assert!(
+        std::sync::Arc::ptr_eq(first, second),
+        "same underlying commit error"
+    );
+    assert!(
+        matches!(
+            failed_body.join().expect("body caller"),
+            Err(SqliteWriterError::Sqlite { .. })
+        ),
+        "the body error wins over outer commit failure"
+    );
+    let connection = rusqlite::Connection::open(dir.path().join("db.sqlite")).expect("reader");
+    let count: i64 = connection
+        .query_row("SELECT COUNT(*) FROM child", [], |row| row.get(0))
+        .expect("rolled back rows");
+    assert_eq!(count, 0);
 }

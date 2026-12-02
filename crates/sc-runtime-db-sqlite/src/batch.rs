@@ -6,8 +6,6 @@
 //! and the group is replayed one statement at a time.
 
 use crate::constants::BUSY_TIMEOUT;
-use std::any::Any;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 #[cfg(test)]
 use std::sync::atomic::AtomicBool;
 #[cfg(test)]
@@ -24,44 +22,34 @@ use crate::SqlValue;
 use crate::conn::WriterConn;
 use crate::error::SqliteWriterError;
 
-pub(crate) type TransactionBody = Box<
-    dyn for<'a> FnOnce(&mut WriterConn<'a>) -> Result<Box<dyn Any + Send>, SqliteWriterError>
-        + Send,
->;
+pub(crate) type Completion = Box<dyn FnOnce(Option<&SqliteWriterError>) + Send>;
+type TransactionBody =
+    Box<dyn FnOnce(Result<&mut Transaction<'_>, SqliteWriterError>) -> Completion + Send>;
 
 pub(crate) struct ExecuteWork {
     pub(crate) sql: String,
     pub(crate) params: Vec<SqlValue>,
-    pub(crate) reply: Reply,
+    pub(crate) reply: ReplySlot<u64>,
 }
 
 pub(crate) enum Job {
     Execute(ExecuteWork),
-    Transaction {
-        body: TransactionBody,
-        reply: Reply,
-    },
-    #[cfg(test)]
-    Panic {
-        reply: Reply,
-    },
+    Transaction(TransactionBody),
 }
-
-pub(crate) enum Reply {
-    Rows(ReplySlot<u64>),
-    Value(ReplySlot<Box<dyn Any + Send>>),
-    #[cfg(test)]
-    Unit(ReplySlot<()>),
-}
-
-impl Reply {
-    fn fail_closed(self) {
-        match self {
-            Self::Rows(slot) => slot.send(Err(SqliteWriterError::ChannelClosed)),
-            Self::Value(slot) => slot.send(Err(SqliteWriterError::ChannelClosed)),
-            #[cfg(test)]
-            Self::Unit(slot) => slot.send(Err(SqliteWriterError::ChannelClosed)),
-        }
+impl Job {
+    pub(crate) fn transaction<T, F>(body: F, reply: ReplySlot<T>) -> Self
+    where
+        F: for<'a> FnOnce(&mut WriterConn<'a>) -> Result<T, SqliteWriterError> + Send + 'static,
+        T: Send + 'static,
+    {
+        Self::Transaction(Box::new(move |transaction| {
+            let result = transaction.and_then(|transaction| {
+                in_savepoint(transaction, |connection| {
+                    body(&mut WriterConn::new(connection))
+                })
+            });
+            reply.completion(result)
+        }))
     }
 }
 
@@ -74,6 +62,19 @@ impl<T> ReplySlot<T> {
         Self {
             sender: Some(sender),
         }
+    }
+
+    fn completion(self, result: Result<T, SqliteWriterError>) -> Completion
+    where
+        T: Send + 'static,
+    {
+        Box::new(move |commit_error| {
+            let result = match (result, commit_error) {
+                (Ok(_), Some(error)) => Err(error.share()),
+                (result, _) => result,
+            };
+            self.send(result);
+        })
     }
 
     fn send(mut self, result: Result<T, SqliteWriterError>) {
@@ -89,11 +90,6 @@ impl<T> Drop for ReplySlot<T> {
             let _ = sender.send(Err(SqliteWriterError::ChannelClosed));
         }
     }
-}
-
-enum Step {
-    Rows(Result<u64, SqliteWriterError>),
-    Boxed(Result<Box<dyn Any + Send>, SqliteWriterError>),
 }
 
 pub(crate) struct WriterParts {
@@ -133,11 +129,7 @@ pub(crate) fn writer_thread(connection: Connection, parts: WriterParts) {
             #[cfg(test)]
             &queued,
         );
-        let batch_result = catch_unwind(AssertUnwindSafe(|| process_batch(&mut connection, batch)));
-        let panicked = batch_result.unwrap_or(true);
-        if panicked {
-            break;
-        }
+        process_batch(&mut connection, batch);
     }
 }
 
@@ -214,17 +206,18 @@ pub(crate) fn configure_connection(connection: &Connection) -> Result<(), rusqli
     Ok(())
 }
 
-fn process_batch(connection: &mut Connection, batch: Vec<Job>) -> bool {
+fn process_batch(connection: &mut Connection, batch: Vec<Job>) {
+    // Roll back before dropping queued bodies or completed user values on panic.
+    let mut replies = Vec::new();
+    let mut jobs = batch.into_iter().peekable();
     let mut transaction = match connection.transaction_with_behavior(TransactionBehavior::Immediate)
     {
         Ok(transaction) => transaction,
         Err(error) => {
-            fail_batch(batch, error);
-            return false;
+            fail_batch(jobs, error);
+            return;
         }
     };
-    let mut replies = Vec::new();
-    let mut jobs = batch.into_iter().peekable();
     while let Some(job) = jobs.next() {
         match job {
             Job::Execute(work) => {
@@ -234,223 +227,82 @@ fn process_batch(connection: &mut Connection, batch: Vec<Job>) -> bool {
                         group.push(next);
                     }
                 }
-                match run_execute_group(&mut transaction, group) {
-                    Ok(done) => replies.extend(done),
-                    Err(pending) => {
-                        return fail_open_batch(transaction, pending, &mut jobs, replies);
-                    }
-                }
+                replies.extend(run_execute_group(&mut transaction, group));
             }
-            Job::Transaction { body, reply } => {
-                match run_user_transaction(&mut transaction, body) {
-                    Ok(result) => replies.push((reply, Step::Boxed(result))),
-                    Err(()) => {
-                        return fail_open_batch(transaction, vec![reply], &mut jobs, replies);
-                    }
-                }
-            }
-            #[cfg(test)]
-            Job::Panic { reply } => {
-                let _ = catch_unwind(AssertUnwindSafe(|| {
-                    panic!("sqlite writer panicked before commit");
-                }));
-                return fail_open_batch(transaction, vec![reply], &mut jobs, replies);
-            }
+            Job::Transaction(body) => replies.push(body(Ok(&mut transaction))),
         }
     }
     commit_and_reply(transaction, replies);
-    false
 }
 
-fn fail_open_batch<I>(
-    transaction: Transaction<'_>,
-    mut pending: Vec<Reply>,
-    jobs: &mut I,
-    replies: Vec<(Reply, Step)>,
-) -> bool
-where
-    I: Iterator<Item = Job>,
-{
-    drop(transaction);
-    pending.extend(jobs.map(reply_of));
-    pending.extend(replies.into_iter().map(|(reply, _)| reply));
-    for reply in pending {
-        reply.fail_closed();
-    }
-    true
-}
-
-fn fail_batch(batch: Vec<Job>, error: rusqlite::Error) {
+fn fail_batch(batch: impl Iterator<Item = Job>, error: rusqlite::Error) {
     let error = SqliteWriterError::sqlite(error);
     for job in batch {
-        send_error(reply_of(job), error.share());
-    }
-}
-
-fn reply_of(job: Job) -> Reply {
-    match job {
-        Job::Execute(work) => work.reply,
-        Job::Transaction { reply, .. } => reply,
-        #[cfg(test)]
-        Job::Panic { reply } => reply,
-    }
-}
-
-fn commit_and_reply(transaction: Transaction<'_>, replies: Vec<(Reply, Step)>) {
-    let commit_error = transaction.commit().err().map(SqliteWriterError::commit);
-    for (reply, step) in replies {
-        let step = match &commit_error {
-            Some(error) => apply_commit_failure(step, error),
-            None => step,
+        let reply = match job {
+            Job::Execute(work) => work.reply.completion(Err(error.share())),
+            Job::Transaction(body) => body(Err(error.share())),
         };
-        send_step(reply, step);
+        reply(None);
     }
 }
 
-fn apply_commit_failure(step: Step, error: &SqliteWriterError) -> Step {
-    match step {
-        Step::Rows(Ok(_)) => Step::Rows(Err(error.share())),
-        Step::Rows(Err(error)) => Step::Rows(Err(error)),
-        Step::Boxed(Ok(_)) => Step::Boxed(Err(error.share())),
-        Step::Boxed(Err(error)) => Step::Boxed(Err(error)),
+fn commit_and_reply(transaction: Transaction<'_>, replies: Vec<Completion>) {
+    let commit_error = transaction.commit().err().map(SqliteWriterError::commit);
+    for reply in replies {
+        reply(commit_error.as_ref());
     }
 }
 
-fn send_error(reply: Reply, error: SqliteWriterError) {
-    match reply {
-        Reply::Rows(slot) => slot.send(Err(error)),
-        Reply::Value(slot) => slot.send(Err(error)),
-        #[cfg(test)]
-        Reply::Unit(slot) => slot.send(Err(error)),
-    }
-}
-
-fn send_step(reply: Reply, step: Step) {
-    match (reply, step) {
-        (Reply::Rows(slot), Step::Rows(result)) => slot.send(result),
-        (Reply::Value(slot), Step::Boxed(result)) => slot.send(result),
-        (Reply::Rows(_), Step::Boxed(_)) => {
-            unreachable!("an execute reply is a row count")
-        }
-        (Reply::Value(_), Step::Rows(_)) => {
-            unreachable!("a transaction reply is a boxed value")
-        }
-        #[cfg(test)]
-        (Reply::Unit(_), _) => {
-            unreachable!("a panic job does not send a step")
-        }
-    }
-}
-
-fn run_execute_group(
-    transaction: &mut Transaction<'_>,
-    work: Vec<ExecuteWork>,
-) -> Result<Vec<(Reply, Step)>, Vec<Reply>> {
+fn run_execute_group(transaction: &mut Transaction<'_>, work: Vec<ExecuteWork>) -> Vec<Completion> {
     let savepoint = match transaction.savepoint() {
         Ok(savepoint) => savepoint,
         Err(error) => {
             let error = SqliteWriterError::sqlite(error);
-            return Ok(work
+            return work
                 .into_iter()
-                .map(|job| (job.reply, Step::Rows(Err(error.share()))))
-                .collect());
+                .map(|job| job.reply.completion(Err(error.share())))
+                .collect();
         }
     };
-
     let mut counts = Vec::with_capacity(work.len());
     for job in &work {
-        match catch_unwind(AssertUnwindSafe(|| {
-            execute_sql(&savepoint, &job.sql, &job.params)
-        })) {
-            Ok(Ok(count)) => counts.push(count),
-            Ok(Err(_)) => {
+        match execute_sql(&savepoint, &job.sql, &job.params) {
+            Ok(count) => counts.push(count),
+            Err(_) => {
                 drop(savepoint);
                 return replay(transaction, work);
             }
-            Err(_) => {
-                drop(savepoint);
-                return Err(work.into_iter().map(|job| job.reply).collect());
-            }
         }
     }
-
-    match savepoint.commit() {
-        Ok(()) => Ok(work
-            .into_iter()
-            .zip(counts)
-            .map(|(job, count)| (job.reply, Step::Rows(Ok(count))))
-            .collect()),
-        Err(error) => {
-            let error = SqliteWriterError::commit(error);
-            Ok(work
-                .into_iter()
-                .map(|job| (job.reply, Step::Rows(Err(error.share()))))
-                .collect())
-        }
-    }
+    let error = savepoint.commit().err().map(SqliteWriterError::commit);
+    work.into_iter()
+        .zip(counts)
+        .map(|(job, count)| {
+            let result = error.as_ref().map_or(Ok(count), |error| Err(error.share()));
+            job.reply.completion(result)
+        })
+        .collect()
 }
 
-fn replay(
-    transaction: &mut Transaction<'_>,
-    work: Vec<ExecuteWork>,
-) -> Result<Vec<(Reply, Step)>, Vec<Reply>> {
-    let mut pending = work.into_iter();
-    let mut done = Vec::new();
-    while let Some(job) = pending.next() {
-        match run_one(transaction, &job.sql, &job.params) {
-            Ok(result) => done.push((job.reply, Step::Rows(result))),
-            Err(()) => {
-                let mut replies = done.into_iter().map(|(reply, _)| reply).collect::<Vec<_>>();
-                replies.push(job.reply);
-                replies.extend(pending.map(|job| job.reply));
-                return Err(replies);
-            }
-        }
-    }
-    Ok(done)
-}
-
-fn run_one(
-    transaction: &mut Transaction<'_>,
-    sql: &str,
-    params: &[SqlValue],
-) -> Result<Result<u64, SqliteWriterError>, ()> {
-    in_savepoint(transaction, |connection| {
-        execute_sql(connection, sql, params)
-    })
-}
-
-fn run_user_transaction(
-    transaction: &mut Transaction<'_>,
-    body: TransactionBody,
-) -> Result<Result<Box<dyn Any + Send>, SqliteWriterError>, ()> {
-    in_savepoint(transaction, |connection| {
-        body(&mut WriterConn::new(connection))
-    })
+fn replay(transaction: &mut Transaction<'_>, work: Vec<ExecuteWork>) -> Vec<Completion> {
+    work.into_iter()
+        .map(|job| {
+            let result = in_savepoint(transaction, |connection| {
+                execute_sql(connection, &job.sql, &job.params)
+            });
+            job.reply.completion(result)
+        })
+        .collect()
 }
 
 fn in_savepoint<T>(
     transaction: &mut Transaction<'_>,
     body: impl FnOnce(&Connection) -> Result<T, SqliteWriterError>,
-) -> Result<Result<T, SqliteWriterError>, ()> {
-    let savepoint = match transaction.savepoint() {
-        Ok(savepoint) => savepoint,
-        Err(error) => return Ok(Err(SqliteWriterError::sqlite(error))),
-    };
-    match catch_unwind(AssertUnwindSafe(|| body(&savepoint))) {
-        Ok(Ok(value)) => match savepoint.commit() {
-            Ok(()) => Ok(Ok(value)),
-            Err(error) => Ok(Err(SqliteWriterError::commit(error))),
-        },
-        Ok(Err(error)) => {
-            drop(savepoint);
-            Ok(Err(error))
-        }
-        Err(_) => {
-            drop(savepoint);
-            Err(())
-        }
-    }
+) -> Result<T, SqliteWriterError> {
+    let savepoint = transaction.savepoint().map_err(SqliteWriterError::sqlite)?;
+    let value = body(&savepoint)?;
+    savepoint.commit().map_err(SqliteWriterError::commit)?;
+    Ok(value)
 }
 
 pub(crate) fn execute_sql(
@@ -511,34 +363,109 @@ mod tests {
             dropped: Arc::clone(&dropped),
         };
         let (panic_reply, _panic_result) = mpsc::sync_channel(1);
-        jobs.send(Job::Panic {
-            reply: Reply::Unit(ReplySlot::new(panic_reply)),
-        })
+        jobs.send(Job::transaction(
+            |_| -> Result<(), SqliteWriterError> { panic!("writer panic") },
+            ReplySlot::new(panic_reply),
+        ))
         .expect("queue panic");
         let (reply, _result) = mpsc::sync_channel(1);
-        jobs.send(Job::Transaction {
-            body: Box::new(move |_| {
+        jobs.send(Job::transaction(
+            move |_| {
                 drop(probe);
-                Ok(Box::new(()))
-            }),
-            reply: Reply::Value(ReplySlot::new(reply)),
-        })
+                Ok(())
+            },
+            ReplySlot::new(reply),
+        ))
         .expect("queue body after panic");
         let queued = Arc::new(TestQueue::default());
         *queued.lock() = 2;
-        writer_thread(
-            Connection::open_in_memory().expect("connection"),
-            WriterParts {
-                jobs: receiver,
-                queued,
-                done,
-                finished: Arc::new(AtomicBool::new(false)),
-            },
-        );
+        thread::spawn(move || {
+            writer_thread(
+                Connection::open_in_memory().expect("connection"),
+                WriterParts {
+                    jobs: receiver,
+                    queued,
+                    done,
+                    finished: Arc::new(AtomicBool::new(false)),
+                },
+            )
+        })
+        .join()
+        .expect_err("writer panics without interception");
         assert!(dropped.load(Ordering::SeqCst));
         assert_eq!(
             completion.lock().expect("completion receiver").try_recv(),
             Ok(())
         );
+    }
+
+    #[test]
+    fn panic_rolls_back_before_dropping_queued_bodies_and_completed_values() {
+        struct WriteOnDrop {
+            connection: Connection,
+            succeeded: Arc<AtomicBool>,
+        }
+        impl Drop for WriteOnDrop {
+            fn drop(&mut self) {
+                self.succeeded.store(
+                    self.connection
+                        .execute("INSERT INTO observed DEFAULT VALUES", [])
+                        .is_ok(),
+                    Ordering::SeqCst,
+                );
+            }
+        }
+        let directory = tempfile::tempdir().expect("directory");
+        let path = directory.path().join("drop.sqlite");
+        let mut connection = Connection::open(&path).expect("writer");
+        configure_connection(&connection).expect("configure");
+        connection
+            .execute("CREATE TABLE observed (id INTEGER PRIMARY KEY)", [])
+            .expect("table");
+        let completed = Arc::new(AtomicBool::new(false));
+        let queued = Arc::new(AtomicBool::new(false));
+        let observer = |succeeded| {
+            let connection = Connection::open(&path).expect("observer");
+            connection.busy_timeout(Duration::ZERO).expect("no wait");
+            WriteOnDrop {
+                connection,
+                succeeded,
+            }
+        };
+        let completed_value = observer(Arc::clone(&completed));
+        let queued_capture = observer(Arc::clone(&queued));
+        let (first, _first_result) = mpsc::sync_channel(1);
+        let (second, _second_result) = mpsc::sync_channel(1);
+        let (third, _third_result) = mpsc::sync_channel(1);
+        let batch = vec![
+            Job::transaction(move |_| Ok(completed_value), ReplySlot::new(first)),
+            Job::transaction(
+                |_| -> Result<(), SqliteWriterError> { panic!("body panic") },
+                ReplySlot::new(second),
+            ),
+            Job::transaction(
+                move |_| {
+                    drop(queued_capture);
+                    Ok(())
+                },
+                ReplySlot::new(third),
+            ),
+        ];
+        thread::spawn(move || process_batch(&mut connection, batch))
+            .join()
+            .expect_err("body panics");
+        assert!(
+            completed.load(Ordering::SeqCst),
+            "completed value drops after rollback"
+        );
+        assert!(
+            queued.load(Ordering::SeqCst),
+            "queued capture drops after rollback"
+        );
+        let reader = Connection::open(path).expect("reader");
+        let count: i64 = reader
+            .query_row("SELECT COUNT(*) FROM observed", [], |row| row.get(0))
+            .expect("drop writes");
+        assert_eq!(count, 2);
     }
 }

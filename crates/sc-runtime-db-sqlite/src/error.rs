@@ -1,8 +1,7 @@
 use crate::constants::{
     CODE_CHANNEL_CLOSED, CODE_COMMIT, CODE_DEADLINE_EXCEEDED, CODE_OPEN, CODE_QUEUE_FULL,
-    CODE_REPLY_TYPE_MISMATCH, CODE_SQLITE, RECOVERY_CHANNEL_CLOSED, RECOVERY_COMMIT,
-    RECOVERY_DEADLINE_EXCEEDED, RECOVERY_OPEN, RECOVERY_QUEUE_FULL, RECOVERY_REPLY_TYPE_MISMATCH,
-    RECOVERY_SQLITE,
+    CODE_SQLITE, RECOVERY_CHANNEL_CLOSED, RECOVERY_COMMIT, RECOVERY_DEADLINE_EXCEEDED,
+    RECOVERY_OPEN, RECOVERY_QUEUE_FULL, RECOVERY_SQLITE,
 };
 use std::error::Error;
 use std::fmt;
@@ -18,8 +17,6 @@ use std::sync::Arc;
 /// the write may still commit, so a non-idempotent write must not be retried
 /// until the caller checks the database. `ChannelClosed` means the writer
 /// thread is gone; reopen with [`crate::SqliteWriter::open`].
-/// `ReplyTypeMismatch` means the transaction reply was not the type the body
-/// returned. That is not `ChannelClosed`.
 ///
 /// `Error::source` on `Sqlite` and `Commit` is the underlying
 /// [`rusqlite::Error`]. That type is part of this crate's public contract, so
@@ -43,9 +40,7 @@ pub enum SqliteWriterError {
 
     /// The writer thread has exited, or the reply channel closed before a reply.
     ///
-    /// The handle cannot be reused. Reopen the database. This variant is not
-    /// a failed downcast ([`Self::ReplyTypeMismatch`]) and not a reply-shape
-    /// mismatch.
+    /// The handle cannot be reused. Reopen the database.
     ChannelClosed,
 
     /// The bounded queue could not accept the job.
@@ -53,7 +48,7 @@ pub enum SqliteWriterError {
     /// The statement did not run. Retrying the call is safe.
     QueueFull,
 
-    /// The job was accepted and no reply arrived within [`crate::WRITE_DEADLINE`].
+    /// The job was accepted and no reply arrived within the ten second reply deadline.
     ///
     /// The outcome is unknown. The writer may still commit the statement after
     /// this error is returned. Do not retry a non-idempotent write until the
@@ -89,14 +84,6 @@ pub enum SqliteWriterError {
         /// Underlying rusqlite error, shared with every caller of the commit.
         source: Arc<rusqlite::Error>,
     },
-
-    /// The transaction reply was not the type the body returned.
-    ///
-    /// The job was accepted. The outer commit may already have succeeded, so a
-    /// non-idempotent write must not be retried until the caller checks the
-    /// database. This is not [`Self::ChannelClosed`]. A panic on the writer
-    /// thread is `ChannelClosed`.
-    ReplyTypeMismatch,
 }
 
 impl SqliteWriterError {
@@ -110,7 +97,6 @@ impl SqliteWriterError {
             Self::DeadlineExceeded => CODE_DEADLINE_EXCEEDED,
             Self::Sqlite { .. } => CODE_SQLITE,
             Self::Commit { .. } => CODE_COMMIT,
-            Self::ReplyTypeMismatch => CODE_REPLY_TYPE_MISMATCH,
         }
     }
 
@@ -127,7 +113,6 @@ impl SqliteWriterError {
             Self::DeadlineExceeded => RECOVERY_DEADLINE_EXCEEDED,
             Self::Sqlite { .. } => RECOVERY_SQLITE,
             Self::Commit { .. } => RECOVERY_COMMIT,
-            Self::ReplyTypeMismatch => RECOVERY_REPLY_TYPE_MISMATCH,
         }
     }
 
@@ -171,11 +156,7 @@ impl SqliteWriterError {
                 message: message.clone(),
                 source: Arc::clone(source),
             },
-            Self::Open { .. }
-            | Self::ChannelClosed
-            | Self::QueueFull
-            | Self::DeadlineExceeded
-            | Self::ReplyTypeMismatch => {
+            Self::Open { .. } | Self::ChannelClosed | Self::QueueFull | Self::DeadlineExceeded => {
                 unreachable!("only sqlite and commit failures are shared across a batch")
             }
         }
@@ -206,7 +187,6 @@ impl fmt::Display for SqliteWriterError {
                 message,
                 ..
             } => format!("commit failed: sqlite error {sqlite_code}: {message}").into(),
-            Self::ReplyTypeMismatch => "transaction reply type mismatch".into(),
         };
         write!(formatter, "{}: {symptom}; {}", self.code(), self.recovery())
     }
@@ -219,10 +199,7 @@ impl Error for SqliteWriterError {
                 .as_ref()
                 .map(|error| error.as_ref() as &(dyn Error + 'static)),
             Self::Sqlite { source, .. } | Self::Commit { source, .. } => Some(source.as_ref()),
-            Self::ChannelClosed
-            | Self::QueueFull
-            | Self::DeadlineExceeded
-            | Self::ReplyTypeMismatch => None,
+            Self::ChannelClosed | Self::QueueFull | Self::DeadlineExceeded => None,
         }
     }
 }
