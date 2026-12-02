@@ -746,8 +746,9 @@ mod tests {
     }
 
     #[cfg(feature = "cron-commands")]
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn uncertain_cron_mutations_reconcile_in_human_and_json_outputs() {
+        use tokio::io::AsyncReadExt;
         let cases = [
             ("cron.start", false),
             ("cron.start", true),
@@ -759,25 +760,40 @@ mod tests {
             .await
             .expect("bind");
         let address = listener.local_addr().expect("address");
+        // Prevent Tokio from auto-advancing while network I/O is in flight.
+        let (guard_started_tx, guard_started_rx) = tokio::sync::oneshot::channel();
+        let (guard_release_tx, guard_release_rx) = std::sync::mpsc::channel();
+        let clock_guard = tokio::task::spawn_blocking(move || {
+            let _ = guard_started_tx.send(());
+            let _ = guard_release_rx.recv();
+        });
+        guard_started_rx.await.expect("clock guard started");
+        let (entered_tx, mut entered_rx) = tokio::sync::mpsc::unbounded_channel();
         let server = tokio::spawn(async move {
             let mut streams = Vec::new();
             for _ in 0..cases.len() {
-                streams.push(listener.accept().await.expect("accept").0);
+                let (mut stream, _) = listener.accept().await.expect("accept");
+                let mut bytes = [0_u8; 1024];
+                assert!(stream.read(&mut bytes).await.expect("request read") > 0);
+                entered_tx.send(()).expect("request observed");
+                streams.push(stream);
             }
             std::future::pending::<()>().await;
             drop(streams);
         });
         let mut reports = Vec::new();
         for (verb, json) in cases {
-            reports.push(
-                execute(Command::Cron {
-                    request: cron_timeout_request(verb),
-                    endpoint: Some(format!("tcp:{address}")),
-                    json,
-                })
-                .await,
-            );
+            let request = tokio::spawn(execute(Command::Cron {
+                request: cron_timeout_request(verb),
+                endpoint: Some(format!("tcp:{address}")),
+                json,
+            }));
+            entered_rx.recv().await.expect("server received request");
+            tokio::time::advance(std::time::Duration::from_secs(2)).await;
+            reports.push(request.await.expect("command task"));
         }
+        guard_release_tx.send(()).expect("release clock guard");
+        clock_guard.await.expect("clock guard completed");
         server.abort();
         assert!(server.await.expect_err("aborted server").is_cancelled());
         for ((verb, json), (code, text)) in cases.into_iter().zip(reports) {
