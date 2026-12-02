@@ -318,7 +318,7 @@ async fn shutdown_drain_is_bounded() {
     let drain_entered = Arc::new(tokio::sync::Notify::new());
     let (expire_drain, drain_expired) = tokio::sync::watch::channel(false);
     let mut control = RunControl::detached(Some(ready_tx), Some(stop_rx));
-    control.drain = crate::shutdown::DRAIN_TIMEOUT;
+    control.drain = crate::constants::DRAIN_TIMEOUT;
     control.drain_test = Some(crate::router::DrainTestControl {
         entered: drain_entered.clone(),
         expired: drain_expired,
@@ -363,13 +363,13 @@ async fn shutdown_drain_is_bounded() {
             .run()
             .await
     });
-    let endpoint = tokio::time::timeout(crate::test_support::HANG_GUARD, ready_rx)
+    let endpoint = tokio::time::timeout(crate::constants::HANG_GUARD, ready_rx)
         .await
         .expect("daemon startup hung")
         .expect("daemon ready");
     let client = reqwest::Client::builder()
-        .connect_timeout(crate::test_support::HANG_GUARD)
-        .timeout(crate::test_support::HANG_GUARD);
+        .connect_timeout(crate::constants::HANG_GUARD)
+        .timeout(crate::constants::HANG_GUARD);
     let (client, url) = match &endpoint {
         sc_transport::Endpoint::Tcp(address) => (client, format!("http://{address}/hang")),
         #[cfg(unix)]
@@ -389,20 +389,20 @@ async fn shutdown_drain_is_bounded() {
             .json::<serde_json::Value>()
             .await
     });
-    tokio::time::timeout(crate::test_support::HANG_GUARD, started)
+    tokio::time::timeout(crate::constants::HANG_GUARD, started)
         .await
         .expect("handler startup hung")
         .expect("handler started");
     let _ = stop_tx.send(());
-    tokio::time::timeout(crate::test_support::HANG_GUARD, drain_entered.notified())
+    tokio::time::timeout(crate::constants::HANG_GUARD, drain_entered.notified())
         .await
         .expect("daemon did not start draining");
     expire_drain.send(true).expect("expire held handler drain");
-    let joined = tokio::time::timeout(crate::test_support::HANG_GUARD, task)
+    let joined = tokio::time::timeout(crate::constants::HANG_GUARD, task)
         .await
         .expect("drain hung");
     joined.expect("join").expect("shutdown");
-    let body = tokio::time::timeout(crate::test_support::HANG_GUARD, request)
+    let body = tokio::time::timeout(crate::constants::HANG_GUARD, request)
         .await
         .expect("request response hung")
         .expect("request joined")
@@ -501,7 +501,7 @@ async fn mcp_retains_the_consumers_configured_body_limit() {
         let address = fixture.endpoint_str();
         let address = address.strip_prefix("tcp:").expect("actual TCP endpoint");
         let response = reqwest::Client::new().post(format!("http://{address}/mcp"))
-            .timeout(crate::test_support::HANG_GUARD)
+            .timeout(crate::constants::HANG_GUARD)
             .header("accept", "application/json, text/event-stream")
             .json(&serde_json::json!({"jsonrpc":"2.0", "id":1, "method":"tools/list", "params":{"padding":"x".repeat(128)}}))
             .send().await.expect("MCP response");

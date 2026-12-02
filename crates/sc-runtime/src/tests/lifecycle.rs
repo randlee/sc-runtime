@@ -2,7 +2,7 @@
 
 use super::*;
 
-use crate::test_support::HANG_GUARD;
+use crate::constants::HANG_GUARD;
 
 async fn cleanup_blocks_restart(startup_error: bool) {
     let dir = tempfile::tempdir().expect("root");

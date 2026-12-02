@@ -446,14 +446,13 @@ async fn serve(
 fn deadline_limits(control: &RunControl) -> (std::time::Duration, std::time::Duration) {
     #[cfg(test)]
     if control.drain_test.is_some() {
-        return (
-            crate::test_support::HANG_GUARD,
-            crate::test_support::HANG_GUARD,
-        );
+        return (crate::constants::HANG_GUARD, crate::constants::HANG_GUARD);
     }
     (
-        router::REQUEST_TIMEOUT,
-        control.drain.saturating_add(shutdown::DRAIN_BACKSTOP),
+        crate::constants::REQUEST_TIMEOUT,
+        control
+            .drain
+            .saturating_add(crate::constants::DRAIN_BACKSTOP),
     )
 }
 

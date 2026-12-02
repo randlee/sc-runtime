@@ -4,6 +4,11 @@
 //! HTTP. Store and dependency readiness stay on a project route such as
 //! `GET /ready`. That path is left unreserved, and `/health` stays liveness.
 
+use crate::constants::{
+    CODE_DRAIN_TIMEOUT, CODE_REQUEST_TIMEOUT, DEFAULT_REQUEST_BODY_LIMIT, DRAIN_TIMEOUT_BODY,
+    DRAIN_TIMEOUT_RECOVERY, HEALTH, MCP, METRICS, OPENAPI, REQUEST_ID, REQUEST_TIMEOUT_BODY,
+    REQUEST_TIMEOUT_RECOVERY,
+};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -30,12 +35,6 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::error::RuntimeError;
 
-const HEALTH: &str = "/health";
-const OPENAPI: &str = "/openapi.json";
-const METRICS: &str = "/metrics";
-const MCP: &str = "/mcp";
-const REQUEST_ID: &str = "x-request-id";
-
 /// Per-router request metrics and request-id sequence (not process-global).
 #[derive(Clone, Default)]
 pub(crate) struct RequestMetrics {
@@ -59,34 +58,6 @@ impl RequestMetrics {
         }
     }
 }
-
-/// Maximum time one accepted request may spend in a handler.
-pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-
-/// Largest request body the daemon's extractors accept.
-///
-/// This is axum's extractor default of 2 MiB, stated on the runtime so the
-/// limit is an application choice. [`with_body_limit`] applies it before the
-/// server starts. A project route that streams a larger body layers
-/// [`axum::extract::DefaultBodyLimit::disable`] or
-/// [`axum::extract::DefaultBodyLimit::max`] on that route.
-pub(crate) const DEFAULT_REQUEST_BODY_LIMIT: usize = 2_097_152;
-
-const REQUEST_TIMEOUT_BODY: &str = "the handler exceeded its time limit";
-const DRAIN_TIMEOUT_BODY: &str = "shutdown finished waiting for this request";
-
-/// Stable code when a handler exceeds [`REQUEST_TIMEOUT`].
-const CODE_REQUEST_TIMEOUT: &str = "RUNTIME.REQUEST_TIMEOUT";
-
-/// Stable code when shutdown stops waiting for an in-flight handler.
-const CODE_DRAIN_TIMEOUT: &str = "RUNTIME.DRAIN_TIMEOUT";
-
-/// Wire `suggested_action` for [`CODE_REQUEST_TIMEOUT`].
-const REQUEST_TIMEOUT_RECOVERY: &str =
-    "completion may be unknown; reconcile the operation outcome before considering a replay";
-
-/// Wire `suggested_action` for [`CODE_DRAIN_TIMEOUT`].
-const DRAIN_TIMEOUT_RECOVERY: &str = "completion may be unknown; after serving resumes, reconcile the operation outcome before considering a replay";
 
 /// Body of the liveness probe `GET /health`.
 ///
@@ -556,7 +527,7 @@ mod tests {
     use tokio::sync::oneshot;
     use tower::ServiceExt;
 
-    use crate::test_support::HANG_GUARD;
+    use crate::constants::{HANG_GUARD, REQUEST_TIMEOUT};
 
     fn blocked_route() -> (axum::Router, oneshot::Receiver<()>, oneshot::Sender<()>) {
         let (entered, started) = oneshot::channel();
@@ -604,7 +575,7 @@ mod tests {
             router,
             REQUEST_TIMEOUT,
             shutdown_rx,
-            crate::shutdown::DRAIN_TIMEOUT,
+            crate::constants::DRAIN_TIMEOUT,
         );
         let fast = router
             .clone()
@@ -656,7 +627,7 @@ mod tests {
             router,
             HANG_GUARD,
             shutdown_rx,
-            crate::shutdown::DRAIN_TIMEOUT,
+            crate::constants::DRAIN_TIMEOUT,
         );
         let slow = router.oneshot(
             Request::builder()
@@ -669,7 +640,7 @@ mod tests {
             entered = &mut started => entered.expect("handler started"),
             response = &mut slow => panic!("controlled handler returned before drain expiry: {response:?}"),
         }
-        tokio::time::advance(crate::shutdown::DRAIN_TIMEOUT + Duration::from_secs(1)).await;
+        tokio::time::advance(crate::constants::DRAIN_TIMEOUT + Duration::from_secs(1)).await;
         let response = tokio::time::timeout(HANG_GUARD, slow)
             .await
             .expect("drain completed")
@@ -695,7 +666,7 @@ mod tests {
             router,
             REQUEST_TIMEOUT,
             shutdown,
-            crate::shutdown::DRAIN_TIMEOUT + Duration::from_secs(1),
+            crate::constants::DRAIN_TIMEOUT + Duration::from_secs(1),
         );
         let mut request = Request::builder()
             .uri("/slow")

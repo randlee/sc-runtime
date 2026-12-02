@@ -1,26 +1,12 @@
 //! Typed failures from [`crate::DaemonBuilder::run`].
 
+use crate::constants::{
+    CODE_BIND_FAILED, CODE_ENDPOINT_FAILED, CODE_INSTANCE_FAILED, CODE_LOCK_HELD,
+    CODE_ROUTE_CONFLICT, CODE_SERVE_FAILED,
+};
 use std::fmt;
 
 use sc_transport::TransportError;
-
-/// Stable code when another daemon holds `<instance-root>/daemon.lock`.
-pub(crate) const CODE_LOCK_HELD: &str = "RUNTIME.LOCK_HELD";
-
-/// Stable code when the instance root cannot be prepared or the lock file cannot be opened.
-pub(crate) const CODE_INSTANCE_FAILED: &str = "RUNTIME.INSTANCE_FAILED";
-
-/// Stable code when endpoint resolution fails.
-pub(crate) const CODE_ENDPOINT_FAILED: &str = "RUNTIME.ENDPOINT_FAILED";
-
-/// Stable code when the listener cannot be bound.
-pub(crate) const CODE_BIND_FAILED: &str = "RUNTIME.BIND_FAILED";
-
-/// Stable code when serving the router fails.
-pub(crate) const CODE_SERVE_FAILED: &str = "RUNTIME.SERVE_FAILED";
-
-/// Stable code when the project router already defines a reserved runtime path.
-pub(crate) const CODE_ROUTE_CONFLICT: &str = "RUNTIME.ROUTE_CONFLICT";
 
 /// Which assembly step produced a [`TransportError`].
 pub(crate) enum TransportStep {
