@@ -52,6 +52,15 @@ enum Frame {
     Map(Map<String, Value>, Option<String>),
 }
 
+impl Frame {
+    fn into_value(self) -> Value {
+        match self {
+            Self::Seq(values) => Value::Array(values),
+            Self::Map(values, _) => Value::Object(values),
+        }
+    }
+}
+
 fn convert(
     path: &Path,
     input: &str,
@@ -83,13 +92,9 @@ fn convert(
                 frames.push((anchor, Frame::Map(Map::new(), None)));
                 None
             }
-            Event::SequenceEnd | Event::MappingEnd => frames.pop().map(|(anchor, frame)| {
-                let value = match frame {
-                    Frame::Seq(values) => Value::Array(values),
-                    Frame::Map(values, _) => Value::Object(values),
-                };
-                (anchor, value)
-            }),
+            Event::SequenceEnd | Event::MappingEnd => frames
+                .pop()
+                .map(|(anchor, frame)| (anchor, frame.into_value())),
             Event::Scalar(raw, style, anchor, tag) => {
                 if frames.is_empty()
                     && span.start == span.end
