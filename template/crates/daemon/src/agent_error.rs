@@ -3,7 +3,7 @@
 /// Formats a secret-free cause with its stable code and recovery.
 #[must_use]
 pub fn format_agent_error(code: &str, cause: impl std::fmt::Display, recovery: &str) -> String {
-    format!("{code} {cause} — {recovery}")
+    api_types::agent_line(code, cause, recovery)
 }
 
 /// Formats runtime fields once, retaining the library's actionable recovery.

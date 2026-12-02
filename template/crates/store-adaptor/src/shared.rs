@@ -394,10 +394,7 @@ where
     R: EngineStore,
     U: Rollup,
 {
-    flags.ensure_shared_table(table)?;
-    let host_rows = host.read_rows(table).await?;
-    let aggregated = rollup.rollup(&host_rows, &flags.column_on_one_side);
-    remote.write_rows(table, &aggregated).await
+    copy_shared_rows(host, remote, table, flags, rollup).await
 }
 
 fn side_tables(membership: &Membership, engine: &str) -> Vec<String> {

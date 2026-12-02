@@ -76,6 +76,18 @@ pub enum CronOperation {
     List(ListRequest),
 }
 
+impl CronOperation {
+    /// Returns the canonical wire command for this operation.
+    #[must_use]
+    pub const fn verb(&self) -> &'static str {
+        match self {
+            Self::Start(_) => COMMAND_START,
+            Self::End(_) => COMMAND_END,
+            Self::List(_) => COMMAND_LIST,
+        }
+    }
+}
+
 /// Start an application-authorized target on a cron schedule.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, utoipa::ToSchema))]
@@ -421,6 +433,22 @@ opaque_debug!(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn operation_verb_matches_its_wire_command() {
+        for value in [
+            json!({"command":"cron.start", "request":{
+                "name":"nightly", "cron":"* * * * *", "timeout_ms":1000,
+                "target":{"kind":"rust"}, "payload":{},
+                "environment":{"dotenv":[], "variables":{}}
+            }}),
+            json!({"command":"cron.end", "request":{"name":"nightly", "generation":1, "reason":"operator"}}),
+            json!({"command":"cron.list", "request":{"state":"all", "limit":100, "cursor":null}}),
+        ] {
+            let operation: CronOperation = serde_json::from_value(value.clone()).unwrap();
+            assert_eq!(operation.verb(), value["command"].as_str().unwrap());
+        }
+    }
 
     #[test]
     fn command_names_and_version_pin_the_derived_wire_contract() {

@@ -53,11 +53,7 @@ pub struct StoreOpenError {
 
 impl std::fmt::Display for StoreOpenError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            formatter,
-            "{} {} — {}",
-            self.code, self.cause, self.recovery
-        )
+        formatter.write_str(&api_types::agent_line(self.code, &self.cause, self.recovery))
     }
 }
 

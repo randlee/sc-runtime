@@ -100,8 +100,8 @@ pub struct Widget {
 }
 
 /// Validated widget name. At most [`MAX_WIDGET_NAME_LEN`] bytes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(into = "String")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 #[cfg_attr(
     feature = "schema",
     derive(schemars::JsonSchema, ToSchema),
@@ -151,22 +151,12 @@ impl From<WidgetName> for String {
     }
 }
 
-impl<'de> Deserialize<'de> for WidgetName {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let raw = String::deserialize(deserializer)?;
-        Self::parse(&raw).map_err(serde::de::Error::custom)
-    }
-}
-
 /// Validated widget identifier.
 ///
 /// Ids are 1 to [`MAX_WIDGET_ID_LEN`] ASCII letters, digits, hyphens, or
 /// underscores. The store assigns 32 hex characters.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(into = "String")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 #[cfg_attr(
     feature = "schema",
     derive(schemars::JsonSchema, ToSchema),
@@ -216,18 +206,14 @@ impl From<WidgetId> for String {
     }
 }
 
-impl<'de> Deserialize<'de> for WidgetId {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let raw = String::deserialize(deserializer)?;
-        Self::parse(&raw).map_err(serde::de::Error::custom)
-    }
-}
-
 fn is_id_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'
+}
+
+/// Formats a stable code, cause, and recovery for an agent-facing error.
+#[must_use]
+pub fn agent_line(code: &str, cause: impl fmt::Display, recovery: &str) -> String {
+    format!("{code} {cause} — {recovery}")
 }
 
 #[cfg(test)]

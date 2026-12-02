@@ -94,6 +94,7 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Added
 
+- **sc-cron-commands:** `CronOperation::verb()` returns the canonical wire command for an operation.
 - **sc-cron:** `HookEnvironment::from_document(text)` builds a policy from dotenv text using the existing parser and file limits.
 - **sc-cron:** `CronError::public_message()` provides value-free public error
   text, including typed store persistence facts. Generated daemons use it.

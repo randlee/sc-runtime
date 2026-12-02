@@ -13,7 +13,7 @@ use api_types::{CreateWidget, GetWidget, WidgetId, WidgetName};
 #[cfg(feature = "general-db")]
 use api_types::{DeleteRow, DeleteWidget};
 use clap::{Parser, Subcommand};
-use sc_command::{Envelope, OpError};
+use sc_command::{Envelope, ErrorKind, OpError};
 use sc_transport::{Client, Endpoint, TransportConfig, TransportError};
 use serde::Serialize;
 use serde_json::Value;
@@ -161,11 +161,7 @@ pub struct ParseError {
 
 impl fmt::Display for ParseError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} {} — {}",
-            self.code, self.cause, self.recovery
-        )
+        formatter.write_str(&api_types::agent_line(self.code, &self.cause, self.recovery))
     }
 }
 
@@ -352,7 +348,7 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
 #[must_use]
 pub fn map_transport(error: &TransportError) -> OpError {
     let code = error.code();
-    let (endpoint, cause) = endpoint_and_cause(error);
+    let (endpoint, cause) = (error.subject(), error.detail());
     let action = if code == sc_transport::CODE_DAEMON_NOT_RUNNING {
         Some(format!("run {APP_NAME} daemon start"))
     } else {
@@ -391,7 +387,7 @@ pub async fn run(command: Command) -> ExitCode {
 }
 
 fn config_error(error: &sc_config::ConfigError) -> String {
-    format!("{} {} — {}", error.code(), error.cause(), error.recovery())
+    api_types::agent_line(error.code(), error.cause(), error.recovery())
 }
 
 async fn execute_inner(command: Command) -> Result<(ExitCode, String), sc_config::ConfigError> {
@@ -406,7 +402,7 @@ async fn execute_inner(command: Command) -> Result<(ExitCode, String), sc_config
                 Ok(parsed) => parsed,
                 Err(_) => return Ok(usage_result("invalid versioned cron request")),
             };
-            let path = match cron_commands::verb(&parsed) {
+            let path = match parsed.operation.verb() {
                 api_types::CRON_START_VERB => api_types::CRON_START_PATH,
                 api_types::CRON_END_VERB => api_types::CRON_END_PATH,
                 _ => api_types::CRON_LIST_PATH,
@@ -583,11 +579,7 @@ struct DaemonExecError {
 
 impl fmt::Display for DaemonExecError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} {} — {}",
-            self.code, self.cause, self.recovery
-        )
+        formatter.write_str(&api_types::agent_line(self.code, &self.cause, self.recovery))
     }
 }
 
@@ -667,21 +659,13 @@ fn exec_operation(error: &DaemonExecError) -> OpError {
     } else {
         Some(error.path.as_str())
     };
-    let value = serde_json::json!({
-        "kind": "unavailable",
-        "code": error.code,
-        "message": DAEMON_EXEC_MESSAGE,
-        "details": {
-            "path": path,
-            "cause": error.cause,
-        },
-        "suggested_action": error.recovery,
-    });
-    serde_json::from_value(value).unwrap_or_else(|_| {
-        OpError::from_transport_strings(error.code, &error.path, &error.cause, Some(error.recovery))
-    })
+    OpError::from_code(ErrorKind::Unavailable, error.code, DAEMON_EXEC_MESSAGE)
+        .with_details(serde_json::json!({"path": path, "cause": error.cause}))
+        .with_suggestion(error.recovery)
 }
 
+#[derive(Serialize)]
+#[serde(untagged)]
 enum WidgetBody {
     #[cfg(feature = "cron-commands")]
     Cron(sc_cron_commands::CronRequest),
@@ -691,24 +675,6 @@ enum WidgetBody {
     Delete(DeleteWidget),
     #[cfg(feature = "general-db")]
     DeleteRow(DeleteRow),
-}
-
-impl Serialize for WidgetBody {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match self {
-            #[cfg(feature = "cron-commands")]
-            Self::Cron(body) => body.serialize(serializer),
-            Self::Create(body) => body.serialize(serializer),
-            Self::Get(body) => body.serialize(serializer),
-            #[cfg(feature = "general-db")]
-            Self::Delete(body) => body.serialize(serializer),
-            #[cfg(feature = "general-db")]
-            Self::DeleteRow(body) => body.serialize(serializer),
-        }
-    }
 }
 
 fn usage_result(cause: &str) -> (ExitCode, String) {
@@ -761,10 +727,6 @@ fn load_transport() -> Result<TransportConfig, sc_config::ConfigError> {
         Err(sc_config::ConfigError::MissingDefault { .. }) => Ok(TransportConfig::default()),
         Err(error) => Err(error),
     }
-}
-
-fn endpoint_and_cause(error: &TransportError) -> (String, String) {
-    (error.subject(), error.detail())
 }
 
 #[cfg(test)]

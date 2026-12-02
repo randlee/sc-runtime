@@ -1,8 +1,7 @@
 //! HTTP adapters for the widget service.
 //!
 //! `/health` is mounted by sc-runtime and reports process liveness. It does
-//! not check the widget database. This template has no store-backed readiness
-//! route.
+//! not check the widget database. `GET /ready` probes the configured stores.
 
 {% if mcp %}
 pub mod mcp;

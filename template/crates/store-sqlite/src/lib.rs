@@ -46,19 +46,15 @@ impl EngineStore for Store {
         Self::connect(cfg)
     }
 
-    fn read_rows(
-        &self,
-        table: &TableName,
-    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
-        self.read_table_rows(table)
+    async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
+        table.require_widgets()?;
+        self.read_widget_rows().await
     }
 
-    fn write_rows(
-        &self,
-        table: &TableName,
-        rows: &[RowRecord],
-    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
-        self.write_table_rows(table, rows)
+    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
+        table.require_widgets()?;
+        check_write_limit(rows)?;
+        self.write_widget_rows(rows).await
     }
 }
 
@@ -224,11 +220,6 @@ impl Store {
         }))
     }
 
-    async fn read_table_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
-        table.require_widgets()?;
-        self.read_widget_rows().await
-    }
-
     async fn read_widget_rows(&self) -> Result<Vec<RowRecord>, StoreError> {
         let widgets = TableName::widgets();
         let mut fetched = sqlx::query!("SELECT id, name FROM widgets").fetch(&self.read);
@@ -242,16 +233,6 @@ impl Store {
             rows.push(schema::widget_record_from_columns(row.id, row.name)?);
         }
         Ok(rows)
-    }
-
-    async fn write_table_rows(
-        &self,
-        table: &TableName,
-        rows: &[RowRecord],
-    ) -> Result<(), StoreError> {
-        table.require_widgets()?;
-        check_write_limit(rows)?;
-        self.write_widget_rows(rows).await
     }
 
     async fn write_widget_rows(&self, rows: &[RowRecord]) -> Result<(), StoreError> {
