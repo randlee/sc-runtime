@@ -165,13 +165,7 @@ impl RunTimeout {
                 MAX_TIMEOUT.as_secs()
             )));
         }
-        let millis = u64::try_from(millis).map_err(|_| {
-            CronError::InvalidSpec(format!(
-                "timeout {timeout:?} is outside 1 ms..={} s",
-                MAX_TIMEOUT.as_secs()
-            ))
-        })?;
-        Ok(Self(Duration::from_millis(millis)))
+        Ok(Self(Duration::from_millis(millis as u64)))
     }
 
     /// Returns the timeout.

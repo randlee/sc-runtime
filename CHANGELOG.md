@@ -13,6 +13,12 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Breaking
 
+- **sc-cron (`test-utils`):** hidden `process::testing` helpers and
+  `SystemJitter::jitter_without_entropy` are removed; fault tests now use private
+  unit-test access. Use the public process supervisor and `JitterSource::jitter`
+  for application behavior.
+- **sc-cron (`monty`):** the `monty-test-handshake` feature is removed. Enable
+  `monty` and coordinate tests through registered `MontyHostRegistry` callbacks.
 - **sc-transport (`server`):** UDS socket paths that are symbolic links are
   rejected as `NotASocket`, including dangling links. Replace a link with a
   socket path rather than matching the previous bind failure or allowing the

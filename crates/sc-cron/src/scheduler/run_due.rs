@@ -18,6 +18,8 @@ use chrono::{DateTime, Utc};
 
 use super::*;
 use crate::CronError;
+#[cfg(feature = "monty")]
+use crate::HookEvent;
 use crate::HookTarget;
 use crate::clock::sleep_until_monotonic;
 use crate::coord::NameInFlightGuard;
@@ -558,7 +560,7 @@ async fn run_monty_due<C: Clock + 'static>(
     execution: (Arc<crate::HookEnvironmentHost>, RunCorrelation),
 ) -> (Report, crate::coord::MontyFeedGuard) {
     let (environment_host, correlation) = execution;
-    use crate::monty_run::{FeedResult, MontyPhase};
+    use crate::monty_run::FeedResult;
     let (schedule, source) = schedule;
     let environment = match environment_host
         .snapshot(clock.as_ref(), &schedule, deadline)
@@ -577,7 +579,7 @@ async fn run_monty_due<C: Clock + 'static>(
         clock.as_ref(),
         crate::monty_run::FeedLaunch::for_schedule(
             &schedule,
-            MontyPhase::Stop,
+            HookEvent::Stop,
             coord.take_repl(&schedule.spec.name),
             source.clone(),
             deadline,
@@ -619,14 +621,14 @@ async fn run_monty_tick_after_stop<C: Clock + 'static>(
     source: String,
     execution: crate::monty_run::FeedEnv,
 ) -> (Report, crate::coord::MontyFeedGuard) {
-    use crate::monty_run::MontyPhase;
+    use crate::HookEvent;
     let tick_guard = crate::coord::MontyFeedGuard::enter(&coord);
     let correlation = execution.correlation.clone();
     let tick = crate::monty_run::drive_feed(
         clock.as_ref(),
         crate::monty_run::FeedLaunch::for_schedule(
             &schedule,
-            MontyPhase::Tick,
+            HookEvent::Tick,
             stop.session,
             source,
             deadline,

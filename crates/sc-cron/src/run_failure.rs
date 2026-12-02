@@ -22,51 +22,20 @@ impl RunFailureParts<'_> {
     #[must_use]
     pub fn parse<'a>(detail: &'a str) -> RunFailureParts<'a> {
         let detail = detail.strip_prefix("stop check: ").unwrap_or(detail);
-        let Some((head, recovery)) = detail.rsplit_once("; ") else {
-            return parse_without_recovery(detail);
-        };
-        let Some((code, message)) = head.split_once(": ") else {
-            return RunFailureParts {
-                code: None,
-                message: detail,
-                recovery: None,
-            };
-        };
-        if is_failure_code(code) {
-            RunFailureParts {
+        let (head, recovery) = detail
+            .rsplit_once("; ")
+            .map_or((detail, None), |(head, recovery)| (head, Some(recovery)));
+        match head.split_once(": ") {
+            Some((code, message)) if is_failure_code(code) => RunFailureParts {
                 code: Some(code),
                 message,
-                recovery: Some(recovery),
-            }
-        } else {
-            RunFailureParts {
+                recovery,
+            },
+            _ => RunFailureParts {
                 code: None,
                 message: detail,
                 recovery: None,
-            }
-        }
-    }
-}
-
-fn parse_without_recovery<'a>(detail: &'a str) -> RunFailureParts<'a> {
-    let Some((code, message)) = detail.split_once(": ") else {
-        return RunFailureParts {
-            code: None,
-            message: detail,
-            recovery: None,
-        };
-    };
-    if is_failure_code(code) {
-        RunFailureParts {
-            code: Some(code),
-            message,
-            recovery: None,
-        }
-    } else {
-        RunFailureParts {
-            code: None,
-            message: detail,
-            recovery: None,
+            },
         }
     }
 }

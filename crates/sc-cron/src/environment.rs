@@ -49,6 +49,16 @@ impl EnvName {
         }
         Ok(Self(name.to_owned()))
     }
+    fn key(&self) -> String {
+        if cfg!(windows) {
+            self.0.to_ascii_uppercase()
+        } else {
+            self.0.clone()
+        }
+    }
+    fn same_name(&self, other: &Self) -> bool {
+        self.0.eq_ignore_ascii_case(&other.0)
+    }
     /// Returns the configured spelling.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -254,7 +264,7 @@ impl HookEnvironment {
         if self
             .variables
             .keys()
-            .any(|n| n != &name && n.0.eq_ignore_ascii_case(&name.0))
+            .any(|n| n != &name && n.same_name(&name))
         {
             return Err(invalid());
         }
@@ -403,7 +413,7 @@ impl HookEnvironmentHost {
             if self
                 .process
                 .iter()
-                .any(|n| n != &name && n.0.eq_ignore_ascii_case(&name.0))
+                .any(|n| n != &name && n.same_name(&name))
             {
                 return Err(invalid());
             }

@@ -171,20 +171,14 @@ where
             .map(|slot| slot.schedule.spec.name.clone());
         let session = name.as_ref().and_then(|name| self.coord.take_repl(name));
         let guard = MontyFeedGuard::enter(&self.coord);
-        self.spawn_feed(
-            index,
-            crate::monty_run::MontyPhase::Stop,
-            session,
-            guard,
-            correlation,
-        );
+        self.spawn_feed(index, crate::HookEvent::Stop, session, guard, correlation);
     }
 
     #[cfg(feature = "monty")]
     fn spawn_feed(
         &mut self,
         index: usize,
-        phase: crate::monty_run::MontyPhase,
+        phase: crate::HookEvent,
         session: Option<crate::monty_run::MontySession>,
         guard: MontyFeedGuard,
         correlation: RunCorrelation,
@@ -200,12 +194,12 @@ where
         let schedule = slot.schedule.clone();
         let clock = Arc::clone(&self.clock);
         let monotonic = self.clock.monotonic_now();
-        let deadline = if phase == crate::monty_run::MontyPhase::Tick {
+        let deadline = if phase == crate::HookEvent::Tick {
             session.as_ref().map_or(monotonic, |s| s.deadline)
         } else {
             schedule.deadline(monotonic)
         };
-        let snapshot = if phase == crate::monty_run::MontyPhase::Tick {
+        let snapshot = if phase == crate::HookEvent::Tick {
             session.as_ref().map(|s| Arc::clone(&s.environment))
         } else {
             None
@@ -253,7 +247,7 @@ where
             RunHandle::Monty(handle),
             deadline,
             guard,
-            phase == crate::monty_run::MontyPhase::Stop,
+            phase == crate::HookEvent::Stop,
             correlation,
         );
     }
@@ -367,7 +361,7 @@ where
         guard: Option<MontyFeedGuard>,
         correlation: RunCorrelation,
     ) {
-        use crate::monty_run::{FeedResult, MontyPhase};
+        use crate::monty_run::FeedResult;
         let Some(slot) = self.slots.get(index) else {
             drop(done.session);
             drop(guard);
@@ -401,7 +395,7 @@ where
                 drop(guard);
                 self.spawn_feed(
                     index,
-                    MontyPhase::Tick,
+                    HookEvent::Tick,
                     done.session,
                     tick_guard,
                     correlation.clone(),

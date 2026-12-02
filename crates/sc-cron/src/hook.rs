@@ -42,7 +42,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::clock::wall_after;
-use crate::process::{Capped, ChildEnv, ChildSpec, TempCwd, supervise_with_correlation};
+use crate::process::{Capped, ChildEnv, ChildSpec, TempCwd, supervise_inner};
 use crate::{Clock, CronError, Job, RunOutcome, RunTimeout, ScheduleName, StopDecision, Timestamp};
 
 /// The start of `stderr` copied into a stored failure message.
@@ -75,6 +75,14 @@ pub enum HookEvent {
 }
 
 impl HookEvent {
+    #[cfg(feature = "monty")]
+    pub(crate) const fn function_name(self) -> &'static str {
+        match self {
+            Self::Tick => crate::constants::TICK_FN,
+            Self::Stop => crate::constants::STOP_FN,
+        }
+    }
+
     /// Returns the event name sent to the hook.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -287,7 +295,7 @@ impl PythonHook {
             input: input.as_bytes(),
             env: self.env.clone(),
         };
-        let captured = supervise_with_correlation(
+        let captured = supervise_inner(
             &spec,
             MAX_HOOK_OUTPUT_BYTES,
             expiry,
@@ -581,6 +589,10 @@ fn parse_reply(output: &HookOutput) -> Result<StopDecision, String> {
     }
     let reply: Value = serde_json::from_str(output.stdout.trim())
         .map_err(|error| format!("reply is not JSON: {error}"))?;
+    parse_reply_value(&reply)
+}
+
+pub(crate) fn parse_reply_value(reply: &Value) -> Result<StopDecision, String> {
     let action = reply
         .get("action")
         .and_then(Value::as_str)
@@ -858,6 +870,8 @@ mod tests {
             r#"{"action": "disable"}"#,
             r#"{"action": "delete", "reason": ""}"#,
             r#"{"action": "delete", "reason": 3}"#,
+            r#"{"action": "continue", "reason": 17}"#,
+            r#"{"action": "continue", "reason": ""}"#,
             r#"{"reason": "x"}"#,
         ] {
             assert!(parse_reply(&reply(bad)).is_err(), "{bad:?}");

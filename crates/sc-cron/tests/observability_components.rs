@@ -1,66 +1,16 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use sc_command::observability::{
-    CanonicalLog, RecordingCanonicalLog, RejectingCanonicalLog, SharedCanonicalLog,
-};
+use sc_command::observability::{CanonicalLog, RejectingCanonicalLog, SharedCanonicalLog};
 use sc_cron::{
     ScheduleLimits, ScheduleSpec, ScheduleStore, Scheduler, SeqJitter, SqliteScheduleStore,
-    SystemClock, SystemJitter, WorkerHandle,
+    SystemClock, WorkerHandle,
 };
 use sc_observability_types::{Level, LogEvent, ServiceName};
 
-fn recorder() -> Arc<RecordingCanonicalLog> {
-    Arc::new(RecordingCanonicalLog::new(
-        ServiceName::new("component-test").unwrap(),
-    ))
-}
-
-fn row(event: &LogEvent, target: &str, action: &str, level: Level, outcome: &str, code: &str) {
-    assert_eq!(event.target.as_str(), target);
-    assert_eq!(event.action.as_str(), action);
-    assert_eq!(event.level, level);
-    assert_eq!(event.outcome.as_ref().unwrap().as_str(), outcome);
-    let diagnostic = event.diagnostic.as_ref().unwrap();
-    assert_eq!(diagnostic.code.as_str(), code);
-    assert_eq!(diagnostic.timestamp, event.timestamp);
-    assert!(!event.fields.contains_key("code"));
-    assert_eq!(event.service.as_str(), "component-test");
-    assert!(event.trace.is_none() && event.state_transition.is_none());
-}
-
-#[test]
-fn entropy_failure_emits_once_and_keeps_zero_fallback_under_rejection() {
-    let log = recorder();
-    let jitter = SystemJitter::with_logger(log.clone());
-    assert_eq!(
-        jitter.jitter_without_entropy(Duration::from_secs(1)),
-        Duration::ZERO
-    );
-    assert_eq!(
-        jitter.jitter_without_entropy(Duration::ZERO),
-        Duration::ZERO
-    );
-    let events = log.events();
-    assert_eq!(events.len(), 1);
-    row(
-        &events[0],
-        "cron.jitter",
-        "source.unavailable",
-        Level::Warn,
-        "failed",
-        "JITTER_SOURCE_UNAVAILABLE",
-    );
-    assert!(events[0].fields["error"].is_string());
-    let reject = Arc::new(RejectingCanonicalLog::new(
-        ServiceName::new("reject").unwrap(),
-    ));
-    assert_eq!(
-        SystemJitter::with_logger(reject.clone()).jitter_without_entropy(Duration::from_secs(1)),
-        Duration::ZERO
-    );
-    assert_eq!(reject.attempts(), 1);
-}
+#[path = "../src/test_observability.rs"]
+mod test_observability;
+use test_observability::{recorder, row};
 
 fn corrupt_row(log: SharedCanonicalLog) {
     let root = tempfile::tempdir().unwrap();
@@ -128,75 +78,6 @@ fn corrupt_rows_emit_one_canonical_row_and_rejection_does_not_change_skipping() 
     ));
     corrupt_row(reject.clone());
     assert_eq!(reject.attempts(), 2); // one attachment plus one corrupt row
-}
-
-#[tokio::test]
-async fn failed_kill_and_unreaped_child_emit_exact_rows_with_unchanged_result() {
-    let log = recorder();
-    assert!(!sc_cron::process::testing::failed_kill_and_reap(log.clone()).await);
-    let events = log.events();
-    assert_eq!(events.len(), 2);
-    row(
-        &events[0],
-        "cron.process",
-        "child.kill_failed",
-        Level::Debug,
-        "failed",
-        "CHILD_KILL_FAILED",
-    );
-    assert!(events[0].fields["error"].is_string());
-    assert_eq!(events[0].fields["pid"], 42);
-    row(
-        &events[1],
-        "cron.process",
-        "child.reap_timeout",
-        Level::Warn,
-        "timeout",
-        "CHILD_REAP_TIMEOUT",
-    );
-    assert_eq!(events[1].fields["pid"], 42);
-    assert_eq!(events[1].fields["deadline_remaining_ms"], 0);
-    let reject = Arc::new(RejectingCanonicalLog::new(
-        ServiceName::new("reject").unwrap(),
-    ));
-    assert!(!sc_cron::process::testing::failed_kill_and_reap(reject.clone()).await);
-    assert_eq!(reject.attempts(), 2);
-}
-
-#[tokio::test]
-async fn reap_timer_start_failure_returns_without_waiting_or_claiming_elapsed_deadline() {
-    for rejecting in [false, true] {
-        let recording = recorder();
-        let rejected = Arc::new(RejectingCanonicalLog::new(
-            ServiceName::new("reject").unwrap(),
-        ));
-        let logger: SharedCanonicalLog = if rejecting {
-            rejected.clone()
-        } else {
-            recording.clone()
-        };
-        let result = tokio::time::timeout(
-            Duration::from_secs(1),
-            sc_cron::process::testing::failed_reap_timer(logger),
-        )
-        .await
-        .expect("timer-start failure must not await an unreapable child");
-        let error = result.unwrap_err();
-        assert_eq!(error.code(), "HOOK_FAILED");
-        assert!(error.to_string().contains("reap timer could not start"));
-        if rejecting {
-            assert_eq!(rejected.attempts(), 1);
-        } else {
-            let events = recording.events();
-            assert_eq!(events.len(), 1);
-            assert_eq!(events[0].action.as_str(), "child.kill_failed");
-            assert!(
-                !events
-                    .iter()
-                    .any(|event| event.action.as_str() == "child.reap_timeout")
-            );
-        }
-    }
 }
 
 struct ObservedLog {

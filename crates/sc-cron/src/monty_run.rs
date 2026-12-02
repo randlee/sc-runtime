@@ -29,15 +29,7 @@ use serde_json::Value;
 
 use crate::monty_compose_common::ComposeHostError;
 use crate::monty_host::{HostDispatchError, MontyHostCall, MontyHostRegistry};
-use crate::{CronError, Generation, RunOutcome, StopDecision};
-
-/// Which function one feed calls. The first feed of a generation also compiles
-/// `source`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum MontyPhase {
-    Stop,
-    Tick,
-}
+use crate::{CronError, Generation, HookEvent, RunOutcome, StopDecision};
 
 /// A repl whose source has already been fed for `generation`.
 pub(crate) struct MontySession {
@@ -81,34 +73,10 @@ impl FeedStage {
         }
     }
 
-    const fn from_phase(phase: MontyPhase) -> Self {
+    const fn from_phase(phase: HookEvent) -> Self {
         match phase {
-            MontyPhase::Stop => Self::Stop,
-            MontyPhase::Tick => Self::Tick,
-        }
-    }
-}
-
-/// Why a stop reply could not be applied.
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum StopReplyError {
-    NotObject,
-    MissingAction,
-    MissingReason { action: String },
-    UnknownAction,
-}
-
-impl fmt::Display for StopReplyError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotObject => formatter.write_str("reply is not an object"),
-            Self::MissingAction => formatter.write_str("reply has no string \"action\""),
-            Self::MissingReason { action } => {
-                write!(formatter, "action {action:?} needs a \"reason\"")
-            }
-            Self::UnknownAction => {
-                formatter.write_str("unknown action; expected continue, disable or delete")
-            }
+            HookEvent::Stop => Self::Stop,
+            HookEvent::Tick => Self::Tick,
         }
     }
 }
@@ -122,7 +90,7 @@ pub(crate) struct FeedLaunch {
     /// Hook source.
     pub(crate) source: String,
     /// Stop or tick.
-    pub(crate) phase: MontyPhase,
+    pub(crate) phase: HookEvent,
     /// Schedule generation the repl must match.
     pub(crate) generation: Generation,
     /// Schedule name placed in the hook JSON.
@@ -150,7 +118,7 @@ pub(crate) struct FeedEnv {
 impl FeedLaunch {
     pub(crate) fn for_schedule(
         schedule: &crate::Schedule,
-        phase: MontyPhase,
+        phase: HookEvent,
         session: Option<MontySession>,
         source: String,
         deadline: Instant,
@@ -197,10 +165,7 @@ pub(crate) async fn drive_feed<C: crate::Clock + ?Sized>(
     } = launch;
     let left = deadline.saturating_duration_since(clock.monotonic_now());
     let stamp = crate::Timestamp::from_datetime(crate::clock::wall_after(clock.now(), left));
-    let event = match phase {
-        MontyPhase::Stop => crate::HookEvent::Stop,
-        MontyPhase::Tick => crate::HookEvent::Tick,
-    };
+    let event = phase;
     let call = crate::HookCall {
         event,
         schedule: &name,
@@ -246,32 +211,6 @@ pub(crate) async fn drive_feed<C: crate::Clock + ?Sized>(
     }
 }
 
-/// Runs one feed without application hosts; used by interpreter-only tests.
-#[cfg(all(test, feature = "monty-test-handshake"))]
-pub(crate) fn execute_feed(
-    session: Option<MontySession>,
-    source: &str,
-    phase: MontyPhase,
-    generation: Generation,
-    budget: Duration,
-    hook: &Value,
-    run_deadline: Instant,
-) -> FeedDone {
-    execute_feed_with_logger(
-        session,
-        source,
-        phase,
-        generation,
-        budget,
-        hook,
-        &MontyHostRegistry::new(),
-        run_deadline,
-        crate::noop_logger(),
-        Arc::new(EnvironmentSnapshot::default()),
-        None,
-    )
-}
-
 /// Runs one blocking feed while preserving the injected logger handle.
 #[allow(
     clippy::too_many_arguments,
@@ -280,7 +219,7 @@ pub(crate) fn execute_feed(
 pub(crate) fn execute_feed_with_logger(
     session: Option<MontySession>,
     source: &str,
-    phase: MontyPhase,
+    phase: HookEvent,
     generation: Generation,
     budget: Duration,
     hook: &Value,
@@ -364,7 +303,7 @@ fn open_session(
 /// Starts a hook feed and uses the same suspension driver as initialization.
 fn resume_started_feed(
     session: MontySession,
-    phase: MontyPhase,
+    phase: HookEvent,
     hook: &Value,
     hosts: &MontyHostRegistry,
     run_deadline: Instant,
@@ -380,7 +319,7 @@ fn resume_started_feed(
         deadline,
     } = session;
     let progress = match repl.feed_start(
-        phase_snippet(phase),
+        &format!("{}(__hook)", phase.function_name()),
         snippet_inputs(hook, hosts),
         PrintWriter::Disabled,
     ) {
@@ -418,7 +357,7 @@ fn resume_started_feed(
 fn drive_progress(
     mut progress: ReplProgress,
     stage: FeedStage,
-    phase: MontyPhase,
+    phase: HookEvent,
     hook: &Value,
     hosts: &MontyHostRegistry,
     deadline: Instant,
@@ -466,7 +405,6 @@ fn resume_os(
     deadline: Instant,
     environment: &EnvironmentSnapshot,
 ) -> Result<ReplProgress, FeedDone> {
-    #[cfg(not(feature = "monty-test-handshake"))]
     let _ = deadline;
     let result = match &call.function_call {
         monty_types::OsFunctionCall::Getenv(args) => Some(ExtFunctionResult::Return(
@@ -490,20 +428,8 @@ fn resume_os(
             from_exception(error.error, stage, environment, deadline, Instant::now())
         })
     } else {
-        #[cfg(feature = "monty-test-handshake")]
-        {
-            if stage == FeedStage::Compile || !crate::monty_test_os::os_call_allowed_in_tests(&call)
-            {
-                let operation: &'static str = call.function_call.into();
-                return Err(denied_os(stage, operation));
-            }
-            crate::monty_test_os::resume_test_os(call, Some(deadline))
-        }
-        #[cfg(not(feature = "monty-test-handshake"))]
-        {
-            let operation: &'static str = call.function_call.into();
-            Err(denied_os(stage, operation))
-        }
+        let operation: &'static str = call.function_call.into();
+        Err(denied_os(stage, operation))
     }
 }
 
@@ -545,7 +471,7 @@ fn compile(
     let (repl, _) = drive_progress(
         progress,
         FeedStage::Compile,
-        MontyPhase::Stop,
+        HookEvent::Stop,
         &hook,
         hosts,
         deadline,
@@ -604,44 +530,6 @@ fn failed_hook(detail: impl fmt::Display) -> FeedDone {
     }
 }
 
-fn parse_stop(value: &MontyObject) -> Result<StopDecision, StopReplyError> {
-    let pairs = value.as_ref().pairs().ok_or(StopReplyError::NotObject)?;
-    let mut action = None;
-    let mut reason = None;
-    for (key, item) in pairs {
-        let Some(key) = key.as_str() else {
-            continue;
-        };
-        match key {
-            "action" => action = item.as_str().map(str::to_owned),
-            "reason" => reason = item.as_str().map(str::to_owned),
-            _ => {}
-        }
-    }
-    let action = action.ok_or(StopReplyError::MissingAction)?;
-    let needs_reason = || {
-        reason
-            .clone()
-            .filter(|reason| !reason.trim().is_empty())
-            .ok_or_else(|| StopReplyError::MissingReason {
-                action: action.clone(),
-            })
-    };
-    match action.as_str() {
-        "continue" => Ok(StopDecision::Continue),
-        "disable" => needs_reason().map(StopDecision::Disable),
-        "delete" => needs_reason().map(StopDecision::Delete),
-        _ => Err(StopReplyError::UnknownAction),
-    }
-}
-
-fn phase_snippet(phase: MontyPhase) -> &'static str {
-    match phase {
-        MontyPhase::Stop => "cron_stop(__hook)",
-        MontyPhase::Tick => "cron_tick(__hook)",
-    }
-}
-
 fn snippet_inputs(hook: &Value, hosts: &MontyHostRegistry) -> NamedValues {
     let mut inputs = NamedValues::new();
     inputs.push("__hook", crate::monty_host::json_to_monty(hook));
@@ -656,7 +544,7 @@ fn snippet_inputs(hook: &Value, hosts: &MontyHostRegistry) -> NamedValues {
 
 fn host_call(
     call: &monty::ReplFunctionCall,
-    phase: MontyPhase,
+    phase: HookEvent,
     hook: &Value,
     deadline: Instant,
     environment: Arc<EnvironmentSnapshot>,
@@ -688,10 +576,7 @@ fn host_call(
         args,
         kwargs,
         schedule,
-        phase: match phase {
-            MontyPhase::Stop => crate::HookEvent::Stop,
-            MontyPhase::Tick => crate::HookEvent::Tick,
-        },
+        phase,
         deadline,
         environment,
     })
@@ -704,7 +589,7 @@ fn host_call(
 fn resume_host(
     call: monty::ReplFunctionCall,
     stage: FeedStage,
-    phase: MontyPhase,
+    phase: HookEvent,
     hook: &Value,
     hosts: &MontyHostRegistry,
     deadline: Instant,
@@ -749,8 +634,30 @@ fn resume_host(
     .map_err(|error| from_exception(error.error, stage, environment, deadline, Instant::now()))
 }
 
+/// Preserve Monty's legacy ignored fields/reasons before shared validation.
+fn parse_stop(value: &MontyObject) -> Result<StopDecision, String> {
+    let pairs = value.as_ref().pairs().ok_or("reply is not an object")?;
+    let mut fields = serde_json::Map::new();
+    for (key, value) in pairs {
+        let Some(key @ ("action" | "reason")) = key.as_str() else {
+            continue;
+        };
+        let Some(text) = value.as_str() else {
+            continue;
+        };
+        if key == "reason" && text.trim().is_empty() {
+            continue;
+        }
+        fields.insert(
+            key.to_owned(),
+            crate::monty_host::monty_value_to_json(value).map_err(|error| error.to_string())?,
+        );
+    }
+    crate::hook::parse_reply_value(&Value::Object(fields))
+}
+
 fn finish_phase(
-    phase: MontyPhase,
+    phase: HookEvent,
     generation: Generation,
     repl: MontyRepl,
     value: &MontyObject,
@@ -758,7 +665,7 @@ fn finish_phase(
     deadline: Instant,
 ) -> FeedDone {
     match phase {
-        MontyPhase::Stop => match parse_stop(value) {
+        HookEvent::Stop => match parse_stop(value) {
             Ok(StopDecision::Continue) => kept(
                 repl,
                 generation,
@@ -788,7 +695,7 @@ fn finish_phase(
                 ))
             }
         },
-        MontyPhase::Tick => kept(
+        HookEvent::Tick => kept(
             repl,
             generation,
             FeedResult::Outcome(RunOutcome::Ok),
@@ -830,7 +737,6 @@ fn undefined_name(stage: FeedStage, name: &str) -> FeedDone {
     ))
 }
 
-#[cfg_attr(feature = "monty-test-handshake", allow(dead_code))]
 fn denied_os(stage: FeedStage, operation: &str) -> FeedDone {
     failed(format!(
         "{CODE_HOST_OS}: {label}: os call {operation}; {DENY_RECOVERY}",

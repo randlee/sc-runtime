@@ -23,12 +23,9 @@ impl StoreOperationContext {
     /// Returns the earliest local or shared operation cutoff.
     #[must_use]
     pub fn deadline(&self) -> Option<Instant> {
-        let shared = self.state.cutoff(self.cleanup);
-        self.parents
-            .iter()
-            .filter_map(|(state, deadline)| state.cutoff(false).into_iter().chain(*deadline).min())
-            .chain(self.deadline)
-            .chain(shared)
+        self.external_deadline()
+            .into_iter()
+            .chain(self.state.cutoff(self.cleanup))
             .min()
     }
 
@@ -43,10 +40,9 @@ impl StoreOperationContext {
     /// # Errors
     /// Returns a value-free cancellation or deadline error after revocation.
     pub fn check(&self) -> Result<(), CronError> {
-        if self.state.cancelled(self.cleanup) {
-            return Err(StoreError::new(StoreErrorKind::Cancelled, "operation_cancelled").into());
-        }
-        if self.parents.iter().any(|(state, _)| state.cancelled(false)) {
+        if self.state.cancelled(self.cleanup)
+            || self.parents.iter().any(|(state, _)| state.cancelled(false))
+        {
             return Err(StoreError::new(StoreErrorKind::Cancelled, "operation_cancelled").into());
         }
         if self
@@ -272,7 +268,7 @@ impl Default for ScheduleQuery {
             selection: ScheduleSelection::Active,
             name: None,
             after_id: None,
-            limit: 100,
+            limit: crate::constants::DEFAULT_QUERY_LIMIT,
         }
     }
 }

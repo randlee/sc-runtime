@@ -127,11 +127,7 @@ impl EnvironmentSnapshot {
             }
         }
         if out.len() > crate::MAX_HOOK_OUTPUT_BYTES {
-            let mut end = crate::MAX_HOOK_OUTPUT_BYTES;
-            while !out.is_char_boundary(end) {
-                end -= 1;
-            }
-            out.truncate(end);
+            out.truncate(out.floor_char_boundary(crate::MAX_HOOK_OUTPUT_BYTES));
         }
         out
     }
@@ -160,10 +156,7 @@ impl EnvironmentSnapshot {
         if !text_valid(&value, MAX_ENV_VALUE_BYTES) {
             return Err(invalid);
         }
-        #[cfg(windows)]
-        let key = name.0.to_ascii_uppercase();
-        #[cfg(not(windows))]
-        let key = name.0.clone();
+        let key = name.key();
         // Cross-layer spelling changes are also rejected on Unix, where they
         // would otherwise create a different map than on Windows.
         self.check_spelling(name, invalid)?;
@@ -263,10 +256,7 @@ impl HookEnvironmentHost {
                 }
                 Operation::Clear => {
                     snapshot.check_spelling(name, EnvironmentFailure::SnapshotLimit)?;
-                    #[cfg(windows)]
-                    let key = name.0.to_ascii_uppercase();
-                    #[cfg(not(windows))]
-                    let key = name.0.clone();
+                    let key = name.key();
                     snapshot.entries.remove(&key);
                 }
                 Operation::Reference(reference) => {

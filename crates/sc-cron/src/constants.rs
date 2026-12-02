@@ -104,7 +104,6 @@ pub(crate) const CODE_HOST_DENIED: &str = "HOST_DENIED";
 pub(crate) const CODE_HOST_UNDEFINED: &str = "HOST_UNDEFINED";
 
 #[cfg(feature = "monty")]
-#[cfg_attr(feature = "monty-test-handshake", allow(dead_code))]
 pub(crate) const CODE_HOST_OS: &str = "HOST_OS";
 
 #[cfg(feature = "monty")]
@@ -116,23 +115,6 @@ pub(crate) const CODE_FEED_TASK: &str = "FEED_TASK_FAILED";
 #[cfg(feature = "monty")]
 pub(crate) const FEED_TASK_RECOVERY: &str =
     "Retry the run; if it persists, inspect blocking-pool capacity and hook source.";
-
-#[cfg(all(test, feature = "monty-test-handshake"))]
-pub(crate) const HOLD_SNIPPET: &str = r#"
-def cron_stop(hook):
-    payload = hook["payload"]
-    open(payload["hold"], "w").write("stop")
-    while True:
-        try:
-            open(payload["release"]).close()
-            break
-        except OSError:
-            pass
-    return {"action": "continue", "reason": "ok"}
-
-def cron_tick(hook):
-    return None
-"#;
 
 /// How much of a pipe is read per call.
 pub(crate) const READ_CHUNK: usize = 8 * 1024;
@@ -172,7 +154,8 @@ pub(crate) const CODE_RUN_TASK: &str = "RUN_TASK_FAILED";
 
 pub(crate) const RUN_TASK_RECOVERY: &str = "Retry the run; if it persists, inspect the job task.";
 
-pub(crate) const TABLE: &str = "sc_cron_schedule";
+pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const DEFAULT_QUERY_LIMIT: u32 = 100;
 
 /// Complete first-release schema. Unreleased development schemas are not migrated.
 pub const SCHEMA_VERSION: i64 = 1;

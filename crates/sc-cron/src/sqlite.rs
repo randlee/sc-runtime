@@ -18,9 +18,9 @@
 //! set exactly once it has ended, and repeat the size limits. Timestamps
 //! become text only here, in the fixed-width form [`Timestamp`] displays.
 
+use crate::constants::BUSY_TIMEOUT;
 use crate::constants::COLUMNS;
 use crate::constants::SCHEMA_VERSION;
-use crate::constants::TABLE;
 
 use std::collections::HashSet;
 use std::num::NonZeroUsize;
@@ -148,7 +148,7 @@ impl SqliteScheduleStore {
         let connection = Connection::open(path.as_ref())
             .map_err(|error| store_error("failed to open database", error))?;
         connection
-            .busy_timeout(Duration::from_secs(5))
+            .busy_timeout(BUSY_TIMEOUT)
             .map_err(|error| store_error("failed to set busy timeout", error))?;
         connection
             .pragma_update(None, "journal_mode", "WAL")
@@ -167,7 +167,7 @@ impl SqliteScheduleStore {
         let connection = Connection::open_in_memory()
             .map_err(|error| store_error("failed to open database", error))?;
         connection
-            .busy_timeout(Duration::from_secs(5))
+            .busy_timeout(BUSY_TIMEOUT)
             .map_err(|error| store_error("failed to set busy timeout", error))?;
         Self::with_connection(connection, limits, crate::noop_logger())
     }
@@ -248,9 +248,9 @@ impl SqliteScheduleStore {
         all.extend_from_slice(values);
         let connection = self.lock()?;
         scope::attempted()?;
-        let changed = connection
-            .execute(sql, all.as_slice())
-            .map_err(|error| store_error(&format!("failed to update {TABLE} id {id}"), error))?;
+        let changed = connection.execute(sql, all.as_slice()).map_err(|error| {
+            store_error(&format!("failed to update sc_cron_schedule id {id}"), error)
+        })?;
         scope::committed();
         Ok(changed == 1)
     }
@@ -340,9 +340,9 @@ impl ScheduleStore for SqliteScheduleStore {
 
     fn query(&self, query: &crate::ScheduleQuery) -> Result<crate::SchedulePage, CronError> {
         if !(1..=MAX_QUERY_LIMIT).contains(&query.limit) {
-            return Err(CronError::InvalidSpec(
-                "query limit must be 1..=1000".into(),
-            ));
+            return Err(CronError::InvalidSpec(format!(
+                "query limit must be 1..={MAX_QUERY_LIMIT}"
+            )));
         }
         let after = match query.after_id {
             Some(id) => i64::try_from(id.get())
@@ -352,16 +352,15 @@ impl ScheduleStore for SqliteScheduleStore {
             None => 0,
         };
         let selection = match query.selection {
-            crate::ScheduleSelection::All => 0,
-            crate::ScheduleSelection::Active => 1,
-            crate::ScheduleSelection::Ended => 2,
+            crate::ScheduleSelection::All => "1",
+            crate::ScheduleSelection::Active => "ended_at IS NULL",
+            crate::ScheduleSelection::Ended => "ended_at IS NOT NULL",
         };
         let connection = self.lock()?;
-        let mut statement = connection.prepare(&format!("SELECT {COLUMNS} FROM sc_cron_schedule WHERE id > ?1 AND (?2 = 0 OR (?2 = 1 AND ended_at IS NULL) OR (?2 = 2 AND ended_at IS NOT NULL)) AND (?3 IS NULL OR name = ?3) ORDER BY id LIMIT ?4")).map_err(|error| store_error("query_failed", error))?;
+        let mut statement = connection.prepare(&format!("SELECT {COLUMNS} FROM sc_cron_schedule WHERE id > ?1 AND ({selection}) AND (?2 IS NULL OR name = ?2) ORDER BY id LIMIT ?3")).map_err(|error| store_error("query_failed", error))?;
         let mut rows = statement
             .query(params![
                 after,
-                selection,
                 query.name.as_ref().map(ScheduleName::as_str),
                 query.limit + 1
             ])
@@ -407,7 +406,7 @@ impl ScheduleStore for SqliteScheduleStore {
         let row = select_one(&transaction, id)?.ok_or_else(|| {
             StoreError::new(
                 StoreErrorKind::Other,
-                format!("{TABLE} id {id}: missing after create"),
+                format!("sc_cron_schedule id {id}: missing after create"),
             )
         })?;
         transaction
@@ -434,14 +433,14 @@ impl ScheduleStore for SqliteScheduleStore {
                     "SELECT {COLUMNS} FROM sc_cron_schedule WHERE ended_at IS NULL
                      ORDER BY created_at, id"
                 ))
-                .map_err(|error| store_error(&format!("failed to read {TABLE}"), error))?;
+                .map_err(|error| store_error("failed to read sc_cron_schedule", error))?;
             statement
                 .query_map([], |row| {
                     // Keep the id even when the rest of the row cannot be read.
                     Ok(RawRow::read(row).map_err(|error| (row.get::<_, i64>(0).ok(), error)))
                 })
                 .and_then(Iterator::collect::<Result<Vec<_>, _>>)
-                .map_err(|error| store_error(&format!("failed to read {TABLE}"), error))?
+                .map_err(|error| store_error("failed to read sc_cron_schedule", error))?
         };
         let mut schedules = Vec::with_capacity(rows.len());
         for row in rows {
@@ -460,7 +459,7 @@ impl ScheduleStore for SqliteScheduleStore {
                 Err((id, error)) => (
                     id,
                     None,
-                    store_error(&format!("failed to read {TABLE}"), error),
+                    store_error("failed to read sc_cron_schedule", error),
                 ),
             };
             // A row that cannot be decoded must not stop the others: skip it.
@@ -534,7 +533,9 @@ impl ScheduleStore for SqliteScheduleStore {
                  WHERE name = ?1 AND ended_at IS NULL",
                 params![name.as_str(), enabled],
             )
-            .map_err(|error| store_error(&format!("failed to update {TABLE} {name}"), error))?;
+            .map_err(|error| {
+                store_error(&format!("failed to update sc_cron_schedule {name}"), error)
+            })?;
         scope::committed();
         Ok(changed == 1)
     }
@@ -605,7 +606,7 @@ impl ScheduleStore for SqliteScheduleStore {
         let row = select_one(&transaction, id)?.ok_or_else(|| {
             StoreError::new(
                 StoreErrorKind::Other,
-                format!("{TABLE} id {id}: missing after write"),
+                format!("sc_cron_schedule id {id}: missing after write"),
             )
         })?;
         transaction
@@ -642,7 +643,7 @@ impl SqliteScheduleStore {
                 },
             )
             .optional()
-            .map_err(|error| store_error(&format!("failed to read {TABLE}"), error))?;
+            .map_err(|error| store_error("failed to read sc_cron_schedule", error))?;
         let enabled = match mode {
             UpsertMode::Create => true,
             UpsertMode::Replace(enabled) => enabled,
@@ -684,7 +685,7 @@ fn reserve_new_row(limits: ScheduleLimits, transaction: &Transaction<'_>) -> Res
             [],
             |row| row.get(0),
         )
-        .map_err(|error| store_error(&format!("failed to count {TABLE}"), error))?;
+        .map_err(|error| store_error("failed to count sc_cron_schedule", error))?;
     if row_count_reached(count, limit) {
         return Err(CronError::InvalidSpec(format!(
             "schedule row limit is {limit}; current row count is {count}"
@@ -723,7 +724,9 @@ fn set_flags(
                  WHERE name = ?1 AND ended_at IS NULL",
                 params![name.as_str(), enabled],
             )
-            .map_err(|error| store_error(&format!("failed to update {TABLE} {name}"), error))?;
+            .map_err(|error| {
+                store_error(&format!("failed to update sc_cron_schedule {name}"), error)
+            })?;
         if changed != 1 {
             return Ok(false);
         }
@@ -795,7 +798,7 @@ impl Columns {
                     self.hook_environment,
                 ],
             )
-            .map_err(|error| store_error(&format!("failed to insert {TABLE}"), error))?;
+            .map_err(|error| store_error("failed to insert sc_cron_schedule", error))?;
         Ok(transaction.last_insert_rowid())
     }
 
@@ -816,7 +819,7 @@ impl Columns {
             .ok_or_else(|| {
                 StoreError::new(
                     StoreErrorKind::Other,
-                    format!("{TABLE} id {id}: generation exhausted"),
+                    format!("sc_cron_schedule id {id}: generation exhausted"),
                 )
             })?;
         scope::attempted()?;
@@ -844,7 +847,12 @@ impl Columns {
                     self.hook_environment,
                 ],
             )
-            .map_err(|error| store_error(&format!("failed to restart {TABLE} id {id}"), error))?;
+            .map_err(|error| {
+                store_error(
+                    &format!("failed to restart sc_cron_schedule id {id}"),
+                    error,
+                )
+            })?;
         Ok(())
     }
 }
@@ -888,14 +896,9 @@ fn select_one(connection: &Connection, id: i64) -> Result<Option<Schedule>, Cron
             RawRow::read,
         )
         .optional()
-        .map_err(|error| store_error(&format!("failed to read {TABLE} id {id}"), error))?
+        .map_err(|error| store_error(&format!("failed to read sc_cron_schedule id {id}"), error))?
         .map(RawRow::decode)
         .transpose()
-}
-
-/// Decodes `last_outcome` text written by [`RunOutcome::to_stored`].
-fn decode_outcome(text: &str) -> Option<RunOutcome> {
-    RunOutcome::from_stored(text)
 }
 
 /// One row as stored, before typed decoding.
@@ -951,7 +954,11 @@ impl RawRow {
         scope::check()?;
         let id = self.id;
         let corrupt = |what: String| -> CronError {
-            StoreError::new(StoreErrorKind::Corrupt, format!("{TABLE} id {id}: {what}")).into()
+            StoreError::new(
+                StoreErrorKind::Corrupt,
+                format!("sc_cron_schedule id {id}: {what}"),
+            )
+            .into()
         };
         let field = |name: &str, error: CronError| corrupt(format!("{name}: {error}"));
         let stamp = |name: &str, text: &str| -> Result<Timestamp, CronError> {
@@ -970,7 +977,8 @@ impl RawRow {
             .last_outcome
             .as_deref()
             .map(|text| {
-                decode_outcome(text).ok_or_else(|| corrupt(format!("unknown outcome {text:?}")))
+                RunOutcome::from_stored(text)
+                    .ok_or_else(|| corrupt(format!("unknown outcome {text:?}")))
             })
             .transpose()?;
         let timeout = duration(self.timeout_ms, "timeout_ms")?;
@@ -1126,9 +1134,9 @@ mod tests {
             RunOutcome::Refused("quota: full".into()),
             RunOutcome::Failed(String::new()),
         ] {
-            assert_eq!(decode_outcome(&outcome.to_string()), Some(outcome));
+            assert_eq!(RunOutcome::from_stored(&outcome.to_string()), Some(outcome));
         }
-        assert_eq!(decode_outcome("exit"), None);
+        assert_eq!(RunOutcome::from_stored("exit"), None);
     }
 
     fn kind_of(code: std::ffi::c_int) -> StoreErrorKind {

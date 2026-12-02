@@ -127,8 +127,6 @@ mod monty_compose_common;
 mod monty_host;
 #[cfg(feature = "monty")]
 mod monty_run;
-#[cfg(feature = "monty-test-handshake")]
-mod monty_test_os;
 pub mod observability;
 pub mod process;
 mod run_failure;
@@ -243,3 +241,6 @@ pub(crate) fn component_event(
         "Resolve the component failure and retry.",
     )
 }
+
+#[cfg(test)]
+mod test_observability;

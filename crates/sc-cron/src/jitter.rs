@@ -114,13 +114,6 @@ impl SystemJitter {
             }
         }
     }
-
-    /// Exercises the real entropy-failure fallback without relying on OS failure.
-    #[cfg(feature = "test-utils")]
-    #[doc(hidden)]
-    pub fn jitter_without_entropy(&self, max: Duration) -> Duration {
-        self.sample(max, || Err(getrandom::Error::UNSUPPORTED))
-    }
 }
 
 impl JitterSource for SystemJitter {
@@ -222,6 +215,46 @@ pub(crate) fn draw(expr: &CronExpr, now: DateTime<Utc>, source: &dyn JitterSourc
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_observability::{recorder, row};
+    use sc_command::observability::RejectingCanonicalLog;
+    use sc_observability_types::{Level, ServiceName};
+    use std::sync::Arc;
+    #[test]
+    fn entropy_failure_emits_once_and_keeps_zero_fallback_under_rejection() {
+        let log = recorder();
+        let jitter = SystemJitter::with_logger(log.clone());
+        assert_eq!(
+            jitter.sample(Duration::from_secs(1), || Err(
+                getrandom::Error::UNSUPPORTED
+            )),
+            Duration::ZERO
+        );
+        assert_eq!(
+            jitter.sample(Duration::ZERO, || Err(getrandom::Error::UNSUPPORTED)),
+            Duration::ZERO
+        );
+        let events = log.events();
+        assert_eq!(events.len(), 1);
+        row(
+            &events[0],
+            "cron.jitter",
+            "source.unavailable",
+            Level::Warn,
+            "failed",
+            "JITTER_SOURCE_UNAVAILABLE",
+        );
+        assert!(events[0].fields["error"].is_string());
+        let reject = Arc::new(RejectingCanonicalLog::new(
+            ServiceName::new("reject").unwrap(),
+        ));
+        assert_eq!(
+            SystemJitter::with_logger(reject.clone()).sample(Duration::from_secs(1), || Err(
+                getrandom::Error::UNSUPPORTED
+            )),
+            Duration::ZERO
+        );
+        assert_eq!(reject.attempts(), 1);
+    }
 
     fn at(text: &str) -> DateTime<Utc> {
         text.parse().expect("timestamp")

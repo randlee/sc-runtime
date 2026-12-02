@@ -7,7 +7,6 @@
 
 mod common;
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -67,17 +66,10 @@ def check(hook, event):
         raise ValueError("extra")
 "#;
 
-/// A stop check that blocks until the test writes the release file (or the host budget expires).
+/// Native host call held until the test releases its condition variable.
 const HOLD_STOP: &str = r#"
 def cron_stop(hook):
-    payload = hook["payload"]
-    open(payload["hold"], "w").write("stop")
-    while True:
-        try:
-            open(payload["release"]).close()
-            break
-        except OSError:
-            pass
+    hold_stop()
     return {"action": "continue", "reason": "ok"}
 
 def cron_tick(hook):
@@ -151,33 +143,58 @@ def cron_tick(hook):
     return None
 "#;
 
-struct HoldHandshake {
-    _dir: tempfile::TempDir,
-    hold: PathBuf,
-    release: PathBuf,
+#[derive(Default)]
+struct HoldState {
+    entered: tokio::sync::Notify,
+    released: std::sync::Mutex<bool>,
+    ready: std::sync::Condvar,
 }
-
+struct HoldHandshake(Arc<HoldState>);
 impl HoldHandshake {
     fn new() -> Self {
-        let dir = tempfile::TempDir::new().expect("hold temp dir");
-        Self {
-            hold: dir.path().join("hold"),
-            release: dir.path().join("release"),
-            _dir: dir,
-        }
+        Self(Arc::default())
     }
-
-    fn payload(&self) -> serde_json::Value {
-        json!({
-            "scope": "a",
-            "n": [1, 2],
-            "hold": self.hold.display().to_string(),
-            "release": self.release.display().to_string(),
-        })
+    fn fixture(&self) -> Fixture {
+        self.fixture_with_result(Ok(Value::Null))
     }
-
+    fn failing_fixture(&self) -> Fixture {
+        self.fixture_with_result(Err(sc_cron::CronError::HookFailed("held-stop".into())))
+    }
+    fn fixture_with_result(&self, result: Result<Value, sc_cron::CronError>) -> Fixture {
+        let state = Arc::clone(&self.0);
+        let hosts = sc_cron::MontyHostRegistry::new()
+            .register("hold_stop", move |_: &sc_cron::MontyHostCall| {
+                state.entered.notify_one();
+                let released = state.released.lock().unwrap();
+                drop(
+                    state
+                        .ready
+                        .wait_while(released, |released| !*released)
+                        .unwrap(),
+                );
+                result.clone()
+            })
+            .expect("host registry");
+        let mut fixture = Fixture::new();
+        fixture.scheduler = fixture.scheduler.with_monty_hosts(hosts);
+        fixture
+    }
+    fn payload(&self) -> Value {
+        json!({"scope":"a", "n":[1,2]})
+    }
+    async fn wait_entered(&self) {
+        tokio::time::timeout(common::WAIT, self.0.entered.notified())
+            .await
+            .expect("host entered");
+    }
     fn release_stop(&self) {
-        std::fs::write(&self.release, b"go").expect("release stop hold");
+        *self.0.released.lock().unwrap() = true;
+        self.0.ready.notify_all();
+    }
+}
+impl Drop for HoldHandshake {
+    fn drop(&mut self) {
+        self.release_stop();
     }
 }
 
@@ -249,24 +266,6 @@ async fn wait_monty_feed_at_least(feeds: &mut tokio::sync::watch::Receiver<usize
     assert!(
         reached,
         "timed out waiting for monty feed level >={level}; saw {seen}"
-    );
-}
-
-async fn wait_hold_file(hold: &Path) {
-    let path = hold.to_path_buf();
-    let heard = tokio::time::timeout(common::WAIT, async move {
-        loop {
-            if path.is_file() {
-                return;
-            }
-            tokio::task::yield_now().await;
-        }
-    })
-    .await;
-    assert!(
-        heard.is_ok(),
-        "timed out waiting for hold file at {}",
-        hold.display()
     );
 }
 
@@ -354,15 +353,14 @@ async fn the_hook_object_matches_the_protocol() {
 
 #[tokio::test]
 async fn a_replace_during_stop_compiles_the_new_source_on_the_next_run() {
-    let fixture = Fixture::new();
     let handshake = HoldHandshake::new();
-    let schedule = fixture.start(hold_stop_spec("sync", &handshake, Duration::from_secs(15)));
+    let fixture = handshake.fixture();
+    let schedule = fixture.start(hold_stop_spec("sync", &handshake, common::WAIT));
     let mut feeds = fixture.scheduler.subscribe_monty_feeds();
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
-    wait_hold_file(&handshake.hold).await;
+    handshake.wait_entered().await;
     wait_monty_feed_at_least(&mut feeds, 1).await;
-    handshake.release_stop();
     let replaced = fixture
         .scheduler
         .replace_and_set_enabled_async(
@@ -372,6 +370,7 @@ async fn a_replace_during_stop_compiles_the_new_source_on_the_next_run() {
         )
         .await
         .expect("replace");
+    handshake.release_stop();
     fixture.step(60).await;
     wait_failed(&fixture, &replaced, "new-source").await;
     shutdown(worker).await;
@@ -380,13 +379,13 @@ async fn a_replace_during_stop_compiles_the_new_source_on_the_next_run() {
 
 #[tokio::test]
 async fn an_external_delete_during_stop_skips_the_tick_and_writes_no_outcome() {
-    let fixture = Fixture::new();
     let handshake = HoldHandshake::new();
-    let schedule = fixture.start(hold_stop_spec("sync", &handshake, Duration::from_secs(15)));
+    let fixture = handshake.fixture();
+    let schedule = fixture.start(hold_stop_spec("sync", &handshake, common::WAIT));
     let mut feeds = fixture.scheduler.subscribe_monty_feeds();
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
-    wait_hold_file(&handshake.hold).await;
+    handshake.wait_entered().await;
     wait_monty_feed_at_least(&mut feeds, 1).await;
     fixture
         .scheduler
@@ -404,13 +403,13 @@ async fn an_external_delete_during_stop_skips_the_tick_and_writes_no_outcome() {
 
 #[tokio::test]
 async fn an_external_disable_during_stop_skips_the_tick() {
-    let fixture = Fixture::new();
     let handshake = HoldHandshake::new();
-    let schedule = fixture.start(hold_stop_spec("sync", &handshake, Duration::from_secs(15)));
+    let fixture = handshake.fixture();
+    let schedule = fixture.start(hold_stop_spec("sync", &handshake, common::WAIT));
     let mut feeds = fixture.scheduler.subscribe_monty_feeds();
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
-    wait_hold_file(&handshake.hold).await;
+    handshake.wait_entered().await;
     wait_monty_feed_at_least(&mut feeds, 1).await;
     fixture
         .scheduler
@@ -428,21 +427,23 @@ async fn an_external_disable_during_stop_skips_the_tick() {
 
 #[tokio::test]
 async fn shutdown_during_continue_leaves_the_outcome_unchanged() {
-    let fixture = Fixture::new();
     let handshake = HoldHandshake::new();
-    let schedule = fixture.start(hold_stop_spec("sync", &handshake, Duration::from_secs(15)));
+    let fixture = handshake.fixture();
+    let schedule = fixture.start(hold_stop_spec("sync", &handshake, common::WAIT));
     let mut feeds = fixture.scheduler.subscribe_monty_feeds();
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
-    wait_hold_file(&handshake.hold).await;
+    handshake.wait_entered().await;
     wait_monty_feed_at_least(&mut feeds, 1).await;
-    let handle = tokio::spawn(async move {
-        worker
-            .shutdown(tokio::time::Instant::now() + Duration::from_secs(10))
-            .await
-    });
+    let shutdown = worker.shutdown(tokio::time::Instant::now() + common::WAIT);
+    tokio::pin!(shutdown);
+    let first = std::future::poll_fn(|context| {
+        std::task::Poll::Ready(std::future::Future::poll(shutdown.as_mut(), context))
+    })
+    .await;
+    assert!(first.is_pending(), "held host keeps shutdown pending");
     handshake.release_stop();
-    let stopped = handle.await.expect("shutdown task");
+    let stopped = shutdown.await;
     assert!(stopped, "the hold finished before the deadline");
     let row = fixture.row(&schedule);
     assert!(row.last_outcome.is_none(), "{:?}", row.last_outcome);
@@ -451,18 +452,16 @@ async fn shutdown_during_continue_leaves_the_outcome_unchanged() {
 
 #[tokio::test]
 async fn a_handle_deadline_aborts_rust_siblings_and_waits_for_monty() {
-    let fixture = Fixture::new();
-    let quick = fixture.start(spec("quick", FAST, Duration::from_secs(5)));
-    let slow = fixture.start(spec("slow", TIME_LIMIT, Duration::from_secs(2)));
+    let handshake = HoldHandshake::new();
+    let fixture = handshake.failing_fixture();
+    let quick = fixture.start(spec("quick", FAST, common::WAIT));
+    let slow = fixture.start(hold_stop_spec("slow", &handshake, common::WAIT));
     let rust = fixture.start(fixture.spec("rust"));
     let worker = fixture.worker(Arc::new(Hang)).await;
     fixture.step(60).await;
+    handshake.wait_entered().await;
     fixture.store.wait_recorded(&quick, RunOutcome::Ok).await;
-    let handle = tokio::spawn(async move {
-        worker
-            .shutdown(tokio::time::Instant::now() + Duration::from_millis(300))
-            .await
-    });
+    let handle = tokio::spawn(async move { worker.shutdown(tokio::time::Instant::now()).await });
     fixture
         .store
         .wait_recorded(&rust, RunOutcome::TimedOut)
@@ -477,20 +476,25 @@ async fn a_handle_deadline_aborts_rust_siblings_and_waits_for_monty() {
         Some(RunOutcome::TimedOut),
         "the rust sibling is aborted"
     );
+    handshake.release_stop();
     let stopped = handle.await.expect("shutdown task");
     assert!(!stopped, "shutdown waits out the monty feed");
-    assert_eq!(fixture.row(&slow).last_outcome, Some(RunOutcome::TimedOut));
+    assert!(
+        matches!(fixture.row(&slow).last_outcome, Some(RunOutcome::Failed(ref detail)) if detail.contains("held-stop"))
+    );
     assert_eq!(runs_containing(&fixture, &slow, "repl kept"), 0);
 }
 
 #[tokio::test]
 async fn two_monty_feeds_and_one_rust_run_at_handle_deadline() {
-    let fixture = Fixture::new();
+    let handshake = HoldHandshake::new();
+    let fixture = handshake.failing_fixture();
     let monty_short = fixture.start(spec("monty-short", TIME_LIMIT, Duration::from_millis(400)));
-    let monty_long = fixture.start(spec("monty-long", TIME_LIMIT, Duration::from_secs(5)));
+    let monty_long = fixture.start(hold_stop_spec("monty-long", &handshake, common::WAIT));
     let rust = fixture.start(fixture.spec("rust"));
     let worker = fixture.worker(Arc::new(Hang)).await;
     fixture.step(60).await;
+    handshake.wait_entered().await;
     fixture
         .store
         .wait_recorded(&monty_short, RunOutcome::TimedOut)
@@ -500,11 +504,7 @@ async fn two_monty_feeds_and_one_rust_run_at_handle_deadline() {
         "second monty feed still running: {:?}",
         fixture.row(&monty_long).last_outcome
     );
-    let handle = tokio::spawn(async move {
-        worker
-            .shutdown(tokio::time::Instant::now() + Duration::from_millis(300))
-            .await
-    });
+    let handle = tokio::spawn(async move { worker.shutdown(tokio::time::Instant::now()).await });
     fixture
         .store
         .wait_recorded(&rust, RunOutcome::TimedOut)
@@ -519,30 +519,28 @@ async fn two_monty_feeds_and_one_rust_run_at_handle_deadline() {
         Some(RunOutcome::TimedOut),
         "rust sibling aborted at handle deadline"
     );
+    handshake.release_stop();
     let stopped = handle.await.expect("shutdown task");
     assert!(!stopped, "worker waits out remaining monty feeds");
-    assert_eq!(
-        fixture.row(&monty_long).last_outcome,
-        Some(RunOutcome::TimedOut)
+    assert!(
+        matches!(fixture.row(&monty_long).last_outcome, Some(RunOutcome::Failed(ref detail)) if detail.contains("held-stop"))
     );
 }
 
 #[tokio::test]
 async fn a_monty_only_shutdown_does_not_time_out_until_the_feed_returns() {
-    let fixture = Fixture::new();
-    let schedule = fixture.start(spec("slow", TIME_LIMIT, Duration::from_secs(2)));
+    let handshake = HoldHandshake::new();
+    let fixture = handshake.failing_fixture();
+    let schedule = fixture.start(hold_stop_spec("slow", &handshake, common::WAIT));
     let feeds = fixture.scheduler.subscribe_monty_feeds();
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
+    handshake.wait_entered().await;
     assert!(
         *feeds.borrow() >= 1,
         "monty feed did not start before shutdown"
     );
-    let handle = tokio::spawn(async move {
-        worker
-            .shutdown(tokio::time::Instant::now() + Duration::from_millis(250))
-            .await
-    });
+    let handle = tokio::spawn(async move { worker.shutdown(tokio::time::Instant::now()).await });
     let heard = tokio::time::timeout(
         common::WAIT,
         fixture.scheduler.wait_monty_shutdown_deadlines(0),
@@ -557,26 +555,25 @@ async fn a_monty_only_shutdown_does_not_time_out_until_the_feed_returns() {
         *feeds.borrow() >= 1,
         "monty feed ended at the shutdown deadline"
     );
+    handshake.release_stop();
     let stopped = handle.await.expect("shutdown task");
     assert!(!stopped);
-    assert_eq!(
-        fixture.row(&schedule).last_outcome,
-        Some(RunOutcome::TimedOut)
+    assert!(
+        matches!(fixture.row(&schedule).last_outcome, Some(RunOutcome::Failed(ref detail)) if detail.contains("held-stop"))
     );
 }
 
 #[tokio::test]
 async fn dropping_run_due_does_not_abort_the_feed_or_start_a_second_one() {
-    let fixture = Fixture::new();
     let handshake = HoldHandshake::new();
-    let schedule = fixture.start(hold_stop_spec("sync", &handshake, Duration::from_secs(15)));
+    let fixture = handshake.fixture();
+    let schedule = fixture.start(hold_stop_spec("sync", &handshake, common::WAIT));
     fixture.clock.advance(chrono::Duration::seconds(60));
     let before = fixture.store.writes().len();
     let scheduler = fixture.scheduler.share();
     let running = tokio::spawn(async move { scheduler.run_due(idle_job()).await });
     wait_launch_stored(&fixture, &schedule, before).await;
-    wait_hold_file(&handshake.hold).await;
-    handshake.release_stop();
+    handshake.wait_entered().await;
     let due = fixture.clock.now();
     fixture
         .store
@@ -595,6 +592,8 @@ async fn dropping_run_due_does_not_abort_the_feed_or_start_a_second_one() {
     // in-flight feed already captured. The worker still sees the row as due.
     let worker = fixture.worker(idle_job()).await;
     running.abort();
+    assert!(running.await.expect_err("caller cancelled").is_cancelled());
+    handshake.release_stop();
     wait_failed(&fixture, &schedule, "old-tick").await;
     shutdown(worker).await;
     assert_eq!(runs_containing(&fixture, &schedule, "old-tick"), 1);
@@ -602,6 +601,21 @@ async fn dropping_run_due_does_not_abort_the_feed_or_start_a_second_one() {
 
 #[tokio::test]
 async fn an_awaited_run_due_records_timed_out_only_after_the_feed_returns() {
+    let handshake = HoldHandshake::new();
+    let held = handshake.fixture();
+    let gated = held.start(hold_stop_spec("held", &handshake, common::WAIT));
+    held.clock.advance(chrono::Duration::seconds(60));
+    let scheduler = held.scheduler.share();
+    let running = tokio::spawn(async move { scheduler.run_due(idle_job()).await });
+    handshake.wait_entered().await;
+    assert!(held.row(&gated).last_outcome.is_none());
+    handshake.release_stop();
+    let done = running.await.expect("gated join").expect("gated due");
+    assert_eq!(done.len(), 1);
+    assert_eq!(held.row(&gated).last_outcome, Some(done[0].outcome.clone()));
+    assert!(
+        matches!(done[0].outcome, RunOutcome::Failed(ref detail) if detail.contains("old-tick"))
+    );
     let fixture = Fixture::new();
     let schedule = fixture.start(spec("slow", TIME_LIMIT, Duration::from_secs(1)));
     fixture.clock.advance(chrono::Duration::seconds(60));
@@ -610,7 +624,6 @@ async fn an_awaited_run_due_records_timed_out_only_after_the_feed_returns() {
     let id = schedule.id;
     let running = tokio::spawn(async move { scheduler.run_due(idle_job()).await });
     wait_launch_stored(&fixture, &schedule, before).await;
-    assert!(fixture.row(&schedule).last_outcome.is_none());
     let done = running.await.expect("join").expect("run_due");
     assert_eq!(done.len(), 1);
     assert_eq!(done[0].outcome, RunOutcome::TimedOut);
@@ -731,4 +744,60 @@ async fn a_failing_feed_still_lets_shutdown_finish() {
         .shutdown(tokio::time::Instant::now() + Duration::from_secs(2))
         .await;
     assert!(stopped);
+}
+
+#[tokio::test]
+async fn monty_stop_projection_preserves_legacy_ignored_values() {
+    for (reply, valid) in [
+        ("{'action':'continue','reason':17}", true),
+        ("{'action':'continue','reason':''}", true),
+        ("{'action':'continue','reason':False}", true),
+        ("{'action':'continue','reason':None}", true),
+        ("{'action':'continue','reason':'ok'}", true),
+        ("{'action':'continue',1:'ignored'}", true),
+        ("{'action':'continue','extra':(1,2)}", true),
+        ("{'action':'disable','reason':17}", false),
+        ("{'action':'delete','reason':''}", false),
+    ] {
+        let fixture = Fixture::new();
+        let source = format!(
+            "def cron_stop(hook):\n    return {reply}\ndef cron_tick(hook):\n    return None\n"
+        );
+        fixture.start(spec("reason", &source, common::WAIT));
+        fixture.clock.advance(chrono::Duration::seconds(60));
+        let runs = fixture
+            .scheduler
+            .run_due(idle_job())
+            .await
+            .expect("run due");
+        assert_eq!(runs.len(), 1);
+        if valid {
+            assert_eq!(runs[0].outcome, RunOutcome::Ok);
+        } else {
+            assert_eq!(
+                runs[0].outcome.failure_parts().and_then(|parts| parts.code),
+                Some("HOST_REPLY")
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn registered_host_handshake_preserves_release_before_entry() {
+    let handshake = HoldHandshake::new();
+    handshake.release_stop();
+    let fixture = handshake.fixture();
+    fixture.start(hold_stop_spec("released", &handshake, common::WAIT));
+    fixture.clock.advance(chrono::Duration::seconds(60));
+    let runs = fixture
+        .scheduler
+        .run_due(idle_job())
+        .await
+        .expect("run due");
+    handshake.wait_entered().await;
+    assert_eq!(runs.len(), 1);
+    assert!(
+        matches!(runs[0].outcome, RunOutcome::Failed(ref detail) if detail.contains("old-tick")),
+        "the released stop continued into tick"
+    );
 }
