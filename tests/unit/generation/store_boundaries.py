@@ -26,15 +26,22 @@ _MYSQL_SQL = re.compile(r"RETURNING |ON CONFLICT|AUTOINCREMENT|PRAGMA ")
 # Rustdoc backticks are comments and are stripped before this runs.
 _OTHER_ENGINE_SQL = re.compile(r"UUID\(\)|`")
 
-# Driver-agnostic copies. Beads run-brx hoists these into the schema crate.
-# store-sqlite's record_from_columns omits the 1 MiB check; run-brx aligns it,
-# so that copy is not in this set. Compare only crates the layout rendered.
-# redact_credentials, redact_authority, and record_from_columns may diverge
-# by URL dialect. They are not identity-checked. known_table and
-# widget_from_payload stay shared.
-_SHARED_FNS = (
-    ("known_table", ("store-sqlite", "store-postgres", "store-mysql")),
-    ("widget_from_payload", ("store-sqlite", "store-postgres", "store-mysql")),
+# The generated schema owns these shared decisions. Store adapters must call
+# them rather than defining per-engine copies.
+_SCHEMA_FUNCTIONS = (
+    "require_widgets",
+    "widget_record",
+    "widget_record_from_columns",
+    "widget_from_payload",
+    "redact_url_credentials",
+    "redact_authority",
+)
+_STORE_HELPERS = (
+    "known_table",
+    "record_from_columns",
+    "widget_from_payload",
+    "redact_credentials",
+    "redact_authority",
 )
 
 
@@ -101,8 +108,10 @@ def strip_comments(text: str, *, sql: bool) -> str:
     out: list[str] = []
     index = 0
     while index < len(text):
-        if text.startswith("/*", index) or (not sql and text.startswith("//", index)) or (
-            sql and text.startswith("--", index)
+        if (
+            text.startswith("/*", index)
+            or (not sql and text.startswith("//", index))
+            or (sql and text.startswith("--", index))
         ):
             end = _skip_token(text, index, sql=sql)
             assert end is not None
@@ -193,7 +202,9 @@ def scan_store_tokens(crates: Path) -> None:
     if not crates.is_dir():
         fail(f"store-boundaries: missing {crates}")
     crates_found = sorted(
-        path for path in crates.iterdir() if path.is_dir() and path.name.startswith("store-")
+        path
+        for path in crates.iterdir()
+        if path.is_dir() and path.name.startswith("store-")
     )
     for crate in crates_found:
         rule = _sql_rule(crate.name)
@@ -226,28 +237,37 @@ def _present_store_crates(crates: Path) -> set[str]:
 
 
 def scan_shared_functions(crates: Path) -> None:
-    present = _present_store_crates(crates)
+    present = _present_store_crates(crates) & {
+        "store-sqlite",
+        "store-postgres",
+        "store-mysql",
+    }
     if not present:
         return
-    for name, crate_names in _SHARED_FNS:
-        active = [crate_name for crate_name in crate_names if crate_name in present]
-        if len(active) < 2:
-            continue
-        bodies: list[str] = []
-        for crate_name in active:
-            path = crates / crate_name / "src" / "lib.rs"
-            bodies.append(canonical_rust(rust_function(path.read_text(encoding="utf-8"), name)))
-        first = bodies[0]
-        for crate_name, body in zip(active, bodies, strict=True):
-            if body != first:
-                fail(
-                    f"store-boundaries: fn {name} in {crate_name} drifted from {active[0]}"
-                )
+    schema_path = crates / "schema" / "src" / "lib.rs"
+    if not schema_path.is_file():
+        fail("store-boundaries: missing schema/src/lib.rs")
+    schema = strip_comments(schema_path.read_text(encoding="utf-8"), sql=False)
+    for name in _SCHEMA_FUNCTIONS:
+        rust_function(schema, name)
+    for name in sorted(present):
+        path = crates / name / "src" / "lib.rs"
+        code = strip_comments(path.read_text(encoding="utf-8"), sql=False)
+        for helper in _STORE_HELPERS:
+            if re.search(rf"\bfn\s+{helper}\s*\(", code):
+                fail(f"store-boundaries: {name} defines local {helper}")
+        for call in (
+            ".require_widgets()",
+            "schema::widget_record_from_columns(",
+            "schema::widget_from_payload(",
+        ):
+            if call not in code:
+                fail(f"store-boundaries: {name} missing {call}")
+        if name != "store-sqlite" and "schema::redact_url_credentials(" not in code:
+            fail(f"store-boundaries: {name} missing schema credential redaction")
 
 
 def store_boundaries(crates: Path | None = None) -> None:
     root = Path("crates") if crates is None else crates
     scan_store_tokens(root)
     scan_shared_functions(root)
-
-
