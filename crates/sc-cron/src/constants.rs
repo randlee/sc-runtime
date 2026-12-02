@@ -2,7 +2,6 @@
 
 #[cfg(doc)]
 use crate::HookOutput;
-use crate::jitter::SystemJitter as SystemJitterType;
 use crate::worker::EventRow;
 use sc_observability_types::Level;
 use std::time::Duration;
@@ -66,13 +65,6 @@ pub(crate) const STOP_REPLY_RECOVERY: &str = "Return an object with string \"act
 
 /// Largest jitter any schedule gets.
 pub(crate) const MAX_JITTER: Duration = Duration::from_mins(30);
-
-/// Legacy value constructor, retaining the fixed `sc-cron` Noop identity.
-#[allow(
-    non_upper_case_globals,
-    reason = "preserves existing unit-value constructor calls"
-)]
-pub const SystemJitter: SystemJitterType = SystemJitterType { logger: None };
 
 /// Longest schedule name, in bytes.
 pub const MAX_NAME_LEN: usize = 128;

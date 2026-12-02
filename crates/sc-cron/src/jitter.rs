@@ -31,8 +31,15 @@ pub trait JitterSource: Send + Sync {
 /// jitter spreads load, it is not a correctness property.
 #[derive(Clone, Default)]
 pub struct SystemJitter {
-    pub(crate) logger: Option<sc_command::observability::SharedCanonicalLog>,
+    logger: Option<sc_command::observability::SharedCanonicalLog>,
 }
+
+/// Legacy value constructor, retaining the fixed `sc-cron` Noop identity.
+#[allow(
+    non_upper_case_globals,
+    reason = "preserves existing unit-value constructor calls"
+)]
+pub const SystemJitter: SystemJitter = SystemJitter { logger: None };
 
 impl std::fmt::Debug for SystemJitter {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -216,7 +223,6 @@ pub(crate) fn draw(expr: &CronExpr, now: DateTime<Utc>, source: &dyn JitterSourc
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::constants::SystemJitter;
 
     fn at(text: &str) -> DateTime<Utc> {
         text.parse().expect("timestamp")
