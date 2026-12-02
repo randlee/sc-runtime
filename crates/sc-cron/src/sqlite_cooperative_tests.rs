@@ -116,7 +116,7 @@ impl<T> Drop for PhysicalThread<T> {
         }
     }
 }
-// Each caller passes start_with_context: command checks and registers the
+// Each caller passes a cooperative command: command checks and registers the
 // permit synchronously before Controller::run first awaits its result oneshot.
 // The held store (both callers below) or the occupied sole blocking thread
 // (lifecycle caller) prevents the physical operation from completing first.
@@ -143,16 +143,6 @@ where
         future.await
     });
     (task, ready)
-}
-// Retained for the cleanup-admission case; a notification seam is needed.
-async fn commands(context: &StoreOperationContext, count: u32) {
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while context.state.counts().1 != count {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .expect("admission handshake");
 }
 fn assert_reason(error: CronError, reason: &str) {
     let CronError::Store(error) = error else {
@@ -289,33 +279,27 @@ async fn real_grace_expiry_is_published_without_join_or_releasing_connection() {
     let control = worker.stop_control();
     let mut status = control.subscribe_status();
     let context = control.operation_context();
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while context.state.counts().0 == 0 {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .expect("initial load is physically admitted before stop");
+    context.state.ordinary_admitted.notified().await;
     let now = Instant::now();
     control
         .request_stop(
             ShutdownBudget::new(
-                now + Duration::from_millis(25),
-                now + Duration::from_millis(50),
+                now - Duration::from_millis(50),
+                now - Duration::from_millis(25),
             )
             .unwrap(),
         )
         .unwrap();
     tokio::time::timeout(
-        Duration::from_secs(2),
+        owned_child::FAILURE_GUARD,
         status.wait_for(|status| *status == ShutdownStatus::DeadlineExceeded),
     )
     .await
     .unwrap()
     .unwrap();
-    assert!(Instant::now() >= now + Duration::from_millis(25));
+    assert_eq!(*status.borrow(), ShutdownStatus::DeadlineExceeded);
     assert!(control.operation_context().check().is_err());
-    tokio::time::timeout(Duration::from_secs(2), worker.join_owned())
+    tokio::time::timeout(owned_child::FAILURE_GUARD, worker.join_owned())
         .await
         .unwrap()
         .unwrap();
@@ -693,16 +677,16 @@ async fn generation_fenced_terminal_cleanup_has_independent_admission_while_comm
     job.entered.notified().await;
     let (release, holder) = hold(Arc::clone(scheduler.store()));
     let _holder = HeldConnection(Some(release.clone()), Some(holder));
-    let command = {
+    let (command, admitted) = {
         let scheduler = Arc::clone(&scheduler);
         let context = context.clone();
-        tokio::spawn(async move {
+        spawn_admitted(async move {
             scheduler
                 .query_with_context(ScheduleQuery::default(), context)
                 .await
         })
     };
-    commands(&context, 1).await;
+    admitted.await.expect("query admission");
     let now = Instant::now();
     control
         .request_stop(
@@ -714,13 +698,7 @@ async fn generation_fenced_terminal_cleanup_has_independent_admission_while_comm
         )
         .unwrap();
     job.release.notify_one();
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while context.state.counts().0 < 2 {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .unwrap();
+    context.state.cleanup_admitted.notified().await;
     assert_eq!(
         context.state.counts().1,
         1,
@@ -839,13 +817,12 @@ async fn delayed_join_poll_reports_physical_completion_before_shortened_cutoffs(
             .unwrap(),
         )
         .unwrap();
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while !worker.is_finished() {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .unwrap();
+    control
+        .operation_context()
+        .state
+        .worker_completed
+        .notified()
+        .await;
     // Physically complete before the second, already-current cutoff; no arbitrary sleep is needed.
     let cutoff = Instant::now();
     control

@@ -387,7 +387,7 @@ mod tests {
             let _ = self.0.start_kill();
             let result = wait_until(
                 &mut *self.0,
-                Instant::now() + crate::process::REAP_AFTER_KILL,
+                Instant::now() + crate::ManualClock::HANG_GUARD,
             );
             self.1.store(
                 matches!(result, Ok(Some(_))),
@@ -427,17 +427,18 @@ mod tests {
             .env_clear()
             .args([
                 "-c",
-                "/bin/sleep 20 & printf 'ready\\n'; wait; printf 'finished' > finished",
+                "/bin/cat <&0 >/dev/null & printf 'ready\\n'; wait; printf 'finished' > finished",
             ])
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
-            .stdin(Stdio::null());
+            .stdin(Stdio::piped());
         let mut command = CommandWrap::from(command);
         command.wrap(ProcessGroup::leader());
         let mut child = TestChild(
             command.spawn().expect("spawn group"),
             Arc::new(std::sync::atomic::AtomicBool::new(false)),
         );
+        let _held_input = child.0.stdin().take().expect("controlled child input");
         let stdout = child.0.stdout().take().expect("startup pipe");
         let (ready, observed) = mpsc::sync_channel(1);
         let reader = thread::spawn(move || {
@@ -446,7 +447,7 @@ mod tests {
             let _ = ready.send((result, line));
         });
         let (read, line) = observed
-            .recv_timeout(Duration::from_secs(30))
+            .recv_timeout(crate::ManualClock::HANG_GUARD)
             .expect("bounded startup handshake");
         read.expect("read handshake");
         assert_eq!(line, "ready\n");
@@ -454,7 +455,7 @@ mod tests {
         // Startup is established independently of the expiration assertion.
         // These are the same wait/cleanup helpers used by run_cli; the test
         // never extends a production row deadline or assumes startup latency.
-        let deadline = Instant::now() + Duration::from_millis(100);
+        let deadline = Instant::now();
         assert!(
             wait_until(&mut *child.0, deadline)
                 .expect("wait child")
@@ -463,7 +464,7 @@ mod tests {
         let logger = crate::noop_logger();
         reap_after_kill(
             &mut *child.0,
-            Instant::now() + crate::process::REAP_AFTER_KILL,
+            Instant::now() + crate::ManualClock::HANG_GUARD,
             &logger,
             &None,
         );

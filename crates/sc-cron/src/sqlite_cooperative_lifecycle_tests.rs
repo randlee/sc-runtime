@@ -1,6 +1,6 @@
 //! Causal lifecycle, private-cause and failure-cleanup regressions.
 use super::*;
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
     if supervised("lifecycle::ordinary_thread_stop_notifies_while_admitted_native_commit_is_held") {
         return;
@@ -41,9 +41,9 @@ async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
         .unwrap()
         .unwrap();
     let mut status = control.subscribe_status();
-    let now = tokio::time::Instant::now().into_std();
-    let grace = now + Duration::from_secs(10);
-    let cleanup = now + Duration::from_secs(20);
+    let now = Instant::now();
+    let grace = now + owned_child::FAILURE_GUARD;
+    let cleanup = grace + owned_child::FAILURE_GUARD;
     let other = control.clone();
     physical_join(std::thread::spawn(move || {
         other.request_stop(ShutdownBudget::new(grace, cleanup).unwrap())
@@ -51,11 +51,10 @@ async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
     .unwrap()
     .unwrap();
     let observed = tokio::time::timeout(owned_child::FAILURE_GUARD, async {
-        // This witness belongs to the retained runtime timer, not synchronous
-        // request_stop. Controlled time cannot reach G before timer admission.
+        // Native I/O remains on the real clock; drive the existing expiry callback.
         timer.timer_armed.notified().await;
         assert_eq!(*status.borrow(), ShutdownStatus::Draining);
-        tokio::time::advance(Duration::from_secs(10)).await;
+        timer.expire_at(grace);
         status
             .wait_for(|s| *s == ShutdownStatus::DeadlineExceeded)
             .await

@@ -7,7 +7,7 @@ use std::time::Duration;
 use super::supervisor::{ChildEnv, ChildSpec, supervise};
 
 // Failure-only guard, above cold builds; readiness and correctness use causal signals.
-pub(super) const FAILURE_GUARD: Duration = Duration::from_secs(1800);
+pub(super) const FAILURE_GUARD: Duration = sc_cron::ManualClock::HANG_GUARD;
 
 /// Run an owned child; the timer is a failure-only hang guard.
 pub(super) fn output(command: &mut Command, guard: Duration) -> Output {

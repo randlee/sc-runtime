@@ -14,6 +14,8 @@
     reason = "test code: a failed expectation is the test failure"
 )]
 
+mod common;
+
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -29,13 +31,19 @@ use sc_cron::{
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
-const WAIT: Duration = Duration::from_secs(10);
+const WAIT: Duration = common::FAILURE_GUARD;
 
-/// Waits on `receiver` until `condition` holds, failing the test after ten seconds.
+/// Waits for a causal signal; the limit only detects a hung test.
 async fn wait_on<T>(receiver: &watch::Sender<T>, what: &str, condition: impl FnMut(&T) -> bool) {
     let mut receiver = receiver.subscribe();
-    let reached = tokio::time::timeout(WAIT, receiver.wait_for(condition)).await;
-    assert!(matches!(reached, Ok(Ok(_))), "timed out waiting for {what}");
+    let reached = tokio::time::timeout(common::FAILURE_GUARD, receiver.wait_for(condition))
+        .await
+        .map(|result| result.map(|_| ()));
+    assert!(
+        matches!(reached, Ok(Ok(_))),
+        "timed out waiting for {what}; receiver closed: {}",
+        receiver.is_closed()
+    );
 }
 
 /// What the test job does on one run.
