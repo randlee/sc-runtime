@@ -22,8 +22,8 @@ Releases before 0.3.0 are described in `site/announcements/`.
   Enable that feature only in test dependencies. `RunFailureParts` and
   `RunOutcome::failure_parts` remain public for consumers.
 - **sc-transport (`server`):** `ListenerIo` is removed; the listener's `Io`
-  associated type is now `Box<dyn ListenerStream>`. `ListenerAddr` becomes an
-  exhaustive `Tcp`/`Unix` enum; on Unix its payload exposes
+  associated type is now `Box<dyn ListenerStream>`. `ListenerAddr` becomes a
+  non-exhaustive `Tcp`/`Unix` enum (match it with a wildcard arm); on Unix its payload exposes
   `tokio::net::unix::SocketAddr`. Its `Debug` representation also changes. Use
   the associated types on `axum::serve::Listener` in explicit bounds and stop
   parsing their debug text.
@@ -62,7 +62,8 @@ Releases before 0.3.0 are described in `site/announcements/`.
   feature or rename JSON inputs; check matches for the new `UnsupportedFormat`
   and `AmbiguousFile` variants. Cargo feature unification can enable additional
   formats and make standard-layer file probing ambiguous; keep one file per stem.
-- **sc-config:** non-regular file paths return `CFG.READ`, and environment
+- **sc-config:** non-regular file paths (FIFOs, devices) return `CFG.READ`
+  from both `Loader` and file sources; `Loader` no longer reads them. Environment
   override paths are limited to 64 segments. Replace non-regular inputs and
   shorten longer paths. `Parse` and `Override` display text has changed; use
   stable error codes rather than matching message text.
