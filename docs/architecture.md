@@ -40,10 +40,11 @@ store backends). See [`framework-charter.md`](framework-charter.md).
 
 `sc-runtime` produces two kinds of thing: reusable library crates and a
 template that is rendered once into a project and then belongs to that
-project. The `0.1.1` target has five independently versioned public release
-artifacts (`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, and
-optional `sc-cron`); the workspace also holds the intentionally unpublished
-`sc-runtime-db-sqlite` building block. Under the 2026-10-30 timing amendment
+project. The public release artifacts are `sc-config`, `sc-transport`,
+`sc-command`, `sc-runtime`, optional `sc-cron` and optional `sc-cron-commands`
+(ADR-RUN-0019), each independently versioned; the workspace also holds the
+intentionally unpublished `sc-runtime-db-sqlite` building block and
+`sc-config-py`, which ships only as the sc-config wheel (ADR-CFGPY-0001). Under the 2026-10-30 timing amendment
 in [REQ-RUN-0702](requirements.md), b-18 owns real development composition,
 JSONL/lifecycle proof, qualified exact-kit installation, and pre-publication
 source contracts. Actual publication, registry-only generated proof, and the
