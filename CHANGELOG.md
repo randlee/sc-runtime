@@ -13,6 +13,14 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Breaking
 
+- **sc-command:** removed `ErrorKind::all` and made `OpError::suggested_action`
+  private. List the kinds your caller handles; read the serialized
+  `suggested_action` field when you need its wire projection. The five wire
+  kinds, status mapping and suggestion string/null representation are unchanged.
+- **sc-transport:** `Endpoint::parse_os` is private to the crate. Pass `OsStr`
+  flag/environment inputs to `resolve_endpoint`, or parse Unicode endpoint
+  text through `FromStr`.
+
 - **sc-runtime-db-sqlite:** the four tuning constants (`CHANNEL_CAPACITY`,
   `BATCH_TIME_BUDGET`, `WRITE_DEADLINE`, `SHUTDOWN_JOIN`) are private. Remove
   their imports; `SqliteWriter::open`, `execute` and `transaction` retain their

@@ -1,5 +1,6 @@
 //! Fixed envelope protocol data and server recovery text.
 
+#[cfg(feature = "schema")]
 use crate::ErrorKind;
 
 #[cfg(feature = "schema")]
@@ -11,6 +12,7 @@ pub(crate) const ENVELOPE_KEYS: [&str; 4] = ["version", "ok", "data", "error"];
 /// Detail key that carries a not-recoverable justification on the wire.
 pub(crate) const JUSTIFICATION_KEY: &str = "justification";
 
+#[cfg(feature = "schema")]
 pub(crate) const ALL_KINDS: &[ErrorKind] = &[
     ErrorKind::InvalidInput,
     ErrorKind::NotFound,

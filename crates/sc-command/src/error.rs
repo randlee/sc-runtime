@@ -1,8 +1,10 @@
 //! Typed operation error carried in an [`Envelope`](crate::Envelope).
 
 #[cfg(feature = "schema")]
+use crate::constants::ALL_KINDS;
+use crate::constants::JUSTIFICATION_KEY;
+#[cfg(feature = "schema")]
 use crate::constants::OP_ERROR_KEYS;
-use crate::constants::{ALL_KINDS, JUSTIFICATION_KEY};
 
 use std::fmt;
 
@@ -49,12 +51,6 @@ pub enum ErrorKind {
 }
 
 impl ErrorKind {
-    /// Every variant this crate defines, in declaration order.
-    #[must_use]
-    pub const fn all() -> &'static [Self] {
-        ALL_KINDS
-    }
-
     /// HTTP status that belongs to this kind.
     ///
     /// This is the only kind-to-status table. The `server` conversion reads
@@ -178,7 +174,7 @@ impl OpError {
     /// Wire text of `suggested_action` when remediation projects to a
     /// non-empty recovery step.
     #[must_use]
-    pub fn suggested_action(&self) -> Option<&str> {
+    fn suggested_action(&self) -> Option<&str> {
         self.remediation.as_ref().and_then(wire_suggestion)
     }
 
@@ -209,7 +205,8 @@ impl OpError {
     /// );
     /// assert_eq!(error.kind, ErrorKind::Unavailable);
     /// assert_eq!(error.code.as_str(), "DAEMON.NOT_RUNNING");
-    /// assert_eq!(error.suggested_action(), Some("run my-app daemon start"));
+    /// assert_eq!(serde_json::to_value(&error)?["suggested_action"], "run my-app daemon start");
+    /// # Ok::<(), serde_json::Error>(())
     /// ```
     #[must_use]
     pub fn from_transport_strings(
@@ -276,7 +273,7 @@ impl Serialize for OpError {
             code: &self.code,
             message: &self.message,
             details: details_json(self.details.as_ref(), self.remediation.as_ref()),
-            suggested_action: suggestion_json(self.remediation.as_ref()),
+            suggested_action: suggestion_json(self.suggested_action()),
         }
         .serialize(serializer)
     }
@@ -328,8 +325,8 @@ fn wire_suggestion(remediation: &Remediation) -> Option<&str> {
     }
 }
 
-fn suggestion_json(remediation: Option<&Remediation>) -> Value {
-    match remediation.and_then(wire_suggestion) {
+fn suggestion_json(suggestion: Option<&str>) -> Value {
+    match suggestion {
         None => Value::Null,
         Some(text) => Value::String(text.to_owned()),
     }
@@ -379,7 +376,7 @@ impl schemars::JsonSchema for ErrorKind {
             ("type".into(), serde_json::json!("string")),
             (
                 "enum".into(),
-                Self::all().iter().map(|kind| kind.wire_name()).collect(),
+                ALL_KINDS.iter().map(|kind| kind.wire_name()).collect(),
             ),
         ])
         .into()
@@ -391,7 +388,7 @@ impl utoipa::PartialSchema for ErrorKind {
         use utoipa::openapi::schema::{ObjectBuilder, Type};
         ObjectBuilder::new()
             .schema_type(Type::String)
-            .enum_values(Some(Self::all().iter().map(|kind| kind.wire_name())))
+            .enum_values(Some(ALL_KINDS.iter().map(|kind| kind.wire_name())))
             .into()
     }
 }
