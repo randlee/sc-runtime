@@ -10,7 +10,7 @@ fn malformed_config_is_stderr_and_missing_config_uses_default_transport() {
     let run = |cwd: &std::path::Path| {
         Command::new(env!("CARGO_BIN_EXE_{{project-name}}"))
             .current_dir(cwd)
-            .env_remove("SC_ENDPOINT")
+            .env_clear()
             .args([
                 "--endpoint",
                 "invalid-endpoint",
