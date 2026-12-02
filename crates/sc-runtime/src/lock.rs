@@ -36,11 +36,5 @@ pub(crate) fn acquire(root: &Path) -> Result<InstanceLock, RuntimeError> {
 }
 
 fn prepare_root(root: &Path) -> Result<(), RuntimeError> {
-    if root.exists() && !root.is_dir() {
-        return Err(RuntimeError::instance_failed(format!(
-            "{} exists and is not a directory",
-            root.display()
-        )));
-    }
     std::fs::create_dir_all(root).map_err(|err| RuntimeError::instance_failed(err.to_string()))
 }

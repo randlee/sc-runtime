@@ -37,8 +37,7 @@ pub struct DaemonFixture {
     client: Client,
     endpoint: Endpoint,
     instance_root: PathBuf,
-    shutdown_tx: Option<oneshot::Sender<()>>,
-    thread: Option<JoinHandle<Result<(), RuntimeError>>>,
+    running: Running,
     _temp: tempfile::TempDir,
 }
 
@@ -109,36 +108,7 @@ impl DaemonFixture {
     ///
     /// Returns the error from `run`, or a serve failure if the thread panicked.
     pub async fn shutdown(mut self) -> Result<(), RuntimeError> {
-        self.signal_stop();
-        self.join().await
-    }
-
-    fn signal_stop(&mut self) {
-        if let Some(tx) = self.shutdown_tx.take() {
-            let _ = tx.send(());
-        }
-    }
-
-    async fn join(&mut self) -> Result<(), RuntimeError> {
-        let Some(thread) = self.thread.take() else {
-            return Ok(());
-        };
-        match join_async(thread).await {
-            Ok(result) => result,
-            Err(fault) => Err(fault.into_error()),
-        }
-    }
-}
-
-impl Drop for DaemonFixture {
-    fn drop(&mut self) {
-        self.signal_stop();
-        let Some(thread) = self.thread.take() else {
-            return;
-        };
-        // `JoinHandle`'s destructor detaches. Join on this thread instead, and
-        // do not panic: the listener is closed only after `run` returns.
-        join_quietly(thread);
+        self.running.stop_and_join().await
     }
 }
 
@@ -172,7 +142,7 @@ where
     let thread = std::thread::spawn(move || {
         drive_on_thread(builder, shutdown_rx, serving_tx, cleanup, runtime)
     });
-    let mut owner = StartupOwner {
+    let mut owner = Running {
         shutdown: Some(shutdown_tx),
         thread: Some(thread),
     };
@@ -206,19 +176,18 @@ where
         client,
         endpoint,
         instance_root: root,
-        shutdown_tx: owner.shutdown.take(),
-        thread: owner.thread.take(),
+        running: owner,
         _temp: temp,
     })
 }
 
-/// Owns startup until the complete fixture is transferred to the caller.
-struct StartupOwner {
+/// Owns shutdown and thread joining during startup and fixture use.
+struct Running {
     shutdown: Option<oneshot::Sender<()>>,
     thread: Option<JoinHandle<Result<(), RuntimeError>>>,
 }
 
-impl StartupOwner {
+impl Running {
     async fn stop_and_join(&mut self) -> Result<(), RuntimeError> {
         drop(self.shutdown.take());
         let Some(thread) = self.thread.take() else {
@@ -231,7 +200,7 @@ impl StartupOwner {
     }
 }
 
-impl Drop for StartupOwner {
+impl Drop for Running {
     fn drop(&mut self) {
         drop(self.shutdown.take());
         if let Some(thread) = self.thread.take() {

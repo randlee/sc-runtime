@@ -20,8 +20,8 @@ test-util = ["dep:tempfile"]
 sc-observability-types.workspace = true
 sc-transport = { path = "../sc-transport", version = "0.4.0", features = ["server"] }
 sc-command = { path = "../sc-command", version = "0.4.0", features = ["server"] }
-axum = { version = "0.8.9", features = ["http1", "json", "macros", "tokio"] }
-tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+axum = { version = "0.8.9", features = ["http1", "json", "tokio"] }
+tokio = { version = "1", features = ["macros", "rt", "signal", "sync", "time"] }
 utoipa = "=6.0.0"
 utoipa-axum = "=0.3.0"
 serde = { version = "1", features = ["derive"] }
@@ -29,7 +29,6 @@ rmcp = { version = "~3.9", default-features = false, features = [
     "server",
     "transport-streamable-http-server",
 ] }
-tracing = "0.1"
 tempfile = { version = "3", optional = true }
 
 [dev-dependencies]

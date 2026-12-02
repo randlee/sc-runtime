@@ -146,6 +146,10 @@ async fn stamp_request_id(
         let _ = logger.emit(event);
     }
     let mut response = next.run(request).await;
+    metrics.inner.requests.fetch_add(1, Ordering::Relaxed);
+    if response.status().is_server_error() {
+        metrics.inner.server_errors.fetch_add(1, Ordering::Relaxed);
+    }
     let code = response
         .extensions_mut()
         .remove::<DeadlineCode>()
@@ -235,19 +239,6 @@ fn request_event(
     Some(event)
 }
 
-async fn count_request(
-    Extension(metrics): Extension<RequestMetrics>,
-    request: Request,
-    next: Next,
-) -> Response {
-    let response = next.run(request).await;
-    metrics.inner.requests.fetch_add(1, Ordering::Relaxed);
-    if response.status().is_server_error() {
-        metrics.inner.server_errors.fetch_add(1, Ordering::Relaxed);
-    }
-    response
-}
-
 /// Request-id stamping and metrics counting scoped to one router instance.
 pub(crate) fn with_request_tracking(
     router: axum::Router,
@@ -255,7 +246,6 @@ pub(crate) fn with_request_tracking(
     logger: SharedCanonicalLog,
 ) -> axum::Router {
     router
-        .layer(axum::middleware::from_fn(count_request))
         .layer(axum::middleware::from_fn(stamp_request_id))
         .layer(Extension(metrics))
         .layer(Extension(logger))
