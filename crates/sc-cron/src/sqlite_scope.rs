@@ -84,7 +84,7 @@ pub(super) fn with_scope<T>(
     context.check()?;
     if current().is_some() {
         return Err(crate::consumer_contract::unavailable(
-            "operation_context_nested",
+            crate::error::StoreErrorReason::ContextNested,
         ));
     }
     let scope = Scope {
@@ -309,9 +309,12 @@ fn install_callbacks(guard: &mut Guard<'_>, scope: Scope) -> Result<(), CronErro
 }
 
 fn callback_error(error: rusqlite::Error) -> CronError {
-    StoreError::new(StoreErrorKind::Unavailable, "operation_callback_failed")
-        .with_source(error)
-        .into()
+    StoreError::for_reason(
+        StoreErrorKind::Unavailable,
+        crate::error::StoreErrorReason::CallbackFailed,
+    )
+    .with_source(error)
+    .into()
 }
 
 #[cfg(test)]

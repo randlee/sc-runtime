@@ -33,8 +33,11 @@ use sc_cron::{
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
+/// Failure-only backstop for test-owned processes and causal handshakes.
+pub const FAILURE_GUARD: Duration = sc_cron::ManualClock::HANG_GUARD;
+
 /// Longest a failing test waits for a signal.
-pub const WAIT: Duration = Duration::from_secs(30);
+pub const WAIT: Duration = FAILURE_GUARD;
 
 pub fn at(text: &str) -> DateTime<Utc> {
     text.parse().expect("timestamp")

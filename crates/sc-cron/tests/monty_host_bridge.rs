@@ -44,6 +44,17 @@ fn code(outcome: &RunOutcome, expected: &str) {
 const BUDGET: Duration = Duration::from_secs(10);
 
 #[tokio::test]
+async fn timeout_exception_prose_does_not_claim_the_row_deadline() {
+    let outcome = run(
+        MontyHostRegistry::new(),
+        "    raise TimeoutError('feed time limit impostor')",
+        common::FAILURE_GUARD,
+    )
+    .await;
+    code(&outcome, "HOST_RAISED:");
+}
+
+#[tokio::test]
 async fn custom_host_without_cli() {
     let host = |call: &MontyHostCall| {
         assert_eq!(call.name.as_str(), "jev_call");

@@ -178,7 +178,7 @@ is required. C-5 owns this same immutable per-Scheduler configuration and gate.
 
 Admission atomically checks live stop/cancellation/deadline and the available
 slot before creating registered/submitted work. Full capacity returns promptly
-through existing CronError::Store/StoreErrorKind::Unavailable and canonical
+through CronError::Store/StoreErrorKind::CapacityExhausted and canonical
 namespaced unavailable mapping, with fixed value-free reason
 `command_capacity_exhausted`, no mutation attempted and remediation to reduce
 concurrency or retry a refused request later. No SQL/provider/payload values,

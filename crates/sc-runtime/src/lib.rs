@@ -48,6 +48,9 @@ mod mcp_input;
 mod router;
 mod shutdown;
 
+#[cfg(test)]
+mod test_support;
+
 #[doc(inline)]
 pub use builder::{Daemon, DaemonBuilder};
 #[doc(inline)]

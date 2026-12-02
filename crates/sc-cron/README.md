@@ -213,7 +213,7 @@ let _ = report;
 The default command capacity is 64 shared by every handle and executor using
 that scheduler. The pre-start override accepts `1..=65536`; any worker or
 scheduling operation latches the configuration. Admission refuses full intake
-immediately with `Unavailable` / `command_capacity_exhausted` and
+immediately with `CapacityExhausted` / `command_capacity_exhausted` and
 `NoMutationAttempted` evidence. There is no capacity waiter queue. A cancelled
 transport does not release its permit: the retained owner joins the blocking
 closure first. Private worker bookkeeping and terminal cleanup have independent

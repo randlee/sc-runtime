@@ -560,12 +560,22 @@ pub(super) async fn finished(slots: &mut [Slot]) -> (usize, Finished, Option<Mon
 /// Waits until a handle deadline from [`WorkerHandle::shutdown`]. Uses the
 /// tokio clock so manual test clocks do not stall real shutdown timeouts.
 async fn wait_shutdown_deadline(deadline: tokio::time::Instant) {
-    use std::time::Duration;
-    use tokio::time::MissedTickBehavior;
-    let mut tick = tokio::time::interval(Duration::from_millis(5));
-    tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
-    while tokio::time::Instant::now() < deadline {
-        tick.tick().await;
+    let _ = tokio::time::timeout_at(deadline, std::future::pending::<()>()).await;
+}
+
+#[cfg(test)]
+mod deadline_tests {
+    #[tokio::test(start_paused = true)]
+    async fn handle_deadline_uses_the_runtime_clock() {
+        let now = tokio::time::Instant::now();
+        let span = std::time::Duration::from_secs(10);
+        tokio::time::timeout(
+            crate::ManualClock::HANG_GUARD,
+            super::wait_shutdown_deadline(now + span),
+        )
+        .await
+        .expect("handle deadline did not expire");
+        assert_eq!(tokio::time::Instant::now().duration_since(now), span);
     }
 }
 

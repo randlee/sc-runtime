@@ -400,16 +400,23 @@ async fn serve(
     let cancel = control.shutdown.take();
     let (drain_tx, drain_rx) = tokio::sync::watch::channel(false);
     let metrics = router::RequestMetrics::new();
+    let (request_limit, serve_bound) = deadline_limits(control);
     let router = router::with_request_tracking(
         router::with_body_limit(router::with_request_timeout(
             router,
-            router::REQUEST_TIMEOUT,
+            request_limit,
             drain_rx,
             drain,
         )),
         metrics,
         logger,
     );
+    #[cfg(test)]
+    let router = if let Some(control) = control.drain_test.take() {
+        router.layer(axum::Extension(control))
+    } else {
+        router
+    };
     let (gate_tx, gate_rx) = tokio::sync::oneshot::channel::<()>();
     let served =
         axum::serve(listener, router.into_make_service()).with_graceful_shutdown(async move {
@@ -427,13 +434,27 @@ async fn serve(
 
     let _ = drain_tx.send(true);
     let _ = gate_tx.send(());
-    let waited =
-        tokio::time::timeout(drain.saturating_add(shutdown::DRAIN_BACKSTOP), &mut served).await;
+    let waited = tokio::time::timeout(serve_bound, &mut served).await;
     let result = match waited {
         Ok(result) => result,
         Err(_elapsed) => Ok(()),
     };
     finish_serve(served, result)
+}
+
+/// Keep real-time fallback guards out of tests that explicitly signal expiry.
+fn deadline_limits(control: &RunControl) -> (std::time::Duration, std::time::Duration) {
+    #[cfg(test)]
+    if control.drain_test.is_some() {
+        return (
+            crate::test_support::HANG_GUARD,
+            crate::test_support::HANG_GUARD,
+        );
+    }
+    (
+        router::REQUEST_TIMEOUT,
+        control.drain.saturating_add(shutdown::DRAIN_BACKSTOP),
+    )
 }
 
 /// Drops the server and listener before application cleanup and instance release.

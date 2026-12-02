@@ -3,7 +3,25 @@ use super::*;
 use crate::testing::DaemonFixture;
 use std::sync::atomic::AtomicUsize;
 
-const WAIT: Duration = Duration::from_secs(5);
+use crate::test_support::HANG_GUARD;
+
+async fn health_at(endpoint: &sc_transport::Endpoint) -> serde_json::Value {
+    let sc_transport::Endpoint::Tcp(address) = endpoint else {
+        panic!("owned TCP endpoint");
+    };
+    reqwest::Client::builder()
+        .connect_timeout(HANG_GUARD)
+        .timeout(HANG_GUARD)
+        .build()
+        .expect("health client")
+        .get(format!("http://{address}/health"))
+        .send()
+        .await
+        .expect("health response")
+        .json()
+        .await
+        .expect("health JSON")
+}
 
 fn port_zero_config() -> DaemonConfig {
     DaemonConfig {
@@ -44,18 +62,14 @@ async fn bound_callback_reports_continuously_owned_listener_before_serving() {
             )
             .await
     });
-    let endpoint = tokio::time::timeout(WAIT, endpoint)
+    let endpoint = tokio::time::timeout(HANG_GUARD, endpoint)
         .await
         .expect("bound receipt")
         .expect("endpoint");
-    let client = sc_transport::Client::new(endpoint).expect("client");
-    let health: serde_json::Value = tokio::time::timeout(WAIT, client.get("/health"))
-        .await
-        .expect("health bound")
-        .expect("health");
+    let health = health_at(&endpoint).await;
     assert_eq!(health["data"]["status"], "ok");
     stop.send(()).expect("stop");
-    tokio::time::timeout(WAIT, run)
+    tokio::time::timeout(HANG_GUARD, run)
         .await
         .expect("run bound")
         .expect("join")
@@ -134,12 +148,7 @@ async fn parallel_cleanup_fixtures_report_distinct_actual_port_zero_endpoints() 
     assert!(!first.endpoint_str().ends_with(":0"));
     assert!(!second.endpoint_str().ends_with(":0"));
     for fixture in [&first, &second] {
-        let client =
-            sc_transport::Client::new(fixture.endpoint().clone()).expect("actual endpoint client");
-        let health: serde_json::Value = client
-            .get("/health")
-            .await
-            .expect("health at accessor endpoint");
+        let health = health_at(fixture.endpoint()).await;
         assert_eq!(health["data"]["status"], "ok");
     }
     let (a, b) = tokio::join!(first.shutdown(), second.shutdown());
@@ -201,7 +210,7 @@ async fn dropping_cleanup_fixture_joins_after_cleanup_and_retains_stores() {
             .expect("events")
             .push("fixture_drop_returned");
     });
-    tokio::time::timeout(WAIT, cleaning)
+    tokio::time::timeout(HANG_GUARD, cleaning)
         .await
         .expect("cleanup entered")
         .expect("notice");
@@ -214,7 +223,7 @@ async fn dropping_cleanup_fixture_joins_after_cleanup_and_retains_stores() {
         "drop cannot return during held cleanup"
     );
     release.send(()).expect("release cleanup");
-    tokio::time::timeout(WAIT, dropping)
+    tokio::time::timeout(HANG_GUARD, dropping)
         .await
         .expect("physical join bound")
         .expect("drop worker");

@@ -48,7 +48,7 @@ The bundled store creates one schedule table. A test writes a row without constr
 ## REQ-CRON-0005: One error enum
 
 Phase C planned amendment: cooperative operation failures remain CronError::Store
-with non-exhaustive StoreErrorKind additions Cancelled, DeadlineExceeded and
+with non-exhaustive StoreErrorKind additions CapacityExhausted, Cancelled, DeadlineExceeded and
 Indeterminate, and optional typed TransactionOutcome accessor. No second error
 enum/channel or raw SQL/provider prose is added. DeadlineExceeded may carry
 confirmed committed-late evidence and must not trigger automatic retry;

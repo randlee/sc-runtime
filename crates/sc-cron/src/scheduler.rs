@@ -610,7 +610,11 @@ where
     fn claim_worker(&self) -> Result<(), CronError> {
         self.worker_live
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .map_err(|_| crate::consumer_contract::unavailable("worker_already_running"))?;
+            .map_err(|_| {
+                crate::consumer_contract::unavailable(
+                    crate::error::StoreErrorReason::WorkerAlreadyRunning,
+                )
+            })?;
         self.core.controller.mark_started();
         Ok(())
     }

@@ -9,7 +9,9 @@ impl<S: ScheduleStore + 'static, C: Clock + 'static> Worker<S, C> {
         let store = Arc::clone(&self.store);
         let scoped = if self.cooperative {
             let controller = self.controller.as_ref().ok_or_else(|| {
-                crate::consumer_contract::unavailable("operation_controller_missing")
+                crate::consumer_contract::unavailable(
+                    crate::error::StoreErrorReason::ControllerMissing,
+                )
             })?;
             let root = crate::StoreOperationContext::root(Arc::clone(controller));
             let context = if self.stopping { root.terminal() } else { root };

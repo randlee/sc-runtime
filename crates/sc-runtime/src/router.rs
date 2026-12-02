@@ -146,6 +146,14 @@ fn request_id_from(request: &Request, metrics: &RequestMetrics) -> String {
 #[derive(Clone, Copy)]
 struct DeadlineCode(&'static str);
 
+/// Test-only expiry input: real-I/O tests retain production cancellation and cleanup.
+#[cfg(test)]
+#[derive(Clone)]
+pub(crate) struct DrainTestControl {
+    pub(crate) entered: Arc<tokio::sync::Notify>,
+    pub(crate) expired: tokio::sync::watch::Receiver<bool>,
+}
+
 async fn stamp_request_id(
     Extension(metrics): Extension<RequestMetrics>,
     Extension(logger): Extension<SharedCanonicalLog>,
@@ -351,6 +359,8 @@ async fn enforce_deadlines(
     shutdown: &mut tokio::sync::watch::Receiver<bool>,
     drain: Duration,
 ) -> Response {
+    #[cfg(test)]
+    let drain_test = request.extensions().get::<DrainTestControl>().cloned();
     let deadline = tokio::time::Instant::now() + limit;
     // Project HTTP/MCP adapters forward this same absolute deadline to their
     // owned executor. Do not restart the request budget inside an operation.
@@ -366,7 +376,16 @@ async fn enforce_deadlines(
         Ok(Some(response)) => response,
         // Dropping `handler` with this function cancels it. See [`with_request_timeout`].
         Err(_elapsed) => request_timeout_response(),
-        Ok(None) => drain_handler(handler, deadline, drain).await,
+        Ok(None) => {
+            drain_handler(
+                handler,
+                deadline,
+                drain,
+                #[cfg(test)]
+                drain_test,
+            )
+            .await
+        }
     }
 }
 
@@ -414,6 +433,7 @@ async fn drain_handler(
     handler: Pin<&mut impl Future<Output = Response>>,
     request_deadline: tokio::time::Instant,
     drain: Duration,
+    #[cfg(test)] test: Option<DrainTestControl>,
 ) -> Response {
     let drain_deadline = tokio::time::Instant::now() + drain;
     let request_first = request_deadline <= drain_deadline;
@@ -421,6 +441,18 @@ async fn drain_handler(
         request_deadline
     } else {
         drain_deadline
+    };
+    #[cfg(test)]
+    let bound = if let Some(mut control) = test {
+        control.entered.notify_one();
+        control
+            .expired
+            .wait_for(|expired| *expired)
+            .await
+            .expect("test owns the drain-expiry sender");
+        tokio::time::Instant::now()
+    } else {
+        bound
     };
     match tokio::time::timeout_at(bound, handler).await {
         Ok(response) => response,
@@ -518,24 +550,43 @@ fn router_debug_has_path(router: &axum::Router, reserved: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::body::{Body, to_bytes};
+    use axum::http::{Request, StatusCode};
     use axum::routing::get;
-    use std::net::{Ipv4Addr, SocketAddr};
+    use tokio::sync::oneshot;
+    use tower::ServiceExt;
 
-    async fn serve_test_router(router: axum::Router) -> (SocketAddr, tokio::task::JoinHandle<()>) {
-        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+    use crate::test_support::HANG_GUARD;
+
+    fn blocked_route() -> (axum::Router, oneshot::Receiver<()>, oneshot::Sender<()>) {
+        let (entered, started) = oneshot::channel();
+        let (release, released) = oneshot::channel();
+        let control = Arc::new(std::sync::Mutex::new(Some((entered, released))));
+        let router = axum::Router::new()
+            .route("/fast", get(|| async { "ok" }))
+            .route(
+                "/slow",
+                get(move || {
+                    let (entered, released) = control
+                        .lock()
+                        .expect("route control")
+                        .take()
+                        .expect("one controlled request");
+                    async move {
+                        entered.send(()).expect("handler entry witness");
+                        released.await.expect("test controls handler completion");
+                        "late response"
+                    }
+                }),
+            );
+        (router, started, release)
+    }
+
+    async fn json_body(response: Response) -> serde_json::Value {
+        let bytes = to_bytes(response.into_body(), usize::MAX)
             .await
-            .expect("bind");
-        let addr = listener.local_addr().expect("addr");
-        let (ready_tx, ready_rx) = tokio::sync::oneshot::channel();
-        let handle = tokio::spawn(async move {
-            let _ = ready_tx.send(());
-            let _ = axum::serve(listener, router).await;
-        });
-        tokio::time::timeout(Duration::from_secs(2), ready_rx)
-            .await
-            .expect("server ready timeout")
-            .expect("server ready signal");
-        (addr, handle)
+            .expect("body");
+        serde_json::from_slice(&bytes).expect("JSON body")
     }
 
     #[test]
@@ -545,35 +596,45 @@ mod tests {
         assert!(!router_debug_has_path(&router, OPENAPI));
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn slow_handler_returns_request_timeout() {
-        let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+        let (_shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+        let (router, mut started, release) = blocked_route();
         let router = with_request_timeout(
-            axum::Router::new()
-                .route("/fast", get(|| async { "ok" }))
-                .route("/slow", get(std::future::pending::<&'static str>)),
-            Duration::from_millis(200),
+            router,
+            REQUEST_TIMEOUT,
             shutdown_rx,
-            Duration::from_secs(30),
+            crate::shutdown::DRAIN_TIMEOUT,
         );
-        let (addr, _handle) = serve_test_router(router).await;
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(2))
-            .build()
-            .expect("client");
-        let fast = client
-            .get(format!("http://{addr}/fast"))
-            .send()
+        let fast = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/fast")
+                    .body(Body::empty())
+                    .expect("fast request"),
+            )
             .await
             .expect("fast");
-        assert_eq!(fast.status(), reqwest::StatusCode::OK);
-        let slow = client
-            .get(format!("http://{addr}/slow"))
-            .send()
+        assert_eq!(fast.status(), StatusCode::OK);
+        let slow = router.oneshot(
+            Request::builder()
+                .uri("/slow")
+                .body(Body::empty())
+                .expect("slow request"),
+        );
+        tokio::pin!(slow);
+        tokio::select! {
+            entered = &mut started => entered.expect("handler started"),
+            response = &mut slow => panic!("controlled handler returned before expiry: {response:?}"),
+        }
+        tokio::time::advance(REQUEST_TIMEOUT + Duration::from_secs(1)).await;
+        let response = tokio::time::timeout(HANG_GUARD, slow)
             .await
-            .expect("slow");
-        let status = slow.status();
-        let body: serde_json::Value = slow.json().await.expect("envelope");
+            .expect("request completed")
+            .expect("slow response");
+        let status = response.status();
+        let body = json_body(response).await;
         assert_unavailable_envelope(
             &status,
             &body,
@@ -581,32 +642,40 @@ mod tests {
             REQUEST_TIMEOUT_BODY,
             REQUEST_TIMEOUT_RECOVERY,
         );
-        drop(shutdown_tx);
+        assert!(
+            release.send(()).is_err(),
+            "timed-out handler was dropped, so it cannot respond later"
+        );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn shutdown_during_handler_returns_drain_envelope() {
         let (_shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(true);
+        let (router, mut started, release) = blocked_route();
         let router = with_request_timeout(
-            axum::Router::new()
-                .route("/fast", get(|| async { "ok" }))
-                .route("/slow", get(std::future::pending::<&'static str>)),
-            Duration::from_secs(30),
+            router,
+            HANG_GUARD,
             shutdown_rx,
-            Duration::from_millis(100),
+            crate::shutdown::DRAIN_TIMEOUT,
         );
-        let (addr, _handle) = serve_test_router(router).await;
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(2))
-            .build()
-            .expect("client");
-        let slow = client
-            .get(format!("http://{addr}/slow"))
-            .send()
+        let slow = router.oneshot(
+            Request::builder()
+                .uri("/slow")
+                .body(Body::empty())
+                .expect("slow request"),
+        );
+        tokio::pin!(slow);
+        tokio::select! {
+            entered = &mut started => entered.expect("handler started"),
+            response = &mut slow => panic!("controlled handler returned before drain expiry: {response:?}"),
+        }
+        tokio::time::advance(crate::shutdown::DRAIN_TIMEOUT + Duration::from_secs(1)).await;
+        let response = tokio::time::timeout(HANG_GUARD, slow)
             .await
-            .expect("slow");
-        let status = slow.status();
-        let body: serde_json::Value = slow.json().await.expect("envelope");
+            .expect("drain completed")
+            .expect("slow response");
+        let status = response.status();
+        let body = json_body(response).await;
         assert_unavailable_envelope(
             &status,
             &body,
@@ -614,6 +683,42 @@ mod tests {
             DRAIN_TIMEOUT_BODY,
             DRAIN_TIMEOUT_RECOVERY,
         );
+        assert!(release.send(()).is_err(), "drained handler was dropped");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn controlled_expiry_preserves_request_deadline_precedence() {
+        let (_shutdown, shutdown) = tokio::sync::watch::channel(true);
+        let (_expire, expired) = tokio::sync::watch::channel(true);
+        let (router, _started, release) = blocked_route();
+        let router = with_request_timeout(
+            router,
+            REQUEST_TIMEOUT,
+            shutdown,
+            crate::shutdown::DRAIN_TIMEOUT + Duration::from_secs(1),
+        );
+        let mut request = Request::builder()
+            .uri("/slow")
+            .body(Body::empty())
+            .expect("request");
+        request.extensions_mut().insert(DrainTestControl {
+            entered: Arc::new(tokio::sync::Notify::new()),
+            expired,
+        });
+        let response = tokio::time::timeout(HANG_GUARD, router.oneshot(request))
+            .await
+            .expect("controlled expiry completed")
+            .expect("response");
+        let status = response.status();
+        let body = json_body(response).await;
+        assert_unavailable_envelope(
+            &status,
+            &body,
+            CODE_REQUEST_TIMEOUT,
+            REQUEST_TIMEOUT_BODY,
+            REQUEST_TIMEOUT_RECOVERY,
+        );
+        assert!(release.send(()).is_err(), "expired handler was dropped");
     }
 
     fn assert_unavailable_envelope(
@@ -640,19 +745,17 @@ mod tests {
             ),
             32,
         );
-        let (addr, _handle) = serve_test_router(router).await;
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(2))
-            .build()
-            .expect("client");
-        let url = format!("http://{addr}/echo");
-        let oversized = client
-            .post(&url)
-            .body("x".repeat(33))
-            .send()
+        let oversized = router
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/echo")
+                    .body(Body::from("x".repeat(33)))
+                    .expect("oversized request"),
+            )
             .await
             .expect("oversized");
-        assert_eq!(oversized.status(), reqwest::StatusCode::PAYLOAD_TOO_LARGE);
+        assert_eq!(oversized.status(), StatusCode::PAYLOAD_TOO_LARGE);
     }
 
     #[test]
@@ -672,15 +775,15 @@ mod tests {
             request_metrics,
             Arc::new(sc_command::observability::NoopCanonicalLog::named_or_default("sc-runtime")),
         );
-        let (addr, _handle) = serve_test_router(router).await;
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(2))
-            .build()
-            .expect("client");
-        let health_response = client
-            .get(format!("http://{addr}{HEALTH}"))
-            .header(REQUEST_ID, "cli-1")
-            .send()
+        let health_response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(HEALTH)
+                    .header(REQUEST_ID, "cli-1")
+                    .body(Body::empty())
+                    .expect("health request"),
+            )
             .await
             .expect("health");
         assert_eq!(
@@ -690,12 +793,16 @@ mod tests {
                 .and_then(|value| value.to_str().ok()),
             Some("cli-1")
         );
-        let metrics = client
-            .get(format!("http://{addr}{METRICS}"))
-            .send()
+        let metrics = router
+            .oneshot(
+                Request::builder()
+                    .uri(METRICS)
+                    .body(Body::empty())
+                    .expect("metrics request"),
+            )
             .await
             .expect("metrics");
-        let body: serde_json::Value = metrics.json().await.expect("metrics json");
+        let body = json_body(metrics).await;
         let requests = body["requests"].as_u64().expect("requests");
         assert_eq!(requests, 1, "{body}");
     }

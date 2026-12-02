@@ -3,8 +3,8 @@
 //! stub, so these tests run on Unix; the Windows job-object path is checked
 //! by compiling it.
 //!
-//! No test measures real time. The kill tests move the manual clock, or run
-//! on tokio's paused clock, whose elapsed time is exactly what was slept.
+//! No test measures real time. Kill tests wait for the real child's readiness
+//! signal before advancing the injected manual clock.
 
 #![cfg(unix)]
 #![expect(
@@ -105,26 +105,36 @@ async fn the_event_name_is_cron_stop_for_the_stop_check() {
 }
 
 /// A hook killed at its timeout, or at the time left before the run's
-/// deadline when that is sooner. Paused time makes the elapsed time exactly
-/// the budget; the hook hangs, so only the kill can end it.
-#[tokio::test(start_paused = true)]
+/// deadline when that is sooner. The real interpreter signals readiness;
+/// only the controlled clock advance can end the hanging hook.
+#[tokio::test]
 async fn a_hook_is_killed_at_the_timeout_capped_by_the_deadline() {
-    let clock = ManualClock::new(at("2026-10-25T00:00:00Z"));
     let (schedule, payload) = (name("sync"), json!({}));
     // (row timeout, time left before the run's deadline, expected kill time), in seconds.
     for (timeout, left, killed_at) in [(3600, 5, 5), (7, 3600, 7), (9, 9, 9)] {
         let stub = Stub::new();
         stub.mode("tick", "hang");
-        let started = tokio::time::Instant::now();
-        let output = stub
-            .hook("m")
-            .invoke(&clock, &call(&clock, &schedule, &payload, timeout, left))
+        let clock = ManualClock::new(at("2026-10-25T00:00:00Z"));
+        let ready = read_pipe(stub.fifo("ready"));
+        let hook = stub.hook("m");
+        let input = call(&clock, &schedule, &payload, timeout, left);
+        let run = hook.invoke(&clock, &input);
+        tokio::pin!(run);
+        tokio::select! {
+            result = &mut run => panic!("hook exited before readiness: {result:?}"),
+            _ = wait_pipe(ready, "hanging Python hook readiness") => {}
+        }
+        clock.wait_parks_above(0).await;
+        let started = clock.monotonic_now();
+        clock.advance(chrono::Duration::seconds(killed_at));
+        let output = tokio::time::timeout(common::FAILURE_GUARD, run)
             .await
+            .expect("hook did not exit after controlled expiry")
             .expect("invoke");
         assert_eq!(output.status, HookStatus::TimedOut, "{timeout}/{left}");
         assert_eq!(
-            started.elapsed(),
-            Duration::from_secs(killed_at),
+            clock.monotonic_now().duration_since(started),
+            Duration::from_secs(killed_at as u64),
             "timeout {timeout} s, {left} s left"
         );
     }

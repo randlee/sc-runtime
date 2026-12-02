@@ -1,5 +1,10 @@
 //! Canonical event contracts exercised through scheduler and worker behavior.
 mod common;
+#[cfg(feature = "monty")]
+use sc_cron::process as supervisor;
+#[cfg(feature = "monty")]
+#[path = "hook_environment/owned_child.rs"]
+mod owned_child;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex};
@@ -868,40 +873,16 @@ async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_time
 #[cfg(feature = "monty")]
 #[test]
 fn monty_nonterminating_feeds_have_external_deadline() {
-    struct OwnedChild(std::process::Child);
-    impl Drop for OwnedChild {
-        fn drop(&mut self) {
-            let _ = self.0.kill();
-            let _ = self.0.wait();
-        }
-    }
     let root = tempfile::tempdir().unwrap();
-    let until = Instant::now() + common::WAIT;
-    let mut child = OwnedChild(
-        std::process::Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "monty_recording_and_rejection_preserve_success_failure_refusal_and_timeout",
-                "--nocapture",
-            ])
-            .env("SC_CRON_TIMEOUT_WITNESS_ROOT", root.path())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::inherit())
-            .spawn()
-            .unwrap(),
-    );
-    // Readiness, completed assertions, and process exit must all happen before
-    // this single absolute bound. Drop always kills and reaps on any failure.
-    let status = loop {
-        if let Some(status) = child.0.try_wait().unwrap() {
-            break status;
-        }
-        assert!(
-            Instant::now() < until,
-            "Monty deadline witness exceeded independent process bound"
-        );
-        std::thread::sleep(Duration::from_millis(5)); // allow: test polls its owned child
-    };
+    let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+    command
+        .args([
+            "--exact",
+            "monty_recording_and_rejection_preserve_success_failure_refusal_and_timeout",
+            "--nocapture",
+        ])
+        .env("SC_CRON_TIMEOUT_WITNESS_ROOT", root.path());
+    let output = owned_child::output(&mut command, owned_child::FAILURE_GUARD);
     assert!(
         root.path().join("ready").is_file(),
         "child never became ready"
@@ -910,7 +891,13 @@ fn monty_nonterminating_feeds_have_external_deadline() {
         std::fs::read_to_string(root.path().join("result")).unwrap(),
         "passed"
     );
-    assert!(status.success(), "deadline subprocess failed: {status}");
+    assert!(
+        output.status.success(),
+        "deadline subprocess failed: {}\n{}\n{}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 fn assert_fixed_row(event: &LogEvent) {

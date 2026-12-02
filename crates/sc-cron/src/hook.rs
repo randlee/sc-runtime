@@ -267,7 +267,7 @@ impl PythonHook {
     /// Runs the hook once for `call` and returns what it did.
     ///
     /// The hook is killed at [`kill_budget`] of `call`, measured on `clock`'s
-    /// monotonic timeline, and the budget is waited out on the tokio timer. A
+    /// monotonic timeline, and the budget is waited out through that clock. A
     /// run whose deadline has already passed starts nothing and reports
     /// [`HookStatus::TimedOut`].
     ///
@@ -288,8 +288,12 @@ impl PythonHook {
         }
         let left = call.deadline.saturating_duration_since(now);
         let deadline = Timestamp::from_datetime(wall_after(clock.now(), left));
-        self.run(call, deadline, crate::clock::park_for(budget))
-            .await
+        self.run(
+            call,
+            deadline,
+            crate::clock::sleep_until_monotonic(clock, now + budget),
+        )
+        .await
     }
 
     /// Runs the hook, killing it when `expiry` completes.
@@ -628,6 +632,36 @@ fn parse_reply(output: &HookOutput) -> Result<StopDecision, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn kill_budget_wait_is_driven_by_the_manual_clock() {
+        let root = tempfile::tempdir().unwrap();
+        let module = root.path().join("wait.py");
+        std::fs::write(&module, "import threading\nthreading.Event().wait()\n").unwrap();
+        let clock = crate::ManualClock::new("2026-10-25T00:00:00Z".parse().unwrap());
+        let name = crate::ScheduleName::new("clock-driven").unwrap();
+        let payload = serde_json::json!({});
+        let call = HookCall {
+            event: HookEvent::Tick,
+            schedule: &name,
+            payload: &payload,
+            timeout: RunTimeout::new(Duration::from_secs(5)).unwrap(),
+            deadline: clock.monotonic_now() + Duration::from_secs(5),
+        };
+        let hook = PythonHook::new(&module).unwrap();
+        let run = hook.invoke(&clock, &call);
+        tokio::pin!(run);
+        tokio::select! {
+            result = &mut run => panic!("hook ended without a clock park: {result:?}"),
+            () = clock.wait_parks_above(0) => {}
+        }
+        clock.advance(chrono::Duration::seconds(5));
+        let output = tokio::time::timeout(crate::ManualClock::HANG_GUARD, run)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(output.status, HookStatus::TimedOut);
+    }
 
     #[test]
     fn resolved_python_hook_retains_the_run_correlation_and_exact_logger() {

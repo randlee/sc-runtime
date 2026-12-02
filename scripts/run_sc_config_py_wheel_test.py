@@ -127,11 +127,11 @@ def load_checks():
 
 def check_sdist_wheel(checks, directory, platform, output):
     wheel, venv = built_wheel(directory), output / "sdist-venv"
-    checks.run(sys.executable, "-m", "venv", venv, timeout=checks.VENV_TIMEOUT)
+    checks.run(sys.executable, "-m", "venv", venv, timeout=checks._owned.FAILURE_GUARD)
     python = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
     checks.run(python, "-m", "pip", "install", "--no-index", "--no-deps", wheel,
-               timeout=checks.INSTALL_TIMEOUT)
-    checks.run(python, "-m", "unittest", "discover", "-s", CRATE / "tests", timeout=checks.CHECK_TIMEOUT)
+               timeout=checks._owned.FAILURE_GUARD)
+    checks.run(python, "-m", "unittest", "discover", "-s", CRATE / "tests", timeout=checks._owned.FAILURE_GUARD)
     checks.wheel(directory, platform)
 
 

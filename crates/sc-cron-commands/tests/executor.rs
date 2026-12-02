@@ -427,7 +427,7 @@ async fn capacity_refusal_and_explicit_monty_capability() {
         .lock()
         .unwrap()
         .push_back(Err(StoreError::new(
-            StoreErrorKind::Unavailable,
+            StoreErrorKind::CapacityExhausted,
             "command_capacity_exhausted",
         )
         .into()));
@@ -462,6 +462,187 @@ async fn capacity_refusal_and_explicit_monty_capability() {
         operations.calls.lock().unwrap().len(),
         1 + usize::from(cfg!(feature = "monty"))
     );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn every_store_kind_maps_to_its_unchanged_wire_code() {
+    let (operations, _, _, executor) = fixture();
+    for (kind, code, error_kind) in [
+        (
+            StoreErrorKind::Busy,
+            "CRON.UNAVAILABLE",
+            ErrorKind::Unavailable,
+        ),
+        (
+            StoreErrorKind::Unavailable,
+            "CRON.UNAVAILABLE",
+            ErrorKind::Unavailable,
+        ),
+        (
+            StoreErrorKind::Corrupt,
+            "CRON.INTERNAL",
+            ErrorKind::Internal,
+        ),
+        (
+            StoreErrorKind::SchemaMismatch,
+            "CRON.INTERNAL",
+            ErrorKind::Internal,
+        ),
+        (StoreErrorKind::Other, "CRON.INTERNAL", ErrorKind::Internal),
+        (
+            StoreErrorKind::Cancelled,
+            "CRON.CANCELLED",
+            ErrorKind::Unavailable,
+        ),
+        (
+            StoreErrorKind::DeadlineExceeded,
+            "CRON.DEADLINE_EXCEEDED",
+            ErrorKind::Unavailable,
+        ),
+        (
+            StoreErrorKind::Indeterminate,
+            "CRON.INDETERMINATE",
+            ErrorKind::Unavailable,
+        ),
+        (
+            StoreErrorKind::CapacityExhausted,
+            "CRON.COMMAND_CAPACITY_EXHAUSTED",
+            ErrorKind::Unavailable,
+        ),
+    ] {
+        for context in ["command_capacity_exhausted", "PRIVATE_PROVIDER_CANARY"] {
+            operations
+                .starts
+                .lock()
+                .unwrap()
+                .push_back(Err(StoreError::new(kind, context).into()));
+            let response = executor.execute(start(), deadline()).await;
+            let error = response.error().unwrap();
+            assert_eq!(error.code.as_str(), code, "{kind:?}");
+            assert_eq!(error.kind, error_kind, "{kind:?}");
+            assert_eq!(
+                error
+                    .suggested_action()
+                    .unwrap()
+                    .contains("wait for owned work"),
+                kind == StoreErrorKind::CapacityExhausted,
+                "{kind:?}",
+            );
+            assert!(
+                !serde_json::to_string(&response)
+                    .unwrap()
+                    .contains("PRIVATE_PROVIDER_CANARY")
+            );
+        }
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn every_cron_wire_id_matches_the_pre_change_list() {
+    let (operations, _, _, executor) = fixture();
+    let name = sc_cron::ScheduleName::new("nightly").unwrap();
+    let errors = [
+        CronError::BadExpression(String::new()),
+        CronError::InvalidSpec(String::new()),
+        CronError::AlreadyActive(name.clone()),
+        CronError::NotFound(name),
+        CronError::HookFailed(String::new()),
+        CronError::Fenced {
+            id: ScheduleId::new(1),
+            generation: Generation::FIRST,
+        },
+    ];
+    let stores = [
+        StoreErrorKind::Cancelled,
+        StoreErrorKind::DeadlineExceeded,
+        StoreErrorKind::Indeterminate,
+        StoreErrorKind::CapacityExhausted,
+        StoreErrorKind::Unavailable,
+        StoreErrorKind::Other,
+    ]
+    .map(|kind| CronError::Store(StoreError::new(kind, "command_capacity_exhausted")));
+    let mut after = std::collections::BTreeSet::new();
+    for error in errors.into_iter().chain(stores) {
+        operations.starts.lock().unwrap().push_back(Err(error));
+        let error = executor
+            .execute(start(), deadline())
+            .await
+            .into_result()
+            .unwrap_err();
+        after.insert(error.code.as_str().to_owned());
+    }
+    let before = [
+        "CRON.CANCELLED",
+        "CRON.CAPABILITY_UNAVAILABLE",
+        "CRON.COMMAND_CAPACITY_EXHAUSTED",
+        "CRON.CONFLICT",
+        "CRON.DEADLINE_EXCEEDED",
+        "CRON.INDETERMINATE",
+        "CRON.INTERNAL",
+        "CRON.INVALID_INPUT",
+        "CRON.NOT_FOUND",
+        "CRON.UNAVAILABLE",
+    ]
+    .map(str::to_owned)
+    .into_iter()
+    .collect();
+    assert_eq!(after, before);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn capacity_recovery_retains_supplied_outcomes_without_unsafe_suggestions() {
+    let (operations, _, _, executor) = fixture();
+    for (persistence, wire) in [
+        (
+            PersistenceOutcome::NoMutationAttempted,
+            "no_mutation_attempted",
+        ),
+        (PersistenceOutcome::Committed, "committed"),
+        (PersistenceOutcome::RolledBack, "rolled_back"),
+        (PersistenceOutcome::Indeterminate, "indeterminate"),
+    ] {
+        let unsubmitted = persistence == PersistenceOutcome::NoMutationAttempted;
+        operations
+            .starts
+            .lock()
+            .unwrap()
+            .push_back(Err(StoreError::new(
+                StoreErrorKind::CapacityExhausted,
+                "display text",
+            )
+            .with_transaction_outcome(TransactionOutcome {
+                admission: if unsubmitted {
+                    CommitAdmission::NotAttempted
+                } else {
+                    CommitAdmission::Admitted
+                },
+                persistence,
+                completed_after_cutoff: true,
+            })
+            .into()));
+        let error = executor
+            .execute(start(), deadline())
+            .await
+            .into_result()
+            .unwrap_err();
+        assert_eq!(error.code.as_str(), "CRON.COMMAND_CAPACITY_EXHAUSTED");
+        assert_eq!(error.kind, ErrorKind::Unavailable);
+        assert_eq!(
+            error
+                .suggested_action()
+                .unwrap()
+                .contains("wait for owned work"),
+            unsubmitted,
+        );
+        assert_eq!(
+            error.details,
+            Some(json!({
+                "admission": if unsubmitted { "not_attempted" } else { "admitted" },
+                "persistence": wire,
+                "completed_after_cutoff": true,
+            })),
+        );
+    }
 }
 
 #[tokio::test(flavor = "current_thread")]
