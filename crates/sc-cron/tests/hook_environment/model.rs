@@ -255,3 +255,85 @@ fn first_release_schema_roundtrip_empty_default_corruption_and_non_destructive_r
         .expect("untouched");
     assert_eq!(kept, "preserve");
 }
+
+#[test]
+fn dotenv_document_builds_explicit_values_without_file_sources() {
+    let policy = HookEnvironment::from_document(
+        "# comment\r\nexport A=plain # trailing\r\nB='a # b'\nC=\"line\\nnext\"\nEMPTY=\n",
+    )
+    .expect("document");
+    let expected = HookEnvironment::new()
+        .set("A", "plain")
+        .expect("A")
+        .set("B", "a # b")
+        .expect("B")
+        .set("C", "line\nnext")
+        .expect("C")
+        .set("EMPTY", "")
+        .expect("empty");
+    assert_eq!(policy, expected);
+    assert_eq!(policy.dotenv_sources().len(), 0);
+    assert!(
+        HookEnvironment::from_document("")
+            .expect("empty document")
+            .is_empty()
+    );
+}
+
+#[test]
+fn dotenv_document_errors_reject_malformed_and_unevaluated_input_without_values() {
+    for text in [
+        "secret-canary",
+        "A='secret-canary",
+        "A=x\nA=y",
+        "A=x\na=y",
+        "A=$HOME",
+        "A=${HOME}",
+        "A=$(id)",
+        "A=`id`",
+        "1A=x",
+        "A=x\0",
+        "A=\"bad\\x\"",
+        "A=\"x\" tail",
+        "A=x\ry",
+    ] {
+        let error = HookEnvironment::from_document(text).expect_err("invalid document");
+        assert!(matches!(error, CronError::InvalidSpec(_)));
+        assert!(!format!("{error:?} {error}").contains("secret-canary"));
+    }
+}
+
+#[test]
+fn dotenv_document_enforces_file_entry_value_and_snapshot_limits() {
+    let exact = format!("#{}", "x".repeat(MAX_ENV_FILE_BYTES - 1));
+    assert!(
+        HookEnvironment::from_document(&exact)
+            .expect("exact bytes")
+            .is_empty()
+    );
+    assert!(HookEnvironment::from_document(format!("{exact}x")).is_err());
+    let mut entries = (0..MAX_ENV_ENTRIES)
+        .map(|n| format!("N{n}=x\n"))
+        .collect::<String>();
+    assert_eq!(
+        HookEnvironment::from_document(&entries)
+            .expect("entry bound")
+            .len(),
+        MAX_ENV_ENTRIES
+    );
+    entries.push_str("EXTRA=x\n");
+    assert!(HookEnvironment::from_document(entries).is_err());
+    assert!(
+        HookEnvironment::from_document(format!("A={}", "x".repeat(MAX_ENV_VALUE_BYTES))).is_ok()
+    );
+    assert!(
+        HookEnvironment::from_document(format!("A={}", "x".repeat(MAX_ENV_VALUE_BYTES + 1)))
+            .is_err()
+    );
+    let first = "x".repeat(MAX_ENV_VALUE_BYTES);
+    // Two one-byte names, each entry's '=' and NUL, and the final NUL.
+    let remaining = MAX_ENV_SNAPSHOT_BYTES - MAX_ENV_VALUE_BYTES - 7;
+    let block = format!("A={first}\nB={}", "y".repeat(remaining));
+    assert!(HookEnvironment::from_document(&block).is_ok());
+    assert!(HookEnvironment::from_document(format!("{block}y")).is_err());
+}

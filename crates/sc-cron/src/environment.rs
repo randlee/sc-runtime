@@ -181,6 +181,26 @@ impl HookEnvironment {
     pub fn new() -> Self {
         Self::default()
     }
+    /// Parses a dotenv document into explicit plaintext set operations.
+    ///
+    /// Uses the same syntax and byte, entry, value and snapshot limits as a
+    /// dotenv file. Values are captured now and persisted with the policy.
+    ///
+    /// # Errors
+    /// Malformed or oversized documents are InvalidSpec, without input values.
+    pub fn from_document(text: impl AsRef<str>) -> Result<Self, CronError> {
+        let variables = dotenv::parse(text.as_ref().as_bytes())
+            .map_err(|_| invalid())?
+            .into_iter()
+            .map(|(name, value)| (name, Operation::Set(value)))
+            .collect();
+        let policy = Self {
+            sources: Vec::new(),
+            variables,
+        };
+        policy.validate()?;
+        Ok(policy)
+    }
     /// Appends an absolute dotenv source.
     ///
     /// # Errors
