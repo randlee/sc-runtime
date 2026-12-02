@@ -3,6 +3,8 @@ name: Template
 on:
   pull_request:
   push:
+    branches:
+      - "integrate/**"
     tags:
       - "v*"
 

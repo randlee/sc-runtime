@@ -3,7 +3,7 @@ name: sc-config Python wheel
 on:
   pull_request:
   push:
-    branches: [develop, main]
+    branches: [develop, main, "integrate/**"]
 
 permissions:
   contents: read
