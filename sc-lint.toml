@@ -103,6 +103,15 @@ forbidden_literals = []
 max_production_lines = 1000
 paths = ["crates/*/src/**/*.rs", "template/**/*.rs"]
 
+[line_counts.exclusions]
+"crates/sc-command/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-config/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-cron/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-cron-commands/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-runtime/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-runtime-db-sqlite/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-transport/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+
 # Shared package-identity boundary check and negative fixtures for both libraries.
 [[tool.sc-lint.test]]
 name = "observability-dependencies"
