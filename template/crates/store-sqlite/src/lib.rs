@@ -32,9 +32,6 @@ const READ_POOL_SIZE: u32 = 4;
 /// How long a handler waits for a pooled connection before failing.
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// The only table this engine's pairing path dispatches.
-const WIDGETS: &str = "widgets";
-
 /// Read pool plus a single-connection write pool on the same file.
 #[derive(Debug, Clone)]
 pub struct Store {
@@ -119,18 +116,6 @@ pub async fn probe(store: &Store) -> Result<(), StoreError> {
 }
 
 impl Store {
-    /// The one table-name decision for read and write.
-    fn known_table(table: &TableName) -> Result<(), StoreError> {
-        if table.as_str() == WIDGETS {
-            Ok(())
-        } else {
-            Err(StoreError::new(
-                StoreCode::NotFound,
-                format!("unknown table {table}"),
-            ))
-        }
-    }
-
     fn from_driver(fallback: StoreCode, err: sqlx::Error) -> StoreError {
         if matches!(err, sqlx::Error::PoolTimedOut) {
             return StoreError::new(StoreCode::Unavailable, "sqlite pool acquire timed out");
@@ -240,7 +225,7 @@ impl Store {
     }
 
     async fn read_table_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
-        Self::known_table(table)?;
+        table.require_widgets()?;
         self.read_widget_rows().await
     }
 
@@ -254,7 +239,7 @@ impl Store {
             .map_err(|err| Self::from_driver(StoreCode::Query, err))?
         {
             check_read_limit(&widgets, rows.len() + 1)?;
-            rows.push(Self::record_from_columns(row.id, row.name)?);
+            rows.push(schema::widget_record_from_columns(row.id, row.name)?);
         }
         Ok(rows)
     }
@@ -264,7 +249,7 @@ impl Store {
         table: &TableName,
         rows: &[RowRecord],
     ) -> Result<(), StoreError> {
-        Self::known_table(table)?;
+        table.require_widgets()?;
         check_write_limit(rows)?;
         self.write_widget_rows(rows).await
     }
@@ -276,13 +261,13 @@ impl Store {
             .await
             .map_err(|err| Self::from_driver(StoreCode::Connection, err))?;
         for row in rows {
-            if row.table != WIDGETS {
+            if row.table != schema::WIDGETS_TABLE {
                 return Err(StoreError::new(
                     StoreCode::Query,
                     "row table does not match the destination table",
                 ));
             }
-            let widget = Self::widget_from_payload(&row.payload)?;
+            let widget = schema::widget_from_payload(&row.payload)?;
             let id = widget.id.as_str();
             let name = widget.name.as_str();
             // ADR-RUN-0307: upsert this identity only. Deleting the table would drop
@@ -304,18 +289,6 @@ impl Store {
         Ok(())
     }
 
-    fn record_from_columns(id: String, name: String) -> Result<RowRecord, StoreError> {
-        let payload = serde_json::to_vec(&WidgetRow {
-            id: WidgetId::from_column(id),
-            name,
-        })
-        .map_err(|err| StoreError::new(StoreCode::Query, err.to_string()))?;
-        Ok(RowRecord {
-            table: TableName::widgets(),
-            payload,
-        })
-    }
-
     /// Checks that the read pool can run a statement.
     ///
     /// # Errors
@@ -328,11 +301,6 @@ impl Store {
             .await
             .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
         Ok(())
-    }
-
-    fn widget_from_payload(payload: &[u8]) -> Result<WidgetRow, StoreError> {
-        serde_json::from_slice(payload)
-            .map_err(|err| StoreError::new(StoreCode::Query, err.to_string()))
     }
 
     /// Counts widgets from the read pool.
@@ -432,7 +400,7 @@ mod tests {
             .expect("write");
         let rows = store.read_rows(&TableName::widgets()).await.expect("read");
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].table, WIDGETS);
+        assert_eq!(rows[0].table, schema::WIDGETS_TABLE);
         let payload: serde_json::Value =
             serde_json::from_slice(&rows[0].payload).expect("json object");
         assert_eq!(payload["id"], "abc");

@@ -102,18 +102,7 @@ fn startup_exit(code: &str, cause: impl std::fmt::Display, recovery: &str) -> Ex
 // `ConfigError`'s `Display` already includes `code()` and `recovery()`.
 // Pass those to `startup_exit` once so the stderr line does not repeat them.
 fn config_exit(err: &sc_config::ConfigError) -> ExitCode {
-    startup_exit(err.code(), config_cause(err), err.recovery())
-}
-
-fn config_cause(err: &sc_config::ConfigError) -> String {
-    let rendered = err.to_string();
-    let prefix = format!("{}: ", err.code());
-    let suffix = format!("; {}", err.recovery());
-    rendered
-        .strip_prefix(&prefix)
-        .and_then(|body| body.strip_suffix(&suffix))
-        .unwrap_or(&rendered)
-        .to_owned()
+    startup_exit(err.code(), err.cause(), err.recovery())
 }
 
 fn usage(err: clap::Error) -> ExitCode {
@@ -140,10 +129,8 @@ mod tests {
 
     use sc_config::ConfigError;
 
-    use super::config_cause;
-
     fn startup_line(err: &ConfigError) -> String {
-        daemon::agent_error::format_agent_error(err.code(), config_cause(err), err.recovery())
+        daemon::agent_error::format_agent_error(err.code(), err.cause(), err.recovery())
     }
 
     fn assert_library_line(err: &ConfigError) {
@@ -159,7 +146,7 @@ mod tests {
         assert!(!head[code.len()..].contains(code), "{line}");
         assert!(!head.contains(recovery), "{line}");
         assert!(!line.contains("DAEMON.CONFIG"), "{line}");
-        assert!(!config_cause(err).is_empty(), "{line}");
+        assert!(!err.cause().is_empty(), "{line}");
     }
 
     #[cfg(feature = "cron")]

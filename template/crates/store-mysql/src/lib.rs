@@ -27,10 +27,7 @@
 use std::time::Duration;
 
 use futures_util::TryStreamExt;
-use schema::{
-    EngineStore, MAX_ROW_PAYLOAD_BYTES, RowRecord, StoreTarget, TableName, check_read_limit,
-    check_write_limit,
-};
+use schema::{EngineStore, RowRecord, StoreTarget, TableName, check_read_limit, check_write_limit};
 use sqlx::mysql::{MySqlPool, MySqlPoolOptions};
 
 #[doc(inline)]
@@ -41,9 +38,6 @@ const POOL_SIZE: u32 = 10;
 
 /// How long a handler waits for a pooled connection before failing.
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// The only table this engine's pairing path dispatches.
-const WIDGETS: &str = "widgets";
 
 /// MySQL `VARCHAR(255)` primary key, in characters.
 ///
@@ -169,22 +163,6 @@ pub async fn probe(store: &Store) -> Result<(), StoreError> {
 }
 
 impl Store {
-    // The table check, RowRecord codec, and credential redaction match the other
-    // engine stores. Moving them into the schema crate is beads run-brx: this
-    // sprint cannot edit template/crates/schema. `consumer_checks.py
-    // self-boundaries` fails if these copies drift.
-    /// The one table-name decision for read and write.
-    fn known_table(table: &TableName) -> Result<(), StoreError> {
-        if table.as_str() == WIDGETS {
-            Ok(())
-        } else {
-            Err(StoreError::new(
-                StoreCode::NotFound,
-                format!("unknown table {table}"),
-            ))
-        }
-    }
-
     /// Rejects an id or name the `widgets` columns cannot store.
     ///
     /// # Errors
@@ -256,40 +234,7 @@ impl Store {
     }
 
     fn driver_message(err: &sqlx::Error) -> String {
-        Self::redact_credentials(&err.to_string())
-    }
-
-    /// Replaces a URL password so a driver message cannot echo credentials.
-    fn redact_credentials(message: &str) -> String {
-        let mut rest = message;
-        let mut out = String::new();
-        while let Some(scheme) = rest.find("://") {
-            let split = scheme + 3;
-            out.push_str(&rest[..split]);
-            rest = &rest[split..];
-            let end = rest
-                .find(['/', ' ', '\n', '\r', '\t'])
-                .unwrap_or(rest.len());
-            out.push_str(&Self::redact_authority(&rest[..end]));
-            rest = &rest[end..];
-        }
-        out.push_str(rest);
-        out
-    }
-
-    fn redact_authority(authority: &str) -> String {
-        let Some(at) = authority.rfind('@') else {
-            return authority.to_owned();
-        };
-        let userinfo = &authority[..at];
-        let Some(colon) = userinfo.find(':') else {
-            return authority.to_owned();
-        };
-        let mut redacted = String::with_capacity(authority.len());
-        redacted.push_str(&userinfo[..colon]);
-        redacted.push_str(":***@");
-        redacted.push_str(&authority[at + 1..]);
-        redacted
+        schema::redact_url_credentials(&err.to_string())
     }
 
     fn from_driver(fallback: StoreCode, err: sqlx::Error) -> StoreError {
@@ -430,7 +375,7 @@ impl Store {
     }
 
     async fn read_table_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
-        Self::known_table(table)?;
+        table.require_widgets()?;
         self.read_widget_rows().await
     }
 
@@ -443,7 +388,7 @@ impl Store {
             .map_err(|err| Self::from_driver(StoreCode::Query, err))?
         {
             check_read_limit(&TableName::widgets(), rows.len() + 1)?;
-            rows.push(Self::record_from_columns(row.id, row.name)?);
+            rows.push(schema::widget_record_from_columns(row.id, row.name)?);
         }
         Ok(rows)
     }
@@ -453,7 +398,7 @@ impl Store {
         table: &TableName,
         rows: &[RowRecord],
     ) -> Result<(), StoreError> {
-        Self::known_table(table)?;
+        table.require_widgets()?;
         check_write_limit(rows)?;
         self.write_widget_rows(rows).await
     }
@@ -465,13 +410,13 @@ impl Store {
             .await
             .map_err(|err| Self::from_driver(StoreCode::Connection, err))?;
         for row in rows {
-            if row.table != WIDGETS {
+            if row.table != schema::WIDGETS_TABLE {
                 return Err(StoreError::new(
                     StoreCode::Query,
                     "row table does not match the destination table",
                 ));
             }
-            let widget = Self::widget_from_payload(&row.payload)?;
+            let widget = schema::widget_from_payload(&row.payload)?;
             let id = widget.id.as_str();
             let name = widget.name.as_str();
             Self::check_column_limits(id, name)?;
@@ -494,28 +439,6 @@ impl Store {
         Ok(())
     }
 
-    fn record_from_columns(id: String, name: String) -> Result<RowRecord, StoreError> {
-        let payload = serde_json::to_vec(&WidgetRow {
-            id: WidgetId::from_column(id),
-            name,
-        })
-        .map_err(|err| StoreError::new(StoreCode::Query, err.to_string()))?;
-        // REQ-RUN-0308 / ADR-RUN-0301: read_rows rejects a payload over 1 MiB.
-        if payload.len() > MAX_ROW_PAYLOAD_BYTES {
-            return Err(StoreError::new(
-                StoreCode::Query,
-                format!(
-                    "row payload of {} bytes exceeds the limit of {MAX_ROW_PAYLOAD_BYTES}",
-                    payload.len()
-                ),
-            ));
-        }
-        Ok(RowRecord {
-            table: TableName::widgets(),
-            payload,
-        })
-    }
-
     /// Checks that the pool can run a statement.
     ///
     /// # Errors
@@ -528,11 +451,6 @@ impl Store {
             .await
             .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
         Ok(())
-    }
-
-    fn widget_from_payload(payload: &[u8]) -> Result<WidgetRow, StoreError> {
-        serde_json::from_slice(payload)
-            .map_err(|err| StoreError::new(StoreCode::Query, err.to_string()))
     }
 
     /// Counts widgets.
@@ -765,15 +683,15 @@ mod tests {
     #[test]
     fn read_rows_rejects_payload_over_one_mib() {
         let name = "n".repeat(MAX_ROW_PAYLOAD_BYTES);
-        let err = Store::record_from_columns("id".to_owned(), name).expect_err("payload");
+        let err = schema::widget_record_from_columns("id".to_owned(), name).expect_err("payload");
         assert_eq!(err.code, StoreCode::Query);
         assert!(!err.is_retryable());
         assert!(err.message.contains("exceeds the limit"));
 
-        let record =
-            Store::record_from_columns("abc".to_owned(), "bolt".to_owned()).expect("record");
+        let record = schema::widget_record_from_columns("abc".to_owned(), "bolt".to_owned())
+            .expect("record");
         assert!(record.payload.len() <= MAX_ROW_PAYLOAD_BYTES);
-        assert_eq!(record.table, WIDGETS);
+        assert_eq!(record.table, schema::WIDGETS_TABLE);
     }
 
     #[test]
@@ -929,7 +847,7 @@ mod tests {
             .expect("write");
         let rows = store.read_rows(&TableName::widgets()).await.expect("read");
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].table, WIDGETS);
+        assert_eq!(rows[0].table, schema::WIDGETS_TABLE);
         let payload: serde_json::Value =
             serde_json::from_slice(&rows[0].payload).expect("json object");
         assert_eq!(payload["id"], "abc");

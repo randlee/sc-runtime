@@ -427,3 +427,39 @@ async fn stub_write_rejects_a_later_table_mismatch_without_partial_rows() {
     mismatched_batch_leaves_stub_unchanged(&postgres).await;
     mismatched_batch_leaves_stub_unchanged(&mysql).await;
 }
+
+#[test]
+fn widget_record_rejects_payload_over_limit() {
+    let limit = schema::MAX_ROW_PAYLOAD_BYTES;
+    let error = schema::widget_record(vec![b'x'; limit + 1]).expect_err("oversized payload");
+    assert_eq!(error.code, StoreCode::Query);
+    assert_eq!(
+        error.message,
+        format!(
+            "row payload of {} bytes exceeds the limit of {limit}",
+            limit + 1
+        )
+    );
+    assert!(schema::widget_record(vec![b'x'; limit]).is_ok());
+}
+
+#[test]
+fn require_widgets_rejects_other_tables() {
+    let table = TableName::new("other").unwrap();
+    let error = table.require_widgets().expect_err("other table");
+    assert_eq!(error.code, StoreCode::NotFound);
+    assert_eq!(error.message, "unknown table other");
+    assert!(TableName::widgets().require_widgets().is_ok());
+}
+
+#[test]
+fn redact_url_credentials_masks_password() {
+    for input in [
+        "connect postgres://widget_user:super-secret-password@127.0.0.1:5432/widgets failed",
+        "connect mysql://widget_user:super-secret-password@127.0.0.1:3306/widgets failed",
+    ] {
+        let output = schema::redact_url_credentials(input);
+        assert!(!output.contains("super-secret-password"));
+        assert!(output.contains("widget_user:***@127.0.0.1"));
+    }
+}

@@ -19,49 +19,12 @@ pub fn runtime_error(error: &sc_runtime::RuntimeError) -> String {
 /// Formats transport facts without embedding its Display code or recovery.
 #[must_use]
 pub fn transport_error(error: &sc_transport::TransportError) -> String {
-    use sc_transport::TransportError;
-    let cause = match error {
-        TransportError::InvalidName { name, detail, .. } => format!("{name}: {detail}"),
-        TransportError::InvalidEndpoint { source, detail, .. } => format!("{source}: {detail}"),
-        TransportError::MissingTcpPort { detail, .. } => (*detail).to_owned(),
-        TransportError::InstanceRootUnavailable { detail, .. } => detail.clone(),
-        TransportError::ResponseDecode {
-            status,
-            cause,
-            body_preview,
-            ..
-        } => {
-            if body_preview.is_empty() {
-                format!("http {status}: {cause}")
-            } else {
-                format!("http {status}: {cause}: {body_preview}")
-            }
-        }
-        TransportError::DaemonNotRunning {
-            endpoint, cause, ..
-        }
-        | TransportError::TimedOut {
-            endpoint, cause, ..
-        }
-        | TransportError::Request {
-            endpoint, cause, ..
-        }
-        | TransportError::Bind {
-            endpoint, cause, ..
-        }
-        | TransportError::EndpointBusy {
-            endpoint, cause, ..
-        }
-        | TransportError::NotASocket {
-            endpoint, cause, ..
-        }
-        | TransportError::UnsupportedEndpoint {
-            endpoint, cause, ..
-        } => format!("{endpoint}: {cause}"),
-        _ => std::error::Error::source(error).map_or_else(
-            || "transport operation failed".to_owned(),
-            ToString::to_string,
-        ),
+    let subject = error.subject();
+    let detail = error.detail();
+    let cause = if subject.is_empty() {
+        detail
+    } else {
+        format!("{subject}: {detail}")
     };
     format_agent_error(error.code(), cause, error.recovery())
 }
