@@ -16,7 +16,7 @@
 //! `<product>.<ext>`, so a local file wins.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -72,9 +72,7 @@ impl StandardContext {
         products: Vec<AppName>,
         environment: Vec<(OsString, OsString)>,
     ) -> Self {
-        let prefix = family.env_prefix();
-        let stem = prefix.strip_suffix("__").unwrap_or(&prefix);
-        let home_var = OsString::from(format!("{stem}_HOME"));
+        let home_var = OsString::from(format!("{}_HOME", family.env_stem()));
         Self {
             family,
             products,
@@ -116,7 +114,7 @@ impl StandardContext {
         self
     }
 
-    fn variable(&self, name: &str) -> Option<PathBuf> {
+    fn variable(&self, name: &OsStr) -> Option<PathBuf> {
         self.environment
             .iter()
             .find(|(key, value)| key.as_os_str() == name && !value.is_empty())
@@ -127,13 +125,13 @@ impl StandardContext {
         if let Some(dir) = &self.home {
             return Some(dir.clone());
         }
-        let relocated = self
-            .environment
-            .iter()
-            .find(|(key, value)| *key == self.home_var && !value.is_empty())
-            .map(|(_, value)| PathBuf::from(value));
+        let relocated = self.variable(&self.home_var);
         relocated.or_else(|| {
-            let home = self.variable(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?;
+            let home = self.variable(OsStr::new(if cfg!(windows) {
+                "USERPROFILE"
+            } else {
+                "HOME"
+            }))?;
             Some(home.join(format!(".{}", self.family)))
         })
     }
@@ -168,8 +166,7 @@ impl StandardContext {
 pub struct StandardLayers {
     context: StandardContext,
     filled: BTreeSet<Slot>,
-    defaults: Option<Value>,
-    flags: Option<Value>,
+    values: BTreeMap<Slot, Value>,
     env_prefixes: Vec<String>,
     aliases: Vec<(String, Vec<String>)>,
     accepts: BTreeMap<AppName, Vec<Vec<String>>>,
@@ -191,8 +188,7 @@ impl StandardLayers {
         Self {
             context,
             filled: BTreeSet::new(),
-            defaults: None,
-            flags: None,
+            values: BTreeMap::new(),
             env_prefixes: Vec::new(),
             aliases: Vec::new(),
             accepts: BTreeMap::new(),
@@ -208,7 +204,7 @@ impl StandardLayers {
     /// Fills the `Defaults` slot with `value`.
     #[must_use]
     pub fn defaults(mut self, value: Value) -> Self {
-        self.defaults = Some(value);
+        self.values.insert(Slot::Defaults, value);
         self.fill(Slot::Defaults)
     }
 
@@ -248,7 +244,7 @@ impl StandardLayers {
     /// Fills the `Flags` slot with `value`.
     #[must_use]
     pub fn flags(mut self, value: Value) -> Self {
-        self.flags = Some(value);
+        self.values.insert(Slot::Flags, value);
         self.fill(Slot::Flags)
     }
 
@@ -330,12 +326,12 @@ impl StandardLayers {
     }
 
     fn value_for(&self, slot: Slot) -> Option<ValueSource> {
-        let (source, value) = match slot {
-            Slot::Defaults => (Source::default("defaults"), self.defaults.clone()?),
-            Slot::Flags => (Source::flag("flags"), self.flags.clone()?),
+        let source = match slot {
+            Slot::Defaults => Source::default("defaults"),
+            Slot::Flags => Source::flag("flags"),
             _ => return None,
         };
-        Some(ValueSource::new(source, value))
+        Some(ValueSource::new(source, self.values.get(&slot)?.clone()))
     }
 
     fn env_sources(&self) -> Vec<EnvSource> {
@@ -343,12 +339,10 @@ impl StandardLayers {
         let mut sources: Vec<EnvSource> = self
             .env_prefixes
             .iter()
-            .map(|prefix| EnvSource::new(prefix.clone(), environment.clone()))
-            .collect();
-        // The home variable relocates the user folder and is never a setting.
-        sources = sources
-            .into_iter()
-            .map(|source| source.exclude(self.context.home_var.clone()))
+            .map(|prefix| {
+                EnvSource::new(prefix.clone(), environment.clone())
+                    .exclude(self.context.home_var.clone())
+            })
             .collect();
         if !self.aliases.is_empty() {
             let mut aliases = EnvSource::aliases_only(environment.clone());
@@ -414,5 +408,17 @@ impl LayerSource for StemSource {
             .optional()
             .with_accepted(self.accepted.clone())
             .load(base)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn home_var_default_is_stem_plus_home() {
+        let family = AppName::new("sc-agent").expect("family");
+        let context = StandardContext::new(family.clone(), vec![family], Vec::new());
+        assert_eq!(context.home_var, OsString::from("SC_AGENT_HOME"));
     }
 }

@@ -7,12 +7,13 @@ use serde_json::{Map, Value};
 use serde_saphyr::granit_parser::{Event, Parser, ScalarStyle, Tag};
 
 use crate::ConfigError;
+use crate::constants::{MAX_NESTING_DEPTH, MAX_YAML_ALIASES};
 
 pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
     let input = super::text(path, bytes)?;
     let mut budget = serde_saphyr::Budget::default();
-    budget.max_aliases = 64;
-    budget.max_depth = 64;
+    budget.max_aliases = MAX_YAML_ALIASES;
+    budget.max_depth = MAX_NESTING_DEPTH;
     budget.max_documents = 1;
     let report = serde_saphyr::budget::check_yaml_budget(
         input,
@@ -109,7 +110,7 @@ fn convert(
                     0,
                     expansion
                         .copy(&stored.value, budget, frames.len())
-                        .map_err(fail)?,
+                        .map_err(|message| fail(&message))?,
                 ))
             }
             _ => None,
@@ -121,7 +122,9 @@ fn convert(
             anchors.insert(
                 anchor,
                 Anchor {
-                    value: expansion.copy(&value, budget, 0).map_err(fail)?,
+                    value: expansion
+                        .copy(&value, budget, 0)
+                        .map_err(|message| fail(&message))?,
                     merge_key,
                 },
             );
@@ -286,15 +289,17 @@ impl Expansion {
         value: &Value,
         budget: &serde_saphyr::Budget,
         parents: usize,
-    ) -> Result<Value, &'static str> {
+    ) -> Result<Value, String> {
         let (depth, nodes, bytes) = usage(value);
         if parents.saturating_add(depth) > budget.max_depth {
-            return Err("nesting depth exceeds 64 after alias expansion");
+            return Err(format!(
+                "nesting depth exceeds {MAX_NESTING_DEPTH} after alias expansion"
+            ));
         }
         self.nodes = self.nodes.saturating_add(nodes);
         self.bytes = self.bytes.saturating_add(bytes);
         if self.nodes > budget.max_nodes || self.bytes > budget.max_total_scalar_bytes {
-            return Err("expanded YAML exceeds node or scalar byte budget");
+            return Err("expanded YAML exceeds node or scalar byte budget".to_owned());
         }
         Ok(value.clone())
     }

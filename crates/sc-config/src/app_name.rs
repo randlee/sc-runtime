@@ -62,7 +62,11 @@ impl AppName {
     /// # Ok::<(), sc_config::ConfigError>(())
     /// ```
     pub fn env_prefix(&self) -> String {
-        let mut prefix = String::with_capacity(self.as_str().len().saturating_add(2));
+        format!("{}__", self.env_stem())
+    }
+
+    pub(crate) fn env_stem(&self) -> String {
+        let mut prefix = String::with_capacity(self.as_str().len());
         for byte in self.as_str().bytes() {
             let mapped = if byte == b'-' {
                 b'_'
@@ -71,7 +75,6 @@ impl AppName {
             };
             prefix.push(char::from(mapped));
         }
-        prefix.push_str("__");
         prefix
     }
 }

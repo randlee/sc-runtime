@@ -251,6 +251,18 @@ mod tests {
     use super::ConfigError;
 
     #[test]
+    fn override_recovery_names_the_limit() {
+        let error = ConfigError::Override {
+            variable: "TEST".into(),
+        };
+        assert!(
+            error
+                .recovery()
+                .contains(&crate::constants::MAX_NESTING_DEPTH.to_string())
+        );
+    }
+
+    #[test]
     fn cause_is_display_without_code_and_recovery() {
         let errors = [
             ConfigError::MissingDefault {

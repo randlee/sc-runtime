@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value};
 
-use crate::constants::MAX_KEY_PATH_SEGMENTS;
+use crate::constants::MAX_NESTING_DEPTH;
 use crate::error::ConfigError;
 use crate::layers::{Layer, LayerSource};
 use crate::provenance::{Source, leaves};
@@ -288,7 +288,7 @@ fn parse_value(raw: &str) -> Value {
 /// Fails before creating objects when the path exceeds 64 segments. Also fails
 /// on an empty path/segment or when the walk meets a non-object.
 fn set_path(root: &mut Value, path: &[String], value: Value) -> Result<(), ()> {
-    if path.len() > MAX_KEY_PATH_SEGMENTS {
+    if path.len() > MAX_NESTING_DEPTH {
         return Err(());
     }
     let Some((leaf, parents)) = path.split_last() else {

@@ -12,11 +12,12 @@ use toml::Spanned;
 use toml::de::{DeFloat, DeInteger, DeTable, DeValue};
 
 use crate::ConfigError;
+use crate::constants::MAX_NESTING_DEPTH;
 
 /// A value the parser accepted and JSON cannot hold, with where it is.
 struct Rejected {
     span: Range<usize>,
-    message: &'static str,
+    message: String,
 }
 
 pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
@@ -52,12 +53,12 @@ fn convert(value: Spanned<DeValue<'_>>, depth: usize) -> Result<Value, Rejected>
         DeValue::String(value) => Ok(value.into_owned().into()),
         DeValue::Integer(value) => integer(&value).ok_or(Rejected {
             span,
-            message: "integer is outside the i64 and u64 ranges",
+            message: "integer is outside the i64 and u64 ranges".to_owned(),
         }),
         DeValue::Boolean(value) => Ok(value.into()),
         DeValue::Float(value) => float(&value).ok_or(Rejected {
             span,
-            message: "non-finite numbers cannot be represented in JSON",
+            message: "non-finite numbers cannot be represented in JSON".to_owned(),
         }),
         DeValue::Datetime(value) => Ok(value.to_string().into()),
         DeValue::Array(values) => {
@@ -98,10 +99,10 @@ fn float(value: &DeFloat<'_>) -> Option<Value> {
 }
 
 fn check_depth(span: &Range<usize>, depth: usize) -> Result<(), Rejected> {
-    if depth >= 64 {
+    if depth >= MAX_NESTING_DEPTH {
         return Err(Rejected {
             span: span.clone(),
-            message: "nesting depth exceeds 64",
+            message: format!("nesting depth exceeds {MAX_NESTING_DEPTH}"),
         });
     }
     Ok(())
