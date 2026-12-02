@@ -556,6 +556,20 @@ mod tests {
         assert!(!router_debug_has_path(&router, OPENAPI));
     }
 
+    // Axum 0.8.9's Debug representation supplies path text for the overlap
+    // probe. This test catches a format change when the dependency is upgraded.
+    #[test]
+    fn axum_debug_probe_detects_reserved_paths_and_descendants() {
+        for path in ["/health", "/openapi.json", "/metrics", "/mcp"] {
+            let router = axum::Router::new().route(path, get(|| async { "ok" }));
+            assert!(router_debug_has_path(&router, path), "{path}");
+        }
+        let nested = axum::Router::new().route("/health/x", get(|| async { "ok" }));
+        assert!(router_debug_has_path(&nested, HEALTH));
+        let unrelated = axum::Router::new().route("/healthcare", get(|| async { "ok" }));
+        assert!(!router_debug_has_path(&unrelated, HEALTH));
+    }
+
     #[tokio::test(start_paused = true)]
     async fn slow_handler_returns_request_timeout() {
         let (_shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);

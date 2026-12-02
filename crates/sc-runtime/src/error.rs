@@ -216,7 +216,7 @@ impl RuntimeError {
                 }
             })
             .collect();
-        let last = reserved.pop().expect("MCP is always reserved here");
+        let last = reserved.pop().unwrap_or_default();
         Self {
             kind: RuntimeErrorKind::RouteConflict,
             code: CODE_ROUTE_CONFLICT,
