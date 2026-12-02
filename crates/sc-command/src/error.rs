@@ -102,7 +102,7 @@ impl fmt::Display for ErrorKind {
 /// Those two values do not round-trip as the same Rust variant. A single-step
 /// recoverable remediation with a non-empty step does.
 ///
-/// [`Display`] prints `{code}: {message}`. The type also implements
+/// [`Display`](std::fmt::Display) prints `{code}: {message}`. The type also implements
 /// [`std::error::Error`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct OpError {
