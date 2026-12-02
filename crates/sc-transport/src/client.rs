@@ -1,18 +1,12 @@
 //! HTTP client over a resolved endpoint.
 
-use std::time::Duration;
+use crate::constants::{BODY_PREVIEW_LIMIT, CONNECT_TIMEOUT, REQUEST_TIMEOUT};
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::endpoint::Endpoint;
 use crate::error::TransportError;
-
-/// Connect timeout applied by [`Client::new`]. Not caller-configurable in v0.1.
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
-
-/// Whole-request timeout applied by [`Client::new`]. Not caller-configurable in v0.1.
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// JSON HTTP client for one resolved [`Endpoint`].
 ///
@@ -185,8 +179,6 @@ fn request_url(base: &str, path: &str) -> String {
     let path = path.trim_start_matches('/');
     format!("{base}/{path}")
 }
-
-const BODY_PREVIEW_LIMIT: usize = 512;
 
 async fn read_json<T: DeserializeOwned>(
     endpoint: &Endpoint,

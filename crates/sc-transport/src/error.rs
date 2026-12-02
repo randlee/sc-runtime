@@ -1,46 +1,15 @@
 //! Typed failures for endpoint resolution, the client, and listener binding.
 
+use crate::constants::{
+    CODE_BIND, CODE_DAEMON_NOT_RUNNING, CODE_ENDPOINT_BUSY, CODE_INSTANCE_ROOT,
+    CODE_INVALID_ENDPOINT, CODE_INVALID_NAME, CODE_MISSING_TCP_PORT, CODE_NOT_A_SOCKET,
+    CODE_REQUEST, CODE_RESPONSE_DECODE, CODE_TIMED_OUT, CODE_UNSUPPORTED_ENDPOINT,
+    MISSING_TCP_PORT_DETAIL,
+};
+
 use std::fmt;
 
 use crate::endpoint::Endpoint;
-
-/// Stable code for an application name that fails [`crate::AppName`] construction.
-pub const CODE_INVALID_NAME: &str = "APP.INVALID_NAME";
-
-/// Stable code for an endpoint string that is not `uds:` or `tcp:`.
-pub const CODE_INVALID_ENDPOINT: &str = "TRANSPORT.INVALID_ENDPOINT";
-
-/// Stable code when the Windows platform default has no configured port.
-pub const CODE_MISSING_TCP_PORT: &str = "TRANSPORT.MISSING_TCP_PORT";
-
-/// Stable code when the per-user base directory cannot be determined.
-pub const CODE_INSTANCE_ROOT: &str = "TRANSPORT.INSTANCE_ROOT_UNAVAILABLE";
-
-/// Stable code when the daemon is not accepting connections.
-pub const CODE_DAEMON_NOT_RUNNING: &str = "DAEMON.NOT_RUNNING";
-
-/// Stable code when a response body is not the requested type.
-pub const CODE_RESPONSE_DECODE: &str = "TRANSPORT.RESPONSE_DECODE";
-
-/// Stable code when a connect or request timeout elapses.
-pub const CODE_TIMED_OUT: &str = "TRANSPORT.TIMED_OUT";
-
-/// Stable code for a client failure that is not a down daemon or a decode.
-pub const CODE_REQUEST: &str = "TRANSPORT.REQUEST";
-
-/// Stable code when binding a listener fails.
-pub const CODE_BIND: &str = "TRANSPORT.BIND";
-
-/// Stable code when another listener holds the endpoint lock.
-pub const CODE_ENDPOINT_BUSY: &str = "TRANSPORT.ENDPOINT_BUSY";
-
-/// Stable code when a UDS path exists and is not a socket.
-pub const CODE_NOT_A_SOCKET: &str = "TRANSPORT.NOT_A_SOCKET";
-
-/// Stable code when the platform cannot bind a UDS endpoint.
-pub const CODE_UNSUPPORTED_ENDPOINT: &str = "TRANSPORT.UNSUPPORTED_ENDPOINT";
-
-const MISSING_TCP_PORT_DETAIL: &str = "set TransportConfig::tcp_port or pass a tcp: endpoint override; this crate has no default port";
 
 /// Cause text chained from [`TransportError::source`].
 ///
