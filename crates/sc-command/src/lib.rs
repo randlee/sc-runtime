@@ -10,6 +10,7 @@
 
 #![doc = include_str!("../README.md")]
 
+mod constants;
 mod envelope;
 mod error;
 mod exact;
@@ -26,18 +27,8 @@ pub use error::{ErrorKind, OpError};
 #[doc(inline)]
 pub use server::{IntoMcp, McpError};
 
-/// Envelope contract version written by constructors in this crate.
-///
-/// Deserialization keeps the version string from the input instead of
-/// replacing it with this constant.
-pub const ENVELOPE_VERSION: &str = "1";
-
-/// Stable code for an envelope whose `ok` flag disagrees with `data` or
-/// `error`, or whose object is missing a required key.
-pub const DISCRIMINANT_CODE: &str = "ENVELOPE.DISCRIMINANT";
-
-/// Stable code for a payload whose `Serialize` implementation fails.
-pub const SERIALIZATION_CODE: &str = "ENVELOPE.SERIALIZATION";
-
 /// Application-owned canonical logging injection without a logging runtime.
 pub mod observability;
+
+#[doc(inline)]
+pub use constants::{DISCRIMINANT_CODE, ENVELOPE_VERSION, SERIALIZATION_CODE};
