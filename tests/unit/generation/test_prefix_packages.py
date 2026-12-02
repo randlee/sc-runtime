@@ -41,6 +41,28 @@ def prefix():
 
 
 class PrefixPackageTests(unittest.TestCase):
+    def test_selected_layout_files_get_the_engine_name(self):
+        hook = prefix()
+        for db in ("mysql", "postgres", "sqlite-mysql", "sqlite-postgres"):
+            with self.subTest(db=db), tempfile.TemporaryDirectory() as tmp:
+                dest = Path(tmp)
+                shared = "sqlite-server.rs" if db.startswith("sqlite-") else "server.rs"
+                for relative in (
+                    "crates/daemon/src/open",
+                    "crates/service/src/layouts",
+                ):
+                    directory = dest / relative
+                    directory.mkdir(parents=True)
+                    (directory / shared).write_text("rendered\n", encoding="utf-8")
+                hook.prepare_layout(dest, db)
+                for relative in (
+                    "crates/daemon/src/open",
+                    "crates/service/src/layouts",
+                ):
+                    directory = dest / relative
+                    self.assertEqual((directory / f"{db}.rs").read_text(), "rendered\n")
+                    self.assertFalse((directory / shared).exists())
+
     def test_acme_package_names(self):
         hook = prefix()
         with tempfile.TemporaryDirectory() as tmp:
@@ -65,7 +87,9 @@ class PrefixPackageTests(unittest.TestCase):
                 )
             hook.prefix_tree("acme", dest)
             for role, package in ROLES.items():
-                text = (dest / "crates" / role / "Cargo.toml").read_text(encoding="utf-8")
+                text = (dest / "crates" / role / "Cargo.toml").read_text(
+                    encoding="utf-8"
+                )
                 self.assertIn(f'name = "{package}"', text, role)
                 if role != "schema":
                     self.assertIn('package = "acme-schema"', text, role)
@@ -90,7 +114,9 @@ class PrefixPackageTests(unittest.TestCase):
                         source = template / name
                         target = crate / name
                         target.parent.mkdir(parents=True, exist_ok=True)
-                        target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+                        target.write_text(
+                            source.read_text(encoding="utf-8"), encoding="utf-8"
+                        )
                     for engine in ("sqlite-postgres.rs", "sqlite-mysql.rs"):
                         source = template / "src" / "engines" / engine
                         (crate / "src" / "engines" / engine).write_text(
@@ -107,9 +133,13 @@ class PrefixPackageTests(unittest.TestCase):
                         for path in (dest / "crates").iterdir()
                         if path.is_dir() and (path / "Cargo.toml").is_file()
                     ]
-                    self.assertEqual([path.name for path in packages], ["store-adaptor"])
+                    self.assertEqual(
+                        [path.name for path in packages], ["store-adaptor"]
+                    )
                     rendered = crate / "src" / "lib.rs"
-                    self.assertEqual(rendered.read_text(encoding="utf-8"), hook._RENDERED_LIB)
+                    self.assertEqual(
+                        rendered.read_text(encoding="utf-8"), hook._RENDERED_LIB
+                    )
                     engine = (crate / "src" / "engine.rs").read_text(encoding="utf-8")
                     engine_name = db.removeprefix("sqlite-")
                     self.assertIn(f'REMOTE_ENGINE: &str = "{engine_name}"', engine)
@@ -156,18 +186,19 @@ class AdaptorSourceTests(unittest.TestCase):
     def test_workspace_check_covers_every_db_value(self):
         import json
 
-        workflow = (ROOT / ".github" / "workflows" / "template.yml").read_text(encoding="utf-8")
-        step = (
-            workflow.split("      - name: Workspace check\n", 1)[1].split("      - name: Store layout general-db disable", 1)[0]
+        workflow = (ROOT / ".github" / "workflows" / "template.yml").read_text(
+            encoding="utf-8"
         )
+        step = workflow.split("      - name: Workspace check\n", 1)[1].split(
+            "      - name: Store layout general-db disable", 1
+        )[0]
         self.assertIn("SQLX_OFFLINE: 'true'", step)
         self.assertIn("SC_RUNTIME_GENERATED_DIR: ${{ runner.temp }}/app", step)
         self.assertIn("run: just test generated-workspace", step)
         recipe = (ROOT / "Justfile").read_text(encoding="utf-8")
-        command = (
-            recipe.split('layer == "generated-workspace"', 1)[1]
-            .split('else if layer ==', 1)[0]
-        )
+        command = recipe.split('layer == "generated-workspace"', 1)[1].split(
+            "else if layer ==", 1
+        )[0]
         self.assertIn("cargo check --workspace", command)
         values = set()
         for path in (ROOT / "wizard" / "fixtures").glob("*.json"):

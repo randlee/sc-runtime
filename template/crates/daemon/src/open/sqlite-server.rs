@@ -1,9 +1,9 @@
-/// Application configuration for SQLite plus Postgres.
+{%- if db == "postgres" or db == "sqlite-postgres" -%}{%- assign engine = "postgres" -%}{%- assign engine_name = "Postgres" -%}{%- assign engine_type = "Postgres" -%}{%- else -%}{%- assign engine = "mysql" -%}{%- assign engine_name = "MySQL" -%}{%- assign engine_type = "Mysql" -%}{%- endif -%}/// Application configuration for SQLite plus {{ engine_name }}.
 #[derive(Debug, Deserialize)]
 pub struct AppConfig {
     /// SQLite file. A relative path is joined to the instance root.
     pub database: PathBuf,
-    /// Postgres URL. Not joined onto the instance root.
+    /// {{ engine_name }} URL. Not joined onto the instance root.
     pub remote_database: String,
     /// Plain logging values. Defaults: console and file on; logs under `<instance>/logs/`.
     #[serde(default)]
@@ -21,7 +21,7 @@ pub struct AppConfig {
 pub struct StoreTargets {
     /// SQLite filesystem path.
     pub sqlite: PathBuf,
-    /// Postgres URL.
+    /// {{ engine_name }} URL.
     pub remote: String,
 }
 
@@ -39,10 +39,11 @@ pub fn database_path(config: &AppConfig, app: &AppName) -> Result<PathBuf, Trans
     Ok(instance_root(config, app)?.join(&config.database))
 }
 
-/// Resolves the SQLite path and copies the Postgres URL.
+/// Resolves the SQLite path and copies the {{ engine_name }} URL.
 ///
-/// The URL is not inspected for a `postgres://` prefix and is not joined to
-/// the instance root.
+{% if engine == "postgres" %}/// The URL is not inspected for a `postgres://` prefix and is not joined to
+/// the instance root.{% else %}/// The URL is not inspected for a `mysql://` prefix and is not joined to the
+/// instance root.{% endif %}
 ///
 /// # Errors
 ///
@@ -54,7 +55,7 @@ pub fn store_targets(config: &AppConfig, app: &AppName) -> Result<StoreTargets, 
     })
 }
 
-/// Opens SQLite and Postgres.
+/// Opens SQLite and {{ engine_name }}.
 ///
 /// # Errors
 ///

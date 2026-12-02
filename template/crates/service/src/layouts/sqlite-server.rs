@@ -1,24 +1,24 @@
-include!("common.rs");
+{%- if db == "postgres" or db == "sqlite-postgres" -%}{%- assign engine = "postgres" -%}{%- assign engine_name = "Postgres" -%}{%- assign engine_type = "Postgres" -%}{%- else -%}{%- assign engine = "mysql" -%}{%- assign engine_name = "MySQL" -%}{%- assign engine_type = "Mysql" -%}{%- endif -%}include!("common.rs");
 include!("store_map.rs");
 
 use std::path::PathBuf;
 
 use schema::WidgetRow;
 
-/// SQLite plus MySQL. Service depends on the adaptor, not on the store crates.
+/// SQLite plus {{ engine_name }}. Service depends on the adaptor, not on the store crates.
 #[derive(Debug, Clone)]
 pub struct Stores {
     sqlite: store_adaptor::SqliteStore,
-    remote: store_adaptor::MysqlStore,
+    remote: store_adaptor::{{ engine_type }}Store,
     flags: store_adaptor::TableFlags,
 }
 
 impl Stores {
-    /// Opens SQLite at `sqlite` and MySQL at `remote`.
+    /// Opens SQLite at `sqlite` and {{ engine_name }} at `remote`.
     ///
-    /// `sqlite` is a filesystem path. `remote` is a MySQL URL. Each value
+    /// `sqlite` is a filesystem path. `remote` is a {{ engine_name }} URL. Each value
     /// becomes its own `OpenConfig { url }`. This function does not read a
-    /// `mysql://` prefix to choose an engine, and it does not open SQLite
+    /// `{{ engine }}://` prefix to choose an engine, and it does not open SQLite
     /// with the remote URL.
     ///
     /// # Errors
@@ -33,7 +33,7 @@ impl Stores {
         let sqlite = store_adaptor::open_sqlite(&schema::OpenConfig::sqlite(sqlite))
             .await
             .map_err(open_error)?;
-        let remote = store_adaptor::open_mysql(&schema::OpenConfig::mysql(remote))
+        let remote = store_adaptor::open_{{ engine }}(&schema::OpenConfig::{{ engine }}(remote))
             .await
             .map_err(open_error)?;
         Ok(Self {
@@ -47,7 +47,7 @@ impl Stores {
         store_adaptor::probe_sqlite(&self.sqlite)
             .await
             .map_err(store_query)?;
-        store_adaptor::probe_mysql(&self.remote)
+        store_adaptor::probe_{{ engine }}(&self.remote)
             .await
             .map_err(store_query)
     }

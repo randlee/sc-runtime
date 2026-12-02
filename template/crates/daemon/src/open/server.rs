@@ -1,7 +1,7 @@
-/// Application configuration for the Postgres layout.
+{%- if db == "postgres" or db == "sqlite-postgres" -%}{%- assign engine = "postgres" -%}{%- assign engine_name = "Postgres" -%}{%- assign engine_type = "Postgres" -%}{%- else -%}{%- assign engine = "mysql" -%}{%- assign engine_name = "MySQL" -%}{%- assign engine_type = "Mysql" -%}{%- endif -%}/// Application configuration for the {{ engine_name }} layout.
 #[derive(Debug, Deserialize)]
 pub struct AppConfig {
-    /// Postgres URL (`postgres://` or `postgresql://`). Not a filesystem path.
+    /// {{ engine_name }} URL (`{% if engine == "postgres" %}postgres://` or `postgresql://{% else %}mysql://{% endif %}`). Not a filesystem path.
     pub database: String,
     /// Plain logging values. Defaults: console and file on; logs under `<instance>/logs/`.
     #[serde(default)]
@@ -14,20 +14,20 @@ pub struct AppConfig {
     pub cron: cron::CronConfig,
 }
 
-/// Postgres URL this layout opens.
+/// {{ engine_name }} URL this layout opens.
 #[derive(Debug)]
 pub struct StoreTargets {
     /// Database URL. It is not joined onto the instance root.
     pub url: String,
 }
 
-/// Returns the configured Postgres URL unchanged.
+/// Returns the configured {{ engine_name }} URL unchanged.
 #[must_use]
 pub fn database_url(config: &AppConfig) -> &str {
     config.database.as_str()
 }
 
-/// Passes the Postgres URL through. This does not join it to a directory.
+/// Passes the {{ engine_name }} URL through. This does not join it to a directory.
 ///
 /// # Errors
 ///
@@ -38,7 +38,7 @@ pub fn store_targets(config: &AppConfig, _app: &AppName) -> Result<StoreTargets,
     })
 }
 
-/// Opens the Postgres store.
+/// Opens the {{ engine_name }} store.
 ///
 /// # Errors
 ///
