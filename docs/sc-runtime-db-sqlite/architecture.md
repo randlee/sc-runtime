@@ -16,29 +16,21 @@ impl SqliteWriter {
     pub fn execute(&self, sql: &str, params: &[SqlValue]) -> Result<u64, SqliteWriterError>;
     pub fn transaction<T, F>(&self, body: F) -> Result<T, SqliteWriterError>
     where
-        F: FnOnce(&mut WriterConn) -> Result<T, SqliteWriterError> + Send + 'static,
+        F: for<'a> FnOnce(&mut WriterConn<'a>) -> Result<T, SqliteWriterError> + Send + 'static,
         T: Send + 'static;
 }
 
 impl std::fmt::Debug for SqliteWriter { /* does not print SQL or row bytes */ }
 
-pub struct WriterConn { /* the connection, usable only on the writer thread */ }
+pub struct WriterConn<'a> { /* borrows the connection for one transaction body */ }
 
-impl WriterConn {
+impl WriterConn<'_> {
     pub fn execute(&mut self, sql: &str, params: &[SqlValue]) -> Result<u64, SqliteWriterError>;
 }
 
-impl std::fmt::Debug for WriterConn { /* does not print SQL or row bytes */ }
+impl std::fmt::Debug for WriterConn<'_> { /* does not print SQL or row bytes */ }
 
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum SqlValue {
-    Null,
-    Integer(i64),
-    Real(f64),
-    Text(String),
-    Blob(Vec<u8>),
-}
+pub use rusqlite::types::Value as SqlValue;
 
 #[non_exhaustive]
 pub enum SqliteWriterError {
@@ -69,7 +61,7 @@ pub const WRITE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(1
 pub const SHUTDOWN_JOIN: std::time::Duration = std::time::Duration::from_secs(5);
 ```
 
-`SqlValue` does not implement rusqlite's `ToSql`. The writer thread converts parameters inside `execute`.
+`SqlValue` re-exports `rusqlite::types::Value`, including its `ToSql` implementation and enum exhaustiveness. `WriterConn<'a>` borrows the writer connection for the transaction body; the higher-ranked closure bound prevents that borrow from escaping.
 
 `SqliteWriterError` implements `Display` and `std::error::Error`. `code()` is the stable code. `recovery()` is the next step. Display text is `{code}: {symptom}; {recovery}`:
 
@@ -105,7 +97,7 @@ Retry follows the variant, not a shared flag:
 
 If the writer thread exits for any reason, including a panic, every pending caller receives `Err(ChannelClosed)` and does not block. The thread catches the panic with `std::panic::catch_unwind` and drains pending reply senders with `ChannelClosed` before the thread ends. A failed downcast of a transaction reply returns `ReplyTypeMismatch` and does not panic. It is not `ChannelClosed`. A reply whose shape does not match the job is an invariant breach and panics on the writer thread. That panic is not `ReplyTypeMismatch`.
 
-Dropping the last `SqliteWriter` joins the writer thread within `SHUTDOWN_JOIN`. The drain uses `yield_now` inside `BATCH_TIME_BUDGET`. The batch path does not emit `tracing`. That lane is not part of this crate. The writer thread is named `sqlite-writer:<file name>`. The job sender is a `SyncSender` and is not behind a mutex. The join handle is `!Sync`, so only that handle sits in a mutex.
+Dropping the last `SqliteWriter` waits up to `SHUTDOWN_JOIN` for writer completion, then joins the thread; a completion timeout detaches it. The drain uses `yield_now` inside `BATCH_TIME_BUDGET`. The batch path does not emit `tracing`. That lane is not part of this crate. The writer thread is named `sqlite-writer:<file name>`. The job sender is a `SyncSender` and is not behind a mutex. The join handle and completion receiver sit in mutexes. Drop waits for the writer completion signal before joining; that signal follows local job and connection disposal but precedes thread-local destructors.
 
 `open` takes a path only ([ADR-RUN-0012](../architecture.md) point 7). Before the first transaction it sets three fixed connection settings: `PRAGMA foreign_keys = ON`, a 5 second `busy_timeout`, and `journal_mode = WAL` for a filesystem database. An in-memory database stays on SQLite's memory journal, because WAL needs a file. These are not `open` arguments. Tests may use a `#[cfg(test)]` constructor that shortens `WRITE_DEADLINE`. That constructor is not public.
 

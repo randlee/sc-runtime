@@ -1,3 +1,4 @@
+#![cfg(test)]
 //! Crate tests that need the private shutdown trigger or a known instance root.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -74,11 +75,7 @@ async fn lock_precedes_stores_then_routes_and_mcp() {
                         .write(true)
                         .open(&lock_path)
                         .expect("lock file");
-                    let mut probe = fd_lock::RwLock::new(file);
-                    assert!(
-                        probe.try_write().is_err(),
-                        "daemon.lock must already be held"
-                    );
+                    assert!(file.try_lock().is_err(), "daemon.lock must already be held");
                     recorded.lock().expect("order").push("stores");
                     Ok(())
                 }
@@ -97,8 +94,13 @@ async fn lock_precedes_stores_then_routes_and_mcp() {
                     demo_service(stores)
                 }
             })
-            .with_control(RunControl::detached(Some(ready_tx), Some(stop_rx)))
-            .run()
+            .with_control(RunControl::detached(Some(stop_rx)))
+            .run_with_cleanup_and_bound(
+                move |ep| {
+                    let _ = ready_tx.send(ep);
+                },
+                || async {},
+            )
             .await
     });
     let _endpoint = ready_rx.await.expect("daemon ready");
@@ -123,8 +125,13 @@ async fn lock_contention_skips_stores() {
             Daemon::builder(&app(), &config)
                 .stores(|| async { Ok(()) })
                 .routes(|()| OpenApiRouter::new())
-                .with_control(RunControl::detached(Some(ready_tx), Some(stop_rx)))
-                .run()
+                .with_control(RunControl::detached(Some(stop_rx)))
+                .run_with_cleanup_and_bound(
+                    move |ep| {
+                        let _ = ready_tx.send(ep);
+                    },
+                    || async {},
+                )
                 .await
         }
     });
@@ -143,7 +150,7 @@ async fn lock_contention_skips_stores() {
         .run()
         .await
         .expect_err("second daemon");
-    assert!(matches!(err, RuntimeError::LockHeld { .. }));
+    assert!(err.kind() == crate::RuntimeErrorKind::LockHeld);
     assert_eq!(err.code(), "RUNTIME.LOCK_HELD");
     assert!(!*called.lock().expect("flag"));
     let _ = stop_tx.send(());
@@ -178,24 +185,15 @@ async fn stores_error_skips_routes_and_bind() {
         .run()
         .await
         .expect_err("stores");
-    match err {
-        RuntimeError::StoresFailed {
-            code,
-            message,
-            remediation,
-            cause,
-        } => {
-            let _code: &'static str = code;
-            let _message: String = message;
-            let _remediation: String = remediation;
-            let _cause: Option<String> = cause;
-            assert_eq!(_code, "STORE.OPEN");
-            assert_eq!(_message, "the store did not open");
-            assert_eq!(_remediation, "check the database path");
-            assert_eq!(_cause.as_deref(), Some("disk full"));
-        }
-        other => panic!("expected StoresFailed, got {other}"),
-    }
+    assert_eq!(err.kind(), crate::RuntimeErrorKind::StoresFailed);
+    let _code: &'static str = err.code();
+    let _message: String = err.message().to_owned();
+    let _remediation: String = err.remediation().to_owned();
+    let _cause: Option<String> = err.cause().map(str::to_owned);
+    assert_eq!(_code, "STORE.OPEN");
+    assert_eq!(_message, "the store did not open");
+    assert_eq!(_remediation, "check the database path");
+    assert_eq!(_cause.as_deref(), Some("disk full"));
     assert!(!*routes_called.lock().expect("flag"));
     assert!(!endpoint.exists());
 }
@@ -220,8 +218,8 @@ async fn file_instance_root_is_not_lock_held() {
         .run()
         .await
         .expect_err("file root");
-    assert!(matches!(err, RuntimeError::InstanceFailed { .. }));
-    assert!(!matches!(err, RuntimeError::LockHeld { .. }));
+    assert!(err.kind() == crate::RuntimeErrorKind::InstanceFailed);
+    assert_ne!(err.kind(), crate::RuntimeErrorKind::LockHeld);
     assert!(!*called.lock().expect("flag"));
 }
 
@@ -244,7 +242,7 @@ async fn bad_endpoint_does_not_bind() {
         .run()
         .await
         .expect_err("endpoint");
-    assert!(matches!(err, RuntimeError::EndpointFailed { .. }));
+    assert!(err.kind() == crate::RuntimeErrorKind::EndpointFailed);
     assert_eq!(err.code(), "RUNTIME.ENDPOINT_FAILED");
     let transport = err.transport().expect("structured transport error");
     assert_eq!(transport.code(), sc_transport::CODE_INVALID_ENDPOINT);
@@ -266,8 +264,15 @@ async fn reserved_health_route_is_route_conflict() {
         .run()
         .await
         .expect_err("overlap");
-    assert!(matches!(err, RuntimeError::RouteConflict { .. }), "{err:?}");
+    assert!(
+        err.kind() == crate::RuntimeErrorKind::RouteConflict,
+        "{err:?}"
+    );
     assert_eq!(err.code(), "RUNTIME.ROUTE_CONFLICT");
+    assert_eq!(
+        err.remediation(),
+        "remove GET /health, GET /openapi.json, GET /metrics, or /mcp from the project router"
+    );
 }
 
 #[tokio::test]
@@ -283,7 +288,7 @@ async fn busy_tcp_port_is_bind_failed() {
         .run()
         .await
         .expect_err("bind");
-    assert!(matches!(err, RuntimeError::BindFailed { .. }));
+    assert!(err.kind() == crate::RuntimeErrorKind::BindFailed);
     assert_eq!(err.code(), "RUNTIME.BIND_FAILED");
     let transport = err.transport().expect("structured transport error");
     assert_eq!(transport.code(), sc_transport::CODE_BIND);
@@ -317,7 +322,7 @@ async fn shutdown_drain_is_bounded() {
     let (_release_handler, handler_release) = tokio::sync::watch::channel(false);
     let drain_entered = Arc::new(tokio::sync::Notify::new());
     let (expire_drain, drain_expired) = tokio::sync::watch::channel(false);
-    let mut control = RunControl::detached(Some(ready_tx), Some(stop_rx));
+    let mut control = RunControl::detached(Some(stop_rx));
     control.drain = crate::constants::DRAIN_TIMEOUT;
     control.drain_test = Some(crate::router::DrainTestControl {
         entered: drain_entered.clone(),
@@ -360,7 +365,12 @@ async fn shutdown_drain_is_bounded() {
                 )
             })
             .with_control(control)
-            .run()
+            .run_with_cleanup_and_bound(
+                move |ep| {
+                    let _ = ready_tx.send(ep);
+                },
+                || async {},
+            )
             .await
     });
     let endpoint = tokio::time::timeout(crate::constants::HANG_GUARD, ready_rx)
@@ -421,9 +431,8 @@ async fn shutdown_drain_is_bounded() {
         .write(true)
         .open(dir.path().join("daemon.lock"))
         .expect("instance lock file remains");
-    let mut lock = fd_lock::RwLock::new(lock_file);
     assert!(
-        lock.try_write().is_ok(),
+        lock_file.try_lock().is_ok(),
         "instance lock released after drain"
     );
     let events = logger.events();
@@ -485,16 +494,16 @@ async fn mcp_retains_the_consumers_configured_body_limit() {
         ..DaemonConfig::default()
     };
     for limit in [64, 4096] {
-        let fixture = DaemonFixture::start_with_mcp(
-            &app(),
-            config.clone(),
-            || async { Ok(()) },
-            |_| OpenApiRouter::new(),
-            move |stores| {
-                let mut service = demo_service(stores);
-                service.config.max_request_body_bytes = limit;
-                service
-            },
+        let fixture = DaemonFixture::start_with(
+            crate::Daemon::builder(&app(), &(config.clone()))
+                .stores(|| async { Ok(()) })
+                .routes(|_| OpenApiRouter::new())
+                .mcp(move |stores| {
+                    let mut service = demo_service(stores);
+                    service.config.max_request_body_bytes = limit;
+                    service
+                }),
+            || async {},
         )
         .await
         .expect("MCP fixture");

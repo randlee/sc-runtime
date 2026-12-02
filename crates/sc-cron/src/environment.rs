@@ -30,7 +30,7 @@ fn invalid() -> CronError {
     CronError::InvalidSpec("invalid or oversized hook environment configuration".into())
 }
 
-fn text_valid(text: &str, limit: usize) -> bool {
+pub(crate) fn text_valid(text: &str, limit: usize) -> bool {
     text.len() <= limit && !text.contains('\0')
 }
 
@@ -41,10 +41,10 @@ impl EnvName {
     /// Validates a name without including rejected input in errors.
     ///
     /// # Errors
-    /// Invalid identifiers or names above [`MAX_ENV_NAME_BYTES`] are InvalidSpec.
+    /// Invalid identifiers or oversized names are InvalidSpec.
     pub fn new(name: impl AsRef<str>) -> Result<Self, CronError> {
         let name = name.as_ref();
-        if !crate::is_identifier(name) || name.len() > MAX_ENV_NAME_BYTES {
+        if !crate::hook::is_identifier(name) || name.len() > MAX_ENV_NAME_BYTES {
             return Err(invalid());
         }
         Ok(Self(name.to_owned()))
@@ -79,6 +79,9 @@ fn normalized(path: PathBuf) -> Result<PathBuf, CronError> {
 }
 
 /// An absolute, normalized dotenv path with explicit absence handling.
+///
+/// This core type validates execution input; the command crate defines its own
+/// persisted wire representation with the same name.
 #[derive(Clone, PartialEq, Eq)]
 pub struct DotenvSource {
     path: PathBuf,
@@ -177,6 +180,26 @@ impl HookEnvironment {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+    /// Parses a dotenv document into explicit plaintext set operations.
+    ///
+    /// Uses the same syntax and byte, entry, value and snapshot limits as a
+    /// dotenv file. Values are captured now and persisted with the policy.
+    ///
+    /// # Errors
+    /// Malformed or oversized documents are InvalidSpec, without input values.
+    pub fn from_document(text: impl AsRef<str>) -> Result<Self, CronError> {
+        let variables = dotenv::parse(text.as_ref().as_bytes())
+            .map_err(|_| invalid())?
+            .into_iter()
+            .map(|(name, value)| (name, Operation::Set(value)))
+            .collect();
+        let policy = Self {
+            sources: Vec::new(),
+            variables,
+        };
+        policy.validate()?;
+        Ok(policy)
     }
     /// Appends an absolute dotenv source.
     ///

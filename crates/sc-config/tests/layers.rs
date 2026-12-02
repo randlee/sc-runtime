@@ -181,6 +181,36 @@ fn deserialize_error_lists_files_and_variables_from_the_sources() {
     }
 }
 
+#[test]
+fn overridden_env_variable_is_still_listed_in_deserialize_variables() {
+    let layers = Layers::new()
+        .push(EnvSource::new("APP__", environment(&[("APP__PORT", "7")])))
+        .push(val(json!({"port": "invalid"})));
+    match layers.load::<Defaulted>().unwrap_err() {
+        ConfigError::Deserialize { variables, .. } => assert_eq!(variables, ["APP__PORT"]),
+        other => panic!("unexpected {other}"),
+    }
+}
+
+#[test]
+fn alias_and_prefixed_variables_are_listed_in_application_order() {
+    let source = EnvSource::new(
+        "APP__",
+        environment(&[
+            ("ALT_PORT", "invalid"),
+            ("APP__PORT", "7"),
+            ("APP__NAME", "x"),
+        ]),
+    )
+    .alias("ALT_PORT", ["port"]);
+    match Layers::new().push(source).load::<Defaulted>().unwrap_err() {
+        ConfigError::Deserialize { variables, .. } => {
+            assert_eq!(variables, ["APP__NAME", "APP__PORT", "ALT_PORT"]);
+        }
+        other => panic!("unexpected {other}"),
+    }
+}
+
 // Provenance (REQ-CFG-0007).
 
 #[test]
@@ -251,4 +281,39 @@ fn a_required_file_that_is_absent_is_missing_default() {
         ConfigError::MissingDefault { path: reported } => assert_eq!(reported, path),
         other => panic!("unexpected {other}"),
     }
+}
+
+/// Every exported name is reachable from outside the crate, and `ConfigError`
+/// can only be matched with a wildcard arm (REQ-CFG-0009 criterion 2).
+#[test]
+fn layered_exports_are_usable_from_outside_the_crate() {
+    use sc_config::{
+        ConfigError, EnvSource, FileSource, Layer, LayerSource, Layers, Resolved, ResolvedRow,
+        Slot, Source, SourceKind, StandardContext, StandardLayers, ValueSource,
+    };
+
+    fn exported<T>() {}
+    exported::<Layers>();
+    exported::<FileSource>();
+    exported::<EnvSource>();
+    exported::<ValueSource>();
+    exported::<StandardLayers>();
+    exported::<StandardContext>();
+    exported::<Layer>();
+    exported::<Resolved>();
+    exported::<ResolvedRow>();
+    exported::<Source>();
+    exported::<SourceKind>();
+    exported::<Box<dyn LayerSource>>();
+    assert_ne!(Slot::User, Slot::Flags);
+
+    let error = ConfigError::UnknownKey {
+        path: "a.json".into(),
+        key: "b".to_owned(),
+    };
+    let named = match error {
+        ConfigError::UnknownKey { .. } => "unknown key",
+        _ => "other",
+    };
+    assert_eq!(named, "unknown key");
 }

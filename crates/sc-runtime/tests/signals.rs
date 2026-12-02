@@ -283,9 +283,14 @@ async fn drive_signal(signal: &str) {
     let mut restarted = DaemonConfig::default();
     restarted.transport.instance_root = Some(dir.path().to_path_buf());
     restarted.endpoint_flag = Some(format!("uds:{}", sock.display()));
-    let fixture = DaemonFixture::start(&common::app(), restarted, || async { Ok(()) }, slow_router)
-        .await
-        .expect("restart");
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(restarted))
+            .stores(|| async { Ok(()) })
+            .routes(slow_router),
+        || async {},
+    )
+    .await
+    .expect("restart");
     fixture.shutdown().await.expect("restart shutdown");
 }
 

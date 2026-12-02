@@ -15,6 +15,24 @@ pub const MAX_WIDGET_ID_LEN: usize = 64;
 /// REST path for `widget.create`.
 pub const WIDGET_CREATE_PATH: &str = "/ops/widget.create";
 
+/// Command verb for `cron.start`.
+pub const CRON_START_VERB: &str = "cron.start";
+
+/// REST path for `cron.start`.
+pub const CRON_START_PATH: &str = "/ops/cron.start";
+
+/// Command verb for `cron.end`.
+pub const CRON_END_VERB: &str = "cron.end";
+
+/// REST path for `cron.end`.
+pub const CRON_END_PATH: &str = "/ops/cron.end";
+
+/// Command verb for `cron.list`.
+pub const CRON_LIST_VERB: &str = "cron.list";
+
+/// REST path for `cron.list`.
+pub const CRON_LIST_PATH: &str = "/ops/cron.list";
+
 /// REST path for `widget.get`.
 pub const WIDGET_GET_PATH: &str = "/ops/widget.get";
 

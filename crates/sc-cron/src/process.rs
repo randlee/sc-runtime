@@ -487,9 +487,9 @@ async fn await_reap(
             let mut fields = serde_json::Map::new();
             fields.insert("deadline_remaining_ms".into(), 0.into());
             if let Some(pid) = tree.child.id() { fields.insert("pid".into(), pid.into()); }
-            if let Some(mut event) = crate::component_event(logger.service_name().clone(), "cron.process", "child.reap_timeout",
-                sc_observability_types::Level::Warn, "timeout", Some("CHILD_REAP_TIMEOUT"), fields) { event.correlation_id = correlation.clone();
-                let _ = logger.emit(event); }
+            let event = crate::component_event(logger.service_name().clone(), "cron.process", "child.reap_timeout",
+                sc_observability_types::Level::Warn, "timeout", Some("CHILD_REAP_TIMEOUT"), fields);
+            crate::worker::emit(logger, event, correlation.as_ref());
         }
     }
 }
@@ -515,7 +515,7 @@ fn kill_failed(
     if let Some(pid) = pid {
         fields.insert("pid".into(), pid.into());
     }
-    if let Some(mut event) = crate::component_event(
+    let event = crate::component_event(
         logger.service_name().clone(),
         "cron.process",
         "child.kill_failed",
@@ -523,10 +523,8 @@ fn kill_failed(
         "failed",
         Some("CHILD_KILL_FAILED"),
         fields,
-    ) {
-        event.correlation_id = correlation.clone();
-        let _ = logger.emit(event);
-    }
+    );
+    crate::worker::emit(logger, event, correlation.as_ref());
 }
 
 /// Deterministic process faults for component-contract tests only.

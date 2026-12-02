@@ -7,21 +7,52 @@ use serde_json::json;
 use support::{TempDir, write_file};
 
 #[test]
-fn load_helper_is_excluded_from_the_published_package() {
-    let manifest = include_str!("../Cargo.toml");
-    assert!(
-        manifest.contains("exclude = [\"src/bin/\"]"),
-        "the process helper must stay out of the published package"
-    );
-    assert!(
-        !manifest.contains("[[bin]]"),
-        "an explicit bin target is part of the published package"
-    );
+fn child_entry() {
+    if std::env::var_os("SC_CONFIG_TEST_CHILD").is_none() {
+        return;
+    }
+    let result = (|| -> Result<serde_json::Value, String> {
+        let mode = std::env::var("SC_CONFIG_TEST_MODE").map_err(|err| err.to_string())?;
+        let app = sc_config::AppName::new("my-app").map_err(|err| err.to_string())?;
+        match mode.as_str() {
+            "load" => sc_config::load(app).map_err(|err| err.to_string()),
+            "loader" => {
+                let directory =
+                    std::env::var_os("SC_CONFIG_TEST_DIR").ok_or("missing directory")?;
+                let loader = sc_config::Loader::new(app, directory.into(), Vec::new());
+                loader.load().map_err(|err| err.to_string())
+            }
+            _ => Err(format!("unknown mode {mode}")),
+        }
+    })();
+    match result {
+        Ok(value) => println!("@@sc-config-child@@{value}"),
+        Err(message) => {
+            eprintln!("{message}");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn child_value(output: &[u8]) -> serde_json::Value {
+    let text = std::str::from_utf8(output).unwrap();
+    let line = text
+        .lines()
+        .find_map(|line| {
+            line.split_once("@@sc-config-child@@")
+                .map(|(_, value)| value)
+        })
+        .expect("child output missing");
+    serde_json::from_str(line).unwrap()
 }
 
 fn helper(current_dir: &std::path::Path) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_sc-config-load-helper"));
-    command.env_clear().current_dir(current_dir);
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    command
+        .env_clear()
+        .current_dir(current_dir)
+        .args(["--exact", "child_entry", "--nocapture", "--test-threads=1"])
+        .env("SC_CONFIG_TEST_CHILD", "1");
     if let Some(path) = std::env::var_os("PATH") {
         command.env("PATH", path);
     }
@@ -36,7 +67,7 @@ fn load_reads_the_child_directory_and_environment() {
     write_file(&config, "default.json", r#"{"a":0}"#);
     let output = helper(dir.path())
         .env("MY_APP__A", "1")
-        .arg("load")
+        .env("SC_CONFIG_TEST_MODE", "load")
         .output()
         .unwrap();
     assert!(
@@ -44,7 +75,7 @@ fn load_reads_the_child_directory_and_environment() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let value: serde_json::Value = child_value(&output.stdout);
     assert_eq!(value, json!({"a": 1}));
 }
 
@@ -55,8 +86,8 @@ fn loader_ignores_the_process_environment() {
     write_file(config.path(), "default.json", r#"{"a":0}"#);
     let output = helper(dir.path())
         .env("MY_APP__A", "1")
-        .arg("loader")
-        .arg(config.path())
+        .env("SC_CONFIG_TEST_MODE", "loader")
+        .env("SC_CONFIG_TEST_DIR", config.path())
         .output()
         .unwrap();
     assert!(
@@ -64,6 +95,6 @@ fn loader_ignores_the_process_environment() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let value: serde_json::Value = child_value(&output.stdout);
     assert_eq!(value, json!({"a": 0}));
 }

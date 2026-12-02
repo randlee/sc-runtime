@@ -34,7 +34,6 @@ store-adaptor = { path = "../store-adaptor", version = "0.1.1" }
 {% endif %}
 sc-command.workspace = true
 sc-cron-commands = { workspace = true, features = ["schema"], optional = true }
-sc-observability-types.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]

@@ -40,7 +40,7 @@ pub fn instance_root(config: &AppConfig, app: &AppName) -> Result<PathBuf, Trans
     sc_transport::instance_root(app)
 }
 
-/// Maps a service store-open error into [`sc_runtime::RuntimeError::StoresFailed`].
+/// Maps a service store-open error into [`sc_runtime::RuntimeErrorKind::StoresFailed`].
 ///
 /// `service` does not depend on `sc-runtime`. The daemon stores closure is the
 /// one place that performs this mapping.

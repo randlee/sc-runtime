@@ -1,5 +1,6 @@
 //! Persistence and recovery helpers for externally driven due runs.
 
+use crate::constants as events;
 #[cfg(feature = "monty")]
 use crate::constants::CODE_DUE_JOIN_FAILED;
 #[cfg(feature = "monty")]
@@ -29,8 +30,7 @@ use crate::coord::NameInFlightGuard;
 #[cfg(feature = "monty")]
 use crate::coord::RunCoord;
 use crate::worker::{
-    Event, RunCorrelation, event_record, resolve, run_correlation, run_target_with_environment,
-    terminal_event,
+    RunCorrelation, event_record, resolve, run_correlation, run_target_with_environment,
 };
 
 #[cfg(feature = "monty")]
@@ -80,9 +80,9 @@ where
         &recorded,
         result,
         operation,
-        correlation,
+        correlation.clone(),
     ) {
-        let _ = logger.emit(event);
+        crate::worker::emit(&logger, Some(event), correlation.as_ref());
     }
     DueRun {
         name: row.spec.name.clone(),
@@ -135,35 +135,39 @@ fn recording_events(
     operation: &str,
     correlation: RunCorrelation,
 ) -> Vec<sc_observability_types::LogEvent> {
-    let terminal = matches!(
-        result,
-        Ok(Finish::Recorded | Finish::Partial | Finish::FollowUp(_))
-    );
-    let follow_up = match result {
-        Ok(Finish::Recorded) => None,
-        Ok(Finish::Fenced) => Some((
-            Event::DueFenced,
-            serde_json::json!({"operation": operation}),
-        )),
-        Ok(Finish::Partial) => Some((
-            Event::DuePartialWrite,
-            serde_json::json!({"outcome": recorded.to_string()}),
-        )),
-        Ok(Finish::FollowUp(error)) => Some((
-            Event::DueFollowUpFailed,
-            serde_json::json!({"outcome": recorded.to_string(), "error": error.to_string()}),
-        )),
-        Err(error) => Some((
-            Event::DueRecordFailed,
-            serde_json::json!({"error": error.to_string()}),
-        )),
+    let (result, follow_up) = match result {
+        Ok(Finish::Recorded) => (Ok(true), None),
+        Ok(Finish::Fenced) => (Ok(false), None),
+        Ok(Finish::Partial) => (
+            Ok(true),
+            Some((
+                events::DUE_PARTIAL_WRITE,
+                serde_json::json!({"outcome": recorded.to_string()}),
+            )),
+        ),
+        Ok(Finish::FollowUp(error)) => (
+            Ok(true),
+            Some((
+                events::DUE_FOLLOW_UP_FAILED,
+                serde_json::json!({"outcome": recorded.to_string(), "error": error.to_string()}),
+            )),
+        ),
+        Err(error) => (Err(error), None),
     };
-    let mut events = Vec::with_capacity(2);
-    if terminal
-        && let Some(event) = terminal_event(service.clone(), Event::DueFinished, row, recorded)
-    {
-        events.push(event);
-    }
+    let mut events: Vec<_> = crate::worker::recording_event(
+        service.clone(),
+        row,
+        recorded,
+        result,
+        [
+            events::DUE_FINISHED,
+            events::DUE_FENCED,
+            events::DUE_RECORD_FAILED,
+        ],
+        operation,
+    )
+    .into_iter()
+    .collect();
     if let Some((kind, fields)) = follow_up
         && let Some(event) = event_record(service, kind, Some(row), fields)
     {
@@ -206,34 +210,31 @@ where
     let core = Arc::clone(&scheduler.core);
     match blocking(move || core.store.stop(id, generation, at, EXHAUSTED)).await {
         Ok(true) => {
-            if let Some(event) = event_record(
+            let event = event_record(
                 scheduler.coord.logger.service_name().clone(),
-                Event::DueStopped,
+                events::DUE_STOPPED,
                 Some(row),
                 serde_json::json!({}),
-            ) {
-                let _ = scheduler.coord.logger.emit(event);
-            }
+            );
+            crate::worker::emit(&scheduler.coord.logger, event, None);
         }
         Ok(false) => {
-            if let Some(event) = event_record(
+            let event = event_record(
                 scheduler.coord.logger.service_name().clone(),
-                Event::DueFenced,
+                events::DUE_FENCED,
                 Some(row),
                 serde_json::json!({"operation": "stop"}),
-            ) {
-                let _ = scheduler.coord.logger.emit(event);
-            }
+            );
+            crate::worker::emit(&scheduler.coord.logger, event, None);
         }
         Err(error) => {
-            if let Some(event) = event_record(
+            let event = event_record(
                 scheduler.coord.logger.service_name().clone(),
-                Event::DueStopFailed,
+                events::DUE_STOP_FAILED,
                 Some(row),
                 serde_json::json!({"error": error.to_string()}),
-            ) {
-                let _ = scheduler.coord.logger.emit(event);
-            }
+            );
+            crate::worker::emit(&scheduler.coord.logger, event, None);
         }
     }
 }
@@ -322,15 +323,13 @@ where
         .checked_add(row.spec.timeout.get())
         .unwrap_or(monotonic);
     let clock = Arc::clone(&scheduler.core.clock);
-    if let Some(mut event) = event_record(
+    let event = event_record(
         scheduler.coord.logger.service_name().clone(),
-        Event::DueLaunched,
+        events::DUE_LAUNCHED,
         Some(&row),
         serde_json::json!({"deadline_remaining_ms": deadline.saturating_duration_since(scheduler.core.clock.monotonic_now()).as_millis() as u64}),
-    ) {
-        event.correlation_id = correlation.clone();
-        let _ = scheduler.coord.logger.emit(event);
-    };
+    );
+    crate::worker::emit(&scheduler.coord.logger, event, correlation.as_ref());
     #[cfg(feature = "monty")]
     if monty {
         return Some(spawn_monty_due(
@@ -374,25 +373,23 @@ where
     match super::blocking(move || core.store.set_next(id, generation, stamp)).await {
         Ok(true) => true,
         Ok(false) => {
-            if let Some(event) = event_record(
+            let event = event_record(
                 scheduler.coord.logger.service_name().clone(),
-                Event::DueFenced,
+                events::DUE_FENCED,
                 Some(row),
                 serde_json::json!({"operation": "set_next"}),
-            ) {
-                let _ = scheduler.coord.logger.emit(event);
-            };
+            );
+            crate::worker::emit(&scheduler.coord.logger, event, None);
             false
         }
         Err(error) => {
-            if let Some(event) = event_record(
+            let event = event_record(
                 scheduler.coord.logger.service_name().clone(),
-                Event::DueNextFailed,
+                events::DUE_NEXT_FAILED,
                 Some(row),
                 serde_json::json!({"error": error.to_string()}),
-            ) {
-                let _ = scheduler.coord.logger.emit(event);
-            };
+            );
+            crate::worker::emit(&scheduler.coord.logger, event, None);
             true
         }
     }
@@ -427,7 +424,7 @@ fn spawn_abortable_due<C: Clock + 'static>(
             () = sleep_until_monotonic(clock.as_ref(), deadline) => Report::Ran(RunOutcome::TimedOut),
         }
     });
-    (row, next, DueTask::abortable(handle), correlation)
+    (row, next, DueTask::Abortable(handle), correlation)
 }
 
 #[cfg(feature = "monty")]
@@ -469,7 +466,7 @@ where
         drop(feed_guard);
         recorded
     });
-    (row, next, DueTask::monty(handle), correlation)
+    (row, next, DueTask::Monty(handle), correlation)
 }
 
 async fn collect_runs<S, C, J>(
@@ -484,28 +481,22 @@ where
     let mut done = Vec::with_capacity(runs.len());
     for (row, next, mut task, correlation) in runs {
         match &mut task {
-            DueTask::Abortable(slot) => {
-                let Some(handle) = slot.as_mut() else {
-                    return Err(CronError::HookFailed("due run has no task".to_owned()));
-                };
+            DueTask::Abortable(handle) => {
                 let report = handle.await.unwrap_or_else(|error| {
                     let detail = if matches!(row.spec.hook, HookTarget::Rust) {
                         error.to_string()
                     } else {
                         "hook or environment provider task panicked or was cancelled".to_owned()
                     };
-                    if let Some(mut event) = event_record(
+                    let event = event_record(
                         scheduler.coord.logger.service_name().clone(),
-                        Event::DueTaskFailed,
+                        events::DUE_TASK_FAILED,
                         Some(&row),
                         serde_json::json!({"error": detail}),
-                    ) {
-                        event.correlation_id = correlation.clone();
-                        let _ = scheduler.coord.logger.emit(event);
-                    };
+                    );
+                    crate::worker::emit(&scheduler.coord.logger, event, correlation.as_ref());
                     Report::Ran(run_task_failed(&detail))
                 });
-                slot.take();
                 done.push(
                     scheduler
                         .finish_due(&row, report, next, correlation.clone())
@@ -513,30 +504,24 @@ where
                 );
             }
             #[cfg(feature = "monty")]
-            DueTask::Monty(slot) => {
-                let Some(handle) = slot.as_mut() else {
-                    return Err(CronError::HookFailed("due run has no task".to_owned()));
-                };
+            DueTask::Monty(handle) => {
                 let recorded = match handle.await {
                     Ok(recorded) => recorded,
                     Err(_) => {
                         let detail = "monty due task panicked or was cancelled";
-                        if let Some(mut event) = event_record(
+                        let event = event_record(
                             scheduler.coord.logger.service_name().clone(),
-                            Event::DueJoinFailed,
+                            events::DUE_JOIN_FAILED,
                             Some(&row),
                             serde_json::json!({"error": detail}),
-                        ) {
-                            event.correlation_id = correlation.clone();
-                            let _ = scheduler.coord.logger.emit(event);
-                        };
+                        );
+                        crate::worker::emit(&scheduler.coord.logger, event, correlation.as_ref());
                         let outcome = monty_failed(CODE_DUE_JOIN_FAILED, detail, DUE_JOIN_RECOVERY);
                         scheduler
                             .finish_due(&row, Report::Ran(outcome), next, correlation.clone())
                             .await
                     }
                 };
-                slot.take();
                 done.push(recorded);
             }
         }
@@ -550,34 +535,19 @@ where
 /// so the interpreter runs to its next checkpoint and the spawned task records
 /// the outcome.
 enum DueTask {
-    Abortable(Option<tokio::task::JoinHandle<Report>>),
+    Abortable(tokio::task::JoinHandle<Report>),
     #[cfg(feature = "monty")]
-    Monty(Option<tokio::task::JoinHandle<DueRun>>),
-}
-
-impl DueTask {
-    fn abortable(handle: tokio::task::JoinHandle<Report>) -> Self {
-        Self::Abortable(Some(handle))
-    }
-
-    #[cfg(feature = "monty")]
-    fn monty(handle: tokio::task::JoinHandle<DueRun>) -> Self {
-        Self::Monty(Some(handle))
-    }
+    Monty(tokio::task::JoinHandle<DueRun>),
 }
 
 impl Drop for DueTask {
     fn drop(&mut self) {
         match self {
             Self::Abortable(handle) => {
-                if let Some(handle) = handle.take() {
-                    handle.abort();
-                }
+                handle.abort();
             }
             #[cfg(feature = "monty")]
-            Self::Monty(handle) => {
-                handle.take();
-            }
+            Self::Monty(_) => {}
         }
     }
 }
@@ -609,15 +579,13 @@ async fn run_monty_due<C: Clock + 'static>(
     let source = match monty_due_source(&schedule) {
         Ok(source) => source,
         Err(report) => {
-            if let Some(mut event) = event_record(
+            let event = event_record(
                 coord.logger.service_name().clone(),
-                Event::MontyResolveFailed,
+                events::MONTY_RESOLVE_FAILED,
                 Some(&schedule),
                 serde_json::json!({"error": "monty path used for another hook"}),
-            ) {
-                event.correlation_id = correlation.clone();
-                let _ = coord.logger.emit(event);
-            }
+            );
+            crate::worker::emit(&coord.logger, event, correlation.as_ref());
             return (report, stop_guard);
         }
     };
@@ -731,15 +699,13 @@ fn tick_report(
         FeedResult::Disable(reason) => Report::Disable(reason),
         FeedResult::Delete(reason) => Report::Delete(reason),
         FeedResult::Continue => {
-            if let Some(mut event) = event_record(
+            let event = event_record(
                 coord.logger.service_name().clone(),
-                Event::MontyTickFailed,
+                events::MONTY_TICK_FAILED,
                 Some(schedule),
                 serde_json::json!({"error": "tick returned a stop action"}),
-            ) {
-                event.correlation_id = correlation.clone();
-                let _ = coord.logger.emit(event);
-            };
+            );
+            crate::worker::emit(&coord.logger, event, correlation.as_ref());
             Report::Ran(monty_failed(
                 CODE_MONTY_TICK,
                 "tick returned a stop action",
@@ -884,7 +850,7 @@ mod tests {
         });
         let runs = super::collect_runs(
             &scheduler,
-            vec![(row.clone(), None, super::DueTask::abortable(task), None)],
+            vec![(row.clone(), None, super::DueTask::Abortable(task), None)],
         )
         .await
         .unwrap();
@@ -926,7 +892,7 @@ mod tests {
                 .unwrap();
             let runs = super::collect_runs(
                 &scheduler,
-                vec![(row.clone(), None, super::DueTask::monty(task), None)],
+                vec![(row.clone(), None, super::DueTask::Monty(task), None)],
             )
             .await
             .unwrap();

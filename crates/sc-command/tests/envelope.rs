@@ -181,13 +181,13 @@ fn empty_details_and_suggestion_are_null() {
 
 #[test]
 fn tagged_remediation_object_is_not_the_wire_form() {
-    let error = OpError::new(
+    let mut error = OpError::new(
         ErrorKind::Internal,
         ErrorCode::new_static("SAMPLE.FAILED"),
         "failed",
     )
-    .with_details(json!({"endpoint": "uds:app.sock"}))
-    .with_remediation(Remediation::not_recoverable("manual repair"));
+    .with_details(json!({"endpoint": "uds:app.sock"}));
+    error.remediation = Some(Remediation::not_recoverable("manual repair"));
     let value = serde_json::to_value(&error).expect("serialize");
     assert!(value["suggested_action"].is_null());
     assert_eq!(value["details"]["endpoint"], "uds:app.sock");
@@ -201,22 +201,22 @@ fn tagged_remediation_object_is_not_the_wire_form() {
     );
     assert_eq!(serde_json::to_value(&decoded).expect("again"), value);
 
-    let bare = OpError::new(
+    let mut bare = OpError::new(
         ErrorKind::Internal,
         ErrorCode::new_static("SAMPLE.FAILED"),
         "failed",
-    )
-    .with_remediation(Remediation::not_recoverable("manual repair"));
+    );
+    bare.remediation = Some(Remediation::not_recoverable("manual repair"));
     let bare_value = serde_json::to_value(&bare).expect("serialize");
     assert!(bare_value["suggested_action"].is_null());
     assert_eq!(bare_value["details"]["justification"], "manual repair");
 
-    let multi = OpError::new(
+    let mut multi = OpError::new(
         ErrorKind::Conflict,
         ErrorCode::new_static("SAMPLE.CONFLICT"),
         "conflict",
-    )
-    .with_remediation(Remediation::recoverable(
+    );
+    multi.remediation = Some(Remediation::recoverable(
         "retry the write",
         ["reload the record"],
     ));
@@ -224,12 +224,12 @@ fn tagged_remediation_object_is_not_the_wire_form() {
     assert_eq!(multi_value["suggested_action"], "retry the write");
     assert_eq!(multi.suggested_action(), Some("retry the write"));
 
-    let empty = OpError::new(
+    let mut empty = OpError::new(
         ErrorKind::Internal,
         ErrorCode::new_static("SAMPLE.FAILED"),
         "failed",
-    )
-    .with_remediation(Remediation::recoverable("", std::iter::empty::<String>()));
+    );
+    empty.remediation = Some(Remediation::recoverable("", std::iter::empty::<String>()));
     let empty_value = serde_json::to_value(&empty).expect("serialize");
     assert!(empty_value["suggested_action"].is_null());
     assert!(empty.suggested_action().is_none());
@@ -357,7 +357,7 @@ fn error_kind_table_is_exhaustive() {
     assert_eq!(ErrorKind::all().len(), expected.len());
     for (kind, status, caller, wire) in expected {
         assert_eq!(kind.http_status_code(), status);
-        assert_eq!(kind.is_caller_error(), caller);
+        assert_eq!((400..500).contains(&kind.http_status_code()), caller);
         assert_eq!(kind.to_string(), wire);
         assert_eq!(
             serde_json::to_value(kind).expect("kind"),
@@ -427,4 +427,23 @@ fn transport_strings_use_caller_suggestion_and_omit_placeholder() {
         Some("   "),
     );
     assert!(blank.suggested_action().is_none());
+}
+
+#[cfg(feature = "schema")]
+#[test]
+fn error_kind_wire_names_single_source() {
+    use utoipa::PartialSchema;
+
+    let json_schema = serde_json::to_value(schemars::schema_for!(ErrorKind)).expect("JSON schema");
+    let openapi = serde_json::to_value(ErrorKind::schema()).expect("OpenAPI schema");
+    let json_names = json_schema["enum"].as_array().expect("JSON enum");
+    let openapi_names = openapi["enum"].as_array().expect("OpenAPI enum");
+    assert_eq!(json_names.len(), ErrorKind::all().len());
+    assert_eq!(openapi_names.len(), ErrorKind::all().len());
+    for (index, kind) in ErrorKind::all().iter().enumerate() {
+        let serialized = serde_json::to_value(kind).expect("kind");
+        assert_eq!(serialized, Value::String(kind.to_string()));
+        assert_eq!(serialized, json_names[index]);
+        assert_eq!(serialized, openapi_names[index]);
+    }
 }

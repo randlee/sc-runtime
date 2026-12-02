@@ -102,18 +102,7 @@ fn startup_exit(code: &str, cause: impl std::fmt::Display, recovery: &str) -> Ex
 // `ConfigError`'s `Display` already includes `code()` and `recovery()`.
 // Pass those to `startup_exit` once so the stderr line does not repeat them.
 fn config_exit(err: &sc_config::ConfigError) -> ExitCode {
-    startup_exit(err.code(), config_cause(err), err.recovery())
-}
-
-fn config_cause(err: &sc_config::ConfigError) -> String {
-    let rendered = err.to_string();
-    let prefix = format!("{}: ", err.code());
-    let suffix = format!("; {}", err.recovery());
-    rendered
-        .strip_prefix(&prefix)
-        .and_then(|body| body.strip_suffix(&suffix))
-        .unwrap_or(&rendered)
-        .to_owned()
+    startup_exit(err.code(), err.cause(), err.recovery())
 }
 
 fn usage(err: clap::Error) -> ExitCode {
@@ -140,10 +129,8 @@ mod tests {
 
     use sc_config::ConfigError;
 
-    use super::config_cause;
-
     fn startup_line(err: &ConfigError) -> String {
-        daemon::agent_error::format_agent_error(err.code(), config_cause(err), err.recovery())
+        daemon::agent_error::format_agent_error(err.code(), err.cause(), err.recovery())
     }
 
     fn assert_library_line(err: &ConfigError) {
@@ -159,7 +146,7 @@ mod tests {
         assert!(!head[code.len()..].contains(code), "{line}");
         assert!(!head.contains(recovery), "{line}");
         assert!(!line.contains("DAEMON.CONFIG"), "{line}");
-        assert!(!config_cause(err).is_empty(), "{line}");
+        assert!(!err.cause().is_empty(), "{line}");
     }
 
     #[cfg(feature = "cron")]
@@ -179,7 +166,7 @@ mod tests {
         let error = tokio::time::timeout(
             std::time::Duration::from_secs(5), daemon::composition::run(&config, &app, &observability, daemon::composition::CronServices::default()),
         ).await.expect("no worker handle exists before the stores closure runs").expect_err("endpoint rejected");
-        assert_eq!(error, "RUNTIME.ENDPOINT_FAILED the endpoint could not be resolved: TRANSPORT.INVALID_ENDPOINT: source=invalid-endpoint: endpoint must start with uds: or tcp: — Use uds:<path> or tcp:<socket-addr>.");
+        assert_eq!(error, "RUNTIME.ENDPOINT_FAILED the endpoint could not be resolved: TRANSPORT.INVALID_ENDPOINT: invalid-endpoint: endpoint must start with uds: or tcp: — Use uds:<path> or tcp:<socket-addr>.");
         assert!(!root.path().join("invalid-endpoint-cron.db").exists(), "endpoint failure must not open cron");
         assert_eq!(weak.strong_count(), 1, "only owner retains logger handle");
         observability.shutdown().expect("consuming shutdown");
@@ -207,8 +194,11 @@ mod tests {
         let app = sc_transport::AppName::new(daemon::APP_NAME).expect("app");
         let mut runtime_config = sc_runtime::DaemonConfig::default();
         runtime_config.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
-        let holder = sc_runtime::testing::DaemonFixture::start(
-            &app, runtime_config, || async { Ok(()) }, |()| utoipa_axum::router::OpenApiRouter::new(),
+        let holder = sc_runtime::testing::DaemonFixture::start_with(
+            sc_runtime::Daemon::builder(&app, &runtime_config)
+                .stores(|| async { Ok(()) })
+                .routes(|()| utoipa_axum::router::OpenApiRouter::new()),
+            || async {},
         ).await.expect("fixture holds daemon.lock");
         let root = holder.instance_root();
         let mut values: serde_json::Value = serde_json::from_str(include_str!("../../../config/default.json")).expect("default config");
@@ -223,8 +213,7 @@ mod tests {
         let error = tokio::time::timeout(
             std::time::Duration::from_secs(5), daemon::composition::run(&config, &app, &observability, daemon::composition::CronServices::default()),
         ).await.expect("lock contention and unused sender cleanup are bounded").expect_err("lock held");
-        assert!(error.starts_with("RUNTIME.LOCK_HELD a daemon already holds the instance lock: "), "{error}");
-        assert!(error.ends_with(" — stop the other daemon for this instance root, or choose a different instance root"), "{error}");
+        assert_eq!(error, "RUNTIME.LOCK_HELD a daemon already holds the instance lock — stop the other daemon for this instance root, or choose a different instance root");
         assert!(!root.join("losing-invocation-cron.db").exists(), "losing invocation must not open its distinct cron database");
         assert_eq!(weak.strong_count(), 1, "unused startup logger was released");
         observability.shutdown().expect("logger shutdown");

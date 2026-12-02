@@ -51,14 +51,6 @@ pub(super) fn committed() {
         });
     }
 }
-/// Legacy baseline has a finite five-second busy wait; scoped callbacks use live state.
-pub(super) fn baseline_busy(attempt: i32) -> bool {
-    if attempt >= 5000 {
-        return false;
-    }
-    std::thread::park_timeout(Duration::from_millis(1));
-    true
-}
 fn scoped_busy(attempt: i32) -> bool {
     #[cfg(test)]
     observe(TestStage::Busy);
@@ -192,7 +184,7 @@ impl Drop for Guard<'_> {
             let _ = self.connection.progress_handler(0, None::<fn() -> bool>);
             let _ = self.connection.commit_hook(None::<fn() -> bool>);
             let _ = self.connection.rollback_hook(None::<fn()>);
-            let _ = self.connection.busy_handler(Some(baseline_busy));
+            let _ = self.connection.busy_timeout(Duration::from_secs(5));
             if let Some(handle) = &self.interrupt {
                 scope.context.state.remove_interrupt(handle);
             }

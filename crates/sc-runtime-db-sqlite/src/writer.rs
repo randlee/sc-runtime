@@ -1,15 +1,17 @@
 use std::any::Any;
 use std::fmt;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{self, SyncSender, TrySendError};
+#[cfg(test)]
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use crate::SqlValue;
 use crate::batch::{self, Job, Reply, ReplySlot, TransactionBody, WriterParts};
 use crate::error::SqliteWriterError;
-use crate::value::SqlValue;
 use crate::{CHANNEL_CAPACITY, SHUTDOWN_JOIN, WRITE_DEADLINE};
 
 /// Handle for the single rusqlite writer thread.
@@ -19,7 +21,7 @@ use crate::{CHANNEL_CAPACITY, SHUTDOWN_JOIN, WRITE_DEADLINE};
 ///
 /// `open`, `execute`, and `transaction` block the calling thread. From async
 /// code, call them inside `tokio::task::spawn_blocking`. Do not drop the last
-/// handle on a runtime worker: the join busy-waits for up to [`SHUTDOWN_JOIN`].
+/// handle on a runtime worker: the join blocks for up to [`SHUTDOWN_JOIN`].
 /// This crate does not add an async wrapper.
 ///
 /// The writer thread is named `sqlite-writer:<file name>`, using the path's
@@ -39,14 +41,8 @@ struct Shared {
     join: Mutex<Option<JoinHandle<()>>>,
     deadline: Duration,
     queued: Arc<AtomicUsize>,
-    /// Set when the writer thread exits. Tests observe it after the last handle drops.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "tests observe this flag after the last handle drops"
-        )
-    )]
+    done: Mutex<Receiver<()>>,
+    #[cfg(test)]
     finished: Arc<AtomicBool>,
 }
 
@@ -102,11 +98,15 @@ impl SqliteWriter {
         let (job_tx, job_rx) = mpsc::sync_channel(CHANNEL_CAPACITY);
         let (ready_tx, ready_rx) = mpsc::sync_channel(1);
         let queued = Arc::new(AtomicUsize::new(0));
+        let (done_tx, done_rx) = mpsc::sync_channel::<()>(1);
+        #[cfg(test)]
         let finished = Arc::new(AtomicBool::new(false));
         let parts = WriterParts {
             jobs: job_rx,
             ready: ready_tx,
             queued: Arc::clone(&queued),
+            done: done_tx,
+            #[cfg(test)]
             finished: Arc::clone(&finished),
         };
         let thread_path = path.to_path_buf();
@@ -114,7 +114,7 @@ impl SqliteWriter {
             .name(writer_thread_name(path))
             .spawn(move || batch::writer_thread(thread_path, parts))
             .map_err(SqliteWriterError::open_io)?;
-        match ready_rx.recv_timeout(SHUTDOWN_JOIN) {
+        match ready_rx.recv() {
             Ok(Ok(())) => {}
             Ok(Err(error)) => {
                 let _ = handle.join();
@@ -133,6 +133,8 @@ impl SqliteWriter {
                 join: Mutex::new(Some(handle)),
                 deadline,
                 queued,
+                done: Mutex::new(done_rx),
+                #[cfg(test)]
                 finished,
             }),
         })
@@ -192,7 +194,9 @@ impl SqliteWriter {
     /// `T`. That mismatch does not panic, and it is not `ChannelClosed`.
     pub fn transaction<T, F>(&self, body: F) -> Result<T, SqliteWriterError>
     where
-        F: FnOnce(&mut crate::WriterConn) -> Result<T, SqliteWriterError> + Send + 'static,
+        F: for<'a> FnOnce(&mut crate::WriterConn<'a>) -> Result<T, SqliteWriterError>
+            + Send
+            + 'static,
         T: Send + 'static,
     {
         let started = Instant::now();
@@ -258,7 +262,17 @@ impl Drop for Shared {
             Err(poisoned) => poisoned.into_inner().take(),
         };
         if let Some(handle) = handle {
-            join_within(handle, SHUTDOWN_JOIN);
+            match self
+                .done
+                .get_mut()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .recv_timeout(SHUTDOWN_JOIN)
+            {
+                Ok(()) | Err(RecvTimeoutError::Disconnected) => {
+                    let _ = handle.join();
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+            }
         }
     }
 }
@@ -279,20 +293,6 @@ fn writer_thread_name(path: &Path) -> String {
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "db".to_owned());
     format!("sqlite-writer:{base}")
-}
-
-fn join_within(handle: JoinHandle<()>, timeout: Duration) {
-    let started = Instant::now();
-    loop {
-        if handle.is_finished() {
-            let _ = handle.join();
-            return;
-        }
-        if started.elapsed() >= timeout {
-            return;
-        }
-        thread::yield_now();
-    }
 }
 
 impl fmt::Debug for SqliteWriter {

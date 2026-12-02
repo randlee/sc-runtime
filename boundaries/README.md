@@ -42,9 +42,9 @@ not the leaf gate. The a-2 manifest waits on gate bead
 parses the list and does not compare it to the crate's `pub use` items.
 Fixture `examples/spike/boundary-proof/facade-mismatch` exports `present`
 and `extra` while the manifest names only `facade_mismatch::present`.
-`sc-lint lint sc-boundary` on a copy of that tree exits 0. The sc-config
-test `facade_lists_every_export` is the check that the manifest lists every
-export.
+`sc-lint lint sc-boundary` on a copy of that tree exits 0. The shared test
+`tests/unit/boundaries/test_facade_matches_pub_use.py` (sc-lint test step
+`boundary-facades`) is the check that each manifest lists every export.
 
 Phase C adds `sc-cron-commands` with lean DTO-only defaults. Its independent
 `schema` feature enables only owner schema dependencies and command/schema;

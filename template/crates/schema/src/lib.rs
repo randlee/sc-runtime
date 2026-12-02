@@ -84,6 +84,9 @@ pub const MAX_PAIRING_ROWS: usize = 10_000;
 /// Largest [`RowRecord::payload`] [`EngineStore::write_rows`] accepts.
 pub const MAX_ROW_PAYLOAD_BYTES: usize = 1024 * 1024;
 
+/// Table shared by the generated widget stores.
+pub const WIDGETS_TABLE: &str = "widgets";
+
 /// How to open one engine's database.
 ///
 /// The target keeps a SQLite filesystem path distinct from a Postgres URL and
@@ -310,7 +313,22 @@ impl TableName {
     /// The generated `widgets` table.
     #[must_use]
     pub fn widgets() -> Self {
-        Self("widgets".to_owned())
+        Self(WIDGETS_TABLE.to_owned())
+    }
+
+    /// Rejects tables other than widgets.
+    ///
+    /// # Errors
+    /// Returns [`StoreCode::NotFound`] for a different table.
+    pub fn require_widgets(&self) -> Result<(), StoreError> {
+        if self.as_str() == WIDGETS_TABLE {
+            Ok(())
+        } else {
+            Err(StoreError::new(
+                StoreCode::NotFound,
+                format!("unknown table {self}"),
+            ))
+        }
     }
 
     /// Table name text.
@@ -428,6 +446,82 @@ pub struct WidgetRow {
     pub name: String,
 }
 
+/// Replaces URL passwords so a driver message cannot echo credentials.
+#[must_use]
+pub fn redact_url_credentials(message: &str) -> String {
+    let mut rest = message;
+    let mut out = String::new();
+    while let Some(scheme) = rest.find("://") {
+        let split = scheme + 3;
+        out.push_str(&rest[..split]);
+        rest = &rest[split..];
+        let end = rest
+            .find(['/', ' ', '\n', '\r', '\t'])
+            .unwrap_or(rest.len());
+        out.push_str(&redact_authority(&rest[..end]));
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
+fn redact_authority(authority: &str) -> String {
+    let Some(at) = authority.rfind('@') else {
+        return authority.to_owned();
+    };
+    let userinfo = &authority[..at];
+    let Some(colon) = userinfo.find(':') else {
+        return authority.to_owned();
+    };
+    let mut redacted = String::with_capacity(authority.len());
+    redacted.push_str(&userinfo[..colon]);
+    redacted.push_str(":***@");
+    redacted.push_str(&authority[at + 1..]);
+    redacted
+}
+
+/// Wraps a serialized widget payload after checking the read limit.
+///
+/// # Errors
+/// Returns [`StoreCode::Query`] if the payload exceeds the limit.
+fn widget_record(payload: Vec<u8>) -> Result<RowRecord, StoreError> {
+    if payload.len() > MAX_ROW_PAYLOAD_BYTES {
+        return Err(StoreError::new(
+            StoreCode::Query,
+            format!(
+                "row payload of {} bytes exceeds the limit of {MAX_ROW_PAYLOAD_BYTES}",
+                payload.len()
+            ),
+        ));
+    }
+    Ok(RowRecord {
+        table: TableName::widgets(),
+        payload,
+    })
+}
+
+/// Encodes widget columns as a bounded pairing row.
+///
+/// # Errors
+/// Returns [`StoreCode::Query`] if encoding or the payload limit fails.
+pub fn widget_record_from_columns(id: String, name: String) -> Result<RowRecord, StoreError> {
+    let payload = serde_json::to_vec(&WidgetRow {
+        id: WidgetId::from_column(id),
+        name,
+    })
+    .map_err(|error| StoreError::new(StoreCode::Query, error.to_string()))?;
+    widget_record(payload)
+}
+
+/// Decodes a widget row payload.
+///
+/// # Errors
+/// Returns [`StoreCode::Query`] when the payload is invalid.
+pub fn widget_from_payload(payload: &[u8]) -> Result<WidgetRow, StoreError> {
+    serde_json::from_slice(payload)
+        .map_err(|error| StoreError::new(StoreCode::Query, error.to_string()))
+}
+
 /// Rejects a [`EngineStore::write_rows`] batch that is over the pairing limits.
 ///
 /// # Errors
@@ -533,4 +627,23 @@ pub trait EngineStore: Send + Sync {
         table: &TableName,
         rows: &[RowRecord],
     ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send;
+}
+
+#[cfg(test)]
+mod widget_record_tests {
+    use super::{MAX_ROW_PAYLOAD_BYTES, StoreCode, widget_record};
+    #[test]
+    fn widget_record_rejects_payload_over_limit() {
+        let limit = MAX_ROW_PAYLOAD_BYTES;
+        let error = widget_record(vec![b'x'; limit + 1]).expect_err("oversized payload");
+        assert_eq!(error.code, StoreCode::Query);
+        assert_eq!(
+            error.message,
+            format!(
+                "row payload of {} bytes exceeds the limit of {limit}",
+                limit + 1
+            )
+        );
+        assert!(widget_record(vec![b'x'; limit]).is_ok());
+    }
 }

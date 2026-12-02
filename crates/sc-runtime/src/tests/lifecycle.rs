@@ -1,3 +1,4 @@
+#![cfg(test)]
 //! Application cleanup retains singleton and successful store ownership.
 
 use super::*;
@@ -34,18 +35,23 @@ async fn cleanup_blocks_restart(startup_error: bool) {
                 }
             })
             .routes(|_| OpenApiRouter::new())
-            .with_control(RunControl::detached(Some(ready), Some(stopping)))
-            .run_with_cleanup(move || async move {
-                if !startup_error {
-                    assert!(
-                        store_lifetime.upgrade().is_some(),
-                        "stores survive through cleanup"
-                    );
-                }
-                let worker = worker_rx.await.expect("started worker");
-                draining.send(()).expect("drain notice");
-                worker.await.expect("worker joined");
-            })
+            .with_control(RunControl::detached(Some(stopping)))
+            .run_with_cleanup_and_bound(
+                move |ep| {
+                    let _ = ready.send(ep);
+                },
+                move || async move {
+                    if !startup_error {
+                        assert!(
+                            store_lifetime.upgrade().is_some(),
+                            "stores survive through cleanup"
+                        );
+                    }
+                    let worker = worker_rx.await.expect("started worker");
+                    draining.send(()).expect("drain notice");
+                    worker.await.expect("worker joined");
+                },
+            )
             .await
     });
     if !startup_error {
@@ -67,12 +73,12 @@ async fn cleanup_blocks_restart(startup_error: bool) {
             Ok(())
         })
         .routes(|()| OpenApiRouter::new())
-        .with_control(RunControl::detached(None, None))
+        .with_control(RunControl::detached(None))
         .run();
     let result = tokio::time::timeout(HANG_GUARD, second)
         .await
         .expect("contender bound");
-    assert!(matches!(result, Err(RuntimeError::LockHeld { .. })));
+    assert!(matches!(result, Err(ref error) if error.kind() == crate::RuntimeErrorKind::LockHeld));
     assert!(
         !opened.load(Ordering::SeqCst),
         "replacement cannot start its worker while old worker drains"
@@ -88,7 +94,7 @@ async fn cleanup_blocks_restart(startup_error: bool) {
     Daemon::builder(&app(), &config)
         .stores(|| async { Ok(()) })
         .routes(|()| OpenApiRouter::new())
-        .with_control(RunControl::detached(None, Some(stopping)))
+        .with_control(RunControl::detached(Some(stopping)))
         .run()
         .await
         .expect("replacement starts after old worker join");
@@ -116,7 +122,7 @@ async fn early_error_drops_unused_startup_sender_before_cleanup() {
             Ok(())
         })
         .routes(|()| OpenApiRouter::new())
-        .with_control(RunControl::detached(None, None))
+        .with_control(RunControl::detached(None))
         .run_with_cleanup(move || async move {
             assert!(
                 receiver.await.is_err(),

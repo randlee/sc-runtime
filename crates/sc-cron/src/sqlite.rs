@@ -32,14 +32,16 @@ use rusqlite::{
     Connection, ErrorCode, OptionalExtension, Row, ToSql, Transaction, TransactionBehavior, params,
 };
 
-use crate::constants::{MAX_EXPR_LEN, MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_PAYLOAD_BYTES};
+use crate::constants::{
+    MAX_EXPR_LEN, MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_PAYLOAD_BYTES, MAX_QUERY_LIMIT,
+};
 use crate::limits::{ScheduleLimits, encode_payload};
 use crate::{
     CronError, CronExpr, Generation, HookTarget, NewSchedule, RunOutcome, RunTimeout, Schedule,
     ScheduleId, ScheduleName, ScheduleSpec, ScheduleStore, StoreError, StoreErrorKind, Timestamp,
 };
 
-use crate::MAX_ENV_DOCUMENT_BYTES;
+use crate::constants::MAX_ENV_DOCUMENT_BYTES;
 
 #[path = "sqlite_schema.rs"]
 mod schema_check;
@@ -143,10 +145,10 @@ impl SqliteScheduleStore {
         limits: ScheduleLimits,
         logger: sc_command::observability::SharedCanonicalLog,
     ) -> Result<Self, CronError> {
-        let mut connection = Connection::open(path.as_ref())
+        let connection = Connection::open(path.as_ref())
             .map_err(|error| store_error("failed to open database", error))?;
         connection
-            .busy_handler(Some(scope::baseline_busy))
+            .busy_timeout(Duration::from_secs(5))
             .map_err(|error| store_error("failed to set busy timeout", error))?;
         connection
             .pragma_update(None, "journal_mode", "WAL")
@@ -162,10 +164,10 @@ impl SqliteScheduleStore {
     ///
     /// [`CronError::Store`] if SQLite cannot allocate the database.
     pub fn open_in_memory(limits: ScheduleLimits) -> Result<Self, CronError> {
-        let mut connection = Connection::open_in_memory()
+        let connection = Connection::open_in_memory()
             .map_err(|error| store_error("failed to open database", error))?;
         connection
-            .busy_handler(Some(scope::baseline_busy))
+            .busy_timeout(Duration::from_secs(5))
             .map_err(|error| store_error("failed to set busy timeout", error))?;
         Self::with_connection(connection, limits, crate::noop_logger())
     }
@@ -197,18 +199,10 @@ impl SqliteScheduleStore {
     /// Warns about a skipped corrupt row, once per row id for this store.
     fn warn_corrupt(&self, id: Option<i64>, name: Option<&str>, error: &CronError) {
         if let Some(id) = id {
-            let mut warned = loop {
-                if scope::check().is_err() {
-                    return;
-                }
-                match self.warned.try_lock() {
-                    Ok(warned) => break warned,
-                    Err(std::sync::TryLockError::Poisoned(error)) => break error.into_inner(),
-                    Err(std::sync::TryLockError::WouldBlock) => {
-                        std::thread::park_timeout(Duration::from_millis(1))
-                    }
-                }
-            };
+            let mut warned = self
+                .warned
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             if !warned.insert(id) {
                 return;
             }
@@ -221,7 +215,7 @@ impl SqliteScheduleStore {
         if let Some(name) = name {
             fields.insert("schedule_name".into(), name.into());
         }
-        if let Some(event) = crate::component_event(
+        let event = crate::component_event(
             self.logger.service_name().clone(),
             "cron.store",
             "row.corrupt",
@@ -229,9 +223,8 @@ impl SqliteScheduleStore {
             "failed",
             Some("CORRUPT_SCHEDULE_ROW"),
             fields,
-        ) {
-            let _ = self.logger.emit(event);
-        }
+        );
+        crate::worker::emit(&self.logger, event, None);
     }
 
     fn lock(&self) -> Result<scope::Guard<'_>, CronError> {
@@ -346,7 +339,7 @@ impl ScheduleStore for SqliteScheduleStore {
     }
 
     fn query(&self, query: &crate::ScheduleQuery) -> Result<crate::SchedulePage, CronError> {
-        if !(1..=1000).contains(&query.limit) {
+        if !(1..=MAX_QUERY_LIMIT).contains(&query.limit) {
             return Err(CronError::InvalidSpec(
                 "query limit must be 1..=1000".into(),
             ));
@@ -410,34 +403,7 @@ impl ScheduleStore for SqliteScheduleStore {
         let transaction = connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|error| store_error("failed to begin transaction", error))?;
-        let existing = transaction
-            .query_row(
-                "SELECT id, generation, ended_at IS NULL FROM sc_cron_schedule WHERE name = ?1",
-                [schedule.spec.name.as_str()],
-                |row| {
-                    Ok((
-                        row.get::<_, i64>(0)?,
-                        row.get::<_, i64>(1)?,
-                        row.get::<_, bool>(2)?,
-                    ))
-                },
-            )
-            .optional()
-            .map_err(|error| store_error(&format!("failed to read {TABLE}"), error))?;
-        let id = match existing {
-            Some((_, _, true)) => {
-                return Err(CronError::AlreadyActive(schedule.spec.name.clone()));
-            }
-            Some((id, generation, false)) => {
-                reserve_new_row(self.limits, &transaction)?;
-                columns.rewrite(&transaction, id, generation, true)?;
-                id
-            }
-            None => {
-                reserve_new_row(self.limits, &transaction)?;
-                columns.insert(&transaction, schedule.spec.name.as_str(), true)?
-            }
-        };
+        let id = self.upsert_schedule(&transaction, schedule, &columns, UpsertMode::Create)?;
         let row = select_one(&transaction, id)?.ok_or_else(|| {
             StoreError::new(
                 StoreErrorKind::Other,
@@ -627,38 +593,12 @@ impl ScheduleStore for SqliteScheduleStore {
         let transaction = connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|error| store_error("failed to begin transaction", error))?;
-        let existing = transaction
-            .query_row(
-                "SELECT id, generation, ended_at IS NULL FROM sc_cron_schedule WHERE name = ?1",
-                [name.as_str()],
-                |row| {
-                    Ok((
-                        row.get::<_, i64>(0)?,
-                        row.get::<_, i64>(1)?,
-                        row.get::<_, bool>(2)?,
-                    ))
-                },
-            )
-            .optional()
-            .map_err(|error| store_error(&format!("failed to read {TABLE}"), error))?;
-        // An active name is rewritten in place and does not change the row
-        // count. An ended name or a new name claims a slot. No write sets
-        // another flag first.
-        let id = match existing {
-            Some((id, generation, true)) => {
-                columns.rewrite(&transaction, id, generation, enabled)?;
-                id
-            }
-            Some((id, generation, false)) => {
-                reserve_new_row(self.limits, &transaction)?;
-                columns.rewrite(&transaction, id, generation, enabled)?;
-                id
-            }
-            None => {
-                reserve_new_row(self.limits, &transaction)?;
-                columns.insert(&transaction, name.as_str(), enabled)?
-            }
-        };
+        let id = self.upsert_schedule(
+            &transaction,
+            schedule,
+            &columns,
+            UpsertMode::Replace(enabled),
+        )?;
         if !set_flags(&transaction, flags)? {
             return Ok(None);
         }
@@ -673,6 +613,56 @@ impl ScheduleStore for SqliteScheduleStore {
             .map_err(|error| store_error("failed to commit", error))?;
         scope::committed();
         Ok(Some(row))
+    }
+}
+
+enum UpsertMode {
+    Create,
+    Replace(bool),
+}
+
+impl SqliteScheduleStore {
+    fn upsert_schedule(
+        &self,
+        transaction: &Transaction<'_>,
+        schedule: &NewSchedule,
+        columns: &Columns,
+        mode: UpsertMode,
+    ) -> Result<i64, CronError> {
+        let existing = transaction
+            .query_row(
+                "SELECT id, generation, ended_at IS NULL FROM sc_cron_schedule WHERE name = ?1",
+                [schedule.spec.name.as_str()],
+                |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, i64>(1)?,
+                        row.get::<_, bool>(2)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(|error| store_error(&format!("failed to read {TABLE}"), error))?;
+        let enabled = match mode {
+            UpsertMode::Create => true,
+            UpsertMode::Replace(enabled) => enabled,
+        };
+        match existing {
+            Some((_, _, true)) if matches!(mode, UpsertMode::Create) => {
+                Err(CronError::AlreadyActive(schedule.spec.name.clone()))
+            }
+            Some((id, generation, active)) => {
+                if !active {
+                    reserve_new_row(self.limits, transaction)?;
+                }
+                columns.rewrite(transaction, id, generation, enabled)?;
+                Ok(id)
+            }
+            None => {
+                reserve_new_row(self.limits, transaction)?;
+                columns.insert(transaction, schedule.spec.name.as_str(), enabled)
+            }
+        }
     }
 }
 

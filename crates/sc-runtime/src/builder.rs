@@ -112,6 +112,12 @@ impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
     }
 
     #[cfg(feature = "test-util")]
+    pub(crate) fn with_instance_root(mut self, root: PathBuf) -> Self {
+        self.config.transport.instance_root = Some(root);
+        self
+    }
+
+    #[cfg(feature = "test-util")]
     pub(crate) fn with_control(mut self, control: RunControl) -> Self {
         self.control = control;
         self
@@ -122,7 +128,7 @@ impl DaemonBuilder<NeedStores> {
     /// Stores the closure that opens the project's stores.
     ///
     /// The closure runs once, after the instance lock is held and before
-    /// routes, MCP, or bind. Its error must be [`RuntimeError::StoresFailed`].
+    /// routes, MCP, or bind. Its error must be [`crate::RuntimeErrorKind::StoresFailed`].
     #[must_use]
     pub fn stores<S, F, Fut>(self, stores: F) -> DaemonBuilder<NeedRoutes, S, F>
     where
@@ -345,14 +351,7 @@ where
         let root = resolve_root(app, config)?;
         let endpoint = resolve_endpoint(app, config, &root)?;
         let signals = shutdown::install(control.listen_for_signals).await?;
-        let root_for_lock = root.clone();
-        *retained_instance = Some(
-            tokio::task::spawn_blocking(move || lock::acquire(&root_for_lock))
-                .await
-                .map_err(|err| {
-                    RuntimeError::instance_failed(format!("instance lock task failed: {err}"))
-                })??,
-        );
+        *retained_instance = Some(lock::acquire(&root)?);
         let stores = stores_fn().await?;
         *stores_for_cleanup = Some(stores.clone());
         let openapi = routes_fn(stores.clone());
@@ -391,10 +390,7 @@ async fn serve(
         }
     };
     if let Some(on_bound) = control.on_bound.take() {
-        on_bound(bound.clone());
-    }
-    if let Some(ready) = control.ready.take() {
-        let _ = ready.send(bound);
+        on_bound(bound);
     }
     let drain = control.drain;
     let cancel = control.shutdown.take();
@@ -434,12 +430,21 @@ async fn serve(
 
     let _ = drain_tx.send(true);
     let _ = gate_tx.send(());
-    let waited = tokio::time::timeout(serve_bound, &mut served).await;
-    let result = match waited {
-        Ok(result) => result,
-        Err(_elapsed) => Ok(()),
-    };
-    finish_serve(served, result)
+    let waited = tokio::time::timeout(serve_bound, &mut served).await.ok();
+    drop(served);
+    backstop_outcome(waited, serve_bound)
+}
+
+fn backstop_outcome(
+    waited: Option<std::io::Result<()>>,
+    bound: std::time::Duration,
+) -> Result<(), RuntimeError> {
+    match waited {
+        Some(result) => result.map_err(RuntimeError::serve_failed_io),
+        None => Err(RuntimeError::serve_failed(format!(
+            "server did not finish within {bound:?} after shutdown"
+        ))),
+    }
 }
 
 /// Keep real-time fallback guards out of tests that explicitly signal expiry.
@@ -483,4 +488,13 @@ fn resolve_endpoint(
     let flag = config.flag_os();
     sc_transport::resolve_endpoint_from_env(app, flag.as_deref(), &transport)
         .map_err(|err| RuntimeError::from_transport(TransportStep::Endpoint, err))
+}
+
+#[cfg(test)]
+mod backstop_tests {
+    #[test]
+    fn backstop_elapsed_is_serve_failed() {
+        let error = super::backstop_outcome(None, std::time::Duration::from_secs(1)).unwrap_err();
+        assert_eq!(error.code(), crate::constants::CODE_SERVE_FAILED);
+    }
 }

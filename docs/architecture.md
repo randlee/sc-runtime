@@ -1411,8 +1411,8 @@ happens to be up.
 ### Decision
 
 1. The daemon MUST be the only process that opens the local database.
-2. The daemon MUST hold a hard singleton: an OS exclusive lock, taken with the
-   `fd-lock` crate by `sc-runtime`, on the file `<instance-root>/daemon.lock`,
+2. The daemon MUST hold a hard singleton: an OS exclusive lock, taken with
+   `std::fs::File::try_lock` by `sc-runtime`, on the file `<instance-root>/daemon.lock`,
    held for the life of the process.
 3. Every client (the project's own CLI, a frontend, an MCP client) MUST reach
    the daemon over HTTP. The listener is a Unix domain socket at

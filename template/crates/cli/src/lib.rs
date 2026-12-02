@@ -369,6 +369,32 @@ pub fn map_transport(error: &TransportError) -> OpError {
 /// The returned status is non-zero when the command fails. The string is the
 /// JSON envelope when `--json` is set.
 pub async fn execute(command: Command) -> (ExitCode, String) {
+    execute_inner(command)
+        .await
+        .unwrap_or_else(|error| (ExitCode::from(1), config_error(&error)))
+}
+
+/// Runs a report-only command, printing configuration failures to stderr.
+pub async fn run(command: Command) -> ExitCode {
+    match execute_inner(command).await {
+        Ok((code, text)) => {
+            if !text.is_empty() {
+                println!("{text}");
+            }
+            code
+        }
+        Err(error) => {
+            eprintln!("{}", config_error(&error));
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn config_error(error: &sc_config::ConfigError) -> String {
+    format!("{} {} — {}", error.code(), error.cause(), error.recovery())
+}
+
+async fn execute_inner(command: Command) -> Result<(ExitCode, String), sc_config::ConfigError> {
     let (endpoint_flag, json, path, body) = match command {
         #[cfg(feature = "cron-commands")]
         Command::Cron {
@@ -378,20 +404,20 @@ pub async fn execute(command: Command) -> (ExitCode, String) {
         } => {
             let parsed: sc_cron_commands::CronRequest = match serde_json::from_value(request) {
                 Ok(parsed) => parsed,
-                Err(_) => return usage_result("invalid versioned cron request"),
+                Err(_) => return Ok(usage_result("invalid versioned cron request")),
             };
             let path = match cron_commands::verb(&parsed) {
-                "cron.start" => "/ops/cron.start",
-                "cron.end" => "/ops/cron.end",
-                _ => "/ops/cron.list",
+                api_types::CRON_START_VERB => api_types::CRON_START_PATH,
+                api_types::CRON_END_VERB => api_types::CRON_END_PATH,
+                _ => api_types::CRON_LIST_PATH,
             };
             (endpoint, json, path, WidgetBody::Cron(parsed))
         }
         Command::DaemonStart { .. } => {
-            return (
+            return Ok((
                 ExitCode::from(1),
                 String::from("daemon start is not a report-only command"),
-            );
+            ));
         }
         Command::WidgetCreate {
             name,
@@ -399,7 +425,7 @@ pub async fn execute(command: Command) -> (ExitCode, String) {
             json,
         } => {
             let Ok(name) = WidgetName::parse(&name) else {
-                return usage_result("widget name is longer than 256 bytes");
+                return Ok(usage_result("widget name is longer than 256 bytes"));
             };
             (
                 endpoint,
@@ -410,9 +436,9 @@ pub async fn execute(command: Command) -> (ExitCode, String) {
         }
         Command::WidgetGet { id, endpoint, json } => {
             let Ok(id) = WidgetId::parse(&id) else {
-                return usage_result(
+                return Ok(usage_result(
                     "widget id must be 1-64 ascii letters, digits, hyphens, or underscores",
-                );
+                ));
             };
             (
                 endpoint,
@@ -424,9 +450,9 @@ pub async fn execute(command: Command) -> (ExitCode, String) {
         #[cfg(feature = "general-db")]
         Command::WidgetDelete { id, endpoint, json } => {
             let Ok(id) = WidgetId::parse(&id) else {
-                return usage_result(
+                return Ok(usage_result(
                     "widget id must be 1-64 ascii letters, digits, hyphens, or underscores",
-                );
+                ));
             };
             (
                 endpoint,
@@ -461,16 +487,17 @@ pub async fn execute(command: Command) -> (ExitCode, String) {
             } else {
                 ExitCode::SUCCESS
             };
-            (code, text)
+            Ok((code, text))
         }
-        Err(error) => transport_report(&error, path, json),
+        Err(RequestError::Transport(error)) => Ok(transport_report(&error, path, json)),
+        Err(RequestError::Config(error)) => Err(error),
     }
 }
 
 const CRON_UNCERTAIN_RECOVERY: &str = "Completion is unknown. Do not replay this mutation. Use a separately authorized cron.list request and application persistence evidence to reconcile the schedule name and generation before deciding what to do next.";
 
 fn transport_report(error: &TransportError, path: &str, json: bool) -> (ExitCode, String) {
-    let uncertain = matches!(path, "/ops/cron.start" | "/ops/cron.end")
+    let uncertain = matches!(path, api_types::CRON_START_PATH | api_types::CRON_END_PATH)
         && matches!(
             error,
             TransportError::TimedOut { .. }
@@ -692,10 +719,13 @@ async fn post_widget(
     endpoint_flag: Option<&str>,
     path: &str,
     body: &impl Serialize,
-) -> Result<Value, TransportError> {
+) -> Result<Value, RequestError> {
     let endpoint = resolve(endpoint_flag)?;
     let client = Client::new(endpoint)?.with_header("x-request-id", &correlation_id())?;
-    client.post(path, body).await
+    client
+        .post(path, body)
+        .await
+        .map_err(RequestError::Transport)
 }
 
 fn correlation_id() -> String {
@@ -704,54 +734,37 @@ fn correlation_id() -> String {
     format!("cli-{tick}")
 }
 
-fn resolve(endpoint_flag: Option<&str>) -> Result<Endpoint, TransportError> {
-    let app = sc_transport::AppName::new(APP_NAME)?;
-    let transport = load_transport();
-    let flag = endpoint_flag.map(OsStr::new);
-    sc_transport::resolve_endpoint_from_env(&app, flag, &transport)
+enum RequestError {
+    Transport(TransportError),
+    Config(sc_config::ConfigError),
 }
 
-fn load_transport() -> TransportConfig {
+impl From<TransportError> for RequestError {
+    fn from(error: TransportError) -> Self {
+        Self::Transport(error)
+    }
+}
+
+fn resolve(endpoint_flag: Option<&str>) -> Result<Endpoint, RequestError> {
+    let app = sc_transport::AppName::new(APP_NAME)?;
+    let transport = load_transport().map_err(RequestError::Config)?;
+    let flag = endpoint_flag.map(OsStr::new);
+    sc_transport::resolve_endpoint_from_env(&app, flag, &transport).map_err(RequestError::Transport)
+}
+
+fn load_transport() -> Result<TransportConfig, sc_config::ConfigError> {
     let Ok(config_name) = sc_config::AppName::new(APP_NAME) else {
-        return TransportConfig::default();
+        return Ok(TransportConfig::default());
     };
-    sc_config::load::<CliConfig>(config_name)
-        .map(|config| config.transport)
-        .unwrap_or_default()
+    match sc_config::load::<CliConfig>(config_name) {
+        Ok(config) => Ok(config.transport),
+        Err(sc_config::ConfigError::MissingDefault { .. }) => Ok(TransportConfig::default()),
+        Err(error) => Err(error),
+    }
 }
 
 fn endpoint_and_cause(error: &TransportError) -> (String, String) {
-    match error {
-        TransportError::InvalidName { name, detail, .. } => (name.clone(), detail.clone()),
-        TransportError::InvalidEndpoint { source, detail, .. } => (source.clone(), detail.clone()),
-        TransportError::MissingTcpPort { detail, .. } => (String::new(), (*detail).to_owned()),
-        TransportError::InstanceRootUnavailable { detail, .. } => (String::new(), detail.clone()),
-        TransportError::ResponseDecode {
-            status,
-            cause,
-            body_preview,
-            ..
-        } => (status.to_string(), format!("{cause}: {body_preview}")),
-        TransportError::DaemonNotRunning {
-            endpoint, cause, ..
-        }
-        | TransportError::TimedOut {
-            endpoint, cause, ..
-        }
-        | TransportError::Request {
-            endpoint, cause, ..
-        }
-        | TransportError::Bind {
-            endpoint, cause, ..
-        }
-        | TransportError::EndpointBusy {
-            endpoint, cause, ..
-        }
-        | TransportError::NotASocket {
-            endpoint, cause, ..
-        } => (endpoint.to_string(), cause.as_str().to_owned()),
-        _ => (String::new(), error.to_string()),
-    }
+    (error.subject(), error.detail())
 }
 
 #[cfg(test)]

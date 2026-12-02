@@ -11,12 +11,6 @@ ROOT = Path(__file__).resolve().parents[3]
 TEMPLATE_CRATES = ROOT / "template" / "crates"
 STORES = ("store-sqlite", "store-postgres", "store-mysql")
 
-_FUNCTIONS = {
-    "store-sqlite": ("known_table", "widget_from_payload"),
-    "store-postgres": ("known_table", "widget_from_payload"),
-    "store-mysql": ("known_table", "widget_from_payload"),
-}
-
 
 def scanner():
     path = Path(__file__).with_name("store_boundaries.py")
@@ -29,20 +23,10 @@ def scanner():
 def link_stores(dest: Path, names: tuple[str, ...]) -> Path:
     crates = dest / "crates"
     crates.mkdir(parents=True)
+    (crates / "schema").symlink_to(TEMPLATE_CRATES / "schema", target_is_directory=True)
     for name in names:
         (crates / name).symlink_to(TEMPLATE_CRATES / name, target_is_directory=True)
     return crates
-
-
-def write_lib(crates: Path, crate: str, bodies: dict[str, str]) -> None:
-    lib = crates / crate / "src"
-    lib.mkdir(parents=True)
-    text = "".join(f"fn {name}() {{ {body} }}\n" for name, body in bodies.items())
-    (lib / "lib.rs").write_text(text, encoding="utf-8")
-
-
-def matching_bodies(crate: str, body: str = "let ok = 1;") -> dict[str, str]:
-    return {name: body for name in _FUNCTIONS[crate]}
 
 
 class StoreBoundaryLayoutTests(unittest.TestCase):
@@ -78,36 +62,66 @@ class StoreBoundaryLayoutTests(unittest.TestCase):
         self.assertFalse((crates / "store-mysql").exists())
         self.checks.store_boundaries(crates)
 
-    def test_rendered_pair_still_fails_when_it_drifts(self):
-        crates = self.root / "crates"
-        write_lib(crates, "store-sqlite", matching_bodies("store-sqlite"))
-        mysql = matching_bodies("store-mysql")
-        mysql["known_table"] = "let drifted = 2;"
-        write_lib(crates, "store-mysql", mysql)
+    def test_lifetime_does_not_hide_comments_or_sql(self):
+        source = self.root / "crates/store-postgres/src/lib.rs"
+        source.parent.mkdir(parents=True)
+        source.write_text(
+            "fn example<'a>(s: &str) {}\n"
+            "// A comment containing `backticks` is not SQL.\n",
+            encoding="utf-8",
+        )
+        self.checks.scan_store_tokens(self.root / "crates")
+        source.write_text(
+            source.read_text(encoding="utf-8") + 'const SQL: &str = "SELECT `id`";\n',
+            encoding="utf-8",
+        )
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.checks.scan_store_tokens(self.root / "crates")
+
+    def test_store_local_copy_is_rejected(self):
+        crates = link_stores(self.root, ("store-sqlite",))
+        store = crates / "store-sqlite"
+        store.unlink()
+        lib = store / "src" / "lib.rs"
+        lib.parent.mkdir(parents=True)
+        lib.write_text("fn known_table() {}", encoding="utf-8")
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
-            with self.assertRaises(SystemExit):
-                self.checks.store_boundaries(crates)
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
+            self.checks.store_boundaries(crates)
+        self.assertIn("store-sqlite defines local known_table", stderr.getvalue())
+
+    def test_missing_schema_call_is_rejected(self):
+        crates = link_stores(self.root, ("store-mysql",))
+        store = crates / "store-mysql"
+        source = (store / "src" / "lib.rs").read_text(encoding="utf-8")
+        store.unlink()
+        lib = store / "src" / "lib.rs"
+        lib.parent.mkdir(parents=True)
+        lib.write_text(
+            source.replace(
+                "schema::widget_from_payload(", "other::widget_from_payload("
+            ),
+            encoding="utf-8",
+        )
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
+            self.checks.store_boundaries(crates)
         self.assertIn(
-            "store-boundaries: fn known_table in store-mysql drifted from store-sqlite",
-            stderr.getvalue(),
+            "store-mysql missing schema::widget_from_payload(", stderr.getvalue()
         )
 
-    def test_drift_uses_the_first_rendered_crate_when_sqlite_is_absent(self):
-        crates = self.root / "crates"
-        write_lib(crates, "store-postgres", matching_bodies("store-postgres"))
-        mysql = matching_bodies("store-mysql")
-        mysql["known_table"] = "let drifted = 2;"
-        write_lib(crates, "store-mysql", mysql)
+    def test_duplicate_schema_helper_is_rejected(self):
+        crates = link_stores(self.root, ("store-sqlite",))
+        schema = crates / "schema"
+        source = (schema / "src" / "lib.rs").read_text(encoding="utf-8")
+        schema.unlink()
+        lib = schema / "src" / "lib.rs"
+        lib.parent.mkdir(parents=True)
+        lib.write_text(source + "\nfn widget_record() {}\n", encoding="utf-8")
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
-            with self.assertRaises(SystemExit):
-                self.checks.store_boundaries(crates)
-        self.assertIn(
-            "fn known_table in store-mysql drifted from store-postgres",
-            stderr.getvalue(),
-        )
-        self.assertNotIn("missing", stderr.getvalue())
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
+            self.checks.store_boundaries(crates)
+        self.assertIn("fn widget_record is defined 2 times", stderr.getvalue())
 
 
 if __name__ == "__main__":

@@ -242,7 +242,6 @@ fn later_env_prefixes_win_and_aliases_apply_last() {
 fn the_user_folder_comes_from_the_home_variable_chain() {
     let home = TempDir::new();
     let relocated = TempDir::new();
-    let named = TempDir::new();
     write(
         &home.path().join(".sc-agent"),
         "sc-agent.json",
@@ -253,28 +252,23 @@ fn the_user_folder_comes_from_the_home_variable_chain() {
         "sc-agent.json",
         r#"{"from":"sc-agent-home"}"#,
     );
-    write(named.path(), "sc-agent.json", r#"{"from":"atm-home"}"#);
     let home_name = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
     let home_value = home.path().to_string_lossy().into_owned();
     let relocated_value = relocated.path().to_string_lossy().into_owned();
-    let named_value = named.path().to_string_lossy().into_owned();
 
-    let user = |env: &[(&str, &str)], var: Option<&str>| -> Value {
-        let mut context = context(&["sc-agent"], env);
-        if let Some(var) = var {
-            context = context.with_home_var(var);
-        }
-        StandardLayers::new(context).user().load().unwrap()
+    let user = |env: &[(&str, &str)]| -> Value {
+        StandardLayers::new(context(&["sc-agent"], env))
+            .user()
+            .load()
+            .unwrap()
     };
     let base = [(home_name, home_value.as_str())];
-    assert_eq!(user(&base, None), json!({"from": "home"}));
+    assert_eq!(user(&base), json!({"from": "home"}));
     let both = [
         (home_name, home_value.as_str()),
         ("SC_AGENT_HOME", relocated_value.as_str()),
-        ("ATM_HOME", named_value.as_str()),
     ];
-    assert_eq!(user(&both, None), json!({"from": "sc-agent-home"}));
-    assert_eq!(user(&both, Some("ATM_HOME")), json!({"from": "atm-home"}));
+    assert_eq!(user(&both), json!({"from": "sc-agent-home"}));
 }
 
 #[test]
@@ -348,18 +342,14 @@ fn the_home_variable_is_never_applied_as_a_setting() {
     let relocated = TempDir::new();
     write(relocated.path(), "sc-agent.json", r#"{"from":"user"}"#);
     let value = relocated.path().to_string_lossy().into_owned();
-    for (variable, builder) in [("SC_AGENT_HOME", None), ("ATM_HOME", Some("ATM_HOME"))] {
-        let mut context = context(&["sc-agent"], &[(variable, value.as_str())]);
-        if let Some(name) = builder {
-            context = context.with_home_var(name);
-        }
-        let loaded: Value = StandardLayers::new(context)
-            .user()
-            .env(["SC_AGENT_", "ATM_"])
-            .load()
-            .unwrap();
-        assert_eq!(loaded, json!({"from": "user"}), "{variable}");
-    }
+    let variable = "SC_AGENT_HOME";
+    let context = context(&["sc-agent"], &[(variable, value.as_str())]);
+    let loaded: Value = StandardLayers::new(context)
+        .user()
+        .env(["SC_AGENT_", "ATM_"])
+        .load()
+        .unwrap();
+    assert_eq!(loaded, json!({"from": "user"}), "{variable}");
 }
 
 #[test]

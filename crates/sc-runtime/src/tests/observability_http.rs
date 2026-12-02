@@ -1,6 +1,6 @@
+#![cfg(test)]
 #![cfg(feature = "test-util")]
 
-use crate::testing::instrument_router;
 use axum::{Router, extract::Path, http::StatusCode, routing::get};
 use sc_command::observability::{RecordingCanonicalLog, RejectingCanonicalLog};
 use sc_observability_types::ServiceName;
@@ -61,6 +61,20 @@ mod common {
 }
 use std::sync::Arc;
 use std::time::Duration;
+
+fn instrument_router(
+    router: Router,
+    logger: sc_command::observability::SharedCanonicalLog,
+    limit: Duration,
+    shutdown: tokio::sync::watch::Receiver<bool>,
+    drain: Duration,
+) -> Router {
+    crate::router::with_request_tracking(
+        crate::router::with_request_timeout(router, limit, shutdown, drain),
+        crate::router::RequestMetrics::new(),
+        logger,
+    )
+}
 
 async fn start(router: Router) -> (String, tokio::task::JoinHandle<()>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -285,22 +299,22 @@ async fn real_daemon_preserves_injected_handle_and_records_http_events() {
     let recorder = recorder();
     let shared: SharedCanonicalLog = recorder.clone();
     let expected = shared.clone();
-    let fixture = DaemonFixture::start_with_logger(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        move |()| {
-            OpenApiRouter::new().route(
-                "/identity",
-                get(
-                    move |axum::Extension(actual): axum::Extension<SharedCanonicalLog>| {
-                        let expected = expected.clone();
-                        async move { axum::Json(Arc::ptr_eq(&actual, &expected)) }
-                    },
-                ),
-            )
-        },
-        shared,
+    let fixture = DaemonFixture::start_with(
+        crate::Daemon::builder(&common::app(), &(common::config()))
+            .logger(shared)
+            .stores(|| async { Ok(()) })
+            .routes(move |()| {
+                OpenApiRouter::new().route(
+                    "/identity",
+                    get(
+                        move |axum::Extension(actual): axum::Extension<SharedCanonicalLog>| {
+                            let expected = expected.clone();
+                            async move { axum::Json(Arc::ptr_eq(&actual, &expected)) }
+                        },
+                    ),
+                )
+            }),
+        || async {},
     )
     .await
     .unwrap();
@@ -384,22 +398,22 @@ async fn queue_full_and_disconnected_preserve_responses_headers_and_metrics() {
 
     for disconnected in [false, true] {
         let logger = Arc::new(RejectedQueue::new(disconnected));
-        let fixture = DaemonFixture::start_with_logger(
-            &common::app(),
-            common::config(),
-            || async { Ok(()) },
-            |()| {
-                OpenApiRouter::new()
-                    .route(
-                        "/ok",
-                        get(|| async { ([("x-handler", "retained")], "body") }),
-                    )
-                    .route(
-                        "/error",
-                        get(|| async { (StatusCode::BAD_GATEWAY, "private-error-body") }),
-                    )
-            },
-            logger.clone(),
+        let fixture = DaemonFixture::start_with(
+            crate::Daemon::builder(&common::app(), &(common::config()))
+                .logger(logger.clone())
+                .stores(|| async { Ok(()) })
+                .routes(|()| {
+                    OpenApiRouter::new()
+                        .route(
+                            "/ok",
+                            get(|| async { ([("x-handler", "retained")], "body") }),
+                        )
+                        .route(
+                            "/error",
+                            get(|| async { (StatusCode::BAD_GATEWAY, "private-error-body") }),
+                        )
+                }),
+            || async {},
         )
         .await
         .unwrap();

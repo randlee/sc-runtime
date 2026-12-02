@@ -3,7 +3,7 @@
 pub struct AppConfig {
     /// Plain logging values. Defaults: console and file on; logs under `<instance>/logs/`.
     #[serde(default)]
-    pub logging: sc_observability::LogSettings,
+    pub logging: crate::observability::LoggingConfig,
     /// Endpoint fields passed through to the daemon builder.
     #[serde(flatten)]
     pub daemon: DaemonConfig,

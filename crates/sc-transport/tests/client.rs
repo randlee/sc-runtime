@@ -20,7 +20,7 @@ fn assert_down(err: &TransportError, endpoint: &Endpoint) {
         } => {
             assert_eq!(*code, "DAEMON.NOT_RUNNING");
             assert_eq!(got, endpoint);
-            assert!(!cause.is_empty());
+            assert!(!cause.as_str().is_empty());
         }
         other => panic!("expected DaemonNotRunning, got {other:?}"),
     }

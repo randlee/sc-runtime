@@ -22,7 +22,6 @@ sc-transport = { path = "../sc-transport", version = "0.4.0", features = ["serve
 sc-command = { path = "../sc-command", version = "0.4.0", features = ["server"] }
 axum = { version = "0.8.9", features = ["http1", "json", "macros", "tokio"] }
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "signal", "sync", "time"] }
-fd-lock = "4"
 utoipa = "=6.0.0"
 utoipa-axum = "=0.3.0"
 serde = { version = "1", features = ["derive"] }
@@ -37,15 +36,8 @@ tempfile = { version = "3", optional = true }
 serde_json = "1"
 tower = { version = "0.5", features = ["util"] }
 sc-command = { version = "0.4.0", path = "../sc-command", default-features = false, features = ["test-util"] }
-axum = { version = "0.8.9", features = ["http1", "json", "macros", "tokio"] }
 reqwest = { version = "0.13", default-features = false, features = ["json"] }
-rmcp = { version = "~3.9", default-features = false, features = [
-    "server",
-    "transport-streamable-http-server",
-] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "test-util"] }
-utoipa = "=6.0.0"
-utoipa-axum = "=0.3.0"
 
 [[test]]
 name = "assembly"

@@ -9,7 +9,6 @@ mod batch;
 mod conn;
 mod constants;
 mod error;
-mod value;
 mod writer;
 
 #[doc(inline)]
@@ -19,7 +18,7 @@ pub use constants::{BATCH_TIME_BUDGET, CHANNEL_CAPACITY, SHUTDOWN_JOIN, WRITE_DE
 #[doc(inline)]
 pub use error::SqliteWriterError;
 #[doc(inline)]
-pub use value::SqlValue;
+pub use rusqlite::types::Value as SqlValue;
 #[doc(inline)]
 pub use writer::SqliteWriter;
 

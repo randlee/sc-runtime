@@ -48,3 +48,6 @@ pub(crate) const RECOVERY_REPLY_TYPE_MISMATCH: &str = "Do not retry a non-idempo
 
 /// Fixed `busy_timeout`. `open` takes no options, so this stays a crate constant.
 pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[cfg(test)]
+pub(crate) const FAILURE_GUARD: Duration = Duration::from_secs(1800);

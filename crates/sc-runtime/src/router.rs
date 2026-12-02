@@ -271,7 +271,7 @@ pub(crate) fn with_request_tracking(
 ///
 /// # Errors
 ///
-/// Returns [`RuntimeError::RouteConflict`] when the project router already
+/// Returns [`crate::RuntimeErrorKind::RouteConflict`] when the project router already
 /// defines a reserved path, so axum does not panic on the later `route`.
 pub(crate) fn with_runtime_routes(
     openapi: OpenApiRouter,
@@ -385,18 +385,7 @@ async fn race_handler_or_shutdown(
     tokio::select! {
         biased;
         response = handler => Some(response),
-        () = shutdown_signal(shutdown) => None,
-    }
-}
-
-async fn shutdown_signal(shutdown: &mut tokio::sync::watch::Receiver<bool>) {
-    if *shutdown.borrow() {
-        return;
-    }
-    loop {
-        if shutdown.changed().await.is_err() || *shutdown.borrow() {
-            return;
-        }
+        () = async { let _ = shutdown.wait_for(|v| *v).await; } => None,
     }
 }
 
@@ -491,7 +480,7 @@ fn reserved_conflict(
         .find(|path| spec_has_path(spec, path) || router_debug_has_path(router, path))
 }
 
-fn reserved_paths(check_mcp: bool) -> impl Iterator<Item = &'static str> {
+pub(crate) fn reserved_paths(check_mcp: bool) -> impl Iterator<Item = &'static str> {
     [HEALTH, OPENAPI, METRICS]
         .into_iter()
         .chain(check_mcp.then_some(MCP))
@@ -565,6 +554,20 @@ mod tests {
         let router = axum::Router::new().route(HEALTH, get(|| async { "nope" }));
         assert!(router_debug_has_path(&router, HEALTH));
         assert!(!router_debug_has_path(&router, OPENAPI));
+    }
+
+    // Axum 0.8.9's Debug representation supplies path text for the overlap
+    // probe. This test catches a format change when the dependency is upgraded.
+    #[test]
+    fn axum_debug_probe_detects_reserved_paths_and_descendants() {
+        for path in ["/health", "/openapi.json", "/metrics", "/mcp"] {
+            let router = axum::Router::new().route(path, get(|| async { "ok" }));
+            assert!(router_debug_has_path(&router, path), "{path}");
+        }
+        let nested = axum::Router::new().route("/health/x", get(|| async { "ok" }));
+        assert!(router_debug_has_path(&nested, HEALTH));
+        let unrelated = axum::Router::new().route("/healthcare", get(|| async { "ok" }));
+        assert!(!router_debug_has_path(&unrelated, HEALTH));
     }
 
     #[tokio::test(start_paused = true)]
@@ -778,3 +781,7 @@ mod tests {
         assert_eq!(requests, 1, "{body}");
     }
 }
+
+#[cfg(all(test, feature = "test-util"))]
+#[path = "router/instrument_router_tests.rs"]
+mod instrument_router_tests;

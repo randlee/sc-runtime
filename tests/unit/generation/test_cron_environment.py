@@ -44,7 +44,7 @@ class CronEnvironmentTests(unittest.TestCase):
         source = (ROOT / "template/crates/daemon/src/cron.rs").read_text()
         for token in ("pub fn hook_environment_host", ".allow_process(", ".allow_dotenv_file(", ".allow_dotenv_root(", "environment: sc_cron::HookEnvironmentHost", ".with_hook_environment(hook_environment)", "prebuilt_policy_retains_application_reference_resolver_through_open", "config.row_limit()"):
             self.assertIn(token, source)
-        open_source = source.split("pub fn open(", 1)[1].split("/// Row-cap fields", 1)[0]
+        open_source = source.split("pub fn open(", 1)[1].split("#[cfg(test)]", 1)[0]
         self.assertNotIn("hook_environment_host()", open_source)
         manifest = (ROOT / "template/crates/daemon/Cargo.toml").read_text()
         cron_feature = manifest.split('cron = [', 1)[1].split(']', 1)[0]

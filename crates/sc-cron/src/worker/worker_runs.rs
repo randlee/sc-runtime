@@ -1,5 +1,6 @@
 //! In-flight worker run management, including the optional Monty feed lifecycle.
 
+use crate::constants as events;
 #[cfg(feature = "monty")]
 use crate::constants::CODE_FEED_JOIN_FAILED;
 #[cfg(feature = "monty")]
@@ -60,17 +61,17 @@ where
                     self.on_finished(index, finished, guard).await;
                 }
                 () = sleep_until_monotonic(clock.as_ref(), nearest.unwrap_or(Instant::now())), if nearest.is_some() => {
-                    self.abort_due_abortable().await;
+                    self.abort_abortable(Some(self.clock.monotonic_now()), "run deadline passed").await;
                 }
                 () = async {
                     if let Some(deadline) = shutdown_at {
-                        wait_shutdown_deadline(deadline).await;
+                        let _ = tokio::time::timeout_at(deadline, std::future::pending::<()>()).await;
                     }
                 }, if shutdown_at.is_some() => {
                     siblings_aborted = true;
                     if monty_busy {
                         self.coord.note_shutdown_deadline();
-                        self.abort_all_abortable().await;
+                        self.abort_abortable(None, "shutdown deadline passed while a Monty feed is in flight").await;
                     } else {
                         self.discard_abortable().await;
                     }
@@ -103,14 +104,13 @@ where
             .min()
     }
 
-    async fn abort_due_abortable(&mut self) {
-        let monotonic = self.clock.monotonic_now();
+    async fn abort_abortable(&mut self, cutoff: Option<Instant>, detail: &'static str) {
         let mut index = 0;
         while index < self.slots.len() {
             let due = self.slots.get(index).is_some_and(|slot| {
                 slot.run
                     .as_ref()
-                    .is_some_and(|run| !run.is_monty() && run.deadline <= monotonic)
+                    .is_some_and(|run| !run.is_monty() && cutoff.is_none_or(|c| run.deadline <= c))
             });
             if !due {
                 index += 1;
@@ -121,47 +121,13 @@ where
                 continue;
             };
             let correlation = run.correlation.clone();
-            if let Some(mut event) = detail_event(
+            let event = detail_event(
                 self.coord.logger.service_name().clone(),
                 &self.slots[index].schedule,
-                Event::RunTimedOut,
-                "run deadline passed",
-            ) {
-                event.correlation_id = correlation.clone();
-                let _ = self.coord.logger.emit(event);
-            };
-            let result = await_aborted(run).await;
-            if !self.complete(index, result, correlation).await {
-                index += 1;
-            }
-        }
-    }
-
-    async fn abort_all_abortable(&mut self) {
-        let mut index = 0;
-        while index < self.slots.len() {
-            let abortable = self
-                .slots
-                .get(index)
-                .is_some_and(|slot| slot.run.as_ref().is_some_and(|run| !run.is_monty()));
-            if !abortable {
-                index += 1;
-                continue;
-            }
-            let Some(run) = self.slots[index].run.take() else {
-                index += 1;
-                continue;
-            };
-            let correlation = run.correlation.clone();
-            if let Some(mut event) = detail_event(
-                self.coord.logger.service_name().clone(),
-                &self.slots[index].schedule,
-                Event::RunTimedOut,
-                "shutdown deadline passed while a Monty feed is in flight",
-            ) {
-                event.correlation_id = correlation.clone();
-                let _ = self.coord.logger.emit(event);
-            };
+                events::RUN_TIMED_OUT,
+                detail,
+            );
+            crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
             let result = await_aborted(run).await;
             if !self.complete(index, result, correlation).await {
                 index += 1;
@@ -305,16 +271,14 @@ where
             drop(guard);
             return;
         };
-        if launching
-            && let Some(mut event) = event_record(
+        if launching {
+            let event = event_record(
                 self.coord.logger.service_name().clone(),
-                Event::RunLaunched,
+                events::RUN_LAUNCHED,
                 Some(&slot.schedule),
                 serde_json::json!({"deadline_remaining_ms": deadline.saturating_duration_since(self.clock.monotonic_now()).as_millis() as u64}),
-            )
-        {
-            event.correlation_id = correlation.clone();
-            let _ = self.coord.logger.emit(event);
+            );
+            crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
         }
         slot.run = Some(InFlight {
             correlation,
@@ -356,15 +320,13 @@ where
                 let message = "monty feed task panicked";
                 if let Some(slot) = self.slots.get(index) {
                     let schedule = slot.schedule.clone();
-                    if let Some(mut event) = event_record(
+                    let event = event_record(
                         self.coord.logger.service_name().clone(),
-                        Event::FeedJoinFailed,
+                        events::FEED_JOIN_FAILED,
                         Some(&schedule),
                         serde_json::json!({"error": message}),
-                    ) {
-                        event.correlation_id = correlation.clone();
-                        let _ = self.coord.logger.emit(event);
-                    };
+                    );
+                    crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
                     self.record(
                         &schedule,
                         RunOutcome::Failed(format!(
@@ -379,16 +341,14 @@ where
                 None
             }
             Err(error) => {
-                if let Some(slot) = self.slots.get(index)
-                    && let Some(mut event) = detail_event(
+                if let Some(slot) = self.slots.get(index) {
+                    let event = detail_event(
                         self.coord.logger.service_name().clone(),
                         &slot.schedule,
-                        Event::ScheduleCancelled,
+                        events::SCHEDULE_CANCELLED,
                         &error.to_string(),
-                    )
-                {
-                    event.correlation_id = correlation.clone();
-                    let _ = self.coord.logger.emit(event);
+                    );
+                    crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
                 }
                 drop(guard);
                 None
@@ -557,28 +517,6 @@ pub(super) async fn finished(slots: &mut [Slot]) -> (usize, Finished, Option<Mon
     .await
 }
 
-/// Waits until a handle deadline from [`WorkerHandle::shutdown`]. Uses the
-/// tokio clock so manual test clocks do not stall real shutdown timeouts.
-async fn wait_shutdown_deadline(deadline: tokio::time::Instant) {
-    let _ = tokio::time::timeout_at(deadline, std::future::pending::<()>()).await;
-}
-
-#[cfg(test)]
-mod deadline_tests {
-    #[tokio::test(start_paused = true)]
-    async fn handle_deadline_uses_the_runtime_clock() {
-        let now = tokio::time::Instant::now();
-        let span = std::time::Duration::from_secs(10);
-        tokio::time::timeout(
-            crate::ManualClock::HANG_GUARD,
-            super::wait_shutdown_deadline(now + span),
-        )
-        .await
-        .expect("handle deadline did not expire");
-        assert_eq!(tokio::time::Instant::now().duration_since(now), span);
-    }
-}
-
 pub(super) fn panic_message(error: JoinError) -> String {
     let payload = error.into_panic();
     payload
@@ -607,84 +545,12 @@ impl WorkerFailure {
 }
 
 /// Fixed event origins: application prose is never used to choose a diagnostic.
-#[derive(Clone, Copy)]
-pub(crate) enum Event {
-    TargetResolveFailed,
-    ScheduleReloadFailed,
-    ScheduleCancelled,
-    RunTimedOut,
-    RunSkippedInFlight,
-    RunMissedSkipped,
-    RunMissedReplayed,
-    RunLaunched,
-    RunFinished,
-    RunRecordFailed,
-    ScheduleNextFailed,
-    ScheduleStopped,
-    ScheduleStopFailed,
-    ScheduleDisabled,
-    ScheduleDisableFailed,
-    RunFenced,
-    DueLaunched,
-    DueFinished,
-    DueFenced,
-    DuePartialWrite,
-    DueFollowUpFailed,
-    DueRecordFailed,
-    DueStopped,
-    DueStopFailed,
-    DueNextFailed,
-    JobJoinFailed,
-    #[cfg(feature = "monty")]
-    DueJoinFailed,
-    DueTaskFailed,
-    #[cfg(feature = "monty")]
-    MontyResolveFailed,
-    #[cfg(feature = "monty")]
-    MontyTickFailed,
-    #[cfg(feature = "monty")]
-    FeedJoinFailed,
-}
-use crate::constants as event_rows;
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Event(EventRow);
+
 impl Event {
-    fn row(self) -> EventRow {
-        match self {
-            Self::TargetResolveFailed => event_rows::TARGET_RESOLVE_FAILED,
-            Self::ScheduleReloadFailed => event_rows::SCHEDULE_RELOAD_FAILED,
-            Self::ScheduleCancelled => event_rows::SCHEDULE_CANCELLED,
-            Self::RunTimedOut => event_rows::RUN_TIMED_OUT,
-            Self::RunSkippedInFlight => event_rows::RUN_SKIPPED_IN_FLIGHT,
-            Self::RunMissedSkipped => event_rows::RUN_MISSED_SKIPPED,
-            Self::RunMissedReplayed => event_rows::RUN_MISSED_REPLAYED,
-            Self::RunLaunched => event_rows::RUN_LAUNCHED,
-            Self::RunFinished => event_rows::RUN_FINISHED,
-            Self::RunRecordFailed => event_rows::RUN_RECORD_FAILED,
-            Self::ScheduleNextFailed => event_rows::SCHEDULE_NEXT_FAILED,
-            Self::ScheduleStopped => event_rows::SCHEDULE_STOPPED,
-            Self::ScheduleStopFailed => event_rows::SCHEDULE_STOP_FAILED,
-            Self::ScheduleDisabled => event_rows::SCHEDULE_DISABLED,
-            Self::ScheduleDisableFailed => event_rows::SCHEDULE_DISABLE_FAILED,
-            Self::RunFenced => event_rows::RUN_FENCED,
-            Self::DueLaunched => event_rows::DUE_LAUNCHED,
-            Self::DueFinished => event_rows::DUE_FINISHED,
-            Self::DueFenced => event_rows::DUE_FENCED,
-            Self::DuePartialWrite => event_rows::DUE_PARTIAL_WRITE,
-            Self::DueFollowUpFailed => event_rows::DUE_FOLLOW_UP_FAILED,
-            Self::DueRecordFailed => event_rows::DUE_RECORD_FAILED,
-            Self::DueStopped => event_rows::DUE_STOPPED,
-            Self::DueStopFailed => event_rows::DUE_STOP_FAILED,
-            Self::DueNextFailed => event_rows::DUE_NEXT_FAILED,
-            Self::JobJoinFailed => event_rows::JOB_JOIN_FAILED,
-            #[cfg(feature = "monty")]
-            Self::DueJoinFailed => event_rows::DUE_JOIN_FAILED,
-            Self::DueTaskFailed => event_rows::DUE_TASK_FAILED,
-            #[cfg(feature = "monty")]
-            Self::MontyResolveFailed => event_rows::MONTY_RESOLVE_FAILED,
-            #[cfg(feature = "monty")]
-            Self::MontyTickFailed => event_rows::MONTY_TICK_FAILED,
-            #[cfg(feature = "monty")]
-            Self::FeedJoinFailed => event_rows::FEED_JOIN_FAILED,
-        }
+    pub(crate) const fn new(row: EventRow) -> Self {
+        Self(row)
     }
 }
 
@@ -695,12 +561,12 @@ pub(crate) fn event_record(
     schedule: Option<&Schedule>,
     fields: serde_json::Value,
 ) -> Option<sc_observability_types::LogEvent> {
-    let (target, action, level, outcome, code) = event.row();
     event_row(
         service,
-        (target, action, level, outcome, code),
+        event.0,
         schedule,
         fields,
+        "Resolve the job or store failure and retry.",
     )
 }
 
@@ -711,57 +577,6 @@ pub(crate) type EventRow = (
     Option<&'static str>,
     Option<&'static str>,
 );
-fn event_row(
-    service: sc_observability_types::ServiceName,
-    row: EventRow,
-    schedule: Option<&Schedule>,
-    fields: serde_json::Value,
-) -> Option<sc_observability_types::LogEvent> {
-    use sc_observability_types::{
-        ActionName, ErrorCode, ErrorContext, LogEvent, OBSERVATION_SCHEMA_VERSION, OutcomeLabel,
-        ProcessIdentity, Remediation, TargetCategory, Timestamp,
-    };
-    let (target, action, level, outcome, code) = row;
-    let (Ok(target), Ok(action)) = (TargetCategory::new(target), ActionName::new(action)) else {
-        return None;
-    };
-    let mut fields = fields.as_object().cloned().unwrap_or_default();
-    if let Some(schedule) = schedule {
-        fields.insert("schedule".into(), schedule.id.to_string().into());
-    }
-    let timestamp = Timestamp::now_utc();
-    let diagnostic = code.map(|code| {
-        let context = ErrorContext::new(
-            ErrorCode::new_static(code),
-            action.as_str(),
-            Remediation::recoverable(
-                "Resolve the job or store failure and retry.",
-                [] as [&str; 0],
-            ),
-        );
-        let mut diagnostic = context.diagnostic().clone();
-        diagnostic.timestamp = timestamp;
-        diagnostic
-    });
-    Some(LogEvent {
-        version: (*OBSERVATION_SCHEMA_VERSION).clone(),
-        timestamp,
-        level,
-        service,
-        target,
-        action,
-        message: None,
-        identity: ProcessIdentity::default(),
-        trace: None,
-        request_id: None,
-        correlation_id: None,
-        outcome: outcome.and_then(|label| OutcomeLabel::new(label).ok()),
-        diagnostic,
-        state_transition: None,
-        fields,
-    })
-}
-
 /// Constructs a terminal row without changing persistence or emitting it.
 pub(crate) fn terminal_event(
     service: sc_observability_types::ServiceName,
@@ -791,12 +606,13 @@ pub(crate) fn terminal_event(
             serde_json::json!({"deadline_remaining_ms": 0}),
         ),
     };
-    let (target, action, _, _, _) = event.row();
+    let (target, action, _, _, _) = event.0;
     event_row(
         service,
         (target, action, level, Some(label), code),
         Some(schedule),
         fields,
+        "Resolve the job or store failure and retry.",
     )
 }
 

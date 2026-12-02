@@ -1,3 +1,4 @@
+#![cfg(test)]
 //! Production bound receipt and portable cleanup fixture ownership.
 use super::*;
 use crate::testing::DaemonFixture;
@@ -43,7 +44,7 @@ async fn bound_callback_reports_continuously_owned_listener_before_serving() {
         Daemon::builder(&app(), &config)
             .stores(|| async { Ok(()) })
             .routes(|()| OpenApiRouter::new())
-            .with_control(RunControl::detached(None, Some(stopped)))
+            .with_control(RunControl::detached(Some(stopped)))
             .run_with_cleanup_and_bound(
                 move |endpoint| {
                     let text = endpoint.to_string();
@@ -93,7 +94,7 @@ async fn prebind_failure_drops_unused_stores_before_once_only_cleanup() {
             Ok(())
         })
         .routes(|()| OpenApiRouter::new())
-        .with_control(RunControl::detached(None, None))
+        .with_control(RunControl::detached(None))
         .run_with_cleanup_and_bound(
             move |_| {
                 bound_observer.store(true, Ordering::SeqCst);
@@ -111,7 +112,7 @@ async fn prebind_failure_drops_unused_stores_before_once_only_cleanup() {
         )
         .await
         .expect_err("invalid endpoint");
-    assert!(matches!(error, RuntimeError::EndpointFailed { .. }));
+    assert!(error.kind() == crate::RuntimeErrorKind::EndpointFailed);
     assert_eq!(cleanup.load(Ordering::SeqCst), 1);
     assert!(!bound.load(Ordering::SeqCst));
 }
@@ -122,21 +123,19 @@ async fn parallel_cleanup_fixtures_report_distinct_actual_port_zero_endpoints() 
     // AppName must outlive both constructor futures.
     let name = app();
     let first_count = count.clone();
-    let first = DaemonFixture::start_with_cleanup(
-        &name,
-        port_zero_config(),
-        || async { Ok(()) },
-        |()| OpenApiRouter::new(),
+    let first = DaemonFixture::start_with(
+        crate::Daemon::builder(&name, &(port_zero_config()))
+            .stores(|| async { Ok(()) })
+            .routes(|()| OpenApiRouter::new()),
         move || async move {
             first_count.fetch_add(1, Ordering::SeqCst);
         },
     );
     let second_count = count.clone();
-    let second = DaemonFixture::start_with_cleanup(
-        &name,
-        port_zero_config(),
-        || async { Ok(()) },
-        |()| OpenApiRouter::new(),
+    let second = DaemonFixture::start_with(
+        crate::Daemon::builder(&name, &(port_zero_config()))
+            .stores(|| async { Ok(()) })
+            .routes(|()| OpenApiRouter::new()),
         move || async move {
             second_count.fetch_add(1, Ordering::SeqCst);
         },
@@ -164,11 +163,10 @@ async fn cleanup_fixture_preserves_primary_startup_failure_and_runs_once() {
     let error =
         RuntimeError::stores_failed("STORE.CAUSAL", "primary failure", "fix application", None);
     let expected = error.clone();
-    let result = DaemonFixture::start_with_cleanup(
-        &app(),
-        port_zero_config(),
-        move || async move { Err::<(), _>(error) },
-        |()| OpenApiRouter::new(),
+    let result = DaemonFixture::start_with(
+        crate::Daemon::builder(&app(), &(port_zero_config()))
+            .stores(move || async move { Err::<(), _>(error) })
+            .routes(|()| OpenApiRouter::new()),
         move || async move {
             observed.fetch_add(1, Ordering::SeqCst);
         },
@@ -186,11 +184,10 @@ async fn dropping_cleanup_fixture_joins_after_cleanup_and_retains_stores() {
     let (release, released) = oneshot::channel();
     let events = Arc::new(Mutex::new(Vec::new()));
     let cleanup_events = events.clone();
-    let fixture = DaemonFixture::start_with_cleanup(
-        &app(),
-        port_zero_config(),
-        move || async move { Ok(store) },
-        |_| OpenApiRouter::new(),
+    let fixture = DaemonFixture::start_with(
+        crate::Daemon::builder(&app(), &(port_zero_config()))
+            .stores(move || async move { Ok(store) })
+            .routes(|_| OpenApiRouter::new()),
         move || async move {
             let _ = entered.send(());
             let _ = released.await;

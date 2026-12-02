@@ -1,3 +1,4 @@
+#![cfg(test)]
 //! Causal lifecycle, private-cause and failure-cleanup regressions.
 use super::*;
 #[tokio::test]

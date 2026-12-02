@@ -96,7 +96,10 @@ async fn every_kind_maps_to_its_status() {
             body,
             serde_json::to_value(&envelope).expect("envelope json")
         );
-        let range = if kind.is_caller_error() {
+        let range = if matches!(
+            kind,
+            ErrorKind::InvalidInput | ErrorKind::NotFound | ErrorKind::Conflict
+        ) {
             400..500
         } else {
             500..600

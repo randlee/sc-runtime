@@ -17,9 +17,9 @@ pub enum CronAction {
 
 pub(crate) fn parse(action: CronAction) -> Result<Value, ParseError> {
     let (expected, body) = match action {
-        CronAction::Start { request } => ("cron.start", request),
-        CronAction::End { request } => ("cron.end", request),
-        CronAction::List { request } => ("cron.list", request),
+        CronAction::Start { request } => (api_types::CRON_START_VERB, request),
+        CronAction::End { request } => (api_types::CRON_END_VERB, request),
+        CronAction::List { request } => (api_types::CRON_LIST_VERB, request),
     };
     if body.len() > sc_cron_commands::contract::MAX_REQUEST_BYTES {
         return Err(ParseError::usage("cron request exceeds the documented JSON limit"));
@@ -34,9 +34,9 @@ pub(crate) fn parse(action: CronAction) -> Result<Value, ParseError> {
 
 pub(crate) fn verb(request: &CronRequest) -> &'static str {
     match &request.operation {
-        CronOperation::Start(_) => "cron.start",
-        CronOperation::End(_) => "cron.end",
-        CronOperation::List(_) => "cron.list",
+        CronOperation::Start(_) => api_types::CRON_START_VERB,
+        CronOperation::End(_) => api_types::CRON_END_VERB,
+        CronOperation::List(_) => api_types::CRON_LIST_VERB,
     }
 }
 

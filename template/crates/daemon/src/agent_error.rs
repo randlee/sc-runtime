@@ -19,49 +19,10 @@ pub fn runtime_error(error: &sc_runtime::RuntimeError) -> String {
 /// Formats transport facts without embedding its Display code or recovery.
 #[must_use]
 pub fn transport_error(error: &sc_transport::TransportError) -> String {
-    use sc_transport::TransportError;
-    let cause = match error {
-        TransportError::InvalidName { name, detail, .. } => format!("{name}: {detail}"),
-        TransportError::InvalidEndpoint { source, detail, .. } => format!("{source}: {detail}"),
-        TransportError::MissingTcpPort { detail, .. } => (*detail).to_owned(),
-        TransportError::InstanceRootUnavailable { detail, .. } => detail.clone(),
-        TransportError::ResponseDecode {
-            status,
-            cause,
-            body_preview,
-            ..
-        } => {
-            if body_preview.is_empty() {
-                format!("http {status}: {cause}")
-            } else {
-                format!("http {status}: {cause}: {body_preview}")
-            }
-        }
-        TransportError::DaemonNotRunning {
-            endpoint, cause, ..
-        }
-        | TransportError::TimedOut {
-            endpoint, cause, ..
-        }
-        | TransportError::Request {
-            endpoint, cause, ..
-        }
-        | TransportError::Bind {
-            endpoint, cause, ..
-        }
-        | TransportError::EndpointBusy {
-            endpoint, cause, ..
-        }
-        | TransportError::NotASocket {
-            endpoint, cause, ..
-        }
-        | TransportError::UnsupportedEndpoint {
-            endpoint, cause, ..
-        } => format!("{endpoint}: {cause}"),
-        _ => std::error::Error::source(error).map_or_else(
-            || "transport operation failed".to_owned(),
-            ToString::to_string,
-        ),
+    let cause = if error.subject().is_empty() {
+        error.detail()
+    } else {
+        error.fact_text()
     };
     format_agent_error(error.code(), cause, error.recovery())
 }
@@ -75,7 +36,7 @@ pub fn transport_error(error: &sc_transport::TransportError) -> String {
 /// Returns the operation failure, or shutdown failure if the operation succeeded.
 pub fn finish(
     primary: Result<(), String>,
-    shutdown: Result<(), sc_observability::v2::ShutdownError>,
+    shutdown: Result<(), crate::observability::ObservabilityShutdown>,
 ) -> Result<(), String> {
     let shutdown = shutdown.map_err(|cause| {
         format_agent_error(
@@ -97,16 +58,10 @@ pub fn finish(
 #[cfg(test)]
 mod tests {
     use super::{finish, format_agent_error};
-    use sc_observability_types::{ErrorCode, ErrorContext, Remediation, v2::ShutdownError};
+    use crate::observability::ObservabilityShutdown;
 
-    fn shutdown_failure() -> ShutdownError {
-        ShutdownError::Drain {
-            context: Box::new(ErrorContext::new(
-                ErrorCode::new_static("TEST.DRAIN"),
-                "sink drain failed",
-                Remediation::not_recoverable("inspect sink"),
-            )),
-        }
+    fn shutdown_failure() -> ObservabilityShutdown {
+        ObservabilityShutdown("sink drain failed".to_owned())
     }
 
     #[test]
@@ -138,6 +93,23 @@ mod tests {
             super::transport_error(&error),
             "TRANSPORT.INVALID_ENDPOINT invalid-endpoint: endpoint must start with uds: or tcp: — Use uds:<path> or tcp:<socket-addr>."
         );
+    }
+
+    #[test]
+    fn empty_transport_subjects_omit_the_separator_in_agent_text() {
+        let cases = [
+            (
+                sc_transport::AppName::new("").unwrap_err(),
+                "APP.INVALID_NAME name is empty; use 1..=64 bytes of ASCII letters, digits, '-' or '_' — Use 1 to 64 bytes of ASCII letters, digits, '-', and '_'.",
+            ),
+            (
+                "".parse::<sc_transport::Endpoint>().unwrap_err(),
+                "TRANSPORT.INVALID_ENDPOINT endpoint text is empty — Use uds:<path> or tcp:<socket-addr>.",
+            ),
+        ];
+        for (error, expected) in cases {
+            assert_eq!(super::transport_error(&error), expected);
+        }
     }
 
     #[test]

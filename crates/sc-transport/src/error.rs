@@ -32,11 +32,6 @@ impl TransportCause {
     pub fn as_str(&self) -> &str {
         &self.message
     }
-
-    /// Returns whether the cause text is empty.
-    pub fn is_empty(&self) -> bool {
-        self.message.is_empty()
-    }
 }
 
 impl fmt::Display for TransportCause {
@@ -46,12 +41,6 @@ impl fmt::Display for TransportCause {
 }
 
 impl std::error::Error for TransportCause {}
-
-impl AsRef<str> for TransportCause {
-    fn as_ref(&self) -> &str {
-        self.as_str()
-    }
-}
 
 /// Failure returned by every fallible public function in this crate.
 ///
@@ -205,6 +194,66 @@ impl TransportError {
             Self::EndpointBusy { .. } => CODE_ENDPOINT_BUSY,
             Self::NotASocket { .. } => CODE_NOT_A_SOCKET,
             Self::UnsupportedEndpoint { .. } => CODE_UNSUPPORTED_ENDPOINT,
+        }
+    }
+
+    /// Returns the name, endpoint, source, or HTTP status associated with this error.
+    /// Returns an empty string for errors without a subject.
+    #[must_use]
+    pub fn subject(&self) -> String {
+        match self {
+            Self::InvalidName { name, .. } => name.clone(),
+            Self::InvalidEndpoint { source, .. } => source.clone(),
+            Self::MissingTcpPort { .. } | Self::InstanceRootUnavailable { .. } => String::new(),
+            Self::ResponseDecode { status, .. } => format!("http {status}"),
+            Self::DaemonNotRunning { endpoint, .. }
+            | Self::TimedOut { endpoint, .. }
+            | Self::Request { endpoint, .. }
+            | Self::Bind { endpoint, .. }
+            | Self::EndpointBusy { endpoint, .. }
+            | Self::NotASocket { endpoint, .. }
+            | Self::UnsupportedEndpoint { endpoint, .. } => endpoint.to_string(),
+        }
+    }
+
+    /// Returns the detail or cause, including a nonempty response preview.
+    #[must_use]
+    pub fn detail(&self) -> String {
+        match self {
+            Self::InvalidName { detail, .. }
+            | Self::InvalidEndpoint { detail, .. }
+            | Self::InstanceRootUnavailable { detail, .. } => detail.clone(),
+            Self::MissingTcpPort { detail, .. } => (*detail).to_owned(),
+            Self::ResponseDecode {
+                cause,
+                body_preview,
+                ..
+            } => {
+                if body_preview.is_empty() {
+                    cause.to_string()
+                } else {
+                    format!("{cause}: {body_preview}")
+                }
+            }
+            Self::DaemonNotRunning { cause, .. }
+            | Self::TimedOut { cause, .. }
+            | Self::Request { cause, .. }
+            | Self::Bind { cause, .. }
+            | Self::EndpointBusy { cause, .. }
+            | Self::NotASocket { cause, .. }
+            | Self::UnsupportedEndpoint { cause, .. } => cause.to_string(),
+        }
+    }
+
+    /// Renders the subject and detail without adding the stable code or recovery.
+    ///
+    /// Missing-port and unavailable-instance-root errors have no subject.
+    /// Empty validation subjects retain their separator, as in [`fmt::Display`].
+    #[must_use]
+    pub fn fact_text(&self) -> String {
+        match self {
+            Self::MissingTcpPort { .. } | Self::InstanceRootUnavailable { .. } => self.detail(),
+            _ => format!("{}: {}", self.subject(), self.detail()),
         }
     }
 
@@ -397,71 +446,8 @@ impl TransportError {
 
 impl fmt::Display for TransportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let recovery = self.recovery();
-        match self {
-            Self::InvalidName { code, name, detail } => {
-                write_with_recovery(f, &format!("{code}: {name}: {detail}"), recovery)
-            }
-            Self::InvalidEndpoint {
-                code,
-                source,
-                detail,
-            } => write_with_recovery(f, &format!("{code}: {source}: {detail}"), recovery),
-            Self::MissingTcpPort { code, detail } => {
-                write_with_recovery(f, &format!("{code}: {detail}"), recovery)
-            }
-            Self::InstanceRootUnavailable { code, detail } => {
-                write_with_recovery(f, &format!("{code}: {detail}"), recovery)
-            }
-            Self::DaemonNotRunning {
-                code,
-                endpoint,
-                cause,
-            }
-            | Self::TimedOut {
-                code,
-                endpoint,
-                cause,
-            }
-            | Self::Request {
-                code,
-                endpoint,
-                cause,
-            }
-            | Self::Bind {
-                code,
-                endpoint,
-                cause,
-            }
-            | Self::EndpointBusy {
-                code,
-                endpoint,
-                cause,
-            }
-            | Self::NotASocket {
-                code,
-                endpoint,
-                cause,
-            }
-            | Self::UnsupportedEndpoint {
-                code,
-                endpoint,
-                cause,
-            } => write_with_recovery(f, &format!("{code}: {endpoint}: {cause}"), recovery),
-            Self::ResponseDecode {
-                code,
-                status,
-                cause,
-                body_preview,
-            } => {
-                let fact = if body_preview.is_empty() {
-                    format!("{code}: http {status}: {cause}")
-                } else {
-                    format!("{code}: http {status}: {cause}: {body_preview}")
-                };
-                write_with_recovery(f, &fact, recovery)
-            }
-        }
+        let fact = format!("{}: {}", self.code(), self.fact_text());
+        write_with_recovery(f, &fact, self.recovery())
     }
 }
 
@@ -487,6 +473,133 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+
+    #[test]
+    fn display_matches_code_subject_detail() {
+        let endpoint = Endpoint::Tcp("127.0.0.1:9".parse().unwrap());
+        let cases = [
+            (
+                TransportError::invalid_name("bad name", "bad name detail"),
+                "bad name",
+                "bad name detail",
+            ),
+            (
+                TransportError::invalid_endpoint("bad source", "bad endpoint detail"),
+                "bad source",
+                "bad endpoint detail",
+            ),
+            (
+                TransportError::missing_tcp_port(),
+                "",
+                MISSING_TCP_PORT_DETAIL,
+            ),
+            (
+                TransportError::instance_root("missing root"),
+                "",
+                "missing root",
+            ),
+            (
+                TransportError::daemon_not_running(endpoint.clone(), "down"),
+                "tcp:127.0.0.1:9",
+                "down",
+            ),
+            (
+                TransportError::response_decode(500, "decode", "preview"),
+                "http 500",
+                "decode: preview",
+            ),
+            (
+                TransportError::timed_out(endpoint.clone(), "timeout"),
+                "tcp:127.0.0.1:9",
+                "timeout",
+            ),
+            (
+                TransportError::request(endpoint.clone(), "request"),
+                "tcp:127.0.0.1:9",
+                "request",
+            ),
+            (
+                TransportError::Bind {
+                    code: CODE_BIND,
+                    endpoint: endpoint.clone(),
+                    cause: TransportCause::new("bind"),
+                },
+                "tcp:127.0.0.1:9",
+                "bind",
+            ),
+            (
+                TransportError::EndpointBusy {
+                    code: CODE_ENDPOINT_BUSY,
+                    endpoint: endpoint.clone(),
+                    cause: TransportCause::new("busy"),
+                },
+                "tcp:127.0.0.1:9",
+                "busy",
+            ),
+            (
+                TransportError::NotASocket {
+                    code: CODE_NOT_A_SOCKET,
+                    endpoint: endpoint.clone(),
+                    cause: TransportCause::new("not socket"),
+                },
+                "tcp:127.0.0.1:9",
+                "not socket",
+            ),
+            (
+                TransportError::UnsupportedEndpoint {
+                    code: CODE_UNSUPPORTED_ENDPOINT,
+                    endpoint,
+                    cause: TransportCause::new("unsupported"),
+                },
+                "tcp:127.0.0.1:9",
+                "unsupported",
+            ),
+        ];
+        for (error, subject, detail) in cases {
+            assert_eq!(error.subject(), subject);
+            assert_eq!(error.detail(), detail);
+            let mut expected = if subject.is_empty() {
+                format!("{}: {detail}", error.code())
+            } else {
+                format!("{}: {subject}: {detail}", error.code())
+            };
+            assert_eq!(format!("{}: {}", error.code(), error.fact_text()), expected);
+            if !expected.contains(error.recovery()) {
+                expected.push_str("; ");
+                expected.push_str(error.recovery());
+            }
+            assert_eq!(error.to_string(), expected);
+        }
+        let empty = TransportError::response_decode(404, "decode", "");
+        assert_eq!(empty.detail(), "decode");
+        assert_eq!(
+            empty.to_string(),
+            format!("{}: http 404: decode; {}", empty.code(), empty.recovery())
+        );
+        let empty_name = TransportError::invalid_name("", "empty");
+        assert_eq!(
+            empty_name.to_string(),
+            format!("{}: : empty; {}", empty_name.code(), empty_name.recovery())
+        );
+    }
+
+    #[test]
+    fn empty_validation_subjects_keep_the_separator() {
+        let cases = [
+            (
+                TransportError::invalid_name("", "empty"),
+                "APP.INVALID_NAME: : empty; Use 1 to 64 bytes of ASCII letters, digits, '-', and '_'.",
+            ),
+            (
+                TransportError::invalid_endpoint("", "empty"),
+                "TRANSPORT.INVALID_ENDPOINT: : empty; Use uds:<path> or tcp:<socket-addr>.",
+            ),
+        ];
+        for (error, expected) in cases {
+            assert_eq!(error.fact_text(), ": empty");
+            assert_eq!(error.to_string(), expected);
+        }
+    }
 
     #[test]
     fn daemon_not_running_has_code_endpoint_and_cause_only() {

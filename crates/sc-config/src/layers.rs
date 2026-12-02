@@ -11,7 +11,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::error::ConfigError;
-use crate::provenance::{Provenance, ResolvedRow, Source, SourceKind};
+use crate::provenance::{Provenance, ResolvedRow, Source};
 
 /// One layer's contribution: a JSON value and where it came from.
 #[derive(Clone, Debug)]
@@ -22,6 +22,7 @@ pub struct Layer {
     file: Option<PathBuf>,
     replace: Vec<Vec<String>>,
     attributes: Vec<(Vec<String>, Source)>,
+    variables: Vec<String>,
 }
 
 impl Layer {
@@ -33,6 +34,7 @@ impl Layer {
             file: None,
             replace: Vec::new(),
             attributes: Vec::new(),
+            variables: Vec::new(),
         }
     }
 
@@ -50,6 +52,11 @@ impl Layer {
     /// Attributes the leaves at and below `path` to `source`; the deepest path wins.
     pub(crate) fn attribute(mut self, path: Vec<String>, source: Source) -> Self {
         self.attributes.push((path, source));
+        self
+    }
+
+    pub(crate) fn applied_variable(mut self, name: String) -> Self {
+        self.variables.push(name);
         self
     }
 
@@ -178,11 +185,7 @@ impl Layers {
             if let Some(path) = &layer.file {
                 files.push(path.clone());
             }
-            for (_, origin) in &layer.attributes {
-                if origin.kind == SourceKind::Env {
-                    variables.push(origin.name.clone());
-                }
-            }
+            variables.extend(layer.variables.iter().cloned());
             for path in &layer.replace {
                 remove_path(&mut value, path);
                 provenance.remove_under(path);

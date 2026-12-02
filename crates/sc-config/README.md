@@ -114,7 +114,7 @@ different formats. The folders are:
   built-in location. Recommended: `/etc/<family>/` on Unix and
   `%ProgramData%\<family>\` on Windows.
 - user: `with_home(dir)` if set; else the folder named by `<FAMILY>_HOME`
-  (for example `SC_AGENT_HOME`; rename it with `with_home_var`) in the
+  (for example `SC_AGENT_HOME`) in the
   context's environment, if not empty; that variable is never applied as a
   setting; else `~/.<family>/`, where `~` is `HOME`
   (`USERPROFILE` on Windows).

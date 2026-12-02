@@ -41,7 +41,7 @@ Generated applications ship sc-config key `cron.max_schedule_rows` (integer or J
 
 ```rust
 let limits = sc_cron::ScheduleLimits::with_max_schedule_rows(
-    config.cron.schedule_limits_fields().max_schedule_rows,
+    config.cron.row_limit(),
 );
 let scheduler = sc_cron::Scheduler::open(cron_db, limits, clock, jitter)?
     .with_monty_hosts(host_registry);
@@ -238,7 +238,34 @@ verified by `observability_components`; b-16 owns the future child-kill row.
 
 ## Public exports
 
-The crate-root exports, also listed on `boundaries/sc-cron/sc-cron.toml`, are the contract: `Clock`, `CronError`, `CronExpr`, `DEFAULT_RELOAD_POLL`, `DotenvSource`, `DueRun`, `EnvironmentReferenceError`, `EnvironmentReferenceRequest`, `EnvironmentReferenceResolver`, `EnvName`, `EnvOperationRef`, `Generation`, `HOOK_PROTOCOL`, `HookCall`, `HookEnvironment`, `HookEnvironmentHost`, `HookEvent`, `HookOutput`, `HookStatus`, `HookTarget`, `is_identifier`, `JitterSource`, `Job`, `kill_budget`, `ManualClock`, `MAX_ENV_DOCUMENT_BYTES`, `MAX_ENV_DOTENV_SOURCES`, `MAX_ENV_ENTRIES`, `MAX_ENV_FILE_BYTES`, `MAX_ENV_NAME_BYTES`, `MAX_ENV_PATH_BYTES`, `MAX_ENV_REFERENCE_BYTES`, `MAX_ENV_SNAPSHOT_BYTES`, `MAX_ENV_VALUE_BYTES`, `MAX_EXPR_LEN`, `MAX_HOOK_OUTPUT_BYTES`, `MAX_HOOK_SOURCE_BYTES`, `MAX_NAME_LEN`, `MAX_PAYLOAD_BYTES`, `MAX_TIMEOUT`, `MissedTickPolicy`, `MontyHostRegistry`, `MontyHostHandler`, `MontyHostCall`, `MontyHostName`, `ScComposeHostConfig`, `AtmHostConfig`, `NewSchedule`, `process`, `PythonHook`, `RunFailureParts`, `RunOutcome`, `RunTimeout`, `Schedule`, `ScheduleId`, `ScheduleLimits`, `ScheduleName`, `ScheduleSpec`, `ScheduleStore`, `Scheduler`, `SCHEMA_VERSION`, `SeqJitter`, `SqliteScheduleStore`, `StopDecision`, `StoreError`, `StoreErrorKind`, `SystemClock`, `SystemJitter`, `Timestamp`, and `WorkerHandle`. `ManualClock` and `SeqJitter` need feature `test-utils`. `MontyHostRegistry`, `MontyHostHandler`, `MontyHostCall`, `MontyHostName`, `ScComposeHostConfig`, `AtmHostConfig` need feature `monty`.
+The crate-root exports are listed in `crates/sc-cron/src/lib.rs` and
+`boundaries/sc-cron/sc-cron.toml`. Without optional features they are
+`Clock`, `CommitAdmission`, `CronError`, `CronExpr`, `CronOperationFuture`,
+`CronOperations`, `DEFAULT_RELOAD_POLL`, `DotenvSource`, `DueRun`,
+`encode_payload`, `EndedSchedule`, `EndSchedule`, `EnvironmentReferenceError`,
+`EnvironmentReferenceRequest`, `EnvironmentReferenceResolver`, `EnvName`,
+`EnvOperationRef`, `Generation`, `HookCall`, `HookEnvironment`,
+`HookEnvironmentHost`, `HookEvent`, `HookOutput`, `HookStatus`, `HookTarget`,
+`JitterSource`, `Job`, `MAX_ENV_VALUE_BYTES`, `MAX_EXPR_LEN`,
+`MAX_HOOK_OUTPUT_BYTES`, `MAX_HOOK_SOURCE_BYTES`, `MAX_NAME_LEN`,
+`MAX_PAYLOAD_BYTES`, `MAX_TIMEOUT`, `MissedTickPolicy`, `NewSchedule`,
+`PersistenceOutcome`, `PythonHook`, `RunFailureParts`, `RunOutcome`, `RunTimeout`, `Schedule`,
+`ScheduleId`, `ScheduleLimits`, `ScheduleName`, `SchedulePage`, `ScheduleQuery`,
+`ScheduleSelection`, `ScheduleSpec`, `ScheduleStore`, `Scheduler`,
+`SCHEMA_VERSION`, `ShutdownBudget`, `ShutdownReport`, `ShutdownStatus`,
+`SqliteScheduleStore`, `StopDecision`, `StoreError`, `StoreErrorKind`,
+`StoreOperationContext`, `StoreOperationSupport`, `SystemClock`, `SystemJitter`,
+`Timestamp`, `TransactionOutcome`, `WorkerHandle`, and `WorkerStopControl`,
+plus the public modules `consumer_contract`, `observability`, and `process`.
+
+Feature `test-utils` adds `ManualClock`, `SeqJitter`,
+`operation_context_probe`, `MAX_ENV_DOCUMENT_BYTES`, `MAX_ENV_DOTENV_SOURCES`,
+`MAX_ENV_ENTRIES`, `MAX_ENV_FILE_BYTES`, `MAX_ENV_NAME_BYTES`,
+`MAX_ENV_PATH_BYTES`, `MAX_ENV_REFERENCE_BYTES`, and `MAX_ENV_SNAPSHOT_BYTES`.
+`MAX_ENV_VALUE_BYTES` remains available without that feature. Feature `monty`
+adds `MontyHostRegistry`, `MontyHostHandler`, `MontyHostCall`, `MontyHostName`,
+`ScComposeHostConfig`, and `AtmHostConfig`. `HOOK_PROTOCOL`, `is_identifier`,
+and `kill_budget` are private implementation items.
 
 A cache-sync adaptor in the consumer repo exposes the sync methods. The schedule row points at one of them. This crate does not know whether that method talks to beads or to Postgres.
 

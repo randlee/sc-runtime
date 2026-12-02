@@ -232,6 +232,7 @@ where
     ///
     /// The count changes when a feed starts and when it leaves. A test waits
     /// on it instead of sleeping while the interpreter runs.
+    #[cfg(feature = "test-utils")]
     #[must_use]
     pub fn subscribe_monty_feeds(&self) -> watch::Receiver<usize> {
         self.coord.subscribe_feed_level()
@@ -241,6 +242,7 @@ where
     /// than `above` times.
     ///
     /// Returns false when the scheduler drops the watch.
+    #[cfg(feature = "test-utils")]
     pub async fn wait_monty_shutdown_deadlines(&self, above: u64) -> bool {
         let mut seen = self.coord.subscribe_shutdown_deadlines();
         seen.wait_for(|value| *value > above).await.is_ok()
@@ -298,7 +300,7 @@ where
         jitter: Arc<J>,
         logger: SharedCanonicalLog,
     ) -> Self {
-        if let Some(event) = crate::component_event(
+        let event = crate::component_event(
             logger.service_name().clone(),
             "cron.scheduler",
             "logger.attached",
@@ -306,9 +308,8 @@ where
             "success",
             None,
             serde_json::Map::new(),
-        ) {
-            let _ = logger.emit(event);
-        }
+        );
+        crate::worker::emit(&logger, event, None);
         Self {
             core: Arc::new(Core {
                 store,
@@ -963,7 +964,7 @@ impl WorkerHandle {
             return true;
         }
         if self.feeds.load(Ordering::Acquire) == 0 {
-            if let Some(event) = crate::component_event(
+            let event = crate::component_event(
                 self.logger.service_name().clone(),
                 "cron.scheduler",
                 "shutdown.worker_timeout",
@@ -974,14 +975,13 @@ impl WorkerHandle {
                     .as_object()
                     .cloned()
                     .unwrap_or_default(),
-            ) {
-                let _ = self.logger.emit(event);
-            }
+            );
+            crate::worker::emit(&self.logger, event, None);
             let _ = task.await;
             self.controller.join().await;
             return false;
         }
-        if let Some(event) = crate::component_event(
+        let event = crate::component_event(
             self.logger.service_name().clone(),
             "cron.scheduler",
             "shutdown.deadline_exceeded",
@@ -993,9 +993,8 @@ impl WorkerHandle {
             .as_object()
             .cloned()
             .unwrap_or_default(),
-        ) {
-            let _ = self.logger.emit(event);
-        }
+        );
+        crate::worker::emit(&self.logger, event, None);
         let _ = task.await;
         self.controller.join().await;
         false

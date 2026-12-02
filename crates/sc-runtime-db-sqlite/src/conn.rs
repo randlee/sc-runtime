@@ -1,8 +1,7 @@
 use std::fmt;
-use std::ptr::NonNull;
 
+use crate::SqlValue;
 use crate::error::SqliteWriterError;
-use crate::value::SqlValue;
 
 /// The writer connection, usable only on the writer thread.
 ///
@@ -11,22 +10,14 @@ use crate::value::SqlValue;
 /// and `SELECT last_insert_rowid()` are unsupported. Supply the primary key
 /// in the bound parameters, and read committed rows from a separate connection
 /// after [`crate::SqliteWriter::transaction`] returns.
-pub struct WriterConn {
-    connection: NonNull<rusqlite::Connection>,
+pub struct WriterConn<'a> {
+    connection: &'a rusqlite::Connection,
 }
 
-impl WriterConn {
+impl<'a> WriterConn<'a> {
     /// Builds a connection handle for the duration of one transaction body.
-    ///
-    /// # Safety
-    ///
-    /// `connection` must stay valid until this value is dropped. The caller uses
-    /// the handle only on the writer thread. Methods take a shared borrow, matching
-    /// `Connection::execute`.
-    pub(crate) unsafe fn new(connection: &rusqlite::Connection) -> Self {
-        Self {
-            connection: NonNull::from_ref(connection),
-        }
+    pub(crate) fn new(connection: &'a rusqlite::Connection) -> Self {
+        Self { connection }
     }
 
     /// Runs one statement on the writer connection.
@@ -38,17 +29,11 @@ impl WriterConn {
     ///
     /// Returns [`SqliteWriterError::Sqlite`] when rusqlite rejects the statement.
     pub fn execute(&mut self, sql: &str, params: &[SqlValue]) -> Result<u64, SqliteWriterError> {
-        crate::batch::execute_sql(self.connection(), sql, params)
-    }
-
-    fn connection(&self) -> &rusqlite::Connection {
-        // SAFETY: `new` requires the pointed-to connection to outlive this
-        // value, and `transaction` drops `WriterConn` before the savepoint ends.
-        unsafe { self.connection.as_ref() }
+        crate::batch::execute_sql(self.connection, sql, params)
     }
 }
 
-impl fmt::Debug for WriterConn {
+impl fmt::Debug for WriterConn<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.debug_struct("WriterConn").finish_non_exhaustive()
     }
