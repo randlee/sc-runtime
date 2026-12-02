@@ -132,22 +132,20 @@ impl SqliteWriterError {
     }
 
     pub(crate) fn sqlite(error: rusqlite::Error) -> Self {
-        let sqlite_code = sqlite_code(&error);
-        let message = sqlite_message(&error);
+        let (sqlite_code, message, source) = sqlite_parts(error);
         Self::Sqlite {
             sqlite_code,
             message,
-            source: Arc::new(error),
+            source,
         }
     }
 
     pub(crate) fn commit(error: rusqlite::Error) -> Self {
-        let sqlite_code = sqlite_code(&error);
-        let message = sqlite_message(&error);
+        let (sqlite_code, message, source) = sqlite_parts(error);
         Self::Commit {
             sqlite_code,
             message,
-            source: Arc::new(error),
+            source,
         }
     }
 
@@ -183,26 +181,10 @@ impl SqliteWriterError {
         }
     }
 
-    pub(crate) fn open_sqlite(error: rusqlite::Error) -> Self {
-        let message = error.to_string();
+    pub(crate) fn open(error: impl Error + Send + Sync + 'static) -> Self {
         Self::Open {
-            message,
+            message: error.to_string(),
             source: Some(Box::new(error)),
-        }
-    }
-
-    pub(crate) fn open_io(error: std::io::Error) -> Self {
-        let message = error.to_string();
-        Self::Open {
-            message,
-            source: Some(Box::new(error)),
-        }
-    }
-
-    pub(crate) fn open_message(message: impl Into<String>) -> Self {
-        Self::Open {
-            message: message.into(),
-            source: None,
         }
     }
 }
@@ -243,6 +225,10 @@ impl Error for SqliteWriterError {
             | Self::ReplyTypeMismatch => None,
         }
     }
+}
+
+fn sqlite_parts(error: rusqlite::Error) -> (i32, String, Arc<rusqlite::Error>) {
+    (sqlite_code(&error), sqlite_message(&error), Arc::new(error))
 }
 
 fn sqlite_code(error: &rusqlite::Error) -> i32 {

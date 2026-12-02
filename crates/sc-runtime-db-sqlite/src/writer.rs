@@ -3,13 +3,14 @@ use std::fmt;
 use std::path::Path;
 #[cfg(test)]
 use std::sync::atomic::AtomicBool;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use crate::SqlValue;
+#[cfg(test)]
+use crate::batch::TestQueue;
 use crate::batch::{self, Job, Reply, ReplySlot, TransactionBody, WriterParts};
 use crate::error::SqliteWriterError;
 use crate::{CHANNEL_CAPACITY, SHUTDOWN_JOIN, WRITE_DEADLINE};
@@ -36,11 +37,11 @@ struct Shared {
     /// Taken in `Drop` so the writer thread observes a disconnected job channel.
     /// `SyncSender` is `Sync`, so the sender is not behind a mutex.
     sender: Option<SyncSender<Job>>,
-    /// `JoinHandle` is `!Sync`. This mutex exists so the handle can live in a
-    /// `Sync` writer. It does not guard the job sender.
+    /// Taken on drop before waiting for the writer completion notification.
     join: Mutex<Option<JoinHandle<()>>>,
     deadline: Duration,
-    queued: Arc<AtomicUsize>,
+    #[cfg(test)]
+    queued: Arc<TestQueue>,
     done: Mutex<Receiver<()>>,
     #[cfg(test)]
     finished: Arc<AtomicBool>,
@@ -95,43 +96,32 @@ impl SqliteWriter {
     }
 
     fn open_inner(path: &Path, deadline: Duration) -> Result<Self, SqliteWriterError> {
+        let connection = rusqlite::Connection::open(path).map_err(SqliteWriterError::open)?;
+        batch::configure_connection(&connection).map_err(SqliteWriterError::open)?;
         let (job_tx, job_rx) = mpsc::sync_channel(CHANNEL_CAPACITY);
-        let (ready_tx, ready_rx) = mpsc::sync_channel(1);
-        let queued = Arc::new(AtomicUsize::new(0));
+        #[cfg(test)]
+        let queued = Arc::new(TestQueue::default());
         let (done_tx, done_rx) = mpsc::sync_channel::<()>(1);
         #[cfg(test)]
         let finished = Arc::new(AtomicBool::new(false));
         let parts = WriterParts {
             jobs: job_rx,
-            ready: ready_tx,
+            #[cfg(test)]
             queued: Arc::clone(&queued),
             done: done_tx,
             #[cfg(test)]
             finished: Arc::clone(&finished),
         };
-        let thread_path = path.to_path_buf();
         let handle = thread::Builder::new()
             .name(writer_thread_name(path))
-            .spawn(move || batch::writer_thread(thread_path, parts))
-            .map_err(SqliteWriterError::open_io)?;
-        match ready_rx.recv() {
-            Ok(Ok(())) => {}
-            Ok(Err(error)) => {
-                let _ = handle.join();
-                return Err(error);
-            }
-            Err(_) => {
-                let _ = handle.join();
-                return Err(SqliteWriterError::open_message(
-                    "writer thread stopped before the database opened",
-                ));
-            }
-        }
+            .spawn(move || batch::writer_thread(connection, parts))
+            .map_err(SqliteWriterError::open)?;
         Ok(Self {
             shared: Arc::new(Shared {
                 sender: Some(job_tx),
                 join: Mutex::new(Some(handle)),
                 deadline,
+                #[cfg(test)]
                 queued,
                 done: Mutex::new(done_rx),
                 #[cfg(test)]
@@ -228,8 +218,8 @@ impl SqliteWriter {
     }
 
     #[cfg(test)]
-    pub(crate) fn queued_for_test(&self) -> usize {
-        self.shared.queued.load(Ordering::SeqCst)
+    pub(crate) fn wait_until_queued_for_test(&self, count: usize) {
+        self.shared.queued.wait_until(count);
     }
 
     #[cfg(test)]
@@ -241,9 +231,12 @@ impl SqliteWriter {
         let Some(sender) = self.shared.sender.as_ref() else {
             return Err(SqliteWriterError::ChannelClosed);
         };
+        #[cfg(test)]
+        let mut queued = self.shared.queued.lock();
         match sender.try_send(job) {
             Ok(()) => {
-                self.shared.queued.fetch_add(1, Ordering::SeqCst);
+                #[cfg(test)]
+                self.shared.queued.accept(&mut queued);
                 Ok(())
             }
             Err(TrySendError::Full(_)) => Err(SqliteWriterError::QueueFull),
@@ -255,25 +248,31 @@ impl SqliteWriter {
 impl Drop for Shared {
     fn drop(&mut self) {
         // Disconnect the job channel before joining. The sender needs no
-        // mutex. The join mutex exists only because `JoinHandle` is `!Sync`.
+        // mutex. The join handle is taken before waiting for completion.
         self.sender.take();
         let handle = match self.join.get_mut() {
             Ok(join) => join.take(),
             Err(poisoned) => poisoned.into_inner().take(),
         };
         if let Some(handle) = handle {
-            match self
+            let done = self
                 .done
                 .get_mut()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .recv_timeout(SHUTDOWN_JOIN)
-            {
-                Ok(()) | Err(RecvTimeoutError::Disconnected) => {
-                    let _ = handle.join();
-                }
-                Err(RecvTimeoutError::Timeout) => {}
-            }
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            join_after_completion(handle, |bound| done.recv_timeout(bound));
         }
+    }
+}
+
+fn join_after_completion(
+    handle: JoinHandle<()>,
+    wait: impl FnOnce(Duration) -> Result<(), RecvTimeoutError>,
+) {
+    match wait(SHUTDOWN_JOIN) {
+        Ok(()) | Err(RecvTimeoutError::Disconnected) => {
+            let _ = handle.join();
+        }
+        Err(RecvTimeoutError::Timeout) => {}
     }
 }
 
@@ -307,6 +306,25 @@ impl fmt::Debug for SqliteWriter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shutdown_timeout_detaches_after_the_configured_bound() {
+        let (started_tx, started_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let (finished_tx, finished_rx) = mpsc::channel();
+        let handle = thread::spawn(move || {
+            started_tx.send(()).expect("started");
+            release_rx.recv().expect("release");
+            finished_tx.send(()).expect("finished");
+        });
+        started_rx.recv().expect("worker started");
+        join_after_completion(handle, |bound| {
+            assert_eq!(bound, SHUTDOWN_JOIN);
+            Err(RecvTimeoutError::Timeout)
+        });
+        release_tx.send(()).expect("worker detached");
+        finished_rx.recv().expect("worker finished");
+    }
 
     #[test]
     fn transaction_reply_downcast_returns_the_body_type() {

@@ -1,6 +1,6 @@
 # sc-runtime-db-sqlite
 
-`sc-runtime-db-sqlite` 0.1.0 is published on crates.io under the MIT license. The repository is <https://github.com/randlee/sc-runtime>.
+`sc-runtime-db-sqlite` is an unpublished building block under the MIT license. The repository is <https://github.com/randlee/sc-runtime>.
 
 `sc-runtime-db-sqlite` keeps one rusqlite connection on one writer thread. Callers enqueue `execute` and `transaction` work and block until the reply that follows the commit. The crate does not implement a trait shared with sqlx, and template `store-sqlite` does not depend on it.
 
@@ -19,7 +19,7 @@ fn main() -> Result<(), sc_runtime_db_sqlite::SqliteWriterError> {
 }
 ```
 
-`SqliteWriter` is cheap to clone. Every clone shares the writer thread. Dropping the last handle joins that thread. `open` takes a filesystem path and nothing else.
+`SqliteWriter` is cheap to clone. Every clone shares the writer thread. Dropping the last handle waits up to `SHUTDOWN_JOIN` for completion and joins the thread; on timeout, it detaches. `open` takes a filesystem path and nothing else.
 
 `open`, `execute`, and `transaction` block the calling thread. From async code, call them inside `tokio::task::spawn_blocking`. Do not drop the last handle on a runtime worker. This crate does not add an async wrapper.
 

@@ -10,7 +10,8 @@ use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 #[cfg(test)]
 use std::sync::atomic::AtomicBool;
-use std::sync::atomic::{AtomicUsize, Ordering};
+#[cfg(test)]
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TryRecvError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -97,47 +98,41 @@ enum Step {
 
 pub(crate) struct WriterParts {
     pub(crate) jobs: Receiver<Job>,
-    pub(crate) ready: SyncSender<Result<(), SqliteWriterError>>,
-    pub(crate) queued: std::sync::Arc<AtomicUsize>,
+    #[cfg(test)]
+    pub(crate) queued: std::sync::Arc<TestQueue>,
     pub(crate) done: SyncSender<()>,
     #[cfg(test)]
     pub(crate) finished: std::sync::Arc<AtomicBool>,
 }
 
-pub(crate) fn writer_thread(path: std::path::PathBuf, parts: WriterParts) {
+pub(crate) fn writer_thread(connection: Connection, parts: WriterParts) {
     let _finish = FinishOnExit {
         done: parts.done,
         #[cfg(test)]
         finished: parts.finished,
     };
-    let (jobs, ready, queued) = (parts.jobs, parts.ready, parts.queued);
-    let mut connection = match Connection::open(&path) {
-        Ok(connection) => connection,
-        Err(error) => {
-            let _ = ready.send(Err(SqliteWriterError::open_sqlite(error)));
-            return;
-        }
-    };
-    // Pragmas run before the first transaction. `foreign_keys` is a no-op
-    // inside a transaction, and `journal_mode` cannot change there either.
-    if let Err(error) = configure_connection(&connection) {
-        let _ = ready.send(Err(SqliteWriterError::open_sqlite(error)));
-        return;
-    }
-    if ready.send(Ok(())).is_err() {
-        return;
-    }
+    // Drop the connection and queued jobs before publishing completion.
+    let mut connection = connection;
+    let jobs = parts.jobs;
+    #[cfg(test)]
+    let queued = parts.queued;
 
     loop {
         let first = match jobs.recv() {
             Ok(job) => {
-                note_received(&queued);
+                #[cfg(test)]
+                queued.received();
                 job
             }
             Err(_) => break,
         };
         let mut batch = vec![first];
-        collect_batch(&jobs, &mut batch, &queued);
+        collect_batch(
+            &jobs,
+            &mut batch,
+            #[cfg(test)]
+            &queued,
+        );
         let batch_result = catch_unwind(AssertUnwindSafe(|| process_batch(&mut connection, batch)));
         let panicked = batch_result.unwrap_or(true);
         if panicked {
@@ -160,16 +155,43 @@ impl Drop for FinishOnExit {
     }
 }
 
-fn note_received(queued: &AtomicUsize) {
-    queued.fetch_sub(1, Ordering::SeqCst);
+#[cfg(test)]
+#[derive(Default)]
+pub(crate) struct TestQueue {
+    count: std::sync::Mutex<usize>,
+    changed: std::sync::Condvar,
 }
 
-fn collect_batch(jobs: &Receiver<Job>, batch: &mut Vec<Job>, queued: &AtomicUsize) {
+#[cfg(test)]
+impl TestQueue {
+    pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, usize> {
+        self.count.lock().expect("test queue lock")
+    }
+
+    pub(crate) fn accept(&self, count: &mut usize) {
+        *count += 1;
+        self.changed.notify_all();
+    }
+
+    fn received(&self) {
+        *self.lock() -= 1;
+    }
+
+    pub(crate) fn wait_until(&self, expected: usize) {
+        let _guard = self
+            .changed
+            .wait_while(self.lock(), |count| *count < expected)
+            .expect("test queue wait");
+    }
+}
+
+fn collect_batch(jobs: &Receiver<Job>, batch: &mut Vec<Job>, #[cfg(test)] queued: &TestQueue) {
     let deadline = Instant::now() + BATCH_TIME_BUDGET;
     loop {
         match jobs.try_recv() {
             Ok(job) => {
-                note_received(queued);
+                #[cfg(test)]
+                queued.received();
                 batch.push(job);
             }
             Err(TryRecvError::Empty) => {
@@ -183,7 +205,7 @@ fn collect_batch(jobs: &Receiver<Job>, batch: &mut Vec<Job>, queued: &AtomicUsiz
     }
 }
 
-fn configure_connection(connection: &Connection) -> Result<(), rusqlite::Error> {
+pub(crate) fn configure_connection(connection: &Connection) -> Result<(), rusqlite::Error> {
     connection.busy_timeout(BUSY_TIMEOUT)?;
     connection.pragma_update(None, "foreign_keys", "ON")?;
     // WAL is the journal for a filesystem database. SQLite leaves an
@@ -439,17 +461,7 @@ pub(crate) fn execute_sql(
     let changed = connection
         .execute(sql, params_from_iter(params))
         .map_err(SqliteWriterError::sqlite)?;
-    Ok(rows_changed(changed))
-}
-
-fn rows_changed(changed: usize) -> u64 {
-    const {
-        assert!(
-            usize::BITS <= u64::BITS,
-            "a changed-row count must fit in u64"
-        );
-    }
-    changed as u64
+    Ok(u64::try_from(changed).unwrap_or(u64::MAX))
 }
 
 pub(crate) fn wait_reply<T>(
@@ -468,37 +480,42 @@ pub(crate) fn wait_reply<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{Arc, Mutex};
+    use std::sync::{Arc, Mutex, mpsc};
 
     struct ObserveDrop {
-        done: Arc<Mutex<Receiver<()>>>,
+        completion: Arc<Mutex<Receiver<()>>>,
         dropped: Arc<AtomicBool>,
     }
+
     impl Drop for ObserveDrop {
         fn drop(&mut self) {
-            assert!(
-                matches!(
-                    self.done.lock().expect("completion receiver").try_recv(),
-                    Err(std::sync::mpsc::TryRecvError::Empty)
-                ),
-                "queued bodies must drop before the completion notification"
-            );
+            assert!(matches!(
+                self.completion
+                    .lock()
+                    .expect("completion receiver")
+                    .try_recv(),
+                Err(mpsc::TryRecvError::Empty)
+            ));
             self.dropped.store(true, Ordering::SeqCst);
         }
     }
 
     #[test]
-    fn queued_body_drops_before_completion_on_open_failure() {
-        let (jobs, receiver) = std::sync::mpsc::sync_channel(1);
-        let (ready, opened) = std::sync::mpsc::sync_channel(1);
-        let (done, completion) = std::sync::mpsc::sync_channel(1);
+    fn queued_body_drops_before_completion_on_writer_panic() {
+        let (jobs, receiver) = mpsc::sync_channel(2);
+        let (done, completion) = mpsc::sync_channel(1);
         let completion = Arc::new(Mutex::new(completion));
         let dropped = Arc::new(AtomicBool::new(false));
         let probe = ObserveDrop {
-            done: Arc::clone(&completion),
+            completion: Arc::clone(&completion),
             dropped: Arc::clone(&dropped),
         };
-        let (reply, _result) = std::sync::mpsc::sync_channel(1);
+        let (panic_reply, _panic_result) = mpsc::sync_channel(1);
+        jobs.send(Job::Panic {
+            reply: Reply::Unit(ReplySlot::new(panic_reply)),
+        })
+        .expect("queue panic");
+        let (reply, _result) = mpsc::sync_channel(1);
         jobs.send(Job::Transaction {
             body: Box::new(move |_| {
                 drop(probe);
@@ -506,22 +523,18 @@ mod tests {
             }),
             reply: Reply::Value(ReplySlot::new(reply)),
         })
-        .expect("queue body before opening");
-        let root = tempfile::tempdir().expect("fixture");
+        .expect("queue body after panic");
+        let queued = Arc::new(TestQueue::default());
+        *queued.lock() = 2;
         writer_thread(
-            root.path().join("missing/database.sqlite"),
+            Connection::open_in_memory().expect("connection"),
             WriterParts {
                 jobs: receiver,
-                ready,
-                queued: Arc::new(AtomicUsize::new(1)),
+                queued,
                 done,
                 finished: Arc::new(AtomicBool::new(false)),
             },
         );
-        assert!(matches!(
-            opened.try_recv(),
-            Ok(Err(SqliteWriterError::Open { .. }))
-        ));
         assert!(dropped.load(Ordering::SeqCst));
         assert_eq!(
             completion.lock().expect("completion receiver").try_recv(),
