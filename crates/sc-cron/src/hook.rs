@@ -399,7 +399,8 @@ impl HookOutput {
     /// # Errors
     ///
     /// The outcome of a stop check that did not decide, as above.
-    pub fn stop_decision(&self) -> Result<StopDecision, RunOutcome> {
+    #[cfg(test)]
+    pub(crate) fn stop_decision(&self) -> Result<StopDecision, RunOutcome> {
         self.stop_decision_redacted(&crate::environment::EnvironmentSnapshot::default())
     }
 
@@ -433,7 +434,8 @@ impl HookOutput {
     /// [`RunOutcome::TimedOut`], any other exit [`RunOutcome::Failed`] with
     /// the start of its stderr.
     #[must_use]
-    pub fn run_outcome(&self) -> RunOutcome {
+    #[cfg(test)]
+    pub(crate) fn run_outcome(&self) -> RunOutcome {
         self.run_outcome_redacted(&crate::environment::EnvironmentSnapshot::default())
     }
 

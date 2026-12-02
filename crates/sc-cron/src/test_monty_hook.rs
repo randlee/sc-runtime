@@ -3,8 +3,9 @@
 //! store write or on the scheduler's Monty feed watch, bounded by
 //! [`common::WAIT`].
 
-#![expect(clippy::expect_used, reason = "integration test harness")]
+#![cfg(test)]
 
+#[path = "../tests/common/mod.rs"]
 mod common;
 
 use std::sync::Arc;

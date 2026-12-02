@@ -4,7 +4,7 @@ use std::time::Duration;
 use sc_command::observability::{CanonicalLog, RejectingCanonicalLog, SharedCanonicalLog};
 use sc_cron::{
     ScheduleLimits, ScheduleSpec, ScheduleStore, Scheduler, SeqJitter, SqliteScheduleStore,
-    SystemClock, WorkerHandle,
+    SystemClock,
 };
 use sc_observability_types::{Level, LogEvent, ServiceName};
 
@@ -78,77 +78,6 @@ fn corrupt_rows_emit_one_canonical_row_and_rejection_does_not_change_skipping() 
     ));
     corrupt_row(reject.clone());
     assert_eq!(reject.attempts(), 2); // one attachment plus one corrupt row
-}
-
-struct ObservedLog {
-    inner: SharedCanonicalLog,
-    emitted: tokio::sync::Notify,
-}
-impl CanonicalLog for ObservedLog {
-    fn service_name(&self) -> &ServiceName {
-        self.inner.service_name()
-    }
-    fn emit(&self, event: LogEvent) -> Result<(), sc_observability_types::v2::EventError> {
-        let result = self.inner.emit(event);
-        self.emitted.notify_one();
-        result
-    }
-}
-
-async fn shutdown_branch(
-    log: SharedCanonicalLog,
-    feeds: usize,
-    observed: &tokio::sync::Notify,
-) -> bool {
-    let (worker, release) = WorkerHandle::shutdown_probe(log, feeds);
-    let shutdown = tokio::spawn(worker.shutdown(tokio::time::Instant::now()));
-    tokio::time::timeout(Duration::from_secs(2), observed.notified())
-        .await
-        .unwrap();
-    let _ = release.send(());
-    tokio::time::timeout(Duration::from_secs(2), shutdown)
-        .await
-        .unwrap()
-        .unwrap()
-}
-
-#[tokio::test]
-async fn each_shutdown_branch_emits_once_and_returns_false() {
-    for (feeds, action, level, code) in [
-        (
-            0,
-            "shutdown.worker_timeout",
-            Level::Error,
-            "WORKER_SHUTDOWN_TIMEOUT",
-        ),
-        (
-            1,
-            "shutdown.deadline_exceeded",
-            Level::Warn,
-            "SHUTDOWN_DEADLINE_EXCEEDED",
-        ),
-    ] {
-        let log = recorder();
-        let observed = Arc::new(ObservedLog {
-            inner: log.clone(),
-            emitted: tokio::sync::Notify::new(),
-        });
-        assert!(!shutdown_branch(observed.clone(), feeds, &observed.emitted).await);
-        let events = log.events();
-        assert_eq!(events.len(), 1);
-        row(&events[0], "cron.scheduler", action, level, "timeout", code);
-        assert_eq!(events[0].fields["deadline_remaining_ms"], 0);
-        assert_eq!(events[0].fields["worker_count"], 1);
-        let rejecting = Arc::new(RejectingCanonicalLog::new(
-            ServiceName::new("reject").unwrap(),
-        ));
-        let observed = Arc::new(ObservedLog {
-            inner: rejecting.clone(),
-            emitted: tokio::sync::Notify::new(),
-        });
-        assert!(!shutdown_branch(observed.clone(), feeds, &observed.emitted).await);
-        assert_eq!(rejecting.attempts(), 1);
-    }
 }
 
 #[cfg(all(feature = "monty", unix))]

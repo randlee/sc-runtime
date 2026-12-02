@@ -13,6 +13,13 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Breaking
 
+- **sc-cron:** `HookOutput::stop_decision` and `HookOutput::run_outcome` are
+  private implementation details. Use `PythonHook` through the scheduler or
+  interpret the public `HookOutput` fields in a direct caller.
+- **sc-cron (`test-utils`):** `WorkerHandle::shutdown_probe`,
+  `Scheduler::subscribe_monty_feeds`, and
+  `Scheduler::wait_monty_shutdown_deadlines` are removed from the public API.
+  Exercise shutdown through the worker and application-owned signals.
 - **sc-cron (`test-utils`):** hidden `process::testing` helpers and
   `SystemJitter::jitter_without_entropy` are removed; fault tests now use private
   unit-test access. Use the public process supervisor and `JitterSource::jitter`

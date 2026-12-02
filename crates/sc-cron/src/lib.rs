@@ -244,3 +244,8 @@ pub(crate) fn component_event(
 
 #[cfg(test)]
 mod test_observability;
+
+#[cfg(all(test, feature = "monty"))]
+extern crate self as sc_cron;
+#[cfg(all(test, feature = "monty"))]
+mod test_monty_hook;

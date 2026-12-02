@@ -235,9 +235,9 @@ where
     ///
     /// The count changes when a feed starts and when it leaves. A test waits
     /// on it instead of sleeping while the interpreter runs.
-    #[cfg(feature = "test-utils")]
+    #[cfg(all(test, feature = "monty"))]
     #[must_use]
-    pub fn subscribe_monty_feeds(&self) -> watch::Receiver<usize> {
+    pub(crate) fn subscribe_monty_feeds(&self) -> watch::Receiver<usize> {
         self.coord.subscribe_feed_level()
     }
 
@@ -245,8 +245,8 @@ where
     /// than `above` times.
     ///
     /// Returns false when the scheduler drops the watch.
-    #[cfg(feature = "test-utils")]
-    pub async fn wait_monty_shutdown_deadlines(&self, above: u64) -> bool {
+    #[cfg(all(test, feature = "monty"))]
+    pub(crate) async fn wait_monty_shutdown_deadlines(&self, above: u64) -> bool {
         let mut seen = self.coord.subscribe_shutdown_deadlines();
         seen.wait_for(|value| *value > above).await.is_ok()
     }
@@ -830,29 +830,6 @@ impl std::fmt::Debug for WorkerHandle {
 }
 
 impl WorkerHandle {
-    /// Constructs a gated worker owner to exercise shutdown deadline branches.
-    #[cfg(feature = "test-utils")]
-    #[doc(hidden)]
-    pub fn shutdown_probe(
-        logger: SharedCanonicalLog,
-        outstanding_feeds: usize,
-    ) -> (Self, tokio::sync::oneshot::Sender<()>) {
-        let (release, wait) = tokio::sync::oneshot::channel();
-        let task = tokio::spawn(async move {
-            let _ = wait.await;
-        });
-        (
-            Self {
-                shutdown: None,
-                controller: Arc::new(crate::operation::Controller::new()),
-                cooperative: false,
-                task: Some(task),
-                feeds: Arc::new(AtomicUsize::new(outstanding_feeds)),
-                logger,
-            },
-            release,
-        )
-    }
     /// Stops the worker, waiting for in-flight runs until `deadline`.
     ///
     /// The worker stops launching runs, then waits for each in-flight run
@@ -947,6 +924,95 @@ impl Drop for WorkerHandle {
         if let Some(shutdown) = self.shutdown.take() {
             // The worker may already have exited; nothing to signal then.
             let _ = shutdown.send(None);
+        }
+    }
+}
+
+#[cfg(test)]
+mod shutdown_observability_tests {
+    use super::*;
+    use crate::test_observability::{recorder, row};
+    use sc_command::observability::{CanonicalLog, RejectingCanonicalLog};
+    use sc_observability_types::{Level, LogEvent, ServiceName};
+    struct ObservedLog {
+        inner: SharedCanonicalLog,
+        emitted: tokio::sync::Notify,
+    }
+    impl CanonicalLog for ObservedLog {
+        fn service_name(&self) -> &ServiceName {
+            self.inner.service_name()
+        }
+        fn emit(&self, event: LogEvent) -> Result<(), sc_observability_types::v2::EventError> {
+            let result = self.inner.emit(event);
+            self.emitted.notify_one();
+            result
+        }
+    }
+
+    async fn shutdown_branch(
+        log: SharedCanonicalLog,
+        feeds: usize,
+        observed: &tokio::sync::Notify,
+    ) -> bool {
+        let (release, wait) = tokio::sync::oneshot::channel();
+        let task = tokio::spawn(async move {
+            let _ = wait.await;
+        });
+        let worker = WorkerHandle {
+            shutdown: None,
+            controller: Arc::new(crate::operation::Controller::new()),
+            cooperative: false,
+            task: Some(task),
+            feeds: Arc::new(AtomicUsize::new(feeds)),
+            logger: log,
+        };
+        let shutdown = tokio::spawn(worker.shutdown(tokio::time::Instant::now()));
+        tokio::time::timeout(Duration::from_secs(2), observed.notified())
+            .await
+            .unwrap();
+        let _ = release.send(());
+        tokio::time::timeout(Duration::from_secs(2), shutdown)
+            .await
+            .unwrap()
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn each_shutdown_branch_emits_once_and_returns_false() {
+        for (feeds, action, level, code) in [
+            (
+                0,
+                "shutdown.worker_timeout",
+                Level::Error,
+                "WORKER_SHUTDOWN_TIMEOUT",
+            ),
+            (
+                1,
+                "shutdown.deadline_exceeded",
+                Level::Warn,
+                "SHUTDOWN_DEADLINE_EXCEEDED",
+            ),
+        ] {
+            let log = recorder();
+            let observed = Arc::new(ObservedLog {
+                inner: log.clone(),
+                emitted: tokio::sync::Notify::new(),
+            });
+            assert!(!shutdown_branch(observed.clone(), feeds, &observed.emitted).await);
+            let events = log.events();
+            assert_eq!(events.len(), 1);
+            row(&events[0], "cron.scheduler", action, level, "timeout", code);
+            assert_eq!(events[0].fields["deadline_remaining_ms"], 0);
+            assert_eq!(events[0].fields["worker_count"], 1);
+            let rejecting = Arc::new(RejectingCanonicalLog::new(
+                ServiceName::new("reject").unwrap(),
+            ));
+            let observed = Arc::new(ObservedLog {
+                inner: rejecting.clone(),
+                emitted: tokio::sync::Notify::new(),
+            });
+            assert!(!shutdown_branch(observed.clone(), feeds, &observed.emitted).await);
+            assert_eq!(rejecting.attempts(), 1);
         }
     }
 }
