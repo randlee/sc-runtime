@@ -926,6 +926,7 @@ name = "sc-runtime"
 version = "0.4.0"
 dependencies = [
  "axum",
+ "http-body-util",
  "rmcp",
  "sc-command",
  "sc-observability-types",

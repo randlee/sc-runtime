@@ -27,6 +27,7 @@ allowed_dependencies = [
   "sc-transport",
   "sc-command",
   "axum",
+  "http-body-util",
   "tokio",
   "utoipa",
   "utoipa-axum",

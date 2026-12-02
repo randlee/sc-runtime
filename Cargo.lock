@@ -2210,6 +2210,7 @@ name = "sc-runtime"
 version = "0.4.0"
 dependencies = [
  "axum",
+ "http-body-util",
  "reqwest",
  "rmcp",
  "sc-command",
