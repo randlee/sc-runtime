@@ -152,13 +152,7 @@ impl RuntimeError {
     /// Maps a transport failure onto the assembly step that produced it.
     pub(crate) fn from_transport(step: TransportStep, err: TransportError) -> Self {
         let remediation = err.recovery().to_owned();
-        let cause = Some(match &err {
-            TransportError::MissingTcpPort { .. }
-            | TransportError::InstanceRootUnavailable { .. } => {
-                format!("{}: {}", err.code(), err.detail())
-            }
-            _ => format!("{}: {}: {}", err.code(), err.subject(), err.detail()),
-        });
+        let cause = Some(format!("{}: {}", err.code(), err.fact_text()));
         let (kind, code, message) = match step {
             TransportStep::Instance => (
                 RuntimeErrorKind::InstanceFailed,
@@ -354,6 +348,30 @@ mod tests {
         let io = source.downcast_ref::<std::io::Error>().expect("io::Error");
         assert_eq!(io.kind(), std::io::ErrorKind::ConnectionRefused);
         assert!(err.to_string().contains("listener closed"));
+    }
+
+    #[test]
+    fn empty_transport_subjects_keep_the_separator_in_cause() {
+        let cases = [
+            (
+                sc_transport::AppName::new("").unwrap_err(),
+                "APP.INVALID_NAME: : name is empty; use 1..=64 bytes of ASCII letters, digits, '-' or '_'",
+            ),
+            (
+                "".parse::<sc_transport::Endpoint>().unwrap_err(),
+                "TRANSPORT.INVALID_ENDPOINT: : endpoint text is empty",
+            ),
+        ];
+        for (error, expected) in cases {
+            for step in [
+                TransportStep::Instance,
+                TransportStep::Endpoint,
+                TransportStep::Bind,
+            ] {
+                let mapped = RuntimeError::from_transport(step, error.clone());
+                assert_eq!(mapped.cause(), Some(expected));
+            }
+        }
     }
 
     #[test]

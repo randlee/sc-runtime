@@ -19,12 +19,10 @@ pub fn runtime_error(error: &sc_runtime::RuntimeError) -> String {
 /// Formats transport facts without embedding its Display code or recovery.
 #[must_use]
 pub fn transport_error(error: &sc_transport::TransportError) -> String {
-    let subject = error.subject();
-    let detail = error.detail();
-    let cause = if subject.is_empty() {
-        detail
+    let cause = if error.subject().is_empty() {
+        error.detail()
     } else {
-        format!("{subject}: {detail}")
+        error.fact_text()
     };
     format_agent_error(error.code(), cause, error.recovery())
 }
@@ -95,6 +93,23 @@ mod tests {
             super::transport_error(&error),
             "TRANSPORT.INVALID_ENDPOINT invalid-endpoint: endpoint must start with uds: or tcp: — Use uds:<path> or tcp:<socket-addr>."
         );
+    }
+
+    #[test]
+    fn empty_transport_subjects_omit_the_separator_in_agent_text() {
+        let cases = [
+            (
+                sc_transport::AppName::new("").unwrap_err(),
+                "APP.INVALID_NAME name is empty; use 1..=64 bytes of ASCII letters, digits, '-' or '_' — Use 1 to 64 bytes of ASCII letters, digits, '-', and '_'.",
+            ),
+            (
+                "".parse::<sc_transport::Endpoint>().unwrap_err(),
+                "TRANSPORT.INVALID_ENDPOINT endpoint text is empty — Use uds:<path> or tcp:<socket-addr>.",
+            ),
+        ];
+        for (error, expected) in cases {
+            assert_eq!(super::transport_error(&error), expected);
+        }
     }
 
     #[test]

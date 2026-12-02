@@ -245,6 +245,18 @@ impl TransportError {
         }
     }
 
+    /// Renders the subject and detail without adding the stable code or recovery.
+    ///
+    /// Missing-port and unavailable-instance-root errors have no subject.
+    /// Empty validation subjects retain their separator, as in [`fmt::Display`].
+    #[must_use]
+    pub fn fact_text(&self) -> String {
+        match self {
+            Self::MissingTcpPort { .. } | Self::InstanceRootUnavailable { .. } => self.detail(),
+            _ => format!("{}: {}", self.subject(), self.detail()),
+        }
+    }
+
     /// Returns the recovery step for this failure.
     ///
     /// The text is the next step for the caller. It is static, it is not a
@@ -434,12 +446,7 @@ impl TransportError {
 
 impl fmt::Display for TransportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let fact = match self {
-            Self::MissingTcpPort { .. } | Self::InstanceRootUnavailable { .. } => {
-                format!("{}: {}", self.code(), self.detail())
-            }
-            _ => format!("{}: {}: {}", self.code(), self.subject(), self.detail()),
-        };
+        let fact = format!("{}: {}", self.code(), self.fact_text());
         write_with_recovery(f, &fact, self.recovery())
     }
 }
@@ -556,6 +563,7 @@ mod tests {
             } else {
                 format!("{}: {subject}: {detail}", error.code())
             };
+            assert_eq!(format!("{}: {}", error.code(), error.fact_text()), expected);
             if !expected.contains(error.recovery()) {
                 expected.push_str("; ");
                 expected.push_str(error.recovery());
@@ -573,6 +581,24 @@ mod tests {
             empty_name.to_string(),
             format!("{}: : empty; {}", empty_name.code(), empty_name.recovery())
         );
+    }
+
+    #[test]
+    fn empty_validation_subjects_keep_the_separator() {
+        let cases = [
+            (
+                TransportError::invalid_name("", "empty"),
+                "APP.INVALID_NAME: : empty; Use 1 to 64 bytes of ASCII letters, digits, '-', and '_'.",
+            ),
+            (
+                TransportError::invalid_endpoint("", "empty"),
+                "TRANSPORT.INVALID_ENDPOINT: : empty; Use uds:<path> or tcp:<socket-addr>.",
+            ),
+        ];
+        for (error, expected) in cases {
+            assert_eq!(error.fact_text(), ": empty");
+            assert_eq!(error.to_string(), expected);
+        }
     }
 
     #[test]
