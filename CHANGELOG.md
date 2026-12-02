@@ -109,6 +109,8 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Changed
 
+- **sc-runtime:** instance-root setup failures for existing files now report
+  the operating system's error text; the `InstanceFailed` kind and code remain unchanged.
 - **Workspace:** the shared crate version moves to 0.4.0. Update related
   `sc-*` dependencies together to avoid mixing incompatible shared types.
 - **sc-cron:** a cancelled schedule listing may emit one final `row.corrupt`
