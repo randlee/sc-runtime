@@ -290,27 +290,25 @@ fn bind_uds_blocking(path: PathBuf) -> Result<Listener, TransportError> {
     let endpoint = Endpoint::Uds(path.clone());
     let lock_path = endpoint_lock_path(&path);
     let lock = acquire_endpoint_lock(&endpoint, &lock_path)?;
-    if path.exists() {
-        let metadata = std::fs::metadata(&path)
-            .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?;
-        if !metadata.file_type().is_socket() {
+    match std::fs::symlink_metadata(&path) {
+        Ok(metadata) if metadata.file_type().is_socket() => {
+            std::fs::remove_file(&path)
+                .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?;
+        }
+        Ok(_) => {
             return Err(TransportError::not_a_socket(
                 endpoint,
                 "path exists and is not a socket",
             ));
         }
-        std::fs::remove_file(&path)
-            .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?;
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(TransportError::bind(endpoint, error.to_string())),
     }
     let listener = match tokio::net::UnixListener::bind(&path) {
         Ok(listener) => listener,
         Err(err) => return Err(TransportError::bind(endpoint, err.to_string())),
     };
-    let mut permissions = std::fs::metadata(&path)
-        .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?
-        .permissions();
-    permissions.set_mode(0o600);
-    std::fs::set_permissions(&path, permissions)
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
         .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?;
     Ok(Listener {
         inner: ListenerInner::Unix(listener),
@@ -347,21 +345,17 @@ fn acquire_endpoint_lock(endpoint: &Endpoint, lock_path: &Path) -> TransportErro
 #[cfg(unix)]
 fn acquire_endpoint_lock(endpoint: &Endpoint, lock_path: &Path) -> Result<File, TransportError> {
     use std::fs::TryLockError;
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 
     let file = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
+        .mode(0o600)
         .truncate(false)
         .open(lock_path)
         .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?;
-    let mut permissions = file
-        .metadata()
-        .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?
-        .permissions();
-    permissions.set_mode(0o600);
-    std::fs::set_permissions(lock_path, permissions)
+    file.set_permissions(std::fs::Permissions::from_mode(0o600))
         .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?;
     match file.try_lock() {
         Ok(()) => Ok(file),

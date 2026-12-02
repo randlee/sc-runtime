@@ -165,20 +165,14 @@ async fn read_json<T: DeserializeOwned>(
     response: reqwest::Response,
 ) -> Result<T, TransportError> {
     let status = response.status().as_u16();
-    let bytes = match response.bytes().await {
-        Ok(bytes) => bytes,
-        // A failure while reading the body is a transfer failure, classified
-        // the same way as `send`: timeout, down daemon, or request.
-        Err(err) => return Err(classify(endpoint, err)),
-    };
-    match serde_json::from_slice::<T>(&bytes) {
-        Ok(value) => Ok(value),
-        Err(err) => Err(TransportError::response_decode(
-            status,
-            err.to_string(),
-            body_preview(&bytes),
-        )),
-    }
+    // Body-read failures have the same classification as send failures.
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|err| classify(endpoint, err))?;
+    serde_json::from_slice::<T>(&bytes).map_err(|err| {
+        TransportError::response_decode(status, err.to_string(), body_preview(&bytes))
+    })
 }
 
 fn body_preview(bytes: &[u8]) -> String {
@@ -202,11 +196,10 @@ fn classify(endpoint: &Endpoint, err: reqwest::Error) -> TransportError {
 }
 
 fn is_daemon_down(err: &reqwest::Error) -> bool {
-    match io_kind(err) {
-        Some(std::io::ErrorKind::NotFound) | Some(std::io::ErrorKind::ConnectionRefused) => true,
-        Some(_) => false,
-        None => false,
-    }
+    matches!(
+        io_kind(err),
+        Some(std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused)
+    )
 }
 
 fn io_kind(err: &reqwest::Error) -> Option<std::io::ErrorKind> {

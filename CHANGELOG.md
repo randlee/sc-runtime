@@ -13,6 +13,10 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Breaking
 
+- **sc-transport (`server`):** UDS socket paths that are symbolic links are
+  rejected as `NotASocket`, including dangling links. Replace a link with a
+  socket path rather than matching the previous bind failure or allowing the
+  link to be removed.
 - **sc-cron (0.4.0):** `HOOK_PROTOCOL`, `is_identifier`, and `kill_budget`
   are private implementation details. Remove direct imports and use the public
   hook APIs, `ScheduleName::new`, and `RunTimeout::new`. The `MAX_ENV_*`

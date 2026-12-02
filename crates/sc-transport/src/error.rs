@@ -447,16 +447,12 @@ impl TransportError {
 impl fmt::Display for TransportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let fact = format!("{}: {}", self.code(), self.fact_text());
-        write_with_recovery(f, &fact, self.recovery())
-    }
-}
-
-/// Appends `recovery` when the diagnostic does not already contain it.
-fn write_with_recovery(f: &mut fmt::Formatter<'_>, fact: &str, recovery: &str) -> fmt::Result {
-    if fact.contains(recovery) {
-        f.write_str(fact)
-    } else {
-        write!(f, "{fact}; {recovery}")
+        let recovery = self.recovery();
+        if fact.contains(recovery) {
+            f.write_str(&fact)
+        } else {
+            write!(f, "{fact}; {recovery}")
+        }
     }
 }
 
