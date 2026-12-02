@@ -61,7 +61,7 @@ pub(super) fn start(
         ));
     }
     let resolved = bindings.resolve(&request.target, request.payload)?;
-    validate_native_target(&resolved.hook)?;
+    check_hook(&resolved.hook)?;
     ScheduleSpec::with_hook(
         &request.name,
         &request.cron,
@@ -74,23 +74,20 @@ pub(super) fn start(
 }
 
 fn validate_target(target: &ExecutionTarget) -> Result<(), OpError> {
-    match target {
-        ExecutionTarget::Rust => Ok(()),
-        ExecutionTarget::Python { module } => HookTarget::python(module)
-            .map(|_| ())
-            .map_err(errors::native),
+    let hook = match target {
+        ExecutionTarget::Rust => HookTarget::Rust,
+        ExecutionTarget::Python { module } => HookTarget::python(module).map_err(errors::native)?,
         ExecutionTarget::Monty { source } => {
             if !cfg!(feature = "monty") {
                 return Err(errors::unsupported());
             }
-            HookTarget::monty(source.clone())
-                .map(|_| ())
-                .map_err(errors::native)
+            HookTarget::monty(source.clone()).map_err(errors::native)?
         }
-    }
+    };
+    check_hook(&hook)
 }
 
-fn validate_native_target(target: &HookTarget) -> Result<(), OpError> {
+fn check_hook(target: &HookTarget) -> Result<(), OpError> {
     match target {
         HookTarget::Rust => Ok(()),
         HookTarget::Python { module } => HookTarget::python(module)
@@ -139,19 +136,12 @@ pub(super) fn end(request: EndRequest) -> Result<EndSchedule, OpError> {
             "supply the positive current schedule generation from list",
         )
     })?;
-    if request.reason.is_empty()
-        || request.reason.len() > sc_cron::MAX_PAYLOAD_BYTES
-        || request.reason.contains('\0')
-    {
-        return Err(errors::invalid(
+    let name = ScheduleName::new(request.name).map_err(errors::native)?;
+    EndSchedule::new(name, generation, request.reason).map_err(|_| {
+        errors::invalid(
             "end_reason",
             "supply a nonempty NUL-free reason within the documented payload size limit",
-        ));
-    }
-    Ok(EndSchedule {
-        name: ScheduleName::new(request.name).map_err(errors::native)?,
-        generation,
-        reason: request.reason,
+        )
     })
 }
 

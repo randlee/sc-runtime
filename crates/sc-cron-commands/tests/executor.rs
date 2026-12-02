@@ -242,6 +242,36 @@ async fn invalid_requests_never_call_bindings_or_operations() {
 }
 
 #[tokio::test(flavor = "current_thread")]
+async fn end_validation_checks_generation_then_name_then_reason_before_operations() {
+    let (operations, bindings, _, executor) = fixture();
+    for (name, generation, reason, expected) in [
+        ("", 0, "", "generation"),
+        ("", 1, "", "invalid_specification"),
+        ("", 1, "operator", "invalid_specification"),
+        ("nightly", 1, "", "end_reason"),
+        ("nightly", 1, "a\0b", "end_reason"),
+    ] {
+        let response = executor
+            .execute(
+                request(
+                    "cron.end",
+                    json!({
+                        "name": name, "generation": generation, "reason": reason,
+                    }),
+                ),
+                deadline(),
+            )
+            .await;
+        let error = response.error().unwrap();
+        assert_eq!(error.kind, ErrorKind::InvalidInput);
+        assert_eq!(error.code.as_str(), "CRON.INVALID_INPUT");
+        assert_eq!(error.details, Some(json!({"reason": expected})));
+    }
+    assert!(operations.calls.lock().unwrap().is_empty());
+    assert_eq!(bindings.calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test(flavor = "current_thread")]
 async fn environment_and_target_capabilities_are_checked_before_writes() {
     let (operations, _, _, executor) = fixture();
     for target in [
