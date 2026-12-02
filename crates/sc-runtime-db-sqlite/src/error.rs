@@ -37,7 +37,7 @@ pub enum SqliteWriterError {
         message: String,
         /// Underlying rusqlite or I/O failure.
         ///
-        /// Absent when the writer thread stops before open reports a result.
+        /// May be absent when no underlying error is available.
         source: Option<Box<dyn Error + Send + Sync>>,
     },
 
