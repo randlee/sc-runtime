@@ -149,6 +149,7 @@ impl<T: AsyncRead + AsyncWrite + Send + Unpin> ListenerStream for T {}
 /// Address accepted from a listener.
 #[doc(hidden)]
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum ListenerAddr {
     /// TCP peer address.
     Tcp(std::net::SocketAddr),
