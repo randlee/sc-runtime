@@ -116,6 +116,9 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Changed
 
+- **sc-transport (`server`):** accept errors now use axum's retry handling.
+  A resource shortage no longer closes the listener and parks the server forever;
+  the listener stays bound and accepts again when capacity returns.
 - **sc-runtime:** instance-root setup failures for existing files now report
   the operating system's error text; the `InstanceFailed` kind and code remain unchanged.
 - **Workspace:** the shared crate version moves to 0.4.0. Update related
