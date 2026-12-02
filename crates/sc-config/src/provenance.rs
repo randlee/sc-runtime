@@ -146,14 +146,9 @@ impl Provenance {
 }
 
 fn is_object_at(root: &Value, path: &[String]) -> bool {
-    let mut node = root;
-    for key in path {
-        match node.get(key.as_str()) {
-            Some(child) => node = child,
-            None => return false,
-        }
-    }
-    node.is_object()
+    path.iter()
+        .try_fold(root, |node, key| node.get(key.as_str()))
+        .is_some_and(Value::is_object)
 }
 
 /// Lists the leaves of `root` with their paths. Walks without recursion.
