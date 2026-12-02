@@ -62,6 +62,22 @@ class StoreBoundaryLayoutTests(unittest.TestCase):
         self.assertFalse((crates / "store-mysql").exists())
         self.checks.store_boundaries(crates)
 
+    def test_lifetime_does_not_hide_comments_or_sql(self):
+        source = self.root / "crates/store-postgres/src/lib.rs"
+        source.parent.mkdir(parents=True)
+        source.write_text(
+            "fn example<'a>(s: &str) {}\n"
+            "// A comment containing `backticks` is not SQL.\n",
+            encoding="utf-8",
+        )
+        self.checks.scan_store_tokens(self.root / "crates")
+        source.write_text(
+            source.read_text(encoding="utf-8") + 'const SQL: &str = "SELECT `id`";\n',
+            encoding="utf-8",
+        )
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.checks.scan_store_tokens(self.root / "crates")
+
     def test_store_local_copy_is_rejected(self):
         crates = link_stores(self.root, ("store-sqlite",))
         store = crates / "store-sqlite"

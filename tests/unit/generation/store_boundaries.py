@@ -99,6 +99,13 @@ def _skip_token(text: str, index: int, *, sql: bool) -> int | None:
     if text[index] == '"':
         return _consume_quoted(text, index, '"')
     if text[index] == "'":
+        # A Rust lifetime begins with an identifier but has no closing quote.
+        # Character literals, including escaped characters, still use the
+        # existing quoted-token handling.
+        lifetime = re.match(r"'[A-Za-z_][A-Za-z0-9_]*", text[index:])
+        if lifetime and (index + len(lifetime.group()) == len(text)
+                         or text[index + len(lifetime.group())] != "'"):
+            return None
         return _consume_quoted(text, index, "'")
     return None
 
