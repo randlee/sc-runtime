@@ -222,15 +222,6 @@ fn fixed_origin_rows_use_exact_taxonomy_and_best_effort_envelope() {
         ),
         #[cfg(feature = "monty")]
         (
-            events::MONTY_RESOLVE_FAILED,
-            "cron.scheduler",
-            "monty.resolve_failed",
-            Level::Error,
-            Some("failed"),
-            Some("MONTY_RESOLVE"),
-        ),
-        #[cfg(feature = "monty")]
-        (
             events::MONTY_TICK_FAILED,
             "cron.scheduler",
             "monty.tick_failed",
@@ -340,16 +331,19 @@ async fn feed_join_panic_emits_origin_then_one_recorded_terminal_and_drops_guard
         .unwrap();
     let coord = Arc::new(RunCoord::with_logger(recorder.clone()));
     let (_, shutdown) = tokio::sync::oneshot::channel();
-    let mut worker = Worker::new(
-        store.clone(),
+    let mut worker = Worker::new(WorkerParts {
+        store: store.clone(),
         clock,
-        Arc::new(Idle),
-        MissedTickPolicy::Coalesce,
-        coord.clone(),
-        std::time::Duration::from_secs(30),
+        job: Arc::new(Idle),
+        policy: MissedTickPolicy::Coalesce,
+        coord: coord.clone(),
+        reload_poll: std::time::Duration::from_secs(30),
         shutdown,
-        Arc::new(crate::MontyHostRegistry::new()),
-    );
+        hosts: Arc::new(crate::MontyHostRegistry::new()),
+        environment: Arc::new(crate::HookEnvironmentHost::new()),
+        controller: Arc::new(crate::operation::Controller::new()),
+        cooperative: false,
+    });
     worker.slots.push(Slot {
         schedule: row.clone(),
         next: None,

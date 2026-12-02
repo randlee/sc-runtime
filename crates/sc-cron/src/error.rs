@@ -232,7 +232,6 @@ pub(crate) enum StoreErrorReason {
     WorkerAlreadyRunning,
     WorkerRuntimeUnavailable,
     CompletionOwnerRequired,
-    ControllerMissing,
     CallbackFailed,
     StoreOwnerFailed,
 }
@@ -248,7 +247,6 @@ impl StoreErrorReason {
             Self::WorkerAlreadyRunning => "worker_already_running",
             Self::WorkerRuntimeUnavailable => "worker_runtime_unavailable",
             Self::CompletionOwnerRequired => "operation_completion_owner_required",
-            Self::ControllerMissing => "operation_controller_missing",
             Self::CallbackFailed => "operation_callback_failed",
             Self::StoreOwnerFailed => "store_owner_failed",
         }
@@ -274,9 +272,6 @@ impl StoreErrorReason {
             }
             Self::CompletionOwnerRequired => {
                 "stop and physically join application-owned work before acknowledging completion; framework workers require their WorkerHandle join"
-            }
-            Self::ControllerMissing => {
-                "configure a cooperative lifecycle controller before submitting store work"
             }
             Self::CallbackFailed | Self::StoreOwnerFailed => StoreErrorKind::Unavailable.recovery(),
         }

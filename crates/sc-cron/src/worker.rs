@@ -59,9 +59,31 @@ mod event_rows;
 mod store_calls;
 mod worker_runs;
 
-pub(crate) use event_rows::{emit, event_row, recording_event};
-pub(crate) use worker_runs::{Event, EventRow, event_record, terminal_event};
-use worker_runs::{WorkerFailure, await_aborted, cancel_slot_run, finished, panic_message};
+pub(crate) use event_rows::{emit, event_row, log, recording_event};
+pub(crate) use worker_runs::{Event, EventRow, event_record, failed_outcome, terminal_event};
+use worker_runs::{cancel_slot_run, finished, panic_message};
+
+impl Schedule {
+    pub(crate) fn deadline(&self, now: Instant) -> Instant {
+        now.checked_add(self.spec.timeout.get()).unwrap_or(now)
+    }
+}
+
+pub(crate) fn launched_fields(deadline: Instant, now: Instant) -> serde_json::Value {
+    serde_json::json!({"deadline_remaining_ms": deadline.saturating_duration_since(now).as_millis() as u64})
+}
+
+pub(crate) fn join_failure_detail(
+    schedule: &Schedule,
+    rust_detail: impl FnOnce() -> String,
+    redacted: &str,
+) -> String {
+    if matches!(schedule.spec.hook, HookTarget::Rust) {
+        rust_detail()
+    } else {
+        redacted.to_owned()
+    }
+}
 
 pub(crate) type RunCorrelation = Option<sc_observability_types::CorrelationId>;
 
@@ -184,6 +206,21 @@ impl ReloadRetry {
     }
 }
 
+pub(crate) struct WorkerParts<S, C> {
+    pub(crate) store: Arc<S>,
+    pub(crate) clock: Arc<C>,
+    pub(crate) job: Arc<dyn Job>,
+    pub(crate) policy: MissedTickPolicy,
+    pub(crate) coord: Arc<RunCoord>,
+    pub(crate) environment: Arc<crate::HookEnvironmentHost>,
+    #[cfg(feature = "monty")]
+    pub(crate) hosts: Arc<crate::MontyHostRegistry>,
+    pub(crate) controller: Arc<crate::operation::Controller>,
+    pub(crate) cooperative: bool,
+    pub(crate) reload_poll: Duration,
+    pub(crate) shutdown: oneshot::Receiver<Option<tokio::time::Instant>>,
+}
+
 pub(crate) struct Worker<S, C> {
     store: Arc<S>,
     clock: Arc<C>,
@@ -193,7 +230,7 @@ pub(crate) struct Worker<S, C> {
     environment: Arc<crate::HookEnvironmentHost>,
     #[cfg(feature = "monty")]
     hosts: Arc<crate::MontyHostRegistry>,
-    controller: Option<Arc<crate::operation::Controller>>,
+    controller: Arc<crate::operation::Controller>,
     cooperative: bool,
     shutdown: oneshot::Receiver<Option<tokio::time::Instant>>,
     /// Tokio instant from [`crate::WorkerHandle::shutdown`]. `None` when the
@@ -238,14 +275,18 @@ pub(crate) fn resolve(
                     hook.with_correlation(correlation.clone()),
                 )),
                 Err(error) => {
-                    let event = event_record(
-                        logger.service_name().clone(),
+                    crate::worker::log(
+                        logger,
                         events::TARGET_RESOLVE_FAILED,
                         Some(schedule),
                         serde_json::json!({"target": module.display().to_string(), "error": error.recorded()}),
+                        correlation.as_ref(),
                     );
-                    crate::worker::emit(logger, event, correlation.as_ref());
-                    Err(WorkerFailure::TargetResolve.outcome(error.recorded()))
+                    Err(failed_outcome(
+                        events::CODE_TARGET_RESOLVE,
+                        error.recorded(),
+                        events::TARGET_RESOLVE_RECOVERY,
+                    ))
                 }
             }
         }
@@ -253,14 +294,18 @@ pub(crate) fn resolve(
             let error = CronError::HookFailed(
                 "Monty hooks require sc-cron's optional `monty` feature".to_owned(),
             );
-            let event = event_record(
-                logger.service_name().clone(),
+            crate::worker::log(
+                logger,
                 events::TARGET_RESOLVE_FAILED,
                 Some(schedule),
                 serde_json::json!({"target": "monty", "error": error.recorded()}),
+                correlation.as_ref(),
             );
-            crate::worker::emit(logger, event, correlation.as_ref());
-            Err(WorkerFailure::TargetResolve.outcome(error.recorded()))
+            Err(failed_outcome(
+                events::CODE_TARGET_RESOLVE,
+                error.recorded(),
+                events::TARGET_RESOLVE_RECOVERY,
+            ))
         }
     }
 }
@@ -333,29 +378,19 @@ where
     S: ScheduleStore + 'static,
     C: Clock + 'static,
 {
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn new(
-        store: Arc<S>,
-        clock: Arc<C>,
-        job: Arc<dyn Job>,
-        policy: MissedTickPolicy,
-        coord: Arc<RunCoord>,
-        reload_poll: Duration,
-        shutdown: oneshot::Receiver<Option<tokio::time::Instant>>,
-        #[cfg(feature = "monty")] hosts: Arc<crate::MontyHostRegistry>,
-    ) -> Self {
+    pub(crate) fn new(parts: WorkerParts<S, C>) -> Self {
         Self {
-            store,
-            clock,
-            job,
-            policy,
-            coord,
-            environment: Arc::new(crate::HookEnvironmentHost::new()),
+            store: parts.store,
+            clock: parts.clock,
+            job: parts.job,
+            policy: parts.policy,
+            coord: parts.coord,
+            environment: parts.environment,
             #[cfg(feature = "monty")]
-            hosts,
-            controller: None,
-            cooperative: false,
-            shutdown,
+            hosts: parts.hosts,
+            controller: parts.controller,
+            cooperative: parts.cooperative,
+            shutdown: parts.shutdown,
             handle_deadline: None,
             stopping: false,
             slots: Vec::new(),
@@ -363,28 +398,10 @@ where
             retry: ReloadRetry::default(),
             write_retry: ReloadRetry::default(),
             pending_ends: Vec::new(),
-            reload_poll: chrono::Duration::from_std(reload_poll.max(MIN_RELOAD_POLL))
+            reload_poll: chrono::Duration::from_std(parts.reload_poll.max(MIN_RELOAD_POLL))
                 .unwrap_or(chrono::Duration::MAX),
             poll_due: None,
         }
-    }
-
-    pub(crate) fn with_hook_environment(
-        mut self,
-        environment: Arc<crate::HookEnvironmentHost>,
-    ) -> Self {
-        self.environment = environment;
-        self
-    }
-
-    pub(crate) fn with_operation_controller(
-        mut self,
-        controller: Arc<crate::operation::Controller>,
-        cooperative: bool,
-    ) -> Self {
-        self.controller = Some(controller);
-        self.cooperative = cooperative;
-        self
     }
 
     /// Returns whether shutdown was requested, without waiting.
@@ -396,7 +413,7 @@ where
     }
 
     fn stop_requested(&mut self) -> bool {
-        if let Some(budget) = self.controller.as_ref().and_then(|c| c.budget()) {
+        if let Some(budget) = self.controller.budget() {
             self.note_stop(Some(budget.grace.into()));
         }
         if !self.stopping {
@@ -411,10 +428,7 @@ where
 
     pub(crate) async fn run(mut self, mut reload: watch::Receiver<u64>) {
         let mut reload_open = true;
-        let mut lifecycle = self
-            .controller
-            .as_ref()
-            .map(|controller| controller.subscribe());
+        let mut lifecycle = self.controller.subscribe();
         loop {
             if self.stop_requested() {
                 break;
@@ -439,10 +453,7 @@ where
             let clock = Arc::clone(&self.clock);
             tokio::select! {
                 biased;
-                () = async {
-                    if let Some(lifecycle) = &mut lifecycle { let _ = lifecycle.changed().await; }
-                    else { std::future::pending::<()>().await; }
-                } => {}
+                _ = lifecycle.changed() => {}
                 message = &mut self.shutdown => {
                     self.note_stop(message.ok().flatten());
                     break;
@@ -458,11 +469,9 @@ where
                 () = clock.sleep_until(wake) => {}
             }
         }
-        if let Some(controller) = &self.controller {
-            controller.note_ordinary_completion();
-            if self.cooperative {
-                controller.status(crate::ShutdownStatus::CleaningUp);
-            }
+        self.controller.note_ordinary_completion();
+        if self.cooperative {
+            self.controller.status(crate::ShutdownStatus::CleaningUp);
         }
         self.drain().await;
     }
@@ -563,13 +572,13 @@ where
                 self.merge(rows).await;
             }
             Err(error) => {
-                let event = event_record(
-                    self.coord.logger.service_name().clone(),
+                crate::worker::log(
+                    &self.coord.logger,
                     events::SCHEDULE_RELOAD_FAILED,
                     None,
                     serde_json::json!({"error": error.to_string()}),
+                    None,
                 );
-                crate::worker::emit(&self.coord.logger, event, None);
                 self.retry.failed(self.clock.now());
             }
         }
@@ -596,15 +605,11 @@ where
                     self.slots.push(slot);
                     continue;
                 } else if slot.run.is_some() {
-                    let event = detail_event(
-                        self.coord.logger.service_name().clone(),
-                        &slot.schedule,
-                        events::SCHEDULE_CANCELLED,
-                        "schedule disabled",
-                    );
-                    emit(
+                    crate::worker::log(
                         &self.coord.logger,
-                        event,
+                        events::SCHEDULE_CANCELLED,
+                        Some(&slot.schedule),
+                        detail_fields(events::SCHEDULE_CANCELLED, "schedule disabled"),
                         slot.run.as_ref().and_then(|run| run.correlation.as_ref()),
                     );
                 }
@@ -639,15 +644,14 @@ where
                 self.slots.push(slot);
                 continue;
             } else if slot.run.is_some() {
-                let event = detail_event(
-                    self.coord.logger.service_name().clone(),
-                    &slot.schedule,
-                    events::SCHEDULE_CANCELLED,
-                    "schedule ended, disabled or restarted",
-                );
-                emit(
+                crate::worker::log(
                     &self.coord.logger,
-                    event,
+                    events::SCHEDULE_CANCELLED,
+                    Some(&slot.schedule),
+                    detail_fields(
+                        events::SCHEDULE_CANCELLED,
+                        "schedule ended, disabled or restarted",
+                    ),
                     slot.run.as_ref().and_then(|run| run.correlation.as_ref()),
                 );
             }
@@ -690,37 +694,8 @@ where
 
     /// Times out every run past its monotonic deadline; the run records `TimedOut`.
     async fn expire(&mut self) {
-        let mut index = 0;
-        while index < self.slots.len() {
-            if self.stop_requested() {
-                return;
-            }
-            let monotonic = self.clock.monotonic_now();
-            let Some(slot) = self.slots.get_mut(index) else {
-                return;
-            };
-            let expired = slot
-                .run
-                .as_ref()
-                .is_some_and(|run| !run.is_monty() && run.deadline <= monotonic);
-            let run = if expired { slot.run.take() } else { None };
-            let Some(run) = run else {
-                index += 1;
-                continue;
-            };
-            let correlation = run.correlation.clone();
-            let event = detail_event(
-                self.coord.logger.service_name().clone(),
-                &slot.schedule,
-                events::RUN_TIMED_OUT,
-                "run deadline passed",
-            );
-            crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
-            let result = await_aborted(run).await;
-            if !self.complete(index, result, correlation).await {
-                index += 1;
-            }
-        }
+        self.abort_abortable(Some(self.clock.monotonic_now()), "run deadline passed")
+            .await;
     }
 
     /// Launches every due slot, per the missed-tick policy.
@@ -738,13 +713,16 @@ where
                     && slot.last_skipped != Some(due)
                 {
                     slot.last_skipped = Some(due);
-                    let event = detail_event(
-                        self.coord.logger.service_name().clone(),
-                        &slot.schedule,
+                    crate::worker::log(
+                        &self.coord.logger,
                         events::RUN_SKIPPED_IN_FLIGHT,
-                        "run_due still holds this name",
+                        Some(&slot.schedule),
+                        detail_fields(
+                            events::RUN_SKIPPED_IN_FLIGHT,
+                            "run_due still holds this name",
+                        ),
+                        None,
                     );
-                    crate::worker::emit(&self.coord.logger, event, None);
                 }
                 index += 1;
                 continue;
@@ -783,41 +761,40 @@ where
             return;
         };
         if slot.run.is_some() {
-            let event = detail_event(
-                self.coord.logger.service_name().clone(),
-                &slot.schedule,
+            crate::worker::log(
+                &self.coord.logger,
                 events::RUN_SKIPPED_IN_FLIGHT,
-                "previous run still in flight",
+                Some(&slot.schedule),
+                detail_fields(
+                    events::RUN_SKIPPED_IN_FLIGHT,
+                    "previous run still in flight",
+                ),
+                None,
             );
-            crate::worker::emit(&self.coord.logger, event, None);
         } else if missed && self.policy == MissedTickPolicy::Skip {
-            let event = detail_event(
-                self.coord.logger.service_name().clone(),
-                &slot.schedule,
+            crate::worker::log(
+                &self.coord.logger,
                 events::RUN_MISSED_SKIPPED,
-                "missed occurrences dropped",
+                Some(&slot.schedule),
+                detail_fields(events::RUN_MISSED_SKIPPED, "missed occurrences dropped"),
+                None,
             );
-            crate::worker::emit(&self.coord.logger, event, None);
         } else {
             if missed {
-                let event = detail_event(
-                    self.coord.logger.service_name().clone(),
-                    &slot.schedule,
+                crate::worker::log(
+                    &self.coord.logger,
                     events::RUN_MISSED_REPLAYED,
-                    "missed occurrences run once",
+                    Some(&slot.schedule),
+                    detail_fields(events::RUN_MISSED_REPLAYED, "missed occurrences run once"),
+                    None,
                 );
-                emit(&self.coord.logger, event, None);
             }
             self.launch(index, correlation);
         }
     }
 
     fn launch(&mut self, index: usize, correlation: RunCorrelation) {
-        if self
-            .controller
-            .as_ref()
-            .is_some_and(|controller| !controller.admit_launch())
-        {
+        if !self.controller.admit_launch() {
             return;
         }
         #[cfg(feature = "monty")]
@@ -832,9 +809,7 @@ where
         let Some(slot) = self.slots.get_mut(index) else {
             return;
         };
-        let timeout = slot.schedule.spec.timeout;
-        // RunTimeout is at most 24 h, so this cannot overflow in practice.
-        let deadline = monotonic.checked_add(timeout.get()).unwrap_or(monotonic);
+        let deadline = slot.schedule.deadline(monotonic);
         let handle = match resolve(
             &self.job,
             &slot.schedule,
@@ -852,13 +827,13 @@ where
             }
             Err(outcome) => tokio::spawn(async move { Report::Ran(outcome) }),
         };
-        let event = event_record(
-            self.coord.logger.service_name().clone(),
+        crate::worker::log(
+            &self.coord.logger,
             events::RUN_LAUNCHED,
             Some(&slot.schedule),
-            serde_json::json!({"deadline_remaining_ms": deadline.saturating_duration_since(self.clock.monotonic_now()).as_millis() as u64}),
+            launched_fields(deadline, self.clock.monotonic_now()),
+            correlation.as_ref(),
         );
-        crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
         slot.run = Some(InFlight {
             correlation,
             handle: Some(RunHandle::Abortable(handle)),
@@ -874,9 +849,7 @@ where
         result: Result<Report, JoinError>,
         correlation: RunCorrelation,
     ) -> bool {
-        if let Some(controller) = &self.controller {
-            controller.note_ordinary_completion();
-        }
+        self.controller.note_ordinary_completion();
         let Some(slot) = self.slots.get_mut(index) else {
             return false;
         };
@@ -897,33 +870,33 @@ where
             }
             Ok(Report::Ran(outcome)) => self.record(&schedule, outcome, correlation.clone()).await,
             Err(error) if error.is_panic() => {
-                let message = if matches!(schedule.spec.hook, HookTarget::Rust) {
-                    panic_message(error)
-                } else {
-                    "hook or environment provider task panicked".to_owned()
-                };
-                let event = event_record(
-                    self.coord.logger.service_name().clone(),
+                let message = join_failure_detail(
+                    &schedule,
+                    || panic_message(error),
+                    "hook or environment provider task panicked",
+                );
+                crate::worker::log(
+                    &self.coord.logger,
                     events::JOB_JOIN_FAILED,
                     Some(&schedule),
                     serde_json::json!({"error": message}),
+                    correlation.as_ref(),
                 );
-                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
                 self.record(
                     &schedule,
-                    WorkerFailure::JobJoin.outcome(message),
+                    failed_outcome(events::CODE_JOB_JOIN, message, events::JOB_JOIN_RECOVERY),
                     correlation.clone(),
                 )
                 .await;
             }
             Err(error) => {
-                let event = detail_event(
-                    self.coord.logger.service_name().clone(),
-                    &schedule,
+                crate::worker::log(
+                    &self.coord.logger,
                     events::SCHEDULE_CANCELLED,
-                    &error.to_string(),
+                    Some(&schedule),
+                    detail_fields(events::SCHEDULE_CANCELLED, &error.to_string()),
+                    correlation.as_ref(),
                 );
-                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
             }
         }
         if self
@@ -988,13 +961,13 @@ where
             Err(error) => {
                 // Uncertain persistence cannot authorize an external launch or automatic replay.
                 let reconcile = self.persistence_requires_reconciliation(&error);
-                let event = event_record(
-                    self.coord.logger.service_name().clone(),
+                crate::worker::log(
+                    &self.coord.logger,
                     events::SCHEDULE_NEXT_FAILED,
                     Some(schedule),
                     serde_json::json!({"error": error.to_string()}),
+                    None,
                 );
-                crate::worker::emit(&self.coord.logger, event, None);
                 !reconcile
             }
         }
@@ -1016,23 +989,23 @@ where
             .await
         {
             Ok(true) => {
-                let event = detail_event(
-                    self.coord.logger.service_name().clone(),
-                    schedule,
+                crate::worker::log(
+                    &self.coord.logger,
                     events::SCHEDULE_STOPPED,
-                    reason,
+                    Some(schedule),
+                    detail_fields(events::SCHEDULE_STOPPED, reason),
+                    correlation.as_ref(),
                 );
-                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
             }
             Ok(false) => self.fenced(schedule, "stop", correlation.clone()),
             Err(error) => {
-                let event = event_record(
-                    self.coord.logger.service_name().clone(),
+                crate::worker::log(
+                    &self.coord.logger,
                     events::SCHEDULE_STOP_FAILED,
                     Some(schedule),
                     serde_json::json!({"error": error.to_string()}),
+                    correlation.as_ref(),
                 );
-                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
                 return self.persistence_requires_reconciliation(&error);
             }
         }
@@ -1050,13 +1023,13 @@ where
             .await
         {
             Ok(true) => {
-                let event = detail_event(
-                    self.coord.logger.service_name().clone(),
-                    schedule,
+                crate::worker::log(
+                    &self.coord.logger,
                     events::SCHEDULE_DISABLED,
-                    reason,
+                    Some(schedule),
+                    detail_fields(events::SCHEDULE_DISABLED, reason),
+                    correlation.as_ref(),
                 );
-                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
                 let event = terminal_event(
                     self.coord.logger.service_name().clone(),
                     events::RUN_FINISHED,
@@ -1069,13 +1042,13 @@ where
             Ok(false) => self.fenced(schedule, "disable", correlation.clone()),
             Err(error) => {
                 // The slot is gone but the row is still enabled: rebuild it.
-                let event = event_record(
-                    self.coord.logger.service_name().clone(),
+                crate::worker::log(
+                    &self.coord.logger,
                     events::SCHEDULE_DISABLE_FAILED,
                     Some(schedule),
                     serde_json::json!({"error": error.to_string()}),
+                    correlation.as_ref(),
                 );
-                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
                 if !self.persistence_requires_reconciliation(&error) {
                     self.rebuild_later();
                 }
@@ -1084,31 +1057,25 @@ where
     }
 
     fn fenced(&mut self, schedule: &Schedule, operation: &str, correlation: RunCorrelation) {
-        let event = event_record(
-            self.coord.logger.service_name().clone(),
+        crate::worker::log(
+            &self.coord.logger,
             events::RUN_FENCED,
             Some(schedule),
             serde_json::json!({"operation": operation}),
+            correlation.as_ref(),
         );
-        crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
         self.reload_wanted = true;
     }
 }
 
-fn detail_event(
-    service: sc_observability_types::ServiceName,
-    schedule: &Schedule,
-    event: Event,
-    detail: &str,
-) -> Option<sc_observability_types::LogEvent> {
-    let fields = match event {
+fn detail_fields(event: Event, detail: &str) -> serde_json::Value {
+    match event {
         events::RUN_TIMED_OUT => serde_json::json!({"deadline_remaining_ms": 0}),
         events::RUN_MISSED_SKIPPED | events::RUN_MISSED_REPLAYED => {
             serde_json::json!({})
         }
         _ => serde_json::json!({"reason": detail}),
-    };
-    event_record(service, event, Some(schedule), fields)
+    }
 }
 
 #[cfg(test)]

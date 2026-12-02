@@ -15,6 +15,20 @@ pub(crate) fn emit(
     }
 }
 
+pub(crate) fn log(
+    logger: &SharedCanonicalLog,
+    event: Event,
+    schedule: Option<&Schedule>,
+    fields: serde_json::Value,
+    correlation: Option<&CorrelationId>,
+) {
+    emit(
+        logger,
+        event_record(logger.service_name().clone(), event, schedule, fields),
+        correlation,
+    );
+}
+
 pub(crate) fn event_row(
     service: sc_observability_types::ServiceName,
     row: EventRow,

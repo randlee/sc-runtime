@@ -138,6 +138,41 @@ pub(crate) struct FeedLaunch {
     pub(crate) environment: Arc<EnvironmentSnapshot>,
 }
 
+/// Execution context shared by stop and tick feeds for one row.
+#[derive(Clone)]
+pub(crate) struct FeedEnv {
+    pub(crate) hosts: Arc<MontyHostRegistry>,
+    pub(crate) environment: Arc<EnvironmentSnapshot>,
+    pub(crate) logger: sc_command::observability::SharedCanonicalLog,
+    pub(crate) correlation: crate::worker::RunCorrelation,
+}
+
+impl FeedLaunch {
+    pub(crate) fn for_schedule(
+        schedule: &crate::Schedule,
+        phase: MontyPhase,
+        session: Option<MontySession>,
+        source: String,
+        deadline: Instant,
+        execution: FeedEnv,
+    ) -> Self {
+        Self {
+            logger: execution.logger,
+            correlation: execution.correlation,
+            hosts: execution.hosts,
+            environment: execution.environment,
+            session,
+            source,
+            phase,
+            generation: schedule.generation,
+            name: schedule.spec.name.clone(),
+            payload: schedule.spec.payload.clone(),
+            timeout: schedule.spec.timeout,
+            deadline,
+        }
+    }
+}
+
 /// Builds the hook request and runs one feed on the blocking pool.
 ///
 /// The worker and [`crate::Scheduler::run_due`] both call this so the request,

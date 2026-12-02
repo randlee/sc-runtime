@@ -162,13 +162,6 @@ pub(crate) const DUE_JOIN_RECOVERY: &str =
     "Retry the schedule; if it persists, inspect the Monty due task and hook source.";
 
 #[cfg(feature = "monty")]
-pub(crate) const CODE_MONTY_RESOLVE: &str = "MONTY_RESOLVE";
-
-#[cfg(feature = "monty")]
-pub(crate) const MONTY_RESOLVE_RECOVERY: &str =
-    "Run this row on its Rust or Python target, or set HookTarget::Monty.";
-
-#[cfg(feature = "monty")]
 pub(crate) const CODE_MONTY_TICK: &str = "MONTY_TICK";
 
 #[cfg(feature = "monty")]
@@ -241,12 +234,17 @@ pub(crate) const RELOAD_RETRY_MAX_SECS: i64 = 60;
 /// Largest shift used for the backoff: 2^6 = 64 s is already past the cap.
 pub(crate) const RELOAD_RETRY_MAX_SHIFT: u32 = 6;
 
+pub(crate) const CODE_TARGET_RESOLVE: &str = "TARGET_RESOLVE_FAILED";
+pub(crate) const TARGET_RESOLVE_RECOVERY: &str = "fix hook target configuration and retry";
+pub(crate) const CODE_JOB_JOIN: &str = "JOB_JOIN_FAILED";
+pub(crate) const JOB_JOIN_RECOVERY: &str = "fix the job panic and retry";
+
 pub(crate) const TARGET_RESOLVE_FAILED: Event = Event::new((
     "cron.worker",
     "target.resolve_failed",
     Level::Warn,
     Some("failed"),
-    Some("TARGET_RESOLVE_FAILED"),
+    Some(CODE_TARGET_RESOLVE),
 ));
 
 pub(crate) const SCHEDULE_RELOAD_FAILED: Event = Event::new((
@@ -418,7 +416,7 @@ pub(crate) const JOB_JOIN_FAILED: Event = Event::new((
     "job.join_failed",
     Level::Error,
     Some("failed"),
-    Some("JOB_JOIN_FAILED"),
+    Some(CODE_JOB_JOIN),
 ));
 
 #[cfg(feature = "monty")]
@@ -436,15 +434,6 @@ pub(crate) const DUE_TASK_FAILED: Event = Event::new((
     Level::Error,
     Some("failed"),
     Some(CODE_RUN_TASK),
-));
-
-#[cfg(feature = "monty")]
-pub(crate) const MONTY_RESOLVE_FAILED: Event = Event::new((
-    "cron.scheduler",
-    "monty.resolve_failed",
-    Level::Error,
-    Some("failed"),
-    Some(CODE_MONTY_RESOLVE),
 ));
 
 #[cfg(feature = "monty")]
