@@ -1,5 +1,7 @@
 //! Typed operation error carried in an [`Envelope`](crate::Envelope).
 
+use crate::constants::{ALL_KINDS, JUSTIFICATION_KEY};
+
 use std::fmt;
 
 use sc_observability_types::{ErrorCode, RecoverableSteps, Remediation};
@@ -10,17 +12,6 @@ use serde_json::Value;
 
 use crate::DISCRIMINANT_CODE;
 use crate::exact::{require_exact_keys, required};
-
-/// Detail key that carries a not-recoverable justification on the wire.
-const JUSTIFICATION_KEY: &str = "justification";
-
-const ALL_KINDS: &[ErrorKind] = &[
-    ErrorKind::InvalidInput,
-    ErrorKind::NotFound,
-    ErrorKind::Conflict,
-    ErrorKind::Unavailable,
-    ErrorKind::Internal,
-];
 
 /// Coarse class of an [`OpError`]. The HTTP status is a pure function of this
 /// class.

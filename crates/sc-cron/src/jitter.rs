@@ -6,14 +6,13 @@
 //! upper bound is half the expression's period, capped at 30 minutes, so a
 //! jittered run never drifts into the following occurrence.
 
+use crate::constants::MAX_JITTER;
+
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 
 use crate::CronExpr;
-
-/// Largest jitter any schedule gets.
-pub(crate) const MAX_JITTER: Duration = Duration::from_mins(30);
 
 /// Source of the random offset drawn when a schedule starts.
 ///

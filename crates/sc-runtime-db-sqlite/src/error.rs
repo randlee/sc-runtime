@@ -1,26 +1,12 @@
+use crate::constants::{
+    CODE_CHANNEL_CLOSED, CODE_COMMIT, CODE_DEADLINE_EXCEEDED, CODE_OPEN, CODE_QUEUE_FULL,
+    CODE_REPLY_TYPE_MISMATCH, CODE_SQLITE, RECOVERY_CHANNEL_CLOSED, RECOVERY_COMMIT,
+    RECOVERY_DEADLINE_EXCEEDED, RECOVERY_OPEN, RECOVERY_QUEUE_FULL, RECOVERY_REPLY_TYPE_MISMATCH,
+    RECOVERY_SQLITE,
+};
 use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
-
-const CODE_OPEN: &str = "DBSQ.OPEN";
-const CODE_CHANNEL_CLOSED: &str = "DBSQ.CHANNEL_CLOSED";
-const CODE_QUEUE_FULL: &str = "DBSQ.QUEUE_FULL";
-const CODE_DEADLINE_EXCEEDED: &str = "DBSQ.DEADLINE_EXCEEDED";
-const CODE_SQLITE: &str = "DBSQ.SQLITE";
-const CODE_COMMIT: &str = "DBSQ.COMMIT";
-const CODE_REPLY_TYPE_MISMATCH: &str = "DBSQ.REPLY_TYPE_MISMATCH";
-
-const RECOVERY_OPEN: &str =
-    "Create the parent directory if it is missing, then open the database again.";
-const RECOVERY_CHANNEL_CLOSED: &str =
-    "Reopen the database with SqliteWriter::open. The writer thread has exited.";
-const RECOVERY_QUEUE_FULL: &str = "Retry the call. The job was not accepted.";
-const RECOVERY_DEADLINE_EXCEEDED: &str = "Do not retry a non-idempotent write until you check the database. The job was accepted and may already be committed.";
-const RECOVERY_SQLITE: &str =
-    "Read the SQLite code and the source error. This crate does not retry the statement.";
-const RECOVERY_COMMIT: &str =
-    "Read the SQLite code and the source error. The commit did not succeed.";
-const RECOVERY_REPLY_TYPE_MISMATCH: &str = "Do not retry a non-idempotent write until you check the database. The transaction reply was not the type the body returned.";
 
 /// Failure from opening the database or from a writer call.
 ///

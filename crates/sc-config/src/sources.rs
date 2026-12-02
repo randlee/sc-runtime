@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value};
 
+use crate::constants::MAX_KEY_PATH_SEGMENTS;
 use crate::error::ConfigError;
 use crate::layers::{Layer, LayerSource};
 use crate::provenance::{Source, leaves};
@@ -288,10 +289,6 @@ fn key_segments(name: &str, prefix: &str) -> Vec<String> {
 fn parse_value(raw: &str) -> Value {
     serde_json::from_str(raw).unwrap_or_else(|_| Value::String(raw.to_owned()))
 }
-
-// Reuse REQ-CFG-0012 item 9's 64-level nesting figure for constructed paths.
-// The walk is iterative, but Value cloning and dropping still recurse.
-const MAX_KEY_PATH_SEGMENTS: usize = 64;
 
 /// Sets `value` at `path`, creating missing objects on the way.
 ///

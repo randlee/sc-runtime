@@ -164,26 +164,11 @@ pub(crate) fn resume_test_os(
 
 #[cfg(test)]
 mod tests {
+    use crate::constants::HOLD_SNIPPET;
     use std::time::{Duration, Instant};
 
     use crate::Generation;
     use crate::monty_run::{FeedResult, MontyPhase, execute_feed};
-
-    const HOLD_SNIPPET: &str = r#"
-def cron_stop(hook):
-    payload = hook["payload"]
-    open(payload["hold"], "w").write("stop")
-    while True:
-        try:
-            open(payload["release"]).close()
-            break
-        except OSError:
-            pass
-    return {"action": "continue", "reason": "ok"}
-
-def cron_tick(hook):
-    return None
-"#;
 
     #[test]
     fn hold_handshake_writes_the_hold_file() {

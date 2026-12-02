@@ -3,6 +3,18 @@
 //! Host callbacks run on the blocking feed thread with the same row deadline.
 //! Arbitrary synchronous Rust application code remains cooperative.
 
+use crate::constants::CODE_FEED_TASK;
+use crate::constants::CODE_HOST_DENIED;
+use crate::constants::CODE_HOST_OS;
+use crate::constants::CODE_HOST_RAISED;
+use crate::constants::CODE_HOST_REPLY;
+use crate::constants::CODE_HOST_UNDEFINED;
+use crate::constants::DENY_RECOVERY;
+use crate::constants::FEED_TASK_RECOVERY;
+use crate::constants::STOP_FN;
+use crate::constants::STOP_REPLY_RECOVERY;
+use crate::constants::TICK_FN;
+
 use crate::environment::EnvironmentSnapshot;
 use std::fmt;
 use std::sync::Arc;
@@ -18,20 +30,6 @@ use serde_json::Value;
 use crate::monty_compose_common::ComposeHostError;
 use crate::monty_host::{HostDispatchError, MontyHostCall, MontyHostRegistry};
 use crate::{CronError, Generation, RunOutcome, StopDecision};
-
-const STOP_FN: &str = "cron_stop";
-const TICK_FN: &str = "cron_tick";
-const DENY_RECOVERY: &str = "Fix hook source or register the required application host function.";
-const CODE_HOST_DENIED: &str = "HOST_DENIED";
-const CODE_HOST_UNDEFINED: &str = "HOST_UNDEFINED";
-#[cfg_attr(feature = "monty-test-handshake", allow(dead_code))]
-const CODE_HOST_OS: &str = "HOST_OS";
-const CODE_HOST_RAISED: &str = "HOST_RAISED";
-const CODE_HOST_REPLY: &str = "HOST_REPLY";
-const STOP_REPLY_RECOVERY: &str = "Return an object with string \"action\" (continue, disable, or delete) and a non-empty \"reason\" when disabling or deleting.";
-const CODE_FEED_TASK: &str = "FEED_TASK_FAILED";
-const FEED_TASK_RECOVERY: &str =
-    "Retry the run; if it persists, inspect blocking-pool capacity and hook source.";
 
 /// Which function one feed calls. The first feed of a generation also compiles
 /// `source`.

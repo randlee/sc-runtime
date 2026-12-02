@@ -1,5 +1,10 @@
 //! In-flight worker run management, including the optional Monty feed lifecycle.
 
+#[cfg(feature = "monty")]
+use crate::constants::CODE_FEED_JOIN_FAILED;
+#[cfg(feature = "monty")]
+use crate::constants::FEED_JOIN_RECOVERY;
+
 use std::future::poll_fn;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -11,11 +16,6 @@ use tokio::task::JoinError;
 
 use super::*;
 use crate::clock::sleep_until_monotonic;
-
-#[cfg(feature = "monty")]
-const CODE_FEED_JOIN_FAILED: &str = "FEED_JOIN_FAILED";
-#[cfg(feature = "monty")]
-const FEED_JOIN_RECOVERY: &str = "Fix the panic in the hook or host and retry the schedule.";
 
 impl<S, C> Worker<S, C>
 where
@@ -645,8 +645,7 @@ pub(crate) enum Event {
     #[cfg(feature = "monty")]
     FeedJoinFailed,
 }
-#[path = "event_rows.rs"]
-mod event_rows;
+use crate::constants as event_rows;
 impl Event {
     fn row(self) -> EventRow {
         match self {
@@ -705,7 +704,7 @@ pub(crate) fn event_record(
     )
 }
 
-type EventRow = (
+pub(crate) type EventRow = (
     &'static str,
     &'static str,
     sc_observability_types::Level,

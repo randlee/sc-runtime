@@ -12,6 +12,7 @@
 //! returns [`RuntimeError`] when `run` fails, the thread panics, or a
 //! successful join misses its deadline.
 
+use crate::constants::{SERVING_PROBE, SHUTDOWN_BUDGET, STARTUP_BUDGET};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
@@ -68,17 +69,6 @@ pub fn instrument_router(
         logger,
     )
 }
-
-/// Upper bound for the caller's wait until the daemon thread reports serving.
-const STARTUP_BUDGET: Duration = Duration::from_secs(30);
-
-/// Upper bound for the in-thread `GET /health` probe. Shorter than
-/// [`STARTUP_BUDGET`] so a probe that never succeeds is reported before the
-/// caller gives up.
-const SERVING_PROBE: Duration = Duration::from_secs(15);
-
-/// Upper bound for joining the daemon thread after shutdown is signaled.
-const SHUTDOWN_BUDGET: Duration = Duration::from_secs(10);
 
 type Serving = Result<Endpoint, RuntimeError>;
 

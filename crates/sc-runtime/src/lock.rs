@@ -1,5 +1,6 @@
 //! Non-blocking exclusive lock on `<instance-root>/daemon.lock`.
 
+use crate::constants::LOCK_FILE;
 use std::fs::{File, OpenOptions};
 use std::io::ErrorKind;
 use std::path::Path;
@@ -8,8 +9,6 @@ use std::thread::JoinHandle;
 use fd_lock::RwLock;
 
 use crate::error::RuntimeError;
-
-const LOCK_FILE: &str = "daemon.lock";
 
 /// Holds `daemon.lock` until dropped. The lock file stays on disk.
 pub(crate) struct InstanceLock {

@@ -2,6 +2,8 @@
 
 #![cfg(feature = "server")]
 
+use crate::constants::SERIALIZATION_RECOVERY;
+
 use axum::body::Body;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -11,12 +13,6 @@ use sc_observability_types::ErrorCode;
 use serde::Serialize;
 
 use crate::{Envelope, ErrorKind, OpError, SERIALIZATION_CODE};
-
-/// Wire `suggested_action` for [`SERIALIZATION_CODE`].
-///
-/// The static fallback body uses this same sentence so a second
-/// serialization failure still tells the caller what to do.
-const SERIALIZATION_RECOVERY: &str = "Return a payload that serializes to JSON. The HTTP edge responds 500 with this code and does not panic. The MCP edge returns rmcp ErrorData internal error carrying this code and does not panic.";
 
 /// rmcp tool error.
 ///

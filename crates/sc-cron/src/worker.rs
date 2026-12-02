@@ -34,6 +34,11 @@
 //! stored (REQ-CRON-0014). A reload is one `list_active` query that keeps
 //! every unchanged slot, so the poll is cheap.
 
+use crate::constants::EXHAUSTED;
+use crate::constants::MIN_RELOAD_POLL;
+use crate::constants::RELOAD_RETRY_MAX_SECS;
+use crate::constants::RELOAD_RETRY_MAX_SHIFT;
+
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -52,7 +57,7 @@ use crate::{
 mod store_calls;
 mod worker_runs;
 
-pub(crate) use worker_runs::{Event, event_record, terminal_event};
+pub(crate) use worker_runs::{Event, EventRow, event_record, terminal_event};
 use worker_runs::{WorkerFailure, await_aborted, cancel_slot_run, finished, panic_message};
 
 pub(crate) type RunCorrelation = Option<sc_observability_types::CorrelationId>;
@@ -69,25 +74,6 @@ pub(crate) fn run_correlation(schedule: &Schedule, due: Option<DateTime<Utc>>) -
     ))
     .ok()
 }
-
-/// The longest a worker goes between reloads of the active schedules.
-///
-/// A schedule started, restarted, enabled or stopped by another process sends
-/// this worker no signal, so the reload is the only way it learns of that
-/// (REQ-CRON-0014). 30 s keeps the delay before such a change takes effect
-/// short against the usual tick (a minute or more) and costs one
-/// `list_active` per 30 s. A shorter interval raises that cost; a longer one
-/// raises the worst-case delay.
-pub const DEFAULT_RELOAD_POLL: Duration = Duration::from_secs(30);
-
-/// The shortest reload poll accepted; anything below is raised to it.
-///
-/// Below one second the poll would cost a reload per tick of a busy loop for
-/// no gain, since the finest schedule resolution is one second.
-pub(crate) const MIN_RELOAD_POLL: Duration = Duration::from_secs(1);
-
-/// Stop reason recorded when an expression has no further occurrence.
-pub(crate) const EXHAUSTED: &str = "no future occurrence";
 
 /// What a run task reports back to the worker.
 #[derive(Debug)]
@@ -174,11 +160,6 @@ struct ReloadRetry {
     failures: u32,
     due: Option<DateTime<Utc>>,
 }
-
-const RELOAD_RETRY_MAX_SECS: i64 = 60;
-
-/// Largest shift used for the backoff: 2^6 = 64 s is already past the cap.
-const RELOAD_RETRY_MAX_SHIFT: u32 = 6;
 
 impl ReloadRetry {
     fn delay(failures: u32) -> chrono::Duration {

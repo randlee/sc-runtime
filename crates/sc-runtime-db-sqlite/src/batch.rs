@@ -5,6 +5,7 @@
 //! only after the outer commit. A failed member rolls the group savepoint back
 //! and the group is replayed one statement at a time.
 
+use crate::constants::BUSY_TIMEOUT;
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -97,9 +98,6 @@ pub(crate) struct WriterParts {
     pub(crate) queued: std::sync::Arc<AtomicUsize>,
     pub(crate) finished: std::sync::Arc<AtomicBool>,
 }
-
-/// Fixed `busy_timeout`. `open` takes no options, so this stays a crate constant.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(crate) fn writer_thread(path: std::path::PathBuf, parts: WriterParts) {
     let _finish = FinishOnExit(parts.finished);

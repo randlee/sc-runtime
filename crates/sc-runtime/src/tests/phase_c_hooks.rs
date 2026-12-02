@@ -3,7 +3,7 @@ use super::*;
 use crate::testing::DaemonFixture;
 use std::sync::atomic::AtomicUsize;
 
-use crate::test_support::HANG_GUARD;
+use crate::constants::HANG_GUARD;
 
 async fn health_at(endpoint: &sc_transport::Endpoint) -> serde_json::Value {
     let sc_transport::Endpoint::Tcp(address) = endpoint else {

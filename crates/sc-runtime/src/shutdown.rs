@@ -1,16 +1,11 @@
 //! SIGINT, SIGTERM, Windows Ctrl-C/Ctrl-Break, and the fixture's private shutdown trigger.
 
+use crate::constants::DRAIN_TIMEOUT;
 use std::time::Duration;
 
 use tokio::sync::oneshot;
 
 use crate::error::RuntimeError;
-
-/// How long in-flight requests may finish after shutdown starts.
-pub(crate) const DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
-
-/// Extra time after [`DRAIN_TIMEOUT`] for connections to close once handlers return.
-pub(crate) const DRAIN_BACKSTOP: Duration = Duration::from_secs(1);
 
 /// How `run` waits before it stops accepting connections.
 pub(crate) struct RunControl {

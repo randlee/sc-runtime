@@ -24,6 +24,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::app_name::AppName;
+use crate::constants::SLOTS;
 use crate::error::ConfigError;
 use crate::layers::{Layer, LayerSource, Layers, Resolved};
 use crate::provenance::Source;
@@ -48,16 +49,6 @@ pub enum Slot {
     /// Parsed command-line flags.
     Flags,
 }
-
-const SLOTS: [Slot; 7] = [
-    Slot::Defaults,
-    Slot::System,
-    Slot::User,
-    Slot::Project,
-    Slot::Local,
-    Slot::Env,
-    Slot::Flags,
-];
 
 /// Names and folders for a [`StandardLayers`] stack.
 #[derive(Clone, Debug)]
