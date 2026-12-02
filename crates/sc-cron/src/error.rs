@@ -15,6 +15,14 @@ use std::sync::Arc;
 
 use crate::{Generation, ScheduleId, ScheduleName};
 
+pub(crate) fn deadline_exceeded() -> CronError {
+    StoreError::new(
+        StoreErrorKind::DeadlineExceeded,
+        "operation_deadline_exceeded",
+    )
+    .into()
+}
+
 /// Every failure the scheduler and its stores report.
 #[derive(Clone, Debug)]
 #[non_exhaustive]

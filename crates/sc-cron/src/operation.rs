@@ -251,7 +251,7 @@ impl Controller {
     ) -> Result<PhysicalGuard, CronError> {
         let mut state = self.lock();
         if external.is_some_and(|deadline| Instant::now() >= deadline) {
-            return Err(crate::consumer_contract::deadline_exceeded());
+            return Err(crate::error::deadline_exceeded());
         }
         if state.budget.is_some() && !cleanup {
             return Err(refusal(
@@ -264,7 +264,7 @@ impl Controller {
                 .budget
                 .is_some_and(|budget| Instant::now() >= budget.cleanup)
         {
-            return Err(crate::consumer_contract::deadline_exceeded());
+            return Err(crate::error::deadline_exceeded());
         }
         if command && state.commands >= state.capacity {
             return Err(refusal(
