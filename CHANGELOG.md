@@ -13,6 +13,16 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Breaking
 
+- **sc-cron:** `RunOutcome::Failed(String)` becomes
+  `Failed { code: Option<&'static str>, message: String, recovery: Option<&'static str> }`.
+  Construct and match these fields directly. `RunFailureParts::parse` is removed;
+  `failure_parts()` borrows the typed fields and omits a phase prefix.
+  Display, stored outcome text and terminal event detail bytes keep their existing format.
+  A leading `stop check: ` precedes the code only for `HOST_REPLY` and `HOOK_FAILED`;
+  every other code precedes the complete message.
+  Unknown historical codes decode as opaque messages; custom codes and recovery hints
+  outside the static inventory preserve text but may lose typed identity on a store read.
+
 - **sc-command:** removed `ErrorKind::all` and made `OpError::suggested_action`
   private. List the kinds your caller handles; read the serialized
   `suggested_action` field when you need its wire projection. The five wire

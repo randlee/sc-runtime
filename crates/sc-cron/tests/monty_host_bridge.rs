@@ -37,7 +37,14 @@ async fn run(registry: MontyHostRegistry, tick: &str, timeout: Duration) -> RunO
 }
 fn code(outcome: &RunOutcome, expected: &str) {
     match outcome {
-        RunOutcome::Failed(detail) => assert!(detail.starts_with(expected), "{detail}"),
+        detail @ RunOutcome::Failed { .. } => assert!(
+            detail
+                .to_string()
+                .strip_prefix("failed: ")
+                .expect("failed detail")
+                .starts_with(expected),
+            "{detail}"
+        ),
         other => panic!("expected {expected}, got {other:?}"),
     }
 }

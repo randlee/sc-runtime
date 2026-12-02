@@ -185,7 +185,11 @@ pub struct Scheduler<S: ScheduleStore, C: Clock, J: JitterSource>;
 pub enum RunOutcome {
     Ok,
     Refused(String),
-    Failed(String),
+    Failed {
+        code: Option<&'static str>,
+        message: String,
+        recovery: Option<&'static str>,
+    },
     TimedOut,
 }
 

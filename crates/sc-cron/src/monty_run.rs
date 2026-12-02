@@ -202,12 +202,11 @@ pub(crate) async fn drive_feed<C: crate::Clock + ?Sized>(
             done
         }
         Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
-        Err(error) => FeedDone {
-            session: None,
-            result: FeedResult::Outcome(RunOutcome::Failed(format!(
-                "{CODE_FEED_TASK}: monty feed task join failed: {error}; {FEED_TASK_RECOVERY}"
-            ))),
-        },
+        Err(error) => failed(
+            CODE_FEED_TASK,
+            format!("monty feed task join failed: {error}"),
+            Some(FEED_TASK_RECOVERY),
+        ),
     }
 }
 
@@ -508,25 +507,32 @@ fn from_exception(
         );
     }
     let detail = environment.redact(error.message().unwrap_or("hook raised"));
-    failed(format!(
-        "{CODE_HOST_RAISED}: {label}: {detail}",
-        label = stage.label()
-    ))
+    failed(
+        CODE_HOST_RAISED,
+        format!("{}: {detail}", stage.label()),
+        None,
+    )
 }
 
-fn failed(detail: impl Into<String>) -> FeedDone {
+fn failed(
+    code: &'static str,
+    message: impl Into<String>,
+    recovery: Option<&'static str>,
+) -> FeedDone {
     FeedDone {
         session: None,
-        result: FeedResult::Outcome(RunOutcome::Failed(detail.into())),
+        result: FeedResult::Outcome(RunOutcome::Failed {
+            code: Some(code),
+            message: message.into(),
+            recovery,
+        }),
     }
 }
 
 fn failed_hook(detail: impl fmt::Display) -> FeedDone {
     FeedDone {
         session: None,
-        result: FeedResult::Outcome(RunOutcome::Failed(
-            CronError::HookFailed(detail.to_string()).recorded(),
-        )),
+        result: FeedResult::Outcome(CronError::HookFailed(detail.to_string()).recorded()),
     }
 }
 
@@ -616,11 +622,15 @@ fn resume_host(
         }
         Err(HostDispatchError::Denied(why)) => return Err(denied(stage, why)),
         Err(HostDispatchError::Handler(error)) => {
-            return Err(failed(format!(
-                "HOST_CALL_FAILED: {}: {}; Fix the registered application handler.",
-                stage.label(),
-                environment.redact(&error.to_string())
-            )));
+            return Err(failed(
+                crate::constants::CODE_HOST_CALL_FAILED,
+                format!(
+                    "{}: {}",
+                    stage.label(),
+                    environment.redact(&error.to_string())
+                ),
+                Some(crate::constants::HOST_CALL_RECOVERY),
+            ));
         }
         Err(HostDispatchError::Child(ComposeHostError::TimedOut)) => return Err(timed_out()),
         Err(HostDispatchError::Child(error)) => {
@@ -690,9 +700,11 @@ fn finish_phase(
             Err(why) => {
                 drop(repl);
                 let why = environment.redact(&why.to_string());
-                failed(format!(
-                    "stop check: {CODE_HOST_REPLY}: {why}; {STOP_REPLY_RECOVERY}"
-                ))
+                failed(
+                    CODE_HOST_REPLY,
+                    format!("stop check: {why}"),
+                    Some(STOP_REPLY_RECOVERY),
+                )
             }
         },
         HookEvent::Tick => kept(
@@ -724,24 +736,30 @@ fn kept(
 }
 
 fn denied(stage: FeedStage, why: &str) -> FeedDone {
-    failed(format!(
-        "{CODE_HOST_DENIED}: {label}: {why}; {DENY_RECOVERY}",
-        label = stage.label()
-    ))
+    failed(
+        CODE_HOST_DENIED,
+        format!("{}: {why}", stage.label()),
+        Some(DENY_RECOVERY),
+    )
 }
 
 fn undefined_name(stage: FeedStage, name: &str) -> FeedDone {
-    failed(format!(
-        "{CODE_HOST_UNDEFINED}: {label}: undefined name `{name}`; Fix hook source; `{name}` is not defined.",
-        label = stage.label()
-    ))
+    failed(
+        CODE_HOST_UNDEFINED,
+        format!(
+            "{}: undefined name `{name}`; Fix hook source; `{name}` is not defined.",
+            stage.label()
+        ),
+        None,
+    )
 }
 
 fn denied_os(stage: FeedStage, operation: &str) -> FeedDone {
-    failed(format!(
-        "{CODE_HOST_OS}: {label}: os call {operation}; {DENY_RECOVERY}",
-        label = stage.label()
-    ))
+    failed(
+        CODE_HOST_OS,
+        format!("{}: os call {operation}", stage.label()),
+        Some(DENY_RECOVERY),
+    )
 }
 
 fn compose_failed(
@@ -749,13 +767,15 @@ fn compose_failed(
     error: &ComposeHostError,
     environment: &EnvironmentSnapshot,
 ) -> FeedDone {
-    failed(format!(
-        "{code}: {label}: {detail}; {recovery}",
-        detail = environment.redact(&error.to_string()),
-        code = error.code(),
-        label = stage.label(),
-        recovery = error.recovery()
-    ))
+    failed(
+        error.code(),
+        format!(
+            "{}: {}",
+            stage.label(),
+            environment.redact(&error.to_string())
+        ),
+        Some(error.recovery()),
+    )
 }
 
 fn timed_out() -> FeedDone {
@@ -795,8 +815,8 @@ mod tests {
                 assert_eq!(done.result, FeedResult::Outcome(RunOutcome::TimedOut));
             } else {
                 assert!(
-                    matches!(done.result, FeedResult::Outcome(RunOutcome::Failed(ref detail))
-                    if detail.starts_with("HOST_RAISED:"))
+                    matches!(done.result, FeedResult::Outcome(ref detail @ RunOutcome::Failed { .. })
+                    if detail.to_string().strip_prefix("failed: ").expect("failed detail").starts_with("HOST_RAISED:"))
                 );
             }
         }

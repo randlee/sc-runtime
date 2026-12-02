@@ -525,11 +525,15 @@ pub(super) fn panic_message(error: JoinError) -> String {
 
 /// Fixed consumer format for persisted driver failures.
 pub(crate) fn failed_outcome(
-    code: &str,
+    code: &'static str,
     detail: impl std::fmt::Display,
-    recovery: &str,
+    recovery: &'static str,
 ) -> RunOutcome {
-    RunOutcome::Failed(format!("{code}: {detail}; {recovery}"))
+    RunOutcome::Failed {
+        code: Some(code),
+        message: detail.to_string(),
+        recovery: Some(recovery),
+    }
 }
 
 /// Fixed event origins: application prose is never used to choose a diagnostic.
@@ -581,11 +585,15 @@ pub(crate) fn terminal_event(
             None,
             serde_json::json!({"reason": reason}),
         ),
-        RunOutcome::Failed(error) => (
+        RunOutcome::Failed {
+            code,
+            message,
+            recovery,
+        } => (
             Level::Error,
             "failed",
             Some("JOB_FAILED"),
-            serde_json::json!({"error": error}),
+            serde_json::json!({"error": crate::run_failure::detail(*code, message, *recovery)}),
         ),
         RunOutcome::TimedOut => (
             Level::Warn,

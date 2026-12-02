@@ -566,7 +566,7 @@ async fn cross_layer_ascii_case_collisions_are_rejected_for_set_reference_and_cl
     ] {
         assert!(matches!(
             run_policy(policy.dotenv(&path, true).expect("source"), host.clone()).await,
-            RunOutcome::Failed(_)
+            RunOutcome::Failed { .. }
         ));
     }
 }

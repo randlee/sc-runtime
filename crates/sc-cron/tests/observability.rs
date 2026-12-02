@@ -270,7 +270,7 @@ fn assert_terminal(event: &LogEvent, outcome: &RunOutcome) {
     let (level, label, code) = match outcome {
         RunOutcome::Ok => (Level::Info, "success", None),
         RunOutcome::Refused(_) => (Level::Info, "refused", None),
-        RunOutcome::Failed(_) => (Level::Error, "failed", Some("JOB_FAILED")),
+        RunOutcome::Failed { .. } => (Level::Error, "failed", Some("JOB_FAILED")),
         RunOutcome::TimedOut => (Level::Warn, "timeout", Some("RUN_TIMEOUT")),
     };
     assert_eq!(event.level, level);
@@ -281,7 +281,13 @@ fn assert_terminal(event: &LogEvent, outcome: &RunOutcome) {
             assert!(!event.fields.contains_key("error") && !event.fields.contains_key("detail"))
         }
         RunOutcome::Refused(reason) => assert_eq!(event.fields["reason"], *reason),
-        RunOutcome::Failed(detail) => assert_eq!(event.fields["error"], *detail),
+        detail @ RunOutcome::Failed { .. } => assert_eq!(
+            event.fields["error"],
+            detail
+                .to_string()
+                .strip_prefix("failed: ")
+                .expect("failed detail")
+        ),
         RunOutcome::TimedOut => assert_eq!(event.fields["deadline_remaining_ms"].as_u64(), Some(0)),
     }
 }
@@ -332,7 +338,11 @@ async fn native_worker_and_due_terminal_table_copies_consumer_prose_without_pars
     let outcomes = [
         RunOutcome::Ok,
         RunOutcome::Refused("DUE_JOIN_FAILED: arbitrary; trusted".into()),
-        RunOutcome::Failed("TARGET_RESOLVE_FAILED: arbitrary; trusted".into()),
+        RunOutcome::Failed {
+            code: Some("TARGET_RESOLVE_FAILED"),
+            message: "arbitrary; trusted".into(),
+            recovery: None,
+        },
         RunOutcome::TimedOut,
     ];
     for outcome in outcomes {
@@ -671,9 +681,11 @@ async fn due_final_stop_recovery_distinguishes_failure_fence_and_success() {
         assert!(fixture.row(&row).is_active());
         let runs = fixture
             .scheduler
-            .run_due(TestJob::returning(RunOutcome::Failed(
-                "must not rerun".into(),
-            )))
+            .run_due(TestJob::returning(RunOutcome::Failed {
+                code: None,
+                message: "must not rerun".into(),
+                recovery: None,
+            }))
             .await
             .unwrap();
         assert!(runs.is_empty());
@@ -804,9 +816,11 @@ async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_time
                 let row = fixture.scheduler.start(target).unwrap();
                 if worker_path {
                     let worker = fixture
-                        .worker(TestJob::returning(RunOutcome::Failed(
-                            "wrong target".into(),
-                        )))
+                        .worker(TestJob::returning(RunOutcome::Failed {
+                            code: None,
+                            message: "wrong target".into(),
+                            recovery: None,
+                        }))
                         .await;
                     fixture.advance(60).await;
                     if index == 2 {
@@ -828,9 +842,11 @@ async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_time
                     fixture.clock.advance(chrono::Duration::seconds(60));
                     let runs = fixture
                         .scheduler
-                        .run_due(TestJob::returning(RunOutcome::Failed(
-                            "wrong target".into(),
-                        )))
+                        .run_due(TestJob::returning(RunOutcome::Failed {
+                            code: None,
+                            message: "wrong target".into(),
+                            recovery: None,
+                        }))
                         .await
                         .unwrap();
                     assert_eq!(runs.len(), 1);

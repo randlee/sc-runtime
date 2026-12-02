@@ -1132,7 +1132,11 @@ mod tests {
             RunOutcome::Ok,
             RunOutcome::TimedOut,
             RunOutcome::Refused("quota: full".into()),
-            RunOutcome::Failed(String::new()),
+            RunOutcome::Failed {
+                code: None,
+                message: String::new(),
+                recovery: None,
+            },
         ] {
             assert_eq!(RunOutcome::from_stored(&outcome.to_string()), Some(outcome));
         }

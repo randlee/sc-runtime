@@ -285,7 +285,7 @@ print('rendered', flush=True)
             .unwrap();
         assert_eq!(runs.len(), 1);
         assert!(
-            matches!(&runs[0].outcome, RunOutcome::Failed(message) if message.contains("HOST_OUTPUT"))
+            matches!(&runs[0].outcome, message @ RunOutcome::Failed { .. } if message.to_string().strip_prefix("failed: ").expect("failed detail").contains("HOST_OUTPUT"))
         );
         assert_eq!(
             observed.deadlines.load(std::sync::atomic::Ordering::SeqCst),

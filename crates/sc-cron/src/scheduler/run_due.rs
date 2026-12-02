@@ -683,7 +683,7 @@ mod tests {
 
     #[test]
     fn a_joined_task_failure_names_a_code_and_recovery() {
-        let RunOutcome::Failed(detail) = failed_outcome(
+        let detail @ RunOutcome::Failed { .. } = failed_outcome(
             CODE_RUN_TASK,
             "job panicked or was cancelled: boom",
             RUN_TASK_RECOVERY,
@@ -691,7 +691,10 @@ mod tests {
             panic!("expected Failed");
         };
         assert_eq!(
-            detail,
+            detail
+                .to_string()
+                .strip_prefix("failed: ")
+                .expect("failed detail"),
             format!("{CODE_RUN_TASK}: job panicked or was cancelled: boom; {RUN_TASK_RECOVERY}")
         );
     }
@@ -709,11 +712,14 @@ mod tests {
             "tick returned a stop action",
             MONTY_TICK_RECOVERY,
         );
-        let RunOutcome::Failed(detail) = tick else {
+        let detail @ RunOutcome::Failed { .. } = tick else {
             panic!("expected Failed");
         };
         assert_eq!(
-            detail,
+            detail
+                .to_string()
+                .strip_prefix("failed: ")
+                .expect("failed detail"),
             format!("{CODE_MONTY_TICK}: tick returned a stop action; {MONTY_TICK_RECOVERY}")
         );
 
@@ -722,14 +728,25 @@ mod tests {
             "monty due task panicked or was cancelled: boom",
             DUE_JOIN_RECOVERY,
         );
-        let RunOutcome::Failed(detail) = joined else {
+        let detail @ RunOutcome::Failed { .. } = joined else {
             panic!("expected Failed");
         };
         assert!(
-            detail.starts_with(&format!("{CODE_DUE_JOIN_FAILED}: ")),
+            detail
+                .to_string()
+                .strip_prefix("failed: ")
+                .expect("failed detail")
+                .starts_with(&format!("{CODE_DUE_JOIN_FAILED}: ")),
             "{detail}"
         );
-        assert!(detail.ends_with(DUE_JOIN_RECOVERY), "{detail}");
+        assert!(
+            detail
+                .to_string()
+                .strip_prefix("failed: ")
+                .expect("failed detail")
+                .ends_with(DUE_JOIN_RECOVERY),
+            "{detail}"
+        );
     }
     #[tokio::test]
     async fn joined_due_tasks_emit_their_origin_before_terminal_recording() {
@@ -886,7 +903,10 @@ mod tests {
             },
             None,
         );
-        assert!(matches!(report, super::Report::Ran(RunOutcome::Failed(_))));
+        assert!(matches!(
+            report,
+            super::Report::Ran(RunOutcome::Failed { .. })
+        ));
         let codes: Vec<_> = log
             .events()
             .iter()

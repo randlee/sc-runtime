@@ -16,36 +16,21 @@ pub(super) enum EnvironmentFailure {
 }
 impl EnvironmentFailure {
     fn outcome(self) -> RunOutcome {
-        let (code, recovery) = match self {
+        let index = match self {
             Self::TimedOut => return RunOutcome::TimedOut,
-            Self::ProcessInvalid => (
-                "ENV_PROCESS_INVALID",
-                "Restart the daemon with a bounded UTF-8 value or remove the name from the allowlist.",
-            ),
-            Self::FileInvalid => (
-                "ENV_FILE_INVALID",
-                "Fix the bounded data-file syntax. Shell expansion is not supported.",
-            ),
-            Self::FileMissing => (
-                "ENV_FILE_MISSING",
-                "Restore the absolute file or mark the source optional.",
-            ),
-            Self::FileDenied => (
-                "ENV_FILE_DENIED",
-                "Authorize the canonical file/root or remove the schedule source.",
-            ),
-            Self::Reference => (
-                "ENV_REFERENCE",
-                "Configure the daemon resolver and restore the referenced value.",
-            ),
-            Self::SnapshotLimit => (
-                "ENV_SNAPSHOT_LIMIT",
-                "Remove variables or reduce values before retrying.",
-            ),
+            Self::ProcessInvalid => 0,
+            Self::FileInvalid => 1,
+            Self::FileMissing => 2,
+            Self::FileDenied => 3,
+            Self::Reference => 4,
+            Self::SnapshotLimit => 5,
         };
-        RunOutcome::Failed(format!(
-            "{code}: hook environment could not be resolved; {recovery}"
-        ))
+        let (code, recovery) = crate::run_failure::ENV_FAILURES[index];
+        RunOutcome::Failed {
+            code: Some(code),
+            message: "hook environment could not be resolved".into(),
+            recovery: Some(recovery),
+        }
     }
 }
 
@@ -173,7 +158,7 @@ impl HookEnvironmentHost {
         deadline: Instant,
     ) -> Result<Arc<EnvironmentSnapshot>, RunOutcome> {
         if let Err(error) = schedule.spec.validate_environment() {
-            return Err(RunOutcome::Failed(error.recorded()));
+            return Err(error.recorded());
         }
         self.resolve_snapshot(clock, schedule, deadline)
             .await

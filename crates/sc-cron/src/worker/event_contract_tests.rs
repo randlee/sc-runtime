@@ -398,3 +398,62 @@ impl crate::Job for Idle {
         RunOutcome::Ok
     }
 }
+
+#[test]
+fn failed_terminal_rows_keep_exact_legacy_detail_bytes_and_fixed_origin() {
+    let clock = Arc::new(crate::ManualClock::new(
+        chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+    ));
+    let store = Arc::new(
+        crate::SqliteScheduleStore::open_in_memory(crate::ScheduleLimits::default()).unwrap(),
+    );
+    let scheduler = crate::Scheduler::new(store, clock, Arc::new(crate::SeqJitter::default()));
+    let row = scheduler
+        .start(
+            crate::ScheduleSpec::new(
+                "bytes",
+                "* * * * *",
+                std::time::Duration::from_secs(1),
+                serde_json::json!({}),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    for (outcome, expected) in [
+        (
+            RunOutcome::Failed {
+                code: None,
+                message: "job: boom; detail".into(),
+                recovery: None,
+            },
+            "job: boom; detail",
+        ),
+        (
+            RunOutcome::Failed {
+                code: Some("JOB_JOIN_FAILED"),
+                message: "boom".into(),
+                recovery: Some("fix the job panic and retry"),
+            },
+            "JOB_JOIN_FAILED: boom; fix the job panic and retry",
+        ),
+        (
+            RunOutcome::Failed {
+                code: Some("HOST_REPLY"),
+                message: "stop check: reply is not JSON: boom".into(),
+                recovery: Some("Fix hook source."),
+            },
+            "stop check: HOST_REPLY: reply is not JSON: boom; Fix hook source.",
+        ),
+    ] {
+        for event in [events::RUN_FINISHED, events::DUE_FINISHED] {
+            let record =
+                terminal_event(ServiceName::new("bytes").unwrap(), event, &row, &outcome).unwrap();
+            assert_eq!(record.fields["error"], expected);
+            assert_eq!(
+                record.diagnostic.as_ref().unwrap().code.as_str(),
+                "JOB_FAILED"
+            );
+            assert_eq!(record.outcome.as_ref().unwrap().as_str(), "failed");
+        }
+    }
+}

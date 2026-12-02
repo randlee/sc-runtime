@@ -36,16 +36,20 @@ async fn an_unresolvable_row_is_recorded_failed_and_stays_active_and_enabled() {
     fixture
         .store
         .wait_write("a failed resolve recorded", |write| {
-            matches!(write, common::Write::Run { id: ran, outcome: RunOutcome::Failed(why), changed: true }
-                if *ran == id && why.starts_with("TARGET_RESOLVE_FAILED: "))
+            matches!(write, common::Write::Run { id: ran, outcome: why @ RunOutcome::Failed { .. }, changed: true }
+                if *ran == id && why.to_string().strip_prefix("failed: ").expect("failed detail").starts_with("TARGET_RESOLVE_FAILED: "))
         })
         .await;
     shutdown(worker).await;
     let row = fixture.row(&schedule);
     assert!(row.is_active() && row.enabled, "{row:?}");
     assert!(
-        matches!(row.last_outcome, Some(RunOutcome::Failed(_))),
+        matches!(row.last_outcome, Some(RunOutcome::Failed { .. })),
         "{row:?}"
+    );
+    assert_eq!(
+        row.last_outcome.as_ref().unwrap().to_string(),
+        "failed: TARGET_RESOLVE_FAILED: INVALID_SPEC: invalid schedule: module \"-not-a-path\" is not a path python3 can be given; fix hook target configuration and retry"
     );
 }
 

@@ -93,26 +93,19 @@ pub(crate) const STOP_FN: &str = "cron_stop";
 #[cfg(feature = "monty")]
 pub(crate) const TICK_FN: &str = "cron_tick";
 
-#[cfg(feature = "monty")]
 pub(crate) const DENY_RECOVERY: &str =
     "Fix hook source or register the required application host function.";
 
-#[cfg(feature = "monty")]
 pub(crate) const CODE_HOST_DENIED: &str = "HOST_DENIED";
 
-#[cfg(feature = "monty")]
 pub(crate) const CODE_HOST_UNDEFINED: &str = "HOST_UNDEFINED";
 
-#[cfg(feature = "monty")]
 pub(crate) const CODE_HOST_OS: &str = "HOST_OS";
 
-#[cfg(feature = "monty")]
 pub(crate) const CODE_HOST_RAISED: &str = "HOST_RAISED";
 
-#[cfg(feature = "monty")]
 pub(crate) const CODE_FEED_TASK: &str = "FEED_TASK_FAILED";
 
-#[cfg(feature = "monty")]
 pub(crate) const FEED_TASK_RECOVERY: &str =
     "Retry the run; if it persists, inspect blocking-pool capacity and hook source.";
 
@@ -136,17 +129,13 @@ exec 3> life
 wait
 "#;
 
-#[cfg(feature = "monty")]
 pub(crate) const CODE_DUE_JOIN_FAILED: &str = "DUE_JOIN_FAILED";
 
-#[cfg(feature = "monty")]
 pub(crate) const DUE_JOIN_RECOVERY: &str =
     "Retry the schedule; if it persists, inspect the Monty due task and hook source.";
 
-#[cfg(feature = "monty")]
 pub(crate) const CODE_MONTY_TICK: &str = "MONTY_TICK";
 
-#[cfg(feature = "monty")]
 pub(crate) const MONTY_TICK_RECOVERY: &str =
     "Return normally from cron_tick; disable and delete belong in cron_stop.";
 
@@ -440,12 +429,53 @@ pub(crate) const FEED_JOIN_FAILED: Event = Event::new((
 pub(crate) const RUN_MISSED_SKIPPED: Event =
     Event::new(("cron.worker", "run.missed_skipped", Level::Info, None, None));
 
-#[cfg(feature = "monty")]
 pub(crate) const CODE_FEED_JOIN_FAILED: &str = "FEED_JOIN_FAILED";
 
-#[cfg(feature = "monty")]
 pub(crate) const FEED_JOIN_RECOVERY: &str =
     "Fix the panic in the hook or host and retry the schedule.";
 
 /// Largest native schedule query page.
 pub(crate) const MAX_QUERY_LIMIT: u32 = 1000;
+
+pub(crate) const CODE_BAD_EXPRESSION: &str = "BAD_EXPRESSION";
+
+pub(crate) const CODE_INVALID_SPEC: &str = "INVALID_SPEC";
+
+pub(crate) const CODE_ALREADY_ACTIVE: &str = "ALREADY_ACTIVE";
+
+pub(crate) const CODE_NOT_FOUND: &str = "NOT_FOUND";
+
+pub(crate) const CODE_HOOK_FAILED: &str = "HOOK_FAILED";
+
+pub(crate) const CODE_STORE_FAILED: &str = "STORE_FAILED";
+
+pub(crate) const CODE_FENCED: &str = "FENCED";
+
+pub(crate) const CODE_HOST_CALL_FAILED: &str = "HOST_CALL_FAILED";
+
+pub(crate) const CODE_HOST_SPAWN: &str = "HOST_SPAWN";
+
+pub(crate) const CODE_HOST_OUTPUT: &str = "HOST_OUTPUT";
+
+pub(crate) const CODE_HOST_TIMEOUT: &str = "HOST_TIMEOUT";
+
+pub(crate) const CODE_MONTY_RESOLVE: &str = "MONTY_RESOLVE";
+
+pub(crate) const CODE_COMPOSE_NOT_FOUND: &str = "COMPOSE_NOT_FOUND";
+
+pub(crate) const HOOK_START_RECOVERY: &str = "Check interpreter and module configuration.";
+
+pub(crate) const HOST_CALL_RECOVERY: &str = "Fix the registered application handler.";
+
+pub(crate) const HOST_SPAWN_RECOVERY: &str =
+    "Check the configured executable and working directory.";
+
+pub(crate) const HOST_OUTPUT_RECOVERY: &str =
+    "Return valid UTF-8 output within each stream's output cap.";
+
+pub(crate) const HOST_TIMEOUT_RECOVERY: &str =
+    "Finish the CLI command within the schedule deadline.";
+
+pub(crate) const LEGACY_REPLY_RECOVERY: &str = "Fix hook source.";
+
+pub(crate) const LEGACY_COMPOSE_RECOVERY: &str = "Install `sc-compose` on PATH.";

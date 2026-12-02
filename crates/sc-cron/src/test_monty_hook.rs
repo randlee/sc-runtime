@@ -229,9 +229,14 @@ fn count_runs(writes: &[Write], schedule: &Schedule, needle: Option<&str>) -> us
         .filter(|write| match write {
             Write::Run {
                 id,
-                outcome: RunOutcome::Failed(why),
+                outcome: why @ RunOutcome::Failed { .. },
                 changed: true,
-            } if *id == schedule.id => needle.is_none_or(|needle| why.contains(needle)),
+            } if *id == schedule.id => needle.is_none_or(|needle| {
+                why.to_string()
+                    .strip_prefix("failed: ")
+                    .expect("failed detail")
+                    .contains(needle)
+            }),
             Write::Run {
                 id, changed: true, ..
             } if *id == schedule.id && needle.is_none() => true,
@@ -299,8 +304,8 @@ fn runs_containing(fixture: &Fixture, schedule: &Schedule, needle: &str) -> usiz
         .writes()
         .iter()
         .filter(|write| {
-            matches!(write, Write::Run { id, outcome: RunOutcome::Failed(why), changed: true }
-                if *id == schedule.id && why.contains(needle))
+            matches!(write, Write::Run { id, outcome: why @ RunOutcome::Failed { .. }, changed: true }
+                if *id == schedule.id && why.to_string().strip_prefix("failed: ").expect("failed detail").contains(needle))
         })
         .count()
 }
@@ -311,8 +316,8 @@ async fn wait_failed(fixture: &Fixture, schedule: &Schedule, needle: &str) {
     fixture
         .store
         .wait_write("failed run", move |write| {
-            matches!(write, Write::Run { id: written, outcome: RunOutcome::Failed(why), changed: true }
-                if *written == id && why.contains(&needle))
+            matches!(write, Write::Run { id: written, outcome: why @ RunOutcome::Failed { .. }, changed: true }
+                if *written == id && why.to_string().strip_prefix("failed: ").expect("failed detail").contains(&needle))
         })
         .await;
 }
@@ -481,7 +486,7 @@ async fn a_handle_deadline_aborts_rust_siblings_and_waits_for_monty() {
     let stopped = handle.await.expect("shutdown task");
     assert!(!stopped, "shutdown waits out the monty feed");
     assert!(
-        matches!(fixture.row(&slow).last_outcome, Some(RunOutcome::Failed(ref detail)) if detail.contains("held-stop"))
+        matches!(fixture.row(&slow).last_outcome, Some(ref detail @ RunOutcome::Failed { .. }) if detail.to_string().strip_prefix("failed: ").expect("failed detail").contains("held-stop"))
     );
     assert_eq!(runs_containing(&fixture, &slow, "repl kept"), 0);
 }
@@ -524,7 +529,7 @@ async fn two_monty_feeds_and_one_rust_run_at_handle_deadline() {
     let stopped = handle.await.expect("shutdown task");
     assert!(!stopped, "worker waits out remaining monty feeds");
     assert!(
-        matches!(fixture.row(&monty_long).last_outcome, Some(RunOutcome::Failed(ref detail)) if detail.contains("held-stop"))
+        matches!(fixture.row(&monty_long).last_outcome, Some(ref detail @ RunOutcome::Failed { .. }) if detail.to_string().strip_prefix("failed: ").expect("failed detail").contains("held-stop"))
     );
 }
 
@@ -560,7 +565,7 @@ async fn a_monty_only_shutdown_does_not_time_out_until_the_feed_returns() {
     let stopped = handle.await.expect("shutdown task");
     assert!(!stopped);
     assert!(
-        matches!(fixture.row(&schedule).last_outcome, Some(RunOutcome::Failed(ref detail)) if detail.contains("held-stop"))
+        matches!(fixture.row(&schedule).last_outcome, Some(ref detail @ RunOutcome::Failed { .. }) if detail.to_string().strip_prefix("failed: ").expect("failed detail").contains("held-stop"))
     );
 }
 
@@ -615,7 +620,7 @@ async fn an_awaited_run_due_records_timed_out_only_after_the_feed_returns() {
     assert_eq!(done.len(), 1);
     assert_eq!(held.row(&gated).last_outcome, Some(done[0].outcome.clone()));
     assert!(
-        matches!(done[0].outcome, RunOutcome::Failed(ref detail) if detail.contains("old-tick"))
+        matches!(done[0].outcome, ref detail @ RunOutcome::Failed { .. } if detail.to_string().strip_prefix("failed: ").expect("failed detail").contains("old-tick"))
     );
     let fixture = Fixture::new();
     let schedule = fixture.start(spec("slow", TIME_LIMIT, Duration::from_secs(1)));
@@ -798,7 +803,7 @@ async fn registered_host_handshake_preserves_release_before_entry() {
     handshake.wait_entered().await;
     assert_eq!(runs.len(), 1);
     assert!(
-        matches!(runs[0].outcome, RunOutcome::Failed(ref detail) if detail.contains("old-tick")),
+        matches!(runs[0].outcome, ref detail @ RunOutcome::Failed { .. } if detail.to_string().strip_prefix("failed: ").expect("failed detail").contains("old-tick")),
         "the released stop continued into tick"
     );
 }

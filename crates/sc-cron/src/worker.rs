@@ -275,16 +275,18 @@ pub(crate) fn resolve(
                     hook.with_correlation(correlation.clone()),
                 )),
                 Err(error) => {
+                    let detail =
+                        crate::run_failure::detail(Some(error.code()), &error.to_string(), None);
                     crate::worker::log(
                         logger,
                         events::TARGET_RESOLVE_FAILED,
                         Some(schedule),
-                        serde_json::json!({"target": module.display().to_string(), "error": error.recorded()}),
+                        serde_json::json!({"target": module.display().to_string(), "error": detail}),
                         correlation.as_ref(),
                     );
                     Err(failed_outcome(
                         events::CODE_TARGET_RESOLVE,
-                        error.recorded(),
+                        detail,
                         events::TARGET_RESOLVE_RECOVERY,
                     ))
                 }
@@ -294,16 +296,17 @@ pub(crate) fn resolve(
             let error = CronError::HookFailed(
                 "Monty hooks require sc-cron's optional `monty` feature".to_owned(),
             );
+            let detail = crate::run_failure::detail(Some(error.code()), &error.to_string(), None);
             crate::worker::log(
                 logger,
                 events::TARGET_RESOLVE_FAILED,
                 Some(schedule),
-                serde_json::json!({"target": "monty", "error": error.recorded()}),
+                serde_json::json!({"target": "monty", "error": detail}),
                 correlation.as_ref(),
             );
             Err(failed_outcome(
                 events::CODE_TARGET_RESOLVE,
-                error.recorded(),
+                detail,
                 events::TARGET_RESOLVE_RECOVERY,
             ))
         }
@@ -320,7 +323,7 @@ pub(crate) async fn run_target_with_environment<C: Clock + ?Sized>(
     host: &crate::HookEnvironmentHost,
 ) -> Report {
     if let Err(error) = schedule.spec.validate_environment() {
-        return Report::Ran(RunOutcome::Failed(error.recorded()));
+        return Report::Ran(error.recorded());
     }
     let payload = &schedule.spec.payload;
     match target {
