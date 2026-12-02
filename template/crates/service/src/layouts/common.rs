@@ -4,7 +4,6 @@
 
 use api_types::{CreateWidget, DeleteWidget, DeletedRow, GetWidget, Widget, WidgetId, WidgetName};
 use sc_command::{ErrorKind, OpError};
-use sc_observability_types::ErrorCode;
 
 const NOT_FOUND: &str = "WIDGET.NOT_FOUND";
 const NAME_BLANK: &str = "WIDGET.NAME_BLANK";
@@ -175,7 +174,7 @@ fn stored_widget(row: RowText) -> Widget {
 }
 
 fn widget_error(kind: ErrorKind, code: &'static str, cause: &str, action: &str) -> OpError {
-    OpError::new(kind, ErrorCode::new_static(code), cause)
+    OpError::from_code(kind, code, cause)
         .with_suggestion(action)
         .with_details(serde_json::json!({ "cause": cause }))
 }

@@ -96,7 +96,7 @@ impl sc_cron_commands::ApplicationTargetBindings for RegisteredTargets {
 }
 
 /// Small useful default Rust dispatcher. Replace it through CronServices::with_job.
-/// `{"job":"heartbeat"}` emits a fixed event without logging opaque payload values.
+/// `{"job":"heartbeat"}` completes without logging opaque payload values.
 pub struct HeartbeatJob;
 
 #[async_trait::async_trait]
@@ -108,7 +108,6 @@ impl sc_cron::Job for HeartbeatJob {
         if payload.get("job").and_then(serde_json::Value::as_str) != Some("heartbeat") {
             return sc_cron::RunOutcome::Refused("application job is not registered".into());
         }
-        tracing::info!(target: "cron", "scheduled heartbeat");
         sc_cron::RunOutcome::Ok
     }
 

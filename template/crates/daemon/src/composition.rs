@@ -249,27 +249,8 @@ fn finish_cron_runtime(
 
 #[cfg(feature = "cron")]
 fn report_cron_failure(logger: &sc_command::observability::SharedCanonicalLog, error: &sc_cron::CronError) {
-    use sc_observability_types::{ActionName, Level, LogEvent, OBSERVATION_SCHEMA_VERSION,
-        ProcessIdentity, TargetCategory, Timestamp};
-    let (Ok(target), Ok(action)) = (TargetCategory::new("cron.lifecycle"), ActionName::new("cleanup.error")) else {
+    let Some(event) = crate::observability::cleanup_error_event(logger.service_name(), cron_error(error)) else {
         return;
-    };
-    let event = LogEvent {
-        version: (*OBSERVATION_SCHEMA_VERSION).clone(),
-        timestamp: Timestamp::now_utc(),
-        level: Level::Error,
-        service: logger.service_name().clone(),
-        target,
-        action,
-        message: Some(cron_error(error)),
-        identity: ProcessIdentity::default(),
-        trace: None,
-        request_id: None,
-        correlation_id: None,
-        outcome: None,
-        diagnostic: None,
-        state_transition: None,
-        fields: Default::default(),
     };
     // Diagnostic admission must not replace the primary runtime failure.
     if logger.emit(event).is_err() {
@@ -464,7 +445,10 @@ mod failure_tests {
         assert_eq!(finish(Err(primary()), Some(secondary())), Err(expected));
         let events = capture.events.lock().unwrap();
         assert_eq!(events.len(), 1);
+        assert_eq!(events[0].target.as_str(), "cron.lifecycle");
         assert_eq!(events[0].action.as_str(), "cleanup.error");
+        assert_eq!(events[0].level, sc_observability_types::Level::Error);
+        assert_eq!(events[0].service.as_str(), "test-cron");
         assert_eq!(events[0].message.as_deref(), Some(cron_error(&secondary()).as_str()));
         drop(events);
         assert_eq!(finish(Ok(()), Some(secondary())), Err(cron_error(&secondary())));

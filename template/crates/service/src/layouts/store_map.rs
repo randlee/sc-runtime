@@ -61,11 +61,7 @@ fn store_query(err: schema::StoreError) -> OpError {
     let kind = store_kind(err.code);
     let retryable = err.is_retryable();
     let recovery = err.remediation();
-    OpError::new(
-        kind,
-        sc_observability_types::ErrorCode::new_static(code),
-        err.message,
-    )
+    OpError::from_code(kind, code, err.message)
     .with_suggestion(recovery)
     .with_details(serde_json::json!({
         "code": code,

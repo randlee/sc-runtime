@@ -38,7 +38,7 @@ pub fn transport_error(error: &sc_transport::TransportError) -> String {
 /// Returns the operation failure, or shutdown failure if the operation succeeded.
 pub fn finish(
     primary: Result<(), String>,
-    shutdown: Result<(), sc_observability::v2::ShutdownError>,
+    shutdown: Result<(), crate::observability::ObservabilityShutdown>,
 ) -> Result<(), String> {
     let shutdown = shutdown.map_err(|cause| {
         format_agent_error(
@@ -60,16 +60,10 @@ pub fn finish(
 #[cfg(test)]
 mod tests {
     use super::{finish, format_agent_error};
-    use sc_observability_types::{ErrorCode, ErrorContext, Remediation, v2::ShutdownError};
+    use crate::observability::ObservabilityShutdown;
 
-    fn shutdown_failure() -> ShutdownError {
-        ShutdownError::Drain {
-            context: Box::new(ErrorContext::new(
-                ErrorCode::new_static("TEST.DRAIN"),
-                "sink drain failed",
-                Remediation::not_recoverable("inspect sink"),
-            )),
-        }
+    fn shutdown_failure() -> ObservabilityShutdown {
+        ObservabilityShutdown("sink drain failed".to_owned())
     }
 
     #[test]
