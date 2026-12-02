@@ -15,18 +15,32 @@ ROOT = Path(__file__).resolve().parents[3]
 
 class PublishPreflightTests(unittest.TestCase):
     def test_validator_timeout_fails_clearly(self):
-        with mock.patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("validator", 30)) as run:
-            with self.assertRaisesRegex(AssertionError, "validator exceeded its 30s deadline"):
+        with mock.patch.object(
+            subprocess, "run", side_effect=subprocess.TimeoutExpired("validator", 30)
+        ) as run:
+            with self.assertRaisesRegex(
+                AssertionError, "validator exceeded its 30s deadline"
+            ):
                 self.validate(ROOT)
         self.assertEqual(run.call_args.kwargs["timeout"], 30)
 
     def validate(self, root):
         try:
             return subprocess.run(
-                [sys.executable, str(ROOT / ".github/scripts/release_artifacts.py"),
-                 "validate-manifest", "--manifest", "release/publish-artifacts.toml",
-                 "--workspace-toml", "Cargo.toml"],
-                cwd=root, capture_output=True, text=True, check=False, timeout=30,
+                [
+                    sys.executable,
+                    str(ROOT / ".github/scripts/release_artifacts.py"),
+                    "validate-manifest",
+                    "--manifest",
+                    "release/publish-artifacts.toml",
+                    "--workspace-toml",
+                    "Cargo.toml",
+                ],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
             )
         except subprocess.TimeoutExpired:
             self.fail("publish manifest validator exceeded its 30s deadline")
@@ -35,28 +49,48 @@ class PublishPreflightTests(unittest.TestCase):
         result = self.validate(ROOT)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         workspace = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]
-        actual = {str(path.parent.relative_to(ROOT)) for path in (ROOT / "crates").glob("*/Cargo.toml")}
+        actual = {
+            str(path.parent.relative_to(ROOT))
+            for path in (ROOT / "crates").glob("*/Cargo.toml")
+        }
         self.assertEqual(set(workspace["members"]), actual)
-        consumer = json.loads((ROOT / "release/sc-publish-consumer-input.json").read_text())
+        consumer = json.loads(
+            (ROOT / "release/sc-publish-consumer-input.json").read_text()
+        )
         public = {
             tomllib.loads(path.read_text())["package"]["name"]
             for path in (ROOT / "crates").glob("*/Cargo.toml")
-            if tomllib.loads(path.read_text())["package"].get("publish", True) is not False
+            if tomllib.loads(path.read_text())["package"].get("publish", True)
+            is not False
         }
-        selected = {crate["package"] for crate in consumer["crates"] if crate["publish"]}
-        self.assertEqual(selected, public, "every public workspace crate belongs to every release")
+        selected = {
+            crate["package"] for crate in consumer["crates"] if crate["publish"]
+        }
+        self.assertEqual(
+            selected, public, "every public workspace crate belongs to every release"
+        )
         self.assertIn("crates/sc-runtime-db-sqlite", workspace["members"])
 
     def test_absent_publish_member_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            cargo = (ROOT / "Cargo.toml").read_text().replace('    "crates/sc-cron",\n', "")
+            cargo = (
+                (ROOT / "Cargo.toml").read_text().replace('    "crates/sc-cron",\n', "")
+            )
             (root / "Cargo.toml").write_text(cargo)
-            for relative in [Path("release/publish-artifacts.toml"),
-                             Path("release/publish-channel-contracts.toml"),
-                             *(path.relative_to(ROOT) for path in (ROOT / "crates").glob("*/Cargo.toml"))]:
+            for relative in [
+                Path("release/publish-artifacts.toml"),
+                Path("release/publish-channel-contracts.toml"),
+                *(
+                    path.relative_to(ROOT)
+                    for path in (ROOT / "crates").glob("*/Cargo.toml")
+                ),
+            ]:
                 (root / relative).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / relative, root / relative)
             result = self.validate(root)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("manifest references non-member crates: crates/sc-cron/Cargo.toml", result.stderr)
+            self.assertIn(
+                "manifest references non-member crates: crates/sc-cron/Cargo.toml",
+                result.stderr,
+            )

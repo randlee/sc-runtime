@@ -149,7 +149,13 @@ exit 0
             env.update(extra_env)
         try:
             return subprocess.run(
-                [sys.executable, str(DRIVER), str(self.dest), "--var-file", str(self.answers)],
+                [
+                    sys.executable,
+                    str(DRIVER),
+                    str(self.dest),
+                    "--var-file",
+                    str(self.answers),
+                ],
                 cwd=ROOT,
                 env=env,
                 stdin=subprocess.DEVNULL,
@@ -176,27 +182,42 @@ exit 0
 
     def test_schema_invalid_does_not_call_cargo(self):
         self.install_success_stubs()
-        for name in ("missing-key.json", "wrong-type.json", "db-outside-enum.json", "unknown-key.json"):
+        for name in (
+            "missing-key.json",
+            "wrong-type.json",
+            "db-outside-enum.json",
+            "unknown-key.json",
+        ):
             with self.subTest(name=name):
                 if self.log.exists():
                     self.log.unlink()
                 if self.dest.exists():
                     self.dest.rmdir()
-                answers = json.loads((ROOT / "tests" / "fixtures" / "refused" / name).read_text())
+                answers = json.loads(
+                    (ROOT / "tests" / "fixtures" / "refused" / name).read_text()
+                )
                 completed = self.invoke(answers=answers)
-                self.assert_line(completed, "GEN.SCHEMA_INVALID", *INVENTORY["GEN.SCHEMA_INVALID"])
+                self.assert_line(
+                    completed, "GEN.SCHEMA_INVALID", *INVENTORY["GEN.SCHEMA_INVALID"]
+                )
                 self.assert_absent_cargo(completed)
 
     def test_both_is_schema_invalid_before_cargo(self):
         self.install_success_stubs()
-        answers = json.loads((ROOT / "tests" / "fixtures" / "refused" / "both.json").read_text())
+        answers = json.loads(
+            (ROOT / "tests" / "fixtures" / "refused" / "both.json").read_text()
+        )
         completed = self.invoke(answers=answers)
-        self.assert_line(completed, "GEN.SCHEMA_INVALID", *INVENTORY["GEN.SCHEMA_INVALID"])
+        self.assert_line(
+            completed, "GEN.SCHEMA_INVALID", *INVENTORY["GEN.SCHEMA_INVALID"]
+        )
         self.assert_absent_cargo(completed)
 
     def test_invalid_names_come_from_the_vector_file(self):
         self.install_success_stubs()
-        vectors = json.loads((ROOT / "tests" / "fixtures" / "app-name-vectors.json").read_text())
+        vectors = json.loads(
+            (ROOT / "tests" / "fixtures" / "app-name-vectors.json").read_text()
+        )
         self.assertEqual(vectors["code"], "APP.INVALID_NAME")
         for name in vectors["reject"]:
             with self.subTest(name=name):
@@ -205,7 +226,9 @@ exit 0
                 answers = dict(self.base)
                 answers["project_name"] = name
                 completed = self.invoke(answers=answers)
-                self.assert_line(completed, "APP.INVALID_NAME", *INVENTORY["APP.INVALID_NAME"])
+                self.assert_line(
+                    completed, "APP.INVALID_NAME", *INVENTORY["APP.INVALID_NAME"]
+                )
                 self.assert_absent_cargo(completed)
 
     def test_tool_missing_names_sc_compose(self):
@@ -228,7 +251,9 @@ exit 0
         self.install_success_stubs()
         self.dest.mkdir()
         completed = self.invoke()
-        self.assert_line(completed, "GEN.DEST_CONFLICT", *INVENTORY["GEN.DEST_CONFLICT"])
+        self.assert_line(
+            completed, "GEN.DEST_CONFLICT", *INVENTORY["GEN.DEST_CONFLICT"]
+        )
         text = self.log.read_text(encoding="utf-8") if self.log.exists() else ""
         self.assertNotIn("generate", text)
 
@@ -250,7 +275,9 @@ done
 exit 0
 """,
         )
-        self.stub("sc-compose", f'#!/bin/sh\necho "path-compose $*" >> "{self.log}"\nexit 1\n')
+        self.stub(
+            "sc-compose", f'#!/bin/sh\necho "path-compose $*" >> "{self.log}"\nexit 1\n'
+        )
         completed = self.invoke(extra_env={"SC_COMPOSE": str(preferred)})
         self.assertEqual(completed.returncode, 0, completed.stderr)
         text = self.log.read_text(encoding="utf-8")
@@ -380,7 +407,11 @@ done
 exit {compose_status}
 """,
         )
-        fail_recipe = step if step in {"setup", "lint", "test", "build-cli", "build-daemon"} else ""
+        fail_recipe = (
+            step
+            if step in {"setup", "lint", "test", "build-cli", "build-daemon"}
+            else ""
+        )
         self.stub(
             "just",
             f"""#!/bin/sh
@@ -392,7 +423,6 @@ fi
 exit 0
 """,
         )
-
 
     def test_missing_cargo_has_no_traceback(self):
         self.install_success_stubs()
@@ -431,7 +461,9 @@ exit 0
 
     def test_sc_compose_override_missing_file(self):
         self.install_success_stubs()
-        completed = self.invoke(extra_env={"SC_COMPOSE": str(self.root / "missing-compose")})
+        completed = self.invoke(
+            extra_env={"SC_COMPOSE": str(self.root / "missing-compose")}
+        )
         self.assert_line(
             completed,
             "GEN.TOOL_MISSING",

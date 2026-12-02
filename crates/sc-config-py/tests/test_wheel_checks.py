@@ -3,6 +3,7 @@
 These unit controls do not claim native process-tree cleanup proof. The real
 installed-wheel workflow exercises the shared owner on each supported platform.
 """
+
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import math
@@ -19,8 +20,11 @@ import run_wheel_checks as checks
 class WheelCommandTests(unittest.TestCase):
     def setUp(self):
         # A broken adapter must fail immediately, never start a real installer.
-        launch = mock.patch.object(checks.subprocess, "Popen",
-                                   side_effect=AssertionError("unexpected unowned child"))
+        launch = mock.patch.object(
+            checks.subprocess,
+            "Popen",
+            side_effect=AssertionError("unexpected unowned child"),
+        )
         launch.start()
         self.addCleanup(launch.stop)
 
@@ -28,15 +32,27 @@ class WheelCommandTests(unittest.TestCase):
         def completed(command, **_options):
             return subprocess.CompletedProcess(command, 0, "", "")
 
-        with tempfile.TemporaryDirectory() as temp, \
-             mock.patch.object(checks, "wheel", return_value=Path("production.whl")), \
-             mock.patch.object(checks._owned, "run", side_effect=completed) as owner:
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            mock.patch.object(checks, "wheel", return_value=Path("production.whl")),
+            mock.patch.object(checks._owned, "run", side_effect=completed) as owner,
+        ):
             environment = Path(temp) / "venv"
-            checks.main(["--production", "production",
-                         "--platform", "controlled-platform", "--venv", str(environment)])
+            checks.main(
+                [
+                    "--production",
+                    "production",
+                    "--platform",
+                    "controlled-platform",
+                    "--venv",
+                    str(environment),
+                ]
+            )
             self.assertEqual(owner.call_count, 5)
-            self.assertEqual(owner.call_args_list[0].args[0],
-                             [sys.executable, "-m", "venv", str(environment.resolve())])
+            self.assertEqual(
+                owner.call_args_list[0].args[0],
+                [sys.executable, "-m", "venv", str(environment.resolve())],
+            )
             for call in owner.call_args_list:
                 self.assertTrue(math.isfinite(call.kwargs["timeout"]))
                 self.assertGreater(call.kwargs["timeout"], 0)
@@ -45,10 +61,15 @@ class WheelCommandTests(unittest.TestCase):
                 self.assertEqual(call.kwargs["stdin"], subprocess.DEVNULL)
 
     def test_failed_command_preserves_stdout_stderr_and_exit_code(self):
-        result = subprocess.CompletedProcess(["controlled"], 7, "child output\n", "child error\n")
+        result = subprocess.CompletedProcess(
+            ["controlled"], 7, "child output\n", "child error\n"
+        )
         out, err = StringIO(), StringIO()
-        with mock.patch.object(checks._owned, "run", return_value=result) as owner, \
-             redirect_stdout(out), redirect_stderr(err):
+        with (
+            mock.patch.object(checks._owned, "run", return_value=result) as owner,
+            redirect_stdout(out),
+            redirect_stderr(err),
+        ):
             with self.assertRaises(subprocess.CalledProcessError) as caught:
                 checks.run("controlled", timeout=checks.CHECK_TIMEOUT)
         self.assertEqual(caught.exception.returncode, 7)
@@ -59,11 +80,18 @@ class WheelCommandTests(unittest.TestCase):
         owner.assert_called_once()
 
     def test_injected_expiry_preserves_the_error_and_captured_bytes_without_retry(self):
-        failure = subprocess.TimeoutExpired(["controlled"], checks.CHECK_TIMEOUT,
-                                            output=b"ready output\n", stderr=b"expiry error\n")
+        failure = subprocess.TimeoutExpired(
+            ["controlled"],
+            checks.CHECK_TIMEOUT,
+            output=b"ready output\n",
+            stderr=b"expiry error\n",
+        )
         out, err = StringIO(), StringIO()
-        with mock.patch.object(checks._owned, "run", side_effect=failure) as owner, \
-             redirect_stdout(out), redirect_stderr(err):
+        with (
+            mock.patch.object(checks._owned, "run", side_effect=failure) as owner,
+            redirect_stdout(out),
+            redirect_stderr(err),
+        ):
             with self.assertRaises(subprocess.TimeoutExpired) as caught:
                 checks.run("controlled", timeout=checks.CHECK_TIMEOUT)
         self.assertIs(caught.exception, failure)
@@ -73,8 +101,10 @@ class WheelCommandTests(unittest.TestCase):
 
     def test_owner_startup_or_cleanup_failure_is_not_retried(self):
         for failure in [OSError("launch failed"), RuntimeError("cleanup failed")]:
-            with self.subTest(failure=failure), \
-                 mock.patch.object(checks._owned, "run", side_effect=failure) as owner:
+            with (
+                self.subTest(failure=failure),
+                mock.patch.object(checks._owned, "run", side_effect=failure) as owner,
+            ):
                 with self.assertRaises(type(failure)) as caught:
                     checks.run("controlled", timeout=checks.CHECK_TIMEOUT)
                 self.assertIs(caught.exception, failure)
@@ -85,14 +115,26 @@ class WheelCommandTests(unittest.TestCase):
 
         def completed(command, **_options):
             calls.append(command)
-            return subprocess.CompletedProcess(command, 9 if len(calls) == 3 else 0, "", "")
+            return subprocess.CompletedProcess(
+                command, 9 if len(calls) == 3 else 0, "", ""
+            )
 
-        with tempfile.TemporaryDirectory() as temp, \
-             mock.patch.object(checks, "wheel", return_value=Path("production.whl")), \
-             mock.patch.object(checks._owned, "run", side_effect=completed):
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            mock.patch.object(checks, "wheel", return_value=Path("production.whl")),
+            mock.patch.object(checks._owned, "run", side_effect=completed),
+        ):
             with self.assertRaises(subprocess.CalledProcessError):
-                checks.main(["--production", "production",
-                             "--platform", "controlled-platform", "--venv", str(Path(temp) / "venv")])
+                checks.main(
+                    [
+                        "--production",
+                        "production",
+                        "--platform",
+                        "controlled-platform",
+                        "--venv",
+                        str(Path(temp) / "venv"),
+                    ]
+                )
         self.assertEqual(len(calls), 3)
         self.assertEqual(calls[-1][-1], "pyright==1.1.407")
 

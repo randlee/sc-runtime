@@ -320,7 +320,9 @@ def apply_checkout_patch(dest: Path, root: Path) -> None:
             fail_step("cargo-generate")
         lines.append(f'{name} = {{ path = "{crate.as_posix()}" }}')
     try:
-        manifest.write_text(text.rstrip() + "\n" + "\n".join(lines) + "\n", encoding="utf-8")
+        manifest.write_text(
+            text.rstrip() + "\n" + "\n".join(lines) + "\n", encoding="utf-8"
+        )
     except OSError:
         fail_step("cargo-generate")
 

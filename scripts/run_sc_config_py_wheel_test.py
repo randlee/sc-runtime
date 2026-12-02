@@ -93,26 +93,48 @@ def built_wheel(directory):
 
 def built_platform(directory):
     """The first platform tag of the one wheel in `directory`."""
-    return built_wheel(directory).name.removesuffix(".whl").rsplit("-", 1)[-1].split(".")[0]
+    return (
+        built_wheel(directory)
+        .name.removesuffix(".whl")
+        .rsplit("-", 1)[-1]
+        .split(".")[0]
+    )
 
 
 def rebuild_sdist(owned, maturin, environ, output):
     sdists, wheels = output / "sdist", output / "sdist-wheel"
     owned.run(
-        [*maturin, "sdist", "--manifest-path", str(CRATE / "Cargo.toml"), "--out", str(sdists)],
-        timeout=BUILD_TIMEOUT, cwd=REPO_ROOT, stdin=subprocess.DEVNULL, check=True,
+        [
+            *maturin,
+            "sdist",
+            "--manifest-path",
+            str(CRATE / "Cargo.toml"),
+            "--out",
+            str(sdists),
+        ],
+        timeout=BUILD_TIMEOUT,
+        cwd=REPO_ROOT,
+        stdin=subprocess.DEVNULL,
+        check=True,
     )
     archives = sorted(sdists.glob("sc_config-*.tar.gz"))
     if len(archives) != 1:
-        raise WheelTestError(f"WHEEL.SDIST_OUTPUT expected one sdist in {sdists}, found {archives}")
+        raise WheelTestError(
+            f"WHEEL.SDIST_OUTPUT expected one sdist in {sdists}, found {archives}"
+        )
     with tempfile.TemporaryDirectory(prefix="sc-config-py-sdist-") as temp:
         shutil.unpack_archive(str(archives[0]), temp)
         projects = list(Path(temp).glob("*/pyproject.toml"))
         if len(projects) != 1:
-            raise WheelTestError(f"WHEEL.SDIST_LAYOUT expected one exported pyproject, found {projects}")
+            raise WheelTestError(
+                f"WHEEL.SDIST_LAYOUT expected one exported pyproject, found {projects}"
+            )
         owned.run(
             build_command(maturin, wheels, environ, relocated=True),
-            timeout=BUILD_TIMEOUT, cwd=projects[0].parent, stdin=subprocess.DEVNULL, check=True,
+            timeout=BUILD_TIMEOUT,
+            cwd=projects[0].parent,
+            stdin=subprocess.DEVNULL,
+            check=True,
         )
     return wheels
 
@@ -129,16 +151,36 @@ def check_sdist_wheel(checks, directory, platform, output):
     wheel, venv = built_wheel(directory), output / "sdist-venv"
     checks.run(sys.executable, "-m", "venv", venv, timeout=checks.VENV_TIMEOUT)
     python = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
-    checks.run(python, "-m", "pip", "install", "--no-index", "--no-deps", wheel,
-               timeout=checks.INSTALL_TIMEOUT)
-    checks.run(python, "-m", "unittest", "discover", "-s", CRATE / "tests", timeout=checks.CHECK_TIMEOUT)
+    checks.run(
+        python,
+        "-m",
+        "pip",
+        "install",
+        "--no-index",
+        "--no-deps",
+        wheel,
+        timeout=checks.INSTALL_TIMEOUT,
+    )
+    checks.run(
+        python,
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        CRATE / "tests",
+        timeout=checks.CHECK_TIMEOUT,
+    )
     checks.wheel(directory, platform)
 
 
 def check_args(dist, venv, platform):
     return [
-        "--production", str(dist),
-        "--platform", platform, "--venv", str(venv),
+        "--production",
+        str(dist),
+        "--platform",
+        platform,
+        "--venv",
+        str(venv),
     ]
 
 
@@ -153,20 +195,31 @@ def main(environ=None):
         print(f"wheel test output: {output}", flush=True)
         dist, venv = output / "dist", output / "venv"
         owned.run(
-            build_command(maturin, dist, environ), timeout=BUILD_TIMEOUT,
-            cwd=REPO_ROOT, stdin=subprocess.DEVNULL, check=True,
+            build_command(maturin, dist, environ),
+            timeout=BUILD_TIMEOUT,
+            cwd=REPO_ROOT,
+            stdin=subprocess.DEVNULL,
+            check=True,
         )
         platform = environ.get("SC_CONFIG_PY_PLATFORM") or built_platform(dist)
-        check_sdist_wheel(checks, rebuild_sdist(owned, maturin, environ, output), platform, output)
+        check_sdist_wheel(
+            checks, rebuild_sdist(owned, maturin, environ, output), platform, output
+        )
         checks.main(check_args(dist, venv, platform))
     except WheelTestError as error:
         print(error, file=sys.stderr)
         return 2
     except subprocess.CalledProcessError as error:
-        print(f"WHEEL.STEP_FAILED exit {error.returncode}: {' '.join(map(str, error.cmd))}", file=sys.stderr)
+        print(
+            f"WHEEL.STEP_FAILED exit {error.returncode}: {' '.join(map(str, error.cmd))}",
+            file=sys.stderr,
+        )
         return 1
     except subprocess.TimeoutExpired as error:
-        print(f"WHEEL.STEP_TIMEOUT after {error.timeout}s: {' '.join(map(str, error.cmd))}", file=sys.stderr)
+        print(
+            f"WHEEL.STEP_TIMEOUT after {error.timeout}s: {' '.join(map(str, error.cmd))}",
+            file=sys.stderr,
+        )
         return 1
     return 0
 

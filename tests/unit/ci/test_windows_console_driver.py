@@ -1,4 +1,5 @@
 """Controlled witnesses for the native console driver's message decisions."""
+
 from concurrent.futures import Future
 import importlib.util
 import io
@@ -12,7 +13,8 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location(
-    "windows_console_driver", ROOT / "crates/sc-runtime/tests/windows_console_driver.py")
+    "windows_console_driver", ROOT / "crates/sc-runtime/tests/windows_console_driver.py"
+)
 driver = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(driver)
 
@@ -31,7 +33,13 @@ class ConsoleMessageTests(unittest.TestCase):
             listener.listen()
             listener.settimeout(driver.WAIT)
             reader, writer = socket.socketpair()
-            with reader, writer, socket.create_connection(listener.getsockname(), timeout=driver.WAIT) as sender:
+            with (
+                reader,
+                writer,
+                socket.create_connection(
+                    listener.getsockname(), timeout=driver.WAIT
+                ) as sender,
+            ):
                 sender.sendall(b'{"event":"cleanup"}\n')
                 stream, notice = driver.message(listener, "cleanup", (reader, Future()))
                 self.assertEqual(notice, {"event": "cleanup"})
@@ -62,10 +70,14 @@ class ConsoleMessageTests(unittest.TestCase):
         stream.close.assert_called_once()
 
     def test_worker_guard_retains_captured_diagnostics(self):
-        expired = subprocess.TimeoutExpired("controlled", 3600, output=b"child output", stderr=b"child error")
+        expired = subprocess.TimeoutExpired(
+            "controlled", 3600, output=b"child output", stderr=b"child error"
+        )
         stdout, stderr = io.StringIO(), io.StringIO()
-        with mock.patch.object(driver.sys, "stdout", stdout), \
-             mock.patch.object(driver.sys, "stderr", stderr):
+        with (
+            mock.patch.object(driver.sys, "stdout", stdout),
+            mock.patch.object(driver.sys, "stderr", stderr),
+        ):
             with self.assertRaisesRegex(AssertionError, "HANG.*worker.*3600"):
                 driver.guarded("worker completion", mock.Mock(side_effect=expired))
         self.assertEqual(stdout.getvalue(), "child output")
@@ -86,8 +98,12 @@ class ConsoleMessageTests(unittest.TestCase):
             children.append(args)
 
         kernel.SetConsoleCtrlHandler.side_effect = set_handler
-        with mock.patch.object(driver.ctypes, "WinDLL", return_value=kernel, create=True), \
-             mock.patch.object(driver, "scenario", side_effect=scenario):
+        with (
+            mock.patch.object(
+                driver.ctypes, "WinDLL", return_value=kernel, create=True
+            ),
+            mock.patch.object(driver, "scenario", side_effect=scenario),
+        ):
             driver.worker("controlled")
         self.assertEqual(len(children), 6)
 
@@ -99,11 +115,17 @@ class ConsoleMessageTests(unittest.TestCase):
             reader, writer = socket.socketpair()
             with reader, writer:
                 child = subprocess.Popen(
-                    [sys.executable, "-c", "import sys; assert sys.stdin.buffer.read(1)==b'x'; raise SystemExit(7)"],
+                    [
+                        sys.executable,
+                        "-c",
+                        "import sys; assert sys.stdin.buffer.read(1)==b'x'; raise SystemExit(7)",
+                    ],
                     stdin=subprocess.PIPE,
                 )
                 completion = Future()
-                observer = threading.Thread(target=driver.observe_exit, args=(child, writer, completion))
+                observer = threading.Thread(
+                    target=driver.observe_exit, args=(child, writer, completion)
+                )
                 original_select = driver.select.select
 
                 def release_child(*args):
@@ -119,10 +141,17 @@ class ConsoleMessageTests(unittest.TestCase):
                         child.stdin.close()
                         self.assertEqual(child.wait(timeout=driver.WAIT), 7)
                     observer.start()
-                    with mock.patch.object(driver.select, "select", side_effect=(
-                        release_child if during_receive else original_select
-                    )):
-                        with self.assertRaisesRegex(AssertionError, "child exited with 7 before cleanup connection.*EOF"):
+                    with mock.patch.object(
+                        driver.select,
+                        "select",
+                        side_effect=(
+                            release_child if during_receive else original_select
+                        ),
+                    ):
+                        with self.assertRaisesRegex(
+                            AssertionError,
+                            "child exited with 7 before cleanup connection.*EOF",
+                        ):
                             driver.message(listener, "cleanup", (reader, completion))
                     self.assertEqual(completion.result(timeout=driver.WAIT), 7)
                 finally:
@@ -133,7 +162,10 @@ class ConsoleMessageTests(unittest.TestCase):
                         child.stdin.close()
                     if observer.ident is not None:
                         observer.join(timeout=driver.WAIT)
-                        self.assertFalse(observer.is_alive(), "HANG reclaiming controlled exit observer")
+                        self.assertFalse(
+                            observer.is_alive(),
+                            "HANG reclaiming controlled exit observer",
+                        )
 
     def test_child_exit_before_receive_wakes_cleanup_as_eof(self):
         self.early_exit(False)
@@ -149,8 +181,12 @@ class ConsoleMessageTests(unittest.TestCase):
             reader, writer = socket.socketpair()
             with reader, writer:
                 child = mock.Mock()
-                child.wait.side_effect = subprocess.TimeoutExpired("controlled", driver.WAIT)
+                child.wait.side_effect = subprocess.TimeoutExpired(
+                    "controlled", driver.WAIT
+                )
                 completion = Future()
                 driver.observe_exit(child, writer, completion)
-                with self.assertRaisesRegex(AssertionError, "HANG.*cleanup child-exit observation"):
+                with self.assertRaisesRegex(
+                    AssertionError, "HANG.*cleanup child-exit observation"
+                ):
                     driver.message(listener, "cleanup", (reader, completion))

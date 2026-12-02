@@ -68,7 +68,9 @@ def mapping(project: str, dest: Path) -> dict[str, str]:
     return {old: f"{project}-{role}" for old, (role, _lib) in roles_from(dest).items()}
 
 
-def rewrite(text: str, project: str, crate_dir: Path, roles: dict[str, tuple[str, str]]) -> str:
+def rewrite(
+    text: str, project: str, crate_dir: Path, roles: dict[str, tuple[str, str]]
+) -> str:
     """Return `text` with this crate's package name and dependency packages prefixed."""
     names = {old: f"{project}-{role}" for old, (role, _lib) in roles.items()}
     lines = text.splitlines()
@@ -85,7 +87,9 @@ def rewrite(text: str, project: str, crate_dir: Path, roles: dict[str, tuple[str
             matched = _NAME.match(line)
             if matched and matched.group(2) in names:
                 renamed_from = matched.group(2)
-                out.append(f'{matched.group(1)}"{names[renamed_from]}"{matched.group(3)}')
+                out.append(
+                    f'{matched.group(1)}"{names[renamed_from]}"{matched.group(3)}'
+                )
                 continue
         if _DEP_HEADER.match(section) and "=" in line and not stripped.startswith("#"):
             out.append(_rewrite_dep(line, names))
@@ -193,7 +197,9 @@ def prepare_adaptor(dest: Path, db: str) -> None:
     if not source.is_file() or not engine_src.is_file():
         print("prefix_packages: adaptor layout files are missing", file=sys.stderr)
         raise SystemExit(1)
-    (crate / "Cargo.toml").write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+    (crate / "Cargo.toml").write_text(
+        source.read_text(encoding="utf-8"), encoding="utf-8"
+    )
     for name in _LAYOUT_MANIFESTS.values():
         (crate / name).unlink(missing_ok=True)
     (crate / "src" / "engine.rs").write_text(

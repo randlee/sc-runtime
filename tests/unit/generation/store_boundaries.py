@@ -101,8 +101,10 @@ def strip_comments(text: str, *, sql: bool) -> str:
     out: list[str] = []
     index = 0
     while index < len(text):
-        if text.startswith("/*", index) or (not sql and text.startswith("//", index)) or (
-            sql and text.startswith("--", index)
+        if (
+            text.startswith("/*", index)
+            or (not sql and text.startswith("//", index))
+            or (sql and text.startswith("--", index))
         ):
             end = _skip_token(text, index, sql=sql)
             assert end is not None
@@ -193,7 +195,9 @@ def scan_store_tokens(crates: Path) -> None:
     if not crates.is_dir():
         fail(f"store-boundaries: missing {crates}")
     crates_found = sorted(
-        path for path in crates.iterdir() if path.is_dir() and path.name.startswith("store-")
+        path
+        for path in crates.iterdir()
+        if path.is_dir() and path.name.startswith("store-")
     )
     for crate in crates_found:
         rule = _sql_rule(crate.name)
@@ -236,7 +240,9 @@ def scan_shared_functions(crates: Path) -> None:
         bodies: list[str] = []
         for crate_name in active:
             path = crates / crate_name / "src" / "lib.rs"
-            bodies.append(canonical_rust(rust_function(path.read_text(encoding="utf-8"), name)))
+            bodies.append(
+                canonical_rust(rust_function(path.read_text(encoding="utf-8"), name))
+            )
         first = bodies[0]
         for crate_name, body in zip(active, bodies, strict=True):
             if body != first:
@@ -249,5 +255,3 @@ def store_boundaries(crates: Path | None = None) -> None:
     root = Path("crates") if crates is None else crates
     scan_store_tokens(root)
     scan_shared_functions(root)
-
-

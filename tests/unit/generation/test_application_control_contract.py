@@ -1,4 +1,5 @@
 """The public custom-provider context works without a framework worker."""
+
 import os
 import subprocess
 from pathlib import Path
@@ -24,4 +25,6 @@ class ApplicationControlContract(unittest.TestCase):
             capture_output=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("ordinary application-owned context contract passed", result.stdout)
+        self.assertIn(
+            "ordinary application-owned context contract passed", result.stdout
+        )

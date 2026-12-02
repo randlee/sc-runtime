@@ -12,7 +12,9 @@ def _normal_edges(node: dict) -> list[dict]:
     edges = []
     for dependency in node["deps"]:
         kinds = dependency["dep_kinds"]
-        if not kinds or any(item["kind"] not in (None, "dev", "build") for item in kinds):
+        if not kinds or any(
+            item["kind"] not in (None, "dev", "build") for item in kinds
+        ):
             raise ValueError("Cargo metadata has an invalid dependency kind")
         if any(item["kind"] is None for item in kinds):
             edges.append(dependency)
@@ -38,17 +40,27 @@ def _active_normal_edges(packages: dict, nodes: dict, root: str, tree: str) -> d
         else:
             parent = stack[depth - 1]
             candidates = {edge["pkg"] for edge in _normal_edges(nodes[parent])}
-        matched = [identity for identity in candidates if display ==
-                   f"{packages[identity]['name']} v{packages[identity]['version']}"
-                   or display.startswith(
-                       f"{packages[identity]['name']} v{packages[identity]['version']} ("
-                   )]
+        matched = [
+            identity
+            for identity in candidates
+            if display
+            == f"{packages[identity]['name']} v{packages[identity]['version']}"
+            or display.startswith(
+                f"{packages[identity]['name']} v{packages[identity]['version']} ("
+            )
+        ]
         if len(matched) > 1:
-            matched = [identity for identity in matched if display.endswith(
-                f" ({Path(packages[identity]['manifest_path']).parent})"
-            )]
+            matched = [
+                identity
+                for identity in matched
+                if display.endswith(
+                    f" ({Path(packages[identity]['manifest_path']).parent})"
+                )
+            ]
         if len(matched) != 1:
-            raise ValueError("normal dependency package identity is missing or ambiguous")
+            raise ValueError(
+                "normal dependency package identity is missing or ambiguous"
+            )
         identity = matched[0]
         if depth:
             edges = active.setdefault(stack[depth - 1], {})
@@ -62,12 +74,15 @@ def _active_normal_edges(packages: dict, nodes: dict, root: str, tree: str) -> d
     return {identity: list(edges.values()) for identity, edges in active.items()}
 
 
-def daemon_scratch_errors(metadata: dict, daemon_manifest: Path, tree: str) -> list[str]:
+def daemon_scratch_errors(
+    metadata: dict, daemon_manifest: Path, tree: str
+) -> list[str]:
     """Return violations; dev/build edges cannot authorize a normal path."""
     packages = {package["id"]: package for package in metadata["packages"]}
     nodes = {node["id"]: node for node in metadata["resolve"]["nodes"]}
     roots = [
-        package["id"] for package in packages.values()
+        package["id"]
+        for package in packages.values()
         if Path(package["manifest_path"]).resolve() == daemon_manifest.resolve()
     ]
     if len(roots) != 1:
@@ -82,8 +97,10 @@ def daemon_scratch_errors(metadata: dict, daemon_manifest: Path, tree: str) -> l
         for dependency in packages[root]["dependencies"]
     )
     qualified = {
-        edge["pkg"] for edge in root_edges
-        if sdk_declared and edge["name"] == "sc_cron"
+        edge["pkg"]
+        for edge in root_edges
+        if sdk_declared
+        and edge["name"] == "sc_cron"
         and packages[edge["pkg"]]["name"] == "sc-cron"
     }
     reachable = set()
@@ -98,7 +115,9 @@ def daemon_scratch_errors(metadata: dict, daemon_manifest: Path, tree: str) -> l
             child = edge["pkg"]
             package = packages[child]
             if package["name"] == "tempdir":
-                errors.append("tempdir is forbidden in the daemon normal dependency graph")
+                errors.append(
+                    "tempdir is forbidden in the daemon normal dependency graph"
+                )
             elif package["name"] == "tempfile" and parent not in qualified:
                 owner = packages[parent]
                 errors.append(
