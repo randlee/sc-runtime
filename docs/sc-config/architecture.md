@@ -346,8 +346,9 @@ crate.
    `forbidden_edges` and the forbidden-name policy are owned by that manifest
    and [REQ-RUN-0005](../requirements.md); `cargo tree -p sc-config -e normal --prefix none`
    fails the crates.io names in that policy. `[public] facade` lists every
-   `lib.rs` export, checked by the test `facade_lists_every_export`
-   (`crates/sc-config/tests/facade.rs`), because `sc-lint` does not compare
+   `lib.rs` export, checked by the shared test
+   `tests/unit/boundaries/test_facade_matches_pub_use.py` (sc-lint test step
+   `boundary-facades`), because `sc-lint` does not compare
    the facade with the crate. Process tests re-execute the integration-test
    binary with the exact `child_entry` test in `tests/process.rs`; no
    `src/bin/` helper is built or published, and the helper is not a facade item.
