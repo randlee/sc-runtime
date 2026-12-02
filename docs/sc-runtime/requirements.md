@@ -483,9 +483,9 @@ machine, never on a developer's host
 ([NFR-RUN-0010](../requirements.md)).
 
 1. A `#[cfg(unix)]` test starts a daemon in a child process with a route that
-   sleeps before replying, sends a request, sends SIGTERM to the child while
-   the request is in flight, and asserts the client receives the complete
-   successful response.
+   blocks on a signal the test controls, sends a request, sends SIGTERM to
+   the child while the request is in flight, then releases the handler and
+   asserts the client receives the complete successful response.
 2. The same test asserts the child then exits, that a new connection attempt
    after the signal fails, and that the socket file no longer exists.
 3. The same scenario with SIGINT passes the same assertions.
@@ -497,13 +497,15 @@ machine, never on a developer's host
    through real process-group console events, proving early registration,
    in-flight drain/cancel, cleanup, clean exit and restart. Keep existing
    private in-process fixture trigger private; do not signal the test host.
-7. An in-process coordinated test proves a handler exceeding 30 seconds gets
-   the 503 `RUNTIME.REQUEST_TIMEOUT` envelope and that no later terminal
-   response is emitted for that request.
-8. A separate coordinated shutdown test proves an in-flight handler exceeding
-   the 30-second drain gets the 503 `RUNTIME.DRAIN_TIMEOUT` envelope, after
-   which endpoint and instance-lock cleanup complete and `run()` returns
-   `Ok(())`.
+7. An in-process coordinated test uses a route that blocks on a signal the
+   test controls and a virtual clock advanced past 30 seconds. It proves the
+   handler gets the 503 `RUNTIME.REQUEST_TIMEOUT` envelope and no later
+   terminal response is emitted for that request.
+8. A separate coordinated shutdown test uses a route that blocks on a signal
+   the test controls and a virtual clock advanced past the 30-second drain.
+   It proves the handler gets the 503 `RUNTIME.DRAIN_TIMEOUT` envelope. A
+   real-I/O test drives drain expiry by a test signal and proves endpoint
+   and instance-lock cleanup complete and `run()` returns `Ok(())`.
 
 ---
 

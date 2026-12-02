@@ -2,7 +2,6 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use rmcp::ServerHandler;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
@@ -23,6 +22,10 @@ fn app() -> sc_transport::AppName {
 fn rooted_config(root: &std::path::Path) -> DaemonConfig {
     let mut config = DaemonConfig::default();
     config.transport.instance_root = Some(root.to_path_buf());
+    #[cfg(unix)]
+    {
+        config.endpoint_flag = Some(format!("uds:{}", root.join("daemon.sock").display()));
+    }
     #[cfg(windows)]
     {
         let addr = std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, 0));
@@ -309,10 +312,17 @@ async fn shutdown_drain_is_bounded() {
     let config = rooted_config(dir.path());
     let (ready_tx, ready_rx) = oneshot::channel();
     let (stop_tx, stop_rx) = oneshot::channel();
-    let started = Arc::new(AtomicBool::new(false));
+    let (entered, started) = oneshot::channel();
+    let started_for_route = Arc::new(Mutex::new(Some(entered)));
+    let (_release_handler, handler_release) = tokio::sync::watch::channel(false);
+    let drain_entered = Arc::new(tokio::sync::Notify::new());
+    let (expire_drain, drain_expired) = tokio::sync::watch::channel(false);
     let mut control = RunControl::detached(Some(ready_tx), Some(stop_rx));
-    control.drain = Duration::from_millis(200);
-    let started_for_route = Arc::clone(&started);
+    control.drain = crate::shutdown::DRAIN_TIMEOUT;
+    control.drain_test = Some(crate::router::DrainTestControl {
+        entered: drain_entered.clone(),
+        expired: drain_expired,
+    });
     let logger = Arc::new(sc_command::observability::RecordingCanonicalLog::new(
         sc_observability_types::ServiceName::new("drain-regression").expect("service"),
     ));
@@ -330,10 +340,21 @@ async fn shutdown_drain_is_bounded() {
                     axum::routing::get(move || {
                         let started_for_route = Arc::clone(&started_for_route);
                         let cancelled = cancelled_for_route.clone();
+                        let mut handler_release = handler_release.clone();
                         async move {
                             let _cancelled = CancelOnDrop(cancelled);
-                            started_for_route.store(true, Ordering::SeqCst);
-                            std::future::pending::<&'static str>().await
+                            started_for_route
+                                .lock()
+                                .expect("handler readiness")
+                                .take()
+                                .expect("one request")
+                                .send(())
+                                .expect("handler started");
+                            handler_release
+                                .wait_for(|released| *released)
+                                .await
+                                .expect("handler release");
+                            "late response"
                         }
                     }),
                 )
@@ -342,29 +363,68 @@ async fn shutdown_drain_is_bounded() {
             .run()
             .await
     });
-    let endpoint = ready_rx.await.expect("daemon ready");
-    let client = sc_transport::Client::new(endpoint).expect("client");
-    let request = tokio::spawn(async move { client.get::<serde_json::Value>("/hang").await });
-    tokio::time::timeout(Duration::from_secs(2), async {
-        while !started.load(Ordering::SeqCst) {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .expect("handler never started");
+    let endpoint = tokio::time::timeout(crate::test_support::HANG_GUARD, ready_rx)
+        .await
+        .expect("daemon startup hung")
+        .expect("daemon ready");
+    let client = reqwest::Client::builder()
+        .connect_timeout(crate::test_support::HANG_GUARD)
+        .timeout(crate::test_support::HANG_GUARD);
+    let (client, url) = match &endpoint {
+        sc_transport::Endpoint::Tcp(address) => (client, format!("http://{address}/hang")),
+        #[cfg(unix)]
+        sc_transport::Endpoint::Uds(path) => (
+            client.unix_socket(path.clone()),
+            "http://localhost/hang".into(),
+        ),
+        other => panic!("unsupported test endpoint: {other}"),
+    };
+    let client = client.build().expect("client");
+    let request = tokio::spawn(async move {
+        client
+            .get(url)
+            .send()
+            .await
+            .expect("HTTP response")
+            .json::<serde_json::Value>()
+            .await
+    });
+    tokio::time::timeout(crate::test_support::HANG_GUARD, started)
+        .await
+        .expect("handler startup hung")
+        .expect("handler started");
     let _ = stop_tx.send(());
-    let joined = tokio::time::timeout(Duration::from_secs(2), task)
+    tokio::time::timeout(crate::test_support::HANG_GUARD, drain_entered.notified())
         .await
-        .expect("drain was not bounded");
+        .expect("daemon did not start draining");
+    expire_drain.send(true).expect("expire held handler drain");
+    let joined = tokio::time::timeout(crate::test_support::HANG_GUARD, task)
+        .await
+        .expect("drain hung");
     joined.expect("join").expect("shutdown");
-    let body = request
+    let body = tokio::time::timeout(crate::test_support::HANG_GUARD, request)
         .await
+        .expect("request response hung")
         .expect("request joined")
         .expect("timeout envelope");
     assert_eq!(body["error"]["code"], "RUNTIME.DRAIN_TIMEOUT");
     assert!(
         cancelled.load(Ordering::SeqCst),
         "handler future must be dropped"
+    );
+    #[cfg(unix)]
+    if let sc_transport::Endpoint::Uds(path) = endpoint {
+        assert!(!path.exists(), "socket removed after drain");
+    }
+    let lock_file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(dir.path().join("daemon.lock"))
+        .expect("instance lock file remains");
+    let mut lock = fd_lock::RwLock::new(lock_file);
+    assert!(
+        lock.try_write().is_ok(),
+        "instance lock released after drain"
     );
     let events = logger.events();
     assert_eq!(events.len(), 2);
@@ -441,7 +501,7 @@ async fn mcp_retains_the_consumers_configured_body_limit() {
         let address = fixture.endpoint_str();
         let address = address.strip_prefix("tcp:").expect("actual TCP endpoint");
         let response = reqwest::Client::new().post(format!("http://{address}/mcp"))
-            .timeout(Duration::from_secs(5))
+            .timeout(crate::test_support::HANG_GUARD)
             .header("accept", "application/json, text/event-stream")
             .json(&serde_json::json!({"jsonrpc":"2.0", "id":1, "method":"tools/list", "params":{"padding":"x".repeat(128)}}))
             .send().await.expect("MCP response");

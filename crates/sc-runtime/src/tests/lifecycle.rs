@@ -2,7 +2,7 @@
 
 use super::*;
 
-const WAIT: Duration = Duration::from_secs(5);
+use crate::test_support::HANG_GUARD;
 
 async fn cleanup_blocks_restart(startup_error: bool) {
     let dir = tempfile::tempdir().expect("root");
@@ -49,13 +49,13 @@ async fn cleanup_blocks_restart(startup_error: bool) {
             .await
     });
     if !startup_error {
-        tokio::time::timeout(WAIT, serving)
+        tokio::time::timeout(HANG_GUARD, serving)
             .await
             .expect("ready bound")
             .expect("serving");
         stop.send(()).expect("stop");
     }
-    tokio::time::timeout(WAIT, drained)
+    tokio::time::timeout(HANG_GUARD, drained)
         .await
         .expect("drain bound")
         .expect("draining");
@@ -69,7 +69,7 @@ async fn cleanup_blocks_restart(startup_error: bool) {
         .routes(|()| OpenApiRouter::new())
         .with_control(RunControl::detached(None, None))
         .run();
-    let result = tokio::time::timeout(WAIT, second)
+    let result = tokio::time::timeout(HANG_GUARD, second)
         .await
         .expect("contender bound");
     assert!(matches!(result, Err(RuntimeError::LockHeld { .. })));
@@ -78,7 +78,7 @@ async fn cleanup_blocks_restart(startup_error: bool) {
         "replacement cannot start its worker while old worker drains"
     );
     release.send(()).expect("release drain");
-    let result = tokio::time::timeout(WAIT, task)
+    let result = tokio::time::timeout(HANG_GUARD, task)
         .await
         .expect("join bound")
         .expect("join");
@@ -124,7 +124,7 @@ async fn early_error_drops_unused_startup_sender_before_cleanup() {
             );
         });
     assert!(
-        tokio::time::timeout(WAIT, run)
+        tokio::time::timeout(HANG_GUARD, run)
             .await
             .expect("cleanup cannot deadlock")
             .is_err()

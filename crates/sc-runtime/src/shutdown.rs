@@ -23,6 +23,9 @@ pub(crate) struct RunControl {
     pub(crate) listen_for_signals: bool,
     /// Bound on in-flight work after the shutdown trigger.
     pub(crate) drain: Duration,
+    /// Unit tests drive drain expiry without pausing a runtime doing real I/O.
+    #[cfg(test)]
+    pub(crate) drain_test: Option<crate::router::DrainTestControl>,
 }
 
 impl RunControl {
@@ -33,6 +36,8 @@ impl RunControl {
             shutdown: None,
             listen_for_signals: true,
             drain: DRAIN_TIMEOUT,
+            #[cfg(test)]
+            drain_test: None,
         }
     }
 
@@ -48,6 +53,8 @@ impl RunControl {
             shutdown,
             listen_for_signals: false,
             drain: DRAIN_TIMEOUT,
+            #[cfg(test)]
+            drain_test: None,
         }
     }
 }
