@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 #![cfg_attr(feature = "scheduler", doc = include_str!("../README.md"))]
 
+mod constants;
 pub mod contract;
 #[doc(inline)]
 pub use contract::{

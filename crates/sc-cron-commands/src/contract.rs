@@ -2,8 +2,7 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use std::{collections::BTreeMap, future::Future, pin::Pin, time::Instant};
 
-/// Maximum aggregate UTF-8 JSON request size, independently of field limits.
-pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
+pub use crate::constants::MAX_REQUEST_BYTES;
 
 /// Sole versioned cron request; parsing rejects duplicate and unknown fields.
 #[derive(Clone, Debug, PartialEq, Serialize)]
