@@ -120,8 +120,8 @@ pub fn operation_context_probe(deadline: Instant) -> StoreOperationContext {
         .with_deadline(deadline)
 }
 
-pub(crate) fn unavailable(reason: &'static str) -> CronError {
-    StoreError::new(StoreErrorKind::Unavailable, reason)
+pub(crate) fn unavailable(reason: crate::error::StoreErrorReason) -> CronError {
+    StoreError::for_reason(StoreErrorKind::Unavailable, reason)
         .with_transaction_outcome(TransactionOutcome {
             admission: CommitAdmission::NotAttempted,
             persistence: PersistenceOutcome::NoMutationAttempted,
@@ -364,11 +364,22 @@ mod tests {
         assert!(parent.check().is_ok());
         assert!(child.check().is_ok());
         control.cancel_now();
-        assert!(parent.check().is_err());
-        assert!(child.check().is_err());
+        assert!(matches!(parent.check(), Err(CronError::Store(error))
+            if error.kind() == StoreErrorKind::Cancelled));
+        assert!(matches!(child.check(), Err(CronError::Store(error))
+            if error.kind() == StoreErrorKind::Cancelled));
         control
             .finish_application_shutdown()
             .expect("no provider work remains");
+    }
+
+    #[tokio::test]
+    async fn an_expired_child_deadline_has_a_typed_error() {
+        let control = crate::WorkerStopControl::new().unwrap();
+        let context = control.operation_context().with_deadline(Instant::now());
+        assert!(matches!(context.check(), Err(CronError::Store(error))
+            if error.kind() == StoreErrorKind::DeadlineExceeded
+                && error.context() == "operation_deadline_exceeded"));
     }
 
     #[test]
@@ -399,11 +410,11 @@ mod tests {
         connection
             .progress_handler(0, None::<fn() -> bool>)
             .expect("remove progress handler");
-        assert!(
-            connection
-                .execute("INSERT INTO probe VALUES (1)", [])
-                .is_err()
-        );
+        assert!(matches!(
+            connection.execute("INSERT INTO probe VALUES (1)", []),
+            Err(rusqlite::Error::SqliteFailure(error, _))
+                if error.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_COMMITHOOK
+        ));
         connection
             .commit_hook(None::<fn() -> bool>)
             .expect("remove commit hook");

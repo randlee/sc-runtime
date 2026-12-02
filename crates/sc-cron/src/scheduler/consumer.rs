@@ -76,7 +76,7 @@ impl<S: ScheduleStore + 'static, C: Clock + 'static, J: JitterSource + 'static> 
     ) -> Result<T, CronError> {
         if self.core.store.operation_support() != crate::StoreOperationSupport::Cooperative {
             return Err(crate::consumer_contract::unavailable(
-                "operation_context_unsupported",
+                crate::error::StoreErrorReason::ContextUnsupported,
             ));
         }
         let context = context.bind(Arc::clone(&self.core.controller));
@@ -102,14 +102,19 @@ impl<S: ScheduleStore + 'static, C: Clock + 'static, J: JitterSource + 'static> 
     pub fn spawn_worker_cooperative(&self, job: Arc<dyn Job>) -> Result<WorkerHandle, CronError> {
         if self.core.store.operation_support() != crate::StoreOperationSupport::Cooperative {
             return Err(crate::consumer_contract::unavailable(
-                "operation_context_unsupported",
+                crate::error::StoreErrorReason::ContextUnsupported,
             ));
         }
         if self.core.controller.stopping() {
-            return Err(crate::consumer_contract::unavailable("operation_stopping"));
+            return Err(crate::consumer_contract::unavailable(
+                crate::error::StoreErrorReason::Stopping,
+            ));
         }
-        let runtime = tokio::runtime::Handle::try_current()
-            .map_err(|_| crate::consumer_contract::unavailable("worker_runtime_unavailable"))?;
+        let runtime = tokio::runtime::Handle::try_current().map_err(|_| {
+            crate::consumer_contract::unavailable(
+                crate::error::StoreErrorReason::WorkerRuntimeUnavailable,
+            )
+        })?;
         self.claim_worker()?;
         Ok(self.spawn_claimed_worker(job, true, runtime))
     }
@@ -168,8 +173,11 @@ impl WorkerStopControl {
     /// # Errors
     /// Returns an unavailable error unless called inside the owning Tokio runtime.
     pub fn new() -> Result<Self, CronError> {
-        let runtime = tokio::runtime::Handle::try_current()
-            .map_err(|_| crate::consumer_contract::unavailable("worker_runtime_unavailable"))?;
+        let runtime = tokio::runtime::Handle::try_current().map_err(|_| {
+            crate::consumer_contract::unavailable(
+                crate::error::StoreErrorReason::WorkerRuntimeUnavailable,
+            )
+        })?;
         let controller = Arc::new(crate::operation::Controller::new());
         controller.bind_runtime(runtime);
         Ok(Self {
@@ -192,7 +200,7 @@ impl WorkerStopControl {
             || self.controller.has_active_work()
         {
             return Err(crate::consumer_contract::unavailable(
-                "operation_completion_owner_required",
+                crate::error::StoreErrorReason::CompletionOwnerRequired,
             ));
         }
         self.controller.cancel();

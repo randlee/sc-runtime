@@ -352,7 +352,15 @@ fn resume_started_feed(
         PrintWriter::Disabled,
     ) {
         Ok(progress) => progress,
-        Err(error) => return from_exception(error.error, stage, environment),
+        Err(error) => {
+            return from_exception(
+                error.error,
+                stage,
+                environment,
+                run_deadline,
+                Instant::now(),
+            );
+        }
     };
     match drive_progress(
         progress,
@@ -445,8 +453,9 @@ fn resume_os(
         _ => None,
     };
     if let Some(result) = result {
-        call.resume(result, PrintWriter::Disabled)
-            .map_err(|error| from_exception(error.error, stage, environment))
+        call.resume(result, PrintWriter::Disabled).map_err(|error| {
+            from_exception(error.error, stage, environment, deadline, Instant::now())
+        })
     } else {
         #[cfg(feature = "monty-test-handshake")]
         {
@@ -491,7 +500,15 @@ fn compile(
     let hook = serde_json::json!({});
     let progress = repl
         .feed_start(source, snippet_inputs(&hook, hosts), PrintWriter::Disabled)
-        .map_err(|error| from_exception(error.error, FeedStage::Compile, &environment))?;
+        .map_err(|error| {
+            from_exception(
+                error.error,
+                FeedStage::Compile,
+                &environment,
+                deadline,
+                Instant::now(),
+            )
+        })?;
     let (repl, _) = drive_progress(
         progress,
         FeedStage::Compile,
@@ -520,8 +537,10 @@ fn from_exception(
     error: MontyException,
     stage: FeedStage,
     environment: &EnvironmentSnapshot,
+    deadline: Instant,
+    now: Instant,
 ) -> FeedDone {
-    if is_feed_time_limit(&error) {
+    if error.exc_type() == ExcType::TimeoutError && now >= deadline {
         return timed_out();
     }
     if stage == FeedStage::Compile || error.exc_type() == ExcType::SyntaxError {
@@ -534,13 +553,6 @@ fn from_exception(
         "{CODE_HOST_RAISED}: {label}: {detail}",
         label = stage.label()
     ))
-}
-
-fn is_feed_time_limit(error: &MontyException) -> bool {
-    error.exc_type() == ExcType::TimeoutError
-        && error
-            .message()
-            .is_some_and(|message| message.contains("feed time limit"))
 }
 
 fn failed(detail: impl Into<String>) -> FeedDone {
@@ -701,7 +713,7 @@ fn resume_host(
         ExtFunctionResult::Return(crate::monty_host::json_to_monty(&value)),
         PrintWriter::Disabled,
     )
-    .map_err(|error| from_exception(error.error, stage, environment))
+    .map_err(|error| from_exception(error.error, stage, environment, deadline, Instant::now()))
 }
 
 fn finish_phase(
@@ -816,6 +828,41 @@ fn timed_out() -> FeedDone {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn feed_timeout_requires_the_exception_type_and_our_expired_deadline() {
+        let now = Instant::now();
+        let later = now + crate::ManualClock::HANG_GUARD;
+        for (kind, message, deadline, timed_out) in [
+            (
+                ExcType::TimeoutError,
+                "feed time limit impostor",
+                later,
+                false,
+            ),
+            (ExcType::TimeoutError, "different wording", later, false),
+            (ExcType::TimeoutError, "different wording", now, true),
+            (ExcType::ValueError, "feed time limit impostor", now, false),
+        ] {
+            let done = from_exception(
+                MontyException::new(kind, Some(message.into())),
+                FeedStage::Tick,
+                &EnvironmentSnapshot::default(),
+                deadline,
+                now,
+            );
+            if timed_out {
+                assert_eq!(done.result, FeedResult::Outcome(RunOutcome::TimedOut));
+            } else {
+                assert!(
+                    matches!(done.result, FeedResult::Outcome(RunOutcome::Failed(ref detail))
+                    if detail.starts_with("HOST_RAISED:"))
+                );
+            }
+        }
+    }
+
     #[test]
     fn snippet_inputs_derive_only_configured_names() {
         let registry = crate::MontyHostRegistry::new()

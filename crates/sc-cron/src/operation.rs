@@ -258,7 +258,10 @@ impl Controller {
             .into());
         }
         if state.budget.is_some() && !cleanup {
-            return Err(refusal("operation_stopping"));
+            return Err(refusal(
+                crate::StoreErrorKind::Unavailable,
+                crate::error::StoreErrorReason::Stopping,
+            ));
         }
         if cleanup
             && state
@@ -272,7 +275,10 @@ impl Controller {
             .into());
         }
         if command && state.commands >= state.capacity {
-            return Err(refusal("command_capacity_exhausted"));
+            return Err(refusal(
+                crate::StoreErrorKind::CapacityExhausted,
+                crate::error::StoreErrorReason::CommandCapacityExhausted,
+            ));
         }
         state.started = true;
         state.active += 1;
@@ -396,7 +402,12 @@ impl Controller {
             tasks.retain(|task| !task.is_finished());
             tasks.push(owner);
         }
-        receive.await.map_err(|_| refusal("store_owner_failed"))?
+        receive.await.map_err(|_| {
+            refusal(
+                crate::StoreErrorKind::Unavailable,
+                crate::error::StoreErrorReason::StoreOwnerFailed,
+            )
+        })?
     }
     pub(crate) async fn join(&self) {
         loop {
@@ -447,8 +458,8 @@ impl Drop for PhysicalGuard {
     }
 }
 
-fn refusal(reason: &'static str) -> CronError {
-    crate::StoreError::new(crate::StoreErrorKind::Unavailable, reason)
+fn refusal(kind: crate::StoreErrorKind, reason: crate::error::StoreErrorReason) -> CronError {
+    crate::StoreError::for_reason(kind, reason)
         .with_transaction_outcome(crate::TransactionOutcome {
             admission: crate::CommitAdmission::NotAttempted,
             persistence: crate::PersistenceOutcome::NoMutationAttempted,
@@ -461,6 +472,26 @@ fn refusal(reason: &'static str) -> CronError {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn full_command_intake_has_a_typed_capacity_refusal() {
+        let controller = Arc::new(Controller::new());
+        controller.configure(1).unwrap();
+        let _owned = controller.register(false, None, true).unwrap();
+        let error = controller.register(false, None, true).err().unwrap();
+        assert_eq!(error.code(), "STORE_FAILED");
+        let CronError::Store(error) = error else {
+            panic!("expected store refusal");
+        };
+        assert_eq!(error.kind(), crate::StoreErrorKind::CapacityExhausted);
+        assert_eq!(error.kind().as_str(), "capacity_exhausted");
+        assert_eq!(error.context(), "command_capacity_exhausted");
+        assert_eq!(error.recovery(), error.kind().recovery());
+        assert_eq!(
+            error.transaction_outcome().unwrap().persistence,
+            crate::PersistenceOutcome::NoMutationAttempted
+        );
+    }
 
     #[test]
     fn stop_twice_clamps_grace_to_the_real_now() {
