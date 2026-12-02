@@ -62,15 +62,16 @@ class WheelCommandTests(unittest.TestCase):
             self.assertEqual(pyright.kwargs["env"]["PYRIGHT_PYTHON_FORCE_VERSION"], "1.1.407")
             self.assertEqual(pyright.kwargs["env"]["PYRIGHT_PYTHON_USE_BUNDLED_PYRIGHT"], "1")
 
-    def test_provisioning_initializes_pyright_before_checks_without_timeout(self):
-        with mock.patch.object(checks.subprocess, "run") as process:
+    def test_provisioning_initializes_pyright_before_checks_with_hang_guard(self):
+        result = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch.object(checks._owned, "run", return_value=result) as process:
             checks._provision_pyright(Path("python"))
         self.assertEqual(process.call_count, 2)
         self.assertIn("--require-hashes", process.call_args_list[0].args[0])
         self.assertEqual(process.call_args_list[1].args[0][-2:], ["pyright", "--version"])
         for call in process.call_args_list:
-            self.assertNotIn("timeout", call.kwargs)
-            self.assertTrue(call.kwargs["check"])
+            self.assertEqual(call.kwargs["timeout"], checks._owned.FAILURE_GUARD)
+            self.assertTrue(call.kwargs["capture_output"])
 
     def test_failed_command_preserves_stdout_stderr_and_exit_code(self):
         result = subprocess.CompletedProcess(["controlled"], 7, "child output\n", "child error\n")

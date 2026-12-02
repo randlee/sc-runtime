@@ -42,7 +42,7 @@ def _provision_pyright(python):
         [python, "-m", "pip", "install", "--require-hashes", "-r", ROOT / "tests/pyright-requirements.txt"],
         [python, "-m", "pyright", "--version"],
     ):
-        subprocess.run(command, stdin=subprocess.DEVNULL, check=True, env=_pyright_environment())
+        run(*command, timeout=_owned.FAILURE_GUARD, env=_pyright_environment())
 
 
 def _pyright_environment():
