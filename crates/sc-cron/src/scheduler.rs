@@ -232,6 +232,7 @@ where
     ///
     /// The count changes when a feed starts and when it leaves. A test waits
     /// on it instead of sleeping while the interpreter runs.
+    #[cfg(feature = "test-utils")]
     #[must_use]
     pub fn subscribe_monty_feeds(&self) -> watch::Receiver<usize> {
         self.coord.subscribe_feed_level()
@@ -241,6 +242,7 @@ where
     /// than `above` times.
     ///
     /// Returns false when the scheduler drops the watch.
+    #[cfg(feature = "test-utils")]
     pub async fn wait_monty_shutdown_deadlines(&self, above: u64) -> bool {
         let mut seen = self.coord.subscribe_shutdown_deadlines();
         seen.wait_for(|value| *value > above).await.is_ok()

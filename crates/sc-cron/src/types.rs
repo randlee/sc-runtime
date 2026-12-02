@@ -186,7 +186,7 @@ impl RunTimeout {
 /// `Rust` calls the [`Job`](crate::Job) passed to
 /// [`Scheduler::spawn_worker`](crate::Scheduler::spawn_worker). `Python`
 /// and [`HookTarget::Monty`] run `cron.stop` and `cron.tick` with the
-/// [`sc-cron.hook.v1`](crate::constants::HOOK_PROTOCOL) JSON object (required
+/// `sc-cron.hook.v1` JSON object (required
 /// `protocol`, `event`, `schedule`, `payload`, and `deadline`). Python
 /// writes it to the child's stdin; Monty passes it as the hook argument.
 #[derive(Clone, PartialEq, Eq)]

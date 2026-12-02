@@ -41,10 +41,10 @@ impl EnvName {
     /// Validates a name without including rejected input in errors.
     ///
     /// # Errors
-    /// Invalid identifiers or names above [`MAX_ENV_NAME_BYTES`] are InvalidSpec.
+    /// Invalid identifiers or oversized names are InvalidSpec.
     pub fn new(name: impl AsRef<str>) -> Result<Self, CronError> {
         let name = name.as_ref();
-        if !crate::is_identifier(name) || name.len() > MAX_ENV_NAME_BYTES {
+        if !crate::hook::is_identifier(name) || name.len() > MAX_ENV_NAME_BYTES {
             return Err(invalid());
         }
         Ok(Self(name.to_owned()))

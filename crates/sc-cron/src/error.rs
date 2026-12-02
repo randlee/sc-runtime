@@ -58,6 +58,30 @@ impl CronError {
         }
     }
 
+    /// Returns a value-free message suitable for public diagnostics.
+    ///
+    /// Store messages include typed persistence facts, never provider prose.
+    #[must_use]
+    pub fn public_message(&self) -> String {
+        match self {
+            Self::BadExpression(_) => "invalid cron expression".to_owned(),
+            Self::InvalidSpec(_) => "invalid cron specification".to_owned(),
+            Self::AlreadyActive(_) => "cron schedule is already active".to_owned(),
+            Self::NotFound(_) => "cron schedule was not found".to_owned(),
+            Self::HookFailed(_) => "cron hook failed".to_owned(),
+            Self::Fenced { .. } => "cron schedule generation is stale".to_owned(),
+            Self::Store(error) => {
+                let mut message =
+                    format!("cron store operation failed ({})", error.kind().as_str());
+                if let Some(outcome) = error.transaction_outcome() {
+                    // Typed enum/bool facts only; never the provider context or source.
+                    message.push_str(&format!("; {outcome:?}"));
+                }
+                message
+            }
+        }
+    }
+
     /// Stable code plus display text, for a stored [`crate::RunOutcome::Failed`].
     pub(crate) fn recorded(&self) -> String {
         format!("{}: {self}", self.code())
@@ -365,6 +389,58 @@ impl fmt::Debug for StoreError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn public_messages_hide_input_and_preserve_typed_persistence_facts() {
+        let name = ScheduleName::new("PRIVATE_NAME").unwrap();
+        let cases = [
+            (
+                CronError::BadExpression("PRIVATE_SOURCE".into()),
+                "invalid cron expression",
+            ),
+            (
+                CronError::InvalidSpec("PRIVATE_PAYLOAD".into()),
+                "invalid cron specification",
+            ),
+            (
+                CronError::AlreadyActive(name.clone()),
+                "cron schedule is already active",
+            ),
+            (CronError::NotFound(name), "cron schedule was not found"),
+            (
+                CronError::HookFailed("PRIVATE_ENVIRONMENT".into()),
+                "cron hook failed",
+            ),
+            (
+                CronError::Fenced {
+                    id: ScheduleId::new(123),
+                    generation: Generation::FIRST,
+                },
+                "cron schedule generation is stale",
+            ),
+        ];
+        for (error, expected) in cases {
+            assert_eq!(error.public_message(), expected);
+        }
+        let store = StoreError::new(StoreErrorKind::Indeterminate, "PRIVATE_CONTEXT")
+            .with_source(std::io::Error::other("PRIVATE_PROVIDER"));
+        let error = CronError::Store(store.clone());
+        assert_eq!(
+            error.public_message(),
+            "cron store operation failed (indeterminate)"
+        );
+        let outcome = crate::TransactionOutcome {
+            admission: crate::CommitAdmission::Admitted,
+            persistence: crate::PersistenceOutcome::Committed,
+            completed_after_cutoff: true,
+        };
+        let message = CronError::Store(store.with_transaction_outcome(outcome)).public_message();
+        assert!(message.starts_with("cron store operation failed (indeterminate); "));
+        assert!(message.contains("admission: Admitted"));
+        assert!(message.contains("persistence: Committed"));
+        assert!(message.contains("completed_after_cutoff: true"));
+        assert!(!message.contains("PRIVATE_"));
+    }
 
     #[test]
     fn wire_error_ids_match_the_pre_change_list_and_have_recovery_text() {

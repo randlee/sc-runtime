@@ -10,37 +10,37 @@ use std::time::Duration;
 pub(crate) const MAX_SLEEP_SLICE: Duration = Duration::from_secs(30);
 
 /// Maximum variables in a policy or resolved snapshot.
-pub const MAX_ENV_ENTRIES: usize = 128;
+pub(crate) const MAX_ENV_ENTRIES: usize = 128;
 
 /// Maximum ordered dotenv sources in a schedule.
-pub const MAX_ENV_DOTENV_SOURCES: usize = 16;
+pub(crate) const MAX_ENV_DOTENV_SOURCES: usize = 16;
 
 /// Maximum UTF-8 bytes in an environment name.
-pub const MAX_ENV_NAME_BYTES: usize = 256;
+pub(crate) const MAX_ENV_NAME_BYTES: usize = 256;
 
 /// Maximum UTF-8 bytes in one environment value.
 pub const MAX_ENV_VALUE_BYTES: usize = 16 * 1024;
 
 /// Maximum UTF-8 bytes in an opaque reference locator.
-pub const MAX_ENV_REFERENCE_BYTES: usize = 4 * 1024;
+pub(crate) const MAX_ENV_REFERENCE_BYTES: usize = 4 * 1024;
 
 /// Maximum UTF-8 bytes in a dotenv path.
-pub const MAX_ENV_PATH_BYTES: usize = 4 * 1024;
+pub(crate) const MAX_ENV_PATH_BYTES: usize = 4 * 1024;
 
 /// Portable encoded environment block ceiling, including terminators.
-pub const MAX_ENV_SNAPSHOT_BYTES: usize = 32_000;
+pub(crate) const MAX_ENV_SNAPSHOT_BYTES: usize = 32_000;
 
 /// Maximum bytes in canonical persisted policy JSON.
-pub const MAX_ENV_DOCUMENT_BYTES: usize = 256 * 1024;
+pub(crate) const MAX_ENV_DOCUMENT_BYTES: usize = 256 * 1024;
 
 /// Maximum bytes read from one dotenv file.
-pub const MAX_ENV_FILE_BYTES: usize = 1024 * 1024;
+pub(crate) const MAX_ENV_FILE_BYTES: usize = 1024 * 1024;
 
 /// Day names in crontab order: 0 and 7 are Sunday, 1 is Monday.
 pub(crate) const WEEKDAYS: [&str; 7] = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 /// The `protocol` member of every hook request.
-pub const HOOK_PROTOCOL: &str = "sc-cron.hook.v1";
+pub(crate) const HOOK_PROTOCOL: &str = "sc-cron.hook.v1";
 
 /// Most bytes of a hook's stdout, and of its stderr, that are kept.
 ///

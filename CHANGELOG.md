@@ -13,6 +13,13 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Breaking
 
+- **sc-cron (0.4.0):** `HOOK_PROTOCOL`, `is_identifier`, and `kill_budget`
+  are private implementation details. The `MAX_ENV_*` constants other than
+  `MAX_ENV_VALUE_BYTES`, plus `Scheduler::subscribe_monty_feeds` and
+  `Scheduler::wait_monty_shutdown_deadlines`, now require `test-utils`.
+  Enable that feature only in test dependencies. `RunFailureParts` and
+  `RunOutcome::failure_parts` remain public for consumers.
+
 - **sc-runtime:** `RuntimeError` is now a struct. Replace variant matching and
   construction with `kind()` and `RuntimeErrorKind`, or the existing accessors.
   The public `testing::instrument_router` helper has been removed.
@@ -31,6 +38,10 @@ Releases before 0.3.0 are described in `site/announcements/`.
   stable error codes rather than matching message text.
 
 ### Added
+
+- **sc-cron:** `CronError::public_message()` provides value-free public error
+  text, including typed store persistence facts. Generated daemons use it.
+  `encode_payload` is now public for external schedule-store implementations.
 
 - **sc-config:** optional `yaml` and `toml` features add YAML and TOML
   configuration files to the existing synchronous layered loader. JSON remains

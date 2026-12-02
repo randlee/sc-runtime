@@ -41,7 +41,7 @@ use crate::{
     ScheduleId, ScheduleName, ScheduleSpec, ScheduleStore, StoreError, StoreErrorKind, Timestamp,
 };
 
-use crate::MAX_ENV_DOCUMENT_BYTES;
+use crate::constants::MAX_ENV_DOCUMENT_BYTES;
 
 #[path = "sqlite_schema.rs"]
 mod schema_check;

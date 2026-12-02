@@ -65,7 +65,7 @@ impl ScheduleLimits {
 }
 
 /// Encodes `payload` as compact JSON, refusing it above [`MAX_PAYLOAD_BYTES`].
-pub(crate) fn encode_payload(payload: &serde_json::Value) -> Result<String, crate::CronError> {
+pub fn encode_payload(payload: &serde_json::Value) -> Result<String, crate::CronError> {
     let encoded = payload.to_string();
     if encoded.len() > MAX_PAYLOAD_BYTES {
         return Err(crate::CronError::InvalidSpec(format!(

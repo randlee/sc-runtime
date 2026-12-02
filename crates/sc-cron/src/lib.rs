@@ -146,20 +146,48 @@ pub use clock::ManualClock;
 pub use clock::{Clock, SystemClock};
 #[doc(inline)]
 pub use constants::{
-    DEFAULT_RELOAD_POLL, HOOK_PROTOCOL, MAX_ENV_DOCUMENT_BYTES, MAX_ENV_DOTENV_SOURCES,
-    MAX_ENV_ENTRIES, MAX_ENV_FILE_BYTES, MAX_ENV_NAME_BYTES, MAX_ENV_PATH_BYTES,
-    MAX_ENV_REFERENCE_BYTES, MAX_ENV_SNAPSHOT_BYTES, MAX_ENV_VALUE_BYTES, MAX_EXPR_LEN,
-    MAX_HOOK_OUTPUT_BYTES, MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_PAYLOAD_BYTES, MAX_TIMEOUT,
-    SCHEMA_VERSION,
+    DEFAULT_RELOAD_POLL, MAX_ENV_VALUE_BYTES, MAX_EXPR_LEN, MAX_HOOK_OUTPUT_BYTES,
+    MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_PAYLOAD_BYTES, MAX_TIMEOUT, SCHEMA_VERSION,
 };
+
+#[cfg(feature = "test-utils")]
+/// Maximum variables in a policy or resolved snapshot.
+pub const MAX_ENV_ENTRIES: usize = constants::MAX_ENV_ENTRIES;
+
+#[cfg(feature = "test-utils")]
+/// Maximum ordered dotenv sources in a schedule.
+pub const MAX_ENV_DOTENV_SOURCES: usize = constants::MAX_ENV_DOTENV_SOURCES;
+
+#[cfg(feature = "test-utils")]
+/// Maximum UTF-8 bytes in an environment name.
+pub const MAX_ENV_NAME_BYTES: usize = constants::MAX_ENV_NAME_BYTES;
+
+#[cfg(feature = "test-utils")]
+/// Maximum UTF-8 bytes in an opaque reference locator.
+pub const MAX_ENV_REFERENCE_BYTES: usize = constants::MAX_ENV_REFERENCE_BYTES;
+
+#[cfg(feature = "test-utils")]
+/// Maximum UTF-8 bytes in a dotenv path.
+pub const MAX_ENV_PATH_BYTES: usize = constants::MAX_ENV_PATH_BYTES;
+
+#[cfg(feature = "test-utils")]
+/// Portable encoded environment block ceiling, including terminators.
+pub const MAX_ENV_SNAPSHOT_BYTES: usize = constants::MAX_ENV_SNAPSHOT_BYTES;
+
+#[cfg(feature = "test-utils")]
+/// Maximum bytes in canonical persisted policy JSON.
+pub const MAX_ENV_DOCUMENT_BYTES: usize = constants::MAX_ENV_DOCUMENT_BYTES;
+
+#[cfg(feature = "test-utils")]
+/// Maximum bytes read from one dotenv file.
+pub const MAX_ENV_FILE_BYTES: usize = constants::MAX_ENV_FILE_BYTES;
+
 #[doc(inline)]
 pub use error::{CronError, StoreError, StoreErrorKind};
 #[doc(inline)]
 pub use expr::CronExpr;
 #[doc(inline)]
-pub use hook::{
-    HookCall, HookEvent, HookOutput, HookStatus, PythonHook, is_identifier, kill_budget,
-};
+pub use hook::{HookCall, HookEvent, HookOutput, HookStatus, PythonHook};
 #[cfg(feature = "test-utils")]
 #[doc(inline)]
 pub use jitter::SeqJitter;
@@ -168,7 +196,7 @@ pub use jitter::{JitterSource, SystemJitter};
 #[doc(inline)]
 pub use job::Job;
 #[doc(inline)]
-pub use limits::ScheduleLimits;
+pub use limits::{ScheduleLimits, encode_payload};
 #[cfg(feature = "monty")]
 #[doc(inline)]
 pub use monty_host::{

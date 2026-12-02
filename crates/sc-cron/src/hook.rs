@@ -112,16 +112,8 @@ pub struct PythonHook {
 /// The one rule for a name a caller may use for a hook function or an
 /// environment variable, so every crate checks the same shape.
 ///
-/// # Examples
-///
-/// ```
-/// assert!(sc_cron::is_identifier("_hook2"));
-/// assert!(!sc_cron::is_identifier("2hook"));
-/// assert!(!sc_cron::is_identifier(""));
-/// assert!(!sc_cron::is_identifier("a-b"));
-/// ```
 #[must_use]
-pub fn is_identifier(text: &str) -> bool {
+pub(crate) fn is_identifier(text: &str) -> bool {
     let mut chars = text.chars();
     chars
         .next()
@@ -151,7 +143,7 @@ impl PythonHook {
     ///
     /// # Errors
     ///
-    /// [`CronError::InvalidSpec`] if `module` breaks [`HookTarget::python`]'s
+    /// [`CronError::InvalidSpec`] if `module` breaks [`crate::HookTarget::python`]'s
     /// rules, or the working directory cannot be read for a relative path.
     pub fn new(module: impl AsRef<Path>) -> Result<Self, CronError> {
         Self::new_with_logger(module, crate::noop_logger())
@@ -248,7 +240,7 @@ impl PythonHook {
 
     /// Runs the hook once for `call` and returns what it did.
     ///
-    /// The hook is killed at [`kill_budget`] of `call`, measured on `clock`'s
+    /// The hook is killed after the smaller of the timeout and time left, measured on `clock`'s
     /// monotonic timeline, and the budget is waited out through that clock. A
     /// run whose deadline has already passed starts nothing and reports
     /// [`HookStatus::TimedOut`].
@@ -485,7 +477,7 @@ pub enum HookStatus {
 /// `now` is on the same timeline as `deadline`; a deadline already passed
 /// gives zero.
 #[must_use]
-pub fn kill_budget(timeout: Duration, deadline: Instant, now: Instant) -> Duration {
+fn kill_budget(timeout: Duration, deadline: Instant, now: Instant) -> Duration {
     timeout.min(deadline.saturating_duration_since(now))
 }
 
@@ -643,6 +635,14 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(output.status, HookStatus::TimedOut);
+    }
+
+    #[test]
+    fn identifier_examples() {
+        assert!(is_identifier("_hook2"));
+        assert!(!is_identifier("2hook"));
+        assert!(!is_identifier(""));
+        assert!(!is_identifier("a-b"));
     }
 
     #[test]

@@ -139,7 +139,7 @@ pub async fn run(
                     Ok(runtime) => runtime,
                     Err(error) => {
                         let failure = sc_runtime::RuntimeError::stores_failed(
-                            error.code(), cron_message(&error), error.recovery(), None,
+                            error.code(), error.public_message(), error.recovery(), None,
                         );
                         let _ = worker_tx.send(Err(error));
                         return Err(failure);
@@ -227,29 +227,7 @@ mod readiness_tests {
 
 #[cfg(feature = "cron")]
 fn cron_error(error: &sc_cron::CronError) -> String {
-    crate::agent_error::format_agent_error(error.code(), cron_message(error), error.recovery())
-}
-
-#[cfg(feature = "cron")]
-fn cron_message(error: &sc_cron::CronError) -> String {
-    use sc_cron::CronError;
-    match error {
-        CronError::BadExpression(_) => "invalid cron expression".to_owned(),
-        CronError::InvalidSpec(_) => "invalid cron specification".to_owned(),
-        CronError::AlreadyActive(_) => "cron schedule is already active".to_owned(),
-        CronError::NotFound(_) => "cron schedule was not found".to_owned(),
-        CronError::HookFailed(_) => "cron hook failed".to_owned(),
-        CronError::Fenced { .. } => "cron schedule generation is stale".to_owned(),
-        CronError::Store(error) => {
-            let mut message = format!("cron store operation failed ({})", error.kind().as_str());
-            if let Some(outcome) = error.transaction_outcome() {
-                // Typed enum/bool facts only; never the provider context or source.
-                message.push_str(&format!("; {outcome:?}"));
-            }
-            message
-        }
-        _ => "cron operation failed".to_owned(),
-    }
+    crate::agent_error::format_agent_error(error.code(), error.public_message(), error.recovery())
 }
 
 #[cfg(feature = "cron")]
