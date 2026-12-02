@@ -261,7 +261,10 @@ impl LayerSource for EnvSource {
             overlay,
         );
         for (path, origin) in applied {
-            layer = layer.replace_at(path.clone()).attribute(path, origin);
+            layer = layer
+                .replace_at(path.clone())
+                .applied_variable(origin.name.clone())
+                .attribute(path, origin);
         }
         Ok(Some(layer))
     }

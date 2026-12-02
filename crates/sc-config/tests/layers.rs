@@ -181,6 +181,36 @@ fn deserialize_error_lists_files_and_variables_from_the_sources() {
     }
 }
 
+#[test]
+fn overridden_env_variable_is_still_listed_in_deserialize_variables() {
+    let layers = Layers::new()
+        .push(EnvSource::new("APP__", environment(&[("APP__PORT", "7")])))
+        .push(val(json!({"port": "invalid"})));
+    match layers.load::<Defaulted>().unwrap_err() {
+        ConfigError::Deserialize { variables, .. } => assert_eq!(variables, ["APP__PORT"]),
+        other => panic!("unexpected {other}"),
+    }
+}
+
+#[test]
+fn alias_and_prefixed_variables_are_listed_in_application_order() {
+    let source = EnvSource::new(
+        "APP__",
+        environment(&[
+            ("ALT_PORT", "invalid"),
+            ("APP__PORT", "7"),
+            ("APP__NAME", "x"),
+        ]),
+    )
+    .alias("ALT_PORT", ["port"]);
+    match Layers::new().push(source).load::<Defaulted>().unwrap_err() {
+        ConfigError::Deserialize { variables, .. } => {
+            assert_eq!(variables, ["APP__NAME", "APP__PORT", "ALT_PORT"]);
+        }
+        other => panic!("unexpected {other}"),
+    }
+}
+
 // Provenance (REQ-CFG-0007).
 
 #[test]
