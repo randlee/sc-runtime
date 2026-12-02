@@ -121,7 +121,7 @@ impl RuntimeError {
         }
     }
 
-    pub(crate) fn lock_held(cause: Option<String>) -> Self {
+    pub(crate) fn lock_held() -> Self {
         Self {
             kind: RuntimeErrorKind::LockHeld,
             code: CODE_LOCK_HELD,
@@ -129,7 +129,7 @@ impl RuntimeError {
             remediation:
                 "stop the other daemon for this instance root, or choose a different instance root"
                     .to_owned(),
-            cause,
+            cause: None,
             transport: None,
             io: None,
         }
