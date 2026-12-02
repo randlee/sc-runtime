@@ -31,10 +31,10 @@ pub(crate) fn runtime_service(state: crate::composition::RuntimeStores)
     { service(state.stores) }
 }
 
-/// Builds the stateless MCP service mounted at `/mcp`.
-pub fn service(stores: Stores) -> StreamableHttpService<WidgetServer, LocalSessionManager> {
+fn build(factory: impl Fn() -> WidgetServer + Send + Sync + 'static)
+    -> StreamableHttpService<WidgetServer, LocalSessionManager> {
     StreamableHttpService::new(
-        move || Ok(WidgetServer::new(stores.clone())),
+        move || Ok(factory()),
         Arc::new(LocalSessionManager::default()),
         StreamableHttpServerConfig::default()
             .with_legacy_session_mode(false)
@@ -42,16 +42,17 @@ pub fn service(stores: Stores) -> StreamableHttpService<WidgetServer, LocalSessi
     )
 }
 
+/// Builds the stateless MCP service mounted at `/mcp`.
+pub fn service(stores: Stores) -> StreamableHttpService<WidgetServer, LocalSessionManager> {
+    build(move || WidgetServer::new(stores.clone()))
+}
+
 #[cfg(feature = "cron-commands")]
 /// Builds the existing stateless MCP service with injected generic cron tools.
 /// The application owns the actual executor and selected production registration.
 pub fn service_with_cron_executor(stores: Stores, executor: Arc<dyn CronExecutor>)
     -> StreamableHttpService<WidgetServer, LocalSessionManager> {
-    StreamableHttpService::new(
-        move || Ok(WidgetServer::with_cron_executor(stores.clone(), executor.clone())),
-        Arc::new(LocalSessionManager::default()),
-        StreamableHttpServerConfig::default().with_legacy_session_mode(false).with_json_response(true),
-    )
+    build(move || WidgetServer::with_cron_executor(stores.clone(), executor.clone()))
 }
 
 /// Tool host holding the shared stores value.

@@ -63,12 +63,6 @@ impl std::fmt::Display for StoreOpenError {
 
 impl std::error::Error for StoreOpenError {}
 
-/// Creates a widget. A duplicate name is allowed.
-///
-/// # Errors
-///
-/// Returns `WIDGET.NAME_BLANK` when `name` is empty or only whitespace, and an
-/// internal error when the insert fails.
 /// Checks that this process can reach its stores.
 ///
 /// The no-database layout has no engine to contact and returns [`Ok`].
@@ -81,6 +75,12 @@ pub async fn ready(stores: &Stores) -> Result<(), OpError> {
     stores.check_connectivity().await
 }
 
+/// Creates a widget. A duplicate name is allowed.
+///
+/// # Errors
+///
+/// Returns `WIDGET.NAME_BLANK` when `name` is empty or only whitespace, and an
+/// internal error when the insert fails.
 pub async fn create_widget(stores: &Stores, input: CreateWidget) -> Result<Widget, OpError> {
     let name = input.name.as_str();
     if name.trim().is_empty() {
