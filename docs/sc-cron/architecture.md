@@ -249,7 +249,7 @@ The crate-root exports are listed in `crates/sc-cron/src/lib.rs` and
 `JitterSource`, `Job`, `MAX_ENV_VALUE_BYTES`, `MAX_EXPR_LEN`,
 `MAX_HOOK_OUTPUT_BYTES`, `MAX_HOOK_SOURCE_BYTES`, `MAX_NAME_LEN`,
 `MAX_PAYLOAD_BYTES`, `MAX_TIMEOUT`, `MissedTickPolicy`, `NewSchedule`,
-`PersistenceOutcome`, `RunFailureParts`, `RunOutcome`, `RunTimeout`, `Schedule`,
+`PersistenceOutcome`, `PythonHook`, `RunFailureParts`, `RunOutcome`, `RunTimeout`, `Schedule`,
 `ScheduleId`, `ScheduleLimits`, `ScheduleName`, `SchedulePage`, `ScheduleQuery`,
 `ScheduleSelection`, `ScheduleSpec`, `ScheduleStore`, `Scheduler`,
 `SCHEMA_VERSION`, `ShutdownBudget`, `ShutdownReport`, `ShutdownStatus`,

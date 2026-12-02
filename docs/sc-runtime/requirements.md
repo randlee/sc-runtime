@@ -666,8 +666,8 @@ stable code, cause payload, recovery text) is in
 sc-transport, or an explicitly supplied path; its default location is
 undecided ([REQ-TRN-0002](../sc-transport/requirements.md)).
 
-- Each error MUST retain the underlying error information so the caller can
-  print it.
+- Each error MUST retain the underlying error (its `cause()` text and
+  `source()`) so the caller can print it.
 - `RuntimeError` MUST implement `std::error::Error`, `Debug` and `Display`.
 - A caller MUST be able to distinguish the kinds by matching `kind()`; in
   particular "daemon already running" (`LockHeld`) MUST be distinguishable
