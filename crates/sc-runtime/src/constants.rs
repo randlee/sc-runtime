@@ -79,9 +79,5 @@ pub(crate) const STARTUP_BUDGET: Duration = Duration::from_secs(30);
 /// caller gives up.
 pub(crate) const SERVING_PROBE: Duration = Duration::from_secs(15);
 
-#[cfg(feature = "test-util")]
-/// Upper bound for joining the daemon thread after shutdown is signaled.
-pub(crate) const SHUTDOWN_BUDGET: Duration = Duration::from_secs(10);
-
 #[cfg(test)]
 pub(crate) const HANG_GUARD: std::time::Duration = std::time::Duration::from_secs(1800);

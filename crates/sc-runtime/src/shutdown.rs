@@ -9,7 +9,6 @@ use crate::error::RuntimeError;
 
 /// How `run` waits before it stops accepting connections.
 pub(crate) struct RunControl {
-    pub(crate) ready: Option<oneshot::Sender<sc_transport::Endpoint>>,
     pub(crate) on_bound: Option<Box<dyn FnOnce(sc_transport::Endpoint) + Send>>,
     pub(crate) shutdown: Option<oneshot::Receiver<()>>,
     /// Production listens for process signals. The in-process fixture does not,
@@ -26,7 +25,6 @@ pub(crate) struct RunControl {
 impl RunControl {
     pub(crate) fn production() -> Self {
         Self {
-            ready: None,
             on_bound: None,
             shutdown: None,
             listen_for_signals: true,
@@ -38,12 +36,8 @@ impl RunControl {
 
     /// Private trigger, no process signals, production drain bound.
     #[cfg(feature = "test-util")]
-    pub(crate) fn detached(
-        ready: Option<oneshot::Sender<sc_transport::Endpoint>>,
-        shutdown: Option<oneshot::Receiver<()>>,
-    ) -> Self {
+    pub(crate) fn detached(shutdown: Option<oneshot::Receiver<()>>) -> Self {
         Self {
-            ready,
             on_bound: None,
             shutdown,
             listen_for_signals: false,

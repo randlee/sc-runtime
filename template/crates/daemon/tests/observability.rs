@@ -27,12 +27,12 @@ async fn production_http_and_cron_share_jsonl_and_release_handles() {
     let worker = scheduler.spawn_worker(Arc::new(cron::ApplicationJob));
     let mut config = DaemonConfig::default();
     config.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
-    let daemon = DaemonFixture::start_with_logger(
-        &sc_transport::AppName::new(daemon::APP_NAME).expect("app"),
-        config,
-        || async { Ok(()) },
-        |()| OpenApiRouter::new(),
-        Arc::clone(&shared),
+    let daemon = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&sc_transport::AppName::new(daemon::APP_NAME).expect("app"), &config)
+            .logger(Arc::clone(&shared))
+            .stores(|| async { Ok(()) })
+            .routes(|()| OpenApiRouter::new()),
+        || async {},
     )
     .await
     .expect("serving handshake within fixture deadline");

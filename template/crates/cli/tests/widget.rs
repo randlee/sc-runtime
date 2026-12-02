@@ -157,9 +157,14 @@ async fn cli_keeps_unknown_envelope_content() {
 
 async fn start() -> DaemonFixture {
     let app = AppName::new(APP_NAME).expect("app");
-    DaemonFixture::start(&app, fixture_config(), open_temp, daemon::routes::router)
-        .await
-        .expect("start")
+    DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&app, &fixture_config())
+            .stores(open_temp)
+            .routes(daemon::routes::router),
+        || async {},
+    )
+    .await
+    .expect("start")
 }
 
 fn fixture_config() -> DaemonConfig {

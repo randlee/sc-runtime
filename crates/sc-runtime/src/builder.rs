@@ -112,6 +112,12 @@ impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
     }
 
     #[cfg(feature = "test-util")]
+    pub(crate) fn with_instance_root(mut self, root: PathBuf) -> Self {
+        self.config.transport.instance_root = Some(root);
+        self
+    }
+
+    #[cfg(feature = "test-util")]
     pub(crate) fn with_control(mut self, control: RunControl) -> Self {
         self.control = control;
         self
@@ -384,10 +390,7 @@ async fn serve(
         }
     };
     if let Some(on_bound) = control.on_bound.take() {
-        on_bound(bound.clone());
-    }
-    if let Some(ready) = control.ready.take() {
-        let _ = ready.send(bound);
+        on_bound(bound);
     }
     let drain = control.drain;
     let cancel = control.shutdown.take();

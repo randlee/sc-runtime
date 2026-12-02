@@ -61,12 +61,20 @@ struct HealthData {
 
 #[tokio::test]
 async fn one_listener_serves_project_openapi_health_and_mcp() {
-    let fixture = DaemonFixture::start_with_mcp(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        project_router,
-        service,
+    let logger = Arc::new(sc_command::observability::RecordingCanonicalLog::new(
+        sc_observability_types::ServiceName::new("fixture-combined").expect("service"),
+    ));
+    let cleanups = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let observed = cleanups.clone();
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(common::config()))
+            .logger(logger.clone())
+            .stores(|| async { Ok(()) })
+            .routes(project_router)
+            .mcp(service),
+        move || async move {
+            observed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        },
     )
     .await
     .expect("start");
@@ -113,17 +121,22 @@ async fn one_listener_serves_project_openapi_health_and_mcp() {
     let mcp: serde_json::Value = response.json().await.expect("mcp json");
     assert!(mcp.get("result").is_some(), "{mcp}");
     assert!(mcp.get("error").is_none(), "{mcp}");
+    assert!(
+        !logger.events().is_empty(),
+        "injected logger received requests"
+    );
 
     fixture.shutdown().await.expect("shutdown");
+    assert_eq!(cleanups.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
 #[tokio::test]
 async fn missing_mcp_is_not_mounted() {
-    let fixture = DaemonFixture::start(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        project_router,
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(common::config()))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
     )
     .await
     .expect("start");
@@ -140,19 +153,19 @@ async fn missing_mcp_is_not_mounted() {
 
 #[tokio::test]
 async fn two_fixtures_are_independent() {
-    let first = DaemonFixture::start(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        project_router,
+    let first = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(common::config()))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
     )
     .await
     .expect("first");
-    let second = DaemonFixture::start(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        project_router,
+    let second = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(common::config()))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
     )
     .await
     .expect("second");
@@ -175,11 +188,11 @@ async fn two_fixtures_are_independent() {
 
 #[tokio::test]
 async fn shutdown_closes_the_listener() {
-    let fixture = DaemonFixture::start(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        project_router,
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(common::config()))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
     )
     .await
     .expect("start");
@@ -208,9 +221,14 @@ async fn second_root_cannot_replace_a_live_socket() {
     let sock = sock_dir.path().join("live.sock");
     let mut config = common::config();
     config.endpoint_flag = Some(format!("uds:{}", sock.display()));
-    let fixture = DaemonFixture::start(&common::app(), config, || async { Ok(()) }, project_router)
-        .await
-        .expect("first");
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(config))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
+    )
+    .await
+    .expect("first");
     let other = tempfile::tempdir().expect("other root");
     let mut second = DaemonConfig::default();
     second.transport.instance_root = Some(other.path().to_path_buf());
@@ -240,11 +258,11 @@ async fn second_root_cannot_replace_a_live_socket() {
 #[cfg(unix)]
 #[tokio::test]
 async fn explicit_root_defaults_to_daemon_sock() {
-    let fixture = DaemonFixture::start(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        project_router,
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(common::config()))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
     )
     .await
     .expect("start");
@@ -273,9 +291,14 @@ async fn endpoint_override_skips_the_default_socket() {
     let sock = sock_dir.path().join("override.sock");
     let mut config = DaemonConfig::default();
     config.endpoint_flag = Some(format!("uds:{}", sock.display()));
-    let fixture = DaemonFixture::start(&common::app(), config, || async { Ok(()) }, project_router)
-        .await
-        .expect("start");
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(config))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
+    )
+    .await
+    .expect("start");
     let default_sock = fixture.instance_root().join("daemon.sock");
     assert!(
         !default_sock.exists(),
@@ -446,11 +469,11 @@ async fn child_uses_the_endpoint_string() {
         assert_eq!(body, "project");
         return;
     }
-    let fixture = DaemonFixture::start(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        project_router,
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(common::config()))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
     )
     .await
     .expect("start");

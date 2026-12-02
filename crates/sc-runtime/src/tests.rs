@@ -93,8 +93,13 @@ async fn lock_precedes_stores_then_routes_and_mcp() {
                     demo_service(stores)
                 }
             })
-            .with_control(RunControl::detached(Some(ready_tx), Some(stop_rx)))
-            .run()
+            .with_control(RunControl::detached(Some(stop_rx)))
+            .run_with_cleanup_and_bound(
+                move |ep| {
+                    let _ = ready_tx.send(ep);
+                },
+                || async {},
+            )
             .await
     });
     let _endpoint = ready_rx.await.expect("daemon ready");
@@ -119,8 +124,13 @@ async fn lock_contention_skips_stores() {
             Daemon::builder(&app(), &config)
                 .stores(|| async { Ok(()) })
                 .routes(|()| OpenApiRouter::new())
-                .with_control(RunControl::detached(Some(ready_tx), Some(stop_rx)))
-                .run()
+                .with_control(RunControl::detached(Some(stop_rx)))
+                .run_with_cleanup_and_bound(
+                    move |ep| {
+                        let _ = ready_tx.send(ep);
+                    },
+                    || async {},
+                )
                 .await
         }
     });
@@ -311,7 +321,7 @@ async fn shutdown_drain_is_bounded() {
     let (_release_handler, handler_release) = tokio::sync::watch::channel(false);
     let drain_entered = Arc::new(tokio::sync::Notify::new());
     let (expire_drain, drain_expired) = tokio::sync::watch::channel(false);
-    let mut control = RunControl::detached(Some(ready_tx), Some(stop_rx));
+    let mut control = RunControl::detached(Some(stop_rx));
     control.drain = crate::constants::DRAIN_TIMEOUT;
     control.drain_test = Some(crate::router::DrainTestControl {
         entered: drain_entered.clone(),
@@ -354,7 +364,12 @@ async fn shutdown_drain_is_bounded() {
                 )
             })
             .with_control(control)
-            .run()
+            .run_with_cleanup_and_bound(
+                move |ep| {
+                    let _ = ready_tx.send(ep);
+                },
+                || async {},
+            )
             .await
     });
     let endpoint = tokio::time::timeout(crate::constants::HANG_GUARD, ready_rx)
@@ -478,16 +493,16 @@ async fn mcp_retains_the_consumers_configured_body_limit() {
         ..DaemonConfig::default()
     };
     for limit in [64, 4096] {
-        let fixture = DaemonFixture::start_with_mcp(
-            &app(),
-            config.clone(),
-            || async { Ok(()) },
-            |_| OpenApiRouter::new(),
-            move |stores| {
-                let mut service = demo_service(stores);
-                service.config.max_request_body_bytes = limit;
-                service
-            },
+        let fixture = DaemonFixture::start_with(
+            crate::Daemon::builder(&app(), &(config.clone()))
+                .stores(|| async { Ok(()) })
+                .routes(|_| OpenApiRouter::new())
+                .mcp(move |stores| {
+                    let mut service = demo_service(stores);
+                    service.config.max_request_body_bytes = limit;
+                    service
+                }),
+            || async {},
         )
         .await
         .expect("MCP fixture");

@@ -207,8 +207,11 @@ mod tests {
         let app = sc_transport::AppName::new(daemon::APP_NAME).expect("app");
         let mut runtime_config = sc_runtime::DaemonConfig::default();
         runtime_config.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
-        let holder = sc_runtime::testing::DaemonFixture::start(
-            &app, runtime_config, || async { Ok(()) }, |()| utoipa_axum::router::OpenApiRouter::new(),
+        let holder = sc_runtime::testing::DaemonFixture::start_with(
+            sc_runtime::Daemon::builder(&app, &runtime_config)
+                .stores(|| async { Ok(()) })
+                .routes(|()| utoipa_axum::router::OpenApiRouter::new()),
+            || async {},
         ).await.expect("fixture holds daemon.lock");
         let root = holder.instance_root();
         let mut values: serde_json::Value = serde_json::from_str(include_str!("../../../config/default.json")).expect("default config");
@@ -223,8 +226,7 @@ mod tests {
         let error = tokio::time::timeout(
             std::time::Duration::from_secs(5), daemon::composition::run(&config, &app, &observability, daemon::composition::CronServices::default()),
         ).await.expect("lock contention and unused sender cleanup are bounded").expect_err("lock held");
-        assert!(error.starts_with("RUNTIME.LOCK_HELD a daemon already holds the instance lock: "), "{error}");
-        assert!(error.ends_with(" — stop the other daemon for this instance root, or choose a different instance root"), "{error}");
+        assert_eq!(error, "RUNTIME.LOCK_HELD a daemon already holds the instance lock — stop the other daemon for this instance root, or choose a different instance root");
         assert!(!root.join("losing-invocation-cron.db").exists(), "losing invocation must not open its distinct cron database");
         assert_eq!(weak.strong_count(), 1, "unused startup logger was released");
         observability.shutdown().expect("logger shutdown");

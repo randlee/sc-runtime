@@ -17,12 +17,12 @@ async fn create_and_get_match_across_rest_mcp_and_cli() {
 
 async fn exercise() {
     let app = AppName::new(APP_NAME).expect("app");
-    let fixture = DaemonFixture::start_with_mcp(
-        &app,
-        fixture_config(),
-        open_temp,
-        daemon::routes::router,
-        daemon::mcp::service,
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&app, &fixture_config())
+            .stores(open_temp)
+            .routes(daemon::routes::router)
+            .mcp(daemon::mcp::service),
+        || async {},
     )
     .await
     .expect("start");
