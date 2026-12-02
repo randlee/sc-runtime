@@ -53,11 +53,7 @@ impl StoreOperationContext {
             .deadline()
             .is_some_and(|deadline| Instant::now() >= deadline)
         {
-            return Err(StoreError::new(
-                StoreErrorKind::DeadlineExceeded,
-                "operation_deadline_exceeded",
-            )
-            .into());
+            return Err(deadline_exceeded());
         }
         Ok(())
     }
@@ -118,6 +114,14 @@ impl StoreOperationContext {
 pub fn operation_context_probe(deadline: Instant) -> StoreOperationContext {
     StoreOperationContext::root(Arc::new(crate::operation::Controller::new()))
         .with_deadline(deadline)
+}
+
+pub(crate) fn deadline_exceeded() -> CronError {
+    StoreError::new(
+        StoreErrorKind::DeadlineExceeded,
+        "operation_deadline_exceeded",
+    )
+    .into()
 }
 
 pub(crate) fn unavailable(reason: crate::error::StoreErrorReason) -> CronError {

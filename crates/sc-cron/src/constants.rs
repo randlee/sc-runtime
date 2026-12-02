@@ -474,3 +474,6 @@ pub(crate) const CODE_FEED_JOIN_FAILED: &str = "FEED_JOIN_FAILED";
 #[cfg(feature = "monty")]
 pub(crate) const FEED_JOIN_RECOVERY: &str =
     "Fix the panic in the hook or host and retry the schedule.";
+
+/// Largest native schedule query page.
+pub(crate) const MAX_QUERY_LIMIT: u32 = 1000;

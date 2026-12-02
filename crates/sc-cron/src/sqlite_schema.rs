@@ -1,6 +1,9 @@
 //! Semantic first-release table checks, independent of SQL spelling/order.
 
-use crate::constants::REQUIRED_COLUMNS;
+use crate::constants::{
+    MAX_ENV_DOCUMENT_BYTES, MAX_EXPR_LEN, MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_PAYLOAD_BYTES,
+    REQUIRED_COLUMNS,
+};
 use crate::{CronError, StoreError, StoreErrorKind};
 use rusqlite::{Connection, OptionalExtension};
 
@@ -107,15 +110,24 @@ fn probe_constraints(connection: &Connection) -> Result<(), CronError> {
         "generation = 0",
         "generation = 4294967296",
         "name = ''",
-        "name = replace(hex(zeroblob(65)), '0', 'x')",
-        "expr = hex(zeroblob(129))",
+        &format!(
+            "name = replace(hex(zeroblob({})), '0', 'x')",
+            MAX_NAME_LEN / 2 + 1
+        ),
+        &format!("expr = hex(zeroblob({}))", MAX_EXPR_LEN / 2 + 1),
         "timeout_ms = 0",
         "jitter_ms = -1",
-        "payload = hex(zeroblob(32769))",
+        &format!("payload = hex(zeroblob({}))", MAX_PAYLOAD_BYTES / 2 + 1),
         "enabled = 2",
         "hook_kind = 'invalid'",
-        "hook_source = hex(zeroblob(32769))",
-        "hook_environment = hex(zeroblob(131073))",
+        &format!(
+            "hook_source = hex(zeroblob({}))",
+            MAX_HOOK_SOURCE_BYTES / 2 + 1
+        ),
+        &format!(
+            "hook_environment = hex(zeroblob({}))",
+            MAX_ENV_DOCUMENT_BYTES / 2 + 1
+        ),
         "next_run_at = NULL",
         "stop_reason = 'unexpected'",
     ];

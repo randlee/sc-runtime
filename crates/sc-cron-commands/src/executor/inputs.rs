@@ -156,6 +156,7 @@ pub(super) fn end(request: EndRequest) -> Result<EndSchedule, OpError> {
 }
 
 pub(super) fn query(request: ListRequest) -> Result<ScheduleQuery, OpError> {
+    // Version-1 wire limit, independent of the private native store limit.
     if !(1..=1000).contains(&request.limit) {
         return Err(errors::invalid(
             "limit",

@@ -269,12 +269,7 @@ impl HookTarget {
     /// [`MAX_HOOK_SOURCE_BYTES`](crate::MAX_HOOK_SOURCE_BYTES).
     pub fn monty(source: impl Into<String>) -> Result<Self, CronError> {
         let source = source.into();
-        if source.len() > MAX_HOOK_SOURCE_BYTES {
-            return Err(CronError::InvalidSpec(format!(
-                "Monty source is {} bytes; the limit is {MAX_HOOK_SOURCE_BYTES}",
-                source.len()
-            )));
-        }
+        check_monty_source_len(&source).map_err(CronError::InvalidSpec)?;
         Ok(Self::Monty { source })
     }
 
@@ -303,15 +298,24 @@ impl HookTarget {
                 module: PathBuf::from(module),
             }),
             HookKind::Monty if !module.is_empty() => Err("monty hook has a module path".to_owned()),
-            HookKind::Monty if source.len() > MAX_HOOK_SOURCE_BYTES => Err(format!(
-                "Monty source is {} bytes; the limit is {MAX_HOOK_SOURCE_BYTES}",
-                source.len()
-            )),
-            HookKind::Monty => Ok(Self::Monty {
-                source: source.to_owned(),
-            }),
+            HookKind::Monty => {
+                check_monty_source_len(source)?;
+                Ok(Self::Monty {
+                    source: source.to_owned(),
+                })
+            }
         }
     }
+}
+
+fn check_monty_source_len(source: &str) -> Result<(), String> {
+    if source.len() > MAX_HOOK_SOURCE_BYTES {
+        return Err(format!(
+            "Monty source is {} bytes; the limit is {MAX_HOOK_SOURCE_BYTES}",
+            source.len()
+        ));
+    }
+    Ok(())
 }
 
 /// Stored hook kind. The database column stays text; this is the only parser.
@@ -438,13 +442,8 @@ impl ScheduleSpec {
         payload: serde_json::Value,
         hook: HookTarget,
     ) -> Result<Self, CronError> {
-        if let HookTarget::Monty { source } = &hook
-            && source.len() > MAX_HOOK_SOURCE_BYTES
-        {
-            return Err(CronError::InvalidSpec(format!(
-                "Monty source is {} bytes; the limit is {MAX_HOOK_SOURCE_BYTES}",
-                source.len()
-            )));
+        if let HookTarget::Monty { source } = &hook {
+            check_monty_source_len(source).map_err(CronError::InvalidSpec)?;
         }
         let spec = Self {
             name: ScheduleName::new(name)?,
