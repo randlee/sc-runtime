@@ -166,7 +166,7 @@ mod tests {
         let error = tokio::time::timeout(
             std::time::Duration::from_secs(5), daemon::composition::run(&config, &app, &observability, daemon::composition::CronServices::default()),
         ).await.expect("no worker handle exists before the stores closure runs").expect_err("endpoint rejected");
-        assert_eq!(error, "RUNTIME.ENDPOINT_FAILED the endpoint could not be resolved: TRANSPORT.INVALID_ENDPOINT: source=invalid-endpoint: endpoint must start with uds: or tcp: — Use uds:<path> or tcp:<socket-addr>.");
+        assert_eq!(error, "RUNTIME.ENDPOINT_FAILED the endpoint could not be resolved: TRANSPORT.INVALID_ENDPOINT: invalid-endpoint: endpoint must start with uds: or tcp: — Use uds:<path> or tcp:<socket-addr>.");
         assert!(!root.path().join("invalid-endpoint-cron.db").exists(), "endpoint failure must not open cron");
         assert_eq!(weak.strong_count(), 1, "only owner retains logger handle");
         observability.shutdown().expect("consuming shutdown");
