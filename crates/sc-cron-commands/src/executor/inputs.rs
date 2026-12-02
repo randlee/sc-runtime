@@ -29,7 +29,7 @@ impl Write for Limit {
 }
 
 pub(super) fn request(request: &CronRequest) -> Result<(), OpError> {
-    if request.version != "1" {
+    if request.version != crate::contract::CONTRACT_VERSION {
         return Err(errors::invalid("unsupported_version", "set version to 1"));
     }
     serde_json::to_writer(Limit(crate::contract::MAX_REQUEST_BYTES), request).map_err(|_| {
