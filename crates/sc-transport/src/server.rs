@@ -7,11 +7,9 @@
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::pin::Pin;
-use std::task::{Context, Poll};
 
-use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::net::TcpListener;
 
 use crate::endpoint::Endpoint;
 use crate::error::TransportError;
@@ -143,44 +141,24 @@ impl Drop for Listener {
     }
 }
 
-/// Opaque byte stream accepted from a [`Listener`].
-///
-/// Required as `axum::serve::Listener::Io`. Not a crate-root facade item.
-/// Callers use [`Listener::local_endpoint`] and `axum::serve`.
+/// Combined asynchronous stream used by a listener.
 #[doc(hidden)]
-#[non_exhaustive]
-pub struct ListenerIo {
-    inner: IoInner,
-}
+pub trait ListenerStream: AsyncRead + AsyncWrite + Send + Unpin {}
+impl<T: AsyncRead + AsyncWrite + Send + Unpin> ListenerStream for T {}
 
-/// Opaque address accepted from a [`Listener`].
-///
-/// Required as `axum::serve::Listener::Addr`. Prefer
-/// [`Listener::local_endpoint`] for the bound [`Endpoint`].
+/// Address accepted from a listener.
 #[doc(hidden)]
-#[non_exhaustive]
-pub struct ListenerAddr {
-    inner: AddrInner,
-}
-
-impl std::fmt::Debug for ListenerIo {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("ListenerIo")
-    }
-}
-
-impl std::fmt::Debug for ListenerAddr {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match &self.inner {
-            AddrInner::Tcp(addr) => f.debug_tuple("ListenerAddr").field(addr).finish(),
-            #[cfg(unix)]
-            AddrInner::Unix(addr) => f.debug_tuple("ListenerAddr").field(addr).finish(),
-        }
-    }
+#[derive(Debug)]
+pub enum ListenerAddr {
+    /// TCP peer address.
+    Tcp(std::net::SocketAddr),
+    /// Unix domain peer address.
+    #[cfg(unix)]
+    Unix(tokio::net::unix::SocketAddr),
 }
 
 impl axum::serve::Listener for Listener {
-    type Io = ListenerIo;
+    type Io = Box<dyn ListenerStream>;
     type Addr = ListenerAddr;
 
     async fn accept(&mut self) -> (Self::Io, Self::Addr) {
@@ -209,19 +187,15 @@ impl axum::serve::Listener for Listener {
                 io::ErrorKind::NotConnected,
                 "listener stopped after a fatal accept error",
             )),
-            ListenerInner::Tcp(listener) => Ok(ListenerAddr {
-                inner: AddrInner::Tcp(listener.local_addr()?),
-            }),
+            ListenerInner::Tcp(listener) => Ok(ListenerAddr::Tcp(listener.local_addr()?)),
             #[cfg(unix)]
-            ListenerInner::Unix(listener) => Ok(ListenerAddr {
-                inner: AddrInner::Unix(listener.local_addr()?),
-            }),
+            ListenerInner::Unix(listener) => Ok(ListenerAddr::Unix(listener.local_addr()?)),
         }
     }
 }
 
 impl Listener {
-    async fn accept_once(&mut self) -> io::Result<(ListenerIo, ListenerAddr)> {
+    async fn accept_once(&mut self) -> io::Result<(Box<dyn ListenerStream>, ListenerAddr)> {
         match &mut self.inner {
             ListenerInner::Closed => Err(io::Error::new(
                 io::ErrorKind::NotConnected,
@@ -229,86 +203,15 @@ impl Listener {
             )),
             ListenerInner::Tcp(listener) => {
                 let (stream, addr) = TcpListener::accept(listener).await?;
-                Ok((
-                    ListenerIo {
-                        inner: IoInner::Tcp(stream),
-                    },
-                    ListenerAddr {
-                        inner: AddrInner::Tcp(addr),
-                    },
-                ))
+                Ok((Box::new(stream), ListenerAddr::Tcp(addr)))
             }
             #[cfg(unix)]
             ListenerInner::Unix(listener) => {
                 let (stream, addr) = tokio::net::UnixListener::accept(listener).await?;
-                Ok((
-                    ListenerIo {
-                        inner: IoInner::Unix(stream),
-                    },
-                    ListenerAddr {
-                        inner: AddrInner::Unix(addr),
-                    },
-                ))
+                Ok((Box::new(stream), ListenerAddr::Unix(addr)))
             }
         }
     }
-}
-
-impl AsyncRead for ListenerIo {
-    fn poll_read(
-        self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-        buf: &mut ReadBuf<'_>,
-    ) -> Poll<io::Result<()>> {
-        match &mut self.get_mut().inner {
-            IoInner::Tcp(stream) => Pin::new(stream).poll_read(cx, buf),
-            #[cfg(unix)]
-            IoInner::Unix(stream) => Pin::new(stream).poll_read(cx, buf),
-        }
-    }
-}
-
-impl AsyncWrite for ListenerIo {
-    fn poll_write(
-        self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-        buf: &[u8],
-    ) -> Poll<io::Result<usize>> {
-        match &mut self.get_mut().inner {
-            IoInner::Tcp(stream) => Pin::new(stream).poll_write(cx, buf),
-            #[cfg(unix)]
-            IoInner::Unix(stream) => Pin::new(stream).poll_write(cx, buf),
-        }
-    }
-
-    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        match &mut self.get_mut().inner {
-            IoInner::Tcp(stream) => Pin::new(stream).poll_flush(cx),
-            #[cfg(unix)]
-            IoInner::Unix(stream) => Pin::new(stream).poll_flush(cx),
-        }
-    }
-
-    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        match &mut self.get_mut().inner {
-            IoInner::Tcp(stream) => Pin::new(stream).poll_shutdown(cx),
-            #[cfg(unix)]
-            IoInner::Unix(stream) => Pin::new(stream).poll_shutdown(cx),
-        }
-    }
-}
-
-#[derive(Debug)]
-enum IoInner {
-    Tcp(TcpStream),
-    #[cfg(unix)]
-    Unix(tokio::net::UnixStream),
-}
-
-enum AddrInner {
-    Tcp(std::net::SocketAddr),
-    #[cfg(unix)]
-    Unix(tokio::net::unix::SocketAddr),
 }
 
 #[derive(Debug)]
@@ -363,16 +266,19 @@ async fn bind_uds(path: &Path) -> Result<Listener, TransportError> {
             )),
         }
     }
-    #[cfg(windows)]
+    #[cfg(not(unix))]
     {
-        bind_uds_blocking(path.to_path_buf())
-    }
-    #[cfg(not(any(unix, windows)))]
-    {
-        Err(TransportError::unsupported_endpoint(
-            Endpoint::Uds(path.to_path_buf()),
-            "UDS endpoints are not supported on this platform",
-        ))
+        #[cfg(windows)]
+        {
+            bind_uds_blocking(path.to_path_buf())
+        }
+        #[cfg(not(windows))]
+        {
+            Err(TransportError::unsupported_endpoint(
+                Endpoint::Uds(path.to_path_buf()),
+                "UDS endpoints are not supported on this platform",
+            ))
+        }
     }
 }
 

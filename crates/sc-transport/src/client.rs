@@ -54,27 +54,38 @@ impl Client {
     /// Returns [`TransportError::Request`] when the reqwest client cannot be
     /// built, or on a non-Unix target when `endpoint` is a UDS path.
     pub fn new(endpoint: Endpoint) -> Result<Self, TransportError> {
-        match &endpoint {
-            Endpoint::Tcp(addr) => build(endpoint.clone(), None, format!("http://{addr}")),
+        let builder = reqwest::Client::builder()
+            .connect_timeout(CONNECT_TIMEOUT)
+            .timeout(REQUEST_TIMEOUT);
+        let (builder, base) = match &endpoint {
+            Endpoint::Tcp(addr) => (builder, format!("http://{addr}")),
             Endpoint::Uds(path) => {
                 #[cfg(unix)]
                 {
-                    build(
-                        endpoint.clone(),
-                        Some(path.clone()),
+                    (
+                        builder.unix_socket(path.clone()),
                         "http://localhost".to_owned(),
                     )
                 }
                 #[cfg(not(unix))]
                 {
                     let _ = path;
-                    Err(TransportError::request(
+                    return Err(TransportError::request(
                         endpoint,
                         "UDS endpoints are not supported on this platform",
-                    ))
+                    ));
                 }
             }
-        }
+        };
+        let http = builder
+            .build()
+            .map_err(|err| TransportError::request(endpoint.clone(), err.to_string()))?;
+        Ok(Self {
+            endpoint,
+            http,
+            base,
+            headers: reqwest::header::HeaderMap::new(),
+        })
     }
 
     /// Sets a default header sent on every later request.
@@ -103,14 +114,8 @@ impl Client {
     /// [`TransportError::Request`] for any other client failure, including a
     /// failure to read the body after headers arrived.
     pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, TransportError> {
-        let response = self
-            .http
-            .get(request_url(&self.base, path))
-            .headers(self.headers.clone())
-            .send()
+        self.send(self.http.get(request_url(&self.base, path)))
             .await
-            .map_err(|err| classify(&self.endpoint, err))?;
-        read_json(&self.endpoint, response).await
     }
 
     /// Sends `POST path` with `body` as JSON and deserializes the response as `T`.
@@ -124,11 +129,16 @@ impl Client {
         path: &str,
         body: &B,
     ) -> Result<T, TransportError> {
-        let response = self
-            .http
-            .post(request_url(&self.base, path))
+        self.send(self.http.post(request_url(&self.base, path)).json(body))
+            .await
+    }
+
+    async fn send<T: DeserializeOwned>(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<T, TransportError> {
+        let response = request
             .headers(self.headers.clone())
-            .json(body)
             .send()
             .await
             .map_err(|err| classify(&self.endpoint, err))?;
@@ -142,36 +152,6 @@ impl std::fmt::Debug for Client {
             .field("endpoint", &self.endpoint)
             .finish()
     }
-}
-
-fn build(
-    endpoint: Endpoint,
-    unix: Option<std::path::PathBuf>,
-    base: String,
-) -> Result<Client, TransportError> {
-    let builder = reqwest::Client::builder()
-        .connect_timeout(CONNECT_TIMEOUT)
-        .timeout(REQUEST_TIMEOUT);
-    #[cfg(unix)]
-    let builder = if let Some(path) = unix {
-        builder.unix_socket(path)
-    } else {
-        builder
-    };
-    #[cfg(not(unix))]
-    let builder = {
-        let _ = unix;
-        builder
-    };
-    let http = builder
-        .build()
-        .map_err(|err| TransportError::request(endpoint.clone(), err.to_string()))?;
-    Ok(Client {
-        endpoint,
-        http,
-        base,
-        headers: reqwest::header::HeaderMap::new(),
-    })
 }
 
 fn request_url(base: &str, path: &str) -> String {
@@ -225,12 +205,6 @@ fn is_daemon_down(err: &reqwest::Error) -> bool {
     match io_kind(err) {
         Some(std::io::ErrorKind::NotFound) | Some(std::io::ErrorKind::ConnectionRefused) => true,
         Some(_) => false,
-        None if err.is_connect() => {
-            let text = err.to_string().to_ascii_lowercase();
-            text.contains("connection refused")
-                || text.contains("no such file")
-                || text.contains("not found")
-        }
         None => false,
     }
 }
