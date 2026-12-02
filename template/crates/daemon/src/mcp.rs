@@ -124,21 +124,21 @@ impl WidgetServer {
     #[tool(name = "cron.start", description = "Start an application-authorized schedule.")]
     async fn cron_start(&self, Parameters(_request): Parameters<CronRequest>,
         Extension(parts): Extension<axum::http::request::Parts>) -> Result<rmcp::model::CallToolResult, sc_command::McpError> {
-        self.execute_cron("cron.start", parts).await.into_result().into_mcp()
+        self.execute_cron(api_types::CRON_START_VERB, parts).await.into_result().into_mcp()
     }
 
     /// Ends the specified schedule generation.
     #[tool(name = "cron.end", description = "End the specified schedule generation.")]
     async fn cron_end(&self, Parameters(_request): Parameters<CronRequest>,
         Extension(parts): Extension<axum::http::request::Parts>) -> Result<rmcp::model::CallToolResult, sc_command::McpError> {
-        self.execute_cron("cron.end", parts).await.into_result().into_mcp()
+        self.execute_cron(api_types::CRON_END_VERB, parts).await.into_result().into_mcp()
     }
 
     /// Reads a bounded safe page of schedule views.
     #[tool(name = "cron.list", description = "Read a bounded page of schedule views.")]
     async fn cron_list(&self, Parameters(_request): Parameters<CronRequest>,
         Extension(parts): Extension<axum::http::request::Parts>) -> Result<rmcp::model::CallToolResult, sc_command::McpError> {
-        self.execute_cron("cron.list", parts).await.into_result().into_mcp()
+        self.execute_cron(api_types::CRON_LIST_VERB, parts).await.into_result().into_mcp()
     }
 }
 

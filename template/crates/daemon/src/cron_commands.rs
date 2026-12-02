@@ -23,25 +23,25 @@ async fn dispatch(executor: Executor, deadline: Instant, verb: &str,
     }
 }
 
-#[utoipa::path(post, path = "/ops/cron.start", request_body = CronRequest,
+#[utoipa::path(post, path = api_types::CRON_START_PATH, request_body = CronRequest,
     responses((status = 200, body = Envelope<CronResponse>), (status = 400, body = Envelope<CronResponse>)))]
 async fn start(State(executor): State<Executor>, Extension(deadline): Extension<Instant>,
                body: Result<Json<CronRequest>, JsonRejection>) -> Envelope<CronResponse> {
-    dispatch(executor, deadline, "cron.start", body).await
+    dispatch(executor, deadline, api_types::CRON_START_VERB, body).await
 }
 
-#[utoipa::path(post, path = "/ops/cron.end", request_body = CronRequest,
+#[utoipa::path(post, path = api_types::CRON_END_PATH, request_body = CronRequest,
     responses((status = 200, body = Envelope<CronResponse>), (status = 400, body = Envelope<CronResponse>)))]
 async fn end(State(executor): State<Executor>, Extension(deadline): Extension<Instant>,
              body: Result<Json<CronRequest>, JsonRejection>) -> Envelope<CronResponse> {
-    dispatch(executor, deadline, "cron.end", body).await
+    dispatch(executor, deadline, api_types::CRON_END_VERB, body).await
 }
 
-#[utoipa::path(post, path = "/ops/cron.list", request_body = CronRequest,
+#[utoipa::path(post, path = api_types::CRON_LIST_PATH, request_body = CronRequest,
     responses((status = 200, body = Envelope<CronResponse>), (status = 400, body = Envelope<CronResponse>)))]
 async fn list(State(executor): State<Executor>, Extension(deadline): Extension<Instant>,
               body: Result<Json<CronRequest>, JsonRejection>) -> Envelope<CronResponse> {
-    dispatch(executor, deadline, "cron.list", body).await
+    dispatch(executor, deadline, api_types::CRON_LIST_VERB, body).await
 }
 
 /// Explicit trusted targets authorized by the application before daemon startup.

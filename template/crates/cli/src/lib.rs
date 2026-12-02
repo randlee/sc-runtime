@@ -407,9 +407,9 @@ async fn execute_inner(command: Command) -> Result<(ExitCode, String), sc_config
                 Err(_) => return Ok(usage_result("invalid versioned cron request")),
             };
             let path = match cron_commands::verb(&parsed) {
-                "cron.start" => "/ops/cron.start",
-                "cron.end" => "/ops/cron.end",
-                _ => "/ops/cron.list",
+                api_types::CRON_START_VERB => api_types::CRON_START_PATH,
+                api_types::CRON_END_VERB => api_types::CRON_END_PATH,
+                _ => api_types::CRON_LIST_PATH,
             };
             (endpoint, json, path, WidgetBody::Cron(parsed))
         }
@@ -497,7 +497,7 @@ async fn execute_inner(command: Command) -> Result<(ExitCode, String), sc_config
 const CRON_UNCERTAIN_RECOVERY: &str = "Completion is unknown. Do not replay this mutation. Use a separately authorized cron.list request and application persistence evidence to reconcile the schedule name and generation before deciding what to do next.";
 
 fn transport_report(error: &TransportError, path: &str, json: bool) -> (ExitCode, String) {
-    let uncertain = matches!(path, "/ops/cron.start" | "/ops/cron.end")
+    let uncertain = matches!(path, api_types::CRON_START_PATH | api_types::CRON_END_PATH)
         && matches!(
             error,
             TransportError::TimedOut { .. }
