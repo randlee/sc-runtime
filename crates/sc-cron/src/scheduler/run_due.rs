@@ -1,5 +1,20 @@
 //! Persistence and recovery helpers for externally driven due runs.
 
+#[cfg(feature = "monty")]
+use crate::constants::CODE_DUE_JOIN_FAILED;
+#[cfg(feature = "monty")]
+use crate::constants::CODE_MONTY_RESOLVE;
+#[cfg(feature = "monty")]
+use crate::constants::CODE_MONTY_TICK;
+use crate::constants::CODE_RUN_TASK;
+#[cfg(feature = "monty")]
+use crate::constants::DUE_JOIN_RECOVERY;
+#[cfg(feature = "monty")]
+use crate::constants::MONTY_RESOLVE_RECOVERY;
+#[cfg(feature = "monty")]
+use crate::constants::MONTY_TICK_RECOVERY;
+use crate::constants::RUN_TASK_RECOVERY;
+
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
@@ -19,22 +34,6 @@ use crate::worker::{
 };
 
 #[cfg(feature = "monty")]
-const CODE_DUE_JOIN_FAILED: &str = "DUE_JOIN_FAILED";
-#[cfg(feature = "monty")]
-const DUE_JOIN_RECOVERY: &str =
-    "Retry the schedule; if it persists, inspect the Monty due task and hook source.";
-#[cfg(feature = "monty")]
-const CODE_MONTY_RESOLVE: &str = "MONTY_RESOLVE";
-#[cfg(feature = "monty")]
-const MONTY_RESOLVE_RECOVERY: &str =
-    "Run this row on its Rust or Python target, or set HookTarget::Monty.";
-#[cfg(feature = "monty")]
-const CODE_MONTY_TICK: &str = "MONTY_TICK";
-#[cfg(feature = "monty")]
-const MONTY_TICK_RECOVERY: &str =
-    "Return normally from cron_tick; disable and delete belong in cron_stop.";
-
-#[cfg(feature = "monty")]
 fn monty_failed(
     code: &'static str,
     detail: impl std::fmt::Display,
@@ -42,9 +41,6 @@ fn monty_failed(
 ) -> RunOutcome {
     RunOutcome::Failed(format!("{code}: {detail}; {recovery}"))
 }
-
-const CODE_RUN_TASK: &str = "RUN_TASK_FAILED";
-const RUN_TASK_RECOVERY: &str = "Retry the run; if it persists, inspect the job task.";
 
 fn run_task_failed(error: &impl std::fmt::Display) -> RunOutcome {
     RunOutcome::Failed(format!(

@@ -3,12 +3,14 @@
 //! This runs on the feed thread, without an async runtime bridge. The child
 //! gets a process group/job object, explicit cwd, argv, and empty environment.
 
+use crate::constants::POLL;
+
 use std::io;
 use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 #[cfg(windows)]
 use process_wrap::std::JobObject;
@@ -18,8 +20,6 @@ use process_wrap::std::{ChildWrapper, CommandWrap};
 use sc_command::observability::SharedCanonicalLog;
 
 use crate::monty_compose_common::ComposeHostError;
-
-const POLL: Duration = Duration::from_millis(2);
 
 /// Completed children return ordinary results even when their exit is nonzero.
 #[derive(Debug)]
@@ -57,7 +57,7 @@ pub(crate) fn run_cli(
     let captures = capture_pipes(&mut *child.0).map_err(|source| {
         reap_after_kill(
             &mut *child.0,
-            Instant::now() + crate::process::REAP_AFTER_KILL,
+            Instant::now() + crate::constants::REAP_AFTER_KILL,
             logger,
             correlation,
         );
@@ -68,7 +68,7 @@ pub(crate) fn run_cli(
         Err(source) => {
             reap_after_kill(
                 &mut *child.0,
-                Instant::now() + crate::process::REAP_AFTER_KILL,
+                Instant::now() + crate::constants::REAP_AFTER_KILL,
                 logger,
                 correlation,
             );
@@ -78,7 +78,7 @@ pub(crate) fn run_cli(
     if status.is_none() {
         reap_after_kill(
             &mut *child.0,
-            Instant::now() + crate::process::REAP_AFTER_KILL,
+            Instant::now() + crate::constants::REAP_AFTER_KILL,
             logger,
             correlation,
         );
@@ -93,7 +93,7 @@ pub(crate) fn run_cli(
     // Kill remaining members even when the leader exited successfully.
     reap_after_kill(
         &mut *child.0,
-        Instant::now() + crate::process::REAP_AFTER_KILL,
+        Instant::now() + crate::constants::REAP_AFTER_KILL,
         logger,
         correlation,
     );
@@ -172,7 +172,7 @@ fn collect_pipes(
     correlation: &crate::worker::RunCorrelation,
 ) -> io::Result<(String, String)> {
     // One absolute collection bound covers both streams and still respects the row.
-    let bound = deadline.min(Instant::now() + crate::process::REAP_AFTER_KILL);
+    let bound = deadline.min(Instant::now() + crate::constants::REAP_AFTER_KILL);
     let stdout = read_pipe(pipes.0, bound, logger, correlation)?;
     let stderr = read_pipe(pipes.1, bound, logger, correlation)?;
     Ok((stdout, stderr))
@@ -263,6 +263,7 @@ mod tests {
     use sc_command::observability::{RecordingCanonicalLog, RejectingCanonicalLog};
     use sc_observability_types::{Level, ServiceName};
     use std::sync::Arc;
+    use std::time::Duration;
 
     #[derive(Debug)]
     struct Unreapable {

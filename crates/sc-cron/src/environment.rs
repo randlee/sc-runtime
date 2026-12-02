@@ -3,6 +3,16 @@
 //! Explicit set values are plaintext configuration. Process, file and resolved
 //! reference values are read only for an occurrence and never written back.
 
+use crate::constants::MAX_ENV_DOCUMENT_BYTES;
+use crate::constants::MAX_ENV_DOTENV_SOURCES;
+use crate::constants::MAX_ENV_ENTRIES;
+use crate::constants::MAX_ENV_FILE_BYTES;
+use crate::constants::MAX_ENV_NAME_BYTES;
+use crate::constants::MAX_ENV_PATH_BYTES;
+use crate::constants::MAX_ENV_REFERENCE_BYTES;
+use crate::constants::MAX_ENV_SNAPSHOT_BYTES;
+use crate::constants::MAX_ENV_VALUE_BYTES;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
@@ -15,25 +25,6 @@ mod dotenv;
 mod resolve;
 mod wire;
 pub(crate) use resolve::EnvironmentSnapshot;
-
-/// Maximum variables in a policy or resolved snapshot.
-pub const MAX_ENV_ENTRIES: usize = 128;
-/// Maximum ordered dotenv sources in a schedule.
-pub const MAX_ENV_DOTENV_SOURCES: usize = 16;
-/// Maximum UTF-8 bytes in an environment name.
-pub const MAX_ENV_NAME_BYTES: usize = 256;
-/// Maximum UTF-8 bytes in one environment value.
-pub const MAX_ENV_VALUE_BYTES: usize = 16 * 1024;
-/// Maximum UTF-8 bytes in an opaque reference locator.
-pub const MAX_ENV_REFERENCE_BYTES: usize = 4 * 1024;
-/// Maximum UTF-8 bytes in a dotenv path.
-pub const MAX_ENV_PATH_BYTES: usize = 4 * 1024;
-/// Portable encoded environment block ceiling, including terminators.
-pub const MAX_ENV_SNAPSHOT_BYTES: usize = 32_000;
-/// Maximum bytes in canonical persisted policy JSON.
-pub const MAX_ENV_DOCUMENT_BYTES: usize = 256 * 1024;
-/// Maximum bytes read from one dotenv file.
-pub const MAX_ENV_FILE_BYTES: usize = 1024 * 1024;
 
 fn invalid() -> CronError {
     CronError::InvalidSpec("invalid or oversized hook environment configuration".into())

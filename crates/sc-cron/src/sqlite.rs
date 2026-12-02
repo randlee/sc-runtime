@@ -18,6 +18,10 @@
 //! set exactly once it has ended, and repeat the size limits. Timestamps
 //! become text only here, in the fixed-width form [`Timestamp`] displays.
 
+use crate::constants::COLUMNS;
+use crate::constants::SCHEMA_VERSION;
+use crate::constants::TABLE;
+
 use std::collections::HashSet;
 use std::num::NonZeroUsize;
 use std::path::Path;
@@ -28,21 +32,14 @@ use rusqlite::{
     Connection, ErrorCode, OptionalExtension, Row, ToSql, Transaction, TransactionBehavior, params,
 };
 
-use crate::limits::{
-    MAX_EXPR_LEN, MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_PAYLOAD_BYTES, ScheduleLimits,
-    encode_payload,
-};
+use crate::constants::{MAX_EXPR_LEN, MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_PAYLOAD_BYTES};
+use crate::limits::{ScheduleLimits, encode_payload};
 use crate::{
     CronError, CronExpr, Generation, HookTarget, NewSchedule, RunOutcome, RunTimeout, Schedule,
     ScheduleId, ScheduleName, ScheduleSpec, ScheduleStore, StoreError, StoreErrorKind, Timestamp,
 };
 
 use crate::MAX_ENV_DOCUMENT_BYTES;
-
-const TABLE: &str = "sc_cron_schedule";
-
-/// Complete first-release schema. Unreleased development schemas are not migrated.
-pub const SCHEMA_VERSION: i64 = 1;
 
 #[path = "sqlite_schema.rs"]
 mod schema_check;
@@ -77,10 +74,6 @@ fn schema() -> String {
 );"
     )
 }
-
-const COLUMNS: &str = "id, generation, name, expr, timeout_ms, jitter_ms, payload, created_at, \
-     next_run_at, last_run_at, last_outcome, ended_at, stop_reason, enabled, \
-     hook_kind, hook_module, hook_source, hook_environment";
 
 /// How long a writer waits for another connection's lock on the same file.
 #[path = "sqlite_scope.rs"]

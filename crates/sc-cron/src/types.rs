@@ -10,16 +10,15 @@
 //! [`CronExpr`](crate::CronExpr) and [`RunTimeout`] cannot hold an invalid
 //! value, so the scheduler and stores never check them again.
 
+use crate::constants::MAX_MODULE_LEN;
+
 use std::fmt;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::time::Duration;
 
-/// Longest stored Python module path, in bytes.
-const MAX_MODULE_LEN: usize = 1024;
-
-use crate::limits::{MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_TIMEOUT};
+use crate::constants::{MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_TIMEOUT};
 use crate::{CronError, CronExpr, Timestamp};
 
 /// Stable row id of one schedule; kept when an ended name is started again.
@@ -187,7 +186,7 @@ impl RunTimeout {
 /// `Rust` calls the [`Job`](crate::Job) passed to
 /// [`Scheduler::spawn_worker`](crate::Scheduler::spawn_worker). `Python`
 /// and [`HookTarget::Monty`] run `cron.stop` and `cron.tick` with the
-/// [`sc-cron.hook.v1`](crate::hook::HOOK_PROTOCOL) JSON object (required
+/// [`sc-cron.hook.v1`](crate::constants::HOOK_PROTOCOL) JSON object (required
 /// `protocol`, `event`, `schedule`, `payload`, and `deadline`). Python
 /// writes it to the child's stdin; Monty passes it as the hook argument.
 #[derive(Clone, PartialEq, Eq)]

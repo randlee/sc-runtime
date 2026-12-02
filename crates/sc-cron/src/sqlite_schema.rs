@@ -1,4 +1,6 @@
 //! Semantic first-release table checks, independent of SQL spelling/order.
+
+use crate::constants::REQUIRED_COLUMNS;
 use crate::{CronError, StoreError, StoreErrorKind};
 use rusqlite::{Connection, OptionalExtension};
 
@@ -25,32 +27,6 @@ pub(super) fn validate(connection: &Connection) -> Result<(), CronError> {
     }
     Ok(())
 }
-
-const REQUIRED_COLUMNS: &[(&str, &str, bool, Option<&str>)] = &[
-    ("id", "INTEGER", false, None),
-    ("generation", "INTEGER", true, None),
-    ("name", "TEXT", true, None),
-    ("expr", "TEXT", true, None),
-    ("timeout_ms", "INTEGER", true, None),
-    ("jitter_ms", "INTEGER", true, None),
-    ("payload", "TEXT", true, None),
-    ("created_at", "TEXT", true, None),
-    ("next_run_at", "TEXT", false, None),
-    ("last_run_at", "TEXT", false, None),
-    ("last_outcome", "TEXT", false, None),
-    ("ended_at", "TEXT", false, None),
-    ("stop_reason", "TEXT", false, None),
-    ("enabled", "INTEGER", true, Some("1")),
-    ("hook_kind", "TEXT", true, Some("rust")),
-    ("hook_module", "TEXT", true, Some("")),
-    ("hook_source", "TEXT", true, Some("")),
-    (
-        "hook_environment",
-        "TEXT",
-        true,
-        Some("{\"dotenv\":[],\"variables\":{}}"),
-    ),
-];
 
 fn columns_compatible(connection: &Connection) -> rusqlite::Result<bool> {
     let mut statement = connection.prepare("PRAGMA table_info(sc_cron_schedule)")?;

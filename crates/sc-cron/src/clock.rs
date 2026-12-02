@@ -6,6 +6,8 @@
 //! clock after each, so a wall-clock jump or a host suspend is noticed
 //! within one slice.
 
+use crate::constants::MAX_SLEEP_SLICE;
+
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
@@ -39,9 +41,6 @@ pub trait Clock: Send + Sync {
 /// The real clock: `chrono::Utc::now`, `Instant::now` and tokio timers.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SystemClock;
-
-/// Longest single sleep, so wall-clock changes are noticed promptly.
-pub(crate) const MAX_SLEEP_SLICE: Duration = Duration::from_secs(30);
 
 pub(crate) fn system_sleep_step(now: DateTime<Utc>, target: DateTime<Utc>) -> Duration {
     (target - now)

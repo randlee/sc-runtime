@@ -28,6 +28,12 @@
 //! (REQ-CRON-0013); see [`kill_budget`]. Its stdout and stderr are each kept up
 //! to [`MAX_HOOK_OUTPUT_BYTES`] and the rest is discarded.
 
+use crate::constants::CODE_HOST_REPLY;
+use crate::constants::HOOK_PROTOCOL;
+use crate::constants::MAX_HOOK_OUTPUT_BYTES;
+use crate::constants::STDERR_IN_MESSAGE;
+use crate::constants::STOP_REPLY_RECOVERY;
+
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::sync::Arc;
@@ -38,30 +44,6 @@ use serde_json::{Value, json};
 use crate::clock::wall_after;
 use crate::process::{Capped, ChildEnv, ChildSpec, TempCwd, supervise_with_correlation};
 use crate::{Clock, CronError, Job, RunOutcome, RunTimeout, ScheduleName, StopDecision, Timestamp};
-
-/// The `protocol` member of every hook request.
-pub const HOOK_PROTOCOL: &str = "sc-cron.hook.v1";
-
-/// Most bytes of a hook's stdout, and of its stderr, that are kept.
-///
-/// Equal to [`MAX_PAYLOAD_BYTES`](crate::MAX_PAYLOAD_BYTES): a reply is a
-/// small JSON object, and a hook that prints more than the largest payload
-/// is misbehaving. Raising it only lets a runaway hook hold more memory.
-pub const MAX_HOOK_OUTPUT_BYTES: usize = crate::MAX_PAYLOAD_BYTES;
-
-/// Longest slice of a hook's stderr put into a failure message, in bytes.
-///
-/// A failure message is stored as the schedule's last outcome; the whole of
-/// stderr is available from [`HookOutput`] to a caller that wants it.
-const STDERR_IN_MESSAGE: usize = 512;
-
-/// Stable code when a `cron.stop` reply is not one of the three actions.
-///
-/// Same token and recovery sentence as the Monty `HOST_REPLY` path.
-const CODE_HOST_REPLY: &str = "HOST_REPLY";
-
-/// Recovery appended to a failed stop-reply parse.
-const STOP_REPLY_RECOVERY: &str = "Return an object with string \"action\" (continue, disable, or delete) and a non-empty \"reason\" when disabling or deleting.";
 
 /// The start of `stderr` copied into a stored failure message.
 ///

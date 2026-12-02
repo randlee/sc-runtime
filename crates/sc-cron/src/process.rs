@@ -64,6 +64,9 @@
 //! # }
 //! ```
 
+use crate::constants::READ_CHUNK;
+pub use crate::constants::REAP_AFTER_KILL;
+
 use std::ffi::OsString;
 use std::io;
 use std::path::Path;
@@ -79,14 +82,6 @@ use process_wrap::tokio::JobObject;
 use process_wrap::tokio::ProcessGroup;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
-
-/// How much of a pipe is read per call.
-const READ_CHUNK: usize = 8 * 1024;
-
-/// How long the reap of a killed group or job may take before it is logged
-/// and left: a SIGKILL'd member exits at once unless it is stuck in the
-/// kernel, so this only bounds that case.
-pub const REAP_AFTER_KILL: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// The environment a supervised child starts with.
 ///
@@ -652,6 +647,7 @@ mod tests {
     /// A shell script run as the child, in a directory of its own.
     #[cfg(unix)]
     mod unix {
+        use crate::constants::TREE;
         use std::fs;
         use std::io::Read;
         use std::os::unix::fs::PermissionsExt;
@@ -661,17 +657,6 @@ mod tests {
         use std::time::Duration;
 
         use super::*;
-
-        /// Starts a background process in the child's group that holds the
-        /// write end of the named pipe `life`, signals the named pipe `ready`
-        /// and sleeps. Nothing forks after the signal, so every member of the
-        /// group exists when the test hears it.
-        const TREE: &str = r#"#!/bin/sh
-cd "$1"
-exec 3> life
-( echo up > ready; exec sleep 3600 ) &
-wait
-"#;
 
         struct Tree {
             dir: tempfile::TempDir,
