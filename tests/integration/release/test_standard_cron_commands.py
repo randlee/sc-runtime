@@ -182,10 +182,10 @@ where
     let mut config = DaemonConfig::default();
     config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
     let (tx, rx) = tokio::sync::oneshot::channel();
-    let fixture = DaemonFixture::start_with_mcp(
-        &sc_transport::AppName::new(daemon::APP_NAME).unwrap(),
-        config,
-        move || async move {
+    let app = sc_transport::AppName::new(daemon::APP_NAME).unwrap();
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&app, &config)
+        .stores(move || async move {
             // The real builder acquires its instance lock before opening stores/startup.
             let stores = service::Stores::open(widget_path)
                 .await
@@ -201,11 +201,12 @@ where
             let executor = runtime.executor();
             assert!(tx.send(runtime).is_ok());
             Ok((stores, executor))
-        },
-        |(stores, executor)| {
+        })
+        .routes(|(stores, executor)| {
             daemon::routes::router(stores).merge(daemon::cron_commands::router(executor))
-        },
-        |(stores, executor)| daemon::mcp::service_with_cron_executor(stores, executor),
+        })
+        .mcp(|(stores, executor)| daemon::mcp::service_with_cron_executor(stores, executor)),
+        || async {},
     )
     .await
     .unwrap();
