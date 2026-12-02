@@ -89,23 +89,12 @@ impl StandardContext {
     /// Sets the user folder itself, ahead of any variable.
     ///
     /// Without it the user folder is, first match wins: the value of the home
-    /// variable (`SC_AGENT_HOME` for family `sc-agent`; see
-    /// [`with_home_var`](Self::with_home_var)) from the context's environment,
+    /// variable (`SC_AGENT_HOME` for family `sc-agent`) from the context's environment,
     /// used as the folder itself; else `<home>/.<family>/`, where `<home>` is
     /// `USERPROFILE` on Windows and `HOME` elsewhere.
     #[must_use]
     pub fn with_home(mut self, dir: impl Into<PathBuf>) -> Self {
         self.home = Some(dir.into());
-        self
-    }
-
-    /// Names the variable that relocates the user folder.
-    ///
-    /// The default is the family name upper-cased with `-` mapped to `_`, plus
-    /// `_HOME`.
-    #[must_use]
-    pub fn with_home_var(mut self, name: impl Into<String>) -> Self {
-        self.home_var = OsString::from(name.into());
         self
     }
 

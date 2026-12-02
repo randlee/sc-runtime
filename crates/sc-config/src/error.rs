@@ -90,6 +90,17 @@ pub enum ConfigError {
 }
 
 impl ConfigError {
+    /// Returns the cause text without its code or recovery advice.
+    pub fn cause(&self) -> String {
+        struct Cause<'a>(&'a ConfigError);
+        impl fmt::Display for Cause<'_> {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                self.0.fmt_cause(formatter)
+            }
+        }
+        Cause(self).to_string()
+    }
+
     /// Returns the stable code for this failure.
     pub fn code(&self) -> &'static str {
         match self {
@@ -233,4 +244,30 @@ fn join_list(items: impl IntoIterator<Item = impl fmt::Display>) -> String {
         rendered.push_str(&item.to_string());
     }
     rendered
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ConfigError;
+
+    #[test]
+    fn cause_is_display_without_code_and_recovery() {
+        let errors = [
+            ConfigError::MissingDefault {
+                path: "missing.json".into(),
+            },
+            ConfigError::Parse {
+                path: "bad.json".into(),
+                line: 2,
+                column: 3,
+                message: "bad value".into(),
+            },
+        ];
+        for error in errors {
+            assert_eq!(
+                format!("{}: {}; {}", error.code(), error.cause(), error.recovery()),
+                error.to_string()
+            );
+        }
+    }
 }

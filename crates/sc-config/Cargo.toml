@@ -9,9 +9,6 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Synchronous layered JSON, YAML, and TOML configuration with environment overrides and provenance."
 readme = "README.md"
-# Process tests autodiscover src/bin/sc-config-load-helper.rs in this checkout.
-# The directory is excluded so `cargo install sc-config` does not ship that helper.
-exclude = ["src/bin/"]
 
 [features]
 default = []
