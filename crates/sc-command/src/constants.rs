@@ -2,8 +2,10 @@
 
 use crate::ErrorKind;
 
+#[cfg(feature = "schema")]
 pub(crate) const OP_ERROR_KEYS: [&str; 5] =
     ["kind", "code", "message", "details", "suggested_action"];
+#[cfg(feature = "schema")]
 pub(crate) const ENVELOPE_KEYS: [&str; 4] = ["version", "ok", "data", "error"];
 
 /// Detail key that carries a not-recoverable justification on the wire.

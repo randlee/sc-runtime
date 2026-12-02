@@ -113,8 +113,10 @@ Releases before 0.3.0 are described in `site/announcements/`.
   `sc-*` dependencies together to avoid mixing incompatible shared types.
 - **sc-cron:** a cancelled schedule listing may emit one final `row.corrupt`
   warning for a corrupt row already being decoded.
-- **sc-runtime-db-sqlite:** `SqliteWriter::open` now receives startup readiness
-  without a timeout; a hung `Connection::open` can block indefinitely.
+- **sc-runtime-db-sqlite:** `SqliteWriter::open` opens and configures the
+  connection before starting the writer thread; a hung open can block indefinitely.
+- **sc-command:** malformed envelope and operation-error diagnostics retain the
+  `ENVELOPE.DISCRIMINANT` code but may use different explanatory wording.
 
 ### Template (generated projects, not a published crate)
 
