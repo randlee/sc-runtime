@@ -225,8 +225,7 @@ sc-transport, or an explicitly supplied path; its default location is
 undecided ([REQ-TRN-0002](../sc-transport/requirements.md)). Tests supply a
 tempdir as the explicit path.
 
-- The mechanism MUST be an OS exclusive file lock, taken with the `fd-lock`
-  crate, on the file `<instance-root>/daemon.lock`.
+- The mechanism MUST be an OS exclusive file lock, taken with `std::fs::File::try_lock`, on the file `<instance-root>/daemon.lock`.
 - The lock MUST be taken by `run()` before the stores closure is called and
   before any listener is bound.
 - The lock MUST be held until the process exits or `run()` returns. The
@@ -236,17 +235,16 @@ tempdir as the explicit path.
 - The attempt to lock MUST NOT block waiting for the holder: it is a
   non-blocking try-lock (decided in this document; the design states the
   exclusive lock but not whether the attempt waits). If another process holds
-  the lock, `run()` MUST return a `RuntimeError` whose variant means "lock
-  held" (illustrative name `RuntimeError::LockHeld`;
-  [REQ-RT-0007](requirements.md) defines the variants).
+  the lock, `run()` MUST return a `RuntimeError` whose `kind()` is
+  `RuntimeErrorKind::LockHeld` ([REQ-RT-0007](requirements.md)).
 - In that case the stores closure MUST NOT be called and a listener MUST NOT
   be bound.
 - The crate MUST NOT use a PID file or probe a port to detect another daemon.
 
 A failure to open or lock `daemon.lock` that is not lock contention (for
 example permission denied, or the instance root is not a directory) MUST make
-`run()` return `Err(RuntimeError::InstanceFailed)` without calling the stores
-closure. That variant is not `LockHeld` ([REQ-RT-0007](requirements.md)).
+`run()` return an error whose `kind()` is `RuntimeErrorKind::InstanceFailed`
+without calling the stores closure. That kind is not `LockHeld` ([REQ-RT-0007](requirements.md)).
 
 `run()` creates the instance root when the path is absent. It rejects an
 existing file as `InstanceFailed` and then calls `create_dir_all` before it
@@ -265,7 +263,7 @@ stale-PID file to clean up and no race between checking and claiming.
 
 1. A test starts one daemon on a tempdir instance root, then calls `run()` for
    a second daemon on the same instance root, and asserts the second returns
-   the "lock held" `RuntimeError` variant without blocking (the call returns
+   the `RuntimeErrorKind::LockHeld` kind without blocking (the call returns
    within the test timeout while the first daemon is still running).
 2. The same test asserts the second daemon's stores closure was never called
    (a flag set by the closure stays unset) and the first daemon still answers
@@ -273,8 +271,8 @@ stale-PID file to clean up and no race between checking and claiming.
 3. A test stops the first daemon, then starts a new daemon on the same
    instance root, and asserts it starts successfully even though
    `daemon.lock` still exists on disk.
-4. `crates/sc-runtime/Cargo.toml` lists `fd-lock` as a dependency, and the
-   crate source contains no code that writes or reads a PID file.
+4. The crate source acquires the lock with `std::fs::File::try_lock` and
+   contains no code that writes or reads a PID file.
 
 ---
 
@@ -342,6 +340,7 @@ unchanged on every listener `run()` binds.
 | The project's REST routes | the `utoipa_axum::OpenApiRouter` returned by the routes closure | always |
 | The OpenAPI document as JSON (`openapi.json`) | the `utoipa` OpenAPI document produced by the same `OpenApiRouter` (utoipa-axum's `split_for_parts`) | always |
 | A health route | supplied by `sc-runtime` | always |
+| Request metrics at `GET /metrics` | per-router request and server-error counters supplied by `sc-runtime` | always |
 | The MCP endpoint at `/mcp` | the rmcp Streamable HTTP service (`StreamableHttpService`) returned by the MCP closure, mounted with `Router::nest_service("/mcp", service)` | only if `.mcp(...)` was called |
 
 - The routes closure MUST return a `utoipa_axum::OpenApiRouter`; `sc-runtime`
@@ -370,10 +369,11 @@ envelope produced by the server-feature Axum `IntoResponse` for
 `sc_command::Envelope::success`. The data is `{ "status": "ok" }`. That
 conversion is the `sc_command` item `crates/sc-runtime/src` uses.
 
-Those three paths (`GET /health`, `GET /openapi.json`, and `/mcp` when
-`.mcp(...)` was called) are reserved. `run()` inspects the project's
+The paths `GET /health`, `GET /openapi.json`, `GET /metrics`, and `/mcp`
+when `.mcp(...)` was called are reserved. `run()` inspects the project's
 `OpenApiRouter` after the routes closure returns and before it mounts the
-reserved routes. Overlap returns `RuntimeError::RouteConflict` with code
+reserved routes. Overlap returns an error whose `kind()` is
+`RuntimeErrorKind::RouteConflict` with code
 `RUNTIME.ROUTE_CONFLICT` and does not bind. Axum is not allowed to panic on
 the later `route` or `nest_service`. The stores closure has already run
 because lock-then-stores-then-routes is the binding start-up order; the
@@ -559,17 +559,17 @@ until the contract sprint pins it.
 ([NFR-RT-0003](requirements.md)). The temporary directory is `tempfile`, an
 optional dependency of that feature only.
 
-`DaemonFixture::start(app, config, stores, routes)` and
-`DaemonFixture::start_with_mcp(app, config, stores, routes, mcp)` call
-production `Daemon::builder`. The fixture always replaces
-`config.transport.instance_root` with a fresh temporary directory. Accessors
+`DaemonFixture::start_with(builder, cleanup)` accepts a ready
+`DaemonBuilder` constructed through production `Daemon::builder`, including
+its stores, routes, logger and optional MCP service. The fixture replaces
+the builder's instance root with a fresh temporary directory. Accessors
 are `client()`, `endpoint()`, `endpoint_str()`, `instance_root()`, and
 `shutdown()`. `endpoint_str()` is `Endpoint`'s `Display` (`uds:<path>` or
 `tcp:<socket-addr>`), which `sc-transport` owns
 ([REQ-TRN-0001](../sc-transport/requirements.md)). The fixture does not format
 that string and does not invent an endpoint. On Windows the caller supplies
 `endpoint_flag`, `transport.endpoint`, or `transport.tcp_port` before
-`start`. The parallelism test runs two fixtures.
+`start_with`. The parallelism test runs two fixtures.
 
 ### Rationale
 
@@ -616,10 +616,10 @@ spawns a test helper, never the generated CLI binary
 
 ### Phase C fixture cleanup target amendment
 
-An additive `DaemonFixture::start_with_cleanup` accepts the existing fixture
-setup/routes plus a once-only asynchronous application cleanup closure and
-runs production `run_with_cleanup` through the same internal runner. Ordinary
-start delegates with empty cleanup. On normal stop and startup errors, preserve
+The single `DaemonFixture::start_with(builder, cleanup)` accepts a ready
+builder plus a once-only asynchronous application cleanup closure and runs
+production `run_with_cleanup` through the same internal runner. A caller
+without application cleanup passes an empty asynchronous closure. On normal stop and startup errors, preserve
 primary runtime error, drop unused setup closures before cleanup, retain
 successful stores/logger/instance lock until cleanup finishes, release endpoint
 in existing order, and physically join the fixture thread on shutdown/drop.
@@ -646,27 +646,30 @@ change or exposing the private fixture shutdown trigger.
 ### Requirement Statement
 
 `run()` MUST return `Result<(), RuntimeError>`. `RuntimeError` is a public
-non-generic enum in `sc-runtime`. Public signatures contain no `Box<dyn Error>`.
-The variants are pinned. The inventory (failure mode, stable code, cause
-payload, recovery text) is in [the crate architecture](architecture.md#runtime-error-inventory).
+non-generic struct with private fields in `sc-runtime`. Public signatures
+contain no `Box<dyn Error>`. Its `kind()` returns the public non-exhaustive
+`RuntimeErrorKind` enum. The kinds are pinned. The inventory (failure mode,
+stable code, cause payload, recovery text) is in
+[the crate architecture](architecture.md#runtime-error-inventory).
 
-| Variant | Returned when |
+| `RuntimeErrorKind` | Returned when |
 |---|---|
 | `LockHeld` | another process holds the lock on `<instance-root>/daemon.lock` |
 | `StoresFailed` | the project's stores closure returned this value |
 | `InstanceFailed` | the instance root or `daemon.lock` could not be prepared, and the lock is not held |
 | `EndpointFailed` | endpoint resolution failed |
 | `BindFailed` | `sc-transport` could not bind the listener |
-| `ServeFailed` | serving the router ended with an error |
-| `RouteConflict` | the project's router already defines `GET /health`, `GET /openapi.json`, or `/mcp` |
+| `ServeFailed` | signal registration or serving failed, or the graceful-drain backstop expired |
+| `RouteConflict` | the project's router already defines `GET /health`, `GET /openapi.json`, `GET /metrics`, or `/mcp` |
 
 `<instance-root>` is the per-application, per-user directory resolved by
 sc-transport, or an explicitly supplied path; its default location is
 undecided ([REQ-TRN-0002](../sc-transport/requirements.md)).
 
-- Each variant MUST carry the underlying error so the caller can print it.
+- Each error MUST retain the underlying error information so the caller can
+  print it.
 - `RuntimeError` MUST implement `std::error::Error`, `Debug` and `Display`.
-- A caller MUST be able to distinguish the variants with a `match`; in
+- A caller MUST be able to distinguish the kinds by matching `kind()`; in
   particular "daemon already running" (`LockHeld`) MUST be distinguishable
   from "cannot bind" (`BindFailed`).
 - `run()` MUST NOT call `std::process::exit`; mapping the result to an exit
@@ -677,35 +680,41 @@ undecided ([REQ-TRN-0002](../sc-transport/requirements.md)).
   `InstanceFailed`, not `LockHeld`. A failure to parse or resolve the endpoint
   is `EndpointFailed`, not `BindFailed`.
 - `StoresFailed` is non-generic. Its `code` is `&'static str`. Its `message`,
-  `remediation`, and optional `cause` are `String`. The application maps its
-  store error into those fields inside the stores closure. `sc-runtime` does
-  not name the foreign error type, does not implement `source()` for a
-  downcast. Its store-error representation does not use observability types;
+  `remediation`, and optional `cause` are stored as `String`. The application
+  maps its store error through `RuntimeError::stores_failed` inside the stores
+  closure; accessors return `&str` or `Option<&str>` for the text. For stores
+  failures, `sc-runtime` does not name the foreign error type or expose it
+  through `source()` for a downcast. Its store-error representation does not use observability types;
   the direct `sc-observability-types` dependency is permitted for injected
-  logging under REQ-RUN-0309. There is no `AppName` variant and no
+  logging under REQ-RUN-0309. There is no `AppName` kind and no
   `APP.INVALID_NAME` row. `run` does not construct `sc_transport::AppName`
   and does not use `unreachable!`.
+
+`transport()` exposes a retained structured transport failure when present.
+I/O failures retain an internal `IoCause` wrapper; it is not a facade type
+([NFR-RT-0001](requirements.md)). Callers read cause text through `cause()`
+and the underlying error through `std::error::Error::source`.
 
 ### Rationale
 
 The generated `main.rs` turns the result into an exit code and a message for
 a person or an agent. "A daemon is already running" calls for a different
 action from "the port is taken" or "the database would not open", so the
-caller needs a variant to branch on and not a string to parse.
+caller needs a kind to branch on and not a string to parse.
 
 ### Success Criteria
 
 1. A test holds the lock, calls `run()`, and matches the result against the
-   `LockHeld` variant.
+   `RuntimeErrorKind::LockHeld` returned by `kind()`.
 2. A test whose stores closure returns an error matches the result against
-   `StoresFailed` and reads `code` as `&'static str` and `message`,
-   `remediation`, and `cause` as `String`. The test does not call `source()`
-   and does not downcast.
+   `RuntimeErrorKind::StoresFailed` through `kind()` and reads `code()` as
+   `&'static str`, `message()` and `remediation()` as `&str`, and `cause()`
+   as `Option<&str>`. The test does not call `source()` and does not downcast.
 3. A test that makes the bind fail (TCP port already in use) matches the
-   result against `BindFailed`.
+   result's `kind()` against `RuntimeErrorKind::BindFailed`.
 4. A test covers `ServeFailed`, or, if no deterministic trigger exists, an
    inspection confirms the error from `axum::serve` is mapped to `ServeFailed`
-   and to no other variant.
+   and to no other kind.
 5. A test passes an explicit instance root that is a regular file, not a
    directory, calls `run()`, and asserts `InstanceFailed`, that the error is
    not `LockHeld`, and that the stores closure was never called.
@@ -854,7 +863,7 @@ machine, never on a developer's host
 - The public surface MUST be limited to the following kinds of item. The
   names are pinned. `Daemon::builder` takes `&sc_transport::AppName`. This
   crate does not define or re-export `sc_runtime::AppName`. The `testing`
-  module, `DaemonFixture`, and `instrument_router` sit behind the non-default
+  module and `DaemonFixture` sit behind the non-default
   `test-util` feature.
   `#[doc(hidden)]` typestate markers `NeedStores`, `NeedRoutes`, and `Ready`
   appear in the builder signature and are not facade items.
@@ -864,13 +873,13 @@ machine, never on a developer's host
 | Entry type whose only public function is the constructor that returns the builder | one | `Daemon` (`Daemon::builder`) |
 | Builder type with exactly seven public methods: three project closure setters, one optional all-phase logger setter, and three alternative ready-state terminal run methods | one | `DaemonBuilder` (`stores`, `routes`, `mcp`, `logger`, `run`, `run_with_cleanup`, `run_with_cleanup_and_bound`) |
 | Configuration struct implementing `serde::Deserialize` | one | `DaemonConfig` |
-| Error enum | one | `RuntimeError` |
-| Public module for tests, containing the fixture and router instrumentation helper, behind `test-util` | one | `testing` (`testing::DaemonFixture`, `testing::instrument_router`) |
+| Error struct with private fields | one | `RuntimeError` |
+| Error-kind enum | one | `RuntimeErrorKind` |
+| Public module for tests, containing the fixture, behind `test-util` | one | `testing` (`testing::DaemonFixture`) |
 | Read-only original MCP request body accessor | one | `mcp_request_body(&axum::http::request::Parts) -> Option<&[u8]>` |
 
 - The crate MUST NOT have any other public item: no public trait, no public
-  free function beyond `mcp_request_body` and the `test-util`-gated
-  `testing::instrument_router`, no public macro, and no `pub use` of an item
+  free function beyond `mcp_request_body`, no public macro, and no `pub use` of an item
   from another crate.
 
 The generated `daemon` and `service` crates take `sc-command` directly as
@@ -891,21 +900,21 @@ libraries, and would be code every project has to learn.
 1. `crates/sc-runtime/Cargo.toml` has no `proc-macro = true` and the crate
    source contains no `macro_rules!` exported with `#[macro_export]`.
 2. The `[public] facade` list of `boundaries/sc-runtime/sc-runtime.toml` is
-   `Daemon, DaemonBuilder, DaemonConfig, RuntimeError, mcp_request_body, testing`. It does not
+   `Daemon, DaemonBuilder, DaemonConfig, RuntimeError, RuntimeErrorKind, mcp_request_body, testing`. It does not
    list `AppName`. It contains exactly one entry type, one builder type, one
-   configuration struct, one error enum, the one read-only raw-body accessor and one test module, and nothing else.
+   configuration struct, one error struct, one error-kind enum, the one read-only
+   raw-body accessor and one test module, and nothing else. `IoCause` remains
+   internal to the private error module and is not a facade item.
    `just lint` (which runs `sc-lint lint sc-boundary`) is clean. A default
    build does not expose `testing`. With `test-util`, the module exposes
-   `DaemonFixture` and `instrument_router`; the latter accepts and returns an
-   ordinary `axum::Router`, and accepts `sc_command::observability::SharedCanonicalLog`,
-   a request limit, a shutdown watch receiver and a drain limit.
+   only `DaemonFixture`.
 3. Inspection of the crate's rustdoc index (`cargo doc -p sc-runtime
    --no-deps`, and again with `--features test-util`): the builder type has
    exactly seven public methods (`stores`, `routes`, `mcp`, `logger`, `run`,
    `run_with_cleanup`, `run_with_cleanup_and_bound`), the entry
    type has exactly one public function (`builder`), and the index does not
-   list `sc_runtime::AppName`. `testing` appears only when `test-util` is on;
-   its helper composes the existing timeout and tracking/logger middleware.
+   list `sc_runtime::AppName`. `testing` appears only when `test-util` is on
+   and exposes only `DaemonFixture`.
    The terminal run methods exist only in Ready; logger remains same-phase.
    Cleanup and bound receipt reuse the fixed runner; no additional public
    setter, registry, macro, wrapper, typestate or callback mechanism is allowed.
@@ -1000,7 +1009,6 @@ the following.
 | `sc-observability-types` | canonical request lifecycle values; no sink construction or shutdown |
 | `axum` | the merged `axum::Router` and serving |
 | `tokio` | the async runtime and signal handling |
-| `fd-lock` | the exclusive lock on `daemon.lock` |
 | `utoipa-axum` and `utoipa` | the routes closure returns `utoipa_axum::OpenApiRouter`, and the OpenAPI document is a `utoipa` type |
 | `serde` | `DaemonConfig` MUST implement `Deserialize`, because the project loads it as `cfg.daemon` through `sc-config` |
 | `rmcp` | `.mcp(...)` accepts the concrete `StreamableHttpService` and mounts it as given. This crate does not wrap that type and does not re-export it |
@@ -1033,15 +1041,15 @@ for the daemon side. Whether a generated `daemon` crate also names
 `sc-command` with `server` directly is open in
 [REQ-RUN-0301](../requirements.md). A closed dependency list that matches
 what the API actually names lets the boundary linter accept a conforming
-crate; the list in the design (the three crates, `axum`, `tokio`, `fd-lock`)
-would reject one.
+crate. The exclusive lock uses `std::fs::File::try_lock` and adds no
+third-party dependency.
 
 ### Success Criteria
 
 1. `crates/sc-runtime/Cargo.toml` declares `sc-transport` with
    `features = ["server"]` and `sc-command` with `features = ["server"]`.
 2. Every entry under `[dependencies]` in `crates/sc-runtime/Cargo.toml` is
-   one of: `sc-transport`, `sc-command`, `sc-observability-types`, `axum`, `tokio`, `fd-lock`,
+   one of: `sc-transport`, `sc-command`, `sc-observability-types`, `axum`, `tokio`,
    `utoipa-axum`, `utoipa`, `serde`, `rmcp`, `tracing`, or optional `tempfile` enabled
    only by `test-util`. A search of `crates/sc-runtime/src` finds at least one
    `sc_command` use. The criterion fails when that use is absent.

@@ -131,7 +131,7 @@ Both stores are shown; a project may have either or both, and each service funct
 Stated properties, carried from the draft and rev 4:
 
 - The daemon is always running. The CLI has no direct-DB mode; if the daemon is unreachable the CLI returns `DAEMON.NOT_RUNNING` with a suggested action.
-- The daemon is the only process that opens the local database. A hard singleton is held by an OS exclusive lock on `<instance-root>/daemon.lock` (`fd-lock`).
+- The daemon is the only process that opens the local database. A hard singleton is held by an OS exclusive lock on `<instance-root>/daemon.lock` (`std::fs::File::try_lock`).
 - Everything is async end to end: handler, service function, sqlx pool.
 - MCP is part of the daemon, same binary, same port, mounted with `nest_service("/mcp", ...)`.
 
@@ -162,7 +162,7 @@ Four crates, each an independent deliverable published to crates.io and usable w
 | `sc-config` | Any Rust program that needs configuration | JSON config files with environment-variable overrides, deserialised into the caller's serde types. Every public method returns a discriminated union; no panics | serde, serde\_json. No dependency on `sc-observability` |
 | `sc-transport` | Any local daemon and CLI pair | Listener binding for `axum::serve` over UDS or TCP; endpoint resolution (instance root, `--endpoint`, `SC_ENDPOINT`); client connector using reqwest `unix_socket` or TCP; the typed `DAEMON.NOT_RUNNING` error&#32; | tokio, reqwest; axum only behind `server` |
 | `sc-command` | Any JSON-first CLI or API following sc-ai-cli | `Envelope<T>` and `OpError`; conversions into an axum response and an rmcp `CallToolResult`&#32; | serde, `sc-observability-types`; axum and rmcp only behind `server` |
-| `sc-runtime` | The assembled daemon | `Daemon::builder()`, `daemon.lock` singleton, graceful shutdown, `DaemonFixture` | the three above, axum, tokio, fd-lock |
+| `sc-runtime` | The assembled daemon | `Daemon::builder()`, `daemon.lock` singleton, graceful shutdown, `DaemonFixture` | the three above, axum, tokio |
 
 The split between `sc-transport` and `sc-command` is a recommendation. The names were approved in rev 4 for a registry-based design; this table is what they mean under the shared-service-function model.
 

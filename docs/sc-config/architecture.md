@@ -348,9 +348,9 @@ crate.
    fails the crates.io names in that policy. `[public] facade` lists every
    `lib.rs` export, checked by the test `facade_lists_every_export`
    (`crates/sc-config/tests/facade.rs`), because `sc-lint` does not compare
-   the facade with the crate. The process-test helper
-   `sc-config-load-helper` is autodiscovered from `src/bin/`, excluded from
-   the published package, and is not a facade item.
+   the facade with the crate. Process tests re-execute the integration-test
+   binary with the exact `child_entry` test in `tests/process.rs`; no
+   `src/bin/` helper is built or published, and the helper is not a facade item.
 
 ### Consequences
 
