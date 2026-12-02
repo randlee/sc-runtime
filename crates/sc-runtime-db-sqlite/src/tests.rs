@@ -461,3 +461,33 @@ fn writer_thread_is_named_for_the_database_file() {
         .expect("thread name");
     assert_eq!(name, "sqlite-writer:db.sqlite");
 }
+
+#[test]
+fn single_failing_execute_returns_sqlite_error_and_changes_nothing() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let writer = SqliteWriter::open_with_deadline(
+        dir.path().join("db.sqlite"),
+        crate::constants::FAILURE_GUARD,
+    )
+    .expect("open writer");
+    writer
+        .execute(
+            "CREATE TABLE item (id INTEGER PRIMARY KEY, name TEXT NOT NULL)",
+            &[],
+        )
+        .expect("create");
+    let result = writer.execute(
+        "INSERT INTO item (id, name) VALUES (?1, ?2)",
+        &[SqlValue::Integer(1), SqlValue::Null],
+    );
+    assert!(matches!(result, Err(SqliteWriterError::Sqlite { .. })));
+    let path = dir.path().join("db.sqlite");
+    assert!(names(&path).is_empty());
+    writer
+        .execute(
+            "INSERT INTO item (id, name) VALUES (?1, ?2)",
+            &[SqlValue::Integer(1), SqlValue::Text("valid".into())],
+        )
+        .expect("following insert");
+    assert_eq!(names(&path), vec!["valid".to_owned()]);
+}

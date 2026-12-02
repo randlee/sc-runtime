@@ -209,58 +209,24 @@ impl SqliteWriterError {
 
 impl fmt::Display for SqliteWriterError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Open { message, .. } => write_failure(
-                formatter,
-                self.code(),
-                format_args!("open failed: {message}"),
-                self.recovery(),
-            ),
-            Self::ChannelClosed => write_failure(
-                formatter,
-                self.code(),
-                format_args!("writer channel closed"),
-                self.recovery(),
-            ),
-            Self::QueueFull => write_failure(
-                formatter,
-                self.code(),
-                format_args!("write queue full"),
-                self.recovery(),
-            ),
-            Self::DeadlineExceeded => write_failure(
-                formatter,
-                self.code(),
-                format_args!("write deadline exceeded"),
-                self.recovery(),
-            ),
+        let symptom: std::borrow::Cow<'_, str> = match self {
+            Self::Open { message, .. } => format!("open failed: {message}").into(),
+            Self::ChannelClosed => "writer channel closed".into(),
+            Self::QueueFull => "write queue full".into(),
+            Self::DeadlineExceeded => "write deadline exceeded".into(),
             Self::Sqlite {
                 sqlite_code,
                 message,
                 ..
-            } => write_failure(
-                formatter,
-                self.code(),
-                format_args!("sqlite error {sqlite_code}: {message}"),
-                self.recovery(),
-            ),
+            } => format!("sqlite error {sqlite_code}: {message}").into(),
             Self::Commit {
                 sqlite_code,
                 message,
                 ..
-            } => write_failure(
-                formatter,
-                self.code(),
-                format_args!("commit failed: sqlite error {sqlite_code}: {message}"),
-                self.recovery(),
-            ),
-            Self::ReplyTypeMismatch => write_failure(
-                formatter,
-                self.code(),
-                format_args!("transaction reply type mismatch"),
-                self.recovery(),
-            ),
-        }
+            } => format!("commit failed: sqlite error {sqlite_code}: {message}").into(),
+            Self::ReplyTypeMismatch => "transaction reply type mismatch".into(),
+        };
+        write!(formatter, "{}: {symptom}; {}", self.code(), self.recovery())
     }
 }
 
@@ -277,15 +243,6 @@ impl Error for SqliteWriterError {
             | Self::ReplyTypeMismatch => None,
         }
     }
-}
-
-fn write_failure(
-    formatter: &mut fmt::Formatter<'_>,
-    code: &str,
-    symptom: impl fmt::Display,
-    recovery: &str,
-) -> fmt::Result {
-    write!(formatter, "{code}: {symptom}; {recovery}")
 }
 
 fn sqlite_code(error: &rusqlite::Error) -> i32 {

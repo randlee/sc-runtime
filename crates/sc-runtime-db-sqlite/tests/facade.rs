@@ -69,7 +69,8 @@ fn exported_names(lib_rs: &str) -> BTreeSet<String> {
                 }
             }
         } else {
-            let name = chunk.rsplit("::").next().unwrap_or(&chunk);
+            let name = chunk.rsplit(" as ").next().unwrap_or(&chunk);
+            let name = name.rsplit("::").next().unwrap_or(name);
             names.insert(name.to_owned());
         }
     }

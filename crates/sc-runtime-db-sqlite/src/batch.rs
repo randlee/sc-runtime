@@ -8,22 +8,24 @@
 use crate::constants::BUSY_TIMEOUT;
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TryRecvError};
-use std::thread;
+#[cfg(test)]
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::time::{Duration, Instant};
 
 use rusqlite::params_from_iter;
-use rusqlite::types::{ToSql, ToSqlOutput, Value, ValueRef};
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 use crate::BATCH_TIME_BUDGET;
+use crate::SqlValue;
 use crate::conn::WriterConn;
 use crate::error::SqliteWriterError;
-use crate::value::SqlValue;
 
-pub(crate) type TransactionBody =
-    Box<dyn FnOnce(&mut WriterConn) -> Result<Box<dyn Any + Send>, SqliteWriterError> + Send>;
+pub(crate) type TransactionBody = Box<
+    dyn for<'a> FnOnce(&mut WriterConn<'a>) -> Result<Box<dyn Any + Send>, SqliteWriterError>
+        + Send,
+>;
 
 pub(crate) struct ExecuteWork {
     pub(crate) sql: String,
@@ -96,38 +98,45 @@ pub(crate) struct WriterParts {
     pub(crate) jobs: Receiver<Job>,
     pub(crate) ready: SyncSender<Result<(), SqliteWriterError>>,
     pub(crate) queued: std::sync::Arc<AtomicUsize>,
+    pub(crate) done: SyncSender<()>,
+    #[cfg(test)]
     pub(crate) finished: std::sync::Arc<AtomicBool>,
 }
 
 pub(crate) fn writer_thread(path: std::path::PathBuf, parts: WriterParts) {
-    let _finish = FinishOnExit(parts.finished);
+    let _finish = FinishOnExit {
+        done: parts.done,
+        #[cfg(test)]
+        finished: parts.finished,
+    };
+    let (jobs, ready, queued) = (parts.jobs, parts.ready, parts.queued);
     let mut connection = match Connection::open(&path) {
         Ok(connection) => connection,
         Err(error) => {
-            let _ = parts.ready.send(Err(SqliteWriterError::open_sqlite(error)));
+            let _ = ready.send(Err(SqliteWriterError::open_sqlite(error)));
             return;
         }
     };
     // Pragmas run before the first transaction. `foreign_keys` is a no-op
     // inside a transaction, and `journal_mode` cannot change there either.
     if let Err(error) = configure_connection(&connection) {
-        let _ = parts.ready.send(Err(SqliteWriterError::open_sqlite(error)));
+        let _ = ready.send(Err(SqliteWriterError::open_sqlite(error)));
         return;
     }
-    if parts.ready.send(Ok(())).is_err() {
+    if ready.send(Ok(())).is_err() {
         return;
     }
 
     loop {
-        let first = match parts.jobs.recv() {
+        let first = match jobs.recv() {
             Ok(job) => {
-                note_received(&parts.queued);
+                note_received(&queued);
                 job
             }
             Err(_) => break,
         };
         let mut batch = vec![first];
-        collect_batch(&parts.jobs, &mut batch, &parts.queued);
+        collect_batch(&jobs, &mut batch, &queued);
         let batch_result = catch_unwind(AssertUnwindSafe(|| process_batch(&mut connection, batch)));
         let panicked = batch_result.unwrap_or(true);
         if panicked {
@@ -136,11 +145,17 @@ pub(crate) fn writer_thread(path: std::path::PathBuf, parts: WriterParts) {
     }
 }
 
-struct FinishOnExit(std::sync::Arc<AtomicBool>);
+struct FinishOnExit {
+    done: SyncSender<()>,
+    #[cfg(test)]
+    finished: std::sync::Arc<AtomicBool>,
+}
 
 impl Drop for FinishOnExit {
     fn drop(&mut self) {
-        self.0.store(true, Ordering::SeqCst);
+        #[cfg(test)]
+        self.finished.store(true, Ordering::SeqCst);
+        let _ = self.done.try_send(());
     }
 }
 
@@ -151,18 +166,12 @@ fn note_received(queued: &AtomicUsize) {
 fn collect_batch(jobs: &Receiver<Job>, batch: &mut Vec<Job>, queued: &AtomicUsize) {
     let deadline = Instant::now() + BATCH_TIME_BUDGET;
     loop {
-        match jobs.try_recv() {
+        match jobs.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
             Ok(job) => {
                 note_received(queued);
                 batch.push(job);
             }
-            Err(TryRecvError::Empty) => {
-                if Instant::now() >= deadline {
-                    return;
-                }
-                thread::yield_now();
-            }
-            Err(TryRecvError::Disconnected) => return,
+            Err(_) => return,
         }
     }
 }
@@ -308,17 +317,6 @@ fn run_execute_group(
     transaction: &mut Transaction<'_>,
     work: Vec<ExecuteWork>,
 ) -> Result<Vec<(Reply, Step)>, Vec<Reply>> {
-    if work.len() == 1 {
-        let mut work = work;
-        let Some(job) = work.pop() else {
-            return Ok(Vec::new());
-        };
-        return match run_one(transaction, &job.sql, &job.params) {
-            Ok(result) => Ok(vec![(job.reply, Step::Rows(result))]),
-            Err(()) => Err(vec![job.reply]),
-        };
-    }
-
     let savepoint = match transaction.savepoint() {
         Ok(savepoint) => savepoint,
         Err(error) => {
@@ -388,42 +386,29 @@ fn run_one(
     sql: &str,
     params: &[SqlValue],
 ) -> Result<Result<u64, SqliteWriterError>, ()> {
-    let savepoint = match transaction.savepoint() {
-        Ok(savepoint) => savepoint,
-        Err(error) => return Ok(Err(SqliteWriterError::sqlite(error))),
-    };
-    let executed = catch_unwind(AssertUnwindSafe(|| execute_sql(&savepoint, sql, params)));
-    match executed {
-        Ok(Ok(count)) => match savepoint.commit() {
-            Ok(()) => Ok(Ok(count)),
-            Err(error) => Ok(Err(SqliteWriterError::commit(error))),
-        },
-        Ok(Err(error)) => {
-            drop(savepoint);
-            Ok(Err(error))
-        }
-        Err(_) => {
-            drop(savepoint);
-            Err(())
-        }
-    }
+    in_savepoint(transaction, |connection| {
+        execute_sql(connection, sql, params)
+    })
 }
 
 fn run_user_transaction(
     transaction: &mut Transaction<'_>,
     body: TransactionBody,
 ) -> Result<Result<Box<dyn Any + Send>, SqliteWriterError>, ()> {
+    in_savepoint(transaction, |connection| {
+        body(&mut WriterConn::new(connection))
+    })
+}
+
+fn in_savepoint<T>(
+    transaction: &mut Transaction<'_>,
+    body: impl FnOnce(&Connection) -> Result<T, SqliteWriterError>,
+) -> Result<Result<T, SqliteWriterError>, ()> {
     let savepoint = match transaction.savepoint() {
         Ok(savepoint) => savepoint,
         Err(error) => return Ok(Err(SqliteWriterError::sqlite(error))),
     };
-    let outcome = {
-        // SAFETY: `writer_conn` ends before `savepoint` is committed or dropped.
-        // The body runs on this writer thread and cannot share the connection.
-        let mut writer_conn = unsafe { WriterConn::new(&savepoint) };
-        catch_unwind(AssertUnwindSafe(|| body(&mut writer_conn)))
-    };
-    match outcome {
+    match catch_unwind(AssertUnwindSafe(|| body(&savepoint))) {
         Ok(Ok(value)) => match savepoint.commit() {
             Ok(()) => Ok(Ok(value)),
             Err(error) => Ok(Err(SqliteWriterError::commit(error))),
@@ -439,27 +424,13 @@ fn run_user_transaction(
     }
 }
 
-struct Bound<'a>(&'a SqlValue);
-
-impl ToSql for Bound<'_> {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        match self.0 {
-            SqlValue::Null => Ok(ToSqlOutput::Owned(Value::Null)),
-            SqlValue::Integer(value) => Ok(ToSqlOutput::Owned(Value::Integer(*value))),
-            SqlValue::Real(value) => Ok(ToSqlOutput::Owned(Value::Real(*value))),
-            SqlValue::Text(value) => Ok(ToSqlOutput::Borrowed(ValueRef::Text(value.as_bytes()))),
-            SqlValue::Blob(value) => Ok(ToSqlOutput::Borrowed(ValueRef::Blob(value))),
-        }
-    }
-}
-
 pub(crate) fn execute_sql(
     connection: &Connection,
     sql: &str,
     params: &[SqlValue],
 ) -> Result<u64, SqliteWriterError> {
     let changed = connection
-        .execute(sql, params_from_iter(params.iter().map(Bound)))
+        .execute(sql, params_from_iter(params))
         .map_err(SqliteWriterError::sqlite)?;
     Ok(rows_changed(changed))
 }
@@ -484,5 +455,70 @@ pub(crate) fn wait_reply<T>(
         Ok(result) => result,
         Err(RecvTimeoutError::Timeout) => Err(SqliteWriterError::DeadlineExceeded),
         Err(RecvTimeoutError::Disconnected) => Err(SqliteWriterError::ChannelClosed),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    struct ObserveDrop {
+        done: Arc<Mutex<Receiver<()>>>,
+        dropped: Arc<AtomicBool>,
+    }
+    impl Drop for ObserveDrop {
+        fn drop(&mut self) {
+            assert!(
+                matches!(
+                    self.done.lock().expect("completion receiver").try_recv(),
+                    Err(std::sync::mpsc::TryRecvError::Empty)
+                ),
+                "queued bodies must drop before the completion notification"
+            );
+            self.dropped.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn queued_body_drops_before_completion_on_open_failure() {
+        let (jobs, receiver) = std::sync::mpsc::sync_channel(1);
+        let (ready, opened) = std::sync::mpsc::sync_channel(1);
+        let (done, completion) = std::sync::mpsc::sync_channel(1);
+        let completion = Arc::new(Mutex::new(completion));
+        let dropped = Arc::new(AtomicBool::new(false));
+        let probe = ObserveDrop {
+            done: Arc::clone(&completion),
+            dropped: Arc::clone(&dropped),
+        };
+        let (reply, _result) = std::sync::mpsc::sync_channel(1);
+        jobs.send(Job::Transaction {
+            body: Box::new(move |_| {
+                drop(probe);
+                Ok(Box::new(()))
+            }),
+            reply: Reply::Value(ReplySlot::new(reply)),
+        })
+        .expect("queue body before opening");
+        let root = tempfile::tempdir().expect("fixture");
+        writer_thread(
+            root.path().join("missing/database.sqlite"),
+            WriterParts {
+                jobs: receiver,
+                ready,
+                queued: Arc::new(AtomicUsize::new(1)),
+                done,
+                finished: Arc::new(AtomicBool::new(false)),
+            },
+        );
+        assert!(matches!(
+            opened.try_recv(),
+            Ok(Err(SqliteWriterError::Open { .. }))
+        ));
+        assert!(dropped.load(Ordering::SeqCst));
+        assert_eq!(
+            completion.lock().expect("completion receiver").try_recv(),
+            Ok(())
+        );
     }
 }
