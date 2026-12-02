@@ -91,7 +91,9 @@ def log(msg: str) -> None:
     print(f"[run-wizard] {msg}", file=sys.stderr)
 
 
-def inventory_line(code: str, cause: str | None = None, recovery: str | None = None) -> str:
+def inventory_line(
+    code: str, cause: str | None = None, recovery: str | None = None
+) -> str:
     """Return one ``<code> <cause> — <recovery>`` line."""
     default_cause, default_recovery = INVENTORY[code]
     return f"{code} {cause or default_cause} {DASH} {recovery or default_recovery}\n"
@@ -116,7 +118,9 @@ def find_wyvern_bin() -> str:
     override = os.environ.get("WYVERN_BIN")
     if override:
         candidate = shutil.which(override) or (
-            override if os.path.isfile(override) and os.access(override, os.X_OK) else None
+            override
+            if os.path.isfile(override) and os.access(override, os.X_OK)
+            else None
         )
         if candidate:
             return candidate
@@ -145,7 +149,9 @@ def build_merged_descriptor(
     Keys absent from the schema ``properties`` are dropped with a stderr
     warning. The on-disk descriptor is not modified.
     """
-    descriptor: dict[str, Any] = json.loads(wizard_json_path.read_text(encoding="utf-8"))
+    descriptor: dict[str, Any] = json.loads(
+        wizard_json_path.read_text(encoding="utf-8")
+    )
     if prefill_path is None:
         return descriptor, {}
 
@@ -192,7 +198,9 @@ def run_wyvern(wizard_json: Path, ui_root: Path, cwd: Path) -> str:
             )
         stdout_text = stdout_path.read_text(encoding="utf-8")
         if proc.returncode != 0:
-            stderr_text = proc.stderr.decode("utf-8", errors="replace") if proc.stderr else ""
+            stderr_text = (
+                proc.stderr.decode("utf-8", errors="replace") if proc.stderr else ""
+            )
             detail = stderr_text.strip() or "(no stderr)"
             log(f"wyvern exited with status {proc.returncode}: {detail}")
             raise WizardError(
@@ -240,7 +248,11 @@ def normalize_answers(result: dict[str, Any]) -> dict[str, Any]:
     stack = result.get("stack", [])
     if isinstance(stack, list):
         for entry in reversed(stack):
-            if isinstance(entry, dict) and isinstance(entry.get("data"), dict) and entry["data"]:
+            if (
+                isinstance(entry, dict)
+                and isinstance(entry.get("data"), dict)
+                and entry["data"]
+            ):
                 return entry["data"]
 
     raise WizardError("wizard result has no usable terminal page data")
@@ -297,7 +309,8 @@ def validate_answers(answers: dict[str, Any], schema: dict[str, Any]) -> None:
     errors = sorted(validator.iter_errors(answers), key=lambda err: list(err.path))
     if errors:
         messages = [
-            f"{'/'.join(str(part) for part in err.path) or '<root>'}: {err.message}" for err in errors
+            f"{'/'.join(str(part) for part in err.path) or '<root>'}: {err.message}"
+            for err in errors
         ]
         raise WizardError(
             "answers failed schema validation:\n  " + "\n  ".join(messages),
@@ -310,7 +323,11 @@ def apply_defaults(answers: dict[str, Any], schema: dict[str, Any]) -> dict[str,
     properties: dict[str, Any] = schema.get("properties", {})
     filled = dict(answers)
     for name, prop_schema in properties.items():
-        if name not in filled and isinstance(prop_schema, dict) and "default" in prop_schema:
+        if (
+            name not in filled
+            and isinstance(prop_schema, dict)
+            and "default" in prop_schema
+        ):
             filled[name] = prop_schema["default"]
     return filled
 
@@ -354,7 +371,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if not args.wizard_json.is_file():
-        return emit_wizard_failure(WizardError(f"wizard.json not found: {args.wizard_json}"))
+        return emit_wizard_failure(
+            WizardError(f"wizard.json not found: {args.wizard_json}")
+        )
 
     merged_tmp_path: Path | None = None
     try:
@@ -376,7 +395,9 @@ def main(argv: list[str] | None = None) -> int:
                 handle.write("\n")
             merged_tmp_path = Path(handle.name)
             wizard_json_to_run = merged_tmp_path
-            log(f"--prefill applied: {len(cleaned_prefill)} key(s) merged into config.prefill")
+            log(
+                f"--prefill applied: {len(cleaned_prefill)} key(s) merged into config.prefill"
+            )
 
         stdout_text = run_wyvern(wizard_json_to_run, args.wizard_json.parent, REPO_ROOT)
         result = parse_wizard_result(stdout_text)

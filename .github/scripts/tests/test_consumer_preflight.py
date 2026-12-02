@@ -1,4 +1,5 @@
 """Consumer checks use the existing preflight verdict."""
+
 from pathlib import Path
 import shutil
 import subprocess

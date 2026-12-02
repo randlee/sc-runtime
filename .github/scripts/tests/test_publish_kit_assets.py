@@ -6,13 +6,17 @@ import unittest
 from pathlib import Path
 
 
-PACKAGE_ROOT = next(path for path in Path(__file__).resolve().parents if (path / "install.py").is_file())
+PACKAGE_ROOT = next(
+    path for path in Path(__file__).resolve().parents if (path / "install.py").is_file()
+)
 AGENTS = PACKAGE_ROOT / ".claude" / "agents"
 PUBLISHING = PACKAGE_ROOT / ".claude" / "skills" / "publishing"
 
 
 class PublishingAssetTests(unittest.TestCase):
-    def test_channel_agents_are_background_workers_at_the_current_package_version(self) -> None:
+    def test_channel_agents_are_background_workers_at_the_current_package_version(
+        self,
+    ) -> None:
         for name in (
             "crates-io-publisher",
             "github-release-publisher",
@@ -34,24 +38,32 @@ class PublishingAssetTests(unittest.TestCase):
         self.assertIn("role-specific background workers", text)
         self.assertIn("Never ask whether a token exists", text)
 
-    def test_release_candidate_workflow_and_shared_policy_require_provenance(self) -> None:
-        workflow = (PACKAGE_ROOT / ".github" / "workflows" / "release-candidate.yml").read_text(
-            encoding="utf-8"
-        )
+    def test_release_candidate_workflow_and_shared_policy_require_provenance(
+        self,
+    ) -> None:
+        workflow = (
+            PACKAGE_ROOT / ".github" / "workflows" / "release-candidate.yml"
+        ).read_text(encoding="utf-8")
         gate = (PACKAGE_ROOT / ".github" / "scripts" / "release_gate.sh").read_text(
             encoding="utf-8"
         )
-        policy = (PUBLISHING / "ref" / "release-state-strategy.md").read_text(encoding="utf-8")
-        self.assertIn("tag -a \"${candidate_tag}\" origin/develop", workflow)
-        self.assertIn("-c user.name=\"github-actions[bot]\"", workflow)
+        policy = (PUBLISHING / "ref" / "release-state-strategy.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('tag -a "${candidate_tag}" origin/develop', workflow)
+        self.assertIn('-c user.name="github-actions[bot]"', workflow)
         self.assertIn(
-            "-c user.email=\"41898282+github-actions[bot]@users.noreply.github.com\"",
+            '-c user.email="41898282+github-actions[bot]@users.noreply.github.com"',
             workflow,
         )
-        self.assertIn("git merge-base --is-ancestor \"${candidate_tag}\" origin/develop", workflow)
+        self.assertIn(
+            'git merge-base --is-ancestor "${candidate_tag}" origin/develop', workflow
+        )
         self.assertIn("release-candidate-v", gate)
-        self.assertIn("git merge-base --is-ancestor \"$RELEASE_CANDIDATE_TAG\" \"$RELEASE_REF\"", gate)
-        self.assertNotIn("git diff --quiet \"$MAIN_REF\" \"$DEVELOP_REF\"", gate)
+        self.assertIn(
+            'git merge-base --is-ancestor "$RELEASE_CANDIDATE_TAG" "$RELEASE_REF"', gate
+        )
+        self.assertNotIn('git diff --quiet "$MAIN_REF" "$DEVELOP_REF"', gate)
         self.assertIn("Candidate Cut and Post-Cut Drift", policy)
         self.assertIn("do not delay the\nrelease", policy)
 
@@ -62,7 +74,9 @@ class PublishingAssetTests(unittest.TestCase):
             self.assertIn("- recipient", text)
             self.assertIn("<recipient>{{ recipient }}</recipient>", text)
 
-    def test_shared_publishing_documents_use_the_packaged_release_artifacts_script(self) -> None:
+    def test_shared_publishing_documents_use_the_packaged_release_artifacts_script(
+        self,
+    ) -> None:
         """Prompt commands must match the path the installer copies to consumers."""
         canonical_script = PACKAGE_ROOT / ".github" / "scripts" / "release_artifacts.py"
         self.assertTrue(canonical_script.is_file())
@@ -85,7 +99,9 @@ class PublishingAssetTests(unittest.TestCase):
                 r"(?<!\.github/)scripts/release_artifacts\.py",
                 document,
             )
-            self.assertNotRegex(text, r"(?<!\.github/)scripts/release_gate\.sh", document)
+            self.assertNotRegex(
+                text, r"(?<!\.github/)scripts/release_gate\.sh", document
+            )
 
     def test_mandatory_channel_templates_are_packaged(self) -> None:
         homebrew = PACKAGE_ROOT / "release" / "homebrew" / "formula.rb.j2"

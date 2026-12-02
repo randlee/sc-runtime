@@ -22,6 +22,7 @@ FAILURE_GUARD = 1800  # Failure-only guard for a child or taskkill that will not
 
 class Cleanup(Enum):
     """What the runner can say about cleanup after the command exits."""
+
     GROUP_SIGNALLED = "group_signalled"
     OUTER_OWNER = "outer_owner"
     WINDOWS_POST_EXIT_UNCONFIRMED = "windows_post_exit_unconfirmed"
@@ -29,6 +30,7 @@ class Cleanup(Enum):
 
 class OwnedResult(subprocess.CompletedProcess):
     """A completed command and its platform-specific cleanup status."""
+
     def __init__(self, args, returncode, stdout, stderr, cleanup: Cleanup):
         super().__init__(args, returncode, stdout, stderr)
         self.cleanup = cleanup
@@ -44,11 +46,16 @@ def _kill(process, nested):
             process.kill()
         return
     if os.name == "nt":
-        result = subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                                capture_output=True, timeout=FAILURE_GUARD)
+        result = subprocess.run(
+            ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+            capture_output=True,
+            timeout=FAILURE_GUARD,
+        )
         if result.returncode and process.poll() is None:
             process.kill()
-            raise RuntimeError(f"taskkill failed for pid {process.pid}: {result.stderr!r}")
+            raise RuntimeError(
+                f"taskkill failed for pid {process.pid}: {result.stderr!r}"
+            )
     else:
         try:
             os.killpg(process.pid, signal.SIGKILL)
@@ -63,20 +70,45 @@ def _reap(process, group=None):
     try:
         return process.wait(timeout=FAILURE_GUARD)
     except subprocess.TimeoutExpired as error:
-        raise RuntimeError(f"HANG reaping owned leader pid {process.pid} in group {process.pid if group is None else group}") from error
+        raise RuntimeError(
+            f"HANG reaping owned leader pid {process.pid} in group {process.pid if group is None else group}"
+        ) from error
 
 
-def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_output=False, check=False):
+def run(
+    args,
+    *,
+    timeout,
+    cwd=None,
+    env=None,
+    stdin=None,
+    text=False,
+    capture_output=False,
+    check=False,
+):
     """Run a command in one owned group; time bounds report failure only."""
     child_env = dict(os.environ if env is None else env)
     nested = bool(os.environ.get(_MARKER))
     child_env[_MARKER] = "1"
     guard = FAILURE_GUARD if timeout is None else timeout
-    options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" and not nested else {}
-    group = ("unavailable (outer Windows owner)" if nested and os.name == "nt"
-             else os.getpgrp() if nested else None)
+    options = (
+        {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+        if os.name == "nt" and not nested
+        else {}
+    )
+    group = (
+        "unavailable (outer Windows owner)"
+        if nested and os.name == "nt"
+        else os.getpgrp()
+        if nested
+        else None
+    )
     expired = False
-    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err, ExitStack() as handlers:
+    with (
+        tempfile.TemporaryFile() as out,
+        tempfile.TemporaryFile() as err,
+        ExitStack() as handlers,
+    ):
         pending = []
         # Defer Python handlers until Popen has returned a child we can reclaim.
         if os.name == "posix" and threading.current_thread() is threading.main_thread():
@@ -86,10 +118,16 @@ def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_ou
                     handlers.callback(signal.signal, number, original)
                     signal.signal(number, lambda number, _frame: pending.append(number))
         try:
-            process = subprocess.Popen(args, cwd=cwd, env=child_env, stdin=stdin,
-                                       stdout=out if capture_output else None,
-                                       stderr=err if capture_output else None,
-                                       start_new_session=os.name != "nt" and not nested, **options)
+            process = subprocess.Popen(
+                args,
+                cwd=cwd,
+                env=child_env,
+                stdin=stdin,
+                stdout=out if capture_output else None,
+                stderr=err if capture_output else None,
+                start_new_session=os.name != "nt" and not nested,
+                **options,
+            )
         except BaseException:
             handlers.close()
             for number in pending:
@@ -122,9 +160,13 @@ def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_ou
                 stderr = stderr.decode(errors="replace").replace("\r\n", "\n")
         if expired:
             raise subprocess.TimeoutExpired(args, guard, output=stdout, stderr=stderr)
-        cleanup = (Cleanup.OUTER_OWNER if nested else
-                   Cleanup.WINDOWS_POST_EXIT_UNCONFIRMED if os.name == "nt" else
-                   Cleanup.GROUP_SIGNALLED)
+        cleanup = (
+            Cleanup.OUTER_OWNER
+            if nested
+            else Cleanup.WINDOWS_POST_EXIT_UNCONFIRMED
+            if os.name == "nt"
+            else Cleanup.GROUP_SIGNALLED
+        )
         result = OwnedResult(args, process.returncode, stdout, stderr, cleanup)
         if check:
             result.check_returncode()

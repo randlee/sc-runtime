@@ -162,11 +162,17 @@ def _require_entries(
 def load_install_values(path: Path) -> dict[str, object]:
     """Load the complete, caller-declared publish manifest contract."""
     try:
-        values = _require_mapping(json.loads(path.read_text(encoding="utf-8")), "install input")
+        values = _require_mapping(
+            json.loads(path.read_text(encoding="utf-8")), "install input"
+        )
     except OSError as error:
-        raise argparse.ArgumentTypeError(f"cannot read --input {path}: {error}") from error
+        raise argparse.ArgumentTypeError(
+            f"cannot read --input {path}: {error}"
+        ) from error
     except json.JSONDecodeError as error:
-        raise argparse.ArgumentTypeError(f"--input must contain JSON: {error}") from error
+        raise argparse.ArgumentTypeError(
+            f"--input must contain JSON: {error}"
+        ) from error
 
     if values.get("schema_version") != 1:
         raise argparse.ArgumentTypeError("schema_version must be 1")
@@ -179,9 +185,13 @@ def load_install_values(path: Path) -> dict[str, object]:
             _require_string(project[field], f"project.{field}")
 
     if "sc_lint_source_revision" in project:
-        revision = _require_string(project["sc_lint_source_revision"], "project.sc_lint_source_revision")
+        revision = _require_string(
+            project["sc_lint_source_revision"], "project.sc_lint_source_revision"
+        )
         if not re.fullmatch(r"[0-9a-f]{40}", revision):
-            raise argparse.ArgumentTypeError("project.sc_lint_source_revision must be a full lowercase 40-character commit SHA")
+            raise argparse.ArgumentTypeError(
+                "project.sc_lint_source_revision must be a full lowercase 40-character commit SHA"
+            )
 
     release_targets = _require_entries(
         values.get("release_targets"), "release_targets", ("target", "os", "archive")
@@ -196,7 +206,9 @@ def load_install_values(path: Path) -> dict[str, object]:
         _require_string(crate_value.get("artifact"), f"crates[{position}].artifact")
         _require_string(crate_value.get("package"), f"crates[{position}].package")
         _require_string(crate_value.get("cargo_toml"), f"crates[{position}].cargo_toml")
-        publish = _require_boolean(crate_value.get("publish"), f"crates[{position}].publish")
+        publish = _require_boolean(
+            crate_value.get("publish"), f"crates[{position}].publish"
+        )
         if "verify_registry_visibility" in crate_value:
             _require_boolean(
                 crate_value["verify_registry_visibility"],
@@ -225,16 +237,21 @@ def load_install_values(path: Path) -> dict[str, object]:
             )
         publish_orders.add(publish_order)
 
-    release_binaries = _require_entries(values.get("release_binaries"), "release_binaries", ("name",))
+    release_binaries = _require_entries(
+        values.get("release_binaries"), "release_binaries", ("name",)
+    )
     for position, binary in enumerate(release_binaries, start=1):
         if "bundled_paths" not in binary:
             continue
         for path_position, bundled_path in enumerate(
-            _require_array(binary["bundled_paths"], f"release_binaries[{position}].bundled_paths"),
+            _require_array(
+                binary["bundled_paths"], f"release_binaries[{position}].bundled_paths"
+            ),
             start=1,
         ):
             bundled = _require_mapping(
-                bundled_path, f"release_binaries[{position}].bundled_paths[{path_position}]"
+                bundled_path,
+                f"release_binaries[{position}].bundled_paths[{path_position}]",
             )
             _require_string(bundled.get("source"), "bundled_paths.source")
             _require_string(bundled.get("destination"), "bundled_paths.destination")
@@ -245,21 +262,36 @@ def load_install_values(path: Path) -> dict[str, object]:
 
     if "prerelease" in values:
         prerelease = _require_mapping(values["prerelease"], "prerelease")
-        for field in ("tag_prefix", "tag_script", "install_root", "post_install", "verify"):
+        for field in (
+            "tag_prefix",
+            "tag_script",
+            "install_root",
+            "post_install",
+            "verify",
+        ):
             _require_string(prerelease.get(field), f"prerelease.{field}")
         # Optional: a wheels-only consumer declares [] or omits binaries.
-        prerelease_binaries = _require_string_array(prerelease.get("binaries", []), "prerelease.binaries")
-        undeclared = sorted(set(prerelease_binaries) - {binary["name"] for binary in release_binaries})
+        prerelease_binaries = _require_string_array(
+            prerelease.get("binaries", []), "prerelease.binaries"
+        )
+        undeclared = sorted(
+            set(prerelease_binaries) - {binary["name"] for binary in release_binaries}
+        )
         if undeclared:
             raise argparse.ArgumentTypeError(
-                "prerelease.binaries references undeclared release binary(s): " + ", ".join(undeclared)
+                "prerelease.binaries references undeclared release binary(s): "
+                + ", ".join(undeclared)
             )
         _require_string_array(
             prerelease.get("protected_branches"), "prerelease.protected_branches"
         )
-        selectors = _require_string_mapping(prerelease.get("selector_dir"), "prerelease.selector_dir")
+        selectors = _require_string_mapping(
+            prerelease.get("selector_dir"), "prerelease.selector_dir"
+        )
         if set(selectors) != {"darwin", "linux", "windows"}:
-            raise argparse.ArgumentTypeError("prerelease.selector_dir must declare darwin, linux, and windows")
+            raise argparse.ArgumentTypeError(
+                "prerelease.selector_dir must declare darwin, linux, and windows"
+            )
 
     _require_entries(
         values.get("python_packages"),
@@ -272,11 +304,15 @@ def load_install_values(path: Path) -> dict[str, object]:
         ("name", "source", "module_path"),
     )
     for position, distribution in enumerate(distributions, start=1):
-        _require_boolean(distribution.get("sdist"), f"python_distributions[{position}].sdist")
+        _require_boolean(
+            distribution.get("sdist"), f"python_distributions[{position}].sdist"
+        )
         try:
             wheel_targets(distribution)
         except (ValueError, KeyError) as error:
-            raise argparse.ArgumentTypeError(f"python_distributions[{position}]: {error}") from error
+            raise argparse.ArgumentTypeError(
+                f"python_distributions[{position}]: {error}"
+            ) from error
         cargo_manifest = distribution.get("cargo_manifest")
         build_system = distribution.get("build_system")
         if cargo_manifest is None and build_system is None:
@@ -288,39 +324,58 @@ def load_install_values(path: Path) -> dict[str, object]:
                 f"python_distributions[{position}] must not set both cargo_manifest and build_system"
             )
         if cargo_manifest is not None:
-            _require_string(cargo_manifest, f"python_distributions[{position}].cargo_manifest")
+            _require_string(
+                cargo_manifest, f"python_distributions[{position}].cargo_manifest"
+            )
         if build_system is not None:
-            if _require_string(build_system, f"python_distributions[{position}].build_system") != "setuptools":
+            if (
+                _require_string(
+                    build_system, f"python_distributions[{position}].build_system"
+                )
+                != "setuptools"
+            ):
                 raise argparse.ArgumentTypeError(
                     f"python_distributions[{position}].build_system must be setuptools"
                 )
 
-    if "prerelease" in values and not values["prerelease"].get("binaries") and not any(
-        distribution.get("wheels") for distribution in distributions
+    if (
+        "prerelease" in values
+        and not values["prerelease"].get("binaries")
+        and not any(distribution.get("wheels") for distribution in distributions)
     ):
         raise argparse.ArgumentTypeError(
             "prerelease installs nothing: declare prerelease.binaries or python_distributions wheels"
         )
 
-    npm_packages = _require_entries(values.get("npm_packages", []), "npm_packages", ("name", "source"))
+    npm_packages = _require_entries(
+        values.get("npm_packages", []), "npm_packages", ("name", "source")
+    )
     names = [entry["name"] for entry in npm_packages]
     if len(names) != len(set(names)):
         raise argparse.ArgumentTypeError("npm_packages names must be unique")
-    asset_names = [entry["name"].replace("@", "").replace("/", "-") for entry in npm_packages]
+    asset_names = [
+        entry["name"].replace("@", "").replace("/", "-") for entry in npm_packages
+    ]
     if len(asset_names) != len(set(asset_names)):
         raise argparse.ArgumentTypeError("npm_packages archive names must be unique")
     for entry in npm_packages:
-        if not re.fullmatch(r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*", entry["name"]):
+        if not re.fullmatch(
+            r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*", entry["name"]
+        ):
             raise argparse.ArgumentTypeError("invalid npm package name")
         source = Path(entry["source"])
         if source.is_absolute() or ".." in source.parts:
-            raise argparse.ArgumentTypeError("npm_packages source must stay within the repository")
+            raise argparse.ArgumentTypeError(
+                "npm_packages source must stay within the repository"
+            )
 
     # Channels are opt-in: a consumer declares only the post-release channels
     # it actually publishes to, and only declared channels render a table.
     channels = _require_mapping(values.get("channels"), "channels")
     if bool(npm_packages) != ("npm" in channels):
-        raise argparse.ArgumentTypeError("npm_packages and channels.npm must be declared together")
+        raise argparse.ArgumentTypeError(
+            "npm_packages and channels.npm must be declared together"
+        )
     unknown_channels = sorted(set(channels) - set(CHANNEL_NAMES))
     if unknown_channels:
         raise argparse.ArgumentTypeError(
@@ -331,10 +386,15 @@ def load_install_values(path: Path) -> dict[str, object]:
             continue
         channel = _require_mapping(channels[name], f"channels.{name}")
         _require_string(channel.get("workflow"), f"channels.{name}.workflow")
-        _require_string_mapping(channel.get("dispatch_inputs"), f"channels.{name}.dispatch_inputs")
+        _require_string_mapping(
+            channel.get("dispatch_inputs"), f"channels.{name}.dispatch_inputs"
+        )
     if "pypi" in channels:
         pypi = _require_mapping(channels["pypi"], "channels.pypi")
-        _require_string_mapping(pypi.get("credential_rehearsal_inputs", {}), "channels.pypi.credential_rehearsal_inputs")
+        _require_string_mapping(
+            pypi.get("credential_rehearsal_inputs", {}),
+            "channels.pypi.credential_rehearsal_inputs",
+        )
         for field in ("test_repository", "production_repository"):
             _require_string(pypi.get(field), f"channels.pypi.{field}")
     if "homebrew" in channels:
@@ -342,9 +402,12 @@ def load_install_values(path: Path) -> dict[str, object]:
         for field in ("tap_repository", "renderer_target"):
             _require_string(homebrew.get(field), f"channels.homebrew.{field}")
         for formula_position, formula in enumerate(
-            _require_array(homebrew.get("formulas"), "channels.homebrew.formulas"), start=1
+            _require_array(homebrew.get("formulas"), "channels.homebrew.formulas"),
+            start=1,
         ):
-            formula_value = _require_mapping(formula, f"channels.homebrew.formulas[{formula_position}]")
+            formula_value = _require_mapping(
+                formula, f"channels.homebrew.formulas[{formula_position}]"
+            )
             for field in (
                 "path",
                 "template",
@@ -353,17 +416,28 @@ def load_install_values(path: Path) -> dict[str, object]:
                 "test_output",
                 "release_track",
             ):
-                _require_string(formula_value.get(field), f"channels.homebrew.formulas[{formula_position}].{field}")
-            binaries = _require_string_array(formula_value.get("binaries"), f"channels.homebrew.formulas[{formula_position}].binaries")
+                _require_string(
+                    formula_value.get(field),
+                    f"channels.homebrew.formulas[{formula_position}].{field}",
+                )
+            binaries = _require_string_array(
+                formula_value.get("binaries"),
+                f"channels.homebrew.formulas[{formula_position}].binaries",
+            )
             # test_binary defaults to the first binary, so it is required only with no binaries.
             if "test_binary" in formula_value or not binaries:
                 _require_string(
-                    formula_value.get("test_binary"), f"channels.homebrew.formulas[{formula_position}].test_binary"
+                    formula_value.get("test_binary"),
+                    f"channels.homebrew.formulas[{formula_position}].test_binary",
                 )
-        assets = _require_entries(homebrew.get("assets"), "channels.homebrew.assets", ("key", "target"))
+        assets = _require_entries(
+            homebrew.get("assets"), "channels.homebrew.assets", ("key", "target")
+        )
         asset_keys = [asset["key"] for asset in assets]
         if len(asset_keys) != len(set(asset_keys)):
-            raise argparse.ArgumentTypeError("channels.homebrew.assets keys must be unique")
+            raise argparse.ArgumentTypeError(
+                "channels.homebrew.assets keys must be unique"
+            )
         required_asset_keys = {"macos_arm", "macos_intel", "linux"}
         if set(asset_keys) != required_asset_keys:
             raise argparse.ArgumentTypeError(
@@ -393,19 +467,25 @@ def load_install_values(path: Path) -> dict[str, object]:
         if "binary" in scoop:
             _require_string(scoop["binary"], "channels.scoop.binary")
         else:
-            scoop_binaries = _require_string_array(scoop["binaries"], "channels.scoop.binaries")
+            scoop_binaries = _require_string_array(
+                scoop["binaries"], "channels.scoop.binaries"
+            )
             if not scoop_binaries or len(set(scoop_binaries)) != len(scoop_binaries):
                 raise argparse.ArgumentTypeError(
                     "channels.scoop.binaries must be a non-empty list without duplicates"
                 )
-            undeclared = sorted(set(scoop_binaries) - {binary["name"] for binary in release_binaries})
+            undeclared = sorted(
+                set(scoop_binaries) - {binary["name"] for binary in release_binaries}
+            )
             if undeclared:
                 raise argparse.ArgumentTypeError(
                     f"channels.scoop.binaries references undeclared release binary(s): {', '.join(undeclared)}"
                 )
 
     if "homebrew" in channels or "scoop" in channels:
-        _require_string(project.get("renderer_archive_path"), "project.renderer_archive_path")
+        _require_string(
+            project.get("renderer_archive_path"), "project.renderer_archive_path"
+        )
 
     preflight_checks: list[dict[str, str]] = []
     if "preflight_checks" in values:
@@ -415,11 +495,16 @@ def load_install_values(path: Path) -> dict[str, object]:
             mapping = _require_mapping(entry, f"preflight_checks[{position}]")
             preflight_checks.append(
                 {
-                    "id": _require_string(mapping.get("id"), f"preflight_checks[{position}].id"),
-                    "description": _require_string(
-                        mapping.get("description"), f"preflight_checks[{position}].description"
+                    "id": _require_string(
+                        mapping.get("id"), f"preflight_checks[{position}].id"
                     ),
-                    "run": _require_string(mapping.get("run"), f"preflight_checks[{position}].run"),
+                    "description": _require_string(
+                        mapping.get("description"),
+                        f"preflight_checks[{position}].description",
+                    ),
+                    "run": _require_string(
+                        mapping.get("run"), f"preflight_checks[{position}].run"
+                    ),
                 }
             )
     values["preflight_checks"] = preflight_checks
@@ -435,12 +520,18 @@ def load_install_values(path: Path) -> dict[str, object]:
         if not enabled:
             values["docli"] = None
         else:
-            drift_paths = _require_string_array(docli.get("drift_paths"), "docli.drift_paths")
+            drift_paths = _require_string_array(
+                docli.get("drift_paths"), "docli.drift_paths"
+            )
             if not drift_paths:
-                raise argparse.ArgumentTypeError("docli.drift_paths must not be empty when docli is enabled")
+                raise argparse.ArgumentTypeError(
+                    "docli.drift_paths must not be empty when docli is enabled"
+                )
             description = docli.get("description")
             values["docli"] = {
-                "generate_script": _require_string(docli.get("generate_script"), "docli.generate_script"),
+                "generate_script": _require_string(
+                    docli.get("generate_script"), "docli.generate_script"
+                ),
                 "drift_paths": drift_paths,
                 "description": (
                     _require_string(description, "docli.description")
@@ -451,35 +542,50 @@ def load_install_values(path: Path) -> dict[str, object]:
             if "sc_docli_version" in docli:
                 _require_string(docli["sc_docli_version"], "docli.sc_docli_version")
 
-    values["preflight_workflows"] = _load_preflight_workflows(values.get("preflight_workflows", []))
+    values["preflight_workflows"] = _load_preflight_workflows(
+        values.get("preflight_workflows", [])
+    )
     return values
 
 
 def _load_preflight_workflows(value: object) -> list[dict[str, Any]]:
     """Validate the optional consumer-owned reusable workflows called by preflight."""
     workflows: list[dict[str, Any]] = []
-    for position, entry in enumerate(_require_array(value, "preflight_workflows"), start=1):
+    for position, entry in enumerate(
+        _require_array(value, "preflight_workflows"), start=1
+    ):
         label = f"preflight_workflows[{position}]"
         mapping = _require_mapping(entry, label)
         unknown = set(mapping) - {"id", "description", "uses", "with"}
         if unknown:
-            raise argparse.ArgumentTypeError(f"{label} has unknown field(s): {', '.join(sorted(unknown))}")
+            raise argparse.ArgumentTypeError(
+                f"{label} has unknown field(s): {', '.join(sorted(unknown))}"
+            )
         workflow_id = _require_string(mapping.get("id"), f"{label}.id")
         if not PREFLIGHT_WORKFLOW_ID.fullmatch(workflow_id):
-            raise argparse.ArgumentTypeError(f"{label}.id must match {PREFLIGHT_WORKFLOW_ID.pattern}")
+            raise argparse.ArgumentTypeError(
+                f"{label}.id must match {PREFLIGHT_WORKFLOW_ID.pattern}"
+            )
         inputs = _require_mapping(mapping.get("with", {}), f"{label}.with")
         for name, input_value in inputs.items():
-            if not PREFLIGHT_WORKFLOW_INPUT.fullmatch(name) or name in PREFLIGHT_WORKFLOW_KIT_INPUTS:
+            if (
+                not PREFLIGHT_WORKFLOW_INPUT.fullmatch(name)
+                or name in PREFLIGHT_WORKFLOW_KIT_INPUTS
+            ):
                 raise argparse.ArgumentTypeError(
                     f"{label}.with.{name} must be an input name other than "
                     f"{', '.join(PREFLIGHT_WORKFLOW_KIT_INPUTS)}"
                 )
             if not isinstance(input_value, (str, bool, int)):
-                raise argparse.ArgumentTypeError(f"{label}.with.{name} must be a string, boolean or integer")
+                raise argparse.ArgumentTypeError(
+                    f"{label}.with.{name} must be a string, boolean or integer"
+                )
         workflows.append(
             {
                 "id": workflow_id,
-                "description": _require_string(mapping.get("description"), f"{label}.description"),
+                "description": _require_string(
+                    mapping.get("description"), f"{label}.description"
+                ),
                 "uses": _require_string(mapping.get("uses"), f"{label}.uses"),
                 "with": inputs,
             }
@@ -515,7 +621,10 @@ def preflight_workflow_jobs(workflows: list[dict[str, Any]]) -> str:
             "      version: ${{ inputs.version }}",
             "      candidate_sha: ${{ github.sha }}",
         ]
-        lines += [f"      {name}: {json.dumps(value)}" for name, value in workflow["with"].items()]
+        lines += [
+            f"      {name}: {json.dumps(value)}"
+            for name, value in workflow["with"].items()
+        ]
     lines += [
         "",
         "  consumer_workflows:",
@@ -530,7 +639,10 @@ def preflight_workflow_jobs(workflows: list[dict[str, Any]]) -> str:
         "          NEEDS: ${{ toJSON(needs) }}",
         "        run: |",
     ]
-    lines += [f"          {line}" if line else "" for line in PREFLIGHT_WORKFLOW_OUTCOME_SCRIPT.splitlines()]
+    lines += [
+        f"          {line}" if line else ""
+        for line in PREFLIGHT_WORKFLOW_OUTCOME_SCRIPT.splitlines()
+    ]
     return "\n".join(lines) + "\n"
 
 
@@ -538,7 +650,9 @@ def install_sources(
     copies: list[tuple[Path, Path]], values: dict[str, object], directory: Path
 ) -> list[tuple[Path, Path]]:
     """Return copy sources, extending release-preflight.yml only when workflows are declared."""
-    jobs = preflight_workflow_jobs(_require_array(values.get("preflight_workflows", []), "preflight_workflows"))
+    jobs = preflight_workflow_jobs(
+        _require_array(values.get("preflight_workflows", []), "preflight_workflows")
+    )
     if not jobs:
         return copies
     sources = []
@@ -564,13 +678,19 @@ def _toml_literal(value: object) -> str:
     if isinstance(value, dict):
         entries = []
         for key, entry in value.items():
-            key_text = key if key.replace("_", "").replace("-", "").isalnum() else json.dumps(key)
+            key_text = (
+                key
+                if key.replace("_", "").replace("-", "").isalnum()
+                else json.dumps(key)
+            )
             entries.append(f"{key_text} = {_toml_literal(entry)}")
         return "{ " + ", ".join(entries) + " }"
     raise TypeError(f"unsupported TOML literal value: {type(value).__name__}")
 
 
-def _toml_scalars(mapping: dict[str, Any], literal_lists: tuple[str, ...] = ()) -> dict[str, Any]:
+def _toml_scalars(
+    mapping: dict[str, Any], literal_lists: tuple[str, ...] = ()
+) -> dict[str, Any]:
     """Serialize scalar template fields while retaining table-array structure."""
     converted: dict[str, Any] = {}
     for key, value in mapping.items():
@@ -606,14 +726,25 @@ def template_values(values: dict[str, object]) -> dict[str, object]:
             converted.setdefault("binary", '""')
         if name == "homebrew":
             converted["formulas"] = []
-            for formula in _require_array(channel["formulas"], "channels.homebrew.formulas"):
-                formula_mapping = _require_mapping(formula, "channels.homebrew.formulas entry")
+            for formula in _require_array(
+                channel["formulas"], "channels.homebrew.formulas"
+            ):
+                formula_mapping = _require_mapping(
+                    formula, "channels.homebrew.formulas entry"
+                )
                 if "test_binary" not in formula_mapping:
-                    formula_mapping = {**formula_mapping, "test_binary": formula_mapping["binaries"][0]}
-                converted["formulas"].append(_toml_scalars(formula_mapping, ("binaries",)))
+                    formula_mapping = {
+                        **formula_mapping,
+                        "test_binary": formula_mapping["binaries"][0],
+                    }
+                converted["formulas"].append(
+                    _toml_scalars(formula_mapping, ("binaries",))
+                )
             converted["assets"] = [
                 _toml_scalars(_require_mapping(asset, "channels.homebrew.assets entry"))
-                for asset in _require_array(channel["assets"], "channels.homebrew.assets")
+                for asset in _require_array(
+                    channel["assets"], "channels.homebrew.assets"
+                )
             ]
         converted_channels[name] = converted
 
@@ -621,7 +752,9 @@ def template_values(values: dict[str, object]) -> dict[str, object]:
     for crate_value in _require_array(values["crates"], "crates"):
         crate = _require_mapping(crate_value, "crates entry")
         converted = _toml_scalars(crate)
-        converted["has_verify_registry_visibility"] = "verify_registry_visibility" in crate
+        converted["has_verify_registry_visibility"] = (
+            "verify_registry_visibility" in crate
+        )
         converted.setdefault("verify_registry_visibility", "false")
         converted_crates.append(converted)
 
@@ -633,9 +766,12 @@ def template_values(values: dict[str, object]) -> dict[str, object]:
         release_binaries.append(converted)
 
     distributions = []
-    for distribution_value in _require_array(values["python_distributions"], "python_distributions"):
+    for distribution_value in _require_array(
+        values["python_distributions"], "python_distributions"
+    ):
         distribution = _toml_scalars(
-            _require_mapping(distribution_value, "python_distributions entry"), ("wheels",)
+            _require_mapping(distribution_value, "python_distributions entry"),
+            ("wheels",),
         )
         # Both build systems use one template. Empty sentinels keep the other
         # branch defined under strict-undeclared-variable rendering.
@@ -656,7 +792,16 @@ def template_values(values: dict[str, object]) -> dict[str, object]:
             ("binaries", "protected_branches", "selector_dir"),
         )
         if prerelease
-        else {"tag_prefix": "", "tag_script": "", "install_root": "", "binaries": "[]", "protected_branches": "[]", "selector_dir": "{}", "post_install": "", "verify": ""}
+        else {
+            "tag_prefix": "",
+            "tag_script": "",
+            "install_root": "",
+            "binaries": "[]",
+            "protected_branches": "[]",
+            "selector_dir": "{}",
+            "post_install": "",
+            "verify": "",
+        }
     )
 
     docli_raw = values.get("docli")
@@ -672,7 +817,9 @@ def template_values(values: dict[str, object]) -> dict[str, object]:
     )
     preflight_checks = [
         _toml_scalars(_require_mapping(check, "preflight_checks entry"))
-        for check in _require_array(values.get("preflight_checks", []), "preflight_checks")
+        for check in _require_array(
+            values.get("preflight_checks", []), "preflight_checks"
+        )
     ]
 
     return {
@@ -689,7 +836,9 @@ def template_values(values: dict[str, object]) -> dict[str, object]:
             for package in _require_array(values["python_packages"], "python_packages")
         ],
         "python_distributions": distributions,
-        "npm_packages": [_toml_scalars(entry) for entry in values.get("npm_packages", [])],
+        "npm_packages": [
+            _toml_scalars(entry) for entry in values.get("npm_packages", [])
+        ],
         "channels": converted_channels,
         "prerelease": template_prerelease,
         "has_readme_dependency_crate": "readme_dependency_crate" in project,
@@ -717,22 +866,37 @@ def package_files() -> list[Path]:
             continue
         if path.is_symlink():
             raise ValueError(f"package contains symlink: {relative}")
-        if path.is_file() and path.name != SOURCE_ROOT_MARKER and path not in generated_outputs:
+        if (
+            path.is_file()
+            and path.name != SOURCE_ROOT_MARKER
+            and path not in generated_outputs
+        ):
             files.append(path)
     return sorted(files)
 
 
 def install_inventory(consumer: Path) -> list[tuple[Path, Path]]:
     """Build and validate all copied and rendered destinations before writing."""
-    copies = [(source, RENAMED_FILES.get(source.relative_to(PACKAGE_ROOT),
-                                         source.relative_to(PACKAGE_ROOT)))
-              for source in package_files()]
+    copies = [
+        (
+            source,
+            RENAMED_FILES.get(
+                source.relative_to(PACKAGE_ROOT), source.relative_to(PACKAGE_ROOT)
+            ),
+        )
+        for source in package_files()
+    ]
     destinations = [relative for _, relative in copies] + list(TEMPLATES.values())
     if len(destinations) != len(set(destinations)):
         raise ValueError("duplicate installer destination")
     for relative in destinations:
-        if (relative.is_absolute() or not relative.parts or ".." in relative.parts
-                or "\\" in str(relative) or PureWindowsPath(str(relative)).drive):
+        if (
+            relative.is_absolute()
+            or not relative.parts
+            or ".." in relative.parts
+            or "\\" in str(relative)
+            or PureWindowsPath(str(relative)).drive
+        ):
             raise ValueError(f"unsafe installer destination: {relative}")
         current = consumer
         for component in relative.parts:
@@ -743,7 +907,11 @@ def install_inventory(consumer: Path) -> list[tuple[Path, Path]]:
 
 
 def print_diff(destination: Path, source: Path, relative: Path) -> None:
-    before = destination.read_text(encoding="utf-8").splitlines(keepends=True) if destination.exists() else []
+    before = (
+        destination.read_text(encoding="utf-8").splitlines(keepends=True)
+        if destination.exists()
+        else []
+    )
     after = source.read_text(encoding="utf-8").splitlines(keepends=True)
     sys.stdout.writelines(
         difflib.unified_diff(
@@ -841,7 +1009,9 @@ Exit 0 means clean/success; a dry-run returns 1 when consumer files would change
             parser.error(str(error))
 
         changed = False
-        for source, relative in install_sources(copies, values, Path(temporary_directory)):
+        for source, relative in install_sources(
+            copies, values, Path(temporary_directory)
+        ):
             destination = consumer / relative
             if destination.exists() and destination.read_bytes() == source.read_bytes():
                 continue
@@ -856,7 +1026,10 @@ Exit 0 means clean/success; a dry-run returns 1 when consumer files would change
         for template, output in TEMPLATES.items():
             destination = consumer / output
             rendered = rendered_templates[template]
-            if destination.exists() and destination.read_bytes() == rendered.read_bytes():
+            if (
+                destination.exists()
+                and destination.read_bytes() == rendered.read_bytes()
+            ):
                 continue
             changed = True
             if args.dry_run:

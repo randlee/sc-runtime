@@ -50,7 +50,11 @@ def write_repo_fixture(
         crate_dir = tmp_path / "crates" / crate_name
         crate_dir.mkdir(parents=True)
         dependencies = (
-            ['[dependencies]', 'sc-composer = { path = "../sc-composer", version = "1.1.0" }', ""]
+            [
+                "[dependencies]",
+                'sc-composer = { path = "../sc-composer", version = "1.1.0" }',
+                "",
+            ]
             if crate_name == "sc-compose"
             else []
         )
@@ -82,7 +86,7 @@ def write_repo_fixture(
         encoding="utf-8",
     )
     (tmp_path / "bindings" / "python" / "Cargo.toml").write_text(
-        "[package]\nname = \"sc-compose-python\"\nversion = \"1.1.0\"\n",
+        '[package]\nname = "sc-compose-python"\nversion = "1.1.0"\n',
         encoding="utf-8",
     )
 
@@ -170,7 +174,7 @@ def write_repo_fixture(
                 "",
                 "[channels.homebrew]",
                 'workflow = "homebrew-publish.yml"',
-                'dispatch_inputs = {}',
+                "dispatch_inputs = {}",
                 'tap_repository = "example/homebrew-tap"',
                 'renderer_target = "x86_64-unknown-linux-gnu"',
                 "",
@@ -189,13 +193,13 @@ def write_repo_fixture(
                 "",
                 "[channels.winget]",
                 'workflow = "winget-publish.yml"',
-                'dispatch_inputs = {}',
+                "dispatch_inputs = {}",
                 'identifier = "example.fixture"',
                 'installer_target = "x86_64-unknown-linux-gnu"',
                 "",
                 "[channels.scoop]",
                 'workflow = "scoop-publish.yml"',
-                'dispatch_inputs = {}',
+                "dispatch_inputs = {}",
                 'bucket_repository = "example/scoop-bucket"',
                 'manifest_path = "fixture.json"',
                 'manifest_template = "release/scoop/manifest.json.j2"',
@@ -241,7 +245,11 @@ def repo_root() -> Path:
     # Tests are installed at <consumer>/.github/scripts/tests.  Keep this
     # relative to the consumer root so the untouched vendored suite works in
     # every repository that installs the publish kit.
-    return next(path for path in Path(__file__).resolve().parents if (path / "install.py").is_file())
+    return next(
+        path
+        for path in Path(__file__).resolve().parents
+        if (path / "install.py").is_file()
+    )
 
 
 def scripts_root() -> Path:
@@ -249,25 +257,31 @@ def scripts_root() -> Path:
 
 
 def test_release_artifact_cli_stays_below_the_script_line_ceiling() -> None:
-    cli_lines = (scripts_root() / "release_artifacts.py").read_text(
-        encoding="utf-8"
-    ).splitlines()
+    cli_lines = (
+        (scripts_root() / "release_artifacts.py")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    )
     assert len(cli_lines) <= 1000
     assert (scripts_root() / "release_manifest.py").is_file()
     assert (scripts_root() / "release_registry.py").is_file()
 
 
 def release_workflow_text() -> str:
-    return (repo_root() / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    return (repo_root() / ".github" / "workflows" / "release.yml").read_text(
+        encoding="utf-8"
+    )
 
 
 def release_archive_packager_python() -> str:
     """Extract the Python executed by the release archive-packaging workflow step."""
     workflow = release_workflow_text()
-    step = workflow.split("      - name: Package manifest-declared release archive\n", 1)[
-        1
-    ].split("      - name: Upload artifact\n", 1)[0]
-    script = step.split("          python3 - <<'PY'\n", 1)[1].split("          PY\n", 1)[0]
+    step = workflow.split(
+        "      - name: Package manifest-declared release archive\n", 1
+    )[1].split("      - name: Upload artifact\n", 1)[0]
+    script = step.split("          python3 - <<'PY'\n", 1)[1].split(
+        "          PY\n", 1
+    )[0]
     lines = script.splitlines()
     assert all(not line or line.startswith("          ") for line in lines)
     return "\n".join(line[10:] if line else "" for line in lines)
@@ -291,11 +305,15 @@ def run_release_archive_packager(
     release_dir.mkdir(parents=True)
     (release_dir / expected_filename).write_text("fixture", encoding="utf-8")
     output = tmp_path / "github-env"
-    script = release_archive_packager_python().replace(
-        'target_name = "${{ matrix.target }}"', f"target_name = {target_name!r}"
-    ).replace(
-        'version = "${{ needs.gate-and-tag.outputs.release_version }}"',
-        'version = "1.5.0"',
+    script = (
+        release_archive_packager_python()
+        .replace(
+            'target_name = "${{ matrix.target }}"', f"target_name = {target_name!r}"
+        )
+        .replace(
+            'version = "${{ needs.gate-and-tag.outputs.release_version }}"',
+            'version = "1.5.0"',
+        )
     )
     result = subprocess.run(
         [sys.executable, "-c", script],
@@ -315,27 +333,39 @@ def run_release_archive_packager(
 
 
 def pypi_publish_workflow_text() -> str:
-    return (repo_root() / ".github" / "workflows" / "pypi-publish.yml").read_text(encoding="utf-8")
+    return (repo_root() / ".github" / "workflows" / "pypi-publish.yml").read_text(
+        encoding="utf-8"
+    )
 
 
 def homebrew_publish_workflow_text() -> str:
-    return (repo_root() / ".github" / "workflows" / "homebrew-publish.yml").read_text(encoding="utf-8")
+    return (repo_root() / ".github" / "workflows" / "homebrew-publish.yml").read_text(
+        encoding="utf-8"
+    )
 
 
 def winget_publish_workflow_text() -> str:
-    return (repo_root() / ".github" / "workflows" / "winget-publish.yml").read_text(encoding="utf-8")
+    return (repo_root() / ".github" / "workflows" / "winget-publish.yml").read_text(
+        encoding="utf-8"
+    )
 
 
 def scoop_publish_workflow_text() -> str:
-    return (repo_root() / ".github" / "workflows" / "scoop-publish.yml").read_text(encoding="utf-8")
+    return (repo_root() / ".github" / "workflows" / "scoop-publish.yml").read_text(
+        encoding="utf-8"
+    )
 
 
 def crates_publish_workflow_text() -> str:
-    return (repo_root() / ".github" / "workflows" / "crates-publish.yml").read_text(encoding="utf-8")
+    return (repo_root() / ".github" / "workflows" / "crates-publish.yml").read_text(
+        encoding="utf-8"
+    )
 
 
 def release_preflight_workflow_text() -> str:
-    return (repo_root() / ".github" / "workflows" / "release-preflight.yml").read_text(encoding="utf-8")
+    return (repo_root() / ".github" / "workflows" / "release-preflight.yml").read_text(
+        encoding="utf-8"
+    )
 
 
 def release_preflight_step_shell(step_id: str, next_step_id: str) -> str:
@@ -396,7 +426,11 @@ def run_release_preflight_registry_step(
         encoding="utf-8",
     )
     return subprocess.run(
-        ["bash", "-c", shell.replace("'${{ steps.meta.outputs.release_version }}'", "'1.5.0'")],
+        [
+            "bash",
+            "-c",
+            shell.replace("'${{ steps.meta.outputs.release_version }}'", "'1.5.0'"),
+        ],
         cwd=tmp_path,
         env={
             **os.environ,
@@ -439,7 +473,9 @@ def configure_fixture_crates_registry(manifest: Path, registry_url: str) -> None
     """Point a fixture's crates.io contract at the deterministic local server."""
     contracts = manifest.with_name("publish-channel-contracts.toml")
     contracts.write_text(
-        contracts.read_text(encoding="utf-8").replace("https://crates.io", registry_url),
+        contracts.read_text(encoding="utf-8").replace(
+            "https://crates.io", registry_url
+        ),
         encoding="utf-8",
     )
 
@@ -476,7 +512,7 @@ def run_release_gate_readiness(
     git = bin_dir / "git"
     git.write_text(
         "#!/usr/bin/env bash\n"
-        "case \"$1\" in\n"
+        'case "$1" in\n'
         "  fetch|merge-base) exit 0 ;;\n"
         "  rev-parse) printf '%s\\n' deadbeef ;;\n"
         "  *) exit 1 ;;\n"
@@ -509,9 +545,9 @@ def run_release_gate_readiness(
 def release_tag_step_shell() -> str:
     """Extract the executed shell body that creates or safely reuses a release tag."""
     workflow = release_workflow_text()
-    step = workflow.split("      - name: Ensure tag is correct or create it\n", 1)[1].split(
-        "\n  build:\n", 1
-    )[0]
+    step = workflow.split("      - name: Ensure tag is correct or create it\n", 1)[
+        1
+    ].split("\n  build:\n", 1)[0]
     body = step.split("        run: |\n", 1)[1]
     lines = body.splitlines()
     assert all(not line or line.startswith("          ") for line in lines)
@@ -533,25 +569,25 @@ def run_release_tag_step(
     git.write_text(
         "#!/usr/bin/env bash\n"
         "set -euo pipefail\n"
-        "case \"$1\" in\n"
+        'case "$1" in\n'
         "  fetch) exit 0 ;;\n"
         f"  ls-remote) exit {0 if tag_exists else 1} ;;\n"
         "  rev-parse)\n"
-        "    if [[ \"${2:-}\" == \"--verify\" && \"${3:-}\" == \"main-sha^{commit}\" ]]; then\n"
+        '    if [[ "${2:-}" == "--verify" && "${3:-}" == "main-sha^{commit}" ]]; then\n'
         "      printf '%s\\n' main-sha\n"
         "      exit 0\n"
         "    fi\n"
-        "    case \"$2\" in\n"
+        '    case "$2" in\n'
         "      origin/main) printf '%s\\n' main-sha ;;\n"
         "      refs/tags/v1.5.0\u005e{commit}) printf '%s\\n' release-sha ;;\n"
         "      *) exit 1 ;;\n"
         "    esac\n"
         "    ;;\n"
         "  merge-base)\n"
-        "    if [[ \"$2\" == \"--is-ancestor\" && \"$3\" == \"release-sha\" && \"$4\" == \"origin/main\" ]]; then\n"
+        '    if [[ "$2" == "--is-ancestor" && "$3" == "release-sha" && "$4" == "origin/main" ]]; then\n'
         f"      exit {0 if tag_is_main_ancestor else 1}\n"
         "    fi\n"
-        "    if [[ \"$2\" == \"--is-ancestor\" && \"$3\" == \"release-candidate-v1.5.0\" && \"$4\" == \"release-sha\" ]]; then\n"
+        '    if [[ "$2" == "--is-ancestor" && "$3" == "release-candidate-v1.5.0" && "$4" == "release-sha" ]]; then\n'
         f"      exit {0 if candidate_is_tag_ancestor else 1}\n"
         "    fi\n"
         "    exit 1\n"
@@ -626,7 +662,9 @@ def write_real_release_tag_fixture(tmp_path: Path, scenario: str) -> Path:
         timeout=TEST_COMMAND_TIMEOUT_SECONDS,
     )
     git_fixture_command(repository, "config", "user.name", "Release Test")
-    git_fixture_command(repository, "config", "user.email", "release-test@example.invalid")
+    git_fixture_command(
+        repository, "config", "user.email", "release-test@example.invalid"
+    )
     git_fixture_command(repository, "checkout", "-b", "main")
 
     initial = commit_git_fixture(repository, "initial")
@@ -655,7 +693,9 @@ def write_real_release_tag_fixture(tmp_path: Path, scenario: str) -> Path:
     return repository
 
 
-def run_release_tag_step_in_git_fixture(repository: Path) -> subprocess.CompletedProcess[str]:
+def run_release_tag_step_in_git_fixture(
+    repository: Path,
+) -> subprocess.CompletedProcess[str]:
     """Run the exact tag-reuse workflow shell against a real remote-backed repository."""
     shell = (
         release_tag_step_shell()
@@ -760,7 +800,9 @@ def renderer_binary() -> str | None:
     return binaries[0].get("name") if binaries else None
 
 
-def test_validate_manifest_accepts_matching_python_release_shape(tmp_path: Path) -> None:
+def test_validate_manifest_accepts_matching_python_release_shape(
+    tmp_path: Path,
+) -> None:
     result = run_validate_manifest(
         tmp_path,
         manifest_wheels=["ubuntu-latest", "macos-latest", "windows-latest"],
@@ -789,7 +831,9 @@ def run_fixture_command(
     )
 
 
-def test_pure_python_manifest_without_crates_loads_and_gates_cargo_legs(tmp_path: Path) -> None:
+def test_pure_python_manifest_without_crates_loads_and_gates_cargo_legs(
+    tmp_path: Path,
+) -> None:
     result = run_validate_manifest(
         tmp_path, manifest_wheels=["ubuntu-latest"], include_crates=False
     )
@@ -812,7 +856,9 @@ def test_pure_python_manifest_without_crates_loads_and_gates_cargo_legs(tmp_path
 def test_package_check_plan_skips_registry_verification_only_for_earlier_release_dependencies(
     tmp_path: Path,
 ) -> None:
-    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
+    workspace, manifest = write_repo_fixture(
+        tmp_path, manifest_wheels=["ubuntu-latest"]
+    )
 
     result = run_fixture_command(
         tmp_path,
@@ -832,7 +878,9 @@ def test_package_check_plan_skips_registry_verification_only_for_earlier_release
 def test_package_check_plan_skips_unpublished_crates_and_keeps_full_verification_for_their_dependents(
     tmp_path: Path,
 ) -> None:
-    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
+    workspace, manifest = write_repo_fixture(
+        tmp_path, manifest_wheels=["ubuntu-latest"]
+    )
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
             'package = "sc-composer"\ncargo_toml = "crates/sc-composer/Cargo.toml"\npublish = true',
@@ -860,8 +908,12 @@ def test_rust_only_manifest_emits_empty_python_matrices(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
 
     manifest = tmp_path / "release" / "publish-artifacts.toml"
-    wheel_result = run_fixture_command(tmp_path, "python-wheel-matrix", manifest=manifest)
-    sdist_result = run_fixture_command(tmp_path, "python-sdist-matrix", manifest=manifest)
+    wheel_result = run_fixture_command(
+        tmp_path, "python-wheel-matrix", manifest=manifest
+    )
+    sdist_result = run_fixture_command(
+        tmp_path, "python-sdist-matrix", manifest=manifest
+    )
     plan_result = run_fixture_command(tmp_path, "build-plan", manifest=manifest)
 
     assert wheel_result.returncode == 0, wheel_result.stderr
@@ -879,7 +931,9 @@ def test_python_matrices_select_the_declared_build_system(tmp_path: Path) -> Non
     maturin_result = run_validate_manifest(tmp_path, manifest_wheels=["ubuntu-latest"])
     assert maturin_result.returncode == 0, maturin_result.stderr
     manifest = tmp_path / "release" / "publish-artifacts.toml"
-    wheel_result = run_fixture_command(tmp_path, "python-wheel-matrix", manifest=manifest)
+    wheel_result = run_fixture_command(
+        tmp_path, "python-wheel-matrix", manifest=manifest
+    )
     assert wheel_result.returncode == 0, wheel_result.stderr
     entry = json.loads(wheel_result.stdout)["include"][0]
     assert entry["build_system"] == "maturin"
@@ -888,7 +942,9 @@ def test_python_matrices_select_the_declared_build_system(tmp_path: Path) -> Non
     setuptools_dir = tmp_path / "setuptools"
     setuptools_dir.mkdir()
     setuptools_result = run_validate_manifest(
-        setuptools_dir, manifest_wheels=["ubuntu-latest"], python_build_system="setuptools"
+        setuptools_dir,
+        manifest_wheels=["ubuntu-latest"],
+        python_build_system="setuptools",
     )
     assert setuptools_result.returncode == 0, setuptools_result.stderr
     setuptools_manifest = setuptools_dir / "release" / "publish-artifacts.toml"
@@ -904,14 +960,21 @@ def test_python_matrices_select_the_declared_build_system(tmp_path: Path) -> Non
     assert entry["cargo_manifest"] == ""
     assert entry["source"] == "bindings/python"
     assert setuptools_sdists.returncode == 0, setuptools_sdists.stderr
-    assert json.loads(setuptools_sdists.stdout)["include"][0]["build_system"] == "setuptools"
+    assert (
+        json.loads(setuptools_sdists.stdout)["include"][0]["build_system"]
+        == "setuptools"
+    )
 
 
-def test_validate_manifest_rejects_missing_or_unsupported_build_system(tmp_path: Path) -> None:
+def test_validate_manifest_rejects_missing_or_unsupported_build_system(
+    tmp_path: Path,
+) -> None:
     unsupported_dir = tmp_path / "unsupported"
     unsupported_dir.mkdir()
     unsupported = run_validate_manifest(
-        unsupported_dir, manifest_wheels=["ubuntu-latest"], python_build_system="unsupported"
+        unsupported_dir,
+        manifest_wheels=["ubuntu-latest"],
+        python_build_system="unsupported",
     )
     assert unsupported.returncode != 0
     assert "unsupported build_system" in unsupported.stderr
@@ -930,7 +993,10 @@ def test_crates_leg_is_separate_and_independently_retryable() -> None:
     crates_text = crates_publish_workflow_text()
 
     # The GitHub Release leg must not depend on crates.io publication.
-    assert "needs: [gate-and-tag, build, build-python-wheels, build-python-sdists, build-npm]" in release_text
+    assert (
+        "needs: [gate-and-tag, build, build-python-wheels, build-python-sdists, build-npm]"
+        in release_text
+    )
     assert "needs: [gate-and-tag, build, publish," not in release_text
 
     assert "workflow_dispatch:" in crates_text
@@ -1068,8 +1134,12 @@ def test_no_single_repo_concerns_leak_into_kit_workflows_actions_or_scripts() ->
     if (repo_root() / ".sc-publish-source-root").is_file():
         # In the kit source the inventory above must be complete, so new files
         # cannot dodge the guard. Consumers may add their own workflows.
-        assert sorted(path.name for path in (github_root / "workflows").glob("*.yml")) == sorted(kit_workflows)
-        assert sorted(path.parent.name for path in (github_root / "actions").rglob("action.yml")) == sorted(kit_actions)
+        assert sorted(
+            path.name for path in (github_root / "workflows").glob("*.yml")
+        ) == sorted(kit_workflows)
+        assert sorted(
+            path.parent.name for path in (github_root / "actions").rglob("action.yml")
+        ) == sorted(kit_actions)
         assert sorted(
             path.name
             for path in (github_root / "scripts").iterdir()
@@ -1083,17 +1153,25 @@ def test_no_single_repo_concerns_leak_into_kit_workflows_actions_or_scripts() ->
         for needle in forbidden:
             if needle in allowlist.get(relative, set()):
                 continue
-            assert needle not in text, f"{relative} leaks single-repo concern {needle!r}"
+            assert needle not in text, (
+                f"{relative} leaks single-repo concern {needle!r}"
+            )
 
 
-def test_hygiene_single_sources_pins_paths_and_publish_time_validations(tmp_path: Path) -> None:
+def test_hygiene_single_sources_pins_paths_and_publish_time_validations(
+    tmp_path: Path,
+) -> None:
     release_text = release_workflow_text()
     preflight_text = release_preflight_workflow_text()
     crates_text = crates_publish_workflow_text()
     homebrew_text = homebrew_publish_workflow_text()
     scoop_text = scoop_publish_workflow_text()
     python_action_text = (
-        repo_root() / ".github" / "actions" / "setup-python-release-build" / "action.yml"
+        repo_root()
+        / ".github"
+        / "actions"
+        / "setup-python-release-build"
+        / "action.yml"
     ).read_text(encoding="utf-8")
     sc_lint_action_text = (
         repo_root() / ".github" / "actions" / "setup-sc-lint" / "action.yml"
@@ -1125,7 +1203,9 @@ def test_hygiene_single_sources_pins_paths_and_publish_time_validations(tmp_path
     assert "Verify contract-declared GitHub environments exist" in preflight_text
     assert ".github_environments[]?" in preflight_text
     _, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
-    plan_result = run_fixture_command(tmp_path, "preflight-secret-plan", manifest=manifest)
+    plan_result = run_fixture_command(
+        tmp_path, "preflight-secret-plan", manifest=manifest
+    )
     assert plan_result.returncode == 0, plan_result.stderr
     assert json.loads(plan_result.stdout)["github_environments"] == [
         "crates-io",
@@ -1137,7 +1217,9 @@ def test_hygiene_single_sources_pins_paths_and_publish_time_validations(tmp_path
 def test_validate_manifest_requires_publish_time_channel_fields(tmp_path: Path) -> None:
     pypi_dir = tmp_path / "pypi"
     pypi_dir.mkdir()
-    workspace, manifest = write_repo_fixture(pypi_dir, manifest_wheels=["ubuntu-latest"])
+    workspace, manifest = write_repo_fixture(
+        pypi_dir, manifest_wheels=["ubuntu-latest"]
+    )
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
             'test_repository = "testpypi"', 'test_repository = ""', 1
@@ -1156,7 +1238,9 @@ def test_validate_manifest_requires_publish_time_channel_fields(tmp_path: Path) 
 
     winget_dir = tmp_path / "winget"
     winget_dir.mkdir()
-    workspace, manifest = write_repo_fixture(winget_dir, manifest_wheels=["ubuntu-latest"])
+    workspace, manifest = write_repo_fixture(
+        winget_dir, manifest_wheels=["ubuntu-latest"]
+    )
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
             'identifier = "example.fixture"', 'identifier = ""', 1
@@ -1213,8 +1297,12 @@ def test_crates_already_published_detection_uses_exact_version_lookup() -> None:
     release_text = release_workflow_text()
     crates_text = crates_publish_workflow_text()
     script_text = (scripts_root() / "release_artifacts.py").read_text(encoding="utf-8")
-    registry_script_text = (scripts_root() / "release_registry.py").read_text(encoding="utf-8")
-    manifest_module_text = (scripts_root() / "release_manifest.py").read_text(encoding="utf-8")
+    registry_script_text = (scripts_root() / "release_registry.py").read_text(
+        encoding="utf-8"
+    )
+    manifest_module_text = (scripts_root() / "release_manifest.py").read_text(
+        encoding="utf-8"
+    )
 
     for text in (release_text, crates_text):
         assert "cargo search" not in text
@@ -1251,7 +1339,7 @@ def test_release_workflows_gate_cargo_and_python_legs_on_the_manifest() -> None:
     assert "build-plan" in preflight_text
     assert preflight_text.count("steps.build_plan.outputs.has_crates == 'true'") >= 3
     assert "steps.build_plan.outputs.workspace_toml" in preflight_text
-    assert '--workspace-toml Cargo.toml' not in preflight_text
+    assert "--workspace-toml Cargo.toml" not in preflight_text
     assert 'if [[ "${HAS_CRATES}" == "true" ]]; then' in preflight_text
 
 
@@ -1334,12 +1422,19 @@ def test_homebrew_asset_writer_and_formula_renderer_share_keyed_object_shape() -
     """The formula renderer must consume the JSON object emitted by the asset writer."""
     workflow = homebrew_publish_workflow_text()
 
-    assert 'Path("homebrew-release-assets.json").write_text(json.dumps(assets)' in workflow
-    assert 'assets = json.loads(Path("homebrew-release-assets.json").read_text())' in workflow
+    assert (
+        'Path("homebrew-release-assets.json").write_text(json.dumps(assets)' in workflow
+    )
+    assert (
+        'assets = json.loads(Path("homebrew-release-assets.json").read_text())'
+        in workflow
+    )
     assert 'assets = {asset["key"]: asset for asset in json.loads(' not in workflow
 
 
-def test_homebrew_legacy_binary_normalizes_to_a_single_binary_list(tmp_path: Path) -> None:
+def test_homebrew_legacy_binary_normalizes_to_a_single_binary_list(
+    tmp_path: Path,
+) -> None:
     _, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
@@ -1372,8 +1467,12 @@ def test_homebrew_legacy_binary_normalizes_to_a_single_binary_list(tmp_path: Pat
     assert formula["test_binary"] == "fixture"
 
 
-def test_validate_manifest_rejects_unknown_homebrew_formula_binary(tmp_path: Path) -> None:
-    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
+def test_validate_manifest_rejects_unknown_homebrew_formula_binary(
+    tmp_path: Path,
+) -> None:
+    workspace, manifest = write_repo_fixture(
+        tmp_path, manifest_wheels=["ubuntu-latest"]
+    )
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
             'binaries = ["fixture"]', 'binaries = ["not-a-release-binary"]', 1
@@ -1419,7 +1518,10 @@ def run_validate_manifest_with_prerelease(
 ) -> subprocess.CompletedProcess[str]:
     tmp_path.mkdir(parents=True, exist_ok=True)
     workspace, manifest = write_repo_fixture(
-        tmp_path, manifest_wheels=["ubuntu-latest"] if manifest_wheels is None else manifest_wheels
+        tmp_path,
+        manifest_wheels=["ubuntu-latest"]
+        if manifest_wheels is None
+        else manifest_wheels,
     )
     manifest.write_text(manifest.read_text(encoding="utf-8") + table, encoding="utf-8")
     return subprocess.run(
@@ -1446,15 +1548,22 @@ def test_validate_manifest_accepts_complete_prerelease_table(tmp_path: Path) -> 
     assert "manifest validation passed" in result.stdout
 
 
-def test_validate_manifest_rejects_prerelease_selector_dir_missing_a_platform(tmp_path: Path) -> None:
+def test_validate_manifest_rejects_prerelease_selector_dir_missing_a_platform(
+    tmp_path: Path,
+) -> None:
     # load_manifest must carry [prerelease] through, or this validation never runs.
     table = PRERELEASE_TABLE.replace(', windows = "C:/Fixture" }', " }", 1)
     result = run_validate_manifest_with_prerelease(tmp_path, table)
     assert result.returncode != 0
-    assert "[prerelease].selector_dir must declare non-empty darwin, linux, and windows paths" in result.stderr
+    assert (
+        "[prerelease].selector_dir must declare non-empty darwin, linux, and windows paths"
+        in result.stderr
+    )
 
 
-def test_validate_manifest_rejects_prerelease_table_missing_a_key(tmp_path: Path) -> None:
+def test_validate_manifest_rejects_prerelease_table_missing_a_key(
+    tmp_path: Path,
+) -> None:
     table = PRERELEASE_TABLE.replace('verify = "fixture --version"\n', "", 1)
     result = run_validate_manifest_with_prerelease(tmp_path, table)
     assert result.returncode != 0
@@ -1463,38 +1572,57 @@ def test_validate_manifest_rejects_prerelease_table_missing_a_key(tmp_path: Path
 
 def test_validate_manifest_accepts_a_wheels_only_prerelease(tmp_path: Path) -> None:
     empty = run_validate_manifest_with_prerelease(
-        tmp_path / "empty", PRERELEASE_TABLE.replace('binaries = ["fixture"]', "binaries = []", 1)
+        tmp_path / "empty",
+        PRERELEASE_TABLE.replace('binaries = ["fixture"]', "binaries = []", 1),
     )
     assert empty.returncode == 0, empty.stderr
     omitted = run_validate_manifest_with_prerelease(
-        tmp_path / "omitted", PRERELEASE_TABLE.replace('binaries = ["fixture"]\n', "", 1)
+        tmp_path / "omitted",
+        PRERELEASE_TABLE.replace('binaries = ["fixture"]\n', "", 1),
     )
     assert omitted.returncode == 0, omitted.stderr
     assert "manifest validation passed" in omitted.stdout
 
 
-def test_validate_manifest_rejects_a_prerelease_that_installs_nothing(tmp_path: Path) -> None:
+def test_validate_manifest_rejects_a_prerelease_that_installs_nothing(
+    tmp_path: Path,
+) -> None:
     result = run_validate_manifest_with_prerelease(
-        tmp_path, PRERELEASE_TABLE.replace('binaries = ["fixture"]', "binaries = []", 1), manifest_wheels=[]
+        tmp_path,
+        PRERELEASE_TABLE.replace('binaries = ["fixture"]', "binaries = []", 1),
+        manifest_wheels=[],
     )
     assert result.returncode != 0
     assert "[prerelease] installs nothing" in result.stderr
 
 
-def test_validate_manifest_rejects_an_undeclared_prerelease_binary(tmp_path: Path) -> None:
+def test_validate_manifest_rejects_an_undeclared_prerelease_binary(
+    tmp_path: Path,
+) -> None:
     accepted = run_validate_manifest_with_prerelease(
-        tmp_path / "declared", PRERELEASE_TABLE.replace('binaries = ["fixture"]', 'binaries = ["fixture", "fixture-daemon"]', 1)
+        tmp_path / "declared",
+        PRERELEASE_TABLE.replace(
+            'binaries = ["fixture"]', 'binaries = ["fixture", "fixture-daemon"]', 1
+        ),
     )
     assert accepted.returncode == 0, accepted.stderr
     result = run_validate_manifest_with_prerelease(
-        tmp_path / "undeclared", PRERELEASE_TABLE.replace('binaries = ["fixture"]', 'binaries = ["fixture", "ghost"]', 1)
+        tmp_path / "undeclared",
+        PRERELEASE_TABLE.replace(
+            'binaries = ["fixture"]', 'binaries = ["fixture", "ghost"]', 1
+        ),
     )
     assert result.returncode != 0
-    assert "[prerelease].binaries references undeclared release binary(s): ghost" in result.stderr
+    assert (
+        "[prerelease].binaries references undeclared release binary(s): ghost"
+        in result.stderr
+    )
 
 
 def test_validate_manifest_rejects_unknown_channel_target(tmp_path: Path) -> None:
-    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
+    workspace, manifest = write_repo_fixture(
+        tmp_path, manifest_wheels=["ubuntu-latest"]
+    )
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
             'installer_target = "x86_64-unknown-linux-gnu"',
@@ -1523,8 +1651,12 @@ def test_validate_manifest_rejects_unknown_channel_target(tmp_path: Path) -> Non
     assert "references unknown release target" in result.stderr
 
 
-def test_validate_manifest_requires_manifest_driven_scoop_channel_inputs(tmp_path: Path) -> None:
-    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
+def test_validate_manifest_requires_manifest_driven_scoop_channel_inputs(
+    tmp_path: Path,
+) -> None:
+    workspace, manifest = write_repo_fixture(
+        tmp_path, manifest_wheels=["ubuntu-latest"]
+    )
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
             'manifest_template = "release/scoop/manifest.json.j2"\n', "", 1
@@ -1552,8 +1684,12 @@ def test_validate_manifest_requires_manifest_driven_scoop_channel_inputs(tmp_pat
     assert "[channels.scoop] missing required keys: manifest_template" in result.stderr
 
 
-def _validate_scoop_binary_setting(tmp_path: Path, setting: str) -> subprocess.CompletedProcess[str]:
-    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
+def _validate_scoop_binary_setting(
+    tmp_path: Path, setting: str
+) -> subprocess.CompletedProcess[str]:
+    workspace, manifest = write_repo_fixture(
+        tmp_path, manifest_wheels=["ubuntu-latest"]
+    )
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
             'binary = "bin/fixture"\n', setting, 1
@@ -1586,7 +1722,10 @@ def test_validate_manifest_accepts_scoop_binaries_list(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("setting", "message"),
     [
-        ('binary = "bin/fixture"\nbinaries = ["fixture"]\n', "exactly one of binary or binaries"),
+        (
+            'binary = "bin/fixture"\nbinaries = ["fixture"]\n',
+            "exactly one of binary or binaries",
+        ),
         ("", "exactly one of binary or binaries"),
         ("binaries = []\n", "non-empty list of unique strings"),
         ('binaries = ["fixture", "fixture"]\n', "non-empty list of unique strings"),
@@ -1601,7 +1740,9 @@ def test_validate_manifest_rejects_invalid_scoop_binaries(
     assert message in result.stderr
 
 
-def _scoop_render_variables(tmp_path: Path, channel: dict[str, object]) -> dict[str, object]:
+def _scoop_render_variables(
+    tmp_path: Path, channel: dict[str, object]
+) -> dict[str, object]:
     """Run the workflow's variable step with curl stubbed; return its render variables."""
     script = extract_run_block(
         scoop_publish_workflow_text(), "name: Prepare checked-render variables"
@@ -1622,7 +1763,9 @@ def _scoop_render_variables(tmp_path: Path, channel: dict[str, object]) -> dict[
             "license": "MIT",
         },
         "channel": {"installer_target": "windows", **channel},
-        "release_targets": {"windows": {"target": "x86_64-pc-windows-msvc", "archive": "zip"}},
+        "release_targets": {
+            "windows": {"target": "x86_64-pc-windows-msvc", "archive": "zip"}
+        },
     }
     subprocess.run(
         ["bash", "-c", script],
@@ -1642,17 +1785,23 @@ def _scoop_render_variables(tmp_path: Path, channel: dict[str, object]) -> dict[
 
 
 def test_scoop_workflow_renders_one_shim_per_listed_binary(tmp_path: Path) -> None:
-    variables = _scoop_render_variables(tmp_path, {"binaries": ["example", "example-helper"]})
+    variables = _scoop_render_variables(
+        tmp_path, {"binaries": ["example", "example-helper"]}
+    )
     assert variables["binary"] == ["bin/example.exe", "bin/example-helper.exe"]
 
 
-def test_scoop_workflow_keeps_single_binary_string_without_opt_in(tmp_path: Path) -> None:
+def test_scoop_workflow_keeps_single_binary_string_without_opt_in(
+    tmp_path: Path,
+) -> None:
     variables = _scoop_render_variables(tmp_path, {"binary": "custom/path/example.exe"})
     assert variables["binary"] == "custom/path/example.exe"
 
 
 def test_validate_manifest_rejects_unknown_renderer_target(tmp_path: Path) -> None:
-    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
+    workspace, manifest = write_repo_fixture(
+        tmp_path, manifest_wheels=["ubuntu-latest"]
+    )
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
             'renderer_target = "x86_64-unknown-linux-gnu"',
@@ -1682,12 +1831,16 @@ def test_validate_manifest_rejects_unknown_renderer_target(tmp_path: Path) -> No
     assert "renderer_target references unknown release target" in result.stderr
 
 
-def test_validate_manifest_requires_explicit_homebrew_bundle_destination(tmp_path: Path) -> None:
-    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
+def test_validate_manifest_requires_explicit_homebrew_bundle_destination(
+    tmp_path: Path,
+) -> None:
+    workspace, manifest = write_repo_fixture(
+        tmp_path, manifest_wheels=["ubuntu-latest"]
+    )
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
-            "[[release_binaries]]\nname = \"fixture\"",
-            "[[release_binaries]]\nname = \"fixture\"\nbundled_paths = [{ source = \"examples\", destination = \"share/fixture/examples\" }]",
+            '[[release_binaries]]\nname = "fixture"',
+            '[[release_binaries]]\nname = "fixture"\nbundled_paths = [{ source = "examples", destination = "share/fixture/examples" }]',
         ),
         encoding="utf-8",
     )
@@ -1712,13 +1865,19 @@ def test_validate_manifest_requires_explicit_homebrew_bundle_destination(tmp_pat
     assert "homebrew_destination_components" in result.stderr
 
 
-def test_verify_python_release_assets_accepts_manifest_declared_wheels_and_sdist(tmp_path: Path) -> None:
-    _, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest", "windows-latest"])
+def test_verify_python_release_assets_accepts_manifest_declared_wheels_and_sdist(
+    tmp_path: Path,
+) -> None:
+    _, manifest = write_repo_fixture(
+        tmp_path, manifest_wheels=["ubuntu-latest", "windows-latest"]
+    )
     assets = tmp_path / "assets"
     assets.mkdir()
     for suffix in ("linux", "windows"):
         with zipfile.ZipFile(assets / f"fixture-{suffix}.whl", "w") as wheel:
-            wheel.writestr("fixture-1.1.0.dist-info/METADATA", "Name: sc-compose\nVersion: 1.1.0\n")
+            wheel.writestr(
+                "fixture-1.1.0.dist-info/METADATA", "Name: sc-compose\nVersion: 1.1.0\n"
+            )
     with tarfile.open(assets / "fixture-1.1.0.tar.gz", "w:gz") as sdist:
         metadata = b"Name: sc-compose\nVersion: 1.1.0\n"
         info = tarfile.TarInfo("fixture-1.1.0/PKG-INFO")
@@ -1778,11 +1937,20 @@ def test_release_manifest_publishes_sc_sha_before_its_consumers() -> None:
     assert_manifest_crates_and_channels(require_manifest_crates())
 
 
-@pytest.mark.parametrize("channels", [None, {}, {"pypi": {"workflow": "publish.yml", "dispatch_inputs": {}}}])
-def test_manifest_crate_checks_accept_optional_and_configured_channels(channels: dict | None) -> None:
+@pytest.mark.parametrize(
+    "channels", [None, {}, {"pypi": {"workflow": "publish.yml", "dispatch_inputs": {}}}]
+)
+def test_manifest_crate_checks_accept_optional_and_configured_channels(
+    channels: dict | None,
+) -> None:
     crates = [
-        {"artifact": name, "package": name, "cargo_toml": f"{name}/Cargo.toml",
-         "publish_order": order, "wait_after_publish_seconds": 0}
+        {
+            "artifact": name,
+            "package": name,
+            "cargo_toml": f"{name}/Cargo.toml",
+            "publish_order": order,
+            "wait_after_publish_seconds": 0,
+        }
         for order, name in enumerate(("sc-sha", "sc-composer", "sc-compose"), 1)
     ]
     manifest = {"crates": crates}
@@ -1793,7 +1961,10 @@ def test_manifest_crate_checks_accept_optional_and_configured_channels(channels:
     with pytest.raises(AssertionError):
         assert_manifest_crates_and_channels(manifest)
     crates[1]["publish_order"] = 2
-    crates[0]["package"], crates[1]["package"] = crates[1]["package"], crates[0]["package"]
+    crates[0]["package"], crates[1]["package"] = (
+        crates[1]["package"],
+        crates[0]["package"],
+    )
     with pytest.raises(AssertionError):
         assert_manifest_crates_and_channels(manifest)
 
@@ -1932,7 +2103,9 @@ def test_manifest_drives_non_disclosing_preflight_secret_plan() -> None:
     assert contracts["crates_io"]["public_registry_checks"] is True
     assert contracts["crates_io"]["liveness_checks"] == []
     assert contracts["pypi"]["public_registry_checks"] is True
-    assert contracts["github_release"]["github_actions_permissions"] == ["contents:write"]
+    assert contracts["github_release"]["github_actions_permissions"] == [
+        "contents:write"
+    ]
     assert contracts["pypi"]["credential_rehearsal"] == {
         "workflow": "pypi-publish.yml",
         "inputs": {"target": "testpypi"},
@@ -2043,7 +2216,7 @@ def test_channel_preflight_results_execute_contract_outcome_mapping() -> None:
         json.dumps(
             {
                 "ownership": "success",
-            "immutable_releases": "success",
+                "immutable_releases": "success",
                 "release_metadata": "success",
                 "repository_secrets": "success",
                 "environment_secrets": "success",
@@ -2187,7 +2360,7 @@ def test_background_workers_consume_and_gate_their_own_preflight_contracts() -> 
 
     passed_outcomes = {
         "ownership": "success",
-            "immutable_releases": "success",
+        "immutable_releases": "success",
         "release_metadata": "success",
         "repository_secrets": "success",
         "repository_secret_channels": {
@@ -2281,7 +2454,9 @@ def test_background_workers_consume_and_gate_their_own_preflight_contracts() -> 
     )
 
 
-def test_public_registry_check_plan_assigns_named_agents_and_normalizes_python_names() -> None:
+def test_public_registry_check_plan_assigns_named_agents_and_normalizes_python_names() -> (
+    None
+):
     manifest = require_manifest_crates()
     result = run_manifest_command(
         "public-registry-check-plan",
@@ -2378,14 +2553,21 @@ def test_release_workflow_enforces_python_release_invariants() -> None:
     text = release_workflow_text()
     pypi_text = pypi_publish_workflow_text()
     action_text = (
-        repo_root() / ".github" / "actions" / "setup-python-release-build" / "action.yml"
+        repo_root()
+        / ".github"
+        / "actions"
+        / "setup-python-release-build"
+        / "action.yml"
     ).read_text(encoding="utf-8")
 
     assert "release-plan:" in text
     assert "release-target-matrix" in text
     assert "python-wheel-matrix" in text
     assert "python-sdist-matrix" in text
-    assert "matrix: ${{ fromJSON(needs.release-plan.outputs.python_wheel_matrix) }}" in text
+    assert (
+        "matrix: ${{ fromJSON(needs.release-plan.outputs.python_wheel_matrix) }}"
+        in text
+    )
     assert "publish-testpypi:" in text
     assert "needs.gate-and-tag.outputs.release_target == 'testpypi'" in text
     assert "publish-pypi:" not in text
@@ -2422,7 +2604,10 @@ def test_release_workflow_enforces_python_release_invariants() -> None:
     assert "MATURIN_PYPI_TOKEN: ${{ secrets.PYPI_API_TOKEN }}" in pypi_text
     assert "secrets.TEST_PYPI_TOKEN" not in pypi_text
     assert "secrets.PYPI_TOKEN" not in pypi_text
-    assert "maturin upload --repository \"${PYPI_REPOSITORY}\" --non-interactive --skip-existing dist/*.whl dist/*.tar.gz" in pypi_text
+    assert (
+        'maturin upload --repository "${PYPI_REPOSITORY}" --non-interactive --skip-existing dist/*.whl dist/*.tar.gz'
+        in pypi_text
+    )
 
 
 def test_release_preflight_requires_each_standardized_secret() -> None:
@@ -2440,7 +2625,9 @@ def test_release_preflight_requires_each_standardized_secret() -> None:
     assert "preflight-secret-plan" in text
     assert '--manifest "${RELEASE_ARTIFACT_MANIFEST}"' in text
     assert '\\"${RELEASE_ARTIFACT_MANIFEST}\\"' not in text
-    assert "Inspect protected Python environment secret metadata (informational)" in text
+    assert (
+        "Inspect protected Python environment secret metadata (informational)" in text
+    )
     assert ".environment_secrets[]" in text
     assert "environments/${environment_name}/secrets" in text
     assert "permissions: read-all" in text
@@ -2448,20 +2635,27 @@ def test_release_preflight_requires_each_standardized_secret() -> None:
     assert "Environment-secret metadata is unavailable to GITHUB_TOKEN" in text
     assert "Verify repository credential liveness" in text
     assert "https://crates.io/api/v1/me" not in text
-    assert 'python3 .github/scripts/release_credentials.py' in text
-    assert "https://api.github.com/user" in (scripts_root() / "release_credentials.py").read_text()
+    assert "python3 .github/scripts/release_credentials.py" in text
+    assert (
+        "https://api.github.com/user"
+        in (scripts_root() / "release_credentials.py").read_text()
+    )
     assert "rotate or replace it" not in text
     assert 'echo "${token}"' not in text
     assert 'echo "${!secret_name}"' not in text
-    assert '${REPOSITORY_SECRET_CHANNELS:-{}}' not in text
-    assert '${CREDENTIAL_LIVENESS_CHANNELS:-{}}' not in text
+    assert "${REPOSITORY_SECRET_CHANNELS:-{}}" not in text
+    assert "${CREDENTIAL_LIVENESS_CHANNELS:-{}}" not in text
     assert 'repository_secret_channels_json="${REPOSITORY_SECRET_CHANNELS:-}"' in text
-    assert 'credential_liveness_channels_json="${CREDENTIAL_LIVENESS_CHANNELS:-}"' in text
+    assert (
+        'credential_liveness_channels_json="${CREDENTIAL_LIVENESS_CHANNELS:-}"' in text
+    )
     assert "REPOSITORY_SECRET_CHANNELS must be a JSON object." in text
     assert "CREDENTIAL_LIVENESS_CHANNELS must be a JSON object." in text
     assert "already_published_channels" in text
-    assert "--already-published-channels \"${ALREADY_PUBLISHED_CHANNELS}\"" in text
-    assert "if result=" not in release_preflight_step_shell("unpublished", "registry_state")
+    assert '--already-published-channels "${ALREADY_PUBLISHED_CHANNELS}"' in text
+    assert "if result=" not in release_preflight_step_shell(
+        "unpublished", "registry_state"
+    )
 
 
 @pytest.mark.parametrize(
@@ -2538,7 +2732,9 @@ def test_release_gate_readiness_threads_preserved_channel_provenance(
     tmp_path: Path, published_registry_url: str
 ) -> None:
     """Readiness forwards channel-scoped retry provenance to the native checker."""
-    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
+    workspace, manifest = write_repo_fixture(
+        tmp_path, manifest_wheels=["ubuntu-latest"]
+    )
     configure_fixture_crates_registry(manifest, published_registry_url)
     for crate in tomllib.loads(manifest.read_text(encoding="utf-8"))["crates"]:
         crate_manifest = tmp_path / crate["cargo_toml"]
@@ -2572,7 +2768,9 @@ def test_release_gate_final_threads_preserved_channel_provenance(
     tmp_path: Path, published_registry_url: str
 ) -> None:
     """The root Release workflow's final gate honors prior channel success."""
-    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
+    workspace, manifest = write_repo_fixture(
+        tmp_path, manifest_wheels=["ubuntu-latest"]
+    )
     configure_fixture_crates_registry(manifest, published_registry_url)
     for crate in tomllib.loads(manifest.read_text(encoding="utf-8"))["crates"]:
         crate_manifest = tmp_path / crate["cargo_toml"]
@@ -2605,15 +2803,21 @@ def test_release_tag_reuse_requires_verified_ancestor_and_candidate_lineage(
         tmp_path / "accepted", tag_is_main_ancestor=True, candidate_is_tag_ancestor=True
     )
     diverged = run_release_tag_step(
-        tmp_path / "diverged", tag_is_main_ancestor=False, candidate_is_tag_ancestor=True
+        tmp_path / "diverged",
+        tag_is_main_ancestor=False,
+        candidate_is_tag_ancestor=True,
     )
     wrong_candidate = run_release_tag_step(
-        tmp_path / "wrong-candidate", tag_is_main_ancestor=True, candidate_is_tag_ancestor=False
+        tmp_path / "wrong-candidate",
+        tag_is_main_ancestor=True,
+        candidate_is_tag_ancestor=False,
     )
 
     assert accepted.returncode == 0, accepted.stderr
     assert "reusing immutable tag while building from origin/main" in accepted.stdout
-    assert (tmp_path / "accepted" / "github-output").read_text(encoding="utf-8") == "build_ref=main-sha\n"
+    assert (tmp_path / "accepted" / "github-output").read_text(
+        encoding="utf-8"
+    ) == "build_ref=main-sha\n"
     assert diverged.returncode != 0
     assert "is not an ancestor of origin/main" in diverged.stderr
     assert wrong_candidate.returncode != 0
@@ -2640,7 +2844,11 @@ def test_release_tag_step_emits_resolved_main_sha_for_every_output_path(
         target="testpypi",
     )
 
-    for name, result in (("reused", reused), ("created", created), ("rehearsal", rehearsal)):
+    for name, result in (
+        ("reused", reused),
+        ("created", created),
+        ("rehearsal", rehearsal),
+    ):
         assert result.returncode == 0, result.stderr
         assert (tmp_path / name / "github-output").read_text(encoding="utf-8") == (
             "build_ref=main-sha\n"
@@ -2675,7 +2883,10 @@ def test_root_release_workflow_threads_retry_provenance_and_builds_from_main() -
     workflow = release_workflow_text()
 
     assert "already_published_channels:" in workflow
-    assert "ALREADY_PUBLISHED_CHANNELS: ${{ inputs.already_published_channels }}" in workflow
+    assert (
+        "ALREADY_PUBLISHED_CHANNELS: ${{ inputs.already_published_channels }}"
+        in workflow
+    )
     assert '"${ALREADY_PUBLISHED_CHANNELS}"' in workflow
     assert "id: release_gate" in workflow
     assert "main_sha='${{ steps.release_gate.outputs.release_sha }}'" in workflow
@@ -2700,12 +2911,13 @@ def test_release_preflight_channel_results_executes_nonempty_json_without_legacy
         shell, manifest=manifest, output=fixed_output
     )
     assert fixed.returncode == 0, fixed.stderr
-    payload = fixed_output.read_text(encoding="utf-8").split(
-        "channel_preflight_results<<EOF\n", 1
-    )[1].rsplit("\nEOF", 1)[0]
+    payload = (
+        fixed_output.read_text(encoding="utf-8")
+        .split("channel_preflight_results<<EOF\n", 1)[1]
+        .rsplit("\nEOF", 1)[0]
+    )
     assert all(
-        channel["status"] == "passed"
-        for channel in json.loads(payload)["channels"]
+        channel["status"] == "passed" for channel in json.loads(payload)["channels"]
     )
 
     fixed_preamble = """repository_secret_channels_json=\"${REPOSITORY_SECRET_CHANNELS:-}\"
@@ -2718,10 +2930,16 @@ jq -e 'type == \"object\"' <<<\"${credential_liveness_channels_json}\" >/dev/nul
   || { echo 'CREDENTIAL_LIVENESS_CHANNELS must be a JSON object.' >&2; exit 1; }
 """
     assert fixed_preamble in shell
-    legacy_shell = shell.replace(fixed_preamble, "").replace(
-        '"${repository_secret_channels_json}"', '"${REPOSITORY_SECRET_CHANNELS:-{}}"'
-    ).replace(
-        '"${credential_liveness_channels_json}"', '"${CREDENTIAL_LIVENESS_CHANNELS:-{}}"'
+    legacy_shell = (
+        shell.replace(fixed_preamble, "")
+        .replace(
+            '"${repository_secret_channels_json}"',
+            '"${REPOSITORY_SECRET_CHANNELS:-{}}"',
+        )
+        .replace(
+            '"${credential_liveness_channels_json}"',
+            '"${CREDENTIAL_LIVENESS_CHANNELS:-{}}"',
+        )
     )
     legacy = run_release_preflight_channel_results_shell(
         legacy_shell, manifest=manifest, output=tmp_path / "legacy-output.txt"
@@ -2756,15 +2974,22 @@ def test_channel_recovery_workflows_require_a_published_release() -> None:
     assert "SCOOP_BUCKET_TOKEN" in scoop_text
     assert "channel-config" in scoop_text
     assert "Render Scoop manifest with published renderer" in scoop_text
-    assert 'MANIFEST_TEMPLATE: ${{ fromJSON(needs.verify-release.outputs.channel_config).channel.manifest_template }}' in scoop_text
+    assert (
+        "MANIFEST_TEMPLATE: ${{ fromJSON(needs.verify-release.outputs.channel_config).channel.manifest_template }}"
+        in scoop_text
+    )
     assert ".replace(placeholder, value)" not in scoop_text
-    assert "cargo run --quiet --manifest-path release-source/Cargo.toml" not in scoop_text
+    assert (
+        "cargo run --quiet --manifest-path release-source/Cargo.toml" not in scoop_text
+    )
     assert "PUBLISHED_RENDERER" in scoop_text
     assert "Checkout workflow support" in scoop_text
     assert "uses: ./.github/actions/setup-renderer" in scoop_text
     assert "uses: ./.github/actions/extract-published-renderer" not in scoop_text
 
-    assert "Render manifest-selected formulas with the published renderer" in homebrew_text
+    assert (
+        "Render manifest-selected formulas with the published renderer" in homebrew_text
+    )
     assert '--tag "${{ inputs.tag }}"' in homebrew_text
     assert 'channel["formulas"]' in homebrew_text
     assert 'formula["path"]' in homebrew_text
@@ -2778,11 +3003,7 @@ def test_channel_recovery_workflows_require_a_published_release() -> None:
     assert "bundled_paths" in homebrew_text
 
     renderer_action = (
-        repo_root()
-        / ".github"
-        / "actions"
-        / "setup-renderer"
-        / "action.yml"
+        repo_root() / ".github" / "actions" / "setup-renderer" / "action.yml"
     ).read_text(encoding="utf-8")
     assert "bootstrap_sc_compose.py" in renderer_action
     assert "--write-cli" in renderer_action
@@ -2790,15 +3011,15 @@ def test_channel_recovery_workflows_require_a_published_release() -> None:
     assert "renderer-path=${renderer}" in renderer_action
 
     linux_deps_action = (
-        repo_root()
-        / ".github"
-        / "actions"
-        / "install-linux-native-deps"
-        / "action.yml"
+        repo_root() / ".github" / "actions" / "install-linux-native-deps" / "action.yml"
     ).read_text(encoding="utf-8")
     assert "libwebkit2gtk-4.1-dev" in linux_deps_action
     assert "libwayland-dev" in linux_deps_action
-    for workflow_text in (release_workflow_text(), release_preflight_workflow_text(), crates_publish_workflow_text()):
+    for workflow_text in (
+        release_workflow_text(),
+        release_preflight_workflow_text(),
+        crates_publish_workflow_text(),
+    ):
         assert "uses: ./.github/actions/install-linux-native-deps" in workflow_text
 
 
@@ -2819,7 +3040,11 @@ def render_release_template(
 def assert_homebrew_formula_install_executes(formula: str) -> None:
     """Parse and execute a rendered formula against the Homebrew path helper shape."""
     ruby = subprocess.run(
-        ["ruby", "-c"], input=formula, text=True, capture_output=True, check=False,
+        ["ruby", "-c"],
+        input=formula,
+        text=True,
+        capture_output=True,
+        check=False,
         timeout=TEST_COMMAND_TIMEOUT_SECONDS,
     )
     assert ruby.returncode == 0, ruby.stderr
@@ -2872,7 +3097,9 @@ ScCompose.new.install
     assert execution.returncode == 0, execution.stderr
 
 
-def test_release_channel_templates_render_to_valid_ruby_and_json(tmp_path: Path) -> None:
+def test_release_channel_templates_render_to_valid_ruby_and_json(
+    tmp_path: Path,
+) -> None:
     formula = render_release_template(
         tmp_path,
         "release/homebrew/formula.rb.j2",
@@ -2908,7 +3135,10 @@ def test_release_channel_templates_render_to_valid_ruby_and_json(tmp_path: Path)
     assert 'bin.install "bin/sc-compose"' in formula
     assert 'bin.install "bin/sc-compose-daemon"' in formula
     assert '(pkgshare).install Dir["share/sc-compose/examples/*"]' in formula
-    assert '(pkgshare/"examples"/"nested").install Dir["share/sc-compose/nested/*"]' in formula
+    assert (
+        '(pkgshare/"examples"/"nested").install Dir["share/sc-compose/nested/*"]'
+        in formula
+    )
     assert 'shell_output("#{bin}/" + "sc-compose-daemon"' in formula
 
     scoop = render_release_template(
@@ -2953,17 +3183,25 @@ def test_release_channel_templates_render_to_valid_ruby_and_json(tmp_path: Path)
 def test_homebrew_formula_tracks_and_binaries_are_documented() -> None:
     required = (
         repo_root() / "docs" / "publish-kit-requirements.md",
-        repo_root() / "docs" / "sprints" / "fix-pr507-release-channel-runtime-checklist.md",
+        repo_root()
+        / "docs"
+        / "sprints"
+        / "fix-pr507-release-channel-runtime-checklist.md",
         repo_root() / "RELEASING.md",
         repo_root() / "CHANGELOG.md",
     )
     if not all(path.is_file() for path in required):
-        pytest.skip("consumer does not include source-repository publishing documentation")
+        pytest.skip(
+            "consumer does not include source-repository publishing documentation"
+        )
     requirements = (repo_root() / "docs" / "publish-kit-requirements.md").read_text(
         encoding="utf-8"
     )
     sprint = (
-        repo_root() / "docs" / "sprints" / "fix-pr507-release-channel-runtime-checklist.md"
+        repo_root()
+        / "docs"
+        / "sprints"
+        / "fix-pr507-release-channel-runtime-checklist.md"
     ).read_text(encoding="utf-8")
     releasing = (repo_root() / "RELEASING.md").read_text(encoding="utf-8")
     changelog = (repo_root() / "CHANGELOG.md").read_text(encoding="utf-8")
@@ -2982,16 +3220,25 @@ def test_publish_kit_guidance_is_manifest_driven_and_token_non_disclosing() -> N
         repo_root() / "docs" / "eval" / "README.md",
     )
     if not all(path.is_file() for path in required):
-        pytest.skip("consumer does not include source-repository publishing documentation")
+        pytest.skip(
+            "consumer does not include source-repository publishing documentation"
+        )
     publisher_text = (repo_root() / ".claude" / "agents" / "publisher.md").read_text(
         encoding="utf-8"
     )
-    guide_text = (repo_root() / "docs" / "publishing-agent.md").read_text(encoding="utf-8")
+    guide_text = (repo_root() / "docs" / "publishing-agent.md").read_text(
+        encoding="utf-8"
+    )
     checklist_text = (repo_root() / "docs" / "release-checklist.md").read_text(
         encoding="utf-8"
     )
     channel_contract_text = (
-        repo_root() / ".claude" / "skills" / "publishing" / "ref" / "channel-contracts.md"
+        repo_root()
+        / ".claude"
+        / "skills"
+        / "publishing"
+        / "ref"
+        / "channel-contracts.md"
     ).read_text(encoding="utf-8")
     eval_plan_text = (
         repo_root() / "docs" / "eval" / "publishing" / "publish-kit-agent-eval-plan.md"
@@ -2999,11 +3246,16 @@ def test_publish_kit_guidance_is_manifest_driven_and_token_non_disclosing() -> N
     eval_convention_text = (repo_root() / "docs" / "eval" / "README.md").read_text(
         encoding="utf-8"
     )
-    publishing_skill_text = (repo_root() / ".claude" / "skills" / "publishing" / "SKILL.md").read_text(
-        encoding="utf-8"
-    )
+    publishing_skill_text = (
+        repo_root() / ".claude" / "skills" / "publishing" / "SKILL.md"
+    ).read_text(encoding="utf-8")
     release_state_text = (
-        repo_root() / ".claude" / "skills" / "publishing" / "ref" / "release-state-strategy.md"
+        repo_root()
+        / ".claude"
+        / "skills"
+        / "publishing"
+        / "ref"
+        / "release-state-strategy.md"
     ).read_text(encoding="utf-8")
     preflight_template_text = (
         repo_root() / ".claude" / "skills" / "publishing" / "preflight.xml.j2"
@@ -3012,13 +3264,28 @@ def test_publish_kit_guidance_is_manifest_driven_and_token_non_disclosing() -> N
         repo_root() / ".claude" / "skills" / "publishing" / "publish.xml.j2"
     ).read_text(encoding="utf-8")
     preflight_eval_text = (
-        repo_root() / ".claude" / "skills" / "publishing" / "evals" / "publisher-preflight.md"
+        repo_root()
+        / ".claude"
+        / "skills"
+        / "publishing"
+        / "evals"
+        / "publisher-preflight.md"
     ).read_text(encoding="utf-8")
     recovery_eval_text = (
-        repo_root() / ".claude" / "skills" / "publishing" / "evals" / "publisher-recovery.md"
+        repo_root()
+        / ".claude"
+        / "skills"
+        / "publishing"
+        / "evals"
+        / "publisher-recovery.md"
     ).read_text(encoding="utf-8")
     inquiry_eval_text = (
-        repo_root() / ".claude" / "skills" / "publishing" / "evals" / "channel-name-inquiry.md"
+        repo_root()
+        / ".claude"
+        / "skills"
+        / "publishing"
+        / "evals"
+        / "channel-name-inquiry.md"
     ).read_text(encoding="utf-8")
 
     for text in (guide_text, checklist_text):
@@ -3035,12 +3302,17 @@ def test_publish_kit_guidance_is_manifest_driven_and_token_non_disclosing() -> N
     assert '"status": "passed|failed|blocked"' in publisher_text
     assert '"passed|failed|blocked|required"' not in publisher_text
     assert '"required_checks": [{"kind": "<contract check not run>"' in publisher_text
-    assert "`required_checks` lists contract checks deliberately not run" in publisher_text
+    assert (
+        "`required_checks` lists contract checks deliberately not run" in publisher_text
+    )
     channel_protocol_text = (
         repo_root() / ".claude" / "agents" / "publisher-channel-protocol.md"
     ).read_text(encoding="utf-8")
     assert "never a check-result status" in channel_protocol_text
-    assert '"required_checks": [{"kind": "<contract check not run>"' in channel_protocol_text
+    assert (
+        '"required_checks": [{"kind": "<contract check not run>"'
+        in channel_protocol_text
+    )
     assert '"success": false' in publisher_text
     assert "retain `data`" in publisher_text
     assert "Do not retry a `blocked` channel" in publisher_text
@@ -3054,16 +3326,21 @@ def test_publish_kit_guidance_is_manifest_driven_and_token_non_disclosing() -> N
     assert "Emit an observed `checks` entry" in publisher_text
     assert "Send the assignment's named recipient" in publisher_text
     assert "### Synthetic-evaluation response checklist" in publisher_text
-    assert "Every channel has `worker.role`, `worker.child_task_id`, and" in publisher_text
+    assert (
+        "Every channel has `worker.role`, `worker.child_task_id`, and" in publisher_text
+    )
     assert "Send `team-lead`" not in publisher_text
     assert "named recipient" in publisher_text
     for template_text in (preflight_template_text, publish_template_text):
         assert "- recipient" in template_text
         assert "<recipient>{{ recipient }}</recipient>" in template_text
         assert "Send {{ recipient }}" in template_text
-    assert publisher_text.count(
-        '"data": {"tag": "v<VERSION>", "commit": "<COMMIT>", "channels": []}'
-    ) == 2
+    assert (
+        publisher_text.count(
+            '"data": {"tag": "v<VERSION>", "commit": "<COMMIT>", "channels": []}'
+        )
+        == 2
+    )
     for eval_text in (preflight_eval_text, recovery_eval_text):
         normalized_eval_text = " ".join(eval_text.split())
         assert "evaluator/coordinator identity" in normalized_eval_text
@@ -3080,7 +3357,7 @@ def test_publish_kit_guidance_is_manifest_driven_and_token_non_disclosing() -> N
             encoding="utf-8"
         )
     )["channels"]
-    assert 'publisher:\n    version: 1.6.5' in registry_text
+    assert "publisher:\n    version: 1.6.5" in registry_text
     for channel_agent in (
         "crates-io-publisher",
         "pypi-publisher",
@@ -3096,10 +3373,10 @@ def test_publish_kit_guidance_is_manifest_driven_and_token_non_disclosing() -> N
         assert "publisher-channel-protocol.md" in agent_text
         assert ".claude/skills/publishing/ref/channel-contracts.md" in agent_text
         assert "spawn_policy: background_agent_required" in agent_text
-    assert not (repo_root() / ".claude" / "agents" / "publisher-channel-worker.md").exists()
-    assert {
-        contract["agent"] for contract in contracts.values()
-    } == {
+    assert not (
+        repo_root() / ".claude" / "agents" / "publisher-channel-worker.md"
+    ).exists()
+    assert {contract["agent"] for contract in contracts.values()} == {
         "crates-io-publisher",
         "pypi-publisher",
         "github-release-publisher",
@@ -3111,7 +3388,7 @@ def test_publish_kit_guidance_is_manifest_driven_and_token_non_disclosing() -> N
         {"environment": "pypi", "name": "PYPI_API_TOKEN"},
         {"environment": "testpypi", "name": "TEST_PYPI_API_TOKEN"},
     ]
-    assert 'publishing:\n    version: 1.1.0' in registry_text
+    assert "publishing:\n    version: 1.1.0" in registry_text
     assert "sole channel-contract source" in channel_contract_text
     assert "public-registry-inquiry-plan" in channel_contract_text
     assert "apparently_available" in channel_contract_text
@@ -3119,9 +3396,17 @@ def test_publish_kit_guidance_is_manifest_driven_and_token_non_disclosing() -> N
     assert "candidate-tag validation failure" in publisher_text
     assert "Use `PREFLIGHT.NOT_READY` as the top-level error code" in publisher_text
     assert "still launch one read-only" in publisher_text
-    assert "result and child-task/result references. This is required live fanout" in publisher_text
-    assert "union of\n`root_channels` and `post_release_channels` in `preflight-secret-plan`" in publisher_text
-    assert "channel-dispatch-plan` alone contains only post-release work" in publisher_text
+    assert (
+        "result and child-task/result references. This is required live fanout"
+        in publisher_text
+    )
+    assert (
+        "union of\n`root_channels` and `post_release_channels` in `preflight-secret-plan`"
+        in publisher_text
+    )
+    assert (
+        "channel-dispatch-plan` alone contains only post-release work" in publisher_text
+    )
     assert '"child_task_id": "<background task>"' in publisher_text
     assert "simulated missing credential" in eval_plan_text
     assert "not create a tag" in eval_plan_text
@@ -3139,7 +3424,9 @@ def test_publish_kit_guidance_is_manifest_driven_and_token_non_disclosing() -> N
     assert "ATM_TEAM=sc-compose" in eval_plan_text
     assert "configured\n  hooks" in eval_plan_text
     assert "post-run ATM questioning" in eval_plan_text
-    assert "do not use\n`channel-dispatch-plan` as the worker inventory" in eval_plan_text
+    assert (
+        "do not use\n`channel-dispatch-plan` as the worker inventory" in eval_plan_text
+    )
     assert "Every evaluation document must state:" in eval_convention_text
     assert ".claude/skills/publishing/ref/release-state-strategy.md" in publisher_text
     assert "ref/release-state-strategy.md" in publishing_skill_text
@@ -3150,7 +3437,10 @@ def test_publish_kit_guidance_is_manifest_driven_and_token_non_disclosing() -> N
     assert "evals/publisher-preflight.md" in publishing_skill_text
     assert "evals/publisher-recovery.md" in publishing_skill_text
     assert "evals/channel-name-inquiry.md" in publishing_skill_text
-    assert "role-specific background worker for the read-only inquiry" in publishing_skill_text
+    assert (
+        "role-specific background worker for the read-only inquiry"
+        in publishing_skill_text
+    )
     assert "publish-channel-contracts.toml" in publishing_skill_text
     assert "Code only on `feature/*` or `fix/*`" in release_state_text
     assert "Code on `develop`" in release_state_text
@@ -3230,9 +3520,9 @@ def test_publishing_task_templates_render_recipient_contract(tmp_path: Path) -> 
 
 
 def test_release_preflight_collects_independent_failures_before_denial() -> None:
-    preflight_text = (repo_root() / ".github" / "workflows" / "release-preflight.yml").read_text(
-        encoding="utf-8"
-    )
+    preflight_text = (
+        repo_root() / ".github" / "workflows" / "release-preflight.yml"
+    ).read_text(encoding="utf-8")
 
     assert "Deny release after complete preflight summary" in preflight_text
     assert "channel_preflight_results" in preflight_text
@@ -3256,7 +3546,9 @@ def test_release_preflight_collects_independent_failures_before_denial() -> None
 
 def test_release_workflow_collects_wheels_without_redundant_zip_sweep() -> None:
     text = release_workflow_text()
-    collection = text.split("      - name: Collect archives\n", 1)[1].split("\n      - name:", 1)[0]
+    collection = text.split("      - name: Collect archives\n", 1)[1].split(
+        "\n      - name:", 1
+    )[0]
 
     assert collection.count('find "$RELEASE_DOWNLOAD_DIR" -type f') == 1
     for extension in ("tar.gz", "zip", "tgz", "whl"):
@@ -3267,8 +3559,11 @@ def test_release_workflow_collects_wheels_without_redundant_zip_sweep() -> None:
 def test_release_workflow_rehearsal_mode_avoids_production_side_effects() -> None:
     text = release_workflow_text()
 
-    assert 'echo "Rehearsal mode: validating release tag ${tag} locally only; not pushing any tag to origin"' in text
-    assert text.count("echo \"build_ref=$main_sha\" >> \"$GITHUB_OUTPUT\"") == 1
+    assert (
+        'echo "Rehearsal mode: validating release tag ${tag} locally only; not pushing any tag to origin"'
+        in text
+    )
+    assert text.count('echo "build_ref=$main_sha" >> "$GITHUB_OUTPUT"') == 1
     assert "needs.gate-and-tag.outputs.release_target == 'production'" in text
 
 
@@ -3308,7 +3603,9 @@ def test_release_workflow_checks_out_repo_before_local_python_setup_action() -> 
 
 def assert_declared_python_readmes(root: Path, manifest: dict) -> None:
     """Validate optional file metadata at the caller-declared package paths."""
-    packages = {entry["package"]: entry for entry in manifest.get("python_packages", [])}
+    packages = {
+        entry["package"]: entry for entry in manifest.get("python_packages", [])
+    }
     for distribution in manifest.get("python_distributions", []):
         package = packages[distribution["name"]]
         paths = [(root / package["manifest"], "project")]
@@ -3322,7 +3619,9 @@ def assert_declared_python_readmes(root: Path, manifest: dict) -> None:
             if isinstance(readme, dict):
                 readme = readme.get("file")
             if isinstance(readme, str):
-                assert (path.parent / readme).is_file(), f"{path}: missing declared readme {readme}"
+                assert (path.parent / readme).is_file(), (
+                    f"{path}: missing declared readme {readme}"
+                )
 
 
 def test_python_package_metadata_uses_declared_manifest_paths() -> None:
@@ -3340,12 +3639,26 @@ def test_nested_python_readme_paths_and_optional_metadata(tmp_path: Path) -> Non
     source.mkdir(parents=True)
     pyproject = source / "pyproject.toml"
     cargo = source / "Cargo.toml"
-    manifest = {"python_packages": [{"package": "nested", "manifest": "bindings/python/nested-package/pyproject.toml"}],
-                "python_distributions": [{"name": "nested", "cargo_manifest": "bindings/python/nested-package/Cargo.toml"}]}
+    manifest = {
+        "python_packages": [
+            {
+                "package": "nested",
+                "manifest": "bindings/python/nested-package/pyproject.toml",
+            }
+        ],
+        "python_distributions": [
+            {
+                "name": "nested",
+                "cargo_manifest": "bindings/python/nested-package/Cargo.toml",
+            }
+        ],
+    }
     pyproject.write_text('[project]\nname="nested"\n')
     cargo.write_text('[package]\nname="nested"\n')
     assert_declared_python_readmes(tmp_path, manifest)
-    pyproject.write_text('[project]\nname="nested"\nreadme={file="docs/README.md", content-type="text/markdown"}\n')
+    pyproject.write_text(
+        '[project]\nname="nested"\nreadme={file="docs/README.md", content-type="text/markdown"}\n'
+    )
     (source / "docs").mkdir()
     (source / "docs/README.md").write_text("Nested package documentation")
     assert_declared_python_readmes(tmp_path, manifest)
@@ -3466,7 +3779,7 @@ def write_version_lockstep_fixture(
 ) -> tuple[Path, Path]:
     workspace = tmp_path / "Cargo.toml"
     workspace.write_text(
-        "[workspace.package]\nversion = \"1.4.0\"\n",
+        '[workspace.package]\nversion = "1.4.0"\n',
         encoding="utf-8",
     )
     for relative_path in (
@@ -3478,9 +3791,13 @@ def write_version_lockstep_fixture(
     ):
         path = tmp_path / relative_path
         path.parent.mkdir(parents=True, exist_ok=True)
-        version = "version.workspace = true" if crate_inherits_workspace_version else 'version = "1.3.1"'
+        version = (
+            "version.workspace = true"
+            if crate_inherits_workspace_version
+            else 'version = "1.3.1"'
+        )
         path.write_text(
-            "[package]\nname = \"fixture\"\n" + version + "\n",
+            '[package]\nname = "fixture"\n' + version + "\n",
             encoding="utf-8",
         )
     for relative_path in (
@@ -3539,7 +3856,9 @@ def write_version_lockstep_fixture(
     return workspace, manifest
 
 
-def run_verify_version_lockstep(workspace: Path, manifest: Path) -> subprocess.CompletedProcess[str]:
+def run_verify_version_lockstep(
+    workspace: Path, manifest: Path
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [
             sys.executable,
@@ -3558,9 +3877,14 @@ def run_verify_version_lockstep(workspace: Path, manifest: Path) -> subprocess.C
     )
 
 
-def test_verify_readme_version_passes_when_readme_matches_workspace(tmp_path: Path) -> None:
+def test_verify_readme_version_passes_when_readme_matches_workspace(
+    tmp_path: Path,
+) -> None:
     workspace, readme, manifest = write_readme_fixture(
-        tmp_path, dependency_version="1.2.0", status_version="1.2.0", stability_minor="1.2"
+        tmp_path,
+        dependency_version="1.2.0",
+        status_version="1.2.0",
+        stability_minor="1.2",
     )
 
     result = run_verify_readme_version(workspace, readme, manifest)
@@ -3571,7 +3895,10 @@ def test_verify_readme_version_passes_when_readme_matches_workspace(tmp_path: Pa
 
 def test_verify_readme_version_rejects_stale_dependency_example(tmp_path: Path) -> None:
     workspace, readme, manifest = write_readme_fixture(
-        tmp_path, dependency_version="1.1.0", status_version="1.2.0", stability_minor="1.2"
+        tmp_path,
+        dependency_version="1.1.0",
+        status_version="1.2.0",
+        stability_minor="1.2",
     )
 
     result = run_verify_readme_version(workspace, readme, manifest)
@@ -3582,7 +3909,10 @@ def test_verify_readme_version_rejects_stale_dependency_example(tmp_path: Path) 
 
 def test_verify_readme_version_rejects_stale_status_table(tmp_path: Path) -> None:
     workspace, readme, manifest = write_readme_fixture(
-        tmp_path, dependency_version="1.2.0", status_version="1.1.0", stability_minor="1.1"
+        tmp_path,
+        dependency_version="1.2.0",
+        status_version="1.1.0",
+        stability_minor="1.1",
     )
 
     result = run_verify_readme_version(workspace, readme, manifest)
@@ -3594,7 +3924,10 @@ def test_verify_readme_version_rejects_stale_status_table(tmp_path: Path) -> Non
 
 def test_sync_readme_version_rewrites_stale_references(tmp_path: Path) -> None:
     workspace, readme, manifest = write_readme_fixture(
-        tmp_path, dependency_version="1.1.0", status_version="1.1.0", stability_minor="1.1"
+        tmp_path,
+        dependency_version="1.1.0",
+        status_version="1.1.0",
+        stability_minor="1.1",
     )
 
     sync_result = run_sync_readme_version(workspace, readme, manifest)
@@ -3625,16 +3958,22 @@ def test_readme_version_commands_use_the_manifest_declared_dependency_crate(
     assert verify_result.returncode == 0, verify_result.stderr
 
 
-def test_verify_version_lockstep_accepts_all_release_version_sources(tmp_path: Path) -> None:
+def test_verify_version_lockstep_accepts_all_release_version_sources(
+    tmp_path: Path,
+) -> None:
     result = run_verify_version_lockstep(*write_version_lockstep_fixture(tmp_path))
 
     assert result.returncode == 0, result.stderr
     assert "version lockstep verification passed" in result.stdout
 
 
-def test_verify_version_lockstep_rejects_non_inherited_crate_version(tmp_path: Path) -> None:
+def test_verify_version_lockstep_rejects_non_inherited_crate_version(
+    tmp_path: Path,
+) -> None:
     result = run_verify_version_lockstep(
-        *write_version_lockstep_fixture(tmp_path, crate_inherits_workspace_version=False)
+        *write_version_lockstep_fixture(
+            tmp_path, crate_inherits_workspace_version=False
+        )
     )
 
     assert result.returncode != 0
@@ -3652,12 +3991,16 @@ def test_verify_version_lockstep_rejects_python_package_drift(tmp_path: Path) ->
     assert "[project].version mismatch" in result.stderr
 
 
-def test_build_plan_selects_the_manifest_declared_python_upload_tool(tmp_path: Path) -> None:
+def test_build_plan_selects_the_manifest_declared_python_upload_tool(
+    tmp_path: Path,
+) -> None:
     maturin_dir = tmp_path / "maturin"
     maturin_dir.mkdir()
     write_repo_fixture(maturin_dir, manifest_wheels=["ubuntu-latest"])
     plan = run_fixture_command(
-        maturin_dir, "build-plan", manifest=maturin_dir / "release" / "publish-artifacts.toml"
+        maturin_dir,
+        "build-plan",
+        manifest=maturin_dir / "release" / "publish-artifacts.toml",
     )
     assert plan.returncode == 0, plan.stderr
     assert json.loads(plan.stdout)["python_upload_tool"] == "maturin"
@@ -3665,7 +4008,9 @@ def test_build_plan_selects_the_manifest_declared_python_upload_tool(tmp_path: P
     setuptools_dir = tmp_path / "setuptools"
     setuptools_dir.mkdir()
     write_repo_fixture(
-        setuptools_dir, manifest_wheels=["ubuntu-latest"], python_build_system="setuptools"
+        setuptools_dir,
+        manifest_wheels=["ubuntu-latest"],
+        python_build_system="setuptools",
     )
     plan = run_fixture_command(
         setuptools_dir,
@@ -3677,7 +4022,9 @@ def test_build_plan_selects_the_manifest_declared_python_upload_tool(tmp_path: P
 
     rust_only_dir = tmp_path / "rust-only"
     rust_only_dir.mkdir()
-    write_repo_fixture(rust_only_dir, manifest_wheels=["ubuntu-latest"], include_python=False)
+    write_repo_fixture(
+        rust_only_dir, manifest_wheels=["ubuntu-latest"], include_python=False
+    )
     plan = run_fixture_command(
         rust_only_dir,
         "build-plan",
@@ -3692,12 +4039,27 @@ def test_pypi_workflows_branch_uploads_on_the_declared_build_system() -> None:
 
     # The uploader is manifest-derived (build-plan), not hardcoded to maturin.
     assert "build-plan" in pypi_text
-    assert "python_upload_tool: ${{ steps.config.outputs.python_upload_tool }}" in pypi_text
-    assert "if: ${{ needs.verify-release.outputs.python_upload_tool == 'maturin' }}" in pypi_text
-    assert "if: ${{ needs.verify-release.outputs.python_upload_tool == 'twine' }}" in pypi_text
+    assert (
+        "python_upload_tool: ${{ steps.config.outputs.python_upload_tool }}"
+        in pypi_text
+    )
+    assert (
+        "if: ${{ needs.verify-release.outputs.python_upload_tool == 'maturin' }}"
+        in pypi_text
+    )
+    assert (
+        "if: ${{ needs.verify-release.outputs.python_upload_tool == 'twine' }}"
+        in pypi_text
+    )
     assert "python -m pip install twine==6.1.0" in pypi_text
-    assert "name: Publish manifest-declared wheels and sdists to TestPyPI with twine" in pypi_text
-    assert "name: Publish manifest-declared wheels and sdists to PyPI with twine" in pypi_text
+    assert (
+        "name: Publish manifest-declared wheels and sdists to TestPyPI with twine"
+        in pypi_text
+    )
+    assert (
+        "name: Publish manifest-declared wheels and sdists to PyPI with twine"
+        in pypi_text
+    )
     assert (
         'python -m twine upload --repository "${PYPI_REPOSITORY}" --skip-existing dist/*.whl dist/*.tar.gz'
         in pypi_text
@@ -3710,9 +4072,18 @@ def test_pypi_workflows_branch_uploads_on_the_declared_build_system() -> None:
 
     # The TestPyPI rehearsal leg in release.yml takes the same manifest branch.
     release_text = release_workflow_text()
-    assert "python_upload_tool: ${{ steps.manifest.outputs.python_upload_tool }}" in release_text
-    assert "if: ${{ needs.release-plan.outputs.python_upload_tool == 'maturin' }}" in release_text
-    assert "if: ${{ needs.release-plan.outputs.python_upload_tool == 'twine' }}" in release_text
+    assert (
+        "python_upload_tool: ${{ steps.manifest.outputs.python_upload_tool }}"
+        in release_text
+    )
+    assert (
+        "if: ${{ needs.release-plan.outputs.python_upload_tool == 'maturin' }}"
+        in release_text
+    )
+    assert (
+        "if: ${{ needs.release-plan.outputs.python_upload_tool == 'twine' }}"
+        in release_text
+    )
     assert "name: Publish wheels and sdist to TestPyPI with twine" in release_text
     assert (
         "python -m twine upload --repository testpypi --skip-existing dist/*.whl dist/*.tar.gz"
@@ -3722,17 +4093,26 @@ def test_pypi_workflows_branch_uploads_on_the_declared_build_system() -> None:
 
 def test_python_version_steps_use_the_manifest_declared_workspace_toml() -> None:
     action_text = (
-        repo_root() / ".github" / "actions" / "setup-python-release-build" / "action.yml"
+        repo_root()
+        / ".github"
+        / "actions"
+        / "setup-python-release-build"
+        / "action.yml"
     ).read_text(encoding="utf-8")
     release_text = release_workflow_text()
 
     assert "--workspace-toml '${{ inputs.workspace_toml }}'" in action_text
     assert "--workspace-toml Cargo.toml" not in action_text
     assert 'default: "Cargo.toml"' in action_text
-    assert "workspace_toml: ${{ steps.manifest.outputs.workspace_toml }}" in release_text
-    assert release_text.count(
-        "workspace_toml: ${{ needs.release-plan.outputs.workspace_toml }}"
-    ) == 2
+    assert (
+        "workspace_toml: ${{ steps.manifest.outputs.workspace_toml }}" in release_text
+    )
+    assert (
+        release_text.count(
+            "workspace_toml: ${{ needs.release-plan.outputs.workspace_toml }}"
+        )
+        == 2
+    )
 
 
 def test_version_resolution_honors_a_pyproject_workspace_toml(tmp_path: Path) -> None:
@@ -3797,23 +4177,48 @@ def test_version_resolution_honors_a_pyproject_workspace_toml(tmp_path: Path) ->
 
 
 def test_standalone_crate_manifest_is_validated_and_planned(tmp_path):
-    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
+    workspace, manifest = write_repo_fixture(
+        tmp_path, manifest_wheels=["ubuntu-latest"]
+    )
     standalone = tmp_path / "bindings/standalone"
     standalone.mkdir(parents=True)
-    (standalone / "Cargo.toml").write_text('[package]\nname="standalone"\nversion="1.1.0"\n[workspace]\n[dependencies]\nsc-compose={path="../../crates/sc-compose",version="1.1.0"}\n')
+    (standalone / "Cargo.toml").write_text(
+        '[package]\nname="standalone"\nversion="1.1.0"\n[workspace]\n[dependencies]\nsc-compose={path="../../crates/sc-compose",version="1.1.0"}\n'
+    )
     with manifest.open("a") as output:
-        output.write('\n[[crates]]\nartifact="standalone"\npackage="standalone"\ncargo_toml="bindings/standalone/Cargo.toml"\npublish=true\npublish_order=3\nwait_after_publish_seconds=0\n')
-    for command in ["validate-manifest", "validate-publish-order", "package-check-plan"]:
-        result = run_fixture_command(tmp_path, command, "--workspace-toml", str(workspace), *(["--include-manifest"] if command == "package-check-plan" else []), manifest=manifest)
+        output.write(
+            '\n[[crates]]\nartifact="standalone"\npackage="standalone"\ncargo_toml="bindings/standalone/Cargo.toml"\npublish=true\npublish_order=3\nwait_after_publish_seconds=0\n'
+        )
+    for command in [
+        "validate-manifest",
+        "validate-publish-order",
+        "package-check-plan",
+    ]:
+        result = run_fixture_command(
+            tmp_path,
+            command,
+            "--workspace-toml",
+            str(workspace),
+            *(["--include-manifest"] if command == "package-check-plan" else []),
+            manifest=manifest,
+        )
         assert result.returncode == 0, result.stderr
         if command == "package-check-plan":
-            assert "standalone|no_verify|sc-compose|bindings/standalone/Cargo.toml" in result.stdout
-    result = run_fixture_command(tmp_path, "list-publish-plan", "--include-manifest", manifest=manifest)
+            assert (
+                "standalone|no_verify|sc-compose|bindings/standalone/Cargo.toml"
+                in result.stdout
+            )
+    result = run_fixture_command(
+        tmp_path, "list-publish-plan", "--include-manifest", manifest=manifest
+    )
     assert "standalone|0|bindings/standalone/Cargo.toml" in result.stdout
     sys.path.insert(0, str(repo_root() / ".github/scripts"))
     from release_manifest import _assert_workspace_inherited_version
+
     _assert_workspace_inherited_version(workspace, "bindings/standalone/Cargo.toml")
-    (standalone / "Cargo.toml").write_text('[package]\nname="standalone"\nversion="0.0.1"\n[workspace]\n')
+    (standalone / "Cargo.toml").write_text(
+        '[package]\nname="standalone"\nversion="0.0.1"\n[workspace]\n'
+    )
     with pytest.raises(SystemExit, match="standalone version"):
         _assert_workspace_inherited_version(workspace, "bindings/standalone/Cargo.toml")
 
@@ -3821,32 +4226,43 @@ def test_standalone_crate_manifest_is_validated_and_planned(tmp_path):
 def test_all_cargo_publication_and_package_checks_use_manifest_path():
     for text in [release_workflow_text(), crates_publish_workflow_text()]:
         assert 'cargo publish --manifest-path "$cargo_manifest" --locked' in text
-        assert 'cargo publish -p' not in text
-        assert 'read -r package wait_secs cargo_manifest' in text
+        assert "cargo publish -p" not in text
+        assert "read -r package wait_secs cargo_manifest" in text
     text = release_preflight_workflow_text()
     assert 'cargo package --manifest-path "$cargo_manifest" --locked' in text
-    assert 'cargo package -p' not in text
+    assert "cargo package -p" not in text
 
 
 def test_package_only_release_has_no_binary_asset_expectations(tmp_path):
-    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
+    workspace, manifest = write_repo_fixture(
+        tmp_path, manifest_wheels=["ubuntu-latest"]
+    )
     text = manifest.read_text()
     import re
-    text = re.sub(r'\[\[release_binaries\]\]\nname = "[^"]+"\n', '', text)
-    text = text.split('[channels.homebrew]', 1)[0]
+
+    text = re.sub(r'\[\[release_binaries\]\]\nname = "[^"]+"\n', "", text)
+    text = text.split("[channels.homebrew]", 1)[0]
     manifest.write_text(text)
-    result = run_fixture_command(tmp_path, 'validate-manifest', '--workspace-toml', str(workspace), manifest=manifest)
+    result = run_fixture_command(
+        tmp_path,
+        "validate-manifest",
+        "--workspace-toml",
+        str(workspace),
+        manifest=manifest,
+    )
     assert result.returncode == 0, result.stderr
-    result = run_fixture_command(tmp_path, 'build-plan', manifest=manifest)
-    assert json.loads(result.stdout)['has_release_binaries'] is False
-    assert json.loads(result.stdout)['has_python_wheels'] is True
-    result = run_fixture_command(tmp_path, 'release-asset-patterns', manifest=manifest)
+    result = run_fixture_command(tmp_path, "build-plan", manifest=manifest)
+    assert json.loads(result.stdout)["has_release_binaries"] is False
+    assert json.loads(result.stdout)["has_python_wheels"] is True
+    result = run_fixture_command(tmp_path, "release-asset-patterns", manifest=manifest)
     assert result.returncode == 0
-    assert result.stdout == ''
+    assert result.stdout == ""
 
 
 @pytest.mark.parametrize("helper", ["artifact_cli", "artifact_git", "script_git"])
-def test_fixture_command_timeout_terminates_stalled_child(tmp_path, monkeypatch, helper):
+def test_fixture_command_timeout_terminates_stalled_child(
+    tmp_path, monkeypatch, helper
+):
     """Exercise the helpers' deadline against a real sleeping child process."""
     import test_publish_kit_scripts as kit_tests
 
@@ -3917,12 +4333,16 @@ def test_asset_collection_isolated_from_tracked_release_files(tmp_path, with_arc
     (config / "do-not-upload.zip").write_bytes(b"tracked example archive")
     downloads = tmp_path / "runner-temp" / "release-artifacts"
     stage = tmp_path / "runner-temp" / "release-assets"
-    archives = {
-        "sdk.tar.gz": b"tar archive",
-        "sdk.zip": b"zip archive",
-        "sdk.whl": b"wheel archive",
-        "sdk with spaces.tgz": b"npm archive",
-    } if with_archives else {}
+    archives = (
+        {
+            "sdk.tar.gz": b"tar archive",
+            "sdk.zip": b"zip archive",
+            "sdk.whl": b"wheel archive",
+            "sdk with spaces.tgz": b"npm archive",
+        }
+        if with_archives
+        else {}
+    )
     if with_archives:
         artifact = downloads / "artifact-one"
         artifact.mkdir(parents=True)
@@ -3930,7 +4350,9 @@ def test_asset_collection_isolated_from_tracked_release_files(tmp_path, with_arc
             (artifact / filename).write_bytes(content)
         (artifact / "build-log.txt").write_text("not a release asset\n")
     else:
-        assert not downloads.exists(), "model download-artifact with no matching uploads"
+        assert not downloads.exists(), (
+            "model download-artifact with no matching uploads"
+        )
     env = {"RELEASE_DOWNLOAD_DIR": str(downloads), "RELEASE_ASSET_DIR": str(stage)}
     run_step("Collect archives", repo, env)
     run_step("Generate checksums", stage, env)
@@ -3943,7 +4365,9 @@ def test_asset_collection_isolated_from_tracked_release_files(tmp_path, with_arc
         for filename, content in archives.items()
     }
     checksum = stage / "checksums.txt"
-    assert checksum.stat().st_size >= 1, "GitHub ReleaseAsset upload requires nonempty content"
+    assert checksum.stat().st_size >= 1, (
+        "GitHub ReleaseAsset upload requires nonempty content"
+    )
     lines = checksum.read_text().splitlines()
     if not archives:
         assert checksum.read_text() == "# No packaged release assets.\n"
@@ -3977,25 +4401,42 @@ def test_upload_and_verification_use_the_isolated_asset_directory():
         ("not_crates_io", "false"),
     ],
 )
-def test_retry_channel_selection_skips_only_preserved_crates(tmp_path, channels, expected):
+def test_retry_channel_selection_skips_only_preserved_crates(
+    tmp_path, channels, expected
+):
     output = tmp_path / "output"
-    run_step("Read channel retry selection", tmp_path, {
-        "ALREADY_PUBLISHED_CHANNELS": channels,
-        "GITHUB_OUTPUT": str(output),
-    })
+    run_step(
+        "Read channel retry selection",
+        tmp_path,
+        {
+            "ALREADY_PUBLISHED_CHANNELS": channels,
+            "GITHUB_OUTPUT": str(output),
+        },
+    )
     assert output.read_text() == f"crates_already_published={expected}\n"
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert "crates_already_published: ${{ steps.retry_channels.outputs.crates_already_published }}" in text
+    assert (
+        "crates_already_published: ${{ steps.retry_channels.outputs.crates_already_published }}"
+        in text
+    )
     publish_condition = re.search(r"\n  publish:\n    if: (.+)", text).group(1)
-    assert "needs.gate-and-tag.outputs.crates_already_published != 'true'" in publish_condition
+    assert (
+        "needs.gate-and-tag.outputs.crates_already_published != 'true'"
+        in publish_condition
+    )
 
 
 def test_staging_paths_use_the_runner_temporary_directory(tmp_path):
     output = tmp_path / "environment"
     runner_temp = tmp_path / "runner temp"
-    run_step("Initialize release staging paths", tmp_path, {
-        "RUNNER_TEMP": str(runner_temp), "GITHUB_ENV": str(output),
-    })
+    run_step(
+        "Initialize release staging paths",
+        tmp_path,
+        {
+            "RUNNER_TEMP": str(runner_temp),
+            "GITHUB_ENV": str(output),
+        },
+    )
     assert output.read_text().splitlines() == [
         f"RELEASE_DOWNLOAD_DIR={runner_temp}/release-artifacts",
         f"RELEASE_ASSET_DIR={runner_temp}/release-assets",

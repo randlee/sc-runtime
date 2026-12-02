@@ -1,4 +1,5 @@
 """Manifest and channel-contract parsing for the vendorable publish kit."""
+
 from __future__ import annotations
 
 import re
@@ -33,12 +34,18 @@ def load_channel_contracts(path: Path) -> dict[str, dict]:
             raise SystemExit(f"{path}: [channels.{name}] must be a table")
         _require_keys(contract, ("stage", "agent"), f"{path}: [channels.{name}]")
         if contract["stage"] not in {"root", "post_release"}:
-            raise SystemExit(f"{path}: [channels.{name}].stage must be root or post_release")
+            raise SystemExit(
+                f"{path}: [channels.{name}].stage must be root or post_release"
+            )
         if not isinstance(contract["agent"], str) or not contract["agent"]:
-            raise SystemExit(f"{path}: [channels.{name}].agent must be a non-empty string")
+            raise SystemExit(
+                f"{path}: [channels.{name}].agent must be a non-empty string"
+            )
     missing_roots = ROOT_CHANNELS - set(channels)
     if missing_roots:
-        raise SystemExit(f"{path}: missing required root channel(s): {', '.join(sorted(missing_roots))}")
+        raise SystemExit(
+            f"{path}: missing required root channel(s): {', '.join(sorted(missing_roots))}"
+        )
     return channels
 
 
@@ -54,7 +61,10 @@ def load_manifest(path: Path, *, with_channel_contracts: bool = False) -> dict:
     python_packages = data.get("python_packages", [])
     python_distributions = data.get("python_distributions", [])
     for crate in crates:
-        if "verify_registry_visibility" in crate and type(crate["verify_registry_visibility"]) is not bool:
+        if (
+            "verify_registry_visibility" in crate
+            and type(crate["verify_registry_visibility"]) is not bool
+        ):
             raise SystemExit("crates.verify_registry_visibility must be a boolean")
     crates = sorted(crates, key=lambda item: (item["publish_order"], item["artifact"]))
     manifest = {
@@ -146,7 +156,9 @@ def workspace_dependency_names(crate_toml: Path, workspace_toml: Path) -> set[st
                     return package
             return name if name in workspace_packages else None
         package = spec.get("package", name)
-        if "path" in spec and (crate_dir / spec["path"]).resolve().is_relative_to(workspace_root):
+        if "path" in spec and (crate_dir / spec["path"]).resolve().is_relative_to(
+            workspace_root
+        ):
             return package
         return package if package in workspace_packages else None
 
@@ -176,19 +188,25 @@ def validate_publish_order(args: object) -> int:
     violations = []
     for crate in publishable:
         crate_toml = workspace_toml.parent / crate["cargo_toml"]
-        for dependency in sorted(workspace_dependency_names(crate_toml, workspace_toml)):
+        for dependency in sorted(
+            workspace_dependency_names(crate_toml, workspace_toml)
+        ):
             if dependency in order and order[crate["package"]] <= order[dependency]:
                 violations.append(
                     f"{crate['package']} (publish_order={order[crate['package']]}) depends on "
                     f"{dependency} (publish_order={order[dependency]})"
                 )
     if violations:
-        raise SystemExit("publish_order violation(s):\n  - " + "\n  - ".join(violations))
+        raise SystemExit(
+            "publish_order violation(s):\n  - " + "\n  - ".join(violations)
+        )
     print("ok: publish_order matches the workspace dependency graph")
     return 0
 
 
-def cargo_package_check_plan(workspace_toml: Path, manifest: dict) -> list[dict[str, object]]:
+def cargo_package_check_plan(
+    workspace_toml: Path, manifest: dict
+) -> list[dict[str, object]]:
     """Return the registry-aware Cargo package validation plan.
 
     ``cargo package`` verifies a crate against the public registry.  During a
@@ -228,7 +246,10 @@ def cargo_package_check_plan(workspace_toml: Path, manifest: dict) -> list[dict[
 def cmd_package_check_plan(args: object) -> int:
     manifest = load_manifest(Path(args.manifest))
     for entry in cargo_package_check_plan(Path(args.workspace_toml), manifest):
-        print(f"{entry['package']}|{entry['mode']}|{','.join(entry['earlier_release_dependencies'])}" + (f"|{entry['cargo_toml']}" if args.include_manifest else ""))
+        print(
+            f"{entry['package']}|{entry['mode']}|{','.join(entry['earlier_release_dependencies'])}"
+            + (f"|{entry['cargo_toml']}" if args.include_manifest else "")
+        )
     return 0
 
 
@@ -257,18 +278,29 @@ def _resolve_workspace_path(workspace_toml: Path, relative_path: str) -> Path:
     return workspace_toml.parent / relative_path
 
 
-def _assert_workspace_inherited_version(workspace_toml: Path, relative_path: str, *, allow_literal_base: bool = False) -> None:
+def _assert_workspace_inherited_version(
+    workspace_toml: Path, relative_path: str, *, allow_literal_base: bool = False
+) -> None:
     path = _resolve_workspace_path(workspace_toml, relative_path)
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     value = data.get("package", {}).get("version")
     if "workspace" in data and path.resolve() != workspace_toml.resolve():
-        actual = data["workspace"].get("package", {}).get("version") if isinstance(value, dict) else value
+        actual = (
+            data["workspace"].get("package", {}).get("version")
+            if isinstance(value, dict)
+            else value
+        )
         if actual != workspace_version(workspace_toml):
-            raise SystemExit(f"{relative_path}: standalone version must match release workspace version")
+            raise SystemExit(
+                f"{relative_path}: standalone version must match release workspace version"
+            )
         return
     if isinstance(value, dict) and value.get("workspace") is True:
         return
-    if allow_literal_base and value == workspace_version(workspace_toml).split("-", 1)[0]:
+    if (
+        allow_literal_base
+        and value == workspace_version(workspace_toml).split("-", 1)[0]
+    ):
         return
     if not isinstance(value, dict) or value.get("workspace") is not True:
         raise SystemExit(
@@ -286,15 +318,27 @@ def _assert_python_package_version(
     path = _resolve_workspace_path(workspace_toml, relative_path)
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     actual_version = data.get("project", {}).get("version")
-    dynamic_version = actual_version is None and "version" in data.get("project", {}).get("dynamic", [])
-    if actual_version is None and "version" in data.get("project", {}).get("dynamic", []):
+    dynamic_version = actual_version is None and "version" in data.get(
+        "project", {}
+    ).get("dynamic", [])
+    if actual_version is None and "version" in data.get("project", {}).get(
+        "dynamic", []
+    ):
         if cargo_manifest is None:
-            raise SystemExit(f"{relative_path}: dynamic version requires a Cargo manifest")
-        cargo_data = tomllib.loads(_resolve_workspace_path(workspace_toml, cargo_manifest).read_text(encoding="utf-8"))
+            raise SystemExit(
+                f"{relative_path}: dynamic version requires a Cargo manifest"
+            )
+        cargo_data = tomllib.loads(
+            _resolve_workspace_path(workspace_toml, cargo_manifest).read_text(
+                encoding="utf-8"
+            )
+        )
         actual_version = cargo_data.get("package", {}).get("version")
         if isinstance(actual_version, dict) and actual_version.get("workspace") is True:
             actual_version = workspace_version(workspace_toml)
-    expected = expected_version.split("-", 1)[0] if dynamic_version else expected_version
+    expected = (
+        expected_version.split("-", 1)[0] if dynamic_version else expected_version
+    )
     if actual_version != expected:
         raise SystemExit(
             f"{relative_path}: [project].version mismatch: "
@@ -339,7 +383,7 @@ def _python_distribution_build_system(distribution: dict) -> str:
     if build_system not in SUPPORTED_PYTHON_BUILD_SYSTEMS:
         raise SystemExit(
             f"[[python_distributions]] {name}: unsupported build_system {build_system!r}; "
-            "declare cargo_manifest (maturin) or build_system = \"setuptools\""
+            'declare cargo_manifest (maturin) or build_system = "setuptools"'
         )
     return build_system
 
@@ -396,21 +440,37 @@ def validate_prerelease(manifest: dict) -> None:
         return
     if not isinstance(prerelease, dict):
         raise SystemExit("[prerelease] must be a table")
-    string_fields = ("tag_prefix", "tag_script", "install_root", "post_install", "verify")
+    string_fields = (
+        "tag_prefix",
+        "tag_script",
+        "install_root",
+        "post_install",
+        "verify",
+    )
     _require_keys(
         prerelease,
         (*string_fields, "protected_branches", "selector_dir"),
         "[prerelease]",
     )
-    if not all(isinstance(prerelease[key], str) and prerelease[key] for key in string_fields):
+    if not all(
+        isinstance(prerelease[key], str) and prerelease[key] for key in string_fields
+    ):
         raise SystemExit("[prerelease] string fields must be non-empty")
     protected = prerelease["protected_branches"]
-    if not isinstance(protected, list) or not protected or not all(isinstance(name, str) and name for name in protected):
-        raise SystemExit("[prerelease].protected_branches must be a non-empty string list")
+    if (
+        not isinstance(protected, list)
+        or not protected
+        or not all(isinstance(name, str) and name for name in protected)
+    ):
+        raise SystemExit(
+            "[prerelease].protected_branches must be a non-empty string list"
+        )
     # binaries is optional: a consumer without release binaries installs only
     # its Python wheels from the prerelease.
     binaries = prerelease.get("binaries", [])
-    if not isinstance(binaries, list) or not all(isinstance(name, str) and name for name in binaries):
+    if not isinstance(binaries, list) or not all(
+        isinstance(name, str) and name for name in binaries
+    ):
         raise SystemExit("[prerelease].binaries must be a string list")
     declared = {
         entry.get("name")
@@ -420,7 +480,8 @@ def validate_prerelease(manifest: dict) -> None:
     undeclared = sorted(set(binaries) - declared)
     if undeclared:
         raise SystemExit(
-            "[prerelease].binaries references undeclared release binary(s): " + ", ".join(undeclared)
+            "[prerelease].binaries references undeclared release binary(s): "
+            + ", ".join(undeclared)
         )
     if not binaries and not any(
         isinstance(entry, dict) and entry.get("wheels")
@@ -435,7 +496,9 @@ def validate_prerelease(manifest: dict) -> None:
         or set(selector_dir) != {"darwin", "linux", "windows"}
         or not all(isinstance(value, str) and value for value in selector_dir.values())
     ):
-        raise SystemExit("[prerelease].selector_dir must declare non-empty darwin, linux, and windows paths")
+        raise SystemExit(
+            "[prerelease].selector_dir must declare non-empty darwin, linux, and windows paths"
+        )
 
 
 def _renderer_archive_path(manifest: dict) -> str:
@@ -448,7 +511,9 @@ def _renderer_archive_path(manifest: dict) -> str:
 def _release_targets_by_name(manifest: dict) -> dict[str, dict]:
     targets: dict[str, dict] = {}
     for index, target in enumerate(manifest["release_targets"], start=1):
-        _require_keys(target, ("target", "os", "archive"), f"[[release_targets]] #{index}")
+        _require_keys(
+            target, ("target", "os", "archive"), f"[[release_targets]] #{index}"
+        )
         name = target["target"]
         if name in targets:
             raise SystemExit(f"duplicate release target: {name}")
@@ -479,7 +544,9 @@ def _validate_homebrew_formulas(
     """Validate manifest-declared Homebrew formula entries."""
     formulas = channel.get("formulas")
     if not isinstance(formulas, list) or not formulas:
-        raise SystemExit("[channels.homebrew] must define [[channels.homebrew.formulas]]")
+        raise SystemExit(
+            "[channels.homebrew] must define [[channels.homebrew.formulas]]"
+        )
 
     paths: set[str] = set()
     for index, formula in enumerate(formulas, start=1):
@@ -488,7 +555,14 @@ def _validate_homebrew_formulas(
             raise SystemExit(f"{label} must be a table")
         _require_keys(
             formula,
-            ("path", "template", "class", "test_command", "test_output", "release_track"),
+            (
+                "path",
+                "template",
+                "class",
+                "test_command",
+                "test_output",
+                "release_track",
+            ),
             label,
         )
         for key in ("path", "template", "class", "test_command", "test_output"):
@@ -498,11 +572,15 @@ def _validate_homebrew_formulas(
         if binaries is None:
             legacy_binary = formula.get("binary")
             if not isinstance(legacy_binary, str) or not legacy_binary:
-                raise SystemExit(f"{label} must define non-empty binaries or legacy binary")
+                raise SystemExit(
+                    f"{label} must define non-empty binaries or legacy binary"
+                )
             binaries = [legacy_binary]
             formula["binaries"] = binaries
-        if not isinstance(binaries, list) or not binaries or not all(
-            isinstance(binary, str) and binary for binary in binaries
+        if (
+            not isinstance(binaries, list)
+            or not binaries
+            or not all(isinstance(binary, str) and binary for binary in binaries)
         ):
             raise SystemExit(f"{label}.binaries must be a non-empty list of strings")
         if len(set(binaries)) != len(binaries):
@@ -533,7 +611,9 @@ def _validate_homebrew_formulas(
 def _validate_scoop_binaries(channel: dict, available_binaries: set[str]) -> None:
     """Require exactly one of Scoop's single binary path or its list of release binaries."""
     if ("binary" in channel) == ("binaries" in channel):
-        raise SystemExit("[channels.scoop] must define exactly one of binary or binaries")
+        raise SystemExit(
+            "[channels.scoop] must define exactly one of binary or binaries"
+        )
     if "binary" in channel:
         if not isinstance(channel["binary"], str) or not channel["binary"]:
             raise SystemExit("[channels.scoop].binary must be a non-empty string")
@@ -545,7 +625,9 @@ def _validate_scoop_binaries(channel: dict, available_binaries: set[str]) -> Non
         or not all(isinstance(binary, str) and binary for binary in binaries)
         or len(set(binaries)) != len(binaries)
     ):
-        raise SystemExit("[channels.scoop].binaries must be a non-empty list of unique strings")
+        raise SystemExit(
+            "[channels.scoop].binaries must be a non-empty list of unique strings"
+        )
     undeclared = sorted(set(binaries) - available_binaries)
     if undeclared:
         raise SystemExit(
@@ -565,7 +647,9 @@ def _homebrew_formulas_for_tag(
     ]
 
     if not selected:
-        raise SystemExit(f"no Homebrew {selected_track} formulas declared for tag {tag}")
+        raise SystemExit(
+            f"no Homebrew {selected_track} formulas declared for tag {tag}"
+        )
     return selected
 
 
@@ -575,7 +659,10 @@ def _normalize_pypi_name(name: str) -> str:
 
 
 def _url_from_contract(template: str, name: str, version: str) -> str:
-    return template.format(name=urllib.parse.quote(name, safe=""), version=urllib.parse.quote(version, safe=""))
+    return template.format(
+        name=urllib.parse.quote(name, safe=""),
+        version=urllib.parse.quote(version, safe=""),
+    )
 
 
 def _public_registry_checks(
@@ -616,7 +703,9 @@ def _public_registry_checks(
                 registry["project_lookup_url"], normalized_name, version or ""
             ),
             "version_lookup_url": (
-                _url_from_contract(registry["version_lookup_url"], normalized_name, version)
+                _url_from_contract(
+                    registry["version_lookup_url"], normalized_name, version
+                )
                 if version
                 else None
             ),
@@ -652,7 +741,9 @@ def check_version_publication(
     """Return unexpected and explicitly preserved published crate artifacts."""
     manifest = load_manifest(manifest_path, with_channel_contracts=True)
     preserved_channels = {
-        channel.strip() for channel in already_published_channels.split(",") if channel.strip()
+        channel.strip()
+        for channel in already_published_channels.split(",")
+        if channel.strip()
     }
     unexpected, preserved = [], []
     for crate in manifest["crates"]:
@@ -660,9 +751,9 @@ def check_version_publication(
             manifest["channel_contracts"], "crates_io", crate["package"], version
         )[0]
         if registry_version_state(check["version_lookup_url"]) == "published":
-            (preserved if check["channel"] in preserved_channels else unexpected).append(
-                crate["artifact"]
-            )
+            (
+                preserved if check["channel"] in preserved_channels else unexpected
+            ).append(crate["artifact"])
     return unexpected, preserved
 
 
@@ -680,7 +771,9 @@ def _channel_names(manifest: dict) -> tuple[str, ...]:
         raise SystemExit("[channels] must be a table")
     contracts = manifest["channel_contracts"]
     post_release_channels = {
-        name for name, contract in contracts.items() if contract["stage"] == "post_release"
+        name
+        for name, contract in contracts.items()
+        if contract["stage"] == "post_release"
     }
     unknown = sorted(set(channels) - post_release_channels)
     if unknown:
@@ -700,7 +793,10 @@ def _preflight_outcome_status(outcome: str | None) -> str:
 
 
 def _channel_outcome(
-    outcomes: dict[str, object], key: str, channel_name: str, fallback_key: str | None = None
+    outcomes: dict[str, object],
+    key: str,
+    channel_name: str,
+    fallback_key: str | None = None,
 ) -> str | None:
     """Read a channel-specific outcome, retaining legacy scalar compatibility."""
     outcome = outcomes.get(key)
@@ -726,11 +822,13 @@ def _channel_preflight_result(
         ("normalized release tag", "release_metadata"),
         ("immutable repository and release state", "immutable_releases"),
     ):
-        checks.append({
-            "kind": "release_authorization",
-            "requirements": [requirement],
-            "status": _preflight_outcome_status(outcomes.get(outcome_key)),
-        })
+        checks.append(
+            {
+                "kind": "release_authorization",
+                "requirements": [requirement],
+                "status": _preflight_outcome_status(outcomes.get(outcome_key)),
+            }
+        )
     for key, outcome_key, fallback_key in (
         ("repository_secrets", "repository_secret_channels", "repository_secrets"),
         ("environment_secrets", "environment_secrets", None),
@@ -743,11 +841,13 @@ def _channel_preflight_result(
             outcome = _channel_outcome(
                 outcomes, outcome_key, channel_name, fallback_key
             )
-            checks.append({
-                "kind": key,
-                "requirements": requirements,
-                "status": _preflight_outcome_status(outcome),
-            })
+            checks.append(
+                {
+                    "kind": key,
+                    "requirements": requirements,
+                    "status": _preflight_outcome_status(outcome),
+                }
+            )
     rehearsal = channel.get("credential_rehearsal")
     statuses = [check["status"] for check in checks]
     if "failed" in statuses:

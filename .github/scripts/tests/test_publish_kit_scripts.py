@@ -17,7 +17,9 @@ from unittest.mock import patch
 TEST_COMMAND_TIMEOUT_SECONDS = 30
 
 
-PACKAGE_ROOT = next(path for path in Path(__file__).resolve().parents if (path / "install.py").is_file())
+PACKAGE_ROOT = next(
+    path for path in Path(__file__).resolve().parents if (path / "install.py").is_file()
+)
 SCRIPTS = PACKAGE_ROOT / ".github" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import release_manifest  # noqa: E402
@@ -48,7 +50,9 @@ class ReleaseManifestTests(unittest.TestCase):
             },
         )
         self.assertEqual(contracts["pypi"]["stage"], "post_release")
-        self.assertEqual(contracts["crates_io"]["repository_secrets"], ["CARGO_REGISTRY_TOKEN"])
+        self.assertEqual(
+            contracts["crates_io"]["repository_secrets"], ["CARGO_REGISTRY_TOKEN"]
+        )
 
     def test_load_manifest_orders_crates_by_publish_order(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -70,7 +74,9 @@ name = "example"
                 encoding="utf-8",
             )
             loaded = release_manifest.load_manifest(manifest)
-        self.assertEqual([crate["artifact"] for crate in loaded["crates"]], ["first", "late"])
+        self.assertEqual(
+            [crate["artifact"] for crate in loaded["crates"]], ["first", "late"]
+        )
         self.assertEqual(loaded["release_binaries"], [{"name": "example"}])
 
 
@@ -90,7 +96,9 @@ class RegistryVersionStateTests(unittest.TestCase):
                 return False
 
         def http_error(code: int) -> urllib.error.HTTPError:
-            return urllib.error.HTTPError("https://registry.invalid", code, "", {}, None)
+            return urllib.error.HTTPError(
+                "https://registry.invalid", code, "", {}, None
+            )
 
         with patch("urllib.request.urlopen", return_value=FakeResponse(200)):
             self.assertEqual(
@@ -141,7 +149,9 @@ class ReleaseScriptTests(unittest.TestCase):
             )
             (repo / "Cargo.toml").write_text("[workspace]\n", encoding="utf-8")
             (repo / "release").mkdir()
-            (repo / "release" / "publish-artifacts.toml").write_text("", encoding="utf-8")
+            (repo / "release" / "publish-artifacts.toml").write_text(
+                "", encoding="utf-8"
+            )
             (repo / "README.md").write_text("base\n", encoding="utf-8")
             self._git(repo, "add", ".")
             self._git(repo, "commit", "-m", "base")
@@ -215,7 +225,9 @@ class ReleaseScriptTests(unittest.TestCase):
             )
             (repo / "Cargo.toml").write_text("[workspace]\n", encoding="utf-8")
             (repo / "release").mkdir()
-            (repo / "release" / "publish-artifacts.toml").write_text("", encoding="utf-8")
+            (repo / "release" / "publish-artifacts.toml").write_text(
+                "", encoding="utf-8"
+            )
             (repo / "README.md").write_text("main\n", encoding="utf-8")
             self._git(repo, "add", ".")
             self._git(repo, "commit", "-m", "main")
@@ -280,7 +292,11 @@ class ReleaseScriptTests(unittest.TestCase):
     def test_bootstrap_enforces_the_exact_documented_renderer_version(self) -> None:
         script = SCRIPTS / "bootstrap_sc_compose.py"
         text = script.read_text(encoding="utf-8")
-        probe = text[text.index("def installed_version"):text.index("def require_pinned_version")]
+        probe = text[
+            text.index("def installed_version") : text.index(
+                "def require_pinned_version"
+            )
+        ]
         self.assertEqual(BOOTSTRAP.SC_COMPOSE_VERSION, "1.5.0")
         self.assertIn('"venv"', text)
         self.assertIn('f"sc-compose=={SC_COMPOSE_VERSION}"', text)
@@ -311,7 +327,9 @@ class ReleaseScriptTests(unittest.TestCase):
     def test_bootstrap_replaces_any_existing_non_pinned_wheel(self) -> None:
         python = Path("/tmp/sc-compose-python")
         with (
-            patch.object(BOOTSTRAP, "installed_version", side_effect=["1.4.1", "1.5.0"]),
+            patch.object(
+                BOOTSTRAP, "installed_version", side_effect=["1.4.1", "1.5.0"]
+            ),
             patch.object(BOOTSTRAP, "install_pinned_wheel") as install,
         ):
             BOOTSTRAP.provision_pinned_wheel(python)
@@ -344,7 +362,9 @@ class ReleaseScriptTests(unittest.TestCase):
             self.skipTest("source-repository CI pin check; consumer CI is caller-owned")
         repository = PACKAGE_ROOT.parents[1]
         bootstrap = (SCRIPTS / "bootstrap_sc_compose.py").read_text(encoding="utf-8")
-        ci = (repository / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        ci = (repository / ".github" / "workflows" / "ci.yml").read_text(
+            encoding="utf-8"
+        )
         root_readme = (repository / "README.md").read_text(encoding="utf-8")
         package_readme = (PACKAGE_ROOT / "README.md").read_text(encoding="utf-8")
 

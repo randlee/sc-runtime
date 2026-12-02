@@ -41,7 +41,9 @@ class LiquidTests(unittest.TestCase):
         )
 
     def test_whole_file_differences_are_ignored(self):
-        cargo = tomllib.loads((ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8"))
+        cargo = tomllib.loads(
+            (ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8")
+        )
         ignored = cargo["conditional"]["mcp == false"]["ignore"]
         self.assertIn("crates/daemon/src/mcp.rs", ignored)
         self.assertIn("crates/cli/tests/widget_mcp.rs", ignored)

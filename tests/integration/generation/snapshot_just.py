@@ -14,14 +14,17 @@ def snapshot(root):
     for directory, dirs, files in os.walk(root):
         relative = Path(directory).relative_to(root)
         dirs[:] = [
-            name for name in dirs
+            name
+            for name in dirs
             if name not in {"target", ".git", "__pycache__"}
             and not (relative == Path(".sc-lint") and name == "venv")
         ]
         for name in files:
             path = Path(directory) / name
             if path.is_file():
-                result[str(path.relative_to(root))] = hashlib.sha256(path.read_bytes()).hexdigest()
+                result[str(path.relative_to(root))] = hashlib.sha256(
+                    path.read_bytes()
+                ).hexdigest()
     return result
 
 
@@ -30,7 +33,10 @@ def main():
     result = run_owned([os.environ["SC_TEST_REAL_JUST"], *sys.argv[1:]], timeout=900)
     after = snapshot(Path.cwd())
     with open(os.environ["SC_TEST_SNAPSHOT_LOG"], "a", encoding="utf-8") as log:
-        log.write(json.dumps({"recipe": sys.argv[1:], "before": before, "after": after}) + "\n")
+        log.write(
+            json.dumps({"recipe": sys.argv[1:], "before": before, "after": after})
+            + "\n"
+        )
     return result.returncode
 
 

@@ -20,9 +20,18 @@ def run_generation(command, *, timeout=120, **kwargs):
 def cargo_generate(root, destination, name, values, *, env=None, timeout=120):
     """Bound the entire production driver call, including version checks/hooks."""
     return run_generation(
-        [sys.executable, str(Path(__file__).resolve()), "--generate", str(root),
-         str(destination), name, str(values)],
-        timeout=timeout, env=env, check=True,
+        [
+            sys.executable,
+            str(Path(__file__).resolve()),
+            "--generate",
+            str(root),
+            str(destination),
+            name,
+            str(values),
+        ],
+        timeout=timeout,
+        env=env,
+        check=True,
     )
 
 
@@ -31,7 +40,9 @@ def main(argv):
         return 2
     root, destination, name, values = argv[1:]
     spec = importlib.util.spec_from_file_location(
-        "owned_generation_driver", Path(__file__).resolve().parents[3] / "scripts/new_project.py")
+        "owned_generation_driver",
+        Path(__file__).resolve().parents[3] / "scripts/new_project.py",
+    )
     driver = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(driver)
     driver.cargo_generate(Path(root), Path(destination), name, Path(values))

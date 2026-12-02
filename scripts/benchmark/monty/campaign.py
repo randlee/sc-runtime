@@ -78,8 +78,12 @@ def host_label() -> str:
         raise CampaignError(str(exc)) from exc
 
 
-def run(cmd: list[str], *, cwd: Path = ROOT, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(cmd, cwd=cwd, env=env, text=True, capture_output=True, check=False)
+def run(
+    cmd: list[str], *, cwd: Path = ROOT, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        cmd, cwd=cwd, env=env, text=True, capture_output=True, check=False
+    )
 
 
 def git_sha() -> str:
@@ -146,7 +150,9 @@ def floor_for(baselines: dict, case_id: str) -> float | None:
     if floor is None:
         return None
     if isinstance(floor, bool) or not isinstance(floor, (int, float)):
-        raise CampaignError(f"baseline {case_id}: max_ms_per_run must be a number or null")
+        raise CampaignError(
+            f"baseline {case_id}: max_ms_per_run must be a number or null"
+        )
     return float(floor)
 
 
@@ -186,7 +192,9 @@ def annotate_cases(harness_cases: list, baselines: dict) -> list[dict]:
         if not isinstance(case, dict) or not isinstance(case.get("id"), str):
             raise CampaignError("harness case is missing a string id")
         floor = floor_for(baselines, case["id"])
-        annotated.append({**case, "max_ms_per_run": floor, "status": case_status(case, floor)})
+        annotated.append(
+            {**case, "max_ms_per_run": floor, "status": case_status(case, floor)}
+        )
     return annotated
 
 
@@ -215,12 +223,28 @@ def require_production_resume_loop(examples: dict) -> None:
             "examples.resume_loop must be labelled as the production path "
             "(keep the lab feed_start loop separate)"
         )
-    if not any(name in lowered for name in ("execute_feed_with_compose_program", "execute_feed_with_logger", "drive_feed")):
+    if not any(
+        name in lowered
+        for name in (
+            "execute_feed_with_compose_program",
+            "execute_feed_with_logger",
+            "drive_feed",
+        )
+    ):
         raise CampaignError(
             "examples.resume_loop must name execute_feed_with_compose_program or drive_feed "
             "(cfg(test) execute_feed is not the production path)"
         )
-    if not any(name in lowered for name in ("execute_feed_with_compose_program", "execute_feed_with_logger")) and "execute_feed" in lowered:
+    if (
+        not any(
+            name in lowered
+            for name in (
+                "execute_feed_with_compose_program",
+                "execute_feed_with_logger",
+            )
+        )
+        and "execute_feed" in lowered
+    ):
         raise CampaignError(
             "examples.resume_loop must not label production as execute_feed only; "
             "name execute_feed_with_compose_program or drive_feed"
@@ -263,7 +287,9 @@ def campaign_examples_html(campaigns: list[dict]) -> str:
 def render_index(campaigns: list[dict], baselines: dict) -> str:
     rows: list[str] = []
     if not campaigns:
-        rows.append('<tr><td colspan="6" class="muted">No published campaigns yet.</td></tr>')
+        rows.append(
+            '<tr><td colspan="6" class="muted">No published campaigns yet.</td></tr>'
+        )
     for campaign in campaigns:
         campaign_id = html.escape(str(campaign["campaign_id"]))
         report = html.escape(str(campaign["report_html"]))
@@ -271,12 +297,12 @@ def render_index(campaigns: list[dict], baselines: dict) -> str:
         rustc = html.escape(str(campaign.get("rustc", "")))
         rows.append(
             "<tr>"
-            f"<td><a href=\"{json_name}\">{campaign_id}</a></td>"
+            f'<td><a href="{json_name}">{campaign_id}</a></td>'
             f"<td>{html.escape(str(campaign['host']))}</td>"
             f"<td><code>{html.escape(str(campaign['git_sha'])[:12])}</code></td>"
             f"<td>{html.escape(str(campaign['status']))}</td>"
             f"<td>{rustc}</td>"
-            f"<td><a href=\"{report}\">{report}</a></td>"
+            f'<td><a href="{report}">{report}</a></td>'
             "</tr>"
         )
     body = "\n".join(rows)
@@ -465,7 +491,6 @@ def package_campaign(
     return payload
 
 
-
 def index_only(report_dir: Path) -> None:
     """Regenerate the index; validate and preserve immutable campaign twins."""
     paths = sorted(report_dir.glob("*.campaign.json"))
@@ -527,7 +552,10 @@ def publish(report_dir: Path) -> None:
     for line in names.stdout.splitlines():
         if line and not line.startswith(prefix):
             raise CampaignError(f"publish staged a path outside the report dir: {line}")
-    print(names.stdout, end="" if names.stdout.endswith("\n") or not names.stdout else "\n")
+    print(
+        names.stdout,
+        end="" if names.stdout.endswith("\n") or not names.stdout else "\n",
+    )
     print("staged site/reports/benchmark-monty/ only; commit the evidence yourself")
 
 
@@ -589,7 +617,9 @@ def self_check() -> None:
             when=when,
         )
         if payload["status"] != "MEASURED":
-            raise CampaignError(f"expected MEASURED with null floors, got {payload['status']}")
+            raise CampaignError(
+                f"expected MEASURED with null floors, got {payload['status']}"
+            )
         if payload["campaign_id"] != "20261027T180000Z-self-check":
             raise CampaignError(payload["campaign_id"])
         check_index(report_dir)
@@ -603,9 +633,13 @@ def self_check() -> None:
         else:
             raise CampaignError("stale index was accepted")
         index.write_text(original, encoding="utf-8")
-        failing = json.loads((report_dir / "baselines.json").read_text(encoding="utf-8"))
+        failing = json.loads(
+            (report_dir / "baselines.json").read_text(encoding="utf-8")
+        )
         failing["cases"]["cli"]["max_ms_per_run"] = 1
-        (report_dir / "baselines.json").write_text(json.dumps(failing), encoding="utf-8")
+        (report_dir / "baselines.json").write_text(
+            json.dumps(failing), encoding="utf-8"
+        )
         again = package_campaign(
             report_dir=report_dir,
             harness=harness,
@@ -617,7 +651,9 @@ def self_check() -> None:
             baselines=failing,
         )
         if again["status"] != "FAIL":
-            raise CampaignError(f"expected FAIL against a 1 ms floor, got {again['status']}")
+            raise CampaignError(
+                f"expected FAIL against a 1 ms floor, got {again['status']}"
+            )
         try:
             package_campaign(
                 report_dir=report_dir,
@@ -633,7 +669,9 @@ def self_check() -> None:
         else:
             raise CampaignError("overwrite was allowed")
         index_only(report_dir)
-        published = (report_dir / f"{payload['campaign_id']}.html").read_text(encoding="utf-8")
+        published = (report_dir / f"{payload['campaign_id']}.html").read_text(
+            encoding="utf-8"
+        )
         if "<pre><code>" not in published or "cron_tick" not in published:
             raise CampaignError("index-only did not refresh campaign HTML examples")
         if "git" not in published or payload["git_sha"] not in published:
@@ -714,7 +752,9 @@ def check_gate_host_allowlist() -> None:
         os.environ["SC_BENCH_GATE_ALLOW_ANY_HOST"] = "1"
         os.environ["SC_BENCH_HOST_LABEL"] = "not-a-controlled-host"
         if assert_gate_host(BASELINES_PATH) != "not-a-controlled-host":
-            raise CampaignError("SC_BENCH_GATE_ALLOW_ANY_HOST=1 did not bypass the allowlist")
+            raise CampaignError(
+                "SC_BENCH_GATE_ALLOW_ANY_HOST=1 did not bypass the allowlist"
+            )
         os.environ["SC_BENCH_GATE_ALLOW_ANY_HOST"] = "0"
         with tempfile.TemporaryDirectory() as tmp:
             recorded = Path(tmp) / "baselines.json"
@@ -745,7 +785,9 @@ def validate_gate(payload: dict) -> None:
     assert_examples(payload, label="gate")
     examples = payload.get("examples")
     require_production_resume_loop(examples if isinstance(examples, dict) else {})
-    cases = {case["id"]: case for case in payload.get("cases", []) if isinstance(case, dict)}
+    cases = {
+        case["id"]: case for case in payload.get("cases", []) if isinstance(case, dict)
+    }
     bridge = cases.get("production_bridge")
     if bridge is None or bridge.get("skipped"):
         raise CampaignError("gate requires production_bridge to run (not skipped)")
@@ -757,11 +799,25 @@ def validate_gate(payload: dict) -> None:
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--index-only", action="store_true", help="regenerate index.html and exit")
-    mode.add_argument("--check", action="store_true", help="fail when index.html is stale")
-    mode.add_argument("--show", action="store_true", help="rebuild the index and open the newest report")
-    mode.add_argument("--publish", action="store_true", help="stage site/reports/benchmark-monty only")
-    mode.add_argument("--self-check", action="store_true", help="run the packager against a temp directory")
+    mode.add_argument(
+        "--index-only", action="store_true", help="regenerate index.html and exit"
+    )
+    mode.add_argument(
+        "--check", action="store_true", help="fail when index.html is stale"
+    )
+    mode.add_argument(
+        "--show",
+        action="store_true",
+        help="rebuild the index and open the newest report",
+    )
+    mode.add_argument(
+        "--publish", action="store_true", help="stage site/reports/benchmark-monty only"
+    )
+    mode.add_argument(
+        "--self-check",
+        action="store_true",
+        help="run the packager against a temp directory",
+    )
     mode.add_argument(
         "--gate",
         action="store_true",
