@@ -34,6 +34,7 @@
 //! stored (REQ-CRON-0014). A reload is one `list_active` query that keeps
 //! every unchanged slot, so the poll is cheap.
 
+use crate::constants as events;
 use crate::constants::EXHAUSTED;
 use crate::constants::MIN_RELOAD_POLL;
 use crate::constants::RELOAD_RETRY_MAX_SECS;
@@ -54,9 +55,11 @@ use crate::{
     RunOutcome, Schedule, ScheduleStore, StopDecision, Timestamp,
 };
 
+mod event_rows;
 mod store_calls;
 mod worker_runs;
 
+pub(crate) use event_rows::{emit, event_row, recording_event};
 pub(crate) use worker_runs::{Event, EventRow, event_record, terminal_event};
 use worker_runs::{WorkerFailure, await_aborted, cancel_slot_run, finished, panic_message};
 
@@ -235,15 +238,13 @@ pub(crate) fn resolve(
                     hook.with_correlation(correlation.clone()),
                 )),
                 Err(error) => {
-                    if let Some(mut event) = event_record(
+                    let event = event_record(
                         logger.service_name().clone(),
-                        Event::TargetResolveFailed,
+                        events::TARGET_RESOLVE_FAILED,
                         Some(schedule),
                         serde_json::json!({"target": module.display().to_string(), "error": error.recorded()}),
-                    ) {
-                        event.correlation_id = correlation.clone();
-                        let _ = logger.emit(event);
-                    };
+                    );
+                    crate::worker::emit(logger, event, correlation.as_ref());
                     Err(WorkerFailure::TargetResolve.outcome(error.recorded()))
                 }
             }
@@ -252,15 +253,13 @@ pub(crate) fn resolve(
             let error = CronError::HookFailed(
                 "Monty hooks require sc-cron's optional `monty` feature".to_owned(),
             );
-            if let Some(mut event) = event_record(
+            let event = event_record(
                 logger.service_name().clone(),
-                Event::TargetResolveFailed,
+                events::TARGET_RESOLVE_FAILED,
                 Some(schedule),
                 serde_json::json!({"target": "monty", "error": error.recorded()}),
-            ) {
-                event.correlation_id = correlation.clone();
-                let _ = logger.emit(event);
-            };
+            );
+            crate::worker::emit(logger, event, correlation.as_ref());
             Err(WorkerFailure::TargetResolve.outcome(error.recorded()))
         }
     }
@@ -564,14 +563,13 @@ where
                 self.merge(rows).await;
             }
             Err(error) => {
-                if let Some(event) = event_record(
+                let event = event_record(
                     self.coord.logger.service_name().clone(),
-                    Event::ScheduleReloadFailed,
+                    events::SCHEDULE_RELOAD_FAILED,
                     None,
                     serde_json::json!({"error": error.to_string()}),
-                ) {
-                    let _ = self.coord.logger.emit(event);
-                };
+                );
+                crate::worker::emit(&self.coord.logger, event, None);
                 self.retry.failed(self.clock.now());
             }
         }
@@ -597,17 +595,18 @@ where
                     slot.queued = Queued::Disable;
                     self.slots.push(slot);
                     continue;
-                } else if slot.run.is_some()
-                    && let Some(mut event) = detail_event(
+                } else if slot.run.is_some() {
+                    let event = detail_event(
                         self.coord.logger.service_name().clone(),
                         &slot.schedule,
-                        Event::ScheduleCancelled,
+                        events::SCHEDULE_CANCELLED,
                         "schedule disabled",
-                    )
-                {
-                    event.correlation_id =
-                        slot.run.as_ref().and_then(|run| run.correlation.clone());
-                    let _ = self.coord.logger.emit(event);
+                    );
+                    emit(
+                        &self.coord.logger,
+                        event,
+                        slot.run.as_ref().and_then(|run| run.correlation.as_ref()),
+                    );
                 }
                 cancel_slot_run(&mut slot).await;
                 continue;
@@ -639,16 +638,18 @@ where
                 }
                 self.slots.push(slot);
                 continue;
-            } else if slot.run.is_some()
-                && let Some(mut event) = detail_event(
+            } else if slot.run.is_some() {
+                let event = detail_event(
                     self.coord.logger.service_name().clone(),
                     &slot.schedule,
-                    Event::ScheduleCancelled,
+                    events::SCHEDULE_CANCELLED,
                     "schedule ended, disabled or restarted",
-                )
-            {
-                event.correlation_id = slot.run.as_ref().and_then(|run| run.correlation.clone());
-                let _ = self.coord.logger.emit(event);
+                );
+                emit(
+                    &self.coord.logger,
+                    event,
+                    slot.run.as_ref().and_then(|run| run.correlation.as_ref()),
+                );
             }
             cancel_slot_run(&mut slot).await;
         }
@@ -708,15 +709,13 @@ where
                 continue;
             };
             let correlation = run.correlation.clone();
-            if let Some(mut event) = detail_event(
+            let event = detail_event(
                 self.coord.logger.service_name().clone(),
                 &slot.schedule,
-                Event::RunTimedOut,
+                events::RUN_TIMED_OUT,
                 "run deadline passed",
-            ) {
-                event.correlation_id = correlation.clone();
-                let _ = self.coord.logger.emit(event);
-            };
+            );
+            crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
             let result = await_aborted(run).await;
             if !self.complete(index, result, correlation).await {
                 index += 1;
@@ -739,14 +738,13 @@ where
                     && slot.last_skipped != Some(due)
                 {
                     slot.last_skipped = Some(due);
-                    if let Some(event) = detail_event(
+                    let event = detail_event(
                         self.coord.logger.service_name().clone(),
                         &slot.schedule,
-                        Event::RunSkippedInFlight,
+                        events::RUN_SKIPPED_IN_FLIGHT,
                         "run_due still holds this name",
-                    ) {
-                        let _ = self.coord.logger.emit(event);
-                    };
+                    );
+                    crate::worker::emit(&self.coord.logger, event, None);
                 }
                 index += 1;
                 continue;
@@ -785,33 +783,30 @@ where
             return;
         };
         if slot.run.is_some() {
-            if let Some(event) = detail_event(
+            let event = detail_event(
                 self.coord.logger.service_name().clone(),
                 &slot.schedule,
-                Event::RunSkippedInFlight,
+                events::RUN_SKIPPED_IN_FLIGHT,
                 "previous run still in flight",
-            ) {
-                let _ = self.coord.logger.emit(event);
-            };
+            );
+            crate::worker::emit(&self.coord.logger, event, None);
         } else if missed && self.policy == MissedTickPolicy::Skip {
-            if let Some(event) = detail_event(
+            let event = detail_event(
                 self.coord.logger.service_name().clone(),
                 &slot.schedule,
-                Event::RunMissedSkipped,
+                events::RUN_MISSED_SKIPPED,
                 "missed occurrences dropped",
-            ) {
-                let _ = self.coord.logger.emit(event);
-            };
+            );
+            crate::worker::emit(&self.coord.logger, event, None);
         } else {
-            if missed
-                && let Some(event) = detail_event(
+            if missed {
+                let event = detail_event(
                     self.coord.logger.service_name().clone(),
                     &slot.schedule,
-                    Event::RunMissedReplayed,
+                    events::RUN_MISSED_REPLAYED,
                     "missed occurrences run once",
-                )
-            {
-                let _ = self.coord.logger.emit(event);
+                );
+                emit(&self.coord.logger, event, None);
             }
             self.launch(index, correlation);
         }
@@ -857,15 +852,13 @@ where
             }
             Err(outcome) => tokio::spawn(async move { Report::Ran(outcome) }),
         };
-        if let Some(mut event) = event_record(
+        let event = event_record(
             self.coord.logger.service_name().clone(),
-            Event::RunLaunched,
+            events::RUN_LAUNCHED,
             Some(&slot.schedule),
             serde_json::json!({"deadline_remaining_ms": deadline.saturating_duration_since(self.clock.monotonic_now()).as_millis() as u64}),
-        ) {
-            event.correlation_id = correlation.clone();
-            let _ = self.coord.logger.emit(event);
-        };
+        );
+        crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
         slot.run = Some(InFlight {
             correlation,
             handle: Some(RunHandle::Abortable(handle)),
@@ -909,15 +902,13 @@ where
                 } else {
                     "hook or environment provider task panicked".to_owned()
                 };
-                if let Some(mut event) = event_record(
+                let event = event_record(
                     self.coord.logger.service_name().clone(),
-                    Event::JobJoinFailed,
+                    events::JOB_JOIN_FAILED,
                     Some(&schedule),
                     serde_json::json!({"error": message}),
-                ) {
-                    event.correlation_id = correlation.clone();
-                    let _ = self.coord.logger.emit(event);
-                };
+                );
+                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
                 self.record(
                     &schedule,
                     WorkerFailure::JobJoin.outcome(message),
@@ -926,15 +917,13 @@ where
                 .await;
             }
             Err(error) => {
-                if let Some(mut event) = detail_event(
+                let event = detail_event(
                     self.coord.logger.service_name().clone(),
                     &schedule,
-                    Event::ScheduleCancelled,
+                    events::SCHEDULE_CANCELLED,
                     &error.to_string(),
-                ) {
-                    event.correlation_id = correlation.clone();
-                    let _ = self.coord.logger.emit(event);
-                }
+                );
+                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
             }
         }
         if self
@@ -961,30 +950,25 @@ where
         let result = self
             .store_call(move |store| store.record_run(id, generation, at, &outcome))
             .await;
-        match result {
-            Ok(true) => {
-                if let Some(mut event) = terminal_event(
-                    self.coord.logger.service_name().clone(),
-                    Event::RunFinished,
-                    schedule,
-                    &recorded,
-                ) {
-                    event.correlation_id = correlation.clone();
-                    let _ = self.coord.logger.emit(event);
-                }
-            }
-            Ok(false) => self.fenced(schedule, "record_run", correlation.clone()),
-            Err(error) => {
-                if let Some(mut event) = event_record(
-                    self.coord.logger.service_name().clone(),
-                    Event::RunRecordFailed,
-                    Some(schedule),
-                    serde_json::json!({"error": error.to_string()}),
-                ) {
-                    event.correlation_id = correlation.clone();
-                    let _ = self.coord.logger.emit(event);
-                }
-            }
+        let fenced = matches!(result, Ok(false));
+        emit(
+            &self.coord.logger,
+            recording_event(
+                self.coord.logger.service_name().clone(),
+                schedule,
+                &recorded,
+                result,
+                [
+                    events::RUN_FINISHED,
+                    events::RUN_FENCED,
+                    events::RUN_RECORD_FAILED,
+                ],
+                "record_run",
+            ),
+            correlation.as_ref(),
+        );
+        if fenced {
+            self.reload_wanted = true;
         }
     }
 
@@ -1004,14 +988,13 @@ where
             Err(error) => {
                 // Uncertain persistence cannot authorize an external launch or automatic replay.
                 let reconcile = self.persistence_requires_reconciliation(&error);
-                if let Some(event) = event_record(
+                let event = event_record(
                     self.coord.logger.service_name().clone(),
-                    Event::ScheduleNextFailed,
+                    events::SCHEDULE_NEXT_FAILED,
                     Some(schedule),
                     serde_json::json!({"error": error.to_string()}),
-                ) {
-                    let _ = self.coord.logger.emit(event);
-                };
+                );
+                crate::worker::emit(&self.coord.logger, event, None);
                 !reconcile
             }
         }
@@ -1033,27 +1016,23 @@ where
             .await
         {
             Ok(true) => {
-                if let Some(mut event) = detail_event(
+                let event = detail_event(
                     self.coord.logger.service_name().clone(),
                     schedule,
-                    Event::ScheduleStopped,
+                    events::SCHEDULE_STOPPED,
                     reason,
-                ) {
-                    event.correlation_id = correlation.clone();
-                    let _ = self.coord.logger.emit(event);
-                }
+                );
+                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
             }
             Ok(false) => self.fenced(schedule, "stop", correlation.clone()),
             Err(error) => {
-                if let Some(mut event) = event_record(
+                let event = event_record(
                     self.coord.logger.service_name().clone(),
-                    Event::ScheduleStopFailed,
+                    events::SCHEDULE_STOP_FAILED,
                     Some(schedule),
                     serde_json::json!({"error": error.to_string()}),
-                ) {
-                    event.correlation_id = correlation.clone();
-                    let _ = self.coord.logger.emit(event);
-                };
+                );
+                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
                 return self.persistence_requires_reconciliation(&error);
             }
         }
@@ -1071,38 +1050,32 @@ where
             .await
         {
             Ok(true) => {
-                if let Some(mut event) = detail_event(
+                let event = detail_event(
                     self.coord.logger.service_name().clone(),
                     schedule,
-                    Event::ScheduleDisabled,
+                    events::SCHEDULE_DISABLED,
                     reason,
-                ) {
-                    event.correlation_id = correlation.clone();
-                    let _ = self.coord.logger.emit(event);
-                };
-                if let Some(mut event) = terminal_event(
+                );
+                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
+                let event = terminal_event(
                     self.coord.logger.service_name().clone(),
-                    Event::RunFinished,
+                    events::RUN_FINISHED,
                     schedule,
                     &RunOutcome::Refused(reason.to_owned()),
-                ) {
-                    event.correlation_id = correlation.clone();
-                    let _ = self.coord.logger.emit(event);
-                };
+                );
+                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
                 self.write_answered();
             }
             Ok(false) => self.fenced(schedule, "disable", correlation.clone()),
             Err(error) => {
                 // The slot is gone but the row is still enabled: rebuild it.
-                if let Some(mut event) = event_record(
+                let event = event_record(
                     self.coord.logger.service_name().clone(),
-                    Event::ScheduleDisableFailed,
+                    events::SCHEDULE_DISABLE_FAILED,
                     Some(schedule),
                     serde_json::json!({"error": error.to_string()}),
-                ) {
-                    event.correlation_id = correlation.clone();
-                    let _ = self.coord.logger.emit(event);
-                };
+                );
+                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
                 if !self.persistence_requires_reconciliation(&error) {
                     self.rebuild_later();
                 }
@@ -1111,15 +1084,13 @@ where
     }
 
     fn fenced(&mut self, schedule: &Schedule, operation: &str, correlation: RunCorrelation) {
-        if let Some(mut event) = event_record(
+        let event = event_record(
             self.coord.logger.service_name().clone(),
-            Event::RunFenced,
+            events::RUN_FENCED,
             Some(schedule),
             serde_json::json!({"operation": operation}),
-        ) {
-            event.correlation_id = correlation.clone();
-            let _ = self.coord.logger.emit(event);
-        };
+        );
+        crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
         self.reload_wanted = true;
     }
 }
@@ -1131,8 +1102,10 @@ fn detail_event(
     detail: &str,
 ) -> Option<sc_observability_types::LogEvent> {
     let fields = match event {
-        Event::RunTimedOut => serde_json::json!({"deadline_remaining_ms": 0}),
-        Event::RunMissedSkipped | Event::RunMissedReplayed => serde_json::json!({}),
+        events::RUN_TIMED_OUT => serde_json::json!({"deadline_remaining_ms": 0}),
+        events::RUN_MISSED_SKIPPED | events::RUN_MISSED_REPLAYED => {
+            serde_json::json!({})
+        }
         _ => serde_json::json!({"reason": detail}),
     };
     event_record(service, event, Some(schedule), fields)

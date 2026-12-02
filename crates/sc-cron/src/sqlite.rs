@@ -143,10 +143,10 @@ impl SqliteScheduleStore {
         limits: ScheduleLimits,
         logger: sc_command::observability::SharedCanonicalLog,
     ) -> Result<Self, CronError> {
-        let mut connection = Connection::open(path.as_ref())
+        let connection = Connection::open(path.as_ref())
             .map_err(|error| store_error("failed to open database", error))?;
         connection
-            .busy_handler(Some(scope::baseline_busy))
+            .busy_timeout(Duration::from_secs(5))
             .map_err(|error| store_error("failed to set busy timeout", error))?;
         connection
             .pragma_update(None, "journal_mode", "WAL")
@@ -162,10 +162,10 @@ impl SqliteScheduleStore {
     ///
     /// [`CronError::Store`] if SQLite cannot allocate the database.
     pub fn open_in_memory(limits: ScheduleLimits) -> Result<Self, CronError> {
-        let mut connection = Connection::open_in_memory()
+        let connection = Connection::open_in_memory()
             .map_err(|error| store_error("failed to open database", error))?;
         connection
-            .busy_handler(Some(scope::baseline_busy))
+            .busy_timeout(Duration::from_secs(5))
             .map_err(|error| store_error("failed to set busy timeout", error))?;
         Self::with_connection(connection, limits, crate::noop_logger())
     }
@@ -197,18 +197,10 @@ impl SqliteScheduleStore {
     /// Warns about a skipped corrupt row, once per row id for this store.
     fn warn_corrupt(&self, id: Option<i64>, name: Option<&str>, error: &CronError) {
         if let Some(id) = id {
-            let mut warned = loop {
-                if scope::check().is_err() {
-                    return;
-                }
-                match self.warned.try_lock() {
-                    Ok(warned) => break warned,
-                    Err(std::sync::TryLockError::Poisoned(error)) => break error.into_inner(),
-                    Err(std::sync::TryLockError::WouldBlock) => {
-                        std::thread::park_timeout(Duration::from_millis(1))
-                    }
-                }
-            };
+            let mut warned = self
+                .warned
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             if !warned.insert(id) {
                 return;
             }
@@ -221,7 +213,7 @@ impl SqliteScheduleStore {
         if let Some(name) = name {
             fields.insert("schedule_name".into(), name.into());
         }
-        if let Some(event) = crate::component_event(
+        let event = crate::component_event(
             self.logger.service_name().clone(),
             "cron.store",
             "row.corrupt",
@@ -229,9 +221,8 @@ impl SqliteScheduleStore {
             "failed",
             Some("CORRUPT_SCHEDULE_ROW"),
             fields,
-        ) {
-            let _ = self.logger.emit(event);
-        }
+        );
+        crate::worker::emit(&self.logger, event, None);
     }
 
     fn lock(&self) -> Result<scope::Guard<'_>, CronError> {

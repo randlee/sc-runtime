@@ -189,7 +189,7 @@ fn read_pipe(
             return Err(io::Error::other("CLI pipe reader disconnected"));
         }
         Err(mpsc::RecvTimeoutError::Timeout) => {
-            if let Some(mut event) = crate::component_event(
+            let event = crate::component_event(
                 logger.service_name().clone(),
                 "cron.monty.compose",
                 "pipe.drain_timeout",
@@ -200,10 +200,8 @@ fn read_pipe(
                     .as_object()
                     .cloned()
                     .unwrap_or_default(),
-            ) {
-                event.correlation_id = correlation.clone();
-                let _ = logger.emit(event);
-            }
+            );
+            crate::worker::emit(logger, event, correlation.as_ref());
             return Err(io::Error::other("CLI pipe drain deadline expired"));
         }
     };
@@ -234,7 +232,7 @@ fn reap_after_kill(
     let _ = child.start_kill();
     match wait_until(child, deadline) {
         Ok(None) => {
-            if let Some(mut event) = crate::component_event(
+            let event = crate::component_event(
                 logger.service_name().clone(),
                 "cron.monty.compose",
                 "child.kill_timeout",
@@ -245,10 +243,8 @@ fn reap_after_kill(
                     .as_object()
                     .cloned()
                     .unwrap_or_default(),
-            ) {
-                event.correlation_id = correlation.clone();
-                let _ = logger.emit(event);
-            }
+            );
+            crate::worker::emit(logger, event, correlation.as_ref());
         }
         Ok(Some(_)) => {}
         // An observation error is not evidence that the reap deadline elapsed.

@@ -301,6 +301,30 @@ pub struct EndSchedule {
     pub reason: String,
 }
 
+impl EndSchedule {
+    /// Validates the terminal reason without including rejected input in errors.
+    ///
+    /// # Errors
+    /// Returns InvalidSpec for an empty reason, NUL, or more than MAX_PAYLOAD_BYTES.
+    pub fn new(
+        name: ScheduleName,
+        generation: Generation,
+        reason: impl Into<String>,
+    ) -> Result<Self, CronError> {
+        let reason = reason.into();
+        if reason.is_empty() || !crate::environment::text_valid(&reason, crate::MAX_PAYLOAD_BYTES) {
+            return Err(CronError::InvalidSpec(
+                "invalid or oversized terminal reason".into(),
+            ));
+        }
+        Ok(Self {
+            name,
+            generation,
+            reason,
+        })
+    }
+}
+
 /// Successfully ended schedule identity.
 #[derive(Clone, Debug)]
 pub struct EndedSchedule {
@@ -341,6 +365,26 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+
+    #[test]
+    fn end_schedule_new_rejects_empty_nul_and_oversize_reason() {
+        let name = ScheduleName::new("end-me").unwrap();
+        for reason in [
+            String::new(),
+            "a\0b".into(),
+            "x".repeat(crate::MAX_PAYLOAD_BYTES + 1),
+        ] {
+            assert!(matches!(
+                EndSchedule::new(name.clone(), Generation::FIRST, reason),
+                Err(CronError::InvalidSpec(_))
+            ));
+        }
+        let reason = "x".repeat(crate::MAX_PAYLOAD_BYTES);
+        let request = EndSchedule::new(name.clone(), Generation::FIRST, reason.clone()).unwrap();
+        assert_eq!(request.name, name);
+        assert_eq!(request.generation, Generation::FIRST);
+        assert_eq!(request.reason, reason);
+    }
 
     #[tokio::test(flavor = "current_thread")]
     async fn child_deadline_never_extends_shared_scope() {

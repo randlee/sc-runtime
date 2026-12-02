@@ -30,7 +30,7 @@ fn invalid() -> CronError {
     CronError::InvalidSpec("invalid or oversized hook environment configuration".into())
 }
 
-fn text_valid(text: &str, limit: usize) -> bool {
+pub(crate) fn text_valid(text: &str, limit: usize) -> bool {
     text.len() <= limit && !text.contains('\0')
 }
 

@@ -73,7 +73,7 @@ impl SystemJitter {
                 &default
             }
         };
-        if let Some(event) = crate::component_event(
+        let event = crate::component_event(
             logger.service_name().clone(),
             "cron.jitter",
             "source.unavailable",
@@ -84,9 +84,8 @@ impl SystemJitter {
                 .as_object()
                 .cloned()
                 .unwrap_or_default(),
-        ) {
-            let _ = logger.emit(event);
-        }
+        );
+        crate::worker::emit(logger, event, None);
     }
 }
 

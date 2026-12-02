@@ -298,7 +298,7 @@ where
         jitter: Arc<J>,
         logger: SharedCanonicalLog,
     ) -> Self {
-        if let Some(event) = crate::component_event(
+        let event = crate::component_event(
             logger.service_name().clone(),
             "cron.scheduler",
             "logger.attached",
@@ -306,9 +306,8 @@ where
             "success",
             None,
             serde_json::Map::new(),
-        ) {
-            let _ = logger.emit(event);
-        }
+        );
+        crate::worker::emit(&logger, event, None);
         Self {
             core: Arc::new(Core {
                 store,
@@ -963,7 +962,7 @@ impl WorkerHandle {
             return true;
         }
         if self.feeds.load(Ordering::Acquire) == 0 {
-            if let Some(event) = crate::component_event(
+            let event = crate::component_event(
                 self.logger.service_name().clone(),
                 "cron.scheduler",
                 "shutdown.worker_timeout",
@@ -974,14 +973,13 @@ impl WorkerHandle {
                     .as_object()
                     .cloned()
                     .unwrap_or_default(),
-            ) {
-                let _ = self.logger.emit(event);
-            }
+            );
+            crate::worker::emit(&self.logger, event, None);
             let _ = task.await;
             self.controller.join().await;
             return false;
         }
-        if let Some(event) = crate::component_event(
+        let event = crate::component_event(
             self.logger.service_name().clone(),
             "cron.scheduler",
             "shutdown.deadline_exceeded",
@@ -993,9 +991,8 @@ impl WorkerHandle {
             .as_object()
             .cloned()
             .unwrap_or_default(),
-        ) {
-            let _ = self.logger.emit(event);
-        }
+        );
+        crate::worker::emit(&self.logger, event, None);
         let _ = task.await;
         self.controller.join().await;
         false

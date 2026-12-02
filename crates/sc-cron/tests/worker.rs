@@ -991,3 +991,108 @@ async fn a_new_schedule_starts_at_the_first_generation() {
 
 #[path = "worker/lifecycle.rs"]
 mod lifecycle;
+
+#[cfg(feature = "monty")]
+#[tokio::test(start_paused = true)]
+async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() {
+    use sc_command::observability::RecordingCanonicalLog;
+    use sc_cron::{HookTarget, MontyHostCall, MontyHostRegistry};
+    use sc_observability_types::ServiceName;
+    use std::future::{Future, poll_fn};
+    use std::task::Poll;
+
+    #[derive(Default)]
+    struct Hold {
+        released: Mutex<bool>,
+        wake: std::sync::Condvar,
+        entered: watch::Sender<bool>,
+    }
+    impl Hold {
+        fn release(&self) {
+            *self.released.lock().unwrap() = true;
+            self.wake.notify_all();
+        }
+    }
+    struct ReleaseOnDrop(Arc<Hold>);
+    impl Drop for ReleaseOnDrop {
+        fn drop(&mut self) {
+            self.0.release();
+        }
+    }
+
+    let hold = Arc::new(Hold::default());
+    let _release_on_failure = ReleaseOnDrop(hold.clone());
+    let callback = hold.clone();
+    let hosts = MontyHostRegistry::new()
+        .register("hold_stop", move |_: &MontyHostCall| {
+            callback.entered.send_replace(true);
+            let mut released = callback.released.lock().unwrap();
+            while !*released {
+                released = callback.wake.wait(released).unwrap();
+            }
+            Ok(json!(null))
+        })
+        .unwrap();
+    let store = Arc::new(common::RecordingStore::new());
+    let clock = Arc::new(ManualClock::new(common::at("2026-10-19T00:00:00Z")));
+    let recorder = Arc::new(RecordingCanonicalLog::new(
+        ServiceName::new("shutdown-test").unwrap(),
+    ));
+    let scheduler = Scheduler::new_with_logger(
+        store.clone(),
+        clock.clone(),
+        Arc::new(SeqJitter::default()),
+        recorder.clone(),
+    )
+    .with_monty_hosts(hosts);
+    let rust = scheduler
+        .start(
+            ScheduleSpec::new("hung-rust", "0 * * * * *", common::FAILURE_GUARD, json!({}))
+                .unwrap(),
+        )
+        .unwrap();
+    let monty = scheduler.start(ScheduleSpec::with_hook(
+        "held-monty", "0 * * * * *", common::FAILURE_GUARD, json!({}),
+        HookTarget::monty("def cron_stop(hook):\n    hold_stop()\n    return {'action': 'continue'}\ndef cron_tick(hook):\n    return None\n").unwrap(),
+    ).unwrap()).unwrap();
+    let job = Arc::new(TestJob::default());
+    job.then(Behavior::Hang);
+    let parks = clock.parks();
+    let worker = scheduler.spawn_worker(job.clone());
+    clock.wait_parks_above(parks).await;
+    clock.advance(chrono::Duration::seconds(60));
+    job.wait_entered(1).await;
+    wait_on(&hold.entered, "held Monty stop", |entered| *entered).await;
+
+    let span = Duration::from_secs(5);
+    let mut shutdown = std::pin::pin!(worker.shutdown(tokio::time::Instant::now() + span));
+    poll_fn(|context| {
+        assert!(shutdown.as_mut().poll(context).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+    tokio::time::advance(span).await;
+    store.wait_recorded(&rust, RunOutcome::TimedOut).await;
+    assert_eq!(
+        store.get(rust.id).unwrap().unwrap().last_outcome,
+        Some(RunOutcome::TimedOut)
+    );
+    assert!(store.get(monty.id).unwrap().unwrap().last_outcome.is_none());
+    job.wait_dropped(1).await;
+    hold.release();
+    assert!(!tokio::time::timeout(WAIT, shutdown).await.unwrap());
+    let timeouts: Vec<_> = recorder
+        .events()
+        .into_iter()
+        .filter(|event| event.action.as_str() == "run.timed_out")
+        .collect();
+    assert_eq!(timeouts.len(), 1);
+    assert_eq!(timeouts[0].target.as_str(), "cron.worker");
+    assert_eq!(
+        timeouts[0].fields,
+        json!({"schedule": rust.id.to_string(), "deadline_remaining_ms": 0})
+            .as_object()
+            .unwrap()
+            .clone()
+    );
+}

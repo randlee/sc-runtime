@@ -2,7 +2,7 @@
 
 #[cfg(doc)]
 use crate::HookOutput;
-use crate::worker::EventRow;
+use crate::worker::Event;
 use sc_observability_types::Level;
 use std::time::Duration;
 
@@ -241,230 +241,232 @@ pub(crate) const RELOAD_RETRY_MAX_SECS: i64 = 60;
 /// Largest shift used for the backoff: 2^6 = 64 s is already past the cap.
 pub(crate) const RELOAD_RETRY_MAX_SHIFT: u32 = 6;
 
-pub(crate) const TARGET_RESOLVE_FAILED: EventRow = (
+pub(crate) const TARGET_RESOLVE_FAILED: Event = Event::new((
     "cron.worker",
     "target.resolve_failed",
     Level::Warn,
     Some("failed"),
     Some("TARGET_RESOLVE_FAILED"),
-);
+));
 
-pub(crate) const SCHEDULE_RELOAD_FAILED: EventRow = (
+pub(crate) const SCHEDULE_RELOAD_FAILED: Event = Event::new((
     "cron.worker",
     "schedule.reload_failed",
     Level::Error,
     Some("failed"),
     Some("SCHEDULE_RELOAD_FAILED"),
-);
+));
 
-pub(crate) const SCHEDULE_CANCELLED: EventRow = (
+pub(crate) const SCHEDULE_CANCELLED: Event = Event::new((
     "cron.worker",
     "schedule.cancelled",
     Level::Info,
     Some("stopped"),
     None,
-);
+));
 
-pub(crate) const RUN_TIMED_OUT: EventRow = (
+pub(crate) const RUN_TIMED_OUT: Event = Event::new((
     "cron.worker",
     "run.timed_out",
     Level::Warn,
     Some("timeout"),
     Some("RUN_TIMEOUT"),
-);
+));
 
-pub(crate) const RUN_SKIPPED_IN_FLIGHT: EventRow = (
+pub(crate) const RUN_SKIPPED_IN_FLIGHT: Event = Event::new((
     "cron.worker",
     "run.skipped_in_flight",
     Level::Info,
     None,
     None,
-);
+));
 
-pub(crate) const RUN_MISSED_REPLAYED: EventRow = (
+pub(crate) const RUN_MISSED_REPLAYED: Event = Event::new((
     "cron.worker",
     "run.missed_replayed",
     Level::Info,
     None,
     None,
-);
+));
 
-pub(crate) const RUN_LAUNCHED: EventRow = ("cron.worker", "run.launched", Level::Info, None, None);
+pub(crate) const RUN_LAUNCHED: Event =
+    Event::new(("cron.worker", "run.launched", Level::Info, None, None));
 
-pub(crate) const RUN_FINISHED: EventRow = ("cron.worker", "run.finished", Level::Info, None, None);
+pub(crate) const RUN_FINISHED: Event =
+    Event::new(("cron.worker", "run.finished", Level::Info, None, None));
 
-pub(crate) const RUN_RECORD_FAILED: EventRow = (
+pub(crate) const RUN_RECORD_FAILED: Event = Event::new((
     "cron.worker",
     "run.record_failed",
     Level::Error,
     Some("failed"),
     Some("RUN_RECORD_FAILED"),
-);
+));
 
-pub(crate) const SCHEDULE_NEXT_FAILED: EventRow = (
+pub(crate) const SCHEDULE_NEXT_FAILED: Event = Event::new((
     "cron.worker",
     "schedule.next_failed",
     Level::Error,
     Some("failed"),
     Some("SCHEDULE_NEXT_FAILED"),
-);
+));
 
-pub(crate) const SCHEDULE_STOPPED: EventRow = (
+pub(crate) const SCHEDULE_STOPPED: Event = Event::new((
     "cron.worker",
     "schedule.stopped",
     Level::Info,
     Some("stopped"),
     None,
-);
+));
 
-pub(crate) const SCHEDULE_STOP_FAILED: EventRow = (
+pub(crate) const SCHEDULE_STOP_FAILED: Event = Event::new((
     "cron.worker",
     "schedule.stop_failed",
     Level::Error,
     Some("failed"),
     Some("SCHEDULE_STOP_FAILED"),
-);
+));
 
-pub(crate) const SCHEDULE_DISABLED: EventRow = (
+pub(crate) const SCHEDULE_DISABLED: Event = Event::new((
     "cron.worker",
     "schedule.disabled",
     Level::Info,
     Some("stopped"),
     None,
-);
+));
 
-pub(crate) const SCHEDULE_DISABLE_FAILED: EventRow = (
+pub(crate) const SCHEDULE_DISABLE_FAILED: Event = Event::new((
     "cron.worker",
     "schedule.disable_failed",
     Level::Error,
     Some("failed"),
     Some("SCHEDULE_DISABLE_FAILED"),
-);
+));
 
-pub(crate) const RUN_FENCED: EventRow = (
+pub(crate) const RUN_FENCED: Event = Event::new((
     "cron.worker",
     "run.fenced",
     Level::Warn,
     Some("fenced"),
     Some("SCHEDULE_FENCED"),
-);
+));
 
-pub(crate) const DUE_LAUNCHED: EventRow =
-    ("cron.scheduler", "due.launched", Level::Info, None, None);
+pub(crate) const DUE_LAUNCHED: Event =
+    Event::new(("cron.scheduler", "due.launched", Level::Info, None, None));
 
-pub(crate) const DUE_FINISHED: EventRow =
-    ("cron.scheduler", "due.finished", Level::Info, None, None);
+pub(crate) const DUE_FINISHED: Event =
+    Event::new(("cron.scheduler", "due.finished", Level::Info, None, None));
 
-pub(crate) const DUE_FENCED: EventRow = (
+pub(crate) const DUE_FENCED: Event = Event::new((
     "cron.scheduler",
     "due.fenced",
     Level::Warn,
     Some("fenced"),
     Some("SCHEDULE_FENCED"),
-);
+));
 
-pub(crate) const DUE_PARTIAL_WRITE: EventRow = (
+pub(crate) const DUE_PARTIAL_WRITE: Event = Event::new((
     "cron.scheduler",
     "due.partial_write",
     Level::Warn,
     Some("partial"),
     Some("FOLLOW_UP_FENCED"),
-);
+));
 
-pub(crate) const DUE_FOLLOW_UP_FAILED: EventRow = (
+pub(crate) const DUE_FOLLOW_UP_FAILED: Event = Event::new((
     "cron.scheduler",
     "due.follow_up_failed",
     Level::Error,
     Some("partial"),
     Some("FOLLOW_UP_WRITE_FAILED"),
-);
+));
 
-pub(crate) const DUE_RECORD_FAILED: EventRow = (
+pub(crate) const DUE_RECORD_FAILED: Event = Event::new((
     "cron.scheduler",
     "due.record_failed",
     Level::Error,
     Some("failed"),
     Some("RUN_RECORD_FAILED"),
-);
+));
 
-pub(crate) const DUE_STOPPED: EventRow = (
+pub(crate) const DUE_STOPPED: Event = Event::new((
     "cron.scheduler",
     "due.stopped",
     Level::Info,
     Some("stopped"),
     None,
-);
+));
 
-pub(crate) const DUE_STOP_FAILED: EventRow = (
+pub(crate) const DUE_STOP_FAILED: Event = Event::new((
     "cron.scheduler",
     "due.stop_failed",
     Level::Error,
     Some("failed"),
     Some("SCHEDULE_STOP_FAILED"),
-);
+));
 
-pub(crate) const DUE_NEXT_FAILED: EventRow = (
+pub(crate) const DUE_NEXT_FAILED: Event = Event::new((
     "cron.scheduler",
     "due.next_failed",
     Level::Error,
     Some("failed"),
     Some("SCHEDULE_NEXT_FAILED"),
-);
+));
 
-pub(crate) const JOB_JOIN_FAILED: EventRow = (
+pub(crate) const JOB_JOIN_FAILED: Event = Event::new((
     "cron.worker",
     "job.join_failed",
     Level::Error,
     Some("failed"),
     Some("JOB_JOIN_FAILED"),
-);
+));
 
 #[cfg(feature = "monty")]
-pub(crate) const DUE_JOIN_FAILED: EventRow = (
+pub(crate) const DUE_JOIN_FAILED: Event = Event::new((
     "cron.scheduler",
     "due.join_failed",
     Level::Error,
     Some("failed"),
-    Some("DUE_JOIN_FAILED"),
-);
+    Some(CODE_DUE_JOIN_FAILED),
+));
 
-pub(crate) const DUE_TASK_FAILED: EventRow = (
+pub(crate) const DUE_TASK_FAILED: Event = Event::new((
     "cron.scheduler",
     "due.task_failed",
     Level::Error,
     Some("failed"),
-    Some("RUN_TASK_FAILED"),
-);
+    Some(CODE_RUN_TASK),
+));
 
 #[cfg(feature = "monty")]
-pub(crate) const MONTY_RESOLVE_FAILED: EventRow = (
+pub(crate) const MONTY_RESOLVE_FAILED: Event = Event::new((
     "cron.scheduler",
     "monty.resolve_failed",
     Level::Error,
     Some("failed"),
-    Some("MONTY_RESOLVE"),
-);
+    Some(CODE_MONTY_RESOLVE),
+));
 
 #[cfg(feature = "monty")]
-pub(crate) const MONTY_TICK_FAILED: EventRow = (
+pub(crate) const MONTY_TICK_FAILED: Event = Event::new((
     "cron.scheduler",
     "monty.tick_failed",
     Level::Error,
     Some("failed"),
-    Some("MONTY_TICK"),
-);
+    Some(CODE_MONTY_TICK),
+));
 
 #[cfg(feature = "monty")]
-pub(crate) const FEED_JOIN_FAILED: EventRow = (
+pub(crate) const FEED_JOIN_FAILED: Event = Event::new((
     "cron.monty",
     "feed.join_failed",
     Level::Error,
     Some("failed"),
-    Some("FEED_JOIN_FAILED"),
-);
+    Some(CODE_FEED_JOIN_FAILED),
+));
 
-pub(crate) const RUN_MISSED_SKIPPED: EventRow =
-    ("cron.worker", "run.missed_skipped", Level::Info, None, None);
+pub(crate) const RUN_MISSED_SKIPPED: Event =
+    Event::new(("cron.worker", "run.missed_skipped", Level::Info, None, None));
 
 #[cfg(feature = "monty")]
 pub(crate) const CODE_FEED_JOIN_FAILED: &str = "FEED_JOIN_FAILED";
