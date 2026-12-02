@@ -5,7 +5,7 @@ use std::time::Duration;
 /// Matches the measured atm-core queue. Callers block in the reply wait, not in a second queue.
 pub const CHANNEL_CAPACITY: usize = 256;
 
-/// Drain budget. The writer blocks receiving jobs until this window ends.
+/// Drain budget. The writer calls `yield_now` inside this window. It does not sleep.
 pub const BATCH_TIME_BUDGET: std::time::Duration = std::time::Duration::from_millis(1);
 
 /// How long `execute` and `transaction` wait for a reply after the call starts.

@@ -11,7 +11,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 #[cfg(test)]
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TryRecvError};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use rusqlite::params_from_iter;
@@ -166,12 +167,18 @@ fn note_received(queued: &AtomicUsize) {
 fn collect_batch(jobs: &Receiver<Job>, batch: &mut Vec<Job>, queued: &AtomicUsize) {
     let deadline = Instant::now() + BATCH_TIME_BUDGET;
     loop {
-        match jobs.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        match jobs.try_recv() {
             Ok(job) => {
                 note_received(queued);
                 batch.push(job);
             }
-            Err(_) => return,
+            Err(TryRecvError::Empty) => {
+                if Instant::now() >= deadline {
+                    return;
+                }
+                thread::yield_now();
+            }
+            Err(TryRecvError::Disconnected) => return,
         }
     }
 }
