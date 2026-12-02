@@ -157,7 +157,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertIn('wizard/fixtures/${{ matrix.fixture }}', workflow)
         actual = json.loads(owned_check_output(
             [sys.executable, "-c", 'import json, pathlib; print(json.dumps(sorted(path.name for path in pathlib.Path("wizard/fixtures").glob("*.json"))))'],
-            cwd=ROOT, text=True, timeout=10,
+            cwd=ROOT, text=True, timeout=FAILURE_GUARD,
         ))
         self.assertEqual(actual, fixtures)
         self.assertEqual(len(actual), len(set(actual)))
@@ -307,11 +307,11 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                                     with self.assertRaises(BlockingIOError, msg=str(lock)):
                                         fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
                             child.send_signal(sig)
-                            self.assertEqual(child.wait(timeout=30), 0, output.read_text(errors="replace"))
+                            self.assertEqual(child.wait(timeout=FAILURE_GUARD), 0, output.read_text(errors="replace"))
                         finally:
                             if child.poll() is None:
                                 child.kill()
-                                child.wait(timeout=10)
+                                child.wait(timeout=FAILURE_GUARD)
                             reader.join(timeout=FAILURE_GUARD)
                             self.assertFalse(reader.is_alive(), f"HANG draining daemon output: {output.read_text(errors='replace')}")
                             child.stdout.close()
@@ -325,7 +325,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     self.assertEqual(len(logs), 1, str(logs))
                     with logs[0].open("rb") as log_input:
                         run_owned([str(parser_binary)],
-                                       stdin=log_input, check=True, timeout=30)
+                                       stdin=log_input, check=True, timeout=FAILURE_GUARD)
                     events = [json.loads(line) for line in logs[0].read_text().splitlines()]
                     self.assertTrue(events)
                     self.assertEqual({event["service"] for event in events}, {"widget-app"})
@@ -336,7 +336,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                          "registry proof runs after the authorized publication")
     def test_release_mode_uses_registry(self):
         run_owned([sys.executable, "scripts/check_observability_release.py"],
-                       cwd=ROOT, check=True, timeout=120, stdin=subprocess.DEVNULL)
+                       cwd=ROOT, check=True, timeout=FAILURE_GUARD, stdin=subprocess.DEVNULL)
         with tempfile.TemporaryDirectory(prefix="sc-runtime-registry-proof-") as temp:
             app = Path(temp) / "app"
             run_owned(
@@ -376,10 +376,10 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         checkout = Path(temp.name)
         git_env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-        run_owned(["git", "init", "--quiet", str(checkout)], check=True, timeout=30, env=git_env)
-        run_owned(["git", "-C", str(checkout), "fetch", "--quiet", "--depth", "1", pin["repository"], pin["revision"]], check=True, timeout=120, env=git_env)
-        run_owned(["git", "-C", str(checkout), "checkout", "--quiet", "--detach", "FETCH_HEAD"], check=True, timeout=30, env=git_env)
-        actual = owned_check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True, timeout=30, env=git_env).strip()
+        run_owned(["git", "init", "--quiet", str(checkout)], check=True, timeout=FAILURE_GUARD, env=git_env)
+        run_owned(["git", "-C", str(checkout), "fetch", "--quiet", "--depth", "1", pin["repository"], pin["revision"]], check=True, timeout=FAILURE_GUARD, env=git_env)
+        run_owned(["git", "-C", str(checkout), "checkout", "--quiet", "--detach", "FETCH_HEAD"], check=True, timeout=FAILURE_GUARD, env=git_env)
+        actual = owned_check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True, timeout=FAILURE_GUARD, env=git_env).strip()
         self.assertEqual(actual, pin["revision"])
         installer = checkout / "plugins/sc-publish/install.py"
         spec = importlib.util.spec_from_file_location("pinned_publish_installer", installer)
@@ -435,4 +435,4 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertLess(guide.index("after all six publications"), guide.index(command))
         plan = (ROOT / "docs/plans/phase-b/sprint-b-18-template-observability-integration.md").read_text()
         self.assertLess(plan.index("Deferred release validation (`run-h0h`)"), plan.index(command))
-        run_owned([sys.executable, "-m", "unittest", "tests.integration.generation.test_driver.DriverTests.test_release_mode_skips_the_patch"], cwd=ROOT, check=True, timeout=30)
+        run_owned([sys.executable, "-m", "unittest", "tests.integration.generation.test_driver.DriverTests.test_release_mode_skips_the_patch"], cwd=ROOT, check=True, timeout=FAILURE_GUARD)
