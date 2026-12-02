@@ -68,9 +68,7 @@ def mapping(project: str, dest: Path) -> dict[str, str]:
     return {old: f"{project}-{role}" for old, (role, _lib) in roles_from(dest).items()}
 
 
-def rewrite(
-    text: str, project: str, crate_dir: Path, roles: dict[str, tuple[str, str]]
-) -> str:
+def rewrite(text: str, project: str, crate_dir: Path, roles: dict[str, tuple[str, str]]) -> str:
     """Return `text` with this crate's package name and dependency packages prefixed."""
     names = {old: f"{project}-{role}" for old, (role, _lib) in roles.items()}
     lines = text.splitlines()
@@ -87,9 +85,7 @@ def rewrite(
             matched = _NAME.match(line)
             if matched and matched.group(2) in names:
                 renamed_from = matched.group(2)
-                out.append(
-                    f'{matched.group(1)}"{names[renamed_from]}"{matched.group(3)}'
-                )
+                out.append(f'{matched.group(1)}"{names[renamed_from]}"{matched.group(3)}')
                 continue
         if _DEP_HEADER.match(section) and "=" in line and not stripped.startswith("#"):
             out.append(_rewrite_dep(line, names))
@@ -197,9 +193,7 @@ def prepare_adaptor(dest: Path, db: str) -> None:
     if not source.is_file() or not engine_src.is_file():
         print("prefix_packages: adaptor layout files are missing", file=sys.stderr)
         raise SystemExit(1)
-    (crate / "Cargo.toml").write_text(
-        source.read_text(encoding="utf-8"), encoding="utf-8"
-    )
+    (crate / "Cargo.toml").write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
     for name in _LAYOUT_MANIFESTS.values():
         (crate / name).unlink(missing_ok=True)
     (crate / "src" / "engine.rs").write_text(
@@ -216,16 +210,6 @@ def prepare_adaptor(dest: Path, db: str) -> None:
             shutil.rmtree(path)
 
 
-def prepare_layout(dest: Path, db: str) -> None:
-    """Give the selected shared layout its generated engine-specific name."""
-    if db not in {"postgres", "mysql", "sqlite-postgres", "sqlite-mysql"}:
-        return
-    shared = "sqlite-server.rs" if db.startswith("sqlite-") else "server.rs"
-    for directory in ("crates/daemon/src/open", "crates/service/src/layouts"):
-        source = dest / directory / shared
-        source.rename(source.with_name(f"{db}.rs"))
-
-
 def main(argv: list[str]) -> None:
     if len(argv) != 4:
         print("usage: prefix_packages.py PROJECT DEST DB", file=sys.stderr)
@@ -235,7 +219,6 @@ def main(argv: list[str]) -> None:
         print("prefix_packages: project and destination are required", file=sys.stderr)
         raise SystemExit(1)
     prepare_adaptor(dest, db)
-    prepare_layout(dest, db)
     prefix_tree(project, dest)
 
 
