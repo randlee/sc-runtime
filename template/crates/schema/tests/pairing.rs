@@ -429,21 +429,6 @@ async fn stub_write_rejects_a_later_table_mismatch_without_partial_rows() {
 }
 
 #[test]
-fn widget_record_rejects_payload_over_limit() {
-    let limit = schema::MAX_ROW_PAYLOAD_BYTES;
-    let error = schema::widget_record(vec![b'x'; limit + 1]).expect_err("oversized payload");
-    assert_eq!(error.code, StoreCode::Query);
-    assert_eq!(
-        error.message,
-        format!(
-            "row payload of {} bytes exceeds the limit of {limit}",
-            limit + 1
-        )
-    );
-    assert!(schema::widget_record(vec![b'x'; limit]).is_ok());
-}
-
-#[test]
 fn require_widgets_rejects_other_tables() {
     let table = TableName::new("other").unwrap();
     let error = table.require_widgets().expect_err("other table");

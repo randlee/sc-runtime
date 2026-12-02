@@ -484,7 +484,7 @@ fn redact_authority(authority: &str) -> String {
 ///
 /// # Errors
 /// Returns [`StoreCode::Query`] if the payload exceeds the limit.
-pub fn widget_record(payload: Vec<u8>) -> Result<RowRecord, StoreError> {
+fn widget_record(payload: Vec<u8>) -> Result<RowRecord, StoreError> {
     if payload.len() > MAX_ROW_PAYLOAD_BYTES {
         return Err(StoreError::new(
             StoreCode::Query,
@@ -627,4 +627,23 @@ pub trait EngineStore: Send + Sync {
         table: &TableName,
         rows: &[RowRecord],
     ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send;
+}
+
+#[cfg(test)]
+mod widget_record_tests {
+    use super::{MAX_ROW_PAYLOAD_BYTES, StoreCode, widget_record};
+    #[test]
+    fn widget_record_rejects_payload_over_limit() {
+        let limit = MAX_ROW_PAYLOAD_BYTES;
+        let error = widget_record(vec![b'x'; limit + 1]).expect_err("oversized payload");
+        assert_eq!(error.code, StoreCode::Query);
+        assert_eq!(
+            error.message,
+            format!(
+                "row payload of {} bytes exceeds the limit of {limit}",
+                limit + 1
+            )
+        );
+        assert!(widget_record(vec![b'x'; limit]).is_ok());
+    }
 }

@@ -385,7 +385,13 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicU64, Ordering};
+    mod shared {
+        include!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../schema/tests/support/store_helpers.rs"
+        ));
+    }
+    use shared::{enforce_live_database, fresh_database_name, is_uuid};
 
     use super::*;
     use schema::MAX_PAIRING_ROWS;
@@ -415,12 +421,6 @@ mod tests {
         out
     }
 
-    fn fresh_database_name() -> String {
-        static NEXT: AtomicU64 = AtomicU64::new(1);
-        let n = NEXT.fetch_add(1, Ordering::Relaxed);
-        format!("b5_{}_{n}", std::process::id())
-    }
-
     struct Ephemeral {
         admin: PgPool,
         name: String,
@@ -436,7 +436,7 @@ mod tests {
                 .connect(&replace_database(&url, "postgres"))
                 .await
                 .expect("admin connection");
-            let name = fresh_database_name();
+            let name = fresh_database_name("b5");
             // The name is generated here and checked as an identifier. Postgres
             // cannot bind a database name as a parameter.
             sqlx::query(sqlx::AssertSqlSafe(statement_for_ident(
@@ -498,13 +498,6 @@ mod tests {
         }
     }
 
-    fn enforce_live_database(gate: Result<bool, &'static str>) -> bool {
-        match gate {
-            Ok(run) => run,
-            Err(message) => panic!("{message}"),
-        }
-    }
-
     async fn live_database() -> Option<Ephemeral> {
         let url = configured_url();
         // `.github/workflows/store-postgres.yml` sets REQUIRE_POSTGRES=1.
@@ -516,17 +509,6 @@ mod tests {
             return None;
         }
         Ephemeral::create().await
-    }
-
-    fn is_uuid(value: &str) -> bool {
-        let bytes = value.as_bytes();
-        if bytes.len() != 36 {
-            return false;
-        }
-        bytes.iter().enumerate().all(|(index, byte)| match index {
-            8 | 13 | 18 | 23 => *byte == b'-',
-            _ => byte.is_ascii_hexdigit(),
-        })
     }
 
     #[derive(Debug)]
