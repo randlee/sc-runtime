@@ -151,9 +151,7 @@ def test_release_probe_fails_closed_on_transient_api_error(tmp_path: Path) -> No
     assert "release_state" not in outputs
 
 
-def test_release_probe_reports_complete_when_every_asset_is_present(
-    tmp_path: Path,
-) -> None:
+def test_release_probe_reports_complete_when_every_asset_is_present(tmp_path: Path) -> None:
     result, outputs = run_release_probe(
         tmp_path, mode="found", probe="true", release_json=COMPLETE_RELEASE_JSON
     )
@@ -161,9 +159,7 @@ def test_release_probe_reports_complete_when_every_asset_is_present(
     assert outputs["release_state"] == "complete"
 
 
-def test_release_probe_reports_incomplete_for_missing_assets_or_draft(
-    tmp_path: Path,
-) -> None:
+def test_release_probe_reports_incomplete_for_missing_assets_or_draft(tmp_path: Path) -> None:
     missing_assets_json = '{"isDraft": false, "assets": [{"name": "checksums.txt"}]}'
     result, outputs = run_release_probe(
         tmp_path, mode="found", probe="true", release_json=missing_assets_json
@@ -291,9 +287,7 @@ def run_winget_probe(
 
 
 def test_winget_probe_confirmed_absent_proceeds_to_submission(tmp_path: Path) -> None:
-    result, outputs = run_winget_probe(
-        tmp_path, contents_mode="absent", search_mode="none"
-    )
+    result, outputs = run_winget_probe(tmp_path, contents_mode="absent", search_mode="none")
     assert result.returncode == 0, result.stderr
     assert outputs["already_published"] == "false"
 
@@ -312,9 +306,7 @@ def test_winget_probe_skips_when_manifest_or_pr_already_exists(tmp_path: Path) -
     assert "pull request (open or merged) already exists" in result.stdout
 
 
-def test_winget_probe_fails_closed_on_transient_manifest_lookup_error(
-    tmp_path: Path,
-) -> None:
+def test_winget_probe_fails_closed_on_transient_manifest_lookup_error(tmp_path: Path) -> None:
     result, outputs = run_winget_probe(tmp_path, contents_mode="error")
     assert result.returncode != 0
     assert "indeterminate" in result.stderr
@@ -363,9 +355,7 @@ def write_stub(bin_dir: Path, name: str, body: str) -> None:
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
 
 
-def run_bash(
-    script: str, bin_dir: Path, env: dict[str, str]
-) -> subprocess.CompletedProcess[str]:
+def run_bash(script: str, bin_dir: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["bash"],
         input=script,

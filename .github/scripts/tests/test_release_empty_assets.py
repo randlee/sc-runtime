@@ -100,9 +100,7 @@ def write_crates_only_manifest(tmp_path: Path) -> Path:
     return manifest
 
 
-def test_collect_archives_tolerates_a_missing_artifacts_directory(
-    tmp_path: Path,
-) -> None:
+def test_collect_archives_tolerates_a_missing_artifacts_directory(tmp_path: Path) -> None:
     assert not (tmp_path / "artifacts").exists()
     result = run_step(release_step("Collect archives"), tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -133,15 +131,10 @@ def test_generate_checksums_still_digests_every_asset(tmp_path: Path) -> None:
         line.split("  ", 1)[1]
         for line in (release / "checksums.txt").read_text(encoding="utf-8").splitlines()
     )
-    assert names == [
-        "fixture-1.0.0-py3-none-any.whl",
-        "fixture_1.0.0_x86_64-unknown-linux-gnu.tar.gz",
-    ]
+    assert names == ["fixture-1.0.0-py3-none-any.whl", "fixture_1.0.0_x86_64-unknown-linux-gnu.tar.gz"]
 
 
-def test_crates_only_release_assets_chain_and_rerun_probe_complete(
-    tmp_path: Path,
-) -> None:
+def test_crates_only_release_assets_chain_and_rerun_probe_complete(tmp_path: Path) -> None:
     manifest = write_crates_only_manifest(tmp_path)
     validated = subprocess.run(
         [
@@ -174,11 +167,7 @@ def test_crates_only_release_assets_chain_and_rerun_probe_complete(
         {**env, "GITHUB_OUTPUT": str(output)},
     )
     assert expected.returncode == 0, expected.stdout + expected.stderr
-    patterns = (
-        output.read_text(encoding="utf-8")
-        .split("patterns<<EOF\n", 1)[1]
-        .split("EOF\n", 1)[0]
-    )
+    patterns = output.read_text(encoding="utf-8").split("patterns<<EOF\n", 1)[1].split("EOF\n", 1)[0]
     # Nothing but checksums.txt is required of a crates-only Release.
     assert patterns == "^checksums\\.txt$\n"
 
@@ -189,9 +178,7 @@ def test_crates_only_release_assets_chain_and_rerun_probe_complete(
     ):
         result = run_step(release_step(step), cwd, env)
         assert result.returncode == 0, f"{step}: {result.stdout}{result.stderr}"
-    assert sorted(path.name for path in (tmp_path / "release").iterdir()) == [
-        "checksums.txt"
-    ]
+    assert sorted(path.name for path in (tmp_path / "release").iterdir()) == ["checksums.txt"]
 
     # "Create GitHub Release" uploads release/*; a re-run's probe must then
     # read that Release as complete and skip the upload.

@@ -126,9 +126,7 @@ if __name__ == "__main__":
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--venv", required=True, type=Path, help="managed virtual environment"
-    )
+    parser.add_argument("--venv", required=True, type=Path, help="managed virtual environment")
     parser.add_argument(
         "--write-cli",
         action="store_true",

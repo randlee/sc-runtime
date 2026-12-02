@@ -15,11 +15,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 
-INSTALLER = next(
-    path / "install.py"
-    for path in Path(__file__).resolve().parents
-    if (path / "install.py").is_file()
-)
+INSTALLER = next(path / "install.py" for path in Path(__file__).resolve().parents if (path / "install.py").is_file())
 SPEC = importlib.util.spec_from_file_location("sc_publish_install", INSTALLER)
 assert SPEC is not None and SPEC.loader is not None
 INSTALL = importlib.util.module_from_spec(SPEC)
@@ -41,11 +37,7 @@ class InstallValuesTests(unittest.TestCase):
                 "renderer_archive_path": "bin/example",
             },
             "release_targets": [
-                {
-                    "target": "x86_64-unknown-linux-gnu",
-                    "os": "ubuntu-latest",
-                    "archive": "tar.gz",
-                }
+                {"target": "x86_64-unknown-linux-gnu", "os": "ubuntu-latest", "archive": "tar.gz"}
             ],
             "crates": [
                 {
@@ -154,9 +146,7 @@ class InstallValuesTests(unittest.TestCase):
             },
         }
 
-    def test_optional_registry_visibility_round_trips_without_changing_default(
-        self,
-    ) -> None:
+    def test_optional_registry_visibility_round_trips_without_changing_default(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for declared in (None, False, True):
@@ -167,14 +157,10 @@ class InstallValuesTests(unittest.TestCase):
                 source.write_text(json.dumps(values))
                 loaded = INSTALL.load_install_values(source)
                 rendered = root / "artifacts.toml"
-                INSTALL.render_template(
-                    Path("release/publish-artifacts.toml.j2"), loaded, rendered
-                )
+                INSTALL.render_template(Path("release/publish-artifacts.toml.j2"), loaded, rendered)
                 crate = tomllib.loads(rendered.read_text())["crates"][0]
                 self.assertEqual(crate.get("verify_registry_visibility"), declared)
-                self.assertEqual(
-                    "verify_registry_visibility" in crate, declared is not None
-                )
+                self.assertEqual("verify_registry_visibility" in crate, declared is not None)
 
     def test_homebrew_test_binary_defaults_to_first_binary_when_omitted(self) -> None:
         try:
@@ -191,13 +177,9 @@ class InstallValuesTests(unittest.TestCase):
             source.write_text(json.dumps(values))
             loaded = INSTALL.load_install_values(source)
             rendered = root / "publish-artifacts.toml"
-            INSTALL.render_template(
-                Path("release/publish-artifacts.toml.j2"), loaded, rendered
-            )
+            INSTALL.render_template(Path("release/publish-artifacts.toml.j2"), loaded, rendered)
             manifest = tomllib.loads(rendered.read_text(encoding="utf-8"))
-        self.assertEqual(
-            manifest["channels"]["homebrew"]["formulas"][0]["test_binary"], "example"
-        )
+        self.assertEqual(manifest["channels"]["homebrew"]["formulas"][0]["test_binary"], "example")
 
     def test_homebrew_explicit_test_binary_is_kept_unchanged(self) -> None:
         try:
@@ -214,18 +196,11 @@ class InstallValuesTests(unittest.TestCase):
             source.write_text(json.dumps(values))
             loaded = INSTALL.load_install_values(source)
             rendered = root / "publish-artifacts.toml"
-            INSTALL.render_template(
-                Path("release/publish-artifacts.toml.j2"), loaded, rendered
-            )
+            INSTALL.render_template(Path("release/publish-artifacts.toml.j2"), loaded, rendered)
             manifest = tomllib.loads(rendered.read_text(encoding="utf-8"))
-        self.assertEqual(
-            manifest["channels"]["homebrew"]["formulas"][0]["test_binary"],
-            "example-extra",
-        )
+        self.assertEqual(manifest["channels"]["homebrew"]["formulas"][0]["test_binary"], "example-extra")
 
-    def test_homebrew_empty_binaries_without_test_binary_names_test_binary(
-        self,
-    ) -> None:
+    def test_homebrew_empty_binaries_without_test_binary_names_test_binary(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             values = self.valid_values()
             formula = values["channels"]["homebrew"]["formulas"][0]
@@ -233,9 +208,7 @@ class InstallValuesTests(unittest.TestCase):
             del formula["test_binary"]
             source = Path(directory) / "install.json"
             source.write_text(json.dumps(values))
-            with self.assertRaisesRegex(
-                argparse.ArgumentTypeError, "test_binary must be a non-empty string"
-            ):
+            with self.assertRaisesRegex(argparse.ArgumentTypeError, "test_binary must be a non-empty string"):
                 INSTALL.load_install_values(source)
 
     def test_homebrew_non_string_test_binary_is_rejected(self) -> None:
@@ -245,9 +218,7 @@ class InstallValuesTests(unittest.TestCase):
                 values["channels"]["homebrew"]["formulas"][0]["test_binary"] = value
                 source = Path(directory) / "install.json"
                 source.write_text(json.dumps(values))
-                with self.assertRaisesRegex(
-                    Exception, r"formulas\[1\]\.test_binary must be a non-empty string"
-                ):
+                with self.assertRaisesRegex(Exception, r"formulas\[1\]\.test_binary must be a non-empty string"):
                     INSTALL.load_install_values(source)
 
     def test_registry_visibility_rejects_nonboolean_install_input(self) -> None:
@@ -279,32 +250,14 @@ class InstallValuesTests(unittest.TestCase):
             values = self.valid_values()
             path.write_text(json.dumps(values), encoding="utf-8")
             loaded = INSTALL.load_install_values(path)
-        expected = {
-            **values,
-            "preflight_checks": [],
-            "docli": None,
-            "preflight_workflows": [],
-        }
+        expected = {**values, "preflight_checks": [], "docli": None, "preflight_workflows": []}
         self.assertEqual(loaded, expected)
         self.assertEqual(set(loaded["channels"]), set(INSTALL.CHANNEL_NAMES) - {"npm"})
-        self.assertEqual(
-            loaded["python_distributions"][1]["build_system"], "setuptools"
-        )
+        self.assertEqual(loaded["python_distributions"][1]["build_system"], "setuptools")
 
     def test_source_revision_rejects_floating_or_malformed_refs(self) -> None:
-        for revision in (
-            "main",
-            "v0.6.0",
-            "abc123",
-            "a" * 39,
-            "g" * 40,
-            "a" * 40 + "\n",
-            "",
-        ):
-            with (
-                self.subTest(revision=revision),
-                tempfile.TemporaryDirectory() as directory,
-            ):
+        for revision in ("main", "v0.6.0", "abc123", "a" * 39, "g" * 40, "a" * 40 + "\n", ""):
+            with self.subTest(revision=revision), tempfile.TemporaryDirectory() as directory:
                 values = self.valid_values()
                 values["project"]["sc_lint_source_revision"] = revision
                 path = Path(directory) / "input.json"
@@ -312,9 +265,7 @@ class InstallValuesTests(unittest.TestCase):
                 with self.assertRaisesRegex(Exception, "sc_lint_source_revision"):
                     INSTALL.load_install_values(path)
 
-    def test_optional_source_revision_round_trips_without_changing_default(
-        self,
-    ) -> None:
+    def test_optional_source_revision_round_trips_without_changing_default(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for revision in (None, "a" * 40):
@@ -325,9 +276,7 @@ class InstallValuesTests(unittest.TestCase):
                 source.write_text(json.dumps(values))
                 loaded = INSTALL.load_install_values(source)
                 rendered = root / "artifacts.toml"
-                INSTALL.render_template(
-                    Path("release/publish-artifacts.toml.j2"), loaded, rendered
-                )
+                INSTALL.render_template(Path("release/publish-artifacts.toml.j2"), loaded, rendered)
                 project = tomllib.loads(rendered.read_text())["project"]
                 self.assertEqual(project.get("sc_lint_source_revision"), revision)
 
@@ -342,36 +291,15 @@ class InstallValuesTests(unittest.TestCase):
             values["project"]["sc_lint_source_revision"] = "a" * 40
             contract = root / "install.json"
             contract.write_text(json.dumps(values))
-            subprocess.run(
-                [sys.executable, INSTALLER, "--input", contract, consumer],
-                check=True,
-                capture_output=True,
-            )
-            result = subprocess.run(
-                [sys.executable, INSTALLER, "--dry-run", "--input", contract, consumer],
-                capture_output=True,
-                text=True,
-            )
+            subprocess.run([sys.executable, INSTALLER, "--input", contract, consumer], check=True, capture_output=True)
+            result = subprocess.run([sys.executable, INSTALLER, "--dry-run", "--input", contract, consumer], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             import os
-
-            env = dict(
-                os.environ,
-                GITHUB_WORKSPACE=str(consumer),
-                GITHUB_ENV=str(root / "env"),
-                SC_LINT_SOURCE_REVISION_INPUT="",
-            )
+            env = dict(os.environ, GITHUB_WORKSPACE=str(consumer), GITHUB_ENV=str(root / "env"), SC_LINT_SOURCE_REVISION_INPUT="")
             helper = consumer / ".github/scripts/setup_sc_lint_source.py"
-            result = subprocess.run(
-                [sys.executable, helper, "resolve"],
-                env=env,
-                capture_output=True,
-                text=True,
-            )
+            result = subprocess.run([sys.executable, helper, "resolve"], env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(
-                (root / "env").read_text(), "SC_LINT_SOURCE_REVISION=" + "a" * 40 + "\n"
-            )
+            self.assertEqual((root / "env").read_text(), "SC_LINT_SOURCE_REVISION=" + "a" * 40 + "\n")
 
     def test_load_install_values_rejects_invalid_publish_orders(self) -> None:
         cases = {
@@ -423,10 +351,7 @@ class InstallValuesTests(unittest.TestCase):
 
     def test_load_install_values_rejects_unknown_channel_names(self) -> None:
         values = self.valid_values()
-        values["channels"]["unsupported"] = {
-            "workflow": "unsupported.yml",
-            "dispatch_inputs": {},
-        }
+        values["channels"]["unsupported"] = {"workflow": "unsupported.yml", "dispatch_inputs": {}}
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "input.json"
             path.write_text(json.dumps(values), encoding="utf-8")
@@ -450,9 +375,7 @@ class InstallValuesTests(unittest.TestCase):
                 output,
             )
             rendered = output.read_text(encoding="utf-8")
-        match = re.search(
-            r"\[channels\.scoop\]\n.*?\nrenderer_target = [^\n]*", rendered, re.DOTALL
-        )
+        match = re.search(r"\[channels\.scoop\]\n.*?\nrenderer_target = [^\n]*", rendered, re.DOTALL)
         assert match is not None
         return match.group(0)
 
@@ -487,18 +410,13 @@ class InstallValuesTests(unittest.TestCase):
             ({"binaries": ["undeclared"]}, "undeclared release binary(s): undeclared"),
         )
         for setting, message in cases:
-            with (
-                self.subTest(setting=setting),
-                tempfile.TemporaryDirectory() as directory,
-            ):
+            with self.subTest(setting=setting), tempfile.TemporaryDirectory() as directory:
                 values = self.valid_values()
                 del values["channels"]["scoop"]["binary"]
                 values["channels"]["scoop"].update(setting)
                 path = Path(directory) / "input.json"
                 path.write_text(json.dumps(values), encoding="utf-8")
-                with self.assertRaisesRegex(
-                    argparse.ArgumentTypeError, re.escape(message)
-                ):
+                with self.assertRaisesRegex(argparse.ArgumentTypeError, re.escape(message)):
                     INSTALL.load_install_values(path)
 
     def test_render_omits_undeclared_channel_tables(self) -> None:
@@ -595,43 +513,28 @@ class InstallValuesTests(unittest.TestCase):
                     path.write_text(json.dumps(values), encoding="utf-8")
                     loaded = INSTALL.load_install_values(path)
                     output = Path(directory) / "publish-artifacts.toml"
-                    INSTALL.render_template(
-                        Path("release/publish-artifacts.toml.j2"), loaded, output
-                    )
+                    INSTALL.render_template(Path("release/publish-artifacts.toml.j2"), loaded, output)
                     manifest = tomllib.loads(output.read_text(encoding="utf-8"))
                 self.assertEqual(manifest["prerelease"]["binaries"], [])
                 self.assertEqual(
-                    {
-                        key: value
-                        for key, value in manifest["prerelease"].items()
-                        if key != "binaries"
-                    },
-                    {
-                        key: value
-                        for key, value in values["prerelease"].items()
-                        if key != "binaries"
-                    },  # type: ignore[union-attr]
+                    {key: value for key, value in manifest["prerelease"].items() if key != "binaries"},
+                    {key: value for key, value in values["prerelease"].items() if key != "binaries"},  # type: ignore[union-attr]
                 )
                 self.assertNotIn("release_binaries", manifest)
 
     def test_load_install_values_rejects_inconsistent_prerelease_binaries(self) -> None:
         values = self.wheels_only_prerelease(self.valid_values())
         values["python_distributions"] = [
-            {**entry, "wheels": []}
-            for entry in values["python_distributions"]  # type: ignore[union-attr]
+            {**entry, "wheels": []} for entry in values["python_distributions"]  # type: ignore[union-attr]
         ]
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "input.json"
             path.write_text(json.dumps(values), encoding="utf-8")
-            with self.assertRaisesRegex(
-                argparse.ArgumentTypeError, "prerelease installs nothing"
-            ):
+            with self.assertRaisesRegex(argparse.ArgumentTypeError, "prerelease installs nothing"):
                 INSTALL.load_install_values(path)
             values["prerelease"]["binaries"] = ["ghost"]  # type: ignore[index]
             path.write_text(json.dumps(values), encoding="utf-8")
-            with self.assertRaisesRegex(
-                argparse.ArgumentTypeError, "undeclared release binary\\(s\\): ghost"
-            ):
+            with self.assertRaisesRegex(argparse.ArgumentTypeError, "undeclared release binary\\(s\\): ghost"):
                 INSTALL.load_install_values(path)
 
     def test_load_install_values_rejects_ambiguous_python_distribution(self) -> None:
@@ -662,9 +565,7 @@ class InstallValuesTests(unittest.TestCase):
             path.write_text(json.dumps(values), encoding="utf-8")
             loaded = INSTALL.load_install_values(path)
         self.assertEqual(len(loaded["preflight_checks"]), 1)
-        self.assertEqual(
-            loaded["docli"]["generate_script"], "scripts/generate-cli-docs.sh"
-        )
+        self.assertEqual(loaded["docli"]["generate_script"], "scripts/generate-cli-docs.sh")
         template = INSTALL.template_values(loaded)
         self.assertTrue(template["has_docli"])
         self.assertEqual(len(template["preflight_checks"]), 1)
@@ -708,32 +609,22 @@ class InstallValuesTests(unittest.TestCase):
             path.write_text(json.dumps(values), encoding="utf-8")
             loaded = INSTALL.load_install_values(path)
             output = Path(directory) / "publish-preflight.toml"
-            INSTALL.render_template(
-                Path("release/publish-preflight.toml.j2"), loaded, output
-            )
+            INSTALL.render_template(Path("release/publish-preflight.toml.j2"), loaded, output)
             manifest = tomllib.loads(output.read_text(encoding="utf-8"))
         self.assertEqual(manifest["schema_version"], 1)
-        self.assertEqual(
-            manifest["docli"]["generate_script"], "scripts/generate-cli-docs.sh"
-        )
+        self.assertEqual(manifest["docli"]["generate_script"], "scripts/generate-cli-docs.sh")
         check_ids = [check["id"] for check in manifest["checks"]]
         self.assertEqual(check_ids, ["docli-cli-html", "example-gate"])
 
     def test_package_inventory_excludes_sprint_history_and_keeps_assets(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for name in (
-                "docs/sprints/nested/history.md",
-                "docs/guide.md",
-                "README.md",
-            ):
+            for name in ("docs/sprints/nested/history.md", "docs/guide.md", "README.md"):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(name, encoding="utf-8")
             with patch.object(INSTALL, "PACKAGE_ROOT", root):
-                destinations = [
-                    dest for _, dest in INSTALL.install_inventory(root / "consumer")
-                ]
+                destinations = [dest for _, dest in INSTALL.install_inventory(root / "consumer")]
             self.assertIn(Path("docs/guide.md"), destinations)
             self.assertIn(Path("README.sc-publish.md"), destinations)
             self.assertNotIn(Path("docs/sprints/nested/history.md"), destinations)
@@ -746,32 +637,20 @@ class InstallValuesTests(unittest.TestCase):
             consumer.mkdir()
             (package / "asset").write_text("asset", encoding="utf-8")
             with patch.object(INSTALL, "PACKAGE_ROOT", package):
-                with patch.object(
-                    INSTALL, "RENAMED_FILES", {Path("asset"): Path("../escape")}
-                ):
-                    with self.assertRaisesRegex(
-                        ValueError, "unsafe installer destination"
-                    ):
+                with patch.object(INSTALL, "RENAMED_FILES", {Path("asset"): Path("../escape")}):
+                    with self.assertRaisesRegex(ValueError, "unsafe installer destination"):
                         INSTALL.install_inventory(consumer)
-                with patch.object(
-                    INSTALL, "RENAMED_FILES", {Path("asset"): Path("C:\\escape")}
-                ):
-                    with self.assertRaisesRegex(
-                        ValueError, "unsafe installer destination"
-                    ):
+                with patch.object(INSTALL, "RENAMED_FILES", {Path("asset"): Path("C:\\escape")}):
+                    with self.assertRaisesRegex(ValueError, "unsafe installer destination"):
                         INSTALL.install_inventory(consumer)
                 (consumer / "asset").symlink_to(root / "outside")
-                with self.assertRaisesRegex(
-                    ValueError, "symlink in installer destination"
-                ):
+                with self.assertRaisesRegex(ValueError, "symlink in installer destination"):
                     INSTALL.install_inventory(consumer)
                 (package / "linked").symlink_to(package / "asset")
                 with self.assertRaisesRegex(ValueError, "package contains symlink"):
                     INSTALL.install_inventory(consumer)
 
-    def test_install_places_executable_release_helpers_at_every_workflow_path(
-        self,
-    ) -> None:
+    def test_install_places_executable_release_helpers_at_every_workflow_path(self) -> None:
         """The byte-exact overlay keeps helpers under .github/scripts/.
 
         This exercises a real install into a temporary consumer. It prevents a
@@ -780,9 +659,7 @@ class InstallValuesTests(unittest.TestCase):
         """
 
         if not (INSTALLER.parent / ".sc-publish-source-root").is_file():
-            self.skipTest(
-                "installed consumers do not re-run the package source installer"
-            )
+            self.skipTest("installed consumers do not re-run the package source installer")
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -791,18 +668,12 @@ class InstallValuesTests(unittest.TestCase):
             input_path = root / "install.json"
             input_path.write_text(json.dumps(self.valid_values()), encoding="utf-8")
 
-            def render_empty_toml(
-                _template: Path, _values: dict[str, object], output: Path
-            ) -> None:
+            def render_empty_toml(_template: Path, _values: dict[str, object], output: Path) -> None:
                 output.write_text("schema_version = 1\n", encoding="utf-8")
 
             with (
                 patch.object(INSTALL, "render_template", side_effect=render_empty_toml),
-                patch.object(
-                    sys,
-                    "argv",
-                    [str(INSTALLER), "--input", str(input_path), str(consumer)],
-                ),
+                patch.object(sys, "argv", [str(INSTALLER), "--input", str(input_path), str(consumer)]),
             ):
                 self.assertEqual(INSTALL.main(), 0)
 
@@ -848,27 +719,21 @@ class InstallValuesTests(unittest.TestCase):
                 "winget-publish.yml",
             )
             for name in workflows:
-                text = (consumer / ".github" / "workflows" / name).read_text(
-                    encoding="utf-8"
-                )
+                text = (consumer / ".github" / "workflows" / name).read_text(encoding="utf-8")
                 self.assertIn(".github/scripts/release_artifacts.py", text, name)
                 self.assertNotIn("python3 scripts/release_artifacts.py", text, name)
-            release = (consumer / ".github" / "workflows" / "release.yml").read_text(
-                encoding="utf-8"
-            )
+            release = (consumer / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
             release_candidate = (
                 consumer / ".github" / "workflows" / "release-candidate.yml"
             ).read_text(encoding="utf-8")
-            preflight = (
-                consumer / ".github" / "workflows" / "release-preflight.yml"
-            ).read_text(encoding="utf-8")
+            preflight = (consumer / ".github" / "workflows" / "release-preflight.yml").read_text(
+                encoding="utf-8"
+            )
             self.assertIn(".github/scripts/release_gate.sh", release)
             self.assertNotIn("run: scripts/release_gate.sh", release)
             self.assertIn('tag -a "${candidate_tag}" origin/develop', release_candidate)
             self.assertIn('-c user.name="github-actions[bot]"', release_candidate)
-            self.assertIn(
-                ".github/scripts/release_artifacts.py validate-publish-order", preflight
-            )
+            self.assertIn(".github/scripts/release_artifacts.py validate-publish-order", preflight)
             self.assertNotIn("scripts/ci/validate_publish_order.sh", preflight)
             self.assertNotIn("docs/publishing-agent.md", preflight)
             packaged_runtime_files = (
@@ -892,15 +757,10 @@ class InstallValuesTests(unittest.TestCase):
                     continue
                 seen.add(source)
                 for action_name in re.findall(
-                    r"uses:\s+\./\.github/actions/([^\s]+)",
-                    source.read_text(encoding="utf-8"),
+                    r"uses:\s+\./\.github/actions/([^\s]+)", source.read_text(encoding="utf-8")
                 ):
-                    action = (
-                        consumer / ".github" / "actions" / action_name / "action.yml"
-                    )
-                    self.assertTrue(
-                        action.is_file(), action.relative_to(consumer).as_posix()
-                    )
+                    action = consumer / ".github" / "actions" / action_name / "action.yml"
+                    self.assertTrue(action.is_file(), action.relative_to(consumer).as_posix())
                     pending.append(action)
 
             helper = subprocess.run(
@@ -911,8 +771,7 @@ class InstallValuesTests(unittest.TestCase):
             )
             self.assertEqual(helper.returncode, 0, helper.stderr)
             (consumer / "Cargo.toml").write_text(
-                '[workspace]\nmembers = ["crates/base", "crates/leaf"]\n',
-                encoding="utf-8",
+                '[workspace]\nmembers = ["crates/base", "crates/leaf"]\n', encoding="utf-8"
             )
             base = consumer / "crates" / "base"
             leaf = consumer / "crates" / "leaf"
@@ -977,6 +836,7 @@ class InstallValuesTests(unittest.TestCase):
             self.assertEqual(gate_check.returncode, 0, gate_check.stderr)
 
 
+
 class PreflightWorkflowTests(unittest.TestCase):
     """Optional consumer-owned reusable workflows called by Release Preflight."""
 
@@ -1035,9 +895,7 @@ class PreflightWorkflowTests(unittest.TestCase):
     def install(self, values: dict[str, object]) -> bytes:
         """Run a real install into a temporary consumer and return its preflight workflow."""
         if not (INSTALLER.parent / ".sc-publish-source-root").is_file():
-            self.skipTest(
-                "installed consumers do not re-run the package source installer"
-            )
+            self.skipTest("installed consumers do not re-run the package source installer")
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             consumer = root / "consumer"
@@ -1045,39 +903,19 @@ class PreflightWorkflowTests(unittest.TestCase):
             input_path = root / "install.json"
             input_path.write_text(json.dumps(values), encoding="utf-8")
 
-            def render_empty_toml(
-                _template: Path, _values: dict[str, object], output: Path
-            ) -> None:
+            def render_empty_toml(_template: Path, _values: dict[str, object], output: Path) -> None:
                 output.write_text("schema_version = 1\n", encoding="utf-8")
 
-            with patch.object(
-                INSTALL, "render_template", side_effect=render_empty_toml
-            ):
-                with patch.object(
-                    sys,
-                    "argv",
-                    [str(INSTALLER), "--input", str(input_path), str(consumer)],
-                ):
+            with patch.object(INSTALL, "render_template", side_effect=render_empty_toml):
+                with patch.object(sys, "argv", [str(INSTALLER), "--input", str(input_path), str(consumer)]):
                     self.assertEqual(INSTALL.main(), 0)
                 with patch.object(
-                    sys,
-                    "argv",
-                    [
-                        str(INSTALLER),
-                        "--dry-run",
-                        "--input",
-                        str(input_path),
-                        str(consumer),
-                    ],
+                    sys, "argv", [str(INSTALLER), "--dry-run", "--input", str(input_path), str(consumer)]
                 ):
-                    self.assertEqual(
-                        INSTALL.main(), 0, "a repeat install must be in sync"
-                    )
+                    self.assertEqual(INSTALL.main(), 0, "a repeat install must be in sync")
             return (consumer / INSTALL.PREFLIGHT_WORKFLOW).read_bytes()
 
-    def test_absent_or_empty_option_installs_the_kit_workflow_byte_for_byte(
-        self,
-    ) -> None:
+    def test_absent_or_empty_option_installs_the_kit_workflow_byte_for_byte(self) -> None:
         kit = self.KIT_WORKFLOW.read_bytes()
         values = InstallValuesTests.valid_values()
         self.assertNotIn("preflight_workflows", values)
@@ -1088,19 +926,13 @@ class PreflightWorkflowTests(unittest.TestCase):
         self.assertEqual(self.install(values), kit)
 
     def test_declared_workflows_append_exact_call_and_outcome_jobs(self) -> None:
-        loaded = self.load(
-            {**InstallValuesTests.valid_values(), "preflight_workflows": self.DECLARED}
-        )
+        loaded = self.load({**InstallValuesTests.valid_values(), "preflight_workflows": self.DECLARED})
         jobs = INSTALL.preflight_workflow_jobs(loaded["preflight_workflows"])
         self.assertTrue(jobs.startswith(self.EXPECTED_JOBS), jobs)
-        self.assertEqual(
-            jobs, INSTALL.preflight_workflow_jobs(loaded["preflight_workflows"])
-        )
+        self.assertEqual(jobs, INSTALL.preflight_workflow_jobs(loaded["preflight_workflows"]))
 
         kit = self.KIT_WORKFLOW.read_bytes()
-        installed = self.install(
-            {**InstallValuesTests.valid_values(), "preflight_workflows": self.DECLARED}
-        )
+        installed = self.install({**InstallValuesTests.valid_values(), "preflight_workflows": self.DECLARED})
         self.assertEqual(installed, kit + jobs.encode("utf-8"))
 
         import yaml
@@ -1108,55 +940,34 @@ class PreflightWorkflowTests(unittest.TestCase):
         before = yaml.safe_load(kit)
         after = yaml.safe_load(installed)
         # Trigger, inputs, permissions and the kit's own preflight job are unchanged.
-        self.assertEqual(
-            {key: value for key, value in after.items() if key != "jobs"},
-            {key: value for key, value in before.items() if key != "jobs"},
-        )
+        self.assertEqual({key: value for key, value in after.items() if key != "jobs"},
+                         {key: value for key, value in before.items() if key != "jobs"})
         self.assertEqual(after["permissions"], "read-all")
         self.assertEqual(after["jobs"]["preflight"], before["jobs"]["preflight"])
         self.assertEqual(
             list(after["jobs"]),
-            [
-                "preflight",
-                "consumer_workflow_install-matrix",
-                "consumer_workflow_artifact_verify",
-                "consumer_workflows",
-            ],
+            ["preflight", "consumer_workflow_install-matrix", "consumer_workflow_artifact_verify",
+             "consumer_workflows"],
         )
         matrix = after["jobs"]["consumer_workflow_install-matrix"]
         self.assertEqual(matrix["uses"], "./.github/workflows/install-matrix.yml")
         self.assertEqual(
             matrix["with"],
-            {
-                "version": "${{ inputs.version }}",
-                "candidate_sha": "${{ github.sha }}",
-                "profile": "release",
-                "strict": True,
-                "attempts": 2,
-            },
+            {"version": "${{ inputs.version }}", "candidate_sha": "${{ github.sha }}",
+             "profile": "release", "strict": True, "attempts": 2},
         )
-        for job_id in (
-            "consumer_workflow_install-matrix",
-            "consumer_workflow_artifact_verify",
-        ):
+        for job_id in ("consumer_workflow_install-matrix", "consumer_workflow_artifact_verify"):
             self.assertNotIn("secrets", after["jobs"][job_id])
             self.assertNotIn("permissions", after["jobs"][job_id])
         outcome = after["jobs"]["consumer_workflows"]
         self.assertEqual(outcome["if"], "${{ always() }}")
-        self.assertEqual(
-            outcome["needs"],
-            ["consumer_workflow_install-matrix", "consumer_workflow_artifact_verify"],
-        )
+        self.assertEqual(outcome["needs"], ["consumer_workflow_install-matrix", "consumer_workflow_artifact_verify"])
 
     def test_outcome_job_denies_unless_every_declared_call_succeeded(self) -> None:
         import yaml
 
-        loaded = self.load(
-            {**InstallValuesTests.valid_values(), "preflight_workflows": self.DECLARED}
-        )
-        jobs = yaml.safe_load(
-            "jobs:\n" + INSTALL.preflight_workflow_jobs(loaded["preflight_workflows"])
-        )
+        loaded = self.load({**InstallValuesTests.valid_values(), "preflight_workflows": self.DECLARED})
+        jobs = yaml.safe_load("jobs:\n" + INSTALL.preflight_workflow_jobs(loaded["preflight_workflows"]))
         script = jobs["jobs"]["consumer_workflows"]["steps"][0]["run"]
         cases = {
             "success": ({"a": "success", "b": "success"}, 0),
@@ -1167,32 +978,18 @@ class PreflightWorkflowTests(unittest.TestCase):
         for label, (results, expected) in cases.items():
             with self.subTest(label), tempfile.TemporaryDirectory() as directory:
                 summary = Path(directory) / "summary.md"
-                needs = {
-                    job: {"result": result, "outputs": {}}
-                    for job, result in results.items()
-                }
+                needs = {job: {"result": result, "outputs": {}} for job, result in results.items()}
                 completed = subprocess.run(
                     ["bash", "-c", script],
-                    env={
-                        "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
-                        "NEEDS": json.dumps(needs),
-                        "GITHUB_STEP_SUMMARY": str(summary),
-                    },
-                    capture_output=True,
-                    text=True,
-                    check=False,
+                    env={"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
+                         "NEEDS": json.dumps(needs), "GITHUB_STEP_SUMMARY": str(summary)},
+                    capture_output=True, text=True, check=False,
                 )
                 self.assertEqual(completed.returncode, expected, completed.stderr)
                 for job, result in results.items():
-                    self.assertIn(
-                        f"| {job} | {result} |", summary.read_text(encoding="utf-8")
-                    )
+                    self.assertIn(f"| {job} | {result} |", summary.read_text(encoding="utf-8"))
                 if expected:
-                    failed = ", ".join(
-                        job
-                        for job, result in sorted(results.items())
-                        if result != "success"
-                    )
+                    failed = ", ".join(job for job, result in sorted(results.items()) if result != "success")
                     self.assertIn(f"did not succeed: {failed}", completed.stderr)
 
     def test_invalid_declarations_are_refused_before_install(self) -> None:
@@ -1207,23 +1004,10 @@ class PreflightWorkflowTests(unittest.TestCase):
             "uses": {key: value for key, value in base.items() if key != "uses"},
         }
         for message, entry in cases.items():
-            with (
-                self.subTest(message),
-                self.assertRaisesRegex(argparse.ArgumentTypeError, message),
-            ):
-                self.load(
-                    {
-                        **InstallValuesTests.valid_values(),
-                        "preflight_workflows": [entry],
-                    }
-                )
+            with self.subTest(message), self.assertRaisesRegex(argparse.ArgumentTypeError, message):
+                self.load({**InstallValuesTests.valid_values(), "preflight_workflows": [entry]})
         with self.assertRaisesRegex(argparse.ArgumentTypeError, "ids must be unique"):
-            self.load(
-                {
-                    **InstallValuesTests.valid_values(),
-                    "preflight_workflows": [base, base],
-                }
-            )
+            self.load({**InstallValuesTests.valid_values(), "preflight_workflows": [base, base]})
 
 
 if __name__ == "__main__":

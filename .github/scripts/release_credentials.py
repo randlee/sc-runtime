@@ -1,5 +1,4 @@
 """Read-only credential authentication probes; never establish publish authority."""
-
 from __future__ import annotations
 
 import argparse
@@ -27,21 +26,14 @@ def probe(kind: str, token: str, url: str) -> None:
         raise ValueError("credential is missing")
     if kind not in {"github", "crates_io"}:
         raise ValueError("unsupported credential liveness check kind")
-    expected = (
-        "https://api.github.com/user"
-        if kind == "github"
-        else "https://crates.io/api/v1/me"
-    )
+    expected = "https://api.github.com/user" if kind == "github" else "https://crates.io/api/v1/me"
     if url != expected:
         raise ValueError("unsupported credential liveness endpoint")
-    request = urllib.request.Request(
-        url,
-        headers={
-            "Authorization": f"Bearer {token}" if kind == "github" else token,
-            "Accept": "application/json",
-            "User-Agent": "sc-publish-read-only-preflight",
-        },
-    )
+    request = urllib.request.Request(url, headers={
+        "Authorization": f"Bearer {token}" if kind == "github" else token,
+        "Accept": "application/json",
+        "User-Agent": "sc-publish-read-only-preflight",
+    })
     opener = urllib.request.build_opener(NoRedirect())
     try:
         with opener.open(request, timeout=20) as response:
@@ -50,32 +42,17 @@ def probe(kind: str, token: str, url: str) -> None:
         status, body = error.code, error.read(65536)
         error.close()
     except (OSError, urllib.error.URLError, ValueError):
-        raise ValueError(
-            "credential service unavailable; authentication not established"
-        ) from None
+        raise ValueError("credential service unavailable; authentication not established") from None
     try:
         data = json.loads(body)
     except (ValueError, UnicodeDecodeError):
-        raise ValueError(
-            "invalid credential service response; authentication not established"
-        ) from None
+        raise ValueError("invalid credential service response; authentication not established") from None
     if not isinstance(data, dict):
-        raise ValueError(
-            "invalid credential service response; authentication not established"
-        )
+        raise ValueError("invalid credential service response; authentication not established")
     identity = data.get("user") if kind == "crates_io" else data
-    if (
-        status == 200
-        and isinstance(identity, dict)
-        and type(identity.get("id")) is int
-        and identity["id"] > 0
-    ):
+    if status == 200 and isinstance(identity, dict) and type(identity.get("id")) is int and identity["id"] > 0:
         return
-    if (
-        kind == "crates_io"
-        and status == 403
-        and data == {"errors": [{"detail": CRATES_COOKIE_ONLY}]}
-    ):
+    if kind == "crates_io" and status == 403 and data == {"errors": [{"detail": CRATES_COOKIE_ONLY}]}:
         return
     # Never echo service bodies: they may contain confidential account details.
     raise ValueError(f"credential authentication not established (HTTP {status})")
@@ -93,18 +70,12 @@ def main() -> int:
     check = {"name": args.secret_name, "kind": args.kind}
     if check not in contract.get("liveness_checks", []):
         raise SystemExit("credential check is not declared by the channel contract")
-    url = (
-        contract.get("account_liveness_url", "")
-        if args.kind == "crates_io"
-        else "https://api.github.com/user"
-    )
+    url = contract.get("account_liveness_url", "") if args.kind == "crates_io" else "https://api.github.com/user"
     try:
         probe(args.kind, os.environ.get(args.secret_name, ""), url)
     except ValueError as error:
         raise SystemExit(f"{args.channel}: {error}") from None
-    print(
-        f"{args.channel}: credential authenticated; publish permission not established"
-    )
+    print(f"{args.channel}: credential authenticated; publish permission not established")
     return 0
 
 

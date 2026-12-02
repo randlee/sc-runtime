@@ -12,9 +12,7 @@ def cmd_check_version_unpublished(args: argparse.Namespace) -> int:
         Path(args.manifest), args.version, args.already_published_channels
     )
     if unexpected:
-        raise SystemExit(
-            "release version already published for: " + ", ".join(sorted(unexpected))
-        )
+        raise SystemExit("release version already published for: " + ", ".join(sorted(unexpected)))
     if preserved:
         print(
             "ok: crates_io is preserved from a prior release run; version already published for: "
