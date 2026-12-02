@@ -9,7 +9,6 @@ const NOT_FOUND: &str = "WIDGET.NOT_FOUND";
 const NAME_BLANK: &str = "WIDGET.NAME_BLANK";
 const ROW_NOT_FOUND: &str = "ROW.NOT_FOUND";
 const ROW_UNKNOWN_TABLE: &str = "ROW.UNKNOWN_TABLE";
-const ROW_DELETE_UNSUPPORTED: &str = "ROW.DELETE_UNSUPPORTED";
 const NOT_FOUND_CAUSE: &str = "the id is not in the store";
 const NAME_BLANK_CAUSE: &str = "name is empty or only whitespace";
 const STORE_RECOVERY: &str = "check the database path, permissions, and free disk; a pool acquire timeout means the store is saturated";
@@ -25,14 +24,11 @@ struct RowText {
 }
 
 /// What a layout did with one widget row.
-#[allow(dead_code)]
 enum Remove {
     /// The id is not stored.
     Missing,
     /// The layout removed the row.
     Gone,
-    /// The row is stored, and this store crate has no delete statement.
-    Unsupported,
 }
 
 /// Failure opening the widget database.
@@ -114,9 +110,8 @@ pub async fn get_widget(stores: &Stores, input: GetWidget) -> Result<Widget, OpE
 ///
 /// # Errors
 ///
-/// Returns `ROW.UNKNOWN_TABLE` when `table` is not `widgets`, `ROW.NOT_FOUND`
-/// when the id is absent or not a widget id, and `ROW.DELETE_UNSUPPORTED`
-/// when the store crate has no delete statement.
+/// Returns `ROW.UNKNOWN_TABLE` when `table` is not `widgets`, and `ROW.NOT_FOUND`
+/// when the id is absent or not a widget id.
 pub async fn delete_row(stores: &Stores, table: &str, id: &str) -> Result<DeletedRow, OpError> {
     if table != WIDGETS {
         return Err(widget_error(
@@ -131,12 +126,6 @@ pub async fn delete_row(stores: &Stores, table: &str, id: &str) -> Result<Delete
     }
     match stores.remove_widget_row(id).await? {
         Remove::Missing => Err(missing_row()),
-        Remove::Unsupported => Err(widget_error(
-            ErrorKind::Internal,
-            ROW_DELETE_UNSUPPORTED,
-            "the store crate has no delete statement",
-            "the general delete command is registered; the store crate does not remove the row yet",
-        )),
         Remove::Gone => Ok(DeletedRow {
             table: table.to_owned(),
             id: id.to_owned(),

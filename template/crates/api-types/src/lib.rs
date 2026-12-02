@@ -79,7 +79,7 @@ pub struct DeleteRow {
     pub id: String,
 }
 
-/// Row a delete command removed, or named when the store cannot remove it yet.
+/// Row a delete command removed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ToSchema))]
 pub struct DeletedRow {

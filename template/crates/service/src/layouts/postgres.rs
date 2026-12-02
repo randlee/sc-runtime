@@ -49,12 +49,9 @@ impl Stores {
     }
 
     async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
-        let row = store_postgres::get_widget(&self.postgres, id)
+        let removed = store_postgres::delete_widget(&self.postgres, id)
             .await
             .map_err(store_query)?;
-        if row.is_none() {
-            return Ok(Remove::Missing);
-        }
-        Ok(Remove::Unsupported)
+        Ok(if removed { Remove::Gone } else { Remove::Missing })
     }
 }

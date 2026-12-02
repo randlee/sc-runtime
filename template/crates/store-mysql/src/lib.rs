@@ -148,6 +148,20 @@ pub async fn get_widget(
     store.get_widget(id).await
 }
 
+/// Deletes one widget by id and reports whether a row was removed.
+///
+/// # Errors
+///
+/// Returns a mapped store error when the delete statement fails.
+pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
+    let result = sqlx::query("DELETE FROM widgets WHERE id = ?")
+        .bind(id)
+        .execute(&store.pool)
+        .await
+        .map_err(|err| Store::from_driver(StoreCode::Query, err))?;
+    Ok(result.rows_affected() > 0)
+}
+
 /// Checks that the pool can run a statement.
 ///
 /// # Errors
@@ -755,6 +769,40 @@ mod tests {
         assert!(is_uuid(row.id.as_str()), "{}", row.id.as_str());
         let loaded = store.get_widget(&row.id).await.expect("get");
         assert_eq!(loaded.expect("row").name, "bolt");
+        drop(store);
+        db.close().await;
+    }
+
+    #[tokio::test]
+    async fn delete_widget_removes_only_the_requested_row_and_is_idempotent() {
+        let Some(db) = live_database().await else {
+            return;
+        };
+        let store = open(&OpenConfig::mysql(db.url())).await.expect("open");
+        let first = insert_widget(&store, "first").await.expect("first");
+        let second = insert_widget(&store, "second").await.expect("second");
+        assert!(
+            delete_widget(&store, first.id.as_str())
+                .await
+                .expect("delete")
+        );
+        assert!(
+            get_widget(&store, first.id.as_str())
+                .await
+                .expect("get")
+                .is_none()
+        );
+        assert!(
+            get_widget(&store, second.id.as_str())
+                .await
+                .expect("get")
+                .is_some()
+        );
+        assert!(
+            !delete_widget(&store, first.id.as_str())
+                .await
+                .expect("delete again")
+        );
         drop(store);
         db.close().await;
     }

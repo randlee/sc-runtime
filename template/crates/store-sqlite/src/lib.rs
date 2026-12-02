@@ -101,6 +101,20 @@ pub async fn get_widget(
     store.get_widget(id).await
 }
 
+/// Deletes one widget by id and reports whether a row was removed.
+///
+/// # Errors
+///
+/// Returns a mapped store error when the delete statement fails.
+pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
+    let result = sqlx::query("DELETE FROM widgets WHERE id = ?")
+        .bind(id)
+        .execute(&store.write)
+        .await
+        .map_err(|err| Store::from_driver(StoreCode::Query, err))?;
+    Ok(result.rows_affected() > 0)
+}
+
 /// Checks that the read pool can run a statement.
 ///
 /// # Errors
@@ -328,6 +342,35 @@ mod tests {
             .await
             .expect("open");
         (dir, store)
+    }
+
+    #[tokio::test]
+    async fn delete_widget_removes_only_the_requested_row_and_is_idempotent() {
+        let (_dir, store) = empty().await;
+        let first = insert_widget(&store, "first").await.expect("first");
+        let second = insert_widget(&store, "second").await.expect("second");
+        assert!(
+            delete_widget(&store, first.id.as_str())
+                .await
+                .expect("delete")
+        );
+        assert!(
+            get_widget(&store, first.id.as_str())
+                .await
+                .expect("get")
+                .is_none()
+        );
+        assert!(
+            get_widget(&store, second.id.as_str())
+                .await
+                .expect("get")
+                .is_some()
+        );
+        assert!(
+            !delete_widget(&store, first.id.as_str())
+                .await
+                .expect("delete again")
+        );
     }
 
     #[tokio::test]

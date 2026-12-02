@@ -191,6 +191,12 @@ Releases before 0.3.0 are described in `site/announcements/`.
 - The api-types crate exports `CRON_{START,END,LIST}_{VERB,PATH}` constants,
   shared by CLI, REST, and MCP dispatch without changing operation names.
 
+#### Fixed
+
+- Widget and row deletion now removes the selected row in SQLite, PostgreSQL,
+  and MySQL layouts. Paired layouts delete the remote copy before SQLite;
+  retries are safe if a failure occurs between the two deletes.
+
 #### Changed
 
 - SQLite `read_rows` rejects serialized row payloads above

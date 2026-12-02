@@ -6,6 +6,9 @@ use std::path::PathBuf;
 use schema::WidgetRow;
 
 /// SQLite plus MySQL. Service depends on the adaptor, not on the store crates.
+///
+/// Deletion is remote-first without a cross-database transaction. If SQLite
+/// fails, its row remains available for a retry; a missing remote row is safe.
 #[derive(Debug, Clone)]
 pub struct Stores {
     sqlite: store_adaptor::SqliteStore,
@@ -79,12 +82,12 @@ impl Stores {
     }
 
     async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
-        let row = store_adaptor::get_widget(&self.sqlite, id)
-            .await
-            .map_err(store_query)?;
-        if row.is_none() {
-            return Ok(Remove::Missing);
-        }
-        Ok(Remove::Unsupported)
+        let removed = store_adaptor::delete_paired(
+            store_adaptor::delete_mysql(&self.remote, id),
+            store_adaptor::delete_sqlite(&self.sqlite, id),
+        )
+        .await
+        .map_err(store_query)?;
+        Ok(if removed { Remove::Gone } else { Remove::Missing })
     }
 }

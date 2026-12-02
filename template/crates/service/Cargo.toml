@@ -37,6 +37,9 @@ sc-cron-commands = { workspace = true, features = ["schema"], optional = true }
 serde_json.workspace = true
 
 [dev-dependencies]
-{% if db == "none" %}
+{% if db == "none" or db == "sqlite" %}
 tokio = { workspace = true, features = ["macros", "rt"] }
+{% endif %}
+{% if db == "sqlite" %}
+tempfile = "3"
 {% endif %}

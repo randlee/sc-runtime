@@ -443,3 +443,20 @@ fn valid_remote_keys(membership: &Membership) -> String {
 fn lists(names: &[String], table: &str) -> bool {
     names.iter().any(|name| name == table)
 }
+
+/// Deletes a remote copy before the SQLite source, allowing a retry if SQLite fails.
+///
+/// The remote delete may report an already-missing row. The returned flag is
+/// from SQLite, which remains the read source. There is no cross-store transaction.
+///
+/// # Errors
+///
+/// Returns the first store failure; SQLite is not attempted if remote deletion fails.
+pub async fn delete_paired<R, S>(remote: R, sqlite: S) -> Result<bool, StoreError>
+where
+    R: std::future::Future<Output = Result<bool, StoreError>>,
+    S: std::future::Future<Output = Result<bool, StoreError>>,
+{
+    remote.await?;
+    sqlite.await
+}
