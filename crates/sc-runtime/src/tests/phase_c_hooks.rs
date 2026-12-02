@@ -111,7 +111,7 @@ async fn prebind_failure_drops_unused_stores_before_once_only_cleanup() {
         )
         .await
         .expect_err("invalid endpoint");
-    assert!(matches!(error, RuntimeError::EndpointFailed { .. }));
+    assert!(error.kind() == crate::RuntimeErrorKind::EndpointFailed);
     assert_eq!(cleanup.load(Ordering::SeqCst), 1);
     assert!(!bound.load(Ordering::SeqCst));
 }

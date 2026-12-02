@@ -1,16 +1,14 @@
-#![cfg(feature = "test-util")]
-
 use std::future;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use super::{RequestMetrics, with_request_timeout, with_request_tracking};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use axum::routing::get;
 use sc_command::observability::{RecordingCanonicalLog, SharedCanonicalLog};
 use sc_observability_types::ServiceName;
-use sc_runtime::testing::instrument_router;
 use tokio::sync::oneshot;
 use tower::ServiceExt;
 
@@ -59,12 +57,10 @@ async fn public_helper_applies_timeout_tracking_logging_and_cancellation() {
     );
     let (_stop, shutdown) = tokio::sync::watch::channel(false);
     let limit = Duration::from_millis(50);
-    let router = instrument_router(
-        router,
+    let router = with_request_tracking(
+        with_request_timeout(router, limit, shutdown, Duration::from_secs(1)),
+        RequestMetrics::new(),
         shared_logger,
-        limit,
-        shutdown,
-        Duration::from_secs(1),
     );
 
     let request = router.oneshot(

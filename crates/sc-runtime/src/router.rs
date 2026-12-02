@@ -271,7 +271,7 @@ pub(crate) fn with_request_tracking(
 ///
 /// # Errors
 ///
-/// Returns [`RuntimeError::RouteConflict`] when the project router already
+/// Returns [`crate::RuntimeErrorKind::RouteConflict`] when the project router already
 /// defines a reserved path, so axum does not panic on the later `route`.
 pub(crate) fn with_runtime_routes(
     openapi: OpenApiRouter,
@@ -385,18 +385,7 @@ async fn race_handler_or_shutdown(
     tokio::select! {
         biased;
         response = handler => Some(response),
-        () = shutdown_signal(shutdown) => None,
-    }
-}
-
-async fn shutdown_signal(shutdown: &mut tokio::sync::watch::Receiver<bool>) {
-    if *shutdown.borrow() {
-        return;
-    }
-    loop {
-        if shutdown.changed().await.is_err() || *shutdown.borrow() {
-            return;
-        }
+        () = async { let _ = shutdown.wait_for(|v| *v).await; } => None,
     }
 }
 
@@ -778,3 +767,7 @@ mod tests {
         assert_eq!(requests, 1, "{body}");
     }
 }
+
+#[cfg(all(test, feature = "test-util"))]
+#[path = "router/instrument_router_tests.rs"]
+mod instrument_router_tests;

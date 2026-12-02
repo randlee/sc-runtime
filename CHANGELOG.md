@@ -13,6 +13,12 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Breaking
 
+- **sc-runtime:** `RuntimeError` is now a struct. Replace variant matching and
+  construction with `kind()` and `RuntimeErrorKind`, or the existing accessors.
+  The public `testing::instrument_router` helper has been removed.
+- **sc-runtime:** a server that exceeds the shutdown backstop now returns
+  `RUNTIME.SERVE_FAILED`. Lock contention no longer carries an operating-system
+  cause, and transport error causes no longer use the former field labels.
 - **sc-config:** explicit `.yaml`, `.yml`, and `.toml` paths now select their
   format instead of being parsed as JSON. A disabled format returns
   `CFG.UNSUPPORTED_FORMAT`, even for an absent optional file. Enable the format

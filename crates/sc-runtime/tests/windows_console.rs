@@ -67,7 +67,7 @@ async fn child() -> Result<(), RuntimeError> {
             .run()
             .await
             .expect_err("old owner still holds lock during cleanup");
-        assert!(matches!(error, RuntimeError::LockHeld { .. }));
+        assert!(error.kind() == sc_runtime::RuntimeErrorKind::LockHeld);
         assert!(!opened.load(Ordering::SeqCst));
         return Ok(());
     }

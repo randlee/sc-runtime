@@ -14,7 +14,7 @@ use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, Stream
 use sc_runtime::DaemonConfig;
 use sc_runtime::testing::DaemonFixture;
 #[cfg(unix)]
-use sc_runtime::{Daemon, RuntimeError};
+use sc_runtime::Daemon;
 use serde::Deserialize;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -229,7 +229,7 @@ async fn second_root_cannot_replace_a_live_socket() {
         .run()
         .await
         .expect_err("second");
-    assert!(matches!(err, RuntimeError::BindFailed { .. }));
+    assert!(err.kind() == sc_runtime::RuntimeErrorKind::BindFailed);
     assert!(sock.exists(), "failed startup removed the live socket");
     let body: String = fixture.client().get("/project").await.expect("still up");
     assert_eq!(body, "project");
@@ -262,7 +262,7 @@ async fn explicit_root_defaults_to_daemon_sock() {
         .run()
         .await
         .expect_err("lock");
-    assert!(matches!(err, RuntimeError::LockHeld { .. }));
+    assert!(err.kind() == sc_runtime::RuntimeErrorKind::LockHeld);
     fixture.shutdown().await.expect("shutdown");
 }
 

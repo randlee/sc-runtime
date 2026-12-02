@@ -74,11 +74,7 @@ async fn lock_precedes_stores_then_routes_and_mcp() {
                         .write(true)
                         .open(&lock_path)
                         .expect("lock file");
-                    let mut probe = fd_lock::RwLock::new(file);
-                    assert!(
-                        probe.try_write().is_err(),
-                        "daemon.lock must already be held"
-                    );
+                    assert!(file.try_lock().is_err(), "daemon.lock must already be held");
                     recorded.lock().expect("order").push("stores");
                     Ok(())
                 }
@@ -143,7 +139,7 @@ async fn lock_contention_skips_stores() {
         .run()
         .await
         .expect_err("second daemon");
-    assert!(matches!(err, RuntimeError::LockHeld { .. }));
+    assert!(err.kind() == crate::RuntimeErrorKind::LockHeld);
     assert_eq!(err.code(), "RUNTIME.LOCK_HELD");
     assert!(!*called.lock().expect("flag"));
     let _ = stop_tx.send(());
@@ -178,24 +174,15 @@ async fn stores_error_skips_routes_and_bind() {
         .run()
         .await
         .expect_err("stores");
-    match err {
-        RuntimeError::StoresFailed {
-            code,
-            message,
-            remediation,
-            cause,
-        } => {
-            let _code: &'static str = code;
-            let _message: String = message;
-            let _remediation: String = remediation;
-            let _cause: Option<String> = cause;
-            assert_eq!(_code, "STORE.OPEN");
-            assert_eq!(_message, "the store did not open");
-            assert_eq!(_remediation, "check the database path");
-            assert_eq!(_cause.as_deref(), Some("disk full"));
-        }
-        other => panic!("expected StoresFailed, got {other}"),
-    }
+    assert_eq!(err.kind(), crate::RuntimeErrorKind::StoresFailed);
+    let _code: &'static str = err.code();
+    let _message: String = err.message().to_owned();
+    let _remediation: String = err.remediation().to_owned();
+    let _cause: Option<String> = err.cause().map(str::to_owned);
+    assert_eq!(_code, "STORE.OPEN");
+    assert_eq!(_message, "the store did not open");
+    assert_eq!(_remediation, "check the database path");
+    assert_eq!(_cause.as_deref(), Some("disk full"));
     assert!(!*routes_called.lock().expect("flag"));
     assert!(!endpoint.exists());
 }
@@ -220,8 +207,8 @@ async fn file_instance_root_is_not_lock_held() {
         .run()
         .await
         .expect_err("file root");
-    assert!(matches!(err, RuntimeError::InstanceFailed { .. }));
-    assert!(!matches!(err, RuntimeError::LockHeld { .. }));
+    assert!(err.kind() == crate::RuntimeErrorKind::InstanceFailed);
+    assert_ne!(err.kind(), crate::RuntimeErrorKind::LockHeld);
     assert!(!*called.lock().expect("flag"));
 }
 
@@ -244,7 +231,7 @@ async fn bad_endpoint_does_not_bind() {
         .run()
         .await
         .expect_err("endpoint");
-    assert!(matches!(err, RuntimeError::EndpointFailed { .. }));
+    assert!(err.kind() == crate::RuntimeErrorKind::EndpointFailed);
     assert_eq!(err.code(), "RUNTIME.ENDPOINT_FAILED");
     let transport = err.transport().expect("structured transport error");
     assert_eq!(transport.code(), sc_transport::CODE_INVALID_ENDPOINT);
@@ -266,7 +253,10 @@ async fn reserved_health_route_is_route_conflict() {
         .run()
         .await
         .expect_err("overlap");
-    assert!(matches!(err, RuntimeError::RouteConflict { .. }), "{err:?}");
+    assert!(
+        err.kind() == crate::RuntimeErrorKind::RouteConflict,
+        "{err:?}"
+    );
     assert_eq!(err.code(), "RUNTIME.ROUTE_CONFLICT");
 }
 
@@ -283,7 +273,7 @@ async fn busy_tcp_port_is_bind_failed() {
         .run()
         .await
         .expect_err("bind");
-    assert!(matches!(err, RuntimeError::BindFailed { .. }));
+    assert!(err.kind() == crate::RuntimeErrorKind::BindFailed);
     assert_eq!(err.code(), "RUNTIME.BIND_FAILED");
     let transport = err.transport().expect("structured transport error");
     assert_eq!(transport.code(), sc_transport::CODE_BIND);
@@ -421,9 +411,8 @@ async fn shutdown_drain_is_bounded() {
         .write(true)
         .open(dir.path().join("daemon.lock"))
         .expect("instance lock file remains");
-    let mut lock = fd_lock::RwLock::new(lock_file);
     assert!(
-        lock.try_write().is_ok(),
+        lock_file.try_lock().is_ok(),
         "instance lock released after drain"
     );
     let events = logger.events();

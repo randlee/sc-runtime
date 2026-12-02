@@ -72,7 +72,7 @@ async fn cleanup_blocks_restart(startup_error: bool) {
     let result = tokio::time::timeout(HANG_GUARD, second)
         .await
         .expect("contender bound");
-    assert!(matches!(result, Err(RuntimeError::LockHeld { .. })));
+    assert!(matches!(result, Err(ref error) if error.kind() == crate::RuntimeErrorKind::LockHeld));
     assert!(
         !opened.load(Ordering::SeqCst),
         "replacement cannot start its worker while old worker drains"

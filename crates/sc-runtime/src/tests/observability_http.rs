@@ -1,6 +1,5 @@
 #![cfg(feature = "test-util")]
 
-use crate::testing::instrument_router;
 use axum::{Router, extract::Path, http::StatusCode, routing::get};
 use sc_command::observability::{RecordingCanonicalLog, RejectingCanonicalLog};
 use sc_observability_types::ServiceName;
@@ -61,6 +60,20 @@ mod common {
 }
 use std::sync::Arc;
 use std::time::Duration;
+
+fn instrument_router(
+    router: Router,
+    logger: sc_command::observability::SharedCanonicalLog,
+    limit: Duration,
+    shutdown: tokio::sync::watch::Receiver<bool>,
+    drain: Duration,
+) -> Router {
+    crate::router::with_request_tracking(
+        crate::router::with_request_timeout(router, limit, shutdown, drain),
+        crate::router::RequestMetrics::new(),
+        logger,
+    )
+}
 
 async fn start(router: Router) -> (String, tokio::task::JoinHandle<()>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
