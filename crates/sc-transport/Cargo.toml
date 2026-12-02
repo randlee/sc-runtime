@@ -47,9 +47,5 @@ path = "tests/server.rs"
 required-features = ["server"]
 
 [[test]]
-name = "facade"
-path = "tests/facade.rs"
-
-[[test]]
 name = "dependencies"
 path = "tests/dependencies.rs"

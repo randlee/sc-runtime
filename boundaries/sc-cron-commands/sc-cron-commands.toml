@@ -12,7 +12,7 @@ module = "sc_cron_commands"
 visibility = "public"
 constructor = "public"
 [composition]
-roots = ["CronRequest", "CronExecutor", "ApplicationTargetBindings"]
+roots = []
 [dependencies]
 allowed_dependencies = ["sc-command", "sc-cron", "serde", "serde_json", "schemars", "utoipa"]
 allowed_dependents = []

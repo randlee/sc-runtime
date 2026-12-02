@@ -118,6 +118,10 @@ name = "observability-dependencies"
 command = ["python3", "-m", "unittest", "discover", "-s", "scripts/tests", "-p", "test_observability_dependencies.py"]
 
 [[tool.sc-lint.test]]
+name = "boundary-facades"
+command = ["python3", "-m", "unittest", "discover", "-s", "tests/unit/boundaries", "-p", "test_*.py"]
+
+[[tool.sc-lint.test]]
 name = "workspace"
 command = ["cargo", "test", "--workspace", "--exclude", "sc-cron"]
 
