@@ -1,3 +1,4 @@
+#![cfg(test)]
 //! Crate tests that need the private shutdown trigger or a known instance root.
 
 use std::sync::atomic::{AtomicBool, Ordering};

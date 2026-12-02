@@ -1,3 +1,4 @@
+#![cfg(test)]
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 use std::thread;

@@ -1,3 +1,4 @@
+#![cfg(test)]
 use super::*;
 use crate::constants as events;
 use sc_command::observability::{RecordingCanonicalLog, SharedCanonicalLog};

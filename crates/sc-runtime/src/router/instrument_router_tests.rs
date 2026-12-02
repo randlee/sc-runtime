@@ -1,3 +1,4 @@
+#![cfg(test)]
 use std::future;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

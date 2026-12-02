@@ -1,3 +1,4 @@
+#![cfg(test)]
 //! Application cleanup retains singleton and successful store ownership.
 
 use super::*;

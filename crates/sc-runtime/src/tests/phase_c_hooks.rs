@@ -1,3 +1,4 @@
+#![cfg(test)]
 //! Production bound receipt and portable cleanup fixture ownership.
 use super::*;
 use crate::testing::DaemonFixture;
