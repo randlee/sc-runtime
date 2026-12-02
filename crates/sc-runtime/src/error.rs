@@ -18,26 +18,6 @@ pub(crate) enum TransportStep {
     Bind,
 }
 
-/// Failure returned by [`crate::DaemonBuilder::run`].
-///
-/// `StoresFailed` carries plain text the application's stores closure built.
-/// This crate does not name a store error type. `code` is `&'static str`.
-/// `message`, `remediation`, and `cause` are owned strings. There is no
-/// `AppName` variant. The type is not generic.
-///
-/// # Examples
-///
-/// ```
-/// use sc_runtime::RuntimeError;
-///
-/// let err = RuntimeError::stores_failed(
-///     "STORE.OPEN",
-///     "the store did not open",
-///     "check the database path",
-///     None,
-/// );
-/// assert_eq!(err.code(), "STORE.OPEN");
-/// ```
 /// I/O failure retained for [`std::error::Error::source`].
 ///
 /// [`std::io::Error`] is not [`Clone`] or [`PartialEq`]. This wrapper shares
@@ -87,7 +67,26 @@ pub enum RuntimeErrorKind {
     RouteConflict,
 }
 
-/// Failure returned while assembling or serving a daemon.
+/// Failure returned by [`crate::DaemonBuilder::run`].
+///
+/// `StoresFailed` carries plain text the application's stores closure built.
+/// This crate does not name a store error type. `code` is `&'static str`.
+/// `message`, `remediation`, and `cause` are owned strings. There is no
+/// `AppName` variant. The type is not generic.
+///
+/// # Examples
+///
+/// ```
+/// use sc_runtime::RuntimeError;
+///
+/// let err = RuntimeError::stores_failed(
+///     "STORE.OPEN",
+///     "the store did not open",
+///     "check the database path",
+///     None,
+/// );
+/// assert_eq!(err.code(), "STORE.OPEN");
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeError {
     kind: RuntimeErrorKind,
@@ -208,10 +207,28 @@ impl RuntimeError {
 
     pub(crate) fn route_conflict(path: impl Into<String>) -> Self {
         let path = path.into();
-        Self { kind: RuntimeErrorKind::RouteConflict, code: CODE_ROUTE_CONFLICT,
+        let mut reserved: Vec<_> = crate::router::reserved_paths(true)
+            .map(|path| {
+                if path == crate::constants::MCP {
+                    path.to_owned()
+                } else {
+                    format!("GET {path}")
+                }
+            })
+            .collect();
+        let last = reserved.pop().expect("MCP is always reserved here");
+        Self {
+            kind: RuntimeErrorKind::RouteConflict,
+            code: CODE_ROUTE_CONFLICT,
             message: format!("the project router already defines reserved path {path}"),
-            remediation: "remove GET /health, GET /openapi.json, GET /metrics, or /mcp from the project router".to_owned(),
-            cause: Some(path), transport: None, io: None }
+            remediation: format!(
+                "remove {}, or {last} from the project router",
+                reserved.join(", ")
+            ),
+            cause: Some(path),
+            transport: None,
+            io: None,
+        }
     }
 
     /// Identifies the failed assembly or serving phase.

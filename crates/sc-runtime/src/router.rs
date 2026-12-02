@@ -480,7 +480,7 @@ fn reserved_conflict(
         .find(|path| spec_has_path(spec, path) || router_debug_has_path(router, path))
 }
 
-fn reserved_paths(check_mcp: bool) -> impl Iterator<Item = &'static str> {
+pub(crate) fn reserved_paths(check_mcp: bool) -> impl Iterator<Item = &'static str> {
     [HEALTH, OPENAPI, METRICS]
         .into_iter()
         .chain(check_mcp.then_some(MCP))
