@@ -1,0 +1,17 @@
+//! Configuration constants.
+
+use crate::standard::Slot;
+
+pub(crate) const SLOTS: [Slot; 7] = [
+    Slot::Defaults,
+    Slot::System,
+    Slot::User,
+    Slot::Project,
+    Slot::Local,
+    Slot::Env,
+    Slot::Flags,
+];
+
+// Reuse REQ-CFG-0012 item 9's 64-level nesting figure for constructed paths.
+// The walk is iterative, but Value cloning and dropping still recurse.
+pub(crate) const MAX_KEY_PATH_SEGMENTS: usize = 64;
