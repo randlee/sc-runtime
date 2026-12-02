@@ -173,6 +173,9 @@ pub struct EnvironmentPolicy {
 }
 
 /// A persisted dotenv path with explicit absence policy.
+///
+/// This is the command wire representation. The core `sc_cron::DotenvSource`
+/// separately validates the path when preparing execution.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, utoipa::ToSchema))]
 #[serde(deny_unknown_fields)]

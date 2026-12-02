@@ -428,3 +428,22 @@ fn transport_strings_use_caller_suggestion_and_omit_placeholder() {
     );
     assert!(blank.suggested_action().is_none());
 }
+
+#[cfg(feature = "schema")]
+#[test]
+fn error_kind_wire_names_single_source() {
+    use utoipa::PartialSchema;
+
+    let json_schema = serde_json::to_value(schemars::schema_for!(ErrorKind)).expect("JSON schema");
+    let openapi = serde_json::to_value(ErrorKind::schema()).expect("OpenAPI schema");
+    let json_names = json_schema["enum"].as_array().expect("JSON enum");
+    let openapi_names = openapi["enum"].as_array().expect("OpenAPI enum");
+    assert_eq!(json_names.len(), ErrorKind::all().len());
+    assert_eq!(openapi_names.len(), ErrorKind::all().len());
+    for (index, kind) in ErrorKind::all().iter().enumerate() {
+        let serialized = serde_json::to_value(kind).expect("kind");
+        assert_eq!(serialized, Value::String(kind.to_string()));
+        assert_eq!(serialized, json_names[index]);
+        assert_eq!(serialized, openapi_names[index]);
+    }
+}

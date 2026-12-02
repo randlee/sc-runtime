@@ -387,13 +387,7 @@ impl schemars::JsonSchema for ErrorKind {
             ("type".into(), serde_json::json!("string")),
             (
                 "enum".into(),
-                serde_json::json!([
-                    "invalid_input",
-                    "not_found",
-                    "conflict",
-                    "unavailable",
-                    "internal"
-                ]),
+                Self::all().iter().map(|kind| kind.wire_name()).collect(),
             ),
         ])
         .into()
@@ -405,13 +399,7 @@ impl utoipa::PartialSchema for ErrorKind {
         use utoipa::openapi::schema::{ObjectBuilder, Type};
         ObjectBuilder::new()
             .schema_type(Type::String)
-            .enum_values(Some([
-                "invalid_input",
-                "not_found",
-                "conflict",
-                "unavailable",
-                "internal",
-            ]))
+            .enum_values(Some(Self::all().iter().map(|kind| kind.wire_name())))
             .into()
     }
 }

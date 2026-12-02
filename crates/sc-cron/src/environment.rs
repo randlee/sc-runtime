@@ -79,6 +79,9 @@ fn normalized(path: PathBuf) -> Result<PathBuf, CronError> {
 }
 
 /// An absolute, normalized dotenv path with explicit absence handling.
+///
+/// This core type validates execution input; the command crate defines its own
+/// persisted wire representation with the same name.
 #[derive(Clone, PartialEq, Eq)]
 pub struct DotenvSource {
     path: PathBuf,
