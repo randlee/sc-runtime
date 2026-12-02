@@ -89,6 +89,8 @@ Releases before 0.3.0 are described in `site/announcements/`.
   `EndSchedule::new` validates the reason when constructing an end operation.
 - **sc-transport:** `TransportError::subject()` and `detail()` expose shared
   error context without duplicating variant matching in consumers.
+  `TransportError::fact_text()` returns the `subject: detail` text used by
+  `Display` and by sc-runtime's transport errors.
 - **sc-config:** `ConfigError::cause()` returns cause text without the stable
   error code or recovery advice.
 - **sc-config:** optional `yaml` and `toml` features add YAML and TOML
@@ -117,11 +119,14 @@ Releases before 0.3.0 are described in `site/announcements/`.
 - Daemon logging configuration now uses the application-owned `LoggingConfig`,
   and logger shutdown returns `ObservabilityShutdown`. Update direct uses of
   `sc_observability::LogSettings` and shutdown error types; existing camelCase
-  logging configuration keys remain valid.
+  logging configuration keys remain valid except `retainedLogPolicy`, which is
+  now rejected (it was accepted but never applied). Remove it from config.
 - CLI transport error details now include the `http ` status prefix and omit
   the separator for an empty response preview. For `UnsupportedEndpoint`, the
   endpoint is now the subject instead of an empty subject plus full display
   text. Update consumers that match these diagnostic fields or text.
+- `schema::widget_record` is private. Build records with
+  `schema::widget_record_from_columns`.
 
 #### Added
 
