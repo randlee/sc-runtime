@@ -356,12 +356,7 @@ async fn serve(
     let metrics = router::RequestMetrics::new();
     let (request_limit, serve_bound) = deadline_limits(control);
     let router = router::with_request_tracking(
-        router::with_body_limit(router::with_request_timeout(
-            router,
-            request_limit,
-            drain_rx.clone(),
-            drain,
-        )),
+        router::with_request_timeout(router, request_limit, drain_rx.clone(), drain),
         metrics,
         logger,
     );

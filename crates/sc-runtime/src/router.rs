@@ -5,9 +5,8 @@
 //! `GET /ready`. That path is left unreserved, and `/health` stays liveness.
 
 use crate::constants::{
-    CODE_DRAIN_TIMEOUT, CODE_REQUEST_TIMEOUT, DEFAULT_REQUEST_BODY_LIMIT, DRAIN_TIMEOUT_BODY,
-    DRAIN_TIMEOUT_RECOVERY, HEALTH, MCP, METRICS, OPENAPI, REQUEST_ID, REQUEST_TIMEOUT_BODY,
-    REQUEST_TIMEOUT_RECOVERY,
+    CODE_DRAIN_TIMEOUT, CODE_REQUEST_TIMEOUT, DRAIN_TIMEOUT_BODY, DRAIN_TIMEOUT_RECOVERY, HEALTH,
+    MCP, METRICS, OPENAPI, REQUEST_ID, REQUEST_TIMEOUT_BODY, REQUEST_TIMEOUT_RECOVERY,
 };
 use std::future::Future;
 use std::pin::Pin;
@@ -24,11 +23,7 @@ use axum::routing::get;
 use rmcp::transport::streamable_http_server::StreamableHttpService;
 use sc_command::observability::SharedCanonicalLog;
 use sc_command::{Envelope, ErrorKind, OpError};
-use sc_observability_types::{
-    ActionName, CorrelationId, ErrorCode, ErrorContext, Level, LogEvent,
-    OBSERVATION_SCHEMA_VERSION, OutcomeLabel, ProcessIdentity, Remediation, ServiceName,
-    TargetCategory, Timestamp,
-};
+use sc_observability_types::{CorrelationId, Level, LogEvent, ServiceName};
 use serde::Serialize;
 use utoipa::openapi::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
@@ -188,41 +183,16 @@ fn request_event(
         }
         Some(_) => ("request.finish", Some("success"), None, Level::Info),
     };
-    let (Ok(target), Ok(action), Ok(request_id)) = (
-        TargetCategory::new("http.server"),
-        ActionName::new(action),
-        CorrelationId::new(request_id),
-    ) else {
-        return None;
-    };
-    let timestamp = Timestamp::now_utc();
-    let diagnostic = code.map(|code| {
-        let context = ErrorContext::new(
-            ErrorCode::new_static(code),
-            "request deadline elapsed",
-            Remediation::recoverable(REQUEST_TIMEOUT_RECOVERY, [] as [&str; 0]),
-        );
-        let mut diagnostic = context.diagnostic().clone();
-        diagnostic.timestamp = timestamp;
-        diagnostic
-    });
-    let mut event = LogEvent {
-        version: (*OBSERVATION_SCHEMA_VERSION).clone(),
-        timestamp,
-        level,
-        service: service.clone(),
-        target,
+    let request_id = CorrelationId::new(request_id).ok()?;
+    let mut event = sc_command::observability::event(
+        service.clone(),
+        "http.server",
         action,
-        message: None,
-        identity: ProcessIdentity::default(),
-        trace: None,
-        request_id: Some(request_id),
-        correlation_id: None,
-        outcome: outcome.and_then(|value| OutcomeLabel::new(value).ok()),
-        diagnostic,
-        state_transition: None,
-        fields: Default::default(),
-    };
+        level,
+        outcome,
+        code.map(|code| (code, "request deadline elapsed", REQUEST_TIMEOUT_RECOVERY)),
+    )?;
+    event.request_id = Some(request_id);
     event.fields.insert("method".into(), method.into());
     event.fields.insert("path".into(), path.into());
     if let Some((status, elapsed, code)) = terminal {
@@ -348,20 +318,6 @@ async fn enforce_deadlines(
             .await
         }
     }
-}
-
-/// Sets the application request-body limit on `router`.
-///
-/// Extractors such as `Json`, `String`, and `Bytes` stop at
-/// [`DEFAULT_REQUEST_BODY_LIMIT`]. A route that must stream past that limit
-/// layers [`axum::extract::DefaultBodyLimit::disable`] or a higher
-/// [`axum::extract::DefaultBodyLimit::max`] on itself.
-pub(crate) fn with_body_limit(router: axum::Router) -> axum::Router {
-    apply_body_limit(router, DEFAULT_REQUEST_BODY_LIMIT)
-}
-
-fn apply_body_limit(router: axum::Router, limit: usize) -> axum::Router {
-    router.layer(axum::extract::DefaultBodyLimit::max(limit))
 }
 
 /// Returns the handler response, or `None` when shutdown has started.
@@ -540,6 +496,16 @@ mod tests {
     }
 
     #[test]
+    fn axum_0_8_9_router_debug_format_is_pinned() {
+        let router: axum::Router = axum::Router::new().route("/health/x", get(|| async { "ok" }));
+        let debug = format!("{router:?}");
+        assert!(
+            debug.contains(r#"node: Node { paths: {RouteId(1): "/health/x"} }"#),
+            "{debug}"
+        );
+    }
+
+    #[test]
     fn debug_detects_route_overlap() {
         let router = axum::Router::new().route(HEALTH, get(|| async { "nope" }));
         assert!(router_debug_has_path(&router, HEALTH));
@@ -698,28 +664,6 @@ mod tests {
         assert_eq!(body["error"]["code"], code);
         assert_eq!(body["error"]["message"], message);
         assert_eq!(body["error"]["suggested_action"], recovery);
-    }
-
-    #[tokio::test]
-    async fn body_over_the_route_limit_is_rejected() {
-        let router = apply_body_limit(
-            axum::Router::new().route(
-                "/echo",
-                axum::routing::post(|body: String| async move { body }),
-            ),
-            32,
-        );
-        let oversized = router
-            .oneshot(
-                Request::builder()
-                    .method("POST")
-                    .uri("/echo")
-                    .body(Body::from("x".repeat(33)))
-                    .expect("oversized request"),
-            )
-            .await
-            .expect("oversized");
-        assert_eq!(oversized.status(), StatusCode::PAYLOAD_TOO_LARGE);
     }
 
     #[test]

@@ -1,7 +1,5 @@
 //! Runtime constants.
 
-#[cfg(doc)]
-use crate::router::with_body_limit;
 use std::time::Duration;
 
 pub(crate) const LOCK_FILE: &str = "daemon.lock";
@@ -18,15 +16,6 @@ pub(crate) const REQUEST_ID: &str = "x-request-id";
 
 /// Maximum time one accepted request may spend in a handler.
 pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-
-/// Largest request body the daemon's extractors accept.
-///
-/// This is axum's extractor default of 2 MiB, stated on the runtime so the
-/// limit is an application choice. [`with_body_limit`] applies it before the
-/// server starts. A project route that streams a larger body layers
-/// [`axum::extract::DefaultBodyLimit::disable`] or
-/// [`axum::extract::DefaultBodyLimit::max`] on that route.
-pub(crate) const DEFAULT_REQUEST_BODY_LIMIT: usize = 2_097_152;
 
 pub(crate) const REQUEST_TIMEOUT_BODY: &str = "the handler exceeded its time limit";
 
