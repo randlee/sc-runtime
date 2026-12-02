@@ -1,5 +1,7 @@
 //! Application-owned assembly shared by production main and composition tests.
 
+use std::io::Write;
+
 #[cfg(feature = "cron")]
 use std::sync::Arc;
 
@@ -162,7 +164,7 @@ pub async fn run(
         {% if mcp %}.mcp(crate::mcp::runtime_service){% endif %}
         ;
     #[cfg(feature = "cron")]
-    let result = result.run_with_cleanup(|| async {
+    let result = result.run_with_cleanup_and_bound(report_bound, || async {
         match worker_rx.await {
             Ok(Ok(runtime)) => {
                 if let Err(error) = runtime.shutdown().await {
@@ -182,7 +184,44 @@ pub async fn run(
     });
     #[cfg(not(feature = "cron"))]
     {
-        result.run().await.map_err(|error| crate::agent_error::runtime_error(&error))
+        result
+            .run_with_cleanup_and_bound(report_bound, || async {})
+            .await
+            .map_err(|error| crate::agent_error::runtime_error(&error))
+    }
+}
+
+fn readiness_line(endpoint: &sc_transport::Endpoint) -> String {
+    match endpoint {
+        sc_transport::Endpoint::Tcp(addr) => format!("listening on http://{addr}"),
+        other => format!("listening on {other}"),
+    }
+}
+
+fn report_bound(endpoint: sc_transport::Endpoint) {
+    println!("{}", readiness_line(&endpoint));
+    let _ = std::io::stdout().flush();
+}
+
+#[cfg(test)]
+mod readiness_tests {
+    use super::readiness_line;
+    use sc_transport::Endpoint;
+
+    #[test]
+    fn reports_bound_tcp_address_and_unix_socket() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        assert_ne!(address.port(), 0);
+        assert_eq!(
+            readiness_line(&Endpoint::Tcp(address)),
+            format!("listening on http://{address}")
+        );
+        println!("{}", readiness_line(&Endpoint::Tcp(address)));
+        assert_eq!(
+            readiness_line(&Endpoint::Uds("daemon.sock".into())),
+            "listening on uds:daemon.sock"
+        );
     }
 }
 
