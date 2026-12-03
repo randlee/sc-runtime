@@ -7,7 +7,8 @@ use std::fs;
 use std::path::Path;
 
 use sc_config::{
-    AppName, ConfigError, Layer, LayerSource, Slot, Source, StandardContext, StandardLayers,
+    AppName, ConfigError, EnvSource, Layer, LayerSource, Layers, Slot, Source, StandardContext,
+    StandardLayers,
 };
 use serde_json::{Value, json};
 use support::{TempDir, environment};
@@ -335,6 +336,22 @@ fn an_alias_wins_over_prefixed_variables_in_either_call_order() {
     let expected = json!({"project": "alias"});
     assert_eq!(env_first.load::<Value>().unwrap(), expected);
     assert_eq!(alias_first.load::<Value>().unwrap(), expected);
+}
+
+#[test]
+fn provenance_tracks_a_later_ancestor_alias_replacement() {
+    let env = [("APP__A__B", "1"), ("OVERRIDE", r#"{"b":2}"#)];
+    let resolved = Layers::new()
+        .push(EnvSource::new("APP__", environment(&env)).alias("OVERRIDE", ["a"]))
+        .resolve()
+        .unwrap();
+
+    assert_eq!(resolved.value, json!({"a": {"b": 2}}));
+    let rows = resolved.rows();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].path, ["a", "b"]);
+    assert_eq!(rows[0].value, json!(2));
+    assert_eq!(rows[0].source, Source::env("OVERRIDE"));
 }
 
 #[test]
