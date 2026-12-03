@@ -120,7 +120,7 @@ Width and critical path:
 
 - **Width is five** after wave 0: SQLite, sqlx, sc-transport with sc-runtime, sc-config, sc-cron. That's good.
 - **The longest path is 12 beads** (3.5) and ends in sc-cron: REQ-STO-0002 amendment → conformance suite → transaction handle → PostgreSQL adapter → MySQL adapter → sqlx `SchemaDriver` (all wave 1) → cron tests on PostgreSQL and MySQL → five more sc-cron beads in series (wave 2). sc-cron is about 60% of the code and its ten beads are one chain, 3 in wave 1 and 7 in wave 2, so **sc-cron has a width of one for the whole phase. That's a finding**, and I have no fix that isn't new process. Splitting sc-cron into crates would be moving code to fit a rule.
-- **The SQLite parity gate and the pins are in wave 2**, after the handle and the schema driver, by arch-ai's ruling on Q7 and its 14:33 follow-up. E1 no longer closes early. Putting the gate in the wave after the adapter work, so that it measures reviewed code, is my choice; putting it in wave 1 would not change the wave count.
+- **The SQLite parity gate and the pins are in wave 2**, after the handle and the schema driver, by arch-ai's ruling on Q7 and its 14:33 follow-up. E1 no longer closes early. arch-ai ruled two code waves (3 Dec 15:15): the gate and the pins start from reviewed adapter and contract code, so a writer finding can't force a gate rerun or pins on code that then changes.
 
 ### 3.2 Waves as first drafted (replaced by 3.5)
 
@@ -246,7 +246,7 @@ Beads in different modules also wait on each other inside a wave (for example sq
 
 Critical path, in beads: to the gate, 6 (rec.9 → sto.2 → run-0m42.7 → sqlite.4 → sqlite.6 → run-0m42.3). To the end, 12 (rec.9 → sto.2 → run-0m42.7 → run-0m42.4 → run-0m42.5 → sqlx.1 → cron.3 → hex-cron-surface → later-spawner → hex-cron-duplicates → hex-cron-trigger-port → cron.2). In review cycles: records, then two.
 
-Wave 1 holds 23 beads from nine modules in one review. If that review is too large, the one split that follows a real boundary is after the sc-storage chain (contract reviewed before three crates build on it), which makes four waves. I did not pour it that way.
+Wave 1 holds 23 beads from nine modules in one review. arch-ai ruled against splitting it after the sc-storage chain into a fourth wave (3 Dec 15:15).
 
 Fix beads for a wave's findings are poured into the next wave (ADR-HXB-0001). Wave 2's findings have no next wave in this graph; a wave 3 gets poured when they exist.
 
