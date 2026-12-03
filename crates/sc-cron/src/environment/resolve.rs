@@ -146,7 +146,7 @@ impl EnvironmentSnapshot {
         // would otherwise create a different map than on Windows.
         self.check_spelling(name, invalid)?;
         self.entries.insert(key, value);
-        Ok(())
+        self.check_limit()
     }
 }
 
