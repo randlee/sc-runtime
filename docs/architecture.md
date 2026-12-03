@@ -3431,7 +3431,7 @@ A consumer cannot change engine without changing its code, cron rows cannot shar
 
    Q3. `query!` is given up (decision 10).
 
-   Q4. What a transaction body awaits is the application's concern. The library neither forbids nor enforces a handle-only body. The write deadline of REQ-DBSQ-0007 is the only bound; a lint warning may come later.
+   Q4. What a transaction body awaits is the application's concern. The library neither forbids nor enforces a handle-only body. The reply deadline of REQ-DBSQ-0007 is the only bound; a lint warning may come later.
 
    Q5. Issue randlee/sc-runtime#240: raw query support stays. The kept `SqliteWriter` keeps `execute` and `transaction` over `WriterConn` (REQ-DBSQ-0014). It is a known backdoor beside the typed path.
 
@@ -3452,7 +3452,7 @@ One trait holds reads and writes because PRD-STO-1 states the contract so; that 
 
 - `sc-cron` loses its standalone SQLite store; a consumer of `sc-cron` must also choose an adapter. beads-cache needs a migration of its schedule rows.
 - Two crates are added to the published set.
-- A transaction body that waits on anything but the transaction handle holds the single writer until the write deadline. What a body awaits is the application's concern (owner, 2026-12-02).
+- A transaction body that waits on anything but the transaction handle holds the single writer until its reply deadline. What a body awaits is the application's concern (owner, 2026-12-02).
 - The 1 ms drain polls with `try_recv` on a thread with no runtime, which atm-core does not do; if the campaign of NFR-DBSQ-0001 fails for that reason the drain is revisited.
 - A cron store operation that today reads on the write connection inside a write transaction must be expressed through the transaction handle.
 
