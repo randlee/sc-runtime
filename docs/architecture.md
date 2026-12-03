@@ -468,11 +468,11 @@ path: every fix would have to be re-applied by hand in every project.
 8. Hand-authored publish workflows are forbidden, including a hand-authored
    `.github/workflows/crates-publish.yml`. A workflow of that name is
    allowed only as byte-for-byte `install.py` output.
-9. The GitHub Release for tag `v0.1.0` MUST include a workspace source
-   archive named `sc-runtime-{version}-source.tar.gz`. The kit produces that
-   archive from the linux `release_targets` row (`x86_64-unknown-linux-gnu`,
-   `ubuntu-latest`, `tar.gz`). `release_binaries` stays empty. Phase A ships
-   no release binaries.
+9. The source archive of each GitHub Release is the source archive GitHub
+   generates automatically for the release tag. The kit does not build or
+   upload a separate workspace source archive. `release_binaries` stays empty:
+   sc-runtime ships crates, the template and the sc-config wheel, and no
+   release binaries.
 
 **OPEN:** point 3's same-commit testing needs a generated project to resolve
 the four crates from the checked-out `crates/` directory and not from
