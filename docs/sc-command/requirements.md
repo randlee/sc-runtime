@@ -166,7 +166,7 @@ serialization remain unchanged; upstream cleanup removes the pin.
 
 ### Requirement Statement
 
-Definitions: `OpError` is the public type `sc_command::OpError`, the error half of the response envelope `Envelope<T>` ([REQ-CMD-0001](requirements.md)) and the error type service functions return in `Result<T, OpError>`. `Envelope<T>` is the response envelope with the JSON keys `version`, `ok`, `data` and `error` ([REQ-CMD-0001](requirements.md)). Default features are the cargo features of `sc-command` that a build enables when it passes no `--features` flag. The wire is the JSON that `OpError` serialises to and deserialises from. A serialised `OpError` is the JSON object that serialising an `OpError` gives. The five wire keys are the JSON keys `kind`, `code`, `message`, `details` and `suggested_action` of a serialised `OpError`. A Rust field of `OpError` is empty when its value is absent. `ErrorKind` is the enum `sc_command::ErrorKind`, the type of the coarse error category `kind`. A wire spelling is the JSON string that one `ErrorKind` variant serialises to. `ErrorKind::http_status_code` is the function of `ErrorKind` that gives the HTTP status of a variant. `ErrorCode` is the type `sc_observability_types::ErrorCode` of the published crate `sc-observability-types`, a newtype over a string. An error-code type is a type that holds the stable machine-readable code that automation branches on. `Remediation` is the type `sc_observability_types::Remediation`, whose variant `Remediation::Recoverable` holds a list of recovery steps and whose variant `Remediation::NotRecoverable` holds a justification. `Diagnostic` is the type `sc_observability_types::Diagnostic`.
+Definitions: `OpError` is the public type `sc_command::OpError`, the error half of the response envelope `Envelope<T>` ([REQ-CMD-0001](requirements.md)) and the error type service functions return in `Result<T, OpError>`. `Envelope<T>` is the response envelope with the JSON keys `version`, `ok`, `data` and `error` ([REQ-CMD-0001](requirements.md)). Default features are the cargo features of `sc-command` that a build enables when it passes no `--features` flag. The wire is the JSON that `OpError` serialises to and deserialises from. A serialised `OpError` is the JSON object that serialising an `OpError` gives. The five wire keys are the JSON keys `kind`, `code`, `message`, `details` and `suggested_action` of a serialised `OpError`. A Rust field of `OpError` is empty when its value is absent. `ErrorKind` is the enum `sc_command::ErrorKind`, the type of the coarse error category `kind`. A wire spelling is the JSON string that one `ErrorKind` variant serialises to. `ErrorKind::http_status_code` is the function of `ErrorKind` that gives the HTTP status of a variant. `ErrorCode` is the type `sc_observability_types::ErrorCode` of the published crate `sc-observability-types`, a newtype over a string. An error-code type is a type that holds the stable machine-readable code that automation branches on. `Remediation` is the type `sc_observability_types::Remediation`, whose variant `Remediation::Recoverable` holds a list of recovery steps and whose variant `Remediation::NotRecoverable` holds a justification. `Diagnostic` is the type `sc_observability_types::Diagnostic`. The Rust field `remediation` is the field in which an `OpError` holds its remediation. ADR-RUN-0017 is the architecture decision record that temporarily replaces the caret requirement on `sc-observability-types` with the exact version requirement `=1.5.0`. `#[non_exhaustive]` is the Rust attribute that lets a later version add variants to an enum. `anyhow::Error` is the error type of the crate `anyhow`. `Box<dyn Error>` is a boxed `std::error::Error` trait object.
 
 `OpError` is the error half of the response envelope `Envelope<T>`
 ([REQ-CMD-0001](requirements.md)) and the error type service functions return
@@ -213,7 +213,7 @@ deserialised, and on `OpError::from_transport_strings` are in
 
 **MUST statements:**
 
-- The crate `sc-command` MUST export the public type `sc_command::OpError` from its crate root.
+- The crate `sc-command` MUST export the public type `sc_command::OpError` from the crate root of `sc-command`.
 - The type `sc_command::OpError` MUST be available with default features.
 - Every serialised `OpError` MUST contain the key `kind`.
 - Every serialised `OpError` MUST contain the key `code`.
@@ -222,12 +222,12 @@ deserialised, and on `OpError::from_transport_strings` are in
 - Every serialised `OpError` MUST contain the key `suggested_action`.
 - The key `details` of a serialised `OpError` MUST be JSON `null` when the Rust field `details` is empty.
 - The key `suggested_action` of a serialised `OpError` MUST be JSON `null` when the Rust field `remediation` is empty.
-- The crate `sc-command` MUST export the public enum `sc_command::ErrorKind` from its crate root.
+- The crate `sc-command` MUST export the public enum `sc_command::ErrorKind` from the crate root of `sc-command`.
 - The field `kind` of `OpError` MUST have the type `sc_command::ErrorKind`.
 - The field `code` of `OpError` MUST have the type `sc_observability_types::ErrorCode` from the published crate `sc-observability-types`.
 - The field `message` of `OpError` MUST have the type `String`.
 - The field `details` of `OpError` MUST have the type `Option<serde_json::Value>`.
-- `OpError` MUST hold its remediation in a Rust field `remediation` of the type `Option<sc_observability_types::Remediation>`.
+- The Rust field `remediation` of `OpError` MUST have the type `Option<sc_observability_types::Remediation>`.
 - `OpError` MUST implement `serde::Serialize`.
 - `OpError` MUST implement `serde::Deserialize`.
 - `ErrorKind` MUST implement `serde::Serialize`.
