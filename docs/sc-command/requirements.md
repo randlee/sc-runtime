@@ -226,11 +226,7 @@ return it unchanged when re-serialised
 `not_found`, `conflict`, `unavailable`, and `internal`. The enum is
 `#[non_exhaustive]`. An unrecognised `kind` string fails deserialization.
 HTTP status is 400, 404, 409, 503, and 500 in that order, and that mapping
-lives in `ErrorKind::http_status_code` only. `details` is
-`Option<serde_json::Value>` and is JSON `null` when absent. The Rust field
-behind wire `suggested_action` is
-`Option<sc_observability_types::Remediation>`. `None` serialises as JSON
-`null`. `Remediation::Recoverable` serialises as a JSON string equal to the
+lives in `ErrorKind::http_status_code` only. `Remediation::Recoverable` serialises as a JSON string equal to the
 first recovery step when that step is non-empty. Later steps are not on the
 wire. An empty step list, an empty first step, and
 `Remediation::NotRecoverable` serialise `suggested_action` as JSON `null`,
@@ -325,9 +321,7 @@ The conversion MUST behave as follows:
 | `Ok(value)` | `ok` is `true`, `data` is `value`, `error` is null |
 | `Err(op_error)` | `ok` is `false`, `data` is null, `error` is `op_error` |
 
-In both cases `version` MUST be the crate's single envelope contract version
-(its type and value are an open item recorded in
-[REQ-CMD-0001](requirements.md)); the caller does not supply it.
+In both cases `version` MUST be the crate's single envelope contract version; the caller does not supply it.
 
 The implementation MUST NOT require any trait bound on `T`. The conversion
 MUST NOT alter `value` or `op_error`.
@@ -450,7 +444,7 @@ pub trait IntoMcp {
 }
 ```
 
-`CallToolResult` is `rmcp::model::CallToolResult` from rmcp **3.8.0**, the frozen Phase C identity (ADR-RUN-0203). `McpError`
+`CallToolResult` is `rmcp::model::CallToolResult` from rmcp **3.9.0**, the frozen Phase C identity (ADR-RUN-0203, update 2026-11-22). `McpError`
 is `rmcp::ErrorData`, which tool handlers import under that name and which
 `sc-command` re-exports as `sc_command::McpError`. The error flag is
 `is_error`. A tool declared `-> Result<CallToolResult, McpError>` can return
@@ -609,7 +603,7 @@ envelope object or of the error object is rejected by
 
 ## NFR-CMD-0001: `sc-command` links axum and rmcp only behind `server`
 
-Phase C frozen amendment: use only the `~3.8` RMCP
+Phase C frozen amendment: use only the `~3.9` RMCP
 minor-series allowlist below with ADR-RUN-0203's exact probe-selected series,
 alongside REQ-CMD-0005's nominal identity amendment. C-3 consumes that frozen
 matrix. All optional/server/defaults-off gating and remaining dependency,
@@ -650,7 +644,7 @@ default features the crate's direct non-dev dependencies MUST be `serde`,
 `serde_json`, and `sc-observability-types` at temporary exact `=1.5.0` (ADR-RUN-0017).
 `serde_json` is required because `details` holds arbitrary JSON. With
 `--features server` the direct non-dev dependencies MUST be those plus
-`axum` 0.8.9 and `rmcp` `~3.8` (frozen resolved identity 3.8.0), and nothing else. `axum` MUST be declared
+`axum` 0.8.9 and `rmcp` `~3.9` (frozen resolved identity 3.9.0), and nothing else. `axum` MUST be declared
 with `default-features = false`.
 
 This item is the owner of the list of third-party crates `sc-command` may
@@ -734,11 +728,9 @@ member, so `forbidden_edges` does not name `sc-observability` or
 `sc-observability-otlp`. `sc-config`, `sc-transport`, `sc-runtime`, and
 `sc-runtime-db-sqlite` are workspace members, so
 `boundaries/sc-command/sc-command.toml` lists those edges under
-`forbidden_edges` ([REQ-RUN-0005](../requirements.md)). `sc-cron` stays off
-that list until it is a workspace member. Cargo.toml inspection and
+`forbidden_edges` ([REQ-RUN-0005](../requirements.md)). Cargo.toml inspection and
 `cargo tree` still enforce the sibling edges. `allowed_dependents` is temporarily
-`sc-runtime` plus `sc-cron` under ADR-RUN-0017; command remains a leaf. Sprint a-5 deleted `crates/sc-command/lint-edge/` when `crates/sc-runtime`
-landed. The third-party crates
+`sc-runtime` plus `sc-cron` under ADR-RUN-0017; command remains a leaf. The third-party crates
 `sc-command` may depend on are listed in [NFR-CMD-0001](requirements.md).
 `sc-lint lint sc-boundary` checks inter-crate edges and the public facade
 list only; it has no cargo-feature key, so the feature-conditional
@@ -773,8 +765,7 @@ error code and remediation types are defined there
 3. `cargo tree -p sc-command -e normal --prefix none --features server`
    gives the same result as criterion 2.
 4. This sprint's boundary check is `sc-lint lint sc-boundary --root .` on
-   `boundaries/sc-command/sc-command.toml`. Root `just lint` across all four
-   manifests stays with sprint a-5.
+   `boundaries/sc-command/sc-command.toml`.
 
 ---
 
@@ -838,8 +829,9 @@ rule does not reject the two signatures that rmcp and axum require.
 ### Success Criteria
 
 1. `grep -rnE '\.unwrap\(|\.expect\(|panic!|unreachable!|todo!|unimplemented!' crates/sc-command/src`
-   returns no match outside `#[cfg(test)]` modules, and no match is excused
-   by a comment.
+   returns no match outside `#[cfg(test)]` modules other than the fixed
+   `ServiceName::new("noop")` `expect` of the 2026-10-31 exception, and no
+   other match is excused by a comment.
 2. Source review of `crates/sc-command/src` finds no `[...]` indexing on a
    slice, `Vec` or map in non-test code.
 3. A test compiled with `--features server` defines a type whose
