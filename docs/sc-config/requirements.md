@@ -360,7 +360,7 @@ process environment variables.
 
 ### Requirement Statement
 
-Definitions: The crate is the `sc-config` crate (`crates/sc-config`). `Loader` is the public type of the crate that this item covers. The app name is the `sc_config::AppName` that selects the environment-variable prefix ([REQ-CFG-0001](requirements.md)). The config directory is the filesystem path that the caller gives a `Loader`. The environment source is the input of (variable name, value) pairs that the caller gives a `Loader`. The process environment is the environment of the running process, which is global to that process. An override is an environment variable whose name starts with the prefix of the app name ([REQ-CFG-0002](requirements.md)). The free function `load` is the function `load::<T>(app)` that the crate exports ([REQ-CFG-0001](requirements.md)). The file merge is the merge of the `local.json` value over the `default.json` value with the function `merge(base, overlay)` ([REQ-CFG-0001](requirements.md)). The override rules are the naming scheme, the value parsing and the path rules for overrides ([REQ-CFG-0002](requirements.md)). `T` is the type parameter of `Loader::load` and of the free function `load`. `ConfigError` is the error type that `Loader::load` and the free function `load` return. `Loader::new` is the constructor of `Loader`.
+Definitions: The crate is the `sc-config` crate (`crates/sc-config`). `Loader` is the public type of the crate that this item covers. The app name is the `sc_config::AppName` that selects the environment-variable prefix ([REQ-CFG-0001](requirements.md)). The config directory is the filesystem path that the caller gives a `Loader`. The environment source is the input of (variable name, value) pairs that the caller gives a `Loader`. The process environment is the environment of the running process, which is global to that process. An override is an environment variable whose name starts with the prefix of the app name ([REQ-CFG-0002](requirements.md)). The free function `load` is the function `load::<T>(app)` that the crate exports ([REQ-CFG-0001](requirements.md)). The file merge is the merge of the `local.json` value over the `default.json` value with the function `merge(base, overlay)` ([REQ-CFG-0001](requirements.md)). The override rules are the naming scheme, the value parsing and the path rules for overrides ([REQ-CFG-0002](requirements.md)). `T` is the type parameter of `Loader::load` and of the free function `load`. `ConfigError` is the error type that `Loader::load` and the free function `load` return. `Loader::new` is the constructor of `Loader`. `Loader::load` is the method `Loader::load::<T>()` of `Loader`. The default `Loader` of app `app` is a `Loader` given app name `app`, the directory `config` resolved against the current working directory, and the process environment. The convenience form is the form of `load` that uses `./config` and the process environment as its defaults.
 
 This item covers the `Loader` type of the `sc-config` crate
 (`crates/sc-config`).
@@ -393,7 +393,7 @@ of panicking.
 - A `Loader` MUST be given the app name explicitly by the caller.
 - A `Loader` MUST be given the config directory, a filesystem path, explicitly by the caller.
 - A `Loader` MUST be given the environment source explicitly by the caller.
-- The environment source MUST be an iterator of (variable name, value) pairs supplied by the caller.
+- The environment source MUST be an iterator of the (variable name, value) pairs that the caller gives a `Loader`.
 - `Loader` MUST expose `Loader::load::<T>()` for any `T: serde::de::DeserializeOwned`.
 - `Loader::load::<T>()` MUST return `Result<T, ConfigError>`.
 - `Loader::load` MUST read `default.json` from the given config directory.
@@ -402,16 +402,19 @@ of panicking.
 - `Loader::load` MUST apply the same file merge ([REQ-CFG-0001](requirements.md)) as the free function `load`.
 - `Loader::load` MUST apply the same override rules ([REQ-CFG-0002](requirements.md)) as the free function `load`.
 - The free function `load::<T>(app)` MUST be the convenience form.
-- The free function `load::<T>(app)` MUST behave exactly as a `Loader` given app name `app`, the directory `config` resolved against the current working directory, and the process environment.
+- The free function `load::<T>(app)` MUST behave exactly as the default `Loader` of app `app`.
 - When reading the process environment, the free function `load` MUST use `std::env::vars_os`.
 - Tests under `crates/sc-config` MUST obtain their directories from a temporary-directory API.
 - The crate MUST provide the constructor `Loader::new(app: AppName, config_dir: PathBuf, environment: Vec<(OsString, OsString)>) -> Loader`.
-- `Loader::new` MUST store the arguments `app`, `config_dir` and `environment`.
+- `Loader::new` MUST store the argument `app`.
+- `Loader::new` MUST store the argument `config_dir`.
+- `Loader::new` MUST store the argument `environment`.
 - The free function `load` MUST return `Result<T, ConfigError>`.
 
 **MUST NOT statements:**
 
-- `Loader::load` MUST NOT read `default.json` or `local.json` from any place other than the given config directory.
+- `Loader::load` MUST NOT read `default.json` from any place other than the given config directory.
+- `Loader::load` MUST NOT read `local.json` from any place other than the given config directory.
 - `Loader::load` MUST NOT take overrides from any place other than the given environment source.
 - `Loader::load` MUST NOT read the process environment.
 - The free function `load` MUST NOT use `std::env::vars`.
