@@ -66,16 +66,16 @@ pub(super) fn hold(db: &SqliteDatabase) -> Hold {
 }
 fn full_queue_case(typed: bool, expire: bool) {
     let (_dir, path) = test_rows::file();
-    let mut db = SqliteDatabase::open(
+    let db = SqliteDatabase::open(
         path,
         crate::SqliteOpenOptions {
             channel_capacity: 1,
             write_deadline: FAILURE_GUARD,
+            read_deadline: FAILURE_GUARD,
             ..Default::default()
         },
     )
     .unwrap();
-    test_rows::guard_core(&mut db.core);
     let held = hold(&db);
     let (filled, fill_reply) = mpsc::sync_channel(1);
     let job = Job::Execute(ExecuteWork {
@@ -173,12 +173,13 @@ fn plain_read_admission_expiry_is_a_reply_deadline_for_file_and_memory() {
         } else {
             path.as_path()
         };
-        let mut db = SqliteDatabase::open(
+        let db = SqliteDatabase::open(
             target,
             crate::SqliteOpenOptions {
                 channel_capacity: 1,
                 reader_count: 1,
                 write_deadline: FAILURE_GUARD,
+                read_deadline: Duration::ZERO,
                 ..Default::default()
             },
         )
@@ -186,7 +187,6 @@ fn plain_read_admission_expiry_is_a_reply_deadline_for_file_and_memory() {
         if memory {
             db.writer().execute("CREATE TABLE composite(n INTEGER,value TEXT,tenant TEXT,PRIMARY KEY(tenant,n))",&[]).unwrap();
         }
-        Arc::get_mut(&mut db.core).unwrap().read_deadline = Duration::ZERO;
         let (release, released) = mpsc::channel::<()>();
         let (entered, entry) = mpsc::channel();
         let held = if memory {

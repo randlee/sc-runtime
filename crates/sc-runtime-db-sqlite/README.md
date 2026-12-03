@@ -22,8 +22,8 @@ File databases use read-only worker connections for plain reads. `:memory:`
 reads use the writer's connection, with no independent empty databases.
 Connections enable foreign keys and apply the configured busy timeout; file
 writers enable WAL. Options configure channel capacity (256), drain budget
-(1 ms), write deadline (10 s per admission/reply phase), readers (8), and busy
-timeout (5 s). A reader count or channel capacity of zero is an open error.
+(1 ms), write deadline (10 s per admission/reply phase), total read deadline
+(10 s), readers (8), and busy timeout (5 s). A reader count or channel capacity of zero is an open error.
 
 With `features = ["blocking"]`, raw SQL remains available:
 

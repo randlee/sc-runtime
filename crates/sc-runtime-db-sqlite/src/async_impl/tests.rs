@@ -6,7 +6,9 @@ use sc_storage::{Condition, FilterOperator as Op, Storage, StorageValue as V};
 #[tokio::test]
 async fn scalar_and_composite_round_trips_are_durable_and_isolate_full_keys() {
     let (_dir, path) = test_rows::file();
-    let db = open(&path, test_rows::options()).await.unwrap();
+    let db = SqliteDatabase::open(&path, test_rows::options())
+        .await
+        .unwrap();
     let mut row = scalar(1, Some("quote's \"é"));
     db.write(&row).await.unwrap();
     assert_eq!(
@@ -85,7 +87,9 @@ fn condition(column: &str, op: Op, values: Vec<V>) -> Filter {
 #[tokio::test]
 async fn bounded_queries_cover_all_operators_and_null_semantics() {
     let (_dir, path) = test_rows::file();
-    let db = open(path, test_rows::options()).await.unwrap();
+    let db = SqliteDatabase::open(path, test_rows::options())
+        .await
+        .unwrap();
     for id in 1..=7 {
         db.write(&scalar(id, if id == 1 { None } else { Some("equal") }))
             .await
@@ -160,7 +164,9 @@ async fn bounded_queries_cover_all_operators_and_null_semantics() {
 #[tokio::test]
 async fn text_uses_utf8_bytes_and_nulls_have_fixed_placement() {
     let (_dir, path) = test_rows::file();
-    let db = open(path, test_rows::options()).await.unwrap();
+    let db = SqliteDatabase::open(path, test_rows::options())
+        .await
+        .unwrap();
     for (id, label) in [
         (1, Some("é")),
         (2, Some("a")),
@@ -201,7 +207,9 @@ async fn text_uses_utf8_bytes_and_nulls_have_fixed_placement() {
 #[tokio::test]
 async fn nan_and_wrong_key_are_rejected_before_submission() {
     let (_dir, path) = test_rows::file();
-    let db = open(path, test_rows::options()).await.unwrap();
+    let db = SqliteDatabase::open(path, test_rows::options())
+        .await
+        .unwrap();
     let mut row = scalar(1, None);
     row.score = f64::NAN;
     let error = db.write(&row).await.unwrap_err();
@@ -218,7 +226,9 @@ async fn nan_and_wrong_key_are_rejected_before_submission() {
 }
 #[tokio::test]
 async fn memory_reads_use_the_writer_and_open_rejects_zero_readers() {
-    let db = open(":memory:", test_rows::options()).await.unwrap();
+    let db = SqliteDatabase::open(":memory:", test_rows::options())
+        .await
+        .unwrap();
     assert!(db.core.readers.is_none());
     let op = crate::writer::ops::WriteOp::Raw {
         sql: "CREATE TABLE composite (n INTEGER,value TEXT,tenant TEXT,PRIMARY KEY(tenant,n))"
@@ -238,7 +248,11 @@ async fn memory_reads_use_the_writer_and_open_rejects_zero_readers() {
         ..test_rows::options()
     };
     assert_eq!(
-        open(":memory:", options).await.err().unwrap().code(),
+        SqliteDatabase::open(":memory:", options)
+            .await
+            .err()
+            .unwrap()
+            .code(),
         "DBSQ.OPEN"
     );
 }
@@ -250,7 +264,7 @@ async fn file_readers_are_read_only_apply_options_and_wait_for_a_free_worker() {
         busy_timeout: std::time::Duration::from_millis(123),
         ..test_rows::options()
     };
-    let db = open(path, options.clone()).await.unwrap();
+    let db = SqliteDatabase::open(path, options.clone()).await.unwrap();
     assert_eq!(db.options(), &options);
     db.write(&scalar(1, Some("visible"))).await.unwrap();
     let pool = db.core.readers.as_ref().unwrap();
@@ -309,7 +323,9 @@ async fn typed_constraint_and_commit_errors_retain_native_sources() {
         let connection = rusqlite::Connection::open(&path).unwrap();
         connection.execute_batch("DROP TABLE composite; CREATE TABLE parent(id INTEGER PRIMARY KEY); CREATE TABLE composite(n INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED,value TEXT,tenant TEXT,PRIMARY KEY(tenant,n))").unwrap();
     }
-    let db = open(&path, test_rows::options()).await.unwrap();
+    let db = SqliteDatabase::open(&path, test_rows::options())
+        .await
+        .unwrap();
     let row = Composite {
         tenant: "a".into(),
         n: 1,
@@ -374,7 +390,9 @@ async fn nullable_composite_keys_replace_and_delete_the_full_identity() {
         .unwrap()
         .execute_batch("CREATE TABLE nullable(k TEXT,n INTEGER,value TEXT,UNIQUE(k,n))")
         .unwrap();
-    let db = open(path, test_rows::options()).await.unwrap();
+    let db = SqliteDatabase::open(path, test_rows::options())
+        .await
+        .unwrap();
     db.write(&Nullable {
         n: 1,
         value: "old".into(),
@@ -426,7 +444,9 @@ async fn nullable_composite_keys_replace_and_delete_the_full_identity() {
 async fn async_and_blocking_views_return_the_same_rows_over_one_core() {
     use sc_storage::blocking::BlockingStorage;
     let (_dir, path) = test_rows::file();
-    let db = open(path, test_rows::options()).await.unwrap();
+    let db = SqliteDatabase::open(path, test_rows::options())
+        .await
+        .unwrap();
     for id in 1..=4 {
         db.write(&scalar(id, Some("same"))).await.unwrap();
     }
@@ -469,14 +489,6 @@ async fn async_and_blocking_views_return_the_same_rows_over_one_core() {
     assert_eq!(one, two);
 }
 
-async fn open(
-    path: impl AsRef<Path>,
-    options: SqliteOpenOptions,
-) -> Result<SqliteDatabase, StorageError> {
-    let mut db = SqliteDatabase::open(path, options).await?;
-    test_rows::guard_core(&mut db.core);
-    Ok(db)
-}
 #[tokio::test]
 async fn invalid_capacity_returns_an_open_error_without_starting_workers() {
     for capacity in [0, usize::MAX] {
@@ -496,7 +508,9 @@ async fn invalid_capacity_returns_an_open_error_without_starting_workers() {
 async fn binary_conflict_identity_does_not_overwrite_a_nocase_key() {
     let (_dir, path) = test_rows::file();
     rusqlite::Connection::open(&path).unwrap().execute_batch("DROP TABLE composite; CREATE TABLE composite(n INTEGER,value TEXT,tenant TEXT COLLATE NOCASE,PRIMARY KEY(tenant,n)); INSERT INTO composite VALUES(1,'preserve','a'); CREATE TABLE audit(tenant TEXT); CREATE TRIGGER attempted BEFORE INSERT ON composite BEGIN INSERT INTO audit VALUES(new.tenant); END").unwrap();
-    let db = open(&path, test_rows::options()).await.unwrap();
+    let db = SqliteDatabase::open(&path, test_rows::options())
+        .await
+        .unwrap();
     assert!(
         db.write(&Composite {
             tenant: "A".into(),

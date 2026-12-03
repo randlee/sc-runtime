@@ -25,7 +25,7 @@ impl Core {
             on_drop: None,
             writer,
             readers,
-            read_deadline: crate::WRITE_DEADLINE,
+            read_deadline: options.read_deadline,
         }))
     }
 }

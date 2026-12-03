@@ -11,6 +11,9 @@ pub(crate) const BATCH_TIME_BUDGET: std::time::Duration = std::time::Duration::f
 /// Independent budget for admission and then the write reply.
 pub(crate) const WRITE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10);
 
+/// Total budget for plain-read admission and its reply.
+pub(crate) const READ_DEADLINE: Duration = Duration::from_secs(10);
+
 /// How long dropping the last handle waits for the writer thread.
 pub(crate) const SHUTDOWN_JOIN: std::time::Duration = std::time::Duration::from_secs(5);
 

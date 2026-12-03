@@ -6,7 +6,7 @@ use sc_storage::{Filter, Order, StorageValue as V, blocking::BlockingStorage};
 fn blocking_round_trips_run_without_any_runtime() {
     let (_dir, path) = test_rows::file();
     std::thread::spawn(move || {
-        let db = open(path, test_rows::options()).unwrap();
+        let db = SqliteDatabase::open(path, test_rows::options()).unwrap();
         let row = scalar(1, Some("blocking'"));
         db.write(&row).unwrap();
         assert_eq!(
@@ -63,7 +63,7 @@ fn blocking_round_trips_run_without_any_runtime() {
 #[test]
 fn raw_view_and_typed_database_share_one_actor_and_commit_order() {
     let (_dir, path) = test_rows::file();
-    let db = open(path, test_rows::options()).unwrap();
+    let db = SqliteDatabase::open(path, test_rows::options()).unwrap();
     let raw = db.writer();
     raw.execute(
         "INSERT INTO composite VALUES (?1,?2,?3)",
@@ -107,9 +107,10 @@ fn options_and_open_policy_are_applied_to_native_connections() {
         reader_count: 2,
         drain_budget: std::time::Duration::ZERO,
         write_deadline: crate::constants::FAILURE_GUARD,
+        read_deadline: crate::constants::FAILURE_GUARD,
         busy_timeout: std::time::Duration::from_millis(123),
     };
-    let db = open(path, options.clone()).unwrap();
+    let db = SqliteDatabase::open(path, options.clone()).unwrap();
     assert_eq!(db.options(), &options);
     let flags = db.writer().transaction(|conn| {
         // Foreign-key enforcement is tested by execution on the actual writer.
@@ -119,7 +120,7 @@ fn options_and_open_policy_are_applied_to_native_connections() {
     });
     assert!(flags.is_err());
     assert!(
-        open(
+        SqliteDatabase::open(
             ":memory:",
             crate::SqliteOpenOptions {
                 reader_count: 0,
@@ -130,14 +131,6 @@ fn options_and_open_policy_are_applied_to_native_connections() {
     );
 }
 
-fn open(
-    path: impl AsRef<std::path::Path>,
-    options: crate::SqliteOpenOptions,
-) -> Result<SqliteDatabase, sc_storage::StorageError> {
-    let mut db = SqliteDatabase::open(path, options)?;
-    test_rows::guard_core(&mut db.core);
-    Ok(db)
-}
 #[test]
 fn excessive_channel_capacity_is_a_typed_open_error() {
     let error = SqliteDatabase::open(

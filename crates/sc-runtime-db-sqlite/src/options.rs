@@ -10,6 +10,8 @@ pub struct SqliteOpenOptions {
     pub drain_budget: Duration,
     /// Separate budget for admission and then for the write reply.
     pub write_deadline: Duration,
+    /// Total budget for plain-read admission and its reply.
+    pub read_deadline: Duration,
     /// Number of read-only workers for a file database. Must be positive.
     pub reader_count: usize,
     /// Native SQLite lock wait on every connection.
@@ -22,6 +24,7 @@ impl Default for SqliteOpenOptions {
             channel_capacity: CHANNEL_CAPACITY,
             drain_budget: BATCH_TIME_BUDGET,
             write_deadline: WRITE_DEADLINE,
+            read_deadline: crate::constants::READ_DEADLINE,
             reader_count: 8,
             busy_timeout: crate::constants::BUSY_TIMEOUT,
         }

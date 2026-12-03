@@ -63,17 +63,17 @@ async fn pending(mut future: std::pin::Pin<&mut impl Future>) {
 }
 async fn database() -> (tempfile::TempDir, SqliteDatabase) {
     let (dir, path) = file();
-    let mut db = SqliteDatabase::open(
+    let db = SqliteDatabase::open(
         path,
         crate::SqliteOpenOptions {
             channel_capacity: 1,
             write_deadline: FAILURE_GUARD,
+            read_deadline: FAILURE_GUARD,
             ..Default::default()
         },
     )
     .await
     .unwrap();
-    crate::test_rows::guard_core(&mut db.core);
     (dir, db)
 }
 fn row(n: i64) -> Composite {
@@ -240,4 +240,77 @@ async fn reserved_send_after_receiver_drop_reports_closed_before_waiting() {
     drop(receiver);
     let result = send_reserved(&sender, permit, ());
     assert!(matches!(result, Err(SqliteWriterError::ChannelClosed)));
+}
+
+#[tokio::test]
+async fn configured_read_deadline_expires_on_held_file_and_memory_workers() {
+    assert_eq!(
+        crate::SqliteOpenOptions::default().read_deadline,
+        Duration::from_secs(10)
+    );
+    for memory in [false, true] {
+        let (_dir, path) = file();
+        let target = if memory {
+            std::path::Path::new(":memory:")
+        } else {
+            path.as_path()
+        };
+        let db = SqliteDatabase::open(
+            target,
+            crate::SqliteOpenOptions {
+                channel_capacity: 1,
+                reader_count: 1,
+                read_deadline: Duration::ZERO,
+                ..crate::test_rows::options()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(db.core.read_deadline, Duration::ZERO);
+        if memory {
+            write(&db.core.writer, WriteOp::Raw {
+                sql: "CREATE TABLE composite(n INTEGER,value TEXT,tenant TEXT,PRIMARY KEY(tenant,n))".into(),
+                params: vec![],
+            }).await.unwrap();
+        }
+        let (release, released) = std::sync::mpsc::channel::<()>();
+        let writer_hold = if memory {
+            Some(hold(&db.core.writer).await)
+        } else {
+            let (ready, entered) = oneshot::channel();
+            db.core
+                .readers
+                .as_ref()
+                .unwrap()
+                .sender()
+                .unwrap()
+                .send(ReadWork::Hold(Box::new(move |_| {
+                    ready.send(()).unwrap();
+                    let _ = released.recv_timeout(FAILURE_GUARD);
+                })))
+                .await
+                .unwrap();
+            tokio::time::timeout(FAILURE_GUARD, entered)
+                .await
+                .unwrap()
+                .unwrap();
+            None
+        };
+        let error = tokio::time::timeout(FAILURE_GUARD, Storage::<Composite>::read_all(&db))
+            .await
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(error.code(), "DBSQ.DEADLINE_EXCEEDED");
+        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Timeout);
+        let capacity = match &db.core.readers {
+            Some(pool) => pool.sender().unwrap().capacity(),
+            None => db.core.writer.sender().unwrap().capacity(),
+        };
+        assert_eq!(
+            capacity, 0,
+            "the read was admitted before its reply expired"
+        );
+        drop(release);
+        drop(writer_hold);
+    }
 }

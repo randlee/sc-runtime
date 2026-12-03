@@ -87,9 +87,7 @@ pub(crate) fn scalar(id: i64, label: Option<&str>) -> Scalar {
 pub(crate) fn options() -> crate::SqliteOpenOptions {
     crate::SqliteOpenOptions {
         write_deadline: crate::constants::FAILURE_GUARD,
+        read_deadline: crate::constants::FAILURE_GUARD,
         ..Default::default()
     }
-}
-pub(crate) fn guard_core(core: &mut std::sync::Arc<crate::core::Core>) {
-    std::sync::Arc::get_mut(core).unwrap().read_deadline = crate::constants::FAILURE_GUARD;
 }
