@@ -2,6 +2,7 @@
 from concurrent.futures import Future
 import importlib.util
 import io
+import os
 from pathlib import Path
 import socket
 import subprocess
@@ -24,6 +25,14 @@ class ConsoleMessageTests(unittest.TestCase):
         listener = mock.Mock()
         listener.accept.return_value = (stream, ("controlled", 0))
         return listener, stream
+
+    def test_console_environment_forwards_present_guard_values_only(self):
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "provided", "UNRELATED": "secret"}, clear=True):
+            environment = driver.console_environment()
+        self.assertEqual(environment["GITHUB_ACTIONS"], "provided")
+        self.assertNotIn("SC_RUNTIME_EPHEMERAL_CI", environment)
+        self.assertNotIn("RUNNER_ENVIRONMENT", environment)
+        self.assertNotIn("UNRELATED", environment)
 
     def test_failed_build_diagnostics_include_rendered_compiler_messages(self):
         output = ('not json\n'
