@@ -1,6 +1,6 @@
 # sc-cron Requirements
 
-**Status:** Active as of 2026-10-28. The contract is [architecture.md](architecture.md), [ADR-RUN-0013](../architecture.md), [ADR-RUN-0016](../architecture.md), and, from 2026-12-02, [ADR-RUN-0023](../architecture.md) decision 5 and [ADR-RUN-0024](../architecture.md) decision 7: `sc-cron` is a consumer of the storage port and has no store of its own. REQ-CRON-0022 and REQ-CRON-0023 hold the requirements of that change and are Proposed until the items of ADR-RUN-0023 decision 14 are recorded. Sprints `b-3` through `b-17` implement these items.
+**Status:** Active as of 2026-10-28. The contract is [architecture.md](architecture.md), [ADR-RUN-0013](../architecture.md), [ADR-RUN-0016](../architecture.md), and, from 2026-12-02, [ADR-RUN-0023](../architecture.md) decision 5 and [ADR-RUN-0024](../architecture.md) decision 7: `sc-cron` is a consumer of the storage port and has no store of its own. REQ-CRON-0022 and REQ-CRON-0023 hold the requirements of that change; REQ-CRON-0023 is Active, and REQ-CRON-0022 is Proposed until the items of ADR-RUN-0023 decision 14 are recorded. Sprints `b-3` through `b-17` implement these items.
 
 ## REQ-CRON-0001: Workspace member
 
@@ -446,7 +446,7 @@ Cron is a feature that owns its tables and versions them as its own schema owner
 **Acceptance Criteria:**
 
 - [ ] A test per adapter inserts two schedule rows with one `id` through the adapter and asserts the kind `Constraint` on the second.
-- [ ] A test per engine registers the schema spec of `sc-cron` on an empty database and then runs the tests of REQ-CRON-0022.
+- [ ] A test per engine registers the schema spec of `sc-cron` on an empty database and then runs the tests of REQ-CRON-0022. The second half applies when REQ-CRON-0022 becomes Active.
 - [ ] A test on MySQL runs the create statements of `sc-cron` twice.
 - [ ] `rg 'user_version|CREATE TABLE' crates/sc-cron/src --glob '!schema.rs'` prints nothing.
 

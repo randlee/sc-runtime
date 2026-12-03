@@ -3421,7 +3421,7 @@ A consumer cannot change engine without changing its code, cron rows cannot shar
 
    At the parent of this change the command prints 75 lines, one per file and record that names a search term, whatever the record's status.
 
-   A record that only forbids an edge to `sqlx` or `rusqlite` needs no edit. The conflicts known from three reviews are listed, one per line, in `docs/plans/phase-f/storage-design/activation-conflicts.md`; that file is deleted by the activating change. The command finds a record only when the record names a search term. REQ-CRON-0001 and REQ-CRON-0021 conflict without naming one, so the command does not print them; they are in the file from review, and the command is a lower bound for that kind of conflict. The activating change runs the command again, reads every record it prints, and edits each one that conflicts.
+   A record that only forbids an edge to `sqlx` or `rusqlite` needs no edit. The conflicts known from three reviews were listed, one per line, in a file that the activating change read and deleted. The command finds a record only when the record names a search term. REQ-CRON-0001 and REQ-CRON-0021 conflict without naming one, so the command does not print them; they were in that file from review, and the command is a lower bound for that kind of conflict. The activating change runs the command again, reads every record it prints, and edits each one that conflicts.
 
 14. Questions for the owner. The owner answered Q1 to Q5 on 2026-12-02. REQ-STO-0003, REQ-CRON-0022 and the data step (REQ-STO-0010, REQ-STO-0011, REQ-DBSQ-0016, REQ-DBSX-0003) use items that no record defines yet, listed under Q2; they are provisional and do not become Active before those items are recorded.
 
