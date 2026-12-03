@@ -498,6 +498,7 @@ async fn child_daemon_uses_sc_endpoint() {
 #[tokio::test]
 async fn child_uses_the_endpoint_string() {
     if std::env::var_os("SC_RUNTIME_ENDPOINT_CHILD").is_some() {
+        assert!(std::env::var_os("SC_RUNTIME_UNDECLARED_ENV_CANARY").is_none());
         let app = common::app();
         let config = DaemonConfig::default();
         let endpoint = sc_transport::resolve_endpoint_from_env(&app, None, &config.transport)

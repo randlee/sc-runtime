@@ -82,6 +82,7 @@ fn main() {
 
 /// The peer: runs the commands the parent sends, one reply line each.
 fn peer(path: &Path) {
+    assert!(std::env::var_os("SC_CRON_UNDECLARED_ENV_CANARY").is_none());
     let scheduler = scheduler(path);
     let store = scheduler.store().clone();
     let target = |words: &[&str]| -> (ScheduleId, Generation) {
