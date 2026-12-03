@@ -189,7 +189,7 @@ async fn reply_budget_starts_after_admission_and_abandoned_work_is_discarded() {
     );
 }
 #[tokio::test]
-async fn writer_panic_closes_an_admitted_typed_caller_and_future_writes() {
+async fn writer_panic_closes_waiting_typed_callers_and_future_writes() {
     let (_dir, db) = database().await;
     let held = hold(&db.core.writer).await;
     let (sender, receiver) = oneshot::channel();
@@ -231,4 +231,13 @@ async fn production_expiry_waits_for_its_budget_then_times_out() {
         call.await,
         Err(SqliteWriterError::DeadlineExceeded)
     ));
+}
+
+#[tokio::test]
+async fn reserved_send_after_receiver_drop_reports_closed_before_waiting() {
+    let (sender, receiver) = mpsc::channel(1);
+    let permit = sender.reserve().await.unwrap();
+    drop(receiver);
+    let result = send_reserved(&sender, permit, ());
+    assert!(matches!(result, Err(SqliteWriterError::ChannelClosed)));
 }

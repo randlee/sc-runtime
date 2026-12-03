@@ -98,3 +98,13 @@ impl<T> Drop for ReplySlot<T> {
         }
     }
 }
+
+pub(crate) fn ensure_open<T>(
+    sender: &tokio::sync::mpsc::Sender<T>,
+) -> Result<(), SqliteWriterError> {
+    if sender.is_closed() {
+        Err(SqliteWriterError::ChannelClosed)
+    } else {
+        Ok(())
+    }
+}

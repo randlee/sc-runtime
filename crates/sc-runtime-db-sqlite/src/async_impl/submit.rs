@@ -38,7 +38,7 @@ where
     {
         #[cfg(test)]
         let mut queued = writer.queued.lock();
-        permit.send(job);
+        send_reserved(writer.sender()?, permit, job)?;
         #[cfg(test)]
         writer.queued.accept(&mut queued);
     }
@@ -69,7 +69,7 @@ pub(crate) async fn read(core: &Core, op: ReadOp) -> Result<ReadOutput, SqliteWr
             .map_err(|_| SqliteWriterError::ChannelClosed)?;
             #[cfg(test)]
             let mut queued = core.writer.queued.lock();
-            permit.send(Job::Read(op, reply));
+            send_reserved(core.writer.sender()?, permit, Job::Read(op, reply))?;
             #[cfg(test)]
             {
                 core.writer.queued.accept(&mut queued);
@@ -84,6 +84,15 @@ pub(crate) async fn read(core: &Core, op: ReadOp) -> Result<ReadOutput, SqliteWr
     .await?
     .map_err(|_| SqliteWriterError::ChannelClosed)?
 }
+fn send_reserved<T>(
+    sender: &mpsc::Sender<T>,
+    permit: mpsc::Permit<'_, T>,
+    job: T,
+) -> Result<(), SqliteWriterError> {
+    permit.send(job);
+    // A permit acquired before receiver drop can be sent after its final drain.
+    crate::reply::ensure_open(sender)
+}
 async fn send<T>(
     sender: &mpsc::Sender<T>,
     job: T,
@@ -95,8 +104,10 @@ async fn send<T>(
         SqliteWriterError::DeadlineExceeded,
     )
     .await?
-    .map_err(|_| SqliteWriterError::ChannelClosed)
+    .map_err(|_| SqliteWriterError::ChannelClosed)?;
+    crate::reply::ensure_open(sender)
 }
+
 async fn wait<T>(
     future: impl std::future::Future<Output = T>,
     budget: Duration,

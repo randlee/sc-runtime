@@ -37,7 +37,7 @@ fn enqueue_with<T>(
     loop {
         let message = pending.take().ok_or(SqliteWriterError::ChannelClosed)?;
         match sender.try_send(message) {
-            Ok(()) => return Ok(()),
+            Ok(()) => return crate::reply::ensure_open(sender),
             Err(TrySendError::Closed(_)) => return Err(SqliteWriterError::ChannelClosed),
             Err(TrySendError::Full(message)) => {
                 let elapsed = now().saturating_duration_since(started);
