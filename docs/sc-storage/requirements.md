@@ -32,7 +32,7 @@ Definitions: A row type is a Rust type that implements `StorageRow`. A key is th
 
 ### Rationale
 
-PRD-STO-1 states the contract: `Storage<T>` reads and writes `T`. PRD-ENG-8 requires typed results and no panic on a public path. Replacement on the same key keeps the rule of ADR-RUN-0307.
+PRD-STO-1 states the contract: `Storage<T>` reads and writes `T`. PRD-ENG-8 requires typed results and no panic on a public path. Replacement on the same key keeps the rule of ADR-RUN-0307. This record carries the item set of open question Q2 of ADR-RUN-0023 and is provisional until that question is answered.
 
 ### Success Criteria
 
@@ -79,7 +79,7 @@ Definitions: A row type is a Rust type that implements `StorageRow`. An adapter 
 
 ### Rationale
 
-Consumer tables stay out of the engines, so one engine serves every consumer and a consumer changes engine without changing its row code (PRD-STO-2, PRD-STO-5).
+Consumer tables stay out of the engines, so one engine serves every consumer and a consumer changes engine without changing its row code (PRD-STO-2, PRD-STO-5). Who creates a consumer's table is open question Q1 of ADR-RUN-0023.
 
 ### Success Criteria
 
@@ -111,7 +111,7 @@ Definitions: A producer is the caller's function that returns the future of one 
 
 - `AtomicStorage::transaction(spec, producer)` MUST commit every row operation of one producer run together.
 - `AtomicStorage::transaction(spec, producer)` MUST discard every row operation of a producer run that returns an error.
-- A read-write transaction that commits MUST leave the stored rows it would leave if no other write had run between its first operation and its commit.
+- The read-write transactions that commit MUST leave the stored rows that running them one at a time, in some order, leaves.
 - The transaction handle MUST provide `read` for any row type.
 - The transaction handle MUST provide `write` for any row type.
 - The transaction handle MUST provide `insert` for any row type.
@@ -123,7 +123,7 @@ Definitions: A producer is the caller's function that returns the future of one 
 
 ### Rationale
 
-PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 prefers a transaction future. A fresh future per retry and a non-exhaustive spec leave room for a transaction's own retry logic (PRD-STO-8).
+PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 prefers a transaction future. A fresh future per retry and a non-exhaustive spec leave room for a transaction's own retry logic (PRD-STO-8). This record carries the item set of open question Q2 of ADR-RUN-0023 and is provisional until that question is answered.
 
 ### Success Criteria
 
@@ -131,7 +131,8 @@ PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 pref
 
 - [ ] A unit test per adapter runs a transaction that writes two row types and then fails, and reads neither row afterwards.
 - [ ] A unit test per adapter runs a transaction that writes two row types and succeeds, and reads both rows afterwards.
-- [ ] A test per adapter holds two transactions open that each read one key and then insert it, and reads one row for that key after both end.
+- [ ] A test on each server engine runs two producers: the first reads key A and key B and inserts A when B is absent, the second reads both and inserts B when A is absent; each producer signals after its reads and waits for the other's signal before its insert on its first run; the test reads exactly one of A and B after both end.
+- [ ] The same two producers run on SQLite without the signals, and the test reads exactly one of A and B after both end.
 - [ ] `crates/sc-storage/src/lib.rs` marks `TransactionSpec` `#[non_exhaustive]`.
 
 ### Related Documents

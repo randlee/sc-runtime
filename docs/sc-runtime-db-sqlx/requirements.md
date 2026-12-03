@@ -21,6 +21,8 @@ Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -
 - `sc-runtime-db-sqlx` MUST provide its Postgres adapter under the cargo feature `postgres`.
 - `sc-runtime-db-sqlx` MUST provide its MySQL adapter under the cargo feature `mysql`.
 - The code that the Postgres adapter and the MySQL adapter share MUST exist once in `sc-runtime-db-sqlx`.
+- The Postgres adapter MUST build its SQL text in code that the MySQL adapter does not call.
+- The MySQL adapter MUST build its SQL text in code that the Postgres adapter does not call.
 
 **MUST NOT statements:**
 

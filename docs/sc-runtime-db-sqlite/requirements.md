@@ -152,13 +152,14 @@ atm-core's writer accepts typed operations, not statements. The writer then buil
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. The drain budget is the time the writer keeps collecting write requests after it receives the first write request of a batch.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. The drain budget is the time the writer keeps collecting write requests after it receives the first write request of a batch. `blocking_recv` is the method of a `tokio::sync` receiver that waits on the calling thread without a runtime. `try_recv` is the method of a `tokio::sync::mpsc` receiver that returns at once whether or not a value is waiting.
 
 **MUST statements:**
 
 - The writer MUST add to a batch every write request that arrives within the drain budget.
 - The drain budget MUST default to 1 millisecond.
-- The writer MUST wait for further write requests with `tokio::task::yield_now`.
+- The writer MUST wait for the first write request of a batch with `blocking_recv`.
+- The writer MUST collect the further write requests of a batch with `try_recv`.
 
 **MUST NOT statements:**
 
@@ -166,7 +167,7 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 
 ### Rationale
 
-A timer sleep stretches the window to the operating system's timer resolution (ADR-RUN-0011). The 1 ms yield drain is atm-core's measured design.
+A timer sleep stretches the window to the operating system's timer resolution (ADR-RUN-0011). The 1 ms drain is atm-core's measured design; atm-core polls inside a runtime on its writer thread, and this writer has no runtime, so it polls with `try_recv`.
 
 ### Success Criteria
 
@@ -192,7 +193,7 @@ A timer sleep stretches the window to the operating system's timer resolution (A
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. A single-row write request carries one row operation. A transaction request carries one `AtomicStorage::transaction` call.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. A single-row write request carries one row operation. A transaction request carries one `AtomicStorage::transaction` call. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch.
 
 **MUST statements:**
 
@@ -266,30 +267,35 @@ A caller that holds a success reply can read its row back. That is the durabilit
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. `StorageError` is the error type of `sc-storage`. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write. The writer thread is the thread on which the writer runs. A write-mode connection is a SQLite connection opened without the read-only flag.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. The caller's task is the Tokio task that called `AtomicStorage::transaction`. A transaction handle is the value that an adapter passes to the producer of a transaction. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. `StorageError` is the error type of `sc-storage`. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write. The writer thread is the thread on which the writer runs. A write-mode connection is a SQLite connection opened without the read-only flag. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
 
 **MUST statements:**
 
 - The writer MUST own the only write-mode connection that `sc-runtime-db-sqlite` opens to a database.
-- The writer MUST run the producer future of a read-write transaction on the writer thread.
-- The writer thread MUST call `Runtime::block_on` one time, at its entry.
+- The producer future of a transaction MUST run on the caller's task.
+- The transaction handle MUST send each row operation of a read-write transaction to the writer as a write request.
+- The writer MUST execute every row operation of a read-write transaction on the write connection.
+- When a transaction handle is dropped before its commit, the writer MUST roll that transaction's savepoint back.
 - When the writer thread panics, every caller that awaits a reply MUST receive the `StorageError` with code `DBSQ.CHANNEL_CLOSED`.
 - After the writer thread has exited, every later write MUST return the `StorageError` with code `DBSQ.CHANNEL_CLOSED`.
 
 **MUST NOT statements:**
 
-- A thread of `sc-runtime-db-sqlite` other than the writer MUST NOT call `Runtime::block_on`.
+- `sc-runtime-db-sqlite` MUST NOT call `block_on`.
+- The writer thread MUST NOT create a Tokio runtime.
 
 ### Rationale
 
-SQLite allows one writer at a time; one owner removes lock contention inside the process. A dead writer must not leave a caller waiting (PRD-ENG-8).
+SQLite allows one writer at a time; one owner removes lock contention inside the process. A dead writer must not leave a caller waiting (PRD-ENG-8). The writer is a plain thread that receives with `blocking_recv` and replies over `oneshot`, so no future runs on it and ADR-RUN-0011 holds without an exception.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0012.toml` matches at least once.
-- [ ] A unit test panics inside a transaction producer and asserts `DBSQ.CHANNEL_CLOSED` on the waiting caller and on the next write.
+- [ ] A unit test stops the writer thread with a panic and asserts `DBSQ.CHANNEL_CLOSED` on the waiting caller and on the next write.
+- [ ] A unit test drops a transaction handle after one write and reads no row afterwards.
+- [ ] `rg block_on crates/sc-runtime-db-sqlite/src` prints nothing.
 - [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
 
 ### Related Documents
@@ -308,7 +314,7 @@ SQLite allows one writer at a time; one owner removes lock contention inside the
 
 ### Requirement Statement
 
-Definitions: A reader is a thread of `sc-runtime-db-sqlite` that owns one read-only connection to a database. The reader pool is the set of readers of one database. A plain read is a `Storage<T>::read` call, a `Storage<T>::read_all` call or a read-only transaction.
+Definitions: A reader is a thread of `sc-runtime-db-sqlite` that owns one read-only connection to a database. The reader pool is the set of readers of one database. A plain read is a `Storage<T>::read` call, a `Storage<T>::read_all` call or a read-only transaction. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. The caller's task is the Tokio task that called `AtomicStorage::transaction`. A read-only transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-only. A producer is the caller's function that returns the future of one transaction run.
 
 **MUST statements:**
 
@@ -316,6 +322,8 @@ Definitions: A reader is a thread of `sc-runtime-db-sqlite` that owns one read-o
 - Each reader MUST open its connection with the SQLite read-only flag.
 - The size of the reader pool MUST default to 8 readers.
 - An async plain read MUST await its reply.
+- The producer future of a read-only transaction MUST run on the caller's task.
+- One reader MUST execute every read of one read-only transaction.
 
 **MUST NOT statements:**
 

@@ -336,7 +336,7 @@ K cannot precede G. Existing framework workers retain WorkerHandle-owned joins.
 
 ### Requirement Statement
 
-Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler reads and writes schedule rows. An adapter is a type that implements `Storage<CronRow>` and `AtomicStorage`. An active row is a schedule row that is enabled. The cargo tree of `sc-cron` is the output of `cargo tree -p sc-cron -e normal --prefix none`. A row type is a Rust type that implements `StorageRow`. `sc-storage` is the workspace crate that holds the storage traits. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. `CronRow` is the row type of one schedule. The schedule row limit is the largest number of schedule rows, given by the embedding application (ADR-RUN-0014). A run-state write is a write of a schedule row's last-run fields by the scheduler. The generation of a schedule row is the integer that each edit of that schedule increases by one. The embedding application is the program that constructs the scheduler. The scheduler is the component of `sc-cron` that runs schedules when they are due.
+Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler reads and writes schedule rows. An adapter is a type that implements `Storage<CronRow>` and `AtomicStorage`. An active row is a schedule row that is enabled. The cargo tree of `sc-cron` is the output of `cargo tree -p sc-cron -e normal --prefix none`. `CronError::Store` is the variant of the error enum of `sc-cron` for a storage failure. `StorageError` is the error type of `sc-storage`. A row type is a Rust type that implements `StorageRow`. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. `CronRow` is the row type of one schedule. The schedule row limit is the largest number of schedule rows, given by the embedding application (ADR-RUN-0014). A run-state write is a write of a schedule row's last-run fields by the scheduler. The generation of a schedule row is the integer that each edit of that schedule increases by one. The embedding application is the program that constructs the scheduler. The scheduler is the component of `sc-cron` that runs schedules when they are due.
 
 **MUST statements:**
 
@@ -348,6 +348,7 @@ Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler 
 - `CronStorage` MUST reject a second active row with the name of an existing active row inside the transaction that would insert it.
 - `CronStorage` MUST apply the schedule row limit inside the transaction that inserts the row.
 - A run-state write whose generation is lower than the generation of the stored row MUST change no row.
+- `CronStorage` MUST return `CronError::Store` for a `StorageError` of the kind `Conflict`.
 
 **MUST NOT statements:**
 
@@ -358,7 +359,7 @@ Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler 
 
 ### Rationale
 
-Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the base for its own rules (PRD-STO-5). The application passes the storage, so the schedule table lives in the application's database (PRD-CRON-3) on whichever engine it chose.
+Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the base for its own rules (PRD-STO-5). The application passes the storage, so the schedule table lives in the application's database (PRD-CRON-3) on whichever engine it chose. This record carries the item set of open question Q2 of ADR-RUN-0023 and is provisional until that question is answered. Which type the scheduler is generic over is part of that question.
 
 ### Success Criteria
 
@@ -366,8 +367,9 @@ Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the 
 
 - [ ] The ported one-active-row, row-limit and generation-fencing tests pass with the SQLite adapter.
 - [ ] The same three tests pass with the Postgres adapter.
-- [ ] A test on the Postgres adapter holds two transactions that each insert an active row of one name open at once, and reads one active row after both end.
+- [ ] A test on the Postgres adapter runs two inserts of an active row of one name, each signalling after its check and waiting for the other's signal before its insert on its first run, and reads one active row after both end.
 - [ ] The same test passes on the MySQL adapter.
+- [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Conflict` and asserts `CronError::Store`.
 - [ ] The cargo tree of `sc-cron` contains none of the three names.
 - [ ] `rg spawn_blocking crates/sc-cron/src/storage` prints nothing.
 
