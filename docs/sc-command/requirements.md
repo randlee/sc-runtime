@@ -403,14 +403,14 @@ project writes its own success-or-failure wrapping code.
 
 ### Requirement Statement
 
-Definitions: The implementation is `impl<T: serde::Serialize> axum::response::IntoResponse for Envelope<T>` in the crate `sc-command`. `Envelope<T>` is the response envelope with JSON keys `version`, `ok`, `data`, `error` ([REQ-CMD-0001](requirements.md)). `T` is the type parameter of `Envelope<T>`. The `server` feature is the cargo feature `server` of `sc-command`. `into_response` is the method `IntoResponse::into_response` of the implementation ([NFR-CMD-0003](requirements.md)). The envelope is the `Envelope<T>` value that `into_response` is called on. The response is the HTTP response that `into_response` returns. A success envelope is an envelope whose `ok` is `true`. A failure envelope is an envelope whose `ok` is `false` and whose `error` is an `OpError`. `OpError` is the typed error with the fields `kind`, `code`, `message`, `details` and `suggested_action` ([REQ-CMD-0002](requirements.md)). `kind`, also written `error.kind`, is the `ErrorKind` field of `OpError` ([REQ-CMD-0002](requirements.md)). `ErrorKind` is the public enum of `sc-command` that is the type of `kind` ([REQ-CMD-0002](requirements.md)). `ErrorKind::InvalidInput`, `ErrorKind::NotFound`, `ErrorKind::Conflict`, `ErrorKind::Unavailable` and `ErrorKind::Internal` are variants of `ErrorKind`. `code` is the error code field of `OpError`, and `error.code` is the `code` of the `error` of an envelope. A JSON envelope is a JSON object with the keys `version`, `ok`, `data`, `error`.
+Definitions: The implementation is `impl<T: serde::Serialize> axum::response::IntoResponse for Envelope<T>` in the crate `sc-command`. `Envelope<T>` is the response envelope with JSON keys `version`, `ok`, `data`, `error` ([REQ-CMD-0001](requirements.md)). `T` is the type parameter of `Envelope<T>`. The `server` feature is the cargo feature `server` of `sc-command`. `into_response` is the method `IntoResponse::into_response` of the implementation ([NFR-CMD-0003](requirements.md)). The envelope is the `Envelope<T>` value that `into_response` is called on. The response is the HTTP response that `into_response` returns. A success envelope is an envelope whose `ok` is `true`. A failure envelope is an envelope whose `ok` is `false` and whose `error` is an `OpError`. `OpError` is the typed error with the fields `kind`, `code`, `message`, `details` and `suggested_action` ([REQ-CMD-0002](requirements.md)). `kind`, also written `error.kind`, is the `ErrorKind` field of `OpError` ([REQ-CMD-0002](requirements.md)). `ErrorKind` is the public enum of `sc-command` that is the type of `kind` ([REQ-CMD-0002](requirements.md)). `ErrorKind::InvalidInput`, `ErrorKind::NotFound`, `ErrorKind::Conflict`, `ErrorKind::Unavailable` and `ErrorKind::Internal` are variants of `ErrorKind`. `code` is the error code field of `OpError`, and `error.code` is the `code` of the `error` of an envelope. A JSON envelope is a JSON object with the keys `version`, `ok`, `data`, `error`. The JSON body of the envelope is the envelope serialised as JSON, identical as a JSON value to `serde_json::to_value(&envelope)`. The serialisation-failure envelope is a JSON envelope whose `error.code` is `ENVELOPE.SERIALIZATION`. The HTTP status is a pure function of `kind` when two errors with the same `kind` get the same status whatever the `code` of each error. To panic is to start a Rust panic, which the ban on panics of NFR-CMD-0003 covers for `IntoResponse::into_response` for `Envelope<T>`.
 
 The crate provides the implementation so that an axum 0.8 handler can declare `Envelope<T>` as its return type. The HTTP status rule is decided in this document; the design specifies that the conversion exists and does not specify the mapping. `ErrorKind::InvalidInput`, `ErrorKind::NotFound` and `ErrorKind::Conflict` are caller errors. `Unavailable` and `Internal` are internal errors.
 
 **MUST statements:**
 
 - When the `server` feature is enabled, the crate `sc-command` MUST provide the implementation.
-- The body of the response MUST be the envelope serialised as JSON, identical as a JSON value to `serde_json::to_value(&envelope)`.
+- The body of the response MUST be the JSON body of the envelope.
 - The response MUST carry the header `Content-Type: application/json`.
 - The response for a success envelope MUST have the HTTP status `200 OK`.
 - The response for a failure envelope whose `kind` is `ErrorKind::InvalidInput` MUST have the HTTP status `400 Bad Request`.
@@ -418,9 +418,9 @@ The crate provides the implementation so that an axum 0.8 handler can declare `E
 - The response for a failure envelope whose `kind` is `ErrorKind::Conflict` MUST have the HTTP status `409 Conflict`.
 - The response for a failure envelope whose `kind` is `ErrorKind::Unavailable` MUST have the HTTP status `503 Service Unavailable`.
 - The response for a failure envelope whose `kind` is `ErrorKind::Internal` MUST have the HTTP status `500 Internal Server Error`.
-- The HTTP status of the response for a failure envelope MUST be a pure function of `kind`, giving two errors with the same `kind` the same status whatever the `code` of each error.
+- The HTTP status of the response for a failure envelope MUST be a pure function of `kind`.
 - When serialising `T` fails, `into_response` MUST return a response with HTTP status 500.
-- When serialising `T` fails, `into_response` MUST return a response whose body is a JSON envelope whose `error.code` is `ENVELOPE.SERIALIZATION`.
+- When serialising `T` fails, the body of the response MUST be the serialisation-failure envelope.
 
 **MUST NOT statements:**
 
