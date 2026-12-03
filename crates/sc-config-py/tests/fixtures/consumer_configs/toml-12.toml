@@ -1,0 +1,8 @@
+[package]
+name = "ext-consumer"
+version = "0.0.0"
+edition = "2021"
+[workspace]
+[dependencies]
+sc-observability-types = { path = "/Users/randlee/github/sc-observability-worktrees/lead-scratch/integrate-10dd1ab/crates/sc-observability-types" }
+serde_json = "1"

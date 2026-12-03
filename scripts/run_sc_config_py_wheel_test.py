@@ -131,7 +131,8 @@ def check_sdist_wheel(checks, directory, platform, output):
     python = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
     checks.run(python, "-m", "pip", "install", "--no-index", "--no-deps", wheel,
                timeout=checks._owned.FAILURE_GUARD)
-    checks.run(python, "-m", "unittest", "discover", "-s", CRATE / "tests", timeout=checks._owned.FAILURE_GUARD)
+    checks._provision_pyright(python)
+    checks.run(python, "-m", "pytest", "-q", CRATE / "tests", timeout=checks._owned.FAILURE_GUARD)
     checks.wheel(directory, platform)
 
 
