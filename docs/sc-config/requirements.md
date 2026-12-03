@@ -98,18 +98,20 @@ beneath it.
 **MUST statements:**
 
 - The crate MUST export the function `pub fn load<T: serde::de::DeserializeOwned>(app: AppName) -> Result<T, ConfigError>`.
-- `load` MUST read `config/default.json`, resolved against the current working directory of the process.
+- `load` MUST read the file at the path `config/default.json` resolved against the current working directory of the process.
 - `config/default.json` MUST exist.
 - When `config/default.json` does not exist, `load` MUST return the `ConfigError` variant for a missing default file ([REQ-CFG-0004](requirements.md)).
 - When `config/local.json` exists, `load` MUST read `config/local.json` from the same directory as `config/default.json`.
 - When `config/local.json` is absent, the result of `load` MUST be built from `config/default.json` alone.
 - `load` MUST read each config file as bytes.
-- `load` MUST parse each config file as one JSON document into a `serde_json::Value` (`serde_json::from_slice`).
+- `load` MUST parse each config file with `serde_json::from_slice`.
+- `load` MUST parse each config file as one JSON document.
+- The value that `load` parses from each config file MUST be a `serde_json::Value`.
 - `load` MUST merge the `local.json` value over the `default.json` value with the function `merge(base, overlay)`.
 - After the merge, `load` MUST apply the environment-variable overrides of app `app` to the merged value.
 - The environment-variable overrides of app `app` MUST take precedence over both config files ([REQ-CFG-0002](requirements.md)).
-- `load` MUST deserialise the final value into `T` with `serde_json::from_value::<T>`.
-- `load` MUST deserialise the final value into `T` exactly once.
+- `load` MUST use `serde_json::from_value::<T>` to deserialise the final value into `T`.
+- The number of times that `load` deserialises the final value into `T` MUST be exactly one.
 - The `app` argument MUST select only the environment-variable prefix.
 - When `base` is a JSON object and `overlay` is a JSON object, `merge(base, overlay)` MUST return an object that holds every key of `base`.
 - When `base` is a JSON object and `overlay` is a JSON object, `merge(base, overlay)` MUST return an object that holds every key of `overlay`.
@@ -118,7 +120,7 @@ beneath it.
 - `merge(base, overlay)` MUST replace an array whole.
 - When `overlay` is `null`, `merge(base, overlay)` MUST replace the value with `null`.
 - When `base` is a string, number, boolean, array or `null` and `overlay` is a JSON object, `merge(base, overlay)` MUST return `overlay`.
-- The precedence of the inputs of `load` MUST be, lowest to highest: `config/default.json`, `config/local.json`, environment variables.
+- The precedence order of the inputs of `load`, lowest to highest, MUST be `config/default.json`, then `config/local.json`, then environment variables.
 
 **MUST NOT statements:**
 
