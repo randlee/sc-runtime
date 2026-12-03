@@ -218,7 +218,7 @@ impl EnvSource {
         aliases.sort_by(|left, right| left.0.cmp(&right.0));
         for (variable, path) in aliases {
             for (name, value) in &self.environment {
-                if name.as_os_str() == variable.as_str() {
+                if self.excluded.as_ref() != Some(name) && name.as_os_str() == variable.as_str() {
                     prefixed.push((name, value, Some(path)));
                 }
             }

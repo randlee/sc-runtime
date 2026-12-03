@@ -353,6 +353,21 @@ fn the_home_variable_is_never_applied_as_a_setting() {
 }
 
 #[test]
+fn the_family_home_variable_is_excluded_even_when_aliased() {
+    let env = [("SC_HOME", "/chosen"), ("SC_OTHER", "other")];
+    let family = name("sc");
+    let context = StandardContext::new(family, Vec::new(), environment(&env));
+    let resolved = StandardLayers::new(context)
+        .alias("SC_HOME", ["home"])
+        .alias("SC_OTHER", ["other"])
+        .resolve()
+        .unwrap();
+
+    assert_eq!(resolved.value, json!({"other": "other"}));
+    assert_eq!(resolved.rows().len(), 1);
+}
+
+#[test]
 fn a_family_with_trailing_underscores_keeps_its_own_home_variable() {
     let relocated = TempDir::new();
     write(relocated.path(), "a__.json", r#"{"from":"relocated"}"#);
