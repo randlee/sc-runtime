@@ -1,0 +1,6 @@
+record   = "REQ-DBSQ-0010"
+language = "rust"
+files    = ["crates/sc-runtime-db-sqlite/src/writer/batch.rs"]
+query    = '''
+(scoped_identifier path: (identifier) @t name: (identifier) @v (#eq? @t "TransactionBehavior") (#eq? @v "Immediate"))
+'''

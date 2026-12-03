@@ -1,0 +1,121 @@
+# sc-runtime-db-sqlx Requirements
+
+**Status:** Proposed. Decision: [ADR-RUN-0023](../architecture.md). Nothing here binds until that record is Active.
+
+<!-- run-gh3i draft: proposed records below -->
+
+## REQ-DBSX-0001: One sqlx adapter crate with an engine per cargo feature
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -e normal --prefix none` with the named features. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. The Postgres adapter is the adapter of `sc-runtime-db-sqlx` for Postgres. The MySQL adapter is the adapter of `sc-runtime-db-sqlx` for MySQL.
+
+**MUST statements:**
+
+- `sc-runtime-db-sqlx` MUST provide its Postgres adapter under the cargo feature `postgres`.
+- `sc-runtime-db-sqlx` MUST provide its MySQL adapter under the cargo feature `mysql`.
+- The code that the Postgres adapter and the MySQL adapter share MUST exist once in `sc-runtime-db-sqlx`.
+
+**MUST NOT statements:**
+
+- The cargo tree of `sc-runtime-db-sqlx` with any feature set MUST NOT list `sqlx-sqlite`.
+- The cargo tree of `sc-runtime-db-sqlx` with any feature set MUST NOT list `libsqlite3-sys`.
+
+### Rationale
+
+Postgres and MySQL are where sqlx is used (PRD-STO-2). One crate with a feature per engine replaces two generated crates that repeat each other. An application that also uses SQLite links one SQLite client library.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo check -p sc-runtime-db-sqlx --no-default-features --features postgres` exits 0.
+- [ ] `cargo check -p sc-runtime-db-sqlx --no-default-features --features mysql` exits 0.
+- [ ] The cargo tree with `--all-features` contains neither `sqlx-sqlite` nor `libsqlite3-sys`.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0301
+
+## REQ-DBSX-0002: The sqlx adapter uses a connection pool
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The pool is the `sqlx` connection pool of one database. An operation is a `Storage<T>` call or an `AtomicStorage::transaction` call. A serialization failure is the engine's report that a transaction must be run again. `StorageError` is the error type of `sc-storage`. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. The pool deadline is the longest time an operation waits for a pool connection.
+
+**MUST statements:**
+
+- Every operation of `sc-runtime-db-sqlx` MUST run on a connection taken from the pool.
+- The pool deadline MUST have a finite default.
+- The number of retries after a serialization failure MUST have a finite default.
+- An operation whose wait for a pool connection reaches the pool deadline MUST return a `StorageError`.
+- `retryable()` MUST be true on the `StorageError` of an operation that reached the pool deadline.
+
+### Rationale
+
+Postgres and MySQL serialise writers in the server, so a pool is the direct design. A writer channel is added only if a campaign measures it faster.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The sitr query in `.raptor/implements/REQ-DBSX-0002.toml` matches at least once.
+- [ ] A unit test holds every pool connection and asserts the deadline error and its retry flag.
+- [ ] The campaign of NFR-DBSX-0001 passes on the controlled host.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+
+## NFR-DBSX-0001: The sqlx adapter is no slower than the generated stores it replaces
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The admission workload is the worker count and the admission count of atm-core's `scripts/smoke/run_admission_capacity.py`. The controlled host is the benchmark host of ADR-RUN-0015. The old store is the generated `store-postgres` or `store-mysql` crate at the commit before `sc-runtime-db-sqlx` replaces it. A campaign is one run of the admission workload against the old store and against `sc-runtime-db-sqlx` for one engine on the controlled host. A p50 value is the median of the per-run values that the harness reports.
+
+**MUST statements:**
+
+- In a Postgres campaign, the p50 writes per second of `sc-runtime-db-sqlx` MUST be at least the p50 writes per second of the old store.
+- In a MySQL campaign, the p50 writes per second of `sc-runtime-db-sqlx` MUST be at least the p50 writes per second of the old store.
+- The campaign report MUST be committed under `site/reports/benchmark-storage/`.
+
+### Rationale
+
+atm-core has no Postgres or MySQL measurement to match. The existing generated store is the only measured reference, and the move must not lose performance.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `just --justfile scripts/benchmark/justfile benchmark-gate storage` exits 0 on the controlled host.
+- [ ] The committed campaign JSON records both p50 values per engine, the git SHA and the host label.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0015

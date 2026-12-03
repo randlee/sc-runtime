@@ -1,0 +1,6 @@
+record   = "REQ-DBSQ-0009"
+language = "rust"
+files    = ["crates/sc-runtime-db-sqlite/src/writer/batch.rs"]
+query    = '''
+(call_expression function: (scoped_identifier name: (identifier) @f) (#eq? @f "yield_now"))
+'''

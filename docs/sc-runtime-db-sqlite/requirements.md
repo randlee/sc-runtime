@@ -21,3 +21,480 @@ A test of two concurrent `execute` calls observes one commit order: the second r
 ## REQ-DBSQ-0005: No runtime or template edge
 
 Template `store-sqlite` does not name this crate. `sc-runtime` does not name it.
+
+<!-- run-gh3i draft: proposed records below -->
+
+## REQ-DBSQ-0006: Writes enter the writer through one bounded channel
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction.
+
+**MUST statements:**
+
+- Every write request to a database MUST reach the writer through one `tokio::sync::mpsc` channel.
+- The capacity of that channel MUST default to 256 write requests.
+- The writer MUST answer an async caller over a `tokio::sync::oneshot` channel.
+
+### Rationale
+
+PRD-STO-3 brings in atm-core's writer: async channel input in front of one writer. 256 is atm-core's measured capacity.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0006.toml` matches at least once.
+- [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+
+## REQ-DBSQ-0007: An async write waits without blocking and ends at a deadline
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. The write deadline is the longest time from the start of a write call to its reply. `StorageError` is the error type of `sc-storage`. An async write is a write request made by a call that the caller awaits. The writer channel is the channel that carries write requests to the writer.
+
+**MUST statements:**
+
+- An async write MUST await admission to the writer channel.
+- An async write MUST await its reply.
+- An async write whose reply has not arrived at the write deadline MUST return the `StorageError` with code `DBSQ.DEADLINE_EXCEEDED`.
+- The write deadline MUST default to 10 seconds.
+
+**MUST NOT statements:**
+
+- A crate of this workspace MUST NOT call `tokio::task::spawn_blocking` to submit a write request.
+- An async write MUST NOT call `std::sync::mpsc::Receiver::recv`.
+
+### Rationale
+
+A caller on a Tokio worker never blocks that worker (PRD-ENG-1, PRD-ENG-2). One deadline over admission and reply gives the caller one bound.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0007.toml` matches at least once.
+- [ ] `rg spawn_blocking crates/sc-runtime-db-sqlite/src crates/sc-cron/src/storage` prints nothing.
+- [ ] A unit test holds the writer and asserts `DBSQ.DEADLINE_EXCEEDED` with a shortened deadline option.
+- [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0011
+
+## REQ-DBSQ-0008: Write requests are typed row operations
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. A row operation is a write, an insert or a delete of one row described by `StorageRow`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `AtomicStorage` is the trait of `sc-storage` whose method `transaction` runs several row operations as one atomic unit. A row type is a Rust type that implements `StorageRow`.
+
+**MUST statements:**
+
+- A write request made through `Storage<T>` MUST carry its row operation as a typed value.
+- A write request made through `AtomicStorage` MUST carry its row operations as typed values.
+- The writer MUST build the SQL of a row operation from the row's `StorageRow` description.
+
+**MUST NOT statements:**
+
+- A write request made through `Storage<T>` or `AtomicStorage` MUST NOT carry SQL text from the caller.
+
+### Rationale
+
+atm-core's writer accepts typed operations, not statements. The writer then owns every statement it runs.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0008.toml` matches at least once.
+- [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+
+## REQ-DBSQ-0009: The writer drains the channel for one millisecond per batch
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. The drain budget is the time the writer keeps collecting write requests after it receives the first write request of a batch.
+
+**MUST statements:**
+
+- The writer MUST add to a batch every write request that arrives within the drain budget.
+- The drain budget MUST default to 1 millisecond.
+- The writer MUST wait for further write requests with `tokio::task::yield_now`.
+
+**MUST NOT statements:**
+
+- The writer MUST NOT sleep on a timer during the drain.
+
+### Rationale
+
+A timer sleep stretches the window to the operating system's timer resolution (ADR-RUN-0011). The 1 ms yield drain is atm-core's measured design.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0009.toml` matches at least once.
+- [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0011
+
+## REQ-DBSQ-0010: One immediate transaction per batch, with savepoints and replay
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. A single-row write request carries one row operation. A transaction request carries one `AtomicStorage::transaction` call.
+
+**MUST statements:**
+
+- The writer MUST execute each batch inside one SQLite transaction opened with `BEGIN IMMEDIATE`.
+- The writer MUST execute each run of consecutive single-row write requests inside one shared savepoint.
+- The writer MUST execute each transaction request inside a savepoint of its own.
+- When a member of a shared savepoint fails, the writer MUST roll that savepoint back.
+- After rolling a shared savepoint back, the writer MUST execute each of its members again in a savepoint of its own.
+- The writer MUST commit the other write requests of a batch when one write request fails.
+
+### Rationale
+
+One transaction per batch is where the throughput comes from (PRD-STO-3). Savepoints keep one caller's failure from another caller's write.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0010.toml` matches at least once.
+- [ ] A unit test submits three writes in one batch, the second violating a constraint, and reads the first and third rows afterwards.
+- [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+
+## REQ-DBSQ-0011: The writer replies after the commit
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction.
+
+**MUST statements:**
+
+- The writer MUST send the success reply of a write request only after the transaction of its batch has committed.
+- When the commit of a batch fails, the writer MUST send the commit error to every write request of that batch.
+
+### Rationale
+
+A caller that holds a success reply can read its row back. That is the durability the benchmark counts.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0011.toml` matches at least once.
+- [ ] A unit test reads each row from a second connection at the moment its reply arrives.
+- [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+
+## REQ-DBSQ-0012: One thread owns the only write connection
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. `StorageError` is the error type of `sc-storage`. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write. The writer thread is the thread on which the writer runs. A write-mode connection is a SQLite connection opened without the read-only flag.
+
+**MUST statements:**
+
+- The writer MUST own the only write-mode connection that `sc-runtime-db-sqlite` opens to a database.
+- The writer MUST run the producer future of a read-write transaction on the writer thread.
+- When the writer thread panics, every caller that awaits a reply MUST receive the `StorageError` with code `DBSQ.CHANNEL_CLOSED`.
+- After the writer thread has exited, every later write MUST return the `StorageError` with code `DBSQ.CHANNEL_CLOSED`.
+
+**MUST NOT statements:**
+
+- A thread of `sc-runtime-db-sqlite` other than the writer MUST NOT call `Runtime::block_on`.
+
+### Rationale
+
+SQLite allows one writer at a time; one owner removes lock contention inside the process. A dead writer must not leave a caller waiting (PRD-ENG-8).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0012.toml` matches at least once.
+- [ ] A unit test panics inside a transaction producer and asserts `DBSQ.CHANNEL_CLOSED` on the waiting caller and on the next write.
+- [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+
+## REQ-DBSQ-0013: Reads run on a pool of read-only connections
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A reader is a thread of `sc-runtime-db-sqlite` that owns one read-only connection to a database. The reader pool is the set of readers of one database. A plain read is a `Storage<T>::read` call, a `Storage<T>::read_all` call or a read-only transaction.
+
+**MUST statements:**
+
+- Every plain read MUST run on a reader.
+- Each reader MUST open its connection with the SQLite read-only flag.
+- The size of the reader pool MUST default to 8 readers.
+- An async plain read MUST await its reply.
+
+**MUST NOT statements:**
+
+- A crate of this workspace MUST NOT call `tokio::task::spawn_blocking` to run a plain read.
+- A plain read MUST NOT run on the write connection.
+
+### Rationale
+
+Readers in WAL mode do not wait for the writer, so reads scale with the pool while writes stay on one thread. 8 is atm-core's default pool size.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0013.toml` matches at least once.
+- [ ] The campaign of NFR-DBSQ-0002 passes on the controlled host.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+
+## REQ-DBSQ-0014: The blocking API is the sync feature
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. A blocking call is a call that returns its result without `.await`. `BlockingStorage<T>` is the trait of `sc-storage` that has the methods of `Storage<T>` as blocking calls. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
+
+**MUST statements:**
+
+- `sc-runtime-db-sqlite` MUST implement `BlockingStorage<T>` when its cargo feature `sync` is enabled.
+- `sc-runtime-db-sqlite` MUST export `SqliteWriter::open` when its cargo feature `sync` is enabled.
+- `sc-runtime-db-sqlite` MUST export `SqliteWriter::execute` when its cargo feature `sync` is enabled.
+- `sc-runtime-db-sqlite` MUST export `SqliteWriter::transaction` when its cargo feature `sync` is enabled.
+- A blocking write MUST use the writer of its database.
+- A blocking call MUST return its result on a thread that has no Tokio runtime.
+- `cargo check -p sc-runtime-db-sqlite --no-default-features --features sync` MUST succeed.
+- `cargo check -p sc-runtime-db-sqlite --features sync` MUST succeed.
+
+**MUST NOT statements:**
+
+- A blocking call of `sc-runtime-db-sqlite` MUST NOT call `block_on`.
+
+### Rationale
+
+The existing blocking writer and atm-core's blocking submit stay available to callers that are not async. They share the one writer, so batching and reply-after-commit hold for them too.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Both `cargo check` feature sets of this record exit 0.
+- [ ] A unit test calls a blocking write and a blocking read from a `std::thread` with no runtime.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+
+## REQ-DBSQ-0015: Open options carry the limits; one crate sets the SQLite open policy
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -e normal --prefix none`. A file database is a database opened from a path. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `SqliteOpenOptions` is the struct of values that a caller passes to `SqliteDatabase::open`. The writer channel is the channel that carries write requests to the writer. The write deadline is the longest time from the start of a write call to its reply. The drain budget is the time the writer keeps collecting write requests after it receives the first write request of a batch. The reader pool is the set of threads of `sc-runtime-db-sqlite` that each own one read-only connection to a database.
+
+**MUST statements:**
+
+- `SqliteOpenOptions` MUST let the caller set the capacity of the writer channel.
+- `SqliteOpenOptions` MUST let the caller set the drain budget.
+- `SqliteOpenOptions` MUST let the caller set the write deadline.
+- `SqliteOpenOptions` MUST let the caller set the size of the reader pool.
+- `SqliteDatabase::open` MUST set `journal_mode` to `WAL` on a file database.
+- `SqliteDatabase::open` MUST set `foreign_keys` to `ON` on every connection.
+- `SqliteDatabase::open` MUST set a `busy_timeout` of 5 seconds on every connection.
+
+**MUST NOT statements:**
+
+- The cargo tree of a crate of this workspace other than `sc-runtime-db-sqlite` MUST NOT list `rusqlite`.
+
+### Rationale
+
+Limits are values, so a small application opens with fewer readers and no code change (ADR-RUN-0022 decision 3). The open policy is stated once (ADR-RUN-0022 decision 5); today `sc-cron` repeats it.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test opens a database with every option set and reads each option back from the handle.
+- [ ] A unit test reads `journal_mode`, `foreign_keys` and `busy_timeout` from an opened file database.
+- [ ] The cargo tree of every other workspace crate contains no `rusqlite` line.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0022
+
+## NFR-DBSQ-0001: SQLite write throughput matches or beats atm-core
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The admission harness is atm-core's `scripts/smoke/run_admission_capacity.py` with its target `sqlite`. The controlled host is the benchmark host of ADR-RUN-0015. The sc-runtime probe is a benchmark binary that submits row writes through `Storage<T>` of `sc-runtime-db-sqlite` with the worker count and the admission count of the admission harness. A campaign is one run of the admission harness against atm-core and against the sc-runtime probe on the controlled host. A p50 value is the median of the per-run values that the harness reports.
+
+**MUST statements:**
+
+- In a campaign, the p50 admissions per second of the sc-runtime probe MUST be at least the p50 admissions per second of atm-core.
+- In a campaign, every write that the sc-runtime probe reports as admitted MUST be present in the database after the run.
+- The campaign report MUST be committed under `site/reports/benchmark-storage/`.
+
+### Rationale
+
+The design is taken from atm-core for its measured throughput (PRD-STO-3). Measuring both on one host in one campaign compares designs, not machines.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `just --justfile scripts/benchmark/justfile benchmark-gate storage` exits 0 on the controlled host.
+- [ ] The committed campaign JSON records both p50 values, the git SHA and the host label.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0015
+
+## NFR-DBSQ-0002: SQLite read throughput matches or beats atm-core
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The read harness is atm-core's `scripts/smoke/read_benchmark.py`. A read family is `read-fanout` or `read-under-write-load` of the read harness. The controlled host is the benchmark host of ADR-RUN-0015. The sc-runtime probe is a benchmark binary that runs a read family through `Storage<T>` of `sc-runtime-db-sqlite`. A campaign is one run of both read families against atm-core and against the sc-runtime probe on the controlled host. A p50 value is the median of the per-run values that the harness reports.
+
+**MUST statements:**
+
+- In a campaign, the p50 operations per second of the sc-runtime probe for `read-fanout` MUST be at least the p50 operations per second of atm-core for `read-fanout`.
+- In a campaign, the p50 operations per second of the sc-runtime probe for `read-under-write-load` MUST be at least the p50 operations per second of atm-core for `read-under-write-load`.
+- The campaign report MUST be committed under `site/reports/benchmark-storage/`.
+
+### Rationale
+
+The reader pool is taken from atm-core for its measured read throughput under a concurrent writer.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `just --justfile scripts/benchmark/justfile benchmark-gate storage` exits 0 on the controlled host.
+- [ ] The committed campaign JSON records the four p50 values, the git SHA and the host label.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0015

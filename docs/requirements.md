@@ -4631,3 +4631,51 @@ identity checks cover normal/build, renamed and target-specific dependencies,
 production Rust imports, and Cargo normal/build transitive trees for supported
 production features. Dev-only fixtures remain permitted. The Monty registry
 and optional adapters are documented in [the generated example](sc-cron/monty-generated-example.md).
+
+<!-- run-gh3i draft: proposed records below -->
+
+## REQ-RUN-0333: Generated applications use the published storage adapters
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A generated application is the workspace that the template produces. The server engine is Postgres or MySQL. The cargo tree of a generated application is the output of `cargo tree --workspace -e normal --prefix none` in it. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. The scheduler is the component of `sc-cron` that runs schedules when they are due. Cron is the scheduler feature of a generated application. The no-database layout is the template choice that generates an application with no database. An application database is a database that a generated application opens for its own rows.
+
+**MUST statements:**
+
+- A generated application with SQLite MUST store its rows through `sc-runtime-db-sqlite`.
+- A generated application with a server engine MUST store that engine's rows through `sc-runtime-db-sqlx`.
+- A generated application MUST select its server engine with a cargo feature of `sc-runtime-db-sqlx`.
+- A generated daemon with cron MUST pass the storage of an application database to the cron scheduler.
+- A generated daemon with cron and SQLite MUST pass the storage of the SQLite database by default.
+- Generation MUST reject cron together with the no-database layout.
+
+**MUST NOT statements:**
+
+- The cargo tree of a generated application MUST NOT list `sqlx-sqlite`.
+- The cargo tree of a generated application MUST NOT list two versions of `libsqlite3-sys`.
+
+### Rationale
+
+One storage path per engine for application rows and cron rows (PRD-STO-2, PRD-CRON-3, PRD-CRON-4). An application with SQLite links one SQLite client library.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The generation test for each database layout builds and its cargo tree passes both MUST NOT checks.
+- [ ] The generation test with cron and the `none` layout fails with the cron-needs-a-database error.
+- [ ] A generated daemon test writes a schedule and reads it from the application's SQLite file.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0301
+- ADR-RUN-0305

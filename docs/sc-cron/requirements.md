@@ -323,3 +323,56 @@ revokes existing and newly obtained scopes even when G was in the future.
 The runtime must remain alive for independent status notifications. A checked
 ShutdownBudget has private fields and read-only grace()/cleanup() accessors;
 K cannot precede G. Existing framework workers retain WorkerHandle-owned joins.
+
+<!-- run-gh3i draft: proposed records below -->
+
+## REQ-CRON-0022: CronStorage stores schedule rows through Storage<CronRow>
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler reads and writes schedule rows. An adapter is a type that implements `Storage<CronRow>` and `AtomicStorage`. An active row is a schedule row that is enabled. The cargo tree of `sc-cron` is the output of `cargo tree -p sc-cron -e normal --prefix none`. A row type is a Rust type that implements `StorageRow`. `sc-storage` is the workspace crate that holds the storage traits. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. `CronRow` is the row type of one schedule. The schedule row limit is the largest number of schedule rows, given by the embedding application (ADR-RUN-0014). A run-state write is a write of a schedule row's last-run fields by the scheduler. The generation of a schedule row is the integer that each edit of that schedule increases by one. The embedding application is the program that constructs the scheduler. The scheduler is the component of `sc-cron` that runs schedules when they are due.
+
+**MUST statements:**
+
+- `sc-cron` MUST define the row type `CronRow` for the schedule table.
+- `CronStorage` MUST read schedule rows through the `sc-storage` traits of its adapter.
+- `CronStorage` MUST write schedule rows through the `sc-storage` traits of its adapter.
+- `CronStorage` MUST accept every adapter.
+- The scheduler MUST take its `CronStorage` from the embedding application.
+- `CronStorage` MUST reject a second active row with the name of an existing active row inside the transaction that would insert it.
+- `CronStorage` MUST apply the schedule row limit inside the transaction that inserts the row.
+- A run-state write whose generation is lower than the generation of the stored row MUST change no row.
+
+**MUST NOT statements:**
+
+- The cargo tree of `sc-cron` MUST NOT list `rusqlite`.
+- The cargo tree of `sc-cron` MUST NOT list `sc-runtime-db-sqlite`.
+- The cargo tree of `sc-cron` MUST NOT list `sc-runtime-db-sqlx`.
+- `sc-cron` MUST NOT call `tokio::task::spawn_blocking` for a `CronStorage` call.
+
+### Rationale
+
+Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the base for its own rules (PRD-STO-5). The application passes the storage, so the schedule table lives in the application's database (PRD-CRON-3) on whichever engine it chose.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The ported one-active-row, row-limit and generation-fencing tests pass with the SQLite adapter.
+- [ ] The same three tests pass with the Postgres adapter.
+- [ ] The cargo tree of `sc-cron` contains none of the three names.
+- [ ] `rg spawn_blocking crates/sc-cron/src/storage` prints nothing.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0014
+- ADR-RUN-0022
