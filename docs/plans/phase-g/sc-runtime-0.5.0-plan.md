@@ -8,9 +8,9 @@ Sources I hold the plan to: the Hexide pattern, defaults and plan checks (hexide
 ## Summary
 
 - **The main job of 0.5.0 is the atm SQLite writer** (Rand, 3 Dec): land the adapter, prove parity with atm-core on the benchmark gate, then pin the hot paths at once so the proven code stays low-churn. Everything else is ordered around that chain.
-- **That chain is longer than draft 1 said.** arch-ai ruled the order transaction handle → benchmark gate → pins (3 Dec 14:15), so the gate measures the writer that ships. The gate is now wave 6 and the pins wave 7 (3.5). It doesn't wait for sc-cron or for the size work.
+- **That chain is longer than draft 1 said.** arch-ai ruled the order transaction handle → benchmark gate → pins (3 Dec 14:15), so the gate measures the writer that ships. The adapter work is wave 1; the gate and the pins are wave 2, after wave 1's review (3.5). It doesn't wait for sc-cron or for the size work.
 - **Three things block a clean start**, all in section 7: the storage records are on develop but the code is on phase-g; the corrected sitr pointers exist only in #243 (develop's still name files and a type that #249 doesn't have); and the approved cron design (v4, 2 Dec) conflicts with the cron storage record in #243.
-- **The bead graph is poured as briefs, not dispatched** (3.5): 9 module beads, 47 work beads in 13 waves (0 to 12), 24 open decisions after arch-ai ruled ten (7.2). The longest chain is 12 waves; the cron storage move and the benchmark gate both sit at wave 6. Seven beads can start now; most of the rest wait on one of your answers (7.1). Two review rounds ran; the fixes from the second were not reviewed again.
+- **The bead graph is poured as briefs, not dispatched** (3.5): 9 module beads, 49 work beads in 3 waves (0 to 2), 24 open decisions after arch-ai ruled ten (7.2). A wave is one review cycle (Rand, 3 Dec 15:03): dependent beads sit in the same wave and parallel work happens inside it. The longest chain is 12 beads and ends in the sc-cron pins. Seven beads can start now; most of the rest wait on one of your answers (7.1). Two review rounds ran; the fixes from the second were not reviewed again.
 - **phase-d's storage design survived**: every storage anchor is carried by a record that is Proposed on develop and, with six exceptions, Active in #243. Retire the branch and close #135 (section 2).
 - **I can't show the size target is reachable.** sc-lint counts 17,321 production lines at the phase-g head against 16,203 on phase-f; the SQLite adapter is the whole +1,118. The removals I can name are about 1,360 lines of SQLite code in sc-cron, and the sqlx adapters add 420 to 680 (section 1).
 - **Two exit criteria have no measure yet:** cron dispatch latency and monty hook time have no NFR and no number.
@@ -119,8 +119,8 @@ Sibling edge to keep out: **sc-cron must not depend on sc-runtime-db-sqlite or s
 Width and critical path:
 
 - **Width is five** after wave 0: SQLite, sqlx, sc-transport with sc-runtime, sc-config, sc-cron. That's good.
-- **The longest path is 12 waves** (3.5) and ends in sc-cron: review of the merged adapter → timer seam → conformance run → `AtomicStorage` on SQLite → `SchemaDriver` on SQLite → cron storage move (wave 6) → six more sc-cron beads in series. hexide-lite allows one open bead per crate, and sc-cron is about 60% of the code, so **sc-cron has a width of one for the whole phase. That's a finding**, and I have no fix that isn't new process. Splitting sc-cron into crates would be moving code to fit a rule.
-- **The SQLite parity gate is at wave 6 and the pins at wave 7**, after the handle and the schema driver, by arch-ai's ruling on Q7. E1 no longer closes early. Putting the gate after `SchemaDriver` (sqlite.6) as well is my reading of the ruling's reason, not its words; without it the gate would be wave 5.
+- **The longest path is 12 beads** (3.5) and ends in sc-cron: REQ-STO-0002 amendment → conformance suite → transaction handle → PostgreSQL adapter → MySQL adapter → sqlx `SchemaDriver` (all wave 1) → cron tests on PostgreSQL and MySQL → five more sc-cron beads in series (wave 2). sc-cron is about 60% of the code and its ten beads are one chain, 3 in wave 1 and 7 in wave 2, so **sc-cron has a width of one for the whole phase. That's a finding**, and I have no fix that isn't new process. Splitting sc-cron into crates would be moving code to fit a rule.
+- **The SQLite parity gate and the pins are in wave 2**, after the handle and the schema driver, by arch-ai's ruling on Q7 and its 14:33 follow-up. E1 no longer closes early. Putting the gate in the wave after the adapter work, so that it measures reviewed code, is my choice; putting it in wave 1 would not change the wave count.
 
 ### 3.2 Waves as first drafted (replaced by 3.5)
 
@@ -227,35 +227,34 @@ Rand said agents could pour beads for phase-g. I followed the hexide-planning sk
 Structure follows hexide-bd #30:
 
 - **Modules:** one descriptor bead each under the epic `run-7y72`, with the paths a dev may edit and the commands to run in its metadata: `.sqlite`, `.sto`, `.sqlx`, `.cron`, `.rt`, `.xport`, `.config`, `.tmpl`, `.rec` (records).
-- **Waves:** `run-7y72.w0` and `run-7y72.w1` exist and hold their beads. Later waves aren't poured as wave beads, because the skill pours wave n+1 while wave n runs; their work beads exist, labelled `wave:<n>`, under their module bead.
+- **Waves:** a wave is one review cycle, not one dependency step (Rand via arch-ai, 3 Dec 15:03). Dependent beads sit in the same wave and are done in edge order. `run-7y72.w0`, `.w1` and `.w2` exist and every work bead is a child of its wave.
 - **Every work bead** has one `stage:` label, `module:<short>`, `wave:<n>`, `level:` and `metadata.phase=g`. The brief is in the bead's design field: module and paths, the owner's words, records, numbered tasks, signatures for new public items, sources to copy, commands, and what the closing report must state.
-- **Wave 1 review beads:** `run-7y72.w1.1` (hexide review) and `run-7y72.w1.2` (light QA), each blocked by the six wave-1 dev beads.
+- **Review beads, one pair per code wave:** `run-7y72.w1.1` and `.w2.1` (hexide review), `.w1.2` and `.w2.2` (quality-mgr light QA), each blocked by every work bead of its wave.
+- **Parallel work inside a wave** (Rand via arch-ai, 3 Dec 15:06 and 15:08): agents work in parallel worktrees that merge into the wave's worktree, with no PR per bead; one dev agent may run several beads through subagents. Where a module has beads that no edge orders, they sit under one parent bead whose text makes its owner coordinate the children and merge their worktrees: `run-7y72.w1.3` (SQLite: sqlite.1 beside the chain), `run-7y72.w1.4` (sc-storage: run-0m42.7 beside sto.1), `run-7y72.w2.3` (template: tmpl.2 beside tmpl.3). In wave 0 the wave bead is that parent for the eight record beads. No owner is set.
 - **Post-mortem:** `run-7y72.pm`. Findings will block it as they are filed.
 - **Decisions:** 24 open (34 before arch-ai ruled ten), under `run-7y72.dec`. #30 puts decision beads directly under the phase bead. bd refused that for those a work bead waits on (it counts parent and child as a dependency, and the epic depends on the work beads), so all of them stay under one parent.
 
-A wave number is 1 plus the highest wave among the beads it waits on. 47 beads: 10 records beads (9 in wave 0), 34 dev beads, and 3 review beads.
+49 beads: 10 records beads (9 in wave 0), 34 dev beads, 5 review beads (sqlite.5 and the four wave reviews). The three parent beads above are not counted.
 
-| Wave | Beads (module, level) |
+| Wave | Beads, by module, in edge order |
 |---|---|
-| 0 | run-gh3i; rec.1 multi-listener ADR; rec.2 stop clock and `CronStorage` stop mode; rec.4 hot-path marker ADR; rec.5 sqlx public surface; rec.6 activate the Proposed records (P1); rec.7 cron REQs cited by code; rec.8 config layer amendment; rec.9 REQ-STO-0002 amendment, only if dec.30 says so |
-| 1 | tmpl.1 app-control contract without the 60 s clock (P1, normal); sqlite.5 hexide review of the merged adapter (P1, review); cron.1 dispatch and Monty benchmark with baseline (hard); sto.2 conformance suite (hard); sqlite.1 verify pointers (fast); hex-config-duplicates (normal); run-5htf rustdoc links (fast) |
-| 2 | sqlite.2 timer seam test (normal); run-0m42.7 transaction handle (sto, hard); sto.1 schema types (hard); xport.1 endpoints as data (normal); hex-cron-time (cron, normal); config.w3-config-layers (hard); rec.3 cron NFRs (needs cron.1's numbers) |
-| 3 | sqlite.7 run the conformance suite (fast); run-0m42.4 PostgreSQL adapter (sqlx, hard); sto.3 schema registration (hard); run-g3ej stop-domain clock (cron, hard); rt.w3-transport-dual (hard) |
-| 4 | sqlite.4 `AtomicStorage` on SQLite (hard); run-0m42.5 MySQL adapter (sqlx, normal); tmpl.2 template side of dual transport (normal) |
-| 5 | sqlite.6 `SchemaDriver` on the writer thread (hard); sqlx.1 `SchemaDriver` for PostgreSQL and MySQL (hard) |
-| 6 | **run-0m42.3 benchmark gate** (P1, sqlite, hard); **cron.w3-cron-sqlite, the cron storage move** (hard) |
-| 7 | sqlite.3 writer and reader pins (normal); sqlx.2 sqlx campaign (hard); cron.3 `CronStorage` tests on PostgreSQL and MySQL (normal); tmpl.3 daemon builds `CronStorage` and registers the cron schema (hard) |
-| 8 | hex-cron-surface (normal); run-0m42.6 template bridges (normal) |
-| 9 | later-spawner (P4, hard) |
-| 10 | hex-cron-duplicates (P4, fast) |
-| 11 | hex-cron-trigger-port (P4, hard) |
-| 12 | cron.2 dispatch and Monty pins (normal) |
+| 0 | **records (9, parallel):** run-gh3i; rec.1 multi-listener ADR; rec.2 stop clock and `CronStorage` stop mode; rec.4 hot-path marker ADR; rec.5 sqlx public surface; rec.6 activate the Proposed records (P1); rec.7 cron REQs cited by code; rec.8 config layer amendment; rec.9 REQ-STO-0002 amendment, only if dec.30 says so |
+| 1 (23) | **sc-storage:** sto.2 conformance suite → run-0m42.7 transaction handle and sto.1 schema types (parallel) → sto.3 schema registration. **SQLite:** sqlite.1 verify pointers (parallel); sqlite.5 hexide review of the merged adapter → sqlite.2 timer seam test → sqlite.7 run the conformance suite → sqlite.4 `AtomicStorage` → sqlite.6 `SchemaDriver` on the writer thread. **sqlx:** run-0m42.4 PostgreSQL adapter → run-0m42.5 MySQL adapter → sqlx.1 `SchemaDriver` for both. **sc-cron:** cron.1 dispatch and Monty benchmark with baseline → hex-cron-time → run-g3ej stop-domain clock. **sc-transport:** run-5htf rustdoc links → xport.1 endpoints as data. **sc-runtime:** rt.w3-transport-dual. **sc-config:** hex-config-duplicates → config.w3-config-layers. **template:** tmpl.1 app-control contract without the 60 s clock (P1). **records:** rec.3 cron NFRs (needs cron.1's numbers). Then the hexide review and light QA. |
+| 2 (13) | **SQLite:** **run-0m42.3 benchmark gate** (P1) → sqlite.3 writer and reader pins. **sqlx:** sqlx.2 sqlx campaign (after the gate; waits on dec.35). **sc-cron:** **cron.w3-cron-sqlite, the storage move** → cron.3 `CronStorage` tests on PostgreSQL and MySQL → hex-cron-surface → later-spawner (P4) → hex-cron-duplicates (P4) → hex-cron-trigger-port (P4) → cron.2 dispatch and Monty pins. **template:** tmpl.2 template side of dual transport and tmpl.3 daemon builds `CronStorage` and registers the cron schema (parallel) → run-0m42.6 template bridges (waits on dec.35). Then the hexide review and light QA. |
+
+Beads in different modules also wait on each other inside a wave (for example sqlite.7 on sto.2, the sqlx adapters on run-0m42.7). The edges order them; the agents coordinate through the wave worktree. The edges are the ones review 2 left; this regrouping changed none.
+
+Critical path, in beads: to the gate, 6 (rec.9 → sto.2 → run-0m42.7 → sqlite.4 → sqlite.6 → run-0m42.3). To the end, 12 (rec.9 → sto.2 → run-0m42.7 → run-0m42.4 → run-0m42.5 → sqlx.1 → cron.3 → hex-cron-surface → later-spawner → hex-cron-duplicates → hex-cron-trigger-port → cron.2). In review cycles: records, then two.
+
+Wave 1 holds 23 beads from nine modules in one review. If that review is too large, the one split that follows a real boundary is after the sc-storage chain (contract reviewed before three crates build on it), which makes four waves. I did not pour it that way.
+
+Fix beads for a wave's findings are poured into the next wave (ADR-HXB-0001). Wave 2's findings have no next wave in this graph; a wave 3 gets poured when they exist.
 
 What the graph shows:
 
 - **Ready now:** tmpl.1, cron.1, rec.1, rec.4, hex-config-duplicates, run-5htf, and the review sqlite.5.
 - **Most other beads wait on a decision of Rand's** (section 7). Wave 0 can't finish without them.
-- **sc-cron is serial for ten beads.** The storage move is its fourth and can't start before wave 6. Its tests register the cron schema, so it needs schema registration in sc-storage and the SQLite `SchemaDriver` (wave 5), which follow `AtomicStorage`, the conformance run and the timer seam in the same crate.
+- **sc-cron is serial for ten beads.** The storage move is its fourth and opens wave 2. Its tests register the cron schema, so it needs schema registration in sc-storage and the SQLite `SchemaDriver`, which follow `AtomicStorage`, the conformance run and the timer seam in the same crate (all wave 1).
 - **The planned size change is still about zero** (section 1). The graph has no bead that removes the 2,700 lines the target needs; those would have to come from review findings.
 
 What the reviewers found that changed the plan:
@@ -276,7 +275,7 @@ What review 2 found that changed the graph:
 - **The benchmark gate bead could not do its task inside its paths.** `scripts/benchmark/check_gate.py` is added to the sqlite module's paths.
 - **What the generated store crates hold is undecided in the records** (ADR-RUN-0303 decision 1). New decision dec.35 blocks run-0m42.6.
 
-Edges I removed because they would have decided an open question: cron.1 → dec.4 (measuring needs no threshold), sqlite.4 → sqlite.3 (decides dec.7), sqlite.5 → dec.2, run-0m42.6 → tmpl.1. One exception to "one open bead per module": sto.1 and run-0m42.7 are both wave 2 in sc-storage. They share only export lines in `lib.rs`; I left them unchained.
+Edges I removed because they would have decided an open question: cron.1 → dec.4 (measuring needs no threshold), sqlite.4 → sqlite.3 (decides dec.7), sqlite.5 → dec.2, run-0m42.6 → tmpl.1. sto.1 and run-0m42.7 are unchained in sc-storage: they share only export lines in `lib.rs`, and now sit under the parent bead `run-7y72.w1.4`.
 
 Plan checks, run by hand (the skill's checker isn't installed here):
 
@@ -286,10 +285,10 @@ Plan checks, run by hand (the skill's checker isn't installed here):
 | C2 phase bead | Exists as `run-7y72`, not `run-phase-g`. |
 | C3 anchors | Candidates A to F only; none locked. |
 | C6 no two modules edit one path | **Four overlaps:** `scripts/benchmark/storage` (sqlite, sqlx); the `implements` pointer folder (cron, sqlite); `CHANGELOG.md` (cron, rt, rec); `Cargo.toml` and `Cargo.lock` (sqlx, tmpl, sqlite, sto). |
-| C7, C8 waves and parents | Waves 0 and 1 and the post-mortem exist; later work beads sit under module beads until poured. |
+| C7, C8 waves and parents | Waves 0, 1 and 2 and the post-mortem exist; every work bead is under its wave. Thirteen of them sit one level down, under a parallel-work parent bead (Rand, 15:08); the skill text for that shape is being written by hex-lead. |
 | C9, C10 briefs | Written for every work bead. Reviewed twice; the last fix pass is unreviewed. |
-| C12, C13 edges | `bd dep cycles` reports none; `bd ready` lists the six beads above. Review 2 found nine missing edges; all are added. |
-| C14 review beads | Wave 1 has both. No finding exists yet, so there is no `related` link to check. |
+| C12, C13 edges | `bd dep cycles` reports none; `bd ready` lists the seven beads above. Review 2 found nine missing edges; all are added. |
+| C14 review beads | Waves 1 and 2 have both. No finding exists yet, so there is no `related` link to check. |
 | C15 stage and phase | Labels and `metadata.phase` are set; the phase file half fails with C1. |
 
 Not owned by any module: `crates/sc-cron-commands/README.md` line 31 and `tests/integration/release/test_standard_cron_commands.py` use `SqliteScheduleStore`, which the cron storage move removes. A planner reported them; I didn't re-read them. They need a module or a bead.
@@ -306,10 +305,10 @@ A hot path exists only once a benchmark does (ADR-HXB-0002), so each pin follows
 
 | Path | Functions | NFR | Benchmark | Pin lands |
 |---|---|---|---|---|
-| SQLite writer | `batch.rs`: `writer_thread`, `collect_batch`, `process_batch`, `run_execute_group`, `commit_and_reply`; `async_impl/submit.rs`: `write` | NFR-DBSQ-0001 (Active in #243) | run-0m42.3 (wave 6) | run-7y72.sqlite.3, wave 7 |
-| SQLite reader pool | `reader_pool.rs`: `reader_loop`; `async_impl/submit.rs`: `read` | NFR-DBSQ-0002 (Active in #243) | run-0m42.3 (wave 6) | run-7y72.sqlite.3, wave 7 |
-| Cron dispatch | `scheduler.rs`: `Scheduler::run_due`; `scheduler/run_due.rs`: `drive`, `launch_row`, `store_next_before_launch`, `collect_runs` | none (run-7y72.rec.3) | run-7y72.cron.1, wave 1 | run-7y72.cron.2, wave 12. Pinning before the move would make the move itself a hot-path change. |
-| Monty hook | `hook.rs`: `invoke`; `monty_host.rs`: `invoke`; `monty_run.rs`: `drive_feed`; `scheduler/run_due.rs`: `run_monty_due` | none (run-7y72.rec.3) | run-7y72.cron.1, wave 1 | run-7y72.cron.2, wave 12 |
+| SQLite writer | `batch.rs`: `writer_thread`, `collect_batch`, `process_batch`, `run_execute_group`, `commit_and_reply`; `async_impl/submit.rs`: `write` | NFR-DBSQ-0001 (Active in #243) | run-0m42.3 (wave 2) | run-7y72.sqlite.3, wave 2, after the gate |
+| SQLite reader pool | `reader_pool.rs`: `reader_loop`; `async_impl/submit.rs`: `read` | NFR-DBSQ-0002 (Active in #243) | run-0m42.3 (wave 2) | run-7y72.sqlite.3, wave 2, after the gate |
+| Cron dispatch | `scheduler.rs`: `Scheduler::run_due`; `scheduler/run_due.rs`: `drive`, `launch_row`, `store_next_before_launch`, `collect_runs` | none (run-7y72.rec.3) | run-7y72.cron.1, wave 1 | run-7y72.cron.2, wave 2, last sc-cron bead. Pinning before the move would make the move itself a hot-path change. |
+| Monty hook | `hook.rs`: `invoke`; `monty_host.rs`: `invoke`; `monty_run.rs`: `drive_feed`; `scheduler/run_due.rs`: `run_monty_due` | none (run-7y72.rec.3) | run-7y72.cron.1, wave 1 | run-7y72.cron.2, wave 2, last sc-cron bead |
 
 - **The function lists are candidates, not a ruling.** I picked them by reading names, not by profiling. The benchmark bead should confirm which functions the measured time is in, and pin those.
 - **Order of run-0m42.7 against the SQLite pins:** the handle changes writer code. Either it lands before the pins, or the pins land first and the handle carries one benchmark rerun. **Ruled by arch-ai, 3 Dec 14:15: handle, then gate, then pins.** My recommendation had been pins first: it's what "low churn once proven" means, and the rerun is cheap next to an unprotected writer. The hexide reviewer of the briefs took the other view: handle, then gate, then pins, so the gate measures the code that ships. Both are in decision dec.7; the graph encodes neither (I removed the planner's edge that would have decided it).
@@ -450,7 +449,7 @@ dec.24 was closed: the code answered it. Review 2 added dec.33, dec.34 and dec.3
 - Any command in a brief. No planner ran a build, a test or a sitr query.
 - Line numbers in briefs carried over from round 1.
 - The cron planner's classing of the Monty row-deadline reads as stop-domain reads.
-- The wave numbers: I computed them from the edges; no tool checked them.
+- The wave grouping: I chose it and a script of mine applied it; no tool or reviewer checked it. sqlx.2 waits on dec.35 (arch-ai, 14:33).
 - The phase file checks (C1 and part of C15): there is no `.atm-bd/phase-g.toml`.
 
 - The sc-lint counts were made with helper version 0.8.5, below the repository's 0.8.9 floor, and exclude the template. The sqlx figure is run-lead's estimate.
