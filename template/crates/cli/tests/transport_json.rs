@@ -37,19 +37,31 @@ fn missing_tcp_port_vector() {
 #[test]
 fn instance_root_unavailable_vector() {
     if std::env::var_os("WIDGET_VECTOR_CHILD").is_some() {
+        assert!(std::env::var_os("WIDGET_UNDECLARED_ENV_CANARY").is_none());
         let app = AppName::new(APP_NAME).expect("app");
         let error = sc_transport::instance_root(&app).expect_err("base");
         assert_mapped(&error);
         assert_eq!(error.code(), "TRANSPORT.INSTANCE_ROOT_UNAVAILABLE");
         return;
     }
-    let status = Command::new(std::env::current_exe().expect("exe"))
+    let mut child = Command::new(std::env::current_exe().expect("exe"));
+    child.env_clear();
+    for name in [
+        "PATH",
+        "SYSTEMROOT",
+        "SystemRoot",
+        "WINDIR",
+        "TMP",
+        "TEMP",
+        "TMPDIR",
+    ] {
+        if let Some(value) = std::env::var_os(name) {
+            child.env(name, value);
+        }
+    }
+    let status = child
         .args(["instance_root_unavailable_vector", "--exact"])
         .env("WIDGET_VECTOR_CHILD", "1")
-        .env_remove("HOME")
-        .env_remove("XDG_RUNTIME_DIR")
-        .env_remove("LOCALAPPDATA")
-        .env_remove("USERPROFILE")
         .status()
         .expect("child");
     assert!(status.success());
