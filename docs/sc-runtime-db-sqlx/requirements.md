@@ -77,7 +77,7 @@ Postgres and MySQL run concurrent writers in the server, so a pool is the direct
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSX-0002.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSX-0002.toml` matches at least once.
 - [ ] A unit test holds every pool connection and asserts the deadline error and its retry flag.
 - [ ] A test reads the isolation level inside a read-write transaction on each engine.
 - [ ] The campaign of NFR-DBSX-0001 passes on the controlled host.

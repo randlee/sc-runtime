@@ -49,7 +49,7 @@ PRD-STO-3 brings in atm-core's writer: async channel input in front of one write
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0006.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0006.toml` matches at least once.
 - [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
 
 ### Related Documents
@@ -97,7 +97,7 @@ A caller on a Tokio worker never blocks that worker (PRD-ENG-1, PRD-ENG-2). The 
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0007.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0007.toml` matches at least once.
 - [ ] `rg spawn_blocking crates/sc-runtime-db-sqlite/src crates/sc-cron/src/storage` prints nothing.
 - [ ] A unit test holds the writer, fills the writer channel, polls one more async write once and sees it pending, and with a write deadline option of zero asserts `DBSQ.QUEUE_FULL` on a further async write.
 - [ ] A unit test holds the writer and asserts `DBSQ.DEADLINE_EXCEEDED` with a shortened deadline option, and asserts that `recovery()` of that error is the documented may-have-committed value and that `retryable()` is true.
@@ -142,7 +142,7 @@ atm-core's writer accepts typed operations, not statements. The writer then buil
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0008.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0008.toml` matches at least once.
 - [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
 
 ### Related Documents
@@ -185,7 +185,7 @@ A timer sleep stretches the window to the operating system's timer resolution (A
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0009.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0009.toml` matches at least once.
 - [ ] A unit test opens a transaction whose producer awaits a signal, submits a single-row write and then begins a second transaction whose producer awaits a second signal, awaits the admission of both write requests to the writer channel, sends the first signal, and receives the success reply of the single-row write before it sends the second signal.
 - [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
 
@@ -228,7 +228,7 @@ One transaction per batch is where the throughput comes from (PRD-STO-3). Savepo
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0010.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0010.toml` matches at least once.
 - [ ] A unit test submits three writes in one batch, the second violating a constraint, and reads the first and third rows afterwards.
 - [ ] A unit test opens a transaction whose producer writes one row and then awaits a signal; a second caller submits a write with a shortened deadline option and receives `DBSQ.DEADLINE_EXCEEDED`; the test then sends the signal, the transaction commits, and the test reads the transaction's row and not the second caller's row.
 - [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
@@ -270,7 +270,7 @@ A caller that holds a success reply can read its row back; that holds for a raw 
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0011.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0011.toml` matches at least once.
 - [ ] A unit test reads each row from a second connection at the moment its reply arrives.
 - [ ] A unit test makes the commit of a batch fail through a deferred foreign-key violation, once for an `execute` request and once for a `transaction` request, and asserts the commit error on each.
 - [ ] A unit test runs a transaction that writes a row and then reads it through the handle before the commit, and the read returns the row.
@@ -319,7 +319,7 @@ SQLite allows one writer at a time; one owner removes lock contention inside the
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0012.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0012.toml` matches at least once.
 - [ ] A unit test stops the writer thread with a panic and asserts `DBSQ.CHANNEL_CLOSED` on the waiting caller and on the next write.
 - [ ] A unit test drops a transaction handle after one write and reads no row afterwards.
 - [ ] `rg block_on crates/sc-runtime-db-sqlite/src` prints nothing.
@@ -374,7 +374,7 @@ Readers in WAL mode do not wait for the writer, so reads scale with the pool whi
 **Acceptance Criteria:**
 
 - [ ] A unit test opens `:memory:` with `SqliteDatabase::open`, writes a row and reads it back through `Storage<T>`.
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0013.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0013.toml` matches at least once.
 - [ ] A unit test opens a file database with a reader pool of one, parks a read-only transaction on a signal, and asserts `DBSQ.DEADLINE_EXCEEDED` on a second read with a shortened read deadline option.
 - [ ] A unit test on `:memory:` parks a read-only transaction on a signal, submits a write, polls the write once and sees it pending, releases the transaction, and the write then succeeds.
 - [ ] A unit test on a file database runs a read-only transaction that reads a key, signals, waits for a signal that the test sends after a committed write of that key, reads the key again, and gets the first value both times.
