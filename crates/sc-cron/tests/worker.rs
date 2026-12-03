@@ -977,9 +977,7 @@ async fn shutdown_deadline_aborts_a_hung_run_and_records_nothing() {
     let worker = fixture.worker().await;
     fixture.step(60).await;
     fixture.job.wait_entered(1).await;
-    let stopped = worker
-        .shutdown(tokio::time::Instant::now() + Duration::from_millis(50))
-        .await;
+    let stopped = worker.shutdown(tokio::time::Instant::now()).await;
     assert!(!stopped, "the hung run outlives the shutdown deadline");
     fixture.job.wait_dropped(1).await;
     assert_eq!(fixture.row(&schedule).last_outcome, None);

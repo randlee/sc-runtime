@@ -11,13 +11,15 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use sc_command::observability::{RecordingCanonicalLog, RejectingCanonicalLog, SharedCanonicalLog};
+use sc_command::observability::{
+    CanonicalLog, RecordingCanonicalLog, RejectingCanonicalLog, SharedCanonicalLog,
+};
 use sc_cron::{
     Clock, CronError, Generation, HookTarget, Job, ManualClock, MissedTickPolicy, NewSchedule,
     RunOutcome, Schedule, ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec, ScheduleStore,
     Scheduler, SeqJitter, StopDecision, StoreError, StoreErrorKind, Timestamp,
 };
-use sc_observability_types::{Level, LogEvent, ServiceName};
+use sc_observability_types::{Level, LogEvent, ServiceName, v2};
 use serde_json::{Value, json};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -197,10 +199,34 @@ fn spec(name: &str) -> ScheduleSpec {
     )
     .unwrap()
 }
-fn recorder() -> Arc<RecordingCanonicalLog> {
-    Arc::new(RecordingCanonicalLog::new(
-        ServiceName::new("cron-tests").unwrap(),
-    ))
+struct SignalledLog {
+    recording: RecordingCanonicalLog,
+    changed: tokio::sync::watch::Sender<u64>,
+}
+
+impl SignalledLog {
+    fn events(&self) -> Vec<LogEvent> {
+        self.recording.events()
+    }
+}
+
+impl CanonicalLog for SignalledLog {
+    fn service_name(&self) -> &ServiceName {
+        self.recording.service_name()
+    }
+
+    fn emit(&self, event: LogEvent) -> Result<(), v2::EventError> {
+        self.recording.emit(event)?;
+        self.changed.send_modify(|count| *count += 1);
+        Ok(())
+    }
+}
+
+fn recorder() -> Arc<SignalledLog> {
+    Arc::new(SignalledLog {
+        recording: RecordingCanonicalLog::new(ServiceName::new("cron-tests").unwrap()),
+        changed: tokio::sync::watch::channel(0).0,
+    })
 }
 
 struct TestJob {
@@ -235,31 +261,29 @@ impl Job for TestJob {
     }
 }
 
-async fn wait_event(log: &RecordingCanonicalLog, action: &str, count: usize) {
-    tokio::time::timeout(common::WAIT, async {
-        loop {
-            if log
-                .events()
+async fn wait_event(log: &SignalledLog, action: &str, count: usize) {
+    let mut changed = log.changed.subscribe();
+    tokio::time::timeout(
+        common::WAIT,
+        changed.wait_for(|_| {
+            log.events()
                 .iter()
-                .filter(|e| e.action.as_str() == action)
+                .filter(|event| event.action.as_str() == action)
                 .count()
                 >= count
-            {
-                return;
-            }
-            tokio::task::yield_now().await;
-        }
-    })
+        }),
+    )
     .await
-    .unwrap_or_else(|_| panic!("missing {action}: {:?}", log.events()));
+    .unwrap_or_else(|_| panic!("missing {action}: {:?}", log.events()))
+    .expect("event signal sender remains alive");
 }
-fn events(log: &RecordingCanonicalLog, action: &str) -> Vec<LogEvent> {
+fn events(log: &SignalledLog, action: &str) -> Vec<LogEvent> {
     log.events()
         .into_iter()
         .filter(|e| e.action.as_str() == action)
         .collect()
 }
-fn only(log: &RecordingCanonicalLog, action: &str) -> LogEvent {
+fn only(log: &SignalledLog, action: &str) -> LogEvent {
     let events = events(log, action);
     assert_eq!(events.len(), 1, "{action}: {events:?}");
     assert_fixed_row(&events[0]);
@@ -291,7 +315,7 @@ fn assert_terminal(event: &LogEvent, outcome: &RunOutcome) {
         RunOutcome::TimedOut => assert_eq!(event.fields["deadline_remaining_ms"].as_u64(), Some(0)),
     }
 }
-fn assert_envelope(log: &RecordingCanonicalLog) {
+fn assert_envelope(log: &SignalledLog) {
     for event in log.events() {
         assert_eq!(event.service.as_str(), "cron-tests");
         assert!(!event.fields.contains_key("code"));
@@ -826,16 +850,9 @@ async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_time
                     if index == 2 {
                         fixture.store.inner.wait_disabled(&row, "quiet").await;
                     } else {
-                        tokio::time::timeout(common::WAIT, async {
-                            loop {
-                                if fixture.row(&row).last_outcome.is_some() {
-                                    break;
-                                }
-                                tokio::task::yield_now().await;
-                            }
-                        })
-                        .await
-                        .unwrap();
+                        fixture.store.inner.wait_write("Monty outcome recorded", |write| {
+                            matches!(write, common::Write::Run { id, changed: true, .. } if *id == row.id)
+                        }).await;
                     }
                     common::shutdown(worker).await;
                 } else {
@@ -1174,19 +1191,8 @@ async fn logical_occurrences_and_restarted_generations_have_distinct_correlation
                 if worker_path {
                     let worker = fixture.worker(TestJob::returning(RunOutcome::Ok)).await;
                     fixture.advance(60).await;
-                    tokio::time::timeout(common::WAIT, async {
-                        while log
-                            .events()
-                            .iter()
-                            .filter(|event| event.action.as_str() == "run.finished")
-                            .count()
-                            != occurrence + 1
-                        {
-                            tokio::task::yield_now().await;
-                        }
-                    })
-                    .await
-                    .unwrap();
+                    wait_event(&log, "run.finished", occurrence + 1).await;
+                    assert_eq!(events(&log, "run.finished").len(), occurrence + 1);
                     common::shutdown(worker).await;
                 } else {
                     fixture.clock.advance(chrono::Duration::seconds(60));
