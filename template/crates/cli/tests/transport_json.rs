@@ -1,4 +1,5 @@
-//! One host-safe `--json` vector for every `TransportError` variant.
+//! Host-safe transport JSON vectors. Daemon-down mapping uses a missing UDS
+//! on Unix; the private core unit test injects a mapped report on every host.
 
 use std::process::Command;
 
@@ -62,13 +63,8 @@ async fn daemon_not_running_vector() {
     assert_not_running(endpoint).await;
 }
 
-#[cfg(not(unix))]
-#[tokio::test]
-async fn daemon_not_running_vector() {
-    let endpoint = "tcp:127.0.0.1:1".parse().expect("port 1");
-    assert_not_running(endpoint).await;
-}
-
+// Windows report-only projection uses an injected CLI reply in the private unit test.
+#[cfg(unix)]
 async fn assert_not_running(endpoint: Endpoint) {
     let client = Client::new(endpoint).expect("client");
     let error = client.get::<Value>("/health").await.expect_err("down");
@@ -129,7 +125,8 @@ async fn timed_out_vector() {
 
 #[tokio::test]
 async fn request_vector() {
-    let endpoint = "tcp:127.0.0.1:9".parse::<Endpoint>().expect("endpoint");
+    // Serialization fails before any connection is attempted; this is metadata only.
+    let endpoint = Endpoint::Tcp(([127, 0, 0, 1], 0).into());
     let client = Client::new(endpoint).expect("client");
     let error = client
         .post::<Value, _>("/health", &Boom)
@@ -137,6 +134,7 @@ async fn request_vector() {
         .expect_err("request");
     assert_mapped(&error);
     assert_eq!(error.code(), "TRANSPORT.REQUEST");
+    assert_eq!(error.detail(), "builder error");
 }
 
 #[tokio::test]

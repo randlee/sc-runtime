@@ -365,14 +365,14 @@ pub fn map_transport(error: &TransportError) -> OpError {
 /// The returned status is non-zero when the command fails. The string is the
 /// JSON envelope when `--json` is set.
 pub async fn execute(command: Command) -> (ExitCode, String) {
-    execute_inner(command)
+    execute_inner(command, post_widget)
         .await
         .unwrap_or_else(|error| (ExitCode::from(1), config_error(&error)))
 }
 
 /// Runs a report-only command, printing configuration failures to stderr.
 pub async fn run(command: Command) -> ExitCode {
-    match execute_inner(command).await {
+    match execute_inner(command, post_widget).await {
         Ok((code, text)) => {
             if !text.is_empty() {
                 println!("{text}");
@@ -390,7 +390,15 @@ fn config_error(error: &sc_config::ConfigError) -> String {
     api_types::agent_line(error.code(), error.cause(), error.recovery())
 }
 
-async fn execute_inner(command: Command) -> Result<(ExitCode, String), sc_config::ConfigError> {
+async fn execute_inner(
+    command: Command,
+    post: impl AsyncFnOnce(
+        Option<&str>,
+        &str,
+        &WidgetBody,
+        bool,
+    ) -> Result<Reply, sc_config::ConfigError>,
+) -> Result<(ExitCode, String), sc_config::ConfigError> {
     let (endpoint_flag, json, path, body) = match command {
         #[cfg(feature = "cron-commands")]
         Command::Cron {
@@ -470,8 +478,8 @@ async fn execute_inner(command: Command) -> Result<(ExitCode, String), sc_config
             WidgetBody::DeleteRow(DeleteRow { table, id }),
         ),
     };
-    match post_widget(endpoint_flag.as_deref(), path, &body).await {
-        Ok(value) => {
+    match post(endpoint_flag.as_deref(), path, &body, json).await? {
+        Reply::Value(value) => {
             let failed = value.get("ok").and_then(Value::as_bool) != Some(true);
             let text = if json {
                 serde_json::to_string(&value).unwrap_or_else(|_| "{}".to_owned())
@@ -485,8 +493,7 @@ async fn execute_inner(command: Command) -> Result<(ExitCode, String), sc_config
             };
             Ok((code, text))
         }
-        Err(RequestError::Transport(error)) => Ok(transport_report(&error, path, json)),
-        Err(RequestError::Config(error)) => Err(error),
+        Reply::Report(code, text) => Ok((code, text)),
     }
 }
 
@@ -681,17 +688,34 @@ fn usage_result(cause: &str) -> (ExitCode, String) {
     (ExitCode::from(2), ParseError::usage(cause).to_string())
 }
 
+enum Reply {
+    Value(Value),
+    Report(ExitCode, String),
+}
+
 async fn post_widget(
     endpoint_flag: Option<&str>,
     path: &str,
-    body: &impl Serialize,
-) -> Result<Value, RequestError> {
-    let endpoint = resolve(endpoint_flag)?;
-    let client = Client::new(endpoint)?.with_header("x-request-id", &correlation_id())?;
-    client
-        .post(path, body)
-        .await
-        .map_err(RequestError::Transport)
+    body: &WidgetBody,
+    json: bool,
+) -> Result<Reply, sc_config::ConfigError> {
+    let result = async {
+        let endpoint = resolve(endpoint_flag)?;
+        let client = Client::new(endpoint)?.with_header("x-request-id", &correlation_id())?;
+        client
+            .post(path, body)
+            .await
+            .map_err(RequestError::Transport)
+    }
+    .await;
+    match result {
+        Ok(value) => Ok(Reply::Value(value)),
+        Err(RequestError::Transport(error)) => {
+            let (code, text) = transport_report(&error, path, json);
+            Ok(Reply::Report(code, text))
+        }
+        Err(RequestError::Config(error)) => Err(error),
+    }
 }
 
 fn correlation_id() -> String {
@@ -728,6 +752,10 @@ fn load_transport() -> Result<TransportConfig, sc_config::ConfigError> {
         Err(error) => Err(error),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/support/report_only.rs"]
+mod report_only_tests;
 
 #[cfg(test)]
 mod tests {

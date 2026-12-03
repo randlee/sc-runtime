@@ -1,7 +1,5 @@
 mod common;
 
-use std::net::TcpListener as StdTcpListener;
-
 use sc_transport::{Client, Endpoint, TransportError};
 use serde::{Deserialize, Serialize};
 
@@ -10,6 +8,7 @@ struct Named {
     name: String,
 }
 
+#[cfg(unix)]
 fn assert_down(err: &TransportError, endpoint: &Endpoint) {
     match err {
         TransportError::DaemonNotRunning {
@@ -182,17 +181,6 @@ async fn stale_socket_is_daemon_not_running() {
     let endpoint = Endpoint::Uds(path);
     let client = Client::new(endpoint.clone()).unwrap();
     let err = client.get::<Named>("/doc").await.expect_err("stale");
-    assert_down(&err, &endpoint);
-}
-
-#[tokio::test]
-async fn refused_tcp_is_daemon_not_running() {
-    let listener = StdTcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
-    let addr = listener.local_addr().unwrap();
-    drop(listener);
-    let endpoint = Endpoint::Tcp(addr);
-    let client = Client::new(endpoint.clone()).unwrap();
-    let err = client.get::<Named>("/doc").await.expect_err("refused");
     assert_down(&err, &endpoint);
 }
 

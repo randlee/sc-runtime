@@ -1,6 +1,7 @@
 """Prepublication contracts for the observability release and publishing kit."""
 
 import importlib.util
+import hashlib
 import io
 import json
 import os
@@ -11,6 +12,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import tomllib
@@ -375,14 +377,15 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(prefix="sc-publish-inventory-")
         self.addCleanup(temp.cleanup)
         checkout = Path(temp.name)
-        git_env = {**tool_environment(), "HOME": str(checkout.parent),
-                   "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1",
-                   "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
-        run_owned(["git", "init", "--quiet", str(checkout)], check=True, timeout=FAILURE_GUARD, env=git_env)
-        run_owned(["git", "-C", str(checkout), "fetch", "--quiet", "--depth", "1", pin["repository"], pin["revision"]], check=True, timeout=FAILURE_GUARD, env=git_env)
-        run_owned(["git", "-C", str(checkout), "checkout", "--quiet", "--detach", "FETCH_HEAD"], check=True, timeout=FAILURE_GUARD, env=git_env)
-        actual = owned_check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True, timeout=FAILURE_GUARD, env=git_env).strip()
-        self.assertEqual(actual, pin["revision"])
+        fixture_root = ROOT / "tests/fixtures/sc_publish"
+        fixture = json.loads((fixture_root / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(fixture["repository"], pin["repository"])
+        self.assertEqual(fixture["revision"], pin["revision"])
+        archive = fixture_root / fixture["archive"]
+        self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), fixture["sha256"])
+        with tarfile.open(archive) as source:
+            self.assertEqual(source.pax_headers.get("comment"), pin["revision"])
+            source.extractall(checkout, filter="data")
         installer = checkout / "plugins/sc-publish/install.py"
         spec = importlib.util.spec_from_file_location("pinned_publish_installer", installer)
         module = importlib.util.module_from_spec(spec)
