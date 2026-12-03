@@ -463,7 +463,7 @@ crate means every SC daemon maps the same error kind to the same status.
 
 ### Requirement Statement
 
-Definitions: `sc-command` is the crate this record governs. The `server` feature is the cargo feature `server` of `sc-command`. `IntoMcp` is the public extension trait `sc_command::IntoMcp`. `into_mcp` is the one method of `IntoMcp`, and `into_mcp()` is a call of that method on a `Result<T, OpError>`. `T` is the type parameter of `Result<T, OpError>` and of `Envelope<T>`. `OpError` is the typed error ([REQ-CMD-0002](requirements.md)). `Envelope<T>` is the response envelope with the JSON keys `version`, `ok`, `data` and `error` ([REQ-CMD-0001](requirements.md)). The envelope is the `Envelope<T>` that `Envelope::<T>::from(result)` produces for the `Result<T, OpError>` that `into_mcp()` is called on ([REQ-CMD-0003](requirements.md)). The success envelope is the envelope whose `ok` is `true`, and the failure envelope is the envelope whose `ok` is `false`. The envelope JSON is the envelope serialised as JSON. `value` is the content of an `Ok` input and `op_error` is the content of an `Err` input. `CallToolResult` is the type `rmcp::model::CallToolResult`, whose rmcp version is the frozen Phase C identity (ADR-RUN-0203, update 2026-11-22). `McpError` is the name under which tool handlers import `rmcp::ErrorData`. `is_error` is the error flag of a `CallToolResult`. `structured_content` is the field of a `CallToolResult` that holds a JSON value. The axum conversion is the implementation of `axum::response::IntoResponse` for `Envelope<T>` ([REQ-CMD-0004](requirements.md)). A downstream crate is a crate that depends on `sc-command`.
+Definitions: `sc-command` is the crate this record governs. The `server` feature is the cargo feature `server` of `sc-command`. `IntoMcp` is the public extension trait `sc_command::IntoMcp`. `into_mcp` is the one method of `IntoMcp`, and `into_mcp()` is a call of that method on a `Result<T, OpError>`. `T` is the type parameter of `Result<T, OpError>` and of `Envelope<T>`. `OpError` is the typed error ([REQ-CMD-0002](requirements.md)). `Envelope<T>` is the response envelope with the JSON keys `version`, `ok`, `data` and `error` ([REQ-CMD-0001](requirements.md)). The envelope is the `Envelope<T>` that `Envelope::<T>::from(result)` produces for the `Result<T, OpError>` that `into_mcp()` is called on ([REQ-CMD-0003](requirements.md)). The success envelope is the envelope whose `ok` is `true`, and the failure envelope is the envelope whose `ok` is `false`. The envelope JSON is the envelope serialised as JSON. `value` is the content of an `Ok` input and `op_error` is the content of an `Err` input. `CallToolResult` is the type `rmcp::model::CallToolResult`, whose rmcp version is the frozen Phase C identity (ADR-RUN-0203, update 2026-11-22). `McpError` is the name under which tool handlers import `rmcp::ErrorData`. `is_error` is the error flag of a `CallToolResult`. `structured_content` is the field of a `CallToolResult` that holds a JSON value. The axum conversion is the implementation of `axum::response::IntoResponse` for `Envelope<T>` ([REQ-CMD-0004](requirements.md)). A downstream crate is a crate that depends on `sc-command`. rmcp is the crate `rmcp`, an optional dependency of `sc-command` that the `server` feature enables, and rmcp 3.9.0 is the frozen resolved identity of that crate ([NFR-CMD-0001](requirements.md)). ADR-RUN-0203 is the architecture decision record that freezes the Phase C identities of the dependencies, and its update of 2026-11-22 is the update that fixes the rmcp identity. A trait is sealed by a private supertrait when the trait has a supertrait that its crate does not export, so that a downstream crate is not able to implement the trait. `Sized` is the trait `Sized` of the Rust standard library. The returned `CallToolResult` is the `CallToolResult` in the `Ok` that `into_mcp()` returns. The content of a `CallToolResult` is what the `CallToolResult` carries, namely its text content items and its `structured_content`. A text content item is a content item of a `CallToolResult` that holds text. The envelope JSON string is the envelope JSON written as a string. `ENVELOPE.SERIALIZATION` is the stable code of the failure in which serialising the envelope fails ([REQ-CMD-0004](requirements.md)).
 
 ```rust
 pub trait IntoMcp {
@@ -496,8 +496,8 @@ Failure uses `CallToolResult::structured_error`, so `is_error` is
 
 **MUST statements:**
 
-- When the `server` feature is enabled, the crate `sc-command` MUST export the public extension trait `sc_command::IntoMcp`.
-- The trait `IntoMcp` MUST have one method, named `into_mcp`.
+- When the `server` feature is enabled, the crate `sc-command` MUST export the trait `sc_command::IntoMcp`.
+- The method `into_mcp` MUST be the only method of the trait `IntoMcp`.
 - When the `server` feature is enabled, the crate `sc-command` MUST implement `IntoMcp` for `Result<T, OpError>` where `T: serde::Serialize`.
 - The method `into_mcp` MUST have the return type `Result<CallToolResult, McpError>`.
 - The type `CallToolResult` in the return type of `into_mcp` MUST be `rmcp::model::CallToolResult` from rmcp 3.9.0 (ADR-RUN-0203, update 2026-11-22).
@@ -509,19 +509,19 @@ Failure uses `CallToolResult::structured_error`, so `is_error` is
 - The method `into_mcp` MUST take `self` by value.
 - A downstream crate MUST be able to call the method `into_mcp`.
 - `into_mcp()` MUST first form the same envelope that `Envelope::<T>::from(result)` produces ([REQ-CMD-0001](requirements.md) and [REQ-CMD-0003](requirements.md)).
-- `into_mcp()` MUST place the envelope, as JSON, in the content of the returned `CallToolResult`.
+- The content of the returned `CallToolResult` MUST be the envelope JSON.
 - `into_mcp()` on `Ok(value)` MUST return `Ok(CallToolResult)`.
-- `into_mcp()` on `Ok(value)` MUST return a `CallToolResult` whose content is the success envelope.
-- `into_mcp()` on `Ok(value)` MUST return a `CallToolResult` whose `is_error` is not `Some(true)`.
+- When `into_mcp()` is called on `Ok(value)`, the content of the returned `CallToolResult` MUST be the success envelope.
+- When `into_mcp()` is called on `Ok(value)`, the `is_error` of the returned `CallToolResult` MUST be other than `Some(true)`.
 - `into_mcp()` on `Err(op_error)` MUST return `Ok(CallToolResult)`.
-- `into_mcp()` on `Err(op_error)` MUST return a `CallToolResult` whose content is the failure envelope.
-- `into_mcp()` on `Err(op_error)` MUST return a `CallToolResult` whose `is_error` is `Some(true)`.
+- When `into_mcp()` is called on `Err(op_error)`, the content of the returned `CallToolResult` MUST be the failure envelope.
+- When `into_mcp()` is called on `Err(op_error)`, the `is_error` of the returned `CallToolResult` MUST be `Some(true)`.
 - The envelope JSON delivered through MCP MUST equal, as a JSON value, the body the axum conversion produces for the same `Result<T, OpError>` ([REQ-CMD-0004](requirements.md)).
-- The returned `CallToolResult` MUST carry the envelope as one text content item holding the JSON string.
+- The returned `CallToolResult` MUST carry the envelope JSON string as one text content item.
 - The returned `CallToolResult` MUST carry the envelope as `structured_content`.
 - `into_mcp()` on `Ok(value)` MUST use `CallToolResult::structured`.
 - `into_mcp()` on `Err(op_error)` MUST use `CallToolResult::structured_error`.
-- `into_mcp()` MUST return `Err(McpError)` only when serialising the envelope fails.
+- When serialising the envelope does not fail, the value that `into_mcp()` returns MUST be other than `Err(McpError)`.
 - The `Err(McpError)` that `into_mcp()` returns MUST be `ErrorData::internal_error`.
 - The data of the `Err(McpError)` that `into_mcp()` returns MUST carry the code `ENVELOPE.SERIALIZATION`.
 
