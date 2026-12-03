@@ -19,6 +19,20 @@ import threading
 _MARKER = "SC_RUNTIME_TEST_OWNED_SESSION"
 FAILURE_GUARD = 1800  # Failure-only guard for a child or taskkill that will not exit.
 
+# Tools used by generation tests need these explicit platform, toolchain and
+# cache locations. In particular no ambient GIT_* or application flags pass.
+_TOOL_ENV = (
+    "PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "SystemRoot", "WINDIR", "COMSPEC",
+    "TMP", "TEMP", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE",
+    "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN", "CARGO_TARGET_DIR",
+    "SC_RUNTIME_GENERATED_TARGET_DIR", "SC_RUNTIME_RELEASE", "SC_COMPOSE",
+)
+
+
+def tool_environment():
+    """Declare the tool locations needed by a generated-project command."""
+    return {key: os.environ[key] for key in _TOOL_ENV if key in os.environ}
+
 
 class Cleanup(Enum):
     """What the runner can say about cleanup after the command exits."""
@@ -45,7 +59,7 @@ def _kill(process, nested):
         return
     if os.name == "nt":
         result = subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                                capture_output=True, timeout=FAILURE_GUARD)
+                                capture_output=True, timeout=FAILURE_GUARD, env=tool_environment())
         if result.returncode and process.poll() is None:
             process.kill()
             raise RuntimeError(f"taskkill failed for pid {process.pid}: {result.stderr!r}")
@@ -68,7 +82,7 @@ def _reap(process, group=None):
 
 def run(args, *, timeout, cwd=None, env=None, stdin=None, text=False, capture_output=False, check=False):
     """Run a command in one owned group; time bounds report failure only."""
-    child_env = dict(os.environ if env is None else env)
+    child_env = tool_environment() if env is None else dict(env)
     nested = bool(os.environ.get(_MARKER))
     child_env[_MARKER] = "1"
     guard = FAILURE_GUARD if timeout is None else timeout

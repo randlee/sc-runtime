@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.integration.generation.owned_process import tool_environment
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -16,7 +18,7 @@ class WorkflowDispatchTests(unittest.TestCase):
         self.assertIsNotNone(just)
         if os.name == "nt":
             for selector in ("generated-workspace", "generated-general-db-off"):
-                result = subprocess.run([just, "--dry-run", "test", selector], cwd=ROOT,
+                result = subprocess.run([just, "--dry-run", "test", selector], cwd=ROOT, env=tool_environment(),
                                         text=True, capture_output=True, check=True, timeout=10)
                 self.assertIn('cd "$SC_RUNTIME_GENERATED_DIR"', result.stdout)
             return
@@ -28,7 +30,7 @@ class WorkflowDispatchTests(unittest.TestCase):
             cargo = root / "cargo"
             cargo.write_text('#!/bin/sh\nprintf "%s|%s|%s\\n" "$PWD" "$SQLX_OFFLINE" "$*" >> "$SC_TEST_CALLS"\n')
             cargo.chmod(0o755)
-            env = {**os.environ, "PATH": str(root) + os.pathsep + os.environ.get("PATH", ""),
+            env = {**tool_environment(), "PATH": str(root) + os.pathsep + os.environ.get("PATH", ""),
                    "SC_RUNTIME_GENERATED_DIR": str(app), "SQLX_OFFLINE": "true", "SC_TEST_CALLS": str(log)}
             for selector in ("generated-workspace", "generated-general-db-off"):
                 subprocess.run([just, "test", selector], cwd=ROOT, env=env, check=True, timeout=10)

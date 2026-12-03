@@ -584,11 +584,22 @@ def run_release_tag_step(
     )
 
 
+def git_fixture_environment(root: Path) -> dict[str, str]:
+    """Keep real Git fixtures isolated from host Git config and hooks."""
+    env = {"PATH": os.environ.get("PATH", os.defpath), "HOME": str(root),
+           "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+           "GIT_CONFIG_SYSTEM": os.devnull, "GIT_TERMINAL_PROMPT": "0"}
+    if os.name == "nt":
+        env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
+    return env
+
+
 def git_fixture_command(repository: Path, *arguments: str) -> str:
     """Run Git in a real fixture repository and return its stdout."""
     result = subprocess.run(
         ["git", *arguments],
         cwd=repository,
+        env=git_fixture_environment(repository.parent),
         text=True,
         capture_output=True,
         check=False,
@@ -613,14 +624,19 @@ def write_real_release_tag_fixture(tmp_path: Path, scenario: str) -> Path:
     tmp_path.mkdir()
     remote = tmp_path / "origin.git"
     repository = tmp_path / "repository"
+    template = tmp_path / "empty-git-template"
+    template.mkdir()
+    env = git_fixture_environment(tmp_path)
     subprocess.run(
-        ["git", "init", "--bare", str(remote)],
+        ["git", "init", f"--template={template}", "--bare", str(remote)],
+        env=env,
         check=True,
         capture_output=True,
         timeout=TEST_COMMAND_TIMEOUT_SECONDS,
     )
     subprocess.run(
-        ["git", "init", str(repository)],
+        ["git", "init", f"--template={template}", str(repository)],
+        env=env,
         check=True,
         capture_output=True,
         timeout=TEST_COMMAND_TIMEOUT_SECONDS,
@@ -669,7 +685,7 @@ def run_release_tag_step_in_git_fixture(repository: Path) -> subprocess.Complete
     return subprocess.run(
         ["bash", "-c", shell],
         cwd=repository,
-        env={**os.environ, "GITHUB_OUTPUT": str(repository / "github-output")},
+        env={**git_fixture_environment(repository.parent), "GITHUB_OUTPUT": str(repository / "github-output")},
         text=True,
         capture_output=True,
         check=False,

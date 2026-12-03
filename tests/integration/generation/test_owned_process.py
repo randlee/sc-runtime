@@ -25,6 +25,21 @@ class OwnedProcessTests(unittest.TestCase):
                      stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True)
         self.assertEqual(result.stdout, "owned completion\n")
 
+    def test_child_receives_only_declared_environment(self):
+        code = "import json, os; print(json.dumps(dict(os.environ)))"
+        with mock.patch.dict(os.environ, {"UNDECLARED_TEST_SECRET": "host", "GIT_CONFIG_COUNT": "1"}):
+            result = run([sys.executable, "-c", code], timeout=GUARD,
+                         capture_output=True, text=True, check=True)
+            import json
+            child = json.loads(result.stdout)
+            self.assertNotIn("UNDECLARED_TEST_SECRET", child)
+            self.assertNotIn("GIT_CONFIG_COUNT", child)
+        result = run([sys.executable, "-c", code], timeout=GUARD, env={"DECLARED": "value"},
+                     capture_output=True, text=True, check=True)
+        child = json.loads(result.stdout)
+        self.assertEqual(child["DECLARED"], "value")
+        self.assertNotIn("UNDECLARED_TEST_SECRET", child)
+
     @unittest.skipUnless(os.name == "posix", "killpg is a Unix primitive")
     def test_exiting_group_permission_error_still_reaps_the_leader(self):
         child = mock.Mock(pid=123)
@@ -203,13 +218,13 @@ class OwnedProcessTests(unittest.TestCase):
             if failure and os.name == "nt":
                 self.assertIs(result.cleanup, owned_process.Cleanup.WINDOWS_POST_EXIT_UNCONFIRMED)
                 subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
-                               check=True, capture_output=True, timeout=GUARD)
+                               check=True, capture_output=True, timeout=GUARD, env=owned_process.tool_environment())
             self.assertTrue(exited.wait(GUARD), f"HANG waiting for descendant {pid} exit")
         finally:
             if pid is not None and isinstance(pid, int) and not exited.is_set():
                 if os.name == "nt":
                     subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
-                                   capture_output=True, timeout=GUARD)
+                                   capture_output=True, timeout=GUARD, env=owned_process.tool_environment())
                 else:
                     try:
                         os.kill(pid, signal.SIGKILL)

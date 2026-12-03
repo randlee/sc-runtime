@@ -21,9 +21,22 @@ fn output_with_input(command: &Command, guard: Duration, input: &[u8]) -> Output
         || std::env::current_dir().expect("test current directory"),
         std::path::Path::to_path_buf,
     );
-    let mut env: BTreeMap<OsString, (OsString, OsString)> = std::env::vars_os()
-        .map(|(key, value)| (env_key(&key), (key, value)))
-        .collect();
+    // Only platform/tool locations used by these real subprocess tests are
+    // inherited; test-specific inputs are supplied on the Command below.
+    let mut env: BTreeMap<OsString, (OsString, OsString)> = [
+        "PATH",
+        "HOME",
+        "SYSTEMROOT",
+        "SystemRoot",
+        "WINDIR",
+        "TEMP",
+        "TMP",
+        "TMPDIR",
+    ]
+    .into_iter()
+    .filter_map(|name| std::env::var_os(name).map(|value| (OsString::from(name), value)))
+    .map(|(key, value)| (env_key(&key), (key, value)))
+    .collect();
     for (key, value) in command.get_envs() {
         if let Some(value) = value {
             env.insert(env_key(key), (key.to_os_string(), value.to_os_string()));

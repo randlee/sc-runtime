@@ -18,9 +18,9 @@ import unittest
 from pathlib import Path, PureWindowsPath
 
 try:
-    from tests.integration.generation.owned_process import FAILURE_GUARD, run as run_owned
+    from tests.integration.generation.owned_process import FAILURE_GUARD, run as run_owned, tool_environment
 except ModuleNotFoundError:
-    from owned_process import FAILURE_GUARD, run as run_owned
+    from owned_process import FAILURE_GUARD, run as run_owned, tool_environment
 
 def owned_check_output(args, **kwargs):
     return run_owned(args, capture_output=True, check=True, **kwargs).stdout
@@ -180,7 +180,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 wrapper.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(helper))} \"$@\"\n")
                 wrapper.chmod(0o755)
             log = root / "snapshots.jsonl"
-            env = {**os.environ, "PATH": str(wrapper_dir) + os.pathsep + os.environ.get("PATH", ""),
+            env = {**tool_environment(), "PATH": str(wrapper_dir) + os.pathsep + os.environ.get("PATH", ""),
                    "SC_TEST_REAL_JUST": real_just, "SC_TEST_SNAPSHOT_LOG": str(log)}
             run_owned(
                 [real_just, "new", str(app), "--var-file", "wizard/fixtures/sqlite-mcp.json"],
@@ -375,7 +375,9 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(prefix="sc-publish-inventory-")
         self.addCleanup(temp.cleanup)
         checkout = Path(temp.name)
-        git_env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+        git_env = {**tool_environment(), "HOME": str(checkout.parent),
+                   "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1",
+                   "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
         run_owned(["git", "init", "--quiet", str(checkout)], check=True, timeout=FAILURE_GUARD, env=git_env)
         run_owned(["git", "-C", str(checkout), "fetch", "--quiet", "--depth", "1", pin["repository"], pin["revision"]], check=True, timeout=FAILURE_GUARD, env=git_env)
         run_owned(["git", "-C", str(checkout), "checkout", "--quiet", "--detach", "FETCH_HEAD"], check=True, timeout=FAILURE_GUARD, env=git_env)
