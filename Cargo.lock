@@ -2230,7 +2230,9 @@ name = "sc-runtime-db-sqlite"
 version = "0.4.0"
 dependencies = [
  "rusqlite",
+ "sc-storage",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]
