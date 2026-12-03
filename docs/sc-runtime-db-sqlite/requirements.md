@@ -1,18 +1,18 @@
 # sc-runtime-db-sqlite Requirements
 
-**Status:** Active as of 2026-10-25. The contract is [architecture.md](architecture.md) and [ADR-RUN-0012](../architecture.md). Sprint `b-1` implements these items.
+**Status:** Active as of 2026-10-25. The contract is [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0024](../architecture.md), which supersede ADR-RUN-0012. [architecture.md](architecture.md) describes the blocking `SqliteWriter` that sprint `b-1` built. REQ-DBSQ-0001, REQ-DBSQ-0002, REQ-DBSQ-0003 and REQ-DBSQ-0005 were amended on 2026-12-02. REQ-DBSQ-0016 is Proposed (ADR-RUN-0023 decision 14).
 
 ## REQ-DBSQ-0001: Workspace member
 
-`crates/sc-runtime-db-sqlite` is a workspace member. This item owns its third-party dependencies: `rusqlite` with the `bundled` feature, and no other dependency. It depends on no other workspace crate. [REQ-RUN-0005](../requirements.md) point 4 points here.
+`crates/sc-runtime-db-sqlite` is a workspace member. This item owns its third-party dependencies: `rusqlite` with the `bundled` feature, and `tokio` for the writer channel and its replies (ADR-RUN-0023 decision 2). Its one workspace edge is `sc-storage` (ADR-RUN-0023 decision 11). Amended 2026-12-02. [REQ-RUN-0005](../requirements.md) point 4 points here.
 
 ## REQ-DBSQ-0002: Public items
 
-The public items are `SqliteWriter`, `WriterConn`, `SqlValue`, `SqliteWriterError`, `CHANNEL_CAPACITY`, `BATCH_TIME_BUDGET`, `WRITE_DEADLINE`, and `SHUTDOWN_JOIN`, with the signatures in the architecture file.
+The public items are `SqliteWriter`, `WriterConn`, `SqlValue`, `SqliteWriterError`, `CHANNEL_CAPACITY`, `BATCH_TIME_BUDGET`, `WRITE_DEADLINE`, and `SHUTDOWN_JOIN`, with the signatures in the architecture file. Amended 2026-12-02 (ADR-RUN-0023 decisions 6 and 7): the four types are exported from the module `blocking` under the cargo feature `blocking` (REQ-DBSQ-0014); the channel capacity, the batch budget and the write deadline are open options with these values as defaults (REQ-DBSQ-0015); and the crate also exports the items that REQ-DBSQ-0006 to REQ-DBSQ-0015 name.
 
 ## REQ-DBSQ-0003: Reply after commit
 
-The writer thread is the only caller of rusqlite. `execute` replies with the number of rows affected only after the outer commit.
+The writer thread is the only caller of rusqlite on the write connection; reader threads call rusqlite on read-only connections (REQ-DBSQ-0013; amended 2026-12-02). `execute` replies with the number of rows affected only after the outer commit.
 
 ## REQ-DBSQ-0004: One commit order
 
@@ -20,13 +20,11 @@ A test of two concurrent `execute` calls observes one commit order: the second r
 
 ## REQ-DBSQ-0005: No runtime or template edge
 
-Template `store-sqlite` does not name this crate. `sc-runtime` does not name it.
-
-<!-- run-gh3i draft: proposed records below -->
+`sc-runtime` does not name this crate. Amended 2026-12-02: a generated application with SQLite depends on this crate (REQ-RUN-0333), so the sentence on template `store-sqlite` is removed.
 
 ## REQ-DBSQ-0006: Writes enter the writer through one bounded channel
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -51,7 +49,7 @@ PRD-STO-3 brings in atm-core's writer: async channel input in front of one write
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0006.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0006.toml` matches at least once.
 - [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
 
 ### Related Documents
@@ -62,7 +60,7 @@ PRD-STO-3 brings in atm-core's writer: async channel input in front of one write
 
 ## REQ-DBSQ-0007: An async write waits without blocking and ends at a deadline
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -70,7 +68,7 @@ PRD-STO-3 brings in atm-core's writer: async channel input in front of one write
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one raw request. A raw request is one `execute` call or one `transaction` call of `SqliteWriter`. An open transaction is a read-write transaction that the writer has begun and that has not ended. A read-write transaction ends when the writer releases its savepoint or rolls its savepoint back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. A batch is the set of write requests that the writer executes inside one SQLite transaction. The write deadline is a length of time that the caller can set. The admission deadline of a write call is the write deadline counted from the start of the call. The reply deadline of a write call is the write deadline counted from the admission of its write request. `StorageError` is the error type of `sc-storage`. An async write is a write request made by a call that the caller awaits. The writer channel is the channel that carries write requests to the writer. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write, or one schema creation or one upgrade step of REQ-DBSQ-0016.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one raw request. A raw request is one `execute` call or one `transaction` call of `SqliteWriter`. An open transaction is a read-write transaction that the writer has begun and that has not ended. A read-write transaction ends when the writer releases its savepoint or rolls its savepoint back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. A batch is the set of write requests that the writer executes inside one SQLite transaction. The write deadline is a length of time that the caller can set. The admission deadline of a write call is the write deadline counted from the start of the call. The reply deadline of a write call is the write deadline counted from the admission of its write request. `StorageError` is the error type of `sc-storage`. An async write is a write request made by a call that the caller awaits. The writer channel is the channel that carries write requests to the writer. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write, or one schema creation or one upgrade step of REQ-DBSQ-0016. The schema part applies when REQ-DBSQ-0016 becomes Active.
 
 **MUST statements:**
 
@@ -99,7 +97,7 @@ A caller on a Tokio worker never blocks that worker (PRD-ENG-1, PRD-ENG-2). The 
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0007.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0007.toml` matches at least once.
 - [ ] `rg spawn_blocking crates/sc-runtime-db-sqlite/src crates/sc-cron/src/storage` prints nothing.
 - [ ] A unit test holds the writer, fills the writer channel, polls one more async write once and sees it pending, and with a write deadline option of zero asserts `DBSQ.QUEUE_FULL` on a further async write.
 - [ ] A unit test holds the writer and asserts `DBSQ.DEADLINE_EXCEEDED` with a shortened deadline option, and asserts that `recovery()` of that error is the documented may-have-committed value and that `retryable()` is true.
@@ -115,7 +113,7 @@ A caller on a Tokio worker never blocks that worker (PRD-ENG-1, PRD-ENG-2). The 
 
 ## REQ-DBSQ-0008: Write requests are typed row operations
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -144,7 +142,7 @@ atm-core's writer accepts typed operations, not statements. The writer then buil
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0008.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0008.toml` matches at least once.
 - [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
 
 ### Related Documents
@@ -155,7 +153,7 @@ atm-core's writer accepts typed operations, not statements. The writer then buil
 
 ## REQ-DBSQ-0009: The writer drains the channel for one millisecond per batch
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -187,7 +185,7 @@ A timer sleep stretches the window to the operating system's timer resolution (A
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0009.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0009.toml` matches at least once.
 - [ ] A unit test opens a transaction whose producer awaits a signal, submits a single-row write and then begins a second transaction whose producer awaits a second signal, awaits the admission of both write requests to the writer channel, sends the first signal, and receives the success reply of the single-row write before it sends the second signal.
 - [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
 
@@ -200,7 +198,7 @@ A timer sleep stretches the window to the operating system's timer resolution (A
 
 ## REQ-DBSQ-0010: One immediate transaction per batch, with savepoints and replay
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -208,7 +206,7 @@ A timer sleep stretches the window to the operating system's timer resolution (A
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one raw request. A raw request is one `execute` call or one `transaction` call of `SqliteWriter`. An open transaction is a read-write transaction that the writer has begun and that has not ended. A read-write transaction ends when the writer releases its savepoint or rolls its savepoint back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. A batch is the set of write requests that the writer executes inside one SQLite transaction. A single-row write request carries one row operation. A begin request is the write request that begins one read-write transaction. The writer channel is the channel that carries write requests to the writer. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write, or one schema creation or one upgrade step of REQ-DBSQ-0016.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one raw request. A raw request is one `execute` call or one `transaction` call of `SqliteWriter`. An open transaction is a read-write transaction that the writer has begun and that has not ended. A read-write transaction ends when the writer releases its savepoint or rolls its savepoint back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. A batch is the set of write requests that the writer executes inside one SQLite transaction. A single-row write request carries one row operation. A begin request is the write request that begins one read-write transaction. The writer channel is the channel that carries write requests to the writer. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write, or one schema creation or one upgrade step of REQ-DBSQ-0016. The schema part applies when REQ-DBSQ-0016 becomes Active.
 
 **MUST statements:**
 
@@ -230,7 +228,7 @@ One transaction per batch is where the throughput comes from (PRD-STO-3). Savepo
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0010.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0010.toml` matches at least once.
 - [ ] A unit test submits three writes in one batch, the second violating a constraint, and reads the first and third rows afterwards.
 - [ ] A unit test opens a transaction whose producer writes one row and then awaits a signal; a second caller submits a write with a shortened deadline option and receives `DBSQ.DEADLINE_EXCEEDED`; the test then sends the signal, the transaction commits, and the test reads the transaction's row and not the second caller's row.
 - [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
@@ -243,7 +241,7 @@ One transaction per batch is where the throughput comes from (PRD-STO-3). Savepo
 
 ## REQ-DBSQ-0011: The writer replies after the commit
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -251,7 +249,7 @@ One transaction per batch is where the throughput comes from (PRD-STO-3). Savepo
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one raw request. A raw request is one `execute` call or one `transaction` call of `SqliteWriter`. An open transaction is a read-write transaction that the writer has begun and that has not ended. A read-write transaction ends when the writer releases its savepoint or rolls its savepoint back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. A batch is the set of write requests that the writer executes inside one SQLite transaction. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write, or one schema creation or one upgrade step of REQ-DBSQ-0016.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one raw request. A raw request is one `execute` call or one `transaction` call of `SqliteWriter`. An open transaction is a read-write transaction that the writer has begun and that has not ended. A read-write transaction ends when the writer releases its savepoint or rolls its savepoint back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. A batch is the set of write requests that the writer executes inside one SQLite transaction. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write, or one schema creation or one upgrade step of REQ-DBSQ-0016. The schema part applies when REQ-DBSQ-0016 becomes Active.
 
 **MUST statements:**
 
@@ -272,7 +270,7 @@ A caller that holds a success reply can read its row back; that holds for a raw 
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0011.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0011.toml` matches at least once.
 - [ ] A unit test reads each row from a second connection at the moment its reply arrives.
 - [ ] A unit test makes the commit of a batch fail through a deferred foreign-key violation, once for an `execute` request and once for a `transaction` request, and asserts the commit error on each.
 - [ ] A unit test runs a transaction that writes a row and then reads it through the handle before the commit, and the read returns the row.
@@ -286,7 +284,7 @@ A caller that holds a success reply can read its row back; that holds for a raw 
 
 ## REQ-DBSQ-0012: One thread owns the only write connection
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -294,7 +292,7 @@ A caller that holds a success reply can read its row back; that holds for a raw 
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one raw request. A raw request is one `execute` call or one `transaction` call of `SqliteWriter`. An open transaction is a read-write transaction that the writer has begun and that has not ended. A read-write transaction ends when the writer releases its savepoint or rolls its savepoint back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. A batch is the set of write requests that the writer executes inside one SQLite transaction. A begin request is the write request that begins one read-write transaction. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. The caller's task is the Tokio task that called `AtomicStorage::transaction` or the async `register_schema`. A transaction handle is the value that an adapter passes to the producer of a transaction. `StorageError` is the error type of `sc-storage`. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write, or one schema creation or one upgrade step of REQ-DBSQ-0016. The writer thread is the thread on which the writer runs. A write-mode connection is a SQLite connection opened without the read-only flag. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one raw request. A raw request is one `execute` call or one `transaction` call of `SqliteWriter`. An open transaction is a read-write transaction that the writer has begun and that has not ended. A read-write transaction ends when the writer releases its savepoint or rolls its savepoint back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. A batch is the set of write requests that the writer executes inside one SQLite transaction. A begin request is the write request that begins one read-write transaction. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. The caller's task is the Tokio task that called `AtomicStorage::transaction` or the async `register_schema`. A transaction handle is the value that an adapter passes to the producer of a transaction. `StorageError` is the error type of `sc-storage`. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write, or one schema creation or one upgrade step of REQ-DBSQ-0016. The schema part applies when REQ-DBSQ-0016 becomes Active. The writer thread is the thread on which the writer runs. A write-mode connection is a SQLite connection opened without the read-only flag. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
 
 **MUST statements:**
 
@@ -321,7 +319,7 @@ SQLite allows one writer at a time; one owner removes lock contention inside the
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0012.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0012.toml` matches at least once.
 - [ ] A unit test stops the writer thread with a panic and asserts `DBSQ.CHANNEL_CLOSED` on the waiting caller and on the next write.
 - [ ] A unit test drops a transaction handle after one write and reads no row afterwards.
 - [ ] `rg block_on crates/sc-runtime-db-sqlite/src` prints nothing.
@@ -335,7 +333,7 @@ SQLite allows one writer at a time; one owner removes lock contention inside the
 
 ## REQ-DBSQ-0013: Reads run on a pool of read-only connections
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -376,7 +374,7 @@ Readers in WAL mode do not wait for the writer, so reads scale with the pool whi
 **Acceptance Criteria:**
 
 - [ ] A unit test opens `:memory:` with `SqliteDatabase::open`, writes a row and reads it back through `Storage<T>`.
-- [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0013.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSQ-0013.toml` matches at least once.
 - [ ] A unit test opens a file database with a reader pool of one, parks a read-only transaction on a signal, and asserts `DBSQ.DEADLINE_EXCEEDED` on a second read with a shortened read deadline option.
 - [ ] A unit test on `:memory:` parks a read-only transaction on a signal, submits a write, polls the write once and sees it pending, releases the transaction, and the write then succeeds.
 - [ ] A unit test on a file database runs a read-only transaction that reads a key, signals, waits for a signal that the test sends after a committed write of that key, reads the key again, and gets the first value both times.
@@ -390,7 +388,7 @@ Readers in WAL mode do not wait for the writer, so reads scale with the pool whi
 
 ## REQ-DBSQ-0014: The blocking API is the blocking feature, in its own folder
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -470,7 +468,7 @@ The owner ruled on 2026-12-02 that async and blocking code sit in separate folde
 
 ## REQ-DBSQ-0015: Open options carry the limits; one crate sets the SQLite open policy
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -573,7 +571,7 @@ All SQLite writes go through one connection, and schema changes are writes. SQLi
 
 ## NFR-DBSQ-0001: SQLite write throughput matches or beats atm-core
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -609,7 +607,7 @@ The design is taken from atm-core for its measured throughput (PRD-STO-3). Measu
 
 ## NFR-DBSQ-0002: SQLite read throughput matches or beats atm-core
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  

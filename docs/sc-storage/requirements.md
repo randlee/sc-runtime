@@ -1,12 +1,10 @@
 # sc-storage Requirements
 
-**Status:** Proposed. Decision: [ADR-RUN-0023](../architecture.md). Nothing here binds until that record is Active.
-
-<!-- run-gh3i draft: proposed records below -->
+**Status:** Active as of 2026-12-02, except REQ-STO-0003, REQ-STO-0010 and REQ-STO-0011, which are Proposed until the items of ADR-RUN-0023 decision 14 are recorded. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0024](../architecture.md).
 
 ## REQ-STO-0001: Storage<T> reads and writes rows
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -59,7 +57,7 @@ PRD-STO-1 states the contract: `Storage<T>` reads and writes `T`. PRD-ENG-8 requ
 
 ## REQ-STO-0002: A row type describes its own table
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -154,7 +152,7 @@ PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 pref
 
 ## REQ-STO-0004: Storage failures are StorageError values
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -199,7 +197,7 @@ A caller decides on the kind, the code and the retry flag without reading messag
 
 ## REQ-STO-0005: Async and blocking contracts are cargo features in separate folders
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -254,7 +252,7 @@ The owner ruled on 2026-12-02 that the async and blocking code sit in separate f
 
 ## REQ-STO-0006: One storage contract for SQLite, Postgres and MySQL
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -305,7 +303,7 @@ PRD-STO-2: SQLite, Postgres and MySQL are interchangeable behind the storage tra
 
 ## REQ-STO-0007: A schema spec describes one owner's schema for each engine
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -355,7 +353,7 @@ The owner ruled on 2026-12-02 that every application and feature owns its schema
 
 ## REQ-STO-0008: Schema versions are stored per owner
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -400,7 +398,7 @@ One row per owner is sc-agent's model (ADR-SAG-0023): each consumer versions its
 
 ## REQ-STO-0009: Registering a schema creates it or upgrades it along a complete path
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -553,7 +551,7 @@ The engine work of a creation or of a step must be one operation, because its st
 
 ## REQ-STO-0012: A bounded read, a count and a delete by key
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  

@@ -2,5 +2,5 @@ record   = "REQ-DBSQ-0013"
 language = "rust"
 files    = ["crates/sc-runtime-db-sqlite/src/reader_pool.rs"]
 query    = '''
-(identifier) @flag (#eq? @flag "SQLITE_OPEN_READ_ONLY")
+((identifier) @flag (#eq? @flag "SQLITE_OPEN_READ_ONLY"))
 '''

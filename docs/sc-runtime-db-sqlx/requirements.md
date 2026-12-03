@@ -1,12 +1,10 @@
 # sc-runtime-db-sqlx Requirements
 
-**Status:** Proposed. Decision: [ADR-RUN-0023](../architecture.md). Nothing here binds until that record is Active.
-
-<!-- run-gh3i draft: proposed records below -->
+**Status:** Active as of 2026-12-02, except REQ-DBSX-0003, which is Proposed until the items of ADR-RUN-0023 decision 14 are recorded. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0024](../architecture.md).
 
 ## REQ-DBSX-0001: One sqlx adapter crate with an engine per cargo feature
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -51,7 +49,7 @@ Postgres and MySQL are where sqlx is used (PRD-STO-2). One crate with a feature 
 
 ## REQ-DBSX-0002: The sqlx adapter uses a connection pool
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -79,7 +77,7 @@ Postgres and MySQL run concurrent writers in the server, so a pool is the direct
 
 **Acceptance Criteria:**
 
-- [ ] The sitr query in `.raptor/implements/REQ-DBSX-0002.toml` matches at least once.
+- [ ] The sitr query in `docs/plans/phase-f/storage-design/implements/REQ-DBSX-0002.toml` matches at least once.
 - [ ] A unit test holds every pool connection and asserts the deadline error and its retry flag.
 - [ ] A test reads the isolation level inside a read-write transaction on each engine.
 - [ ] The campaign of NFR-DBSX-0001 passes on the controlled host.
@@ -157,7 +155,7 @@ One library replaces the per-engine `sqlx::migrate!` files of the generated stor
 
 ## NFR-DBSX-0001: The sqlx adapter is no slower than the generated stores it replaces
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  

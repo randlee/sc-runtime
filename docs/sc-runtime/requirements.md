@@ -299,7 +299,8 @@ generic type parameter of the builder.
   `'static`, `Clone`). The exact bounds are pinned with the closure
   signatures by the contract sprint.
 - `sc-runtime` MUST NOT open a database pool or run a migration. Those happen
-  inside the project's stores closure, in the project-owned store crates.
+  inside the project's stores closure, which opens the storage adapters and
+  registers the schema specs (amended 2026-12-02, REQ-RUN-0333).
 
 `sc-runtime` does not depend on `sqlx`. That rule and its two checks (the
 `cargo tree` command and the boundary manifest entry) are stated once, in
@@ -946,8 +947,9 @@ The repo-level owner of the forbidden edges of all workspace library crates is
 
 ### Rationale
 
-Stores are project-owned code, one crate per database backend, so sqlx
-belongs there ([ADR-RUN-0301](../architecture.md)). Observability is
+sqlx belongs to the adapter crate `sc-runtime-db-sqlx`, which the project's
+composition root names (amended 2026-12-02,
+[ADR-RUN-0023](../architecture.md) decisions 3 and 11). Observability is
 initialised directly by the project's `main.rs` with plain values, so that
 neither this crate nor `sc-config` becomes unusable without it
 ([ADR-RUN-0004](../architecture.md)). Keeping config loading in `main.rs`
