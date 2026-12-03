@@ -125,6 +125,28 @@ fn endpoint_text_round_trips() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+#[ignore = "run-pxqb: awaiting REQ-TRN-0001 ruling"]
+fn non_unicode_unix_endpoint_round_trips_through_text() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let mut text = b"uds:/tmp/socket-".to_vec();
+    text.push(0xff);
+    let endpoint = resolve_endpoint(
+        &app("app-a"),
+        Some(OsStr::from_bytes(&text)),
+        None,
+        &config(),
+    )
+    .expect("resolve non-Unicode UDS endpoint");
+    let parsed: Endpoint = endpoint
+        .to_string()
+        .parse()
+        .expect("parse rendered endpoint");
+    assert_eq!(parsed, endpoint);
+}
+
 #[test]
 fn default_instance_root_is_stable_and_app_specific() {
     let first = instance_root(&app("app-a")).unwrap_or_else(|err| panic!("{err}"));
