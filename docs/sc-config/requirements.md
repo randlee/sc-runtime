@@ -1135,14 +1135,18 @@ JSON is unchanged for nesting depth: `serde_json`'s own recursion limit of 128 a
 - The `ConfigError::Parse` of a content failure MUST carry the file path.
 - The `ConfigError::Parse` of a content failure MUST carry the line that the parser reports, counted from 1.
 - The `ConfigError::Parse` of a content failure MUST carry the column that the parser reports, counted from 1.
-- The `ConfigError::Parse` of a content failure MUST carry `0` for the line and column when the parser gives none.
+- When the parser gives no line and column, the `ConfigError::Parse` of a content failure MUST carry `0` for the line.
+- When the parser gives no line and column, the `ConfigError::Parse` of a content failure MUST carry `0` for the column.
 - The `ConfigError::Parse` of a content failure MUST carry a message that names the rule.
 - A YAML file MUST be read with the YAML 1.2 core schema.
 - The YAML scalar `yes` MUST load as a string.
 - The YAML scalar `no` MUST load as a string.
 - The YAML scalar `on` MUST load as a string.
 - The YAML scalar `off` MUST load as a string.
-- Each capitalised form of the YAML scalars `yes`, `no`, `on` and `off` MUST load as a string.
+- Each capitalised form of the YAML scalar `yes` MUST load as a string.
+- Each capitalised form of the YAML scalar `no` MUST load as a string.
+- Each capitalised form of the YAML scalar `on` MUST load as a string.
+- Each capitalised form of the YAML scalar `off` MUST load as a string.
 - The YAML scalar `0123` MUST load as the integer `123`.
 - The YAML scalar `~` MUST load as null.
 - The YAML scalar `null` MUST load as null.
