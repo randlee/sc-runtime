@@ -1249,10 +1249,18 @@ environment, so it returns `Loader`. `AppName::new` can fail and returns
 - A public function or method of `sc-config` MUST NOT report failure by printing or logging.
 - A code path reachable from a public function or method of `sc-config` MUST NOT panic for any input, which covers any app name, any directory path, any file content and any environment content including variables that are not valid Unicode.
 - A code path reachable from a standard trait implementation MUST NOT panic for any input, which covers any app name, any directory path, any file content and any environment content including variables that are not valid Unicode.
-- Code reachable from a public function of `sc-config`, other than test code, MUST NOT use `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, or panicking `[]` indexing ([NFR-RUN-0009](../requirements.md)).
+- Code reachable from a public function of `sc-config`, other than test code, MUST NOT use `unwrap` ([NFR-RUN-0009](../requirements.md)).
+- Code reachable from a public function of `sc-config`, other than test code, MUST NOT use `expect` ([NFR-RUN-0009](../requirements.md)).
+- Code reachable from a public function of `sc-config`, other than test code, MUST NOT use `panic!` ([NFR-RUN-0009](../requirements.md)).
+- Code reachable from a public function of `sc-config`, other than test code, MUST NOT use `unreachable!` ([NFR-RUN-0009](../requirements.md)).
+- Code reachable from a public function of `sc-config`, other than test code, MUST NOT use `todo!` ([NFR-RUN-0009](../requirements.md)).
+- Code reachable from a public function of `sc-config`, other than test code, MUST NOT use `unimplemented!` ([NFR-RUN-0009](../requirements.md)).
+- Code reachable from a public function of `sc-config`, other than test code, MUST NOT use panicking `[]` indexing ([NFR-RUN-0009](../requirements.md)).
 - Code reachable from a standard trait implementation, other than test code, MUST NOT use `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, or panicking `[]` indexing ([NFR-RUN-0009](../requirements.md)).
 - Code reachable from a public function of `sc-config`, other than test code, MUST NOT use `assert!`, `assert_eq!` or `assert_ne!`.
-- Code reachable from a standard trait implementation, other than test code, MUST NOT use `assert!`, `assert_eq!` or `assert_ne!`.
+- Code reachable from a standard trait implementation, other than test code, MUST NOT use `assert!`.
+- Code reachable from a standard trait implementation, other than test code, MUST NOT use `assert_eq!`.
+- Code reachable from a standard trait implementation, other than test code, MUST NOT use `assert_ne!`.
 - Non-test code of `sc-config` MUST NOT call `std::env::vars()`.
 
 ### Rationale
