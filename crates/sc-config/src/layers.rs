@@ -49,7 +49,7 @@ impl Layer {
         self
     }
 
-    /// Attributes the leaves at and below `path` to `source`; the deepest path wins.
+    /// Attributes the leaves at and below `path` to `source`.
     pub(crate) fn attribute(mut self, path: Vec<String>, source: Source) -> Self {
         self.attributes.push((path, source));
         self
@@ -63,8 +63,7 @@ impl Layer {
     pub(crate) fn source_for(&self, leaf: &[String]) -> &Source {
         self.attributes
             .iter()
-            .filter(|(path, _)| leaf.starts_with(path))
-            .max_by_key(|(path, _)| path.len())
+            .rfind(|(path, _)| leaf.starts_with(path))
             .map_or(&self.source, |(_, source)| source)
     }
 }
