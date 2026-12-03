@@ -525,7 +525,8 @@ async fn child_uses_the_endpoint_string() {
         .expect("child");
     assert!(
         output.status.success(),
-        "child failed: {}",
+        "child failed; stdout: {}; stderr: {}",
+        String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
     fixture.shutdown().await.expect("shutdown");
