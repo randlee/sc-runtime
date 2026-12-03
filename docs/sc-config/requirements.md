@@ -673,7 +673,7 @@ Tests live in `crates/sc-config/tests` and use `ValueSource`
 
 ### Requirement Statement
 
-Definitions: `FileSource`, `EnvSource` and `ValueSource` are the three sources `sc-config` ships. `LayerSource` is the public trait with the method `load(&self, base: &serde_json::Value) -> Result<Option<Layer>, ConfigError>` ([REQ-CFG-0005](requirements.md)). `base` is the value accumulated from the layers below, read-only ([REQ-CFG-0005](requirements.md)). `Ok(None)` is the result of `LayerSource::load` that means the source is absent and contributes nothing ([REQ-CFG-0005](requirements.md)). A key path is a list of string segments ([REQ-CFG-0005](requirements.md)). An accepted path is one of the key paths given to `.accepts(paths)`. `ConfigError` is the public error enum of `sc-config` ([REQ-CFG-0004](requirements.md)). `CFG.OVERRIDE` is the code of `ConfigError::Override`, the failure for an override that cannot be applied ([REQ-CFG-0002](requirements.md)). The prefix is the first argument of `EnvSource::new`. The explicit `Vec<(OsString, OsString)>` is the `environment` argument of `EnvSource::new`. A matched variable is a variable in the explicit `Vec<(OsString, OsString)>` whose name the prefix matches. A prefixed variable is the same as a matched variable. An alias is what `.alias(variable, path)` adds to an `EnvSource`. An alias variable is the variable an alias names. An overridden path is a key path that an `EnvSource` override sets. Provenance is the report of the `Source` of each leaf of a layer ([REQ-CFG-0005](requirements.md)). `Loader` is the `sc-config` type that runs the rules of [REQ-CFG-0001](requirements.md) and [REQ-CFG-0002](requirements.md) on the layered engine. `app.env_prefix()` is the call of `AppName::env_prefix`, the function that builds the prefix from the app name ([REQ-CFG-0002](requirements.md)).
+Definitions: `FileSource`, `EnvSource` and `ValueSource` are the three sources `sc-config` ships. `LayerSource` is the public trait with the method `load(&self, base: &serde_json::Value) -> Result<Option<Layer>, ConfigError>` ([REQ-CFG-0005](requirements.md)). `base` is the value accumulated from the layers below, read-only ([REQ-CFG-0005](requirements.md)). `Ok(None)` is the result of `LayerSource::load` that means the source is absent and contributes nothing ([REQ-CFG-0005](requirements.md)). A key path is a list of string segments ([REQ-CFG-0005](requirements.md)). An accepted path is one of the key paths given to `.accepts(paths)`. `ConfigError` is the public error enum of `sc-config` ([REQ-CFG-0004](requirements.md)). `ConfigError::MissingDefault { path }` is the `ConfigError` variant for the failure where a required file does not exist ([REQ-CFG-0004](requirements.md)). `CFG.OVERRIDE` is the code of `ConfigError::Override`, the failure for an override that cannot be applied ([REQ-CFG-0002](requirements.md)). The override rules of [REQ-CFG-0002](requirements.md) are the rules of [REQ-CFG-0002](requirements.md) that follow the rules of [REQ-CFG-0002](requirements.md) on which variables are overrides. The prefix is the first argument of `EnvSource::new`. The explicit `Vec<(OsString, OsString)>` is the `environment` argument of `EnvSource::new`. A matched variable is a variable in the explicit `Vec<(OsString, OsString)>` whose name the prefix matches. A prefixed variable is the same as a matched variable. An alias is what `.alias(variable, path)` adds to an `EnvSource`. An alias variable is the variable an alias names. An overridden path is a key path that an `EnvSource` override sets. Provenance is the report of the `Source` of each leaf of a layer ([REQ-CFG-0005](requirements.md)). `Loader` is the `sc-config` type that runs the rules of [REQ-CFG-0001](requirements.md) and [REQ-CFG-0002](requirements.md) on the layered engine. `app.env_prefix()` is the call of `AppName::env_prefix`, the function that builds the prefix from the app name ([REQ-CFG-0002](requirements.md)).
 
 This item covers the three sources `sc-config` ships. Each implements
 `LayerSource` ([REQ-CFG-0005](requirements.md)).
@@ -686,18 +686,20 @@ defaults and parsed command-line flags.
 
 - `FileSource::new(path)` MUST read one file.
 - `FileSource::new(path)` MUST parse the file by the extension of the file, as [REQ-CFG-0011](requirements.md) states.
-- A `FileSource` for a `.json` file MUST keep the parsing and error rules of [REQ-CFG-0001](requirements.md).
-- A `FileSource` for a `.json` file MUST keep the parsing and error rules of [REQ-CFG-0004](requirements.md).
+- A `FileSource` for a `.json` file MUST keep the parsing rules of [REQ-CFG-0001](requirements.md).
+- A `FileSource` for a `.json` file MUST keep the error rules of [REQ-CFG-0001](requirements.md).
+- A `FileSource` for a `.json` file MUST keep the parsing rules of [REQ-CFG-0004](requirements.md).
+- A `FileSource` for a `.json` file MUST keep the error rules of [REQ-CFG-0004](requirements.md).
 - A `FileSource` whose path exists but is not a regular file MUST return `ConfigError::Read`.
-- A `FileSource` without `.optional()` MUST return `ConfigError::MissingDefault { path }` when the file is absent.
+- When the file is absent, a `FileSource` without `.optional()` MUST return `ConfigError::MissingDefault { path }`.
 - A `FileSource` with `.optional()` MUST return `Ok(None)` when the file is absent.
 - A `FileSource` with `.accepts(paths)` MUST return `ConfigError::UnknownKey { path, key }` for a leaf outside the given key paths.
-- A `FileSource` with `.accepts(paths)` MUST treat a leaf as inside an accepted path when the path of the leaf equals the accepted path or lies under the accepted path.
+- When the path of a leaf equals an accepted path or lies under an accepted path, a `FileSource` with `.accepts(paths)` MUST treat the leaf as inside the accepted path.
 - A `FileSource` without `.accepts` MUST allow every key.
 - `EnvSource::new(prefix: impl Into<String>, environment)` MUST take the prefix exactly as the consumer gives the prefix.
 - `EnvSource` MUST match the prefix literally against each variable name in the explicit `Vec<(OsString, OsString)>`.
-- `EnvSource` MUST turn the rest of the name of a matched variable into a key path exactly as in [REQ-CFG-0002](requirements.md), in the rules that follow its rules on which variables are overrides, with the same splitting on `__`.
-- `EnvSource` MUST parse the value of a matched variable exactly as in [REQ-CFG-0002](requirements.md), in the rules that follow its rules on which variables are overrides, with the same JSON or string parsing.
+- `EnvSource` MUST turn the part of the name of a matched variable after the prefix into a key path exactly as the override rules of [REQ-CFG-0002](requirements.md) do, with the splitting on `__` of [REQ-CFG-0002](requirements.md).
+- `EnvSource` MUST parse the value of a matched variable exactly as the override rules of [REQ-CFG-0002](requirements.md) do, with the JSON or string parsing of [REQ-CFG-0002](requirements.md).
 - `EnvSource` MUST apply matched variables in the same order as in [REQ-CFG-0002](requirements.md), in the rules that follow its rules on which variables are overrides.
 - `EnvSource` MUST return the same errors as in [REQ-CFG-0002](requirements.md), in the rules that follow its rules on which variables are overrides.
 - An `EnvSource` with an empty prefix MUST match every variable.
@@ -705,7 +707,7 @@ defaults and parsed command-line flags.
 - `.alias(variable, path)` of `EnvSource` MUST map one exact variable name to a key path.
 - `EnvSource` MUST parse the value of an alias variable with the same value parsing as the value of a prefixed variable.
 - `EnvSource` MUST apply aliases after prefixed variables.
-- `EnvSource` MUST apply aliases in ascending byte order of the variable name.
+- `EnvSource` MUST apply aliases in ascending byte order of the name of the alias variable.
 - An `EnvSource` override through a non-object in `base` MUST fail with `CFG.OVERRIDE`, as in [REQ-CFG-0002](requirements.md).
 - `EnvSource` MUST replace each overridden path whole.
 - `EnvSource` MUST report each overridden path in provenance under the variable that set the overridden path.
