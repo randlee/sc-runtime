@@ -213,3 +213,22 @@ async fn writer_panic_closes_an_admitted_typed_caller_and_future_writes() {
         "DBSQ.CHANNEL_CLOSED"
     );
 }
+
+// This test drives only timer/oneshot logic; it performs no native I/O.
+#[tokio::test(start_paused = true)]
+async fn production_expiry_waits_for_its_budget_then_times_out() {
+    let (_sender, receiver) = oneshot::channel::<()>();
+    let mut call = Box::pin(wait(
+        receiver,
+        std::time::Duration::from_secs(10),
+        SqliteWriterError::DeadlineExceeded,
+    ));
+    pending(call.as_mut()).await;
+    tokio::time::advance(std::time::Duration::from_secs(9)).await;
+    pending(call.as_mut()).await;
+    tokio::time::advance(std::time::Duration::from_secs(1)).await;
+    assert!(matches!(
+        call.await,
+        Err(SqliteWriterError::DeadlineExceeded)
+    ));
+}

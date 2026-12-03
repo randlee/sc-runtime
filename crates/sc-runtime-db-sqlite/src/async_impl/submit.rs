@@ -14,10 +14,7 @@ use tokio::sync::{mpsc, oneshot};
 
 pub(crate) async fn write(writer: &Writer, op: WriteOp) -> Result<u64, SqliteWriterError> {
     let budget = writer.options.write_deadline;
-    write_with_deadlines(writer, op, tokio::time::sleep(budget), || {
-        tokio::time::sleep(budget)
-    })
-    .await
+    write_with_deadlines(writer, op, expires(budget), || expires(budget)).await
 }
 async fn write_with_deadlines<R>(
     writer: &Writer,
@@ -105,7 +102,10 @@ async fn wait<T>(
     budget: Duration,
     error: SqliteWriterError,
 ) -> Result<T, SqliteWriterError> {
-    race(future, tokio::time::sleep(budget), error).await
+    race(future, expires(budget), error).await
+}
+async fn expires(budget: Duration) {
+    let _ = tokio::time::timeout(budget, std::future::pending::<()>()).await;
 }
 async fn race<T>(
     future: impl std::future::Future<Output = T>,
