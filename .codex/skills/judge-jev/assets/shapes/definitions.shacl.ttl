@@ -32,17 +32,22 @@ jjs:DefinitionShape a sh:NodeShape ;
                   sh:message "a definition has exactly one non-blank xsd:string jj:source (a repo-relative path or a record IRI as a string)" ] ;
     sh:property [ sh:path jj:attachedTo ; sh:class jj:Attachment ;
                   sh:message "jj:attachedTo must name a jj:Attachment" ] ;
-    sh:property [ sh:path jj:attachedTo ; sh:minCount 1 ; sh:severity sh:Warning ;
-                  sh:message "the definition has no jj:attachedTo: no request will carry it" ] .
+    # A local warning only: another loaded file may supply a consumer link.
+    # Doctor decides whether a definition is unused after cross-file resolution.
+    sh:property [ sh:path [ sh:alternativePath ( jj:attachedTo [ sh:inversePath jj:definition ] ) ] ;
+                  sh:minCount 1 ; sh:severity sh:Warning ;
+                  sh:message "the definition has no attachment in this file; a consumer file may attach it" ] .
 
 jjs:AttachmentShape a sh:NodeShape ;
     sh:targetClass jj:Attachment ;
     sh:closed true ;
     sh:ignoredProperties ( rdf:type ) ;
-    sh:message "a jj:Attachment has only the properties jj:record, jj:location" ;
+    sh:message "a jj:Attachment has only the properties jj:record, jj:location, jj:definition" ;
     sh:property [ sh:path jj:record ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ;
                   sh:message "an attachment has exactly one jj:record, an IRI (<repository URN>#<record id>)" ] ;
     sh:property [ sh:path jj:location ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" ;
                   sh:message "an attachment has at most one non-blank xsd:string jj:location" ] ;
-    sh:property [ sh:path [ sh:inversePath jj:attachedTo ] ; sh:minCount 1 ;
-                  sh:message "an attachment belongs to a jj:Definition (jj:attachedTo)" ] .
+    sh:property [ sh:path jj:definition ; sh:maxCount 1 ; sh:nodeKind sh:IRI ;
+                  sh:message "jj:definition names at most one definition IRI, resolved across loaded files" ] ;
+    sh:or ( [ sh:property [ sh:path [ sh:inversePath jj:attachedTo ] ; sh:minCount 1 ] ]
+            [ sh:property [ sh:path jj:definition ; sh:minCount 1 ] ] ) .

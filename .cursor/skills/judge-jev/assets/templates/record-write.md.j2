@@ -1,6 +1,6 @@
 ---
 name: judge-jev-record-write
-version: 0.10.0
+version: 0.11.4
 format: markdown
 description: Ask a writer for N complete candidate texts of a REQ, NFR or ADR record that impose a given list of tenets, agree with the PRD clauses given and are written to pass the judge-jev quality tree. The writer never sees the old record. Render with sc-compose and a variables file; see references/write-records.md.
 required_variables:
@@ -52,7 +52,7 @@ The record must not say:
 
 ## Terms
 
-Define each term you use inside the record, with this meaning. Do not use a term whose meaning is `null`; say the thing in plain words.
+Each term below reaches the judge as a definition, with this meaning. Use each one spelled exactly as listed, and do not define it again in the record. Do not use a term whose meaning is `null`; say the thing in plain words.
 
 {% for t in terms %}
 - `{{ t.name }}`: {{ t.meaning }}
@@ -61,7 +61,7 @@ Define each term you use inside the record, with this meaning. Do not use a term
 
 ## How it is judged
 
-A judge reads this record and nothing else: a definition anywhere else does not count. It answers the questions below with a choice and a confidence. The record passes when every answer is a passing choice at confidence {{ threshold }} or higher.
+A judge reads this record and the definitions of the terms listed above, and nothing else: any other definition does not count. It answers the questions below with a choice and a confidence. The record passes when every answer is a passing choice at confidence {{ threshold }} or higher.
 {% if kind == "adr" %}
 
 | Question | Passing choice | Failing choices |
@@ -86,7 +86,7 @@ So:
 
 - Each tenet gets its own MUST, MUST NOT or SHOULD statement. Never join two tenets with "and", "or" or a list.
 - A statement holds no reason: reasons go under Rationale.
-- Every project term and acronym a statement uses is defined in the record. No qualifier such as fast, clear or robust without a number.
+- Every project term and acronym a statement uses is one of the terms above, spelled as listed, or is said in plain words. No qualifier such as fast, clear or robust without a number.
 - Every statement says something a test, a command or a look at a named file can show to be true or false. Do not write how it is checked.
 - Name every thing in full: no "it", "that type", "the above", "as follows".
 {% endif %}
@@ -111,7 +111,7 @@ Write only the sections named here, each under its `###` heading, in this order.
 - `### Alternatives Considered`: for each alternative, `#### Alternative <number>: <name>`, then `**Description:**` and `**Why Rejected:**`, each followed by its text on the next line.
 {% else %}
 
-- `### Requirement Statement`: first one paragraph that starts `Definitions:` when the record defines a term; then the statements, one bullet each, under the labels `**MUST statements:**`, `**SHOULD statements:**` and `**MUST NOT statements:**`. Leave out a label that has no statement.
+- `### Requirement Statement`: no `Definitions:` paragraph; the statements, one bullet each, under the labels `**MUST statements:**`, `**SHOULD statements:**` and `**MUST NOT statements:**`. Leave out a label that has no statement.
 - `### Rationale`: the reasons, as prose.
 - `### Success Criteria`: what shows the record is met, as prose.
 
@@ -124,7 +124,7 @@ Each candidate differs from the others in at least one of these. Say which in `v
 
 - **check**: what would show a statement true: a unit test, a command's output, or the content of a named file.
 - **grain**: one statement per tenet as listed, or one defined term that names several parts with one statement requiring each part.
-- **definitions**: terms defined in the `Definitions:` paragraph, or spelled out in plain words in each statement.
+- **terms**: the listed terms used as listed, or spelled out in plain words in each statement.
 
 ## Return
 

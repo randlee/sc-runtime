@@ -41,7 +41,9 @@ class RunnerTests(unittest.TestCase):
             (ROOT / "wizard" / "answers.schema.json").read_text(encoding="utf-8")
         )
         self.fixture = json.loads(
-            (ROOT / "wizard" / "fixtures" / "sqlite-mcp.json").read_text(encoding="utf-8")
+            (ROOT / "wizard" / "fixtures" / "sqlite-mcp.json").read_text(
+                encoding="utf-8"
+            )
         )
 
     def test_prefill_drops_unknown_keys_and_leaves_the_descriptor_file(self):
@@ -58,7 +60,9 @@ class RunnerTests(unittest.TestCase):
         )
         self.assertEqual(cleaned, {"mcp": False})
         self.assertEqual(descriptor["config"]["prefill"], {"mcp": False})
-        self.assertEqual((ROOT / "wizard" / "wizard.json").read_text(encoding="utf-8"), original)
+        self.assertEqual(
+            (ROOT / "wizard" / "wizard.json").read_text(encoding="utf-8"), original
+        )
 
     def test_finish_cancel_and_dismiss_write_only_a_schema_valid_result(self):
         cases = {
@@ -164,12 +168,18 @@ cat << 'EOF'
         self.assertIn("--ui-root", log.read_text(encoding="utf-8"))
         self.assertIn(str(ROOT / "wizard"), log.read_text(encoding="utf-8"))
         if writes:
-            self.assertEqual(json.loads(output.read_text(encoding="utf-8")), self.fixture)
-            self.runner.validate_answers(json.loads(output.read_text(encoding="utf-8")), self.schema)
+            self.assertEqual(
+                json.loads(output.read_text(encoding="utf-8")), self.fixture
+            )
+            self.runner.validate_answers(
+                json.loads(output.read_text(encoding="utf-8")), self.schema
+            )
         else:
             self.assertFalse(output.exists())
             lines = [line for line in completed.stderr.splitlines() if line.strip()]
-            self.assertTrue(lines[-1].startswith("GEN.WIZARD_CANCELLED "), completed.stderr)
+            self.assertTrue(
+                lines[-1].startswith("GEN.WIZARD_CANCELLED "), completed.stderr
+            )
             self.assertNotIn("ERROR:", completed.stderr)
 
 

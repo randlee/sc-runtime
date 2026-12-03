@@ -1,0 +1,6 @@
+record   = "REQ-DBSQ-0008"
+language = "rust"
+files    = ["crates/sc-runtime-db-sqlite/src/writer/ops.rs"]
+query    = '''
+(enum_item name: (type_identifier) @name (#eq? @name "WriteRequest"))
+'''

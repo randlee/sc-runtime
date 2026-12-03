@@ -16,7 +16,8 @@ DEADLINES = (120, 300, 120)
 
 def main() -> int:
     spec = importlib.util.spec_from_file_location(
-        "release_contract_owned", ROOT / "tests/integration/generation/owned_process.py")
+        "release_contract_owned", ROOT / "tests/integration/generation/owned_process.py"
+    )
     owned = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(owned)
 
@@ -29,19 +30,43 @@ def main() -> int:
             signal.signal(getattr(signal, name), stop)
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     try:
-        with tempfile.TemporaryDirectory(prefix="sc-release-contracts-", dir=os.environ.get("RUNNER_TEMP")) as temporary:
+        with tempfile.TemporaryDirectory(
+            prefix="sc-release-contracts-", dir=os.environ.get("RUNNER_TEMP")
+        ) as temporary:
             venv = Path(temporary) / "venv"
             python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
             commands = (
                 [PYTHON, "-m", "venv", str(venv)],
-                [str(python), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(ROOT / "requirements-generation.txt")],
-                [str(python), "-m", "unittest", "tests.integration.generation.test_observability.GeneratedObservabilityIntegration.test_release_contract_sources"],
+                [
+                    str(python),
+                    "-m",
+                    "pip",
+                    "install",
+                    "--disable-pip-version-check",
+                    "-r",
+                    str(ROOT / "requirements-generation.txt"),
+                ],
+                [
+                    str(python),
+                    "-m",
+                    "unittest",
+                    "tests.integration.generation.test_observability.GeneratedObservabilityIntegration.test_release_contract_sources",
+                ],
             )
             for command, timeout in zip(commands, DEADLINES):
-                owned.run(command, cwd=ROOT, env=env, timeout=timeout,
-                          check=True, stdin=subprocess.DEVNULL)
+                owned.run(
+                    command,
+                    cwd=ROOT,
+                    env=env,
+                    timeout=timeout,
+                    check=True,
+                    stdin=subprocess.DEVNULL,
+                )
     except subprocess.TimeoutExpired as error:
-        print(f"release source contracts: command exceeded {error.timeout}s deadline: {error.cmd}", file=sys.stderr)
+        print(
+            f"release source contracts: command exceeded {error.timeout}s deadline: {error.cmd}",
+            file=sys.stderr,
+        )
         return 124
     except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
         print(f"release source contracts: command failed: {error}", file=sys.stderr)

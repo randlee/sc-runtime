@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def driver():
-    spec = importlib.util.spec_from_file_location("new_project", ROOT / "scripts" / "new_project.py")
+    spec = importlib.util.spec_from_file_location(
+        "new_project", ROOT / "scripts" / "new_project.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -42,8 +44,12 @@ class FixtureTests(unittest.TestCase):
 
     def test_sqlite_mcp_and_licence_variants(self):
         mcp = json.loads((ROOT / "wizard" / "fixtures" / "sqlite-mcp.json").read_text())
-        off = json.loads((ROOT / "wizard" / "fixtures" / "sqlite-no-mcp.json").read_text())
-        apache = json.loads((ROOT / "wizard" / "fixtures" / "sqlite-apache.json").read_text())
+        off = json.loads(
+            (ROOT / "wizard" / "fixtures" / "sqlite-no-mcp.json").read_text()
+        )
+        apache = json.loads(
+            (ROOT / "wizard" / "fixtures" / "sqlite-apache.json").read_text()
+        )
         self.assertEqual(mcp["db"], "sqlite")
         self.assertIs(mcp["mcp"], True)
         self.assertEqual(off["db"], "sqlite")
@@ -52,7 +58,12 @@ class FixtureTests(unittest.TestCase):
 
     def test_schema_invalid_files_are_rejected(self):
         refused = ROOT / "tests" / "fixtures" / "refused"
-        for name in ("missing-key.json", "wrong-type.json", "db-outside-enum.json", "unknown-key.json"):
+        for name in (
+            "missing-key.json",
+            "wrong-type.json",
+            "db-outside-enum.json",
+            "unknown-key.json",
+        ):
             answers = json.loads((refused / name).read_text(encoding="utf-8"))
             self.assertFalse(self.driver.schema_accepts(self.schema, answers), name)
 

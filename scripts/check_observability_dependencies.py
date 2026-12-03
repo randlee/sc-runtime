@@ -13,14 +13,27 @@ ROOT = Path(__file__).resolve().parent.parent
 # Repo-only preflight reuses the shared process-group/taskkill owner. Resolve
 # from this file, never the caller's cwd; marker state is set only in children.
 _owned_spec = importlib.util.spec_from_file_location(
-    "sc_runtime_owned_commands", ROOT / "tests/integration/generation/owned_process.py")
+    "sc_runtime_owned_commands", ROOT / "tests/integration/generation/owned_process.py"
+)
 _owned = importlib.util.module_from_spec(_owned_spec)
 _owned_spec.loader.exec_module(_owned)
-OWNERS = ("sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands")
+OWNERS = (
+    "sc-storage",
+    "sc-config",
+    "sc-transport",
+    "sc-command",
+    "sc-runtime",
+    "sc-cron",
+    "sc-cron-commands",
+)
 NO_TYPES = frozenset({"sc-storage", "sc-config", "sc-transport"})
-FORBIDDEN = frozenset({
-    "sc-observability", "sc-observability-otlp", "sc-observability-dev-adapter",
-})
+FORBIDDEN = frozenset(
+    {
+        "sc-observability",
+        "sc-observability-otlp",
+        "sc-observability-dev-adapter",
+    }
+)
 
 
 def check_graph(metadata, owner):
@@ -41,8 +54,12 @@ def check_graph(metadata, owner):
             continue
         visited.add(package_id)
         package = packages[package_id]
-        if package["name"] in FORBIDDEN or (owner in NO_TYPES and package["name"] == "sc-observability-types"):
-            raise ValueError(f"{owner} normal/build dependency reaches {package['name']} ({package_id})")
+        if package["name"] in FORBIDDEN or (
+            owner in NO_TYPES and package["name"] == "sc-observability-types"
+        ):
+            raise ValueError(
+                f"{owner} normal/build dependency reaches {package['name']} ({package_id})"
+            )
         for edge in nodes[package_id]["deps"]:
             if any(kind["kind"] in (None, "build") for kind in edge["dep_kinds"]):
                 pending.append(edge["pkg"])
@@ -60,17 +77,22 @@ def check_cron_manifest(manifest):
     expected = {"version": "0.4.0", "path": "../sc-command", "default-features": False}
     deps = manifest.get("dependencies", {})
     if deps.get("sc-command") != expected:
-        raise ValueError("cron requires the exact defaults-off sc-command normal dependency")
+        raise ValueError(
+            "cron requires the exact defaults-off sc-command normal dependency"
+        )
+
     def reject_extra(entries):
         for alias, spec in entries.items():
             name = spec.get("package", alias) if isinstance(spec, dict) else alias
             if name == "sc-command" or alias == "sc-command":
                 raise ValueError("extra cron sc-command normal/build edge")
+
     reject_extra({k: v for k, v in deps.items() if k != "sc-command"})
     reject_extra(manifest.get("build-dependencies", {}))
     for tables in manifest.get("target", {}).values():
         for kind in ("dependencies", "build-dependencies"):
             reject_extra(tables.get(kind, {}))
+
     # SCB-MANIFEST-002 cannot represent Cargo's versionless checkout-only
     # dev self edge. Its one manifest/rule exclusion is replaced here with
     # exact equivalent alignment checks for every other path dependency.
@@ -79,49 +101,87 @@ def check_cron_manifest(manifest):
             if not isinstance(spec, dict) or "path" not in spec:
                 continue
             if spec.get("path") == "." or spec.get("package", alias) == "sc-cron":
-                if global_dev and alias == "sc-cron" and spec == {"path": ".", "features": ["test-utils"]}:
+                if (
+                    global_dev
+                    and alias == "sc-cron"
+                    and spec == {"path": ".", "features": ["test-utils"]}
+                ):
                     continue
-                raise ValueError("cron workspace self edge must be exactly checkout-only dev test-utils")
+                raise ValueError(
+                    "cron workspace self edge must be exactly checkout-only dev test-utils"
+                )
             expected_version = "0.4.0"
             if spec.get("version") != expected_version:
-                raise ValueError(f"cron path dependency {alias} must match frozen package version {expected_version}")
+                raise ValueError(
+                    f"cron path dependency {alias} must match frozen package version {expected_version}"
+                )
+
     for kind in ("dependencies", "build-dependencies", "dev-dependencies"):
-        check_path_versions(manifest.get(kind, {}), global_dev=kind == "dev-dependencies")
+        check_path_versions(
+            manifest.get(kind, {}), global_dev=kind == "dev-dependencies"
+        )
     for tables in manifest.get("target", {}).values():
         for kind in ("dependencies", "build-dependencies", "dev-dependencies"):
             check_path_versions(tables.get(kind, {}))
     for feature, entries in manifest.get("features", {}).items():
-        if any(entry.startswith(("sc-command/", "sc-command?/", "dep:sc-command")) for entry in entries):
+        if any(
+            entry.startswith(("sc-command/", "sc-command?/", "dep:sc-command"))
+            for entry in entries
+        ):
             raise ValueError(f"cron feature {feature} activates sc-command")
 
 
 def run_metadata(command, cwd, context, timeout=_owned.FAILURE_GUARD):
     """Bound Cargo and all owned descendants using the shared validated helper."""
     try:
-        result = _owned.run(command, cwd=cwd, timeout=timeout, stdin=subprocess.DEVNULL,
-                            capture_output=True, text=True)
+        result = _owned.run(
+            command,
+            cwd=cwd,
+            timeout=timeout,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+        )
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(f"{context}: Cargo metadata timed out after {timeout}s; owned leader reaped") from exc
+        raise RuntimeError(
+            f"{context}: Cargo metadata timed out after {timeout}s; owned leader reaped"
+        ) from exc
     except (OSError, RuntimeError, TimeoutError, subprocess.SubprocessError) as exc:
-        raise RuntimeError(f"{context}: owned Cargo metadata execution or cleanup failed: {exc}") from exc
+        raise RuntimeError(
+            f"{context}: owned Cargo metadata execution or cleanup failed: {exc}"
+        ) from exc
     if result.returncode:
-        raise RuntimeError(f"{context}: Cargo metadata failed ({result.returncode}): {result.stderr.strip()}")
+        raise RuntimeError(
+            f"{context}: Cargo metadata failed ({result.returncode}): {result.stderr.strip()}"
+        )
     return json.loads(result.stdout)
 
 
 def resolved_metadata():
     # All supported features include cron's optional Monty production graph.
     # Cargo metadata resolves packages without compiling the higher-MSRV feature.
-    return run_metadata(["cargo", "metadata", "--locked", "--all-features", "--format-version", "1"],
-                        ROOT, "workspace observability graph")
+    return run_metadata(
+        ["cargo", "metadata", "--locked", "--all-features", "--format-version", "1"],
+        ROOT,
+        "workspace observability graph",
+    )
 
 
 def check_isolated_features():
     """Resolve cron and command adapter without workspace feature unification."""
     probes = (
         ("sc-cron", ((), ("monty",))),
-        ("sc-cron-commands", ((), ("schema",), ("scheduler",),
-                              ("schema", "scheduler"), ("monty",), ("schema", "monty"))),
+        (
+            "sc-cron-commands",
+            (
+                (),
+                ("schema",),
+                ("scheduler",),
+                ("schema", "scheduler"),
+                ("monty",),
+                ("schema", "monty"),
+            ),
+        ),
     )
     with tempfile.TemporaryDirectory(prefix="sc-runtime-cron-boundary-") as directory:
         root = Path(directory)
@@ -131,13 +191,21 @@ def check_isolated_features():
             for features in configurations:
                 (root / "Cargo.toml").write_text(
                     '[package]\nname = "cron-boundary-probe"\nversion = "0.0.0"\nedition = "2024"\n'
-                    f'[workspace]\n[dependencies.{owner}]\n'
-                    f'path = {json.dumps(str(ROOT / "crates" / owner))}\n'
-                    f'default-features = false\nfeatures = {json.dumps(features)}\n'
+                    f"[workspace]\n[dependencies.{owner}]\n"
+                    f"path = {json.dumps(str(ROOT / 'crates' / owner))}\n"
+                    f"default-features = false\nfeatures = {json.dumps(features)}\n"
                 )
-                label = "Monty" if features == ("monty",) else ",".join(features) or "default"
+                label = (
+                    "Monty"
+                    if features == ("monty",)
+                    else ",".join(features) or "default"
+                )
                 context = f"isolated {owner} {label} graph"
-                metadata = run_metadata(["cargo", "metadata", "--offline", "--format-version", "1"], root, context)
+                metadata = run_metadata(
+                    ["cargo", "metadata", "--offline", "--format-version", "1"],
+                    root,
+                    context,
+                )
                 check_isolated_graph(metadata, owner, features)
 
 
@@ -155,12 +223,16 @@ def check_isolated_graph(metadata, owner="sc-cron", features=()):
             forbidden |= name in {"sc-cron", "rusqlite", "tokio", "monty"}
         if forbidden:
             raise ValueError(f"isolated {owner} unexpectedly links {name}")
-        if name == "sc-command" and {"server", "test-util"}.intersection(node.get("features", [])):
+        if name == "sc-command" and {"server", "test-util"}.intersection(
+            node.get("features", [])
+        ):
             raise ValueError(f"isolated {owner} activates command server/test-util")
 
 
 def main():
-    check_command_manifest(tomllib.loads((ROOT / "crates/sc-command/Cargo.toml").read_text()))
+    check_command_manifest(
+        tomllib.loads((ROOT / "crates/sc-command/Cargo.toml").read_text())
+    )
     check_cron_manifest(tomllib.loads((ROOT / "crates/sc-cron/Cargo.toml").read_text()))
     metadata = resolved_metadata()
     for owner in OWNERS:

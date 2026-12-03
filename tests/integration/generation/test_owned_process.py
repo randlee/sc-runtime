@@ -1,4 +1,5 @@
 """Causal witnesses for the shared test command owner."""
+
 import os
 import errno
 import queue
@@ -21,23 +22,43 @@ GUARD = owned_process.FAILURE_GUARD  # Failure-only test hang guard.
 
 class OwnedProcessTests(unittest.TestCase):
     def test_success_keeps_output(self):
-        result = run([sys.executable, "-c", "print('owned completion')"], timeout=GUARD,
-                     stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True)
+        result = run(
+            [sys.executable, "-c", "print('owned completion')"],
+            timeout=GUARD,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
         self.assertEqual(result.stdout, "owned completion\n")
 
     def test_child_receives_only_declared_environment(self):
         code = "import json, os; print(json.dumps(dict(os.environ)))"
-        with mock.patch.dict(os.environ, {"UNDECLARED_TEST_SECRET": "host", "GIT_CONFIG_COUNT": "1"}):
-            result = run([sys.executable, "-c", code], timeout=GUARD,
-                         capture_output=True, text=True, check=True)
+        with mock.patch.dict(
+            os.environ, {"UNDECLARED_TEST_SECRET": "host", "GIT_CONFIG_COUNT": "1"}
+        ):
+            result = run(
+                [sys.executable, "-c", code],
+                timeout=GUARD,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
             import json
+
             child = json.loads(result.stdout)
             self.assertNotIn("UNDECLARED_TEST_SECRET", child)
             self.assertNotIn("GIT_CONFIG_COUNT", child)
             self.assertEqual(child["USER"], "sc-runtime-test")
             self.assertEqual(child["USERNAME"], "sc-runtime-test")
-        result = run([sys.executable, "-c", code], timeout=GUARD, env={"DECLARED": "value"},
-                     capture_output=True, text=True, check=True)
+        result = run(
+            [sys.executable, "-c", code],
+            timeout=GUARD,
+            env={"DECLARED": "value"},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
         child = json.loads(result.stdout)
         self.assertEqual(child["DECLARED"], "value")
         self.assertNotIn("UNDECLARED_TEST_SECRET", child)
@@ -48,8 +69,14 @@ class OwnedProcessTests(unittest.TestCase):
         child.poll.return_value = 0
         child.returncode = 0
         child.wait.return_value = 0
-        with mock.patch.object(owned_process.subprocess, "Popen", return_value=child), \
-             mock.patch.object(owned_process.os, "killpg", side_effect=PermissionError(errno.EPERM, "exiting group")):
+        with (
+            mock.patch.object(owned_process.subprocess, "Popen", return_value=child),
+            mock.patch.object(
+                owned_process.os,
+                "killpg",
+                side_effect=PermissionError(errno.EPERM, "exiting group"),
+            ),
+        ):
             result = run(["controlled"], timeout=GUARD)
         self.assertEqual(result.returncode, 0)
         child.wait.assert_called_with(timeout=owned_process.FAILURE_GUARD)
@@ -59,8 +86,10 @@ class OwnedProcessTests(unittest.TestCase):
         child = mock.Mock(pid=123)
         child.poll.return_value = 0
         failure = PermissionError(errno.EACCES, "denied")
-        with mock.patch.object(owned_process.subprocess, "Popen", return_value=child), \
-             mock.patch.object(owned_process.os, "killpg", side_effect=failure):
+        with (
+            mock.patch.object(owned_process.subprocess, "Popen", return_value=child),
+            mock.patch.object(owned_process.os, "killpg", side_effect=failure),
+        ):
             with self.assertRaises(PermissionError) as caught:
                 run(["controlled"], timeout=GUARD)
         self.assertIs(caught.exception, failure)
@@ -68,15 +97,19 @@ class OwnedProcessTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix", "nested group lookup uses getpgrp")
     def test_group_setup_failure_does_not_launch_unprotected_child(self):
         failure = RuntimeError("controlled group lookup failure")
-        with mock.patch.dict(os.environ, {owned_process._MARKER: "1"}), \
-             mock.patch.object(owned_process.os, "getpgrp", side_effect=failure), \
-             mock.patch.object(owned_process.subprocess, "Popen") as launch:
+        with (
+            mock.patch.dict(os.environ, {owned_process._MARKER: "1"}),
+            mock.patch.object(owned_process.os, "getpgrp", side_effect=failure),
+            mock.patch.object(owned_process.subprocess, "Popen") as launch,
+        ):
             with self.assertRaises(RuntimeError) as caught:
                 run(["controlled"], timeout=GUARD)
         self.assertIs(caught.exception, failure)
         launch.assert_not_called()
 
-    @unittest.skipUnless(os.name == "posix", "constructor cancellation uses Unix group signals")
+    @unittest.skipUnless(
+        os.name == "posix", "constructor cancellation uses Unix group signals"
+    )
     def test_constructor_cancellation_restores_handler_and_reaps(self):
         child = mock.Mock(pid=123, returncode=-signal.SIGKILL)
         child.poll.return_value = -signal.SIGKILL
@@ -91,9 +124,13 @@ class OwnedProcessTests(unittest.TestCase):
 
         original = signal.signal(signal.SIGTERM, stop)
         try:
-            with mock.patch.dict(os.environ, {}, clear=True), \
-                 mock.patch.object(owned_process.subprocess, "Popen", side_effect=launch), \
-                 mock.patch.object(owned_process.os, "killpg") as kill:
+            with (
+                mock.patch.dict(os.environ, {}, clear=True),
+                mock.patch.object(
+                    owned_process.subprocess, "Popen", side_effect=launch
+                ),
+                mock.patch.object(owned_process.os, "killpg") as kill,
+            ):
                 with self.assertRaises(SystemExit) as caught:
                     run(["controlled"], timeout=GUARD)
             self.assertEqual(caught.exception.code, 128 + signal.SIGTERM)
@@ -103,7 +140,9 @@ class OwnedProcessTests(unittest.TestCase):
         finally:
             signal.signal(signal.SIGTERM, original)
 
-    @unittest.skipUnless(os.name == "posix", "constructor cancellation uses Unix handlers")
+    @unittest.skipUnless(
+        os.name == "posix", "constructor cancellation uses Unix handlers"
+    )
     def test_constructor_failure_restores_handler(self):
         def stop(_number, _frame):
             pass
@@ -111,7 +150,9 @@ class OwnedProcessTests(unittest.TestCase):
         original = signal.signal(signal.SIGTERM, stop)
         failure = OSError("controlled launch failure")
         try:
-            with mock.patch.object(owned_process.subprocess, "Popen", side_effect=failure):
+            with mock.patch.object(
+                owned_process.subprocess, "Popen", side_effect=failure
+            ):
                 with self.assertRaises(OSError) as caught:
                     run(["controlled"], timeout=GUARD)
             self.assertIs(caught.exception, failure)
@@ -119,7 +160,9 @@ class OwnedProcessTests(unittest.TestCase):
         finally:
             signal.signal(signal.SIGTERM, original)
 
-    @unittest.skipUnless(os.name == "posix", "constructor cancellation uses Unix handlers")
+    @unittest.skipUnless(
+        os.name == "posix", "constructor cancellation uses Unix handlers"
+    )
     def test_constructor_failure_replays_deferred_signal(self):
         observed = []
 
@@ -133,7 +176,9 @@ class OwnedProcessTests(unittest.TestCase):
 
         original = signal.signal(signal.SIGTERM, stop)
         try:
-            with mock.patch.object(owned_process.subprocess, "Popen", side_effect=launch):
+            with mock.patch.object(
+                owned_process.subprocess, "Popen", side_effect=launch
+            ):
                 with self.assertRaises(SystemExit) as caught:
                     run(["controlled"], timeout=GUARD)
             self.assertEqual(caught.exception.code, 128 + signal.SIGTERM)
@@ -178,7 +223,9 @@ class OwnedProcessTests(unittest.TestCase):
                     if not closing:
                         exited.set()
             except BaseException as error:
-                print(f"observer {stage} failed: {error!r}", file=sys.stderr, flush=True)
+                print(
+                    f"observer {stage} failed: {error!r}", file=sys.stderr, flush=True
+                )
                 messages.put(AssertionError(f"{stage} failed: {error}"))
                 ready.set()
 
@@ -199,41 +246,76 @@ class OwnedProcessTests(unittest.TestCase):
         )
         pid = None
         try:
-            args = [sys.executable, "-c", parent_code, child_code, str(listener.getsockname()[1])]
+            args = [
+                sys.executable,
+                "-c",
+                parent_code,
+                child_code,
+                str(listener.getsockname()[1]),
+            ]
+
             def expire_after_ready(process, timeout):
                 if not ready.wait(GUARD):
                     raise AssertionError("HANG waiting for descendant readiness")
                 raise subprocess.TimeoutExpired(args, timeout)
+
             if failure:
-                result = runner(args, timeout=GUARD, stdin=subprocess.DEVNULL,
-                                capture_output=True, text=True)
+                result = runner(
+                    args,
+                    timeout=GUARD,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                )
                 self.assertEqual(result.returncode, 7)
                 self.assertIn("parent output", result.stdout)
             else:
-                with mock.patch.object(owned_process, "_wait", side_effect=expire_after_ready):
+                with mock.patch.object(
+                    owned_process, "_wait", side_effect=expire_after_ready
+                ):
                     with self.assertRaises(subprocess.TimeoutExpired):
-                        runner(args, timeout=GUARD, stdin=subprocess.DEVNULL,
-                               capture_output=True, text=True)
+                        runner(
+                            args,
+                            timeout=GUARD,
+                            stdin=subprocess.DEVNULL,
+                            capture_output=True,
+                            text=True,
+                        )
             pid = messages.get(timeout=GUARD)
             if isinstance(pid, BaseException):
                 raise pid
             if failure and os.name == "nt":
-                self.assertIs(result.cleanup, owned_process.Cleanup.WINDOWS_POST_EXIT_UNCONFIRMED)
-                subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
-                               check=True, capture_output=True, timeout=GUARD, env=owned_process.tool_environment())
-            self.assertTrue(exited.wait(GUARD), f"HANG waiting for descendant {pid} exit")
+                self.assertIs(
+                    result.cleanup, owned_process.Cleanup.WINDOWS_POST_EXIT_UNCONFIRMED
+                )
+                subprocess.run(
+                    ["taskkill", "/PID", str(pid), "/T", "/F"],
+                    check=True,
+                    capture_output=True,
+                    timeout=GUARD,
+                    env=owned_process.tool_environment(),
+                )
+            self.assertTrue(
+                exited.wait(GUARD), f"HANG waiting for descendant {pid} exit"
+            )
         finally:
             if pid is not None and isinstance(pid, int) and not exited.is_set():
                 if os.name == "nt":
-                    subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
-                                   capture_output=True, timeout=GUARD, env=owned_process.tool_environment())
+                    subprocess.run(
+                        ["taskkill", "/PID", str(pid), "/T", "/F"],
+                        capture_output=True,
+                        timeout=GUARD,
+                        env=owned_process.tool_environment(),
+                    )
                 else:
                     try:
                         os.kill(pid, signal.SIGKILL)
                     except ProcessLookupError:
                         pass
             if observer.is_alive() and not ready.is_set():
-                with socket.create_connection(listener.getsockname(), timeout=GUARD) as cancel:
+                with socket.create_connection(
+                    listener.getsockname(), timeout=GUARD
+                ) as cancel:
                     cancel.sendall(b"CANCEL\n")
             observer.join(GUARD)
             listener.close()

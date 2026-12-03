@@ -175,9 +175,13 @@ cat << 'EOF'
         completed = self.invoke([str(dest)])
         self.assertEqual(completed.returncode, 0, completed.stderr)
         text = self.log_text()
-        self.assertEqual(len([line for line in text.splitlines() if line.startswith("wyvern ")]), 1)
+        self.assertEqual(
+            len([line for line in text.splitlines() if line.startswith("wyvern ")]), 1
+        )
         self.assertEqual(self.captured_answers(), self.fixture)
-        self.assertEqual(json.loads(self.compose.read_text(encoding="utf-8")), self.fixture)
+        self.assertEqual(
+            json.loads(self.compose.read_text(encoding="utf-8")), self.fixture
+        )
         self.assertIn("--silent", text)
         self.assertIn("--template-values-file", text)
         self.assertTrue(dest.is_dir())
@@ -185,7 +189,9 @@ cat << 'EOF'
     def test_prefill_is_review_material_and_the_wizard_result_is_used(self):
         self.stub_tools(self.finish(self.fixture))
         prefill = self.root / "prefill.json"
-        prefill.write_text(json.dumps({"mcp": False, "not_a_field": 1}), encoding="utf-8")
+        prefill.write_text(
+            json.dumps({"mcp": False, "not_a_field": 1}), encoding="utf-8"
+        )
         dest = self.root / "prefill-app"
         completed = self.invoke([str(dest), "--prefill", str(prefill)])
         self.assertEqual(completed.returncode, 0, completed.stderr)
@@ -196,7 +202,9 @@ cat << 'EOF'
         captured = self.captured_answers()
         self.assertEqual(captured, self.fixture)
         self.assertIs(captured["mcp"], True)
-        on_disk = json.loads((ROOT / "wizard" / "wizard.json").read_text(encoding="utf-8"))
+        on_disk = json.loads(
+            (ROOT / "wizard" / "wizard.json").read_text(encoding="utf-8")
+        )
         self.assertNotIn("prefill", on_disk.get("config", {}))
 
     def test_each_fixture_matches_var_file_generation_inputs(self):
@@ -216,7 +224,9 @@ cat << 'EOF'
                 self.assertEqual(direct.returncode, 0, direct.stderr)
                 self.assertNotIn("wyvern ", self.log_text())
                 self.assertEqual(from_wizard, self.captured_answers())
-                self.assertEqual(wizard_compose, json.loads(self.compose.read_text(encoding="utf-8")))
+                self.assertEqual(
+                    wizard_compose, json.loads(self.compose.read_text(encoding="utf-8"))
+                )
                 self.assertEqual(from_wizard, answers)
 
     def test_cancel_does_not_call_cargo_or_create_a_destination(self):
@@ -258,7 +268,13 @@ echo '{{"button":"finish","data":{{}},"stack":[]}}'
         self.stub_tools(self.finish(self.fixture))
         dest = self.root / "var-file"
         completed = self.invoke(
-            [str(dest), "--var-file", str(self.fixture_path), "--prefill", str(self.fixture_path)],
+            [
+                str(dest),
+                "--var-file",
+                str(self.fixture_path),
+                "--prefill",
+                str(self.fixture_path),
+            ],
             extra_env={"WYVERN_BIN": str(self.root / "wyvern-override")},
         )
         self.assertEqual(completed.returncode, 0, completed.stderr)

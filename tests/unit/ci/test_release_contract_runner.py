@@ -16,9 +16,16 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class ReleaseContractRunnerTests(unittest.TestCase):
-    @unittest.skipUnless(os.name == "posix", "SIGTERM ownership witness uses Unix sessions")
+    @unittest.skipUnless(
+        os.name == "posix", "SIGTERM ownership witness uses Unix sessions"
+    )
     def test_ready_hanging_installer_is_stopped_before_environment_cleanup(self):
-        with tempfile.TemporaryDirectory(prefix="release-contract-witness-") as directory, socket.socket() as listener:
+        with (
+            tempfile.TemporaryDirectory(
+                prefix="release-contract-witness-"
+            ) as directory,
+            socket.socket() as listener,
+        ):
             root = Path(directory)
             listener.bind(("127.0.0.1", 0))
             listener.listen(1)
@@ -53,7 +60,7 @@ class ReleaseContractRunnerTests(unittest.TestCase):
             # replacing the helper or its process/session cleanup machinery.
             controller = f"""
 import importlib.util, json, pathlib, subprocess, sys
-spec=importlib.util.spec_from_file_location('contracts', {str(ROOT / 'scripts/check_release_contract_sources.py')!r})
+spec=importlib.util.spec_from_file_location('contracts', {str(ROOT / "scripts/check_release_contract_sources.py")!r})
 module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
 module.PYTHON={str(creator)!r}
 wait_results=[]
@@ -71,33 +78,53 @@ class ObservedDirectory(original):
 module.tempfile.TemporaryDirectory=ObservedDirectory
 sys.exit(module.main())
 """
-            env = {**tool_environment(), "RUNNER_TEMP": str(root), "PYTHONDONTWRITEBYTECODE": "1"}
+            env = {
+                **tool_environment(),
+                "RUNNER_TEMP": str(root),
+                "PYTHONDONTWRITEBYTECODE": "1",
+            }
             env.pop("SC_RUNTIME_TEST_OWNED_SESSION", None)
             process = subprocess.Popen(
-                [sys.executable, "-c", controller], cwd=ROOT, env=env,
-                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True,
+                [sys.executable, "-c", controller],
+                cwd=ROOT,
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                start_new_session=True,
             )
             try:
                 try:
                     connection, _ = listener.accept()
                 except TimeoutError as error:
-                    self.fail(f"installer descendant readiness accept timed out: {error}")
+                    self.fail(
+                        f"installer descendant readiness accept timed out: {error}"
+                    )
                 with connection:
                     connection.settimeout(FAILURE_GUARD)
                     try:
-                        self.assertEqual(connection.recv(1), b"R", "installer descendant readiness")
+                        self.assertEqual(
+                            connection.recv(1), b"R", "installer descendant readiness"
+                        )
                     except TimeoutError as error:
-                        self.fail(f"installer descendant readiness receive timed out: {error}")
+                        self.fail(
+                            f"installer descendant readiness receive timed out: {error}"
+                        )
                     connection.sendall(b"!")
-                self.assertIsNone(process.poll(), "controller exited before cancellation")
+                self.assertIsNone(
+                    process.poll(), "controller exited before cancellation"
+                )
                 self.assertEqual(len(list(root.glob("sc-release-contracts-*"))), 1)
                 process.send_signal(signal.SIGTERM)
                 _, errors = process.communicate(timeout=FAILURE_GUARD)
-                self.assertEqual(process.returncode, 128 + signal.SIGTERM, errors.decode())
+                self.assertEqual(
+                    process.returncode, 128 + signal.SIGTERM, errors.decode()
+                )
                 observed = json.loads(cleanup.read_text())
                 leader = json.loads(ready.read_text())["pids"][0]
-                self.assertIn({"pid": leader, "returncode": -signal.SIGKILL},
-                              observed["leader_wait_results"])
+                self.assertIn(
+                    {"pid": leader, "returncode": -signal.SIGKILL},
+                    observed["leader_wait_results"],
+                )
                 self.assertFalse(Path(observed["environment"]).exists())
                 self.assertFalse(list(root.glob("sc-release-contracts-*")))
             finally:

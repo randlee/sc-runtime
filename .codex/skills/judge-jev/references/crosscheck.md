@@ -1,6 +1,6 @@
 ---
 name: crosscheck
-version: 0.10.0
+version: 0.11.4
 description: Compare one record with whole records or individual statements.
 ---
 
@@ -29,11 +29,30 @@ list. Duplicate selections are compared once. With `--against-all --split`,
 REQ/NFR records without statements are skipped and listed in `data.skipped`.
 Explicitly selecting an empty record returns `RECORD.STATEMENTS`.
 
-Per-statement comparison is the sensitive mode. Calibration on sc-agent located a
-restriction with probability 0.53 before a fix and 0.02 after it; whole-record
-comparison diluted that signal. Consumers choose thresholds: the calibration
-suggests about 0.4 for a conflict review flag, rather than the quality gate's 0.6.
-These are model probabilities, not measured correctness or a built-in threshold.
+Per-statement comparison is the sensitive mode: whole-record comparison can
+dilute a restriction that one statement carries.
+
+### Calibration (one run, not a gate)
+
+On sc-agent (`plan/phase-m` 863d4eb0, 42 records, 6437 pairs), reviewers labelled
+the 60 flagged pairs: restriction sum (`A restricts B` + `B restricts A` + `both`)
+>= 0.4, or `overlap_p` >= 0.7. A pair was useful if it was a contradiction, a
+wording mismatch or gap, or a duplicate.
+
+| Reading cutoff | Pairs | Useful |
+|---|---:|---:|
+| restriction sum >= 0.4 | 26 | 5 |
+| restriction sum >= 0.6 | 6 | 4 |
+| `overlap_p` >= 0.7 | 35 | 14 duplicates |
+| `overlap_p` >= 0.9 | 10 | 9 duplicates |
+
+So restriction sum >= 0.6 and `overlap_p` >= 0.9 make short reading lists. This
+is precision from one run of 60 flagged pairs; recall was not measured (pairs
+below the cutoffs were not labelled), and the cutoffs are not a gate. Most false
+restriction flags were records about different levels or subjects; most false
+overlap flags were a REQ refining an ADR. Packing Bs (default 8) changed scores
+very little against one B per request (restriction-sum correlation 0.986 over 919
+pairs). Probabilities are model outputs, not measured correctness.
 
 ## Requests and size
 

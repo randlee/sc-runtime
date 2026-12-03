@@ -1330,8 +1330,9 @@ def _graph_module() -> Result[Any, ClientError]:
 
 def load_definitions_file(path) -> Result[tuple, ClientError]:
     """One definitions file: size, UTF-8 and Turtle (``jev_graph.load_definitions``), the closed SHACL shapes, then the pydantic
-    body of every definition. ``Ok((rows, warnings))``: the validated rows (``jev_graph.definition_rows``) and the SHACL
-    warnings (a definition with no attachment). Every refusal is typed and names the file, the definition and the rule."""
+    body of every definition and attachment. ``Ok((rows, warnings, attachments))``:
+    forward references remain unresolved until the complete set of files is loaded.
+    Every refusal is typed and names the file, the node and the rule."""
     module = _graph_module()
     if isinstance(module, Err):
         return module
@@ -1349,21 +1350,29 @@ def load_definitions_file(path) -> Result[tuple, ClientError]:
         if isinstance(body, Err):
             return fail("DEFINITIONS.INVALID", f"definitions file {path}: definition {row['iri']}: {body.error.text}",
                         action="Fix the definition; see docs/cli.md (Definitions) for the fields and their limits.")
-    return Ok((rows, checked.value))
+    attachments = graph.attachment_rows(loaded.value)
+    for row in attachments:
+        body = validate_model(AttachmentBody, {"record": row["record"], "location": row["location"]})
+        if isinstance(body, Err):
+            return fail("DEFINITIONS.INVALID", f"definitions file {path}: attachment {row['id']}: {body.error.text}",
+                        action="Fix the attachment's jj:record or jj:location; see references/definitions.md.")
+    return Ok((rows, checked.value, attachments))
 
 
 def load_definition_set(paths: list) -> Result[Any, ClientError]:
     """Every file in ``paths`` loaded and validated; a ``jev_definitions.DefinitionSet`` of all their definitions. The first
     bad file is the error. The definitions are data of their own: they are never loaded into a tree's graph."""
     loaded = []
+    attachments = []
     for path in paths:
         got = load_definitions_file(path)
         if isinstance(got, Err):
             return got
         loaded.append((str(path), got.value[0]))
-    built, problem = jev_definitions.build_set(loaded)
-    if built is None:
-        return fail("DEFINITIONS.INVALID", problem, action="Keep each definition IRI in one file.")
+        attachments.append((str(path), got.value[2]))
+    built, problem = jev_definitions.build_set(loaded, attachments)
+    if problem is not None:
+        return fail(problem.code, problem.message, action=problem.action)
     return Ok(built)
 
 
@@ -2587,7 +2596,7 @@ def definition_warnings(file: str, rows: list, root: pathlib.Path, index) -> lis
     for row in rows:
         who = f"definition {row['iri']} ({row['term']!r})"
         if not row["attachments"]:
-            out.append(_issue("warning", "DEFINITION.UNATTACHED", file, f"{who} has no jj:attachedTo: no request carries it", definition=row["iri"]))
+            out.append(_issue("warning", "DEFINITION.UNATTACHED", file, f"{who} has no attachment in the loaded files: no request carries it", definition=row["iri"]))
         for att in row["attachments"]:
             repository, _hash, record_id = att["record"].partition("#")
             if index is not None and (record_id not in index[1] or (index[0] is not None and repository != index[0])):
@@ -2621,6 +2630,7 @@ class DoctorScope:
         self.checked, self.issues, self.notes = [], [], []
         self.questions: dict = {}   # question IRI -> [tree files declaring it]
         self.definition_rows: list = []  # [(file, rows)]
+        self.definition_attachments: list = []  # [(file, attachment rows)]
 
 
 def _doctor_tree_json(scope: DoctorScope, path: str, raw: str, data) -> None:
@@ -2683,7 +2693,7 @@ def _doctor_definitions(scope: DoctorScope, path: str, root: pathlib.Path, index
         return scope.issues.append(_error_issue(path, got.error))
     rows = got.value[0]
     scope.definition_rows.append((path, rows))
-    scope.issues.extend(definition_warnings(path, rows, root, index))
+    scope.definition_attachments.append((path, got.value[2]))
 
 
 def _doctor_file(scope: DoctorScope, path: str, root: pathlib.Path, index) -> None:
@@ -2757,10 +2767,16 @@ def cmd_doctor(args) -> Result[Any, ClientError]:
         scope.issues.append(_issue("warning", "DEFINITION.REPOSITORY_UNKNOWN", args.index,
                                    "the Raptor index names no metadata.repository, so a record IRI is urn:raptor:repo:unknown#<id> and no attachment "
                                    "of these definitions can match: quality and compare-definition carry none of them"))
-    built, problem = jev_definitions.build_set([(f, rows) for f, rows in scope.definition_rows])
-    if built is None:
-        scope.issues.append(_issue("error", "DEFINITIONS.INVALID", None, problem))
-    if any(a["location"] is not None and "::" in a["location"] for _f, rows in scope.definition_rows for row in rows for a in row["attachments"]):
+    built, problem = jev_definitions.build_set(scope.definition_rows, scope.definition_attachments)
+    if problem is not None:
+        scope.issues.append(_issue("error", problem.code, problem.file, problem.message))
+    else:
+        resolved = {d.iri: d for d in built.definitions}
+        for file, rows in scope.definition_rows:
+            combined = [{**row, "attachments": [{"record": record, "location": at}
+                                                 for record, at in resolved[row["iri"]].attachments]} for row in rows]
+            scope.issues.extend(definition_warnings(file, combined, root, index))
+    if any(a["location"] is not None and "::" in a["location"] for _f, rows in scope.definition_attachments for a in rows):
         scope.notes.append({"code": "DOCTOR.SYMBOL_UNCHECKED", "message": "a path::Symbol location was checked for its file only: symbols resolve with sc-agent's grammars"})
     for question, files in sorted(scope.questions.items()):
         if len(files) > 1:  # one IRI declared in several files would merge silently in the store
