@@ -3,7 +3,10 @@ use std::ffi::OsStr;
 use std::process::Command;
 
 pub(crate) fn command(program: impl AsRef<OsStr>) -> Command {
-    let mut child = Command::new(program);
+    configure(Command::new(program))
+}
+
+pub(crate) fn configure(mut child: Command) -> Command {
     child.env_clear();
     for name in [
         "PATH",

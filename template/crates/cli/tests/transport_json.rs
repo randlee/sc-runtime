@@ -45,6 +45,7 @@ fn instance_root_unavailable_vector() {
         return;
     }
     let mut child = Command::new(std::env::current_exe().expect("exe"));
+    child.env("WIDGET_UNDECLARED_ENV_CANARY", "1");
     child.env_clear();
     for name in [
         "PATH",

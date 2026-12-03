@@ -138,7 +138,9 @@ struct Peer {
 
 impl Peer {
     fn spawn(path: &Path) -> Self {
-        let mut child = child_env::command(std::env::current_exe().expect("current exe"))
+        let mut command = std::process::Command::new(std::env::current_exe().expect("current exe"));
+        command.env("SC_CRON_UNDECLARED_ENV_CANARY", "1");
+        let mut child = child_env::configure(command)
             .arg(PEER_FLAG)
             .arg(path)
             .stdin(Stdio::piped())

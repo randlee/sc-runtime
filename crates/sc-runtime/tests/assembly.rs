@@ -528,6 +528,8 @@ async fn child_uses_the_endpoint_string() {
     let stdout_path = output_dir.path().join("stdout");
     let stderr_path = output_dir.path().join("stderr");
     let mut command = child_env::command(std::env::current_exe().expect("exe"));
+    command.env("SC_RUNTIME_UNDECLARED_ENV_CANARY", "1");
+    let mut command = child_env::configure(command);
     command
         .arg("child_uses_the_endpoint_string")
         .arg("--exact")
