@@ -1,6 +1,6 @@
 record   = "REQ-DBSQ-0007"
 language = "rust"
-files    = ["crates/sc-runtime-db-sqlite/src/writer/mod.rs"]
+files    = ["crates/sc-runtime-db-sqlite/src/async_impl/submit.rs"]
 query    = '''
 (function_item (function_modifiers) @mod name: (identifier) @name (#match? @mod "async") (#eq? @name "submit"))
 '''

@@ -132,7 +132,7 @@ PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 pref
 - [ ] A unit test per adapter runs a transaction that writes two row types and then fails, and reads neither row afterwards.
 - [ ] A unit test per adapter runs a transaction that writes two row types and succeeds, and reads both rows afterwards.
 - [ ] A test on each server engine runs two producers: the first reads key A and key B and inserts A when B is absent, the second reads both and inserts B when A is absent; each producer signals after its reads and waits for the other's signal before its insert on its first run; the test reads exactly one of A and B after both end.
-- [ ] The same two producers run on SQLite without the signals, and the test reads exactly one of A and B after both end.
+- [ ] On SQLite the first producer signals after its reads and waits for a signal from the test; the second producer is started after that signal with a shortened deadline option and returns the kind `Timeout`; the test then releases the first producer and reads A and not B after it commits.
 - [ ] `crates/sc-storage/src/lib.rs` marks `TransactionSpec` `#[non_exhaustive]`.
 
 ### Related Documents
@@ -195,7 +195,7 @@ A caller decides on the kind, the code and the retry flag without reading messag
 
 ### Requirement Statement
 
-Definitions: Sync-over-async is a blocking function that drives a future to completion with `block_on`. The async folder of a crate is its directory `src/async_impl/`. The blocking folder of a crate is its directory `src/blocking/`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `BlockingStorage<T>` is the trait of `sc-storage` that has the methods of `Storage<T>` as blocking calls. A row type is a Rust type that implements `StorageRow`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
+Definitions: Sync-over-async is a blocking function that drives a future to completion with `block_on`. The async folder of a crate is its directory `src/async_impl/`. The blocking folder of a crate is its directory `src/blocking/`. An async item is a trait that has an `async fn`, an implementation of such a trait, or an `async fn`. A blocking item is `BlockingStorage<T>`, an implementation of it, or `SqliteWriter`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A row type is a Rust type that implements `StorageRow`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
 
 **MUST statements:**
 
@@ -214,7 +214,8 @@ Definitions: Sync-over-async is a blocking function that drives a future to comp
 
 - An implementation of `BlockingStorage<T>` in this workspace MUST NOT call `block_on`.
 - A file of the blocking folder of `sc-storage` MUST NOT name the module `async_impl`.
-- A file of the async folder of `sc-storage` MUST NOT name the module `blocking`.
+- A file of the async folder of `sc-storage` MUST NOT name the path `crate::blocking`.
+- A file of `sc-storage` outside its async folder MUST NOT contain `async fn`.
 
 ### Rationale
 
@@ -227,7 +228,9 @@ The owner ruled on 2026-12-02 that the async and blocking code sit in separate f
 - [ ] `cargo check -p sc-storage` exits 0 with the default features, with `--no-default-features --features blocking`, and with `--features async,blocking`.
 - [ ] `rg block_on` over every `impl BlockingStorage` item prints nothing.
 - [ ] `rg async_impl crates/sc-storage/src/blocking` prints nothing.
-- [ ] `rg -w blocking crates/sc-storage/src/async_impl` prints nothing.
+- [ ] `rg 'crate::blocking' crates/sc-storage/src/async_impl` prints nothing.
+- [ ] `rg 'async fn' crates/sc-storage/src --glob '!async_impl/**'` prints nothing.
+- [ ] `rg 'BlockingStorage' crates/sc-storage/src --glob '!blocking/**' --glob '!lib.rs'` prints nothing.
 
 ### Related Documents
 

@@ -2,5 +2,5 @@ record   = "REQ-DBSQ-0012"
 language = "rust"
 files    = ["crates/sc-runtime-db-sqlite/src/writer/mod.rs"]
 query    = '''
-(call_expression function: (field_expression field: (field_identifier) @f) (#eq? @f "blocking_recv"))
+(identifier) @flag (#eq? @flag "SQLITE_OPEN_READ_WRITE")
 '''

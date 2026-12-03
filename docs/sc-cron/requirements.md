@@ -345,8 +345,8 @@ Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler 
 - `CronStorage` MUST write schedule rows through the `sc-storage` traits of its adapter.
 - `CronStorage` MUST accept every adapter.
 - The scheduler MUST take its `CronStorage` from the embedding application.
-- `CronStorage` MUST reject a second active row with the name of an existing active row inside the transaction that would insert it.
-- `CronStorage` MUST apply the schedule row limit inside the transaction that inserts the row.
+- `CronStorage` MUST reject a second active row with the name of an existing active row inside the transaction that would insert it, with `CronError::AlreadyActive`.
+- `CronStorage` MUST reject a row over the schedule row limit inside the transaction that would insert it, with `CronError::InvalidSpec`.
 - A run-state write whose generation is lower than the generation of the stored row MUST change no row.
 - `CronStorage` MUST return `CronError::Store` for a `StorageError` of the kind `Conflict`.
 

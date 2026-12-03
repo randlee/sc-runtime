@@ -40,6 +40,7 @@ Postgres and MySQL are where sqlx is used (PRD-STO-2). One crate with a feature 
 - [ ] `cargo check -p sc-runtime-db-sqlx --no-default-features --features postgres` exits 0.
 - [ ] `cargo check -p sc-runtime-db-sqlx --no-default-features --features mysql` exits 0.
 - [ ] The cargo tree with `--all-features` contains neither `sqlx-sqlite` nor `libsqlite3-sys`.
+- [ ] A unit test per engine builds the SQL text of a write of one row type and asserts that engine's placeholder and identifier-quote characters.
 
 ### Related Documents
 
