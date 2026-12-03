@@ -79,7 +79,7 @@ Definitions: A row type is a Rust type that implements `StorageRow`. An adapter 
 
 ### Rationale
 
-Consumer tables stay out of the engines, so one engine serves every consumer and a consumer changes engine without changing its row code (PRD-STO-2, PRD-STO-5). Who creates a consumer's table is open question Q1 of ADR-RUN-0023.
+Consumer tables stay out of the engines, so one engine serves every consumer and a consumer changes engine without changing its row code (PRD-STO-2, PRD-STO-5). A consumer's table is created from the consumer's schema spec (ADR-RUN-0024).
 
 ### Success Criteria
 
@@ -161,7 +161,8 @@ Definitions: A stable code is a string that keeps its value across releases of `
 - An adapter MUST return the kind `Timeout` for an operation that ended at a deadline.
 - An adapter MUST return the kind `Closed` for an operation on storage that has shut down.
 - An adapter MUST return the kind `Conflict` for a transaction that the engine ended for a serialization failure.
-- An adapter MUST return the kind `Other` for a failure that fits none of the kinds `Constraint`, `Timeout`, `Closed` and `Conflict`.
+- An adapter MUST return the kind `SchemaMismatch` for a schema registration that it refused.
+- An adapter MUST return the kind `Other` for a failure that fits none of the kinds `Constraint`, `Timeout`, `Closed`, `Conflict` and `SchemaMismatch`.
 - `StorageError` MUST return a stable code from `code()`.
 - `StorageError` MUST state from `retryable()` whether repeating the call is safe.
 - `StorageError` MUST return the caller's next step from `recovery()`.
@@ -283,3 +284,183 @@ PRD-STO-2: SQLite, Postgres and MySQL are interchangeable behind the storage tra
 
 - ADR-RUN-0023
 - ADR-RUN-0022
+
+## REQ-STO-0007: A schema spec describes one owner's schema for each engine
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. An engine is SQLite, Postgres or MySQL. `sc-storage` is the workspace crate that holds the storage traits. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. Cron is the scheduler feature of a generated application.
+
+**MUST statements:**
+
+- `sc-storage` MUST export the type `SchemaSpec`.
+- `sc-storage` MUST export the type `UpgradeStep`.
+- `sc-storage` MUST export the type `StorageEngine`.
+- A schema spec MUST carry its schema owner.
+- A schema spec MUST carry its target version as text.
+- A schema spec MUST carry its create statements separately for each engine that the schema owner supports.
+- A schema spec MUST carry its upgrade steps in order.
+- An upgrade step MUST carry the schema version it starts from.
+- An upgrade step MUST carry the schema version it ends at.
+- An upgrade step MUST carry its statements separately for each engine that the schema owner supports.
+- `StorageEngine` MUST be marked `#[non_exhaustive]`.
+
+**MUST NOT statements:**
+
+- The source of `sc-storage` MUST NOT name `cron`.
+- The source of `sc-runtime-db-sqlite` MUST NOT name `cron`.
+- The source of `sc-runtime-db-sqlx` MUST NOT name `cron`.
+
+### Rationale
+
+The owner ruled on 2026-12-02 that every application and feature owns its schema and migrations, versioned independently per consumer as sc-agent does, and that the storage core supplies the tools. A schema is SQL text, and one SQL string does not run on three engines (ADR-RUN-0301 decision 4), so a spec carries statements per engine. The library holds no consumer's schema, so atm-core and sc-agent can move onto it later.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `rg -i cron crates/sc-storage/src crates/sc-runtime-db-sqlite/src crates/sc-runtime-db-sqlx/src` prints nothing.
+- [ ] A unit test builds a schema spec with statements for two engines and two upgrade steps.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0024
+- ADR-RUN-0022
+
+## REQ-STO-0008: Schema versions are stored per owner
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next.  An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
+
+**MUST statements:**
+
+- An adapter MUST store the stored version of each schema owner as one row of the table `schema_versions`.
+- A row of `schema_versions` MUST hold the schema owner and the stored version as text.
+- `schema_version` MUST return the stored version of the schema owner it is given.
+- `schema_version` MUST return no version for a schema owner that has no row.
+
+**MUST NOT statements:**
+
+- Registering the schema of one schema owner MUST NOT change the `schema_versions` row of another schema owner.
+
+### Rationale
+
+One row per owner is sc-agent's model (ADR-SAG-0023): each consumer versions its tables without knowing the others. atm-core keeps one version for the whole database, which ties every consumer's release to one number.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test per adapter registers two schema owners at different versions, upgrades one, and reads both stored versions.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0024
+
+## REQ-STO-0009: Registering a schema creates it or upgrades it along a complete path
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. The upgrade path is the ordered list of upgrade steps that leads from the stored version to the target version. A compare-and-set is an update that changes a row only when the row still holds an expected value. `sc-storage` is the workspace crate that holds the storage traits. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
+
+**MUST statements:**
+
+- `sc-storage` MUST export an async `register_schema` when the cargo feature `async` is enabled.
+- `sc-storage` MUST export a blocking `register_schema` from its module `blocking` when the cargo feature `blocking` is enabled.
+- For a schema owner that has no stored version, `register_schema` MUST run the create statements of the adapter's engine.
+- For a schema owner that has no stored version, `register_schema` MUST store the target version after the create statements have run.
+- When the stored version equals the target version, `register_schema` MUST change nothing.
+- When the stored version differs from the target version, `register_schema` MUST find the upgrade path before it changes the database.
+- `register_schema` MUST return the kind `SchemaMismatch` when no upgrade path exists.
+- `register_schema` MUST return the kind `SchemaMismatch` when the schema spec has no statements for the adapter's engine.
+- `register_schema` MUST run the upgrade steps of the upgrade path in their order.
+- `register_schema` MUST store the end version of an upgrade step with a compare-and-set on its start version.
+- When two calls register the same schema spec at the same time, each upgrade step MUST take effect one time.
+- The code that finds the upgrade path MUST exist once, in `sc-storage`.
+- `sc-storage` MUST compare schema versions for equality only.
+
+**MUST NOT statements:**
+
+- `register_schema` MUST NOT change a database whose stored version is not on a path to the target version.
+
+### Rationale
+
+This is the algorithm of sc-agent's `Db::register_schema`: create or upgrade, verify a complete path first, refuse an unknown or newer stored version, and guard each step with a compare-and-set so two processes do not apply it twice. Keeping the path search in the port crate gives every engine and every consumer one copy.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test per adapter registers a schema on an empty database and reads the target version.
+- [ ] A unit test per adapter registers the same schema spec twice and observes no change the second time.
+- [ ] A unit test per adapter upgrades across two upgrade steps and reads the target version.
+- [ ] A unit test per adapter stores a version that no upgrade step starts from, asserts `SchemaMismatch`, and reads the same tables and the same stored version afterwards.
+- [ ] A test per adapter starts two registrations of one schema spec whose upgrade step inserts one row, and reads one row after both end.
+- [ ] A unit test of `sc-storage` finds the path through three upgrade steps with no adapter.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0024
+- ADR-RUN-0006
+
+## REQ-STO-0010: An upgrade step can migrate data
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. A data step is a producer that an upgrade step runs with a transaction handle to change stored rows.  An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
+
+**MUST statements:**
+
+- An upgrade step MUST accept one optional data step.
+- An adapter MUST run the data step of an upgrade step after the statements of that upgrade step.
+- An adapter MUST run a data step inside the transaction that stores the end version of its upgrade step.
+- When a data step fails, the stored version MUST stay at the start version of its upgrade step.
+- When a data step fails, the rows that the data step wrote MUST be absent.
+
+### Rationale
+
+Consumers move data as well as tables: judge-jev and plan-anchor will move their JSON output into SQLite. Running the data step in the transaction that stores the version makes a half-migrated store impossible to observe as migrated. The data step uses the transaction handle, whose item set is open question Q2 of ADR-RUN-0023; this record is provisional until Q2 is answered.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test per adapter runs an upgrade step whose data step inserts the rows of a JSON document that the test supplies, and reads those rows and the end version.
+- [ ] A unit test per adapter runs an upgrade step whose data step fails after one insert, and reads no row and the start version.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0024

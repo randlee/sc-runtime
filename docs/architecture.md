@@ -3392,7 +3392,7 @@ A consumer cannot change engine without changing its code, cron rows cannot shar
 
 9. Each performance item of decisions 2 and 3 has one requirement with a sitr pointer under `.raptor/implements/` and a benchmark gate. The SQLite gates run atm-core's harness against atm-core and against sc-runtime on the controlled host and pass when sc-runtime matches or beats atm-core. The mechanisms are requirements and not only the outcomes: REQ-DBSQ-0006 through REQ-DBSQ-0013 each state one as MUST.
 
-10. Generated applications reach each engine through the two adapters. The generated `store-sqlite`, `store-postgres` and `store-mysql` crates no longer hold connection, pool or row read and write code, and the server engine is selected by cargo feature. SQL on the port is built at run time from `StorageRow` and is not checked at compile time. Whether a generated application also keeps compile-time-checked `query!` code is open question Q3. Whether a generated `store-*` crate remains, and what it holds (schema, migrations, checked queries), follows Q1 and Q3. The generated adaptor of ADR-RUN-0305 moves rows by reading and writing row types through `Storage<T>` of the two adapters.
+10. Generated applications reach each engine through the two adapters. The generated `store-sqlite`, `store-postgres` and `store-mysql` crates no longer hold connection, pool or row read and write code, and the server engine is selected by cargo feature. SQL on the port is built at run time from `StorageRow` and is not checked at compile time. Whether a generated application also keeps compile-time-checked `query!` code is open question Q3. Whether a generated `store-*` crate remains, and what it holds (checked queries), follows Q3; schemas and migrations follow ADR-RUN-0024. The generated adaptor of ADR-RUN-0305 moves rows by reading and writing row types through `Storage<T>` of the two adapters.
 
 11. Layers and edges. Layer 0 is `sc-storage`, which depends on no workspace crate. `sc-command` and the registry crate `sc-observability-types` are below layer 1 as today, and `sc-command` depends on `sc-observability-types`. Layer 1 is `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron`; these three are peers. Layer 2 is the composition root: the generated `daemon` crate, or the embedding application.
 
@@ -3419,7 +3419,7 @@ A consumer cannot change engine without changing its code, cron rows cannot shar
 
 14. Open questions for the owner. This record does not answer them. REQ-STO-0001, REQ-STO-0003 and REQ-CRON-0022 carry the item set of Q2 and are provisional: they do not become Active before Q2 is answered. No other requirement of this record depends on an answer.
 
-   Q1. Who owns a consumer table's schema and migrations, and what creates the table on each engine. `StorageRow` names a table, a key column and columns; it carries no column types, no constraints and no schema version. The `name` uniqueness constraint of today's schedule table is such a constraint. The 'Migrations' row of ADR-RUN-0301 decision 1 names `sqlx::migrate!`, which has no crate to run in for SQLite once the sqlx SQLite driver is gone; what replaces it is this question. The sentence 'The crate creates that table' of ADR-RUN-0013 decision 3 is answered with it. PRD section 9 lists it as undecided.
+   Q1. Answered by the owner on 2026-12-02: each consumer owns its schema and migrations and uses the library of ADR-RUN-0024.
 
    Q2. The exact item set of the port. This record carries the set that ADR-RUN-0020 proposed: `read`, `read_all` and `write` on `Storage<T>`, and `read`, `write`, `insert` and `delete` on the transaction handle. Not defined by any record: the column value type, the key type, the transaction handle's type, the bound on the producer, whether the port is used through generics or through trait objects, a filtered or bounded read, and a blocking form of `AtomicStorage`. REQ-CRON-0020 and REQ-CRON-0021 stay Active; the bounded schedule query they require cannot be written with `read` and `read_all` at bounded cost, so the `ScheduleStore` trait they name stays until this is answered. The scheduler is generic over that synchronous trait today (`Scheduler<S: ScheduleStore, C, J>`); which type it is generic over afterwards is part of this question. REQ-CRON-0022 states outcomes (one active row per name, the row limit, generation fencing); counting rows inside a transaction needs an item the carried set does not have, so REQ-CRON-0022 cannot be implemented in full until this is answered. PRD section 9 lists the method set as undecided.
 
@@ -3544,3 +3544,153 @@ It keeps a second copy of one capability (ADR-RUN-0022 decision 5).
 **Performance Impact:**
 
 Gated by NFR-DBSQ-0001, NFR-DBSQ-0002 and NFR-DBSX-0001.
+
+## ADR-RUN-0024: One schema version and migration library in the storage port
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+**Decision Date:** 2026-12-02  
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-STO-0007
+- REQ-STO-0008
+- REQ-STO-0009
+- REQ-STO-0010
+- REQ-DBSQ-0016
+- REQ-DBSX-0003
+- REQ-CRON-0023
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0006
+- ADR-RUN-0022
+- ADR-RUN-0301
+
+### Context
+
+ADR-RUN-0023 left open who owns a consumer table's schema and migrations (its question Q1). The owner answered on 2026-12-02: every application owns its schema and migrations; cron is a feature and ships its own; versions are tracked independently per consumer, the way sc-agent does it; the storage core supplies the upgrade strategy and tools, which are schema version tracking, ordered migrations and data migration; and every consumer uses those tools. The owner's words: 'I keep creating the same thing over and over across multiple apps and want it consolidated into reusable libraries.' Three copies exist today. sc-agent (`sc-agent-sqlite` at 7994c8f8) keeps a `schema_versions` table with one row per owner and runs ordered upgrade steps, each guarded by a compare-and-set on the version. atm-core (`atm-storage-rusqlite` at 08db61f) keeps one version row for the whole database and re-runs idempotent schema code. `sc-cron` keeps `PRAGMA user_version`. The generated stores use `sqlx::migrate!` files per engine.
+
+**Problem Statement:**
+
+Each application writes its own schema versioning and upgrade code, the copies differ, and none works on three engines or moves data.
+
+### Decision
+
+1. The storage port gets one schema library. `sc-storage` holds the types `SchemaSpec`, `UpgradeStep` and `StorageEngine`, the functions `register_schema` and `schema_version`, and the one copy of the code that finds an upgrade path. Each adapter supplies only the engine work: read a version, run statements, store a version.
+
+2. The model is sc-agent's. A database has one table `schema_versions` with one row per schema owner, and the version is text. A consumer gives a schema spec: its owner name, its target version, its create statements and its ordered upgrade steps. Versions are compared for equality only; the order comes from the steps.
+
+3. `register_schema` creates the schema when the owner has no row. It does nothing when the stored version is the target version. Otherwise it finds a complete path of upgrade steps before it changes anything, and returns the new `StorageErrorKind` `SchemaMismatch` when there is none, which covers a stored version that is newer or unknown. It then runs the steps in order and stores each step's end version with a compare-and-set on its start version.
+
+4. Statements are SQL text and are given per engine, in the spec. An adapter runs the statements of its own engine and refuses a spec that has none for it.
+
+5. An upgrade step may carry a data step: a producer that runs with the transaction handle, after the step's statements and in the transaction that stores the step's end version. This is how a consumer moves existing data, such as JSON output, into tables.
+
+6. On SQLite and Postgres one step commits as a whole. MySQL commits each schema statement when it runs; there the version is stored after the last statement, a failed step leaves the start version, and the consumer's MySQL statements must be safe to run again.
+
+7. The library holds no consumer's schema. `sc-cron` exports its schema spec with the owner `sc-cron`; the composition root registers each consumer's spec at start. `sc-cron` stops creating its table and stops using `PRAGMA user_version`.
+
+8. `register_schema` has an async form and a blocking form, in the folders of ADR-RUN-0023 decision 6. `sc-runtime-db-sqlx` has the async form only.
+
+9. This record answers Q1 of ADR-RUN-0023. It supersedes the 'Migrations' row of ADR-RUN-0301 decision 1 (`sqlx::migrate!`) and the sentence 'The crate creates that table' of ADR-RUN-0013 decision 3; both are edited in the change that makes this record Active. It does not decide Q2, Q3 or Q5 of ADR-RUN-0023. REQ-STO-0010 uses the transaction handle and is provisional until Q2 is answered. No blocking data step is defined, because a blocking transaction is part of Q2.
+
+10. Not decided here: how atm-core and sc-agent move their existing databases onto this library, and how an existing `sc-cron` database with `PRAGMA user_version` gets its first `schema_versions` row. Each is a migration of that consumer and needs its own record.
+
+### Rationale
+
+sc-agent's model already gives independent versions per consumer and a refusal before any change, and it is the model the owner named. Putting the path search in the port crate and the engine work in the adapters follows ADR-RUN-0022: one capability, one copy. Statements per engine keep ADR-RUN-0301 decision 4.
+
+### Consequences
+
+**Positive:**
+
+- A consumer writes a schema spec and no version or upgrade code.
+- A SQLite application has one path to the database for schema statements and rows.
+- A consumer table gets its constraints from the consumer's create statements, which `StorageRow` cannot state.
+
+**Negative:**
+
+- A consumer that supports three engines writes its statements three times.
+- A MySQL upgrade step is not atomic.
+- The generated stores lose `sqlx::migrate!` and its migration files.
+- `sc-storage` gains items that carry SQL text, which `Storage<T>` and `AtomicStorage` do not.
+
+**Neutral:**
+
+- No downgrade exists. A stored version that is newer than the target is refused.
+- Whether `SqliteWriter` keeps SQL-text `execute` stays open question Q5 of ADR-RUN-0023; schema statements no longer need it.
+
+### Alternatives Considered
+
+#### Alternative 1: Each consumer keeps its own migration code
+
+**Description:**
+
+Cron keeps `PRAGMA user_version`, generated stores keep `sqlx::migrate!`.
+
+**Pros:**
+
+- No new library.
+
+**Cons:**
+
+- The owner named this duplication as the problem.
+- Two SQLite paths remain in one application.
+
+**Why Rejected:**
+
+The owner ruled that every consumer uses the core's tools.
+
+#### Alternative 2: One version for the whole database
+
+**Description:**
+
+atm-core's model: one version row and idempotent schema code.
+
+**Pros:**
+
+- Simplest table.
+
+**Cons:**
+
+- Consumers that share a database cannot release schema changes independently.
+
+**Why Rejected:**
+
+The owner asked for independent versions per consumer.
+
+#### Alternative 3: Generate the schema from `StorageRow`
+
+**Description:**
+
+The row description carries column types and constraints, and the adapter writes the statements.
+
+**Pros:**
+
+- One description for three engines.
+
+**Cons:**
+
+- The port grows a type system.
+- Changes over time and data moves are still unsolved.
+
+**Why Rejected:**
+
+It does not give ordered migrations or data migration, which the owner asked for.
+
+### Impact Analysis
+
+**Affected Components:**
+
+`sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron`, and the composition root of each generated application.
+
+**Performance Impact:**
+
+None on the read and write paths. Registration runs once at start.

@@ -16,14 +16,14 @@ Each line names Active text that the change must edit. The list comes from three
 - REQ-RUN-0005 and ADR-RUN-0003 decision 1: the `sc-runtime-db-sqlite` and `sc-cron` rows of the edge table and the `allowed_dependents` sentence.
 - The scope table of `docs/requirements.md`: the rows 'SQLite batched write actor inside template `store-sqlite`' and 'Library rusqlite writer'.
 - REQ-RUN-0301: the `store-*` entries of the generated tree.
-- REQ-RUN-0308: every row and acceptance item of the generated `store-sqlite` crate, with its migrations, queries and offline data as far as Q1 and Q3 decide.
+- REQ-RUN-0308: every row and acceptance item of the generated `store-sqlite` crate, with its migrations (replaced by ADR-RUN-0024), and its queries and offline data as far as Q3 decides.
 - REQ-RUN-0307 point 4 (`db-prepare`), as far as Q3 decides.
 - REQ-RUN-0321: 'Each database engine's SQL is in that engine's store crate' and its acceptance item 1.
 - REQ-RUN-0322: 'from the store building blocks'.
 - REQ-RUN-0326: the store crate named for each layout.
 - NFR-RUN-0002: the 'store query function' row ('awaits an `sqlx::Pool`').
 - ADR-RUN-0008: the source of the sentence on the SQLite write actor.
-- ADR-RUN-0013: its title, its Related line on separate rusqlite connections, and the opening words of decision 3.
-- ADR-RUN-0301: the lead sentence of decision 1 ('bound to exactly one sqlx driver'), its 'URL variable' row as far as Q1 and Q3 decide, its 'Enforced by' line, and the two Alternatives entries named in decision 12.
+- ADR-RUN-0013: its title, its Related line on separate rusqlite connections, the opening words of decision 3, and its sentence on the crate creating that table (replaced by ADR-RUN-0024).
+- ADR-RUN-0301: the lead sentence of decision 1 ('bound to exactly one sqlx driver'), its 'Migrations' row (replaced by ADR-RUN-0024), its 'URL variable' row as far as Q3 decides, its 'Enforced by' line, and the two Alternatives entries named in decision 12.
 - ADR-RUN-0303 decision 1: the `store-*` row and the missing adapter edges of the `daemon` row.
 - ADR-RUN-0305 and ADR-RUN-0307: the parts named in decision 12.

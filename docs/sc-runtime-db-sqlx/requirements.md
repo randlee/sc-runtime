@@ -90,6 +90,51 @@ Postgres and MySQL run concurrent writers in the server, so a pool is the direct
 
 - ADR-RUN-0023
 
+## REQ-DBSX-0003: Schema registration on Postgres and MySQL
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. A schema statement is a create statement or a statement of an upgrade step. MySQL commits each schema statement when it runs, so a MySQL transaction cannot undo one. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
+
+**MUST statements:**
+
+- `sc-runtime-db-sqlx` MUST implement the async `register_schema` for Postgres.
+- `sc-runtime-db-sqlx` MUST implement the async `register_schema` for MySQL.
+- On Postgres, the adapter MUST commit the create statements and the target version of a schema owner in one transaction.
+- On Postgres, the adapter MUST commit the statements, the data step and the end version of one upgrade step in one transaction.
+- On MySQL, the adapter MUST store the end version of an upgrade step only after the last statement of that upgrade step has run.
+- On MySQL, an upgrade step whose statement fails MUST leave the stored version at the start version of that upgrade step.
+
+**MUST NOT statements:**
+
+- `sc-runtime-db-sqlx` MUST NOT call `sqlx::migrate!`.
+
+### Rationale
+
+One library replaces the per-engine `sqlx::migrate!` files of the generated stores, so a consumer writes its schema once per engine and versions it one way. MySQL cannot roll a schema statement back; the stored version then still names the start of the failed step, and the consumer's statements for MySQL must be safe to run again.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `rg 'migrate!' crates/sc-runtime-db-sqlx/src` prints nothing.
+- [ ] A test on Postgres runs an upgrade step whose second statement fails, and reads the start version and no table from the first statement.
+- [ ] A test on MySQL runs an upgrade step whose second statement fails, and reads the start version.
+- [ ] The tests of REQ-STO-0008, REQ-STO-0009 and REQ-STO-0010 pass on Postgres and on MySQL.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0024
+- ADR-RUN-0023
+
 ## NFR-DBSX-0001: The sqlx adapter is no slower than the generated stores it replaces
 
 **Status:** Proposed  

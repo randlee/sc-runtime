@@ -380,3 +380,47 @@ Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the 
 - ADR-RUN-0023
 - ADR-RUN-0014
 - ADR-RUN-0022
+
+## REQ-CRON-0023: sc-cron ships its schema as a schema spec
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. The composition root is the crate that builds the application: the generated `daemon` crate or the embedding application. `sc-cron` is the workspace crate that holds the cron scheduler. The scheduler is the component of `sc-cron` that runs schedules when they are due. Cron is the scheduler feature of a generated application.
+
+**MUST statements:**
+
+- `sc-cron` MUST export one schema spec whose schema owner is `sc-cron`.
+- The schema spec of `sc-cron` MUST carry create statements for SQLite.
+- The schema spec of `sc-cron` MUST carry create statements for Postgres.
+- The schema spec of `sc-cron` MUST carry create statements for MySQL.
+- The create statements of `sc-cron` MUST declare the schedule column `name` unique.
+- The composition root MUST register the schema spec of `sc-cron` before it starts the scheduler.
+
+**MUST NOT statements:**
+
+- `sc-cron` MUST NOT execute a schema statement.
+- `sc-cron` MUST NOT read or write `PRAGMA user_version`.
+
+### Rationale
+
+Cron is a feature that owns its tables and versions them as its own schema owner, with the library's tools and no migration code of its own (owner, 2026-12-02). Today `sc-cron` creates its table itself and keeps the version in `PRAGMA user_version`, which is one number for the whole database and exists only on SQLite.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test per engine registers the schema spec of `sc-cron` on an empty database and then runs the tests of REQ-CRON-0022.
+- [ ] `rg 'user_version|CREATE TABLE' crates/sc-cron/src --glob '!schema.rs'` prints nothing.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0024
+- ADR-RUN-0023

@@ -34,7 +34,7 @@ Template `store-sqlite` does not name this crate. `sc-runtime` does not name it.
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, or the begin of one read-write transaction. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one schema registration. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction.
 
 **MUST statements:**
 
@@ -69,7 +69,7 @@ PRD-STO-3 brings in atm-core's writer: async channel input in front of one write
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, or the begin of one read-write transaction. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. The write deadline is the longest time from the start of a write call to its reply. `StorageError` is the error type of `sc-storage`. An async write is a write request made by a call that the caller awaits. The writer channel is the channel that carries write requests to the writer. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one schema registration. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. The write deadline is the longest time from the start of a write call to its reply. `StorageError` is the error type of `sc-storage`. An async write is a write request made by a call that the caller awaits. The writer channel is the channel that carries write requests to the writer. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write.
 
 **MUST statements:**
 
@@ -117,7 +117,7 @@ A caller on a Tokio worker never blocks that worker (PRD-ENG-1, PRD-ENG-2). One 
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, or the begin of one read-write transaction. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A row operation is a write, an insert or a delete of one row described by `StorageRow`. A transaction handle is the value that an adapter passes to the producer of a transaction. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A row type is a Rust type that implements `StorageRow`. A producer is the caller's function that returns the future of one transaction run. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one schema registration. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A row operation is a write, an insert or a delete of one row described by `StorageRow`. A transaction handle is the value that an adapter passes to the producer of a transaction. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A row type is a Rust type that implements `StorageRow`. A producer is the caller's function that returns the future of one transaction run. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
 
 **MUST statements:**
 
@@ -127,7 +127,7 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 
 **MUST NOT statements:**
 
-- A write request MUST NOT carry SQL text from the caller.
+- A single-row write request MUST NOT carry SQL text.
 - A row operation that a transaction handle sends MUST NOT carry SQL text from the caller.
 
 ### Rationale
@@ -157,7 +157,7 @@ atm-core's writer accepts typed operations, not statements. The writer then buil
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, or the begin of one read-write transaction. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. The drain budget is the time the writer keeps collecting write requests after it receives the first write request of a batch. `blocking_recv` is the method of a `tokio::sync` receiver that waits on the calling thread without a runtime. `try_recv` is the method of a `tokio::sync::mpsc` receiver that returns at once whether or not a value is waiting.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one schema registration. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. The drain budget is the time the writer keeps collecting write requests after it receives the first write request of a batch. `blocking_recv` is the method of a `tokio::sync` receiver that waits on the calling thread without a runtime. `try_recv` is the method of a `tokio::sync::mpsc` receiver that returns at once whether or not a value is waiting.
 
 **MUST statements:**
 
@@ -198,7 +198,7 @@ A timer sleep stretches the window to the operating system's timer resolution (A
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, or the begin of one read-write transaction. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A single-row write request carries one row operation. A begin request is the write request that begins one read-write transaction. A transaction ends when the writer commits it or rolls it back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. The writer channel is the channel that carries write requests to the writer. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one schema registration. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A single-row write request carries one row operation. A begin request is the write request that begins one read-write transaction. A transaction ends when the writer commits it or rolls it back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. The writer channel is the channel that carries write requests to the writer. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write.
 
 **MUST statements:**
 
@@ -241,7 +241,7 @@ One transaction per batch is where the throughput comes from (PRD-STO-3). Savepo
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, or the begin of one read-write transaction. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one schema registration. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write.
 
 **MUST statements:**
 
@@ -280,7 +280,7 @@ A caller that holds a success reply can read its row back. That is the durabilit
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, or the begin of one read-write transaction. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A begin request is the write request that begins one read-write transaction. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. The caller's task is the Tokio task that called `AtomicStorage::transaction`. A transaction handle is the value that an adapter passes to the producer of a transaction. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. `StorageError` is the error type of `sc-storage`. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write. The writer thread is the thread on which the writer runs. A write-mode connection is a SQLite connection opened without the read-only flag. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one schema registration. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A begin request is the write request that begins one read-write transaction. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. The caller's task is the Tokio task that called `AtomicStorage::transaction`. A transaction handle is the value that an adapter passes to the producer of a transaction. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. `StorageError` is the error type of `sc-storage`. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write. The writer thread is the thread on which the writer runs. A write-mode connection is a SQLite connection opened without the read-only flag. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
 
 **MUST statements:**
 
@@ -378,7 +378,7 @@ Readers in WAL mode do not wait for the writer, so reads scale with the pool whi
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, or the begin of one read-write transaction. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A blocking call is a call that returns its result without `.await`. The async folder of a crate is its directory `src/async_impl/`. The blocking folder of a crate is its directory `src/blocking/`. An async item is a trait that has an `async fn`, an implementation of such a trait, or an `async fn`. A blocking item is `BlockingStorage<T>`, an implementation of it, or `SqliteWriter`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one schema registration. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A blocking call is a call that returns its result without `.await`. The async folder of a crate is its directory `src/async_impl/`. The blocking folder of a crate is its directory `src/blocking/`. An async item is a trait that has an `async fn`, an implementation of such a trait, or an `async fn`. A blocking item is `BlockingStorage<T>`, an implementation of it, or `SqliteWriter`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
 
 **MUST statements:**
 
@@ -468,6 +468,50 @@ Limits are values, so a small application opens with fewer readers and no code c
 
 - ADR-RUN-0023
 - ADR-RUN-0022
+
+## REQ-DBSQ-0016: Schema registration runs on the writer
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one schema registration. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. A schema statement is a create statement or a statement of an upgrade step. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. The writer channel is the channel that carries write requests to the writer. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
+
+**MUST statements:**
+
+- `sc-runtime-db-sqlite` MUST implement the async `register_schema` when its cargo feature `async` is enabled.
+- `sc-runtime-db-sqlite` MUST implement the blocking `register_schema` when its cargo feature `blocking` is enabled.
+- A schema registration MUST reach the writer through the writer channel.
+- The writer MUST execute every schema statement on the write connection.
+- The writer MUST commit the create statements and the target version of a schema owner in one SQLite transaction.
+- The writer MUST commit the statements, the data step and the end version of one upgrade step in one SQLite transaction.
+
+**MUST NOT statements:**
+
+- A schema statement MUST NOT run on a reader.
+
+### Rationale
+
+All SQLite writes go through one connection, and schema changes are writes. SQLite schema statements are transactional, so a failed step leaves nothing behind. The blocking form is what sc-agent would call; the async form is what atm-core would call.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test runs an upgrade step whose second statement fails, and reads the start version and no table from the first statement.
+- [ ] A unit test calls the blocking `register_schema` from a `std::thread` with no runtime.
+- [ ] The tests of REQ-STO-0008, REQ-STO-0009 and REQ-STO-0010 pass on SQLite.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0024
+- ADR-RUN-0023
 
 ## NFR-DBSQ-0001: SQLite write throughput matches or beats atm-core
 
