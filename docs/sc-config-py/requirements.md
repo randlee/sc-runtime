@@ -51,7 +51,8 @@ About a wrong argument type or shape: These are programming errors, not configur
 - The module MUST export the function `load_standard(family, products, *, project_root=None, home=None, system_dir=None, environment=None, env_prefixes=None, aliases=None, accepts=None, defaults=None, flags=None)`.
 - The function `load_standard` MUST load over `StandardLayers` ([REQ-CFG-0010](../sc-config/requirements.md)).
 - The module MUST export the function `load_files(files, *, environment=None, env_prefixes=None, defaults=None)`.
-- The function `load_files` MUST load over `Layers` with one `FileSource` per entry.
+- The function `load_files` MUST load over `Layers`.
+- The `Layers` that the function `load_files` loads over MUST have one `FileSource` per entry.
 - Each entry MUST be `(path, optional: bool)`.
 - Each of the two functions MUST return the result value as a plain `dict`.
 - On success, the result value MUST hold `True` under the key `ok`.
@@ -64,7 +65,7 @@ About a wrong argument type or shape: These are programming errors, not configur
 - The argument `environment` MUST be a `dict[str, str]` or `None`.
 - When `environment` is `None`, the called function MUST take a snapshot of `os.environ` at the call.
 - When `environment` is `None`, the called function MUST pass the snapshot of `os.environ` as the explicit environment.
-- When an argument has a wrong type or shape, the called function MUST raise `TypeError` or `ValueError` before loading.
+- When an argument has a wrong type or shape, before loading the called function MUST raise `TypeError` or `ValueError`.
 - The argument `defaults` MUST take any value that `json.dumps` accepts.
 - The argument `flags` MUST take any value that `json.dumps` accepts.
 - The binding MUST move values across the boundary as JSON text.
