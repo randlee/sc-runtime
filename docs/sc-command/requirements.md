@@ -662,7 +662,7 @@ no third-party dependency is added.
 
 ### Requirement Statement
 
-Definitions: `sc-command` is the crate whose manifest is `crates/sc-command/Cargo.toml`. The manifest is the file `crates/sc-command/Cargo.toml`. The `server` feature is the cargo feature of `sc-command` named `server`. The `default` feature list is the list of cargo features that the manifest names under `default`. Default features are the cargo features of `sc-command` that a build enables when it passes no `--features` flag. `--features server` is a build of `sc-command` that passes the cargo flag `--features server`. A direct non-dev dependency is a crate that `sc-command` depends on directly and that is not a dev-dependency. `Envelope<T>` is the response envelope type ([REQ-CMD-0001](requirements.md)). `OpError` is the typed error ([REQ-CMD-0002](requirements.md)). `ErrorKind` is the public enum that is the type of the `kind` field of `OpError` ([REQ-CMD-0002](requirements.md)). `From<Result<T, OpError>> for Envelope<T>` is the conversion from a service result to an envelope ([REQ-CMD-0003](requirements.md)). `impl IntoResponse for Envelope<T>` is the axum response conversion ([REQ-CMD-0004](requirements.md)). `IntoMcp::into_mcp` is the conversion to an rmcp `CallToolResult` ([REQ-CMD-0005](requirements.md)). Gated code is code gated by `#[cfg(feature = "server")]`.
+Definitions: `sc-command` is the crate whose manifest is `crates/sc-command/Cargo.toml`. The manifest is the file `crates/sc-command/Cargo.toml`. The `server` feature is the cargo feature of `sc-command` named `server`. The `default` feature list is the list of cargo features that the manifest names under `default`. Default features are the cargo features of `sc-command` that a build enables when it passes no `--features` flag. `--features server` is a build of `sc-command` that passes the cargo flag `--features server`. A direct non-dev dependency is a crate that `sc-command` depends on directly and that is not a dev-dependency. `Envelope<T>` is the response envelope type ([REQ-CMD-0001](requirements.md)). `OpError` is the typed error ([REQ-CMD-0002](requirements.md)). `ErrorKind` is the public enum that is the type of the `kind` field of `OpError` ([REQ-CMD-0002](requirements.md)). `From<Result<T, OpError>> for Envelope<T>` is the conversion from a service result to an envelope ([REQ-CMD-0003](requirements.md)). `impl IntoResponse for Envelope<T>` is the axum response conversion ([REQ-CMD-0004](requirements.md)). `IntoMcp::into_mcp` is the conversion to an rmcp `CallToolResult` ([REQ-CMD-0005](requirements.md)). Gated code is code gated by `#[cfg(feature = "server")]`. A `use` is a Rust `use` declaration in the source code of `sc-command`. `sc-observability-types` is the registry crate of that name that supplies the type of the `code` field of `OpError` ([REQ-CMD-0002](requirements.md)). The temporary exact requirement `=1.5.0` is the cargo version requirement `=1.5.0`, which accepts only version 1.5.0 of `sc-observability-types` and which the decision record ADR-RUN-0017 makes temporary. The requirement `~3.9` is the cargo version requirement `~3.9`, which accepts only versions of `rmcp` in the 3.9 minor series. The frozen resolved identity is the one version of `rmcp` that the decision record ADR-RUN-0203 freezes for a build to resolve to.
 
 `serde_json` is required because `details` holds arbitrary JSON.
 
@@ -688,14 +688,19 @@ use axum and rmcp.
 - The crate `sc-command` MUST provide `From<Result<T, OpError>> for Envelope<T>` with default features.
 - With default features the direct non-dev dependencies of `sc-command` MUST include `serde`.
 - With default features the direct non-dev dependencies of `sc-command` MUST include `serde_json`.
-- With default features the direct non-dev dependencies of `sc-command` MUST include `sc-observability-types` at temporary exact `=1.5.0` (ADR-RUN-0017).
+- With default features the direct non-dev dependencies of `sc-command` MUST include `sc-observability-types`.
+- The dependency `sc-observability-types` of `sc-command` MUST be declared with the temporary exact requirement `=1.5.0`.
 - With `--features server` the direct non-dev dependencies of `sc-command` MUST include every direct non-dev dependency that `sc-command` has with default features.
-- With `--features server` the direct non-dev dependencies of `sc-command` MUST include `axum` 0.8.9.
-- With `--features server` the direct non-dev dependencies of `sc-command` MUST include `rmcp` `~3.9` (frozen resolved identity 3.9.0).
+- With `--features server` the direct non-dev dependencies of `sc-command` MUST include `axum`.
+- With `--features server` the dependency `axum` of `sc-command` MUST be at version 0.8.9.
+- With `--features server` the direct non-dev dependencies of `sc-command` MUST include `rmcp`.
+- The dependency `rmcp` of `sc-command` MUST be declared with the requirement `~3.9` (frozen resolved identity 3.9.0).
 - The dependency `axum` of `sc-command` MUST be declared with `default-features = false`.
 - With `--features server` the crate `sc-command` MUST provide `impl IntoResponse for Envelope<T>`.
 - With `--features server` the crate `sc-command` MUST provide the `IntoMcp::into_mcp` conversion.
-- Every `use`, type or function of `sc-command` that names axum or rmcp MUST be inside gated code.
+- Every `use` of `sc-command` that names axum or rmcp MUST be inside gated code.
+- Every type of `sc-command` that names axum or rmcp MUST be inside gated code.
+- Every function of `sc-command` that names axum or rmcp MUST be inside gated code.
 
 **MUST NOT statements:**
 
