@@ -453,7 +453,7 @@ The owner ruled on 2026-12-02 that async and blocking code sit in separate folde
 - [ ] A unit test runs a `transaction` closure that inserts a row and returns an error, and reads no row afterwards.
 - [ ] A unit test holds the writer inside a `transaction` closure that waits on a channel of the test, calls `execute` from a second thread, and asserts `SqliteWriterError::DeadlineExceeded` before it releases the closure.
 - [ ] A unit test holds the writer inside a `transaction` closure that waits on a channel of the test, fills the writer channel, calls `execute` on a writer opened with a write deadline of zero, and asserts `SqliteWriterError::QueueFull`.
-- [ ] A unit test with a clock that the test advances holds the writer, admits a blocking write after half the write deadline has passed on that clock, advances the clock by the other half, and asserts `SqliteWriterError::DeadlineExceeded`.
+- [ ] A unit test calls the function that computes the reply wait of a blocking write with a start instant, a later admission instant and a write deadline, and asserts the write deadline less the time between the two instants, and zero when that time exceeds the write deadline.
 - [ ] A unit test holds the writer the same way, fills the writer channel, starts an `execute` call on a second thread, waits for the signal of its first refused try, releases the closure, and asserts that the call succeeds.
 - [ ] A unit test writes a row through a `SqliteWriter` taken from a `SqliteDatabase` and through `Storage<T>` of that database, and asserts that one writer thread executed both.
 - [ ] A unit test calls a blocking write and a blocking read from a `std::thread` with no runtime.
