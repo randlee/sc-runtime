@@ -347,7 +347,7 @@ Readers in WAL mode do not wait for the writer, so reads scale with the pool whi
 
 - ADR-RUN-0023
 
-## REQ-DBSQ-0014: The blocking API is the sync feature
+## REQ-DBSQ-0014: The blocking API is the blocking feature, in its own folder
 
 **Status:** Proposed  
 **Version:** 0.1.0  
@@ -357,30 +357,37 @@ Readers in WAL mode do not wait for the writer, so reads scale with the pool whi
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. A blocking call is a call that returns its result without `.await`. `BlockingStorage<T>` is the trait of `sc-storage` that has the methods of `Storage<T>` as blocking calls. `SqliteWriter` is the blocking writer type that `sc-runtime-db-sqlite` exports today. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. A blocking call is a call that returns its result without `.await`. The async folder of a crate is its directory `src/async_impl/`. The blocking folder of a crate is its directory `src/blocking/`. `BlockingStorage<T>` is the trait of `sc-storage` that has the methods of `Storage<T>` as blocking calls. `SqliteWriter` is the blocking writer type that `sc-runtime-db-sqlite` exports today. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
 
 **MUST statements:**
 
-- `sc-runtime-db-sqlite` MUST implement `BlockingStorage<T>` when its cargo feature `sync` is enabled.
-- `sc-runtime-db-sqlite` MUST export the type `SqliteWriter` when its cargo feature `sync` is enabled.
+- `sc-runtime-db-sqlite` MUST implement `BlockingStorage<T>` when its cargo feature `blocking` is enabled.
+- `sc-runtime-db-sqlite` MUST export the type `SqliteWriter` from its module `blocking` when its cargo feature `blocking` is enabled.
+- The default features of `sc-runtime-db-sqlite` MUST be `async` alone.
+- Every async item of `sc-runtime-db-sqlite` MUST be defined in the async folder of `sc-runtime-db-sqlite`.
+- Every blocking item of `sc-runtime-db-sqlite` MUST be defined in the blocking folder of `sc-runtime-db-sqlite`.
 - A blocking write MUST use the writer of its database.
 - A blocking call MUST return its result on a thread that has no Tokio runtime.
-- `cargo check -p sc-runtime-db-sqlite --no-default-features --features sync` MUST succeed.
-- `cargo check -p sc-runtime-db-sqlite --features sync` MUST succeed.
+- `cargo check -p sc-runtime-db-sqlite --no-default-features --features blocking` MUST succeed.
+- `cargo check -p sc-runtime-db-sqlite --features async,blocking` MUST succeed.
 
 **MUST NOT statements:**
 
 - A blocking call of `sc-runtime-db-sqlite` MUST NOT call `block_on`.
+- A file of the blocking folder of `sc-runtime-db-sqlite` MUST NOT name the module `async_impl`.
+- A file of the async folder of `sc-runtime-db-sqlite` MUST NOT name the module `blocking`.
 
 ### Rationale
 
-The existing blocking writer and atm-core's blocking submit stay available to callers that are not async. They share the one writer, so batching and reply-after-commit hold for them too.
+The owner ruled on 2026-12-02 that async and blocking code sit in separate folders and that the crate compiles with both features together, as reqwest does. The writer thread and the reader pool serve both and sit in neither folder. The existing blocking writer and atm-core's blocking submit stay available to callers that are not async. They share the one writer, so batching and reply-after-commit hold for them too.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] Both `cargo check` feature sets of this record exit 0.
+- [ ] `cargo check -p sc-runtime-db-sqlite` exits 0 with the default features, with `--no-default-features --features blocking`, and with `--features async,blocking`.
+- [ ] `rg async_impl crates/sc-runtime-db-sqlite/src/blocking` prints nothing.
+- [ ] `rg -w blocking crates/sc-runtime-db-sqlite/src/async_impl` prints nothing.
 - [ ] A unit test calls a blocking write and a blocking read from a `std::thread` with no runtime.
 
 ### Related Documents

@@ -4,7 +4,7 @@ Read by: the change that makes ADR-RUN-0023 Active (decision 13). Deleted by tha
 Each line names Active text that the change must edit. The list comes from three hexide reviews and is not proven complete; decision 13 of the ADR gives the search that builds the full review set.
 
 - REQ-DBSQ-0001: '`rusqlite` with the `bundled` feature, and no other dependency. It depends on no other workspace crate.'
-- REQ-DBSQ-0002: the list of four public items.
+- REQ-DBSQ-0002: the list of four public items; `SqliteWriter` moves from the crate root to the module `blocking`.
 - REQ-DBSQ-0003: 'The writer thread is the only caller of rusqlite' holds for the write connection only once readers exist.
 - REQ-DBSQ-0005: 'Template `store-sqlite` does not name this crate.'
 - The headers of `docs/sc-runtime-db-sqlite/requirements.md` and `docs/sc-runtime-db-sqlite/architecture.md`, which name ADR-RUN-0012 as the contract, and the body of that architecture file.

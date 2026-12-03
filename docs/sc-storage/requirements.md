@@ -185,7 +185,7 @@ A caller decides on the kind, the code and the retry flag without reading messag
 - ADR-RUN-0023
 - ADR-RUN-0006
 
-## REQ-STO-0005: Async and blocking contracts are cargo features
+## REQ-STO-0005: Async and blocking contracts are cargo features in separate folders
 
 **Status:** Proposed  
 **Version:** 0.1.0  
@@ -195,33 +195,39 @@ A caller decides on the kind, the code and the retry flag without reading messag
 
 ### Requirement Statement
 
-Definitions: Sync-over-async is a blocking function that drives a future to completion with `block_on`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `BlockingStorage<T>` is the trait of `sc-storage` that has the methods of `Storage<T>` as blocking calls. A row type is a Rust type that implements `StorageRow`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
+Definitions: Sync-over-async is a blocking function that drives a future to completion with `block_on`. The async folder of a crate is its directory `src/async_impl/`. The blocking folder of a crate is its directory `src/blocking/`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `BlockingStorage<T>` is the trait of `sc-storage` that has the methods of `Storage<T>` as blocking calls. A row type is a Rust type that implements `StorageRow`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
 
 **MUST statements:**
 
 - `sc-storage` MUST export `Storage<T>` when the cargo feature `async` is enabled.
-- `sc-storage` MUST export the blocking trait `BlockingStorage<T>` when the cargo feature `sync` is enabled.
+- `sc-storage` MUST export the blocking trait `BlockingStorage<T>` from its module `blocking` when the cargo feature `blocking` is enabled.
+- Every async item of `sc-storage` MUST be defined in the async folder of `sc-storage`.
+- Every blocking item of `sc-storage` MUST be defined in the blocking folder of `sc-storage`.
 - `BlockingStorage<T>::read` MUST return what `Storage<T>::read` returns for the same stored rows.
 - `BlockingStorage<T>::read_all` MUST return what `Storage<T>::read_all` returns for the same stored rows.
 - `BlockingStorage<T>::write` MUST store what `Storage<T>::write` stores for the same row.
 - The default features of `sc-storage` MUST be `async` alone.
-- `cargo check -p sc-storage --no-default-features --features sync` MUST succeed.
-- `cargo check -p sc-storage --features sync` MUST succeed.
+- `cargo check -p sc-storage --no-default-features --features blocking` MUST succeed.
+- `cargo check -p sc-storage --features async,blocking` MUST succeed.
 
 **MUST NOT statements:**
 
 - An implementation of `BlockingStorage<T>` in this workspace MUST NOT call `block_on`.
+- A file of the blocking folder of `sc-storage` MUST NOT name the module `async_impl`.
+- A file of the async folder of `sc-storage` MUST NOT name the module `blocking`.
 
 ### Rationale
 
-sc-runtime is a Tokio application (PRD-ENG-1), so async is the default. The blocking contract keeps the existing blocking writer usable and is never sync-over-async (PRD-ENG-2).
+The owner ruled on 2026-12-02 that the async and blocking code sit in separate folders, that a crate compiles with both features together, and that the layout copies reqwest: async by default, `blocking` as a module behind a feature of that name. sc-runtime is a Tokio application (PRD-ENG-1), so async is the default. The blocking contract keeps the existing blocking writer usable and is never sync-over-async (PRD-ENG-2).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] The three `cargo check` feature sets of this record exit 0.
+- [ ] `cargo check -p sc-storage` exits 0 with the default features, with `--no-default-features --features blocking`, and with `--features async,blocking`.
 - [ ] `rg block_on` over every `impl BlockingStorage` item prints nothing.
+- [ ] `rg async_impl crates/sc-storage/src/blocking` prints nothing.
+- [ ] `rg -w blocking crates/sc-storage/src/async_impl` prints nothing.
 
 ### Related Documents
 
