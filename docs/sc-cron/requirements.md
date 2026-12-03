@@ -349,6 +349,7 @@ Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler 
 - `CronStorage` MUST reject a row over the schedule row limit inside the transaction that would insert it, with `CronError::InvalidSpec`.
 - A run-state write whose generation is lower than the generation of the stored row MUST change no row.
 - `CronStorage` MUST return `CronError::Store` for a `StorageError` of the kind `Conflict`.
+- `CronStorage` MUST return `CronError::AlreadyActive` for a `StorageError` of the kind `Constraint` on the insert of a schedule row.
 
 **MUST NOT statements:**
 
@@ -359,7 +360,7 @@ Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler 
 
 ### Rationale
 
-Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the base for its own rules (PRD-STO-5). The application passes the storage, so the schedule table lives in the application's database (PRD-CRON-3) on whichever engine it chose. This record carries the item set of open question Q2 of ADR-RUN-0023 and is provisional until that question is answered. Which type the scheduler is generic over is part of that question.
+Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the base for its own rules (PRD-STO-5). The application passes the storage, so the schedule table lives in the application's database (PRD-CRON-3) on whichever engine it chose. This record carries the item set of open question Q2 of ADR-RUN-0023 and is provisional until that question is answered. Which type the scheduler is generic over is part of that question. The unique `name` column of REQ-CRON-0023 also rejects the second row, so the concurrent test of this record shows the outcome and not isolation; REQ-STO-0003 tests isolation.
 
 ### Success Criteria
 
@@ -370,6 +371,7 @@ Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the 
 - [ ] A test on the Postgres adapter runs two inserts of an active row of one name, each signalling after its check and waiting for the other's signal before its insert on its first run, and reads one active row after both end.
 - [ ] The same test passes on the MySQL adapter.
 - [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Conflict` and asserts `CronError::Store`.
+- [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Constraint` on an insert and asserts `CronError::AlreadyActive`.
 - [ ] The cargo tree of `sc-cron` contains none of the three names.
 - [ ] `rg spawn_blocking crates/sc-cron/src/storage` prints nothing.
 
@@ -400,6 +402,8 @@ Definitions: A schema owner is a name that identifies one consumer's tables in a
 - The schema spec of `sc-cron` MUST carry create statements for Postgres.
 - The schema spec of `sc-cron` MUST carry create statements for MySQL.
 - The create statements of `sc-cron` MUST declare the schedule column `name` unique.
+- The target version of the schema spec of `sc-cron` MUST be the text `1`.
+- The MySQL create statements of `sc-cron` MUST succeed when they run a second time.
 - The composition root MUST register the schema spec of `sc-cron` before it starts the scheduler.
 
 **MUST NOT statements:**
@@ -416,6 +420,7 @@ Cron is a feature that owns its tables and versions them as its own schema owner
 **Acceptance Criteria:**
 
 - [ ] A test per engine registers the schema spec of `sc-cron` on an empty database and then runs the tests of REQ-CRON-0022.
+- [ ] A test on MySQL runs the create statements of `sc-cron` twice.
 - [ ] `rg 'user_version|CREATE TABLE' crates/sc-cron/src --glob '!schema.rs'` prints nothing.
 
 ### Related Documents

@@ -100,7 +100,7 @@ Postgres and MySQL run concurrent writers in the server, so a pool is the direct
 
 ### Requirement Statement
 
-Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. A schema statement is a create statement or a statement of an upgrade step. MySQL commits each schema statement when it runs, so a MySQL transaction cannot undo one. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
+Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. The registration lock of a schema owner is a lock that every registration of that schema owner takes before it runs a statement. A schema statement is a create statement or a statement of an upgrade step. MySQL commits each schema statement when it runs, so a MySQL transaction cannot undo one. `StorageError` is the error type of `sc-storage`. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
 
 **MUST statements:**
 
@@ -110,6 +110,11 @@ Definitions: A schema owner is a name that identifies one consumer's tables in a
 - On Postgres, the adapter MUST commit the statements, the data step and the end version of one upgrade step in one transaction.
 - On MySQL, the adapter MUST store the end version of an upgrade step only after the last statement of that upgrade step has run.
 - On MySQL, an upgrade step whose statement fails MUST leave the stored version at the start version of that upgrade step.
+- On MySQL, the adapter MUST store the target version of a new schema owner only after the last create statement has run.
+- On MySQL, a registration after a failed upgrade step MUST run that upgrade step again from its first statement.
+- On MySQL, a failed upgrade step MUST return a `StorageError` with the code `DBSX.SCHEMA_STEP_INCOMPLETE`.
+- On Postgres, the registration lock MUST be a transaction-level advisory lock on the schema owner.
+- On MySQL, the registration lock MUST be a named lock on the schema owner, taken with `GET_LOCK`.
 
 **MUST NOT statements:**
 
@@ -117,7 +122,7 @@ Definitions: A schema owner is a name that identifies one consumer's tables in a
 
 ### Rationale
 
-One library replaces the per-engine `sqlx::migrate!` files of the generated stores, so a consumer writes its schema once per engine and versions it one way. MySQL cannot roll a schema statement back; the stored version then still names the start of the failed step, and the consumer's statements for MySQL must be safe to run again.
+One library replaces the per-engine `sqlx::migrate!` files of the generated stores, so a consumer writes its schema once per engine and versions it one way. MySQL cannot roll a schema statement back; the stored version then still names the start of the failed step, and the consumer's statements for MySQL must be safe to run again. The data step is provisional until Q2 of ADR-RUN-0023 is answered.
 
 ### Success Criteria
 
@@ -125,7 +130,8 @@ One library replaces the per-engine `sqlx::migrate!` files of the generated stor
 
 - [ ] `rg 'migrate!' crates/sc-runtime-db-sqlx/src` prints nothing.
 - [ ] A test on Postgres runs an upgrade step whose second statement fails, and reads the start version and no table from the first statement.
-- [ ] A test on MySQL runs an upgrade step whose second statement fails, and reads the start version.
+- [ ] A test on MySQL runs an upgrade step whose second statement fails, and asserts the code `DBSX.SCHEMA_STEP_INCOMPLETE` and the start version.
+- [ ] The same test then registers a spec whose second statement is corrected and whose first statement is safe to run again, and reads the end version.
 - [ ] The tests of REQ-STO-0008, REQ-STO-0009 and REQ-STO-0010 pass on Postgres and on MySQL.
 
 ### Related Documents
