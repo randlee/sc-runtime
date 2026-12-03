@@ -367,6 +367,7 @@ Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the 
 - [ ] The ported one-active-row, row-limit and generation-fencing tests pass with the SQLite adapter.
 - [ ] The same three tests pass with the Postgres adapter.
 - [ ] A test on the Postgres adapter holds two transactions that each insert an active row of one name open at once, and reads one active row after both end.
+- [ ] The same test passes on the MySQL adapter.
 - [ ] The cargo tree of `sc-cron` contains none of the three names.
 - [ ] `rg spawn_blocking crates/sc-cron/src/storage` prints nothing.
 

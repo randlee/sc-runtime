@@ -272,6 +272,7 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 
 - The writer MUST own the only write-mode connection that `sc-runtime-db-sqlite` opens to a database.
 - The writer MUST run the producer future of a read-write transaction on the writer thread.
+- The writer thread MUST call `Runtime::block_on` one time, at its entry.
 - When the writer thread panics, every caller that awaits a reply MUST receive the `StorageError` with code `DBSQ.CHANNEL_CLOSED`.
 - After the writer thread has exited, every later write MUST return the `StorageError` with code `DBSQ.CHANNEL_CLOSED`.
 
@@ -348,14 +349,12 @@ Readers in WAL mode do not wait for the writer, so reads scale with the pool whi
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. A blocking call is a call that returns its result without `.await`. `BlockingStorage<T>` is the trait of `sc-storage` that has the methods of `Storage<T>` as blocking calls. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is one row operation or one transaction sent to the writer. A batch is the set of write requests that the writer executes inside one SQLite transaction. A blocking call is a call that returns its result without `.await`. `BlockingStorage<T>` is the trait of `sc-storage` that has the methods of `Storage<T>` as blocking calls. `SqliteWriter` is the blocking writer type that `sc-runtime-db-sqlite` exports today. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
 
 **MUST statements:**
 
 - `sc-runtime-db-sqlite` MUST implement `BlockingStorage<T>` when its cargo feature `sync` is enabled.
-- `sc-runtime-db-sqlite` MUST export `SqliteWriter::open` when its cargo feature `sync` is enabled.
-- `sc-runtime-db-sqlite` MUST export `SqliteWriter::execute` when its cargo feature `sync` is enabled.
-- `sc-runtime-db-sqlite` MUST export `SqliteWriter::transaction` when its cargo feature `sync` is enabled.
+- `sc-runtime-db-sqlite` MUST export the type `SqliteWriter` when its cargo feature `sync` is enabled.
 - A blocking write MUST use the writer of its database.
 - A blocking call MUST return its result on a thread that has no Tokio runtime.
 - `cargo check -p sc-runtime-db-sqlite --no-default-features --features sync` MUST succeed.

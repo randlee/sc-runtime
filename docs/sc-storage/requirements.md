@@ -105,12 +105,13 @@ Consumer tables stay out of the engines, so one engine serves every consumer and
 
 ### Requirement Statement
 
-Definitions: A producer is the caller's function that returns the future of one transaction run. A transaction handle is the value the adapter passes to the producer. A statement about what `transaction` does is verified by a unit test. `TransactionSpec` is the struct of `sc-storage` that a caller passes to `AtomicStorage::transaction`. A row type is a Rust type that implements `StorageRow`. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
+Definitions: A producer is the caller's function that returns the future of one transaction run. A transaction handle is the value the adapter passes to the producer. A statement about what `transaction` does is verified by a unit test. `TransactionSpec` is the struct of `sc-storage` that a caller passes to `AtomicStorage::transaction`. A row type is a Rust type that implements `StorageRow`. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
 
 **MUST statements:**
 
 - `AtomicStorage::transaction(spec, producer)` MUST commit every row operation of one producer run together.
 - `AtomicStorage::transaction(spec, producer)` MUST discard every row operation of a producer run that returns an error.
+- A read-write transaction that commits MUST leave the stored rows it would leave if no other write had run between its first operation and its commit.
 - The transaction handle MUST provide `read` for any row type.
 - The transaction handle MUST provide `write` for any row type.
 - The transaction handle MUST provide `insert` for any row type.
@@ -130,6 +131,7 @@ PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 pref
 
 - [ ] A unit test per adapter runs a transaction that writes two row types and then fails, and reads neither row afterwards.
 - [ ] A unit test per adapter runs a transaction that writes two row types and succeeds, and reads both rows afterwards.
+- [ ] A test per adapter holds two transactions open that each read one key and then insert it, and reads one row for that key after both end.
 - [ ] `crates/sc-storage/src/lib.rs` marks `TransactionSpec` `#[non_exhaustive]`.
 
 ### Related Documents

@@ -64,6 +64,7 @@ Definitions: The pool is the `sqlx` connection pool of one database. An operatio
 - The pool deadline MUST have a finite default.
 - A read-write transaction of `sc-runtime-db-sqlx` MUST run at the serializable isolation level.
 - The number of retries after a serialization failure MUST have a finite default.
+- A transaction that fails for a serialization failure after its last retry MUST return a `StorageError` of the kind `Conflict`.
 - An operation whose wait for a pool connection reaches the pool deadline MUST return a `StorageError`.
 - `retryable()` MUST be true on the `StorageError` of an operation that reached the pool deadline.
 
