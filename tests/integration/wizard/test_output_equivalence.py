@@ -20,7 +20,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.integration.generation.owned_process import HANG_GUARD, tool_environment
+from tests.integration.generation.owned_process import HANG_GUARD
 
 ROOT = Path(__file__).resolve().parents[3]
 DRIVER = ROOT / "scripts" / "new_project.py"
@@ -201,7 +201,7 @@ class OutputEquivalenceTests(unittest.TestCase):
                 "LANG": "C.UTF-8",
             }
         else:
-            env = tool_environment()
+            env = dict(os.environ)
             env["WYVERN_BIN"] = str(wyvern)
             env.pop("SC_RUNTIME_RELEASE", None)
             # Exercise the canonical shim template with the normal SDK checkout patches.

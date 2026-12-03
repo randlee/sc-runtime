@@ -10,6 +10,8 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
+from tests.integration.generation.owned_process import tool_environment
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -26,7 +28,7 @@ class PublishPreflightTests(unittest.TestCase):
                 [sys.executable, str(ROOT / ".github/scripts/release_artifacts.py"),
                  "validate-manifest", "--manifest", "release/publish-artifacts.toml",
                  "--workspace-toml", "Cargo.toml"],
-                cwd=root, capture_output=True, text=True, check=False, timeout=30,
+                cwd=root, env=tool_environment(), capture_output=True, text=True, check=False, timeout=30,
             )
         except subprocess.TimeoutExpired:
             self.fail("publish manifest validator exceeded its 30s deadline")

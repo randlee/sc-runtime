@@ -116,7 +116,7 @@ class ConsoleMessageTests(unittest.TestCase):
             with reader, writer:
                 child = subprocess.Popen(
                     [sys.executable, "-c", "import sys; assert sys.stdin.buffer.read(1)==b'x'; raise SystemExit(7)"],
-                    stdin=subprocess.PIPE,
+                    stdin=subprocess.PIPE, env=driver.owner_module().tool_environment(),
                 )
                 completion = Future()
                 observer = threading.Thread(target=driver.observe_exit, args=(child, writer, completion))

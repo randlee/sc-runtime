@@ -9,7 +9,7 @@ import tomllib
 import unittest
 from pathlib import Path
 
-from tests.integration.generation.owned_process import HANG_GUARD
+from tests.integration.generation.owned_process import HANG_GUARD, tool_environment
 
 ROOT = Path(__file__).resolve().parents[3]
 WIZARD = ROOT / "wizard"
@@ -21,7 +21,8 @@ SUBPROCESS_TIMEOUT_SECONDS = HANG_GUARD
 
 
 def _git_run(args: list[str]) -> subprocess.CompletedProcess[str]:
-    env = os.environ.copy()
+    env = tool_environment()
+    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
     try:
@@ -82,12 +83,14 @@ class WizardContractTests(unittest.TestCase):
                 return subprocess.check_output(
                     args,
                     cwd=ROOT,
+                    env=tool_environment(),
                     text=True,
                     timeout=SUBPROCESS_TIMEOUT_SECONDS,
                 )
             return subprocess.run(
                 args,
                 cwd=ROOT,
+                env=tool_environment(),
                 capture_output=True,
                 text=True,
                 check=False,

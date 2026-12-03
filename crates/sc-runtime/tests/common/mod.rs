@@ -1,5 +1,7 @@
+#[cfg(unix)]
 #[path = "../../src/test_guard.rs"]
 mod hang_guard;
+#[cfg(unix)]
 pub use hang_guard::HANG_GUARD;
 
 use sc_runtime::DaemonConfig;

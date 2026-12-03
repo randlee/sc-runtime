@@ -53,8 +53,10 @@ fn helper(current_dir: &std::path::Path) -> Command {
         .current_dir(current_dir)
         .args(["--exact", "child_entry", "--nocapture", "--test-threads=1"])
         .env("SC_CONFIG_TEST_CHILD", "1");
-    if let Some(path) = std::env::var_os("PATH") {
-        command.env("PATH", path);
+    for name in ["PATH", "SYSTEMROOT", "SystemRoot", "WINDIR"] {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
     }
     command
 }

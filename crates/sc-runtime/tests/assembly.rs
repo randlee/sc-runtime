@@ -1,9 +1,20 @@
 mod common;
 
+#[path = "common/child_env.rs"]
+mod child_env;
+
+#[cfg(not(unix))]
+#[path = "../src/test_guard.rs"]
+mod hang_guard;
+#[cfg(unix)]
+use common::HANG_GUARD;
+#[cfg(not(unix))]
+use hang_guard::HANG_GUARD;
+
 #[cfg(unix)]
 use std::ffi::OsStr;
 #[cfg(unix)]
-use std::process::{Child, Command, ExitStatus};
+use std::process::{Child, ExitStatus};
 use std::sync::Arc;
 #[cfg(unix)]
 use std::sync::Mutex;
@@ -404,7 +415,7 @@ struct ChildGuard {
 #[cfg(unix)]
 impl ChildGuard {
     fn spawn(dir: &std::path::Path, endpoint: &str, sync_sock: &std::path::Path) -> Self {
-        let mut command = Command::new(std::env::current_exe().expect("exe"));
+        let mut command = child_env::command(std::env::current_exe().expect("exe"));
         command
             .arg("child_honours_sc_endpoint")
             .arg("--exact")
@@ -495,6 +506,7 @@ async fn child_daemon_uses_sc_endpoint() {
 #[tokio::test]
 async fn child_uses_the_endpoint_string() {
     if std::env::var_os("SC_RUNTIME_ENDPOINT_CHILD").is_some() {
+        assert!(std::env::var_os("SC_RUNTIME_UNDECLARED_ENV_CANARY").is_none());
         let app = common::app();
         let config = DaemonConfig::default();
         let endpoint = sc_transport::resolve_endpoint_from_env(&app, None, &config.transport)
@@ -512,17 +524,34 @@ async fn child_uses_the_endpoint_string() {
     )
     .await
     .expect("start");
-    let output = std::process::Command::new(std::env::current_exe().expect("exe"))
+    let output_dir = tempfile::tempdir().expect("child output directory");
+    let stdout_path = output_dir.path().join("stdout");
+    let stderr_path = output_dir.path().join("stderr");
+    let mut command = child_env::command(std::env::current_exe().expect("exe"));
+    command.env("SC_RUNTIME_UNDECLARED_ENV_CANARY", "1");
+    let mut command = child_env::configure(command);
+    command
         .arg("child_uses_the_endpoint_string")
         .arg("--exact")
         .env("SC_RUNTIME_ENDPOINT_CHILD", "1")
         .env("SC_ENDPOINT", fixture.endpoint_str())
-        .output()
+        .stdout(std::fs::File::create(&stdout_path).expect("child stdout"))
+        .stderr(std::fs::File::create(&stderr_path).expect("child stderr"));
+    let mut child = tokio::process::Command::from(command)
+        .spawn()
         .expect("child");
+    let status = match tokio::time::timeout(HANG_GUARD, child.wait()).await {
+        Ok(status) => status.expect("child wait"),
+        Err(_) => {
+            child.kill().await.expect("kill and reap child");
+            panic!("child exceeded hang guard");
+        }
+    };
     assert!(
-        output.status.success(),
-        "child failed: {}",
-        String::from_utf8_lossy(&output.stderr)
+        status.success(),
+        "child failed; stdout: {}; stderr: {}",
+        std::fs::read_to_string(stdout_path).expect("read child stdout"),
+        std::fs::read_to_string(stderr_path).expect("read child stderr")
     );
     fixture.shutdown().await.expect("shutdown");
 }

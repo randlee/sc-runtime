@@ -106,7 +106,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         app = Path(temp.name) / "app"
         run_owned(
             ["just", "new", str(app), "--var-file", "wizard/fixtures/sqlite-mcp.json"],
-            cwd=ROOT, check=True, timeout=1800, stdin=subprocess.DEVNULL,
+            cwd=ROOT, env=dict(os.environ), check=True, timeout=1800, stdin=subprocess.DEVNULL,
         )
         manifest = tomllib.loads((app / "crates/daemon/Cargo.toml").read_text())
         cls._generated_fixture = app, manifest["package"]["name"]
@@ -117,7 +117,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         cargo = ["cargo", "+1.98.1"] if monty else ["cargo"]
         result = run_owned(
             [*cargo, "test", "-p", package, "--features", "monty" if monty else "cron", *target, name, "--", "--exact", *(["--ignored"] if ignored else [])],
-            cwd=app, check=False, timeout=900, stdin=subprocess.DEVNULL,
+            cwd=app, env=dict(os.environ), check=False, timeout=900, stdin=subprocess.DEVNULL,
             text=True, capture_output=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -182,7 +182,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 wrapper.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(helper))} \"$@\"\n")
                 wrapper.chmod(0o755)
             log = root / "snapshots.jsonl"
-            env = {**tool_environment(), "PATH": str(wrapper_dir) + os.pathsep + os.environ.get("PATH", ""),
+            env = {**os.environ, "PATH": str(wrapper_dir) + os.pathsep + os.environ.get("PATH", ""),
                    "SC_TEST_REAL_JUST": real_just, "SC_TEST_SNAPSHOT_LOG": str(log)}
             run_owned(
                 [real_just, "new", str(app), "--var-file", "wizard/fixtures/sqlite-mcp.json"],
@@ -230,11 +230,11 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             app = root / "app"
             run_owned(
                 ["just", "new", str(app), "--var-file", "wizard/fixtures/sqlite-mcp.json"],
-                cwd=ROOT, check=True, timeout=1800, stdin=subprocess.DEVNULL,
+                cwd=ROOT, env=dict(os.environ), check=True, timeout=1800, stdin=subprocess.DEVNULL,
             )
             def build_executable(command, cwd, name):
                 result = run_owned(
-                    [*command, "--message-format=json"], cwd=cwd, check=True,
+                    [*command, "--message-format=json"], cwd=cwd, env=dict(os.environ), check=True,
                     timeout=900, stdin=subprocess.DEVNULL, text=True, capture_output=True,
                 )
                 executables = [message["executable"] for line in result.stdout.splitlines()
@@ -278,7 +278,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     sock = runtime / "daemon.sock"
                     output = runtime / "daemon-output.txt"
                     with output.open("wb", buffering=0) as stream:
-                        child = subprocess.Popen([str(binary)], cwd=runtime, stdin=subprocess.DEVNULL,
+                        child = subprocess.Popen([str(binary)], cwd=runtime, env=tool_environment(), stdin=subprocess.DEVNULL,
                                                  stdout=subprocess.PIPE, stderr=stream)
                         readiness = queue.Queue()
                         reader = threading.Thread(target=capture_until_eof,
@@ -343,14 +343,14 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             app = Path(temp) / "app"
             run_owned(
                 [sys.executable, "scripts/new_project.py", str(app), "--var-file", "wizard/fixtures/sqlite-mcp.json", "--release"],
-                cwd=ROOT, check=True, timeout=1800, stdin=subprocess.DEVNULL,
+                cwd=ROOT, env=dict(os.environ), check=True, timeout=1800, stdin=subprocess.DEVNULL,
             )
             manifest = tomllib.loads((app / "Cargo.toml").read_text())
             self.assertNotIn("patch", manifest)
             package = tomllib.loads((app / "crates/daemon/Cargo.toml").read_text())["package"]["name"]
             metadata = json.loads(owned_check_output(
                 ["cargo", "+1.98.1", "metadata", "--all-features", "--format-version", "1"],
-                cwd=app, text=True, timeout=900, stdin=subprocess.DEVNULL,
+                cwd=app, env=dict(os.environ), text=True, timeout=900, stdin=subprocess.DEVNULL,
             ))
             expected = {"sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron",
                         "sc-observability", "sc-observability-types"}
@@ -362,7 +362,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 self.assertEqual(item["version"], expected_version)
             for feature in ("cron", "monty"):
                 run_owned(["cargo", "+1.98.1", "test", "-p", package, "--features", feature],
-                               cwd=app, check=True, timeout=900, stdin=subprocess.DEVNULL)
+                               cwd=app, env=dict(os.environ), check=True, timeout=900, stdin=subprocess.DEVNULL)
 
     def test_pinned_publish_kit_inventory(self):
         pin = tomllib.loads((ROOT / "release/sc-publish-pin.toml").read_text())["sc-publish"]

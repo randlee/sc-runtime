@@ -17,6 +17,8 @@
     reason = "test code: a failed expectation is the test failure"
 )]
 
+pub(crate) mod child_env;
+
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -508,13 +510,12 @@ mod stub {
     use std::fs;
     use std::io::Read;
     use std::path::{Path, PathBuf};
-    use std::process::Command;
     use std::sync::mpsc;
 
     use sc_cron::PythonHook;
     use tempfile::TempDir;
 
-    use super::WAIT;
+    use super::{WAIT, child_env};
 
     /// The script. `argv`, `cwd` and `stdin` of call N land in `calls/N/`.
     /// What it does next is read from `<event>.mode`, `<event>.out` and
@@ -653,7 +654,10 @@ raise SystemExit(0)
         /// Makes the named pipe `name` in the stub directory.
         pub(crate) fn fifo(&self, name: &str) -> PathBuf {
             let path = self.dir.path().join(name);
-            let status = Command::new("mkfifo").arg(&path).status().expect("mkfifo");
+            let status = child_env::command("mkfifo")
+                .arg(&path)
+                .status()
+                .expect("mkfifo");
             assert!(status.success(), "mkfifo {}", path.display());
             path
         }
