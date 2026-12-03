@@ -30,3 +30,4 @@ Each line names Active text that the change must edit. The list comes from three
 - ADR-RUN-0301: the lead sentence of decision 1 ('bound to exactly one sqlx driver'), its 'Migrations' row (replaced by ADR-RUN-0024), its 'Offline query data' row, which goes with `query!`, its 'URL variable' row as far as it served `query!`, its 'Enforced by' line, and the two Alternatives entries named in decision 12.
 - ADR-RUN-0303 decision 1: the `store-*` row and the missing adapter edges of the `daemon` row.
 - ADR-RUN-0305 and ADR-RUN-0307: the parts named in decision 12.
+- `docs/sc-runtime-db-sqlite/architecture.md`: the error table row for `DBSQ.QUEUE_FULL` ("write queue full"); the code now means a write that the writer channel did not admit by the write deadline, with the kind `Timeout` (REQ-DBSQ-0007, REQ-DBSQ-0014).
