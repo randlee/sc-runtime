@@ -127,7 +127,7 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 
 ### Rationale
 
-atm-core's writer accepts typed operations, not statements. The writer then owns every statement it runs.
+atm-core's writer accepts typed operations, not statements. The writer then builds every statement of a `Storage<T>` or `AtomicStorage` request. SQL text reaches the writer only through `SqliteWriter`, which open question Q5 of ADR-RUN-0023 covers.
 
 ### Success Criteria
 
@@ -412,7 +412,7 @@ Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -
 
 ### Rationale
 
-Limits are values, so a small application opens with fewer readers and no code change (ADR-RUN-0022 decision 3). The open policy is stated once (ADR-RUN-0022 decision 5); today `sc-cron` repeats it.
+Limits are values, so a small application opens with fewer readers and no code change (ADR-RUN-0022 decision 3). The open policy is stated once (ADR-RUN-0022 decision 5); today `sc-cron` repeats it. WAL and foreign-key enforcement are fixed and are not options: the reader pool reads while the writer writes only in WAL mode, and both crates that open SQLite today already set both.
 
 ### Success Criteria
 
