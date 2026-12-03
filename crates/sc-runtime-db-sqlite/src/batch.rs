@@ -577,3 +577,6 @@ mod commit_tests {
         );
     }
 }
+
+#[cfg(all(test, feature = "blocking"))]
+mod isolation_tests;
