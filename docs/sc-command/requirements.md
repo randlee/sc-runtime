@@ -576,7 +576,7 @@ the same JSON as a string.
 
 ### Requirement Statement
 
-Definitions: The round trip is deserialising a JSON response envelope into `sc_command::Envelope<T>` and serialising that value again. The input is the JSON response envelope that the round trip deserialises. The output is the JSON value that the round trip serialises. The envelope is the object with keys `version`, `ok`, `data`, `error` ([REQ-CMD-0001](requirements.md)). `T` is the type parameter of `Envelope<T>`. Equal means `serde_json::Value` equality: same keys, same values, same `null`s; key order and whitespace are not compared. The success case is an envelope whose `ok` is `true` and the failure case is an envelope whose `ok` is `false` ([REQ-CMD-0001](requirements.md)). `OpError` is the typed error ([REQ-CMD-0002](requirements.md)). `details` is the structured-context field of `OpError` ([REQ-CMD-0002](requirements.md)), and `error.details` is that field inside the envelope key `error`. The version constant is the contract version value that the constructors of an `sc-command` build stamp into `version` ([REQ-CMD-0001](requirements.md)). The CLI is the program whose `--json` flag prints the envelope it received from the daemon.
+Definitions: The round trip is deserialising a JSON response envelope into `sc_command::Envelope<T>` and serialising that value again. The input is the JSON response envelope that the round trip deserialises. The output is the JSON value that the round trip serialises. The envelope is the object with keys `version`, `ok`, `data`, `error` ([REQ-CMD-0001](requirements.md)). `T` is the type parameter of `Envelope<T>`. Equal means `serde_json::Value` equality: same keys, same values, same `null`s; key order and whitespace are not compared. The success case is an envelope whose `ok` is `true` and the failure case is an envelope whose `ok` is `false` ([REQ-CMD-0001](requirements.md)). `OpError` is the typed error ([REQ-CMD-0002](requirements.md)). `details` is the structured-context field of `OpError` ([REQ-CMD-0002](requirements.md)), and `error.details` is that field inside the envelope key `error`. The version constant is the contract version value that the constructors of an `sc-command` build stamp into `version` ([REQ-CMD-0001](requirements.md)). The CLI is the program whose `--json` flag prints the envelope it received from the daemon. A null-valued key is a key whose value is `null` in the input: `error` in the success case, `data` in the failure case.
 
 This requirement does not cover a typed `T` that ignores unknown fields:
 deserialising into `Envelope<Widget>` legitimately drops fields `Widget`
@@ -589,7 +589,7 @@ into `Envelope<serde_json::Value>`.
 - The round trip with `T = serde_json::Value` MUST produce an output equal to the input for arbitrary JSON inside `data`, including fields the CLI has no struct for.
 - The round trip MUST produce an output equal to the input for arbitrary JSON inside `error.details`, whatever `T` is.
 - The type of `details` MUST preserve arbitrary JSON.
-- A key whose value is `null` in the input (`error` in the success case, `data` in the failure case) MUST be present with the value `null` in the output.
+- The round trip MUST write each null-valued key to the output with the value `null`.
 - The `version` value in the output MUST be the value read from the input, not the version constant of the `sc-command` build doing the printing.
 
 **MUST NOT statements:**
