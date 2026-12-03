@@ -1,6 +1,6 @@
 record   = "REQ-DBSQ-0012"
 language = "rust"
-files    = ["crates/sc-runtime-db-sqlite/src/writer/mod.rs"]
+files    = ["crates/sc-runtime-db-sqlite/src/writer.rs"]
 query    = '''
-((identifier) @flag (#eq? @flag "SQLITE_OPEN_READ_WRITE"))
+(call_expression function: (scoped_identifier path: (scoped_identifier name: (identifier) @t) name: (identifier) @f) (#eq? @t "Connection") (#eq? @f "open"))
 '''

@@ -1,6 +1,6 @@
 record   = "REQ-DBSQ-0009"
 language = "rust"
-files    = ["crates/sc-runtime-db-sqlite/src/writer/batch.rs"]
+files    = ["crates/sc-runtime-db-sqlite/src/batch.rs"]
 query    = '''
 (call_expression function: (field_expression field: (field_identifier) @f) (#match? @f "^(blocking_recv|try_recv)$"))
 '''
