@@ -556,7 +556,7 @@ async fn every_store_kind_maps_to_its_unchanged_wire_code() {
             assert_eq!(error.code.as_str(), code, "{kind:?}");
             assert_eq!(error.kind, error_kind, "{kind:?}");
             assert_eq!(
-                serde_json::to_value(&error).expect("error wire")["suggested_action"]
+                serde_json::to_value(error).expect("error wire")["suggested_action"]
                     .as_str()
                     .expect("suggestion string")
                     .contains("wait for owned work"),
@@ -809,7 +809,7 @@ async fn invalid_causes_are_static_actionable_and_redacted() {
         assert_eq!(error.code.as_str(), "CRON.INVALID_INPUT");
         assert_eq!(error.details, Some(json!({"reason": reason})));
         assert!(
-            serde_json::to_value(&error).expect("error wire")["suggested_action"]
+            serde_json::to_value(error).expect("error wire")["suggested_action"]
                 .as_str()
                 .expect("suggestion string")
                 .contains(recovery)
@@ -859,7 +859,7 @@ async fn invalid_causes_are_static_actionable_and_redacted() {
         assert_eq!(error.code.as_str(), "CRON.INVALID_INPUT");
         assert_eq!(error.details, Some(json!({"reason": reason})));
         assert!(
-            serde_json::to_value(&error).expect("error wire")["suggested_action"]
+            serde_json::to_value(error).expect("error wire")["suggested_action"]
                 .as_str()
                 .expect("suggestion string")
                 .contains(recovery)
