@@ -210,18 +210,17 @@ async fn bind_uds(path: &Path) -> Result<Listener, TransportError> {
     }
     #[cfg(not(unix))]
     {
-        let reason = if cfg!(windows) {
-            format!(
-                "UDS endpoints are not supported on this platform ({})",
-                endpoint_lock_path(path).display()
-            )
-        } else {
-            "UDS endpoints are not supported on this platform".to_owned()
-        };
-        Err(TransportError::unsupported_endpoint(
-            Endpoint::Uds(path.to_path_buf()),
-            reason,
-        ))
+        #[cfg(windows)]
+        {
+            bind_uds_blocking(path.to_path_buf())
+        }
+        #[cfg(not(windows))]
+        {
+            Err(TransportError::unsupported_endpoint(
+                Endpoint::Uds(path.to_path_buf()),
+                "UDS endpoints are not supported on this platform",
+            ))
+        }
     }
 }
 
@@ -264,6 +263,23 @@ fn endpoint_lock_path(socket: &Path) -> PathBuf {
     let mut name = socket.as_os_str().to_owned();
     name.push(".lock");
     PathBuf::from(name)
+}
+
+#[cfg(windows)]
+fn bind_uds_blocking(path: PathBuf) -> Result<Listener, TransportError> {
+    let endpoint = Endpoint::Uds(path.clone());
+    Err(acquire_endpoint_lock(&endpoint, &endpoint_lock_path(&path)))
+}
+
+#[cfg(windows)]
+fn acquire_endpoint_lock(endpoint: &Endpoint, lock_path: &Path) -> TransportError {
+    TransportError::unsupported_endpoint(
+        endpoint.clone(),
+        format!(
+            "UDS endpoints are not supported on this platform ({})",
+            lock_path.display()
+        ),
+    )
 }
 
 #[cfg(unix)]

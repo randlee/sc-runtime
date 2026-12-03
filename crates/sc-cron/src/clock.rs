@@ -71,7 +71,7 @@ pub(crate) async fn park_for(step: Duration) {
     if step.is_zero() {
         return;
     }
-    tokio::time::sleep(step).await;
+    let _ = tokio::time::timeout(step, std::future::pending::<()>()).await;
 }
 
 /// Sleeps on `clock` until its monotonic time reaches `deadline`.
