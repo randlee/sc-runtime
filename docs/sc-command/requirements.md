@@ -39,7 +39,7 @@ uses it to parse the answer and to print it for `--json`.
 
 ### Requirement Statement
 
-Definitions: `sc-command` is the crate in the directory `crates/sc-command`. `Envelope<T>` is the type `sc_command::Envelope<T>`, the sc-ai-cli response envelope, which is the one JSON shape every REST response, MCP tool result and CLI `--json` output uses. `T` is the type parameter of `Envelope<T>`. `U` is the type parameter of `Option<U>` when `T = Option<U>`. `OpError` is the typed error with the fields `kind`, `code`, `message`, `details` and `suggested_action` ([REQ-CMD-0002](requirements.md)). Default features are the cargo features of `sc-command` that a build enables when it passes no `--features` flag. The success case is an `Envelope<T>` that holds a `data` value of type `T`. The failure case is an `Envelope<T>` that holds an `error` value of type `OpError`. The serialised object is the JSON object that an `Envelope<T>` serialises to. Deserialisation is the reading of a JSON value into an `Envelope<T>` through `serde::Deserialize`. The input is the JSON value that deserialisation reads. The envelope contract version, also called the contract version, is the version of the envelope contract, which the key `version` carries. The round trip is serialising an `Envelope<T>` to JSON and deserialising the JSON back. The original is the `Envelope<T>` that the round trip starts from. A key set is the set of keys of the JSON object of an envelope. An unknown key is a key of the input object other than `version`, `ok`, `data` and `error`. Lossless means that deserialising a JSON envelope into `Envelope<T>` and serialising the result again produces a JSON value equal to the input ([REQ-CMD-0006](requirements.md)).
+Definitions: `sc-command` is the crate in the directory `crates/sc-command`. `Envelope<T>` is the public generic type `sc_command::Envelope<T>`, the sc-ai-cli response envelope, which is the one JSON shape every REST response, MCP tool result and CLI `--json` output uses. `T` is the type parameter of `Envelope<T>`. `U` is the type parameter of `Option<U>` when `T = Option<U>`. `OpError` is the typed error with the fields `kind`, `code`, `message`, `details` and `suggested_action` ([REQ-CMD-0002](requirements.md)). Default features are the cargo features of `sc-command` that a build enables when it passes no `--features` flag. The success case is an `Envelope<T>` that holds a `data` value of type `T`. The failure case is an `Envelope<T>` that holds an `error` value of type `OpError`. The serialised object is the JSON object that an `Envelope<T>` serialises to. Deserialisation is the reading of a JSON value into an `Envelope<T>` through `serde::Deserialize`. The input is the JSON value that deserialisation reads. The envelope contract version, also called the contract version, is the version of the envelope contract, which the key `version` carries. The round trip is serialising an `Envelope<T>` to JSON and deserialising the JSON back. The original is the `Envelope<T>` that the round trip starts from. A key set is the set of keys of the JSON object of an envelope. An unknown key is a key of the input object other than `version`, `ok`, `data` and `error`. Lossless means that deserialising a JSON envelope into `Envelope<T>` and serialising the result again produces a JSON value equal to the input ([REQ-CMD-0006](requirements.md)). The crate root is the top-level module of a crate. The four envelope keys are the JSON keys `version`, `ok`, `data` and `error`. A value of `null` in the serialised object means the key is present with the JSON value `null`, not omitted. The two envelope variants are the enum variants `Success` and `Failure`. The variant set is the set of variants of `Envelope<T>`. The representation of `Envelope<T>` is its Rust declaration. A derived `Deserialize` is an implementation that `#[derive(Deserialize)]` generates. A constructor of `Envelope<T>` is a function that builds an `Envelope<T>`. To stamp a version is to set it in the `Envelope<T>` a constructor builds. An accessor is a method of `Envelope<T>` that reads one part of it; the accessor `version` is a method and is not the key `version`. The serde error is the error deserialisation returns when it rejects the input. `ENVELOPE.DISCRIMINANT` is the stable code that the serde error includes. An `ok` that disagrees with the content of the object is an `ok: true` with a non-null `error`, an `ok: false` with a non-null `data`, or an `ok: false` with a null `error`. Tests are the tests of `crates/sc-command` that check the serialised object. A byte string is the unparsed JSON text that an `Envelope<T>` serialises to.
 
 The choice that a key is present as `null`, as opposed to omitted, is decided in this document; the design gives only the key list.
 
@@ -57,22 +57,23 @@ Unknown fields inside `data` stay lossless ([REQ-CMD-0006](requirements.md)).
 
 **MUST statements:**
 
-- The crate `sc-command` MUST export the public generic type `sc_command::Envelope<T>` from the crate root of `sc-command`.
+- The crate root of `sc-command` MUST export the type `sc_command::Envelope<T>`.
 - The type `sc_command::Envelope<T>` MUST be available with default features.
 - `Envelope<T>` MUST implement `serde::Serialize` for any `T: Serialize`.
 - `Envelope<T>` MUST implement `serde::Deserialize` for any `T: DeserializeOwned`.
-- `Envelope<T>` MUST serialise to a JSON object with exactly the four keys `version`, `ok`, `data` and `error` and no others.
+- The key set of the serialised object MUST be exactly the four envelope keys.
 - In the success case the value of `version` in the serialised object MUST be the envelope contract version.
 - In the success case the value of `ok` in the serialised object MUST be `true`.
 - In the success case the value of `data` in the serialised object MUST be the serialised `T`.
-- In the success case the key `error` MUST be present in the serialised object with the value `null`.
+- In the success case the value of `error` in the serialised object MUST be `null`.
 - In the failure case the value of `version` in the serialised object MUST be the envelope contract version.
 - In the failure case the value of `ok` in the serialised object MUST be `false`.
-- In the failure case the key `data` MUST be present in the serialised object with the value `null`.
+- In the failure case the value of `data` in the serialised object MUST be `null`.
 - In the failure case the value of `error` in the serialised object MUST be the serialised `OpError`.
 - Tests MUST compare parsed JSON values.
 - Deserialisation MUST discriminate on the value of `ok`.
-- With `ok: true`, deserialisation MUST deserialise the `data` value, including a JSON `null`, as `T`.
+- With `ok: true`, deserialisation MUST deserialise the `data` value as `T`.
+- With `ok: true` and a `data` value of JSON `null`, deserialisation MUST deserialise the JSON `null` as `T`.
 - With `ok: true`, the result of deserialisation MUST be the success case.
 - With `ok: false`, deserialisation MUST deserialise the `error` value as `OpError`.
 - With `ok: false`, the result of deserialisation MUST be the failure case.
@@ -86,10 +87,12 @@ Unknown fields inside `data` stay lossless ([REQ-CMD-0006](requirements.md)).
 - `Envelope<T>` MUST implement `PartialEq` where `T: PartialEq`.
 - The envelope contract version MUST be the JSON string `"1"`.
 - Each constructor of `Envelope<T>` MUST stamp the envelope contract version as the value of `version`.
-- Deserialisation MUST keep the `version` string from the input, including a value other than `"1"`.
-- `Envelope<T>` MUST be an enum whose variants are `Success` and `Failure`.
-- The variant `Success` of `Envelope<T>` MUST have the shape `Success { version: String, data: T }`.
-- The variant `Failure` of `Envelope<T>` MUST have the shape `Failure { version: String, error: OpError }`.
+- Deserialisation MUST keep the `version` string from the input.
+- When the `version` string from the input is other than `"1"`, deserialisation MUST keep the `version` string from the input.
+- `Envelope<T>` MUST be an enum.
+- The variant set MUST be exactly the two envelope variants.
+- The shape of the variant `Success` of `Envelope<T>` MUST be `Success { version: String, data: T }`.
+- The shape of the variant `Failure` of `Envelope<T>` MUST be `Failure { version: String, error: OpError }`.
 - `Envelope<T>` MUST have a custom serde implementation.
 - `Envelope<T>` MUST have the accessor `version`.
 - `Envelope<T>` MUST have the accessor `is_ok`.
@@ -99,9 +102,13 @@ Unknown fields inside `data` stay lossless ([REQ-CMD-0006](requirements.md)).
 - Deserialisation MUST reject an object that has `ok: false` with a non-null `data`.
 - Deserialisation MUST reject an object that has `ok: false` with a null `error`.
 - Deserialisation MUST reject an object with a missing key.
-- Deserialisation MUST reject an object with an unknown key, also when the `version` value of the object is other than `"1"`.
+- Deserialisation MUST reject an object with an unknown key.
+- Deserialisation MUST reject an object that has an unknown key and a `version` value other than `"1"`.
 - Deserialisation MUST reject a value of the wrong JSON type.
-- When deserialisation rejects an input for an `ok` that disagrees with the content of the object, a missing key, an unknown key or a value of the wrong JSON type, the serde error MUST include the stable code `ENVELOPE.DISCRIMINANT`.
+- When deserialisation rejects an input for an `ok` that disagrees with the content of the object, the serde error MUST include the stable code `ENVELOPE.DISCRIMINANT`.
+- When deserialisation rejects an input for a missing key, the serde error MUST include the stable code `ENVELOPE.DISCRIMINANT`.
+- When deserialisation rejects an input for an unknown key, the serde error MUST include the stable code `ENVELOPE.DISCRIMINANT`.
+- When deserialisation rejects an input for a value of the wrong JSON type, the serde error MUST include the stable code `ENVELOPE.DISCRIMINANT`.
 - `Envelope::into_result` MUST consume the envelope.
 - `Envelope::into_result` MUST return `Result<T, OpError>`.
 - `Envelope::into_result` MUST drop `version`.
