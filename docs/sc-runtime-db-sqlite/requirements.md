@@ -392,7 +392,7 @@ The existing blocking writer and atm-core's blocking submit stay available to ca
 
 ### Requirement Statement
 
-Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -e normal --prefix none`. A file database is a database opened from a path. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `SqliteOpenOptions` is the struct of values that a caller passes to `SqliteDatabase::open`. The writer channel is the channel that carries write requests to the writer. The write deadline is the longest time from the start of a write call to its reply. The drain budget is the time the writer keeps collecting write requests after it receives the first write request of a batch. The reader pool is the set of threads of `sc-runtime-db-sqlite` that each own one read-only connection to a database.
+Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -e normal --prefix none`. A file database is a database opened from a path. The busy timeout is the time a SQLite connection waits for a lock before it reports that the database is busy. `SqliteDatabase::open` is the function of `sc-runtime-db-sqlite` that opens a database from a path and a `SqliteOpenOptions`. The writer channel is the channel that carries write requests to the writer. The write deadline is the longest time from the start of a write call to its reply. The drain budget is the time the writer keeps collecting write requests after it receives the first write request of a batch. The reader pool is the set of threads of `sc-runtime-db-sqlite` that each own one read-only connection to a database.
 
 **MUST statements:**
 
@@ -402,7 +402,10 @@ Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -
 - `SqliteOpenOptions` MUST let the caller set the size of the reader pool.
 - `SqliteDatabase::open` MUST set `journal_mode` to `WAL` on a file database.
 - `SqliteDatabase::open` MUST set `foreign_keys` to `ON` on every connection.
-- `SqliteDatabase::open` MUST set a `busy_timeout` of 5 seconds on every connection.
+- `SqliteOpenOptions` MUST let the caller set the busy timeout.
+- The busy timeout MUST default to 5 seconds.
+- `SqliteDatabase::open` MUST set `busy_timeout` to the busy timeout on every connection.
+- `SqliteWriter::open` MUST apply to its connection the settings that `SqliteDatabase::open` applies.
 
 **MUST NOT statements:**
 
@@ -418,6 +421,7 @@ Limits are values, so a small application opens with fewer readers and no code c
 
 - [ ] A unit test opens a database with every option set and reads each option back from the handle.
 - [ ] A unit test reads `journal_mode`, `foreign_keys` and `busy_timeout` from an opened file database.
+- [ ] A unit test reads the same three settings from a connection opened by `SqliteWriter::open`.
 - [ ] The cargo tree of every other workspace crate contains no `rusqlite` line.
 
 ### Related Documents

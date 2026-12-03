@@ -56,19 +56,20 @@ Postgres and MySQL are where sqlx is used (PRD-STO-2). One crate with a feature 
 
 ### Requirement Statement
 
-Definitions: The pool is the `sqlx` connection pool of one database. An operation is a `Storage<T>` call or an `AtomicStorage::transaction` call. A serialization failure is the engine's report that a transaction must be run again. `StorageError` is the error type of `sc-storage`. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. The pool deadline is the longest time an operation waits for a pool connection.
+Definitions: The pool is the `sqlx` connection pool of one database. An operation is a `Storage<T>` call or an `AtomicStorage::transaction` call. A serialization failure is the engine's report that a transaction must be run again. The serializable isolation level is the SQL isolation level `SERIALIZABLE`. `StorageError` is the error type of `sc-storage`. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write. The pool deadline is the longest time an operation waits for a pool connection.
 
 **MUST statements:**
 
 - Every operation of `sc-runtime-db-sqlx` MUST run on a connection taken from the pool.
 - The pool deadline MUST have a finite default.
+- A read-write transaction of `sc-runtime-db-sqlx` MUST run at the serializable isolation level.
 - The number of retries after a serialization failure MUST have a finite default.
 - An operation whose wait for a pool connection reaches the pool deadline MUST return a `StorageError`.
 - `retryable()` MUST be true on the `StorageError` of an operation that reached the pool deadline.
 
 ### Rationale
 
-Postgres and MySQL serialise writers in the server, so a pool is the direct design. A writer channel is added only if a campaign measures it faster.
+Postgres and MySQL run concurrent writers in the server, so a pool is the direct design. Serializable isolation keeps a check-then-insert transaction correct under concurrent writers. A writer channel is added only if a campaign measures it faster.
 
 ### Success Criteria
 
@@ -76,6 +77,7 @@ Postgres and MySQL serialise writers in the server, so a pool is the direct desi
 
 - [ ] The sitr query in `.raptor/implements/REQ-DBSX-0002.toml` matches at least once.
 - [ ] A unit test holds every pool connection and asserts the deadline error and its retry flag.
+- [ ] A test reads the isolation level inside a read-write transaction on each engine.
 - [ ] The campaign of NFR-DBSX-0001 passes on the controlled host.
 
 ### Related Documents

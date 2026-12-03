@@ -148,10 +148,17 @@ PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 pref
 
 ### Requirement Statement
 
-Definitions: A stable code is a string that keeps its value across releases of `sc-storage`. `StorageError` is the error type of `sc-storage`.
+Definitions: A stable code is a string that keeps its value across releases of `sc-storage`. `StorageErrorKind` is the enum of `sc-storage` that classifies a `StorageError` in the same way on every engine. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. A serialization failure is the engine's report that a transaction must be run again.
 
 **MUST statements:**
 
+- `StorageError` MUST return a `StorageErrorKind` from `kind()`.
+- `StorageErrorKind` MUST be marked `#[non_exhaustive]`.
+- An adapter MUST return the kind `Constraint` for a write that the engine refused for a constraint.
+- An adapter MUST return the kind `Timeout` for an operation that ended at a deadline.
+- An adapter MUST return the kind `Closed` for an operation on storage that has shut down.
+- An adapter MUST return the kind `Conflict` for a transaction that the engine ended for a serialization failure.
+- An adapter MUST return the kind `Other` for a failure that fits none of the kinds `Constraint`, `Timeout`, `Closed` and `Conflict`.
 - `StorageError` MUST return a stable code from `code()`.
 - `StorageError` MUST state from `retryable()` whether repeating the call is safe.
 - `StorageError` MUST return the caller's next step from `recovery()`.
@@ -159,13 +166,14 @@ Definitions: A stable code is a string that keeps its value across releases of `
 
 ### Rationale
 
-A caller decides on the code and the retry flag without reading message text (PRD-ENG-8, ADR-RUN-0006).
+A caller decides on the kind, the code and the retry flag without reading message text (PRD-ENG-8, ADR-RUN-0006). The kind is the same on every engine; a code may name its adapter.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] A unit test per adapter forces a constraint failure and asserts the code, the retry flag and a non-empty source.
+- [ ] A unit test per adapter forces a constraint failure and asserts the kind, the code, the retry flag and a non-empty source.
+- [ ] A unit test per adapter forces a deadline and asserts the kind `Timeout`.
 
 ### Related Documents
 
