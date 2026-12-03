@@ -1032,7 +1032,9 @@ read the format table, so adding a format is a one-row change.
 - `FileSource` MUST use `serde-saphyr` for a `.yml` path when the `yaml` feature is enabled.
 - `FileSource` MUST use `toml` for a `.toml` path when the `toml` feature is enabled.
 - Every parser MUST produce one `serde_json::Value`.
-- `FileSource` MUST return `ConfigError::UnsupportedFormat { path, extension, feature }` for a `.yaml`, `.yml` or `.toml` path whose feature is not enabled.
+- `FileSource` MUST return `ConfigError::UnsupportedFormat { path, extension, feature }` for a `.yaml` path whose feature is not enabled.
+- `FileSource` MUST return `ConfigError::UnsupportedFormat { path, extension, feature }` for a `.yml` path whose feature is not enabled.
+- `FileSource` MUST return `ConfigError::UnsupportedFormat { path, extension, feature }` for a `.toml` path whose feature is not enabled.
 - The error `ConfigError::UnsupportedFormat { path, extension, feature }` MUST name the feature to enable.
 - `FileSource` MUST make the feature check before the absent-file check.
 - `FileSource` MUST read a path with any extension other than `.json`, `.yaml`, `.yml` and `.toml` as JSON.
