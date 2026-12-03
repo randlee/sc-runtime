@@ -243,6 +243,8 @@ command adapter is permitted by ADR-RUN-0019.
 
 ## REQ-CRON-0020: Public receiver and cooperative owned shutdown
 
+*Amended 2026-12-02: [ADR-RUN-0023](../architecture.md) decision 5 removes the crate's own rusqlite store, so the words 'bundled' store, schema and SQLite below describe the store that decision removes. **OPEN:** whether the `ScheduleStore` seam stays beside `CronStorage` is not decided; it follows REQ-CRON-0022 (Proposed).*
+
 The crate exposes the same nominal canonical logging receiver and supporting
 values through `sc_cron::observability`; no parallel trait is introduced.
 Existing constructors and legacy store implementations remain source compatible.

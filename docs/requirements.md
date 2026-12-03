@@ -488,7 +488,7 @@ state it.
 | `sc-runtime-db-sqlite` | MUST: `sc-storage` (ADR-RUN-0023 decision 11; amended 2026-12-02) | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`, `sc-runtime-db-sqlx`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
 | `sc-storage` | none (ADR-RUN-0023 decision 11; added 2026-12-02) | every workspace crate, `rusqlite`, `sqlx-core` |
 | `sc-runtime-db-sqlx` | MUST: `sc-storage` (ADR-RUN-0023 decision 11; added 2026-12-02) | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx-sqlite` |
-| `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017); `sc-storage` (ADR-RUN-0023 decision 11; amended 2026-12-02) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `rusqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
+| `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017); `sc-storage` (ADR-RUN-0023 decision 11; amended 2026-12-02) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `rusqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree`. These are normal edges: the integration tests of `sc-cron` use a dev-dependency on each adapter (ADR-RUN-0023 decision 11) |
 | `sc-cron-commands` (Phase C target) | defaults-off `sc-command`; optional `sc-cron` under non-default scheduler feature | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, full observability/OTLP and production tool crates |
 
 Phase C also forbids sc-command→sc-cron-commands and
@@ -874,7 +874,7 @@ the template's example operation `widget.create`.
    call `sqlx`, and MUST NOT call a store crate directly.
 4. No generated crate depends on `sqlx` directly, and the `service` crate
    reaches stored rows only through `Storage<T>`. Amended 2026-12-02
-   ([ADR-RUN-0023](architecture.md) decisions 10 and 12, [REQ-RUN-0333](requirements.md)).
+   ([ADR-RUN-0023](architecture.md) decisions 10 and 12, [REQ-RUN-0333](requirements.md)). **OPEN:** decision 12 says 'sqlx is a dependency of `sc-runtime-db-sqlx`' in place of 'Only `store-*` crates depend on sqlx'; the prohibition for every generated crate is the stricter reading of it and is not stated there in those words.
 5. A project MAY give REST and MCP different JSON shapes at the edge, provided
    both are converted to the same service-function input type before the
    service function is called. The template example uses one struct for all
@@ -1528,7 +1528,7 @@ layout renders SQLite, that layout's one sqlx engine, and the adaptor.
      the build it is defined for, are owned by
      [NFR-RUN-0001](requirements.md);
    - `api-types` on any other crate of the generated workspace;
-   - any generated crate on `sqlx` directly (amended 2026-12-02, [REQ-RUN-0333](requirements.md));
+   - any generated crate on `sqlx` directly (amended 2026-12-02, [ADR-RUN-0023](architecture.md) decisions 10 and 12; the OPEN line of [REQ-RUN-0201](requirements.md) point 4 applies);
    - any crate other than the adaptor, or `service` on a one-store layout, on a `store-*` crate. Amended 2026-10-25;
    - `store-sqlite` on `service`, `daemon` or `cli`;
    - any crate other than `daemon` on `sc-runtime` as a normal (non-dev)
@@ -1572,7 +1572,7 @@ the `.gitignore` entry for one, is not stated. The keys of
 ### Rationale
 
 The crate boundaries exist for mechanical reasons, not style. `sqlx` requires
-one crate per database for its compile-time query checks. The CLI must not
+one crate per database for its compile-time query checks. Amended 2026-12-02: this reason ended when `query!` was given up ([ADR-RUN-0023](architecture.md) decision 10); what the `store-*` crates hold is the OPEN line of [REQ-RUN-0301](requirements.md). The CLI must not
 link the daemon's dependencies, which forces `cli` and `daemon` apart and
 puts the structs they share into `api-types`. `service` is separate so that
 REST and MCP have exactly one place to call.
@@ -2026,7 +2026,7 @@ sc-lint owns the `just` and lint install, so a generated project picks up
 rule changes from sc-lint. The template commits the consumer pin and the
 bootstrap file that `sc-lint init --just` expects, and it does not freeze a
 hand-written lint policy. `db-prepare` is the project's own recipe and has to
-remain after a later init. Amended 2026-12-02: the template ships no `db-prepare` recipe ([REQ-RUN-0333](requirements.md)); the rule covers a recipe the consumer adds.
+remain after a later init. Amended 2026-12-02: the template ships no `db-prepare` recipe ([ADR-RUN-0023](architecture.md) decision 10); the rule covers a recipe the consumer adds.
 
 ### Success Criteria
 
@@ -2071,7 +2071,7 @@ Fresh generation derives inventory only from selected application crates and
 allowed direct edges (ADR-RUN-0303), omitting disabled store/MCP components.
 After setup it is consumer-owned: later setup/upgrade and repeated
 `sc-lint init --just` must preserve policy edits, analyzer declarations, both
-profiles and `db-prepare`. Bootstrap execution receipts must identify all three
+profiles and `db-prepare`. (Amended 2026-12-02: the template ships no `db-prepare` recipe, [ADR-RUN-0023](architecture.md) decision 10; this covers a recipe the consumer adds.) Bootstrap execution receipts must identify all three
 exact analyzer commands and zero statuses; TOML inspection alone is insufficient.
 ADR-RUN-0005 records the active contract. Native repeated initialization
 must succeed while preserving customized consumer files. Historical Phase C
@@ -4214,7 +4214,7 @@ The template commits the sc-lint consumer install of
 [REQ-RUN-0307](requirements.md): `template/sc-lint.toml` and
 `template/.sc-lint/bootstrap.py`, installed with `sc-lint init --just`.
 Public recipes are `setup`, `lint`, `test`, and `upgrade`. The
-consumer-owned recipe `db-prepare` survives a later init. Those files and
+consumer-owned recipe `db-prepare` survives a later init. (Amended 2026-12-02: the template ships no `db-prepare` recipe, [ADR-RUN-0023](architecture.md) decision 10; this covers a recipe the consumer adds.) Those files and
 recipes are owned by [REQ-RUN-0307](requirements.md). The template does not
 ship a placeholder `Justfile` and does not hand the install to a later
 prototype-handoff.

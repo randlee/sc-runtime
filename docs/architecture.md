@@ -126,7 +126,7 @@ workspace-internal edges and the forbidden edges.
 | `sc-runtime-db-sqlite` | MUST: `sc-storage` (ADR-RUN-0023 decision 11; amended 2026-12-02) | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`, `sc-runtime-db-sqlx`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
 | `sc-storage` | none (ADR-RUN-0023 decision 11; added 2026-12-02) | every workspace crate, `rusqlite`, `sqlx-core` |
 | `sc-runtime-db-sqlx` | MUST: `sc-storage` (ADR-RUN-0023 decision 11; added 2026-12-02) | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx-sqlite` |
-| `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017); `sc-storage` (ADR-RUN-0023 decision 11; amended 2026-12-02) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `rusqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
+| `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017); `sc-storage` (ADR-RUN-0023 decision 11; amended 2026-12-02) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `rusqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree`. These are normal edges: the integration tests of `sc-cron` use a dev-dependency on each adapter (ADR-RUN-0023 decision 11) |
 
 `sc-observability-types` is allowed on `sc-command`, `sc-runtime`, and
 `sc-cron`; command temporarily owns the contract and runtime/cron construct canonical events from the published values.
@@ -576,7 +576,7 @@ as its own selection.
    | `sc-runtime-db-sqlite` | MUST: `sc-storage` (ADR-RUN-0023 decision 11; amended 2026-12-02) | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`, `sc-runtime-db-sqlx`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
    | `sc-storage` | none (ADR-RUN-0023 decision 11; added 2026-12-02) | every workspace crate, `rusqlite`, `sqlx-core` |
    | `sc-runtime-db-sqlx` | MUST: `sc-storage` (ADR-RUN-0023 decision 11; added 2026-12-02) | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx-sqlite` |
-   | `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017); `sc-storage` (ADR-RUN-0023 decision 11; amended 2026-12-02) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `rusqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
+   | `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017); `sc-storage` (ADR-RUN-0023 decision 11; amended 2026-12-02) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `rusqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree`. These are normal edges: the integration tests of `sc-cron` use a dev-dependency on each adapter (ADR-RUN-0023 decision 11) |
 
 `sc-observability-types` is allowed on `sc-command`, `sc-runtime`, and
 `sc-cron`; command temporarily owns the contract and runtime/cron construct canonical events from the published values.
@@ -839,7 +839,7 @@ be upgraded.
    `template/.sc-lint/bootstrap.py`.
 4. The public recipes are `setup`, `lint`, `test`, and `upgrade`. The
    consumer-owned recipe `db-prepare` MUST survive repeated `sc-lint init`.
-   Amended 2026-12-02: the template ships no `db-prepare` recipe ([REQ-RUN-0333](requirements.md)); the rule covers a recipe the consumer adds.
+   Amended 2026-12-02: the template ships no `db-prepare` recipe ([ADR-RUN-0023](architecture.md) decision 10); the rule covers a recipe the consumer adds.
    SDK custom profiles and edits to external boundary policies MUST also
    survive repeated native initialization and the public setup/upgrade flow.
    a-6 owns the generated consumer install.
@@ -860,7 +860,7 @@ When sc-lint's rules or the standard `just` system change, generated projects
 pick that up from `sc-lint init` and nothing in this repository's hand-written
 lint policy changes, because the template does not carry one. The consumer
 pin is `template/sc-lint.toml`. `db-prepare` is consumer-owned and survives
-a later init. a-6 owns the generated install.
+a later init. (Amended 2026-12-02: the template ships no `db-prepare` recipe, [ADR-RUN-0023](architecture.md) decision 10; this covers a recipe the consumer adds.) a-6 owns the generated install.
 
 ### Alternatives Considered
 
@@ -900,7 +900,7 @@ from ADR-RUN-0303. Include api-types/service/daemon/CLI and only selected store
 and MCP components; never list absent optional owners or permissions. The
 policy is consumer-owned after setup; subsequent setup/upgrade and repeated
 `sc-lint init --just` must preserve its edits, `db-prepare`, all three analyzer
-entries, and ordinary/default/full execution. This exception supplies missing
+entries, and ordinary/default/full execution. (Amended 2026-12-02: the template ships no `db-prepare` recipe, [ADR-RUN-0023](architecture.md) decision 10; this covers a recipe the consumer adds.) This exception supplies missing
 consumer policy; it does not copy maintainer manifests, clippy/rustfmt/deny,
 custom rules or `just` modules.
 
@@ -2139,7 +2139,7 @@ The role names in this ADR stay the roles. The published package name is the pro
 A project rendered from `template/` is a Cargo workspace of small crates:
 `api-types`, one `store-*` crate per database backend, `service`, `daemon` and
 `cli`. The boundaries exist for mechanical reasons. sqlx needs one crate per
-database for its compile-time query checks. The CLI must not link the daemon's
+database for its compile-time query checks. Amended 2026-12-02: this reason ended when `query!` was given up ([ADR-RUN-0023](architecture.md) decision 10); what the `store-*` crates hold is the OPEN line of [REQ-RUN-0301](requirements.md). The CLI must not link the daemon's
 dependencies (axum, rmcp, sqlx), which forces `cli` and `daemon` apart and
 puts the structs they share into `api-types`. `service` is separate so that
 REST and MCP have exactly one place to call.
@@ -2202,7 +2202,7 @@ crate or on sqlx.
 ### Alternatives Considered
 
 - One generated crate holding daemon, CLI and queries. Rejected because the
-  CLI would link axum, rmcp and sqlx, and sqlx needs one crate per database.
+  CLI would link axum, rmcp and sqlx, and sqlx needs one crate per database. Amended 2026-12-02: this reason ended when `query!` was given up ([ADR-RUN-0023](architecture.md) decision 10); what the `store-*` crates hold is the OPEN line of [REQ-RUN-0301](requirements.md).
 - Defining `Stores` in `daemon`. Rejected because `service` functions take
   `&Stores` and `service` cannot depend on `daemon`, which depends on it.
 - Defining `Stores` in `api-types`. Rejected because `api-types` would then
@@ -3423,7 +3423,7 @@ A consumer cannot change engine without changing its code, cron rows cannot shar
 
    A record that only forbids an edge to `sqlx` or `rusqlite` needs no edit. The conflicts known from three reviews were listed, one per line, in a file that the activating change read and deleted. The command finds a record only when the record names a search term. REQ-CRON-0001 and REQ-CRON-0021 conflict without naming one, so the command does not print them; they were in that file from review, and the command is a lower bound for that kind of conflict. The activating change runs the command again, reads every record it prints, and edits each one that conflicts.
 
-14. Questions for the owner. The owner answered Q1 to Q5 on 2026-12-02. REQ-STO-0003, REQ-CRON-0022 and the data step (REQ-STO-0010, REQ-STO-0011, REQ-DBSQ-0016, REQ-DBSX-0003) use items that no record defines yet, listed under Q2; they are provisional and do not become Active before those items are recorded.
+14. Questions for the owner. The owner answered Q1 to Q5 on 2026-12-02. REQ-STO-0003, REQ-CRON-0022 and the data step (REQ-STO-0010, REQ-STO-0011, REQ-DBSQ-0016, REQ-DBSX-0003) use items that no record defines yet, listed under Q2; they are provisional and do not become Active before those items are recorded. An Active statement that uses their items is met when they become Active.
 
    Q1. Each consumer owns its schema and migrations and uses the library of ADR-RUN-0024.
 
