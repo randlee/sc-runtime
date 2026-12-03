@@ -260,6 +260,7 @@ Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -
 - `sc-storage` MUST hold the conformance suite behind its cargo feature `conformance`.
 - The default features of `sc-storage` MUST leave the cargo feature `conformance` off.
 - Each adapter crate MUST run the conformance suite from its tests.
+- The conformance suite MUST hold every test that an acceptance criterion of REQ-STO-0001 to REQ-STO-0004 names per adapter.
 - `sc-runtime-db-sqlite` MUST implement `Storage<T>` for every row type.
 - `sc-runtime-db-sqlite` MUST implement `AtomicStorage`.
 - `sc-runtime-db-sqlx` MUST implement `Storage<T>` for every row type on Postgres.
@@ -281,7 +282,8 @@ PRD-STO-2: SQLite, Postgres and MySQL are interchangeable behind the storage tra
 
 **Acceptance Criteria:**
 
-- [ ] One generic test function, written against `Storage<T>` and `AtomicStorage` alone, passes with each of the three engines.
+- [ ] The conformance suite passes with each of the three engines.
+- [ ] Each test that an acceptance criterion of REQ-STO-0001 to REQ-STO-0004 names per adapter is a function of the conformance suite.
 - [ ] `rg conformance crates/sc-runtime-db-sqlite/tests crates/sc-runtime-db-sqlx/tests` prints a call of the suite in each crate.
 - [ ] The cargo tree of `sc-storage` contains none of the three names.
 
