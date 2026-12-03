@@ -1,10 +1,12 @@
 """The sc-config wheel is built and tested through one `just test` arm (REQ-RUN-0004)."""
 
 import importlib.util
+import io
 import re
 import sys
 import subprocess
 import tempfile
+import tarfile
 import tomllib
 import unittest
 from unittest import mock
@@ -92,6 +94,53 @@ class OutputIsolationTests(unittest.TestCase):
             self.assertEqual(driver.main({}), 0)
             self.assertEqual(len(outputs), 2)
             self.assertNotEqual(outputs[0], outputs[1])
+
+
+class BuildEnvironmentTests(unittest.TestCase):
+    """Controlled launch contracts; real wheel builds are checked separately."""
+
+    def environment(self):
+        return {
+            "MACOSX_DEPLOYMENT_TARGET": "11.0", "SDKROOT": "controlled-macos-sdk",
+            "VSINSTALLDIR": "controlled-vs", "VCINSTALLDIR": "controlled-vc",
+            "VCToolsInstallDir": "controlled-tools", "WindowsSdkDir": "controlled-windows-sdk",
+            "INCLUDE": "controlled-include", "LIB": "controlled-lib", "LIBPATH": "controlled-libpath",
+            "OTHER_BUILD_CONTEXT": "also-preserved",
+        }
+
+    def test_checkout_build_gets_the_complete_supplied_environment(self):
+        environment = self.environment()
+        owner, checks = mock.Mock(), mock.Mock()
+        with tempfile.TemporaryDirectory() as temp, \
+             mock.patch.object(driver, "OUTPUT", Path(temp) / "wheel"), \
+             mock.patch.object(driver, "load_owned_process", return_value=owner), \
+             mock.patch.object(driver, "load_checks", return_value=checks), \
+             mock.patch.object(driver, "maturin_command", return_value=["controlled-maturin"]), \
+             mock.patch.object(driver, "built_platform", return_value="controlled-platform"), \
+             mock.patch.object(driver, "rebuild_sdist", return_value=Path("rebuilt")), \
+             mock.patch.object(driver, "check_sdist_wheel"):
+            self.assertEqual(driver.main(environment), 0)
+        self.assertEqual(owner.run.call_count, 1)
+        self.assertEqual(owner.run.call_args.kwargs.get("env"), environment)
+
+    def test_sdist_export_and_relocated_build_get_the_complete_environment(self):
+        environment = self.environment()
+        owner = mock.Mock()
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            sdists = output / "sdist"
+            sdists.mkdir()
+            # A declared source-layout input, not a wheel or native build proof.
+            data = b"[build-system]\nrequires = []\n"
+            member = tarfile.TarInfo("controlled-source/pyproject.toml")
+            member.size = len(data)
+            with tarfile.open(sdists / "sc_config-controlled.tar.gz", "w:gz") as archive:
+                archive.addfile(member, io.BytesIO(data))
+            driver.rebuild_sdist(owner, ["controlled-maturin"], environment, output)
+        self.assertEqual(owner.run.call_count, 2)
+        for call in owner.run.call_args_list:
+            with self.subTest(command=call.args[0]):
+                self.assertEqual(call.kwargs.get("env"), environment)
 
 
 class RecipeWiringTests(unittest.TestCase):

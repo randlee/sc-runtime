@@ -100,7 +100,7 @@ def rebuild_sdist(owned, maturin, environ, output):
     sdists, wheels = output / "sdist", output / "sdist-wheel"
     owned.run(
         [*maturin, "sdist", "--manifest-path", str(CRATE / "Cargo.toml"), "--out", str(sdists)],
-        timeout=BUILD_TIMEOUT, cwd=REPO_ROOT, stdin=subprocess.DEVNULL, check=True,
+        timeout=BUILD_TIMEOUT, cwd=REPO_ROOT, stdin=subprocess.DEVNULL, check=True, env=dict(environ),
     )
     archives = sorted(sdists.glob("sc_config-*.tar.gz"))
     if len(archives) != 1:
@@ -112,7 +112,7 @@ def rebuild_sdist(owned, maturin, environ, output):
             raise WheelTestError(f"WHEEL.SDIST_LAYOUT expected one exported pyproject, found {projects}")
         owned.run(
             build_command(maturin, wheels, environ, relocated=True),
-            timeout=BUILD_TIMEOUT, cwd=projects[0].parent, stdin=subprocess.DEVNULL, check=True,
+            timeout=BUILD_TIMEOUT, cwd=projects[0].parent, stdin=subprocess.DEVNULL, check=True, env=dict(environ),
         )
     return wheels
 
@@ -144,7 +144,8 @@ def check_args(dist, venv, platform):
 
 
 def main(environ=None):
-    environ = os.environ if environ is None else environ
+    # Build tools need the complete compiler/SDK environment, unlike test children.
+    environ = dict(os.environ if environ is None else environ)
     owned = load_owned_process()
     checks = load_checks()
     try:
@@ -155,7 +156,7 @@ def main(environ=None):
         dist, venv = output / "dist", output / "venv"
         owned.run(
             build_command(maturin, dist, environ), timeout=BUILD_TIMEOUT,
-            cwd=REPO_ROOT, stdin=subprocess.DEVNULL, check=True,
+            cwd=REPO_ROOT, stdin=subprocess.DEVNULL, check=True, env=environ,
         )
         platform = environ.get("SC_CONFIG_PY_PLATFORM") or built_platform(dist)
         check_sdist_wheel(checks, rebuild_sdist(owned, maturin, environ, output), platform, output)
