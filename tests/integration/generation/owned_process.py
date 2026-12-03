@@ -31,7 +31,10 @@ _TOOL_ENV = (
 
 def tool_environment():
     """Declare the tool locations needed by a generated-project command."""
-    return {key: os.environ[key] for key in _TOOL_ENV if key in os.environ}
+    environment = {key: os.environ[key] for key in _TOOL_ENV if key in os.environ}
+    # cargo-generate requires an author even when the host has no USER.
+    environment.update(USER="sc-runtime-test", USERNAME="sc-runtime-test")
+    return environment
 
 
 class Cleanup(Enum):

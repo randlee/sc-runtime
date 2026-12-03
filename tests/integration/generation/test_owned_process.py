@@ -34,6 +34,8 @@ class OwnedProcessTests(unittest.TestCase):
             child = json.loads(result.stdout)
             self.assertNotIn("UNDECLARED_TEST_SECRET", child)
             self.assertNotIn("GIT_CONFIG_COUNT", child)
+            self.assertEqual(child["USER"], "sc-runtime-test")
+            self.assertEqual(child["USERNAME"], "sc-runtime-test")
         result = run([sys.executable, "-c", code], timeout=GUARD, env={"DECLARED": "value"},
                      capture_output=True, text=True, check=True)
         child = json.loads(result.stdout)
