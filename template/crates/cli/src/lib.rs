@@ -13,7 +13,7 @@ use api_types::{CreateWidget, GetWidget, WidgetId, WidgetName};
 #[cfg(feature = "general-db")]
 use api_types::{DeleteRow, DeleteWidget};
 use clap::{Parser, Subcommand};
-use sc_command::{Envelope, OpError};
+use sc_command::{Envelope, ErrorKind, OpError};
 use sc_transport::{Client, Endpoint, TransportConfig, TransportError};
 use serde::Serialize;
 use serde_json::Value;
@@ -161,11 +161,7 @@ pub struct ParseError {
 
 impl fmt::Display for ParseError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} {} — {}",
-            self.code, self.cause, self.recovery
-        )
+        formatter.write_str(&api_types::agent_line(self.code, &self.cause, self.recovery))
     }
 }
 
@@ -352,7 +348,7 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
 #[must_use]
 pub fn map_transport(error: &TransportError) -> OpError {
     let code = error.code();
-    let (endpoint, cause) = endpoint_and_cause(error);
+    let (endpoint, cause) = (error.subject(), error.detail());
     let action = if code == sc_transport::CODE_DAEMON_NOT_RUNNING {
         Some(format!("run {APP_NAME} daemon start"))
     } else {
@@ -369,6 +365,40 @@ pub fn map_transport(error: &TransportError) -> OpError {
 /// The returned status is non-zero when the command fails. The string is the
 /// JSON envelope when `--json` is set.
 pub async fn execute(command: Command) -> (ExitCode, String) {
+    execute_inner(command, post_widget)
+        .await
+        .unwrap_or_else(|error| (ExitCode::from(1), config_error(&error)))
+}
+
+/// Runs a report-only command, printing configuration failures to stderr.
+pub async fn run(command: Command) -> ExitCode {
+    match execute_inner(command, post_widget).await {
+        Ok((code, text)) => {
+            if !text.is_empty() {
+                println!("{text}");
+            }
+            code
+        }
+        Err(error) => {
+            eprintln!("{}", config_error(&error));
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn config_error(error: &sc_config::ConfigError) -> String {
+    api_types::agent_line(error.code(), error.cause(), error.recovery())
+}
+
+async fn execute_inner(
+    command: Command,
+    post: impl AsyncFnOnce(
+        Option<&str>,
+        &str,
+        &WidgetBody,
+        bool,
+    ) -> Result<Reply, sc_config::ConfigError>,
+) -> Result<(ExitCode, String), sc_config::ConfigError> {
     let (endpoint_flag, json, path, body) = match command {
         #[cfg(feature = "cron-commands")]
         Command::Cron {
@@ -378,20 +408,20 @@ pub async fn execute(command: Command) -> (ExitCode, String) {
         } => {
             let parsed: sc_cron_commands::CronRequest = match serde_json::from_value(request) {
                 Ok(parsed) => parsed,
-                Err(_) => return usage_result("invalid versioned cron request"),
+                Err(_) => return Ok(usage_result("invalid versioned cron request")),
             };
-            let path = match cron_commands::verb(&parsed) {
-                "cron.start" => "/ops/cron.start",
-                "cron.end" => "/ops/cron.end",
-                _ => "/ops/cron.list",
+            let path = match parsed.operation.verb() {
+                api_types::CRON_START_VERB => api_types::CRON_START_PATH,
+                api_types::CRON_END_VERB => api_types::CRON_END_PATH,
+                _ => api_types::CRON_LIST_PATH,
             };
             (endpoint, json, path, WidgetBody::Cron(parsed))
         }
         Command::DaemonStart { .. } => {
-            return (
+            return Ok((
                 ExitCode::from(1),
                 String::from("daemon start is not a report-only command"),
-            );
+            ));
         }
         Command::WidgetCreate {
             name,
@@ -399,7 +429,7 @@ pub async fn execute(command: Command) -> (ExitCode, String) {
             json,
         } => {
             let Ok(name) = WidgetName::parse(&name) else {
-                return usage_result("widget name is longer than 256 bytes");
+                return Ok(usage_result("widget name is longer than 256 bytes"));
             };
             (
                 endpoint,
@@ -410,9 +440,9 @@ pub async fn execute(command: Command) -> (ExitCode, String) {
         }
         Command::WidgetGet { id, endpoint, json } => {
             let Ok(id) = WidgetId::parse(&id) else {
-                return usage_result(
+                return Ok(usage_result(
                     "widget id must be 1-64 ascii letters, digits, hyphens, or underscores",
-                );
+                ));
             };
             (
                 endpoint,
@@ -424,9 +454,9 @@ pub async fn execute(command: Command) -> (ExitCode, String) {
         #[cfg(feature = "general-db")]
         Command::WidgetDelete { id, endpoint, json } => {
             let Ok(id) = WidgetId::parse(&id) else {
-                return usage_result(
+                return Ok(usage_result(
                     "widget id must be 1-64 ascii letters, digits, hyphens, or underscores",
-                );
+                ));
             };
             (
                 endpoint,
@@ -448,8 +478,8 @@ pub async fn execute(command: Command) -> (ExitCode, String) {
             WidgetBody::DeleteRow(DeleteRow { table, id }),
         ),
     };
-    match post_widget(endpoint_flag.as_deref(), path, &body).await {
-        Ok(value) => {
+    match post(endpoint_flag.as_deref(), path, &body, json).await? {
+        Reply::Value(value) => {
             let failed = value.get("ok").and_then(Value::as_bool) != Some(true);
             let text = if json {
                 serde_json::to_string(&value).unwrap_or_else(|_| "{}".to_owned())
@@ -461,16 +491,16 @@ pub async fn execute(command: Command) -> (ExitCode, String) {
             } else {
                 ExitCode::SUCCESS
             };
-            (code, text)
+            Ok((code, text))
         }
-        Err(error) => transport_report(&error, path, json),
+        Reply::Report(code, text) => Ok((code, text)),
     }
 }
 
 const CRON_UNCERTAIN_RECOVERY: &str = "Completion is unknown. Do not replay this mutation. Use a separately authorized cron.list request and application persistence evidence to reconcile the schedule name and generation before deciding what to do next.";
 
 fn transport_report(error: &TransportError, path: &str, json: bool) -> (ExitCode, String) {
-    let uncertain = matches!(path, "/ops/cron.start" | "/ops/cron.end")
+    let uncertain = matches!(path, api_types::CRON_START_PATH | api_types::CRON_END_PATH)
         && matches!(
             error,
             TransportError::TimedOut { .. }
@@ -556,11 +586,7 @@ struct DaemonExecError {
 
 impl fmt::Display for DaemonExecError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} {} — {}",
-            self.code, self.cause, self.recovery
-        )
+        formatter.write_str(&api_types::agent_line(self.code, &self.cause, self.recovery))
     }
 }
 
@@ -640,21 +666,13 @@ fn exec_operation(error: &DaemonExecError) -> OpError {
     } else {
         Some(error.path.as_str())
     };
-    let value = serde_json::json!({
-        "kind": "unavailable",
-        "code": error.code,
-        "message": DAEMON_EXEC_MESSAGE,
-        "details": {
-            "path": path,
-            "cause": error.cause,
-        },
-        "suggested_action": error.recovery,
-    });
-    serde_json::from_value(value).unwrap_or_else(|_| {
-        OpError::from_transport_strings(error.code, &error.path, &error.cause, Some(error.recovery))
-    })
+    OpError::from_code(ErrorKind::Unavailable, error.code, DAEMON_EXEC_MESSAGE)
+        .with_details(serde_json::json!({"path": path, "cause": error.cause}))
+        .with_suggestion(error.recovery)
 }
 
+#[derive(Serialize)]
+#[serde(untagged)]
 enum WidgetBody {
     #[cfg(feature = "cron-commands")]
     Cron(sc_cron_commands::CronRequest),
@@ -666,36 +684,38 @@ enum WidgetBody {
     DeleteRow(DeleteRow),
 }
 
-impl Serialize for WidgetBody {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match self {
-            #[cfg(feature = "cron-commands")]
-            Self::Cron(body) => body.serialize(serializer),
-            Self::Create(body) => body.serialize(serializer),
-            Self::Get(body) => body.serialize(serializer),
-            #[cfg(feature = "general-db")]
-            Self::Delete(body) => body.serialize(serializer),
-            #[cfg(feature = "general-db")]
-            Self::DeleteRow(body) => body.serialize(serializer),
-        }
-    }
-}
-
 fn usage_result(cause: &str) -> (ExitCode, String) {
     (ExitCode::from(2), ParseError::usage(cause).to_string())
+}
+
+enum Reply {
+    Value(Value),
+    Report(ExitCode, String),
 }
 
 async fn post_widget(
     endpoint_flag: Option<&str>,
     path: &str,
-    body: &impl Serialize,
-) -> Result<Value, TransportError> {
-    let endpoint = resolve(endpoint_flag)?;
-    let client = Client::new(endpoint)?.with_header("x-request-id", &correlation_id())?;
-    client.post(path, body).await
+    body: &WidgetBody,
+    json: bool,
+) -> Result<Reply, sc_config::ConfigError> {
+    let result = async {
+        let endpoint = resolve(endpoint_flag)?;
+        let client = Client::new(endpoint)?.with_header("x-request-id", &correlation_id())?;
+        client
+            .post(path, body)
+            .await
+            .map_err(RequestError::Transport)
+    }
+    .await;
+    match result {
+        Ok(value) => Ok(Reply::Value(value)),
+        Err(RequestError::Transport(error)) => {
+            let (code, text) = transport_report(&error, path, json);
+            Ok(Reply::Report(code, text))
+        }
+        Err(RequestError::Config(error)) => Err(error),
+    }
 }
 
 fn correlation_id() -> String {
@@ -704,55 +724,38 @@ fn correlation_id() -> String {
     format!("cli-{tick}")
 }
 
-fn resolve(endpoint_flag: Option<&str>) -> Result<Endpoint, TransportError> {
-    let app = sc_transport::AppName::new(APP_NAME)?;
-    let transport = load_transport();
-    let flag = endpoint_flag.map(OsStr::new);
-    sc_transport::resolve_endpoint_from_env(&app, flag, &transport)
+enum RequestError {
+    Transport(TransportError),
+    Config(sc_config::ConfigError),
 }
 
-fn load_transport() -> TransportConfig {
-    let Ok(config_name) = sc_config::AppName::new(APP_NAME) else {
-        return TransportConfig::default();
-    };
-    sc_config::load::<CliConfig>(config_name)
-        .map(|config| config.transport)
-        .unwrap_or_default()
-}
-
-fn endpoint_and_cause(error: &TransportError) -> (String, String) {
-    match error {
-        TransportError::InvalidName { name, detail, .. } => (name.clone(), detail.clone()),
-        TransportError::InvalidEndpoint { source, detail, .. } => (source.clone(), detail.clone()),
-        TransportError::MissingTcpPort { detail, .. } => (String::new(), (*detail).to_owned()),
-        TransportError::InstanceRootUnavailable { detail, .. } => (String::new(), detail.clone()),
-        TransportError::ResponseDecode {
-            status,
-            cause,
-            body_preview,
-            ..
-        } => (status.to_string(), format!("{cause}: {body_preview}")),
-        TransportError::DaemonNotRunning {
-            endpoint, cause, ..
-        }
-        | TransportError::TimedOut {
-            endpoint, cause, ..
-        }
-        | TransportError::Request {
-            endpoint, cause, ..
-        }
-        | TransportError::Bind {
-            endpoint, cause, ..
-        }
-        | TransportError::EndpointBusy {
-            endpoint, cause, ..
-        }
-        | TransportError::NotASocket {
-            endpoint, cause, ..
-        } => (endpoint.to_string(), cause.as_str().to_owned()),
-        _ => (String::new(), error.to_string()),
+impl From<TransportError> for RequestError {
+    fn from(error: TransportError) -> Self {
+        Self::Transport(error)
     }
 }
+
+fn resolve(endpoint_flag: Option<&str>) -> Result<Endpoint, RequestError> {
+    let app = sc_transport::AppName::new(APP_NAME)?;
+    let transport = load_transport().map_err(RequestError::Config)?;
+    let flag = endpoint_flag.map(OsStr::new);
+    sc_transport::resolve_endpoint_from_env(&app, flag, &transport).map_err(RequestError::Transport)
+}
+
+fn load_transport() -> Result<TransportConfig, sc_config::ConfigError> {
+    let Ok(config_name) = sc_config::AppName::new(APP_NAME) else {
+        return Ok(TransportConfig::default());
+    };
+    match sc_config::load::<CliConfig>(config_name) {
+        Ok(config) => Ok(config.transport),
+        Err(sc_config::ConfigError::MissingDefault { .. }) => Ok(TransportConfig::default()),
+        Err(error) => Err(error),
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/support/report_only.rs"]
+mod report_only_tests;
 
 #[cfg(test)]
 mod tests {
@@ -771,8 +774,9 @@ mod tests {
     }
 
     #[cfg(feature = "cron-commands")]
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn uncertain_cron_mutations_reconcile_in_human_and_json_outputs() {
+        use tokio::io::AsyncReadExt;
         let cases = [
             ("cron.start", false),
             ("cron.start", true),
@@ -784,25 +788,40 @@ mod tests {
             .await
             .expect("bind");
         let address = listener.local_addr().expect("address");
+        // Prevent Tokio from auto-advancing while network I/O is in flight.
+        let (guard_started_tx, guard_started_rx) = tokio::sync::oneshot::channel();
+        let (guard_release_tx, guard_release_rx) = std::sync::mpsc::channel();
+        let clock_guard = tokio::task::spawn_blocking(move || {
+            let _ = guard_started_tx.send(());
+            let _ = guard_release_rx.recv();
+        });
+        guard_started_rx.await.expect("clock guard started");
+        let (entered_tx, mut entered_rx) = tokio::sync::mpsc::unbounded_channel();
         let server = tokio::spawn(async move {
             let mut streams = Vec::new();
             for _ in 0..cases.len() {
-                streams.push(listener.accept().await.expect("accept").0);
+                let (mut stream, _) = listener.accept().await.expect("accept");
+                let mut bytes = [0_u8; 1024];
+                assert!(stream.read(&mut bytes).await.expect("request read") > 0);
+                entered_tx.send(()).expect("request observed");
+                streams.push(stream);
             }
             std::future::pending::<()>().await;
             drop(streams);
         });
         let mut reports = Vec::new();
         for (verb, json) in cases {
-            reports.push(
-                execute(Command::Cron {
-                    request: cron_timeout_request(verb),
-                    endpoint: Some(format!("tcp:{address}")),
-                    json,
-                })
-                .await,
-            );
+            let request = tokio::spawn(execute(Command::Cron {
+                request: cron_timeout_request(verb),
+                endpoint: Some(format!("tcp:{address}")),
+                json,
+            }));
+            entered_rx.recv().await.expect("server received request");
+            tokio::time::advance(std::time::Duration::from_secs(2)).await;
+            reports.push(request.await.expect("command task"));
         }
+        guard_release_tx.send(()).expect("release clock guard");
+        clock_guard.await.expect("clock guard completed");
         server.abort();
         assert!(server.await.expect_err("aborted server").is_cancelled());
         for ((verb, json), (code, text)) in cases.into_iter().zip(reports) {

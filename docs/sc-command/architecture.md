@@ -106,7 +106,7 @@ spelling fails deserialization with `ENVELOPE.DISCRIMINANT`. HTTP status is
 `ErrorKind::http_status_code`. The `server` conversion passes the `u16` to
 `StatusCode::from_u16` and uses 500 when the number is not a status code.
 The first three kinds are caller errors. The last two are internal errors.
-`ErrorKind::all` returns `&'static [ErrorKind]`. The `ENVELOPE.KIND.*`
+The `ENVELOPE.KIND.*`
 codes in the inventory below name the mapping in this ADR. They are
 documentation of the mapping. They are not a public method and they are not
 emitted. The service chooses `OpError.code`. A project that needs another

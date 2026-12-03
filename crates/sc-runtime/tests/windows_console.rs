@@ -1,6 +1,9 @@
 //! Native console child, invoked only by the isolated Windows CI driver.
 #![cfg(windows)]
 
+#[path = "../src/test_guard.rs"]
+mod hang_guard;
+
 use std::io::Write;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -16,7 +19,7 @@ use utoipa_axum::router::OpenApiRouter;
 const CHILD: &str = "SC_RUNTIME_CONSOLE_CHILD";
 const CONTROL: &str = "SC_RUNTIME_CONSOLE_CONTROL";
 // Failure-only guard; the controller release is the causal completion signal.
-const WAIT: Duration = Duration::from_secs(1800);
+const WAIT: Duration = hang_guard::HANG_GUARD;
 
 async fn exchange(event: &str) {
     let mut stream =
@@ -67,7 +70,7 @@ async fn child() -> Result<(), RuntimeError> {
             .run()
             .await
             .expect_err("old owner still holds lock during cleanup");
-        assert!(matches!(error, RuntimeError::LockHeld { .. }));
+        assert!(error.kind() == sc_runtime::RuntimeErrorKind::LockHeld);
         assert!(!opened.load(Ordering::SeqCst));
         return Ok(());
     }

@@ -1,3 +1,4 @@
+#![cfg(test)]
 //! Native transaction admission races and persistence evidence.
 use super::*;
 

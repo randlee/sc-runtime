@@ -1,26 +1,12 @@
 //! Typed failures from [`crate::DaemonBuilder::run`].
 
+use crate::constants::{
+    CODE_BIND_FAILED, CODE_ENDPOINT_FAILED, CODE_INSTANCE_FAILED, CODE_LOCK_HELD,
+    CODE_ROUTE_CONFLICT, CODE_SERVE_FAILED,
+};
 use std::fmt;
 
 use sc_transport::TransportError;
-
-/// Stable code when another daemon holds `<instance-root>/daemon.lock`.
-pub(crate) const CODE_LOCK_HELD: &str = "RUNTIME.LOCK_HELD";
-
-/// Stable code when the instance root cannot be prepared or the lock file cannot be opened.
-pub(crate) const CODE_INSTANCE_FAILED: &str = "RUNTIME.INSTANCE_FAILED";
-
-/// Stable code when endpoint resolution fails.
-pub(crate) const CODE_ENDPOINT_FAILED: &str = "RUNTIME.ENDPOINT_FAILED";
-
-/// Stable code when the listener cannot be bound.
-pub(crate) const CODE_BIND_FAILED: &str = "RUNTIME.BIND_FAILED";
-
-/// Stable code when serving the router fails.
-pub(crate) const CODE_SERVE_FAILED: &str = "RUNTIME.SERVE_FAILED";
-
-/// Stable code when the project router already defines a reserved runtime path.
-pub(crate) const CODE_ROUTE_CONFLICT: &str = "RUNTIME.ROUTE_CONFLICT";
 
 /// Which assembly step produced a [`TransportError`].
 pub(crate) enum TransportStep {
@@ -32,26 +18,6 @@ pub(crate) enum TransportStep {
     Bind,
 }
 
-/// Failure returned by [`crate::DaemonBuilder::run`].
-///
-/// `StoresFailed` carries plain text the application's stores closure built.
-/// This crate does not name a store error type. `code` is `&'static str`.
-/// `message`, `remediation`, and `cause` are owned strings. There is no
-/// `AppName` variant. The type is not generic.
-///
-/// # Examples
-///
-/// ```
-/// use sc_runtime::RuntimeError;
-///
-/// let err = RuntimeError::stores_failed(
-///     "STORE.OPEN",
-///     "the store did not open",
-///     "check the database path",
-///     None,
-/// );
-/// assert_eq!(err.code(), "STORE.OPEN");
-/// ```
 /// I/O failure retained for [`std::error::Error::source`].
 ///
 /// [`std::io::Error`] is not [`Clone`] or [`PartialEq`]. This wrapper shares
@@ -81,105 +47,59 @@ impl std::fmt::Display for IoCause {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The assembly phase associated with a runtime failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum RuntimeError {
-    /// Another daemon holds the instance lock. The stores closure did not run.
-    #[non_exhaustive]
-    LockHeld {
-        /// Stable code [`CODE_LOCK_HELD`](self::CODE_LOCK_HELD).
-        code: &'static str,
-        /// What happened.
-        message: String,
-        /// How to recover.
-        remediation: String,
-        /// Extra cause text, when the lock call returned one.
-        cause: Option<String>,
-    },
-    /// The stores closure returned this failure. The application fills every field.
-    #[non_exhaustive]
-    StoresFailed {
-        /// Caller-supplied stable code.
-        code: &'static str,
-        /// Caller-supplied message.
-        message: String,
-        /// Caller-supplied recovery text.
-        remediation: String,
-        /// Caller-supplied cause text.
-        cause: Option<String>,
-    },
-    /// The instance root or lock file could not be prepared. This is not [`LockHeld`](Self::LockHeld).
-    #[non_exhaustive]
-    InstanceFailed {
-        /// Stable code [`CODE_INSTANCE_FAILED`](self::CODE_INSTANCE_FAILED).
-        code: &'static str,
-        /// What happened.
-        message: String,
-        /// How to recover.
-        remediation: String,
-        /// Resolver or I/O text.
-        cause: Option<String>,
-        /// Structured transport failure when this step came from `sc-transport`.
-        transport: Option<Box<TransportError>>,
-    },
-    /// Endpoint resolution failed. No listener was bound.
-    #[non_exhaustive]
-    EndpointFailed {
-        /// Stable code [`CODE_ENDPOINT_FAILED`](self::CODE_ENDPOINT_FAILED).
-        code: &'static str,
-        /// What happened.
-        message: String,
-        /// How to recover.
-        remediation: String,
-        /// Resolver text.
-        cause: Option<String>,
-        /// Structured transport failure when this step came from `sc-transport`.
-        transport: Option<Box<TransportError>>,
-    },
-    /// `sc-transport` could not bind the listener.
-    #[non_exhaustive]
-    BindFailed {
-        /// Stable code [`CODE_BIND_FAILED`](self::CODE_BIND_FAILED).
-        code: &'static str,
-        /// What happened.
-        message: String,
-        /// How to recover.
-        remediation: String,
-        /// Bind text.
-        cause: Option<String>,
-        /// Structured transport failure when this step came from `sc-transport`.
-        transport: Option<Box<TransportError>>,
-    },
-    /// `axum::serve` returned an error.
-    #[non_exhaustive]
-    ServeFailed {
-        /// Stable code [`CODE_SERVE_FAILED`](self::CODE_SERVE_FAILED).
-        code: &'static str,
-        /// What happened.
-        message: String,
-        /// How to recover.
-        remediation: String,
-        /// Serve text.
-        cause: Option<String>,
-        /// The `axum::serve` or signal-install I/O error, when this failure came from one.
-        io: Option<IoCause>,
-    },
-    /// The project's router already defines a reserved runtime path.
-    #[non_exhaustive]
-    RouteConflict {
-        /// Stable code [`CODE_ROUTE_CONFLICT`](self::CODE_ROUTE_CONFLICT).
-        code: &'static str,
-        /// What happened.
-        message: String,
-        /// How to recover.
-        remediation: String,
-        /// The reserved path that collided.
-        cause: Option<String>,
-    },
+pub enum RuntimeErrorKind {
+    /// Another daemon owns the instance lock.
+    LockHeld,
+    /// Application stores could not be opened.
+    StoresFailed,
+    /// The instance root could not be prepared.
+    InstanceFailed,
+    /// The endpoint could not be resolved.
+    EndpointFailed,
+    /// The listener could not be bound.
+    BindFailed,
+    /// Serving the router failed.
+    ServeFailed,
+    /// A project route conflicts with a reserved route.
+    RouteConflict,
+}
+
+/// Failure returned by [`crate::DaemonBuilder::run`].
+///
+/// `StoresFailed` carries plain text the application's stores closure built.
+/// This crate does not name a store error type. `code` is `&'static str`.
+/// `message`, `remediation`, and `cause` are owned strings. There is no
+/// `AppName` variant. The type is not generic.
+///
+/// # Examples
+///
+/// ```
+/// use sc_runtime::RuntimeError;
+///
+/// let err = RuntimeError::stores_failed(
+///     "STORE.OPEN",
+///     "the store did not open",
+///     "check the database path",
+///     None,
+/// );
+/// assert_eq!(err.code(), "STORE.OPEN");
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuntimeError {
+    kind: RuntimeErrorKind,
+    code: &'static str,
+    message: String,
+    remediation: String,
+    cause: Option<String>,
+    transport: Option<Box<TransportError>>,
+    io: Option<IoCause>,
 }
 
 impl RuntimeError {
-    /// Builds [`RuntimeError::StoresFailed`] from text the application owns.
+    /// Builds [`RuntimeErrorKind::StoresFailed`] from text the application owns.
     ///
     /// The stores closure maps its store error into this value. This crate
     /// does not downcast that error.
@@ -190,158 +110,147 @@ impl RuntimeError {
         remediation: impl Into<String>,
         cause: Option<String>,
     ) -> Self {
-        Self::StoresFailed {
+        Self::new(
+            RuntimeErrorKind::StoresFailed,
+            code,
+            message,
+            remediation,
+            cause,
+        )
+    }
+
+    fn new(
+        kind: RuntimeErrorKind,
+        code: &'static str,
+        message: impl Into<String>,
+        remediation: impl Into<String>,
+        cause: Option<String>,
+    ) -> Self {
+        Self {
+            kind,
             code,
             message: message.into(),
             remediation: remediation.into(),
             cause,
-        }
-    }
-
-    pub(crate) fn lock_held(cause: Option<String>) -> Self {
-        Self::LockHeld {
-            code: CODE_LOCK_HELD,
-            message: "a daemon already holds the instance lock".to_owned(),
-            remediation:
-                "stop the other daemon for this instance root, or choose a different instance root"
-                    .to_owned(),
-            cause,
-        }
-    }
-
-    pub(crate) fn instance_failed(cause: impl Into<String>) -> Self {
-        Self::InstanceFailed {
-            code: CODE_INSTANCE_FAILED,
-            message: "the instance root could not be prepared".to_owned(),
-            remediation:
-                "pass a directory the process can create as TransportConfig::instance_root"
-                    .to_owned(),
-            cause: Some(cause.into()),
             transport: None,
-        }
-    }
-
-    /// Maps a [`TransportError`] onto the assembly step that produced it.
-    ///
-    /// The runtime code stays the step code. `remediation` is
-    /// [`TransportError::recovery`]. `cause` records the transport code and
-    /// fields. The original error is kept for [`Self::transport`].
-    pub(crate) fn from_transport(step: TransportStep, err: TransportError) -> Self {
-        let remediation = err.recovery().to_owned();
-        let cause = Some(transport_facts(&err));
-        let transport = Some(Box::new(err));
-        match step {
-            TransportStep::Instance => Self::InstanceFailed {
-                code: CODE_INSTANCE_FAILED,
-                message: "the instance root could not be prepared".to_owned(),
-                remediation,
-                cause,
-                transport,
-            },
-            TransportStep::Endpoint => Self::EndpointFailed {
-                code: CODE_ENDPOINT_FAILED,
-                message: "the endpoint could not be resolved".to_owned(),
-                remediation,
-                cause,
-                transport,
-            },
-            TransportStep::Bind => Self::BindFailed {
-                code: CODE_BIND_FAILED,
-                message: "the listener could not be bound".to_owned(),
-                remediation,
-                cause,
-                transport,
-            },
-        }
-    }
-
-    #[cfg(feature = "test-util")]
-    pub(crate) fn serve_failed(cause: impl Into<String>) -> Self {
-        Self::ServeFailed {
-            code: CODE_SERVE_FAILED,
-            message: "serving the router failed".to_owned(),
-            remediation: "read the cause and start the daemon again".to_owned(),
-            cause: Some(cause.into()),
             io: None,
         }
     }
 
+    pub(crate) fn lock_held() -> Self {
+        Self::new(
+            RuntimeErrorKind::LockHeld,
+            CODE_LOCK_HELD,
+            "a daemon already holds the instance lock",
+            "stop the other daemon for this instance root, or choose a different instance root",
+            None,
+        )
+    }
+
+    pub(crate) fn instance_failed(cause: impl Into<String>) -> Self {
+        Self::new(
+            RuntimeErrorKind::InstanceFailed,
+            CODE_INSTANCE_FAILED,
+            "the instance root could not be prepared",
+            "pass a directory the process can create as TransportConfig::instance_root",
+            Some(cause.into()),
+        )
+    }
+
+    /// Maps a transport failure onto the assembly step that produced it.
+    pub(crate) fn from_transport(step: TransportStep, err: TransportError) -> Self {
+        let remediation = err.recovery().to_owned();
+        let cause = Some(format!("{}: {}", err.code(), err.fact_text()));
+        let (kind, code, message) = match step {
+            TransportStep::Instance => (
+                RuntimeErrorKind::InstanceFailed,
+                CODE_INSTANCE_FAILED,
+                "the instance root could not be prepared",
+            ),
+            TransportStep::Endpoint => (
+                RuntimeErrorKind::EndpointFailed,
+                CODE_ENDPOINT_FAILED,
+                "the endpoint could not be resolved",
+            ),
+            TransportStep::Bind => (
+                RuntimeErrorKind::BindFailed,
+                CODE_BIND_FAILED,
+                "the listener could not be bound",
+            ),
+        };
+        let mut failure = Self::new(kind, code, message, remediation, cause);
+        failure.transport = Some(Box::new(err));
+        failure
+    }
+
+    pub(crate) fn serve_failed(cause: impl Into<String>) -> Self {
+        Self::new(
+            RuntimeErrorKind::ServeFailed,
+            CODE_SERVE_FAILED,
+            "serving the router failed",
+            "read the cause and start the daemon again",
+            Some(cause.into()),
+        )
+    }
+
     pub(crate) fn serve_failed_io(err: std::io::Error) -> Self {
-        let cause = err.to_string();
-        Self::ServeFailed {
-            code: CODE_SERVE_FAILED,
-            message: "serving the router failed".to_owned(),
-            remediation: "read the cause and start the daemon again".to_owned(),
-            cause: Some(cause),
-            io: Some(IoCause(std::sync::Arc::new(err))),
-        }
+        let mut failure = Self::serve_failed(err.to_string());
+        failure.io = Some(IoCause(std::sync::Arc::new(err)));
+        failure
     }
 
     pub(crate) fn route_conflict(path: impl Into<String>) -> Self {
         let path = path.into();
-        Self::RouteConflict {
-            code: CODE_ROUTE_CONFLICT,
-            message: format!("the project router already defines reserved path {path}"),
-            remediation: "remove GET /health, GET /openapi.json, GET /metrics, or /mcp from the project router"
-                .to_owned(),
-            cause: Some(path),
-        }
+        let mut reserved: Vec<_> = crate::router::reserved_paths(true)
+            .map(|path| {
+                if path == crate::constants::MCP {
+                    path.to_owned()
+                } else {
+                    format!("GET {path}")
+                }
+            })
+            .collect();
+        let last = reserved.pop().unwrap_or_default();
+        Self::new(
+            RuntimeErrorKind::RouteConflict,
+            CODE_ROUTE_CONFLICT,
+            format!("the project router already defines reserved path {path}"),
+            format!(
+                "remove {}, or {last} from the project router",
+                reserved.join(", ")
+            ),
+            Some(path),
+        )
+    }
+
+    /// Identifies the failed assembly or serving phase.
+    #[must_use]
+    pub fn kind(&self) -> RuntimeErrorKind {
+        self.kind
     }
 
     /// Stable code for this failure.
     #[must_use]
     pub fn code(&self) -> &'static str {
-        match self {
-            Self::LockHeld { code, .. }
-            | Self::StoresFailed { code, .. }
-            | Self::InstanceFailed { code, .. }
-            | Self::EndpointFailed { code, .. }
-            | Self::BindFailed { code, .. }
-            | Self::ServeFailed { code, .. }
-            | Self::RouteConflict { code, .. } => code,
-        }
+        self.code
     }
 
     /// Message text.
     #[must_use]
     pub fn message(&self) -> &str {
-        match self {
-            Self::LockHeld { message, .. }
-            | Self::StoresFailed { message, .. }
-            | Self::InstanceFailed { message, .. }
-            | Self::EndpointFailed { message, .. }
-            | Self::BindFailed { message, .. }
-            | Self::ServeFailed { message, .. }
-            | Self::RouteConflict { message, .. } => message,
-        }
+        &self.message
     }
 
     /// Recovery text.
     #[must_use]
     pub fn remediation(&self) -> &str {
-        match self {
-            Self::LockHeld { remediation, .. }
-            | Self::StoresFailed { remediation, .. }
-            | Self::InstanceFailed { remediation, .. }
-            | Self::EndpointFailed { remediation, .. }
-            | Self::BindFailed { remediation, .. }
-            | Self::ServeFailed { remediation, .. }
-            | Self::RouteConflict { remediation, .. } => remediation,
-        }
+        &self.remediation
     }
 
     /// Optional cause text.
     #[must_use]
     pub fn cause(&self) -> Option<&str> {
-        match self {
-            Self::LockHeld { cause, .. }
-            | Self::StoresFailed { cause, .. }
-            | Self::InstanceFailed { cause, .. }
-            | Self::EndpointFailed { cause, .. }
-            | Self::BindFailed { cause, .. }
-            | Self::ServeFailed { cause, .. }
-            | Self::RouteConflict { cause, .. } => cause.as_deref(),
-        }
+        self.cause.as_deref()
     }
 
     /// Structured transport failure when this step came from `sc-transport`.
@@ -364,62 +273,7 @@ impl RuntimeError {
     /// ```
     #[must_use]
     pub fn transport(&self) -> Option<&TransportError> {
-        match self {
-            Self::InstanceFailed { transport, .. }
-            | Self::EndpointFailed { transport, .. }
-            | Self::BindFailed { transport, .. } => transport.as_deref(),
-            Self::LockHeld { .. }
-            | Self::StoresFailed { .. }
-            | Self::ServeFailed { .. }
-            | Self::RouteConflict { .. } => None,
-        }
-    }
-}
-
-/// Records the transport code and variant fields without using [`Display`](TransportError).
-fn transport_facts(err: &TransportError) -> String {
-    match err {
-        TransportError::InvalidName { name, detail, .. } => {
-            format!("{}: name={name}: {detail}", err.code())
-        }
-        TransportError::InvalidEndpoint { source, detail, .. } => {
-            format!("{}: source={source}: {detail}", err.code())
-        }
-        TransportError::MissingTcpPort { detail, .. } => {
-            format!("{}: {detail}", err.code())
-        }
-        TransportError::InstanceRootUnavailable { detail, .. } => {
-            format!("{}: {detail}", err.code())
-        }
-        TransportError::ResponseDecode {
-            status,
-            cause,
-            body_preview,
-            ..
-        } => format!("{}: status={status}: {cause}: {body_preview}", err.code()),
-        TransportError::DaemonNotRunning {
-            endpoint, cause, ..
-        }
-        | TransportError::TimedOut {
-            endpoint, cause, ..
-        }
-        | TransportError::Request {
-            endpoint, cause, ..
-        }
-        | TransportError::Bind {
-            endpoint, cause, ..
-        }
-        | TransportError::EndpointBusy {
-            endpoint, cause, ..
-        }
-        | TransportError::NotASocket {
-            endpoint, cause, ..
-        }
-        | TransportError::UnsupportedEndpoint {
-            endpoint, cause, ..
-        } => format!("{}: endpoint={endpoint}: {cause}", err.code()),
-        // `TransportError` is `non_exhaustive`. Keep the code if a new variant appears.
-        _ => format!("{}: {err}", err.code()),
+        self.transport.as_deref()
     }
 }
 
@@ -441,7 +295,7 @@ impl fmt::Display for RuntimeError {
 
 impl std::error::Error for RuntimeError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        if let Self::ServeFailed { io: Some(io), .. } = self {
+        if let Some(io) = &self.io {
             return Some(io.0.as_ref());
         }
         self.transport()
@@ -464,15 +318,14 @@ mod tests {
             "check the database path",
             Some("disk full".to_owned()),
         );
-        let RuntimeError::StoresFailed {
+        assert_eq!(err.kind(), RuntimeErrorKind::StoresFailed);
+        let RuntimeError {
             code,
             message,
             remediation,
             cause,
-        } = err
-        else {
-            return assert!(matches!(err, RuntimeError::StoresFailed { .. }));
-        };
+            ..
+        } = err;
         let _code: &'static str = code;
         let _message: String = message;
         let _remediation: String = remediation;
@@ -496,6 +349,30 @@ mod tests {
     }
 
     #[test]
+    fn empty_transport_subjects_keep_the_separator_in_cause() {
+        let cases = [
+            (
+                sc_transport::AppName::new("").unwrap_err(),
+                "APP.INVALID_NAME: : name is empty; use 1..=64 bytes of ASCII letters, digits, '-' or '_'",
+            ),
+            (
+                "".parse::<sc_transport::Endpoint>().unwrap_err(),
+                "TRANSPORT.INVALID_ENDPOINT: : endpoint text is empty",
+            ),
+        ];
+        for (error, expected) in cases {
+            for step in [
+                TransportStep::Instance,
+                TransportStep::Endpoint,
+                TransportStep::Bind,
+            ] {
+                let mapped = RuntimeError::from_transport(step, error.clone());
+                assert_eq!(mapped.cause(), Some(expected));
+            }
+        }
+    }
+
+    #[test]
     fn transport_mapping_keeps_code_and_fields() {
         let missing = "not-an-endpoint"
             .parse::<sc_transport::Endpoint>()
@@ -511,7 +388,7 @@ mod tests {
             assert_eq!(err.remediation(), missing.recovery());
             let cause = err.cause().expect("cause");
             assert!(cause.contains(missing.code()), "{cause}");
-            assert!(cause.contains("source=not-an-endpoint"), "{cause}");
+            assert!(cause.contains("not-an-endpoint"), "{cause}");
             assert!(
                 cause.contains("endpoint must start with uds: or tcp:"),
                 "{cause}"
@@ -530,11 +407,8 @@ mod tests {
                 .expect("downcast to TransportError");
             assert_eq!(downcast, &missing);
         }
-        let RuntimeError::EndpointFailed { transport, .. } =
-            RuntimeError::from_transport(TransportStep::Endpoint, missing)
-        else {
-            panic!("endpoint step");
-        };
-        assert!(transport.is_some());
+        let error = RuntimeError::from_transport(TransportStep::Endpoint, missing);
+        assert_eq!(error.kind(), RuntimeErrorKind::EndpointFailed);
+        assert!(error.transport().is_some());
     }
 }

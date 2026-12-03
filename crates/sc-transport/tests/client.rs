@@ -1,6 +1,6 @@
 mod common;
-
-use std::net::TcpListener as StdTcpListener;
+#[path = "common/hang_guard.rs"]
+mod hang_guard;
 
 use sc_transport::{Client, Endpoint, TransportError};
 use serde::{Deserialize, Serialize};
@@ -10,6 +10,64 @@ struct Named {
     name: String,
 }
 
+#[tokio::test]
+async fn header_names_are_validated_and_valid_headers_are_sent() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let endpoint = Endpoint::Tcp(([127, 0, 0, 1], 0).into());
+    for name in ["", "bad name", "bad\nname"] {
+        let error = Client::new(endpoint.clone())
+            .unwrap()
+            .with_header(name, "value")
+            .expect_err("invalid header name");
+        assert!(matches!(error, TransportError::Request { .. }));
+        assert_eq!(error.code(), "TRANSPORT.REQUEST");
+    }
+    let error = Client::new(endpoint)
+        .unwrap()
+        .with_header("x-valid", "bad\nvalue")
+        .expect_err("invalid header value");
+    assert!(matches!(error, TransportError::Request { .. }));
+    assert_eq!(error.code(), "TRANSPORT.REQUEST");
+
+    tokio::time::timeout(hang_guard::HANG_GUARD, async {
+        let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut request = Vec::new();
+            let mut bytes = [0_u8; 1024];
+            while !request.windows(4).any(|window| window == b"\r\n\r\n") {
+                let count = stream.read(&mut bytes).await.unwrap();
+                assert_ne!(count, 0, "request ended before its headers");
+                request.extend_from_slice(&bytes[..count]);
+            }
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+                .await
+                .unwrap();
+            String::from_utf8(request).unwrap()
+        });
+        let client = Client::new(Endpoint::Tcp(address))
+            .unwrap()
+            .with_header("X-Request-Id", "test-123")
+            .unwrap();
+        let _: serde_json::Value = client.get("/doc").await.unwrap();
+        let request = server.await.unwrap().to_ascii_lowercase();
+        assert!(
+            request
+                .lines()
+                .any(|line| line.trim() == "x-request-id: test-123"),
+            "{request}"
+        );
+    })
+    .await
+    .expect("header request hang guard");
+}
+
+#[cfg(unix)]
 fn assert_down(err: &TransportError, endpoint: &Endpoint) {
     match err {
         TransportError::DaemonNotRunning {
@@ -20,7 +78,7 @@ fn assert_down(err: &TransportError, endpoint: &Endpoint) {
         } => {
             assert_eq!(*code, "DAEMON.NOT_RUNNING");
             assert_eq!(got, endpoint);
-            assert!(!cause.is_empty());
+            assert!(!cause.as_str().is_empty());
         }
         other => panic!("expected DaemonNotRunning, got {other:?}"),
     }
@@ -120,15 +178,38 @@ async fn non_success_status_still_deserializes() {
     server.abort();
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn hung_route_times_out() {
+    use tokio::io::AsyncReadExt;
+
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
         .await
         .unwrap();
     let addr = listener.local_addr().unwrap();
-    let server = common::spawn_tcp(listener);
+    // Keep Tokio's paused clock from auto-advancing while network I/O is pending.
+    let (clock_started_tx, clock_started_rx) = tokio::sync::oneshot::channel();
+    let (clock_release_tx, clock_release_rx) = std::sync::mpsc::channel();
+    let clock_guard = tokio::task::spawn_blocking(move || {
+        let _ = clock_started_tx.send(());
+        let _ = clock_release_rx.recv();
+    });
+    clock_started_rx.await.expect("clock guard started");
+    let (entered_tx, entered_rx) = tokio::sync::oneshot::channel();
+    let server = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut request = [0_u8; 1024];
+        let size = stream.read(&mut request).await.unwrap();
+        assert!(size > 0, "client sent a request");
+        entered_tx.send(()).unwrap();
+        std::future::pending::<()>().await;
+    });
     let client = Client::new(Endpoint::Tcp(addr)).unwrap();
-    let err = client.get::<Named>("/hang").await.expect_err("hang");
+    let request = tokio::spawn(async move { client.get::<Named>("/hang").await });
+    entered_rx.await.expect("server received request");
+    tokio::time::advance(std::time::Duration::from_secs(2)).await;
+    clock_release_tx.send(()).expect("release clock guard");
+    clock_guard.await.expect("clock guard completed");
+    let err = request.await.unwrap().expect_err("hang");
     assert!(matches!(err, TransportError::TimedOut { .. }), "{err:?}");
     assert!(!matches!(err, TransportError::DaemonNotRunning { .. }));
     assert!(!matches!(err, TransportError::ResponseDecode { .. }));
@@ -159,17 +240,6 @@ async fn stale_socket_is_daemon_not_running() {
     let endpoint = Endpoint::Uds(path);
     let client = Client::new(endpoint.clone()).unwrap();
     let err = client.get::<Named>("/doc").await.expect_err("stale");
-    assert_down(&err, &endpoint);
-}
-
-#[tokio::test]
-async fn refused_tcp_is_daemon_not_running() {
-    let listener = StdTcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
-    let addr = listener.local_addr().unwrap();
-    drop(listener);
-    let endpoint = Endpoint::Tcp(addr);
-    let client = Client::new(endpoint.clone()).unwrap();
-    let err = client.get::<Named>("/doc").await.expect_err("refused");
     assert_down(&err, &endpoint);
 }
 

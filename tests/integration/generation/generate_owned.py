@@ -1,6 +1,7 @@
 """Test-owned command boundary for cargo-generate and its hooks."""
 
 import importlib.util
+import os
 from pathlib import Path
 import sys
 
@@ -30,7 +31,7 @@ def cargo_generate(root, destination, name, values, *, env=None, timeout=120):
             str(values),
         ],
         timeout=timeout,
-        env=env,
+        env=dict(os.environ) if env is None else env,
         check=True,
     )
 

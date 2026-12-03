@@ -1,0 +1,94 @@
+name: Raptor inventory
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main, "integrate/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    name: Report record inventory
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: randlee/raptor
+          ref: 11ba1e4a35029a87cdb59dcd966d73d1bd1fef70
+          path: .raptor-tool
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Raptor
+        working-directory: .raptor-tool
+        run: |
+          python -m pip install . markdown
+          cargo build --locked -p raptor-cli
+      - name: Extract record inventory
+        id: extract
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/raptor-report"
+          python .raptor-tool/scripts/extract.py --project-root . --output "$RUNNER_TEMP/raptor-report/index.json" 2>&1 \
+            | tee "$RUNNER_TEMP/raptor-report/extract.log"
+      - name: Import records and implementation pointers
+        id: import
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          python .raptor-tool/scripts/repo_import.py --project-root . --db "$RUNNER_TEMP/raptor-report/raptor.sqlite" 2>&1 \
+            | tee "$RUNNER_TEMP/raptor-report/import.log"
+          test -f "$RUNNER_TEMP/raptor-report/raptor.sqlite"
+      - name: Validate implementation pointers
+        id: validate
+        if: ${{ steps.import.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          .raptor-tool/target/debug/raptor implements validate --db "$RUNNER_TEMP/raptor-report/raptor.sqlite" --repo-root . 2>&1 \
+            | tee "$RUNNER_TEMP/raptor-report/validate.json"
+      - name: Summarize inventory
+        if: ${{ always() }}
+        shell: bash
+        env:
+          IMPORT_OUTCOME: ${{ steps.import.outcome }}
+          VALIDATE_OUTCOME: ${{ steps.validate.outcome }}
+        run: |
+          {
+            echo '## Raptor inventory (report only)'
+            if [[ -f "$RUNNER_TEMP/raptor-report/index.json" ]]; then
+              python -c 'import json, sys; d=json.load(open(sys.argv[1])); m=d["metadata"]; c=d["diagnostics"]["summary"]["counts"]; print("Files: {}; accepted records: {}; diagnostics: {}".format(m["files"], m["records"], sum(c.values()))); [print(f"- {k}: {v}") for k,v in sorted(c.items())]' "$RUNNER_TEMP/raptor-report/index.json"
+            else
+              echo 'Inventory counts unavailable; see the job log.'
+            fi
+            if [[ "$IMPORT_OUTCOME" == 'success' ]]; then
+              echo "Import: committed; validate: $VALIDATE_OUTCOME"
+              if [[ -f "$RUNNER_TEMP/raptor-report/validate.json" ]] && jq -e '.results | type == "array"' "$RUNNER_TEMP/raptor-report/validate.json" >/dev/null; then
+                jq -r '"Pointers checked: \(.results | length)", (.results | group_by(.result)[] | "- \(.[0].result): \(length)")' "$RUNNER_TEMP/raptor-report/validate.json"
+              fi
+            elif [[ "$IMPORT_OUTCOME" == 'failure' && -f "$RUNNER_TEMP/raptor-report/import.log" ]]; then
+              if count=$(tail -n 1 "$RUNNER_TEMP/raptor-report/import.log" | jq -er '.issues | select(type == "array") | length'); then
+                echo "Validate skipped: import refused ($count diagnostics); see import.log for the full reason."
+              else
+                echo 'Validate skipped: import failed without a diagnostic report; see import.log.'
+              fi
+            else
+              echo "Validate skipped: import did not complete ($IMPORT_OUTCOME); see the job log."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload inventory and diagnostics
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: raptor-inventory
+          path: ${{ runner.temp }}/raptor-report/
+          if-no-files-found: warn

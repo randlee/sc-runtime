@@ -1,3 +1,9 @@
+#[cfg(unix)]
+#[path = "../../src/test_guard.rs"]
+mod hang_guard;
+#[cfg(unix)]
+pub use hang_guard::HANG_GUARD;
+
 use sc_runtime::DaemonConfig;
 use sc_transport::{AppName, Endpoint};
 
@@ -59,11 +65,7 @@ pub const SYNC_SOCK_ENV: &str = "SC_RUNTIME_SYNC_SOCK";
 ///
 /// This covers process start plus the child's own serving probe.
 #[cfg(unix)]
-pub const CHILD_SYNC_BUDGET: std::time::Duration = std::time::Duration::from_secs(30);
-
-/// How long the child probes `GET /health` before reporting failure.
-#[cfg(unix)]
-const SERVING_PROBE: std::time::Duration = std::time::Duration::from_secs(15);
+pub const CHILD_SYNC_BUDGET: std::time::Duration = HANG_GUARD;
 
 /// Parent end of a Unix-socket handshake with a re-exec child.
 ///
@@ -136,29 +138,22 @@ impl ChildSync {
     }
 }
 
-/// Probes `GET /health` on the child runtime, then writes `ready` to `sync_sock`.
+/// After the listener's bound signal, checks `GET /health` and reports readiness.
 ///
 /// # Panics
 ///
-/// Panics when the probe misses its deadline or the sync socket cannot be written.
+/// Panics if the health check fails or the sync socket cannot be written.
 #[cfg(unix)]
 pub async fn announce_serving(endpoint: &str, sync_sock: &std::path::Path) {
     let parsed: Endpoint = endpoint.parse().expect("endpoint");
     let client = http(&parsed);
     let health = url(&parsed, "/health");
-    let deadline = tokio::time::Instant::now() + SERVING_PROBE;
-    loop {
-        if let Ok(response) = client.get(&health).send().await
-            && response.status().is_success()
-        {
-            write_sync_line(sync_sock, "ready").await;
-            return;
-        }
-        if tokio::time::Instant::now() >= deadline {
-            write_sync_line(sync_sock, "failed").await;
-            panic!("child daemon did not answer /health within {SERVING_PROBE:?} at {endpoint}");
-        }
-        tokio::task::yield_now().await;
+    let response = tokio::time::timeout(HANG_GUARD, client.get(&health).send()).await;
+    if matches!(response, Ok(Ok(ref value)) if value.status().is_success()) {
+        write_sync_line(sync_sock, "ready").await;
+    } else {
+        write_sync_line(sync_sock, "failed").await;
+        panic!("child daemon health check failed at {endpoint}: {response:?}");
     }
 }
 

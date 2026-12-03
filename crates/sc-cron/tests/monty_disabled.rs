@@ -29,14 +29,14 @@ async fn a_monty_row_without_the_feature_records_hook_failed() {
     fixture
         .store
         .wait_write("hook failed", |write| {
-            matches!(write, common::Write::Run { outcome: RunOutcome::Failed(why), changed: true, .. }
-                if why.contains("HOOK_FAILED"))
+            matches!(write, common::Write::Run { outcome: why @ RunOutcome::Failed { .. }, changed: true, .. }
+                if why.to_string().strip_prefix("failed: ").expect("failed detail").contains("HOOK_FAILED"))
         })
         .await;
     shutdown(worker).await;
     let row = fixture.row(&schedule);
     assert!(
-        matches!(row.last_outcome, Some(RunOutcome::Failed(ref why)) if why.contains("HOOK_FAILED")),
+        matches!(row.last_outcome, Some(ref why @ RunOutcome::Failed { .. }) if why.to_string().strip_prefix("failed: ").expect("failed detail").contains("HOOK_FAILED")),
         "{:?}",
         row.last_outcome
     );

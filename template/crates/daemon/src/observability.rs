@@ -10,7 +10,32 @@ use std::sync::Arc;
 use sc_command::observability::{CanonicalLog, SharedCanonicalLog};
 use sc_observability_types::{ErrorCode, ErrorContext, LogEvent, Remediation, v2::EventError};
 
-use sc_observability::{LogSettings, LoggerConfig, ServiceName};
+use sc_observability::{LoggerConfig, ServiceName};
+
+/// Application logging options loaded from configuration.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct LoggingConfig {
+    /// Minimum admitted log level.
+    pub level: Option<sc_observability_types::LevelFilter>,
+    /// Optional log root override.
+    pub log_root: Option<PathBuf>,
+    /// Optional file sink switch.
+    pub enable_file_sink: Option<bool>,
+    /// Optional console sink switch.
+    pub enable_console_sink: Option<bool>,
+}
+
+/// Failure while flushing and joining the application logger.
+#[derive(Debug)]
+pub struct ObservabilityShutdown(pub(crate) String);
+
+impl std::fmt::Display for ObservabilityShutdown {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+impl std::error::Error for ObservabilityShutdown {}
 
 /// Observability failed to start. The cause is the builder error text.
 pub struct ObservabilityStart {
@@ -41,7 +66,7 @@ impl Observability {
     /// Returns [`ObservabilityStart`] when service name or logger build fails.
     pub fn init(
         app_name: &str,
-        logging: &LogSettings,
+        logging: &LoggingConfig,
         log_root: PathBuf,
     ) -> Result<Self, ObservabilityStart> {
         let service = ServiceName::new(app_name).map_err(observe)?;
@@ -76,10 +101,12 @@ impl Observability {
     ///
     /// # Errors
     /// Returns the production logger's sink or drain failure.
-    pub fn shutdown(self) -> Result<(), sc_observability::v2::ShutdownError> {
+    pub fn shutdown(self) -> Result<(), ObservabilityShutdown> {
         let Self { logger, shared } = self;
         drop(shared);
-        logger.shutdown()
+        logger
+            .shutdown()
+            .map_err(|error| ObservabilityShutdown(error.to_string()))
     }
 }
 
@@ -87,6 +114,31 @@ fn observe(err: impl std::fmt::Display) -> ObservabilityStart {
     ObservabilityStart {
         cause: err.to_string(),
     }
+}
+
+/// Builds the canonical secondary cron-cleanup failure event.
+#[cfg(feature = "cron")]
+pub(crate) fn cleanup_error_event(service: &ServiceName, message: String) -> Option<LogEvent> {
+    use sc_observability_types::{
+        ActionName, Level, OBSERVATION_SCHEMA_VERSION, ProcessIdentity, TargetCategory, Timestamp,
+    };
+    Some(LogEvent {
+        version: (*OBSERVATION_SCHEMA_VERSION).clone(),
+        timestamp: Timestamp::now_utc(),
+        level: Level::Error,
+        service: service.clone(),
+        target: TargetCategory::new("cron.lifecycle").ok()?,
+        action: ActionName::new("cleanup.error").ok()?,
+        message: Some(message),
+        identity: ProcessIdentity::default(),
+        trace: None,
+        request_id: None,
+        correlation_id: None,
+        outcome: None,
+        diagnostic: None,
+        state_transition: None,
+        fields: Default::default(),
+    })
 }
 
 // Application-only orphan-rule bridge. Remove after actual upstream capability:

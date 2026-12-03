@@ -20,11 +20,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.integration.generation.owned_process import HANG_GUARD
+
 ROOT = Path(__file__).resolve().parents[3]
 DRIVER = ROOT / "scripts" / "new_project.py"
 FIXTURE = ROOT / "wizard" / "fixtures" / "sqlite-mcp.json"
 OTHER_FIXTURE = ROOT / "wizard" / "fixtures" / "sqlite-no-mcp.json"
-GENERATE_TIMEOUT_SECONDS = 1200
+GENERATE_TIMEOUT_SECONDS = HANG_GUARD
 
 
 def _ci_requires_real_pipeline() -> bool:
@@ -212,7 +214,7 @@ class OutputEquivalenceTests(unittest.TestCase):
                 "LANG": "C.UTF-8",
             }
         else:
-            env = os.environ.copy()
+            env = dict(os.environ)
             env["WYVERN_BIN"] = str(wyvern)
             env.pop("SC_RUNTIME_RELEASE", None)
             # Exercise the canonical shim template with the normal SDK checkout patches.

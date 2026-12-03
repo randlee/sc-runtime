@@ -1,0 +1,32 @@
+---
+name: hexide-lite-dev
+version: 0.1.0
+description: hexide-lite dev assignment. One bead, one module, on the wave's shared worktree; the dev commits only its module and closes the bead, then the task; the task-close hook checks both and assigns the next bead.
+format: xml
+required_variables:
+  - task_id
+  - worktree_path
+  - base_commit
+  - module
+  - paths
+  - commands
+  - lead
+  - retry_limit
+---
+<atm-task id="{{ task_id }}" mode="hexide-lite-dev" module="{{ module }}">
+  <description><![CDATA[Do bead `{{ task_id | string | cdata_escape }}` in module `{{ module | string | cdata_escape }}`. `bd show {{ task_id | string | cdata_escape }}` is the brief: the instruction, records, numbered tasks, signatures and sources to copy. Other agents work in other modules of the same worktree at the same time.]]></description>
+  <worktree><![CDATA[{{ worktree_path | string | cdata_escape }} (wave cut from {{ base_commit | string | cdata_escape }})]]></worktree>
+  <paths><![CDATA[{{ paths | string | cdata_escape }}. Everything else is read-only: no workspace root files, no Cargo.lock, no other module, no records, no plans.]]></paths>
+  <commands><![CDATA[{{ commands | string | cdata_escape }}]]></commands>
+  <steps>
+    <step id="a"><![CDATA[`bd update {{ task_id | string | cdata_escape }} --claim`, then `atm task start {{ task_id | string | cdata_escape }}`. Read the bead. If it has no module paths, tasks or commands, close the task refused with VALIDATION.INPUT.]]></step>
+    <step id="b"><![CDATA[Read the records the bead names and your module's code. Where working code for a task exists, copy it and change only what the bead changes. A task marked READ starts with a test that reproduces the finding; if it does not reproduce, stop and close with --outcome not_reproducible and the test as evidence.]]></step>
+    <step id="c"><![CDATA[Do the tasks in order, editing only your paths. Add no public item, option or behaviour the bead and its records do not state. Never weaken an assertion, skip a test, add a lint suppression or widen a tolerance.]]></step>
+    <step id="d"><![CDATA[A lower module lacks what you need: do not edit it and do not work around it. Send {{ lead | string | cdata_escape }} the item as a signature, why, and the blocked task; finish what does not depend on it and close as partial.]]></step>
+    <step id="e"><![CDATA[Your module fails to build only because another module is mid-edit: wait and retry, at most {{ retry_limit | string | cdata_escape }}. Never fix another module.]]></step>
+    <step id="f"><![CDATA[Run every command above. All must pass. Do not report a command you did not run in this task.]]></step>
+    <step id="g"><![CDATA[Commit only your paths: `git commit --only -- <your paths>`, first line `{{ task_id | string | cdata_escape }}: <bead title>`, trailer `Bead: {{ task_id | string | cdata_escape }}`. On an index lock, wait and retry. Push. Every dev shares this one local branch, so a rejected push means someone pushed from elsewhere: stop and tell {{ lead | string | cdata_escape }}. Never pull, rebase, stash or force-push in the shared worktree.]]></step>
+    <step id="h"><![CDATA[Read and acknowledge every message in your inbox.]]></step>
+    <step id="i"><![CDATA[Close the bead, then the task. Fixed: `bd close {{ task_id | string | cdata_escape }} --reason "fixed at <full sha>"`. Not reproducible: `bd close {{ task_id | string | cdata_escape }} --reason "not_reproducible: <test or file:line>"`. Partial: `bd update {{ task_id | string | cdata_escape }} --status blocked --append-notes "## Not done\n<task: why>"`. Then `atm task close {{ task_id | string | cdata_escape }} completed "<commands run and results>"`. The task-close hook checks the bead, the commit and your inbox and may refuse with what to fix: fix it and close again. On success it assigns your next bead.]]></step>
+  </steps>
+</atm-task>

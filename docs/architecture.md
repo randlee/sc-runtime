@@ -40,10 +40,11 @@ store backends). See [`framework-charter.md`](framework-charter.md).
 
 `sc-runtime` produces two kinds of thing: reusable library crates and a
 template that is rendered once into a project and then belongs to that
-project. The `0.1.1` target has five independently versioned public release
-artifacts (`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, and
-optional `sc-cron`); the workspace also holds the intentionally unpublished
-`sc-runtime-db-sqlite` building block. Under the 2026-10-30 timing amendment
+project. The public release artifacts are `sc-config`, `sc-transport`,
+`sc-command`, `sc-runtime`, optional `sc-cron` and optional `sc-cron-commands`
+(ADR-RUN-0019), each independently versioned; the workspace also holds the
+intentionally unpublished `sc-runtime-db-sqlite` building block and
+`sc-config-py`, which ships only as the sc-config wheel (ADR-CFGPY-0001). Under the 2026-10-30 timing amendment
 in [REQ-RUN-0702](requirements.md), b-18 owns real development composition,
 JSONL/lifecycle proof, qualified exact-kit installation, and pre-publication
 source contracts. Actual publication, registry-only generated proof, and the
@@ -60,9 +61,15 @@ remain release predicates; the source change is under verification.
 | Standalone crates | config loading; listener and client connector; response envelope | this repo, public release artifacts | `crates/sc-config`, `crates/sc-transport`, `crates/sc-command` |
 | Assembly crate | singleton lock, router merge, serve, graceful shutdown, test fixture | this repo, public release artifact | `crates/sc-runtime` |
 | Optional reusable scheduler | SQLite-backed Rust/Python/Monty cron hooks | this repo, public release artifact | `crates/sc-cron` |
+| Optional cron command adapter | versioned cron command DTOs and an injectable executor; uses sc-cron only under the `scheduler` feature | this repo, public release artifact (ADR-RUN-0019) | `crates/sc-cron-commands` |
+| Python binding | thin binding of sc-config, shipped only as the sc-config wheel; no dependents | this repo, `publish = false` (ADR-CFGPY-0001) | `crates/sc-config-py` |
 | Internal SQLite writer building block | one rusqlite writer connection/thread | this repo, unpublished | `crates/sc-runtime-db-sqlite` |
 | Application layer | operations, routes, MCP tools, CLI commands, stores, schemas | the generated project | rendered from `template/` |
 | Generation tooling | options contract, fixtures, driver, wizard | this repo, not published | `wizard/`, `scripts/`, `tests/unit/` |
+
+The scheduler sits above the standalone crates (ADR-RUN-0017 edge); the cron
+command adapter sits above the scheduler and sc-command, and the Python binding
+above sc-config.
 
 The dividing rule is upgradeability: generated code cannot be upgraded after
 birth, a dependency can. So anything that should improve across all projects is
@@ -461,11 +468,11 @@ path: every fix would have to be re-applied by hand in every project.
 8. Hand-authored publish workflows are forbidden, including a hand-authored
    `.github/workflows/crates-publish.yml`. A workflow of that name is
    allowed only as byte-for-byte `install.py` output.
-9. The GitHub Release for tag `v0.1.0` MUST include a workspace source
-   archive named `sc-runtime-{version}-source.tar.gz`. The kit produces that
-   archive from the linux `release_targets` row (`x86_64-unknown-linux-gnu`,
-   `ubuntu-latest`, `tar.gz`). `release_binaries` stays empty. Phase A ships
-   no release binaries.
+9. The source archive of each GitHub Release is the source archive GitHub
+   generates automatically for the release tag. The kit does not build or
+   upload a separate workspace source archive. `release_binaries` stays empty:
+   sc-runtime ships crates, the template and the sc-config wheel, and no
+   release binaries.
 
 **OPEN:** point 3's same-commit testing needs a generated project to resolve
 the four crates from the checked-out `crates/` directory and not from
@@ -1404,8 +1411,8 @@ happens to be up.
 ### Decision
 
 1. The daemon MUST be the only process that opens the local database.
-2. The daemon MUST hold a hard singleton: an OS exclusive lock, taken with the
-   `fd-lock` crate by `sc-runtime`, on the file `<instance-root>/daemon.lock`,
+2. The daemon MUST hold a hard singleton: an OS exclusive lock, taken with
+   `std::fs::File::try_lock` by `sc-runtime`, on the file `<instance-root>/daemon.lock`,
    held for the life of the process.
 3. Every client (the project's own CLI, a frontend, an MCP client) MUST reach
    the daemon over HTTP. The listener is a Unix domain socket at
@@ -2719,7 +2726,7 @@ The expression parser on that branch refuses a five-field string. A normal cront
 
    Monty hosts are application-owned registrations in an immutable `MontyHostRegistry` installed with `Scheduler::with_monty_hosts`. The empty registry registers no application call. `MontyHostHandler: Send + Sync` accepts a `MontyHostCall` containing its name, positional/keyword JSON arguments, schedule name, hook phase, and row deadline and returns `Result<serde_json::Value, CronError>`; matching closures are supported. Registration rejects invalid identifiers, duplicate names, and reserved `__hook`, `cron_stop`, and `cron_tick` bindings with `InvalidSpec`. Source can invoke registered functions but cannot install or replace handlers. An unregistered name fails with `HOST_UNDEFINED`. Bridge argument conversion and supplied CLI adapter shape rejection fail with `HOST_DENIED`; a custom handler's returned error, including `CronError::InvalidSpec`, records `HOST_CALL_FAILED` after configured-value redaction. Private typed dispatch preserves supplied-adapter errors without parsing custom error prose. The host checks the row deadline before and after a synchronous handler, but cannot preempt arbitrary application code.
 
-   Phase B supplies opt-in `sc_compose_run(subcommand, args)` and `atm_run(subcommand, args)` adapters through this same registry. `ScComposeHostConfig` and `AtmHostConfig` select non-empty executable paths (defaults `sc-compose` and `atm`) and working directories (default the daemon directory captured at configuration). Each adapter accepts one command/subcommand string and an optional list of string arguments, with no keyword arguments. It forwards the non-empty command/subcommand followed by those ordered arguments directly as argv, never through a shell. Every command/subcommand is supported; flags including `--root` are forwarded unchanged. Neither adapter forces render arguments or temp-root staging. Scripts choose arguments, not the configured executable or working directory. Both adapters share the existing blocking child driver in `monty_compose`, generalized for argv/cwd, with row deadline, process-group termination, and `MAX_HOOK_OUTPUT_BYTES` per stream. They do not call the async `process::supervise` from the blocking feed thread or introduce a runtime/`block_on` bridge. A completed child returns `{stdout, stderr, exit_code}`, including nonzero exits; script code decides how that result affects its hook. A deadline expiration records `TimedOut`; spawn, decoding, and capture-limit failures record stable host errors. The adapters receive the resolved environment snapshot from ADR-RUN-0016. Neither CLI is required when its adapter is unused. `render_template` is not a product requirement; an internal helper may remain an implementation convenience without becoming a mandatory registered host function.
+   Phase B supplies opt-in `sc_compose_run(subcommand, args)` and `atm_run(subcommand, args)` adapters through this same registry. `ScComposeHostConfig` and `AtmHostConfig` select non-empty executable paths (defaults `sc-compose` and `atm`) and working directories (default the daemon directory captured at configuration). Each adapter accepts one command/subcommand string and an optional list of string arguments, with no keyword arguments. It forwards the non-empty command/subcommand followed by those ordered arguments directly as argv, never through a shell. Every command/subcommand is supported; flags including `--root` are forwarded unchanged. Neither adapter forces render arguments or temp-root staging. Scripts choose arguments, not the configured executable or working directory. Both adapters launch an owned asynchronous task using the shared `process::supervise_with_correlation` implementation, with row deadline, process-group termination, and `MAX_HOOK_OUTPUT_BYTES` per stream. The `drive_feed` blocking thread receives the result through a Tokio oneshot `blocking_recv`; it does not drive the runtime. The supervisor waits for child exit and pipe completion together until the row deadline, including when a descendant retains the pipes after the leader exits. Cleanup uses the shared `CHILD_REAP_TIMEOUT` and `CHILD_KILL_FAILED` events. A completed child returns `{stdout, stderr, exit_code}`, including nonzero exits; script code decides how that result affects its hook. A deadline expiration records `TimedOut`; spawn, decoding, and capture-limit failures record stable host errors. The adapters receive the resolved environment snapshot from ADR-RUN-0016. Neither CLI is required when its adapter is unused. `render_template` is not a product requirement; an internal helper may remain an implementation convenience without becoming a mandatory registered host function.
 
    MVP accepts application-supplied Monty source without signatures, a separate script-approval mechanism, or a consumer option enabling such a mechanism. Capability registration and environment policy are enforced independently. In-process Monty and custom Rust handlers retain stack-overflow, allocator-abort, panic, and non-cooperative deadline risks; they are not an isolation boundary for hostile code.
 

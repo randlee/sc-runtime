@@ -3,6 +3,16 @@
 //! Explicit set values are plaintext configuration. Process, file and resolved
 //! reference values are read only for an occurrence and never written back.
 
+use crate::constants::MAX_ENV_DOCUMENT_BYTES;
+use crate::constants::MAX_ENV_DOTENV_SOURCES;
+use crate::constants::MAX_ENV_ENTRIES;
+use crate::constants::MAX_ENV_FILE_BYTES;
+use crate::constants::MAX_ENV_NAME_BYTES;
+use crate::constants::MAX_ENV_PATH_BYTES;
+use crate::constants::MAX_ENV_REFERENCE_BYTES;
+use crate::constants::MAX_ENV_SNAPSHOT_BYTES;
+use crate::constants::MAX_ENV_VALUE_BYTES;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
@@ -16,30 +26,11 @@ mod resolve;
 mod wire;
 pub(crate) use resolve::EnvironmentSnapshot;
 
-/// Maximum variables in a policy or resolved snapshot.
-pub const MAX_ENV_ENTRIES: usize = 128;
-/// Maximum ordered dotenv sources in a schedule.
-pub const MAX_ENV_DOTENV_SOURCES: usize = 16;
-/// Maximum UTF-8 bytes in an environment name.
-pub const MAX_ENV_NAME_BYTES: usize = 256;
-/// Maximum UTF-8 bytes in one environment value.
-pub const MAX_ENV_VALUE_BYTES: usize = 16 * 1024;
-/// Maximum UTF-8 bytes in an opaque reference locator.
-pub const MAX_ENV_REFERENCE_BYTES: usize = 4 * 1024;
-/// Maximum UTF-8 bytes in a dotenv path.
-pub const MAX_ENV_PATH_BYTES: usize = 4 * 1024;
-/// Portable encoded environment block ceiling, including terminators.
-pub const MAX_ENV_SNAPSHOT_BYTES: usize = 32_000;
-/// Maximum bytes in canonical persisted policy JSON.
-pub const MAX_ENV_DOCUMENT_BYTES: usize = 256 * 1024;
-/// Maximum bytes read from one dotenv file.
-pub const MAX_ENV_FILE_BYTES: usize = 1024 * 1024;
-
 fn invalid() -> CronError {
     CronError::InvalidSpec("invalid or oversized hook environment configuration".into())
 }
 
-fn text_valid(text: &str, limit: usize) -> bool {
+pub(crate) fn text_valid(text: &str, limit: usize) -> bool {
     text.len() <= limit && !text.contains('\0')
 }
 
@@ -50,13 +41,23 @@ impl EnvName {
     /// Validates a name without including rejected input in errors.
     ///
     /// # Errors
-    /// Invalid identifiers or names above [`MAX_ENV_NAME_BYTES`] are InvalidSpec.
+    /// Invalid identifiers or oversized names are InvalidSpec.
     pub fn new(name: impl AsRef<str>) -> Result<Self, CronError> {
         let name = name.as_ref();
-        if !crate::is_identifier(name) || name.len() > MAX_ENV_NAME_BYTES {
+        if !crate::hook::is_identifier(name) || name.len() > MAX_ENV_NAME_BYTES {
             return Err(invalid());
         }
         Ok(Self(name.to_owned()))
+    }
+    fn key(&self) -> String {
+        if cfg!(windows) {
+            self.0.to_ascii_uppercase()
+        } else {
+            self.0.clone()
+        }
+    }
+    fn same_name(&self, other: &Self) -> bool {
+        self.0.eq_ignore_ascii_case(&other.0)
     }
     /// Returns the configured spelling.
     #[must_use]
@@ -88,6 +89,9 @@ fn normalized(path: PathBuf) -> Result<PathBuf, CronError> {
 }
 
 /// An absolute, normalized dotenv path with explicit absence handling.
+///
+/// This core type validates execution input; the command crate defines its own
+/// persisted wire representation with the same name.
 #[derive(Clone, PartialEq, Eq)]
 pub struct DotenvSource {
     path: PathBuf,
@@ -187,6 +191,26 @@ impl HookEnvironment {
     pub fn new() -> Self {
         Self::default()
     }
+    /// Parses a dotenv document into explicit plaintext set operations.
+    ///
+    /// Uses the same syntax and byte, entry, value and snapshot limits as a
+    /// dotenv file. Values are captured now and persisted with the policy.
+    ///
+    /// # Errors
+    /// Malformed or oversized documents are InvalidSpec, without input values.
+    pub fn from_document(text: impl AsRef<str>) -> Result<Self, CronError> {
+        let variables = dotenv::parse(text.as_ref().as_bytes())
+            .map_err(|_| invalid())?
+            .into_iter()
+            .map(|(name, value)| (name, Operation::Set(value)))
+            .collect();
+        let policy = Self {
+            sources: Vec::new(),
+            variables,
+        };
+        policy.validate()?;
+        Ok(policy)
+    }
     /// Appends an absolute dotenv source.
     ///
     /// # Errors
@@ -240,7 +264,7 @@ impl HookEnvironment {
         if self
             .variables
             .keys()
-            .any(|n| n != &name && n.0.eq_ignore_ascii_case(&name.0))
+            .any(|n| n != &name && n.same_name(&name))
         {
             return Err(invalid());
         }
@@ -389,7 +413,7 @@ impl HookEnvironmentHost {
             if self
                 .process
                 .iter()
-                .any(|n| n != &name && n.0.eq_ignore_ascii_case(&name.0))
+                .any(|n| n != &name && n.same_name(&name))
             {
                 return Err(invalid());
             }

@@ -7,4 +7,6 @@
   qa:issue "The new B15 timeout case executes an actual infinite Monty loop and awaits run_due without an independent test deadline. If interpreter budget enforcement stops returning, the test blocks forever. The worker variant has a bounded observation loop, but its runtime teardown can still wait forever for the same non-abortable blocking feed." ;
   qa:remedy "Run the deliberately nonterminating deadline witness inside an owned test subprocess with a hard external deadline, readiness/result handshake, and unconditional kill and reap on failure. Keep recording/rejecting outcome assertions, and ensure both due and worker paths can fail within the independent bound. A timeout around only the async await is insufficient while the owned Tokio runtime still waits for a stuck spawn_blocking task." ;
   qa:sourceCommit "e01c07bee0b5cde4e38ef8c129e1e06d3e3c7437" ;
-  qa:status "open" .
+  qa:fixedCommit "9ea63a07250dbba262db3ccd48d9ec87eaa93100" ;
+  qa:resolution "crates/sc-cron/tests/observability.rs::monty_nonterminating_feeds_have_external_deadline owns the timeout child through hook_environment/owned_child.rs, with a failure-only deadline, termination/reaping, readiness and result witnesses. The timeout source advances ManualClock through one host call, so success depends on a controlled scheduler deadline. The outcome table retains due and worker paths, recording/rejecting equivalence, timeout state and terminal-event correlation assertions." ;
+  qa:status "fixed" .

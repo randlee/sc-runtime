@@ -81,9 +81,7 @@ class CronEnvironmentTests(unittest.TestCase):
             "config.row_limit()",
         ):
             self.assertIn(token, source)
-        open_source = source.split("pub fn open(", 1)[1].split("/// Row-cap fields", 1)[
-            0
-        ]
+        open_source = source.split("pub fn open(", 1)[1].split("#[cfg(test)]", 1)[0]
         self.assertNotIn("hook_environment_host()", open_source)
         manifest = (ROOT / "template/crates/daemon/Cargo.toml").read_text()
         cron_feature = manifest.split("cron = [", 1)[1].split("]", 1)[0]

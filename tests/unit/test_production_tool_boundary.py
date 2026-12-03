@@ -22,6 +22,7 @@ import adr_run_0011_grep as module_context
 from tests.integration.generation.owned_process import run as run_owned
 
 RELEASE = (
+    "sc-storage",
     "sc-config",
     "sc-transport",
     "sc-command",
@@ -30,6 +31,7 @@ RELEASE = (
     "sc-cron-commands",
 )
 FEATURES = {
+    "sc-storage": (None, "blocking", "async,blocking"),
     "sc-config": (None,),
     "sc-transport": (None, "server"),
     "sc-command": (None, "server"),

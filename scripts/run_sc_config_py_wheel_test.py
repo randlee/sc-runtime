@@ -116,6 +116,7 @@ def rebuild_sdist(owned, maturin, environ, output):
         cwd=REPO_ROOT,
         stdin=subprocess.DEVNULL,
         check=True,
+        env=dict(environ),
     )
     archives = sorted(sdists.glob("sc_config-*.tar.gz"))
     if len(archives) != 1:
@@ -135,6 +136,7 @@ def rebuild_sdist(owned, maturin, environ, output):
             cwd=projects[0].parent,
             stdin=subprocess.DEVNULL,
             check=True,
+            env=dict(environ),
         )
     return wheels
 
@@ -149,7 +151,7 @@ def load_checks():
 
 def check_sdist_wheel(checks, directory, platform, output):
     wheel, venv = built_wheel(directory), output / "sdist-venv"
-    checks.run(sys.executable, "-m", "venv", venv, timeout=checks.VENV_TIMEOUT)
+    checks.run(sys.executable, "-m", "venv", venv, timeout=checks._owned.FAILURE_GUARD)
     python = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
     checks.run(
         python,
@@ -159,16 +161,16 @@ def check_sdist_wheel(checks, directory, platform, output):
         "--no-index",
         "--no-deps",
         wheel,
-        timeout=checks.INSTALL_TIMEOUT,
+        timeout=checks._owned.FAILURE_GUARD,
     )
+    checks._provision_pyright(python)
     checks.run(
         python,
         "-m",
-        "unittest",
-        "discover",
-        "-s",
+        "pytest",
+        "-q",
         CRATE / "tests",
-        timeout=checks.CHECK_TIMEOUT,
+        timeout=checks._owned.FAILURE_GUARD,
     )
     checks.wheel(directory, platform)
 
@@ -185,7 +187,8 @@ def check_args(dist, venv, platform):
 
 
 def main(environ=None):
-    environ = os.environ if environ is None else environ
+    # Build tools need the complete compiler/SDK environment, unlike test children.
+    environ = dict(os.environ if environ is None else environ)
     owned = load_owned_process()
     checks = load_checks()
     try:
@@ -200,6 +203,7 @@ def main(environ=None):
             cwd=REPO_ROOT,
             stdin=subprocess.DEVNULL,
             check=True,
+            env=environ,
         )
         platform = environ.get("SC_CONFIG_PY_PLATFORM") or built_platform(dist)
         check_sdist_wheel(

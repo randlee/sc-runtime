@@ -1,8 +1,7 @@
 //! HTTP adapters for the widget service.
 //!
 //! `/health` is mounted by sc-runtime and reports process liveness. It does
-//! not check the widget database. This template has no store-backed readiness
-//! route.
+//! not check the widget database. `GET /ready` probes the configured stores.
 
 {% if mcp %}
 pub mod mcp;
@@ -40,7 +39,7 @@ pub fn instance_root(config: &AppConfig, app: &AppName) -> Result<PathBuf, Trans
     sc_transport::instance_root(app)
 }
 
-/// Maps a service store-open error into [`sc_runtime::RuntimeError::StoresFailed`].
+/// Maps a service store-open error into [`sc_runtime::RuntimeErrorKind::StoresFailed`].
 ///
 /// `service` does not depend on `sc-runtime`. The daemon stores closure is the
 /// one place that performs this mapping.

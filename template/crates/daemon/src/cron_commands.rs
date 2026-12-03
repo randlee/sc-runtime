@@ -23,25 +23,25 @@ async fn dispatch(executor: Executor, deadline: Instant, verb: &str,
     }
 }
 
-#[utoipa::path(post, path = "/ops/cron.start", request_body = CronRequest,
+#[utoipa::path(post, path = api_types::CRON_START_PATH, request_body = CronRequest,
     responses((status = 200, body = Envelope<CronResponse>), (status = 400, body = Envelope<CronResponse>)))]
 async fn start(State(executor): State<Executor>, Extension(deadline): Extension<Instant>,
                body: Result<Json<CronRequest>, JsonRejection>) -> Envelope<CronResponse> {
-    dispatch(executor, deadline, "cron.start", body).await
+    dispatch(executor, deadline, api_types::CRON_START_VERB, body).await
 }
 
-#[utoipa::path(post, path = "/ops/cron.end", request_body = CronRequest,
+#[utoipa::path(post, path = api_types::CRON_END_PATH, request_body = CronRequest,
     responses((status = 200, body = Envelope<CronResponse>), (status = 400, body = Envelope<CronResponse>)))]
 async fn end(State(executor): State<Executor>, Extension(deadline): Extension<Instant>,
              body: Result<Json<CronRequest>, JsonRejection>) -> Envelope<CronResponse> {
-    dispatch(executor, deadline, "cron.end", body).await
+    dispatch(executor, deadline, api_types::CRON_END_VERB, body).await
 }
 
-#[utoipa::path(post, path = "/ops/cron.list", request_body = CronRequest,
+#[utoipa::path(post, path = api_types::CRON_LIST_PATH, request_body = CronRequest,
     responses((status = 200, body = Envelope<CronResponse>), (status = 400, body = Envelope<CronResponse>)))]
 async fn list(State(executor): State<Executor>, Extension(deadline): Extension<Instant>,
               body: Result<Json<CronRequest>, JsonRejection>) -> Envelope<CronResponse> {
-    dispatch(executor, deadline, "cron.list", body).await
+    dispatch(executor, deadline, api_types::CRON_LIST_VERB, body).await
 }
 
 /// Explicit trusted targets authorized by the application before daemon startup.
@@ -96,7 +96,7 @@ impl sc_cron_commands::ApplicationTargetBindings for RegisteredTargets {
 }
 
 /// Small useful default Rust dispatcher. Replace it through CronServices::with_job.
-/// `{"job":"heartbeat"}` emits a fixed event without logging opaque payload values.
+/// `{"job":"heartbeat"}` completes without logging opaque payload values.
 pub struct HeartbeatJob;
 
 #[async_trait::async_trait]
@@ -108,7 +108,6 @@ impl sc_cron::Job for HeartbeatJob {
         if payload.get("job").and_then(serde_json::Value::as_str) != Some("heartbeat") {
             return sc_cron::RunOutcome::Refused("application job is not registered".into());
         }
-        tracing::info!(target: "cron", "scheduled heartbeat");
         sc_cron::RunOutcome::Ok
     }
 

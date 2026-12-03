@@ -512,3 +512,64 @@ fn manifest_depends_on_schema_and_only_layout_stores() {
         "{stores:?}\n{runtime}"
     );
 }
+
+#[tokio::test]
+async fn paired_delete_retries_after_sqlite_failure_without_requiring_remote_row() {
+    use std::cell::Cell;
+    let remote = Cell::new(true);
+    let sqlite = Cell::new(true);
+    let fail_sqlite = Cell::new(true);
+    let remote_calls = Cell::new(0);
+    let remote_delete = || async {
+        remote_calls.set(remote_calls.get() + 1);
+        Ok(remote.replace(false))
+    };
+    let sqlite_delete = || async {
+        if fail_sqlite.replace(false) {
+            return Err(StoreError::new(
+                StoreCode::Query,
+                "controlled sqlite failure",
+            ));
+        }
+        Ok(sqlite.replace(false))
+    };
+    let error = store_adaptor::delete_paired(remote_delete(), sqlite_delete())
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, StoreCode::Query);
+    assert!(!remote.get());
+    assert!(sqlite.get());
+    assert!(
+        store_adaptor::delete_paired(remote_delete(), sqlite_delete())
+            .await
+            .unwrap()
+    );
+    assert_eq!(remote_calls.get(), 2);
+    assert!(!sqlite.get());
+    assert!(
+        !store_adaptor::delete_paired(remote_delete(), sqlite_delete())
+            .await
+            .unwrap()
+    );
+}
+
+#[tokio::test]
+async fn paired_delete_does_not_poll_sqlite_after_remote_failure() {
+    use std::cell::Cell;
+    let sqlite_called = Cell::new(false);
+    let remote = async {
+        Err(StoreError::new(
+            StoreCode::Connection,
+            "controlled remote failure",
+        ))
+    };
+    let sqlite = async {
+        sqlite_called.set(true);
+        Ok(true)
+    };
+    let error = store_adaptor::delete_paired(remote, sqlite)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, StoreCode::Connection);
+    assert!(!sqlite_called.get());
+}

@@ -1,0 +1,23 @@
+{
+  "phase": "lite",
+  "team": "atm-bd",
+  "hooks": [
+    {
+      "name": "task.assign",
+      "module": "atm_bd_lite.hooks.assign",
+      "timeout_ms": 2500
+    }
+  ],
+  "cron": [
+    {
+      "name": "lite",
+      "expression": "*/5 * * * *",
+      "module": "atm_bd_lite.cron",
+      "stop": "atm cron stop lite"
+    }
+  ],
+  "plugin": {
+    "profile": "atm_bd_lite:PhaseProfile",
+    "setting": "opaque"
+  }
+}

@@ -1,26 +1,11 @@
+use crate::constants::{
+    CODE_CHANNEL_CLOSED, CODE_COMMIT, CODE_DEADLINE_EXCEEDED, CODE_OPEN, CODE_QUEUE_FULL,
+    CODE_SQLITE, RECOVERY_CHANNEL_CLOSED, RECOVERY_COMMIT, RECOVERY_DEADLINE_EXCEEDED,
+    RECOVERY_OPEN, RECOVERY_QUEUE_FULL, RECOVERY_SQLITE,
+};
 use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
-
-const CODE_OPEN: &str = "DBSQ.OPEN";
-const CODE_CHANNEL_CLOSED: &str = "DBSQ.CHANNEL_CLOSED";
-const CODE_QUEUE_FULL: &str = "DBSQ.QUEUE_FULL";
-const CODE_DEADLINE_EXCEEDED: &str = "DBSQ.DEADLINE_EXCEEDED";
-const CODE_SQLITE: &str = "DBSQ.SQLITE";
-const CODE_COMMIT: &str = "DBSQ.COMMIT";
-const CODE_REPLY_TYPE_MISMATCH: &str = "DBSQ.REPLY_TYPE_MISMATCH";
-
-const RECOVERY_OPEN: &str =
-    "Create the parent directory if it is missing, then open the database again.";
-const RECOVERY_CHANNEL_CLOSED: &str =
-    "Reopen the database with SqliteWriter::open. The writer thread has exited.";
-const RECOVERY_QUEUE_FULL: &str = "Retry the call. The job was not accepted.";
-const RECOVERY_DEADLINE_EXCEEDED: &str = "Do not retry a non-idempotent write until you check the database. The job was accepted and may already be committed.";
-const RECOVERY_SQLITE: &str =
-    "Read the SQLite code and the source error. This crate does not retry the statement.";
-const RECOVERY_COMMIT: &str =
-    "Read the SQLite code and the source error. The commit did not succeed.";
-const RECOVERY_REPLY_TYPE_MISMATCH: &str = "Do not retry a non-idempotent write until you check the database. The transaction reply was not the type the body returned.";
 
 /// Failure from opening the database or from a writer call.
 ///
@@ -32,8 +17,6 @@ const RECOVERY_REPLY_TYPE_MISMATCH: &str = "Do not retry a non-idempotent write 
 /// the write may still commit, so a non-idempotent write must not be retried
 /// until the caller checks the database. `ChannelClosed` means the writer
 /// thread is gone; reopen with [`crate::SqliteWriter::open`].
-/// `ReplyTypeMismatch` means the transaction reply was not the type the body
-/// returned. That is not `ChannelClosed`.
 ///
 /// `Error::source` on `Sqlite` and `Commit` is the underlying
 /// [`rusqlite::Error`]. That type is part of this crate's public contract, so
@@ -51,15 +34,13 @@ pub enum SqliteWriterError {
         message: String,
         /// Underlying rusqlite or I/O failure.
         ///
-        /// Absent when the writer thread stops before open reports a result.
+        /// May be absent when no underlying error is available.
         source: Option<Box<dyn Error + Send + Sync>>,
     },
 
     /// The writer thread has exited, or the reply channel closed before a reply.
     ///
-    /// The handle cannot be reused. Reopen the database. This variant is not
-    /// a failed downcast ([`Self::ReplyTypeMismatch`]) and not a reply-shape
-    /// mismatch.
+    /// The handle cannot be reused. Reopen the database.
     ChannelClosed,
 
     /// The bounded queue could not accept the job.
@@ -67,7 +48,7 @@ pub enum SqliteWriterError {
     /// The statement did not run. Retrying the call is safe.
     QueueFull,
 
-    /// The job was accepted and no reply arrived within [`crate::WRITE_DEADLINE`].
+    /// The job was accepted and no reply arrived within the ten second reply deadline.
     ///
     /// The outcome is unknown. The writer may still commit the statement after
     /// this error is returned. Do not retry a non-idempotent write until the
@@ -103,14 +84,6 @@ pub enum SqliteWriterError {
         /// Underlying rusqlite error, shared with every caller of the commit.
         source: Arc<rusqlite::Error>,
     },
-
-    /// The transaction reply was not the type the body returned.
-    ///
-    /// The job was accepted. The outer commit may already have succeeded, so a
-    /// non-idempotent write must not be retried until the caller checks the
-    /// database. This is not [`Self::ChannelClosed`]. A panic on the writer
-    /// thread is `ChannelClosed`.
-    ReplyTypeMismatch,
 }
 
 impl SqliteWriterError {
@@ -124,7 +97,6 @@ impl SqliteWriterError {
             Self::DeadlineExceeded => CODE_DEADLINE_EXCEEDED,
             Self::Sqlite { .. } => CODE_SQLITE,
             Self::Commit { .. } => CODE_COMMIT,
-            Self::ReplyTypeMismatch => CODE_REPLY_TYPE_MISMATCH,
         }
     }
 
@@ -141,27 +113,24 @@ impl SqliteWriterError {
             Self::DeadlineExceeded => RECOVERY_DEADLINE_EXCEEDED,
             Self::Sqlite { .. } => RECOVERY_SQLITE,
             Self::Commit { .. } => RECOVERY_COMMIT,
-            Self::ReplyTypeMismatch => RECOVERY_REPLY_TYPE_MISMATCH,
         }
     }
 
     pub(crate) fn sqlite(error: rusqlite::Error) -> Self {
-        let sqlite_code = sqlite_code(&error);
-        let message = sqlite_message(&error);
+        let (sqlite_code, message, source) = sqlite_parts(error);
         Self::Sqlite {
             sqlite_code,
             message,
-            source: Arc::new(error),
+            source,
         }
     }
 
     pub(crate) fn commit(error: rusqlite::Error) -> Self {
-        let sqlite_code = sqlite_code(&error);
-        let message = sqlite_message(&error);
+        let (sqlite_code, message, source) = sqlite_parts(error);
         Self::Commit {
             sqlite_code,
             message,
-            source: Arc::new(error),
+            source,
         }
     }
 
@@ -187,94 +156,39 @@ impl SqliteWriterError {
                 message: message.clone(),
                 source: Arc::clone(source),
             },
-            Self::Open { .. }
-            | Self::ChannelClosed
-            | Self::QueueFull
-            | Self::DeadlineExceeded
-            | Self::ReplyTypeMismatch => {
+            Self::Open { .. } | Self::ChannelClosed | Self::QueueFull | Self::DeadlineExceeded => {
                 unreachable!("only sqlite and commit failures are shared across a batch")
             }
         }
     }
 
-    pub(crate) fn open_sqlite(error: rusqlite::Error) -> Self {
-        let message = error.to_string();
+    pub(crate) fn open(error: impl Error + Send + Sync + 'static) -> Self {
         Self::Open {
-            message,
+            message: error.to_string(),
             source: Some(Box::new(error)),
-        }
-    }
-
-    pub(crate) fn open_io(error: std::io::Error) -> Self {
-        let message = error.to_string();
-        Self::Open {
-            message,
-            source: Some(Box::new(error)),
-        }
-    }
-
-    pub(crate) fn open_message(message: impl Into<String>) -> Self {
-        Self::Open {
-            message: message.into(),
-            source: None,
         }
     }
 }
 
 impl fmt::Display for SqliteWriterError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Open { message, .. } => write_failure(
-                formatter,
-                self.code(),
-                format_args!("open failed: {message}"),
-                self.recovery(),
-            ),
-            Self::ChannelClosed => write_failure(
-                formatter,
-                self.code(),
-                format_args!("writer channel closed"),
-                self.recovery(),
-            ),
-            Self::QueueFull => write_failure(
-                formatter,
-                self.code(),
-                format_args!("write queue full"),
-                self.recovery(),
-            ),
-            Self::DeadlineExceeded => write_failure(
-                formatter,
-                self.code(),
-                format_args!("write deadline exceeded"),
-                self.recovery(),
-            ),
+        let symptom: std::borrow::Cow<'_, str> = match self {
+            Self::Open { message, .. } => format!("open failed: {message}").into(),
+            Self::ChannelClosed => "writer channel closed".into(),
+            Self::QueueFull => "write queue full".into(),
+            Self::DeadlineExceeded => "write deadline exceeded".into(),
             Self::Sqlite {
                 sqlite_code,
                 message,
                 ..
-            } => write_failure(
-                formatter,
-                self.code(),
-                format_args!("sqlite error {sqlite_code}: {message}"),
-                self.recovery(),
-            ),
+            } => format!("sqlite error {sqlite_code}: {message}").into(),
             Self::Commit {
                 sqlite_code,
                 message,
                 ..
-            } => write_failure(
-                formatter,
-                self.code(),
-                format_args!("commit failed: sqlite error {sqlite_code}: {message}"),
-                self.recovery(),
-            ),
-            Self::ReplyTypeMismatch => write_failure(
-                formatter,
-                self.code(),
-                format_args!("transaction reply type mismatch"),
-                self.recovery(),
-            ),
-        }
+            } => format!("commit failed: sqlite error {sqlite_code}: {message}").into(),
+        };
+        write!(formatter, "{}: {symptom}; {}", self.code(), self.recovery())
     }
 }
 
@@ -285,21 +199,13 @@ impl Error for SqliteWriterError {
                 .as_ref()
                 .map(|error| error.as_ref() as &(dyn Error + 'static)),
             Self::Sqlite { source, .. } | Self::Commit { source, .. } => Some(source.as_ref()),
-            Self::ChannelClosed
-            | Self::QueueFull
-            | Self::DeadlineExceeded
-            | Self::ReplyTypeMismatch => None,
+            Self::ChannelClosed | Self::QueueFull | Self::DeadlineExceeded => None,
         }
     }
 }
 
-fn write_failure(
-    formatter: &mut fmt::Formatter<'_>,
-    code: &str,
-    symptom: impl fmt::Display,
-    recovery: &str,
-) -> fmt::Result {
-    write!(formatter, "{code}: {symptom}; {recovery}")
+fn sqlite_parts(error: rusqlite::Error) -> (i32, String, Arc<rusqlite::Error>) {
+    (sqlite_code(&error), sqlite_message(&error), Arc::new(error))
 }
 
 fn sqlite_code(error: &rusqlite::Error) -> i32 {

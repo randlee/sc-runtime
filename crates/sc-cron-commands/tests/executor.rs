@@ -242,6 +242,36 @@ async fn invalid_requests_never_call_bindings_or_operations() {
 }
 
 #[tokio::test(flavor = "current_thread")]
+async fn end_validation_checks_generation_then_name_then_reason_before_operations() {
+    let (operations, bindings, _, executor) = fixture();
+    for (name, generation, reason, expected) in [
+        ("", 0, "", "generation"),
+        ("", 1, "", "invalid_specification"),
+        ("", 1, "operator", "invalid_specification"),
+        ("nightly", 1, "", "end_reason"),
+        ("nightly", 1, "a\0b", "end_reason"),
+    ] {
+        let response = executor
+            .execute(
+                request(
+                    "cron.end",
+                    json!({
+                        "name": name, "generation": generation, "reason": reason,
+                    }),
+                ),
+                deadline(),
+            )
+            .await;
+        let error = response.error().unwrap();
+        assert_eq!(error.kind, ErrorKind::InvalidInput);
+        assert_eq!(error.code.as_str(), "CRON.INVALID_INPUT");
+        assert_eq!(error.details, Some(json!({"reason": expected})));
+    }
+    assert!(operations.calls.lock().unwrap().is_empty());
+    assert_eq!(bindings.calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test(flavor = "current_thread")]
 async fn environment_and_target_capabilities_are_checked_before_writes() {
     let (operations, _, _, executor) = fixture();
     for target in [
@@ -415,7 +445,12 @@ async fn errors_are_typed_value_free_and_keep_true_commit_evidence() {
             json!({"admission":"admitted","persistence":"committed","completed_after_cutoff":true})
         )
     );
-    assert!(error.suggested_action().unwrap().contains("reconcile"));
+    assert!(
+        serde_json::to_value(&error).expect("error wire")["suggested_action"]
+            .as_str()
+            .expect("suggestion string")
+            .contains("reconcile")
+    );
     assert!(!format!("{error:?}").contains("CANARY"));
 }
 
@@ -427,7 +462,7 @@ async fn capacity_refusal_and_explicit_monty_capability() {
         .lock()
         .unwrap()
         .push_back(Err(StoreError::new(
-            StoreErrorKind::Unavailable,
+            StoreErrorKind::CapacityExhausted,
             "command_capacity_exhausted",
         )
         .into()));
@@ -438,9 +473,9 @@ async fn capacity_refusal_and_explicit_monty_capability() {
         .unwrap_err();
     assert_eq!(error.code.as_str(), "CRON.COMMAND_CAPACITY_EXHAUSTED");
     assert!(
-        error
-            .suggested_action()
-            .unwrap()
+        serde_json::to_value(&error).expect("error wire")["suggested_action"]
+            .as_str()
+            .expect("suggestion string")
             .contains("wait for owned work")
     );
     let mut monty = start();
@@ -462,6 +497,187 @@ async fn capacity_refusal_and_explicit_monty_capability() {
         operations.calls.lock().unwrap().len(),
         1 + usize::from(cfg!(feature = "monty"))
     );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn every_store_kind_maps_to_its_unchanged_wire_code() {
+    let (operations, _, _, executor) = fixture();
+    for (kind, code, error_kind) in [
+        (
+            StoreErrorKind::Busy,
+            "CRON.UNAVAILABLE",
+            ErrorKind::Unavailable,
+        ),
+        (
+            StoreErrorKind::Unavailable,
+            "CRON.UNAVAILABLE",
+            ErrorKind::Unavailable,
+        ),
+        (
+            StoreErrorKind::Corrupt,
+            "CRON.INTERNAL",
+            ErrorKind::Internal,
+        ),
+        (
+            StoreErrorKind::SchemaMismatch,
+            "CRON.INTERNAL",
+            ErrorKind::Internal,
+        ),
+        (StoreErrorKind::Other, "CRON.INTERNAL", ErrorKind::Internal),
+        (
+            StoreErrorKind::Cancelled,
+            "CRON.CANCELLED",
+            ErrorKind::Unavailable,
+        ),
+        (
+            StoreErrorKind::DeadlineExceeded,
+            "CRON.DEADLINE_EXCEEDED",
+            ErrorKind::Unavailable,
+        ),
+        (
+            StoreErrorKind::Indeterminate,
+            "CRON.INDETERMINATE",
+            ErrorKind::Unavailable,
+        ),
+        (
+            StoreErrorKind::CapacityExhausted,
+            "CRON.COMMAND_CAPACITY_EXHAUSTED",
+            ErrorKind::Unavailable,
+        ),
+    ] {
+        for context in ["command_capacity_exhausted", "PRIVATE_PROVIDER_CANARY"] {
+            operations
+                .starts
+                .lock()
+                .unwrap()
+                .push_back(Err(StoreError::new(kind, context).into()));
+            let response = executor.execute(start(), deadline()).await;
+            let error = response.error().unwrap();
+            assert_eq!(error.code.as_str(), code, "{kind:?}");
+            assert_eq!(error.kind, error_kind, "{kind:?}");
+            assert_eq!(
+                serde_json::to_value(error).expect("error wire")["suggested_action"]
+                    .as_str()
+                    .expect("suggestion string")
+                    .contains("wait for owned work"),
+                kind == StoreErrorKind::CapacityExhausted,
+                "{kind:?}",
+            );
+            assert!(
+                !serde_json::to_string(&response)
+                    .unwrap()
+                    .contains("PRIVATE_PROVIDER_CANARY")
+            );
+        }
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn every_cron_wire_id_matches_the_pre_change_list() {
+    let (operations, _, _, executor) = fixture();
+    let name = sc_cron::ScheduleName::new("nightly").unwrap();
+    let errors = [
+        CronError::BadExpression(String::new()),
+        CronError::InvalidSpec(String::new()),
+        CronError::AlreadyActive(name.clone()),
+        CronError::NotFound(name),
+        CronError::HookFailed(String::new()),
+        CronError::Fenced {
+            id: ScheduleId::new(1),
+            generation: Generation::FIRST,
+        },
+    ];
+    let stores = [
+        StoreErrorKind::Cancelled,
+        StoreErrorKind::DeadlineExceeded,
+        StoreErrorKind::Indeterminate,
+        StoreErrorKind::CapacityExhausted,
+        StoreErrorKind::Unavailable,
+        StoreErrorKind::Other,
+    ]
+    .map(|kind| CronError::Store(StoreError::new(kind, "command_capacity_exhausted")));
+    let mut after = std::collections::BTreeSet::new();
+    for error in errors.into_iter().chain(stores) {
+        operations.starts.lock().unwrap().push_back(Err(error));
+        let error = executor
+            .execute(start(), deadline())
+            .await
+            .into_result()
+            .unwrap_err();
+        after.insert(error.code.as_str().to_owned());
+    }
+    let before = [
+        "CRON.CANCELLED",
+        "CRON.CAPABILITY_UNAVAILABLE",
+        "CRON.COMMAND_CAPACITY_EXHAUSTED",
+        "CRON.CONFLICT",
+        "CRON.DEADLINE_EXCEEDED",
+        "CRON.INDETERMINATE",
+        "CRON.INTERNAL",
+        "CRON.INVALID_INPUT",
+        "CRON.NOT_FOUND",
+        "CRON.UNAVAILABLE",
+    ]
+    .map(str::to_owned)
+    .into_iter()
+    .collect();
+    assert_eq!(after, before);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn capacity_recovery_retains_supplied_outcomes_without_unsafe_suggestions() {
+    let (operations, _, _, executor) = fixture();
+    for (persistence, wire) in [
+        (
+            PersistenceOutcome::NoMutationAttempted,
+            "no_mutation_attempted",
+        ),
+        (PersistenceOutcome::Committed, "committed"),
+        (PersistenceOutcome::RolledBack, "rolled_back"),
+        (PersistenceOutcome::Indeterminate, "indeterminate"),
+    ] {
+        let unsubmitted = persistence == PersistenceOutcome::NoMutationAttempted;
+        operations
+            .starts
+            .lock()
+            .unwrap()
+            .push_back(Err(StoreError::new(
+                StoreErrorKind::CapacityExhausted,
+                "display text",
+            )
+            .with_transaction_outcome(TransactionOutcome {
+                admission: if unsubmitted {
+                    CommitAdmission::NotAttempted
+                } else {
+                    CommitAdmission::Admitted
+                },
+                persistence,
+                completed_after_cutoff: true,
+            })
+            .into()));
+        let error = executor
+            .execute(start(), deadline())
+            .await
+            .into_result()
+            .unwrap_err();
+        assert_eq!(error.code.as_str(), "CRON.COMMAND_CAPACITY_EXHAUSTED");
+        assert_eq!(error.kind, ErrorKind::Unavailable);
+        assert_eq!(
+            serde_json::to_value(&error).expect("error wire")["suggested_action"]
+                .as_str()
+                .expect("suggestion string")
+                .contains("wait for owned work"),
+            unsubmitted,
+        );
+        assert_eq!(
+            error.details,
+            Some(json!({
+                "admission": if unsubmitted { "not_attempted" } else { "admitted" },
+                "persistence": wire,
+                "completed_after_cutoff": true,
+            })),
+        );
+    }
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -557,9 +773,9 @@ async fn all_persistence_states_are_retained_without_retry_or_rollback_claims() 
             true
         );
         assert!(
-            error
-                .suggested_action()
-                .unwrap()
+            serde_json::to_value(&error).expect("error wire")["suggested_action"]
+                .as_str()
+                .expect("suggestion string")
                 .contains("separately authorized")
         );
         assert!(
@@ -592,7 +808,12 @@ async fn invalid_causes_are_static_actionable_and_redacted() {
         assert_eq!(error.kind, ErrorKind::InvalidInput);
         assert_eq!(error.code.as_str(), "CRON.INVALID_INPUT");
         assert_eq!(error.details, Some(json!({"reason": reason})));
-        assert!(error.suggested_action().unwrap().contains(recovery));
+        assert!(
+            serde_json::to_value(error).expect("error wire")["suggested_action"]
+                .as_str()
+                .expect("suggestion string")
+                .contains(recovery)
+        );
         let wire = serde_json::to_value(&response).unwrap();
         assert_eq!(wire["version"], "1");
         assert_eq!(wire["ok"], false);
@@ -637,7 +858,12 @@ async fn invalid_causes_are_static_actionable_and_redacted() {
         assert_eq!(error.kind, ErrorKind::InvalidInput);
         assert_eq!(error.code.as_str(), "CRON.INVALID_INPUT");
         assert_eq!(error.details, Some(json!({"reason": reason})));
-        assert!(error.suggested_action().unwrap().contains(recovery));
+        assert!(
+            serde_json::to_value(error).expect("error wire")["suggested_action"]
+                .as_str()
+                .expect("suggestion string")
+                .contains(recovery)
+        );
         assert!(
             !serde_json::to_string(&response)
                 .unwrap()

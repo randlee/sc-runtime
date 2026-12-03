@@ -1,9 +1,28 @@
+#![cfg(test)]
 //! Production bound receipt and portable cleanup fixture ownership.
 use super::*;
 use crate::testing::DaemonFixture;
 use std::sync::atomic::AtomicUsize;
 
-const WAIT: Duration = Duration::from_secs(5);
+use crate::constants::HANG_GUARD;
+
+async fn health_at(endpoint: &sc_transport::Endpoint) -> serde_json::Value {
+    let sc_transport::Endpoint::Tcp(address) = endpoint else {
+        panic!("owned TCP endpoint");
+    };
+    reqwest::Client::builder()
+        .connect_timeout(HANG_GUARD)
+        .timeout(HANG_GUARD)
+        .build()
+        .expect("health client")
+        .get(format!("http://{address}/health"))
+        .send()
+        .await
+        .expect("health response")
+        .json()
+        .await
+        .expect("health JSON")
+}
 
 fn port_zero_config() -> DaemonConfig {
     DaemonConfig {
@@ -25,7 +44,7 @@ async fn bound_callback_reports_continuously_owned_listener_before_serving() {
         Daemon::builder(&app(), &config)
             .stores(|| async { Ok(()) })
             .routes(|()| OpenApiRouter::new())
-            .with_control(RunControl::detached(None, Some(stopped)))
+            .with_control(RunControl::detached(Some(stopped)))
             .run_with_cleanup_and_bound(
                 move |endpoint| {
                     let text = endpoint.to_string();
@@ -44,18 +63,14 @@ async fn bound_callback_reports_continuously_owned_listener_before_serving() {
             )
             .await
     });
-    let endpoint = tokio::time::timeout(WAIT, endpoint)
+    let endpoint = tokio::time::timeout(HANG_GUARD, endpoint)
         .await
         .expect("bound receipt")
         .expect("endpoint");
-    let client = sc_transport::Client::new(endpoint).expect("client");
-    let health: serde_json::Value = tokio::time::timeout(WAIT, client.get("/health"))
-        .await
-        .expect("health bound")
-        .expect("health");
+    let health = health_at(&endpoint).await;
     assert_eq!(health["data"]["status"], "ok");
     stop.send(()).expect("stop");
-    tokio::time::timeout(WAIT, run)
+    tokio::time::timeout(HANG_GUARD, run)
         .await
         .expect("run bound")
         .expect("join")
@@ -79,7 +94,7 @@ async fn prebind_failure_drops_unused_stores_before_once_only_cleanup() {
             Ok(())
         })
         .routes(|()| OpenApiRouter::new())
-        .with_control(RunControl::detached(None, None))
+        .with_control(RunControl::detached(None))
         .run_with_cleanup_and_bound(
             move |_| {
                 bound_observer.store(true, Ordering::SeqCst);
@@ -97,7 +112,7 @@ async fn prebind_failure_drops_unused_stores_before_once_only_cleanup() {
         )
         .await
         .expect_err("invalid endpoint");
-    assert!(matches!(error, RuntimeError::EndpointFailed { .. }));
+    assert!(error.kind() == crate::RuntimeErrorKind::EndpointFailed);
     assert_eq!(cleanup.load(Ordering::SeqCst), 1);
     assert!(!bound.load(Ordering::SeqCst));
 }
@@ -108,21 +123,19 @@ async fn parallel_cleanup_fixtures_report_distinct_actual_port_zero_endpoints() 
     // AppName must outlive both constructor futures.
     let name = app();
     let first_count = count.clone();
-    let first = DaemonFixture::start_with_cleanup(
-        &name,
-        port_zero_config(),
-        || async { Ok(()) },
-        |()| OpenApiRouter::new(),
+    let first = DaemonFixture::start_with(
+        crate::Daemon::builder(&name, &(port_zero_config()))
+            .stores(|| async { Ok(()) })
+            .routes(|()| OpenApiRouter::new()),
         move || async move {
             first_count.fetch_add(1, Ordering::SeqCst);
         },
     );
     let second_count = count.clone();
-    let second = DaemonFixture::start_with_cleanup(
-        &name,
-        port_zero_config(),
-        || async { Ok(()) },
-        |()| OpenApiRouter::new(),
+    let second = DaemonFixture::start_with(
+        crate::Daemon::builder(&name, &(port_zero_config()))
+            .stores(|| async { Ok(()) })
+            .routes(|()| OpenApiRouter::new()),
         move || async move {
             second_count.fetch_add(1, Ordering::SeqCst);
         },
@@ -134,12 +147,7 @@ async fn parallel_cleanup_fixtures_report_distinct_actual_port_zero_endpoints() 
     assert!(!first.endpoint_str().ends_with(":0"));
     assert!(!second.endpoint_str().ends_with(":0"));
     for fixture in [&first, &second] {
-        let client =
-            sc_transport::Client::new(fixture.endpoint().clone()).expect("actual endpoint client");
-        let health: serde_json::Value = client
-            .get("/health")
-            .await
-            .expect("health at accessor endpoint");
+        let health = health_at(fixture.endpoint()).await;
         assert_eq!(health["data"]["status"], "ok");
     }
     let (a, b) = tokio::join!(first.shutdown(), second.shutdown());
@@ -155,11 +163,10 @@ async fn cleanup_fixture_preserves_primary_startup_failure_and_runs_once() {
     let error =
         RuntimeError::stores_failed("STORE.CAUSAL", "primary failure", "fix application", None);
     let expected = error.clone();
-    let result = DaemonFixture::start_with_cleanup(
-        &app(),
-        port_zero_config(),
-        move || async move { Err::<(), _>(error) },
-        |()| OpenApiRouter::new(),
+    let result = DaemonFixture::start_with(
+        crate::Daemon::builder(&app(), &(port_zero_config()))
+            .stores(move || async move { Err::<(), _>(error) })
+            .routes(|()| OpenApiRouter::new()),
         move || async move {
             observed.fetch_add(1, Ordering::SeqCst);
         },
@@ -177,11 +184,10 @@ async fn dropping_cleanup_fixture_joins_after_cleanup_and_retains_stores() {
     let (release, released) = oneshot::channel();
     let events = Arc::new(Mutex::new(Vec::new()));
     let cleanup_events = events.clone();
-    let fixture = DaemonFixture::start_with_cleanup(
-        &app(),
-        port_zero_config(),
-        move || async move { Ok(store) },
-        |_| OpenApiRouter::new(),
+    let fixture = DaemonFixture::start_with(
+        crate::Daemon::builder(&app(), &(port_zero_config()))
+            .stores(move || async move { Ok(store) })
+            .routes(|_| OpenApiRouter::new()),
         move || async move {
             let _ = entered.send(());
             let _ = released.await;
@@ -201,7 +207,7 @@ async fn dropping_cleanup_fixture_joins_after_cleanup_and_retains_stores() {
             .expect("events")
             .push("fixture_drop_returned");
     });
-    tokio::time::timeout(WAIT, cleaning)
+    tokio::time::timeout(HANG_GUARD, cleaning)
         .await
         .expect("cleanup entered")
         .expect("notice");
@@ -214,7 +220,7 @@ async fn dropping_cleanup_fixture_joins_after_cleanup_and_retains_stores() {
         "drop cannot return during held cleanup"
     );
     release.send(()).expect("release cleanup");
-    tokio::time::timeout(WAIT, dropping)
+    tokio::time::timeout(HANG_GUARD, dropping)
         .await
         .expect("physical join bound")
         .expect("drop worker");

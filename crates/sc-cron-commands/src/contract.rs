@@ -2,8 +2,12 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use std::{collections::BTreeMap, future::Future, pin::Pin, time::Instant};
 
-/// Maximum aggregate UTF-8 JSON request size, independently of field limits.
-pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
+pub use crate::constants::MAX_REQUEST_BYTES;
+
+pub(crate) const COMMAND_START: &str = "cron.start";
+pub(crate) const COMMAND_END: &str = "cron.end";
+pub(crate) const COMMAND_LIST: &str = "cron.list";
+pub(crate) const CONTRACT_VERSION: &str = "1";
 
 /// Sole versioned cron request; parsing rejects duplicate and unknown fields.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -25,17 +29,17 @@ impl<'de> Deserialize<'de> for CronRequest {
             request: Box<serde_json::value::RawValue>,
         }
         let wire = Wire::deserialize(deserializer)?;
-        if wire.version != "1" {
+        if wire.version != CONTRACT_VERSION {
             return Err(serde::de::Error::custom("unsupported cron request version"));
         }
         let operation = match wire.command.as_str() {
-            "cron.start" => CronOperation::Start(
+            COMMAND_START => CronOperation::Start(
                 serde_json::from_str(wire.request.get()).map_err(serde::de::Error::custom)?,
             ),
-            "cron.end" => CronOperation::End(
+            COMMAND_END => CronOperation::End(
                 serde_json::from_str(wire.request.get()).map_err(serde::de::Error::custom)?,
             ),
-            "cron.list" => CronOperation::List(
+            COMMAND_LIST => CronOperation::List(
                 serde_json::from_str(wire.request.get()).map_err(serde::de::Error::custom)?,
             ),
             _ => return Err(serde::de::Error::custom("unknown cron command")),
@@ -70,6 +74,18 @@ pub enum CronOperation {
     /// Read a bounded page of safe schedule views.
     #[serde(rename = "cron.list")]
     List(ListRequest),
+}
+
+impl CronOperation {
+    /// Returns the canonical wire command for this operation.
+    #[must_use]
+    pub const fn verb(&self) -> &'static str {
+        match self {
+            Self::Start(_) => COMMAND_START,
+            Self::End(_) => COMMAND_END,
+            Self::List(_) => COMMAND_LIST,
+        }
+    }
 }
 
 /// Start an application-authorized target on a cron schedule.
@@ -169,6 +185,9 @@ pub struct EnvironmentPolicy {
 }
 
 /// A persisted dotenv path with explicit absence policy.
+///
+/// This is the command wire representation. The core `sc_cron::DotenvSource`
+/// separately validates the path when preparing execution.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, utoipa::ToSchema))]
 #[serde(deny_unknown_fields)]
@@ -287,9 +306,9 @@ fn request_schema(
     list: serde_json::Value,
 ) -> serde_json::Map<String, serde_json::Value> {
     let variants = [
-        ("cron.start", start),
-        ("cron.end", end),
-        ("cron.list", list),
+        (COMMAND_START, start),
+        (COMMAND_END, end),
+        (COMMAND_LIST, list),
     ]
     .into_iter()
     .map(|(command, request)| {
@@ -297,7 +316,7 @@ fn request_schema(
             "type":"object", "additionalProperties":false,
             "required":["version","command","request"],
             "properties":{
-                "version":{"type":"string","enum":["1"]},
+                "version":{"type":"string","enum":[CONTRACT_VERSION]},
                 "command":{"type":"string","enum":[command]},
                 "request":request
             }
@@ -333,9 +352,9 @@ impl utoipa::PartialSchema for CronRequest {
         };
         let mut variants = OneOfBuilder::new();
         for (command, request) in [
-            ("cron.start", "StartRequest"),
-            ("cron.end", "EndRequest"),
-            ("cron.list", "ListRequest"),
+            (COMMAND_START, "StartRequest"),
+            (COMMAND_END, "EndRequest"),
+            (COMMAND_LIST, "ListRequest"),
         ] {
             variants = variants.item(
                 ObjectBuilder::new()
@@ -348,7 +367,7 @@ impl utoipa::PartialSchema for CronRequest {
                         "version",
                         ObjectBuilder::new()
                             .schema_type(Type::String)
-                            .enum_values(Some(["1"])),
+                            .enum_values(Some([CONTRACT_VERSION])),
                     )
                     .property(
                         "command",
@@ -389,39 +408,80 @@ impl utoipa::ToSchema for CronRequest {
     }
 }
 
-impl std::fmt::Debug for StartRequest {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("StartRequest").finish_non_exhaustive()
-    }
+macro_rules! opaque_debug {
+    ($($ty:ident),* $(,)?) => {
+        $(
+            impl std::fmt::Debug for $ty {
+                fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                    formatter.debug_struct(stringify!($ty)).finish_non_exhaustive()
+                }
+            }
+        )*
+    };
 }
 
-impl std::fmt::Debug for EndRequest {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("EndRequest").finish_non_exhaustive()
-    }
-}
+opaque_debug!(
+    StartRequest,
+    EndRequest,
+    ExecutionTarget,
+    EnvironmentPolicy,
+    DotenvSource,
+    EnvironmentOperation,
+);
 
-impl std::fmt::Debug for ExecutionTarget {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ExecutionTarget").finish_non_exhaustive()
-    }
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
 
-impl std::fmt::Debug for EnvironmentPolicy {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("EnvironmentPolicy").finish_non_exhaustive()
+    #[test]
+    fn operation_verb_matches_its_wire_command() {
+        for value in [
+            json!({"command":"cron.start", "request":{
+                "name":"nightly", "cron":"* * * * *", "timeout_ms":1000,
+                "target":{"kind":"rust"}, "payload":{},
+                "environment":{"dotenv":[], "variables":{}}
+            }}),
+            json!({"command":"cron.end", "request":{"name":"nightly", "generation":1, "reason":"operator"}}),
+            json!({"command":"cron.list", "request":{"state":"all", "limit":100, "cursor":null}}),
+        ] {
+            let operation: CronOperation = serde_json::from_value(value.clone()).unwrap();
+            assert_eq!(operation.verb(), value["command"].as_str().unwrap());
+        }
     }
-}
 
-impl std::fmt::Debug for DotenvSource {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("DotenvSource").finish_non_exhaustive()
-    }
-}
-
-impl std::fmt::Debug for EnvironmentOperation {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("EnvironmentOperation")
-            .finish_non_exhaustive()
+    #[test]
+    fn command_names_and_version_pin_the_derived_wire_contract() {
+        assert_eq!(CONTRACT_VERSION, "1");
+        for (command, expected, body) in [
+            (
+                COMMAND_START,
+                "cron.start",
+                json!({
+                    "name":"nightly", "cron":"* * * * *", "timeout_ms":1000,
+                    "target":{"kind":"rust"}, "payload":{},
+                    "environment":{"dotenv":[], "variables":{}}
+                }),
+            ),
+            (
+                COMMAND_END,
+                "cron.end",
+                json!({"name":"nightly", "generation":1, "reason":"operator"}),
+            ),
+            (
+                COMMAND_LIST,
+                "cron.list",
+                json!({"state":"all", "limit":100, "cursor":null}),
+            ),
+        ] {
+            assert_eq!(command, expected);
+            let operation = json!({"command":expected, "request":body});
+            let derived: CronOperation = serde_json::from_value(operation.clone()).unwrap();
+            assert_eq!(serde_json::to_value(&derived).unwrap(), operation);
+            let wire = json!({"version":CONTRACT_VERSION, "command":expected, "request":body});
+            let request: CronRequest = serde_json::from_value(wire.clone()).unwrap();
+            assert_eq!(request.operation, derived);
+            assert_eq!(serde_json::to_value(request).unwrap(), wire);
+        }
     }
 }

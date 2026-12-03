@@ -28,6 +28,12 @@
 //! (REQ-CRON-0013); see [`kill_budget`]. Its stdout and stderr are each kept up
 //! to [`MAX_HOOK_OUTPUT_BYTES`] and the rest is discarded.
 
+use crate::constants::CODE_HOST_REPLY;
+use crate::constants::HOOK_PROTOCOL;
+use crate::constants::MAX_HOOK_OUTPUT_BYTES;
+use crate::constants::STDERR_IN_MESSAGE;
+use crate::constants::STOP_REPLY_RECOVERY;
+
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::sync::Arc;
@@ -36,32 +42,8 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::clock::wall_after;
-use crate::process::{Capped, ChildEnv, ChildSpec, TempCwd, supervise_with_correlation};
+use crate::process::{Capped, ChildEnv, ChildSpec, TempCwd, supervise_inner};
 use crate::{Clock, CronError, Job, RunOutcome, RunTimeout, ScheduleName, StopDecision, Timestamp};
-
-/// The `protocol` member of every hook request.
-pub const HOOK_PROTOCOL: &str = "sc-cron.hook.v1";
-
-/// Most bytes of a hook's stdout, and of its stderr, that are kept.
-///
-/// Equal to [`MAX_PAYLOAD_BYTES`](crate::MAX_PAYLOAD_BYTES): a reply is a
-/// small JSON object, and a hook that prints more than the largest payload
-/// is misbehaving. Raising it only lets a runaway hook hold more memory.
-pub const MAX_HOOK_OUTPUT_BYTES: usize = crate::MAX_PAYLOAD_BYTES;
-
-/// Longest slice of a hook's stderr put into a failure message, in bytes.
-///
-/// A failure message is stored as the schedule's last outcome; the whole of
-/// stderr is available from [`HookOutput`] to a caller that wants it.
-const STDERR_IN_MESSAGE: usize = 512;
-
-/// Stable code when a `cron.stop` reply is not one of the three actions.
-///
-/// Same token and recovery sentence as the Monty `HOST_REPLY` path.
-const CODE_HOST_REPLY: &str = "HOST_REPLY";
-
-/// Recovery appended to a failed stop-reply parse.
-const STOP_REPLY_RECOVERY: &str = "Return an object with string \"action\" (continue, disable, or delete) and a non-empty \"reason\" when disabling or deleting.";
 
 /// The start of `stderr` copied into a stored failure message.
 ///
@@ -93,6 +75,14 @@ pub enum HookEvent {
 }
 
 impl HookEvent {
+    #[cfg(feature = "monty")]
+    pub(crate) const fn function_name(self) -> &'static str {
+        match self {
+            Self::Tick => crate::constants::TICK_FN,
+            Self::Stop => crate::constants::STOP_FN,
+        }
+    }
+
     /// Returns the event name sent to the hook.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -130,16 +120,8 @@ pub struct PythonHook {
 /// The one rule for a name a caller may use for a hook function or an
 /// environment variable, so every crate checks the same shape.
 ///
-/// # Examples
-///
-/// ```
-/// assert!(sc_cron::is_identifier("_hook2"));
-/// assert!(!sc_cron::is_identifier("2hook"));
-/// assert!(!sc_cron::is_identifier(""));
-/// assert!(!sc_cron::is_identifier("a-b"));
-/// ```
 #[must_use]
-pub fn is_identifier(text: &str) -> bool {
+pub(crate) fn is_identifier(text: &str) -> bool {
     let mut chars = text.chars();
     chars
         .next()
@@ -169,7 +151,7 @@ impl PythonHook {
     ///
     /// # Errors
     ///
-    /// [`CronError::InvalidSpec`] if `module` breaks [`HookTarget::python`]'s
+    /// [`CronError::InvalidSpec`] if `module` breaks [`crate::HookTarget::python`]'s
     /// rules, or the working directory cannot be read for a relative path.
     pub fn new(module: impl AsRef<Path>) -> Result<Self, CronError> {
         Self::new_with_logger(module, crate::noop_logger())
@@ -266,8 +248,8 @@ impl PythonHook {
 
     /// Runs the hook once for `call` and returns what it did.
     ///
-    /// The hook is killed at [`kill_budget`] of `call`, measured on `clock`'s
-    /// monotonic timeline, and the budget is waited out on the tokio timer. A
+    /// The hook is killed after the smaller of the timeout and time left, measured on `clock`'s
+    /// monotonic timeline, and the budget is waited out through that clock. A
     /// run whose deadline has already passed starts nothing and reports
     /// [`HookStatus::TimedOut`].
     ///
@@ -288,8 +270,12 @@ impl PythonHook {
         }
         let left = call.deadline.saturating_duration_since(now);
         let deadline = Timestamp::from_datetime(wall_after(clock.now(), left));
-        self.run(call, deadline, crate::clock::park_for(budget))
-            .await
+        self.run(
+            call,
+            deadline,
+            crate::clock::sleep_until_monotonic(clock, now + budget),
+        )
+        .await
     }
 
     /// Runs the hook, killing it when `expiry` completes.
@@ -309,7 +295,7 @@ impl PythonHook {
             input: input.as_bytes(),
             env: self.env.clone(),
         };
-        let captured = supervise_with_correlation(
+        let captured = supervise_inner(
             &spec,
             MAX_HOOK_OUTPUT_BYTES,
             expiry,
@@ -413,7 +399,8 @@ impl HookOutput {
     /// # Errors
     ///
     /// The outcome of a stop check that did not decide, as above.
-    pub fn stop_decision(&self) -> Result<StopDecision, RunOutcome> {
+    #[cfg(test)]
+    pub(crate) fn stop_decision(&self) -> Result<StopDecision, RunOutcome> {
         self.stop_decision_redacted(&crate::environment::EnvironmentSnapshot::default())
     }
 
@@ -425,7 +412,12 @@ impl HookOutput {
             return Err(RunOutcome::TimedOut);
         }
         if let Some(failure) = self.failure_redacted(environment) {
-            return Err(RunOutcome::Failed(format!("stop check: {failure}")));
+            return Err(RunOutcome::Failed {
+                code: None,
+                message: failure,
+                recovery: None,
+            }
+            .with_stop_check());
         }
         parse_reply(self)
             .map(|decision| match decision {
@@ -435,9 +427,11 @@ impl HookOutput {
             })
             .map_err(|why| {
                 let why = environment.redact(&why);
-                RunOutcome::Failed(format!(
-                    "stop check: {CODE_HOST_REPLY}: {why}; {STOP_REPLY_RECOVERY}"
-                ))
+                RunOutcome::Failed {
+                    code: Some(CODE_HOST_REPLY),
+                    message: format!("stop check: {why}"),
+                    recovery: Some(STOP_REPLY_RECOVERY),
+                }
             })
     }
 
@@ -447,7 +441,8 @@ impl HookOutput {
     /// [`RunOutcome::TimedOut`], any other exit [`RunOutcome::Failed`] with
     /// the start of its stderr.
     #[must_use]
-    pub fn run_outcome(&self) -> RunOutcome {
+    #[cfg(test)]
+    pub(crate) fn run_outcome(&self) -> RunOutcome {
         self.run_outcome_redacted(&crate::environment::EnvironmentSnapshot::default())
     }
 
@@ -459,7 +454,11 @@ impl HookOutput {
             return RunOutcome::TimedOut;
         }
         self.failure_redacted(environment)
-            .map_or(RunOutcome::Ok, RunOutcome::Failed)
+            .map_or(RunOutcome::Ok, |message| RunOutcome::Failed {
+                code: None,
+                message,
+                recovery: None,
+            })
     }
 
     /// Describes how the hook failed, or `None` if it exited 0.
@@ -499,7 +498,7 @@ pub enum HookStatus {
 /// `now` is on the same timeline as `deadline`; a deadline already passed
 /// gives zero.
 #[must_use]
-pub fn kill_budget(timeout: Duration, deadline: Instant, now: Instant) -> Duration {
+fn kill_budget(timeout: Duration, deadline: Instant, now: Instant) -> Duration {
     timeout.min(deadline.saturating_duration_since(now))
 }
 
@@ -545,7 +544,11 @@ pub(crate) async fn stop_step<C: Clock + ?Sized>(
             Ok(StopDecision::Delete(reason)) => Step::Delete(reason),
             Err(outcome) => Step::Skip(outcome),
         },
-        Err(_) => Step::Skip(RunOutcome::Failed("stop check: HOOK_FAILED: Python hook could not start; Check interpreter and module configuration.".into())),
+        Err(_) => Step::Skip(RunOutcome::Failed {
+            code: Some(crate::constants::CODE_HOOK_FAILED),
+            message: "stop check: Python hook could not start".into(),
+            recovery: Some(crate::constants::HOOK_START_RECOVERY),
+        }),
     }
 }
 
@@ -555,10 +558,7 @@ fn stop_outcome(result: Result<HookOutput, CronError>) -> Step {
     let output = match result {
         Ok(output) => output,
         Err(error) => {
-            return Step::Skip(RunOutcome::Failed(format!(
-                "stop check: {}",
-                error.recorded()
-            )));
+            return Step::Skip(error.recorded().with_stop_check());
         }
     };
     match output.stop_decision() {
@@ -578,10 +578,11 @@ pub(crate) async fn tick_outcome<C: Clock + ?Sized>(
 ) -> RunOutcome {
     match hook.invoke(clock, call).await {
         Ok(output) => output.run_outcome_redacted(environment),
-        Err(_) => RunOutcome::Failed(
-            "HOOK_FAILED: Python hook could not start; Check interpreter and module configuration."
-                .into(),
-        ),
+        Err(_) => RunOutcome::Failed {
+            code: Some(crate::constants::CODE_HOOK_FAILED),
+            message: "Python hook could not start".into(),
+            recovery: Some(crate::constants::HOOK_START_RECOVERY),
+        },
     }
 }
 
@@ -589,7 +590,7 @@ pub(crate) async fn tick_outcome<C: Clock + ?Sized>(
 #[cfg(test)]
 fn tick_result(result: Result<HookOutput, CronError>) -> RunOutcome {
     match result {
-        Err(error) => RunOutcome::Failed(error.recorded()),
+        Err(error) => error.recorded(),
         Ok(output) => output.run_outcome(),
     }
 }
@@ -603,6 +604,10 @@ fn parse_reply(output: &HookOutput) -> Result<StopDecision, String> {
     }
     let reply: Value = serde_json::from_str(output.stdout.trim())
         .map_err(|error| format!("reply is not JSON: {error}"))?;
+    parse_reply_value(&reply)
+}
+
+pub(crate) fn parse_reply_value(reply: &Value) -> Result<StopDecision, String> {
     let action = reply
         .get("action")
         .and_then(Value::as_str)
@@ -628,6 +633,44 @@ fn parse_reply(output: &HookOutput) -> Result<StopDecision, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn kill_budget_wait_is_driven_by_the_manual_clock() {
+        let root = tempfile::tempdir().unwrap();
+        let module = root.path().join("wait.py");
+        std::fs::write(&module, "import threading\nthreading.Event().wait()\n").unwrap();
+        let clock = crate::ManualClock::new("2026-10-25T00:00:00Z".parse().unwrap());
+        let name = crate::ScheduleName::new("clock-driven").unwrap();
+        let payload = serde_json::json!({});
+        let call = HookCall {
+            event: HookEvent::Tick,
+            schedule: &name,
+            payload: &payload,
+            timeout: RunTimeout::new(Duration::from_secs(5)).unwrap(),
+            deadline: clock.monotonic_now() + Duration::from_secs(5),
+        };
+        let hook = PythonHook::new(&module).unwrap();
+        let run = hook.invoke(&clock, &call);
+        tokio::pin!(run);
+        tokio::select! {
+            result = &mut run => panic!("hook ended without a clock park: {result:?}"),
+            () = clock.wait_parks_above(0) => {}
+        }
+        clock.advance(chrono::Duration::seconds(5));
+        let output = tokio::time::timeout(crate::ManualClock::HANG_GUARD, run)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(output.status, HookStatus::TimedOut);
+    }
+
+    #[test]
+    fn identifier_examples() {
+        assert!(is_identifier("_hook2"));
+        assert!(!is_identifier("2hook"));
+        assert!(!is_identifier(""));
+        assert!(!is_identifier("a-b"));
+    }
 
     #[test]
     fn resolved_python_hook_retains_the_run_correlation_and_exact_logger() {
@@ -721,9 +764,9 @@ mod tests {
         let error = || Err(CronError::HookFailed("no interpreter".to_owned()));
         assert!(matches!(
             stop_outcome(error()),
-            Step::Skip(RunOutcome::Failed(why)) if why.starts_with("stop check: ")
+            Step::Skip(why @ RunOutcome::Failed { .. }) if why.to_string().strip_prefix("failed: ").expect("failed detail").starts_with("stop check: ")
         ));
-        assert!(matches!(tick_result(error()), RunOutcome::Failed(_)));
+        assert!(matches!(tick_result(error()), RunOutcome::Failed { .. }));
     }
 
     #[cfg(unix)]
@@ -731,7 +774,7 @@ mod tests {
     fn a_stop_hook_that_exits_non_zero_decides_nothing_whatever_it_printed() {
         let step = stop_outcome(Ok(exited(2, r#"{"action": "delete", "reason": "x"}"#)));
         assert!(
-            matches!(&step, Step::Skip(RunOutcome::Failed(why)) if why.contains("exit status: 2")),
+            matches!(&step, Step::Skip(why @ RunOutcome::Failed { .. }) if why.to_string().strip_prefix("failed: ").expect("failed detail").contains("exit status: 2")),
             "{step:?}"
         );
     }
@@ -739,9 +782,11 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_malformed_stop_reply_names_host_reply_and_recovery() {
-        let Err(RunOutcome::Failed(why)) = exited(0, "not-json").stop_decision() else {
+        let Err(outcome @ RunOutcome::Failed { .. }) = exited(0, "not-json").stop_decision() else {
             panic!("a reply that is not JSON does not decide");
         };
+        let rendered = outcome.to_string();
+        let why = rendered.strip_prefix("failed: ").expect("failed detail");
         let prefix = format!("stop check: {CODE_HOST_REPLY}: reply is not JSON: ");
         let suffix = format!("; {STOP_REPLY_RECOVERY}");
         assert!(why.starts_with(&prefix), "{why}");
@@ -774,7 +819,11 @@ mod tests {
         failed.stderr = "boom\n".into();
         assert_eq!(
             tick_result(Ok(failed)),
-            RunOutcome::Failed("hook exited with exit status: 3: boom".into())
+            RunOutcome::Failed {
+                code: None,
+                message: "hook exited with exit status: 3: boom".into(),
+                recovery: None
+            }
         );
     }
 
@@ -842,6 +891,8 @@ mod tests {
             r#"{"action": "disable"}"#,
             r#"{"action": "delete", "reason": ""}"#,
             r#"{"action": "delete", "reason": 3}"#,
+            r#"{"action": "continue", "reason": 17}"#,
+            r#"{"action": "continue", "reason": ""}"#,
             r#"{"reason": "x"}"#,
         ] {
             assert!(parse_reply(&reply(bad)).is_err(), "{bad:?}");

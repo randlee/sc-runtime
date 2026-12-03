@@ -1,3 +1,4 @@
+#![cfg(test)]
 use std::sync::Arc;
 
 use super::*;
@@ -65,8 +66,8 @@ fn noop_keeps_valid_names_and_falls_back_for_invalid_names() {
 fn command_accepts_registry_codes_and_remediation_without_conversion() {
     let code = ErrorCode::new_static("SHIM.IDENTITY");
     let remediation = Remediation::recoverable("Retry the test.", [] as [&str; 0]);
-    let error = crate::OpError::new(crate::ErrorKind::Internal, code.clone(), "test")
-        .with_remediation(remediation.clone());
+    let mut error = crate::OpError::new(crate::ErrorKind::Internal, code.clone(), "test");
+    error.remediation = Some(remediation.clone());
     let returned_code: ErrorCode = error.code;
     let returned_remediation: Option<Remediation> = error.remediation;
     assert_eq!(returned_code, code);
@@ -119,4 +120,40 @@ fn rejecting_counts_shared_attempts_and_returns_fresh_routing_contexts() {
     assert_eq!(receiver.service_name().as_str(), "test");
     // Errors remain the released error type, with its original context API.
     let _: sc_observability_types::v2::EventError = first;
+}
+
+#[test]
+fn canonical_event_shares_timestamp_with_diagnostic_and_validates_names() {
+    let service = ServiceName::new("test").unwrap();
+    let record = super::event(
+        service.clone(),
+        "http.server",
+        "request.error",
+        Level::Error,
+        Some("timeout"),
+        Some((
+            "RUNTIME.TIMEOUT",
+            "request deadline elapsed",
+            "retry safely",
+        )),
+    )
+    .unwrap();
+    assert_eq!(record.target.as_str(), "http.server");
+    assert_eq!(record.action.as_str(), "request.error");
+    assert_eq!(record.outcome.as_ref().unwrap().as_str(), "timeout");
+    let diagnostic = record.diagnostic.unwrap();
+    assert_eq!(diagnostic.code.as_str(), "RUNTIME.TIMEOUT");
+    assert_eq!(diagnostic.timestamp, record.timestamp);
+    assert!(
+        super::event(
+            service.clone(),
+            "bad target",
+            "action",
+            Level::Info,
+            None,
+            None
+        )
+        .is_none()
+    );
+    assert!(super::event(service, "target", "bad action", Level::Info, None, None).is_none());
 }

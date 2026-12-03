@@ -11,6 +11,8 @@
 //! expression still has a future occurrence depends on the time, so
 //! [`Scheduler::start`](crate::Scheduler::start) checks that.
 
+use crate::constants::WEEKDAYS;
+
 use std::borrow::Cow;
 use std::fmt;
 use std::iter::Peekable;
@@ -20,7 +22,7 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 
 use crate::CronError;
-use crate::limits::MAX_EXPR_LEN;
+use crate::constants::MAX_EXPR_LEN;
 
 /// A syntactically valid cron expression, kept with its original text.
 ///
@@ -179,9 +181,6 @@ fn crontab_schedules(fields: &[&str; 5]) -> Result<Vec<cron::Schedule>, String> 
         ])
     }
 }
-
-/// Day names in crontab order: 0 and 7 are Sunday, 1 is Monday.
-const WEEKDAYS: [&str; 7] = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 /// Rewrites a crontab day-of-week field as a list of day names.
 ///

@@ -107,10 +107,23 @@ forbidden_literals = []
 max_production_lines = 1000
 paths = ["crates/*/src/**/*.rs", "template/**/*.rs"]
 
+[line_counts.exclusions]
+"crates/sc-command/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-config/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-cron/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-cron-commands/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-runtime/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-runtime-db-sqlite/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-transport/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+
 # Shared package-identity boundary check and negative fixtures for both libraries.
 [[tool.sc-lint.test]]
 name = "observability-dependencies"
 command = ["python3", "-m", "unittest", "discover", "-s", "scripts/tests", "-p", "test_observability_dependencies.py"]
+
+[[tool.sc-lint.test]]
+name = "boundary-facades"
+command = ["python3", "-m", "unittest", "discover", "-s", "tests/unit/boundaries", "-p", "test_*.py"]
 
 [[tool.sc-lint.test]]
 name = "workspace"
@@ -171,3 +184,11 @@ command = ["bash", "-lc", "tree=$(rustup run 1.98.1 cargo tree -p sc-cron --feat
 [[tool.sc-lint.test]]
 name = "sc-runtime-db-sqlite-tree"
 command = ["bash", "-lc", "tree=$(cargo tree -p sc-runtime-db-sqlite -e normal --prefix none); echo \"$tree\" | grep -Eq '^sqlx' && exit 1; echo \"$tree\" | grep -Eq '^sc-observability' && exit 1; echo \"$tree\" | grep -Eq '^(sc-config|sc-transport|sc-command|sc-runtime|sc-cron) ' && exit 1; true"]
+
+[[tool.sc-lint.test]]
+name = "sc-storage-blocking"
+command = ["cargo", "test", "-p", "sc-storage", "--no-default-features", "--features", "blocking"]
+
+[[tool.sc-lint.test]]
+name = "sc-storage-both"
+command = ["cargo", "test", "-p", "sc-storage", "--features", "async,blocking"]

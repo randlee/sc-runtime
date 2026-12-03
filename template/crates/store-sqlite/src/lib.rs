@@ -32,9 +32,6 @@ const READ_POOL_SIZE: u32 = 4;
 /// How long a handler waits for a pooled connection before failing.
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// The only table this engine's pairing path dispatches.
-const WIDGETS: &str = "widgets";
-
 /// Read pool plus a single-connection write pool on the same file.
 #[derive(Debug, Clone)]
 pub struct Store {
@@ -49,19 +46,15 @@ impl EngineStore for Store {
         Self::connect(cfg)
     }
 
-    fn read_rows(
-        &self,
-        table: &TableName,
-    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
-        self.read_table_rows(table)
+    async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
+        table.require_widgets()?;
+        self.read_widget_rows().await
     }
 
-    fn write_rows(
-        &self,
-        table: &TableName,
-        rows: &[RowRecord],
-    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
-        self.write_table_rows(table, rows)
+    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
+        table.require_widgets()?;
+        check_write_limit(rows)?;
+        self.write_widget_rows(rows).await
     }
 }
 
@@ -108,6 +101,20 @@ pub async fn get_widget(
     store.get_widget(id).await
 }
 
+/// Deletes one widget by id and reports whether a row was removed.
+///
+/// # Errors
+///
+/// Returns a mapped store error when the delete statement fails.
+pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
+    let result = sqlx::query("DELETE FROM widgets WHERE id = ?")
+        .bind(id)
+        .execute(&store.write)
+        .await
+        .map_err(|err| Store::from_driver(StoreCode::Query, err))?;
+    Ok(result.rows_affected() > 0)
+}
+
 /// Checks that the read pool can run a statement.
 ///
 /// # Errors
@@ -119,18 +126,6 @@ pub async fn probe(store: &Store) -> Result<(), StoreError> {
 }
 
 impl Store {
-    /// The one table-name decision for read and write.
-    fn known_table(table: &TableName) -> Result<(), StoreError> {
-        if table.as_str() == WIDGETS {
-            Ok(())
-        } else {
-            Err(StoreError::new(
-                StoreCode::NotFound,
-                format!("unknown table {table}"),
-            ))
-        }
-    }
-
     fn from_driver(fallback: StoreCode, err: sqlx::Error) -> StoreError {
         if matches!(err, sqlx::Error::PoolTimedOut) {
             return StoreError::new(StoreCode::Unavailable, "sqlite pool acquire timed out");
@@ -239,11 +234,6 @@ impl Store {
         }))
     }
 
-    async fn read_table_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
-        Self::known_table(table)?;
-        self.read_widget_rows().await
-    }
-
     async fn read_widget_rows(&self) -> Result<Vec<RowRecord>, StoreError> {
         let widgets = TableName::widgets();
         let mut fetched = sqlx::query!("SELECT id, name FROM widgets").fetch(&self.read);
@@ -254,19 +244,9 @@ impl Store {
             .map_err(|err| Self::from_driver(StoreCode::Query, err))?
         {
             check_read_limit(&widgets, rows.len() + 1)?;
-            rows.push(Self::record_from_columns(row.id, row.name)?);
+            rows.push(schema::widget_record_from_columns(row.id, row.name)?);
         }
         Ok(rows)
-    }
-
-    async fn write_table_rows(
-        &self,
-        table: &TableName,
-        rows: &[RowRecord],
-    ) -> Result<(), StoreError> {
-        Self::known_table(table)?;
-        check_write_limit(rows)?;
-        self.write_widget_rows(rows).await
     }
 
     async fn write_widget_rows(&self, rows: &[RowRecord]) -> Result<(), StoreError> {
@@ -276,13 +256,13 @@ impl Store {
             .await
             .map_err(|err| Self::from_driver(StoreCode::Connection, err))?;
         for row in rows {
-            if row.table != WIDGETS {
+            if row.table != schema::WIDGETS_TABLE {
                 return Err(StoreError::new(
                     StoreCode::Query,
                     "row table does not match the destination table",
                 ));
             }
-            let widget = Self::widget_from_payload(&row.payload)?;
+            let widget = schema::widget_from_payload(&row.payload)?;
             let id = widget.id.as_str();
             let name = widget.name.as_str();
             // ADR-RUN-0307: upsert this identity only. Deleting the table would drop
@@ -304,18 +284,6 @@ impl Store {
         Ok(())
     }
 
-    fn record_from_columns(id: String, name: String) -> Result<RowRecord, StoreError> {
-        let payload = serde_json::to_vec(&WidgetRow {
-            id: WidgetId::from_column(id),
-            name,
-        })
-        .map_err(|err| StoreError::new(StoreCode::Query, err.to_string()))?;
-        Ok(RowRecord {
-            table: TableName::widgets(),
-            payload,
-        })
-    }
-
     /// Checks that the read pool can run a statement.
     ///
     /// # Errors
@@ -328,11 +296,6 @@ impl Store {
             .await
             .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
         Ok(())
-    }
-
-    fn widget_from_payload(payload: &[u8]) -> Result<WidgetRow, StoreError> {
-        serde_json::from_slice(payload)
-            .map_err(|err| StoreError::new(StoreCode::Query, err.to_string()))
     }
 
     /// Counts widgets from the read pool.
@@ -379,6 +342,35 @@ mod tests {
             .await
             .expect("open");
         (dir, store)
+    }
+
+    #[tokio::test]
+    async fn delete_widget_removes_only_the_requested_row_and_is_idempotent() {
+        let (_dir, store) = empty().await;
+        let first = insert_widget(&store, "first").await.expect("first");
+        let second = insert_widget(&store, "second").await.expect("second");
+        assert!(
+            delete_widget(&store, first.id.as_str())
+                .await
+                .expect("delete")
+        );
+        assert!(
+            get_widget(&store, first.id.as_str())
+                .await
+                .expect("get")
+                .is_none()
+        );
+        assert!(
+            get_widget(&store, second.id.as_str())
+                .await
+                .expect("get")
+                .is_some()
+        );
+        assert!(
+            !delete_widget(&store, first.id.as_str())
+                .await
+                .expect("delete again")
+        );
     }
 
     #[tokio::test]
@@ -432,7 +424,7 @@ mod tests {
             .expect("write");
         let rows = store.read_rows(&TableName::widgets()).await.expect("read");
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].table, WIDGETS);
+        assert_eq!(rows[0].table, schema::WIDGETS_TABLE);
         let payload: serde_json::Value =
             serde_json::from_slice(&rows[0].payload).expect("json object");
         assert_eq!(payload["id"], "abc");

@@ -2,6 +2,7 @@
 
 import argparse
 import importlib.util
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -16,10 +17,6 @@ _spec = importlib.util.spec_from_file_location(
 _owned = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_owned)
 
-VENV_TIMEOUT = 120
-INSTALL_TIMEOUT = 300
-CHECK_TIMEOUT = 120
-
 
 def show_output(stdout, stderr):
     for stream, data in ((sys.stdout, stdout), (sys.stderr, stderr)):
@@ -30,7 +27,7 @@ def show_output(stdout, stderr):
             stream.flush()
 
 
-def run(*args, timeout):
+def run(*args, timeout, env=None):
     """Bound one command tree and retain diagnostics on failure or expiry."""
     command = [str(arg) for arg in args]
     try:
@@ -40,6 +37,7 @@ def run(*args, timeout):
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
+            env=env,
         )
     except subprocess.TimeoutExpired as error:
         show_output(error.stdout, error.stderr)
@@ -47,6 +45,31 @@ def run(*args, timeout):
     show_output(result.stdout, result.stderr)
     result.check_returncode()
     return result
+
+
+def _provision_pyright(python):
+    """Fetch the declared tools and initialize Node before guarded checks."""
+    for command in (
+        [
+            python,
+            "-m",
+            "pip",
+            "install",
+            "--require-hashes",
+            "-r",
+            ROOT / "tests/pyright-requirements.txt",
+        ],
+        [python, "-m", "pyright", "--version"],
+    ):
+        run(*command, timeout=_owned.FAILURE_GUARD, env=_pyright_environment())
+
+
+def _pyright_environment():
+    return {
+        **os.environ,
+        "PYRIGHT_PYTHON_FORCE_VERSION": "1.1.407",
+        "PYRIGHT_PYTHON_USE_BUNDLED_PYRIGHT": "1",
+    }
 
 
 def wheel(directory, platform):
@@ -80,7 +103,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     production = wheel(args.production, args.platform)
     environment = Path(args.venv).resolve()
-    run(sys.executable, "-m", "venv", environment, timeout=VENV_TIMEOUT)
+    run(
+        sys.executable,
+        "-m",
+        "venv",
+        environment,
+        timeout=_owned.FAILURE_GUARD,
+        env=dict(os.environ),
+    )
     python = environment / (
         "Scripts/python.exe" if sys.platform == "win32" else "bin/python"
     )
@@ -92,29 +122,25 @@ def main(argv=None):
         "--no-index",
         "--no-deps",
         production,
-        timeout=INSTALL_TIMEOUT,
+        timeout=_owned.FAILURE_GUARD,
+        env=dict(os.environ),
     )
-    run(python, "-m", "pip", "install", "pyright==1.1.407", timeout=INSTALL_TIMEOUT)
+    _provision_pyright(python)
     # Pyright's strict mode is a project setting, not a --strict CLI option.
+    # JSON output also prevents the wrapper's optional online version check.
     run(
         python,
         "-m",
         "pyright",
+        "--outputjson",
         "--pythonpath",
         python,
         "--project",
         ROOT / "pyrightconfig.json",
-        timeout=CHECK_TIMEOUT,
+        timeout=_owned.FAILURE_GUARD,
+        env=_pyright_environment(),
     )
-    run(
-        python,
-        "-m",
-        "unittest",
-        "discover",
-        "-s",
-        ROOT / "tests",
-        timeout=CHECK_TIMEOUT,
-    )
+    run(python, "-m", "pytest", "-q", ROOT / "tests", timeout=_owned.FAILURE_GUARD)
 
 
 if __name__ == "__main__":

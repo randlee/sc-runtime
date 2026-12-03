@@ -30,7 +30,11 @@ def snapshot(root):
 
 def main():
     before = snapshot(Path.cwd())
-    result = run_owned([os.environ["SC_TEST_REAL_JUST"], *sys.argv[1:]], timeout=900)
+    result = run_owned(
+        [os.environ["SC_TEST_REAL_JUST"], *sys.argv[1:]],
+        timeout=900,
+        env=dict(os.environ),
+    )
     after = snapshot(Path.cwd())
     with open(os.environ["SC_TEST_SNAPSHOT_LOG"], "a", encoding="utf-8") as log:
         log.write(

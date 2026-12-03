@@ -72,12 +72,13 @@ async fn fixture(executor: Arc<RecordingExecutor>) -> sc_runtime::testing::Daemo
     config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
     let http: Arc<dyn CronExecutor> = executor.clone();
     let mcp: Arc<dyn CronExecutor> = executor;
-    sc_runtime::testing::DaemonFixture::start_with_mcp(
-        &sc_transport::AppName::new("cron-projection-probe").expect("name"),
-        config,
-        || async { Ok(service::Stores::open().await) },
-        move |_| daemon::cron_commands::router(http),
-        move |stores| daemon::mcp::service_with_cron_executor(stores, mcp),
+    let app = sc_transport::AppName::new("cron-projection-probe").expect("name");
+    sc_runtime::testing::DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&app, &config)
+            .stores(|| async { Ok(service::Stores::open().await) })
+            .routes(move |_| daemon::cron_commands::router(http))
+            .mcp(move |stores| daemon::mcp::service_with_cron_executor(stores, mcp)),
+        || async {},
     )
     .await
     .expect("generic fixture")

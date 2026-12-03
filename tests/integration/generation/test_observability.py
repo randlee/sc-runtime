@@ -1,28 +1,92 @@
 """Prepublication contracts for the observability release and publishing kit."""
 
 import importlib.util
+import hashlib
+import io
 import json
 import os
+import queue
 import signal
 import shlex
 import shutil
 import socket
-import time
 import subprocess
 import sys
+import tarfile
 import tempfile
+import threading
 import tomllib
 import unittest
 from pathlib import Path, PureWindowsPath
 
 try:
-    from tests.integration.generation.owned_process import run as run_owned
+    from tests.integration.generation.owned_process import (
+        FAILURE_GUARD,
+        run as run_owned,
+        tool_environment,
+    )
 except ModuleNotFoundError:
-    from owned_process import run as run_owned
+    from owned_process import FAILURE_GUARD, run as run_owned, tool_environment
 
 
 def owned_check_output(args, **kwargs):
     return run_owned(args, capture_output=True, check=True, **kwargs).stdout
+
+
+def capture_until_eof(source, output, expected, readiness):
+    """Copy the owned pipe until EOF and report the exact bound line or EOF."""
+    found = False
+    try:
+        for line in source:
+            output.write(line)
+            if not found and line.rstrip(b"\r\n") == expected:
+                found = True
+                readiness.put(True)
+    except OSError as error:
+        if not found:
+            readiness.put(error)
+    finally:
+        if not found:
+            readiness.put(False)
+
+
+class ReadinessPipeTests(unittest.TestCase):
+    def test_bound_line_and_eof_are_reported_with_captured_output(self):
+        for data, expected_result in (
+            (b"before\nlistening on uds:socket\nafter\n", True),
+            (b"startup failed\n", False),
+        ):
+            with self.subTest(data=data):
+                captured = io.BytesIO()
+                readiness = queue.Queue()
+                capture_until_eof(
+                    io.BytesIO(data), captured, b"listening on uds:socket", readiness
+                )
+                self.assertEqual(readiness.get_nowait(), expected_result)
+                self.assertEqual(captured.getvalue(), data)
+
+    def test_bound_line_arrives_before_pipe_eof(self):
+        read_fd, write_fd = os.pipe()
+        captured = io.BytesIO()
+        readiness = queue.Queue()
+        with (
+            os.fdopen(read_fd, "rb") as source,
+            os.fdopen(write_fd, "wb", buffering=0) as writer,
+        ):
+            reader = threading.Thread(
+                target=capture_until_eof,
+                args=(source, captured, b"listening on uds:socket", readiness),
+            )
+            reader.start()
+            try:
+                writer.write(b"listening on uds:socket\n")
+                self.assertIs(readiness.get(timeout=FAILURE_GUARD), True)
+                writer.write(b"after bound\n")
+            finally:
+                writer.close()
+                reader.join(timeout=FAILURE_GUARD)
+            self.assertFalse(reader.is_alive())
+        self.assertEqual(captured.getvalue(), b"listening on uds:socket\nafter bound\n")
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -59,6 +123,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         run_owned(
             ["just", "new", str(app), "--var-file", "wizard/fixtures/sqlite-mcp.json"],
             cwd=ROOT,
+            env=dict(os.environ),
             check=True,
             timeout=1800,
             stdin=subprocess.DEVNULL,
@@ -87,6 +152,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 *(["--ignored"] if ignored else []),
             ],
             cwd=app,
+            env=dict(os.environ),
             check=False,
             timeout=900,
             stdin=subprocess.DEVNULL,
@@ -177,7 +243,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 ],
                 cwd=ROOT,
                 text=True,
-                timeout=10,
+                timeout=FAILURE_GUARD,
             )
         )
         self.assertEqual(actual, fixtures)
@@ -277,6 +343,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     "wizard/fixtures/sqlite-mcp.json",
                 ],
                 cwd=ROOT,
+                env=dict(os.environ),
                 check=True,
                 timeout=1800,
                 stdin=subprocess.DEVNULL,
@@ -286,6 +353,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 result = run_owned(
                     [*command, "--message-format=json"],
                     cwd=cwd,
+                    env=dict(os.environ),
                     check=True,
                     timeout=900,
                     stdin=subprocess.DEVNULL,
@@ -342,40 +410,55 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     (runtime / "config/default.json").write_text(json.dumps(config))
                     sock = runtime / "daemon.sock"
                     output = runtime / "daemon-output.txt"
-                    with output.open("wb") as stream:
+                    with output.open("wb", buffering=0) as stream:
                         child = subprocess.Popen(
                             [str(binary)],
                             cwd=runtime,
+                            env=tool_environment(),
                             stdin=subprocess.DEVNULL,
-                            stdout=stream,
-                            stderr=subprocess.STDOUT,
+                            stdout=subprocess.PIPE,
+                            stderr=stream,
                         )
+                        readiness = queue.Queue()
+                        reader = threading.Thread(
+                            target=capture_until_eof,
+                            args=(
+                                child.stdout,
+                                stream,
+                                f"listening on uds:{sock}".encode(),
+                                readiness,
+                            ),
+                        )
+                        reader.start()
                         try:
-                            deadline = time.monotonic() + 30
-                            while True:
-                                if child.poll() is not None:
-                                    self.fail(
-                                        f"daemon exited before readiness: {output.read_text(errors='replace')}"
-                                    )
-                                try:
-                                    with socket.socket(
-                                        socket.AF_UNIX, socket.SOCK_STREAM
-                                    ) as client:
-                                        client.settimeout(1)
-                                        client.connect(str(sock))
-                                        client.sendall(
-                                            b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
-                                        )
-                                        response = client.recv(4096)
-                                    if b" 200 " in response:
+                            try:
+                                bound = readiness.get(timeout=FAILURE_GUARD)
+                            except queue.Empty:
+                                self.fail(
+                                    f"HANG waiting for bound line: {output.read_text(errors='replace')}"
+                                )
+                            self.assertIs(
+                                bound,
+                                True,
+                                f"daemon exited before bound: {bound!r}; {output.read_text(errors='replace')}",
+                            )
+                            # Keep the health assertion after the bound signal. The
+                            # socket read waits for the server, with only a hang guard.
+                            with socket.socket(
+                                socket.AF_UNIX, socket.SOCK_STREAM
+                            ) as client:
+                                client.settimeout(FAILURE_GUARD)
+                                client.connect(str(sock))
+                                client.sendall(
+                                    b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+                                )
+                                response = b""
+                                while b"\r\n" not in response:
+                                    chunk = client.recv(4096)
+                                    if not chunk:
                                         break
-                                except (OSError, TimeoutError):
-                                    pass
-                                if time.monotonic() >= deadline:
-                                    self.fail(
-                                        f"health readiness timed out: {output.read_text(errors='replace')}"
-                                    )
-                                time.sleep(0.05)
+                                    response += chunk
+                            self.assertIn(b" 200 ", response.split(b"\r\n", 1)[0])
                             for lock in (
                                 runtime / "daemon.lock",
                                 Path(str(sock) + ".lock"),
@@ -390,14 +473,20 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                                         )
                             child.send_signal(sig)
                             self.assertEqual(
-                                child.wait(timeout=30),
+                                child.wait(timeout=FAILURE_GUARD),
                                 0,
                                 output.read_text(errors="replace"),
                             )
                         finally:
                             if child.poll() is None:
                                 child.kill()
-                                child.wait(timeout=10)
+                                child.wait(timeout=FAILURE_GUARD)
+                            reader.join(timeout=FAILURE_GUARD)
+                            self.assertFalse(
+                                reader.is_alive(),
+                                f"HANG draining daemon output: {output.read_text(errors='replace')}",
+                            )
+                            child.stdout.close()
                     self.assertFalse(sock.exists(), "socket was not removed")
                     for lock in (runtime / "daemon.lock", Path(str(sock) + ".lock")):
                         self.assertTrue(lock.is_file(), str(lock))
@@ -411,7 +500,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                             [str(parser_binary)],
                             stdin=log_input,
                             check=True,
-                            timeout=30,
+                            timeout=FAILURE_GUARD,
                         )
                     events = [
                         json.loads(line) for line in logs[0].read_text().splitlines()
@@ -446,7 +535,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             [sys.executable, "scripts/check_observability_release.py"],
             cwd=ROOT,
             check=True,
-            timeout=120,
+            timeout=FAILURE_GUARD,
             stdin=subprocess.DEVNULL,
         )
         with tempfile.TemporaryDirectory(prefix="sc-runtime-registry-proof-") as temp:
@@ -461,6 +550,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     "--release",
                 ],
                 cwd=ROOT,
+                env=dict(os.environ),
                 check=True,
                 timeout=1800,
                 stdin=subprocess.DEVNULL,
@@ -481,6 +571,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                         "1",
                     ],
                     cwd=app,
+                    env=dict(os.environ),
                     text=True,
                     timeout=900,
                     stdin=subprocess.DEVNULL,
@@ -507,6 +598,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 run_owned(
                     ["cargo", "+1.98.1", "test", "-p", package, "--features", feature],
                     cwd=app,
+                    env=dict(os.environ),
                     check=True,
                     timeout=900,
                     stdin=subprocess.DEVNULL,
@@ -527,6 +619,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         expected = {
             name: True
             for name in (
+                "sc-storage",
                 "sc-config",
                 "sc-transport",
                 "sc-command",
@@ -547,50 +640,19 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(prefix="sc-publish-inventory-")
         self.addCleanup(temp.cleanup)
         checkout = Path(temp.name)
-        git_env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-        run_owned(
-            ["git", "init", "--quiet", str(checkout)],
-            check=True,
-            timeout=30,
-            env=git_env,
+        fixture_root = ROOT / "tests/fixtures/sc_publish"
+        fixture = json.loads(
+            (fixture_root / "manifest.json").read_text(encoding="utf-8")
         )
-        run_owned(
-            [
-                "git",
-                "-C",
-                str(checkout),
-                "fetch",
-                "--quiet",
-                "--depth",
-                "1",
-                pin["repository"],
-                pin["revision"],
-            ],
-            check=True,
-            timeout=120,
-            env=git_env,
+        self.assertEqual(fixture["repository"], pin["repository"])
+        self.assertEqual(fixture["revision"], pin["revision"])
+        archive = fixture_root / fixture["archive"]
+        self.assertEqual(
+            hashlib.sha256(archive.read_bytes()).hexdigest(), fixture["sha256"]
         )
-        run_owned(
-            [
-                "git",
-                "-C",
-                str(checkout),
-                "checkout",
-                "--quiet",
-                "--detach",
-                "FETCH_HEAD",
-            ],
-            check=True,
-            timeout=30,
-            env=git_env,
-        )
-        actual = owned_check_output(
-            ["git", "-C", str(checkout), "rev-parse", "HEAD"],
-            text=True,
-            timeout=30,
-            env=git_env,
-        ).strip()
-        self.assertEqual(actual, pin["revision"])
+        with tarfile.open(archive) as source:
+            self.assertEqual(source.pax_headers.get("comment"), pin["revision"])
+            source.extractall(checkout, filter="data")
         installer = checkout / "plugins/sc-publish/install.py"
         spec = importlib.util.spec_from_file_location(
             "pinned_publish_installer", installer
@@ -645,6 +707,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(
             [c["package"] for c in crates],
             [
+                "sc-storage",
                 "sc-config",
                 "sc-transport",
                 "sc-command",
@@ -653,7 +716,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "sc-cron-commands",
             ],
         )
-        self.assertEqual([c["publish_order"] for c in crates], [1, 2, 3, 4, 5, 6])
+        self.assertEqual([c["publish_order"] for c in crates], [1, 2, 3, 4, 5, 6, 7])
         checks = {c["id"]: c["run"] for c in consumer["preflight_checks"]}
         self.assertEqual(
             checks["observability-registry-only"],
@@ -699,8 +762,10 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "tests.integration.generation.test_observability.GeneratedObservabilityIntegration.test_release_mode_uses_registry"
         )
         guide = (ROOT / "docs/development/sc-publish.md").read_text()
-        self.assertIn("after all six publications", guide)
-        self.assertLess(guide.index("after all six publications"), guide.index(command))
+        self.assertIn("after all seven publications", guide)
+        self.assertLess(
+            guide.index("after all seven publications"), guide.index(command)
+        )
         plan = (
             ROOT
             / "docs/plans/phase-b/sprint-b-18-template-observability-integration.md"
@@ -717,5 +782,5 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             ],
             cwd=ROOT,
             check=True,
-            timeout=30,
+            timeout=FAILURE_GUARD,
         )

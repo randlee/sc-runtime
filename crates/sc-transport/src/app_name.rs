@@ -32,8 +32,8 @@ impl AppName {
     /// than 64 bytes, or contains a character outside the allowed set.
     pub fn new(name: impl AsRef<str>) -> Result<Self, TransportError> {
         let name = name.as_ref();
-        if !is_valid(name) {
-            return Err(TransportError::invalid_name(name, rejection_detail(name)));
+        if let Some(detail) = rejection_detail(name) {
+            return Err(TransportError::invalid_name(name, detail));
         }
         Ok(Self(name.to_owned()))
     }
@@ -72,31 +72,21 @@ impl TryFrom<String> for AppName {
     }
 }
 
-fn is_valid(name: &str) -> bool {
-    let bytes = name.as_bytes();
-    (1..=64).contains(&bytes.len())
-        && bytes
-            .iter()
-            .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'-' || *byte == b'_')
-}
-
-fn rejection_detail(name: &str) -> String {
+fn rejection_detail(name: &str) -> Option<String> {
     if name.is_empty() {
-        return "name is empty; use 1..=64 bytes of ASCII letters, digits, '-' or '_'".to_owned();
-    }
-    if name.len() > 64 {
-        return format!(
-            "name is {} bytes; the maximum is 64 ASCII letters, digits, '-' or '_'",
-            name.len()
+        return Some(
+            "name is empty; use 1..=64 bytes of ASCII letters, digits, '-' or '_'".to_owned(),
         );
     }
-    match name
-        .chars()
-        .find(|ch| !ch.is_ascii_alphanumeric() && *ch != '-' && *ch != '_')
-    {
-        Some(ch) => format!("name contains {ch:?}; use ASCII letters, digits, '-' or '_'"),
-        None => "name is not 1..=64 bytes of ASCII letters, digits, '-' or '_'".to_owned(),
+    if name.len() > 64 {
+        return Some(format!(
+            "name is {} bytes; the maximum is 64 ASCII letters, digits, '-' or '_'",
+            name.len()
+        ));
     }
+    name.chars()
+        .find(|ch| !ch.is_ascii_alphanumeric() && *ch != '-' && *ch != '_')
+        .map(|ch| format!("name contains {ch:?}; use ASCII letters, digits, '-' or '_'"))
 }
 
 #[cfg(test)]

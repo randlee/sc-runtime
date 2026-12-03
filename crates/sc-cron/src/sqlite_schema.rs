@@ -1,4 +1,9 @@
 //! Semantic first-release table checks, independent of SQL spelling/order.
+
+use crate::constants::{
+    MAX_ENV_DOCUMENT_BYTES, MAX_EXPR_LEN, MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_PAYLOAD_BYTES,
+    REQUIRED_COLUMNS,
+};
 use crate::{CronError, StoreError, StoreErrorKind};
 use rusqlite::{Connection, OptionalExtension};
 
@@ -25,32 +30,6 @@ pub(super) fn validate(connection: &Connection) -> Result<(), CronError> {
     }
     Ok(())
 }
-
-const REQUIRED_COLUMNS: &[(&str, &str, bool, Option<&str>)] = &[
-    ("id", "INTEGER", false, None),
-    ("generation", "INTEGER", true, None),
-    ("name", "TEXT", true, None),
-    ("expr", "TEXT", true, None),
-    ("timeout_ms", "INTEGER", true, None),
-    ("jitter_ms", "INTEGER", true, None),
-    ("payload", "TEXT", true, None),
-    ("created_at", "TEXT", true, None),
-    ("next_run_at", "TEXT", false, None),
-    ("last_run_at", "TEXT", false, None),
-    ("last_outcome", "TEXT", false, None),
-    ("ended_at", "TEXT", false, None),
-    ("stop_reason", "TEXT", false, None),
-    ("enabled", "INTEGER", true, Some("1")),
-    ("hook_kind", "TEXT", true, Some("rust")),
-    ("hook_module", "TEXT", true, Some("")),
-    ("hook_source", "TEXT", true, Some("")),
-    (
-        "hook_environment",
-        "TEXT",
-        true,
-        Some("{\"dotenv\":[],\"variables\":{}}"),
-    ),
-];
 
 fn columns_compatible(connection: &Connection) -> rusqlite::Result<bool> {
     let mut statement = connection.prepare("PRAGMA table_info(sc_cron_schedule)")?;
@@ -131,15 +110,24 @@ fn probe_constraints(connection: &Connection) -> Result<(), CronError> {
         "generation = 0",
         "generation = 4294967296",
         "name = ''",
-        "name = replace(hex(zeroblob(65)), '0', 'x')",
-        "expr = hex(zeroblob(129))",
+        &format!(
+            "name = replace(hex(zeroblob({})), '0', 'x')",
+            MAX_NAME_LEN / 2 + 1
+        ),
+        &format!("expr = hex(zeroblob({}))", MAX_EXPR_LEN / 2 + 1),
         "timeout_ms = 0",
         "jitter_ms = -1",
-        "payload = hex(zeroblob(32769))",
+        &format!("payload = hex(zeroblob({}))", MAX_PAYLOAD_BYTES / 2 + 1),
         "enabled = 2",
         "hook_kind = 'invalid'",
-        "hook_source = hex(zeroblob(32769))",
-        "hook_environment = hex(zeroblob(131073))",
+        &format!(
+            "hook_source = hex(zeroblob({}))",
+            MAX_HOOK_SOURCE_BYTES / 2 + 1
+        ),
+        &format!(
+            "hook_environment = hex(zeroblob({}))",
+            MAX_ENV_DOCUMENT_BYTES / 2 + 1
+        ),
         "next_run_at = NULL",
         "stop_reason = 'unexpected'",
     ];

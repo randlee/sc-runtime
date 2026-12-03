@@ -9,76 +9,22 @@
 //! caller only after `GET /health` succeeds on that same runtime. Drop and
 //! [`shutdown`](DaemonFixture::shutdown) join the daemon thread until `run`
 //! returns. They do not detach it. [`shutdown`](DaemonFixture::shutdown)
-//! returns [`RuntimeError`] when `run` fails, the thread panics, or a
-//! successful join misses its deadline.
+//! returns [`RuntimeError`] when `run` fails or the thread panics.
 
+use crate::constants::{SERVING_PROBE, STARTUP_BUDGET};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
 
-use rmcp::transport::streamable_http_server::StreamableHttpService;
-use sc_transport::{AppName, Client, Endpoint};
+use sc_transport::{Client, Endpoint};
 use serde::Deserialize;
 use tokio::sync::oneshot;
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::Ready;
 use crate::builder::DaemonBuilder;
-use crate::config::DaemonConfig;
 use crate::error::{RuntimeError, TransportStep};
 use crate::shutdown::RunControl;
-
-/// Applies the runtime's request timeout and tracking middleware to a test router.
-///
-/// The supplied `limit`, shutdown receiver, and `drain` control only this
-/// instrumented router. The production daemon keeps its private defaults.
-/// When a request exceeds `limit`, the middleware returns a service-unavailable
-/// response and drops the handler future at its next await point.
-///
-/// # Examples
-///
-/// ```no_run
-/// use std::{sync::Arc, time::Duration};
-/// use axum::{Router, routing::get};
-/// use sc_command::observability::{NoopCanonicalLog, SharedCanonicalLog};
-/// use sc_runtime::testing::instrument_router;
-///
-/// let logger: SharedCanonicalLog = Arc::new(NoopCanonicalLog::named_or_default("test"));
-/// let (_stop, shutdown) = tokio::sync::watch::channel(false);
-/// let router = instrument_router(
-///     Router::new().route("/", get(|| async { "ready" })),
-///     logger,
-///     Duration::from_secs(1),
-///     shutdown,
-///     Duration::from_secs(1),
-/// );
-/// # let _ = router;
-/// ```
-pub fn instrument_router(
-    router: axum::Router,
-    logger: sc_command::observability::SharedCanonicalLog,
-    limit: Duration,
-    shutdown: tokio::sync::watch::Receiver<bool>,
-    drain: Duration,
-) -> axum::Router {
-    crate::router::with_request_tracking(
-        crate::router::with_request_timeout(router, limit, shutdown, drain),
-        crate::router::RequestMetrics::new(),
-        logger,
-    )
-}
-
-/// Upper bound for the caller's wait until the daemon thread reports serving.
-const STARTUP_BUDGET: Duration = Duration::from_secs(30);
-
-/// Upper bound for the in-thread `GET /health` probe. Shorter than
-/// [`STARTUP_BUDGET`] so a probe that never succeeds is reported before the
-/// caller gives up.
-const SERVING_PROBE: Duration = Duration::from_secs(15);
-
-/// Upper bound for joining the daemon thread after shutdown is signaled.
-const SHUTDOWN_BUDGET: Duration = Duration::from_secs(10);
 
 type Serving = Result<Endpoint, RuntimeError>;
 
@@ -91,58 +37,20 @@ pub struct DaemonFixture {
     client: Client,
     endpoint: Endpoint,
     instance_root: PathBuf,
-    shutdown_tx: Option<oneshot::Sender<()>>,
-    thread: Option<JoinHandle<Result<(), RuntimeError>>>,
+    running: Running,
     _temp: tempfile::TempDir,
 }
 
 impl DaemonFixture {
-    /// Starts a daemon. `config.transport.instance_root` is replaced with a
-    /// new temporary directory. Endpoint fields on `config` are left as the
-    /// caller set them and are resolved by `sc-transport`.
+    /// Starts a ready builder on a private temporary instance root.
     ///
-    /// The returned fixture has already served `GET /health` from inside the
-    /// daemon thread. The caller waits on that handshake, not on a sleep loop.
+    /// The builder retains its logger, routes, stores and optional MCP service.
+    /// Cleanup runs once before the daemon thread is joined.
     ///
     /// # Errors
-    ///
-    /// Returns the [`RuntimeError`] from `run` when the daemon fails before it
-    /// is accepting connections, or [`RuntimeError::ServeFailed`] when the
-    /// serving handshake misses its deadline.
-    pub async fn start<S, FStores, Fut, FRoutes>(
-        app: &AppName,
-        config: DaemonConfig,
-        stores: FStores,
-        routes: FRoutes,
-    ) -> Result<Self, RuntimeError>
-    where
-        S: Clone + Send + Sync + 'static,
-        FStores: FnOnce() -> Fut + Send + 'static,
-        Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
-        FRoutes: FnOnce(S) -> OpenApiRouter + Send + 'static,
-    {
-        let (config, temp) = prepare_config(config)?;
-        let builder = crate::Daemon::builder(app, &config)
-            .stores(stores)
-            .routes(routes);
-        spawn(builder, temp, || async {}).await
-    }
-
-    /// Starts a daemon with application cleanup on the existing isolated runner.
-    ///
-    /// Cleanup runs once after serving or a startup failure. Stores, logger
-    /// and any acquired instance lock remain owned through cleanup. The endpoint
-    /// stays continuously bound from its receipt through health confirmation.
-    /// Dropping the fixture or its startup future stops and physically joins
-    /// the owning thread; cleanup must eventually finish for that join to return.
-    ///
-    /// # Errors
-    /// Returns the primary startup/serving error after cleanup, or a join fault.
-    pub async fn start_with_cleanup<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(
-        app: &AppName,
-        config: DaemonConfig,
-        stores: FStores,
-        routes: FRoutes,
+    /// Returns the startup or serving error, or a thread join fault.
+    pub async fn start_with<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(
+        builder: DaemonBuilder<Ready, S, FStores, FRoutes>,
         cleanup: FCleanup,
     ) -> Result<Self, RuntimeError>
     where
@@ -153,74 +61,16 @@ impl DaemonFixture {
         FCleanup: FnOnce() -> Cleanup + Send + 'static,
         Cleanup: Future<Output = ()> + Send + 'static,
     {
-        let (config, temp) = match prepare_config(config) {
-            Ok(prepared) => prepared,
+        let temp = match tempfile::tempdir() {
+            Ok(temp) => temp,
             Err(error) => {
-                drop(stores);
-                drop(routes);
+                drop(builder);
                 cleanup().await;
-                return Err(error);
+                return Err(RuntimeError::instance_failed(error.to_string()));
             }
         };
-        let builder = crate::Daemon::builder(app, &config)
-            .stores(stores)
-            .routes(routes);
+        let builder = builder.with_instance_root(temp.path().to_path_buf());
         spawn(builder, temp, cleanup).await
-    }
-
-    /// Starts a daemon with an injected canonical logger on an isolated root.
-    ///
-    /// # Errors
-    /// Returns the startup or serving error when the daemon cannot start.
-    pub async fn start_with_logger<S, FStores, Fut, FRoutes>(
-        app: &AppName,
-        config: DaemonConfig,
-        stores: FStores,
-        routes: FRoutes,
-        logger: sc_command::observability::SharedCanonicalLog,
-    ) -> Result<Self, RuntimeError>
-    where
-        S: Clone + Send + Sync + 'static,
-        FStores: FnOnce() -> Fut + Send + 'static,
-        Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
-        FRoutes: FnOnce(S) -> OpenApiRouter + Send + 'static,
-    {
-        let (config, temp) = prepare_config(config)?;
-        let builder = crate::Daemon::builder(app, &config)
-            .logger(logger)
-            .stores(stores)
-            .routes(routes);
-        spawn(builder, temp, || async {}).await
-    }
-
-    /// Starts a daemon that also mounts an rmcp service.
-    ///
-    /// # Errors
-    ///
-    /// Returns the [`RuntimeError`] from `run` when startup fails, including a
-    /// missed serving deadline.
-    pub async fn start_with_mcp<S, FStores, Fut, FRoutes, Svc, Mgr, FMcp>(
-        app: &AppName,
-        config: DaemonConfig,
-        stores: FStores,
-        routes: FRoutes,
-        mcp: FMcp,
-    ) -> Result<Self, RuntimeError>
-    where
-        S: Clone + Send + Sync + 'static,
-        FStores: FnOnce() -> Fut + Send + 'static,
-        Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
-        FRoutes: FnOnce(S) -> OpenApiRouter + Send + 'static,
-        Svc: rmcp::ServerHandler + Send + 'static,
-        Mgr: rmcp::transport::streamable_http_server::SessionManager,
-        FMcp: FnOnce(S) -> StreamableHttpService<Svc, Mgr> + Send + 'static,
-    {
-        let (config, temp) = prepare_config(config)?;
-        let builder = crate::Daemon::builder(app, &config)
-            .stores(stores)
-            .routes(routes)
-            .mcp(mcp);
-        spawn(builder, temp, || async {}).await
     }
 
     /// Connected client for this daemon's bound endpoint.
@@ -251,55 +101,15 @@ impl DaemonFixture {
 
     /// Stops the daemon and waits until the listener has closed.
     ///
-    /// The wait joins the daemon thread. A successful `run` that misses the
-    /// shutdown deadline still finishes that join, then returns an error. The
-    /// thread is not detached.
+    /// The wait joins the daemon thread unconditionally. The thread is not
+    /// detached; the test harness detects a hang.
     ///
     /// # Errors
     ///
-    /// Returns the error from `run`, a serve failure when the daemon thread
-    /// panicked, or a serve failure when a successful `run` misses the shutdown
-    /// deadline.
+    /// Returns the error from `run`, or a serve failure if the thread panicked.
     pub async fn shutdown(mut self) -> Result<(), RuntimeError> {
-        self.signal_stop();
-        self.join().await
+        self.running.stop_and_join().await
     }
-
-    fn signal_stop(&mut self) {
-        if let Some(tx) = self.shutdown_tx.take() {
-            let _ = tx.send(());
-        }
-    }
-
-    async fn join(&mut self) -> Result<(), RuntimeError> {
-        let Some(thread) = self.thread.take() else {
-            return Ok(());
-        };
-        match join_bounded_async(thread).await {
-            Ok(result) => result,
-            Err(fault) => Err(fault.into_error()),
-        }
-    }
-}
-
-impl Drop for DaemonFixture {
-    fn drop(&mut self) {
-        self.signal_stop();
-        let Some(thread) = self.thread.take() else {
-            return;
-        };
-        // `JoinHandle`'s destructor detaches. Join on this thread instead, and
-        // do not panic: the listener is closed only after `run` returns.
-        join_quietly(thread);
-    }
-}
-
-fn prepare_config(
-    mut config: DaemonConfig,
-) -> Result<(DaemonConfig, tempfile::TempDir), RuntimeError> {
-    let dir = tempfile::tempdir().map_err(|err| RuntimeError::instance_failed(err.to_string()))?;
-    config.transport.instance_root = Some(dir.path().to_path_buf());
-    Ok((config, dir))
 }
 
 async fn spawn<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(
@@ -332,7 +142,7 @@ where
     let thread = std::thread::spawn(move || {
         drive_on_thread(builder, shutdown_rx, serving_tx, cleanup, runtime)
     });
-    let mut owner = StartupOwner {
+    let mut owner = Running {
         shutdown: Some(shutdown_tx),
         thread: Some(thread),
     };
@@ -366,32 +176,31 @@ where
         client,
         endpoint,
         instance_root: root,
-        shutdown_tx: owner.shutdown.take(),
-        thread: owner.thread.take(),
+        running: owner,
         _temp: temp,
     })
 }
 
-/// Owns startup until the complete fixture is transferred to the caller.
-struct StartupOwner {
+/// Owns shutdown and thread joining during startup and fixture use.
+struct Running {
     shutdown: Option<oneshot::Sender<()>>,
     thread: Option<JoinHandle<Result<(), RuntimeError>>>,
 }
 
-impl StartupOwner {
+impl Running {
     async fn stop_and_join(&mut self) -> Result<(), RuntimeError> {
         drop(self.shutdown.take());
         let Some(thread) = self.thread.take() else {
             return Ok(());
         };
-        match join_bounded_async(thread).await {
+        match join_async(thread).await {
             Ok(result) => result,
             Err(fault) => Err(fault.into_error()),
         }
     }
 }
 
-impl Drop for StartupOwner {
+impl Drop for Running {
     fn drop(&mut self) {
         drop(self.shutdown.take());
         if let Some(thread) = self.thread.take() {
@@ -403,16 +212,12 @@ impl Drop for StartupOwner {
 #[derive(Debug, PartialEq, Eq)]
 enum JoinFault {
     Panicked,
-    TimedOut,
 }
 
 impl JoinFault {
     fn into_error(self) -> RuntimeError {
         let cause = match self {
             Self::Panicked => "daemon thread panicked".to_owned(),
-            Self::TimedOut => {
-                format!("daemon thread did not exit within {SHUTDOWN_BUDGET:?} after shutdown")
-            }
         };
         RuntimeError::serve_failed(cause)
     }
@@ -432,21 +237,12 @@ impl JoinGuard {
         }
     }
 
-    /// Joins the thread. A successful `run` that exceeds `budget` is
-    /// [`JoinFault::TimedOut`] after the thread has stopped.
-    fn join_within(mut self, budget: Duration) -> Result<Result<(), RuntimeError>, JoinFault> {
+    /// Joins the thread without detaching it.
+    fn join(mut self) -> Result<Result<(), RuntimeError>, JoinFault> {
         let Some(thread) = self.thread.take() else {
             return Ok(Ok(()));
         };
-        let started = Instant::now();
-        let outcome = thread.join();
-        let late = started.elapsed() >= budget;
-        match outcome {
-            Err(_) => Err(JoinFault::Panicked),
-            Ok(Err(err)) => Ok(Err(err)),
-            Ok(Ok(())) if late => Err(JoinFault::TimedOut),
-            Ok(Ok(())) => Ok(Ok(())),
-        }
+        thread.join().map_err(|_| JoinFault::Panicked)
     }
 }
 
@@ -462,21 +258,13 @@ fn join_quietly(thread: JoinHandle<Result<(), RuntimeError>>) {
     let _ = thread.join();
 }
 
-#[cfg(test)]
-fn join_bounded(
-    thread: JoinHandle<Result<(), RuntimeError>>,
-    budget: Duration,
-) -> Result<Result<(), RuntimeError>, JoinFault> {
-    JoinGuard::new(thread).join_within(budget)
-}
-
-async fn join_bounded_async(
+async fn join_async(
     thread: JoinHandle<Result<(), RuntimeError>>,
 ) -> Result<Result<(), RuntimeError>, JoinFault> {
     // Construct before queuing: cancellation of a queued blocking task must
     // drop the owner, which physically joins rather than detaching its thread.
     let guard = JoinGuard::new(thread);
-    match tokio::task::spawn_blocking(move || guard.join_within(SHUTDOWN_BUDGET)).await {
+    match tokio::task::spawn_blocking(move || guard.join()).await {
         Ok(result) => result,
         Err(_) => Err(JoinFault::Panicked),
     }
@@ -527,8 +315,13 @@ where
     Cleanup: Future<Output = ()> + Send + 'static,
 {
     let (bound_tx, bound_rx) = oneshot::channel();
-    let builder = builder.with_control(RunControl::detached(Some(bound_tx), Some(shutdown_rx)));
-    let mut serve = tokio::spawn(builder.run_with_cleanup(cleanup));
+    let builder = builder.with_control(RunControl::detached(Some(shutdown_rx)));
+    let mut serve = tokio::spawn(builder.run_with_cleanup_and_bound(
+        move |endpoint| {
+            let _ = bound_tx.send(endpoint);
+        },
+        cleanup,
+    ));
     let endpoint = match bound_rx.await {
         Ok(endpoint) => endpoint,
         Err(_) => {
@@ -568,24 +361,16 @@ async fn confirm_serving(
     serve: &mut tokio::task::JoinHandle<Result<(), RuntimeError>>,
 ) -> Result<(), ProbeFailure> {
     let probe = async {
-        loop {
-            tokio::select! {
-                biased;
-                result = &mut *serve => {
-                    return Err(ProbeFailure::ServeFinished(exited_early(result)));
-                }
-                probe = client.get::<ReadyProbe>("/health") => {
-                    match probe {
-                        Ok(body) if body.ok => return Ok(()),
-                        Ok(_) => {
-                            return Err(ProbeFailure::StillRunning(RuntimeError::serve_failed(
-                                "daemon /health reported not ok",
-                            )));
-                        }
-                        Err(_) => tokio::task::yield_now().await,
-                    }
-                }
-            }
+        tokio::select! {
+            biased;
+            result = &mut *serve => Err(ProbeFailure::ServeFinished(exited_early(result))),
+            probe = client.get::<ReadyProbe>("/health") => match probe {
+                Ok(body) if body.ok => Ok(()),
+                Ok(_) => Err(ProbeFailure::StillRunning(RuntimeError::serve_failed(
+                    "daemon /health reported not ok",
+                ))),
+                Err(error) => Err(ProbeFailure::StillRunning(RuntimeError::serve_failed(error.to_string()))),
+            },
         }
     };
     match tokio::time::timeout(SERVING_PROBE, probe).await {
@@ -615,28 +400,12 @@ fn exited_early(result: Result<Result<(), RuntimeError>, tokio::task::JoinError>
 
 #[cfg(test)]
 mod join_tests {
-    use super::{JoinFault, RuntimeError, join_bounded};
+    use super::{JoinFault, JoinGuard, RuntimeError};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::time::Duration;
 
     #[test]
-    fn zero_budget_reports_timeout_only_after_observing_physical_completion() {
-        let finished = Arc::new(AtomicBool::new(false));
-        let observed = finished.clone();
-        let thread = std::thread::spawn(move || {
-            observed.store(true, Ordering::SeqCst);
-            Ok(())
-        });
-        assert_eq!(
-            join_bounded(thread, Duration::ZERO),
-            Err(JoinFault::TimedOut)
-        );
-        assert!(finished.load(Ordering::SeqCst));
-    }
-
-    #[test]
-    fn zero_budget_preserves_the_actual_thread_error_after_physical_completion() {
+    fn join_preserves_the_actual_thread_error_after_physical_completion() {
         let error = RuntimeError::serve_failed("joined worker's primary error");
         let expected = error.clone();
         let finished = Arc::new(AtomicBool::new(false));
@@ -645,14 +414,14 @@ mod join_tests {
             observed.store(true, Ordering::SeqCst);
             Err(error)
         });
-        assert_eq!(join_bounded(thread, Duration::ZERO), Ok(Err(expected)));
+        assert_eq!(JoinGuard::new(thread).join(), Ok(Err(expected)));
         assert!(finished.load(Ordering::SeqCst));
     }
 
     #[test]
-    fn join_within_budget_returns_the_thread_result() {
+    fn join_returns_the_thread_result() {
         let thread = std::thread::spawn(|| Ok(()));
-        assert_eq!(join_bounded(thread, Duration::from_secs(10)), Ok(Ok(())));
+        assert_eq!(JoinGuard::new(thread).join(), Ok(Ok(())));
     }
 
     #[test]
@@ -661,7 +430,7 @@ mod join_tests {
             panic!("daemon thread failed");
         });
         assert!(matches!(
-            join_bounded(thread, Duration::from_secs(10)),
+            JoinGuard::new(thread).join(),
             Err(JoinFault::Panicked)
         ));
     }

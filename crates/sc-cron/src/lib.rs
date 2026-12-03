@@ -94,6 +94,7 @@
 #![warn(unreachable_pub)]
 
 mod clock;
+mod constants;
 pub mod consumer_contract;
 mod coord;
 mod operation;
@@ -111,9 +112,7 @@ mod environment;
 mod error;
 pub use environment::{
     DotenvSource, EnvName, EnvOperationRef, EnvironmentReferenceError, EnvironmentReferenceRequest,
-    EnvironmentReferenceResolver, HookEnvironment, HookEnvironmentHost, MAX_ENV_DOCUMENT_BYTES,
-    MAX_ENV_DOTENV_SOURCES, MAX_ENV_ENTRIES, MAX_ENV_FILE_BYTES, MAX_ENV_NAME_BYTES,
-    MAX_ENV_PATH_BYTES, MAX_ENV_REFERENCE_BYTES, MAX_ENV_SNAPSHOT_BYTES, MAX_ENV_VALUE_BYTES,
+    EnvironmentReferenceResolver, HookEnvironment, HookEnvironmentHost,
 };
 mod expr;
 mod hook;
@@ -128,8 +127,6 @@ mod monty_compose_common;
 mod monty_host;
 #[cfg(feature = "monty")]
 mod monty_run;
-#[cfg(feature = "monty-test-handshake")]
-mod monty_test_os;
 pub mod observability;
 pub mod process;
 mod run_failure;
@@ -146,14 +143,49 @@ pub use clock::ManualClock;
 #[doc(inline)]
 pub use clock::{Clock, SystemClock};
 #[doc(inline)]
+pub use constants::{
+    DEFAULT_RELOAD_POLL, MAX_ENV_VALUE_BYTES, MAX_EXPR_LEN, MAX_HOOK_OUTPUT_BYTES,
+    MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_PAYLOAD_BYTES, MAX_TIMEOUT, SCHEMA_VERSION,
+};
+
+#[cfg(feature = "test-utils")]
+/// Maximum variables in a policy or resolved snapshot.
+pub const MAX_ENV_ENTRIES: usize = constants::MAX_ENV_ENTRIES;
+
+#[cfg(feature = "test-utils")]
+/// Maximum ordered dotenv sources in a schedule.
+pub const MAX_ENV_DOTENV_SOURCES: usize = constants::MAX_ENV_DOTENV_SOURCES;
+
+#[cfg(feature = "test-utils")]
+/// Maximum UTF-8 bytes in an environment name.
+pub const MAX_ENV_NAME_BYTES: usize = constants::MAX_ENV_NAME_BYTES;
+
+#[cfg(feature = "test-utils")]
+/// Maximum UTF-8 bytes in an opaque reference locator.
+pub const MAX_ENV_REFERENCE_BYTES: usize = constants::MAX_ENV_REFERENCE_BYTES;
+
+#[cfg(feature = "test-utils")]
+/// Maximum UTF-8 bytes in a dotenv path.
+pub const MAX_ENV_PATH_BYTES: usize = constants::MAX_ENV_PATH_BYTES;
+
+#[cfg(feature = "test-utils")]
+/// Portable encoded environment block ceiling, including terminators.
+pub const MAX_ENV_SNAPSHOT_BYTES: usize = constants::MAX_ENV_SNAPSHOT_BYTES;
+
+#[cfg(feature = "test-utils")]
+/// Maximum bytes in canonical persisted policy JSON.
+pub const MAX_ENV_DOCUMENT_BYTES: usize = constants::MAX_ENV_DOCUMENT_BYTES;
+
+#[cfg(feature = "test-utils")]
+/// Maximum bytes read from one dotenv file.
+pub const MAX_ENV_FILE_BYTES: usize = constants::MAX_ENV_FILE_BYTES;
+
+#[doc(inline)]
 pub use error::{CronError, StoreError, StoreErrorKind};
 #[doc(inline)]
 pub use expr::CronExpr;
 #[doc(inline)]
-pub use hook::{
-    HOOK_PROTOCOL, HookCall, HookEvent, HookOutput, HookStatus, MAX_HOOK_OUTPUT_BYTES, PythonHook,
-    is_identifier, kill_budget,
-};
+pub use hook::{HookCall, HookEvent, HookOutput, HookStatus, PythonHook};
 #[cfg(feature = "test-utils")]
 #[doc(inline)]
 pub use jitter::SeqJitter;
@@ -162,10 +194,7 @@ pub use jitter::{JitterSource, SystemJitter};
 #[doc(inline)]
 pub use job::Job;
 #[doc(inline)]
-pub use limits::{
-    MAX_EXPR_LEN, MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_PAYLOAD_BYTES, MAX_TIMEOUT,
-    ScheduleLimits,
-};
+pub use limits::{ScheduleLimits, encode_payload};
 #[cfg(feature = "monty")]
 #[doc(inline)]
 pub use monty_host::{
@@ -177,7 +206,7 @@ pub use run_failure::RunFailureParts;
 #[doc(inline)]
 pub use scheduler::{DueRun, MissedTickPolicy, Scheduler, WorkerHandle, WorkerStopControl};
 #[doc(inline)]
-pub use sqlite::{SCHEMA_VERSION, SqliteScheduleStore};
+pub use sqlite::SqliteScheduleStore;
 #[doc(inline)]
 pub use store::ScheduleStore;
 #[doc(inline)]
@@ -187,8 +216,6 @@ pub use types::{
     Generation, HookTarget, NewSchedule, RunOutcome, RunTimeout, Schedule, ScheduleId,
     ScheduleName, ScheduleSpec, StopDecision,
 };
-#[doc(inline)]
-pub use worker::DEFAULT_RELOAD_POLL;
 
 /// Fixed library identity for every legacy constructor.
 pub(crate) fn noop_logger() -> sc_command::observability::SharedCanonicalLog {
@@ -205,43 +232,20 @@ pub(crate) fn component_event(
     code: Option<&'static str>,
     fields: serde_json::Map<String, serde_json::Value>,
 ) -> Option<sc_observability_types::LogEvent> {
-    use sc_observability_types::{
-        ActionName, ErrorCode, ErrorContext, LogEvent, OBSERVATION_SCHEMA_VERSION, OutcomeLabel,
-        ProcessIdentity, Remediation, TargetCategory, Timestamp,
-    };
-    let (Ok(target), Ok(action), Ok(outcome)) = (
-        TargetCategory::new(target),
-        ActionName::new(action),
-        OutcomeLabel::new(outcome),
-    ) else {
-        return None;
-    };
-    let timestamp = Timestamp::now_utc();
-    let diagnostic = code.map(|code| {
-        let context = ErrorContext::new(
-            ErrorCode::new_static(code),
-            action.as_str(),
-            Remediation::recoverable("Resolve the component failure and retry.", [] as [&str; 0]),
-        );
-        let mut diagnostic = context.diagnostic().clone();
-        diagnostic.timestamp = timestamp;
-        diagnostic
-    });
-    Some(LogEvent {
-        version: (*OBSERVATION_SCHEMA_VERSION).clone(),
-        timestamp,
-        level,
+    sc_observability_types::OutcomeLabel::new(outcome).ok()?;
+    crate::worker::event_row(
         service,
-        target,
-        action,
-        message: None,
-        identity: ProcessIdentity::default(),
-        trace: None,
-        request_id: None,
-        correlation_id: None,
-        outcome: Some(outcome),
-        diagnostic,
-        state_transition: None,
-        fields,
-    })
+        (target, action, level, Some(outcome), code),
+        None,
+        fields.into(),
+        "Resolve the component failure and retry.",
+    )
 }
+
+#[cfg(test)]
+mod test_observability;
+
+#[cfg(all(test, feature = "monty"))]
+extern crate self as sc_cron;
+#[cfg(all(test, feature = "monty"))]
+mod test_monty_hook;

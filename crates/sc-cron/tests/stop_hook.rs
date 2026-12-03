@@ -157,11 +157,11 @@ mod python {
         fixture
             .store
             .wait_write("a malformed stop reply", |write| {
-                matches!(write, common::Write::Run { id: run, outcome: RunOutcome::Failed(why), changed: true }
+                matches!(write, common::Write::Run { id: run, outcome: why @ RunOutcome::Failed { .. }, changed: true }
                     if *run == id
-                        && why.starts_with("stop check: HOST_REPLY:")
-                        && why.contains(needle)
-                        && why.contains("Return an object with string \"action\""))
+                        && why.to_string().strip_prefix("failed: ").expect("failed detail").starts_with("stop check: HOST_REPLY:")
+                        && why.to_string().strip_prefix("failed: ").expect("failed detail").contains(needle)
+                        && why.to_string().strip_prefix("failed: ").expect("failed detail").contains("Return an object with string \"action\""))
             })
             .await;
     }
@@ -171,8 +171,8 @@ mod python {
         fixture
             .store
             .wait_write("a failed stop check", |write| {
-                matches!(write, common::Write::Run { id: run, outcome: RunOutcome::Failed(why), changed: true }
-                    if *run == id && why.starts_with("stop check: ") && why.contains(needle))
+                matches!(write, common::Write::Run { id: run, outcome: why @ RunOutcome::Failed { .. }, changed: true }
+                    if *run == id && why.to_string().strip_prefix("failed: ").expect("failed detail").starts_with("stop check: ") && why.to_string().strip_prefix("failed: ").expect("failed detail").contains(needle))
             })
             .await;
     }

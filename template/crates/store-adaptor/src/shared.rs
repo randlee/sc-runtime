@@ -394,10 +394,7 @@ where
     R: EngineStore,
     U: Rollup,
 {
-    flags.ensure_shared_table(table)?;
-    let host_rows = host.read_rows(table).await?;
-    let aggregated = rollup.rollup(&host_rows, &flags.column_on_one_side);
-    remote.write_rows(table, &aggregated).await
+    copy_shared_rows(host, remote, table, flags, rollup).await
 }
 
 fn side_tables(membership: &Membership, engine: &str) -> Vec<String> {
@@ -445,4 +442,21 @@ fn valid_remote_keys(membership: &Membership) -> String {
 
 fn lists(names: &[String], table: &str) -> bool {
     names.iter().any(|name| name == table)
+}
+
+/// Deletes a remote copy before the SQLite source, allowing a retry if SQLite fails.
+///
+/// The remote delete may report an already-missing row. The returned flag is
+/// from SQLite, which remains the read source. There is no cross-store transaction.
+///
+/// # Errors
+///
+/// Returns the first store failure; SQLite is not attempted if remote deletion fails.
+pub async fn delete_paired<R, S>(remote: R, sqlite: S) -> Result<bool, StoreError>
+where
+    R: std::future::Future<Output = Result<bool, StoreError>>,
+    S: std::future::Future<Output = Result<bool, StoreError>>,
+{
+    remote.await?;
+    sqlite.await
 }

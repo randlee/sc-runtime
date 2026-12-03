@@ -1,0 +1,27 @@
+{
+  "upstream_develop": "36201542f22524b1604d54eb231cac2b1b8b3549",
+  "source_commit": "17833085392536df0fb22ba2d74a9aa62171d4b1",
+  "reason": "Lead01M8WN92KEECX6NY2M7SZ3H001 selected openPR37; phase_config.rs and sc-config plugin.rs usage are not on develop.",
+  "call_sites": [
+    "crates/atm-bd-types/src/phase_config.rs::load_phase_config",
+    "crates/atm-bd-types/src/plugin.rs::tests::lite_profile_parses_and_its_scripts_exist"
+  ],
+  "fixtures": [
+    {
+      "fixture": "phase.toml",
+      "repo": "atm-bd",
+      "path": "crates/atm-bd-types/src/phase_config.rs",
+      "commit": "17833085392536df0fb22ba2d74a9aa62171d4b1",
+      "extract": "TOML literal in tests::loads_toml_through_sc_config (upstream consumer test fixture, not a deployed phase file)",
+      "sha256": "c9b538008217693ad6426b71ca5b9b6139d390d58c25a4d9158a9e02523a5199"
+    },
+    {
+      "fixture": "profile.toml",
+      "repo": "atm-bd",
+      "path": "crates/atm-bd-types/tests/fixtures/profile.toml",
+      "commit": "17833085392536df0fb22ba2d74a9aa62171d4b1",
+      "extract": null,
+      "sha256": "8dc99a59504a55c688fd4d3fe0dd9c861f1efeb35b8d9cf4b74a44f819a61a8a"
+    }
+  ]
+}

@@ -31,10 +31,10 @@ pub(crate) fn runtime_service(state: crate::composition::RuntimeStores)
     { service(state.stores) }
 }
 
-/// Builds the stateless MCP service mounted at `/mcp`.
-pub fn service(stores: Stores) -> StreamableHttpService<WidgetServer, LocalSessionManager> {
+fn build(factory: impl Fn() -> WidgetServer + Send + Sync + 'static)
+    -> StreamableHttpService<WidgetServer, LocalSessionManager> {
     StreamableHttpService::new(
-        move || Ok(WidgetServer::new(stores.clone())),
+        move || Ok(factory()),
         Arc::new(LocalSessionManager::default()),
         StreamableHttpServerConfig::default()
             .with_legacy_session_mode(false)
@@ -42,16 +42,17 @@ pub fn service(stores: Stores) -> StreamableHttpService<WidgetServer, LocalSessi
     )
 }
 
+/// Builds the stateless MCP service mounted at `/mcp`.
+pub fn service(stores: Stores) -> StreamableHttpService<WidgetServer, LocalSessionManager> {
+    build(move || WidgetServer::new(stores.clone()))
+}
+
 #[cfg(feature = "cron-commands")]
 /// Builds the existing stateless MCP service with injected generic cron tools.
 /// The application owns the actual executor and selected production registration.
 pub fn service_with_cron_executor(stores: Stores, executor: Arc<dyn CronExecutor>)
     -> StreamableHttpService<WidgetServer, LocalSessionManager> {
-    StreamableHttpService::new(
-        move || Ok(WidgetServer::with_cron_executor(stores.clone(), executor.clone())),
-        Arc::new(LocalSessionManager::default()),
-        StreamableHttpServerConfig::default().with_legacy_session_mode(false).with_json_response(true),
-    )
+    build(move || WidgetServer::with_cron_executor(stores.clone(), executor.clone()))
 }
 
 /// Tool host holding the shared stores value.
@@ -124,21 +125,21 @@ impl WidgetServer {
     #[tool(name = "cron.start", description = "Start an application-authorized schedule.")]
     async fn cron_start(&self, Parameters(_request): Parameters<CronRequest>,
         Extension(parts): Extension<axum::http::request::Parts>) -> Result<rmcp::model::CallToolResult, sc_command::McpError> {
-        self.execute_cron("cron.start", parts).await.into_result().into_mcp()
+        self.execute_cron(api_types::CRON_START_VERB, parts).await.into_result().into_mcp()
     }
 
     /// Ends the specified schedule generation.
     #[tool(name = "cron.end", description = "End the specified schedule generation.")]
     async fn cron_end(&self, Parameters(_request): Parameters<CronRequest>,
         Extension(parts): Extension<axum::http::request::Parts>) -> Result<rmcp::model::CallToolResult, sc_command::McpError> {
-        self.execute_cron("cron.end", parts).await.into_result().into_mcp()
+        self.execute_cron(api_types::CRON_END_VERB, parts).await.into_result().into_mcp()
     }
 
     /// Reads a bounded safe page of schedule views.
     #[tool(name = "cron.list", description = "Read a bounded page of schedule views.")]
     async fn cron_list(&self, Parameters(_request): Parameters<CronRequest>,
         Extension(parts): Extension<axum::http::request::Parts>) -> Result<rmcp::model::CallToolResult, sc_command::McpError> {
-        self.execute_cron("cron.list", parts).await.into_result().into_mcp()
+        self.execute_cron(api_types::CRON_LIST_VERB, parts).await.into_result().into_mcp()
     }
 }
 

@@ -1,9 +1,20 @@
 mod common;
 
+#[path = "common/child_env.rs"]
+mod child_env;
+
+#[cfg(not(unix))]
+#[path = "../src/test_guard.rs"]
+mod hang_guard;
+#[cfg(unix)]
+use common::HANG_GUARD;
+#[cfg(not(unix))]
+use hang_guard::HANG_GUARD;
+
 #[cfg(unix)]
 use std::ffi::OsStr;
 #[cfg(unix)]
-use std::process::{Child, Command, ExitStatus};
+use std::process::{Child, ExitStatus};
 use std::sync::Arc;
 #[cfg(unix)]
 use std::sync::Mutex;
@@ -11,10 +22,10 @@ use std::sync::Mutex;
 use rmcp::ServerHandler;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
+#[cfg(unix)]
+use sc_runtime::Daemon;
 use sc_runtime::DaemonConfig;
 use sc_runtime::testing::DaemonFixture;
-#[cfg(unix)]
-use sc_runtime::{Daemon, RuntimeError};
 use serde::Deserialize;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -61,12 +72,20 @@ struct HealthData {
 
 #[tokio::test]
 async fn one_listener_serves_project_openapi_health_and_mcp() {
-    let fixture = DaemonFixture::start_with_mcp(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        project_router,
-        service,
+    let logger = Arc::new(sc_command::observability::RecordingCanonicalLog::new(
+        sc_observability_types::ServiceName::new("fixture-combined").expect("service"),
+    ));
+    let cleanups = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let observed = cleanups.clone();
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(common::config()))
+            .logger(logger.clone())
+            .stores(|| async { Ok(()) })
+            .routes(project_router)
+            .mcp(service),
+        move || async move {
+            observed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        },
     )
     .await
     .expect("start");
@@ -113,17 +132,22 @@ async fn one_listener_serves_project_openapi_health_and_mcp() {
     let mcp: serde_json::Value = response.json().await.expect("mcp json");
     assert!(mcp.get("result").is_some(), "{mcp}");
     assert!(mcp.get("error").is_none(), "{mcp}");
+    assert!(
+        !logger.events().is_empty(),
+        "injected logger received requests"
+    );
 
     fixture.shutdown().await.expect("shutdown");
+    assert_eq!(cleanups.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
 #[tokio::test]
 async fn missing_mcp_is_not_mounted() {
-    let fixture = DaemonFixture::start(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        project_router,
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(common::config()))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
     )
     .await
     .expect("start");
@@ -140,19 +164,19 @@ async fn missing_mcp_is_not_mounted() {
 
 #[tokio::test]
 async fn two_fixtures_are_independent() {
-    let first = DaemonFixture::start(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        project_router,
+    let first = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(common::config()))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
     )
     .await
     .expect("first");
-    let second = DaemonFixture::start(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        project_router,
+    let second = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(common::config()))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
     )
     .await
     .expect("second");
@@ -175,11 +199,11 @@ async fn two_fixtures_are_independent() {
 
 #[tokio::test]
 async fn shutdown_closes_the_listener() {
-    let fixture = DaemonFixture::start(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        project_router,
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(common::config()))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
     )
     .await
     .expect("start");
@@ -208,9 +232,14 @@ async fn second_root_cannot_replace_a_live_socket() {
     let sock = sock_dir.path().join("live.sock");
     let mut config = common::config();
     config.endpoint_flag = Some(format!("uds:{}", sock.display()));
-    let fixture = DaemonFixture::start(&common::app(), config, || async { Ok(()) }, project_router)
-        .await
-        .expect("first");
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(config))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
+    )
+    .await
+    .expect("first");
     let other = tempfile::tempdir().expect("other root");
     let mut second = DaemonConfig::default();
     second.transport.instance_root = Some(other.path().to_path_buf());
@@ -229,7 +258,7 @@ async fn second_root_cannot_replace_a_live_socket() {
         .run()
         .await
         .expect_err("second");
-    assert!(matches!(err, RuntimeError::BindFailed { .. }));
+    assert!(err.kind() == sc_runtime::RuntimeErrorKind::BindFailed);
     assert!(sock.exists(), "failed startup removed the live socket");
     let body: String = fixture.client().get("/project").await.expect("still up");
     assert_eq!(body, "project");
@@ -240,11 +269,11 @@ async fn second_root_cannot_replace_a_live_socket() {
 #[cfg(unix)]
 #[tokio::test]
 async fn explicit_root_defaults_to_daemon_sock() {
-    let fixture = DaemonFixture::start(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        project_router,
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(common::config()))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
     )
     .await
     .expect("start");
@@ -262,7 +291,7 @@ async fn explicit_root_defaults_to_daemon_sock() {
         .run()
         .await
         .expect_err("lock");
-    assert!(matches!(err, RuntimeError::LockHeld { .. }));
+    assert!(err.kind() == sc_runtime::RuntimeErrorKind::LockHeld);
     fixture.shutdown().await.expect("shutdown");
 }
 
@@ -273,9 +302,14 @@ async fn endpoint_override_skips_the_default_socket() {
     let sock = sock_dir.path().join("override.sock");
     let mut config = DaemonConfig::default();
     config.endpoint_flag = Some(format!("uds:{}", sock.display()));
-    let fixture = DaemonFixture::start(&common::app(), config, || async { Ok(()) }, project_router)
-        .await
-        .expect("start");
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(config))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
+    )
+    .await
+    .expect("start");
     let default_sock = fixture.instance_root().join("daemon.sock");
     assert!(
         !default_sock.exists(),
@@ -292,6 +326,31 @@ async fn endpoint_override_skips_the_default_socket() {
     let body: String = client.get("/project").await.expect("project");
     assert_eq!(body, "project");
     fixture.shutdown().await.expect("shutdown");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn serving_announcement_reports_one_successful_health_check() {
+    let root = tempfile::tempdir().expect("sync root");
+    let mut sync = common::ChildSync::bind(root.path());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("listener");
+    let endpoint = format!("tcp:{}", listener.local_addr().expect("address"));
+    let router = axum::Router::new().route("/health", axum::routing::get(|| async { "ok" }));
+    let server = tokio::spawn(async move { axum::serve(listener, router).await });
+    let path = sync.path().to_path_buf();
+    let announcement =
+        tokio::spawn(async move { common::announce_serving(&endpoint, &path).await });
+    sync.expect_line("ready", common::HANG_GUARD)
+        .await
+        .expect("ready receipt");
+    tokio::time::timeout(common::HANG_GUARD, announcement)
+        .await
+        .expect("announcement guard")
+        .expect("announcement");
+    server.abort();
+    let _ = server.await;
 }
 
 #[cfg(unix)]
@@ -321,15 +380,25 @@ fn child_honours_sc_endpoint() {
             let endpoint = std::env::var("SC_ENDPOINT").expect("endpoint");
             let sync_sock =
                 std::path::PathBuf::from(std::env::var(common::SYNC_SOCK_ENV).expect("sync sock"));
+            let (bound_tx, bound_rx) = tokio::sync::oneshot::channel();
             let serve = tokio::spawn(async move {
                 let mut config = DaemonConfig::default();
                 config.transport.instance_root = Some(root);
                 sc_runtime::Daemon::builder(&common::app(), &config)
                     .stores(|| async { Ok(()) })
                     .routes(project_router)
-                    .run()
+                    .run_with_cleanup_and_bound(
+                        move |_| {
+                            let _ = bound_tx.send(());
+                        },
+                        || async {},
+                    )
                     .await
             });
+            tokio::time::timeout(common::HANG_GUARD, bound_rx)
+                .await
+                .expect("listener bound guard")
+                .expect("listener bound");
             common::announce_serving(&endpoint, &sync_sock).await;
             matches!(serve.await, Ok(Ok(())))
         };
@@ -346,7 +415,7 @@ struct ChildGuard {
 #[cfg(unix)]
 impl ChildGuard {
     fn spawn(dir: &std::path::Path, endpoint: &str, sync_sock: &std::path::Path) -> Self {
-        let mut command = Command::new(std::env::current_exe().expect("exe"));
+        let mut command = child_env::command(std::env::current_exe().expect("exe"));
         command
             .arg("child_honours_sc_endpoint")
             .arg("--exact")
@@ -437,6 +506,7 @@ async fn child_daemon_uses_sc_endpoint() {
 #[tokio::test]
 async fn child_uses_the_endpoint_string() {
     if std::env::var_os("SC_RUNTIME_ENDPOINT_CHILD").is_some() {
+        assert!(std::env::var_os("SC_RUNTIME_UNDECLARED_ENV_CANARY").is_none());
         let app = common::app();
         let config = DaemonConfig::default();
         let endpoint = sc_transport::resolve_endpoint_from_env(&app, None, &config.transport)
@@ -446,25 +516,42 @@ async fn child_uses_the_endpoint_string() {
         assert_eq!(body, "project");
         return;
     }
-    let fixture = DaemonFixture::start(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        project_router,
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(common::config()))
+            .stores(|| async { Ok(()) })
+            .routes(project_router),
+        || async {},
     )
     .await
     .expect("start");
-    let output = std::process::Command::new(std::env::current_exe().expect("exe"))
+    let output_dir = tempfile::tempdir().expect("child output directory");
+    let stdout_path = output_dir.path().join("stdout");
+    let stderr_path = output_dir.path().join("stderr");
+    let mut command = child_env::command(std::env::current_exe().expect("exe"));
+    command.env("SC_RUNTIME_UNDECLARED_ENV_CANARY", "1");
+    let mut command = child_env::configure(command);
+    command
         .arg("child_uses_the_endpoint_string")
         .arg("--exact")
         .env("SC_RUNTIME_ENDPOINT_CHILD", "1")
         .env("SC_ENDPOINT", fixture.endpoint_str())
-        .output()
+        .stdout(std::fs::File::create(&stdout_path).expect("child stdout"))
+        .stderr(std::fs::File::create(&stderr_path).expect("child stderr"));
+    let mut child = tokio::process::Command::from(command)
+        .spawn()
         .expect("child");
+    let status = match tokio::time::timeout(HANG_GUARD, child.wait()).await {
+        Ok(status) => status.expect("child wait"),
+        Err(_) => {
+            child.kill().await.expect("kill and reap child");
+            panic!("child exceeded hang guard");
+        }
+    };
     assert!(
-        output.status.success(),
-        "child failed: {}",
-        String::from_utf8_lossy(&output.stderr)
+        status.success(),
+        "child failed; stdout: {}; stderr: {}",
+        std::fs::read_to_string(stdout_path).expect("read child stdout"),
+        std::fs::read_to_string(stderr_path).expect("read child stderr")
     );
     fixture.shutdown().await.expect("shutdown");
 }

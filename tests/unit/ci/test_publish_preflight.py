@@ -10,6 +10,8 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
+from tests.integration.generation.owned_process import tool_environment
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -37,6 +39,7 @@ class PublishPreflightTests(unittest.TestCase):
                     "Cargo.toml",
                 ],
                 cwd=root,
+                env=tool_environment(),
                 capture_output=True,
                 text=True,
                 check=False,

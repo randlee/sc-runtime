@@ -221,6 +221,7 @@ class RuntimeIdentityTests(unittest.TestCase):
 
     def test_affected_versions_and_template_requirements_are_atomic(self):
         for name in [
+            "sc-storage",
             "sc-config",
             "sc-transport",
             "sc-command",
@@ -235,6 +236,14 @@ class RuntimeIdentityTests(unittest.TestCase):
             self.assertEqual(
                 root_version() if isinstance(version, dict) else version, "0.4.0"
             )
+        for name in [
+            "sc-config",
+            "sc-transport",
+            "sc-command",
+            "sc-runtime",
+            "sc-cron",
+            "sc-cron-commands",
+        ]:
             for template in ["Cargo.toml", "workspace.template.toml"]:
                 spec = tomllib.loads((ROOT / "template" / template).read_text())
                 self.assertEqual(

@@ -3,6 +3,7 @@
 from concurrent.futures import Future
 import importlib.util
 import io
+import os
 from pathlib import Path
 import socket
 import subprocess
@@ -26,6 +27,27 @@ class ConsoleMessageTests(unittest.TestCase):
         listener = mock.Mock()
         listener.accept.return_value = (stream, ("controlled", 0))
         return listener, stream
+
+    def test_console_environment_forwards_present_guard_values_only(self):
+        with mock.patch.dict(
+            os.environ,
+            {"GITHUB_ACTIONS": "provided", "UNRELATED": "secret"},
+            clear=True,
+        ):
+            environment = driver.console_environment()
+        self.assertEqual(environment["GITHUB_ACTIONS"], "provided")
+        self.assertNotIn("SC_RUNTIME_EPHEMERAL_CI", environment)
+        self.assertNotIn("RUNNER_ENVIRONMENT", environment)
+        self.assertNotIn("UNRELATED", environment)
+
+    def test_failed_build_diagnostics_include_rendered_compiler_messages(self):
+        output = (
+            "not json\n"
+            '{"reason":"compiler-artifact","executable":"app.exe"}\n'
+            '{"reason":"compiler-message","message":{"rendered":"error: bad type\\n"}}\n'
+            '{"reason":"compiler-message","message":{"rendered":null}}\n'
+        )
+        self.assertEqual(driver.compiler_diagnostics(output), "error: bad type\n")
 
     def test_cleanup_notice_is_the_completion_signal(self):
         with socket.socket() as listener:
@@ -121,6 +143,7 @@ class ConsoleMessageTests(unittest.TestCase):
                         "import sys; assert sys.stdin.buffer.read(1)==b'x'; raise SystemExit(7)",
                     ],
                     stdin=subprocess.PIPE,
+                    env=driver.owner_module().tool_environment(),
                 )
                 completion = Future()
                 observer = threading.Thread(

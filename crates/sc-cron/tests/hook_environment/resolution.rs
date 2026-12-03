@@ -17,6 +17,91 @@ async fn run_policy(policy: HookEnvironment, host: HookEnvironmentHost) -> RunOu
 }
 
 #[tokio::test]
+async fn intermediate_entry_limit_cannot_be_repaired_by_a_later_clear() {
+    let root = tempfile::tempdir().expect("root");
+    let path = root.path().join("full.env");
+    let mut contents = String::from("Z=last\n");
+    for index in 1..MAX_ENV_ENTRIES {
+        contents.push_str(&format!("K{index}=value\n"));
+    }
+    std::fs::write(&path, contents).expect("128-entry file");
+    let host = HookEnvironmentHost::new()
+        .allow_dotenv_file(&path)
+        .expect("authorized file");
+    let policy = HookEnvironment::new().dotenv(&path, true).expect("source");
+    assert_eq!(
+        run_policy(policy.clone(), host.clone()).await,
+        RunOutcome::Ok
+    );
+    let policy = policy
+        .set("A", "new")
+        .expect("set")
+        .clear("Z")
+        .expect("clear");
+    assert_code(&run_policy(policy, host).await, "ENV_SNAPSHOT_LIMIT");
+}
+
+#[tokio::test]
+async fn intermediate_byte_limit_is_checked_for_files_sets_and_references() {
+    let root = tempfile::tempdir().expect("root");
+    let initial = root.path().join("initial.env");
+    let replacement = root.path().join("replacement.env");
+    let value = "x".repeat(MAX_ENV_VALUE_BYTES);
+    std::fs::write(&initial, format!("Z={value}\n")).expect("initial file");
+    std::fs::write(&replacement, format!("A={value}\nZ=\n")).expect("replacement file");
+    let host = HookEnvironmentHost::new()
+        .allow_dotenv_root(root.path())
+        .expect("authorized root")
+        .with_reference_resolver(Arc::new(RecordingResolver::default()));
+    let policy = HookEnvironment::new()
+        .dotenv(&initial, true)
+        .expect("source");
+    // Both complete files fit alone; merging A before replacing Z exceeds the cap.
+    assert_eq!(
+        run_policy(policy.clone(), host.clone()).await,
+        RunOutcome::Ok
+    );
+    assert_eq!(
+        run_policy(
+            HookEnvironment::new()
+                .dotenv(&replacement, true)
+                .expect("source"),
+            host.clone(),
+        )
+        .await,
+        RunOutcome::Ok
+    );
+    for policy in [
+        policy
+            .clone()
+            .dotenv(&replacement, true)
+            .expect("second source"),
+        policy
+            .clone()
+            .set("A", value)
+            .expect("set")
+            .clear("Z")
+            .expect("clear"),
+        policy
+            .clone()
+            .reference("A", "at-limit")
+            .expect("reference")
+            .clear("Z")
+            .expect("clear"),
+        policy
+            .set("A", "x".repeat(MAX_ENV_VALUE_BYTES))
+            .expect("set")
+            .reference("Z", "missing")
+            .expect("later failing reference"),
+    ] {
+        assert_code(
+            &run_policy(policy, host.clone()).await,
+            "ENV_SNAPSHOT_LIMIT",
+        );
+    }
+}
+
+#[tokio::test]
 async fn file_authorization_precedes_absence_and_accepts_exact_files_or_roots() {
     let root = tempfile::tempdir().expect("root");
     let path = root.path().join("missing/nested.env");
@@ -230,13 +315,15 @@ async fn pending_resolver_is_cancelled_at_the_row_deadline_before_source_executi
     fixture.scheduler = fixture.scheduler.with_hook_environment(
         HookEnvironmentHost::new().with_reference_resolver(resolver.clone()),
     );
-    fixture.start(spec(
+    let mut target = spec(
         "deadline",
         HookTarget::python("does-not-exist.py").expect("hook"),
         HookEnvironment::new()
             .reference("KEY", "opaque")
             .expect("reference"),
-    ));
+    );
+    target.timeout = RunTimeout::new(Duration::from_secs(20)).expect("virtual deadline");
+    fixture.start(target);
     fixture.clock.advance(chrono::Duration::seconds(60));
     let run = fixture.scheduler.run_due(common::idle_job());
     tokio::pin!(run);
@@ -566,7 +653,7 @@ async fn cross_layer_ascii_case_collisions_are_rejected_for_set_reference_and_cl
     ] {
         assert!(matches!(
             run_policy(policy.dotenv(&path, true).expect("source"), host.clone()).await,
-            RunOutcome::Failed(_)
+            RunOutcome::Failed { .. }
         ));
     }
 }
@@ -645,12 +732,14 @@ async fn an_expired_row_wins_over_a_provider_error_returned_after_the_deadline()
     fixture.scheduler = fixture
         .scheduler
         .with_hook_environment(HookEnvironmentHost::new().with_reference_resolver(resolver));
-    fixture.start(spec(
+    let mut target = spec(
         "expired-error",
         HookTarget::python("unexecuted.py").expect("hook"),
         HookEnvironment::new()
             .reference("KEY", "opaque")
             .expect("reference"),
-    ));
+    );
+    target.timeout = RunTimeout::new(Duration::from_secs(20)).expect("virtual deadline");
+    fixture.start(target);
     assert_eq!(due(&fixture).await, RunOutcome::TimedOut);
 }

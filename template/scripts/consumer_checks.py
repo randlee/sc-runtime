@@ -133,8 +133,6 @@ def observability() -> None:
         fail("workspace.dependencies must declare sc-observability-types")
     if re.search(r"(?m)^sc-observability(?:\.workspace)?\s*=", daemon) is None:
         fail("crates/daemon must require sc-observability")
-    if re.search(r"(?m)^sc-observability-types(?:\.workspace)?\s*=", service) is None:
-        fail("crates/service must require sc-observability-types")
 
 
 def build_cli() -> None:

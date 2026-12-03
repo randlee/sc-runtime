@@ -87,8 +87,14 @@ async fn success_response_is_200_json() {
 
 #[tokio::test]
 async fn every_kind_maps_to_its_status() {
-    for kind in ErrorKind::all() {
-        let envelope = Envelope::<Sample>::failure(error_of(*kind));
+    for kind in [
+        ErrorKind::InvalidInput,
+        ErrorKind::NotFound,
+        ErrorKind::Conflict,
+        ErrorKind::Unavailable,
+        ErrorKind::Internal,
+    ] {
+        let envelope = Envelope::<Sample>::failure(error_of(kind));
         let (status, body) = response_json(envelope.clone()).await;
         assert_eq!(status.as_u16(), kind.http_status_code());
         assert_eq!(body["ok"], false);
@@ -96,7 +102,10 @@ async fn every_kind_maps_to_its_status() {
             body,
             serde_json::to_value(&envelope).expect("envelope json")
         );
-        let range = if kind.is_caller_error() {
+        let range = if matches!(
+            kind,
+            ErrorKind::InvalidInput | ErrorKind::NotFound | ErrorKind::Conflict
+        ) {
             400..500
         } else {
             500..600

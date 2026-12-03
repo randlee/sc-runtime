@@ -1,7 +1,6 @@
 //! Strict canonical wire form. Duplicate fields and variable names are errors.
 
 use serde::de::{MapAccess, Visitor};
-use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::*;
@@ -12,42 +11,12 @@ struct Source {
     path: String,
     required: bool,
 }
-#[derive(Serialize, Default)]
-struct WireOperation {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    set: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    reference: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    clear: Option<bool>,
-}
-impl<'de> Deserialize<'de> for WireOperation {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct OneOperation;
-        impl<'de> Visitor<'de> for OneOperation {
-            type Value = WireOperation;
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("one environment operation")
-            }
-            fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Self::Value, M::Error> {
-                let (key, value) = map
-                    .next_entry::<String, serde_json::Value>()?
-                    .ok_or_else(|| serde::de::Error::custom("missing environment operation"))?;
-                if map.next_entry::<String, serde::de::IgnoredAny>()?.is_some() {
-                    return Err(serde::de::Error::custom("multiple environment operations"));
-                }
-                let mut op = WireOperation::default();
-                match (key.as_str(), value) {
-                    ("set", serde_json::Value::String(value)) => op.set = Some(value),
-                    ("reference", serde_json::Value::String(value)) => op.reference = Some(value),
-                    ("clear", serde_json::Value::Bool(true)) => op.clear = Some(true),
-                    _ => return Err(serde::de::Error::custom("invalid environment operation")),
-                }
-                Ok(op)
-            }
-        }
-        deserializer.deserialize_map(OneOperation)
-    }
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum WireOperation {
+    Set(String),
+    Reference(String),
+    Clear(bool),
 }
 struct Variables(BTreeMap<String, WireOperation>);
 impl Serialize for Variables {
@@ -76,7 +45,7 @@ impl<'de> Deserialize<'de> for Variables {
         deserializer.deserialize_map(Unique)
     }
 }
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Wire {
     dotenv: Vec<Source>,
@@ -98,27 +67,19 @@ impl Serialize for HookEnvironment {
                 .iter()
                 .map(|(name, operation)| {
                     let wire = match operation {
-                        Operation::Set(value) => WireOperation {
-                            set: Some(value.clone()),
-                            ..WireOperation::default()
-                        },
-                        Operation::Reference(reference) => WireOperation {
-                            reference: Some(reference.clone()),
-                            ..WireOperation::default()
-                        },
-                        Operation::Clear => WireOperation {
-                            clear: Some(true),
-                            ..WireOperation::default()
-                        },
+                        Operation::Set(value) => WireOperation::Set(value.clone()),
+                        Operation::Reference(value) => WireOperation::Reference(value.clone()),
+                        Operation::Clear => WireOperation::Clear(true),
                     };
                     (name.0.clone(), wire)
                 })
                 .collect(),
         );
-        let mut map = serializer.serialize_map(Some(2))?;
-        map.serialize_entry("dotenv", &sources)?;
-        map.serialize_entry("variables", &variables)?;
-        map.end()
+        Wire {
+            dotenv: sources,
+            variables,
+        }
+        .serialize(serializer)
     }
 }
 impl<'de> Deserialize<'de> for HookEnvironment {
@@ -131,10 +92,10 @@ impl<'de> Deserialize<'de> for HookEnvironment {
                 policy = policy.dotenv(source.path, source.required)?;
             }
             for (name, operation) in wire.variables.0 {
-                policy = match (operation.set, operation.reference, operation.clear) {
-                    (Some(value), None, None) => policy.set(name, value)?,
-                    (None, Some(reference), None) => policy.reference(name, reference)?,
-                    (None, None, Some(true)) => policy.clear(name)?,
+                policy = match operation {
+                    WireOperation::Set(value) => policy.set(name, value)?,
+                    WireOperation::Reference(value) => policy.reference(name, value)?,
+                    WireOperation::Clear(true) => policy.clear(name)?,
                     _ => return Err(invalid()),
                 };
             }

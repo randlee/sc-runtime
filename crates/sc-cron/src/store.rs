@@ -51,7 +51,7 @@ pub trait ScheduleStore: Send + Sync {
         Self: Sized,
     {
         Err(crate::consumer_contract::unavailable(
-            "operation_context_unsupported",
+            crate::error::StoreErrorReason::ContextUnsupported,
         ))
     }
 
@@ -61,7 +61,7 @@ pub trait ScheduleStore: Send + Sync {
     /// The legacy default reports unsupported without querying storage.
     fn query(&self, _query: &crate::ScheduleQuery) -> Result<crate::SchedulePage, CronError> {
         Err(crate::consumer_contract::unavailable(
-            "schedule_query_unsupported",
+            crate::error::StoreErrorReason::QueryUnsupported,
         ))
     }
 

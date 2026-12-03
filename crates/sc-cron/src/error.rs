@@ -15,17 +15,12 @@ use std::sync::Arc;
 
 use crate::{Generation, ScheduleId, ScheduleName};
 
-/// Recovery for [`CronError::InvalidSpec`].
-///
-/// A detail that names the schedule row limit tells the caller how to free a
-/// row or raise [`crate::ScheduleLimits`] when opening the store or in app
-/// config. Other invalid fields keep the generic guidance.
-fn invalid_spec_recovery(detail: &str) -> &'static str {
-    if detail.contains("schedule row limit") {
-        "stop or delete a schedule to free a row, or raise ScheduleLimits at store open or in app config"
-    } else {
-        "correct the named field; see the limits in sc_cron's docs"
-    }
+pub(crate) fn deadline_exceeded() -> CronError {
+    StoreError::new(
+        StoreErrorKind::DeadlineExceeded,
+        "operation_deadline_exceeded",
+    )
+    .into()
 }
 
 /// Every failure the scheduler and its stores report.
@@ -61,19 +56,47 @@ impl CronError {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            Self::BadExpression(_) => "BAD_EXPRESSION",
-            Self::InvalidSpec(_) => "INVALID_SPEC",
-            Self::AlreadyActive(_) => "ALREADY_ACTIVE",
-            Self::NotFound(_) => "NOT_FOUND",
-            Self::HookFailed(_) => "HOOK_FAILED",
-            Self::Store(_) => "STORE_FAILED",
-            Self::Fenced { .. } => "FENCED",
+            Self::BadExpression(_) => crate::constants::CODE_BAD_EXPRESSION,
+            Self::InvalidSpec(_) => crate::constants::CODE_INVALID_SPEC,
+            Self::AlreadyActive(_) => crate::constants::CODE_ALREADY_ACTIVE,
+            Self::NotFound(_) => crate::constants::CODE_NOT_FOUND,
+            Self::HookFailed(_) => crate::constants::CODE_HOOK_FAILED,
+            Self::Store(_) => crate::constants::CODE_STORE_FAILED,
+            Self::Fenced { .. } => crate::constants::CODE_FENCED,
         }
     }
 
-    /// Stable code plus display text, for a stored [`crate::RunOutcome::Failed`].
-    pub(crate) fn recorded(&self) -> String {
-        format!("{}: {self}", self.code())
+    /// Returns a value-free message suitable for public diagnostics.
+    ///
+    /// Store messages include typed persistence facts, never provider prose.
+    #[must_use]
+    pub fn public_message(&self) -> String {
+        match self {
+            Self::BadExpression(_) => "invalid cron expression".to_owned(),
+            Self::InvalidSpec(_) => "invalid cron specification".to_owned(),
+            Self::AlreadyActive(_) => "cron schedule is already active".to_owned(),
+            Self::NotFound(_) => "cron schedule was not found".to_owned(),
+            Self::HookFailed(_) => "cron hook failed".to_owned(),
+            Self::Fenced { .. } => "cron schedule generation is stale".to_owned(),
+            Self::Store(error) => {
+                let mut message =
+                    format!("cron store operation failed ({})", error.kind().as_str());
+                if let Some(outcome) = error.transaction_outcome() {
+                    // Typed enum/bool facts only; never the provider context or source.
+                    message.push_str(&format!("; {outcome:?}"));
+                }
+                message
+            }
+        }
+    }
+
+    /// Typed code and display message, for a stored [`crate::RunOutcome::Failed`].
+    pub(crate) fn recorded(&self) -> crate::RunOutcome {
+        crate::RunOutcome::Failed {
+            code: Some(self.code()),
+            message: self.to_string(),
+            recovery: None,
+        }
     }
 
     /// Returns what a caller can do about this error.
@@ -84,7 +107,9 @@ impl CronError {
                 "use 5 fields (minute first), 6 or 7 fields (seconds first) or @hourly..@yearly, \
                  with a future occurrence"
             }
-            Self::InvalidSpec(detail) => invalid_spec_recovery(detail.as_str()),
+            Self::InvalidSpec(_) => {
+                "correct the named field; if the detail names the schedule row limit, stop or delete a schedule to free a row, or raise ScheduleLimits at store open or in app config"
+            }
             Self::AlreadyActive(_) => "stop the active schedule first, or choose another name",
             Self::NotFound(_) => "start a schedule with this name or pick an active one",
             Self::HookFailed(_) => {
@@ -140,6 +165,8 @@ pub enum StoreErrorKind {
     SchemaMismatch,
     /// The file cannot be opened, read or written (I/O, permissions, full disk).
     Unavailable,
+    /// The finite command intake is full; admitted work retains its permits.
+    CapacityExhausted,
     /// The live scope was explicitly cancelled.
     Cancelled,
     /// The real operation cutoff elapsed, possibly after commit admission.
@@ -159,6 +186,7 @@ impl StoreErrorKind {
             Self::Corrupt => "corrupt",
             Self::SchemaMismatch => "schema_mismatch",
             Self::Unavailable => "unavailable",
+            Self::CapacityExhausted => "capacity_exhausted",
             Self::Cancelled => "cancelled",
             Self::DeadlineExceeded => "deadline_exceeded",
             Self::Indeterminate => "indeterminate",
@@ -176,6 +204,9 @@ impl StoreErrorKind {
                 "recreate an incompatible development schedule database using the first-release schema; preserve or export needed data first"
             }
             Self::Unavailable => "check the database path, permissions and free disk space",
+            Self::CapacityExhausted => {
+                "wait for owned work to finish before submitting a new command; do not replay admitted mutations"
+            }
             Self::Cancelled => "operation cancelled; reconcile admitted mutations before retrying",
             Self::DeadlineExceeded => {
                 "deadline exceeded; reconcile admitted mutations before retrying"
@@ -194,6 +225,63 @@ impl fmt::Display for StoreErrorKind {
     }
 }
 
+/// Internal operation causes retain their stable context IDs only for reporting.
+#[derive(Clone, Copy)]
+pub(crate) enum StoreErrorReason {
+    CommandCapacityExhausted,
+    Stopping,
+    ContextUnsupported,
+    QueryUnsupported,
+    ContextNested,
+    WorkerAlreadyRunning,
+    WorkerRuntimeUnavailable,
+    CompletionOwnerRequired,
+    CallbackFailed,
+    StoreOwnerFailed,
+}
+
+impl StoreErrorReason {
+    const fn context(self) -> &'static str {
+        match self {
+            Self::CommandCapacityExhausted => "command_capacity_exhausted",
+            Self::Stopping => "operation_stopping",
+            Self::ContextUnsupported => "operation_context_unsupported",
+            Self::QueryUnsupported => "schedule_query_unsupported",
+            Self::ContextNested => "operation_context_nested",
+            Self::WorkerAlreadyRunning => "worker_already_running",
+            Self::WorkerRuntimeUnavailable => "worker_runtime_unavailable",
+            Self::CompletionOwnerRequired => "operation_completion_owner_required",
+            Self::CallbackFailed => "operation_callback_failed",
+            Self::StoreOwnerFailed => "store_owner_failed",
+        }
+    }
+
+    const fn recovery(self) -> &'static str {
+        match self {
+            Self::CommandCapacityExhausted => StoreErrorKind::CapacityExhausted.recovery(),
+            Self::Stopping => {
+                "use a new lifecycle after the current owner physically joins; do not replay admitted mutations"
+            }
+            Self::ContextUnsupported | Self::QueryUnsupported => {
+                "use the caller-owned legacy path or a provider implementing the cooperative contract"
+            }
+            Self::ContextNested => {
+                "end the current store scope before entering another scope on this thread"
+            }
+            Self::WorkerAlreadyRunning => {
+                "reuse the active worker control or physically join it before starting another worker"
+            }
+            Self::WorkerRuntimeUnavailable => {
+                "create cooperative lifecycle control inside the owning Tokio runtime"
+            }
+            Self::CompletionOwnerRequired => {
+                "stop and physically join application-owned work before acknowledging completion; framework workers require their WorkerHandle join"
+            }
+            Self::CallbackFailed | Self::StoreOwnerFailed => StoreErrorKind::Unavailable.recovery(),
+        }
+    }
+}
+
 /// A classified store failure with its context and underlying cause.
 ///
 /// Store implementations outside this crate build one with
@@ -201,6 +289,7 @@ impl fmt::Display for StoreErrorKind {
 #[derive(Clone)]
 pub struct StoreError {
     kind: StoreErrorKind,
+    reason: Option<StoreErrorReason>,
     context: String,
     source: Option<Arc<dyn Error + Send + Sync>>,
     outcome: Option<crate::TransactionOutcome>,
@@ -212,42 +301,25 @@ impl StoreError {
     pub fn new(kind: StoreErrorKind, context: impl Into<String>) -> Self {
         Self {
             kind,
+            reason: None,
             context: context.into(),
             source: None,
             outcome: None,
         }
     }
 
+    pub(crate) fn for_reason(kind: StoreErrorKind, reason: StoreErrorReason) -> Self {
+        Self {
+            reason: Some(reason),
+            ..Self::new(kind, reason.context())
+        }
+    }
+
     /// Recovery guidance for the structured operation reason or store kind.
     #[must_use]
     pub fn recovery(&self) -> &'static str {
-        match self.context.as_str() {
-            "command_capacity_exhausted" => {
-                "wait for owned work to finish before submitting a new command; do not replay admitted mutations"
-            }
-            "operation_stopping" => {
-                "use a new lifecycle after the current owner physically joins; do not replay admitted mutations"
-            }
-            "operation_context_unsupported" | "schedule_query_unsupported" => {
-                "use the caller-owned legacy path or a provider implementing the cooperative contract"
-            }
-            "operation_context_nested" => {
-                "end the current store scope before entering another scope on this thread"
-            }
-            "worker_already_running" => {
-                "reuse the active worker control or physically join it before starting another worker"
-            }
-            "worker_runtime_unavailable" => {
-                "create cooperative lifecycle control inside the owning Tokio runtime"
-            }
-            "operation_completion_owner_required" => {
-                "stop and physically join application-owned work before acknowledging completion; framework workers require their WorkerHandle join"
-            }
-            "operation_controller_missing" => {
-                "configure a cooperative lifecycle controller before submitting store work"
-            }
-            _ => self.kind.recovery(),
-        }
+        self.reason
+            .map_or_else(|| self.kind.recovery(), StoreErrorReason::recovery)
     }
 
     /// Attaches the underlying error, reported by [`Error::source`].
@@ -287,7 +359,14 @@ impl fmt::Display for StoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} ({})", self.context, self.kind)?;
         if self.outcome.is_none()
-            && !self.context.starts_with("operation_")
+            && self.reason.is_none()
+            && !matches!(
+                self.kind,
+                StoreErrorKind::CapacityExhausted
+                    | StoreErrorKind::Cancelled
+                    | StoreErrorKind::DeadlineExceeded
+                    | StoreErrorKind::Indeterminate
+            )
             && let Some(source) = &self.source
         {
             write!(f, ": {source}")?;
@@ -319,7 +398,59 @@ mod tests {
     use super::*;
 
     #[test]
-    fn codes_are_stable_and_every_error_has_recovery_text() {
+    fn public_messages_hide_input_and_preserve_typed_persistence_facts() {
+        let name = ScheduleName::new("PRIVATE_NAME").unwrap();
+        let cases = [
+            (
+                CronError::BadExpression("PRIVATE_SOURCE".into()),
+                "invalid cron expression",
+            ),
+            (
+                CronError::InvalidSpec("PRIVATE_PAYLOAD".into()),
+                "invalid cron specification",
+            ),
+            (
+                CronError::AlreadyActive(name.clone()),
+                "cron schedule is already active",
+            ),
+            (CronError::NotFound(name), "cron schedule was not found"),
+            (
+                CronError::HookFailed("PRIVATE_ENVIRONMENT".into()),
+                "cron hook failed",
+            ),
+            (
+                CronError::Fenced {
+                    id: ScheduleId::new(123),
+                    generation: Generation::FIRST,
+                },
+                "cron schedule generation is stale",
+            ),
+        ];
+        for (error, expected) in cases {
+            assert_eq!(error.public_message(), expected);
+        }
+        let store = StoreError::new(StoreErrorKind::Indeterminate, "PRIVATE_CONTEXT")
+            .with_source(std::io::Error::other("PRIVATE_PROVIDER"));
+        let error = CronError::Store(store.clone());
+        assert_eq!(
+            error.public_message(),
+            "cron store operation failed (indeterminate)"
+        );
+        let outcome = crate::TransactionOutcome {
+            admission: crate::CommitAdmission::Admitted,
+            persistence: crate::PersistenceOutcome::Committed,
+            completed_after_cutoff: true,
+        };
+        let message = CronError::Store(store.with_transaction_outcome(outcome)).public_message();
+        assert!(message.starts_with("cron store operation failed (indeterminate); "));
+        assert!(message.contains("admission: Admitted"));
+        assert!(message.contains("persistence: Committed"));
+        assert!(message.contains("completed_after_cutoff: true"));
+        assert!(!message.contains("PRIVATE_"));
+    }
+
+    #[test]
+    fn wire_error_ids_match_the_pre_change_list_and_have_recovery_text() {
         let name = ScheduleName::new("sync").expect("name");
         let cases = [
             (CronError::BadExpression(String::new()), "BAD_EXPRESSION"),
@@ -339,14 +470,59 @@ mod tests {
                 "FENCED",
             ),
         ];
-        for (error, code) in cases {
-            assert_eq!(error.code(), code);
+        let before = [
+            "BAD_EXPRESSION",
+            "INVALID_SPEC",
+            "ALREADY_ACTIVE",
+            "NOT_FOUND",
+            "HOOK_FAILED",
+            "STORE_FAILED",
+            "FENCED",
+        ];
+        assert_eq!(cases.each_ref().map(|(error, _)| error.code()), before);
+        for (error, _) in cases {
             assert!(!error.recovery().is_empty());
         }
         assert_eq!(
             CronError::InvalidSpec(String::new()).recovery(),
-            "correct the named field; see the limits in sc_cron's docs"
+            "correct the named field; if the detail names the schedule row limit, stop or delete a schedule to free a row, or raise ScheduleLimits at store open or in app config"
         );
+    }
+
+    #[test]
+    fn invalid_spec_recovery_does_not_inspect_the_detail() {
+        let row_limit =
+            CronError::InvalidSpec("schedule row limit is 1; current row count is 1".into());
+        let other = CronError::InvalidSpec("payload is too large".into());
+        assert_eq!(row_limit.recovery(), other.recovery());
+        assert_eq!(row_limit.code(), "INVALID_SPEC");
+        assert_eq!(other.code(), "INVALID_SPEC");
+    }
+
+    #[test]
+    fn store_classification_and_redaction_ignore_context_text() {
+        for kind in [
+            StoreErrorKind::CapacityExhausted,
+            StoreErrorKind::Cancelled,
+            StoreErrorKind::DeadlineExceeded,
+            StoreErrorKind::Indeterminate,
+        ] {
+            for context in ["operation_stopping", "unrelated display text"] {
+                let error = StoreError::new(kind, context)
+                    .with_source(std::io::Error::other("PRIVATE_CAUSE"));
+                assert_eq!(error.recovery(), kind.recovery());
+                assert!(!error.to_string().contains("PRIVATE_CAUSE"));
+                assert_eq!(error.source().unwrap().to_string(), "PRIVATE_CAUSE");
+                assert_eq!(CronError::from(error).code(), "STORE_FAILED");
+            }
+        }
+        let lookalike = StoreError::new(StoreErrorKind::Unavailable, "operation_stopping");
+        assert_eq!(lookalike.recovery(), StoreErrorKind::Unavailable.recovery());
+        let typed = StoreError::for_reason(StoreErrorKind::Unavailable, StoreErrorReason::Stopping)
+            .with_source(std::io::Error::other("PRIVATE_CAUSE"));
+        assert_eq!(typed.context(), "operation_stopping");
+        assert_eq!(typed.recovery(), StoreErrorReason::Stopping.recovery());
+        assert!(!typed.to_string().contains("PRIVATE_CAUSE"));
     }
 
     #[test]

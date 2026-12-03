@@ -1,6 +1,7 @@
+#![cfg(test)]
 //! Causal lifecycle, private-cause and failure-cleanup regressions.
 use super::*;
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
     if supervised("lifecycle::ordinary_thread_stop_notifies_while_admitted_native_commit_is_held") {
         return;
@@ -41,9 +42,9 @@ async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
         .unwrap()
         .unwrap();
     let mut status = control.subscribe_status();
-    let now = tokio::time::Instant::now().into_std();
-    let grace = now + Duration::from_secs(10);
-    let cleanup = now + Duration::from_secs(20);
+    let now = Instant::now();
+    let grace = now + owned_child::FAILURE_GUARD;
+    let cleanup = grace + owned_child::FAILURE_GUARD;
     let other = control.clone();
     physical_join(std::thread::spawn(move || {
         other.request_stop(ShutdownBudget::new(grace, cleanup).unwrap())
@@ -51,11 +52,10 @@ async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
     .unwrap()
     .unwrap();
     let observed = tokio::time::timeout(owned_child::FAILURE_GUARD, async {
-        // This witness belongs to the retained runtime timer, not synchronous
-        // request_stop. Controlled time cannot reach G before timer admission.
+        // Native I/O remains on the real clock; drive the existing expiry callback.
         timer.timer_armed.notified().await;
         assert_eq!(*status.borrow(), ShutdownStatus::Draining);
-        tokio::time::advance(Duration::from_secs(10)).await;
+        timer.expire_at(grace);
         status
             .wait_for(|s| *s == ShutdownStatus::DeadlineExceeded)
             .await
@@ -228,15 +228,37 @@ fn cooperative_errors_preserve_private_causes_and_reasoned_recovery() {
         cause = next;
     }
     assert_eq!(cause.to_string(), "CANCELLED_PROVIDER_CAUSE_CANARY");
-    for (reason, word) in [
-        ("command_capacity_exhausted", "owned work"),
-        ("operation_stopping", "lifecycle"),
-        ("operation_context_unsupported", "provider"),
-        ("operation_context_nested", "scope"),
+    use crate::error::StoreErrorReason;
+    for (reason, kind, context, recovery) in [
+        (
+            StoreErrorReason::CommandCapacityExhausted,
+            StoreErrorKind::CapacityExhausted,
+            "command_capacity_exhausted",
+            "wait for owned work to finish before submitting a new command; do not replay admitted mutations",
+        ),
+        (
+            StoreErrorReason::Stopping,
+            StoreErrorKind::Unavailable,
+            "operation_stopping",
+            "use a new lifecycle after the current owner physically joins; do not replay admitted mutations",
+        ),
+        (
+            StoreErrorReason::ContextUnsupported,
+            StoreErrorKind::Unavailable,
+            "operation_context_unsupported",
+            "use the caller-owned legacy path or a provider implementing the cooperative contract",
+        ),
+        (
+            StoreErrorReason::ContextNested,
+            StoreErrorKind::Unavailable,
+            "operation_context_nested",
+            "end the current store scope before entering another scope on this thread",
+        ),
     ] {
-        let error = crate::consumer_contract::unavailable(reason);
-        assert!(error.recovery().contains(word), "{reason}");
-        assert!(!error.recovery().contains("database path"));
+        let error = StoreError::for_reason(kind, reason);
+        assert_eq!(error.kind(), kind);
+        assert_eq!(error.context(), context);
+        assert_eq!(error.recovery(), recovery);
     }
 }
 

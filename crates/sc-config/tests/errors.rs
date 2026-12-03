@@ -54,13 +54,10 @@ fn unreadable_default_and_local_are_read_errors() {
     }
 }
 
-/// `Loader` reads whatever kind of file is at its two paths, as it did before
-/// `FileSource` began refusing non-regular files. A character device stands in
-/// for any of them: `/dev/null` reads as empty, so the failure moves from the
-/// read to the parse.
+/// Both Loader and FileSource reject character devices at configuration paths.
 #[cfg(unix)]
 #[test]
-fn loader_reads_a_character_device_and_file_source_refuses_it() {
+fn loader_and_file_source_refuse_a_character_device() {
     use sc_config::{FileSource, Layers};
 
     for name in ["default.json", "local.json"] {
@@ -71,9 +68,9 @@ fn loader_reads_a_character_device_and_file_source_refuses_it() {
         std::os::unix::fs::symlink("/dev/null", &path).unwrap();
 
         let error = load_value(dir.path(), "my-app", &[]).unwrap_err();
-        assert_eq!(error.code(), "CFG.PARSE", "{name}: {error}");
+        assert_eq!(error.code(), "CFG.READ", "{name}: {error}");
         match error {
-            ConfigError::Parse { path: reported, .. } => assert_eq!(reported, path),
+            ConfigError::Read { path: reported, .. } => assert_eq!(reported, path),
             other => panic!("unexpected {other}"),
         }
 

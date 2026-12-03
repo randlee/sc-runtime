@@ -834,8 +834,7 @@ This item covers `StandardLayers`, the stack products use
 5. `StandardContext::new(family: AppName, products: Vec<AppName>,
    environment: Vec<(OsString, OsString)>)` names the folder and the files. `.with_home(dir)`,
    `.with_system_dir(dir)` and `.with_project_root(dir)` set the folders.
-   `.with_home_var(name: impl Into<String>)` sets, verbatim, the name of the
-   variable that relocates the user folder; the default is
+   The name of the variable that relocates the user folder is fixed to
    `family.env_prefix()` with its trailing `__` replaced by `_HOME`
    (`sc-agent` gives `SC_AGENT_HOME`). The home variable is never applied
    as an environment override, whatever the env prefixes.
@@ -894,9 +893,8 @@ Tests use temporary directories passed with `with_home`,
 8. With no `with_home` and `HOME` (or `USERPROFILE` on Windows) set to a
    temporary directory in the context's environment, `.user()` reads
    `<home>/.<family>/`. With `SC_AGENT_HOME` also set to another temporary
-   directory, `.user()` reads that directory instead, and with
-   `.with_home_var("ATM_HOME")` it reads the directory named by
-   `ATM_HOME`. With `with_home(dir)` also set, it reads `dir`. With prefix
+   directory, `.user()` reads that directory instead. With
+   `with_home(dir)` also set, it reads `dir`. With prefix
    `SC_AGENT_` and `SC_AGENT_HOME` set, the result has no `home` key.
 9. `.alias("SC_PROJECT", ["project"])` with no `.env` call and
    `SC_PROJECT=p` gives `project` = `"p"`. With `.env(["SC_AGENT_"])` also called and

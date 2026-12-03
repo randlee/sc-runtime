@@ -1,18 +1,13 @@
 //! Generic cron projections with an application-owned executor and deadline.
 use std::time::Instant;
 use sc_command::{Envelope, ErrorKind, OpError};
-use sc_cron_commands::{CronExecutor, CronOperation, CronRequest, CronResponse};
+use sc_cron_commands::{CronExecutor, CronRequest, CronResponse};
 
 /// Executes the same canonical request once, preserving the caller's deadline.
 /// A mismatched UI verb is rejected before the application executor is called.
 pub async fn execute(executor: &dyn CronExecutor, verb: &str, request: CronRequest,
                      deadline: Instant) -> Envelope<CronResponse> {
-    let actual = match &request.operation {
-        CronOperation::Start(_) => "cron.start",
-        CronOperation::End(_) => "cron.end",
-        CronOperation::List(_) => "cron.list",
-    };
-    if actual != verb { return invalid_request(); }
+    if request.operation.verb() != verb { return invalid_request(); }
     executor.execute(request, deadline).await
 }
 

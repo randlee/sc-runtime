@@ -26,10 +26,7 @@
 use std::time::Duration;
 
 use futures_util::TryStreamExt;
-use schema::{
-    EngineStore, MAX_ROW_PAYLOAD_BYTES, RowRecord, StoreTarget, TableName, check_read_limit,
-    check_write_limit,
-};
+use schema::{EngineStore, RowRecord, StoreTarget, TableName, check_read_limit, check_write_limit};
 use sqlx::postgres::{PgPool, PgPoolOptions};
 
 #[doc(inline)]
@@ -40,9 +37,6 @@ const POOL_SIZE: u32 = 10;
 
 /// How long a handler waits for a pooled connection before failing.
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// The only table this engine's pairing path dispatches.
-const WIDGETS: &str = "widgets";
 
 /// One Postgres pool on the database named by [`OpenConfig::url`].
 #[derive(Debug, Clone)]
@@ -57,19 +51,15 @@ impl EngineStore for Store {
         Self::connect(cfg)
     }
 
-    fn read_rows(
-        &self,
-        table: &TableName,
-    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
-        self.read_table_rows(table)
+    async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
+        table.require_widgets()?;
+        self.read_widget_rows().await
     }
 
-    fn write_rows(
-        &self,
-        table: &TableName,
-        rows: &[RowRecord],
-    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
-        self.write_table_rows(table, rows)
+    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
+        table.require_widgets()?;
+        check_write_limit(rows)?;
+        self.write_widget_rows(rows).await
     }
 }
 
@@ -138,6 +128,20 @@ pub async fn get_widget(
     store.get_widget(id).await
 }
 
+/// Deletes one widget by id and reports whether a row was removed.
+///
+/// # Errors
+///
+/// Returns a mapped store error when the delete statement fails.
+pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
+    let result = sqlx::query("DELETE FROM widgets WHERE id = $1")
+        .bind(id)
+        .execute(&store.pool)
+        .await
+        .map_err(|err| Store::from_driver(StoreCode::Query, err))?;
+    Ok(result.rows_affected() > 0)
+}
+
 /// Checks that the pool can run a statement.
 ///
 /// # Errors
@@ -149,21 +153,6 @@ pub async fn probe(store: &Store) -> Result<(), StoreError> {
 }
 
 impl Store {
-    // The table check and RowRecord codec match self-sqlite. They stay in this
-    // crate until sprint b-6, the pairing owner, can move them into the schema
-    // crate. This sprint's owned path is template/crates/self-postgres/ only.
-    /// The one table-name decision for read and write.
-    fn known_table(table: &TableName) -> Result<(), StoreError> {
-        if table.as_str() == WIDGETS {
-            Ok(())
-        } else {
-            Err(StoreError::new(
-                StoreCode::NotFound,
-                format!("unknown table {table}"),
-            ))
-        }
-    }
-
     fn require_postgres_url(url: &str) -> Result<(), StoreError> {
         if url.starts_with("postgres://") || url.starts_with("postgresql://") {
             Ok(())
@@ -198,40 +187,7 @@ impl Store {
     }
 
     fn driver_message(err: &sqlx::Error) -> String {
-        Self::redact_credentials(&err.to_string())
-    }
-
-    /// Replaces a URL password so a driver message cannot echo credentials.
-    fn redact_credentials(message: &str) -> String {
-        let mut rest = message;
-        let mut out = String::new();
-        while let Some(scheme) = rest.find("://") {
-            let split = scheme + 3;
-            out.push_str(&rest[..split]);
-            rest = &rest[split..];
-            let end = rest
-                .find(['/', ' ', '\n', '\r', '\t'])
-                .unwrap_or(rest.len());
-            out.push_str(&Self::redact_authority(&rest[..end]));
-            rest = &rest[end..];
-        }
-        out.push_str(rest);
-        out
-    }
-
-    fn redact_authority(authority: &str) -> String {
-        let Some(at) = authority.rfind('@') else {
-            return authority.to_owned();
-        };
-        let userinfo = &authority[..at];
-        let Some(colon) = userinfo.find(':') else {
-            return authority.to_owned();
-        };
-        let mut redacted = String::with_capacity(authority.len());
-        redacted.push_str(&userinfo[..colon]);
-        redacted.push_str(":***@");
-        redacted.push_str(&authority[at + 1..]);
-        redacted
+        schema::redact_url_credentials(&err.to_string())
     }
 
     fn from_driver(fallback: StoreCode, err: sqlx::Error) -> StoreError {
@@ -344,11 +300,6 @@ impl Store {
         }))
     }
 
-    async fn read_table_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
-        Self::known_table(table)?;
-        self.read_widget_rows().await
-    }
-
     async fn read_widget_rows(&self) -> Result<Vec<RowRecord>, StoreError> {
         let mut fetched = sqlx::query!("SELECT id, name FROM widgets").fetch(&self.pool);
         let mut rows = Vec::new();
@@ -358,19 +309,9 @@ impl Store {
             .map_err(|err| Self::from_driver(StoreCode::Query, err))?
         {
             check_read_limit(&TableName::widgets(), rows.len() + 1)?;
-            rows.push(Self::record_from_columns(row.id, row.name)?);
+            rows.push(schema::widget_record_from_columns(row.id, row.name)?);
         }
         Ok(rows)
-    }
-
-    async fn write_table_rows(
-        &self,
-        table: &TableName,
-        rows: &[RowRecord],
-    ) -> Result<(), StoreError> {
-        Self::known_table(table)?;
-        check_write_limit(rows)?;
-        self.write_widget_rows(rows).await
     }
 
     async fn write_widget_rows(&self, rows: &[RowRecord]) -> Result<(), StoreError> {
@@ -380,13 +321,13 @@ impl Store {
             .await
             .map_err(|err| Self::from_driver(StoreCode::Connection, err))?;
         for row in rows {
-            if row.table != WIDGETS {
+            if row.table != schema::WIDGETS_TABLE {
                 return Err(StoreError::new(
                     StoreCode::Query,
                     "row table does not match the destination table",
                 ));
             }
-            let widget = Self::widget_from_payload(&row.payload)?;
+            let widget = schema::widget_from_payload(&row.payload)?;
             let id = widget.id.as_str();
             let name = widget.name.as_str();
             // ADR-RUN-0307: upsert this identity only. Deleting the table would drop
@@ -408,28 +349,6 @@ impl Store {
         Ok(())
     }
 
-    fn record_from_columns(id: String, name: String) -> Result<RowRecord, StoreError> {
-        let payload = serde_json::to_vec(&WidgetRow {
-            id: WidgetId::from_column(id),
-            name,
-        })
-        .map_err(|err| StoreError::new(StoreCode::Query, err.to_string()))?;
-        // REQ-RUN-0308 / ADR-RUN-0301: read_rows rejects a payload over 1 MiB.
-        if payload.len() > MAX_ROW_PAYLOAD_BYTES {
-            return Err(StoreError::new(
-                StoreCode::Query,
-                format!(
-                    "row payload of {} bytes exceeds the limit of {MAX_ROW_PAYLOAD_BYTES}",
-                    payload.len()
-                ),
-            ));
-        }
-        Ok(RowRecord {
-            table: TableName::widgets(),
-            payload,
-        })
-    }
-
     /// Checks that the pool can run a statement.
     ///
     /// # Errors
@@ -442,11 +361,6 @@ impl Store {
             .await
             .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
         Ok(())
-    }
-
-    fn widget_from_payload(payload: &[u8]) -> Result<WidgetRow, StoreError> {
-        serde_json::from_slice(payload)
-            .map_err(|err| StoreError::new(StoreCode::Query, err.to_string()))
     }
 
     /// Counts widgets.
@@ -466,7 +380,13 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicU64, Ordering};
+    mod shared {
+        include!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../schema/tests/support/store_helpers.rs"
+        ));
+    }
+    use shared::{enforce_live_database, fresh_database_name, is_uuid};
 
     use super::*;
     use schema::MAX_PAIRING_ROWS;
@@ -496,12 +416,6 @@ mod tests {
         out
     }
 
-    fn fresh_database_name() -> String {
-        static NEXT: AtomicU64 = AtomicU64::new(1);
-        let n = NEXT.fetch_add(1, Ordering::Relaxed);
-        format!("b5_{}_{n}", std::process::id())
-    }
-
     struct Ephemeral {
         admin: PgPool,
         name: String,
@@ -517,7 +431,7 @@ mod tests {
                 .connect(&replace_database(&url, "postgres"))
                 .await
                 .expect("admin connection");
-            let name = fresh_database_name();
+            let name = fresh_database_name("b5");
             // The name is generated here and checked as an identifier. Postgres
             // cannot bind a database name as a parameter.
             sqlx::query(sqlx::AssertSqlSafe(statement_for_ident(
@@ -579,13 +493,6 @@ mod tests {
         }
     }
 
-    fn enforce_live_database(gate: Result<bool, &'static str>) -> bool {
-        match gate {
-            Ok(run) => run,
-            Err(message) => panic!("{message}"),
-        }
-    }
-
     async fn live_database() -> Option<Ephemeral> {
         let url = configured_url();
         // `.github/workflows/store-postgres.yml` sets REQUIRE_POSTGRES=1.
@@ -597,17 +504,6 @@ mod tests {
             return None;
         }
         Ephemeral::create().await
-    }
-
-    fn is_uuid(value: &str) -> bool {
-        let bytes = value.as_bytes();
-        if bytes.len() != 36 {
-            return false;
-        }
-        bytes.iter().enumerate().all(|(index, byte)| match index {
-            8 | 13 | 18 | 23 => *byte == b'-',
-            _ => byte.is_ascii_hexdigit(),
-        })
     }
 
     #[derive(Debug)]
@@ -650,15 +546,15 @@ mod tests {
     #[test]
     fn read_rows_rejects_payload_over_one_mib() {
         let name = "n".repeat(MAX_ROW_PAYLOAD_BYTES);
-        let err = Store::record_from_columns("id".to_owned(), name).expect_err("payload");
+        let err = schema::widget_record_from_columns("id".to_owned(), name).expect_err("payload");
         assert_eq!(err.code, StoreCode::Query);
         assert!(!err.is_retryable());
         assert!(err.message.contains("exceeds the limit"));
 
-        let record =
-            Store::record_from_columns("abc".to_owned(), "bolt".to_owned()).expect("record");
+        let record = schema::widget_record_from_columns("abc".to_owned(), "bolt".to_owned())
+            .expect("record");
         assert!(record.payload.len() <= MAX_ROW_PAYLOAD_BYTES);
-        assert_eq!(record.table, WIDGETS);
+        assert_eq!(record.table, schema::WIDGETS_TABLE);
     }
 
     #[test]
@@ -776,6 +672,42 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn delete_widget_removes_only_the_requested_row_and_is_idempotent() {
+        let Some(db) = live_database().await else {
+            return;
+        };
+        let store = open(&OpenConfig::postgres(db.url.clone()))
+            .await
+            .expect("open");
+        let first = insert_widget(&store, "first").await.expect("first");
+        let second = insert_widget(&store, "second").await.expect("second");
+        assert!(
+            delete_widget(&store, first.id.as_str())
+                .await
+                .expect("delete")
+        );
+        assert!(
+            get_widget(&store, first.id.as_str())
+                .await
+                .expect("get")
+                .is_none()
+        );
+        assert!(
+            get_widget(&store, second.id.as_str())
+                .await
+                .expect("get")
+                .is_some()
+        );
+        assert!(
+            !delete_widget(&store, first.id.as_str())
+                .await
+                .expect("delete again")
+        );
+        drop(store);
+        db.close().await;
+    }
+
+    #[tokio::test]
     async fn empty_database_migrates() {
         let Some(db) = live_database().await else {
             return;
@@ -830,7 +762,7 @@ mod tests {
             .expect("write");
         let rows = store.read_rows(&TableName::widgets()).await.expect("read");
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].table, WIDGETS);
+        assert_eq!(rows[0].table, schema::WIDGETS_TABLE);
         let payload: serde_json::Value =
             serde_json::from_slice(&rows[0].payload).expect("json object");
         assert_eq!(payload["id"], "abc");

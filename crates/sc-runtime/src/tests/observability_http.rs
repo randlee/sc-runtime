@@ -1,6 +1,6 @@
+#![cfg(test)]
 #![cfg(feature = "test-util")]
 
-use crate::testing::instrument_router;
 use axum::{Router, extract::Path, http::StatusCode, routing::get};
 use sc_command::observability::{RecordingCanonicalLog, RejectingCanonicalLog};
 use sc_observability_types::ServiceName;
@@ -35,7 +35,7 @@ mod common {
 
     #[allow(dead_code)]
     pub fn http(endpoint: &Endpoint) -> reqwest::Client {
-        let builder = reqwest::Client::builder().timeout(std::time::Duration::from_secs(5));
+        let builder = reqwest::Client::builder().timeout(crate::constants::HANG_GUARD);
         #[cfg(unix)]
         let builder = if let Endpoint::Uds(path) = endpoint {
             builder.unix_socket(path.clone())
@@ -61,6 +61,20 @@ mod common {
 }
 use std::sync::Arc;
 use std::time::Duration;
+
+fn instrument_router(
+    router: Router,
+    logger: sc_command::observability::SharedCanonicalLog,
+    limit: Duration,
+    shutdown: tokio::sync::watch::Receiver<bool>,
+    drain: Duration,
+) -> Router {
+    crate::router::with_request_tracking(
+        crate::router::with_request_timeout(router, limit, shutdown, drain),
+        crate::router::RequestMetrics::new(),
+        logger,
+    )
+}
 
 async fn start(router: Router) -> (String, tokio::task::JoinHandle<()>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -88,13 +102,13 @@ async fn records_statuses_templates_ids_and_concurrency() {
     let router = instrument_router(
         Router::new().route("/status/{code}", get(status)),
         recorder.clone(),
-        Duration::from_secs(5),
+        crate::constants::HANG_GUARD,
         rx,
-        Duration::from_secs(1),
+        crate::constants::HANG_GUARD,
     );
     let (url, task) = start(router).await;
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(3))
+        .timeout(crate::constants::HANG_GUARD)
         .build()
         .unwrap();
     for (code, outcome, action) in [
@@ -204,16 +218,32 @@ async fn records_statuses_templates_ids_and_concurrency() {
     task.abort();
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn deadline_codes_and_rejection_are_best_effort() {
+    use axum::body::{Body, to_bytes};
+    use axum::http::Request;
+    use tower::ServiceExt;
+
     for (drain, expected) in [
         (false, "RUNTIME.REQUEST_TIMEOUT"),
         (true, "RUNTIME.DRAIN_TIMEOUT"),
     ] {
         let recorder = recorder();
-        let (stop, rx) = tokio::sync::watch::channel(drain);
+        let (_stop, rx) = tokio::sync::watch::channel(drain);
+        let (started, started_rx) = tokio::sync::oneshot::channel();
+        let started = Arc::new(std::sync::Mutex::new(Some(started)));
+        let handler_started = started.clone();
         let router = instrument_router(
-            Router::new().route("/hang", get(std::future::pending::<&'static str>)),
+            Router::new().route(
+                "/hang",
+                get(move || {
+                    let started = handler_started.lock().unwrap().take().unwrap();
+                    async move {
+                        let _ = started.send(());
+                        std::future::pending::<&'static str>().await
+                    }
+                }),
+            ),
             recorder.clone(),
             if drain {
                 Duration::from_secs(2)
@@ -223,23 +253,22 @@ async fn deadline_codes_and_rejection_are_best_effort() {
             rx,
             Duration::from_millis(30),
         );
-        let (url, task) = start(router).await;
-        // This bound is independent of the middleware deadlines under test and
-        // covers body collection too. Clean up before reporting either failure.
-        let exchange = tokio::time::timeout(Duration::from_secs(3), async {
-            let response = reqwest::get(format!("{url}/hang")).await?;
-            let status = response.status();
-            let headers = response.headers().clone();
-            let body = response.json::<serde_json::Value>().await?;
-            Ok::<_, reqwest::Error>((status, headers, body))
-        })
-        .await;
-        task.abort();
-        let _ = task.await;
-        drop(stop);
-        let (status, headers, body) = exchange
-            .expect("HTTP deadline exchange exceeded independent 3-second bound")
-            .expect("HTTP deadline exchange failed");
+        let request = router.oneshot(Request::builder().uri("/hang").body(Body::empty()).unwrap());
+        tokio::pin!(request);
+        tokio::select! {
+            biased;
+            started = started_rx => started.expect("handler started"),
+            response = &mut request => panic!("request completed before expiry: {response:?}"),
+        }
+        tokio::time::advance(Duration::from_millis(30)).await;
+        let response = tokio::time::timeout(crate::constants::HANG_GUARD, request)
+            .await
+            .expect("deadline exchange hung")
+            .expect("router service failed");
+        let status = response.status();
+        let headers = response.headers().clone();
+        let bytes = to_bytes(response.into_body(), 16 * 1024).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
         let id = headers["x-request-id"].to_str().unwrap().to_owned();
         assert_eq!(body["error"]["code"], expected);
@@ -264,16 +293,17 @@ async fn deadline_codes_and_rejection_are_best_effort() {
         rx,
         Duration::from_secs(1),
     );
-    let (url, task) = start(router).await;
-    let response = tokio::time::timeout(Duration::from_secs(1), reqwest::get(format!("{url}/ok")))
+    let response = router
+        .oneshot(Request::builder().uri("/ok").body(Body::empty()).unwrap())
         .await
-        .unwrap()
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     assert!(response.headers().contains_key("x-request-id"));
-    assert_eq!(response.text().await.unwrap(), "body");
+    assert_eq!(
+        to_bytes(response.into_body(), 16 * 1024).await.unwrap(),
+        "body"
+    );
     assert_eq!(rejecting.attempts(), 2);
-    task.abort();
 }
 
 #[tokio::test]
@@ -285,22 +315,22 @@ async fn real_daemon_preserves_injected_handle_and_records_http_events() {
     let recorder = recorder();
     let shared: SharedCanonicalLog = recorder.clone();
     let expected = shared.clone();
-    let fixture = DaemonFixture::start_with_logger(
-        &common::app(),
-        common::config(),
-        || async { Ok(()) },
-        move |()| {
-            OpenApiRouter::new().route(
-                "/identity",
-                get(
-                    move |axum::Extension(actual): axum::Extension<SharedCanonicalLog>| {
-                        let expected = expected.clone();
-                        async move { axum::Json(Arc::ptr_eq(&actual, &expected)) }
-                    },
-                ),
-            )
-        },
-        shared,
+    let fixture = DaemonFixture::start_with(
+        crate::Daemon::builder(&common::app(), &(common::config()))
+            .logger(shared)
+            .stores(|| async { Ok(()) })
+            .routes(move |()| {
+                OpenApiRouter::new().route(
+                    "/identity",
+                    get(
+                        move |axum::Extension(actual): axum::Extension<SharedCanonicalLog>| {
+                            let expected = expected.clone();
+                            async move { axum::Json(Arc::ptr_eq(&actual, &expected)) }
+                        },
+                    ),
+                )
+            }),
+        || async {},
     )
     .await
     .unwrap();
@@ -384,22 +414,22 @@ async fn queue_full_and_disconnected_preserve_responses_headers_and_metrics() {
 
     for disconnected in [false, true] {
         let logger = Arc::new(RejectedQueue::new(disconnected));
-        let fixture = DaemonFixture::start_with_logger(
-            &common::app(),
-            common::config(),
-            || async { Ok(()) },
-            |()| {
-                OpenApiRouter::new()
-                    .route(
-                        "/ok",
-                        get(|| async { ([("x-handler", "retained")], "body") }),
-                    )
-                    .route(
-                        "/error",
-                        get(|| async { (StatusCode::BAD_GATEWAY, "private-error-body") }),
-                    )
-            },
-            logger.clone(),
+        let fixture = DaemonFixture::start_with(
+            crate::Daemon::builder(&common::app(), &(common::config()))
+                .logger(logger.clone())
+                .stores(|| async { Ok(()) })
+                .routes(|()| {
+                    OpenApiRouter::new()
+                        .route(
+                            "/ok",
+                            get(|| async { ([("x-handler", "retained")], "body") }),
+                        )
+                        .route(
+                            "/error",
+                            get(|| async { (StatusCode::BAD_GATEWAY, "private-error-body") }),
+                        )
+                }),
+            || async {},
         )
         .await
         .unwrap();
@@ -410,7 +440,7 @@ async fn queue_full_and_disconnected_preserve_responses_headers_and_metrics() {
         ] {
             let before = logger.attempts.load(std::sync::atomic::Ordering::Relaxed);
             let response = tokio::time::timeout(
-                Duration::from_secs(2),
+                crate::constants::HANG_GUARD,
                 client
                     .get(common::url(fixture.endpoint(), path))
                     .header("x-request-id", "rejected-request")
@@ -445,9 +475,13 @@ async fn queue_full_and_disconnected_preserve_responses_headers_and_metrics() {
     }
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn queue_rejection_preserves_deadlines_and_handler_cancellation() {
+    use axum::body::{Body, to_bytes};
+    use axum::http::Request;
     use std::sync::atomic::{AtomicBool, Ordering};
+    use tower::ServiceExt;
+
     struct Cancelled(Arc<AtomicBool>);
     impl Drop for Cancelled {
         fn drop(&mut self) {
@@ -459,14 +493,18 @@ async fn queue_rejection_preserves_deadlines_and_handler_cancellation() {
             let logger = Arc::new(RejectedQueue::new(disconnected));
             let cancelled = Arc::new(AtomicBool::new(false));
             let flag = cancelled.clone();
+            let (started, started_rx) = tokio::sync::oneshot::channel();
+            let started = Arc::new(std::sync::Mutex::new(Some(started)));
             let (_stop, rx) = tokio::sync::watch::channel(drain);
             let router = instrument_router(
                 Router::new().route(
                     "/hang",
                     get(move || {
                         let flag = flag.clone();
+                        let started = started.lock().unwrap().take().unwrap();
                         async move {
                             let _guard = Cancelled(flag);
+                            let _ = started.send(());
                             std::future::pending::<&'static str>().await
                         }
                     }),
@@ -480,15 +518,24 @@ async fn queue_rejection_preserves_deadlines_and_handler_cancellation() {
                 rx,
                 Duration::from_millis(30),
             );
-            let (url, task) = start(router).await;
             let response =
-                tokio::time::timeout(Duration::from_secs(2), reqwest::get(format!("{url}/hang")))
-                    .await
-                    .unwrap()
-                    .unwrap();
+                router.oneshot(Request::builder().uri("/hang").body(Body::empty()).unwrap());
+            tokio::pin!(response);
+            tokio::select! {
+                biased;
+                started = started_rx => started.expect("handler started"),
+                result = &mut response => panic!("response before handler entry: {result:?}"),
+            }
+            tokio::time::advance(Duration::from_millis(30)).await;
+            let response = tokio::time::timeout(crate::constants::HANG_GUARD, response)
+                .await
+                .expect("deadline exchange hung")
+                .unwrap();
             assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
             assert!(response.headers().contains_key("x-request-id"));
-            let body: serde_json::Value = response.json().await.unwrap();
+            let body: serde_json::Value =
+                serde_json::from_slice(&to_bytes(response.into_body(), 16 * 1024).await.unwrap())
+                    .unwrap();
             assert_eq!(
                 body["error"]["code"],
                 if drain {
@@ -499,18 +546,20 @@ async fn queue_rejection_preserves_deadlines_and_handler_cancellation() {
             );
             assert!(cancelled.load(Ordering::SeqCst));
             assert_eq!(logger.attempts.load(Ordering::Relaxed), 2);
-            task.abort();
         }
     }
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn timeout_requires_reconciliation_while_owned_work_can_still_commit() {
+    use axum::body::{Body, to_bytes};
+    use axum::http::Request;
     use std::sync::{
         Mutex,
         atomic::{AtomicBool, Ordering},
     };
     use tokio::sync::oneshot;
+    use tower::ServiceExt;
     let committed = Arc::new(AtomicBool::new(false));
     let written = committed.clone();
     let (started, admitted) = oneshot::channel();
@@ -542,31 +591,27 @@ async fn timeout_requires_reconciliation_while_owned_work_can_still_commit() {
         rx,
         Duration::from_secs(1),
     );
-    let (url, server) = start(router).await;
-    let request = tokio::spawn(async move {
-        reqwest::Client::builder()
-            .timeout(Duration::from_secs(3))
-            .build()
-            .unwrap()
-            .get(format!("{url}/mutation"))
-            .send()
-            .await
-            .unwrap()
-    });
-    tokio::time::timeout(Duration::from_secs(5), admitted)
+    let request = router.oneshot(
+        Request::builder()
+            .uri("/mutation")
+            .body(Body::empty())
+            .unwrap(),
+    );
+    tokio::pin!(request);
+    tokio::select! {
+        biased;
+        admitted = admitted => admitted.expect("owned work admitted"),
+        result = &mut request => panic!("response before admission: {result:?}"),
+    }
+    let task = owned.await.expect("owned task sent");
+    tokio::time::advance(Duration::from_millis(30)).await;
+    let response = tokio::time::timeout(crate::constants::HANG_GUARD, request)
         .await
-        .unwrap()
-        .unwrap();
-    let task = tokio::time::timeout(Duration::from_secs(5), owned)
-        .await
-        .unwrap()
-        .unwrap();
-    let response = tokio::time::timeout(Duration::from_secs(5), request)
-        .await
-        .unwrap()
+        .expect("deadline exchange hung")
         .unwrap();
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-    let envelope: serde_json::Value = response.json().await.unwrap();
+    let envelope: serde_json::Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), 16 * 1024).await.unwrap()).unwrap();
     assert_eq!(envelope["error"]["code"], "RUNTIME.REQUEST_TIMEOUT");
     let recovery = envelope["error"]["suggested_action"].as_str().unwrap();
     assert!(recovery.contains("unknown") && recovery.contains("reconcile"));
@@ -576,7 +621,7 @@ async fn timeout_requires_reconciliation_while_owned_work_can_still_commit() {
         "response cannot know a held operation's outcome"
     );
     release.send(()).unwrap();
-    tokio::time::timeout(Duration::from_secs(5), task)
+    tokio::time::timeout(crate::constants::HANG_GUARD, task)
         .await
         .unwrap()
         .unwrap();
@@ -584,6 +629,4 @@ async fn timeout_requires_reconciliation_while_owned_work_can_still_commit() {
         committed.load(Ordering::SeqCst),
         "admitted work can commit after timeout response"
     );
-    server.abort();
-    let _ = server.await;
 }

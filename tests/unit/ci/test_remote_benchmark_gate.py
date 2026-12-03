@@ -13,6 +13,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests.integration.generation.owned_process import tool_environment
+
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location(
     "remote_benchmark_gate", ROOT / "scripts/benchmark/run_remote_gate.py"
@@ -375,6 +377,7 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
             )
             result = subprocess.run(
                 [sys.executable, "-c", BRIDGE.BOOTSTRAP],
+                env=tool_environment(),
                 input=json.dumps(
                     {
                         "sha": SHA,

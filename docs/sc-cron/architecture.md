@@ -41,7 +41,7 @@ Generated applications ship sc-config key `cron.max_schedule_rows` (integer or J
 
 ```rust
 let limits = sc_cron::ScheduleLimits::with_max_schedule_rows(
-    config.cron.schedule_limits_fields().max_schedule_rows,
+    config.cron.row_limit(),
 );
 let scheduler = sc_cron::Scheduler::open(cron_db, limits, clock, jitter)?
     .with_monty_hosts(host_registry);
@@ -163,7 +163,7 @@ Monty source defines `cron_stop(hook)` and `cron_tick(hook)`. One REPL is retain
 
 Monty hosts are application-owned registrations in an immutable `MontyHostRegistry` installed with `Scheduler::with_monty_hosts`. The empty registry registers no application call. `MontyHostHandler: Send + Sync` accepts a `MontyHostCall` containing its validated `MontyHostName`, positional/keyword JSON arguments, schedule name, hook phase, row deadline, and read-only access to the same resolved occurrence environment through `environment_value` / `environment_variables`, and returns `Result<serde_json::Value, CronError>`; matching closures are supported. `MontyHostName::new` validates the identifier and `as_str()` borrows it; registry keys use the same type while registration still accepts strings. Registration rejects invalid identifiers, duplicate names, and reserved `__hook`, `cron_stop`, and `cron_tick` bindings with `InvalidSpec`. Source can invoke registered functions but cannot install or replace handlers. An unregistered name fails with `HOST_UNDEFINED`. Bridge argument conversion and supplied CLI adapter shape rejection fail with `HOST_DENIED`; a custom handler's returned error, including `CronError::InvalidSpec`, records `HOST_CALL_FAILED` after configured-value redaction. Private typed dispatch preserves supplied-adapter errors without parsing custom error prose. The host checks the row deadline before and after a synchronous handler, but cannot preempt arbitrary application code.
 
-Phase B supplies opt-in `sc_compose_run(subcommand, args)` and `atm_run(subcommand, args)` adapters through this same registry. `ScComposeHostConfig` and `AtmHostConfig` select non-empty executable paths (defaults `sc-compose` and `atm`) and working directories (default the daemon directory captured at configuration). Each adapter accepts one command/subcommand string and an optional list of string arguments, with no keyword arguments. It forwards the non-empty command/subcommand followed by those ordered arguments directly as argv, never through a shell. Every command/subcommand is supported; flags including `--root` are forwarded unchanged. Neither adapter forces render arguments or temp-root staging. Scripts choose arguments, not the configured executable or working directory. Both adapters share the existing blocking child driver in `monty_compose`, generalized for argv/cwd, with row deadline, process-group termination, and `MAX_HOOK_OUTPUT_BYTES` per stream. They do not call the async `process::supervise` from the blocking feed thread or introduce a runtime/`block_on` bridge. A completed child returns `{stdout, stderr, exit_code}`, including nonzero exits; script code decides how that result affects its hook. A deadline expiration records `TimedOut`; spawn, decoding, and capture-limit failures record stable host errors. The adapters receive the resolved environment snapshot from ADR-RUN-0016. Neither CLI is required when its adapter is unused. `render_template` is not a product requirement; an internal helper may remain an implementation convenience without becoming a mandatory registered host function.
+Phase B supplies opt-in `sc_compose_run(subcommand, args)` and `atm_run(subcommand, args)` adapters through this same registry. `ScComposeHostConfig` and `AtmHostConfig` select non-empty executable paths (defaults `sc-compose` and `atm`) and working directories (default the daemon directory captured at configuration). Each adapter accepts one command/subcommand string and an optional list of string arguments, with no keyword arguments. It forwards the non-empty command/subcommand followed by those ordered arguments directly as argv, never through a shell. Every command/subcommand is supported; flags including `--root` are forwarded unchanged. Neither adapter forces render arguments or temp-root staging. Scripts choose arguments, not the configured executable or working directory. Both adapters launch an owned asynchronous task using the shared `process::supervise_with_correlation` implementation, with row deadline, process-group termination, and `MAX_HOOK_OUTPUT_BYTES` per stream. The `drive_feed` blocking thread receives the result through a Tokio oneshot `blocking_recv`; it does not drive the runtime. The supervisor waits for child exit and pipe completion together until the row deadline, including when a descendant retains the pipes after the leader exits. Cleanup uses the shared `CHILD_REAP_TIMEOUT` and `CHILD_KILL_FAILED` events. A completed child returns `{stdout, stderr, exit_code}`, including nonzero exits; script code decides how that result affects its hook. A deadline expiration records `TimedOut`; spawn, decoding, and capture-limit failures record stable host errors. The adapters receive the resolved environment snapshot from ADR-RUN-0016. Neither CLI is required when its adapter is unused. `render_template` is not a product requirement; an internal helper may remain an implementation convenience without becoming a mandatory registered host function.
 
 MVP accepts application-supplied Monty source without signatures, a separate script-approval mechanism, or a consumer option enabling such a mechanism. Capability registration and environment policy are enforced independently. In-process Monty and custom Rust handlers retain stack-overflow, allocator-abort, panic, and non-cooperative deadline risks; they are not an isolation boundary for hostile code.
 
@@ -185,7 +185,11 @@ pub struct Scheduler<S: ScheduleStore, C: Clock, J: JitterSource>;
 pub enum RunOutcome {
     Ok,
     Refused(String),
-    Failed(String),
+    Failed {
+        code: Option<&'static str>,
+        message: String,
+        recovery: Option<&'static str>,
+    },
     TimedOut,
 }
 
@@ -238,7 +242,34 @@ verified by `observability_components`; b-16 owns the future child-kill row.
 
 ## Public exports
 
-The crate-root exports, also listed on `boundaries/sc-cron/sc-cron.toml`, are the contract: `Clock`, `CronError`, `CronExpr`, `DEFAULT_RELOAD_POLL`, `DotenvSource`, `DueRun`, `EnvironmentReferenceError`, `EnvironmentReferenceRequest`, `EnvironmentReferenceResolver`, `EnvName`, `EnvOperationRef`, `Generation`, `HOOK_PROTOCOL`, `HookCall`, `HookEnvironment`, `HookEnvironmentHost`, `HookEvent`, `HookOutput`, `HookStatus`, `HookTarget`, `is_identifier`, `JitterSource`, `Job`, `kill_budget`, `ManualClock`, `MAX_ENV_DOCUMENT_BYTES`, `MAX_ENV_DOTENV_SOURCES`, `MAX_ENV_ENTRIES`, `MAX_ENV_FILE_BYTES`, `MAX_ENV_NAME_BYTES`, `MAX_ENV_PATH_BYTES`, `MAX_ENV_REFERENCE_BYTES`, `MAX_ENV_SNAPSHOT_BYTES`, `MAX_ENV_VALUE_BYTES`, `MAX_EXPR_LEN`, `MAX_HOOK_OUTPUT_BYTES`, `MAX_HOOK_SOURCE_BYTES`, `MAX_NAME_LEN`, `MAX_PAYLOAD_BYTES`, `MAX_TIMEOUT`, `MissedTickPolicy`, `MontyHostRegistry`, `MontyHostHandler`, `MontyHostCall`, `MontyHostName`, `ScComposeHostConfig`, `AtmHostConfig`, `NewSchedule`, `process`, `PythonHook`, `RunFailureParts`, `RunOutcome`, `RunTimeout`, `Schedule`, `ScheduleId`, `ScheduleLimits`, `ScheduleName`, `ScheduleSpec`, `ScheduleStore`, `Scheduler`, `SCHEMA_VERSION`, `SeqJitter`, `SqliteScheduleStore`, `StopDecision`, `StoreError`, `StoreErrorKind`, `SystemClock`, `SystemJitter`, `Timestamp`, and `WorkerHandle`. `ManualClock` and `SeqJitter` need feature `test-utils`. `MontyHostRegistry`, `MontyHostHandler`, `MontyHostCall`, `MontyHostName`, `ScComposeHostConfig`, `AtmHostConfig` need feature `monty`.
+The crate-root exports are listed in `crates/sc-cron/src/lib.rs` and
+`boundaries/sc-cron/sc-cron.toml`. Without optional features they are
+`Clock`, `CommitAdmission`, `CronError`, `CronExpr`, `CronOperationFuture`,
+`CronOperations`, `DEFAULT_RELOAD_POLL`, `DotenvSource`, `DueRun`,
+`encode_payload`, `EndedSchedule`, `EndSchedule`, `EnvironmentReferenceError`,
+`EnvironmentReferenceRequest`, `EnvironmentReferenceResolver`, `EnvName`,
+`EnvOperationRef`, `Generation`, `HookCall`, `HookEnvironment`,
+`HookEnvironmentHost`, `HookEvent`, `HookOutput`, `HookStatus`, `HookTarget`,
+`JitterSource`, `Job`, `MAX_ENV_VALUE_BYTES`, `MAX_EXPR_LEN`,
+`MAX_HOOK_OUTPUT_BYTES`, `MAX_HOOK_SOURCE_BYTES`, `MAX_NAME_LEN`,
+`MAX_PAYLOAD_BYTES`, `MAX_TIMEOUT`, `MissedTickPolicy`, `NewSchedule`,
+`PersistenceOutcome`, `PythonHook`, `RunFailureParts`, `RunOutcome`, `RunTimeout`, `Schedule`,
+`ScheduleId`, `ScheduleLimits`, `ScheduleName`, `SchedulePage`, `ScheduleQuery`,
+`ScheduleSelection`, `ScheduleSpec`, `ScheduleStore`, `Scheduler`,
+`SCHEMA_VERSION`, `ShutdownBudget`, `ShutdownReport`, `ShutdownStatus`,
+`SqliteScheduleStore`, `StopDecision`, `StoreError`, `StoreErrorKind`,
+`StoreOperationContext`, `StoreOperationSupport`, `SystemClock`, `SystemJitter`,
+`Timestamp`, `TransactionOutcome`, `WorkerHandle`, and `WorkerStopControl`,
+plus the public modules `consumer_contract`, `observability`, and `process`.
+
+Feature `test-utils` adds `ManualClock`, `SeqJitter`,
+`operation_context_probe`, `MAX_ENV_DOCUMENT_BYTES`, `MAX_ENV_DOTENV_SOURCES`,
+`MAX_ENV_ENTRIES`, `MAX_ENV_FILE_BYTES`, `MAX_ENV_NAME_BYTES`,
+`MAX_ENV_PATH_BYTES`, `MAX_ENV_REFERENCE_BYTES`, and `MAX_ENV_SNAPSHOT_BYTES`.
+`MAX_ENV_VALUE_BYTES` remains available without that feature. Feature `monty`
+adds `MontyHostRegistry`, `MontyHostHandler`, `MontyHostCall`, `MontyHostName`,
+`ScComposeHostConfig`, and `AtmHostConfig`. `HOOK_PROTOCOL`, `is_identifier`,
+and `kill_budget` are private implementation items.
 
 A cache-sync adaptor in the consumer repo exposes the sync methods. The schedule row points at one of them. This crate does not know whether that method talks to beads or to Postgres.
 

@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 
-from tests.integration.generation.owned_process import FAILURE_GUARD
+from tests.integration.generation.owned_process import FAILURE_GUARD, tool_environment
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -79,7 +79,7 @@ module.tempfile.TemporaryDirectory=ObservedDirectory
 sys.exit(module.main())
 """
             env = {
-                **os.environ,
+                **tool_environment(),
                 "RUNNER_TEMP": str(root),
                 "PYTHONDONTWRITEBYTECODE": "1",
             }

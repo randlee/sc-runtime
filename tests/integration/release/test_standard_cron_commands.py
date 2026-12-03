@@ -12,7 +12,7 @@ import unittest
 import jsonschema
 
 from tests.integration.generation.generate_owned import cargo_generate
-from tests.integration.generation.owned_process import run
+from tests.integration.generation.owned_process import HANG_GUARD, run, tool_environment
 from tests.integration.release.test_published_runtime_ecosystem import (
     PUBLIC,
     WORKSPACE_VERSION,
@@ -135,9 +135,10 @@ async fn mcp_rpc(fixture: &DaemonFixture, payload: Value) -> Value {
         }
         _ => "http://localhost/mcp".to_owned(),
     };
+    let guard = Duration::from_secs(env!("SC_RUNTIME_TEST_HANG_GUARD").parse().expect("hang guard"));
     let http = builder
-        .connect_timeout(Duration::from_secs(2))
-        .timeout(Duration::from_secs(2))
+        .connect_timeout(guard)
+        .timeout(guard)
         .build()
         .expect("client");
     let response = http
@@ -187,10 +188,10 @@ where
     let mut config = DaemonConfig::default();
     config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
     let (tx, rx) = tokio::sync::oneshot::channel();
-    let fixture = DaemonFixture::start_with_mcp(
-        &sc_transport::AppName::new(daemon::APP_NAME).unwrap(),
-        config,
-        move || async move {
+    let app = sc_transport::AppName::new(daemon::APP_NAME).unwrap();
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&app, &config)
+        .stores(move || async move {
             // The real builder acquires its instance lock before opening stores/startup.
             let stores = service::Stores::open(widget_path)
                 .await
@@ -206,11 +207,12 @@ where
             let executor = runtime.executor();
             assert!(tx.send(runtime).is_ok());
             Ok((stores, executor))
-        },
-        |(stores, executor)| {
+        })
+        .routes(|(stores, executor)| {
             daemon::routes::router(stores).merge(daemon::cron_commands::router(executor))
-        },
-        |(stores, executor)| daemon::mcp::service_with_cron_executor(stores, executor),
+        })
+        .mcp(|(stores, executor)| daemon::mcp::service_with_cron_executor(stores, executor)),
+        || async {},
     )
     .await
     .unwrap();
@@ -857,7 +859,7 @@ class StandardCronCompositionTests(unittest.TestCase):
             else:
                 self.assertNotIn("[patch.crates-io]", (app / "Cargo.toml").read_text())
             env = dict(
-                os.environ,
+                tool_environment(),
                 CARGO_BUILD_JOBS="2",
                 CARGO_PROFILE_DEV_DEBUG="0",
                 CARGO_PROFILE_TEST_DEBUG="0",
@@ -865,12 +867,13 @@ class StandardCronCompositionTests(unittest.TestCase):
             # Add only the consumer proof, never edit generated framework source.
             (app / "crates/cli/tests/phase_c_cron.rs").write_text(RUST_PROOF)
             env = dict(
-                os.environ,
+                tool_environment(),
                 CARGO_BUILD_JOBS="2",
                 CARGO_PROFILE_DEV_DEBUG="0",
                 CARGO_PROFILE_TEST_DEBUG="0",
             )
             env["C4_SCHEMA_RECEIPT"] = str(temp / "schemas.json")
+            env["SC_RUNTIME_TEST_HANG_GUARD"] = str(HANG_GUARD)
             run(
                 [
                     "cargo",
@@ -1140,7 +1143,7 @@ class StandardCronCompositionTests(unittest.TestCase):
             else:
                 self.assertNotIn("[patch.crates-io]", (app / "Cargo.toml").read_text())
             env = dict(
-                os.environ,
+                tool_environment(),
                 CARGO_BUILD_JOBS="2",
                 CARGO_PROFILE_DEV_DEBUG="0",
                 CARGO_PROFILE_TEST_DEBUG="0",

@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value};
 
+use crate::constants::MAX_NESTING_DEPTH;
 use crate::error::ConfigError;
 use crate::layers::{Layer, LayerSource};
 use crate::provenance::{Source, leaves};
@@ -28,8 +29,6 @@ pub struct FileSource {
     path: PathBuf,
     optional: bool,
     accepts: Option<Vec<Vec<String>>>,
-    /// `false` only for `Loader`, which reads a FIFO or a device as it always has.
-    regular_only: bool,
 }
 
 impl FileSource {
@@ -39,7 +38,6 @@ impl FileSource {
             path: path.into(),
             optional: false,
             accepts: None,
-            regular_only: true,
         }
     }
 
@@ -65,16 +63,9 @@ impl FileSource {
         self
     }
 
-    /// Reads whatever is at the path, without refusing a non-regular file.
-    pub(crate) fn any_file_kind(mut self) -> Self {
-        self.regular_only = false;
-        self
-    }
-
     fn read(&self) -> Result<Option<Value>, ConfigError> {
         let parser = crate::formats::parser(&self.path)?;
-        if self.regular_only
-            && let Ok(metadata) = std::fs::metadata(&self.path)
+        if let Ok(metadata) = std::fs::metadata(&self.path)
             && !metadata.is_file()
         {
             return Err(ConfigError::Read {
@@ -227,7 +218,7 @@ impl EnvSource {
         aliases.sort_by(|left, right| left.0.cmp(&right.0));
         for (variable, path) in aliases {
             for (name, value) in &self.environment {
-                if name.as_os_str() == variable.as_str() {
+                if self.excluded.as_ref() != Some(name) && name.as_os_str() == variable.as_str() {
                     prefixed.push((name, value, Some(path)));
                 }
             }
@@ -270,7 +261,10 @@ impl LayerSource for EnvSource {
             overlay,
         );
         for (path, origin) in applied {
-            layer = layer.replace_at(path.clone()).attribute(path, origin);
+            layer = layer
+                .replace_at(path.clone())
+                .applied_variable(origin.name.clone())
+                .attribute(path, origin);
         }
         Ok(Some(layer))
     }
@@ -289,16 +283,12 @@ fn parse_value(raw: &str) -> Value {
     serde_json::from_str(raw).unwrap_or_else(|_| Value::String(raw.to_owned()))
 }
 
-// Reuse REQ-CFG-0012 item 9's 64-level nesting figure for constructed paths.
-// The walk is iterative, but Value cloning and dropping still recurse.
-const MAX_KEY_PATH_SEGMENTS: usize = 64;
-
 /// Sets `value` at `path`, creating missing objects on the way.
 ///
 /// Fails before creating objects when the path exceeds 64 segments. Also fails
 /// on an empty path/segment or when the walk meets a non-object.
 fn set_path(root: &mut Value, path: &[String], value: Value) -> Result<(), ()> {
-    if path.len() > MAX_KEY_PATH_SEGMENTS {
+    if path.len() > MAX_NESTING_DEPTH {
         return Err(());
     }
     let Some((leaf, parents)) = path.split_last() else {

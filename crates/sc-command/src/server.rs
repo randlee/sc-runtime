@@ -2,8 +2,9 @@
 
 #![cfg(feature = "server")]
 
-use axum::body::Body;
-use axum::http::{HeaderValue, StatusCode, header};
+use crate::constants::SERIALIZATION_RECOVERY;
+
+use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rmcp::ErrorData;
 use rmcp::model::CallToolResult;
@@ -11,12 +12,6 @@ use sc_observability_types::ErrorCode;
 use serde::Serialize;
 
 use crate::{Envelope, ErrorKind, OpError, SERIALIZATION_CODE};
-
-/// Wire `suggested_action` for [`SERIALIZATION_CODE`].
-///
-/// The static fallback body uses this same sentence so a second
-/// serialization failure still tells the caller what to do.
-const SERIALIZATION_RECOVERY: &str = "Return a payload that serializes to JSON. The HTTP edge responds 500 with this code and does not panic. The MCP edge returns rmcp ErrorData internal error carrying this code and does not panic.";
 
 /// rmcp tool error.
 ///
@@ -124,30 +119,12 @@ fn status_code(kind: ErrorKind) -> StatusCode {
 }
 
 fn json_response(status: StatusCode, body: Vec<u8>) -> Response {
-    match Response::builder()
-        .status(status)
-        .header(
-            header::CONTENT_TYPE,
-            HeaderValue::from_static("application/json"),
-        )
-        .body(Body::from(body))
-    {
-        Ok(response) => response,
-        Err(_) => {
-            let mut response = Response::new(Body::from(static_failure_body()));
-            *response.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
-            response.headers_mut().insert(
-                header::CONTENT_TYPE,
-                HeaderValue::from_static("application/json"),
-            );
-            response
-        }
-    }
+    (status, [(header::CONTENT_TYPE, "application/json")], body).into_response()
 }
 
 fn failure_body(error: &serde_json::Error) -> Vec<u8> {
     let envelope = Envelope::<()>::failure(serialization_error(error));
-    serde_json::to_vec(&envelope).unwrap_or_else(|_| static_failure_body())
+    serde_json::to_vec(&envelope).unwrap_or_default()
 }
 
 fn serialization_error(error: &serde_json::Error) -> OpError {
@@ -158,33 +135,4 @@ fn serialization_error(error: &serde_json::Error) -> OpError {
     )
     .with_details(serde_json::json!({ "cause": error.to_string() }))
     .with_suggestion(SERIALIZATION_RECOVERY)
-}
-
-fn static_failure_body() -> Vec<u8> {
-    br#"{"version":"1","ok":false,"data":null,"error":{"kind":"internal","code":"ENVELOPE.SERIALIZATION","message":"response envelope could not be serialized","details":null,"suggested_action":"Return a payload that serializes to JSON. The HTTP edge responds 500 with this code and does not panic. The MCP edge returns rmcp ErrorData internal error carrying this code and does not panic."}}"#
-        .to_vec()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn static_failure_body_matches_the_serialization_suggestion() {
-        let envelope = Envelope::<()>::failure(
-            OpError::new(
-                ErrorKind::Internal,
-                ErrorCode::new_static(SERIALIZATION_CODE),
-                "response envelope could not be serialized",
-            )
-            .with_suggestion(SERIALIZATION_RECOVERY),
-        );
-        let rendered = serde_json::to_vec(&envelope).expect("envelope");
-        assert_eq!(rendered, static_failure_body());
-        let parse_error = serde_json::from_str::<u32>("nope").expect_err("not a number");
-        assert_eq!(
-            serialization_error(&parse_error).suggested_action(),
-            Some(SERIALIZATION_RECOVERY)
-        );
-    }
 }

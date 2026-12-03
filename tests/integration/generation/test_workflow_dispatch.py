@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.integration.generation.owned_process import tool_environment
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -19,6 +21,7 @@ class WorkflowDispatchTests(unittest.TestCase):
                 result = subprocess.run(
                     [just, "--dry-run", "test", selector],
                     cwd=ROOT,
+                    env=tool_environment(),
                     text=True,
                     capture_output=True,
                     check=True,
@@ -37,7 +40,7 @@ class WorkflowDispatchTests(unittest.TestCase):
             )
             cargo.chmod(0o755)
             env = {
-                **os.environ,
+                **tool_environment(),
                 "PATH": str(root) + os.pathsep + os.environ.get("PATH", ""),
                 "SC_RUNTIME_GENERATED_DIR": str(app),
                 "SQLX_OFFLINE": "true",
