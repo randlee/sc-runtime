@@ -14,7 +14,7 @@
 
 ### Requirement Statement
 
-Definitions: A row type is a Rust type that implements `StorageRow`. A key is the value of a row's key column. A statement about a signature is verified by reading `crates/sc-storage/src/lib.rs`; a statement about what a method returns is verified by a unit test. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `StorageError` is the error type of `sc-storage`.
+Definitions: A row type is a Rust type that implements `StorageRow`. A key is the ordered list of the values of a row's key columns. A statement about a signature is verified by reading `crates/sc-storage/src/lib.rs`; a statement about what a method returns is verified by a unit test. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `StorageError` is the error type of `sc-storage`.
 
 **MUST statements:**
 
@@ -32,7 +32,7 @@ Definitions: A row type is a Rust type that implements `StorageRow`. A key is th
 
 ### Rationale
 
-PRD-STO-1 states the contract: `Storage<T>` reads and writes `T`. PRD-ENG-8 requires typed results and no panic on a public path. Replacement on the same key keeps the rule of ADR-RUN-0307. This record carries the item set of open question Q2 of ADR-RUN-0023 and is provisional until that question is answered.
+PRD-STO-1 states the contract: `Storage<T>` reads and writes `T`. PRD-ENG-8 requires typed results and no panic on a public path. Replacement on the same key keeps the rule of ADR-RUN-0307. The owner decided on 2026-12-02 (issue randlee/sc-runtime#240) that a key is an ordered list of columns. Further items of the port follow `docs/plans/phase-f/storage-design/extension-plan.md` and are not requirements yet.
 
 ### Success Criteria
 
@@ -40,6 +40,7 @@ PRD-STO-1 states the contract: `Storage<T>` reads and writes `T`. PRD-ENG-8 requ
 
 - [ ] `crates/sc-storage/src/lib.rs` declares `Storage<T>` with `read`, `read_all` and `write`.
 - [ ] A unit test per adapter writes a row, reads it by key, reads a missing key, writes the same key again and reads all rows.
+- [ ] The same unit test passes per adapter for a row type whose key has two columns, and a row that differs in one key column is a second stored row.
 
 ### Related Documents
 
@@ -63,7 +64,8 @@ Definitions: A row type is a Rust type that implements `StorageRow`. An adapter 
 **MUST statements:**
 
 - A row type MUST name its table through `StorageRow`.
-- A row type MUST name its key column through `StorageRow`.
+- A row type MUST name its key columns, in their order, through `StorageRow`.
+- A row type MUST name at least one key column.
 - A row type MUST list its columns through `StorageRow`.
 - A row type MUST encode itself to column values through `StorageRow`.
 - A row type MUST decode itself from column values through `StorageRow`.
@@ -85,7 +87,7 @@ Consumer tables stay out of the engines, so one engine serves every consumer and
 
 **Acceptance Criteria:**
 
-- [ ] `crates/sc-storage/src/lib.rs` declares `StorageRow` with the table, key column, columns, encode and decode items.
+- [ ] `crates/sc-storage/src/lib.rs` declares `StorageRow` with the table, key columns, columns, encode and decode items.
 - [ ] `rg 'impl StorageRow for' crates/sc-storage/src crates/sc-runtime-db-sqlite/src crates/sc-runtime-db-sqlx/src` prints no line outside a `#[cfg(test)]` module.
 - [ ] A unit test per adapter stores a row whose text value contains a quote character and reads the same value back.
 
@@ -123,7 +125,7 @@ Definitions: A producer is the caller's function that returns the future of one 
 
 ### Rationale
 
-PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 prefers a transaction future. A fresh future per retry and a non-exhaustive spec leave room for a transaction's own retry logic (PRD-STO-8). This record carries the item set of open question Q2 of ADR-RUN-0023 and is provisional until that question is answered.
+PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 prefers a transaction future. A fresh future per retry and a non-exhaustive spec leave room for a transaction's own retry logic (PRD-STO-8). This record uses the items that ADR-RUN-0023 decision 14 lists as not yet recorded and is provisional until they are recorded.
 
 ### Success Criteria
 
@@ -196,7 +198,7 @@ A caller decides on the kind, the code and the retry flag without reading messag
 
 ### Requirement Statement
 
-Definitions: Sync-over-async is a blocking function that drives a future to completion with `block_on`. The async folder of a crate is its directory `src/async_impl/`. The blocking folder of a crate is its directory `src/blocking/`. An async item is a trait that has an `async fn`, an implementation of such a trait, or an `async fn`. A blocking item is `BlockingStorage<T>`, an implementation of it, `SqliteWriter`, the blocking `register_schema`, or the blocking schema driver trait. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A row type is a Rust type that implements `StorageRow`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
+Definitions: Sync-over-async is a blocking function that drives a future to completion with `block_on`. The async folder of a crate is its directory `src/async_impl/`. The blocking folder of a crate is its directory `src/blocking/`. An async item is a trait that has an `async fn`, an implementation of such a trait, or an `async fn`. A blocking item is `BlockingStorage<T>`, an implementation of it, the blocking `register_schema`, or the blocking schema driver trait. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A row type is a Rust type that implements `StorageRow`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
 
 **MUST statements:**
 
@@ -473,7 +475,7 @@ Definitions: A schema owner is a name that identifies one consumer's tables in a
 
 ### Rationale
 
-Consumers move data as well as tables: judge-jev and plan-anchor will move their JSON output into SQLite. Running the data step in the transaction that stores the version makes a half-migrated store impossible to observe as migrated. A data step is async, so it exists under the feature `async` only; `UpgradeStep` is non-exhaustive, so no code outside `sc-storage` builds it with a struct literal and the feature-gated field breaks no caller; a blocking data step waits for the blocking transaction of Q2, and until then the blocking form refuses such a path instead of skipping the data. The data step uses the transaction handle, whose item set is open question Q2 of ADR-RUN-0023; this record is provisional until Q2 is answered.
+Consumers move data as well as tables: judge-jev and plan-anchor will move their JSON output into SQLite. Running the data step in the transaction that stores the version makes a half-migrated store impossible to observe as migrated. A data step is async, so it exists under the feature `async` only; `UpgradeStep` is non-exhaustive, so no code outside `sc-storage` builds it with a struct literal and the feature-gated field breaks no caller; a blocking data step waits for a blocking transaction, which no record defines yet, and until then the blocking form refuses such a path instead of skipping the data. The data step uses the transaction handle, which is among the items that ADR-RUN-0023 decision 14 lists as not yet recorded; this record is provisional until they are recorded.
 
 ### Success Criteria
 
@@ -519,7 +521,7 @@ Definitions: A schema owner is a name that identifies one consumer's tables in a
 
 ### Rationale
 
-The engine work of a creation or of a step must be one operation, because its statements, its data step and its version must commit together where the engine allows. The loop over the steps exists once in async form and once in blocking form; the path search they both call exists once. Whether the functions take the driver through a generic or through a trait object is part of open question Q2 of ADR-RUN-0023, and this record is provisional until Q2 is answered.
+The engine work of a creation or of a step must be one operation, because its statements, its data step and its version must commit together where the engine allows. The loop over the steps exists once in async form and once in blocking form; the path search they both call exists once. Whether the functions take the driver through a generic or through a trait object is among the items that ADR-RUN-0023 decision 14 lists as not yet recorded, and this record is provisional until they are recorded.
 
 ### Success Criteria
 

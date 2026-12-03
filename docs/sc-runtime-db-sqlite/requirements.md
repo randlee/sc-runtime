@@ -81,6 +81,8 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 - When a read-write transaction reaches the write deadline, `sc-runtime-db-sqlite` MUST drop its producer future.
 - The writer MUST discard a write request that it has not executed and whose caller has stopped waiting for the reply.
 - The `StorageError` with code `DBSQ.DEADLINE_EXCEEDED` MUST state in `recovery()` that the write may have committed.
+- `retryable()` MUST be true on the `DBSQ.DEADLINE_EXCEEDED` error of a single-row write.
+- `retryable()` MUST be false on the `DBSQ.DEADLINE_EXCEEDED` error of a read-write transaction.
 
 **MUST NOT statements:**
 
@@ -89,7 +91,7 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 
 ### Rationale
 
-A caller on a Tokio worker never blocks that worker (PRD-ENG-1, PRD-ENG-2). One deadline over admission and reply gives the caller one bound.
+A caller on a Tokio worker never blocks that worker (PRD-ENG-1, PRD-ENG-2). One deadline over admission and reply gives the caller one bound. A single-row write replaces the row with the same key, so repeating it is safe; the library cannot know that of a transaction body.
 
 ### Success Criteria
 
@@ -97,8 +99,8 @@ A caller on a Tokio worker never blocks that worker (PRD-ENG-1, PRD-ENG-2). One 
 
 - [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0007.toml` matches at least once.
 - [ ] `rg spawn_blocking crates/sc-runtime-db-sqlite/src crates/sc-cron/src/storage` prints nothing.
-- [ ] A unit test holds the writer and asserts `DBSQ.DEADLINE_EXCEEDED` with a shortened deadline option, and asserts that `recovery()` of that error is the documented may-have-committed value.
-- [ ] A unit test runs a transaction whose producer awaits a signal that is never sent, with a shortened deadline option; the transaction returns `DBSQ.DEADLINE_EXCEEDED`, and a write submitted afterwards succeeds.
+- [ ] A unit test holds the writer and asserts `DBSQ.DEADLINE_EXCEEDED` with a shortened deadline option, and asserts that `recovery()` of that error is the documented may-have-committed value and that `retryable()` is true.
+- [ ] A unit test runs a transaction whose producer awaits a signal that is never sent, with a shortened deadline option; the transaction returns `DBSQ.DEADLINE_EXCEEDED` with `retryable()` false, and a write submitted afterwards succeeds.
 - [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
 
 ### Related Documents
@@ -133,7 +135,7 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 
 ### Rationale
 
-atm-core's writer accepts typed operations, not statements. The writer then builds every statement of a `Storage<T>` or `AtomicStorage` request. SQL text reaches the writer only through `SqliteWriter`, which open question Q5 of ADR-RUN-0023 covers.
+atm-core's writer accepts typed operations, not statements. The writer then builds every statement of a `Storage<T>` or `AtomicStorage` request. SQL text reaches the writer only through `SqliteWriter`, which the owner keeps (REQ-DBSQ-0014).
 
 ### Success Criteria
 
@@ -166,7 +168,8 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 - A begin request MUST end the batch that the writer is collecting.
 - A batch that holds a begin request MUST hold no other write request.
 - The drain budget MUST default to 1 millisecond.
-- The writer MUST wait for the first write request of a batch with `blocking_recv`.
+- The writer MUST make a begin request that ended a batch the only write request of the next batch.
+- The writer MUST wait with `blocking_recv` for the first write request of every other batch.
 - The writer MUST collect the further write requests of a batch with `try_recv`.
 
 **MUST NOT statements:**
@@ -175,14 +178,14 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 
 ### Rationale
 
-A timer sleep stretches the window to the operating system's timer resolution (ADR-RUN-0011). The 1 ms drain is atm-core's measured design; atm-core polls inside a runtime on its writer thread, and this writer has no runtime, so it polls with `try_recv`. The two begin-request statements are Proposed and pending the architecture review: atm-core has no begin request, its `collect_batch` adds every submitted operation (atm-core `crates/atm-storage-rusqlite/src/writer/batch.rs:209-245` at 08db61f4), and each operation runs to its end on the writer thread in a savepoint (`batch.rs:438-484`). A transaction here is driven by its caller and can stay open up to the write deadline, so it gets a batch of its own and no other caller's reply waits on it.
+A timer sleep stretches the window to the operating system's timer resolution (ADR-RUN-0011). The 1 ms drain is atm-core's measured design; atm-core polls inside a runtime on its writer thread, and this writer has no runtime, so it polls with `try_recv`. The begin-request statements are a stated departure from atm-core, accepted by the architecture review on 2026-12-02 and needed only for a transaction that its caller drives; the batching of single-row writes is the same as atm-core's. atm-core has no begin request, its `collect_batch` adds every submitted operation (atm-core `crates/atm-storage-rusqlite/src/writer/batch.rs:209-245` at 08db61f4), and each operation runs to its end on the writer thread in a savepoint (`batch.rs:438-484`). A transaction here is driven by its caller and can stay open up to the write deadline, so it gets a batch of its own and no other caller's reply waits on it.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0009.toml` matches at least once.
-- [ ] A unit test opens a transaction whose producer awaits a signal, submits a single-row write and then begins a second transaction whose producer awaits a second signal, sends the first signal, and receives the success reply of the single-row write before it sends the second signal.
+- [ ] A unit test opens a transaction whose producer awaits a signal, submits a single-row write and then begins a second transaction whose producer awaits a second signal, awaits the admission of both write requests to the writer channel, sends the first signal, and receives the success reply of the single-row write before it sends the second signal.
 - [ ] The campaign of NFR-DBSQ-0001 passes on the controlled host.
 
 ### Related Documents
@@ -207,11 +210,11 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 **MUST statements:**
 
 - The writer MUST execute each batch inside one SQLite transaction opened with `BEGIN IMMEDIATE`.
-- The writer MUST execute each run of consecutive single-row write requests inside one shared savepoint.
+- The writer MUST execute the single-row write requests of a batch inside one shared savepoint.
 - The writer MUST execute each read-write transaction inside a savepoint of its own.
 - The writer MUST run one read-write transaction at a time.
 - While a transaction is open, a write request of another caller MUST wait in the writer channel.
-- The writer MUST commit a batch only after every read-write transaction of that batch has ended.
+- The writer MUST commit the batch of a read-write transaction only after that transaction has ended.
 - When a member of a shared savepoint fails, the writer MUST roll that savepoint back.
 - After rolling a shared savepoint back, the writer MUST execute each of its members again in a savepoint of its own.
 - The writer MUST commit the other write requests of a batch when one write request fails.
@@ -284,7 +287,7 @@ A caller that holds a success reply can read its row back. That is the durabilit
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, or the begin of one read-write transaction. An open transaction is a read-write transaction that the writer has begun and that has not ended. A read-write transaction ends when the writer releases its savepoint or rolls its savepoint back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. A batch is the set of write requests that the writer executes inside one SQLite transaction. A begin request is the write request that begins one read-write transaction. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. The caller's task is the Tokio task that called `AtomicStorage::transaction`. A transaction handle is the value that an adapter passes to the producer of a transaction. `StorageError` is the error type of `sc-storage`. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write, or one schema creation or one upgrade step of REQ-DBSQ-0016. The writer thread is the thread on which the writer runs. A write-mode connection is a SQLite connection opened without the read-only flag. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, or the begin of one read-write transaction. An open transaction is a read-write transaction that the writer has begun and that has not ended. A read-write transaction ends when the writer releases its savepoint or rolls its savepoint back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. A batch is the set of write requests that the writer executes inside one SQLite transaction. A begin request is the write request that begins one read-write transaction. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. The caller's task is the Tokio task that called `AtomicStorage::transaction` or the async `register_schema`. A transaction handle is the value that an adapter passes to the producer of a transaction. `StorageError` is the error type of `sc-storage`. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write, or one schema creation or one upgrade step of REQ-DBSQ-0016. The writer thread is the thread on which the writer runs. A write-mode connection is a SQLite connection opened without the read-only flag. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
 
 **MUST statements:**
 
@@ -394,6 +397,8 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 - Every async item of `sc-runtime-db-sqlite` MUST be defined in the async folder of `sc-runtime-db-sqlite`.
 - Every blocking item of `sc-runtime-db-sqlite` MUST be defined in the blocking folder of `sc-runtime-db-sqlite`.
 - A blocking write MUST use the writer of its database.
+- `SqliteWriter` MUST keep its method `execute`, which takes SQL text and parameters.
+- `SqliteWriter` MUST keep its method `transaction`, which runs a closure over the write connection.
 - A blocking call MUST return its result on a thread that has no Tokio runtime.
 - `cargo check -p sc-runtime-db-sqlite --no-default-features --features blocking` MUST succeed.
 - `cargo check -p sc-runtime-db-sqlite --features async,blocking` MUST succeed.
@@ -407,7 +412,7 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 
 ### Rationale
 
-The owner ruled on 2026-12-02 that async and blocking code sit in separate folders and that the crate compiles with both features together, as reqwest does. The writer thread and the reader pool serve both and sit in neither folder. The existing blocking writer and atm-core's blocking submit stay available to callers that are not async. They share the one writer, so batching and reply-after-commit hold for them too.
+The owner ruled on 2026-12-02 that async and blocking code sit in separate folders and that the crate compiles with both features together, as reqwest does. The writer thread and the reader pool serve both and sit in neither folder. The existing blocking writer and atm-core's blocking submit stay available to callers that are not async. They share the one writer, so batching and reply-after-commit hold for them too. The owner decided on 2026-12-02 (issue randlee/sc-runtime#240) that raw query support stays: it is a known backdoor beside the typed path, kept for queries that were not planned. `Storage<T>` and `AtomicStorage` still take no SQL text.
 
 ### Success Criteria
 
@@ -420,6 +425,7 @@ The owner ruled on 2026-12-02 that async and blocking code sit in separate folde
 - [ ] `rg 'BlockingStorage' crates/sc-runtime-db-sqlite/src --glob '!blocking/**' --glob '!lib.rs'` prints nothing.
 - [ ] `rg 'struct SqliteWriter' crates/sc-runtime-db-sqlite/src --glob '!blocking/**'` prints nothing.
 - [ ] A unit test calls a blocking write and a blocking read from a `std::thread` with no runtime.
+- [ ] A unit test inserts a row with `SqliteWriter::execute` and reads it through `Storage<T>`.
 
 ### Related Documents
 
@@ -493,11 +499,13 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 - `sc-runtime-db-sqlite` MUST implement the async `register_schema` when its cargo feature `async` is enabled.
 - `sc-runtime-db-sqlite` MUST implement the blocking `register_schema` when its cargo feature `blocking` is enabled.
 - `sc-runtime-db-sqlite` MUST run the create statements and the storing of the target version of one schema owner as one read-write transaction.
-- `sc-runtime-db-sqlite` MUST run the statements, the data step and the storing of the end version of one upgrade step as one read-write transaction.
+- `sc-runtime-db-sqlite` MUST run the statements of one upgrade step as one read-write transaction.
+- `sc-runtime-db-sqlite` MUST store the end version of an upgrade step inside the read-write transaction of that upgrade step.
+- `sc-runtime-db-sqlite` MUST run the data step of an upgrade step inside the read-write transaction of that upgrade step.
 - The begin request of such a read-write transaction MUST carry its schema statements.
 - A schema creation MUST have no producer.
 - An upgrade step that has no data step MUST have no producer.
-- The writer MUST create the table `schema_versions` when the database has none.
+- `sc-runtime-db-sqlite` MUST create the table `schema_versions` inside the read-write transaction of a schema creation.
 - The writer MUST execute every schema statement on the write connection.
 
 **MUST NOT statements:**
@@ -506,7 +514,7 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 
 ### Rationale
 
-All SQLite writes go through one connection, and schema changes are writes. SQLite schema statements are transactional, so a failed step leaves nothing behind. A creation or a step is a read-write transaction by definition, so the MUST statements of REQ-DBSQ-0007, REQ-DBSQ-0010, REQ-DBSQ-0011 and REQ-DBSQ-0012 apply to it, and the single writer is the registration lock. The data step is provisional until Q2 of ADR-RUN-0023 is answered. The blocking form is what sc-agent would call; the async form is what atm-core would call.
+All SQLite writes go through one connection, and schema changes are writes. SQLite schema statements are transactional, so a failed step leaves nothing behind. A creation or a step is a read-write transaction by definition, so the MUST statements of REQ-DBSQ-0007, REQ-DBSQ-0010, REQ-DBSQ-0011 and REQ-DBSQ-0012 apply to it, and the single writer is the registration lock. The data step is provisional until the items that ADR-RUN-0023 decision 14 lists as not yet recorded are recorded. The blocking form is what sc-agent would call; the async form is what atm-core would call.
 
 ### Success Criteria
 
@@ -514,6 +522,7 @@ All SQLite writes go through one connection, and schema changes are writes. SQLi
 
 - [ ] A unit test runs an upgrade step whose second statement fails, and reads the start version and no table from the first statement.
 - [ ] A unit test calls the blocking `register_schema` from a `std::thread` with no runtime.
+- [ ] `rg 'fn register_schema' crates/sc-runtime-db-sqlite/src --glob '!blocking/**' --glob '!async_impl/**'` prints nothing.
 - [ ] The tests of REQ-STO-0008 and REQ-STO-0009 pass on SQLite with the async form and with the blocking form.
 - [ ] The tests of REQ-STO-0010 pass on SQLite with the async form.
 

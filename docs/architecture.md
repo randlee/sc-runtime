@@ -3388,7 +3388,7 @@ A consumer cannot change engine without changing its code, cron rows cannot shar
 
 7. The limits of the SQLite adapter (channel capacity, drain budget, write deadline, reader pool size, busy timeout) are open options with the atm-core values as defaults; the busy timeout keeps this repository's 5 seconds. The SQLite connection settings are applied in `sc-runtime-db-sqlite` and nowhere else.
 
-8. No code of `sc-runtime-db-sqlite` calls `block_on`, and ADR-RUN-0011 holds without an exception. The writer thread waits for work with `blocking_recv` on the `tokio::sync::mpsc` channel and replies over `oneshot`; a blocking caller submits with `blocking_send` and waits with `blocking_recv`. Inside the 1 ms drain the writer polls with `try_recv` and calls `std::thread::yield_now` between two polls (allowed by ADR-RUN-0011 decision 3); it does not sleep. The producer future of a transaction runs on the caller's task; its transaction handle sends each operation over the transaction's own channel to the writer, or to one reader for a read-only transaction, and awaits each reply. The writer runs one read-write transaction at a time, in a savepoint of its own inside a batch that holds no other request (Proposed, pending the architecture review): another caller's write request waits in the writer channel and ends at its write deadline, and a transaction that reaches its own write deadline is dropped and rolled back. Reply after commit covers a single-row write and a transaction's commit, not an operation inside an open transaction. atm-core drives its writer loop with `block_on`; the port departs from it here, and NFR-DBSQ-0001 measures the result.
+8. No code of `sc-runtime-db-sqlite` calls `block_on`, and ADR-RUN-0011 holds without an exception. The writer thread waits for work with `blocking_recv` on the `tokio::sync::mpsc` channel and replies over `oneshot`; a blocking caller submits with `blocking_send` and waits with `blocking_recv`. Inside the 1 ms drain the writer polls with `try_recv` and calls `std::thread::yield_now` between two polls (allowed by ADR-RUN-0011 decision 3); it does not sleep. The producer future of a transaction runs on the caller's task; its transaction handle sends each operation over the transaction's own channel to the writer, or to one reader for a read-only transaction, and awaits each reply. The writer runs one read-write transaction at a time, in a savepoint of its own inside a batch that holds no other request (a stated departure from atm-core, for a caller-driven transaction only): another caller's write request waits in the writer channel and ends at its write deadline, and a transaction that reaches its own write deadline before its savepoint is released is dropped and rolled back. Reply after commit covers a single-row write and a transaction's commit, not an operation inside an open transaction. atm-core drives its writer loop with `block_on`; the port departs from it here, and NFR-DBSQ-0001 measures the result.
 
 9. Each performance item of decisions 2 and 3 has one requirement with a sitr pointer under `.raptor/implements/` and a benchmark gate. The SQLite gates run atm-core's harness against atm-core and against sc-runtime on the controlled host and pass when sc-runtime matches or beats atm-core. The mechanisms are requirements and not only the outcomes: REQ-DBSQ-0006 through REQ-DBSQ-0013 each state one as MUST.
 
@@ -3419,17 +3419,17 @@ A consumer cannot change engine without changing its code, cron rows cannot shar
 
    A record that only forbids an edge to `sqlx` or `rusqlite` needs no edit. The conflicts known from three reviews are listed, one per line, in `docs/plans/phase-f/storage-design/activation-conflicts.md`; that file is deleted by the activating change. The command finds a record only when the record names a search term. REQ-CRON-0001 and REQ-CRON-0021 conflict without naming one, so the command does not print them; they are in the file from review, and the command is a lower bound for that kind of conflict. The activating change runs the command again, reads every record it prints, and edits each one that conflicts.
 
-14. Questions for the owner. Q1, Q3 and Q4 were answered on 2026-12-02; Q2 and Q5 are open and this record does not answer them. REQ-STO-0001, REQ-STO-0003 and REQ-CRON-0022 carry the item set of Q2, and the data step of REQ-STO-0010, REQ-STO-0011, REQ-DBSQ-0016 and REQ-DBSX-0003 uses the transaction handle; these are provisional and do not become Active before Q2 is answered. No other requirement depends on an open question.
+14. Questions for the owner. The owner answered Q1 to Q5 on 2026-12-02. REQ-STO-0003, REQ-CRON-0022 and the data step (REQ-STO-0010, REQ-STO-0011, REQ-DBSQ-0016, REQ-DBSX-0003) use items that no record defines yet, listed under Q2; they are provisional and do not become Active before those items are recorded.
 
-   Q1. Answered by the owner on 2026-12-02: each consumer owns its schema and migrations and uses the library of ADR-RUN-0024.
+   Q1. Each consumer owns its schema and migrations and uses the library of ADR-RUN-0024.
 
-   Q2. The exact item set of the port. This record carries the set that ADR-RUN-0020 proposed: `read`, `read_all` and `write` on `Storage<T>`, and `read`, `write`, `insert` and `delete` on the transaction handle. Not defined by any record: the column value type, the key type, the transaction handle's type, the bound on the producer, whether the port is used through generics or through trait objects, a filtered or bounded read, and a blocking form of `AtomicStorage`. REQ-CRON-0020 and REQ-CRON-0021 stay Active; the bounded schedule query they require cannot be written with `read` and `read_all` at bounded cost, so the `ScheduleStore` trait they name stays until this is answered. The scheduler is generic over that synchronous trait today (`Scheduler<S: ScheduleStore, C, J>`); which type it is generic over afterwards is part of this question. REQ-CRON-0022 states outcomes (one active row per name, the row limit, generation fencing); counting rows inside a transaction needs an item the carried set does not have, so REQ-CRON-0022 cannot be implemented in full until this is answered. PRD section 9 lists the method set as undecided.
+   Q2. Issue randlee/sc-runtime#240: a key is an ordered list of columns, and that is built now (REQ-STO-0001, REQ-STO-0002). The port keeps `read`, `read_all` and `write` on `Storage<T>`, and `read`, `write`, `insert` and `delete` on the transaction handle. The operations of atm-core and sc-agent that this set cannot express are listed in `docs/plans/phase-f/storage-design/operation-inventory.md`. The items that would express them are an ordered plan in `docs/plans/phase-f/storage-design/extension-plan.md` and are not decided records: a wider filter, `update_where` and `delete_where`, an engine-assigned id returned from an insert, and a per-engine query escape. Not yet recorded: the column value type, the transaction handle's type, the bound on the producer, generics or trait objects, a bounded read with a count, and a blocking form of `AtomicStorage`. REQ-CRON-0020 and REQ-CRON-0021 stay Active, and the `ScheduleStore` trait they name stays until a bounded read is recorded; REQ-CRON-0022 cannot be implemented in full before then.
 
-   Q3. Answered: `query!` is given up (decision 10).
+   Q3. `query!` is given up (decision 10).
 
-   Q4. Answered: what a transaction body awaits is the application's concern. The library neither forbids nor enforces a handle-only body. The write deadline of REQ-DBSQ-0007 is the only bound; a lint warning may come later.
+   Q4. What a transaction body awaits is the application's concern. The library neither forbids nor enforces a handle-only body. The write deadline of REQ-DBSQ-0007 is the only bound; a lint warning may come later.
 
-   Q5. Whether the kept `SqliteWriter` keeps its methods that take SQL text (`execute`, and `transaction` over `WriterConn`). REQ-DBSQ-0014 requires the type and REQ-DBSQ-0015 requires `SqliteWriter::open`; no requirement names `execute` or `transaction`.
+   Q5. Issue randlee/sc-runtime#240: raw query support stays. The kept `SqliteWriter` keeps `execute` and `transaction` over `WriterConn` (REQ-DBSQ-0014). It is a known backdoor beside the typed path.
 
 ### Rationale
 
@@ -3455,7 +3455,7 @@ One port lets the application and cron share a database, a writer and an atomic 
 **Neutral:**
 
 - Store synchronization stays deferred. The adaptor of ADR-RUN-0305 keeps its two patterns and reads and writes through the two adapters.
-- `Storage<T>` and `AtomicStorage` take no SQL text. Whether the kept `SqliteWriter` keeps SQL text is open question Q5.
+- `Storage<T>` and `AtomicStorage` take no SQL text. The kept `SqliteWriter` keeps SQL text (decision 14, Q5).
 - ADR-RUN-0013 keeps every sentence that decision 12 and ADR-RUN-0024 do not name.
 - SQL on the port is not checked at compile time. A generated round-trip test per row type replaces the check (REQ-RUN-0333).
 - atm-core has no cron benchmark and no Postgres or MySQL benchmark. NFR-DBSX-0001 compares against the generated stores instead.
@@ -3602,7 +3602,7 @@ Each application writes its own schema versioning and upgrade code, the copies d
 
 8. `register_schema` has an async form and a blocking form, in the folders of ADR-RUN-0023 decision 6. `sc-runtime-db-sqlx` has the async form only.
 
-9. This record answers Q1 of ADR-RUN-0023. It supersedes the 'Migrations' row of ADR-RUN-0301 decision 1 (`sqlx::migrate!`) and the sentence 'The crate creates that table' of ADR-RUN-0013 decision 3; both are edited in the change that makes this record Active. It does not decide Q2 or Q5 of ADR-RUN-0023; the owner answered Q3 separately, and the generated migration files go with it. The data step uses the transaction handle, and the way `register_schema` takes its driver is a signature question; both are provisional until Q2 is answered. No blocking data step is defined, because a blocking transaction is part of Q2.
+9. This record answers Q1 of ADR-RUN-0023. It supersedes the 'Migrations' row of ADR-RUN-0301 decision 1 (`sqlx::migrate!`) and the sentence 'The crate creates that table' of ADR-RUN-0013 decision 3; both are edited in the change that makes this record Active. The owner answered Q2, Q3 and Q5 of ADR-RUN-0023 separately, and the generated migration files go with Q3. The data step uses the transaction handle, and the way `register_schema` takes its driver is a signature question; both are provisional until the items that ADR-RUN-0023 decision 14 lists as not yet recorded are recorded. No blocking data step is defined, because no record defines a blocking transaction yet.
 
 10. Not decided here: how atm-core and sc-agent move their existing databases onto this library, and how an existing `sc-cron` database with `PRAGMA user_version` gets its first `schema_versions` row. Each is a migration of that consumer and needs its own record. Also not decided: whether `sc-cron` keeps its structural check of the schedule table beside the version check (NFR-CRON-0002), and which schema owner creates the shared remote tables of REQ-RUN-0314.
 
@@ -3628,7 +3628,7 @@ sc-agent's model already gives independent versions per consumer and a refusal b
 **Neutral:**
 
 - No downgrade exists. A stored version that is newer than the target is refused.
-- Whether `SqliteWriter` keeps SQL-text `execute` stays open question Q5 of ADR-RUN-0023; schema statements no longer need it.
+- `SqliteWriter` keeps SQL-text `execute` (ADR-RUN-0023 decision 14, Q5); schema statements do not need it.
 
 ### Alternatives Considered
 

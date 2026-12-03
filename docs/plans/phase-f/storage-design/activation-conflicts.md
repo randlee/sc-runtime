@@ -14,7 +14,7 @@ Each line names Active text that the change must edit. The list comes from three
 - NFR-CRON-0001: `rusqlite` in the allowed list, and 'no other workspace crate is allowed'.
 - REQ-CRON-0001: the dependency sentence.
 - REQ-CRON-0004: 'The bundled store creates one schedule table. A test writes a row without constructing `SqliteWriter`.'
-- REQ-CRON-0020 and REQ-CRON-0021, as far as Q2 decides.
+- REQ-CRON-0020 and REQ-CRON-0021, when a bounded read is recorded (ADR-RUN-0023 decision 14, Q2).
 - `docs/sc-cron/architecture.md`, which describes the old store.
 - REQ-RUN-0005 and ADR-RUN-0003 decision 1: the `sc-runtime-db-sqlite` and `sc-cron` rows of the edge table and the `allowed_dependents` sentence.
 - The scope table of `docs/requirements.md`: the rows 'SQLite batched write actor inside template `store-sqlite`' and 'Library rusqlite writer'.

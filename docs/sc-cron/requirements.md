@@ -349,6 +349,7 @@ Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler 
 - `CronStorage` MUST reject a row over the schedule row limit inside the transaction that would insert it, with `CronError::InvalidSpec`.
 - A run-state write whose generation is lower than the generation of the stored row MUST change no row.
 - `CronStorage` MUST return `CronError::Store` for a `StorageError` of the kind `Conflict`.
+- When a schedule row of the new name exists and is not active, `CronStorage` MUST rewrite that row and insert none.
 - When the insert of a schedule row returns a `StorageError` of the kind `Constraint`, `CronStorage` MUST read the active row of that name.
 - `CronStorage` MUST return `CronError::AlreadyActive` when that read finds a row.
 - `CronStorage` MUST return `CronError::Store` when that read finds no row.
@@ -362,7 +363,7 @@ Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler 
 
 ### Rationale
 
-Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the base for its own rules (PRD-STO-5). The application passes the storage, so the schedule table lives in the application's database (PRD-CRON-3) on whichever engine it chose. This record carries the item set of open question Q2 of ADR-RUN-0023 and is provisional until that question is answered. Which type the scheduler is generic over is part of that question. The unique `name` column of REQ-CRON-0023 also rejects the second row, so the one-name test of this record shows the outcome and not isolation; the row-limit test with two names fails without serializable isolation. A constraint other than the unique name is a storage failure, so `CronStorage` reads the name before it reports `AlreadyActive`.
+Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the base for its own rules (PRD-STO-5). The application passes the storage, so the schedule table lives in the application's database (PRD-CRON-3) on whichever engine it chose. This record needs a bounded read and a count, which are among the items that ADR-RUN-0023 decision 14 lists as not yet recorded, and is provisional until they are recorded. Which type the scheduler is generic over is part of that question. The unique `name` column of REQ-CRON-0023 also rejects the second row, so the one-name test of this record shows the outcome and not isolation; the row-limit test with two names fails without serializable isolation. A name has one row: a row that is not active is rewritten, as `crates/sc-cron/src/sqlite.rs` does today, so an insert meets the unique name only when another caller inserted it first. A constraint other than the unique name is a storage failure, so `CronStorage` reads the name before it reports `AlreadyActive`.
 
 ### Success Criteria
 
@@ -374,6 +375,7 @@ Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the 
 - [ ] The same test passes on the MySQL adapter.
 - [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Conflict` and asserts `CronError::Store`.
 - [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Constraint` on an insert with an active row of that name stored, and asserts `CronError::AlreadyActive`.
+- [ ] A test per adapter ends a schedule, creates a schedule of the same name, and reads one row of that name, which is active.
 - [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Constraint` on an insert with no row of that name stored, and asserts `CronError::Store`.
 - [ ] A test on the Postgres adapter stores one row fewer than the schedule row limit and runs two inserts of different names, each signalling after its count and waiting for the other's signal before its insert on its first run, and counts as many rows as the schedule row limit after both end.
 - [ ] The same row-limit test passes on the MySQL adapter.

@@ -118,6 +118,9 @@ Definitions: A schema owner is a name that identifies one consumer's tables in a
 - On MySQL, the adapter MUST take the registration lock on the connection that runs the upgrade step.
 - On Postgres, the table lock MUST be a transaction-level advisory lock on one fixed key.
 - On MySQL, the table lock MUST be a named lock with one fixed name, taken with `GET_LOCK`.
+- A registration MUST take its registration lock before it takes the table lock.
+- On MySQL, the adapter MUST take the table lock on the connection that creates the table `schema_versions`.
+- On MySQL, the adapter MUST release a named lock with `RELEASE_LOCK` before its connection returns to the pool.
 - The lock wait MUST default to 10 seconds.
 - A registration that has not taken a lock within the lock wait MUST return a `StorageError` of the kind `Timeout`.
 - On MySQL, a failed create statement MUST return a `StorageError` with the code `DBSX.SCHEMA_STEP_INCOMPLETE`.
@@ -131,7 +134,7 @@ Definitions: A schema owner is a name that identifies one consumer's tables in a
 
 ### Rationale
 
-One library replaces the per-engine `sqlx::migrate!` files of the generated stores, so a consumer writes its schema once per engine and versions it one way. MySQL cannot roll a schema statement back; the stored version then still names the start of the failed step, and the consumer's statements for MySQL must be safe to run again, which is why the error is retryable. The fixed key, the fixed name, the 10 seconds and `VARCHAR(255)` are Proposed values; MySQL needs a bounded type for a primary key. The data step is provisional until Q2 of ADR-RUN-0023 is answered.
+One library replaces the per-engine `sqlx::migrate!` files of the generated stores, so a consumer writes its schema once per engine and versions it one way. MySQL cannot roll a schema statement back; the stored version then still names the start of the failed step, and the consumer's statements for MySQL must be safe to run again, which is why the error is retryable. The fixed key, the fixed name, the 10 seconds and `VARCHAR(255)` are Proposed values; MySQL needs a bounded type for a primary key. The data step is provisional until the items that ADR-RUN-0023 decision 14 lists as not yet recorded are recorded.
 
 ### Success Criteria
 
