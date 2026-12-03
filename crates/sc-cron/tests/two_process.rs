@@ -21,9 +21,12 @@
     reason = "test code: a failed expectation is the test failure"
 )]
 
+#[path = "common/child_env.rs"]
+mod child_env;
+
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
@@ -134,7 +137,7 @@ struct Peer {
 
 impl Peer {
     fn spawn(path: &Path) -> Self {
-        let mut child = Command::new(std::env::current_exe().expect("current exe"))
+        let mut child = child_env::command(std::env::current_exe().expect("current exe"))
             .arg(PEER_FLAG)
             .arg(path)
             .stdin(Stdio::piped())
@@ -183,11 +186,11 @@ impl Peer {
             Err(error) => {
                 // This failure-only path reclaims the child owned by the waiter.
                 #[cfg(windows)]
-                let killed = Command::new("taskkill")
+                let killed = child_env::command("taskkill")
                     .args(["/F", "/T", "/PID", &pid.to_string()])
                     .status();
                 #[cfg(not(windows))]
-                let killed = Command::new("kill")
+                let killed = child_env::command("kill")
                     .args(["-KILL", &pid.to_string()])
                     .status();
                 let _ = waiter.join();

@@ -3,9 +3,13 @@
 mod common;
 
 #[cfg(unix)]
+#[path = "common/child_env.rs"]
+mod child_env;
+
+#[cfg(unix)]
 use std::path::PathBuf;
 #[cfg(unix)]
-use std::process::{Child, Command, ExitStatus};
+use std::process::{Child, ExitStatus};
 #[cfg(unix)]
 use std::time::Duration;
 
@@ -148,7 +152,7 @@ struct ChildGuard {
 #[cfg(unix)]
 impl ChildGuard {
     fn spawn(dir: &std::path::Path, endpoint: &str, sync_sock: &std::path::Path) -> Self {
-        let mut command = Command::new(std::env::current_exe().expect("exe"));
+        let mut command = child_env::command(std::env::current_exe().expect("exe"));
         command
             .arg("--exact")
             .arg("child_daemon_main")
@@ -165,7 +169,7 @@ impl ChildGuard {
 
     fn signal(&self, signal: &str) {
         let child = self.child.as_ref().expect("child still owned");
-        let status = Command::new("kill")
+        let status = child_env::command("kill")
             .args([format!("-{signal}"), child.id().to_string()])
             .status()
             .expect("kill");
@@ -190,7 +194,7 @@ impl ChildGuard {
                 panic!("child wait disconnected");
             }
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                let _ = Command::new("kill")
+                let _ = child_env::command("kill")
                     .args(["-KILL", &pid.to_string()])
                     .status();
                 match rx.recv_timeout(common::HANG_GUARD) {

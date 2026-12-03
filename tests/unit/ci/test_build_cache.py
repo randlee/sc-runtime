@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from tests.integration.generation.owned_process import tool_environment
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -28,6 +30,8 @@ class BuildReuseTests(unittest.TestCase):
                 observed.append(subprocess.check_output(
                     [sys.executable, "-c", "import os; print(os.environ.get('CARGO_TARGET_DIR', 'unset'))"],
                     text=True, timeout=10,
+                    env={**tool_environment(),
+                         **({"CARGO_TARGET_DIR": os.environ["CARGO_TARGET_DIR"]} if "CARGO_TARGET_DIR" in os.environ else {})},
                 ).strip())
 
         for selected, expected in (("./chosen-cache", str(Path("chosen-cache").resolve())), (None, "local-target")):

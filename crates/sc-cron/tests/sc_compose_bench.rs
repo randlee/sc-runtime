@@ -18,6 +18,8 @@
 #![cfg(unix)]
 #![expect(clippy::expect_used, reason = "benchmark harness")]
 
+use common::child_env;
+
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::OnceLock;
@@ -108,7 +110,7 @@ fn bench_enabled() -> bool {
 }
 
 fn sc_compose_python_available() -> bool {
-    Command::new("python3")
+    child_env::command("python3")
         .args(["-c", "import sc_compose"])
         .status()
         .map(|s| s.success())
@@ -116,7 +118,7 @@ fn sc_compose_python_available() -> bool {
 }
 
 fn sc_compose_cli_available() -> bool {
-    Command::new("sc-compose")
+    child_env::command("sc-compose")
         .arg("--version")
         .status()
         .map(|s| s.success())
@@ -124,7 +126,10 @@ fn sc_compose_cli_available() -> bool {
 }
 
 fn sc_compose_cli_version() -> Option<String> {
-    let output = Command::new("sc-compose").arg("--version").output().ok()?;
+    let output = child_env::command("sc-compose")
+        .arg("--version")
+        .output()
+        .ok()?;
     if !output.status.success() {
         return None;
     }
@@ -156,7 +161,7 @@ impl CliRenderFixtures {
     }
 
     fn render_string_template(&self, _template: &str, _context: &serde_json::Value) -> String {
-        let output = Command::new("sc-compose")
+        let output = child_env::command("sc-compose")
             .args(["render", "--root"])
             .arg(&self.root)
             .args(["--mode", "file", "--file", "t.j2", "--var-file"])
@@ -178,7 +183,7 @@ impl CliRenderFixtures {
     }
 
     fn render_command(&self) -> Command {
-        let mut cmd = Command::new("sc-compose");
+        let mut cmd = child_env::command("sc-compose");
         cmd.args(["render", "--mode", "file", "--file", "t.j2"])
             .arg("--root")
             .arg(&self.root)
@@ -201,7 +206,7 @@ fn fixture_module() -> PathBuf {
 fn python_render_once() {
     let script =
         format!("import sc_compose; sc_compose.render_template({TEMPLATE:?}, {{'name': 'bench'}})");
-    let status = Command::new("python3")
+    let status = child_env::command("python3")
         .args(["-c", &script])
         .status()
         .expect("python3");
@@ -346,7 +351,7 @@ fn subprocess_peak_rss_bytes(cmd: Command) -> Option<u64> {
         .get_args()
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
-    let mut time_cmd = Command::new("/usr/bin/time");
+    let mut time_cmd = child_env::command("/usr/bin/time");
     time_cmd
         .arg("-l")
         .stdin(std::process::Stdio::null())
@@ -756,7 +761,7 @@ fn bench_sc_compose_hook_paths() {
     }
 
     if have_py {
-        let mut py_cmd = Command::new("python3");
+        let mut py_cmd = child_env::command("python3");
         py_cmd.args(["-c", &render_script]);
         let result = run_timed_bench(TIMED_ITERS, python_render_once, Some(py_cmd), false);
         log_result("python_render_only (PyO3 in fresh python3 -c)", &result);
@@ -769,7 +774,7 @@ fn bench_sc_compose_hook_paths() {
             result: Some(result),
         });
 
-        let mut hook_rss = Command::new("python3");
+        let mut hook_rss = child_env::command("python3");
         hook_rss.args(["-c", &render_script]);
         let result = run_timed_bench(TIMED_ITERS, python_hook_once, Some(hook_rss), false);
         log_result("cpython_hook (PythonHook::invoke)", &result);

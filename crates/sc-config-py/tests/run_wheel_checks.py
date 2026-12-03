@@ -75,9 +75,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     production = wheel(args.production, args.platform)
     environment = Path(args.venv).resolve()
-    run(sys.executable, "-m", "venv", environment, timeout=_owned.FAILURE_GUARD)
+    run(sys.executable, "-m", "venv", environment, timeout=_owned.FAILURE_GUARD, env=dict(os.environ))
     python = environment / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
-    run(python, "-m", "pip", "install", "--no-index", "--no-deps", production, timeout=_owned.FAILURE_GUARD)
+    run(python, "-m", "pip", "install", "--no-index", "--no-deps", production, timeout=_owned.FAILURE_GUARD, env=dict(os.environ))
     _provision_pyright(python)
     # Pyright's strict mode is a project setting, not a --strict CLI option.
     # JSON output also prevents the wrapper's optional online version check.

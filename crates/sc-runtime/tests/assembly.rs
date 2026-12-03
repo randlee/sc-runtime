@@ -1,9 +1,12 @@
 mod common;
 
+#[path = "common/child_env.rs"]
+mod child_env;
+
 #[cfg(unix)]
 use std::ffi::OsStr;
 #[cfg(unix)]
-use std::process::{Child, Command, ExitStatus};
+use std::process::{Child, ExitStatus};
 use std::sync::Arc;
 #[cfg(unix)]
 use std::sync::Mutex;
@@ -404,7 +407,7 @@ struct ChildGuard {
 #[cfg(unix)]
 impl ChildGuard {
     fn spawn(dir: &std::path::Path, endpoint: &str, sync_sock: &std::path::Path) -> Self {
-        let mut command = Command::new(std::env::current_exe().expect("exe"));
+        let mut command = child_env::command(std::env::current_exe().expect("exe"));
         command
             .arg("child_honours_sc_endpoint")
             .arg("--exact")
@@ -512,7 +515,7 @@ async fn child_uses_the_endpoint_string() {
     )
     .await
     .expect("start");
-    let output = std::process::Command::new(std::env::current_exe().expect("exe"))
+    let output = child_env::command(std::env::current_exe().expect("exe"))
         .arg("child_uses_the_endpoint_string")
         .arg("--exact")
         .env("SC_RUNTIME_ENDPOINT_CHILD", "1")
