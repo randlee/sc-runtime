@@ -1,7 +1,11 @@
 //! Executable guard for the default and server dependency graphs.
 
 use std::collections::BTreeSet;
-use std::process::Command;
+use std::io::{Read, Seek};
+use std::process::Stdio;
+#[path = "common/hang_guard.rs"]
+mod hang_guard;
+use tokio::process::Command;
 
 const FORBIDDEN: &[&str] = &[
     "sc-observability",
@@ -20,13 +24,13 @@ const FORBIDDEN: &[&str] = &[
     "aws-lc-sys",
 ];
 
-#[test]
-fn cargo_tree_matches_the_allowed_graph() {
-    let default_tree = cargo_tree(&[]);
+#[tokio::test]
+async fn cargo_tree_matches_the_allowed_graph() {
+    let default_tree = cargo_tree(&[]).await;
     assert_absent(&default_tree, FORBIDDEN);
     assert_absent(&default_tree, &["axum"]);
     assert_eq!(
-        direct_names(&cargo_tree(&["--depth", "1"])),
+        direct_names(&cargo_tree(&["--depth", "1"]).await),
         BTreeSet::from([
             "reqwest".to_owned(),
             "serde".to_owned(),
@@ -35,14 +39,14 @@ fn cargo_tree_matches_the_allowed_graph() {
         ])
     );
 
-    let server_tree = cargo_tree(&["--features", "server"]);
+    let server_tree = cargo_tree(&["--features", "server"]).await;
     assert_absent(&server_tree, FORBIDDEN);
     assert!(
         server_tree.lines().any(|line| line.starts_with("axum ")),
         "{server_tree}"
     );
     assert_eq!(
-        direct_names(&cargo_tree(&["--depth", "1", "--features", "server"])),
+        direct_names(&cargo_tree(&["--depth", "1", "--features", "server"]).await),
         BTreeSet::from([
             "axum".to_owned(),
             "reqwest".to_owned(),
@@ -53,7 +57,7 @@ fn cargo_tree_matches_the_allowed_graph() {
     );
 }
 
-fn cargo_tree(extra: &[&str]) -> String {
+async fn cargo_tree(extra: &[&str]) -> String {
     let target = std::env::temp_dir().join(format!(
         "sc-transport-tree-{}-{}",
         std::process::id(),
@@ -75,15 +79,37 @@ fn cargo_tree(extra: &[&str]) -> String {
             "--offline",
         ])
         .args(extra);
-    let output = command
-        .output()
+    let mut stdout = tempfile::tempfile().expect("cargo tree stdout");
+    let mut stderr = tempfile::tempfile().expect("cargo tree stderr");
+    command
+        .kill_on_drop(true)
+        .stdout(Stdio::from(stdout.try_clone().expect("clone stdout")))
+        .stderr(Stdio::from(stderr.try_clone().expect("clone stderr")));
+    let result = tokio::time::timeout(hang_guard::HANG_GUARD, command.status()).await;
+    let read_captured = |file: &mut std::fs::File| {
+        file.rewind().expect("rewind cargo tree output");
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)
+            .expect("read cargo tree output");
+        bytes
+    };
+    let stdout = read_captured(&mut stdout);
+    let stderr = read_captured(&mut stderr);
+    let status = result
+        .unwrap_or_else(|_| {
+            panic!(
+                "cargo tree {extra:?} hung; stdout: {}; stderr: {}",
+                String::from_utf8_lossy(&stdout),
+                String::from_utf8_lossy(&stderr)
+            )
+        })
         .unwrap_or_else(|err| panic!("spawn cargo tree: {err}"));
     assert!(
-        output.status.success(),
+        status.success(),
         "cargo tree {extra:?} failed\n{}",
-        String::from_utf8_lossy(&output.stderr)
+        String::from_utf8_lossy(&stderr)
     );
-    String::from_utf8(output.stdout).unwrap_or_else(|err| panic!("cargo tree utf-8: {err}"))
+    String::from_utf8(stdout).unwrap_or_else(|err| panic!("cargo tree utf-8: {err}"))
 }
 
 fn direct_names(tree: &str) -> BTreeSet<String> {
