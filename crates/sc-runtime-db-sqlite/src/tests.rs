@@ -47,7 +47,9 @@ impl Drop for Hold {
 fn hold(writer: &SqliteWriter) -> Hold {
     let (release_tx, release_rx) = mpsc::channel();
     let (entered_tx, entered_rx) = mpsc::channel();
-    let writer = writer.clone();
+    let writer = writer
+        .clone()
+        .with_test_deadline(crate::constants::FAILURE_GUARD);
     let thread = thread::spawn(move || {
         writer.transaction(move |_connection| {
             entered_tx
@@ -66,7 +68,9 @@ fn hold(writer: &SqliteWriter) -> Hold {
 
 fn file_writer() -> (tempfile::TempDir, SqliteWriter) {
     let dir = tempfile::TempDir::new().expect("temp dir");
-    let writer = SqliteWriter::open(dir.path().join("db.sqlite")).expect("open writer");
+    let writer = SqliteWriter::open(dir.path().join("db.sqlite"))
+        .expect("open writer")
+        .with_test_deadline(crate::constants::FAILURE_GUARD);
     (dir, writer)
 }
 
@@ -314,7 +318,9 @@ fn savepoint_replay_keeps_the_statements_around_a_failure() {
 
 #[test]
 fn dropping_the_last_handle_joins_within_shutdown_join() {
-    let writer = SqliteWriter::open(":memory:").expect("open");
+    let writer = SqliteWriter::open(":memory:")
+        .expect("open")
+        .with_test_deadline(crate::constants::FAILURE_GUARD);
     let finished = writer.finished_flag_for_test();
     let clone = writer.clone();
     drop(writer);
@@ -324,8 +330,10 @@ fn dropping_the_last_handle_joins_within_shutdown_join() {
 }
 
 #[test]
-fn queue_full_returns_before_the_write_deadline() {
-    let writer = SqliteWriter::open(":memory:").expect("open");
+fn queue_full_returns_at_the_admission_deadline() {
+    let writer = SqliteWriter::open(":memory:")
+        .expect("open")
+        .with_test_deadline(crate::constants::FAILURE_GUARD);
     writer
         .execute("CREATE TABLE filler (n INTEGER)", &[])
         .expect("create");
@@ -339,6 +347,8 @@ fn queue_full_returns_before_the_write_deadline() {
     }
     wait_until_queued(&writer, CHANNEL_CAPACITY);
     let error = writer
+        .clone()
+        .with_test_deadline(Duration::ZERO)
         .execute("INSERT INTO filler (n) VALUES (1)", &[])
         .expect_err("one past capacity");
     assert!(matches!(error, SqliteWriterError::QueueFull));
@@ -366,7 +376,9 @@ fn accepted_job_returns_deadline_exceeded_when_the_writer_is_held() {
 
 #[test]
 fn writer_panic_closes_every_enqueued_caller() {
-    let writer = SqliteWriter::open(":memory:").expect("open");
+    let writer = SqliteWriter::open(":memory:")
+        .expect("open")
+        .with_test_deadline(crate::constants::FAILURE_GUARD);
     let held = hold(&writer);
     let panic_writer = writer.clone();
     let first = writer.clone();

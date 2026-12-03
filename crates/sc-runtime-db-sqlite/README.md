@@ -1,13 +1,36 @@
 # sc-runtime-db-sqlite
 
-`sc-runtime-db-sqlite` is an unpublished building block under the MIT license. The repository is <https://github.com/randlee/sc-runtime>.
+An unpublished MIT-licensed SQLite adapter for the `sc-storage` row contract.
+The default `async` feature exports `async_impl::SqliteDatabase`; `blocking`
+exports a native blocking database and the raw writer. Both features compile
+together and share the same writer machinery.
 
-`sc-runtime-db-sqlite` keeps one rusqlite connection on one writer thread. Callers enqueue `execute` and `transaction` work and block until the reply that follows the commit. The crate does not implement a trait shared with sqlx, and template `store-sqlite` does not depend on it.
+Implement `StorageRow` for a consumer's row type, then open a database with
+`SqliteDatabase::open(path, SqliteOpenOptions::default())`. The async handle
+implements `Storage<T>` and the blocking handle implements `BlockingStorage<T>`:
+read, read_all, write, read_where, count and delete. Table and column names are
+quoted; values are bound. Composite keys retain their declared order. Schema
+creation and a typed transaction handle are separate work.
+
+One owned thread opens and owns the write connection. Typed writes, deletes
+and raw requests enter its bounded Tokio channel. Single-row writes share a
+savepoint within `BEGIN IMMEDIATE`; a failed group rolls back and replays
+members separately. A raw transaction closure runs alone in its own batch.
+Success replies follow the outer commit.
+
+File databases use read-only worker connections for plain reads. `:memory:`
+reads use the writer's connection, with no independent empty databases.
+Connections enable foreign keys and apply the configured busy timeout; file
+writers enable WAL. Options configure channel capacity (256), drain budget
+(1 ms), write deadline (10 s per admission/reply phase), readers (8), and busy
+timeout (5 s). A reader count or channel capacity of zero is an open error.
+
+With `features = ["blocking"]`, raw SQL remains available:
 
 ```rust
-use sc_runtime_db_sqlite::{SqlValue, SqliteWriter};
+use sc_runtime_db_sqlite::blocking::{SqlValue, SqliteWriter, SqliteWriterError};
 
-fn main() -> Result<(), sc_runtime_db_sqlite::SqliteWriterError> {
+fn main() -> Result<(), SqliteWriterError> {
     let writer = SqliteWriter::open(":memory:")?;
     writer.execute("CREATE TABLE note (id INTEGER PRIMARY KEY, body TEXT)", &[])?;
     let inserted = writer.execute(
@@ -19,16 +42,21 @@ fn main() -> Result<(), sc_runtime_db_sqlite::SqliteWriterError> {
 }
 ```
 
-`SqliteWriter` is cheap to clone. Every clone shares the writer thread. Dropping the last handle waits up to five seconds for completion and joins the thread; on timeout, it detaches. `open` takes a filesystem path and nothing else.
+Take `SqliteDatabase::writer()` to mix raw and typed writes on one actor.
+`SqliteWriter::open` creates a separate actor for raw-only callers. Clones of
+either handle share ownership; dropping the last writer handle retains the
+existing five-second bounded completion wait and detaches on timeout. Reader
+workers are joined on shutdown. Avoid dropping the last owner on a runtime
+worker while native work is in flight.
 
-`open`, `execute`, and `transaction` block the calling thread. From async code, call them inside `tokio::task::spawn_blocking`. Do not drop the last handle on a runtime worker. This crate does not add an async wrapper.
+Blocking admission retries with waits of at most 5 ms. Admission expiry means
+`QueueFull` (typed: retryable `Timeout` / `DBSQ.QUEUE_FULL`); no work was accepted.
+After admission, a fresh write budget bounds the reply. `DeadlineExceeded`
+means the write may have committed. Check before retrying a non-idempotent raw
+write. `ChannelClosed` means the writer has exited. Async submissions and reads
+await native workers without `spawn_blocking` or a worker Tokio runtime.
 
-`open` sets `foreign_keys = ON`, a 5 second `busy_timeout`, and `journal_mode = WAL` before the first transaction. An in-memory database stays on SQLite's memory journal. Those settings are fixed.
-
-`execute` and `WriterConn::execute` are write-only. They reject a statement that returns rows, including `SELECT`, `INSERT ... RETURNING`, and `SELECT last_insert_rowid()`. Put the new primary key in the bound parameters. Read committed rows from a separate connection after the call returns. The reply is sent only after the commit.
-
-A `transaction` body must use only the `WriterConn` it is given. Do not capture a `SqliteWriter`. Calling `execute` or `transaction` on a captured handle deadlocks until the write deadline, because the body is running on the only writer thread.
-
-`QueueFull` means the job was not accepted and is safe to retry. `DeadlineExceeded` means the job was accepted and the outcome is unknown: the write may still commit, so do not retry a non-idempotent write until you check the database. `ChannelClosed` means the writer thread is gone; reopen with `SqliteWriter::open`.
-
-The writer thread is named `sqlite-writer:<file name>`.
+`execute` and `WriterConn::execute` reject row-returning statements. A raw
+transaction body must use only its supplied `WriterConn`: calling back into
+its own writer waits for that body to finish. The writer thread is named
+`sqlite-writer:<file name>`.

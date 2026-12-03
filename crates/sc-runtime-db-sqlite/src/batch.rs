@@ -5,44 +5,58 @@
 //! only after the outer commit. A failed member rolls the group savepoint back
 //! and the group is replayed one statement at a time.
 
+#[cfg(all(test, feature = "blocking"))]
 use crate::constants::BUSY_TIMEOUT;
+pub(crate) use crate::reply::ReplySlot;
+use crate::writer::ops::{ReadOp, ReadOutput, WriteOp};
 #[cfg(test)]
 use std::sync::atomic::AtomicBool;
 #[cfg(test)]
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TryRecvError};
+use std::sync::mpsc::SyncSender;
+#[cfg(feature = "blocking")]
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
+use tokio::sync::mpsc::{Receiver as JobReceiver, error::TryRecvError};
 
 use rusqlite::params_from_iter;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
+#[cfg(all(test, feature = "blocking"))]
 use crate::BATCH_TIME_BUDGET;
 use crate::SqlValue;
-use crate::conn::WriterConn;
-use crate::error::SqliteWriterError;
+use crate::SqliteWriterError;
+#[cfg(any(test, feature = "blocking"))]
+use crate::WriterConn;
 
 pub(crate) type Completion = Box<dyn FnOnce(Option<&SqliteWriterError>) + Send>;
+#[cfg(any(test, feature = "blocking"))]
 type TransactionBody =
     Box<dyn FnOnce(Result<&mut Transaction<'_>, SqliteWriterError>) -> Completion + Send>;
 
 pub(crate) struct ExecuteWork {
-    pub(crate) sql: String,
-    pub(crate) params: Vec<SqlValue>,
+    pub(crate) op: WriteOp,
     pub(crate) reply: ReplySlot<u64>,
 }
 
 pub(crate) enum Job {
     Execute(ExecuteWork),
+    #[cfg(any(test, feature = "blocking"))]
     Transaction(TransactionBody),
+    Read(ReadOp, ReplySlot<ReadOutput>),
 }
 impl Job {
+    #[cfg(any(test, feature = "blocking"))]
     pub(crate) fn transaction<T, F>(body: F, reply: ReplySlot<T>) -> Self
     where
         F: for<'a> FnOnce(&mut WriterConn<'a>) -> Result<T, SqliteWriterError> + Send + 'static,
         T: Send + 'static,
     {
         Self::Transaction(Box::new(move |transaction| {
+            if reply.is_closed() {
+                return reply.completion(Err(SqliteWriterError::ChannelClosed));
+            }
             let result = transaction.and_then(|transaction| {
                 in_savepoint(transaction, |connection| {
                     body(&mut WriterConn::new(connection))
@@ -53,47 +67,9 @@ impl Job {
     }
 }
 
-pub(crate) struct ReplySlot<T> {
-    sender: Option<SyncSender<Result<T, SqliteWriterError>>>,
-}
-
-impl<T> ReplySlot<T> {
-    pub(crate) fn new(sender: SyncSender<Result<T, SqliteWriterError>>) -> Self {
-        Self {
-            sender: Some(sender),
-        }
-    }
-
-    fn completion(self, result: Result<T, SqliteWriterError>) -> Completion
-    where
-        T: Send + 'static,
-    {
-        Box::new(move |commit_error| {
-            let result = match (result, commit_error) {
-                (Ok(_), Some(error)) => Err(error.share()),
-                (result, _) => result,
-            };
-            self.send(result);
-        })
-    }
-
-    fn send(mut self, result: Result<T, SqliteWriterError>) {
-        if let Some(sender) = self.sender.take() {
-            let _ = sender.send(result);
-        }
-    }
-}
-
-impl<T> Drop for ReplySlot<T> {
-    fn drop(&mut self) {
-        if let Some(sender) = self.sender.take() {
-            let _ = sender.send(Err(SqliteWriterError::ChannelClosed));
-        }
-    }
-}
-
 pub(crate) struct WriterParts {
-    pub(crate) jobs: Receiver<Job>,
+    pub(crate) jobs: JobReceiver<Job>,
+    pub(crate) drain_budget: Duration,
     #[cfg(test)]
     pub(crate) queued: std::sync::Arc<TestQueue>,
     pub(crate) done: SyncSender<()>,
@@ -113,22 +89,31 @@ pub(crate) fn writer_thread(connection: Connection, parts: WriterParts) {
     #[cfg(test)]
     let queued = parts.queued;
 
+    let mut jobs = jobs;
+    let mut pending = None;
     loop {
-        let first = match jobs.recv() {
-            Ok(job) => {
-                #[cfg(test)]
-                queued.received();
-                job
-            }
-            Err(_) => break,
+        let first = match pending.take().or_else(|| jobs.blocking_recv()) {
+            Some(job) => job,
+            None => break,
         };
+        #[cfg(test)]
+        queued.received();
+        if let Job::Read(op, reply) = first {
+            if !reply.is_closed() {
+                reply.send(op.execute(&connection));
+            }
+            continue;
+        }
         let mut batch = vec![first];
-        collect_batch(
-            &jobs,
-            &mut batch,
-            #[cfg(test)]
-            &queued,
-        );
+        if matches!(batch.first(), Some(Job::Execute(_))) {
+            pending = collect_batch(
+                &mut jobs,
+                &mut batch,
+                parts.drain_budget,
+                #[cfg(test)]
+                &queued,
+            );
+        }
         process_batch(&mut connection, batch);
     }
 }
@@ -150,17 +135,17 @@ impl Drop for FinishOnExit {
 #[cfg(test)]
 #[derive(Default)]
 pub(crate) struct TestQueue {
-    count: std::sync::Mutex<usize>,
+    count: std::sync::Mutex<isize>,
     changed: std::sync::Condvar,
 }
 
 #[cfg(test)]
 impl TestQueue {
-    pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, usize> {
+    pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, isize> {
         self.count.lock().expect("test queue lock")
     }
 
-    pub(crate) fn accept(&self, count: &mut usize) {
+    pub(crate) fn accept(&self, count: &mut isize) {
         *count += 1;
         self.changed.notify_all();
     }
@@ -169,40 +154,61 @@ impl TestQueue {
         *self.lock() -= 1;
     }
 
+    #[cfg(feature = "blocking")]
     pub(crate) fn wait_until(&self, expected: usize) {
         let _guard = self
             .changed
-            .wait_while(self.lock(), |count| *count < expected)
+            .wait_while(self.lock(), |count| *count < expected as isize)
             .expect("test queue wait");
     }
 }
 
-fn collect_batch(jobs: &Receiver<Job>, batch: &mut Vec<Job>, #[cfg(test)] queued: &TestQueue) {
-    let deadline = Instant::now() + BATCH_TIME_BUDGET;
+fn collect_batch(
+    jobs: &mut JobReceiver<Job>,
+    batch: &mut Vec<Job>,
+    budget: Duration,
+    #[cfg(test)] queued: &TestQueue,
+) -> Option<Job> {
+    let started = Instant::now();
     loop {
+        if started.elapsed() >= budget {
+            return None;
+        }
         match jobs.try_recv() {
-            Ok(job) => {
+            Ok(job @ Job::Execute(_)) => {
                 #[cfg(test)]
                 queued.received();
                 batch.push(job);
             }
+            Ok(job) => return Some(job),
             Err(TryRecvError::Empty) => {
-                if Instant::now() >= deadline {
-                    return;
+                if started.elapsed() >= budget {
+                    return None;
                 }
                 thread::yield_now();
             }
-            Err(TryRecvError::Disconnected) => return,
+            Err(TryRecvError::Disconnected) => return None,
         }
     }
 }
 
+#[cfg(all(test, feature = "blocking"))]
 pub(crate) fn configure_connection(connection: &Connection) -> Result<(), rusqlite::Error> {
-    connection.busy_timeout(BUSY_TIMEOUT)?;
+    configure_with_timeout(connection, BUSY_TIMEOUT, true)
+}
+
+pub(crate) fn configure_with_timeout(
+    connection: &Connection,
+    busy: Duration,
+    writer: bool,
+) -> Result<(), rusqlite::Error> {
+    connection.busy_timeout(busy)?;
     connection.pragma_update(None, "foreign_keys", "ON")?;
     // WAL is the journal for a filesystem database. SQLite leaves an
     // in-memory database on the memory journal; that pragma still succeeds.
-    connection.pragma_update(None, "journal_mode", "WAL")?;
+    if writer {
+        connection.pragma_update(None, "journal_mode", "WAL")?;
+    }
     Ok(())
 }
 
@@ -229,7 +235,9 @@ fn process_batch(connection: &mut Connection, batch: Vec<Job>) {
                 }
                 replies.extend(run_execute_group(&mut transaction, group));
             }
+            #[cfg(any(test, feature = "blocking"))]
             Job::Transaction(body) => replies.push(body(Ok(&mut transaction))),
+            Job::Read(op, reply) => reply.send(op.execute(&transaction)),
         }
     }
     commit_and_reply(transaction, replies);
@@ -240,7 +248,12 @@ fn fail_batch(batch: impl Iterator<Item = Job>, error: rusqlite::Error) {
     for job in batch {
         let reply = match job {
             Job::Execute(work) => work.reply.completion(Err(error.share())),
+            #[cfg(any(test, feature = "blocking"))]
             Job::Transaction(body) => body(Err(error.share())),
+            Job::Read(_, reply) => {
+                reply.send(Err(error.share()));
+                continue;
+            }
         };
         reply(None);
     }
@@ -254,6 +267,10 @@ fn commit_and_reply(transaction: Transaction<'_>, replies: Vec<Completion>) {
 }
 
 fn run_execute_group(transaction: &mut Transaction<'_>, work: Vec<ExecuteWork>) -> Vec<Completion> {
+    let work: Vec<_> = work
+        .into_iter()
+        .filter(|job| !job.reply.is_closed())
+        .collect();
     let savepoint = match transaction.savepoint() {
         Ok(savepoint) => savepoint,
         Err(error) => {
@@ -266,9 +283,13 @@ fn run_execute_group(transaction: &mut Transaction<'_>, work: Vec<ExecuteWork>) 
     };
     let mut counts = Vec::with_capacity(work.len());
     for job in &work {
-        match execute_sql(&savepoint, &job.sql, &job.params) {
-            Ok(count) => counts.push(count),
-            Err(_) => {
+        if job.reply.is_closed() {
+            counts.push(0);
+            continue;
+        }
+        match job.op.execute(&savepoint) {
+            Ok(count) if job.op.stored(count) => counts.push(count),
+            Ok(_) | Err(_) => {
                 drop(savepoint);
                 return replay(transaction, work);
             }
@@ -287,14 +308,26 @@ fn run_execute_group(transaction: &mut Transaction<'_>, work: Vec<ExecuteWork>) 
 fn replay(transaction: &mut Transaction<'_>, work: Vec<ExecuteWork>) -> Vec<Completion> {
     work.into_iter()
         .map(|job| {
-            let result = in_savepoint(transaction, |connection| {
-                execute_sql(connection, &job.sql, &job.params)
-            });
+            if job.reply.is_closed() {
+                return job.reply.completion(Err(SqliteWriterError::ChannelClosed));
+            }
+            let result = replay_one(transaction, &job.op);
             job.reply.completion(result)
         })
         .collect()
 }
 
+fn replay_one(transaction: &mut Transaction<'_>, op: &WriteOp) -> Result<u64, SqliteWriterError> {
+    let savepoint = transaction.savepoint().map_err(SqliteWriterError::sqlite)?;
+    let count = op.execute(&savepoint)?;
+    // A refused typed write must roll back its trigger effects as well.
+    if op.stored(count) {
+        savepoint.commit().map_err(SqliteWriterError::commit)?;
+    }
+    Ok(count)
+}
+
+#[cfg(any(test, feature = "blocking"))]
 fn in_savepoint<T>(
     transaction: &mut Transaction<'_>,
     body: impl FnOnce(&Connection) -> Result<T, SqliteWriterError>,
@@ -316,12 +349,13 @@ pub(crate) fn execute_sql(
     Ok(u64::try_from(changed).unwrap_or(u64::MAX))
 }
 
+#[cfg(feature = "blocking")]
 pub(crate) fn wait_reply<T>(
     receiver: &Receiver<Result<T, SqliteWriterError>>,
     deadline: Duration,
     started: Instant,
 ) -> Result<T, SqliteWriterError> {
-    let remaining = deadline.saturating_sub(started.elapsed());
+    let remaining = reply_wait(started, Instant::now(), deadline);
     match receiver.recv_timeout(remaining) {
         Ok(result) => result,
         Err(RecvTimeoutError::Timeout) => Err(SqliteWriterError::DeadlineExceeded),
@@ -329,7 +363,16 @@ pub(crate) fn wait_reply<T>(
     }
 }
 
-#[cfg(test)]
+#[cfg(feature = "blocking")]
+pub(crate) const fn reply_wait(
+    _started: Instant,
+    _admitted: Instant,
+    budget: Duration,
+) -> Duration {
+    budget
+}
+
+#[cfg(all(test, feature = "blocking"))]
 mod tests {
     use super::*;
     use std::sync::{Arc, Mutex, mpsc};
@@ -354,7 +397,7 @@ mod tests {
 
     #[test]
     fn queued_body_drops_before_completion_on_writer_panic() {
-        let (jobs, receiver) = mpsc::sync_channel(2);
+        let (jobs, receiver) = tokio::sync::mpsc::channel(2);
         let (done, completion) = mpsc::sync_channel(1);
         let completion = Arc::new(Mutex::new(completion));
         let dropped = Arc::new(AtomicBool::new(false));
@@ -363,13 +406,13 @@ mod tests {
             dropped: Arc::clone(&dropped),
         };
         let (panic_reply, _panic_result) = mpsc::sync_channel(1);
-        jobs.send(Job::transaction(
+        jobs.blocking_send(Job::transaction(
             |_| -> Result<(), SqliteWriterError> { panic!("writer panic") },
             ReplySlot::new(panic_reply),
         ))
         .expect("queue panic");
         let (reply, _result) = mpsc::sync_channel(1);
-        jobs.send(Job::transaction(
+        jobs.blocking_send(Job::transaction(
             move |_| {
                 drop(probe);
                 Ok(())
@@ -384,6 +427,7 @@ mod tests {
                 Connection::open_in_memory().expect("connection"),
                 WriterParts {
                     jobs: receiver,
+                    drain_budget: BATCH_TIME_BUDGET,
                     queued,
                     done,
                     finished: Arc::new(AtomicBool::new(false)),
@@ -467,5 +511,69 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM observed", [], |row| row.get(0))
             .expect("drop writes");
         assert_eq!(count, 2);
+    }
+}
+
+#[cfg(all(test, feature = "blocking"))]
+mod commit_tests {
+    use super::*;
+    #[test]
+    fn committed_typed_write_survives_a_lost_reply() {
+        let (_dir, path) = crate::test_rows::file();
+        let row = crate::test_rows::Composite {
+            tenant: "a".into(),
+            n: 1,
+            value: "durable".into(),
+        };
+        let op = WriteOp::write(&row).unwrap();
+        let (reply, receiver) = std::sync::mpsc::sync_channel(1);
+        let (committed, observed) = std::sync::mpsc::channel();
+        let (release, released) = std::sync::mpsc::channel();
+        let writer_path = path.clone();
+        let worker = std::thread::spawn(move || {
+            let mut connection = Connection::open(writer_path).unwrap();
+            configure_connection(&connection).unwrap();
+            let mut transaction = connection
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .unwrap();
+            let mut replies = run_execute_group(
+                &mut transaction,
+                vec![ExecuteWork {
+                    op,
+                    reply: ReplySlot::new(reply),
+                }],
+            );
+            let reply = replies.pop().unwrap();
+            let completion: Completion = Box::new(move |error| {
+                assert!(error.is_none());
+                committed.send(()).unwrap();
+                let _ = released.recv_timeout(crate::constants::FAILURE_GUARD);
+                reply(error);
+            });
+            commit_and_reply(transaction, vec![completion]);
+        });
+        observed
+            .recv_timeout(crate::constants::FAILURE_GUARD)
+            .unwrap();
+        assert!(matches!(
+            receiver.try_recv(),
+            Err(std::sync::mpsc::TryRecvError::Empty)
+        ));
+        let reader = Connection::open(path).unwrap();
+        assert_eq!(
+            reader
+                .query_row("SELECT value FROM composite", [], |r| r.get::<_, String>(0))
+                .unwrap(),
+            "durable"
+        );
+        drop(receiver);
+        release.send(()).unwrap();
+        worker.join().unwrap();
+        assert_eq!(
+            reader
+                .query_row("SELECT COUNT(*) FROM composite", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
     }
 }

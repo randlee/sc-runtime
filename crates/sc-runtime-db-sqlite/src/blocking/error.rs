@@ -16,7 +16,7 @@ use std::sync::Arc;
 /// `DeadlineExceeded` means the job was accepted and the outcome is unknown:
 /// the write may still commit, so a non-idempotent write must not be retried
 /// until the caller checks the database. `ChannelClosed` means the writer
-/// thread is gone; reopen with [`crate::SqliteWriter::open`].
+/// thread is gone; reopen with [`crate::blocking::SqliteWriter::open`].
 ///
 /// `Error::source` on `Sqlite` and `Commit` is the underlying
 /// [`rusqlite::Error`]. That type is part of this crate's public contract, so

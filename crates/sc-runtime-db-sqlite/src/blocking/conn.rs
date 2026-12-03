@@ -1,7 +1,7 @@
 use std::fmt;
 
 use crate::SqlValue;
-use crate::error::SqliteWriterError;
+use crate::blocking::error::SqliteWriterError;
 
 /// The writer connection, usable only on the writer thread.
 ///
@@ -9,7 +9,7 @@ use crate::error::SqliteWriterError;
 /// [`Self::execute`] does not return rows. `SELECT`, `INSERT ... RETURNING`,
 /// and `SELECT last_insert_rowid()` are unsupported. Supply the primary key
 /// in the bound parameters, and read committed rows from a separate connection
-/// after [`crate::SqliteWriter::transaction`] returns.
+/// after [`crate::blocking::SqliteWriter::transaction`] returns.
 pub struct WriterConn<'a> {
     connection: &'a rusqlite::Connection,
 }

@@ -1,0 +1,215 @@
+#![cfg(test)]
+use super::*;
+use crate::{
+    async_impl::SqliteDatabase,
+    constants::FAILURE_GUARD,
+    test_rows::{Composite, file},
+};
+use sc_storage::Storage;
+use std::{future::Future, task::Poll};
+
+struct Hold {
+    release: Option<std::sync::mpsc::Sender<()>>,
+    _receiver: oneshot::Receiver<Result<(), SqliteWriterError>>,
+    _waiting: crate::reply::Waiting,
+}
+impl Drop for Hold {
+    fn drop(&mut self) {
+        self.release.take();
+    }
+}
+fn queued_hold(writer: &Writer) -> (Hold, oneshot::Receiver<()>) {
+    let (release, released) = std::sync::mpsc::channel();
+    let (entered, entry) = oneshot::channel();
+    let (sender, _receiver) = oneshot::channel();
+    let (reply, waiting) = ReplySlot::channel(Sender::Async(sender));
+    let job = Job::transaction(
+        move |connection| {
+            connection.execute("CREATE TABLE IF NOT EXISTS hold_probe(n INTEGER)", &[])?;
+            let _ = entered.send(());
+            let _ = released.recv_timeout(FAILURE_GUARD);
+            Ok(())
+        },
+        reply,
+    );
+    {
+        let mut count = writer.queued.lock();
+        writer.sender().unwrap().try_send(job).unwrap();
+        writer.queued.accept(&mut count);
+    }
+    (
+        Hold {
+            release: Some(release),
+            _receiver,
+            _waiting: waiting,
+        },
+        entry,
+    )
+}
+async fn hold(writer: &Writer) -> Hold {
+    let (held, entry) = queued_hold(writer);
+    tokio::time::timeout(FAILURE_GUARD, entry)
+        .await
+        .unwrap()
+        .unwrap();
+    held
+}
+async fn pending(mut future: std::pin::Pin<&mut impl Future>) {
+    std::future::poll_fn(|cx| {
+        assert!(future.as_mut().poll(cx).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+}
+async fn database() -> (tempfile::TempDir, SqliteDatabase) {
+    let (dir, path) = file();
+    let mut db = SqliteDatabase::open(
+        path,
+        crate::SqliteOpenOptions {
+            channel_capacity: 1,
+            write_deadline: FAILURE_GUARD,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    crate::test_rows::guard_core(&mut db.core);
+    (dir, db)
+}
+fn row(n: i64) -> Composite {
+    Composite {
+        tenant: "a".into(),
+        n,
+        value: "typed".into(),
+    }
+}
+async fn barrier(writer: &Writer) {
+    write(
+        writer,
+        WriteOp::Raw {
+            sql: "CREATE TABLE IF NOT EXISTS barrier(n INTEGER)".into(),
+            params: vec![],
+        },
+    )
+    .await
+    .unwrap();
+}
+#[tokio::test]
+async fn full_async_queue_waits_for_capacity_without_blocking_the_runtime() {
+    let (_dir, db) = database().await;
+    let held = hold(&db.core.writer).await;
+    let one = row(1);
+    let two = row(2);
+    let mut first = Box::pin(db.write(&one));
+    pending(first.as_mut()).await;
+    let mut second = Box::pin(db.write(&two));
+    pending(second.as_mut()).await;
+    assert_eq!(db.core.writer.sender().unwrap().capacity(), 0);
+    drop(held);
+    first.await.unwrap();
+    second.await.unwrap();
+    assert_eq!(Storage::<Composite>::read_all(&db).await.unwrap().len(), 2);
+}
+#[tokio::test]
+async fn controlled_admission_expiry_returns_retryable_queue_timeout() {
+    let (_dir, db) = database().await;
+    let held = hold(&db.core.writer).await;
+    let one = row(1);
+    let mut first = Box::pin(db.write(&one));
+    pending(first.as_mut()).await;
+    let (expire, expired) = oneshot::channel();
+    let mut call = Box::pin(write_with_deadlines(
+        &db.core.writer,
+        WriteOp::write(&row(2)).unwrap(),
+        async {
+            let _ = expired.await;
+        },
+        std::future::pending::<()>,
+    ));
+    pending(call.as_mut()).await;
+    expire.send(()).unwrap();
+    let error = crate::core::storage_error(call.await.unwrap_err());
+    assert_eq!(error.code(), "DBSQ.QUEUE_FULL");
+    assert_eq!(error.kind(), sc_storage::StorageErrorKind::Timeout);
+    assert!(error.retryable());
+    drop(first);
+    drop(held);
+    barrier(&db.core.writer).await;
+    assert!(
+        Storage::<Composite>::read_all(&db)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+#[tokio::test]
+async fn reply_budget_starts_after_admission_and_abandoned_work_is_discarded() {
+    let (_dir, db) = database().await;
+    let first = hold(&db.core.writer).await;
+    let (second, entered) = queued_hold(&db.core.writer);
+    let (expire, expired) = oneshot::channel();
+    let (reply_started, mut started) = oneshot::channel();
+    let mut call = Box::pin(write_with_deadlines(
+        &db.core.writer,
+        WriteOp::write(&row(2)).unwrap(),
+        std::future::pending::<()>(),
+        || {
+            let _ = reply_started.send(());
+            async {
+                let _ = expired.await;
+            }
+        },
+    ));
+    pending(call.as_mut()).await;
+    assert!(matches!(
+        started.try_recv(),
+        Err(oneshot::error::TryRecvError::Empty)
+    ));
+    drop(first);
+    tokio::time::timeout(FAILURE_GUARD, entered)
+        .await
+        .unwrap()
+        .unwrap();
+    pending(call.as_mut()).await;
+    started.await.unwrap();
+    // The second hold owns the actor: the newly admitted row cannot execute.
+    pending(call.as_mut()).await;
+    expire.send(()).unwrap();
+    let error = crate::core::storage_error(call.await.unwrap_err());
+    assert_eq!(error.code(), "DBSQ.DEADLINE_EXCEEDED");
+    assert!(error.retryable());
+    assert!(error.recovery().contains("may already be committed"));
+    drop(second);
+    barrier(&db.core.writer).await;
+    assert!(
+        Storage::<Composite>::read_all(&db)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+#[tokio::test]
+async fn writer_panic_closes_an_admitted_typed_caller_and_future_writes() {
+    let (_dir, db) = database().await;
+    let held = hold(&db.core.writer).await;
+    let (sender, receiver) = oneshot::channel();
+    let (reply, _waiting) = ReplySlot::channel(Sender::Async(sender));
+    let job = Job::transaction::<(), _>(|_| panic!("controlled actor panic"), reply);
+    {
+        let mut count = db.core.writer.queued.lock();
+        db.core.writer.sender().unwrap().try_send(job).unwrap();
+        db.core.writer.queued.accept(&mut count);
+    }
+    let value = row(9);
+    let mut call = Box::pin(db.write(&value));
+    pending(call.as_mut()).await;
+    drop(held);
+    let _ = receiver.await;
+    let error = call.await.unwrap_err();
+    assert_eq!(error.code(), "DBSQ.CHANNEL_CLOSED");
+    assert_eq!(error.kind(), sc_storage::StorageErrorKind::Closed);
+    assert_eq!(
+        db.write(&row(10)).await.unwrap_err().code(),
+        "DBSQ.CHANNEL_CLOSED"
+    );
+}

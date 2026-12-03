@@ -2,13 +2,13 @@
 
 use std::time::Duration;
 
-/// Matches the measured atm-core queue. Callers block in the reply wait, not in a second queue.
+/// Default capacity of the single Tokio writer channel.
 pub(crate) const CHANNEL_CAPACITY: usize = 256;
 
 /// Drain budget. The writer calls `yield_now` inside this window. It does not sleep.
 pub(crate) const BATCH_TIME_BUDGET: std::time::Duration = std::time::Duration::from_millis(1);
 
-/// How long `execute` and `transaction` wait for a reply after the call starts.
+/// Independent budget for admission and then the write reply.
 pub(crate) const WRITE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// How long dropping the last handle waits for the writer thread.
@@ -42,7 +42,7 @@ pub(crate) const RECOVERY_SQLITE: &str =
 pub(crate) const RECOVERY_COMMIT: &str =
     "Read the SQLite code and the source error. The commit did not succeed.";
 
-/// Fixed `busy_timeout`. `open` takes no options, so this stays a crate constant.
+/// Default native lock wait, configurable through SqliteOpenOptions.
 pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[cfg(test)]
