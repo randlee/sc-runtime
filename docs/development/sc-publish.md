@@ -108,9 +108,9 @@ migration version strategy.
 
 Pre-publication consumer preflight runs static release source contracts and
 its active dependency guard. It cannot execute the registry-only generated
-proof before all six internal crates are published. The qualified kit has no
-consumer command hook after the crate-publication stage. The later `run-h0h`
-release owner must run the explicit proof after all six publications and
+proof before all seven public workspace crates are published. The qualified
+kit has no consumer command hook after the crate-publication stage. The later `run-h0h`
+release owner must run the explicit proof after all seven publications and
 before accepting the same-source release/tag evidence:
 
 ```sh
@@ -128,9 +128,9 @@ test with that interpreter. Its Python runner reuses the command-ownership
 helper with 120-second venv, 300-second pip, and 120-second test deadlines.
 Cancellation unwinds owned child trees before removing the environment,
 including on failure. This supplies nested generation checks on ephemeral hosted runners.
-Workspace membership lists all six existing crates explicitly so the qualified
-kit's literal manifest validator retains the five publish crates and the
-unpublished SQLite crate.
+Workspace membership lists all eight crates explicitly so the qualified kit's
+literal manifest validator retains the seven public crates and the unpublished
+SQLite crate.
 
 The benchmark check runs `python3 scripts/benchmark/check_release_evidence.py`.
 A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
@@ -217,3 +217,11 @@ selective-publishing-kit prerequisite.
 C4 owns publication and the registry-only generated consumer acceptance after
 all six exact versions are visible. The earlier Phase B five-package statements
 above are historical release context and do not define current Phase C input.
+
+## Storage foundation publication
+
+The current 0.4.0 inventory adds sc-storage as the first publication, followed
+by the original six packages in their existing relative order. All seven
+public crates release together and verify registry visibility. The SQLite
+helper remains unpublished. The Phase C handoff above records its earlier
+six-package release.
