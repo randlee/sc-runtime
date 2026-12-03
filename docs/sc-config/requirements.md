@@ -694,7 +694,7 @@ defaults and parsed command-line flags.
 - When the file is absent, a `FileSource` without `.optional()` MUST return `ConfigError::MissingDefault { path }`.
 - A `FileSource` with `.optional()` MUST return `Ok(None)` when the file is absent.
 - A `FileSource` with `.accepts(paths)` MUST return `ConfigError::UnknownKey { path, key }` for a leaf outside the given key paths.
-- When the path of a leaf equals an accepted path or lies under an accepted path, a `FileSource` with `.accepts(paths)` MUST treat the leaf as inside the accepted path.
+- When the path of a leaf equals an accepted path or lies under that accepted path, a `FileSource` with `.accepts(paths)` MUST treat the leaf as inside that accepted path.
 - A `FileSource` without `.accepts` MUST allow every key.
 - `EnvSource::new(prefix: impl Into<String>, environment)` MUST take the prefix exactly as the consumer gives the prefix.
 - `EnvSource` MUST match the prefix literally against each variable name in the explicit `Vec<(OsString, OsString)>`.
