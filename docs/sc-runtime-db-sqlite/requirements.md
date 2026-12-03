@@ -343,11 +343,12 @@ SQLite allows one writer at a time; one owner removes lock contention inside the
 
 ### Requirement Statement
 
-Definitions: A reader is a thread of `sc-runtime-db-sqlite` that owns one read-only connection to a database. The reader pool is the set of readers of one database. A plain read is a `Storage<T>::read` call, a `Storage<T>::read_all` call or a read-only transaction. The read deadline is the longest time from the start of a plain read to its reply. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. The caller's task is the Tokio task that called `AtomicStorage::transaction`. A transaction handle is the value that an adapter passes to the producer of a transaction. A read-only transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-only. `StorageError` is the error type of `sc-storage`. A producer is the caller's function that returns the future of one transaction run. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
+Definitions: A reader is a thread of `sc-runtime-db-sqlite` that owns one read-only connection to a database. The reader pool is the set of readers of one database. A plain read is a `Storage<T>::read` call, a `Storage<T>::read_all` call or a read-only transaction. The read deadline is the longest time from the start of a plain read to its reply. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. The caller's task is the Tokio task that called `AtomicStorage::transaction`. A transaction handle is the value that an adapter passes to the producer of a transaction. A read-only transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-only. `StorageError` is the error type of `sc-storage`. A producer is the caller's function that returns the future of one transaction run. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. A file database is a database opened from a path. A database that is not a file database is one opened from the SQLite name `:memory:`.
 
 **MUST statements:**
 
-- Every plain read MUST run on a reader.
+- Every plain read of a file database MUST run on a reader.
+- Every plain read of a database that is not a file database MUST run on the write connection.
 - Each reader MUST open its connection with the SQLite read-only flag.
 - The size of the reader pool MUST default to 8 readers.
 - An async plain read MUST await its reply.
@@ -363,16 +364,17 @@ Definitions: A reader is a thread of `sc-runtime-db-sqlite` that owns one read-o
 **MUST NOT statements:**
 
 - A crate of this workspace MUST NOT call `tokio::task::spawn_blocking` to run a plain read.
-- A plain read MUST NOT run on the write connection.
+- A plain read of a file database MUST NOT run on the write connection.
 
 ### Rationale
 
-Readers in WAL mode do not wait for the writer, so reads scale with the pool while writes stay on one thread. 8 is atm-core's default pool size.
+Readers in WAL mode do not wait for the writer, so reads scale with the pool while writes stay on one thread. 8 is atm-core's default pool size. Each connection to `:memory:` is a database of its own, so a reader would see no row there; its reads run on the write connection, and it is meant for tests.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
+- [ ] A unit test opens `:memory:` with `SqliteDatabase::open`, writes a row and reads it back through `Storage<T>`.
 - [ ] The sitr query in `.raptor/implements/REQ-DBSQ-0013.toml` matches at least once.
 - [ ] A unit test opens a database with a reader pool of one, parks a read-only transaction on a signal, and asserts `DBSQ.DEADLINE_EXCEEDED` on a second read with a shortened read deadline option.
 - [ ] A unit test runs a read-only transaction that reads a key, signals, waits for a signal that the test sends after a committed write of that key, reads the key again, and gets the first value both times.
@@ -475,7 +477,7 @@ The owner ruled on 2026-12-02 that async and blocking code sit in separate folde
 
 ### Requirement Statement
 
-Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -e normal --prefix none`. A file database is a database opened from a path. The busy timeout is the time a SQLite connection waits for a lock before it reports that the database is busy. `SqliteDatabase::open` is the function of `sc-runtime-db-sqlite` that opens a database from a path and a `SqliteOpenOptions`. The writer channel is the channel that carries write requests to the writer. The write deadline is the longest time from the start of a write call to its reply. The drain budget is the time the writer keeps collecting write requests after it receives the first write request of a batch. The reader pool is the set of threads of `sc-runtime-db-sqlite` that each own one read-only connection to a database. `StorageError` is the error type of `sc-storage`.
+Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -e normal --prefix none`. A file database is a database opened from a path. A database that is not a file database is one opened from the SQLite name `:memory:`. The busy timeout is the time a SQLite connection waits for a lock before it reports that the database is busy. `SqliteDatabase::open` is the function of `sc-runtime-db-sqlite` that opens a database from a path and a `SqliteOpenOptions`. The writer channel is the channel that carries write requests to the writer. The write deadline is the longest time from the start of a write call to its reply. The drain budget is the time the writer keeps collecting write requests after it receives the first write request of a batch. The reader pool is the set of threads of `sc-runtime-db-sqlite` that each own one read-only connection to a database. `StorageError` is the error type of `sc-storage`.
 
 **MUST statements:**
 
@@ -484,6 +486,7 @@ Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -
 - `SqliteOpenOptions` MUST let the caller set the write deadline.
 - `SqliteOpenOptions` MUST let the caller set the size of the reader pool.
 - `SqliteDatabase::open` MUST return a `StorageError` for a reader pool size of 0.
+- `SqliteDatabase::open` MUST start no reader for a database that is not a file database.
 - `SqliteDatabase::open` MUST set `journal_mode` to `WAL` on a file database.
 - `SqliteDatabase::open` MUST set `foreign_keys` to `ON` on every connection.
 - `SqliteOpenOptions` MUST let the caller set the busy timeout.
