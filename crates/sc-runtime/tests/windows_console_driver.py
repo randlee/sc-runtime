@@ -245,7 +245,9 @@ def main():
     owned = owner_module()
     build = guarded("console fixture build", owned.run, ["cargo", "test", "-p", "sc-runtime", "--features", "test-util",
         "--test", "windows_console", "--no-run", "--message-format=json"], cwd=ROOT,
-        timeout=WAIT, capture_output=True, text=True)
+        # Cargo is a build tool, not the console child under test. Preserve
+        # MSVC/Windows SDK discovery variables for rustc's linker selection.
+        timeout=WAIT, capture_output=True, text=True, env=dict(os.environ))
     if build.returncode:
         raise RuntimeError(build.stderr + compiler_diagnostics(build.stdout))
     artifacts = [json.loads(line) for line in build.stdout.splitlines() if line.startswith("{")]
