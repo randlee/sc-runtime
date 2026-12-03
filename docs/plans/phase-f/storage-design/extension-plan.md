@@ -10,10 +10,9 @@ Counts are operations of `operation-inventory.md` that name the feature as a blo
 |---|---|---|
 | Composite key: a key is an ordered list of columns | REQ-STO-0001, REQ-STO-0002 | atm-core 110 (the only blocker for 81), sc-agent 2 |
 | Raw query kept on `SqliteWriter` (`execute`, `transaction`) | REQ-DBSQ-0014 | the SQLite path for SQL the port cannot express |
+| Bounded `read_where` (`=`, `<`, `<=`, `>`, `>=`, `IN`, one order column, a limit), `count`, `delete` by key | REQ-STO-0012 | the base the counts of this file assume; `sc-cron` and the read benchmark |
 
-## Not decided: where the bounded read belongs
-
-The counts above assume a bounded read (`read_where` with `=`, `<`, `<=`, `>`, `>=`, `IN`, one order column and a limit), `delete` by key and `count`. No record holds them, and the owner's answer does not name them. Whether they are built with composite keys or as the first wave is with the architecture review.
+The architecture review ruled on 2026-12-02 (20:50) that the bounded read, the count and the delete by key are in the contract now. The wider filter stays wave 1.
 
 ## What `sc-cron` needs before it can leave `ScheduleStore`
 
@@ -21,9 +20,9 @@ From part 4 of the inventory: 19 run-time operations, 13 expressible with the 7-
 
 | Need | Operations | Source |
 |---|---|---|
-| Bounded read and count | REQ-CRON-0021, REQ-CRON-0022 | not recorded, see above |
+| Bounded read and count | REQ-CRON-0021, REQ-CRON-0022 | REQ-STO-0012 |
 | `IS NULL` and `IS NOT NULL` on `ended_at` | 4: the active list, the row-limit count, the Active and the Ended page | wave 1, or a column of the cron schema that an `=` filter can test; not decided |
-| Engine-assigned id | 1: the insert reads `last_insert_rowid()` | not needed if `CronRow` is keyed by `name` (REQ-CRON-0022, Proposed); otherwise wave 3 |
+| Engine-assigned id | 1: the insert reads `last_insert_rowid()` | not needed: `sc-cron` assigns the id inside the insert transaction (REQ-CRON-0022; architecture review, 2026-12-02) |
 | PRAGMA | 1 | stays in the adapter and the migration library |
 
 Six guarded updates of one row are a read and a write inside one transaction.
@@ -45,7 +44,7 @@ Kept by the owner for the complex queries that Python consumers do not plan ahea
 - Rust, wave 4: the query escape on each adapter, which also gives Postgres and MySQL a raw path.
 - The typed path is not changed by it: `Storage<T>` and `AtomicStorage` take no SQL text (REQ-STO-0002).
 
-## Wheel raw-query interface (Proposed design, not a record)
+## Wheel raw-query interface (design accepted by the architecture review, 2026-12-02; not yet a record)
 
 Two wheels ship a raw query today; part 3 and part 4 of the inventory describe them with file and line.
 
@@ -72,12 +71,7 @@ Proposed interface, one Rust crate that an application's wheel re-exports (the c
 8. The reader's connection is not the writer and not a connection of the reader pool, so a slow raw query cannot hold a typed read or a write.
 9. Build: `pyo3` with `abi3-py311`, built with `maturin`, as `sc-config-py`.
 
-Choices in this design that are mine and need a ruling before a record is written:
-
-- No raw write from Python. The owner's words are about getting data out. sc-agent's wheel does offer a writer.
-- Result value in place of an exception.
-- The limits are options. atm-core fixes them.
-- One crate that applications re-export, in place of code generated into each application.
+Four choices of this design were accepted by the architecture review on 2026-12-02 (20:50): no raw write from Python; a result value in place of an exception; the limits are options, with atm-core's values as defaults; one crate that applications re-export.
 
 Not designed: the crate's name and place in the layer table, an async Python form, and paging of results.
 

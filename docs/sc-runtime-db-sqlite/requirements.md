@@ -412,8 +412,9 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 - The writer MUST run the closure of a `transaction` request inside a savepoint of its own.
 - The writer MUST roll that savepoint back when the closure returns an error.
 - A blocking write MUST submit its write request with `try_send`.
-- A call of `SqliteWriter` that finds the writer channel full MUST return `SqliteWriterError::QueueFull`.
-- A `BlockingStorage<T>` write that finds the writer channel full MUST return the `StorageError` with code `DBSQ.QUEUE_FULL`.
+- A blocking write that finds the writer channel full MUST try again until the write deadline.
+- A call of `SqliteWriter` whose write request the writer channel has not admitted at the write deadline MUST return `SqliteWriterError::QueueFull`.
+- A `BlockingStorage<T>` write whose write request the writer channel has not admitted at the write deadline MUST return the `StorageError` of the kind `Timeout` with code `DBSQ.QUEUE_FULL`.
 - `retryable()` MUST be true on the `DBSQ.QUEUE_FULL` error.
 - A call of `SqliteWriter` whose reply has not arrived at the write deadline MUST return `SqliteWriterError::DeadlineExceeded`.
 - A `BlockingStorage<T>` write whose reply has not arrived at the write deadline MUST return the `StorageError` with code `DBSQ.DEADLINE_EXCEEDED`.
@@ -430,7 +431,7 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 
 ### Rationale
 
-The owner ruled on 2026-12-02 that async and blocking code sit in separate folders and that the crate compiles with both features together, as reqwest does. The writer thread and the reader pool serve both and sit in neither folder. The existing blocking writer and atm-core's blocking submit stay available to callers that are not async. They share the one writer. An `execute` request is batched like a single-row write, as the existing `SqliteWriter` does (ADR-RUN-0012 decision 3). A `transaction` closure runs to its end on the writer thread in a savepoint of its own, as today; that it has a batch of its own is new, and follows the rule for a begin request (REQ-DBSQ-0009). A blocking write that finds the writer channel full fails at once, as today's `SqliteWriter` does; atm-core's blocking submit retries until its deadline instead. A blocking caller waits with `recv_timeout`, so the write deadline holds for it as it does today. Three things are kept as they are today and are not barred: a closure may send transaction-control SQL, and the reply it then gets is not specified; a closure that runs past the write deadline makes the callers behind it reach theirs; a closure that panics is a panic of the writer thread (REQ-DBSQ-0012). The owner decided on 2026-12-02 (issue randlee/sc-runtime#240) that raw query support stays: it is a known backdoor beside the typed path, kept for queries that were not planned. `Storage<T>` and `AtomicStorage` still take no SQL text.
+The owner ruled on 2026-12-02 that async and blocking code sit in separate folders and that the crate compiles with both features together, as reqwest does. The writer thread and the reader pool serve both and sit in neither folder. The existing blocking writer and atm-core's blocking submit stay available to callers that are not async. They share the one writer. An `execute` request is batched like a single-row write, as the existing `SqliteWriter` does (ADR-RUN-0012 decision 3). A `transaction` closure runs to its end on the writer thread in a savepoint of its own, as today; that it has a batch of its own is new, and follows the rule for a begin request (REQ-DBSQ-0009). A blocking write that finds the writer channel full tries again until the write deadline and then returns a timeout, as atm-core's blocking submit does (atm-core 08db61f4, `crates/atm-storage-rusqlite/src/writer/mod.rs:393-407`; architecture review, 2026-12-02). Today's `SqliteWriter` fails at once. A blocking caller waits with `recv_timeout`, so the write deadline holds for it as it does today. Three things are kept as they are today and are not barred: a closure may send transaction-control SQL, and the reply it then gets is not specified; a closure that runs past the write deadline makes the callers behind it reach theirs; a closure that panics is a panic of the writer thread (REQ-DBSQ-0012). The owner decided on 2026-12-02 (issue randlee/sc-runtime#240) that raw query support stays: it is a known backdoor beside the typed path, kept for queries that were not planned. `Storage<T>` and `AtomicStorage` still take no SQL text.
 
 ### Success Criteria
 
@@ -445,7 +446,7 @@ The owner ruled on 2026-12-02 that async and blocking code sit in separate folde
 - [ ] A unit test submits two `execute` requests, the second violating a constraint, and reads the row of the first afterwards.
 - [ ] A unit test runs a `transaction` closure that inserts a row and returns an error, and reads no row afterwards.
 - [ ] A unit test holds the writer inside a `transaction` closure that waits on a channel of the test, calls `execute` from a second thread, and asserts `SqliteWriterError::DeadlineExceeded` before it releases the closure.
-- [ ] A unit test holds the writer inside a `transaction` closure that waits on a channel of the test, fills the writer channel from other threads, and asserts `SqliteWriterError::QueueFull` on the next `execute` call.
+- [ ] A unit test holds the writer inside a `transaction` closure that waits on a channel of the test, fills the writer channel from other threads, calls `execute` on a writer opened with a write deadline of 50 ms, and asserts `SqliteWriterError::QueueFull` no sooner than 50 ms after the call.
 - [ ] A unit test calls a blocking write and a blocking read from a `std::thread` with no runtime.
 - [ ] A unit test inserts a row with `SqliteWriter::execute` and reads it through `Storage<T>`.
 

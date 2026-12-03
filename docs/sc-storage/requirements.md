@@ -253,14 +253,14 @@ The owner ruled on 2026-12-02 that the async and blocking code sit in separate f
 
 ### Requirement Statement
 
-Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -e normal --prefix none`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `AtomicStorage` is the trait of `sc-storage` whose method `transaction` runs several row operations as one atomic unit. A row type is a Rust type that implements `StorageRow`. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. The conformance suite is the set of generic test functions, written against `Storage<T>` and `AtomicStorage` alone, that the acceptance tests of REQ-STO-0001 to REQ-STO-0004 name per adapter. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. An adapter crate is `sc-runtime-db-sqlite` or `sc-runtime-db-sqlx`.
+Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -e normal --prefix none`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `AtomicStorage` is the trait of `sc-storage` whose method `transaction` runs several row operations as one atomic unit. A row type is a Rust type that implements `StorageRow`. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. The conformance suite is the set of generic test functions, written against `Storage<T>` and `AtomicStorage` alone, that the acceptance tests of REQ-STO-0001 to REQ-STO-0004 and of REQ-STO-0012 name per adapter. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. An adapter crate is `sc-runtime-db-sqlite` or `sc-runtime-db-sqlx`.
 
 **MUST statements:**
 
 - `sc-storage` MUST hold the conformance suite behind its cargo feature `conformance`.
 - The default features of `sc-storage` MUST leave the cargo feature `conformance` off.
 - Each adapter crate MUST run the conformance suite from its tests.
-- The conformance suite MUST hold every test that an acceptance criterion of REQ-STO-0001 to REQ-STO-0004 names per adapter.
+- The conformance suite MUST hold every test that an acceptance criterion of REQ-STO-0001 to REQ-STO-0004 and of REQ-STO-0012 names per adapter.
 - `sc-runtime-db-sqlite` MUST implement `Storage<T>` for every row type.
 - `sc-runtime-db-sqlite` MUST implement `AtomicStorage`.
 - `sc-runtime-db-sqlx` MUST implement `Storage<T>` for every row type on Postgres.
@@ -283,7 +283,7 @@ PRD-STO-2: SQLite, Postgres and MySQL are interchangeable behind the storage tra
 **Acceptance Criteria:**
 
 - [ ] The conformance suite passes with each of the three engines.
-- [ ] Each test that an acceptance criterion of REQ-STO-0001 to REQ-STO-0004 names per adapter is a function of the conformance suite.
+- [ ] Each test that an acceptance criterion of REQ-STO-0001 to REQ-STO-0004 and of REQ-STO-0012 names per adapter is a function of the conformance suite.
 - [ ] `rg conformance crates/sc-runtime-db-sqlite/tests crates/sc-runtime-db-sqlx/tests` prints a call of the suite in each crate.
 - [ ] The cargo tree of `sc-storage` contains none of the three names.
 
@@ -541,3 +541,67 @@ The engine work of a creation or of a step must be one operation, because its st
 **Architecture Decisions:**
 
 - ADR-RUN-0024
+
+## REQ-STO-0012: A bounded read, a count and a delete by key
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A row type is a Rust type that implements `StorageRow`. A key is the ordered list of the values of a row's key columns. A column value is a value of the enum `StorageValue`. A condition is one column of the row type, one filter operator and one column value; for the operator `In` it holds a list of column values in place of the one. A filter is a list of conditions. A row meets a filter when it meets every condition of the filter. An order is one column of the row type and a direction, ascending or descending. A limit is the largest number of rows that one call returns. A transaction handle is the value the adapter passes to the producer of a transaction. `BlockingStorage<T>` is the blocking trait of `sc-storage`. `StorageError` is the error type of `sc-storage`. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
+
+**MUST statements:**
+
+- `sc-storage` MUST define the enum `StorageValue` with the variants null, integer, real, text and blob.
+- `sc-storage` MUST define one enum of filter operators with the variants `Eq`, `Lt`, `Le`, `Gt`, `Ge` and `In`.
+- The enum of filter operators MUST be marked `#[non_exhaustive]`.
+- `Storage<T>::read_where` MUST take one filter.
+- `Storage<T>::read_where` MUST take one order.
+- `Storage<T>::read_where` MUST take its limit as a `std::num::NonZeroU32`.
+- `Storage<T>::read_where` MUST return only rows that meet the filter.
+- `Storage<T>::read_where` MUST return its rows in the order.
+- `Storage<T>::read_where` MUST return rows that are equal in the order column in ascending key order.
+- `Storage<T>::read_where` MUST return no more rows than the limit.
+- `Storage<T>::count` MUST return the number of stored rows of type `T` that meet the given filter.
+- `Storage<T>::delete` MUST remove the stored row of type `T` that has the given key.
+- `Storage<T>::delete` MUST return whether it removed a row.
+- Every row MUST meet a filter that has no condition.
+- A condition whose column value is null MUST be met by no row.
+- A condition with the operator `In` and an empty list MUST be met by no row.
+- A call whose filter or order names a column that the row type does not list MUST return the `StorageError` with code `STO.UNKNOWN_COLUMN`.
+- The transaction handle MUST provide `read_where` for any row type.
+- The transaction handle MUST provide `count` for any row type.
+- `BlockingStorage<T>::read_where` MUST return what `Storage<T>::read_where` returns for the same stored rows.
+- `BlockingStorage<T>::count` MUST return what `Storage<T>::count` returns for the same stored rows.
+- `BlockingStorage<T>::delete` MUST remove what `Storage<T>::delete` removes for the same key.
+
+**MUST NOT statements:**
+
+- An adapter MUST NOT place a column value of a filter in SQL text.
+
+### Rationale
+
+The architecture review ruled on 2026-12-02 that the bounded read, the count and the delete by key are in the contract from the first commit: `sc-cron` (REQ-CRON-0021, REQ-CRON-0022) and the read benchmark of NFR-DBSQ-0002 need them. A required limit bounds the cost of every filtered read. The wider filter (`!=`, `IS NULL`, `LIKE`, `OR`, several order columns) is wave 1 of `docs/plans/phase-f/storage-design/extension-plan.md`; the operator enum is non-exhaustive so that wave adds operators without a breaking change. A comparison with null is never true in SQL on the three engines, and `IS NULL` belongs to wave 1, so a null condition matches nothing. The delete on the transaction handle is in REQ-STO-0003.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The async folder of `sc-storage` declares `read_where`, `count` and `delete` on `Storage<T>`.
+- [ ] A unit test per adapter stores five rows, calls `read_where` with one condition, a descending order and a limit of 3, and asserts the three rows and their order.
+- [ ] A unit test per adapter stores three rows that are equal in the order column and asserts that `read_where` returns them in ascending key order.
+- [ ] A unit test per adapter asserts the result of `count` for a filter with no condition, for one condition of each operator, for a null column value and for `In` with an empty list.
+- [ ] A unit test per adapter deletes a stored key and receives true, deletes it again and receives false, and reads no row for it.
+- [ ] A unit test per adapter names a column that the row type does not list and asserts the code `STO.UNKNOWN_COLUMN`.
+- [ ] A unit test per adapter writes a row inside a transaction and reads it with `read_where` and counts it with `count` through the transaction handle before the commit.
+- [ ] A unit test built with the feature `blocking` calls the three blocking methods and asserts the results of the async methods for the same rows.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
