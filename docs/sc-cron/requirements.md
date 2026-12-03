@@ -1,6 +1,6 @@
 # sc-cron Requirements
 
-**Status:** Active as of 2026-10-28. The contract is [architecture.md](architecture.md), [ADR-RUN-0013](../architecture.md), and [ADR-RUN-0016](../architecture.md). Sprints `b-3` through `b-17` implement these items.
+**Status:** Active as of 2026-10-28. The contract is [architecture.md](architecture.md), [ADR-RUN-0013](../architecture.md), [ADR-RUN-0016](../architecture.md), and, from 2026-12-02, [ADR-RUN-0023](../architecture.md) decision 5 and [ADR-RUN-0024](../architecture.md) decision 7: `sc-cron` is a consumer of the storage port and has no store of its own. REQ-CRON-0022 and REQ-CRON-0023 hold the requirements of that change and are Proposed until the items of ADR-RUN-0023 decision 14 are recorded. Sprints `b-3` through `b-17` implement these items.
 
 ## REQ-CRON-0001: Workspace member
 
@@ -10,6 +10,8 @@ only a temporary normal `sc-command` dependency at the shared workspace
 version with
 `default-features = false` and no features for the canonical port. Canonical
 event values remain direct registry `sc-observability-types` imports.
+Amended 2026-12-02 (ADR-RUN-0023 decision 11): `sc-cron` also depends on the
+workspace crate `sc-storage` and on neither storage adapter.
 `sc-runtime` does not name it. The generated daemon may name it only as the
 optional `cron` dependency selected by the embedding application; default
 generated builds do not link it. Here "name" means a Cargo or other manifest
@@ -43,7 +45,7 @@ The stop/tick ordering, generation fencing, retained REPL, interpreter-checkpoin
 
 ## REQ-CRON-0004: One configuration table
 
-The bundled store creates one schedule table. A test writes a row without constructing `SqliteWriter`. The table is the configuration. The release-v1 row includes canonical `hook_environment` text with exact empty default `{"dotenv":[],"variables":{}}`; it does not add a second environment or secret table. The crate does not migrate the consumer's other tables. An embedder-supplied row limit counts enabled and disabled rows, and a new name over that limit is `CronError::InvalidSpec`. Every writer that opens one schedule database must pass identical `ScheduleLimits`. The limit is not stored in the table; a writer opened with a different limit, including unlimited, does not enforce another writer's cap.
+Amended 2026-12-02 (ADR-RUN-0023 decision 5 and ADR-RUN-0024 decision 7): the schedule table is created in an application database from the schema spec that `sc-cron` exports, and its rows are written through `Storage<CronRow>`; the sentences 'The bundled store creates one schedule table. A test writes a row without constructing `SqliteWriter`.' are superseded. The table is the configuration. The release-v1 row includes canonical `hook_environment` text with exact empty default `{"dotenv":[],"variables":{}}`; it does not add a second environment or secret table. The crate does not migrate the consumer's other tables. An embedder-supplied row limit counts enabled and disabled rows, and a new name over that limit is `CronError::InvalidSpec`. Every writer that opens one schedule database must pass identical `ScheduleLimits`. The limit is not stored in the table; a writer opened with a different limit, including unlimited, does not enforce another writer's cap.
 
 ## REQ-CRON-0005: One error enum
 
@@ -148,8 +150,8 @@ remain outside an untrusted-code boundary.
 
 ## NFR-CRON-0001: Allowed third-party dependencies
 
-This item owns the third-party crates `sc-cron` may depend on. The `allowed_dependencies` list is the normal dependencies: `async-trait`, `chrono`, `cron`, `getrandom`, `process-wrap`, `rusqlite` (bundled), `sc-observability-types`, `serde`, `serde_json`, `tempfile`, `tokio`, and `tracing`. `sc-lint-boundary` accepts only workspace package names, so `monty` and `monty-types` are not entries in that list. Feature `monty` stays optional and is enforced by the `sc-cron-tree-default` and `sc-cron-tree-monty` cargo-tree gates in `sc-lint.toml`: the default tree has no `monty` edge, and `--features monty` links `monty` and `monty-types` only. `monty-pool`, `monty-fs`, and `monty-runtime` are not allowed. Only the temporary defaults-off command contract edge in ADR-RUN-0017
-is allowed; no other workspace crate is allowed. [REQ-RUN-0005](../requirements.md) point 4 points here.
+This item owns the third-party crates `sc-cron` may depend on. The `allowed_dependencies` list is the normal dependencies: `async-trait`, `chrono`, `cron`, `getrandom`, `process-wrap`, `sc-observability-types`, `serde`, `serde_json`, `tempfile`, `tokio`, and `tracing`. `sc-lint-boundary` accepts only workspace package names, so `monty` and `monty-types` are not entries in that list. Feature `monty` stays optional and is enforced by the `sc-cron-tree-default` and `sc-cron-tree-monty` cargo-tree gates in `sc-lint.toml`: the default tree has no `monty` edge, and `--features monty` links `monty` and `monty-types` only. `monty-pool`, `monty-fs`, and `monty-runtime` are not allowed. Only the temporary defaults-off command contract edge in ADR-RUN-0017
+is allowed, and, amended 2026-12-02 (ADR-RUN-0023 decision 11), the workspace crate `sc-storage`; no other workspace crate is allowed, and `rusqlite` is removed from the list. [REQ-RUN-0005](../requirements.md) point 4 points here.
 
 The tool-crate exclusion in REQ-RUN-0005 applies to sc-cron: sc-compose and ATM crates are forbidden in production dependencies/imports; test and benchmark references are permitted. CLI process invocation does not create a crate dependency.
 
@@ -225,6 +227,10 @@ Exact replacement mitigates accidental disclosure and does not isolate hostile
 source. The complete first-release SQLite schema is version 1 with canonical
 `hook_environment` default `{"dotenv":[],"variables":{}}`; semantic schema checks
 reject incompatible unreleased development tables without migrating/overwriting.
+Amended 2026-12-02 (ADR-RUN-0024 decision 7): the schema version is the
+`schema_versions` row of the owner `sc-cron`, not `PRAGMA user_version`.
+**OPEN:** whether the structural check stays beside the version check is not
+decided (ADR-RUN-0024 decision 10).
 The library remains general purpose, with open application host registrations,
 no signing/approval gates, and no production dependency on sc-compose or ATM.
 
@@ -324,8 +330,6 @@ The runtime must remain alive for independent status notifications. A checked
 ShutdownBudget has private fields and read-only grace()/cleanup() accessors;
 K cannot precede G. Existing framework workers retain WorkerHandle-owned joins.
 
-<!-- run-gh3i draft: proposed records below -->
-
 ## REQ-CRON-0022: CronStorage stores schedule rows through Storage<CronRow>
 
 **Status:** Proposed  
@@ -406,7 +410,7 @@ Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the 
 
 ## REQ-CRON-0023: sc-cron ships its schema as a schema spec
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  

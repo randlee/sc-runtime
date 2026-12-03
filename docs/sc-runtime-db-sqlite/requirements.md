@@ -1,18 +1,18 @@
 # sc-runtime-db-sqlite Requirements
 
-**Status:** Active as of 2026-10-25. The contract is [architecture.md](architecture.md) and [ADR-RUN-0012](../architecture.md). Sprint `b-1` implements these items.
+**Status:** Active as of 2026-10-25. The contract is [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0024](../architecture.md), which supersede ADR-RUN-0012. [architecture.md](architecture.md) describes the blocking `SqliteWriter` that sprint `b-1` built. REQ-DBSQ-0001, REQ-DBSQ-0002, REQ-DBSQ-0003 and REQ-DBSQ-0005 were amended on 2026-12-02.
 
 ## REQ-DBSQ-0001: Workspace member
 
-`crates/sc-runtime-db-sqlite` is a workspace member. This item owns its third-party dependencies: `rusqlite` with the `bundled` feature, and no other dependency. It depends on no other workspace crate. [REQ-RUN-0005](../requirements.md) point 4 points here.
+`crates/sc-runtime-db-sqlite` is a workspace member. This item owns its third-party dependencies: `rusqlite` with the `bundled` feature, and `tokio` for the writer channel and its replies (ADR-RUN-0023 decision 2). Its one workspace edge is `sc-storage` (ADR-RUN-0023 decision 11). Amended 2026-12-02. [REQ-RUN-0005](../requirements.md) point 4 points here.
 
 ## REQ-DBSQ-0002: Public items
 
-The public items are `SqliteWriter`, `WriterConn`, `SqlValue`, `SqliteWriterError`, `CHANNEL_CAPACITY`, `BATCH_TIME_BUDGET`, `WRITE_DEADLINE`, and `SHUTDOWN_JOIN`, with the signatures in the architecture file.
+The public items are `SqliteWriter`, `WriterConn`, `SqlValue`, `SqliteWriterError`, `CHANNEL_CAPACITY`, `BATCH_TIME_BUDGET`, `WRITE_DEADLINE`, and `SHUTDOWN_JOIN`, with the signatures in the architecture file. Amended 2026-12-02 (ADR-RUN-0023 decisions 6 and 7): the four types are exported from the module `blocking` under the cargo feature `blocking` (REQ-DBSQ-0014); the channel capacity, the batch budget and the write deadline are open options with these values as defaults (REQ-DBSQ-0015); and the crate also exports the items that REQ-DBSQ-0006 to REQ-DBSQ-0015 name.
 
 ## REQ-DBSQ-0003: Reply after commit
 
-The writer thread is the only caller of rusqlite. `execute` replies with the number of rows affected only after the outer commit.
+The writer thread is the only caller of rusqlite on the write connection; reader threads call rusqlite on read-only connections (REQ-DBSQ-0013; amended 2026-12-02). `execute` replies with the number of rows affected only after the outer commit.
 
 ## REQ-DBSQ-0004: One commit order
 
@@ -20,13 +20,11 @@ A test of two concurrent `execute` calls observes one commit order: the second r
 
 ## REQ-DBSQ-0005: No runtime or template edge
 
-Template `store-sqlite` does not name this crate. `sc-runtime` does not name it.
-
-<!-- run-gh3i draft: proposed records below -->
+`sc-runtime` does not name this crate. Amended 2026-12-02: a generated application with SQLite depends on this crate (REQ-RUN-0333), so the sentence on template `store-sqlite` is removed.
 
 ## REQ-DBSQ-0006: Writes enter the writer through one bounded channel
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -62,7 +60,7 @@ PRD-STO-3 brings in atm-core's writer: async channel input in front of one write
 
 ## REQ-DBSQ-0007: An async write waits without blocking and ends at a deadline
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -115,7 +113,7 @@ A caller on a Tokio worker never blocks that worker (PRD-ENG-1, PRD-ENG-2). The 
 
 ## REQ-DBSQ-0008: Write requests are typed row operations
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -155,7 +153,7 @@ atm-core's writer accepts typed operations, not statements. The writer then buil
 
 ## REQ-DBSQ-0009: The writer drains the channel for one millisecond per batch
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -200,7 +198,7 @@ A timer sleep stretches the window to the operating system's timer resolution (A
 
 ## REQ-DBSQ-0010: One immediate transaction per batch, with savepoints and replay
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -243,7 +241,7 @@ One transaction per batch is where the throughput comes from (PRD-STO-3). Savepo
 
 ## REQ-DBSQ-0011: The writer replies after the commit
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -286,7 +284,7 @@ A caller that holds a success reply can read its row back; that holds for a raw 
 
 ## REQ-DBSQ-0012: One thread owns the only write connection
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -335,7 +333,7 @@ SQLite allows one writer at a time; one owner removes lock contention inside the
 
 ## REQ-DBSQ-0013: Reads run on a pool of read-only connections
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -390,7 +388,7 @@ Readers in WAL mode do not wait for the writer, so reads scale with the pool whi
 
 ## REQ-DBSQ-0014: The blocking API is the blocking feature, in its own folder
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -470,7 +468,7 @@ The owner ruled on 2026-12-02 that async and blocking code sit in separate folde
 
 ## REQ-DBSQ-0015: Open options carry the limits; one crate sets the SQLite open policy
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -573,7 +571,7 @@ All SQLite writes go through one connection, and schema changes are writes. SQLi
 
 ## NFR-DBSQ-0001: SQLite write throughput matches or beats atm-core
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -609,7 +607,7 @@ The design is taken from atm-core for its measured throughput (PRD-STO-3). Measu
 
 ## NFR-DBSQ-0002: SQLite read throughput matches or beats atm-core
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  

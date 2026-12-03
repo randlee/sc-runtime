@@ -1,10 +1,10 @@
 # sc-runtime-db-sqlite Architecture
 
-**Status:** Active as of 2026-10-25. Binding decision: [ADR-RUN-0012](../architecture.md). Sprint `b-1` implements this file. It replaces the withdrawn `StorageBackend` text.
+**Status:** Active as of 2026-10-25. Binding decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0024](../architecture.md), which supersede ADR-RUN-0012 (2026-12-02). This file describes the blocking `SqliteWriter` that sprint `b-1` built; it is kept as `sc_runtime_db_sqlite::blocking::SqliteWriter` (ADR-RUN-0023 decision 6). Where this file and REQ-DBSQ-0006 to REQ-DBSQ-0015 differ, the requirements hold.
 
 ## What this crate is
 
-One rusqlite connection on one thread. Callers enqueue and wait for the reply that follows the commit. The crate does not implement a trait shared with sqlx. Template `store-sqlite` does not depend on it.
+One rusqlite write connection on one thread, and a pool of read-only reader threads (REQ-DBSQ-0013). Callers enqueue and wait for the reply that follows the commit. Amended 2026-12-02: the crate implements `Storage<T>`, `AtomicStorage` and `BlockingStorage<T>` of `sc-storage` (ADR-RUN-0023 decisions 2, 4 and 6), and a generated application with SQLite depends on it (REQ-RUN-0333).
 
 ## Public types
 
@@ -63,7 +63,7 @@ impl SqliteWriterError {
 pub const CHANNEL_CAPACITY: usize = 256;
 /// Drain budget. The writer calls `yield_now` inside this window. It does not sleep.
 pub const BATCH_TIME_BUDGET: std::time::Duration = std::time::Duration::from_millis(1);
-/// How long `execute` and `transaction` wait for a reply after the call starts.
+/// Default write deadline (REQ-DBSQ-0014, REQ-DBSQ-0015).
 pub const WRITE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10);
 /// How long dropping the last handle waits for the writer thread.
 pub const SHUTDOWN_JOIN: std::time::Duration = std::time::Duration::from_secs(5);
@@ -99,18 +99,18 @@ Retry follows the variant, not a shared flag:
 
 `WriterConn::execute` is write-only. rusqlite rejects a statement that returns rows, so `SELECT`, `INSERT ... RETURNING`, and `SELECT last_insert_rowid()` are unsupported. Supply the primary key in the bound parameters. Read committed rows from a separate connection after the reply. The reply is sent only after the outer commit.
 
-`open`, `execute`, and `transaction` block the calling thread. From async code, call them inside `tokio::task::spawn_blocking`. Do not drop the last handle on a runtime worker. This crate does not add an async wrapper.
+`open`, `execute`, and `transaction` block the calling thread. Do not drop the last handle on a runtime worker. Amended 2026-12-02: async code uses the async `Storage<T>` of this crate and does not submit a write through `tokio::task::spawn_blocking` (REQ-DBSQ-0007).
 
-`execute` and `transaction` wait up to `WRITE_DEADLINE` for the reply. If the channel cannot accept the job, the error is `QueueFull`. If the job was accepted and the reply does not arrive in time, the error is `DeadlineExceeded`.
+Amended 2026-12-02 (REQ-DBSQ-0014): a call tries a full channel again until its admission deadline and then returns `QueueFull`; after admission it waits one write deadline for the reply and then returns `DeadlineExceeded`.
 
 If the writer thread exits for any reason, including a panic, every pending caller receives `Err(ChannelClosed)` and does not block. The thread catches the panic with `std::panic::catch_unwind` and drains pending reply senders with `ChannelClosed` before the thread ends. A failed downcast of a transaction reply returns `ReplyTypeMismatch` and does not panic. It is not `ChannelClosed`. A reply whose shape does not match the job is an invariant breach and panics on the writer thread. That panic is not `ReplyTypeMismatch`.
 
-Dropping the last `SqliteWriter` joins the writer thread within `SHUTDOWN_JOIN`. The drain uses `yield_now` inside `BATCH_TIME_BUDGET`. The batch path does not emit `tracing`. That lane is not part of this crate. The writer thread is named `sqlite-writer:<file name>`. The job sender is a `SyncSender` and is not behind a mutex. The join handle is `!Sync`, so only that handle sits in a mutex.
+Dropping the last `SqliteWriter` joins the writer thread within `SHUTDOWN_JOIN`. The drain uses `yield_now` inside `BATCH_TIME_BUDGET`. The batch path does not emit `tracing`. That lane is not part of this crate. The writer thread is named `sqlite-writer:<file name>`. The job sender is a `tokio::sync::mpsc` sender (ADR-RUN-0023 decision 2; amended 2026-12-02) and is not behind a mutex. The join handle is `!Sync`, so only that handle sits in a mutex.
 
-`open` takes a path only ([ADR-RUN-0012](../architecture.md) point 7). Before the first transaction it sets three fixed connection settings: `PRAGMA foreign_keys = ON`, a 5 second `busy_timeout`, and `journal_mode = WAL` for a filesystem database. An in-memory database stays on SQLite's memory journal, because WAL needs a file. These are not `open` arguments. Tests may use a `#[cfg(test)]` constructor that shortens `WRITE_DEADLINE`. That constructor is not public.
+`SqliteWriter::open` takes a path and applies the connection settings of `SqliteDatabase::open` (ADR-RUN-0023 decision 6; amended 2026-12-02); the limits are options of `SqliteOpenOptions` (REQ-DBSQ-0015). Before the first transaction it sets three connection settings: `PRAGMA foreign_keys = ON`, a 5 second `busy_timeout`, and `journal_mode = WAL` for a filesystem database. An in-memory database stays on SQLite's memory journal, because WAL needs a file. Tests may use a `#[cfg(test)]` constructor that shortens `WRITE_DEADLINE`. That constructor is not public.
 
-`rusqlite` is pinned to the 0.43 line with default features off and the `bundled` feature on. That line resolves `libsqlite3-sys` 0.40 (past the RUSTSEC-2026-0459 fix), inside the range `sqlx` 0.9.1 sqlite accepts (`>=0.30.1, <0.41.0`). The default `cache` feature is rusqlite's statement cache and is unused here. `libsqlite3-sys` uses `links = "sqlite3"`, so a process that also links template `store-sqlite` must resolve one copy. `crates/sc-runtime-db-sqlite/tests/fixtures/sqlx-resolve` is the gate: its lockfile resolves this crate beside `sqlx` 0.9 sqlite, and the crate test checks that metadata contains one `libsqlite3-sys`. The `bundled` feature builds SQLite into this crate; sqlx links that same `libsqlite3-sys`. A later bump to a libsqlite3-sys 0.41 line fails that gate. cargo-deny also sees `foldhash` (Zlib) through rusqlite's wasm-only `sqlite-wasm-rs` dependency, and `deny.toml` allows that OSI license.
+`rusqlite` is pinned to the 0.43 line with default features off and the `bundled` feature on. That line resolves `libsqlite3-sys` 0.40 (past the RUSTSEC-2026-0459 fix), inside the range `sqlx` 0.9.1 sqlite accepts (`>=0.30.1, <0.41.0`). The default `cache` feature is rusqlite's statement cache and is unused here. `libsqlite3-sys` uses `links = "sqlite3"`, so a process that also links the sqlx SQLite driver must resolve one copy; a generated application no longer links that driver (REQ-RUN-0333; amended 2026-12-02). `crates/sc-runtime-db-sqlite/tests/fixtures/sqlx-resolve` is the gate: its lockfile resolves this crate beside `sqlx` 0.9 sqlite, and the crate test checks that metadata contains one `libsqlite3-sys`. The `bundled` feature builds SQLite into this crate; sqlx links that same `libsqlite3-sys`. A later bump to a libsqlite3-sys 0.41 line fails that gate. cargo-deny also sees `foldhash` (Zlib) through rusqlite's wasm-only `sqlite-wasm-rs` dependency, and `deny.toml` allows that OSI license.
 
 ## What this crate is not
 
-No read pool. No r2d2. No `query` cursor shared with another backend. No migration macro. No `PluginContext`. No method on `DaemonBuilder`.
+No r2d2. No `query` cursor shared with another backend. No migration macro. No `PluginContext`. No method on `DaemonBuilder`. Amended 2026-12-02: the crate has a reader pool (REQ-DBSQ-0013).

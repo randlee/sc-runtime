@@ -2,6 +2,8 @@
 
 **Status:** Active as of 2026-10-28. Binding decisions: [ADR-RUN-0013](../architecture.md) and [ADR-RUN-0016](../architecture.md). Sprints `b-3` through `b-17` establish the contract below.
 
+*Amended 2026-12-02: [ADR-RUN-0023](../architecture.md) decision 5 and [ADR-RUN-0024](../architecture.md) decision 7 supersede the parts of this file that describe the crate's own rusqlite store, its own database file, the creation of its table and `PRAGMA user_version`. The requirements that replace them, REQ-CRON-0022 and REQ-CRON-0023, are Proposed; those parts of this file are rewritten when they become Active.*
+
 Port source: beads-cache `integrate/phase-b` commit `d5fbed94f6c3b7fa9e5a562787964a5e6f298423`.
 
 ## What this crate is
