@@ -181,7 +181,7 @@ equality, so key order is irrelevant.
 
 ### Requirement Statement
 
-Definitions: The app name, also written application name, is the name given as `app` to `load` ([REQ-CFG-0001](requirements.md)). The prefix is the environment-variable prefix that the app name selects ([REQ-CFG-0001](requirements.md)). The encoded name of a variable is the variable name's encoded bytes. A matching variable is a variable whose encoded name starts with the prefix. An override is an environment variable that changes a value of the document, as the naming scheme, the value parsing and the path rules of this item decide. The document is the `serde_json::Value` produced by merging `config/default.json` and `config/local.json` ([REQ-CFG-0001](requirements.md)). The caller's type is the type `T` that `load` deserialises the final value into ([REQ-CFG-0001](requirements.md)). A segment is one of the parts that the split of the name after the prefix gives. The key path `k1, k2, ..., kn` is the list of keys at which an override is applied. The override value is the JSON value used for an override after the variable's value is parsed. The walk is the pass that starts at the document root and steps through each of `k1` to `k(n-1)`. The current value is the value the walk is at. The last object is the object at which the walk ends. The load is the run of `load` ([REQ-CFG-0001](requirements.md)) or of `Loader` ([REQ-CFG-0008](requirements.md)) that applies the overrides. `ConfigError` is the public error enum of the `sc-config` crate ([REQ-CFG-0004](requirements.md)). The cannot-be-applied failure is the `ConfigError` variant for an override that cannot be applied ([REQ-CFG-0004](requirements.md)). `AppName::new` is a constructor of `sc_config::AppName` ([REQ-CFG-0001](requirements.md)).
+Definitions: The app name, also written application name, is the name given as `app` to `load` ([REQ-CFG-0001](requirements.md)). The prefix is the environment-variable prefix that the app name selects ([REQ-CFG-0001](requirements.md)). The upper-cased app name is the app name with every ASCII lower-case letter upper-cased and every `-` replaced by `_`. The encoded name of a variable is the variable name's encoded bytes. A matching variable is a variable whose encoded name starts with the prefix. An override is an environment variable that changes a value of the document, as the naming scheme, the value parsing and the path rules of this item decide. The document is the `serde_json::Value` produced by merging `config/default.json` and `config/local.json` ([REQ-CFG-0001](requirements.md)). The caller's type is the type `T` that `load` deserialises the final value into ([REQ-CFG-0001](requirements.md)). A segment is one of the parts that the split of the name after the prefix gives. The key path `k1, k2, ..., kn` is the list of keys at which an override is applied. The override value is the JSON value used for an override after the variable's value is parsed. The walk is the pass that starts at the document root and steps through each of `k1` to `k(n-1)`. The current value is the value the walk is at. The last object is the object at which the walk ends. The load is the run of `load` ([REQ-CFG-0001](requirements.md)) or of `Loader` ([REQ-CFG-0008](requirements.md)) that applies the overrides. `ConfigError` is the public error enum of the `sc-config` crate ([REQ-CFG-0004](requirements.md)). The cannot-be-applied failure is the `ConfigError` variant for an override that cannot be applied ([REQ-CFG-0004](requirements.md)). `ConfigError::NonUnicode` is the `ConfigError` variant `NonUnicode { variable }` for a prefix-matching non-Unicode environment entry ([REQ-CFG-0004](requirements.md)). `AppName::new` is a constructor of `sc_config::AppName` ([REQ-CFG-0001](requirements.md)). To silently restructure the document is to reshape the document where a key path runs through a non-object value, in place of failing.
 
 This item covers the environment layer of the `sc-config` crate
 (`crates/sc-config`). The design fixes only that JSON config files have
@@ -264,17 +264,19 @@ cannot be descended into.
 **MUST statements:**
 
 - Overrides MUST be applied to the document before the document is deserialised into the caller's type.
-- The prefix MUST be the app name with every ASCII lower-case letter upper-cased and every `-` replaced by `_`, followed by `__` (two underscores).
-- A variable MUST be treated as an override if and only if the encoded name of the variable starts with the prefix.
-- The comparison of the encoded name of a variable with the prefix MUST be exact and case-sensitive.
+- The prefix MUST be the upper-cased app name followed by `__` (two underscores).
+- A matching variable MUST be treated as an override.
+- The comparison of the encoded name of a variable with the prefix MUST be exact.
+- The comparison of the encoded name of a variable with the prefix MUST be case-sensitive.
 - Every variable whose name does not start with the prefix MUST be ignored, whatever the value of the variable.
 - The part of the variable name after the prefix MUST be split at every non-overlapping occurrence of `__`, scanning left to right (Rust `str::split("__")`).
 - Each segment MUST be converted to ASCII lower case.
-- The key path MUST be the segments converted to ASCII lower case, in order.
+- The key path MUST consist of the segments converted to ASCII lower case.
+- The order of the keys in the key path MUST be the order of the segments.
 - The value of a matching variable MUST be parsed with `serde_json::from_str::<serde_json::Value>`.
 - If parsing of the value of a matching variable succeeds, the parsed JSON value MUST be used.
 - If parsing of the value of a matching variable fails, the value MUST be used unchanged as a JSON string.
-- Starting at the document root, for each of `k1` to `k(n-1)`, if the current value is an object that lacks the key, an empty object MUST be created at that key.
+- For each key of `k1` to `k(n-1)`, when the current value is an object that lacks that key, the walk MUST create an empty object at that key.
 - After each of `k1` to `k(n-1)`, the walk MUST move to the value at that key.
 - If the current value at any step of the walk, including the root, is not an object (the current value is a string, number, boolean, array or `null`), the load MUST fail with the `ConfigError` variant for an override that cannot be applied ([REQ-CFG-0004](requirements.md)).
 - At the last object, key `kn` MUST be set to the override value.
@@ -283,23 +285,28 @@ cannot be descended into.
 - Overrides MUST take precedence over `config/local.json`.
 - An application name MUST be an `sc_config::AppName`.
 - `AppName::new` MUST accept only a string whose characters are all ASCII `A-Z`, `a-z`, `0-9`, `-` or `_`.
-- `AppName::new` MUST accept only a string whose length is 1 through 64 bytes.
-- Every string that `AppName::new` does not accept MUST give `ConfigError::InvalidName` with code `APP.INVALID_NAME`.
+- `AppName::new` MUST accept only a string whose byte length is in the range 1 through 64.
+- Every string that `AppName::new` does not accept MUST give `ConfigError::InvalidName`.
+- The `ConfigError::InvalidName` given for a string that `AppName::new` does not accept MUST have the code `APP.INVALID_NAME`.
 - The file `tests/fixtures/app-name-vectors.json` MUST be the only accept and reject list for application names.
-- An empty path segment MUST give the cannot-be-applied failure (`ConfigError::Override`, code `CFG.OVERRIDE`).
-- The `ConfigError::Override` returned for each of the variables `MY_APP__`, `MY_APP__A____B` and `MY_APP__A__` MUST carry the variable name.
+- When a variable name gives an empty segment, the load MUST give the cannot-be-applied failure (`ConfigError::Override`, code `CFG.OVERRIDE`).
+- The `ConfigError::Override` returned for the variable `MY_APP__` MUST carry the variable name.
+- The `ConfigError::Override` returned for the variable `MY_APP__A____B` MUST carry the variable name.
+- The `ConfigError::Override` returned for the variable `MY_APP__A__` MUST carry the variable name.
 - Matching variables MUST be applied in ascending order of the variable name's encoded bytes.
-- When the encoded name of a variable starts with the prefix and the name or the value of that variable is not valid Unicode, the load MUST return `ConfigError::NonUnicode` (code `CFG.NON_UNICODE`).
+- When the name of a matching variable is not valid Unicode, the load MUST return `ConfigError::NonUnicode` (code `CFG.NON_UNICODE`).
+- When the value of a matching variable is not valid Unicode, the load MUST return `ConfigError::NonUnicode` (code `CFG.NON_UNICODE`).
 - The `ConfigError::NonUnicode` returned for a variable MUST carry the name of that variable as `OsString`.
 - A variable whose name is not valid Unicode and does not start with the prefix MUST be ignored.
 
 **MUST NOT statements:**
 
+- A variable that is not a matching variable MUST NOT be treated as an override.
 - A single `_` MUST NOT separate segments.
 - The document MUST NOT be silently restructured.
 - An override value that is an object MUST NOT be merged with the existing value at `kn`.
 - An application name MUST NOT be a free `&str`.
-- A variable whose name gives an empty path segment MUST NOT be ignored.
+- A variable whose name gives an empty segment MUST NOT be ignored.
 - Process-environment order MUST NOT be used to order the application of matching variables.
 - The load MUST NOT panic ([NFR-CFG-0001](requirements.md)).
 - The load MUST NOT apply a lossy conversion ([NFR-CFG-0001](requirements.md)).
