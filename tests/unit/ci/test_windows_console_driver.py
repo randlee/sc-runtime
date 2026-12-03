@@ -25,6 +25,13 @@ class ConsoleMessageTests(unittest.TestCase):
         listener.accept.return_value = (stream, ("controlled", 0))
         return listener, stream
 
+    def test_failed_build_diagnostics_include_rendered_compiler_messages(self):
+        output = ('not json\n'
+                  '{"reason":"compiler-artifact","executable":"app.exe"}\n'
+                  '{"reason":"compiler-message","message":{"rendered":"error: bad type\\n"}}\n'
+                  '{"reason":"compiler-message","message":{"rendered":null}}\n')
+        self.assertEqual(driver.compiler_diagnostics(output), "error: bad type\n")
+
     def test_cleanup_notice_is_the_completion_signal(self):
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))

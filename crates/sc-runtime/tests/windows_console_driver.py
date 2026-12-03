@@ -208,6 +208,21 @@ def worker(binary):
             scenario(binary, directory, event, True)   # signal during store setup
 
 
+def compiler_diagnostics(output):
+    """Extract human-readable rustc diagnostics from Cargo's JSON stream."""
+    rendered = []
+    for line in output.splitlines():
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(message, dict) and message.get("reason") == "compiler-message":
+            diagnostic = message.get("message", {}).get("rendered")
+            if diagnostic:
+                rendered.append(diagnostic)
+    return "".join(rendered)
+
+
 def main():
     assert os.name == "nt", "native Windows only"
     assert all(os.environ.get(key) == value for key, value in {
@@ -222,7 +237,7 @@ def main():
         "--test", "windows_console", "--no-run", "--message-format=json"], cwd=ROOT,
         timeout=WAIT, capture_output=True, text=True)
     if build.returncode:
-        raise RuntimeError(build.stderr)
+        raise RuntimeError(build.stderr + compiler_diagnostics(build.stdout))
     artifacts = [json.loads(line) for line in build.stdout.splitlines() if line.startswith("{")]
     binaries = [entry["executable"] for entry in artifacts
         if entry.get("reason") == "compiler-artifact" and entry.get("target", {}).get("name") == "windows_console" and entry.get("executable")]
