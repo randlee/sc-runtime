@@ -15,8 +15,9 @@ Its requirements are in [`requirements.md`](requirements.md). Only
 ## ADR-CFGPY-0001: The wheel is a thin binding that returns result values
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-11-29  
-**Source:** Owner, 2026-11-28 ("typed errors as values" means following Rust's `Result<T, E>`) and 2026-11-29 (the wheel is an easy, tested interface to the Rust code, not a layer of code that needs infrastructure; no wrapper types). Reference implementation: the sc-decidr wheel, `crates/sc-agent-py` in sc-agent.
+Source: Owner, 2026-11-28 ("typed errors as values" means following Rust's `Result<T, E>`) and 2026-11-29 (the wheel is an easy, tested interface to the Rust code, not a layer of code that needs infrastructure; no wrapper types). Reference implementation: the sc-decidr wheel, `crates/sc-agent-py` in sc-agent.
 
 ### Context
 
@@ -68,11 +69,11 @@ that is in `sc-config`.
 - Hand-written conversion between Python objects and `serde_json::Value`.
   Rejected: Python's `json` module and `serde_json` already do it.
 
-**Enforced by:** the inspection criteria of
+Enforced by: the inspection criteria of
 [REQ-CFGPY-0001](requirements.md) (criterion 5) and
 [REQ-CFGPY-0002](requirements.md) (criterion 2), and architecture review.
 
-**Related:** [ADR-CFG-0001](../sc-config/architecture.md),
+Related: [ADR-CFG-0001](../sc-config/architecture.md),
 [ADR-RUN-0022](../architecture.md).
 
 ## Explicit file loading
