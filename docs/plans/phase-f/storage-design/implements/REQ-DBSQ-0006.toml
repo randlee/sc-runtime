@@ -1,0 +1,6 @@
+record   = "REQ-DBSQ-0006"
+language = "rust"
+files    = ["crates/sc-runtime-db-sqlite/src/writer/mod.rs"]
+query    = '''
+(call_expression function: (scoped_identifier path: (scoped_identifier name: (identifier) @m) name: (identifier) @f) (#eq? @m "mpsc") (#eq? @f "channel"))
+'''

@@ -20,9 +20,14 @@ import unittest
 from pathlib import Path, PureWindowsPath
 
 try:
-    from tests.integration.generation.owned_process import FAILURE_GUARD, run as run_owned, tool_environment
+    from tests.integration.generation.owned_process import (
+        FAILURE_GUARD,
+        run as run_owned,
+        tool_environment,
+    )
 except ModuleNotFoundError:
     from owned_process import FAILURE_GUARD, run as run_owned, tool_environment
+
 
 def owned_check_output(args, **kwargs):
     return run_owned(args, capture_output=True, check=True, **kwargs).stdout
@@ -47,12 +52,16 @@ def capture_until_eof(source, output, expected, readiness):
 
 class ReadinessPipeTests(unittest.TestCase):
     def test_bound_line_and_eof_are_reported_with_captured_output(self):
-        for data, expected_result in ((b"before\nlistening on uds:socket\nafter\n", True),
-                                      (b"startup failed\n", False)):
+        for data, expected_result in (
+            (b"before\nlistening on uds:socket\nafter\n", True),
+            (b"startup failed\n", False),
+        ):
             with self.subTest(data=data):
                 captured = io.BytesIO()
                 readiness = queue.Queue()
-                capture_until_eof(io.BytesIO(data), captured, b"listening on uds:socket", readiness)
+                capture_until_eof(
+                    io.BytesIO(data), captured, b"listening on uds:socket", readiness
+                )
                 self.assertEqual(readiness.get_nowait(), expected_result)
                 self.assertEqual(captured.getvalue(), data)
 
@@ -60,9 +69,14 @@ class ReadinessPipeTests(unittest.TestCase):
         read_fd, write_fd = os.pipe()
         captured = io.BytesIO()
         readiness = queue.Queue()
-        with os.fdopen(read_fd, "rb") as source, os.fdopen(write_fd, "wb", buffering=0) as writer:
-            reader = threading.Thread(target=capture_until_eof,
-                                      args=(source, captured, b"listening on uds:socket", readiness))
+        with (
+            os.fdopen(read_fd, "rb") as source,
+            os.fdopen(write_fd, "wb", buffering=0) as writer,
+        ):
+            reader = threading.Thread(
+                target=capture_until_eof,
+                args=(source, captured, b"listening on uds:socket", readiness),
+            )
             reader.start()
             try:
                 writer.write(b"listening on uds:socket\n")
@@ -87,7 +101,9 @@ def signal_test_enabled(environment):
     if not environment.get("SC_RUNTIME_GHA_EPHEMERAL_SIGNAL_TEST"):
         return False
     if any(environment.get(key) != value for key, value in SIGNAL_MARKERS.items()):
-        raise ValueError("signal test requires all isolated GitHub-hosted runner markers")
+        raise ValueError(
+            "signal test requires all isolated GitHub-hosted runner markers"
+        )
     return True
 
 
@@ -106,61 +122,130 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         app = Path(temp.name) / "app"
         run_owned(
             ["just", "new", str(app), "--var-file", "wizard/fixtures/sqlite-mcp.json"],
-            cwd=ROOT, env=dict(os.environ), check=True, timeout=1800, stdin=subprocess.DEVNULL,
+            cwd=ROOT,
+            env=dict(os.environ),
+            check=True,
+            timeout=1800,
+            stdin=subprocess.DEVNULL,
         )
         manifest = tomllib.loads((app / "crates/daemon/Cargo.toml").read_text())
         cls._generated_fixture = app, manifest["package"]["name"]
         cls.addClassCleanup(setattr, cls, "_generated_fixture", None)
         return cls._generated_fixture
 
-    def run_generated_test(self, app, package, target, name, *, monty=False, ignored=False):
+    def run_generated_test(
+        self, app, package, target, name, *, monty=False, ignored=False
+    ):
         cargo = ["cargo", "+1.98.1"] if monty else ["cargo"]
         result = run_owned(
-            [*cargo, "test", "-p", package, "--features", "monty" if monty else "cron", *target, name, "--", "--exact", *(["--ignored"] if ignored else [])],
-            cwd=app, env=dict(os.environ), check=False, timeout=900, stdin=subprocess.DEVNULL,
-            text=True, capture_output=True,
+            [
+                *cargo,
+                "test",
+                "-p",
+                package,
+                "--features",
+                "monty" if monty else "cron",
+                *target,
+                name,
+                "--",
+                "--exact",
+                *(["--ignored"] if ignored else []),
+            ],
+            cwd=app,
+            env=dict(os.environ),
+            check=False,
+            timeout=900,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            capture_output=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("running 1 test", result.stdout, result.stdout + result.stderr)
-        self.assertIn("test result: ok. 1 passed", result.stdout, result.stdout + result.stderr)
+        self.assertIn(
+            "test result: ok. 1 passed", result.stdout, result.stdout + result.stderr
+        )
 
     def test_observability(self):
         app, package = self.generated_app()
-        self.run_generated_test(app, package, ["--test", "observability"],
-                                "production_http_and_cron_share_jsonl_and_release_handles")
-        self.run_generated_test(app, package, ["--test", "cron_environment"],
-                                "generated_policy_resolver_and_custom_registry_preserve_python_monty_snapshots", monty=True)
+        self.run_generated_test(
+            app,
+            package,
+            ["--test", "observability"],
+            "production_http_and_cron_share_jsonl_and_release_handles",
+        )
+        self.run_generated_test(
+            app,
+            package,
+            ["--test", "cron_environment"],
+            "generated_policy_resolver_and_custom_registry_preserve_python_monty_snapshots",
+            monty=True,
+        )
 
     def test_schedule_limit_mapping(self):
         app, package = self.generated_app()
-        for name in ("zero_is_unlimited_and_the_default_is_ten", "json_null_is_unlimited", "configured_database_and_row_limits_reach_store"):
+        for name in (
+            "zero_is_unlimited_and_the_default_is_ten",
+            "json_null_is_unlimited",
+            "configured_database_and_row_limits_reach_store",
+        ):
             with self.subTest(name=name):
                 self.run_generated_test(app, package, ["--lib"], "cron::tests::" + name)
 
     def test_agent_error_inventory(self):
         app, package = self.generated_app()
-        self.run_generated_test(app, package, ["--lib"],
-                                "agent_error::tests::operation_remains_primary_and_shutdown_only_fails_success")
-        self.run_generated_test(app, package, ["--bin", "widget-app-daemon"],
-                                "tests::config_startup_uses_each_library_code_once")
-        self.run_generated_test(app, package, ["--bin", "widget-app-daemon"],
-                                "tests::runtime_failure_before_stores_releases_handles_without_waiting_for_worker")
-        self.run_generated_test(app, package, ["--bin", "widget-app-daemon"],
-                                "tests::lock_loser_leaves_fresh_cron_database_absent_and_never_starts_worker")
-        self.run_generated_test(app, package, ["--bin", "widget-app-daemon"],
-                                "tests::cron_startup_failure_preserves_exact_code_cause_and_recovery", ignored=True)
+        self.run_generated_test(
+            app,
+            package,
+            ["--lib"],
+            "agent_error::tests::operation_remains_primary_and_shutdown_only_fails_success",
+        )
+        self.run_generated_test(
+            app,
+            package,
+            ["--bin", "widget-app-daemon"],
+            "tests::config_startup_uses_each_library_code_once",
+        )
+        self.run_generated_test(
+            app,
+            package,
+            ["--bin", "widget-app-daemon"],
+            "tests::runtime_failure_before_stores_releases_handles_without_waiting_for_worker",
+        )
+        self.run_generated_test(
+            app,
+            package,
+            ["--bin", "widget-app-daemon"],
+            "tests::lock_loser_leaves_fresh_cron_database_absent_and_never_starts_worker",
+        )
+        self.run_generated_test(
+            app,
+            package,
+            ["--bin", "widget-app-daemon"],
+            "tests::cron_startup_failure_preserves_exact_code_cause_and_recovery",
+            ignored=True,
+        )
 
     def test_pr_fixture_matrix_one_entry_per_fixture(self):
         workflow = (ROOT / ".github/workflows/template.yml").read_text()
         fixtures = sorted(p.name for p in (ROOT / "wizard/fixtures").glob("*.json"))
         self.assertTrue(fixtures)
         self.assertIn('pathlib.Path("wizard/fixtures").glob("*.json")', workflow)
-        self.assertIn('fixture: ${{ fromJson(needs.fixtures.outputs.names) }}', workflow)
-        self.assertIn('wizard/fixtures/${{ matrix.fixture }}', workflow)
-        actual = json.loads(owned_check_output(
-            [sys.executable, "-c", 'import json, pathlib; print(json.dumps(sorted(path.name for path in pathlib.Path("wizard/fixtures").glob("*.json"))))'],
-            cwd=ROOT, text=True, timeout=FAILURE_GUARD,
-        ))
+        self.assertIn(
+            "fixture: ${{ fromJson(needs.fixtures.outputs.names) }}", workflow
+        )
+        self.assertIn("wizard/fixtures/${{ matrix.fixture }}", workflow)
+        actual = json.loads(
+            owned_check_output(
+                [
+                    sys.executable,
+                    "-c",
+                    'import json, pathlib; print(json.dumps(sorted(path.name for path in pathlib.Path("wizard/fixtures").glob("*.json"))))',
+                ],
+                cwd=ROOT,
+                text=True,
+                timeout=FAILURE_GUARD,
+            )
+        )
         self.assertEqual(actual, fixtures)
         self.assertEqual(len(actual), len(set(actual)))
         self.assertIn("sqlite-mcp.json", fixtures)
@@ -179,18 +264,39 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 wrapper.write_text(f'@"{sys.executable}" "{helper}" %*\r\n')
             else:
                 wrapper = wrapper_dir / "just"
-                wrapper.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(helper))} \"$@\"\n")
+                wrapper.write_text(
+                    f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(helper))} "$@"\n'
+                )
                 wrapper.chmod(0o755)
             log = root / "snapshots.jsonl"
-            env = {**os.environ, "PATH": str(wrapper_dir) + os.pathsep + os.environ.get("PATH", ""),
-                   "SC_TEST_REAL_JUST": real_just, "SC_TEST_SNAPSHOT_LOG": str(log)}
+            env = {
+                **os.environ,
+                "PATH": str(wrapper_dir) + os.pathsep + os.environ.get("PATH", ""),
+                "SC_TEST_REAL_JUST": real_just,
+                "SC_TEST_SNAPSHOT_LOG": str(log),
+            }
             run_owned(
-                [real_just, "new", str(app), "--var-file", "wizard/fixtures/sqlite-mcp.json"],
-                cwd=ROOT, env=env, check=True, timeout=1800, stdin=subprocess.DEVNULL,
+                [
+                    real_just,
+                    "new",
+                    str(app),
+                    "--var-file",
+                    "wizard/fixtures/sqlite-mcp.json",
+                ],
+                cwd=ROOT,
+                env=env,
+                check=True,
+                timeout=1800,
+                stdin=subprocess.DEVNULL,
             )
             records = [json.loads(line) for line in log.read_text().splitlines()]
-            self.assertEqual([record["recipe"] for record in records],
-                             [[name] for name in ("setup", "lint", "test", "build-cli", "build-daemon")])
+            self.assertEqual(
+                [record["recipe"] for record in records],
+                [
+                    [name]
+                    for name in ("setup", "lint", "test", "build-cli", "build-daemon")
+                ],
+            )
             baseline = records[0]["before"]
             self.assertTrue(baseline)
             # Cargo may create a lockfile during lint when the template has
@@ -229,24 +335,46 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             root = Path(temp)
             app = root / "app"
             run_owned(
-                ["just", "new", str(app), "--var-file", "wizard/fixtures/sqlite-mcp.json"],
-                cwd=ROOT, env=dict(os.environ), check=True, timeout=1800, stdin=subprocess.DEVNULL,
+                [
+                    "just",
+                    "new",
+                    str(app),
+                    "--var-file",
+                    "wizard/fixtures/sqlite-mcp.json",
+                ],
+                cwd=ROOT,
+                env=dict(os.environ),
+                check=True,
+                timeout=1800,
+                stdin=subprocess.DEVNULL,
             )
+
             def build_executable(command, cwd, name):
                 result = run_owned(
-                    [*command, "--message-format=json"], cwd=cwd, env=dict(os.environ), check=True,
-                    timeout=900, stdin=subprocess.DEVNULL, text=True, capture_output=True,
+                    [*command, "--message-format=json"],
+                    cwd=cwd,
+                    env=dict(os.environ),
+                    check=True,
+                    timeout=900,
+                    stdin=subprocess.DEVNULL,
+                    text=True,
+                    capture_output=True,
                 )
-                executables = [message["executable"] for line in result.stdout.splitlines()
-                               if (message := json.loads(line)).get("reason") == "compiler-artifact"
-                               and message.get("target", {}).get("name") == name
-                               and message.get("executable")]
+                executables = [
+                    message["executable"]
+                    for line in result.stdout.splitlines()
+                    if (message := json.loads(line)).get("reason")
+                    == "compiler-artifact"
+                    and message.get("target", {}).get("name") == name
+                    and message.get("executable")
+                ]
                 self.assertEqual(len(executables), 1, result.stdout + result.stderr)
                 return Path(executables[0])
 
             binary = build_executable(
                 ["cargo", "build", "-p", "widget-app-daemon", "--features", "cron"],
-                app, "widget-app-daemon",
+                app,
+                "widget-app-daemon",
             )
             # Deserialize every output line with the actual released LogEvent type.
             parser = root / "log-event-parser"
@@ -256,14 +384,15 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 '[dependencies]\nsc-observability-types = "=1.5.0"\nserde_json = "1"\n'
             )
             (parser / "src/main.rs").write_text(
-                'use std::io::{self, BufRead};\n'
-                'fn main() { for line in io::stdin().lock().lines() { '
-                'let line = line.unwrap(); let _: sc_observability_types::LogEvent = '
+                "use std::io::{self, BufRead};\n"
+                "fn main() { for line in io::stdin().lock().lines() { "
+                "let line = line.unwrap(); let _: sc_observability_types::LogEvent = "
                 'serde_json::from_str(&line).expect("canonical LogEvent"); } }\n'
             )
             parser_binary = build_executable(
                 ["cargo", "build", "--manifest-path", str(parser / "Cargo.toml")],
-                parser, "log-event-parser",
+                parser,
+                "log-event-parser",
             )
             self.assertTrue(binary.is_file(), str(binary))
             for sig in (signal.SIGINT, signal.SIGTERM):
@@ -273,29 +402,56 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     (runtime / "config").mkdir()
                     config = json.loads((app / "config/default.json").read_text())
                     config["instance_root"] = str(runtime)
-                    config["logging"] = {"enableConsoleSink": False, "enableFileSink": True, "logRoot": str(runtime)}
+                    config["logging"] = {
+                        "enableConsoleSink": False,
+                        "enableFileSink": True,
+                        "logRoot": str(runtime),
+                    }
                     (runtime / "config/default.json").write_text(json.dumps(config))
                     sock = runtime / "daemon.sock"
                     output = runtime / "daemon-output.txt"
                     with output.open("wb", buffering=0) as stream:
-                        child = subprocess.Popen([str(binary)], cwd=runtime, env=tool_environment(), stdin=subprocess.DEVNULL,
-                                                 stdout=subprocess.PIPE, stderr=stream)
+                        child = subprocess.Popen(
+                            [str(binary)],
+                            cwd=runtime,
+                            env=tool_environment(),
+                            stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE,
+                            stderr=stream,
+                        )
                         readiness = queue.Queue()
-                        reader = threading.Thread(target=capture_until_eof,
-                                                  args=(child.stdout, stream, f"listening on uds:{sock}".encode(), readiness))
+                        reader = threading.Thread(
+                            target=capture_until_eof,
+                            args=(
+                                child.stdout,
+                                stream,
+                                f"listening on uds:{sock}".encode(),
+                                readiness,
+                            ),
+                        )
                         reader.start()
                         try:
                             try:
                                 bound = readiness.get(timeout=FAILURE_GUARD)
                             except queue.Empty:
-                                self.fail(f"HANG waiting for bound line: {output.read_text(errors='replace')}")
-                            self.assertIs(bound, True, f"daemon exited before bound: {bound!r}; {output.read_text(errors='replace')}")
+                                self.fail(
+                                    f"HANG waiting for bound line: {output.read_text(errors='replace')}"
+                                )
+                            self.assertIs(
+                                bound,
+                                True,
+                                f"daemon exited before bound: {bound!r}; {output.read_text(errors='replace')}",
+                            )
                             # Keep the health assertion after the bound signal. The
                             # socket read waits for the server, with only a hang guard.
-                            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                            with socket.socket(
+                                socket.AF_UNIX, socket.SOCK_STREAM
+                            ) as client:
                                 client.settimeout(FAILURE_GUARD)
                                 client.connect(str(sock))
-                                client.sendall(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+                                client.sendall(
+                                    b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+                                )
                                 response = b""
                                 while b"\r\n" not in response:
                                     chunk = client.recv(4096)
@@ -303,19 +459,33 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                                         break
                                     response += chunk
                             self.assertIn(b" 200 ", response.split(b"\r\n", 1)[0])
-                            for lock in (runtime / "daemon.lock", Path(str(sock) + ".lock")):
+                            for lock in (
+                                runtime / "daemon.lock",
+                                Path(str(sock) + ".lock"),
+                            ):
                                 self.assertTrue(lock.is_file(), str(lock))
                                 with lock.open("r+") as lock_file:
-                                    with self.assertRaises(BlockingIOError, msg=str(lock)):
-                                        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                                    with self.assertRaises(
+                                        BlockingIOError, msg=str(lock)
+                                    ):
+                                        fcntl.flock(
+                                            lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB
+                                        )
                             child.send_signal(sig)
-                            self.assertEqual(child.wait(timeout=FAILURE_GUARD), 0, output.read_text(errors="replace"))
+                            self.assertEqual(
+                                child.wait(timeout=FAILURE_GUARD),
+                                0,
+                                output.read_text(errors="replace"),
+                            )
                         finally:
                             if child.poll() is None:
                                 child.kill()
                                 child.wait(timeout=FAILURE_GUARD)
                             reader.join(timeout=FAILURE_GUARD)
-                            self.assertFalse(reader.is_alive(), f"HANG draining daemon output: {output.read_text(errors='replace')}")
+                            self.assertFalse(
+                                reader.is_alive(),
+                                f"HANG draining daemon output: {output.read_text(errors='replace')}",
+                            )
                             child.stdout.close()
                     self.assertFalse(sock.exists(), "socket was not removed")
                     for lock in (runtime / "daemon.lock", Path(str(sock) + ".lock")):
@@ -326,68 +496,167 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     logs = list((runtime / "logs").glob("*.jsonl"))
                     self.assertEqual(len(logs), 1, str(logs))
                     with logs[0].open("rb") as log_input:
-                        run_owned([str(parser_binary)],
-                                       stdin=log_input, check=True, timeout=FAILURE_GUARD)
-                    events = [json.loads(line) for line in logs[0].read_text().splitlines()]
+                        run_owned(
+                            [str(parser_binary)],
+                            stdin=log_input,
+                            check=True,
+                            timeout=FAILURE_GUARD,
+                        )
+                    events = [
+                        json.loads(line) for line in logs[0].read_text().splitlines()
+                    ]
                     self.assertTrue(events)
-                    self.assertEqual({event["service"] for event in events}, {"widget-app"})
-                    self.assertTrue(any(event["target"] == "cron.scheduler" and event["action"] == "logger.attached" for event in events), events)
-                    self.assertTrue(any(event["target"] == "http.server" and event["action"].startswith("request.") for event in events), events)
+                    self.assertEqual(
+                        {event["service"] for event in events}, {"widget-app"}
+                    )
+                    self.assertTrue(
+                        any(
+                            event["target"] == "cron.scheduler"
+                            and event["action"] == "logger.attached"
+                            for event in events
+                        ),
+                        events,
+                    )
+                    self.assertTrue(
+                        any(
+                            event["target"] == "http.server"
+                            and event["action"].startswith("request.")
+                            for event in events
+                        ),
+                        events,
+                    )
 
-    @unittest.skipUnless(os.environ.get("SC_RUNTIME_REGISTRY_PROOF") == "1",
-                         "registry proof runs after the authorized publication")
+    @unittest.skipUnless(
+        os.environ.get("SC_RUNTIME_REGISTRY_PROOF") == "1",
+        "registry proof runs after the authorized publication",
+    )
     def test_release_mode_uses_registry(self):
-        run_owned([sys.executable, "scripts/check_observability_release.py"],
-                       cwd=ROOT, check=True, timeout=FAILURE_GUARD, stdin=subprocess.DEVNULL)
+        run_owned(
+            [sys.executable, "scripts/check_observability_release.py"],
+            cwd=ROOT,
+            check=True,
+            timeout=FAILURE_GUARD,
+            stdin=subprocess.DEVNULL,
+        )
         with tempfile.TemporaryDirectory(prefix="sc-runtime-registry-proof-") as temp:
             app = Path(temp) / "app"
             run_owned(
-                [sys.executable, "scripts/new_project.py", str(app), "--var-file", "wizard/fixtures/sqlite-mcp.json", "--release"],
-                cwd=ROOT, env=dict(os.environ), check=True, timeout=1800, stdin=subprocess.DEVNULL,
+                [
+                    sys.executable,
+                    "scripts/new_project.py",
+                    str(app),
+                    "--var-file",
+                    "wizard/fixtures/sqlite-mcp.json",
+                    "--release",
+                ],
+                cwd=ROOT,
+                env=dict(os.environ),
+                check=True,
+                timeout=1800,
+                stdin=subprocess.DEVNULL,
             )
             manifest = tomllib.loads((app / "Cargo.toml").read_text())
             self.assertNotIn("patch", manifest)
-            package = tomllib.loads((app / "crates/daemon/Cargo.toml").read_text())["package"]["name"]
-            metadata = json.loads(owned_check_output(
-                ["cargo", "+1.98.1", "metadata", "--all-features", "--format-version", "1"],
-                cwd=app, env=dict(os.environ), text=True, timeout=900, stdin=subprocess.DEVNULL,
-            ))
-            expected = {"sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron",
-                        "sc-observability", "sc-observability-types"}
+            package = tomllib.loads((app / "crates/daemon/Cargo.toml").read_text())[
+                "package"
+            ]["name"]
+            metadata = json.loads(
+                owned_check_output(
+                    [
+                        "cargo",
+                        "+1.98.1",
+                        "metadata",
+                        "--all-features",
+                        "--format-version",
+                        "1",
+                    ],
+                    cwd=app,
+                    env=dict(os.environ),
+                    text=True,
+                    timeout=900,
+                    stdin=subprocess.DEVNULL,
+                )
+            )
+            expected = {
+                "sc-config",
+                "sc-transport",
+                "sc-command",
+                "sc-runtime",
+                "sc-cron",
+                "sc-observability",
+                "sc-observability-types",
+            }
             packages = [p for p in metadata["packages"] if p["name"] in expected]
             self.assertEqual({p["name"] for p in packages}, expected)
             for item in packages:
                 self.assertTrue((item["source"] or "").startswith("registry+"), item)
-                expected_version = "1.5.0" if item["name"].startswith("sc-observability") else "0.4.0"
+                expected_version = (
+                    "1.5.0" if item["name"].startswith("sc-observability") else "0.4.0"
+                )
                 self.assertEqual(item["version"], expected_version)
             for feature in ("cron", "monty"):
-                run_owned(["cargo", "+1.98.1", "test", "-p", package, "--features", feature],
-                               cwd=app, env=dict(os.environ), check=True, timeout=900, stdin=subprocess.DEVNULL)
+                run_owned(
+                    ["cargo", "+1.98.1", "test", "-p", package, "--features", feature],
+                    cwd=app,
+                    env=dict(os.environ),
+                    check=True,
+                    timeout=900,
+                    stdin=subprocess.DEVNULL,
+                )
 
     def test_pinned_publish_kit_inventory(self):
-        pin = tomllib.loads((ROOT / "release/sc-publish-pin.toml").read_text())["sc-publish"]
+        pin = tomllib.loads((ROOT / "release/sc-publish-pin.toml").read_text())[
+            "sc-publish"
+        ]
         self.assertEqual(pin["repository"], "https://github.com/randlee/sc-publish")
         self.assertRegex(pin["revision"], r"^[0-9a-f]{40}$")
-        declared = json.loads((ROOT / "release/sc-publish-consumer-input.json").read_text())["crates"]
-        rendered = tomllib.loads((ROOT / "release/publish-artifacts.toml").read_text())["crates"]
-        expected = {name: True for name in ("sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands")}
+        declared = json.loads(
+            (ROOT / "release/sc-publish-consumer-input.json").read_text()
+        )["crates"]
+        rendered = tomllib.loads((ROOT / "release/publish-artifacts.toml").read_text())[
+            "crates"
+        ]
+        expected = {
+            name: True
+            for name in (
+                "sc-storage",
+                "sc-config",
+                "sc-transport",
+                "sc-command",
+                "sc-runtime",
+                "sc-cron",
+                "sc-cron-commands",
+            )
+        }
         for crates in (declared, rendered):
             self.assertEqual(len(crates), len(expected))
-            self.assertEqual({crate["package"]: crate.get("verify_registry_visibility") for crate in crates}, expected)
+            self.assertEqual(
+                {
+                    crate["package"]: crate.get("verify_registry_visibility")
+                    for crate in crates
+                },
+                expected,
+            )
         temp = tempfile.TemporaryDirectory(prefix="sc-publish-inventory-")
         self.addCleanup(temp.cleanup)
         checkout = Path(temp.name)
         fixture_root = ROOT / "tests/fixtures/sc_publish"
-        fixture = json.loads((fixture_root / "manifest.json").read_text(encoding="utf-8"))
+        fixture = json.loads(
+            (fixture_root / "manifest.json").read_text(encoding="utf-8")
+        )
         self.assertEqual(fixture["repository"], pin["repository"])
         self.assertEqual(fixture["revision"], pin["revision"])
         archive = fixture_root / fixture["archive"]
-        self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), fixture["sha256"])
+        self.assertEqual(
+            hashlib.sha256(archive.read_bytes()).hexdigest(), fixture["sha256"]
+        )
         with tarfile.open(archive) as source:
             self.assertEqual(source.pax_headers.get("comment"), pin["revision"])
             source.extractall(checkout, filter="data")
         installer = checkout / "plugins/sc-publish/install.py"
-        spec = importlib.util.spec_from_file_location("pinned_publish_installer", installer)
+        spec = importlib.util.spec_from_file_location(
+            "pinned_publish_installer", installer
+        )
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         copies = module.install_inventory(ROOT)
@@ -395,7 +664,9 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(len(paths), 89)
         self.assertEqual(len(paths), len(set(paths)))
         for path in paths:
-            self.assertFalse(path.is_absolute() or ".." in path.parts or "\\" in str(path))
+            self.assertFalse(
+                path.is_absolute() or ".." in path.parts or "\\" in str(path)
+            )
             self.assertFalse(PureWindowsPath(str(path)).drive)
             self.assertNotEqual(path.parts[:2], ("docs", "sprints"))
             current = ROOT
@@ -405,39 +676,111 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             self.assertTrue(current.is_file(), str(path))
         for source, relative in copies:
             self.assertFalse(source.is_symlink(), str(source))
-            self.assertEqual(source.read_bytes(), (ROOT / relative).read_bytes(), str(relative))
+            self.assertEqual(
+                source.read_bytes(), (ROOT / relative).read_bytes(), str(relative)
+            )
 
     def test_release_contract_sources(self):
         manifest = tomllib.loads((ROOT / "template/Cargo.toml").read_text())
         dependencies = manifest["workspace"]["dependencies"]
-        for name in ("sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands"):
+        for name in (
+            "sc-config",
+            "sc-transport",
+            "sc-command",
+            "sc-runtime",
+            "sc-cron",
+            "sc-cron-commands",
+        ):
             self.assertEqual(dependencies[name]["version"], "0.4.0")
             self.assertNotIn("path", dependencies[name])
         for name in ("sc-observability", "sc-observability-types"):
             self.assertEqual(dependencies[name]["version"], "=1.5.0")
             self.assertNotIn("path", dependencies[name])
         self.assertNotIn("patch", manifest)
-        consumer = json.loads((ROOT / "release/sc-publish-consumer-input.json").read_text())
-        crates = sorted((c for c in consumer["crates"] if c["publish"]), key=lambda c: c["publish_order"])
-        self.assertEqual([c["package"] for c in crates], ["sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands"])
+        consumer = json.loads(
+            (ROOT / "release/sc-publish-consumer-input.json").read_text()
+        )
+        crates = sorted(
+            (c for c in consumer["crates"] if c["publish"]),
+            key=lambda c: c["publish_order"],
+        )
+        self.assertEqual(
+            [c["package"] for c in crates],
+            [
+                "sc-storage",
+                "sc-config",
+                "sc-transport",
+                "sc-command",
+                "sc-runtime",
+                "sc-cron",
+                "sc-cron-commands",
+            ],
+        )
         self.assertEqual([c["publish_order"] for c in crates], [1, 2, 3, 4, 5, 6, 7])
         checks = {c["id"]: c["run"] for c in consumer["preflight_checks"]}
-        self.assertEqual(checks["observability-registry-only"], "python3 scripts/check_observability_release.py")
-        self.assertEqual(checks["release-contract-sources"], "bash scripts/check_release_contract_sources.sh")
-        contract_runner = (ROOT / "scripts/check_release_contract_sources.py").read_text()
+        self.assertEqual(
+            checks["observability-registry-only"],
+            "python3 scripts/check_observability_release.py",
+        )
+        self.assertEqual(
+            checks["release-contract-sources"],
+            "bash scripts/check_release_contract_sources.sh",
+        )
+        contract_runner = (
+            ROOT / "scripts/check_release_contract_sources.py"
+        ).read_text()
         self.assertIn("requirements-generation.txt", contract_runner)
-        self.assertIn("GeneratedObservabilityIntegration.test_release_contract_sources", contract_runner)
-        self.assertEqual(checks["benchmark-pass"], "python3 scripts/benchmark/check_release_evidence.py")
+        self.assertIn(
+            "GeneratedObservabilityIntegration.test_release_contract_sources",
+            contract_runner,
+        )
+        self.assertEqual(
+            checks["benchmark-pass"],
+            "python3 scripts/benchmark/check_release_evidence.py",
+        )
         preflight = consumer["preflight_checks"]
-        self.assertLess(next(i for i, check in enumerate(preflight) if check["id"] == "observability-registry-only"),
-                        next(i for i, check in enumerate(preflight) if check["id"] == "release-contract-sources"))
-        self.assertFalse(any("test_release_mode_uses_registry" in check["run"] for check in preflight),
-                         "postpublication proof cannot block the publication preflight")
-        command = ("SC_RUNTIME_REGISTRY_PROOF=1 python3 -m unittest "
-                   "tests.integration.generation.test_observability.GeneratedObservabilityIntegration.test_release_mode_uses_registry")
+        self.assertLess(
+            next(
+                i
+                for i, check in enumerate(preflight)
+                if check["id"] == "observability-registry-only"
+            ),
+            next(
+                i
+                for i, check in enumerate(preflight)
+                if check["id"] == "release-contract-sources"
+            ),
+        )
+        self.assertFalse(
+            any(
+                "test_release_mode_uses_registry" in check["run"] for check in preflight
+            ),
+            "postpublication proof cannot block the publication preflight",
+        )
+        command = (
+            "SC_RUNTIME_REGISTRY_PROOF=1 python3 -m unittest "
+            "tests.integration.generation.test_observability.GeneratedObservabilityIntegration.test_release_mode_uses_registry"
+        )
         guide = (ROOT / "docs/development/sc-publish.md").read_text()
         self.assertIn("after all seven publications", guide)
-        self.assertLess(guide.index("after all seven publications"), guide.index(command))
-        plan = (ROOT / "docs/plans/phase-b/sprint-b-18-template-observability-integration.md").read_text()
-        self.assertLess(plan.index("Deferred release validation (`run-h0h`)"), plan.index(command))
-        run_owned([sys.executable, "-m", "unittest", "tests.integration.generation.test_driver.DriverTests.test_release_mode_skips_the_patch"], cwd=ROOT, check=True, timeout=FAILURE_GUARD)
+        self.assertLess(
+            guide.index("after all seven publications"), guide.index(command)
+        )
+        plan = (
+            ROOT
+            / "docs/plans/phase-b/sprint-b-18-template-observability-integration.md"
+        ).read_text()
+        self.assertLess(
+            plan.index("Deferred release validation (`run-h0h`)"), plan.index(command)
+        )
+        run_owned(
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "tests.integration.generation.test_driver.DriverTests.test_release_mode_skips_the_patch",
+            ],
+            cwd=ROOT,
+            check=True,
+            timeout=FAILURE_GUARD,
+        )

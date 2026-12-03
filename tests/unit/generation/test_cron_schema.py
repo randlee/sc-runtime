@@ -51,11 +51,19 @@ class CronSchemaTests(unittest.TestCase):
 
     def test_schema_is_not_the_wizard_contract_and_is_ignored(self):
         self.assertFalse((ROOT / "template" / "answers.schema.json").exists())
-        hits = [path for path in (ROOT / "template").rglob("*") if path.name == "answers.schema.json"]
+        hits = [
+            path
+            for path in (ROOT / "template").rglob("*")
+            if path.name == "answers.schema.json"
+        ]
         self.assertEqual(hits, [])
-        cargo = tomllib.loads((ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8"))
+        cargo = tomllib.loads(
+            (ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8")
+        )
         self.assertEqual(cargo["template"]["exclude"], ["AGENTS.md.j2", "CLAUDE.md.j2"])
-        self.assertEqual(cargo["template"]["ignore"], ["Cargo.lock", "config/cron.schema.json"])
+        self.assertEqual(
+            cargo["template"]["ignore"], ["Cargo.lock", "config/cron.schema.json"]
+        )
         schema = self.schema()
         self.assertEqual(set(schema["properties"]), {"cron"})
         field = schema["properties"]["cron"]["properties"]["max_schedule_rows"]
@@ -67,7 +75,14 @@ class CronSchemaTests(unittest.TestCase):
     def test_schema_matches_default_json_and_cron_config(self):
         schema = self.schema()
         validator = jsonschema.Draft202012Validator(schema)
-        for db in ("none", "sqlite", "postgres", "mysql", "sqlite-postgres", "sqlite-mysql"):
+        for db in (
+            "none",
+            "sqlite",
+            "postgres",
+            "mysql",
+            "sqlite-postgres",
+            "sqlite-mysql",
+        ):
             document = render_default(db)
             validator.validate(document)
             self.assertEqual(document["cron"]["max_schedule_rows"], 10)
@@ -80,7 +95,9 @@ class CronSchemaTests(unittest.TestCase):
 
         source = CRON_RS.read_text(encoding="utf-8")
         self.assertIn("pub max_schedule_rows: Option<u64>", source)
-        self.assertIn("fn default_max_schedule_rows() -> Option<u64> {\n    Some(10)\n}", source)
+        self.assertIn(
+            "fn default_max_schedule_rows() -> Option<u64> {\n    Some(10)\n}", source
+        )
         self.assertIn("fn json_null_is_unlimited", source)
         self.assertIn("NonZeroUsize::new(width)", source)
         self.assertIn('r#"{"max_schedule_rows": null}"#', source)

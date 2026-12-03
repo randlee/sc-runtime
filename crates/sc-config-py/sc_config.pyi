@@ -24,7 +24,9 @@ class _Failure(_TypedDict):
 _LoadResult: _TypeAlias = _Success | _Failure
 
 def load_standard(
-    family: str, products: _Sequence[str], *,
+    family: str,
+    products: _Sequence[str],
+    *,
     project_root: _Path | None = None,
     home: _Path | None = None,
     system_dir: _Path | None = None,
@@ -35,9 +37,9 @@ def load_standard(
     defaults: object = None,
     flags: object = None,
 ) -> _LoadResult: ...
-
 def load_files(
-    files: _Sequence[tuple[_Path, bool]], *,
+    files: _Sequence[tuple[_Path, bool]],
+    *,
     environment: dict[str, str] | None = None,
     env_prefixes: _Sequence[str] | None = None,
     defaults: object = None,

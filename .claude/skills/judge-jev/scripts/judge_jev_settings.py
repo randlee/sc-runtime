@@ -22,6 +22,8 @@ this module never fails; a missing PyYAML is returned as
 ``Err(ToolError)`` (see ``result.py``), never raised.
 
 Keys (all optional except ``schema_version``)
+  reports_dir         report output folder relative to the folder holding .sc/;
+                      default site/reports/judge-jev. Set with set reports_dir <folder>.
   allow_remote_judge  ``true`` or ``false``: the user's answer to whether plan
                       text may be sent to TypeSafe (Jev). Absent means nobody
                       has asked yet, and live Jev calls are refused. Only the
@@ -51,13 +53,13 @@ from typing import Any, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from judge_jev_paths import find_settings  # noqa: E402
+from judge_jev_paths import find_settings, reports_dir_problem, REPORTS_DIR_DEFAULT  # noqa: E402
 from result import Err, Ok, Result, ToolError, err, run_main  # noqa: E402
 
 SCHEMA_VERSION = 1
 SETTINGS_RELPATH = ".sc/judge-jev/settings.yaml"
-ALLOWED_KEYS = ("schema_version", "allow_remote_judge")
-SETTABLE_KEYS = ("allow_remote_judge",)
+ALLOWED_KEYS = ("schema_version", "allow_remote_judge", "reports_dir")
+SETTABLE_KEYS = ("allow_remote_judge", "reports_dir")
 PYYAML_INSTALL = "python3 -m pip install pyyaml"
 ERROR_EXIT = 2
 
@@ -76,6 +78,7 @@ allow_remote_judge: {value}
 class Settings:
     schema_version: int
     allow_remote_judge: Optional[bool] = None
+    reports_dir: Optional[str] = None
 
 
 def load_yaml() -> Result[ModuleType, ToolError]:
@@ -169,7 +172,13 @@ def parse_settings(text: str, yaml: ModuleType, *, path: str = SETTINGS_RELPATH)
     if "allow_remote_judge" in data and type(remote) is not bool:
         return err("SETTINGS.INVALID_REMOTE_JUDGE",
                    f"{path} allow_remote_judge is {remote!r}; expected true or false", fix)
-    return Ok(Settings(schema_version=version, allow_remote_judge=remote))
+    reports = data.get("reports_dir")
+    if "reports_dir" in data:
+        problem = reports_dir_problem(reports)
+        if problem:
+            return err("SETTINGS.INVALID_REPORTS_DIR", f"{path} reports_dir {problem}",
+                       "Set reports_dir to a relative folder such as site/reports/judge-jev.")
+    return Ok(Settings(schema_version=version, allow_remote_judge=remote, reports_dir=reports))
 
 
 def read_settings_file(path: Path, shown: Optional[str] = None) -> Result[Optional[Settings], ToolError]:
@@ -225,6 +234,12 @@ def render_settings(settings: Settings) -> str:
     text = SETTINGS_HEADER.format(schema_version=settings.schema_version)
     if settings.allow_remote_judge is not None:
         text += REMOTE_JUDGE_LINES.format(value="true" if settings.allow_remote_judge else "false")
+    if settings.reports_dir is not None:
+        problem = reports_dir_problem(settings.reports_dir)
+        if problem:
+            raise ValueError(f"reports_dir {problem}")
+        text += "# reports_dir: relative to the folder holding .sc/.\n"
+        text += "reports_dir: " + json.dumps(settings.reports_dir, ensure_ascii=False) + "\n"
     return text
 
 
@@ -299,6 +314,10 @@ def set_value(start: Path, key: str, value: Any) -> Result[dict, ToolError]:
     """Record ``key`` in the settings file, keeping every other key; read it back strictly."""
     if key not in SETTABLE_KEYS:
         return err("VALIDATION.INPUT", f"{key!r} cannot be set here; settable keys: {', '.join(SETTABLE_KEYS)}")
+    if key == "reports_dir":
+        problem = reports_dir_problem(value)
+        if problem:
+            return err("VALIDATION.INPUT", f"reports_dir {problem}", "Use a relative folder such as site/reports/judge-jev.")
     root = find_repo_root(start)
     if not root.ok:
         return root
@@ -378,6 +397,7 @@ def show(start: Path) -> Result[dict, ToolError]:
         "settings_inherited": inherited(path, root.value),
         "schema_version": s.schema_version if s is not None else None,
         "allow_remote_judge": s.allow_remote_judge if s is not None else None,
+        "reports_dir": s.reports_dir if s is not None and s.reports_dir is not None else REPORTS_DIR_DEFAULT,
     })
 
 
@@ -401,6 +421,11 @@ def _value(key: str, text: str) -> Any:
         if text not in ("true", "false"):
             raise _UsageError(f"judge_jev_settings.py set: argument value: expected true or false, got {text!r}")
         return text == "true"
+    if key == "reports_dir":
+        problem = reports_dir_problem(text)
+        if problem:
+            raise _UsageError(f"reports_dir {problem}")
+        return text
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -411,7 +436,7 @@ def _parser() -> argparse.ArgumentParser:
     sh.add_argument("--repository-root", default=".", help="any path inside the repository (default: .)")
     st = sub.add_parser("set", help=f"record a value in {SETTINGS_RELPATH} (commit it)")
     st.add_argument("key", choices=SETTABLE_KEYS)
-    st.add_argument("value", metavar="VALUE", help="allow_remote_judge: true|false")
+    st.add_argument("value", metavar="VALUE", help="allow_remote_judge: true|false; reports_dir: relative folder")
     st.add_argument("--repository-root", default=".", help="any path inside the repository (default: .)")
     return parser
 

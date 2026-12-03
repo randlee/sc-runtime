@@ -64,10 +64,14 @@ def allowed_gate_hosts(baselines_path: Path) -> set[str]:
     if recorded is None:
         recorded = []
     if not isinstance(recorded, list):
-        raise GateHostError(f"{baselines_path}: allowed_hosts must be a list of host labels")
+        raise GateHostError(
+            f"{baselines_path}: allowed_hosts must be a list of host labels"
+        )
     for item in recorded:
         if not isinstance(item, str) or not item.strip():
-            raise GateHostError(f"{baselines_path}: allowed_hosts entries must be non-empty strings")
+            raise GateHostError(
+                f"{baselines_path}: allowed_hosts entries must be non-empty strings"
+            )
         hosts.add(safe_host(item))
     return hosts
 
@@ -105,7 +109,9 @@ def discover_subsystems() -> list[str]:
 def main() -> int:
     subsystems = discover_subsystems()
     if not subsystems:
-        print("error: no scripts/benchmark/<subsystem>/campaign.py found", file=sys.stderr)
+        print(
+            "error: no scripts/benchmark/<subsystem>/campaign.py found", file=sys.stderr
+        )
         return 1
     for name in subsystems:
         baselines = BENCH / name / "baselines.json"

@@ -2,7 +2,7 @@
 name: judge-jev
 description: Judge whether REQ, NFR and ADR records are well written with TypeSafe's Jev, reading them through Raptor, and fix failing records until they pass without changing what they require. Use when the user asks to check, judge, score, tune or fix requirements, NFRs or ADRs, asks whether a record is testable, vague or well written, or asks to add or test a definition for a record's term. Also use when asked whether a prompt, skill, agent, task template or code meets its REQ, NFR or ADR; that mode is not in this release, and the skill says so. Not for parsing records (Raptor does that) and not for general code review.
 metadata:
-  version: "0.10.0"
+  version: "0.11.4"
 ---
 
 # judge-jev
@@ -75,6 +75,9 @@ statements. It reports overlap and directional relation probabilities without
 classifying or editing records. Start with `--dry-run`; per-statement mode is
 more sensitive to restrictions. Read [crosscheck](references/crosscheck.md)
 for selection, packing, fixtures, and the calibration guidance on thresholds.
+
+Render saved comparisons with the offline [HTML report](references/crosscheck-report.md).
+It preserves raw probabilities and rebuild sources in the configured reports folder.
 
 ## Agents
 

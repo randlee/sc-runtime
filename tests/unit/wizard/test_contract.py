@@ -22,7 +22,11 @@ SUBPROCESS_TIMEOUT_SECONDS = HANG_GUARD
 
 def _git_run(args: list[str]) -> subprocess.CompletedProcess[str]:
     env = tool_environment()
-    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
+    env.update(
+        GIT_CONFIG_NOSYSTEM="1",
+        GIT_CONFIG_GLOBAL=os.devnull,
+        GIT_CONFIG_SYSTEM=os.devnull,
+    )
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
     try:
@@ -115,7 +119,9 @@ class WizardContractTests(unittest.TestCase):
         self.assertEqual(descriptor["type"], "wizard")
         referenced = {descriptor["page"]["html"]}
         for page in PAGES.glob("*.html"):
-            referenced.update(re.findall(r'html:\s*"([^"]+)"', page.read_text(encoding="utf-8")))
+            referenced.update(
+                re.findall(r'html:\s*"([^"]+)"', page.read_text(encoding="utf-8"))
+            )
         for relative in referenced:
             self.assertTrue((WIZARD / relative).is_file(), relative)
         completed = self.run_bounded(
@@ -128,7 +134,9 @@ class WizardContractTests(unittest.TestCase):
         schema = self.schema()
         found = []
         for page in PAGES.glob("*.html"):
-            found.extend(re.findall(r'data-answer="([^"]+)"', page.read_text(encoding="utf-8")))
+            found.extend(
+                re.findall(r'data-answer="([^"]+)"', page.read_text(encoding="utf-8"))
+            )
         self.assertEqual(set(found), set(schema["properties"]))
         self.assertEqual(len(found), len(set(found)))
 
@@ -163,7 +171,9 @@ class WizardContractTests(unittest.TestCase):
             identity,
         )
         self.assertIsNotNone(licence)
-        self.assertIn(f'value="{schema["properties"]["licence"]["default"]}"', licence.group(0))
+        self.assertIn(
+            f'value="{schema["properties"]["licence"]["default"]}"', licence.group(0)
+        )
         project = re.search(
             r'<input\b[^>]*data-answer="project_name"[^>]*>',
             identity,
@@ -188,7 +198,11 @@ class WizardContractTests(unittest.TestCase):
 
     def test_pages_do_not_copy_the_project_name_pattern(self):
         pattern = self.schema()["properties"]["project_name"]["pattern"]
-        for path in [WIZARD / "wizard.json", *PAGES.iterdir(), ROOT / "scripts" / "run_wizard.py"]:
+        for path in [
+            WIZARD / "wizard.json",
+            *PAGES.iterdir(),
+            ROOT / "scripts" / "run_wizard.py",
+        ]:
             if path.is_file():
                 self.assertNotIn(pattern, path.read_text(encoding="utf-8"), path.name)
 
@@ -198,7 +212,9 @@ class WizardContractTests(unittest.TestCase):
         self.assertNotIn("wyvern", driver.lower())
         for text in (driver, runner):
             self.assertIsNone(
-                re.search(r'["\'](?:/[^"\']+|\\\\[^"\']+)wyvern[^"\']*["\']', text, re.I)
+                re.search(
+                    r'["\'](?:/[^"\']+|\\\\[^"\']+)wyvern[^"\']*["\']', text, re.I
+                )
             )
         self.assertIn("WYVERN_BIN", runner)
         self.assertIn("PATH", runner)
@@ -216,12 +232,26 @@ class WizardContractTests(unittest.TestCase):
         self.assertEqual(hits, [])
 
     def test_cargo_generate_db_choices_match_the_schema(self):
-        schema = json.loads((WIZARD / "answers.schema.json").read_text(encoding="utf-8"))
-        cargo = tomllib.loads((ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8"))
-        choices = ["none", "sqlite", "postgres", "mysql", "sqlite-postgres", "sqlite-mysql"]
+        schema = json.loads(
+            (WIZARD / "answers.schema.json").read_text(encoding="utf-8")
+        )
+        cargo = tomllib.loads(
+            (ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8")
+        )
+        choices = [
+            "none",
+            "sqlite",
+            "postgres",
+            "mysql",
+            "sqlite-postgres",
+            "sqlite-mysql",
+        ]
         self.assertEqual(cargo["placeholders"]["db"]["choices"], choices)
         self.assertEqual(schema["properties"]["db"]["enum"], choices)
-        self.assertEqual(cargo["placeholders"]["db"]["default"], schema["properties"]["db"]["default"])
+        self.assertEqual(
+            cargo["placeholders"]["db"]["default"],
+            schema["properties"]["db"]["default"],
+        )
         self.assertNotIn("x-v01-reserved", json.dumps(schema))
         self.assertEqual(schema["x-schema-version"], 2)
 

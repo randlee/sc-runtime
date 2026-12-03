@@ -17,7 +17,7 @@ exactly this API:
   - ``rule_ranks(tree)``: ``{wave id: [jj:rank of each rule, in rank order]}``. The compiled JSON lists rules in that
     order without their ranks, and the shapes require ranks to be unique, not consecutive, so a rule's position is not
     its rank.
-  - ``load_definitions(path)``, ``validate_definitions(defs)``, ``definition_rows(defs)``: a definitions file (ADR-JEV-0008),
+  - ``load_definitions(path)``, ``validate_definitions(defs)``, ``definition_rows(defs)``, ``attachment_rows(defs)``: a definitions file (ADR-JEV-0008),
     the same graph machinery over ``jj:Definition`` and ``jj:Attachment`` with ``assets/shapes/definitions.shacl.ttl``.
     A definitions file is its own graph: it is never loaded into a tree's store, so it cannot change a tree's digest.
 
@@ -568,7 +568,9 @@ def validate_definitions(defs: TreeGraph) -> Result[list, ClientError]:
     Two rules run on the Oxigraph store before SHACL, as for trees: every subject is a ``jj:Definition`` or ``jj:Attachment``
     and every ``rdf:type`` object is one of those two. Then ``assets/shapes/definitions.shacl.ttl``: closed shapes, a
     definition is an IRI with one term, text and source, an attachment has exactly one IRI record and at most one location.
-    A definition with no attachment is ``sh:Warning``: the file stays valid and the warning is returned.
+    A definition with no local attachment is ``sh:Warning``: the file stays valid.
+    Consumer links resolve after this per-file check; doctor then decides which
+    definitions have no attachments in the complete loaded set.
     """
     action = "Fix the definitions file; see assets/shapes/definitions.shacl.ttl for the rules."
     subject_message = "is a subject of the graph but not a jj:Definition or jj:Attachment; a definitions file holds nothing else"
@@ -630,4 +632,30 @@ def definition_rows(defs: TreeGraph) -> list:
                              key=lambda a: (a["record"] or "", a["location"] or ""))
         rows.append({"iri": node.value, "term": one(node, "term"), "text": one(node, "text"), "source": one(node, "source"),
                      "attachments": attachments})
+    return rows
+
+
+def attachment_rows(defs: TreeGraph) -> list:
+    """All locally validated attachments, including those in an attachment-only file.
+
+    Keep named-node identities for cross-file collision checks; blank-node identities
+    stay local. Targets are the union of incoming legacy links and the new forward
+    link. A forward target's existence is checked only after all files are loaded.
+    """
+    rdf_type = ox.NamedNode("http://www.w3.org/1999/02/22-rdf-syntax-ns#type")
+    graph = ox.DefaultGraph()
+
+    def one(subject, name):
+        value = next((q.object for q in defs.store.quads_for_pattern(subject, _jj(name), None, graph)), None)
+        return value.value if isinstance(value, (ox.NamedNode, ox.Literal)) else None
+
+    rows = []
+    for quad in sorted(defs.store.quads_for_pattern(None, rdf_type, _jj("Attachment"), graph), key=lambda q: str(q.subject)):
+        node = quad.subject
+        targets = {q.subject.value for q in defs.store.quads_for_pattern(None, _jj("attachedTo"), node, graph)
+                   if isinstance(q.subject, ox.NamedNode)}
+        targets.update(q.object.value for q in defs.store.quads_for_pattern(node, _jj("definition"), None, graph)
+                       if isinstance(q.object, ox.NamedNode))
+        rows.append({"id": str(node), "iri": node.value if isinstance(node, ox.NamedNode) else None,
+                     "record": one(node, "record"), "location": one(node, "location"), "definitions": sorted(targets)})
     return rows

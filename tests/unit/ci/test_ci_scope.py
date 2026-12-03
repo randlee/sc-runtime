@@ -33,7 +33,9 @@ class CiScopeTests(unittest.TestCase):
 
     def test_crate_template_and_workflow_changes_require_runtime(self):
         self.assertTrue(ci_scope.requires_runtime(["crates/sc-runtime/src/lib.rs"]))
-        self.assertTrue(ci_scope.requires_runtime(["crates/sc-command/src/observability.rs"]))
+        self.assertTrue(
+            ci_scope.requires_runtime(["crates/sc-command/src/observability.rs"])
+        )
         self.assertTrue(ci_scope.requires_runtime(["template/Justfile"]))
         self.assertTrue(ci_scope.requires_runtime([".github/workflows/crates.yml"]))
         self.assertTrue(ci_scope.requires_runtime(["Cargo.lock"]))
@@ -46,8 +48,11 @@ class CiScopeTests(unittest.TestCase):
         self.assertIn("needs: fixtures", generate)
         self.assertNotIn("ci-scope", generate)
         self.assertNotIn("Documentation-only runtime skip", generate)
-        conditions = [line.strip() for line in generate.splitlines()
-                      if line.strip().startswith("if:")]
+        conditions = [
+            line.strip()
+            for line in generate.splitlines()
+            if line.strip().startswith("if:")
+        ]
         self.assertEqual(conditions, ["if: ${{ matrix.fixture == 'sqlite-mcp.json' }}"])
         for step in ("Checkout", "Generate", "Consumer recipes", "Workspace check"):
             self.assertIn(f"- name: {step}\n", generate)
