@@ -104,9 +104,7 @@ beneath it.
 - When `config/local.json` exists, `load` MUST read `config/local.json` from the same directory as `config/default.json`.
 - When `config/local.json` is absent, the result of `load` MUST be built from `config/default.json` alone.
 - `load` MUST read each config file as bytes.
-- `load` MUST parse each config file with `serde_json::from_slice`.
-- `load` MUST parse each config file as one JSON document.
-- The value that `load` parses from each config file MUST be a `serde_json::Value`.
+- `load` MUST parse each config file as one JSON document into a `serde_json::Value` (`serde_json::from_slice`).
 - `load` MUST merge the `local.json` value over the `default.json` value with the function `merge(base, overlay)`.
 - After the merge, `load` MUST apply the environment-variable overrides of app `app` to the merged value.
 - The environment-variable overrides of app `app` MUST take precedence over both config files ([REQ-CFG-0002](requirements.md)).
