@@ -74,20 +74,16 @@ pub(super) fn start(
 }
 
 fn validate_target(target: &ExecutionTarget) -> Result<(), OpError> {
-    match target {
-        ExecutionTarget::Rust => Ok(()),
-        ExecutionTarget::Python { module } => HookTarget::python(module)
-            .map(|_| ())
-            .map_err(errors::native),
-        ExecutionTarget::Monty { source } => {
-            if !cfg!(feature = "monty") {
-                return Err(errors::unsupported());
-            }
-            HookTarget::monty(source.clone())
-                .map(|_| ())
-                .map_err(errors::native)
-        }
-    }
+    let hook = match target {
+        ExecutionTarget::Rust => HookTarget::Rust,
+        ExecutionTarget::Python { module } => HookTarget::Python {
+            module: module.into(),
+        },
+        ExecutionTarget::Monty { source } => HookTarget::Monty {
+            source: source.clone(),
+        },
+    };
+    check_hook(&hook)
 }
 
 fn check_hook(target: &HookTarget) -> Result<(), OpError> {
