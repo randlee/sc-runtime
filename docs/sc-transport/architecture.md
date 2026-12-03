@@ -584,8 +584,8 @@ The lock, unlink of a stale socket, and permission change run inside
 `tokio::task::spawn_blocking` during `bind`, so the async caller does not
 stall a runtime worker. Drop of the listener still unlinks the socket
 synchronously: `Drop` cannot await, and the unlink must happen while this
-listener still holds the lock. A non-transient accept error closes the
-inner socket and stops `accept` instead of retrying forever.
+listener still holds the lock. Accept errors are retried using axum's handling;
+errors other than connection failures use backoff while the listener stays bound.
 
 ### Alternatives Considered
 
