@@ -1323,12 +1323,19 @@ crate is added.
 
 **MUST statements:**
 
-- The `[dependencies]` table of the manifest MUST contain exactly the four entries `serde`, `serde_json`, `serde-saphyr` and `toml`.
+- The `[dependencies]` table of the manifest MUST contain exactly four entries.
+- The `[dependencies]` table of the manifest MUST contain the entry `serde`.
+- The `[dependencies]` table of the manifest MUST contain the entry `serde_json`.
+- The `[dependencies]` table of the manifest MUST contain the entry `serde-saphyr`.
+- The `[dependencies]` table of the manifest MUST contain the entry `toml`.
 - The `serde-saphyr` entry of the `[dependencies]` table of the manifest MUST set `optional = true`.
 - The `serde-saphyr` entry of the `[dependencies]` table of the manifest MUST set `default-features = false`.
 - The `serde-saphyr` entry of the `[dependencies]` table of the manifest MUST set features `["deserialize"]`.
 - The `toml` entry of the `[dependencies]` table of the manifest MUST set `optional = true`.
-- The `[features]` table of the manifest MUST contain exactly the three entries `default`, `yaml` and `toml`.
+- The `[features]` table of the manifest MUST contain exactly three entries.
+- The `[features]` table of the manifest MUST contain the entry `default`.
+- The `[features]` table of the manifest MUST contain the entry `yaml`.
+- The `[features]` table of the manifest MUST contain the entry `toml`.
 - The `[features]` table of the manifest MUST set `default = []`.
 - The `[features]` table of the manifest MUST set `yaml = ["dep:serde-saphyr"]`.
 - The `[features]` table of the manifest MUST set `toml = ["dep:toml"]`.
