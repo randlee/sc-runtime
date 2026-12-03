@@ -67,10 +67,11 @@ them. The same steps run as `Loader`'s preset stack on the layered engine
 ## ADR-CFG-0001: `sc-config` returns `ConfigError` values and never panics
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19; applies the repository rule that library errors are typed values ([ADR-RUN-0006](../architecture.md)); the `ConfigError` variant set is decided in this document  
+Source: sc-runtime design, 2026-09-19; applies the repository rule that library errors are typed values ([ADR-RUN-0006](../architecture.md)); the `ConfigError` variant set is decided in this document  
 
-**Amended by:** [ADR-CFG-0004](#adr-cfg-0004-one-layered-engine-consumers-extend-it-with-sources-and-names) item 5 amends items 3 and 4 and adds the inventory rows marked ADR-CFG-0004 below.
+Amended by: [ADR-CFG-0004](#adr-cfg-0004-one-layered-engine-consumers-extend-it-with-sources-and-names) item 5 amends items 3 and 4 and adds the inventory rows marked ADR-CFG-0004 below.
 
 ### Context
 
@@ -166,7 +167,7 @@ carry a source location.
 
 ### Implementation
 
-**Enforced by:** the `req-qa` review agent (`.claude/agents/req-qa.md`)
+Enforced by: the `req-qa` review agent (`.claude/agents/req-qa.md`)
 checking code changes against [NFR-CFG-0001](requirements.md), which holds the
 grep patterns and malformed-input tests; the `rust-best-practices-agent`
 review agent (`.claude/agents/rust-best-practices-agent.md`) checking for
@@ -188,10 +189,11 @@ panicking constructs and opaque error types in the public API.
 ## ADR-CFG-0002: Merge layers as `serde_json::Value`, deserialise once
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19 (JSON files with environment overrides); merge strategy and environment-variable naming scheme decided in this document  
+Source: sc-runtime design, 2026-09-19 (JSON files with environment overrides); merge strategy and environment-variable naming scheme decided in this document  
 
-**Amended by:** [ADR-CFG-0004](#adr-cfg-0004-one-layered-engine-consumers-extend-it-with-sources-and-names) item 5 amends the Context and item 3. The other items stay binding, and the Enforced-by check of one `serde_json::from_value::<T>` call applies to the single call in `Resolved::deserialize`.
+Amended by: [ADR-CFG-0004](#adr-cfg-0004-one-layered-engine-consumers-extend-it-with-sources-and-names) item 5 amends the Context and item 3. The other items stay binding, and the Enforced-by check of one `serde_json::from_value::<T>` call applies to the single call in `Resolved::deserialize`.
 
 ### Context
 
@@ -276,7 +278,7 @@ one.
 
 ### Implementation
 
-**Enforced by:** the `arch-qa` review agent (`.claude/agents/arch-qa.md`),
+Enforced by: the `arch-qa` review agent (`.claude/agents/arch-qa.md`),
 which checks every plan and code change touching `crates/sc-config` against
 this decision: one `serde_json::from_value::<T>` call on the merged value, no
 per-layer typed deserialisation, no partial-struct trait or macro, no parser
@@ -302,8 +304,9 @@ the behaviour.
 ## ADR-CFG-0003: `sc-config` is synchronous; two dependencies plus two optional format crates
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19 (dependency list; reload, notification and async deferred)  
+Source: sc-runtime design, 2026-09-19 (dependency list; reload, notification and async deferred)  
 
 ### Context
 
@@ -390,7 +393,7 @@ crate.
 
 ### Implementation
 
-**Enforced by:** `boundaries/sc-config/sc-config.toml`, checked by
+Enforced by: `boundaries/sc-config/sc-config.toml`, checked by
 `sc-lint lint sc-boundary`, whose `forbidden_edges` lists the workspace
 crates `sc-config` must not depend on. [REQ-RUN-0005](../requirements.md)
 owns the full forbidden-name policy.
@@ -418,8 +421,9 @@ grep in [NFR-CFG-0003](requirements.md) covers the synchronous rule.
 ## ADR-CFG-0004: One layered engine; consumers extend it with sources and names
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-11-22  
-**Source:** extensibility review of PR #153 (`sc-config` `layers`, sc-agent team), 2026-11-22; owner rulings of 2026-11-22 (extension points are a trait and consumer-given names; no options beyond those). Amends [ADR-CFG-0002](architecture.md) Context and item 3, and [ADR-CFG-0001](architecture.md) items 3 and 4 and its inventory, as stated in Decision item 5  
+Source: extensibility review of PR #153 (`sc-config` `layers`, sc-agent team), 2026-11-22; owner rulings of 2026-11-22 (extension points are a trait and consumer-given names; no options beyond those). Amends [ADR-CFG-0002](architecture.md) Context and item 3, and [ADR-CFG-0001](architecture.md) items 3 and 4 and its inventory, as stated in Decision item 5  
 
 ### Context
 
@@ -485,7 +489,7 @@ precedence, a separate error type without codes and a per-layer decode into
 
 ### Implementation
 
-**Enforced by:** the success criteria of
+Enforced by: the success criteria of
 [REQ-CFG-0005](requirements.md) through [REQ-CFG-0009](requirements.md), run
 by `cargo test -p sc-config`, and
 `arch-qa` review for a second load pipeline, a second error type, or a
@@ -503,8 +507,9 @@ new public enum or field-bearing struct without `#[non_exhaustive]`.
 ## ADR-CFG-0005: Products use one standard layer order
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-11-22  
-**Source:** owner instruction, 2026-11-22 ("define a recommended order and methods that enforce that order ... if teams pick and choose, all products will work differently"); owner rulings of 2026-11-22 on folders (`~/.<family>/<product>`) and names; owner ruling of 2026-11-28 (no per-tool sub-folder: a tool is a product); owner direction relayed by ai-lead@sc-ai  
+Source: owner instruction, 2026-11-22 ("define a recommended order and methods that enforce that order ... if teams pick and choose, all products will work differently"); owner rulings of 2026-11-22 on folders (`~/.<family>/<product>`) and names; owner ruling of 2026-11-28 (no per-tool sub-folder: a tool is a product); owner direction relayed by ai-lead@sc-ai  
 
 ### Context
 
@@ -559,7 +564,7 @@ sc-agent ships several products (CLIs and wheels) that share one folder,
 
 ### Implementation
 
-**Enforced by:** the success criteria of [REQ-CFG-0010](requirements.md),
+Enforced by: the success criteria of [REQ-CFG-0010](requirements.md),
 run by `cargo test -p sc-config`, and `arch-qa` review for a product using
 raw `Layers` without a stated reason.
 

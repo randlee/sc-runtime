@@ -82,15 +82,16 @@ free function authorized: it is gated by `test-util`, composes existing
 middleware on an ordinary Axum router, and adds no builder method, callback,
 lifecycle hook, or assembly behavior.
 
-**2026-10-31 amendment:** ADR-RUN-0017 changes only canonical port ownership
+2026-10-31 amendment: ADR-RUN-0017 changes only canonical port ownership
 to command for initial release; the existing command edge carries it. No
 assembly phase, lifecycle or dependency budget is added. Upstream direct Arc
 cleanup is future work.
 
 **Status:** Active  
-**Amended by:** [ADR-RT-0005](#adr-rt-0005-await-application-cleanup-before-releasing-runtime-ownership) for the additive ready-state cleanup boundary.  
+**Version:** 1.0.0  
+Amended by: [ADR-RT-0005](#adr-rt-0005-await-application-cleanup-before-releasing-runtime-ownership) for the additive ready-state cleanup boundary.  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19, section "The crates" (sc-runtime is a bootstrap, not a framework layer); applies repo [ADR-RUN-0001](../architecture.md), [ADR-RUN-0201](../architecture.md)  
+Source: sc-runtime design, 2026-09-19, section "The crates" (sc-runtime is a bootstrap, not a framework layer); applies repo [ADR-RUN-0001](../architecture.md), [ADR-RUN-0201](../architecture.md)  
 
 ### Context
 
@@ -199,7 +200,7 @@ and `sc-command`.
 
 ### Implementation
 
-**Enforced by:** the step-order and failure-stops-later-steps tests required
+Enforced by: the step-order and failure-stops-later-steps tests required
 by [REQ-RT-0001](requirements.md); the explicit-instance-root and
 endpoint-override tests of [REQ-RT-0008](requirements.md), and its check that
 `grep -rn "daemon\.sock\|127\.0\.0\.1" crates/sc-runtime/src` prints no
@@ -219,9 +220,10 @@ of `DaemonBuilder` (exactly `stores`, `routes`, `mcp`, `logger`, `run`,
 ## ADR-RT-0002: Daemon singleton by `fd-lock` on `daemon.lock`
 
 **Status:** Active  
-**Amended by:** [ADR-RT-0005](#adr-rt-0005-await-application-cleanup-before-releasing-runtime-ownership) for the additive ready-state cleanup boundary.  
+**Version:** 1.0.0  
+Amended by: [ADR-RT-0005](#adr-rt-0005-await-application-cleanup-before-releasing-runtime-ownership) for the additive ready-state cleanup boundary.  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19, section "Runtime architecture"  
+Source: sc-runtime design, 2026-09-19, section "Runtime architecture"  
 
 ### Context
 
@@ -276,7 +278,7 @@ protected.
 
 ### Implementation
 
-**Enforced by:** the two-daemon test required by
+Enforced by: the two-daemon test required by
 [REQ-RT-0002](requirements.md): a second `run()` on the same instance root
 returns the "lock held" error and its stores closure never runs.
 `crates/sc-runtime/Cargo.toml` lists `fd-lock`.
@@ -292,8 +294,9 @@ returns the "lock held" error and its stores closure never runs.
 ## ADR-RT-0003: The project's `Stores`, router and rmcp service pass through
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19, section "The crates" (`Stores` is a plain struct defined by the project); applies repo [ADR-RUN-0001](../architecture.md)  
+Source: sc-runtime design, 2026-09-19, section "The crates" (`Stores` is a plain struct defined by the project); applies repo [ADR-RUN-0001](../architecture.md)  
 
 ### Context
 
@@ -341,7 +344,7 @@ the process only.
 
 ### Implementation
 
-**Enforced by:** the `forbidden_edges` entry `sc-runtime -> sqlx` in the
+Enforced by: the `forbidden_edges` entry `sc-runtime -> sqlx` in the
 boundary manifest under `boundaries/sc-runtime/`, checked by
 `sc-lint-boundary` through `just lint`; `cargo tree -p sc-runtime -e normal
 --prefix none` printing no line beginning with `sqlx ` or `sqlx-`
@@ -374,8 +377,9 @@ public test middleware helper, RMCP wrapper or command registry is introduced.
 ## ADR-RT-0004: `DaemonFixture` runs the real daemon
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19, section "The crates" (`DaemonFixture` starts a daemon on a tempdir instance root per test)  
+Source: sc-runtime design, 2026-09-19, section "The crates" (`DaemonFixture` starts a daemon on a tempdir instance root per test)  
 
 ### Context
 
@@ -440,7 +444,7 @@ up as a failure in many tests at once, which is the intended signal.
 
 ### Implementation
 
-**Enforced by:** `req-qa` requirements review of the tests required by
+Enforced by: `req-qa` requirements review of the tests required by
 [REQ-RT-0006](requirements.md), in particular the concurrent-fixtures test,
 the `SC_ENDPOINT` child-process test and the stop-one-of-two test;
 inspection that `DaemonFixture` calls `Daemon::builder()` and has no separate
@@ -475,9 +479,10 @@ real-signal test IPC; it is not a health signal. No reserve/drop/rebind helper,
 retry/sleep workaround, new transport API or alternate lifecycle is introduced.
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-10-30  
-**Amends:** ADR-RT-0001 and ADR-RT-0002  
-**Source:** B18 corrective lifecycle integration; preserves the existing startup contract and application-owned workers/logger.
+Amends: ADR-RT-0001 and ADR-RT-0002  
+Source: B18 corrective lifecycle integration; preserves the existing startup contract and application-owned workers/logger.
 
 ### Context
 
@@ -536,7 +541,7 @@ application-owned observability lifecycle remain unchanged.
 
 ### Implementation
 
-**Enforced by:** the runtime lifecycle regressions in
+Enforced by: the runtime lifecycle regressions in
 `crates/sc-runtime/src/tests/lifecycle.rs`, including retained successful
 stores/lock/logger during cleanup, replacement-daemon rejection until cleanup
 returns, and early unused-closure disposal; the generated production composition

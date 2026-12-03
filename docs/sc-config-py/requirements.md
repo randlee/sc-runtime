@@ -34,6 +34,7 @@ provenance and coded errors without PyYAML or a tool-specific loader
 ## REQ-CFGPY-0001: Every function returns a result value, as Rust returns `Result<T, ConfigError>`
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -116,6 +117,7 @@ environment where `import yaml` fails.
 ## REQ-CFGPY-0002: The error value is the Rust error's own code and text
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -153,6 +155,7 @@ keeps one source for them. A caller branches on `code`.
 ## NFR-CFGPY-0001: Wheel tags and platforms
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 

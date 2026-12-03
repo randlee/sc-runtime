@@ -43,6 +43,7 @@ they agree on the endpoint and the instance root.
 ## REQ-CFG-0001: `load` merges `default.json` and `local.json`
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -178,6 +179,7 @@ equality, so key order is irrelevant.
 ## REQ-CFG-0002: Environment overrides named `APP__KEY__KEY`
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -244,24 +246,24 @@ Applying an override with key path `k1, k2, ..., kn`:
 14. Overrides MUST take precedence over `config/default.json` and
     `config/local.json`.
 
-**Decided:** An application name is `sc_config::AppName`, not a free `&str`.
+Decided: An application name is `sc_config::AppName`, not a free `&str`.
 `AppName::new` accepts only ASCII `A-Z`, `a-z`, `0-9`, `-`, and `_`, length 1
 through 64 bytes. Every other string is `ConfigError::InvalidName` with code
 `APP.INVALID_NAME`. The only accept and reject list is
 `tests/fixtures/app-name-vectors.json`.
 
-**Decided:** An empty path segment is the cannot-be-applied failure
+Decided: An empty path segment is the cannot-be-applied failure
 (`ConfigError::Override`, code `CFG.OVERRIDE`). `MY_APP__`, `MY_APP__A____B`,
 and `MY_APP__A__` each return that variant and carry the variable name. The
 variable is not ignored.
 
-**Decided:** Matching variables are applied in ascending order of the
+Decided: Matching variables are applied in ascending order of the
 variable name's encoded bytes. Process-environment order is not used. A name
 that is a byte-prefix of another is applied first, so
 `MY_APP__DAEMON__PORT` wins over `MY_APP__DAEMON` on the keys the longer path
 sets.
 
-**Decided:** A variable whose encoded name starts with the prefix, and whose
+Decided: A variable whose encoded name starts with the prefix, and whose
 name or value is not valid Unicode, returns `ConfigError::NonUnicode` (code
 `CFG.NON_UNICODE`) and carries the name as `OsString`. A non-Unicode name
 that does not start with the prefix is ignored. The load does not panic and
@@ -367,6 +369,7 @@ process environment variables.
 ## REQ-CFG-0003: `Loader` takes explicit config directory and environment
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -415,7 +418,7 @@ decided in this document; the design fixes only the file names
 `config/default.json` and `config/local.json`. The call takes
 `AppName::new("my-app")`.
 
-**Decided:** `Loader::new(app: AppName, config_dir: PathBuf, environment: Vec<(OsString, OsString)>) -> Loader`.
+Decided: `Loader::new(app: AppName, config_dir: PathBuf, environment: Vec<(OsString, OsString)>) -> Loader`.
 The constructor stores those arguments and does not return `Result`.
 `Loader::load` and `load` return `Result<T, ConfigError>`. Environment pairs
 are `OsString` so a non-Unicode value is reported instead of panicking.
@@ -470,6 +473,7 @@ for the tests of any program that uses it.
 ## REQ-CFG-0004: `ConfigError` variants name the file or variable at fault
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -506,7 +510,7 @@ message string.
    is found in the merged document, where the origin of a value is no longer
    known.
 
-**Decided:** The five load failures are `MissingDefault { path }`,
+Decided: The five load failures are `MissingDefault { path }`,
 `Read { path, source }` where `source` is `std::io::Error`,
 `Parse { path, line, column, message }`, `Override { variable }`, and
 `Deserialize { message, files, variables }`. Name construction adds
@@ -562,6 +566,7 @@ directory and an in-memory environment.
 ## REQ-CFG-0005: One layered engine over caller-supplied sources
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -631,6 +636,7 @@ Tests live in `crates/sc-config/tests` and use `ValueSource`
 ## REQ-CFG-0006: Built-in file, environment and value sources
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -702,6 +708,7 @@ set (REQ-SAG-0019).
 ## REQ-CFG-0007: Per-leaf provenance
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -738,6 +745,7 @@ sc-agent's `config show` needs to say where each setting came from.
 ## REQ-CFG-0008: `Loader` runs on the layered engine, unchanged
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -758,6 +766,7 @@ Running `Loader` on the engine leaves one pipeline.
 ## REQ-CFG-0009: New `ConfigError` variants
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -799,6 +808,7 @@ callers.
 ## REQ-CFG-0010: `StandardLayers` enforces one layer order
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -898,6 +908,7 @@ Tests use temporary directories passed with `with_home`,
 ## REQ-CFG-0011: `FileSource` picks the parser by extension
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -976,6 +987,7 @@ Tests run with `--all-features` unless stated.
 ## REQ-CFG-0012: YAML and TOML input limits and typed errors
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -1039,6 +1051,7 @@ consumers can rely on them; no consumer has asked to change them.
 ## NFR-CFG-0001: Public API returns `Result<T, ConfigError>`; no panics
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -1079,7 +1092,7 @@ commented exception. Test code is exempt. This item applies that rule to
 8. Code inside `#[cfg(test)]` modules and under `crates/sc-config/tests/` is
    exempt from entries 4 and 5.
 
-**Decided:** Only an operation that can fail returns `Result<T, ConfigError>`.
+Decided: Only an operation that can fail returns `Result<T, ConfigError>`.
 `Loader::new` stores a validated `AppName` plus the caller's directory and
 environment, so it returns `Loader`. `AppName::new` can fail and returns
 `Result<AppName, ConfigError>`. [NFR-RUN-0009](../requirements.md) requires
@@ -1126,6 +1139,7 @@ code.
 ## NFR-CFG-0002: `sc-config` depends on `serde` and `serde_json`, plus two optional format crates
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -1154,7 +1168,7 @@ third-party list.
 5. `crates/sc-config/Cargo.toml` MUST NOT contain any other optional
    dependency or any target-specific dependency table.
 
-**Decided:** `[dev-dependencies]` is empty. Tests create a private directory
+Decided: `[dev-dependencies]` is empty. Tests create a private directory
 under `std::env::temp_dir` and remove it when the test ends. No third test
 crate is added.
 
@@ -1203,6 +1217,7 @@ or I/O changes.
 ## NFR-CFG-0003: `sc-config` API is synchronous in v0.1
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
