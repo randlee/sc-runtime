@@ -311,8 +311,9 @@ This documentation amendment claims no implementation, QA or publication pass.
 
 ### Context
 
-`sc-runtime` is a `cargo-generate` template plus five published library crates
-(`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`) that together give a
+`sc-runtime` is a `cargo-generate` template plus six shared SDK library crates
+(`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`,
+`sc-cron-commands`) that together give a
 new project a working daemon: an Axum HTTP server, an MCP server (the `rmcp`
 crate), a clap CLI and sqlx stores. Every operation of such a project must be
 reachable from three surfaces: a REST route, an MCP tool and a CLI command.
@@ -1629,7 +1630,8 @@ C-3 repeats this algorithm for the actual migrated runtime and generated
 daemon graphs; this probe does not claim their later migration is complete.
 
 Shared release versions: sc-config, sc-transport, sc-command, sc-runtime,
-sc-cron and sc-cron-commands are all **0.2.0** in the Phase C release. Every
+sc-cron and sc-cron-commands were **0.2.0** in the Phase C release and are
+**0.4.0** in the current release line. Every
 public crate participates in each release. The internal sc-runtime-db-sqlite
 helper remains publish=false. Command publishes before cron/runtime and cron
 before cron-commands; every declared normal prerequisite is registry-visible
