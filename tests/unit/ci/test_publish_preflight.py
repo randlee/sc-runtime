@@ -55,9 +55,7 @@ class PublishPreflightTests(unittest.TestCase):
         storage = next(c for c in consumer["crates"] if c["package"] == "sc-storage")
         self.assertFalse(storage["publish"])
         self.assertFalse(storage["required"])
-        manifest = tomllib.loads(
-            (ROOT / "crates/sc-storage/Cargo.toml").read_text()
-        )
+        manifest = tomllib.loads((ROOT / "crates/sc-storage/Cargo.toml").read_text())
         self.assertIs(manifest["package"]["publish"], False)
         published = [c["package"] for c in consumer["crates"] if c["publish"]]
         self.assertEqual(
@@ -72,9 +70,7 @@ class PublishPreflightTests(unittest.TestCase):
             ],
         )
         for name in published:
-            deps = tomllib.loads(
-                (ROOT / "crates" / name / "Cargo.toml").read_text()
-            )
+            deps = tomllib.loads((ROOT / "crates" / name / "Cargo.toml").read_text())
             for table in ("dependencies", "build-dependencies", "dev-dependencies"):
                 self.assertNotIn("sc-storage", deps.get(table, {}), name)
 

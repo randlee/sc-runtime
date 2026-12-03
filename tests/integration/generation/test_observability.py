@@ -625,7 +625,10 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             self.assertEqual(len(crates), len(expected))
             self.assertEqual(
                 {
-                    crate["package"]: (crate["publish"], crate["verify_registry_visibility"])
+                    crate["package"]: (
+                        crate["publish"],
+                        crate["verify_registry_visibility"],
+                    )
                     for crate in crates
                 },
                 {name: (flag, flag) for name, flag in expected.items()},
@@ -697,9 +700,9 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             (c for c in consumer["crates"] if c["publish"]),
             key=lambda c: c["publish_order"],
         )
-        rendered = tomllib.loads(
-            (ROOT / "release/publish-artifacts.toml").read_text()
-        )["crates"]
+        rendered = tomllib.loads((ROOT / "release/publish-artifacts.toml").read_text())[
+            "crates"
+        ]
         rendered_published = sorted(
             (c for c in rendered if c["publish"]), key=lambda c: c["publish_order"]
         )
