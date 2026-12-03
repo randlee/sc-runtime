@@ -85,9 +85,6 @@ pub const MAX_HOOK_SOURCE_BYTES: usize = MAX_PAYLOAD_BYTES;
 pub const MAX_TIMEOUT: Duration = Duration::from_hours(24);
 
 #[cfg(feature = "monty")]
-pub(crate) const POLL: Duration = Duration::from_millis(2);
-
-#[cfg(feature = "monty")]
 pub(crate) const STOP_FN: &str = "cron_stop";
 
 #[cfg(feature = "monty")]

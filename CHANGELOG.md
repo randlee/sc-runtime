@@ -13,6 +13,14 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Breaking
 
+- **sc-cron (`monty`):** CLI adapters now use the shared asynchronous child
+  supervisor from the blocking feed. A descendant retaining output pipes after
+  its leader exits now waits until the row deadline, replacing the former
+  five-second post-leader pipe-drain bound; expiry records `TimedOut`.
+  Cleanup emits `CHILD_REAP_TIMEOUT` / `CHILD_KILL_FAILED` in place of
+  `COMPOSE_PIPE_DRAIN_TIMEOUT` / `COMPOSE_CHILD_KILL_TIMEOUT`.
+  Pipe read failures remain `HOST_OUTPUT`, and interrupted reads still retry.
+
 - **sc-cron:** `RunOutcome::Failed(String)` becomes
   `Failed { code: Option<&'static str>, message: String, recovery: Option<&'static str> }`.
   Construct and match these fields directly. `RunFailureParts::parse` is removed;
