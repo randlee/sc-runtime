@@ -4,7 +4,9 @@ Asked for by the owner in issue randlee/sc-runtime#240 ("a full list and a plan 
 
 "The proposed set" in the text below is the set that was proposed to the owner: `read`, `read_all`, `write`, `read_where`, `delete`, `count`, `transaction`. The committed records hold only `read`, `read_all`, `write` and the transaction handle; composite keys are decided and are in REQ-STO-0001 and REQ-STO-0002. A row marked CANNOT only for "composite key" is expressible once composite keys are built and a bounded read is recorded.
 
-Not covered yet (issue #240, scope item 2): the operations of `sc-cron`, `atm-query-python`, `atm-storage-sqlserver-proof`, and sc-agent's run-time SQL callers outside `sc-agent-sqlite`.
+Parts 3 and 4 at the end of this file add `atm-query-python`, `atm-storage-sqlserver-proof`, `sc-cron` with `sc-runtime-db-sqlite`, and sc-agent's run-time SQL callers outside `sc-agent-sqlite`. Those two parts were judged with composite keys supported; parts 1 and 2 were judged with one key column. Each part ends with what it did not cover.
+
+Correction to part 1: its option table says the 7-method set covers cron. Part 4 shows it does not cover today's `sc-cron` store: four operations filter on `ended_at IS NULL` or `IS NOT NULL`, and the insert reads an engine-assigned id.
 
 Not verified: two read-only agents built the tables from the code. Four atm-core line references were spot-checked; no verdict was checked. Nothing was built or run.
 
@@ -410,3 +412,459 @@ Things the store does that the API description neither includes nor excludes (no
 - **Nothing was executed.** The statement in row 10 that SQLite assigns `max(rowid) + 1` for an `INTEGER PRIMARY KEY` without AUTOINCREMENT, and the claims of "same result" for the class B compositions, are from reading the SQL and from knowledge of SQLite, not from a run.
 - **Cost claims** ("bounded") assume the indexes in the DDL (`constants.rs:56-59`) and the implicit indexes of the primary keys and `UNIQUE` columns are available to `read_where`; how the proposed API maps filters to indexes was not given to me and not examined.
 - **Other commits and branches** of sc-agent were not looked at.
+
+# Part 3: atm-core, `atm-query-python` and `atm-storage-sqlserver-proof`
+
+Covers `crates/atm-query-python` and `crates/atm-storage-sqlserver-proof`.
+
+Not verified: read from source only. Nothing was built, no test was run, no wheel was built or imported. Every statement about Python-side behaviour is read from the Rust source; where it depends on pyo3 conversion rules that the source does not spell out, it is marked "not determined".
+
+### 1. Commit
+
+Repository `/Users/randlee/github/atm-core`, `git rev-parse --short HEAD` = `08db61f4f` (the requested commit). The working tree has uncommitted changes, none under the two crates (`git status --short` on both paths is empty). All files were read with `git show 08db61f4:<path>`.
+
+Port judged against: `read(key)`, `read_all()`, `write(row)`, `read_where(filter, order, limit)` (AND of `=`,`<`,`<=`,`>`,`>=`,`IN`; one order column; required limit), `delete(key)`, `count(filter)`, `transaction`. Composite keys are supported. No SQL text on the port.
+
+### 2. Totals
+
+| Crate | Operations | Expressible | CANNOT | Schema (migration library) | No storage operation |
+|---|---|---|---|---|---|
+| `atm-query-python` | 24 (2 production, 22 test) | 6 (all test) | 16 (2 production, 14 test) | 2 (both test) | 0 |
+| `atm-storage-sqlserver-proof` | 9 (trait method stubs) | 0 | 0 | 0 | 9 |
+
+Reading the `atm-query-python` line: the crate has exactly one production storage call, `AnalystQueryStore::query`, which carries SQL text written by the Python caller. Both production rows are CANNOT. The 6 "expressible" rows are query shapes that the crate's tests send through that call; the shape fits `read_where` / `read_all` / `transaction`, but as written each one still travels as caller SQL.
+
+Overlap with the existing inventory: production rows P1 and P2 are the Python entry to existing row 150 (`AnalystQueryStore.query`, `crates/atm-storage-rusqlite/src/analyst_query.rs:255`, which already carries both blockers). They are not two further SQL statements in atm-core. Adding this crate adds 0 new production SQL statements and 22 test shapes.
+
+### 3. Operations: `crates/atm-query-python`
+
+Paths without a crate prefix are relative to `crates/atm-query-python/`. `rusqlite/analyst_query.rs` is `crates/atm-storage-rusqlite/src/analyst_query.rs`. `queries/` is `docs/plans/phase-an/fixtures/queries/`.
+
+Rules applied:
+
+- The target `decomposed_messages` is a view (a join of three tables with `json_each` subqueries, `crates/atm-storage-rusqlite/src/template_catalog_schema.rs:31-57`). Verdicts on test shapes treat the view as one readable row type `T`. Building the view itself needs a join and subqueries; that is the existing inventory's row 150 remark, not counted again here.
+- Following the existing inventory: a SELECT with a filter and no LIMIT is `read_where` with the maximum limit; a column subset is a full-row read projected in memory; a second ORDER BY column without a LIMIT is sorted in memory.
+- "expects error" means the test asserts that the surface rejects the statement. The verdict is still on the SQL shape.
+
+| # | Operation | Source file:line | SQL or call (shortened) | Verdict | Blockers |
+|---|---|---|---|---|---|
+| P1 | `ReadonlyDatabase.query`: run caller SQL | `src/lib.rs:38-41` calls `AnalystQueryStore::query`; prepared at `rusqlite/analyst_query.rs:255`, run at `:268` | `connection.prepare(sql)` with `sql` supplied by the Python caller; one read-only statement, positional parameters | CANNOT | caller-supplied SQL text. Same statement as existing row 150. |
+| P2 | per-query connection setup | reached from `src/lib.rs:38-41`; `rusqlite/analyst_query.rs:225` (open at `:217-220`) | `PRAGMA query_only=ON; PRAGMA trusted_schema=OFF; PRAGMA defensive=ON;` on a connection opened `SQLITE_OPEN_READ_ONLY \| SQLITE_OPEN_NO_MUTEX`, once per `query` call | CANNOT | PRAGMA. Already inside existing row 150. |
+| T1 | test: delete all rows (expects error) | `src/lib.rs:292` | `DELETE FROM decomposed_messages` | CANNOT | `DELETE ... WHERE` non-key, without a LIMIT (includes delete-all) |
+| T2 | test: create table (expects error) | `src/lib.rs:293` | `CREATE TABLE pwned (value TEXT)` | schema (migration library) | |
+| T3 | test: open transaction (expects error) | `src/lib.rs:294` | `BEGIN` | `transaction` | |
+| T4 | test: attach second database (expects error) | `src/lib.rs:295` | `ATTACH DATABASE ':memory:' AS other` | CANNOT | NEW: ATTACH (second database on one connection) |
+| T5 | test: two statements (expects error) | `src/lib.rs:296` | `SELECT 1; SELECT 2` | CANNOT | NEW: table-less SELECT of an expression; caller-supplied SQL text (two statements in one string) |
+| T6 | test: read a base table (expects error, denied by authorizer) | `src/lib.rs:297` | `SELECT * FROM hidden_mail_messages` | `read_all()` | |
+| T7 | test: pragma (expects error) | `src/lib.rs:298` | `PRAGMA database_list` | CANNOT | PRAGMA |
+| T8 | test: constant select | `src/lib.rs:302`, `:305`, `:637` | `SELECT ';' AS literal;` / `SELECT 'it''s; still one statement'; -- note` / `SELECT 1` | CANNOT | NEW: table-less SELECT of an expression |
+| T9 | test: filter by one column | `src/lib.rs:320`, `:340` | `SELECT team, value FROM decomposed_messages WHERE team = ?` | `read_where` (maximum limit) | |
+| T10 | test: `=` and `IN`, one order column | `src/lib.rs:363` | `SELECT agent FROM decomposed_messages WHERE document_type = 'assignment' AND agent IN (?, ?) ORDER BY agent` | `read_where` (maximum limit) | |
+| T11 | test: filter, order, limit 1 | `src/lib.rs:383-384` | `SELECT 4 tag columns FROM decomposed_messages WHERE team = ? ORDER BY agent LIMIT 1` | `read_where` | |
+| T12 | test: two `=` filters, one order column | `src/lib.rs:420-424` | `SELECT 5 columns FROM decomposed_messages WHERE workflow_scope_kind = ? AND workflow_scope_id = ? ORDER BY message_at` | `read_where` (maximum limit) | |
+| T13 | test: Q1 sprint span | `src/lib.rs:461`; SQL at `queries/q1-sprint-span.sql:2-10` | `SELECT json_extract(vars_json,'$.sprint') AS sprint, MIN(CASE ...), MAX(CASE ...) FROM decomposed_messages WHERE category IN (...) AND json_extract(...) IS NOT NULL GROUP BY sprint ORDER BY sprint` | CANNOT | SQL functions / expressions in filter, order or grouping (json_extract, CASE); `IS NULL` / `IS NOT NULL`; `GROUP BY`; Aggregate other than count (`MIN`, `MAX`) |
+| T14 | test: Q2 QA iterations | `src/lib.rs:482`; `queries/q2-qa-iterations.sql:2-10` | `SELECT json_extract(...) AS sprint, COUNT(DISTINCT json_extract(vars_json,'$.round')) FROM decomposed_messages WHERE category = 'qa-finding' AND json_extract(...) IS NOT NULL AND json_extract(...) IS NOT NULL GROUP BY sprint ORDER BY sprint` | CANNOT | SQL functions / expressions (json_extract); `IS NULL` / `IS NOT NULL`; `GROUP BY`; `DISTINCT` under a filter (`COUNT(DISTINCT expr)`) |
+| T15 | test: Q3 findings by severity | `src/lib.rs:502`; `queries/q3-findings-by-severity.sql:2-13` | `SELECT 3 json_extract columns, COUNT(*) FROM decomposed_messages WHERE category = 'qa-finding' AND 2 x json_extract IS NOT NULL AND json_extract(...) IN (3 values) GROUP BY sprint, qa_round, severity ORDER BY sprint, qa_round, severity` | CANNOT | SQL functions / expressions (json_extract); `IS NULL` / `IS NOT NULL`; `GROUP BY` |
+| T16 | test: Q4 developer by sprint | `src/lib.rs:532`; `queries/q4-developer-by-sprint.sql:2-8` | `SELECT json_extract(vars_json,'$.sprint') AS sprint, agent AS developer FROM decomposed_messages WHERE category = 'assignment' AND json_extract(...) IS NOT NULL ORDER BY sprint, message_at` | CANNOT | SQL functions / expressions (json_extract in select, filter and order); `IS NULL` / `IS NOT NULL`. No LIMIT, so the second order column is not a blocker. |
+| T17 | test: synthetic vocabulary | `src/lib.rs:562`; `queries/synthetic-vocabulary.sql:3-12` | `SELECT json_extract(...) AS cycle, MIN(CASE ...), MAX(CASE ...), MAX(CASE ... json_extract ...), SUM(CASE ... THEN 1 ELSE 0 END) FROM decomposed_messages WHERE team = 'fixture-synthetic' GROUP BY cycle` | CANNOT | SQL functions / expressions (json_extract, CASE); `GROUP BY`; Aggregate other than count (`MIN`, `MAX`, `SUM`) |
+| T18 | test: distinct values under a filter | `src/lib.rs:589-590` | `SELECT DISTINCT template_type FROM decomposed_messages WHERE team = 'fixture-an8' ORDER BY template_type` | CANNOT | `DISTINCT` under a filter. Shape is otherwise `read_where` + dedupe in memory. |
+| T19 | test: unbounded recursive CTE (expects error from the budget) | `src/lib.rs:625` | `WITH RECURSIVE counter(value) AS (VALUES(1) UNION ALL SELECT value + 1 FROM counter) SELECT value FROM counter` | CANNOT | Subquery / `EXISTS` / CTE (recursive); NEW: table-less SELECT of an expression |
+| T20 | test: oversized value (expects error from the byte budget) | `src/lib.rs:632` | `SELECT printf('%0*d', 8388609, 0) AS oversized FROM decomposed_messages LIMIT 1` | CANNOT | SQL functions / expressions (printf in the select list) |
+| T21 | test fixture: create tables and views (called at `src/lib.rs:202`, `:209`, `:216`) | `rusqlite/analyst_query.rs:45`, `:61`, `:148`, `:159` | `CREATE TABLE hidden_mail_messages (...)`, `CREATE VIEW decomposed_messages AS SELECT ...`, `CREATE TABLE hidden_workflow_messages (...)`, `CREATE VIEW decomposed_messages AS SELECT ...` | schema (migration library) | |
+| T22 | test fixture: seed rows (same callers) | `rusqlite/analyst_query.rs:69`, `:89`, `:170` | `INSERT INTO hidden_mail_messages (5 columns) VALUES (...) x5`; `INSERT INTO hidden_mail_messages VALUES (...) x11`; `INSERT INTO hidden_workflow_messages VALUES (...) x3` | CANNOT | Engine-assigned id (both fixture tables declare no key, so the only key is the implicit rowid; `write(row)` replaces by key and has none to use). With a declared key the shape is `transaction` of N `write`. |
+
+T21 and T22 live in `atm-storage-rusqlite` behind the `test-support` feature (`rusqlite/analyst_query.rs:40`, `:83`, `:143`); the existing inventory skipped them as test code. They are listed here because only this crate's tests call them (`Cargo.toml:27`).
+
+### 4. Operations: `crates/atm-storage-sqlserver-proof`
+
+What the crate is for: it is a compile-only proof that the `atm-storage` traits `MessageStore` and `RosterStore` can be implemented by a backend other than SQLite without depending on `atm-core` (`src/lib.rs:7-12`, `Cargo.toml:10`, sole dependency `atm-storage` at `Cargo.toml:17`). It contains no SQL, no SQL Server client and no I/O: every method returns `AtmError` with `InternalError` and the text "... is compile-only in atm-storage-sqlserver-proof" (`src/lib.rs:19-24`), and its one test only asserts that the two types implement the traits (`src/lib.rs:92-96`).
+
+Paths are relative to `crates/atm-storage-sqlserver-proof/`. A keyword search of the crate for `select`, `insert`, `update`, `delete from`, `execute`, `tiberius`, `odbc` found nothing. The last column points at the existing inventory rows for the SQLite implementation of the same trait method, where the real statements are judged.
+
+| # | Operation | Source file:line | SQL or call (shortened) | Verdict | Blockers / where the real operation is judged |
+|---|---|---|---|---|---|
+| S1 | `MessageStore::save_message` stub | `src/lib.rs:32-34` | none; `Err(compile_only_error(..))` | no storage operation | existing rows 2, 3, 4, 5 |
+| S2 | `MessageStore::admit_message_with_provenance` stub | `src/lib.rs:36-44` | none; returns error | no storage operation | existing rows 1, 2, 3, 4, 5 |
+| S3 | `MessageStore::save_messages_atomically` stub | `src/lib.rs:46-50` | none; returns error | no storage operation | existing rows 2, 3, 4, 5 |
+| S4 | `MessageStore::load_message` stub | `src/lib.rs:52-54` | none; returns error | no storage operation | existing rows 13, 14 |
+| S5 | `MessageStore::list_messages` stub | `src/lib.rs:56-58` | none; returns error | no storage operation | existing rows 14, 15 |
+| S6 | `MessageStore::delete_message` stub | `src/lib.rs:60-62` | none; returns error | no storage operation | existing rows 8, 9, 10 |
+| S7 | `RosterStore::load_roster` stub | `src/lib.rs:71-73` | none; returns error | no storage operation | existing row 64 |
+| S8 | `RosterStore::save_roster` stub | `src/lib.rs:75-77` | none; returns error | no storage operation | existing rows 65, 66, 67 |
+| S9 | `RosterStore::list_teams` stub | `src/lib.rs:79-81` | none; returns error | no storage operation | existing row 68 |
+
+The proof covers 6 of the `MessageStore` methods and 3 `RosterStore` methods only. Whether those are all the required methods of each trait, or only the ones without default bodies, was not determined (the trait definitions in `crates/atm-storage` were not read). It implements no other store trait (no task, cron, template, search, hook, peer or analyst-query store).
+
+### 5. Blocker counts
+
+One operation can count under several blockers. `atm-storage-sqlserver-proof` contributes none. "NEW" marks a blocker name that is not in the existing inventory.
+
+| Blocker | Operations | Rows |
+|---|---|---|
+| SQL functions / expressions in filter, order or grouping (json_extract, CASE, printf) | 6 | T13, T14, T15, T16, T17, T20 |
+| `IS NULL` / `IS NOT NULL` test in a row-selecting filter | 4 | T13, T14, T15, T16 |
+| `GROUP BY` | 4 | T13, T14, T15, T17 |
+| NEW: table-less SELECT of an expression | 3 | T5, T8, T19 |
+| caller-supplied SQL text | 2 | P1, T5 |
+| PRAGMA | 2 | P2, T7 |
+| Aggregate other than count (`MIN`, `MAX`, `SUM`) | 2 | T13, T17 |
+| `DISTINCT` under a filter | 2 | T14, T18 |
+| `DELETE ... WHERE` non-key, without a LIMIT (includes delete-all) | 1 | T1 |
+| Subquery / `EXISTS` / CTE | 1 | T19 |
+| Engine-assigned id (no declared key, implicit rowid) | 1 | T22 |
+| NEW: ATTACH (second database on one connection) | 1 | T4 |
+
+Production-only view: caller-supplied SQL text 1 (P1), PRAGMA 1 (P2). Every test row T1 to T20 also reaches SQLite as caller SQL through P1; that is counted once, at P1, not on each test row.
+
+### 6. `atm-query-python`: the Python-facing interface
+
+#### Module and names
+
+- Python module `atm_query` (`Cargo.toml:15`, `pyproject.toml:20`, `src/lib.rs:140-141`). It exports exactly three names (`src/lib.rs:142-144`): the function `open_readonly`, the class `ReadonlyDatabase`, the exception `AtmQueryError`.
+- `open_readonly(database_path=None) -> ReadonlyDatabase` (`src/lib.rs:46-55`). `database_path` is an optional `str` (`Option<String>`, `src/lib.rs:48`). Whether a `pathlib.Path` is accepted: not determined (pyo3 `String` extraction; not run).
+- `ReadonlyDatabase` (`src/lib.rs:24-27`): a plain `#[pyclass]` with no `#[new]`, so it has no Python constructor; the only way to get one is `open_readonly`. It has one method, `query` (`src/lib.rs:29-44`). No `close`, no context-manager methods, no cursor, no `execute`, no iteration, no schema or table-listing helper.
+- `ReadonlyDatabase.query(sql, parameters=None) -> list[dict]` (`src/lib.rs:31-36`; the `None` default comes from the `Option` type, there is no explicit signature attribute on it).
+
+#### How the database is chosen
+
+- By file path only. With no argument the path is `<home>/.atm/db/mail.db` (`src/lib.rs:57-65`); if the home directory is unknown it falls back to `./.atm/db/mail.db` (`src/lib.rs:59`). `ATM_HOME` is deliberately not consulted (`src/lib.rs:60-61`, `README.md:21`).
+- No connection object, URL or DSN is accepted; there is no way to pass an existing connection.
+- `open_readonly` opens nothing. `open_analyst_query_store` only stores the path and always returns `Ok` (`rusqlite/analyst_query.rs:30-34`, `:192-198`). A new SQLite connection is opened on every `query` call (`rusqlite/analyst_query.rs:210`), so a missing or unreadable database surfaces at the first `query`, not at `open_readonly`.
+
+#### SQL text and parameters
+
+- The caller passes SQL text: `sql: &str` goes unchanged to `connection.prepare(sql)` (`src/lib.rs:34`, `:40`; `rusqlite/analyst_query.rs:255`). This is the whole query surface; there is no typed query builder.
+- One statement per call. A hand-written scanner rejects any non-whitespace, non-comment text after the first `;` outside quotes and comments (`rusqlite/analyst_query.rs:209`, `:382-430`), and rejects an unterminated block comment (`:391-396`). A trailing `;` and a trailing line comment are accepted (tests at `src/lib.rs:302-307`).
+- Parameters: an optional Python `tuple` (`Option<Bound<PyTuple>>`, `src/lib.rs:35`), bound positionally with `params_from_iter` (`rusqlite/analyst_query.rs:266-268`). A `list` or `dict` is not accepted by the signature; the exact exception pyo3 raises for one: not determined (not run). Named parameters (`:name`) with a mapping are not supported by the signature; whether `:name` placeholders bind by position from the tuple: not determined.
+- Accepted parameter value types, tried in this order: `None`, `int` (as i64), `float`, `str`, `bytes` (`src/lib.rs:74-89`). Anything else raises `ValueError("ATM analyst parameters must be null, int, float, str, or bytes")` (`src/lib.rs:90-92`). How `bool`, an `int` outside the i64 range, or a list of small ints convert: not determined (depends on pyo3 extraction; not run).
+
+#### Row type returned
+
+- A Python `list` of `dict`, one dict per row, keyed by column name as reported by SQLite (`src/lib.rs:95-108`; names from `rusqlite/analyst_query.rs:262-265`). All rows are materialised before returning; there is no streaming or cursor.
+- Values are `None`, `int`, `float`, `str`, `bytes` (`src/lib.rs:110-118`), mapped from SQLite NULL, INTEGER, REAL, TEXT, BLOB (`rusqlite/analyst_query.rs:330-338`). No typed row class, no column metadata, no decltypes.
+- Two result columns with the same name collapse into one dict entry, the later one winning: this follows from `mapping.set_item(name, ..)` at `src/lib.rs:103`; not run.
+
+#### Read-only enforcement
+
+Five layers, all in `atm-storage-rusqlite` (the Python crate imports no SQLite, `src/lib.rs:3-4`, `Cargo.toml:21-24`):
+
+1. The connection is opened `SQLITE_OPEN_READ_ONLY | SQLITE_OPEN_NO_MUTEX` (`rusqlite/analyst_query.rs:217-220`).
+2. `PRAGMA query_only=ON; PRAGMA trusted_schema=OFF; PRAGMA defensive=ON;` (`rusqlite/analyst_query.rs:225`).
+3. An authorizer (`rusqlite/analyst_query.rs:230`, `:348-369`) allows: column reads of `decomposed_messages`, `sqlite_master`, `sqlite_schema`, and any read made through the `decomposed_messages` view; `SELECT`; recursive CTEs; every SQL function except `load_extension`; `PRAGMA table_info` / `table_xinfo` with no value. Everything else is denied, including reads of base tables, writes, DDL, transactions and ATTACH.
+4. After prepare, `statement.readonly()` must be true (`rusqlite/analyst_query.rs:256-261`).
+5. The single-statement scanner above.
+
+Consequences worth stating: a caller can read `sqlite_master` / `sqlite_schema` (so the schema text of every object is readable), can run table-less SELECTs, and can call any built-in SQL function. Which statement text reaches the `PRAGMA table_info` allowance with `pragma_value: None`: not determined.
+
+#### Limits
+
+All three are fixed constants in the Python crate; the caller cannot change them (`src/lib.rs:15-17`, passed at `src/lib.rs:40`).
+
+| Limit | Value | How enforced |
+|---|---|---|
+| Rows | 10,000 (`src/lib.rs:15`) | An error, not truncation, when a row beyond the 10,000th arrives (`rusqlite/analyst_query.rs:282-287`). Exactly 10,000 rows succeed. |
+| Result bytes | 8 MiB (`src/lib.rs:16`) | Sum of text and blob lengths only; integers, reals and NULLs count 0 (`rusqlite/analyst_query.rs:340-346`). Error when the running sum exceeds the limit (`:304-310`). |
+| Time | 3 seconds (`src/lib.rs:17`) | A SQLite progress handler checked every 1,000 VM steps interrupts the statement when the elapsed time passes the budget (`rusqlite/analyst_query.rs:238-246`). Clock starts when the handler is installed, after the connection is open. |
+
+No busy-timeout is set on the connection. The GIL is not released around the query: there is no `detach` / `allow_threads` call in `src/lib.rs:31-43`.
+
+#### Errors
+
+- Every storage error becomes `atm_query.AtmQueryError`, a direct subclass of `Exception` (`src/lib.rs:22`), with three attributes set on the instance: `code` (stable string), `message`, `cause` (string or `None`) (`src/lib.rs:120-138`). The error's recovery text is not copied to Python.
+- Codes seen in source: SQLite failures, open failures and budget interrupts use `AtmError::mailbox_read` (`rusqlite/analyst_query.rs:222`, `:227`, `:231`, `:243`, `:317`), whose code string is `ATM_MAILBOX_READ_FAILED` (`crates/atm-error/src/error_codes.rs:298`; asserted at `src/lib.rs:178`). Row-budget, byte-budget, not-read-only and more-than-one-statement rejections use `AtmError::validation_with_recovery` (`rusqlite/analyst_query.rs:257`, `:283`, `:306`, `:392`, `:465`), which is `AtmErrorCode::MessageValidationFailed` (`crates/atm-storage/src/error.rs:395-400`); its string form: not determined (not looked up).
+- A bad parameter value raises the built-in `ValueError` (`src/lib.rs:90`), not `AtmQueryError`.
+
+#### How the wheel is built
+
+- Rust side: package `atm-query-python`, lib name `atm_query`, `crate-type = ["cdylib", "rlib"]`, `publish = false` for crates.io (`Cargo.toml:2-4`, `:14-16`). Dependency `pyo3 = "0.29"` with no features of its own (`Cargo.toml:22`); the crate feature `extension-module = ["pyo3/extension-module"]` (`Cargo.toml:18-19`). No `abi3` feature is declared in this crate (the only `abi3` feature in the workspace is in `crates/atm-graft-python/Cargo.toml:23-27`).
+- Python side: build backend `maturin`, `requires = ["maturin>=1.7,<2.0"]` (`pyproject.toml:1-3`); `[tool.maturin] module-name = "atm_query"`, `features = ["extension-module"]` (`pyproject.toml:19-21`). Distribution name `atm-query`, version `1.6.5`, `requires-python = ">=3.9"` (`pyproject.toml:6-10`). No Python source files; the module is the native extension only.
+- CI: built with `PyO3/maturin-action`, `maturin-version: v1.14.1`, Rust `1.94.1`, `args: --release --locked --compatibility pypi -i <interpreter>` from `crates/atm-query-python` (`.github/workflows/ci.yml:610-620`); interpreter is `python3.11` on the Linux and macOS legs and `python` on Windows (`ci.yml:535-574`). The smoke test only imports the module (`ci.yml:641`, `:655`). The step "Verify abi3 artifact metadata" checks the `atm_graft` wheel only (`ci.yml:628-633`); whether the `atm-query` wheel ends up abi3 or CPython-version-specific: not determined (no wheel was built or inspected; the crate declares no abi3 feature).
+- Release manifest: wheel artifact `atm-query-wheel`, package `atm-query`, `publish = "pypi"` (`release/publish-artifacts.toml:192-196`); distribution with sdist and wheels for ubuntu, macos, windows (`release/publish-artifacts.toml:212-217`). Whether it has actually been published to PyPI: not determined. `Cargo.toml:3` says the binding "is not part of the current public release surface", which disagrees with `publish = "pypi"` in the manifest; not resolved here.
+
+### 7. Not covered
+
+- Nothing was built or run: no `cargo test`, no `maturin build`, no Python import. All Python-side behaviour is read from Rust source.
+- `docs/atm-query-surface.md` (80 lines, the documented query surface) was not read beyond three matched lines; documented claims were not compared with the code.
+- `docs/plans/phase-an/fixtures/queries/expected-results.json` and the three non-SQL fixtures included by tests (`task-assignment.xml.j2`, `qa-report.xml.j2`, `claude_inbox_tmpfile_parser.py`, `src/lib.rs:578-604`) were not read; they are not SQL sent to the store.
+- The `decomposed_messages` view definition was read only at `template_catalog_schema.rs:31-57`; its own operations (join, `json_each` subqueries) are not given rows here.
+- The `AnalystQueryStore` implementation was read in full (`rusqlite/analyst_query.rs`), but its two in-crate tests (`:482-510`) are not listed; they send no SQL through the Python crate.
+- `MessageStore` / `RosterStore` trait definitions in `crates/atm-storage` were not read, so the proof crate's coverage of each trait is not determined.
+- The existing-row references in the section 4 table come from the existing inventory's own method attributions (rows 1-15 and 64-68), not from a fresh read of the SQLite stores.
+- pyo3 conversion edge cases (`bool`, big ints, `Path`, list parameters, exception type for a non-tuple) are not determined.
+- Other Python-facing crates in the workspace (`crates/atm-graft-python`, `crates/hermes-atm`) were not opened; whether they perform storage operations is not determined.
+- T22's blocker name is a judgement: the existing inventory has no "table declares no key" name for a write; "Engine-assigned id" is the nearest.
+
+# Part 4: `sc-cron`, `sc-runtime-db-sqlite` and sc-agent's run-time SQL callers
+
+Companion to `docs/plans/phase-f/storage-design/operation-inventory.md`. Same table format, verdict words and blocker names.
+
+Port set judged against: `read(key)`, `read_all()`, `write(row)`, `read_where(filter, order, limit)` (filter = AND of `=`,`<`,`<=`,`>`,`>=`,`IN`; one order column; limit required), `delete(key)`, `count(filter)`, `transaction`. Composite keys are supported. No SQL text on the port.
+
+Method: read-only. Nothing was built, run or checked out. Verdicts are my reading of the SQL, not a test.
+
+### Totals
+
+| Area | Commit | Operations | Expressible | CANNOT | Schema | Other |
+|---|---|---|---|---|---|---|
+| 1. sc-runtime: `sc-cron`, `sc-cron-commands`, `sc-runtime-db-sqlite` | c223744 (worktree `design/storage-gh3i`) | 39 | 15 | 11 | 13 | 0 |
+| 2. sc-agent: callers outside `sc-agent-sqlite` | 7994c8f8 | 12 | 0 by a listed method; 3 by a composition (class B of the existing inventory) | 5 | 3 | 1 (connection open, no SQL) |
+
+Area 1 split: `sc-cron` run-time 19 (13 expressible, 6 CANNOT), `sc-cron` schema 13, `sc-runtime-db-sqlite` 7 (2 expressible, 5 CANNOT), `sc-cron-commands` 0. Test-only rows are listed separately and are in no total.
+
+Area 2: if the class B compositions are rejected, 0 expressible and 8 CANNOT.
+
+Finding that contradicts the existing inventory: its option table says option A "covers Cron". For sc-cron's own SQLite store that does not hold. "Active" is spelled `ended_at IS NULL` in 4 run-time statements (list, count, two page queries), and a new schedule gets its id from `AUTOINCREMENT`.
+
+---
+
+## Area 1: sc-cron (sc-runtime)
+
+Worktree `/Users/randlee/github/sc-runtime-worktrees/design/storage-gh3i`, `git rev-parse --short HEAD` = `c223744`. Paths are relative to `crates/`. The line is the first line of the SQL string unless noted.
+
+One table, `sc_cron_schedule`: key `id INTEGER PRIMARY KEY AUTOINCREMENT`, `name TEXT NOT NULL UNIQUE` (`sc-cron/src/sqlite.rs:51-76`). So `name = ?` selects at most one row but is not the key.
+
+Rules applied, as in the existing inventory: guards on one row chosen by key (`generation = ?`, `ended_at IS NULL`, `enabled = 1`) are checked in memory in `transaction: read + write`; `(?2 IS NULL OR name = ?2)` on a bound parameter is an optional filter, not a column test; a column `IS NULL` test that selects rows is a CANNOT.
+
+### 1.1 `ScheduleStore` trait
+
+Trait at `sc-cron/src/store.rs:35`. Only non-test implementor: `SqliteScheduleStore` (`sc-cron/src/sqlite.rs:307`). Other implementors are test doubles with no SQL (`sc-cron/src/store.rs:238`, `sc-cron/tests/common/mod.rs:222`, `tests/worker.rs:266`, `tests/observability.rs:73`).
+
+| Method | Trait line | SQLite impl line | SQL it runs (table rows below) |
+|---|---|---|---|
+| `operation_support` | `store.rs:37` | `sqlite.rs:308` | none |
+| `with_operation_context` | `store.rs:45` | `sqlite.rs:312` | none; installs connection callbacks (section 1.6) |
+| `query` | `store.rs:62` (default: unsupported, no storage call) | `sqlite.rs:341` | rows 2, 3, 4 |
+| `limits` | `store.rs:77` | `sqlite.rs:395` | none |
+| `create` | `store.rs:95` | `sqlite.rs:399` | rows 5, 6, 7, 8 or 9, 10 |
+| `get` | `store.rs:102` | `sqlite.rs:419` | row 10 |
+| `list_active` | `store.rs:114` | `sqlite.rs:426` | row 11 |
+| `record_run` | `store.rs:124` | `sqlite.rs:477` | row 12 |
+| `set_next` | `store.rs:142` | `sqlite.rs:493` | row 13 |
+| `stop` | `store.rs:154` | `sqlite.rs:508` | row 14 |
+| `set_enabled` | `store.rs:171` | `sqlite.rs:527` | row 15 |
+| `disable` | `store.rs:180` | `sqlite.rs:543` | row 16 |
+| `set_enabled_many` | `store.rs:197` | `sqlite.rs:562` | rows 17, 18 |
+| `replace_and_set_enabled` | `store.rs:218` | `sqlite.rs:579` | rows 19, 6, 7, 8 or 9, 18, 10 |
+
+### 1.2 sc-cron run-time operations (19)
+
+| # | Operation | Source file:line | SQL or call (shortened) | `Storage<T>` method or CANNOT | Blockers / notes |
+|---|---|---|---|---|---|
+| 1 | open: connection setup | `sc-cron/src/sqlite.rs:154` (busy timeout `:151`, `:170`) | `PRAGMA journal_mode = WAL`; `busy_timeout(5 s)` is an API call, not SQL | CANNOT | PRAGMA. Connection setup; the adapter would own it. Not run for the in-memory store. |
+| 2 | `query`, selection All | `sc-cron/src/sqlite.rs:360` | `SELECT {COLUMNS} FROM sc_cron_schedule WHERE id > ?1 AND (1) AND (?2 IS NULL OR name = ?2) ORDER BY id LIMIT ?3` | `read_where([id > ?] plus optional [name = ?], order id, limit)` | SQL text is built with `format!` from constants (`COLUMNS` at `constants.rs:149`, selection at `sqlite.rs:354-358`); no caller text. Limit is `query.limit + 1`, `query.limit` in 1..=1000 (`sqlite.rs:342`, `constants.rs:435`). |
+| 3 | `query`, selection Active | `sc-cron/src/sqlite.rs:360` (fragment `:356`) | same with `(ended_at IS NULL)` | CANNOT | `IS NULL`. Otherwise exactly `read_where`. |
+| 4 | `query`, selection Ended | `sc-cron/src/sqlite.rs:360` (fragment `:357`) | same with `(ended_at IS NOT NULL)` | CANNOT | `IS NOT NULL`. Otherwise exactly `read_where`. |
+| 5 | `create`: the grouping | `sc-cron/src/sqlite.rs:403` | immediate transaction around rows 6, 7, 8 or 9, 10; commit `:413` | `transaction` | The grouping is expressible; rows 7 and 8 inside it are not. |
+| 6 | find a schedule by name (`upsert_schedule`) | `sc-cron/src/sqlite.rs:635` | `SELECT id, generation, ended_at IS NULL FROM sc_cron_schedule WHERE name = ?1` | `read_where([name = ?], order id, limit 1)` inside the transaction | `ended_at IS NULL` is in the projection only; compute it from the row. |
+| 7 | row-limit check (`reserve_new_row`) | `sc-cron/src/sqlite.rs:684` | `SELECT COUNT(*) FROM sc_cron_schedule WHERE ended_at IS NULL` | CANNOT | `IS NULL`. Otherwise `count`. Runs only when the embedder set a row ceiling (`:679`). |
+| 8 | insert a new schedule | `sc-cron/src/sqlite.rs:782` (id read at `:802`) | `INSERT INTO sc_cron_schedule (generation, name, ... 13 columns, no id) VALUES (1, ?1..?12)`; then `last_insert_rowid()` | CANNOT | Engine-assigned id (`AUTOINCREMENT`, `sqlite.rs:52`). The returned id is the schedule's identity for every later call. |
+| 9 | rewrite a row (restart ended, or replace active) | `sc-cron/src/sqlite.rs:828` | `UPDATE sc_cron_schedule SET generation = ?2, {12 more columns}, last_run_at = NULL, last_outcome = NULL, ended_at = NULL, stop_reason = NULL WHERE id = ?1` | `transaction: read + write` | Sets every column except `id` and `name`. Expressible only as read + write inside the transaction (row 6 read only 3 columns). |
+| 10 | read one schedule (`select_one`; used by `get`, `create`, `replace_and_set_enabled`) | `sc-cron/src/sqlite.rs:894` | `SELECT {COLUMNS} FROM sc_cron_schedule WHERE id = ?1` | `read(key)` | |
+| 11 | `list_active` | `sc-cron/src/sqlite.rs:433` | `SELECT {COLUMNS} FROM sc_cron_schedule WHERE ended_at IS NULL ORDER BY created_at, id` | CANNOT | `IS NULL`. Also no LIMIT in the SQL, and two order columns (sortable in memory because there is no LIMIT). The worker's reload uses this. |
+| 12 | `record_run` | `sc-cron/src/sqlite.rs:485` | `UPDATE ... SET last_run_at = ?3, last_outcome = ?4 WHERE id = ?1 AND generation = ?2 AND ended_at IS NULL`; returns whether 1 row changed | `transaction: read + write` | Update of some columns of one row by key; guards checked in memory. Today it is one autocommit statement (`guarded_update`, `sqlite.rs:251`). |
+| 13 | `set_next` | `sc-cron/src/sqlite.rs:500` | `UPDATE ... SET next_run_at = ?3 WHERE id = ?1 AND generation = ?2 AND ended_at IS NULL AND enabled = 1` | `transaction: read + write` | Same. |
+| 14 | `stop` | `sc-cron/src/sqlite.rs:519` | `UPDATE ... SET ended_at = ?3, stop_reason = ?4, next_run_at = NULL WHERE id = ?1 AND generation = ?2 AND ended_at IS NULL` | `transaction: read + write` | Same. |
+| 15 | `set_enabled` | `sc-cron/src/sqlite.rs:532` | `UPDATE ... SET enabled = ?2 WHERE name = ?1 AND ended_at IS NULL`; returns whether 1 row changed | `transaction: read_where([name = ?], limit 1) + write` | As written it is an UPDATE by a non-key filter; `name` is UNIQUE so it is one row, and `ended_at` is checked in memory. |
+| 16 | `disable` | `sc-cron/src/sqlite.rs:551` | `UPDATE ... SET enabled = 0, last_run_at = ?3, last_outcome = ?4 WHERE id = ?1 AND generation = ?2 AND ended_at IS NULL` | `transaction: read + write` | Same as row 12. |
+| 17 | `set_enabled_many`: the grouping | `sc-cron/src/sqlite.rs:565` | immediate transaction around row 18 per name; rolls back when a name is missing (`:569`) | `transaction` | |
+| 18 | set one flag in a list (`set_flags`) | `sc-cron/src/sqlite.rs:723` | same UPDATE as row 15, once per name | `transaction: read_where([name = ?], limit 1) + write`, per name | Same remark as row 15. |
+| 19 | `replace_and_set_enabled`: the grouping | `sc-cron/src/sqlite.rs:595` | immediate transaction around rows 6, 7, 8 or 9, 18, 10 | `transaction` | Rows 7 and 8 inside it are not expressible. |
+
+Expressible 13 (rows 2, 5, 6, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19). CANNOT 6 (rows 1, 3, 4, 7, 8, 11).
+
+`guarded_update` (`sqlite.rs:235-256`) takes SQL as a parameter, but all four callers pass string constants in the same file (rows 12, 13, 14, 16). No sc-cron code accepts SQL text from outside the crate.
+
+### 1.3 sc-cron schema statements (13): "schema (migration library)"
+
+All run once at open, inside `init_schema` (`sc-cron/src/sqlite.rs:260-305`) or `schema_check::validate` (`sc-cron/src/sqlite_schema.rs:14-32`).
+
+| # | Operation | Source file:line | SQL or call (shortened) | Verdict | Notes |
+|---|---|---|---|---|---|
+| S1 | schema transaction | `sc-cron/src/sqlite.rs:262` (commit `:303`) | immediate transaction around S2..S13 | schema (migration library) | |
+| S2 | read schema version | `sc-cron/src/sqlite.rs:265` | `PRAGMA user_version` | schema (migration library) | |
+| S3 | refuse a file with other tables | `sc-cron/src/sqlite.rs:271` | `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'` | schema (migration library) | Uses `LIKE`, catalog table. |
+| S4 | create the table | `sc-cron/src/sqlite.rs:51` (run at `:287`) | `CREATE TABLE sc_cron_schedule (...)`, text built with `format!` from size constants | schema (migration library) | |
+| S5 | write schema version | `sc-cron/src/sqlite.rs:290` | `PRAGMA user_version = 1` | schema (migration library) | |
+| S6 | probe savepoint | `sc-cron/src/sqlite_schema.rs:23`, `:27` | `SAVEPOINT sc_cron_schema_probe`; `ROLLBACK TO ...; RELEASE ...` | schema (migration library) | |
+| S7 | column check | `sc-cron/src/sqlite_schema.rs:35` | `PRAGMA table_info(sc_cron_schedule)` | schema (migration library) | |
+| S8 | default-value check | `sc-cron/src/sqlite_schema.rs:62` | `SELECT CAST(({expression}) AS TEXT)`; `{expression}` is the default text read back from the database | schema (migration library) | SQL built from database content, not from a caller. |
+| S9 | unique index list | `sc-cron/src/sqlite_schema.rs:73` | `SELECT name FROM pragma_index_list('sc_cron_schedule') WHERE "unique" = 1 AND partial = 0` | schema (migration library) | |
+| S10 | index columns | `sc-cron/src/sqlite_schema.rs:79` | `SELECT name FROM pragma_index_info(?1) ORDER BY seqno` | schema (migration library) | |
+| S11 | probe name free | `sc-cron/src/sqlite_schema.rs:94` | `SELECT 1 FROM sc_cron_schedule WHERE name = ?1` | schema (migration library) | |
+| S12 | probe insert | `sc-cron/src/sqlite_schema.rs:107` (id at `:108`) | `INSERT INTO sc_cron_schedule (8 columns) VALUES (...)`; `last_insert_rowid()` | schema (migration library) | Rolled back by S6. |
+| S13 | probe CHECK constraints | `sc-cron/src/sqlite_schema.rs:137` | `UPDATE sc_cron_schedule SET {update} WHERE id = ?1`, 14 built variants (`:109-133`), each must fail | schema (migration library) | Uses `hex(zeroblob(n))`, `replace`. |
+
+### 1.4 sc-runtime-db-sqlite (7)
+
+A generic single-writer thread. It has no fixed row SQL of its own; its public surface takes SQL text. No crate in the workspace calls it outside its own tests (search for `SqliteWriter` and `sc-runtime-db-sqlite` found only `Cargo.toml:11` and a dependency-list test at `sc-transport/tests/dependencies.rs:13`).
+
+| # | Operation | Source file:line | SQL or call (shortened) | `Storage<T>` method or CANNOT | Blockers / notes |
+|---|---|---|---|---|---|
+| W1 | connection setup | `sc-runtime-db-sqlite/src/batch.rs:202` (busy timeout `:201`) | `PRAGMA foreign_keys = ON` | CANNOT | PRAGMA. Adapter-owned. |
+| W2 | connection setup | `sc-runtime-db-sqlite/src/batch.rs:205` | `PRAGMA journal_mode = WAL` | CANNOT | PRAGMA. Adapter-owned. |
+| W3 | batch transaction | `sc-runtime-db-sqlite/src/batch.rs:213` (commit `:250`) | one `BEGIN IMMEDIATE` per batch of queued jobs from several callers, one commit | `transaction` | The shared commit across callers is an implementation choice, not a different result per caller. |
+| W4 | savepoint per group, replay per job | `sc-runtime-db-sqlite/src/batch.rs:257`, `:287-305` | contiguous `execute` jobs share a savepoint; on a failure each job is replayed in its own savepoint, the failed one alone is rolled back | CANNOT | Nested SAVEPOINT (roll back one operation, keep the rest of the transaction). |
+| W5 | `SqliteWriter::execute(sql, params) -> u64` | `sc-runtime-db-sqlite/src/writer.rs:145`; run at `batch.rs:308-316` | any caller statement that returns no rows | CANNOT | Caller-supplied SQL. Returns the affected-row count. |
+| W6 | `SqliteWriter::transaction(body)` | `sc-runtime-db-sqlite/src/writer.rs:182`; savepoint at `batch.rs:45-48` | caller body run alone on the writer thread, atomically | `transaction` | The grouping is expressible; its statements (W7) are not. |
+| W7 | `WriterConn::execute(sql, params) -> u64` | `sc-runtime-db-sqlite/src/conn.rs:31` | any caller statement inside a W6 body; rows are never returned (`conn.rs:9-12`) | CANNOT | Caller-supplied SQL. Returns the affected-row count. |
+
+### 1.5 sc-cron-commands
+
+No SQL and no rusqlite use. A search of `crates/sc-cron-commands/src` and `tests` for `rusqlite`, `SELECT`, `INSERT`, `execute(`, `prepare(`, `query_row` found only the `Executor::execute(request, deadline)` trait method (`src/contract.rs:60`, `src/executor.rs:89`), which is not a SQL call. 0 operations.
+
+### 1.6 Blocker count, Area 1 (non-test, non-schema rows; a row can count twice)
+
+| Missing feature | Count | Rows |
+|---|---|---|
+| `IS NULL` / `IS NOT NULL` test in a row-selecting filter | 4 | 3, 4, 7, 11 (all on `ended_at`) |
+| PRAGMA | 3 | 1, W1, W2 |
+| Caller-supplied SQL text | 2 | W5, W7 |
+| Affected-row count returned to the caller | 2 | W5, W7 |
+| Engine-assigned id | 1 | 8 |
+| Nested SAVEPOINT | 1 | W4 |
+| Unbounded read where `read_where` requires a limit | 1 | 11 (already a CANNOT for `IS NULL`) |
+
+Not used by sc-cron run-time SQL: `!=`, `OR` on columns, `LIKE`, join, subquery, SQL function, several order columns with LIMIT, delete of any kind (no `DELETE` statement exists), update by a filter that selects several rows.
+
+Things the store does that the port set neither includes nor excludes (not counted):
+
+- Cooperative cancellation on the connection: interrupt handle, busy handler, progress handler every 64 VM steps, a commit hook that can veto the commit, a rollback hook (`sc-cron/src/sqlite_scope.rs:251-303`). Results are reported as a transaction outcome, and an indeterminate outcome quarantines the connection (`sc-cron/src/sqlite.rs:333-337`, `sqlite_scope.rs:200-206`).
+- Updates that report "changed or not" (rows 12 to 16, 18).
+- Corrupt-row handling: `list_active` skips a row it cannot decode and keeps the others (`sc-cron/src/sqlite.rs:465-472`). A `read_where` that fails the whole call on one bad row would change behaviour.
+- A row ceiling enforced inside the insert transaction (row 7, `sqlite.rs:678-695`).
+
+### 1.7 Test-only SQL with a distinct shape (not in totals)
+
+| # | Operation | Source file:line | SQL (shortened) | Verdict | Blockers / notes |
+|---|---|---|---|---|---|
+| T1 | test: corrupt every row | `sc-cron/tests/sqlite_store.rs:607`, `:625`; `tests/hook_environment/model.rs:242` | `UPDATE sc_cron_schedule SET enabled = 2` (no WHERE) | CANNOT | Update by filter (all rows). |
+| T2 | test: read one column | `sc-cron/tests/sqlite_store.rs:202`; `tests/hook_environment/model.rs:235` | `SELECT created_at FROM sc_cron_schedule` | `read_all` | |
+| T3 | test: flag of an active name | `sc-cron/tests/sqlite_store.rs:733` | `SELECT enabled FROM sc_cron_schedule WHERE name = ?1 AND ended_at IS NULL` | CANNOT as written | `IS NULL`; one row by a UNIQUE column, so `read_where([name = ?], limit 1)` plus an in-memory check gives the same result. |
+| T4 | test: two flags in one snapshot | `sc-cron/tests/sqlite_store.rs:756` | `SELECT (SELECT enabled ... WHERE name = ?1), (SELECT enabled ... WHERE name = ?2)` | CANNOT as written | Subquery. Two `read_where` in one read transaction give the same result. |
+| T5 | test: long-running statement to interrupt | `sc-cron/src/sqlite_cooperative_tests.rs:588` | `WITH RECURSIVE numbers(n) AS (...) SELECT sum(n) FROM numbers` | CANNOT | Subquery / CTE; aggregate other than count; no table. |
+| T6 | test: peer holds the write lock | `sc-cron/src/sqlite_cooperative_tests.rs:567`, `:612` | `BEGIN IMMEDIATE` ... `ROLLBACK` on a second connection | `transaction` | |
+| T7 | test: planted trigger | `sc-cron/tests/sqlite_store.rs:943`, `:964` | `CREATE TRIGGER ... BEFORE UPDATE OF enabled ... RAISE(ABORT)` | schema (migration library) | |
+| T8 | test: foreign table, version tamper, incompatible table | `sc-cron/tests/sqlite_store.rs:679`, `:692`, `:696`; `tests/hook_environment/model.rs:240`, `:249` | `CREATE TABLE other_table`; `PRAGMA user_version`; `pragma_table_info` | schema (migration library) | |
+| T9 | test: rusqlite hook probe | `sc-cron/src/consumer_contract.rs:443`, `:450`, `:458` | `CREATE TABLE probe (id INTEGER)`; `INSERT INTO probe VALUES (1)`; `SELECT COUNT(*) FROM probe` | schema; CANNOT; `count` | The table has no key, so the insert has no `write` form. |
+| T10 | test (writer crate): engine id | `sc-runtime-db-sqlite/src/batch.rs:412` | `INSERT INTO observed DEFAULT VALUES` | CANNOT | Engine-assigned id. |
+| T11 | test (writer crate): keyed insert, ordered read, count, journal mode | `sc-runtime-db-sqlite/src/tests.rs:171`, `:79`, `:536`, `:420` | `INSERT INTO item (id, name) VALUES (?1, ?2)`; `SELECT name FROM item ORDER BY id`; `SELECT COUNT(*) FROM child`; `PRAGMA journal_mode` | insert in a `transaction`; `read_all`; `count`; CANNOT (PRAGMA) | All passed through W5 / W7 or a side connection. |
+
+Test statements with the same shape as a run-time row were left out: by-key or by-name single-column UPDATE (`sc-cron/src/sqlite.rs:1115`, `tests/sqlite_store.rs:116`, `:658`, `tests/observability_components.rs:43`), an insert without an id (`tests/sqlite_store.rs:171`), and the DDL in `sc-runtime-db-sqlite/src/tests.rs`.
+
+---
+
+## Area 2: sc-agent run-time SQL callers outside `sc-agent-sqlite`
+
+Repository `/Users/randlee/github/sc-agent` at `7994c8f8e2101ba649177f638aa7234cc989ec3a`, read with `git show` and `git grep` only. Paths are relative to that commit.
+
+The four entry points that take caller SQL (existing inventory rows 4, 5, 6, 15): `Db::execute` (`crates/sc-agent-sqlite/src/lib.rs:314`), `Db::execute_batch` (`:344`), `Db::query` (`:324`), `SessionLogReader::query` (trait `crates/sc-agent-types/src/lib.rs:667-669`, implementation `crates/sc-agent-sqlite/src/log.rs:209`). A fifth, `Db::register_schema` (`lib.rs:360`), takes caller DDL.
+
+Result of the search: every non-test caller of those entry points outside the SQLite crate is in one file, `crates/sc-agent-py/src/decidr.rs`, plus one fixed-SQL call in `crates/sc-llm/src/lib.rs`. No Python file in the product opens the database itself (section 2.4).
+
+### 2.1 Operations (12)
+
+"Where the SQL comes from": constant = a string constant in the repository; user = text supplied at run time by the Python caller.
+
+| # | Operation | Source file:line | SQL or call (shortened) | SQL text from | `Storage<T>` method or CANNOT | Blockers / notes |
+|---|---|---|---|---|---|---|
+| 1 | Python `Database.execute(sql, params=None)` | `crates/sc-agent-py/src/decidr.rs:606-624` (call `:615`) | `Db::execute(Statement{sql, params})`: one statement in an immediate transaction; returns the affected-row count as a JSON number (`:622`) | user | CANNOT | Caller-supplied SQL. Affected-row count. No call with fixed SQL anywhere in the repository. |
+| 2 | Python `Database.execute_batch(statements)` | `crates/sc-agent-py/src/decidr.rs:625-642` (call `:640`) | `Db::execute_batch([Statement])`: list of `(sql, params)` tuples, all-or-nothing | user | CANNOT | Caller-supplied SQL. |
+| 3 | Python `Database.query(sql, params=None)` | `crates/sc-agent-py/src/decidr.rs:643-661` (call `:652`) | `Db::query(Statement)`: any statement SQLite reports read-only; returns rows | user | CANNOT | Caller-supplied SQL. |
+| 4 | Python `Database.register_schema(owner, version, create, *, upgrades=None)` | `crates/sc-agent-py/src/decidr.rs:570-605` (call `:594`; statements built without parameters at `:528-535`) | `Db::register_schema`: create statements and `(from, to, [sql])` upgrade steps | user | schema (migration library) | The create and upgrade lists are caller SQL text and may hold any statement, not only DDL. |
+| 5 | Python `Reader.query(sql, params=None, versions=None)` | `crates/sc-agent-py/src/decidr.rs:728-762` (query built `:746-753`, sent `:705-706`) | `SessionLogReader::query(ReadQuery{sql, params, versions})` | user | CANNOT | Caller-supplied SQL. This is the shipped raw-query interface (section 2.3). |
+| 6 | Python `Reader.session(session_id)` | `crates/sc-agent-py/src/decidr.rs:763-772`; query built `crates/sc-agent-types/src/lib.rs:638-640`, `:648-657`; SQL `crates/sc-agent-schema/src/lib.rs:9-15` + `session_record.sql:1-22` | `SELECT json(CASE WHEN json_valid(...) ... THEN json_object(...) END) AS record FROM responses r JOIN messages m ON m.request_sha256 = r.request_sha256 WHERE r.session_id = ?1` | constant | class B composition: `transaction(read-only): read_where(responses, [session_id = ?], order insert_seq, limit 1) + read(messages, request_sha256)`, JSON checks and shaping in the caller | As written: join; SQL function. `IS NULL` and `OR` appear only in the projection. `session_id` is UNIQUE, not the key. Same SQL as existing inventory row 16. |
+| 7 | Python `Reader.run(run_id)` | `crates/sc-agent-py/src/decidr.rs:773-782`; built `crates/sc-agent-types/src/lib.rs:644-646`; SQL `crates/sc-agent-schema/src/lib.rs:18-39` | one row of `runs` by key, `EXISTS(SELECT 1 FROM run_ends ...)`, correlated `SELECT json_group_array(json_object(...) ORDER BY e.entry_seq) FROM run_entries e LEFT JOIN responses r ON (2 columns) LEFT JOIN messages m ... WHERE e.run_id = u.run_id` | constant | class B composition, now that composite keys exist: `read(runs)` + `read(run_ends)` + `read_where(run_entries, [run_id = ?, entry_seq > last], order entry_seq, limit N)` paged + per entry `read_where(responses, [session_id = ?, request_sha256 = ?], limit 1)` + `read(messages)`, in one read-only transaction | As written: join; subquery; SQL function; aggregate other than count (`json_group_array`); unbounded read (no LIMIT on entries). The existing inventory (row 17) had this as CANNOT only because `run_entries` has the composite key `(run_id, entry_seq)`. |
+| 8 | Rust `sc-llm` session continuation | `crates/sc-llm/src/lib.rs:157` | `reader.query(&ReadQuery::session(id), cancel)`: same SQL as row 6 | constant | class B composition, as row 6 | Join; SQL function. The only non-test Rust caller of `SessionLogReader::query` outside the SQLite and Python crates. |
+| 9 | Python `database(root)`: create and register | `crates/sc-agent-py/src/decidr.rs:675` | `sc_agent_sqlite::session_log(&path)`: creates the directory and file, registers the core schema (`crates/sc-agent-sqlite/src/log.rs:153-174`), result dropped | constant | schema (migration library) | |
+| 10 | Python `database(root)`: open the writer handle | `crates/sc-agent-py/src/decidr.rs:677-680` | `Db::open`: `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode=WAL` (`crates/sc-agent-sqlite/src/lib.rs:288`, `:292`) | constant | CANNOT | PRAGMA. Adapter-owned. Same statements as existing inventory rows 1, 2. |
+| 11 | Python `reader(root)`: open the read-only handle | `crates/sc-agent-py/src/decidr.rs:794` | `sc_agent_sqlite::session_reader(&path)`: open with read-only flags, zero busy timeout, authorizer (`crates/sc-agent-sqlite/src/log.rs:246-266`) | none | no storage operation (connection open, no SQL statement) | Counted under "Other". |
+| 12 | Rust composition root opens the session log | `crates/sc-agent-root/src/lib.rs:108-109` | `sc_agent_sqlite::session_log(root.join(SESSION_DB_PATH))` | constant | schema (migration library) | Also opens the writer connection (PRAGMAs of row 10 run inside it). |
+
+By verdict: class B composition 3 (rows 6, 7, 8); CANNOT 5 (rows 1, 2, 3, 5, 10); schema 3 (rows 4, 9, 12); no SQL 1 (row 11). No row is a single listed method.
+
+Not rows, because they pass no SQL: the typed `SessionLog` calls (`record_run`, `record_success`, `record_cached_entry`, `lookup_cached`, `record_run_end`) from `crates/sc-agent-types/src/lib.rs:888`, `:983`, `:1014`, `crates/sc-decision-runner/src/lib.rs:217`, `:275` and `crates/sc-llm/src/lib.rs:105`, `:114`. Their SQL is rows 7 to 13 of the existing inventory.
+
+### 2.2 Test-only callers with a distinct SQL shape (not in totals)
+
+| # | Operation | Source file:line | SQL | SQL text from | Verdict | Blockers / notes |
+|---|---|---|---|---|---|---|
+| T1 | test: reader smoke | `crates/sc-agent-root/src/lib.rs:183-190` | `SELECT 1` through `SessionLogReader::query`, no versions | constant (test) | CANNOT | No table; a SQL expression. |
+| T2 | test: all sessions, oldest first | `tests/contract/test_contract.py:46-49` (run `:88`); `crates/sc-agent-py/tests/loopback.py:35-38` (run `:49`) | `SELECT r.session_id, r.repo, r.project, r.agent_role, r.result_json, m.request_json FROM responses r JOIN messages m ON m.request_sha256 = r.request_sha256 ORDER BY r.insert_seq` through Python `Reader.query` | constant (test) | class B composition: `read_all(responses)` sorted by key in memory + `read(messages)` per row | Join; unbounded read. |
+| T3 | test: no session rows after a failed request | `tests/contract/test_contract.py:756` | `SELECT session_id FROM responses` through Python `Reader.query` | constant (test) | `read_all` | |
+
+No test or product Python calls `Database.execute`, `execute_batch`, `query` or `register_schema`: `git grep` for `.execute(`, `.execute_batch(`, `database(` over `*.py` and `*.j2` at the commit finds only the stub (`crates/sc-agent-py/python/sc_agent/_native.pyi:71-89`) and the name lists in `tests/contract/test_contract.py:524` and `crates/sc-agent-py/tests/test_wheel_imports.py:39-48`.
+
+### 2.3 Blocker count, Area 2 (non-test rows; a row can count twice)
+
+| Missing feature | Count | Rows |
+|---|---|---|
+| Caller-supplied SQL text | 4 | 1, 2, 3, 5 (plus row 4, counted as schema) |
+| Join | 3 | 6, 7, 8 |
+| SQL function (`json`, `json_valid`, `json_object`, `json_group_array`) and `CASE` in the projection | 3 | 6, 7, 8 |
+| PRAGMA | 1 | 10 |
+| Subquery (`EXISTS`, correlated scalar) | 1 | 7 |
+| Aggregate other than count (`json_group_array`, with `ORDER BY` inside) | 1 | 7 |
+| Unbounded read where `read_where` requires a limit | 1 | 7 |
+| Affected-row count returned to the caller | 1 | 1 |
+
+Composite key is no longer a blocker for row 7.
+
+### 2.4 The Python-facing raw-query interface sc-agent ships
+
+There is one, and it is native: Python never opens the file. `git grep -E "import sqlite3|sqlite3\.connect"` at the commit finds only skill scripts under `.claude/`, `.codex/`, `.cursor/` (`skills/atm-bd-orchestration/scripts/bd_cache.py`, `sanity_task_close_hook.py`), which do not contain the session database path; I did not read them. The contract tests state that they read "only through the product's read path" (`tests/contract/test_contract.py:77`) and touch the file only with `Path.is_file()` (`:82`, `loopback.py:43`).
+
+**Where it lives.** `sc_agent.decidr` re-exports `database`, `reader`, `Database`, `Reader` from the native module `sc_agent._native` (`crates/sc-agent-py/python/sc_agent/decidr.py:3-31`). They are registered at `crates/sc-agent-py/src/decidr.rs:846-847`, `:850-851` and copied to the top of `_native` at `crates/sc-agent-py/src/lib.rs:11-19`. Type stub: `crates/sc-agent-py/python/sc_agent/_native.pyi:71-96`.
+
+**Functions and signatures** (stub `_native.pyi`; Rust signatures in `decidr.rs`):
+
+- `reader(root: str | None = None, *, general_log: Logger | None = None, tool: str = "decidr") -> Envelope` (`_native.pyi:74-76`; `decidr.rs:785-807`). `value` is a `Reader`.
+- `Reader.query(sql: str, params: list[Any] = ..., versions: dict[str, str] = ...) -> Envelope` (`_native.pyi:92-94`; `decidr.rs:728-735`).
+- `Reader.session(session_id: str) -> Envelope` with a `SessionRecord` value; `Reader.run(run_id: str) -> Envelope` with a `RunRecord` value (`_native.pyi:95-96`, `:152-170`; `decidr.rs:763-782`).
+- `database(root: str | None = None, *, general_log: Logger | None = None, tool: str = "decidr") -> Envelope` (`_native.pyi:71-73`; `decidr.rs:664-695`). `value` is a `Database`.
+- `Database.register_schema(owner: str, version: str, create: list[str], *, upgrades: list[tuple[str, str, list[str]]] = ...)`, `Database.execute(sql: str, params: list[Any] = ...)`, `Database.execute_batch(statements: list[tuple[str, list[Any]]])`, `Database.query(sql: str, params: list[Any] = ...)`, all `-> Envelope` (`_native.pyi:78-89`; `decidr.rs:570-661`).
+
+**How the database is located.** `store_path` (`decidr.rs:518-524`): the `root` argument if given, otherwise the repository root, joined with `.sc/sc-agent/sessions.sqlite3` (`crates/sc-agent-schema/src/constants.rs:7`). The repository root is `git rev-parse --show-toplevel` run in the current directory, falling back to the current directory (`crates/sc-agent-log/src/lib.rs:58-77`). That lookup also runs `hostname` and returns `config.repo` if it fails (`:78`, `:85-98`). There is no parameter for a full file path and no environment variable.
+
+`reader()` does not create anything: it opens the existing file read-only and fails if it is missing (`crates/sc-agent-sqlite/src/log.rs:247-253`; asserted at `crates/sc-agent-root/src/lib.rs:179-180`). It never registers or upgrades a schema (`log.rs:236-238`). `database()` creates the directory and file and registers the core schema first (`decidr.rs:675`; `log.rs:153-174`).
+
+**Is SQL text accepted from the caller.** Yes, on `Reader.query` and on all four `Database` methods. The string goes unchanged into `ReadQuery.sql` or `Statement.sql` (`decidr.rs:748-752`, `:616-619`, `:633-636`, `:653-656`) and to `Connection::prepare` (`crates/sc-agent-sqlite/src/lib.rs:243-245`, `:228-230`). Whether text holding more than one statement is rejected or has its tail ignored: not determined (it depends on rusqlite 0.43 `prepare`, which I did not read).
+
+**Parameter binding.** Positional only: a Python list, bound in order with `params_from_iter` (`lib.rs:254`, `:233`). Each element is converted by Python `json.dumps` and then parsed as JSON (`decidr.rs:48-56`, `:525-527`), then mapped: `None` to NULL, `bool` to 0/1, an integer in the signed 64-bit range to INTEGER, a float to REAL, `str` to TEXT; an unsigned integer above `i64::MAX`, a list or a dict is refused with `log.sqlite_value` (`lib.rs:133-157`). A value `json.dumps` cannot encode (for example `bytes`) fails with `sc_agent.invalid_option` (`decidr.rs:33-35`, `:54`). No named parameters and no blob parameters.
+
+**Schema-version guard.** `versions` maps an owner name to the schema version the caller expects. Each is compared with `schema_versions` inside the same read transaction, before the query runs; a mismatch returns `log.sqlite_schema` (`decidr.rs:738-745`; `log.rs:191-207`, `:219`; `lib.rs:181-191`). Omitted means no check. `Reader.session` and `Reader.run` always check the core owner (`crates/sc-agent-types/src/lib.rs:648-657`).
+
+**Returned row type.** The envelope `{"ok": True, "value": rows}` where `rows` is a list of lists, one inner list per row, cells in SELECT order (`decidr.rs:755-761`, `json!(rows.rows)` at `:759`). Column names are read (`lib.rs:249-252`) but not returned to Python: `ReadRows.columns` is dropped (`crates/sc-agent-types/src/lib.rs:662-665`). Cells are `None`, `int`, `float` or `str`; a blob cell or a non-finite real fails the whole query with `log.sqlite_value` (`lib.rs:165-180`). There are no typed rows on this path; typed objects come only from `Reader.session` and `Reader.run`, which decode a single JSON `record` column (`crates/sc-agent-types/src/lib.rs:1356-1380`) and return `sc_agent.not_found` when no row matches (`decidr.rs:809-816`).
+
+**Read-only enforcement.**
+
+- `Reader`: three layers. The file is opened with `SQLITE_OPEN_READ_ONLY | SQLITE_OPEN_URI | SQLITE_OPEN_NO_MUTEX` (`log.rs:247-252`). An authorizer allows only select, column read, function call and recursive select, plus transaction control while the reader itself begins or ends its own transaction; everything else is denied (`log.rs:181-190`, `:258-261`). Every query runs between `BEGIN` and `ROLLBACK` (`log.rs:214`, `:229`). The class has no write method (`decidr.rs:697`, `:726-783`).
+- `Database.query`: only the check that SQLite reports the prepared statement read-only (`lib.rs:246-248`, requested at `:334`). The same handle has `execute` and `execute_batch`, which write.
+
+**Limits.** No row limit, no result-size limit, no paging and no cap on SQL length: all rows are collected into memory (`lib.rs:256-271`). The only bounds are time and cancellation. Each call gets a deadline of now + 5 s (`SQLITE_LOCK_WAIT_LIMIT`, `lib.rs:22`; set at `log.rs:211` and `decidr.rs:559`) that is checked before every row (`lib.rs:261`), so a read that is still fetching after 5 s fails with `log.sqlite_lock` "SQLite operation deadline reached" (`lib.rs:84-89`). Lock waits retry every 50 ms within the same cap (`lib.rs:23`, `:103-132`). Ctrl-C cancels a running call (`decidr.rs:98-124`) and returns `decision.cancelled` (`lib.rs:81-83`). One handle serves one call at a time (mutex at `log.rs:177`, `:210` and `decidr.rs:545`, `:556`).
+
+**Error surface.** Per the stub, functions return an envelope and do not raise: `{"ok": False, "error": {"id", "message", "action", "category", ...}}` (`_native.pyi:3-5`). Ids seen on this path: `log.sqlite` (prepare or step failure, non-read-only statement; `lib.rs:92-102`, `:247`), `log.sqlite_lock`, `log.sqlite_open`, `log.sqlite_schema`, `log.sqlite_value`, `decision.cancelled`, `sc_agent.invalid_option`, `sc_agent.not_found`, `config.repo`; the `log.*` catalogue is at `crates/sc-agent-types/src/constants.rs:204-234`. The SQLite message text is included in `message`. Each failure is also written to the `general_log` logger when one was given (`decidr.rs:755-758`, `:562-565`). Whether an argument of the wrong Python type (for example a non-string `sql`) raises `TypeError` from PyO3 instead of returning an envelope: not determined.
+
+**How the wheel is built.** Distribution `sc-agent` 0.5.0, build backend maturin (`>=1.8,<2`), native module `sc_agent._native`, pure-Python sources under `python/`, `requires-python >=3.11`, no Python dependencies (`crates/sc-agent-py/pyproject.toml:1-16`). The crate is a `cdylib` named `_native` using pyo3 `=0.29.2` with `abi3-py311` (`crates/sc-agent-py/Cargo.toml:12-14`, `:27`); `build.rs:6-9` adds the macOS `-undefined dynamic_lookup` link arguments. SQLite is compiled into the wheel: rusqlite `=0.43.0` with `bundled` and `hooks` (`crates/sc-agent-sqlite/Cargo.toml:16`), and a lint allows rusqlite only in that crate (`sc-lint.toml:52-56`). Release builds run `maturin build --release --manifest-path <cargo_manifest> --out dist`, with `--locked --target <triple>` and `--compatibility manylinux_2_28 --zig` for declared targets, and `maturin sdist` (`.github/workflows/release.yml:517`, `:531-538`, `:576`). The targets are six wheels (Linux x86_64 and arm64 manylinux_2_28, macOS arm64 and x86_64, Windows x86_64 and arm64) plus an sdist (`release/publish-artifacts.toml:227-233`). `sc-decidr` on PyPI is an empty setuptools distribution that depends on `sc-agent>=0.5.0` (`release/pypi/sc-decidr/pyproject.toml:1-18`). The separate `sitr` wheel (`release/publish-artifacts.toml:235-241`) has no SQL (case-insensitive search for `sql` in `crates/sitr` found nothing).
+
+---
+
+## Not covered
+
+Area 1:
+
+- Callers of `ScheduleStore` (the scheduler and worker: `sc-cron/src/scheduler.rs`, `scheduler/*.rs`, `worker.rs`, `worker/*.rs`) were searched for SQL and rusqlite use (none besides interrupt handles in `operation.rs:14`, `:351`, `:355`) but not read; which run-time path calls which store method is not recorded.
+- `sqlite_scope.rs` was read at lines 50-65 and 196-304 only; the rest was searched by pattern.
+- Test files were searched by pattern (`execute`, `execute_batch`, `query_row`, `prepare`, `pragma`), not read. Test SQL written another way would be missed. The DDL-only test statements of `sc-runtime-db-sqlite/src/tests.rs` are not listed one by one.
+- Other crates of the sc-runtime workspace: a search for `rusqlite`, `sqlite3` and `sc_runtime_db_sqlite` over `crates/**/*.rs`, `*.py` and `Cargo.toml` found hits only in `sc-cron` and `sc-runtime-db-sqlite`. Directories outside `crates/` (skills, scripts, docs) were not searched.
+- Any `ScheduleStore` implementation outside this repository (the port is public) is unknown.
+- Only this worktree at `c223744`; `develop` and other branches were not compared.
+
+Area 2:
+
+- `crates/sc-agent-sqlite` itself, including its tests (`src/lib.rs` tests module, `src/log/tests.rs`, `src/upgrade_tests.rs`), which pass many SQL shapes through the entry points. It is the existing inventory's subject.
+- SQL that arrives at run time through rows 1 to 5. The repository holds no product caller with fixed SQL, so what consumers actually send is unknown.
+- `docs/`, `site/`, `.beads/`, `.sc/`, `.agents/`, `.github/` and the skill directories `.claude/`, `.codex/`, `.cursor/` were not read. The two skill scripts that import `sqlite3` were identified by search only; that they use their own database rests on the absence of the session path string in them.
+- Files read in part: `crates/sc-agent-py/src/decidr.rs` (lines 28-150, 440-872 of 1549; its tests module was searched by pattern only), `crates/sc-agent-types/src/lib.rs` (600-670, 1336-1382), `crates/sc-agent-root/src/lib.rs` (100-112, 170-200), `crates/sc-agent-log/src/lib.rs` (50-100), `crates/sc-llm/src/lib.rs` (150-160), the two Python test files (the cited ranges only). Other crates (`decidr`, `sitr`, `sc-agent`, `sc-agent-config`, `sc-agent-http`, `sc-openai`, `sc-anthropic`, `sc-decision-runner`, `sc-decision-systemone`, `sc-treesitter`), `scripts/` and `install.py` were searched by pattern, not read. SQL assembled from fragments matching none of the patterns (`SELECT `, `INSERT `, `UPDATE `, `DELETE FROM`, `PRAGMA`, `CREATE TABLE`, `sqlite3`, `rusqlite`, `.execute(`, `.query(`, `ReadQuery`, `Statement`, `SessionLogReader`, `session_log(`, `session_reader(`, `Db::open`) would be missed.
+- Not determined: multi-statement SQL text behaviour, and whether a wrong-typed Python argument raises instead of returning an envelope (both named in section 2.4). PyO3 and rusqlite sources were not read.
+- The "same result" claims for class B compositions are from reading the SQL. Nothing was executed.
+- Only commit 7994c8f8; the working checkout and other branches were not looked at.
