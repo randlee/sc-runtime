@@ -166,92 +166,140 @@ serialization remain unchanged; upstream cleanup removes the pin.
 
 ### Requirement Statement
 
-The crate `sc-command` MUST export a public type `sc_command::OpError` from
-its crate root, available with default features. `OpError` is the error half
-of the response envelope `Envelope<T>` ([REQ-CMD-0001](requirements.md)) and
-the error type service functions return in `Result<T, OpError>`. A generated
-project's `service` crate therefore uses `sc-command` with default features;
-the generated workspace's crate graph, including how `service` and `daemon`
-obtain `sc-command`, is owned by [REQ-RUN-0301](../requirements.md).
+Definitions: `OpError` is the public type `sc_command::OpError`, the error half of the response envelope `Envelope<T>` ([REQ-CMD-0001](requirements.md)) and the error type service functions return in `Result<T, OpError>`. `Envelope<T>` is the response envelope with the JSON keys `version`, `ok`, `data` and `error` ([REQ-CMD-0001](requirements.md)). Default features are the cargo features of `sc-command` that a build enables when it passes no `--features` flag. The wire is the JSON that `OpError` serialises to and deserialises from. A serialised `OpError` is the JSON object that serialising an `OpError` gives. The five wire keys are the JSON keys `kind`, `code`, `message`, `details` and `suggested_action` of a serialised `OpError`. A Rust field of `OpError` is empty when its value is absent. `ErrorKind` is the enum `sc_command::ErrorKind`, the type of the coarse error category `kind`. A wire spelling is the JSON string that one `ErrorKind` variant serialises to. `ErrorKind::http_status_code` is the function of `ErrorKind` that gives the HTTP status of a variant. `ErrorCode` is the type `sc_observability_types::ErrorCode` of the published crate `sc-observability-types`, a newtype over a string. An error-code type is a type that holds the stable machine-readable code that automation branches on. `Remediation` is the type `sc_observability_types::Remediation`, whose variant `Remediation::Recoverable` holds a list of recovery steps and whose variant `Remediation::NotRecoverable` holds a justification. `RecoverableSteps` is the type `sc_observability_types::RecoverableSteps`. A recovery step is one text entry of the step list of a `Remediation::Recoverable`. A one-step `Recoverable` is a `Remediation::Recoverable` whose step list has exactly one step. A suggestion is the recovery text a caller supplies when it builds an `OpError`. Structured remediation is remediation that `OpError` carries or is built from as a structure and not as a plain string. A parallel remediation type is a type defined in `sc-command` that does the job of `Remediation` or `RecoverableSteps`. The tagged `Remediation` object is the JSON object form of a `Remediation` value. The wire `details` value is the value of the key `details` of a serialised `OpError`. `Diagnostic` is the type `sc_observability_types::Diagnostic`. `OpError::from_transport_strings` is the function of `OpError` that builds an `OpError` from the plain strings `code`, `endpoint`, `cause` and `suggested_action`. A placeholder application name is a stand-in application name that the crate, not the caller, supplies.
 
-`OpError` MUST carry exactly these five wire keys. It MUST serialise to a JSON
-object whose keys are drawn from exactly these five names and no others. The
-keys `kind`, `code`, `message`, `details`, and `suggested_action` are always
-present. `details` and `suggested_action` are JSON `null` when the Rust field
-is empty. This item is the owner of which `OpError` keys are present on the
-wire; other items refer to "the keys defined by REQ-CMD-0002".
+`OpError` is the error half of the response envelope `Envelope<T>`
+([REQ-CMD-0001](requirements.md)) and the error type service functions return
+in `Result<T, OpError>`. A generated project's `service` crate therefore uses
+`sc-command` with default features; the generated workspace's crate graph,
+including how `service` and `daemon` obtain `sc-command`, is owned by
+[REQ-RUN-0301](../requirements.md).
 
-| Field | Meaning | Type |
-|---|---|---|
-| `kind` | coarse error category; the HTTP status is derived from it | `sc_command::ErrorKind`, a public enum exported from the crate root (the type name `ErrorKind` is decided in this document) |
-| `code` | stable machine-readable code that automation branches on, for example `DAEMON.NOT_RUNNING` | `sc_observability_types::ErrorCode` |
-| `message` | human-readable summary | `String` |
-| `details` | structured machine-readable context | `Option<serde_json::Value>`; JSON `null` when absent |
-| `suggested_action` | wire name for remediation | Rust field `remediation: Option<sc_observability_types::Remediation>`; on the wire a JSON string, or JSON `null` when absent |
+This item is the owner of which `OpError` keys are present on the wire; other
+items refer to "the keys defined by REQ-CMD-0002".
 
-`OpError` and `ErrorKind` MUST implement `serde::Serialize` and
-`serde::Deserialize`, because the CLI parses errors it receives from the
-daemon. `OpError` and `ErrorKind` MUST also implement `Debug`, `Clone`,
-`PartialEq`, and `Display`. `OpError` MUST implement `std::error::Error`.
-`Display` for `OpError` is `{code}: {message}`. `Display` for `ErrorKind`
-is its wire spelling. There is no `From<anyhow::Error>` and no constructor
-from `Box<dyn Error>`. (The comparison traits are decided in this document;
-the round-trip tests need them, and `sc_observability_types::ErrorCode`
-already implements them. `Display` and `std::error::Error` let a consumer
-use `?` without a local wrapper.)
+| Field | Meaning |
+|---|---|
+| `kind` | coarse error category; the HTTP status is derived from it |
+| `code` | stable machine-readable code that automation branches on, for example `DAEMON.NOT_RUNNING` |
+| `message` | human-readable summary |
+| `details` | structured machine-readable context |
+| `suggested_action` | wire name for remediation |
 
-`code` MUST be the type `ErrorCode` from the published crate
-`sc-observability-types` at temporary exact `=1.5.0` under ADR-RUN-0017
-(the original tested minimum was caret 1.5.0). `sc-command` MUST NOT define its own
-error-code type. `ErrorCode` is a newtype over a string and serialises as a
-JSON string, so `code` appears on the wire as, for example,
-`"DAEMON.NOT_RUNNING"`.
+The type name `ErrorKind` is decided in this document. `OpError` and
+`ErrorKind` implement `serde::Serialize` and `serde::Deserialize` because the
+CLI parses errors it receives from the daemon. The comparison traits are
+decided in this document; the round-trip tests need them, and
+`sc_observability_types::ErrorCode` already implements them. `Display` and
+`std::error::Error` let a consumer use `?` without a local wrapper.
 
-When a suggestion is supplied, `suggested_action` MUST serialise as a JSON
-string equal to the text supplied: an `OpError` built with the suggestion
-`run my-app daemon start` serialises with
-`"suggested_action": "run my-app daemon start"`. It MUST NOT serialise as a
-JSON object. (The design's only example shows a plain string.)
+The exact requirement `=1.5.0` on `sc-observability-types` is temporary under
+ADR-RUN-0017. The original tested minimum was caret 1.5.0.
+`sc-observability-types` 1.5.0 has no `ErrorKind`, `OpError`, or
+`suggested_action`.
 
-`sc-command` MUST NOT define a parallel remediation type. If `OpError`
-carries, or is built from, structured remediation, that structure MUST be
-`sc_observability_types::Remediation` or
-`sc_observability_types::RecoverableSteps`.
-
-Whatever type is chosen for `details` MUST be able to hold arbitrary JSON and
-return it unchanged when re-serialised
-([REQ-CMD-0006](requirements.md) depends on this). Serialising
-`Remediation::NotRecoverable` is the one projection that inserts
-`justification` into the wire `details` value.
+`ErrorCode` is a newtype over a string and serialises as a JSON string, so
+`code` appears on the wire as, for example, `"DAEMON.NOT_RUNNING"`. An
+`OpError` built with the suggestion `run my-app daemon start` serialises with
+`"suggested_action": "run my-app daemon start"`. The design's only example
+shows a plain string.
 
 `ErrorKind` variants and their wire spellings are `invalid_input`,
-`not_found`, `conflict`, `unavailable`, and `internal`. The enum is
-`#[non_exhaustive]`. An unrecognised `kind` string fails deserialization.
-HTTP status is 400, 404, 409, 503, and 500 in that order, and that mapping
-lives in `ErrorKind::http_status_code` only. `Remediation::Recoverable` serialises as a JSON string equal to the
-first recovery step when that step is non-empty. Later steps are not on the
-wire. An empty step list, an empty first step, and
-`Remediation::NotRecoverable` serialise `suggested_action` as JSON `null`,
-never as `""`. A not-recoverable justification is copied into wire `details`
-under `justification` and is not an instruction on `suggested_action`.
-Deserialising a non-empty string builds a one-step `Recoverable`.
-Deserialising `null` or `""` builds `None`. Multi-step lists and
-`NotRecoverable` do not round-trip as the same Rust value. The tagged
-`Remediation` object is not the wire form. `OpError` does not convert to or
-from `sc_observability_types::Diagnostic`. `ErrorKind` is defined in
-`sc-command`. `sc-observability-types` 1.5.0 has no `ErrorKind`, `OpError`,
-or `suggested_action`. The bridge dependency requirement is temporary exact `=1.5.0`
-under ADR-RUN-0017.
+`not_found`, `conflict`, `unavailable`, and `internal`.
 
-`OpError::from_transport_strings` maps the plain strings `code`, `endpoint`,
-`cause`, and `suggested_action` into this type without a dependency on
-`sc-transport`. The code `DAEMON.NOT_RUNNING` selects
-`ErrorKind::Unavailable` and the message `the daemon is not running`. Any
-other code selects `ErrorKind::Internal` and the message
-`transport failure {code} at {endpoint}: {cause}`. `suggested_action` is the
-caller's already-rendered recovery text. `None`, or text that is empty after
-trimming, leaves remediation unset. The crate does not emit a placeholder
-application name. `endpoint` and `cause` are stored in `details`.
+[REQ-CMD-0006](requirements.md) depends on `details` returning arbitrary JSON
+unchanged. A not-recoverable justification is not an instruction on
+`suggested_action`. Multi-step lists and `NotRecoverable` do not round-trip as
+the same Rust value. In `OpError::from_transport_strings` the argument
+`suggested_action` is the caller's already-rendered recovery text.
+
+**MUST statements:**
+
+- The crate `sc-command` MUST export the public type `sc_command::OpError` from its crate root.
+- The type `sc_command::OpError` MUST be available with default features.
+- Every serialised `OpError` MUST contain the key `kind`.
+- Every serialised `OpError` MUST contain the key `code`.
+- Every serialised `OpError` MUST contain the key `message`.
+- Every serialised `OpError` MUST contain the key `details`.
+- Every serialised `OpError` MUST contain the key `suggested_action`.
+- The key `details` of a serialised `OpError` MUST be JSON `null` when the Rust field `details` is empty.
+- The key `suggested_action` of a serialised `OpError` MUST be JSON `null` when the Rust field `remediation` is empty.
+- The crate `sc-command` MUST export the public enum `sc_command::ErrorKind` from its crate root.
+- The field `kind` of `OpError` MUST have the type `sc_command::ErrorKind`.
+- The field `code` of `OpError` MUST have the type `sc_observability_types::ErrorCode` from the published crate `sc-observability-types`.
+- The field `message` of `OpError` MUST have the type `String`.
+- The field `details` of `OpError` MUST have the type `Option<serde_json::Value>`.
+- `OpError` MUST hold its remediation in a Rust field `remediation` of the type `Option<sc_observability_types::Remediation>`.
+- `OpError` MUST implement `serde::Serialize`.
+- `OpError` MUST implement `serde::Deserialize`.
+- `ErrorKind` MUST implement `serde::Serialize`.
+- `ErrorKind` MUST implement `serde::Deserialize`.
+- `OpError` MUST implement `Debug`.
+- `OpError` MUST implement `Clone`.
+- `OpError` MUST implement `PartialEq`.
+- `OpError` MUST implement `Display`.
+- `ErrorKind` MUST implement `Debug`.
+- `ErrorKind` MUST implement `Clone`.
+- `ErrorKind` MUST implement `PartialEq`.
+- `ErrorKind` MUST implement `Display`.
+- `OpError` MUST implement `std::error::Error`.
+- `Display` for `OpError` MUST give the text `{code}: {message}`.
+- `Display` for `ErrorKind` MUST give the wire spelling of the `ErrorKind` variant.
+- The dependency requirement of `sc-command` on `sc-observability-types` MUST be the temporary exact requirement `=1.5.0` under ADR-RUN-0017.
+- When a suggestion is supplied, `suggested_action` MUST serialise as a JSON string equal to the text supplied.
+- When `OpError` carries or is built from structured remediation, that structure MUST be `sc_observability_types::Remediation` or `sc_observability_types::RecoverableSteps`.
+- The type of the field `details` MUST be able to hold arbitrary JSON.
+- The type of the field `details` MUST return arbitrary JSON unchanged when re-serialised ([REQ-CMD-0006](requirements.md)).
+- Serialisation of an `OpError` whose remediation is `Remediation::NotRecoverable` MUST copy the justification into the wire `details` value under the key `justification`.
+- `ErrorKind` MUST have a variant with the wire spelling `invalid_input`.
+- `ErrorKind` MUST have a variant with the wire spelling `not_found`.
+- `ErrorKind` MUST have a variant with the wire spelling `conflict`.
+- `ErrorKind` MUST have a variant with the wire spelling `unavailable`.
+- `ErrorKind` MUST have a variant with the wire spelling `internal`.
+- The enum `ErrorKind` MUST carry the attribute `#[non_exhaustive]`.
+- Deserialisation of an unrecognised `kind` string MUST fail.
+- `ErrorKind::http_status_code` MUST return 400 for the variant with the wire spelling `invalid_input`.
+- `ErrorKind::http_status_code` MUST return 404 for the variant with the wire spelling `not_found`.
+- `ErrorKind::http_status_code` MUST return 409 for the variant with the wire spelling `conflict`.
+- `ErrorKind::http_status_code` MUST return 503 for the variant with the wire spelling `unavailable`.
+- `ErrorKind::http_status_code` MUST return 500 for the variant with the wire spelling `internal`.
+- A `Remediation::Recoverable` whose first recovery step is non-empty MUST serialise `suggested_action` as a JSON string equal to that first recovery step.
+- A `Remediation::Recoverable` with an empty step list MUST serialise `suggested_action` as JSON `null`.
+- A `Remediation::Recoverable` with an empty first step MUST serialise `suggested_action` as JSON `null`.
+- A `Remediation::NotRecoverable` MUST serialise `suggested_action` as JSON `null`.
+- Deserialisation of a `suggested_action` that is a non-empty string MUST build a one-step `Recoverable`.
+- Deserialisation of a `suggested_action` that is JSON `null` MUST build `None`.
+- Deserialisation of a `suggested_action` that is `""` MUST build `None`.
+- `ErrorKind` MUST be defined in `sc-command`.
+- `OpError::from_transport_strings` MUST map the plain strings `code`, `endpoint`, `cause` and `suggested_action` into an `OpError`.
+- `OpError::from_transport_strings` MUST select `ErrorKind::Unavailable` when the code is `DAEMON.NOT_RUNNING`.
+- `OpError::from_transport_strings` MUST select the message `the daemon is not running` when the code is `DAEMON.NOT_RUNNING`.
+- `OpError::from_transport_strings` MUST select `ErrorKind::Internal` when the code is any code other than `DAEMON.NOT_RUNNING`.
+- `OpError::from_transport_strings` MUST select the message `transport failure {code} at {endpoint}: {cause}` when the code is any code other than `DAEMON.NOT_RUNNING`.
+- `OpError::from_transport_strings` MUST leave remediation unset when the argument `suggested_action` is `None`.
+- `OpError::from_transport_strings` MUST leave remediation unset when the argument `suggested_action` is text that is empty after trimming.
+- `OpError::from_transport_strings` MUST store the argument `endpoint` in `details`.
+- `OpError::from_transport_strings` MUST store the argument `cause` in `details`.
+
+**MUST NOT statements:**
+
+- A serialised `OpError` MUST NOT contain a key other than `kind`, `code`, `message`, `details` and `suggested_action`.
+- `OpError` MUST NOT implement `From<anyhow::Error>`.
+- `OpError` MUST NOT have a constructor from `Box<dyn Error>`.
+- The crate `sc-command` MUST NOT define its own error-code type.
+- When a suggestion is supplied, `suggested_action` MUST NOT serialise as a JSON object.
+- The crate `sc-command` MUST NOT define a parallel remediation type.
+- Serialisation of an `OpError` whose remediation is not `Remediation::NotRecoverable` MUST NOT insert `justification` into the wire `details` value.
+- The mapping from `ErrorKind` to HTTP status MUST NOT be defined anywhere other than `ErrorKind::http_status_code`.
+- A serialised `OpError` MUST NOT contain any recovery step after the first recovery step.
+- A `Remediation::Recoverable` with an empty step list MUST NOT serialise `suggested_action` as `""`.
+- A `Remediation::Recoverable` with an empty first step MUST NOT serialise `suggested_action` as `""`.
+- A `Remediation::NotRecoverable` MUST NOT serialise `suggested_action` as `""`.
+- `suggested_action` MUST NOT serialise as the tagged `Remediation` object.
+- `OpError` MUST NOT convert to `sc_observability_types::Diagnostic`.
+- `OpError` MUST NOT convert from `sc_observability_types::Diagnostic`.
+- `OpError::from_transport_strings` MUST NOT need a dependency of `sc-command` on `sc-transport`.
+- The crate `sc-command` MUST NOT emit a placeholder application name.
 
 ### Rationale
 
