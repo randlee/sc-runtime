@@ -230,13 +230,15 @@ async fn pending_resolver_is_cancelled_at_the_row_deadline_before_source_executi
     fixture.scheduler = fixture.scheduler.with_hook_environment(
         HookEnvironmentHost::new().with_reference_resolver(resolver.clone()),
     );
-    fixture.start(spec(
+    let mut target = spec(
         "deadline",
         HookTarget::python("does-not-exist.py").expect("hook"),
         HookEnvironment::new()
             .reference("KEY", "opaque")
             .expect("reference"),
-    ));
+    );
+    target.timeout = RunTimeout::new(Duration::from_secs(20)).expect("virtual deadline");
+    fixture.start(target);
     fixture.clock.advance(chrono::Duration::seconds(60));
     let run = fixture.scheduler.run_due(common::idle_job());
     tokio::pin!(run);
@@ -645,12 +647,14 @@ async fn an_expired_row_wins_over_a_provider_error_returned_after_the_deadline()
     fixture.scheduler = fixture
         .scheduler
         .with_hook_environment(HookEnvironmentHost::new().with_reference_resolver(resolver));
-    fixture.start(spec(
+    let mut target = spec(
         "expired-error",
         HookTarget::python("unexecuted.py").expect("hook"),
         HookEnvironment::new()
             .reference("KEY", "opaque")
             .expect("reference"),
-    ));
+    );
+    target.timeout = RunTimeout::new(Duration::from_secs(20)).expect("virtual deadline");
+    fixture.start(target);
     assert_eq!(due(&fixture).await, RunOutcome::TimedOut);
 }

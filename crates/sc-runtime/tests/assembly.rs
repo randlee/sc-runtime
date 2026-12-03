@@ -318,6 +318,31 @@ async fn endpoint_override_skips_the_default_socket() {
 }
 
 #[cfg(unix)]
+#[tokio::test]
+async fn serving_announcement_reports_one_successful_health_check() {
+    let root = tempfile::tempdir().expect("sync root");
+    let mut sync = common::ChildSync::bind(root.path());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("listener");
+    let endpoint = format!("tcp:{}", listener.local_addr().expect("address"));
+    let router = axum::Router::new().route("/health", axum::routing::get(|| async { "ok" }));
+    let server = tokio::spawn(async move { axum::serve(listener, router).await });
+    let path = sync.path().to_path_buf();
+    let announcement =
+        tokio::spawn(async move { common::announce_serving(&endpoint, &path).await });
+    sync.expect_line("ready", common::HANG_GUARD)
+        .await
+        .expect("ready receipt");
+    tokio::time::timeout(common::HANG_GUARD, announcement)
+        .await
+        .expect("announcement guard")
+        .expect("announcement");
+    server.abort();
+    let _ = server.await;
+}
+
+#[cfg(unix)]
 const EPHEMERAL: &str = "SC_RUNTIME_EPHEMERAL_CI";
 #[cfg(unix)]
 const SC8_CHILD: &str = "SC_RUNTIME_SC8_CHILD";
@@ -344,15 +369,25 @@ fn child_honours_sc_endpoint() {
             let endpoint = std::env::var("SC_ENDPOINT").expect("endpoint");
             let sync_sock =
                 std::path::PathBuf::from(std::env::var(common::SYNC_SOCK_ENV).expect("sync sock"));
+            let (bound_tx, bound_rx) = tokio::sync::oneshot::channel();
             let serve = tokio::spawn(async move {
                 let mut config = DaemonConfig::default();
                 config.transport.instance_root = Some(root);
                 sc_runtime::Daemon::builder(&common::app(), &config)
                     .stores(|| async { Ok(()) })
                     .routes(project_router)
-                    .run()
+                    .run_with_cleanup_and_bound(
+                        move |_| {
+                            let _ = bound_tx.send(());
+                        },
+                        || async {},
+                    )
                     .await
             });
+            tokio::time::timeout(common::HANG_GUARD, bound_rx)
+                .await
+                .expect("listener bound guard")
+                .expect("listener bound");
             common::announce_serving(&endpoint, &sync_sock).await;
             matches!(serve.await, Ok(Ok(())))
         };

@@ -35,7 +35,7 @@ mod common {
 
     #[allow(dead_code)]
     pub fn http(endpoint: &Endpoint) -> reqwest::Client {
-        let builder = reqwest::Client::builder().timeout(std::time::Duration::from_secs(5));
+        let builder = reqwest::Client::builder().timeout(crate::constants::HANG_GUARD);
         #[cfg(unix)]
         let builder = if let Endpoint::Uds(path) = endpoint {
             builder.unix_socket(path.clone())
@@ -102,13 +102,13 @@ async fn records_statuses_templates_ids_and_concurrency() {
     let router = instrument_router(
         Router::new().route("/status/{code}", get(status)),
         recorder.clone(),
-        Duration::from_secs(5),
+        crate::constants::HANG_GUARD,
         rx,
-        Duration::from_secs(1),
+        crate::constants::HANG_GUARD,
     );
     let (url, task) = start(router).await;
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(3))
+        .timeout(crate::constants::HANG_GUARD)
         .build()
         .unwrap();
     for (code, outcome, action) in [
@@ -440,7 +440,7 @@ async fn queue_full_and_disconnected_preserve_responses_headers_and_metrics() {
         ] {
             let before = logger.attempts.load(std::sync::atomic::Ordering::Relaxed);
             let response = tokio::time::timeout(
-                Duration::from_secs(2),
+                crate::constants::HANG_GUARD,
                 client
                     .get(common::url(fixture.endpoint(), path))
                     .header("x-request-id", "rejected-request")

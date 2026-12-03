@@ -62,7 +62,7 @@ async fn hold_until_release() {
     let mut reader = tokio::io::BufReader::new(stream);
     let mut line = String::new();
     let read = tokio::time::timeout(
-        Duration::from_secs(10),
+        common::HANG_GUARD,
         tokio::io::AsyncBufReadExt::read_line(&mut reader, &mut line),
     )
     .await;
@@ -115,6 +115,7 @@ async fn serve_child() -> bool {
         let endpoint = std::env::var("SC_RUNTIME_SIGNAL_ENDPOINT").expect("endpoint");
         let sync_sock = PathBuf::from(std::env::var(common::SYNC_SOCK_ENV).expect("sync sock"));
         let endpoint_for_run = endpoint.clone();
+        let (bound_tx, bound_rx) = tokio::sync::oneshot::channel();
         let serve = tokio::spawn(async move {
             let mut config = DaemonConfig::default();
             config.transport.instance_root = Some(root);
@@ -122,9 +123,18 @@ async fn serve_child() -> bool {
             sc_runtime::Daemon::builder(&common::app(), &config)
                 .stores(|| async { Ok(()) })
                 .routes(slow_router)
-                .run()
+                .run_with_cleanup_and_bound(
+                    move |_| {
+                        let _ = bound_tx.send(());
+                    },
+                    || async {},
+                )
                 .await
         });
+        tokio::time::timeout(common::HANG_GUARD, bound_rx)
+            .await
+            .expect("listener bound guard")
+            .expect("listener bound");
         common::announce_serving(&endpoint, &sync_sock).await;
         matches!(serve.await, Ok(Ok(())))
     }
@@ -183,7 +193,7 @@ impl ChildGuard {
                 let _ = Command::new("kill")
                     .args(["-KILL", &pid.to_string()])
                     .status();
-                match rx.recv_timeout(Duration::from_secs(2)) {
+                match rx.recv_timeout(common::HANG_GUARD) {
                     Ok(Ok(status)) => {
                         let _ = waiter.join();
                         panic!("child {pid} did not exit within {timeout:?}; killed ({status})");
@@ -272,7 +282,7 @@ async fn drive_signal(signal: &str) {
         .expect("flush release");
     let body = request.await.expect("request task");
     assert_eq!(body, "done");
-    let finished = child.wait_or_kill(Duration::from_secs(10)).await;
+    let finished = child.wait_or_kill(common::HANG_GUARD).await;
     assert!(finished.success(), "child status {finished}");
     assert!(!sock.exists(), "socket file remains");
     let later = sc_transport::Client::new(endpoint.parse().expect("endpoint"))

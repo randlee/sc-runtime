@@ -17,7 +17,8 @@ import tempfile
 import threading
 
 _MARKER = "SC_RUNTIME_TEST_OWNED_SESSION"
-FAILURE_GUARD = 1800  # Failure-only guard for a child or taskkill that will not exit.
+HANG_GUARD = 1800  # Failure-only guard for a child or taskkill that will not exit.
+FAILURE_GUARD = HANG_GUARD  # Compatibility for existing test helpers.
 
 # Tools used by generation tests need these explicit platform, toolchain and
 # cache locations. In particular no ambient GIT_* or application flags pass.

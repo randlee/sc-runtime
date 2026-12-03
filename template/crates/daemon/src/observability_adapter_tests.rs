@@ -12,7 +12,7 @@ use sc_observability_types::{
     constants::OBSERVATION_ENVELOPE_VERSION, v2::LogSinkError,
 };
 
-const WAIT: Duration = BACKSTOP;
+const WAIT: Duration = HANG_GUARD;
 
 fn event(service: ServiceName) -> LogEvent {
     LogEvent {
@@ -117,7 +117,7 @@ impl LogSink for BlockingSink {
 }
 
 // A failure-only guard for a fixture that never returns.
-const BACKSTOP: Duration = Duration::from_secs(1800);
+const HANG_GUARD: Duration = Duration::from_secs(1800);
 const READY: &[u8] = b"SC_ADAPTER_CHILD_READY";
 
 fn kill_fixture(pid: u32) -> Result<std::process::Child, String> {
@@ -148,7 +148,7 @@ fn reap_fixture(
         Ok(status) => (status, "child already exited; reaped", None),
         Err(mpsc::TryRecvError::Empty) => {
             let killer = kill();
-            let completion = finished.recv_timeout(BACKSTOP);
+            let completion = finished.recv_timeout(HANG_GUARD);
             // A single nonblocking check reports the signal utility's state;
             // target completion above is the physical-reap witness.
             let kill_report = killer.map(|mut child| {
@@ -221,7 +221,7 @@ fn wait_fixture_child(
         let _ = sender.send(child.wait());
     });
     let forced = if let Some((ready, reader)) = ready {
-        if let Err(error) = ready.recv_timeout(BACKSTOP) {
+        if let Err(error) = ready.recv_timeout(HANG_GUARD) {
             let cleanup = reap_fixture(&finished, waiter, Some(reader), || kill_fixture(pid));
             return Err(format!(
                 "fixture readiness failed for pid {pid}: {error}; {}",
@@ -240,7 +240,7 @@ fn wait_fixture_child(
     let result = if forced {
         Err(mpsc::RecvTimeoutError::Timeout)
     } else {
-        finished.recv_timeout(BACKSTOP)
+        finished.recv_timeout(HANG_GUARD)
     };
     let status = match result {
         Ok(status) => status.map_err(|error| format!("fixture wait failed: {error}"))?,

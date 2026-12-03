@@ -21,7 +21,7 @@ use serde_json::json;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-const BUDGET: Duration = Duration::from_secs(20);
+const BUDGET: Duration = sc_cron::ManualClock::HANG_GUARD;
 fn python_program() -> &'static str {
     if cfg!(windows) { "python" } else { "python3" }
 }

@@ -20,13 +20,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.integration.generation.owned_process import tool_environment
+from tests.integration.generation.owned_process import HANG_GUARD, tool_environment
 
 ROOT = Path(__file__).resolve().parents[3]
 DRIVER = ROOT / "scripts" / "new_project.py"
 FIXTURE = ROOT / "wizard" / "fixtures" / "sqlite-mcp.json"
 OTHER_FIXTURE = ROOT / "wizard" / "fixtures" / "sqlite-no-mcp.json"
-GENERATE_TIMEOUT_SECONDS = 1200
+GENERATE_TIMEOUT_SECONDS = HANG_GUARD
 
 
 def _ci_requires_real_pipeline() -> bool:

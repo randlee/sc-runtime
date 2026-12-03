@@ -17,7 +17,6 @@ import tempfile
 import threading
 
 ROOT = Path(__file__).resolve().parents[3]
-WAIT = 1800  # Failure-only hang guard; notices and child completion decide success.
 
 
 def owner_module():
@@ -26,6 +25,9 @@ def owner_module():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+WAIT = owner_module().HANG_GUARD  # Failure-only guard; notices decide success.
 
 
 def console_environment():

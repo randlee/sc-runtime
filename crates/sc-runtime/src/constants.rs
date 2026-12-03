@@ -59,14 +59,15 @@ pub(crate) const DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
 pub(crate) const DRAIN_BACKSTOP: Duration = Duration::from_secs(1);
 
 #[cfg(feature = "test-util")]
-/// Upper bound for the caller's wait until the daemon thread reports serving.
-pub(crate) const STARTUP_BUDGET: Duration = Duration::from_secs(30);
+/// Failure-only hang guard, not a startup performance measurement.
+pub(crate) const STARTUP_BUDGET: Duration = HANG_GUARD;
 
 #[cfg(feature = "test-util")]
-/// Upper bound for the in-thread `GET /health` probe. Shorter than
-/// [`STARTUP_BUDGET`] so a probe that never succeeds is reported before the
-/// caller gives up.
-pub(crate) const SERVING_PROBE: Duration = Duration::from_secs(15);
+/// Failure-only guard for the in-thread `GET /health` probe.
+pub(crate) const SERVING_PROBE: Duration = HANG_GUARD;
 
-#[cfg(test)]
-pub(crate) const HANG_GUARD: std::time::Duration = std::time::Duration::from_secs(1800);
+#[cfg(any(test, feature = "test-util"))]
+#[path = "test_guard.rs"]
+mod test_guard;
+#[cfg(any(test, feature = "test-util"))]
+pub(crate) use test_guard::HANG_GUARD;

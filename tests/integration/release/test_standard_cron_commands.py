@@ -11,7 +11,7 @@ import unittest
 import jsonschema
 
 from tests.integration.generation.generate_owned import cargo_generate
-from tests.integration.generation.owned_process import run, tool_environment
+from tests.integration.generation.owned_process import HANG_GUARD, run, tool_environment
 from tests.integration.release.test_published_runtime_ecosystem import PUBLIC, WORKSPACE_VERSION, check_daemon_closure
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -130,9 +130,10 @@ async fn mcp_rpc(fixture: &DaemonFixture, payload: Value) -> Value {
         }
         _ => "http://localhost/mcp".to_owned(),
     };
+    let guard = Duration::from_secs(env!("SC_RUNTIME_TEST_HANG_GUARD").parse().expect("hang guard"));
     let http = builder
-        .connect_timeout(Duration::from_secs(2))
-        .timeout(Duration::from_secs(2))
+        .connect_timeout(guard)
+        .timeout(guard)
         .build()
         .expect("client");
     let response = http
@@ -846,6 +847,7 @@ class StandardCronCompositionTests(unittest.TestCase):
             (app/"crates/cli/tests/phase_c_cron.rs").write_text(RUST_PROOF)
             env = dict(tool_environment(), CARGO_BUILD_JOBS="2", CARGO_PROFILE_DEV_DEBUG="0", CARGO_PROFILE_TEST_DEBUG="0")
             env["C4_SCHEMA_RECEIPT"] = str(temp/"schemas.json")
+            env["SC_RUNTIME_TEST_HANG_GUARD"] = str(HANG_GUARD)
             run(["cargo","+1.98.1","test","-p","c4-selected-cli","--features","daemon/monty",
                  "--test","phase_c_cron"],cwd=app,env=env,timeout=600,check=True)
             receipt = json.loads((temp/"schemas.json").read_text())

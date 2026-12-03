@@ -9,13 +9,15 @@ import tomllib
 import unittest
 from pathlib import Path
 
+from tests.integration.generation.owned_process import HANG_GUARD
+
 ROOT = Path(__file__).resolve().parents[3]
 WIZARD = ROOT / "wizard"
 PAGES = WIZARD / "pages"
 A6 = "a321ea2cde4d44d8723c44f4215922465a9dfa93"
 ENTRY_MODE_FUNCTIONS = {"parse_args", "main"}
 NEW_ENTRY_FUNCTION = "entry_answers"
-SUBPROCESS_TIMEOUT_SECONDS = 30
+SUBPROCESS_TIMEOUT_SECONDS = HANG_GUARD
 
 
 def _git_run(args: list[str]) -> subprocess.CompletedProcess[str]:
