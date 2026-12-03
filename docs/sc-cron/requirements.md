@@ -323,3 +323,132 @@ revokes existing and newly obtained scopes even when G was in the future.
 The runtime must remain alive for independent status notifications. A checked
 ShutdownBudget has private fields and read-only grace()/cleanup() accessors;
 K cannot precede G. Existing framework workers retain WorkerHandle-owned joins.
+
+<!-- run-gh3i draft: proposed records below -->
+
+## REQ-CRON-0022: CronStorage stores schedule rows through Storage<CronRow>
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler reads and writes schedule rows. An adapter is a type that implements `Storage<CronRow>` and `AtomicStorage`. An active row is a schedule row that has no ended time; the enabled flag of a row is a separate column and does not make a row active or not active. The cargo tree of `sc-cron` is the output of `cargo tree -p sc-cron -e normal --prefix none`. `CronError::Store` is the variant of the error enum of `sc-cron` for a storage failure. `StorageError` is the error type of `sc-storage`. A row type is a Rust type that implements `StorageRow`. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. `CronRow` is the row type of one schedule. The schedule row limit is the largest number of schedule rows, given by the embedding application (ADR-RUN-0014). A run-state write is a write of a schedule row's last-run fields by the scheduler. The generation of a schedule row is the integer that each edit of that schedule increases by one. The embedding application is the program that constructs the scheduler. The scheduler is the component of `sc-cron` that runs schedules when they are due.
+
+**MUST statements:**
+
+- `sc-cron` MUST define the row type `CronRow` for the schedule table.
+- `CronRow` MUST name the integer column `id` as its one key column.
+- `CronStorage` MUST assign the `id` of a new schedule row inside the transaction that inserts it.
+- The `id` of a new schedule row MUST be one more than the largest stored `id`.
+- The `id` of a new schedule row MUST be 1 when no schedule row is stored.
+- `CronStorage` MUST read schedule rows through the `sc-storage` traits of its adapter.
+- `CronStorage` MUST write schedule rows through the `sc-storage` traits of its adapter.
+- `CronStorage` MUST accept every adapter.
+- The scheduler MUST take its `CronStorage` from the embedding application.
+- `CronStorage` MUST reject a second active row with the name of an existing active row inside the transaction that would insert it, with `CronError::AlreadyActive`.
+- `CronStorage` MUST reject a row over the schedule row limit inside the transaction that would insert it, with `CronError::InvalidSpec`.
+- A run-state write whose generation is lower than the generation of the stored row MUST change no row.
+- `CronStorage` MUST return `CronError::Store` for a `StorageError` of the kind `Conflict`.
+- When a schedule row of the new name exists and is not active, `CronStorage` MUST rewrite that row and insert none.
+- A rewritten schedule row MUST keep its `id`.
+- When the insert of a schedule row returns a `StorageError` of the kind `Constraint`, `CronStorage` MUST read the active row of that name.
+- `CronStorage` MUST return `CronError::AlreadyActive` when that read finds a row.
+- When that read finds no row and a schedule row with the assigned `id` is stored, `CronStorage` MUST run the insert transaction again.
+- `CronStorage` MUST return `CronError::Store` for an insert that it has run again 3 times and that returns the kind `Constraint` once more.
+- `CronStorage` MUST return `CronError::Store` when that read finds no row and no schedule row has the assigned `id`.
+
+**MUST NOT statements:**
+
+- The cargo tree of `sc-cron` MUST NOT list `rusqlite`.
+- The cargo tree of `sc-cron` MUST NOT list `sc-runtime-db-sqlite`.
+- The cargo tree of `sc-cron` MUST NOT list `sc-runtime-db-sqlx`.
+- `sc-cron` MUST NOT call `tokio::task::spawn_blocking` for a `CronStorage` call.
+- `sc-cron` MUST NOT delete a schedule row.
+
+### Rationale
+
+Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the base for its own rules (PRD-STO-5). The application passes the storage, so the schedule table lives in the application's database (PRD-CRON-3) on whichever engine it chose. This record uses the bounded read and the count of REQ-STO-0012. Its active-row filter is the operator `IsNull` on the ended time, which REQ-STO-0012 holds (architecture review, 2026-12-02); the schedule table gets no column that repeats that state. Which type the scheduler is generic over is not recorded. The unique `name` column of REQ-CRON-0023 also rejects the second row, so the one-name test of this record shows the outcome and not isolation; the row-limit test with two names fails without serializable isolation. The key of `CronRow` is the integer `id`, as in today's table, because REQ-CRON-0021 pages by ascending id and ends a specific id. The architecture review ruled on 2026-12-02 that `sc-cron` assigns the id inside the insert transaction, so no engine-assigned id is needed. On SQLite the one writer keeps two inserts from reading the same largest id; on Postgres and MySQL the serializable transaction of REQ-STO-0003 does. `sc-cron` deletes no schedule row, so an id is never given twice. On a server engine two inserts can read the same largest id; the primary key on `id` (REQ-CRON-0023) refuses the second, and `CronStorage` runs it again with the next id. Each such rerun follows another insert that succeeded; the bound of 3 reruns ends the loop if an adapter misreports. A name has one row: a row that is not active is rewritten, as `crates/sc-cron/src/sqlite.rs` does today, so an insert meets the unique name only when another caller inserted it first. A constraint other than the unique name is a storage failure, so `CronStorage` reads the name before it reports `AlreadyActive`.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The ported one-active-row, row-limit and generation-fencing tests pass with the SQLite adapter.
+- [ ] The same three tests pass with the Postgres adapter.
+- [ ] A test on the Postgres adapter runs two inserts of an active row of one name, each signalling after its check and waiting for the other's signal before its insert on its first run, and reads one active row after both end.
+- [ ] The same test passes on the MySQL adapter.
+- [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Conflict` and asserts `CronError::Store`.
+- [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Constraint` on an insert with an active row of that name stored, and asserts `CronError::AlreadyActive`.
+- [ ] A test per adapter ends a schedule, creates a schedule of the same name, and reads one row of that name, which is active.
+- [ ] A test on the Postgres adapter runs two inserts of different names, each signalling after its read of the largest id and waiting for the other's signal before its insert on its first run, and reads two rows with different ids after both end.
+- [ ] The same two-id test passes on the MySQL adapter.
+- [ ] `rg -i 'delete' crates/sc-cron/src/storage` prints nothing.
+- [ ] A test per adapter creates two schedules and reads the ids 1 and 2, ends the first, creates a schedule of its name, and reads the id 1 on that row.
+- [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Constraint` on an insert with no row of that name and no row of the assigned `id` stored, and asserts `CronError::Store`.
+- [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Constraint` on an insert with a row of the assigned `id` stored and no active row of that name, and asserts that the insert runs again with the next `id`.
+- [ ] A unit test gives `CronStorage` the kind `Constraint` on an insert and on each of 3 reruns, with a row of each assigned `id` stored, and asserts `CronError::Store`.
+- [ ] A test on the Postgres adapter stores one row fewer than the schedule row limit and runs two inserts of different names, each signalling after its count and waiting for the other's signal before its insert on its first run, and counts as many rows as the schedule row limit after both end.
+- [ ] The same row-limit test passes on the MySQL adapter.
+- [ ] The cargo tree of `sc-cron` contains none of the three names.
+- [ ] `rg spawn_blocking crates/sc-cron/src/storage` prints nothing.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0014
+- ADR-RUN-0022
+
+## REQ-CRON-0023: sc-cron ships its schema as a schema spec
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. The composition root is the crate that builds the application: the generated `daemon` crate or the embedding application. `sc-cron` is the workspace crate that holds the cron scheduler. The scheduler is the component of `sc-cron` that runs schedules when they are due. Cron is the scheduler feature of a generated application.
+
+**MUST statements:**
+
+- `sc-cron` MUST export one schema spec whose schema owner is `sc-cron`.
+- The schema spec of `sc-cron` MUST carry create statements for SQLite.
+- The schema spec of `sc-cron` MUST carry create statements for Postgres.
+- The schema spec of `sc-cron` MUST carry create statements for MySQL.
+- The create statements of `sc-cron` MUST declare the schedule column `name` unique.
+- The create statements of `sc-cron` MUST declare the schedule column `id` as the primary key.
+- The target version of the schema spec of `sc-cron` MUST be the text `1`.
+- The MySQL create statements of `sc-cron` MUST succeed when they run a second time.
+- The composition root MUST register the schema spec of `sc-cron` before it starts the scheduler.
+
+**MUST NOT statements:**
+
+- `sc-cron` MUST NOT execute a schema statement.
+- `sc-cron` MUST NOT read or write `PRAGMA user_version`.
+
+### Rationale
+
+Cron is a feature that owns its tables and versions them as its own schema owner, with the library's tools and no migration code of its own (owner, 2026-12-02). Today `sc-cron` creates its table itself and keeps the version in `PRAGMA user_version`, which is one number for the whole database and exists only on SQLite.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test per adapter inserts two schedule rows with one `id` through the adapter and asserts the kind `Constraint` on the second.
+- [ ] A test per engine registers the schema spec of `sc-cron` on an empty database and then runs the tests of REQ-CRON-0022.
+- [ ] A test on MySQL runs the create statements of `sc-cron` twice.
+- [ ] `rg 'user_version|CREATE TABLE' crates/sc-cron/src --glob '!schema.rs'` prints nothing.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0024
+- ADR-RUN-0023
