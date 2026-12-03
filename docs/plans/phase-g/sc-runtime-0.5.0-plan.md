@@ -10,7 +10,7 @@ Sources I hold the plan to: the Hexide pattern, defaults and plan checks (hexide
 - **The main job of 0.5.0 is the atm SQLite writer** (Rand, 3 Dec): land the adapter, prove parity with atm-core on the benchmark gate, then pin the hot paths at once so the proven code stays low-churn. Everything else is ordered around that chain.
 - **That chain is short and can start now:** #249 (adapter, merged 20:45Z as c4d15d0) → run-0m42.3 (benchmark gate) → hot-path pins. It doesn't wait for sc-cron or for the size work.
 - **Three things block a clean start**, all in section 7: the storage records are on develop but the code is on phase-g; the corrected sitr pointers exist only in #243 (develop's still name files and a type that #249 doesn't have); and the approved cron design (v4, 2 Dec) conflicts with the cron storage record in #243.
-- **The bead graph is poured as briefs, not dispatched** (3.5): 9 module beads, 46 work beads in 13 waves (0 to 12), 31 open decisions. The longest chain is 12 waves and the cron storage move sits at wave 6. Five beads can start without a decision; most of the rest wait on one.
+- **The bead graph is poured as briefs, not dispatched** (3.5): 9 module beads, 47 work beads in 14 waves (0 to 13), 34 open decisions. The longest chain is 13 waves and the cron storage move sits at wave 7. Six beads can start without a decision; most of the rest wait on one. Two review rounds ran; the fixes from the second were not reviewed again.
 - **phase-d's storage design survived**: every storage anchor is carried by a record that is Proposed on develop and, with six exceptions, Active in #243. Retire the branch and close #135 (section 2).
 - **I can't show the size target is reachable.** sc-lint counts 17,321 production lines at the phase-g head against 16,203 on phase-f; the SQLite adapter is the whole +1,118. The removals I can name are about 1,360 lines of SQLite code in sc-cron, and the sqlx adapters add 420 to 680 (section 1).
 - **Two exit criteria have no measure yet:** cron dispatch latency and monty hook time have no NFR and no number.
@@ -119,8 +119,8 @@ Sibling edge to keep out: **sc-cron must not depend on sc-runtime-db-sqlite or s
 Width and critical path:
 
 - **Width is five** after wave 0: SQLite, sqlx, sc-transport with sc-runtime, sc-config, sc-cron. That's good.
-- **The longest path is 12 waves** (3.5) and ends in sc-cron: review of the merged adapter → benchmark gate → timer seam → conformance run → `AtomicStorage` on SQLite → cron storage move (wave 6) → five more sc-cron beads in series. hexide-lite allows one open bead per crate, and sc-cron is about 60% of the code, so **sc-cron has a width of one for the whole phase. That's a finding**, and I have no fix that isn't new process. Splitting sc-cron into crates would be moving code to fit a rule.
-- **The SQLite parity gate is early on that path** (wave 2), so E1 can close early. The SQLite pins (E2) are at wave 4.
+- **The longest path is 13 waves** (3.5) and ends in sc-cron: review of the merged adapter → benchmark gate → timer seam → conformance run → `AtomicStorage` on SQLite → `SchemaDriver` on SQLite → cron storage move (wave 7) → six more sc-cron beads in series. hexide-lite allows one open bead per crate, and sc-cron is about 60% of the code, so **sc-cron has a width of one for the whole phase. That's a finding**, and I have no fix that isn't new process. Splitting sc-cron into crates would be moving code to fit a rule.
+- **The SQLite parity gate is early on that path** (wave 2), so E1 can close early. The SQLite pins (E2) are at wave 5.
 
 ### 3.2 Waves as first drafted (replaced by 3.5)
 
@@ -220,42 +220,45 @@ Not in the original 22 but needed, and now in the epic: run-g3ej and run-phase-f
 
 **Structure.** See 3.5.
 
-### 3.5 The graph as poured (3 Dec, after two planner rounds)
+### 3.5 The graph as poured (3 Dec, after two review rounds)
 
-Rand said agents could pour beads for phase-g. I followed the hexide-planning skill's loop: one planner per module writes the briefs, independent reviewers read them, planners fix. Two planner rounds and one review round ran. The review round filed about 60 findings; round 2 answered them. **Round 2 was not reviewed again.**
+Rand said agents could pour beads for phase-g. I followed the hexide-planning skill's loop: one planner per module writes the briefs, independent reviewers read them, planners fix. Two planner rounds, two review rounds and a fix pass ran. Review 1 filed about 60 findings and planner round 2 answered them. Review 2 (five reviewers: requirements, ADRs and hexide) read the round-2 briefs and filed 68 findings, 1 blocking and 39 important; several are the same defect seen by two or three reviewers. I fixed the edges and decisions; four planner agents fixed the brief text. **The fix pass was not reviewed again.**
 
 Structure follows hexide-bd #30:
 
 - **Modules:** one descriptor bead each under the epic `run-7y72`, with the paths a dev may edit and the commands to run in its metadata: `.sqlite`, `.sto`, `.sqlx`, `.cron`, `.rt`, `.xport`, `.config`, `.tmpl`, `.rec` (records).
 - **Waves:** `run-7y72.w0` and `run-7y72.w1` exist and hold their beads. Later waves aren't poured as wave beads, because the skill pours wave n+1 while wave n runs; their work beads exist, labelled `wave:<n>`, under their module bead.
 - **Every work bead** has one `stage:` label, `module:<short>`, `wave:<n>`, `level:` and `metadata.phase=g`. The brief is in the bead's design field: module and paths, the owner's words, records, numbered tasks, signatures for new public items, sources to copy, commands, and what the closing report must state.
-- **Wave 1 review beads:** `run-7y72.w1.1` (hexide review) and `run-7y72.w1.2` (light QA), each blocked by the seven wave-1 dev beads.
+- **Wave 1 review beads:** `run-7y72.w1.1` (hexide review) and `run-7y72.w1.2` (light QA), each blocked by the six wave-1 dev beads.
 - **Post-mortem:** `run-7y72.pm`. Findings will block it as they are filed.
-- **Decisions:** 31 open, under `run-7y72.dec`. #30 puts decision beads directly under the phase bead. bd refused that for those a work bead waits on (it counts parent and child as a dependency, and the epic depends on the work beads), so all of them stay under one parent.
+- **Decisions:** 34 open, under `run-7y72.dec`. #30 puts decision beads directly under the phase bead. bd refused that for those a work bead waits on (it counts parent and child as a dependency, and the epic depends on the work beads), so all of them stay under one parent.
 
-A wave number is 1 plus the highest wave among the beads it waits on. 46 beads: 9 records beads in wave 0, 34 dev beads, and 3 review beads.
+A wave number is 1 plus the highest wave among the beads it waits on. 47 beads: 10 records beads (9 in wave 0), 34 dev beads, and 3 review beads.
 
 | Wave | Beads (module, level) |
 |---|---|
-| 0 | run-gh3i; rec.1 multi-listener ADR; rec.2 stop clock and `CronStorage` stop mode; rec.3 cron NFRs; rec.4 hot-path marker ADR; rec.5 sqlx public surface; rec.6 activate the Proposed records (P1); rec.7 cron REQs cited by code; rec.8 config layer amendment |
-| 1 | tmpl.1 app-control contract without the 60 s clock (P1, normal); sqlite.5 hexide review of the merged adapter (P1, review); cron.1 dispatch and Monty benchmark with baseline (hard); sto.2 conformance suite (hard); sqlite.1 verify pointers (fast); config.w3-config-layers (hard); hex-config-duplicates (normal); run-5htf rustdoc links (fast) |
-| 2 | run-0m42.3 benchmark gate (P1, sqlite, hard); run-0m42.7 transaction handle (sto, hard); sto.1 schema types (hard); xport.1 endpoints as data (normal); hex-cron-time (cron, normal) |
+| 0 | run-gh3i; rec.1 multi-listener ADR; rec.2 stop clock and `CronStorage` stop mode; rec.4 hot-path marker ADR; rec.5 sqlx public surface; rec.6 activate the Proposed records (P1); rec.7 cron REQs cited by code; rec.8 config layer amendment; rec.9 REQ-STO-0002 amendment, only if dec.30 says so |
+| 1 | tmpl.1 app-control contract without the 60 s clock (P1, normal); sqlite.5 hexide review of the merged adapter (P1, review); cron.1 dispatch and Monty benchmark with baseline (hard); sto.2 conformance suite (hard); sqlite.1 verify pointers (fast); hex-config-duplicates (normal); run-5htf rustdoc links (fast) |
+| 2 | run-0m42.3 benchmark gate (P1, sqlite, hard); run-0m42.7 transaction handle (sto, hard); sto.1 schema types (hard); xport.1 endpoints as data (normal); hex-cron-time (cron, normal); config.w3-config-layers (hard); rec.3 cron NFRs (needs cron.1's numbers) |
 | 3 | run-0m42.4 PostgreSQL adapter (sqlx, hard); sqlite.2 timer seam test (normal); sto.3 schema registration (hard); run-g3ej stop-domain clock (cron, hard); rt.w3-transport-dual (hard) |
-| 4 | run-0m42.5 MySQL adapter (sqlx, normal); sqlite.3 writer and reader pins (normal); sqlite.7 run the conformance suite (fast); tmpl.2 template side of dual transport (normal) |
-| 5 | sqlite.4 `AtomicStorage` on SQLite (hard); sqlx.1 `SchemaDriver` for PostgreSQL and MySQL (hard) |
-| 6 | **cron.w3-cron-sqlite, the cron storage move** (hard); sqlite.6 `SchemaDriver` on the writer thread (hard); sqlx.2 sqlx campaign (hard) |
-| 7 | tmpl.3 daemon builds `CronStorage` and registers the cron schema (hard); hex-cron-surface (normal) |
-| 8 | run-0m42.6 template bridges (normal); later-spawner (P4, hard) |
-| 9 | hex-cron-duplicates (P4, fast) |
-| 10 | hex-cron-trigger-port (P4, hard) |
-| 11 | cron.2 dispatch and Monty pins (normal) |
-| 12 | cron.3 `CronStorage` tests on PostgreSQL and MySQL (normal) |
+| 4 | run-0m42.5 MySQL adapter (sqlx, normal); sqlite.7 run the conformance suite (fast); tmpl.2 template side of dual transport (normal) |
+| 5 | sqlite.3 writer and reader pins (normal); sqlite.4 `AtomicStorage` on SQLite (hard); sqlx.1 `SchemaDriver` for PostgreSQL and MySQL (hard) |
+| 6 | sqlite.6 `SchemaDriver` on the writer thread (hard); sqlx.2 sqlx campaign (hard) |
+| 7 | **cron.w3-cron-sqlite, the cron storage move** (hard) |
+| 8 | cron.3 `CronStorage` tests on PostgreSQL and MySQL (normal); tmpl.3 daemon builds `CronStorage` and registers the cron schema (hard) |
+| 9 | hex-cron-surface (normal); run-0m42.6 template bridges (normal) |
+| 10 | later-spawner (P4, hard) |
+| 11 | hex-cron-duplicates (P4, fast) |
+| 12 | hex-cron-trigger-port (P4, hard) |
+| 13 | cron.2 dispatch and Monty pins (normal) |
+
+sqlite.3 and sqlite.4 are both wave 5 and edit the same files. The answer to dec.7 adds the one edge that orders them; that is written on dec.7.
 
 What the graph shows:
 
 - **Ready now, needing no decision:** tmpl.1, cron.1, rec.1, hex-config-duplicates, run-5htf, and the review sqlite.5.
 - **Most other beads wait on a decision of Rand's** (section 7). Wave 0 can't finish without them.
-- **sc-cron is serial for ten beads.** The storage move is its fourth and can't start before wave 6, because it needs `AtomicStorage` on SQLite (wave 5), which follows the gate, the timer seam and the conformance run in the same crate.
+- **sc-cron is serial for ten beads.** The storage move is its fourth and can't start before wave 7. Its tests register the cron schema, so it needs schema registration in sc-storage and the SQLite `SchemaDriver` (wave 6), which follow `AtomicStorage`, the conformance run, the timer seam and the gate in the same crate.
 - **The planned size change is still about zero** (section 1). The graph has no bead that removes the 2,700 lines the target needs; those would have to come from review findings.
 
 What the reviewers found that changed the plan:
@@ -264,6 +267,17 @@ What the reviewers found that changed the plan:
 - **The stop-clock work needs ADR-RUN-0018 amended** (it requires a real stop clock independent of the schedule clock). rec.2.
 - **Schema registration and the conformance suite had no bead.** Now sto.1, sto.3, sto.2, sqlite.6, sqlite.7, sqlx.1.
 - **ADR-RUN-0023 decision 11** puts the `CronStorage` adapter tests in sc-cron with a dev-dependency on each adapter. That is a test-only edge from sc-cron to the adapter crates; 3.1's "must not depend" holds for the production build only.
+
+What review 2 found that changed the graph:
+
+- **The cron storage move could start before the things its tests call existed.** It now waits on sto.3, sqlite.6 and rec.2 directly. cron.3 and tmpl.3 now wait on the sqlx `SchemaDriver`.
+- **The PostgreSQL and MySQL cron tests sat behind three optional P4 beads.** cron.3 now follows the storage move directly.
+- **Two records disagree on who implements `register_schema`.** REQ-DBSQ-0016 and REQ-DBSX-0003 say the adapter; ADR-RUN-0024 decision 1 and REQ-STO-0011 say sc-storage, with adapters implementing `SchemaDriver` only. New decision dec.33; it blocks the activation bead rec.6.
+- **Two briefs replaced an Active acceptance test with an easier one** (the sqlx pool-deadline test, REQ-DBSX-0002). The briefs now keep the record's test; changing it is part of dec.29.
+- **The dual-transport brief contradicted two more Active ADRs** (ADR-RT-0004, ADR-RT-0005), moved endpoint resolution after the lock, and needed a dependency NFR-RT-0003 forbids. rec.1's scope is widened and the brief corrected.
+- **Three tests had no way to be deterministic as written** (conformance deadline and two-producer tests, the cron two-writer tests, the template readiness-line test). Two are now decisions (dec.30 widened, dec.34 new); the third has a stated form.
+- **The benchmark gate bead could not do its task inside its paths.** `scripts/benchmark/check_gate.py` is added to the sqlite module's paths.
+- **What the generated store crates hold is undecided in the records** (ADR-RUN-0303 decision 1). New decision dec.35 blocks run-0m42.6.
 
 Edges I removed because they would have decided an open question: cron.1 → dec.4 (measuring needs no threshold), sqlite.4 → sqlite.3 (decides dec.7), sqlite.5 → dec.2, run-0m42.6 → tmpl.1. One exception to "one open bead per module": sto.1 and run-0m42.7 are both wave 2 in sc-storage. They share only export lines in `lib.rs`; I left them unchained.
 
@@ -276,14 +290,18 @@ Plan checks, run by hand (the skill's checker isn't installed here):
 | C3 anchors | Candidates A to F only; none locked. |
 | C6 no two modules edit one path | **Four overlaps:** `scripts/benchmark/storage` (sqlite, sqlx); the `implements` pointer folder (cron, sqlite); `CHANGELOG.md` (cron, rt, rec); `Cargo.toml` and `Cargo.lock` (sqlx, tmpl, sqlite, sto). |
 | C7, C8 waves and parents | Waves 0 and 1 and the post-mortem exist; later work beads sit under module beads until poured. |
-| C9, C10 briefs | Written for every work bead. Reviewed in round 1 only. |
-| C12, C13 edges | `bd dep cycles` reports none; `bd ready` lists the six beads above. |
+| C9, C10 briefs | Written for every work bead. Reviewed twice; the last fix pass is unreviewed. |
+| C12, C13 edges | `bd dep cycles` reports none; `bd ready` lists the six beads above. Review 2 found nine missing edges; all are added. |
 | C14 review beads | Wave 1 has both. No finding exists yet, so there is no `related` link to check. |
 | C15 stage and phase | Labels and `metadata.phase` are set; the phase file half fails with C1. |
 
 Not owned by any module: `crates/sc-cron-commands/README.md` line 31 and `tests/integration/release/test_standard_cron_commands.py` use `SqliteScheduleStore`, which the cron storage move removes. A planner reported them; I didn't re-read them. They need a module or a bead.
 
-One brief is not in its design field: cron.w3-cron-sqlite still carries the approved v4 design there, and the proposed brief is in its notes, because which one holds is Q3.
+Also not owned: `tests/contracts/phase-c/projection_tests.rs` line 72 and the same release test at line 184 set `DaemonConfig.endpoint_flag`, which dual transport renames.
+
+Left open by the fix pass because no record gives the answer: the id and text of the generation error for cron with no database (REQ-RUN-0333 names the error only); where `SC_ENDPOINT` is read once `resolve_endpoints` exists (put to rec.1); how the old generated stores are driven for the sqlx benchmark (put to dec.31).
+
+Three briefs are not in the design field, because that field holds a design you approved: cron.w3-cron-sqlite (v4), rt.w3-transport-dual and config.w3-config-layers. For those, the current brief is the note headed `PROPOSED BRIEF v3`. For the cron one, which holds is Q3.
 
 ## 4. Hot paths
 
@@ -328,7 +346,61 @@ I propose no new artifact. Everything above is in the approved case-study plan o
 | G10 | Records and code for one feature sit on different branches, and hexide-lite says nothing about where records land during a phase. | Q1. |
 | G11 | A wave with no product code (wave 0) has no hexide review to run; hexide-lite describes only code waves. | Records waves use the records-PR gate from the 3 Dec 00:30 ruling. |
 
-## 7. Open questions for Rand
+## 7. Open questions
+
+Split as arch-ai asked (3 Dec 13:51). List 1 is for Rand: scope, public names, records that change what an Active record requires, and the size target. List 2 is for arch-ai to rule as architect: ordering, bead structure and test approach. The sorting is mine; move a row if it is in the wrong list. Q numbers are the table below; `dec.N` is bead `run-7y72.dec.N`, which holds the question, what depends on it and a recommendation.
+
+### 7.1 List 1: only Rand can answer
+
+| Item | Question | Why it is Rand's |
+|---|---|---|
+| Q1 (dec.1) | Where records land during 0.5.0 | Touches your hold on #243 until 0.4.0 is on main |
+| Q3 (dec.3) | Cron storage: approved v4 design or REQ-CRON-0022 | You approved v4; the record contradicts it |
+| Q4 (dec.4) | Threshold for cron dispatch latency and Monty hook time | Sets a new NFR's number |
+| Q5 (dec.5) | Size baseline: which commit, which crates | Size target |
+| Q6 (dec.6) | Does 0.5.0 wait for the whole record corpus to pass judge-jev | Exit criterion |
+| Q10 (dec.10) | Is sc-monty in 0.5.0 | Scope |
+| Q11 (dec.11) | Loosen dependency pins in 0.5.0 | Scope; amends NFR-RUN-0007 |
+| Q12 (dec.12) | Import path for existing `cron.db` rows | Scope; breaks a consumer if no |
+| Q13 | Close #135 and retire the phase-d branches | Outward action |
+| dec.13 | Who leads the phase-g waves | A name |
+| dec.14 | Stop-clock decision for the remaining clock work | Amends Active ADR-RUN-0018 |
+| dec.28 | What replaces the commit-hook admission and interrupt under `CronStorage` | Amends Active ADR-RUN-0018 |
+| rec.1 | Dual transport: amend ADR-RT-0001, ADR-TRN-0002 and ADR-RUN-0201 | Three Active ADRs say one listener; ADR-TRN-0002 decision 10 calls the question closed |
+| dec.16 | What `insert` on the transaction handle returns for a stored key | Public contract (REQ-STO-0003) |
+| dec.17 | Rust shape of `SchemaSpec`, `UpgradeStep`, `StorageEngine` | Public names |
+| dec.21 | Cron `Scheduler` generic over `ScheduleStore` or `CronStorage` | Public type |
+| dec.22 | Public `applied_variable` builder or `attribute(Source::env)` | Public name; amends Active ADR-CFG-0004 |
+| dec.23 | Serde form and field types of `ServeLimits` | Public config names |
+| dec.29 | Public names and options of the sqlx adapters, the lock-wait option, and whether the REQ-DBSX-0002 pool-deadline test changes | Public names; an Active acceptance line |
+| dec.30 | Where the conformance suite's row types live, and how the suite forces a constraint failure and a deadline without waiting | Active REQ-STO-0002 and REQ-STO-0006 conflict |
+| dec.32 | Restore `StandardContext::with_home_var` or amend REQ-CFG-0010 | Active record against shipped code |
+| dec.20 | Write REQ-CRON-0007/0013/0014/0015/0017 or remove the citations | New records |
+| dec.25, dec.26 | Shape of the cron Trigger and Spawner ports | Public names; both P4 work |
+| dec.33 | Who implements `register_schema`: the adapter (REQ-DBSQ-0016, REQ-DBSX-0003) or sc-storage with adapters implementing `SchemaDriver` (ADR-RUN-0024, REQ-STO-0011) | Two records disagree; rec.6 would activate the first as written |
+| dec.35 | What the generated store crates hold after the bridges | ADR-RUN-0303 decision 1 leaves it open |
+| run-pxqb | REQ-TRN-0001: a non-UTF-8 Unix endpoint doesn't round-trip through text (run-lead's options A, B, C) | Changes what an Active record requires. **I don't have the three options as worded; asked arch-ai for them.** |
+
+### 7.2 List 2: arch-ai rules as architect
+
+| Item | Question | My recommendation |
+|---|---|---|
+| Q2 (dec.2) | Did #249 get a hexide review before merging | Run one now: bead sqlite.5, wave 1, before the gate |
+| Q7 (dec.7) | SQLite pins before or after the transaction handle | Pins first; the hexide reviewer says handle, gate, pins |
+| Q8 (dec.8) | Close run-phase-f.clean and qa.5, drop qa.3; keep the P4 "later" beads in the epic | Close and drop; keep the P4 beads out of the epic's close condition |
+| Q9 (dec.9) | Follow the unmerged hexide architect role | Yes |
+| dec.15 | Which database the sqlx adapter tests run against | See bead |
+| dec.18 | Signature of the timer seam for the blocking reply wait | See bead |
+| dec.19 | Layout of sitr pointer files for per-function pins | See bead |
+| dec.27 | How sc-runtime and template beads land one signature change without a red branch | See bead |
+| dec.31 | Run count and comparison rule of the storage campaign, and of the sqlx campaign | See bead; the NFR text limits the choice |
+| dec.34 | Shape and visibility of the signal hook the REQ-CRON-0022 two-writer tests need | See bead; if the hook must be public it moves to list 1 |
+| 3.5 | The four path overlaps between modules (check C6) | Give each shared path one owning module; the others ask by edge |
+| 3.5 | sto.1 and run-0m42.7 both open in sc-storage | Accept |
+| 3.5 | Three files outside every module's paths break when the cron move and dual transport land | Add `crates/sc-cron-commands` and `tests/integration/release` to the cron module's paths, and `tests/contracts/phase-c` to the template's |
+| 3.5 | Decision beads under `run-7y72.dec`, not the phase bead | Accept; bd refuses the other |
+
+### 7.3 Questions as first written
 
 | # | Question | Recommendation |
 |---|---|---|
@@ -370,11 +442,11 @@ Decisions filed after draft 2, by the planners and by me. Each is a bead under `
 | dec.31 | Run count and comparison rule of the storage campaign | run-0m42.3 |
 | dec.32 | Restore `StandardContext::with_home_var` or amend REQ-CFG-0010 | none yet |
 
-dec.24 was closed: the code answered it.
+dec.24 was closed: the code answered it. Review 2 added dec.33, dec.34 and dec.35 (in 7.1 and 7.2).
 
 ## What I didn't verify
 
-- The round-2 briefs. Reviewers read round 1 only; no second review round was run.
+- The brief text after the last fix pass. Two review rounds ran; the fixes from the second were not reviewed again.
 - Any command in a brief. No planner ran a build, a test or a sitr query.
 - Line numbers in briefs carried over from round 1.
 - The cron planner's classing of the Monty row-deadline reads as stop-domain reads.
