@@ -616,26 +616,19 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         rendered = tomllib.loads((ROOT / "release/publish-artifacts.toml").read_text())[
             "crates"
         ]
-        expected = {
-            name: True
-            for name in (
-                "sc-storage",
-                "sc-config",
-                "sc-transport",
-                "sc-command",
-                "sc-runtime",
-                "sc-cron",
-                "sc-cron-commands",
-            )
-        }
+        # Registry visibility is checked exactly for the published crates; a
+        # held crate (sc-storage, held for 0.5.0) is unpublished and unchecked.
+        expected = {crate["package"]: crate["publish"] for crate in declared}
+        self.assertIs(expected["sc-storage"], False)
+        self.assertEqual(sum(expected.values()), len(expected) - 1)
         for crates in (declared, rendered):
             self.assertEqual(len(crates), len(expected))
             self.assertEqual(
                 {
-                    crate["package"]: crate.get("verify_registry_visibility")
+                    crate["package"]: (crate["publish"], crate["verify_registry_visibility"])
                     for crate in crates
                 },
-                expected,
+                {name: (flag, flag) for name, flag in expected.items()},
             )
         temp = tempfile.TemporaryDirectory(prefix="sc-publish-inventory-")
         self.addCleanup(temp.cleanup)
@@ -704,19 +697,23 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             (c for c in consumer["crates"] if c["publish"]),
             key=lambda c: c["publish_order"],
         )
+        rendered = tomllib.loads(
+            (ROOT / "release/publish-artifacts.toml").read_text()
+        )["crates"]
+        rendered_published = sorted(
+            (c for c in rendered if c["publish"]), key=lambda c: c["publish_order"]
+        )
         self.assertEqual(
             [c["package"] for c in crates],
-            [
-                "sc-storage",
-                "sc-config",
-                "sc-transport",
-                "sc-command",
-                "sc-runtime",
-                "sc-cron",
-                "sc-cron-commands",
-            ],
+            [c["package"] for c in rendered_published],
         )
-        self.assertEqual([c["publish_order"] for c in crates], [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual(
+            [c["publish_order"] for c in crates], list(range(1, len(crates) + 1))
+        )
+        self.assertNotIn("sc-storage", [c["package"] for c in crates])
+        held = [c for c in consumer["crates"] if not c["publish"]]
+        self.assertEqual([c["package"] for c in held], ["sc-storage"])
+        self.assertEqual([c["publish_order"] for c in held], [0])
         checks = {c["id"]: c["run"] for c in consumer["preflight_checks"]}
         self.assertEqual(
             checks["observability-registry-only"],

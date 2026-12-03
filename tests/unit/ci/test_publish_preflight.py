@@ -75,7 +75,7 @@ class PublishPreflightTests(unittest.TestCase):
             deps = tomllib.loads(
                 (ROOT / "crates" / name / "Cargo.toml").read_text()
             )
-            for table in ("dependencies", "build-dependencies"):
+            for table in ("dependencies", "build-dependencies", "dev-dependencies"):
                 self.assertNotIn("sc-storage", deps.get(table, {}), name)
 
     def test_workspace_and_publish_inventory_match(self):
