@@ -1,4 +1,4 @@
-# sc-runtime 0.5.0 plan (draft 1, complete)
+# sc-runtime 0.5.0 plan (draft 2)
 
 Author: pyr, as hexide architect for 0.5.0 planning. For arch-ai and Rand. 3 Dec 2026.
 Status: draft for Rand's approval. Nothing here is dispatched, and no bead was created or changed.
@@ -33,9 +33,8 @@ Size arithmetic, from what I could measure (raw lines, not sc-lint):
 | sqlx PostgreSQL and MySQL adapters (run-lead's estimate) | +420 to +680 |
 | Template bridges (run-0m42.6) | net unknown; removes duplicated helpers |
 | sc-cron leaves its SQLite code | about −2,000 raw, less the new cron rows code (300 or fewer, Rand 2 Dec) |
-| hex-cron-events, hex-cron-store-boundary, hex-boundaries-facade (reviewer estimates) | about −280, −15, −110 |
 
-Net of the named work is near zero. A 10% cut therefore depends on the `--aggressive` waves finding about 1,600 more lines, or on the denominator excluding the new crates (Q5).
+Net of the named work is near zero or slightly up. A 10% cut therefore depends on the `--aggressive` waves finding about 1,600 more lines, or on the denominator excluding the new crates (Q5). (Draft 1 also counted about −400 lines from three hexide findings. Those fixes had already landed in phase-f; see 3.4.)
 
 Out of scope for 0.5.0: moving atm-core or sc-agent onto sc-storage; storage extension waves 1 to 4 beyond what cron needs; anything on integrate/phase-f.
 
@@ -134,9 +133,6 @@ Levels (fast, normal, hard) are my assignment; hexide-lite gives no rule for the
 | run-0m42.5 sqlx MySQL | sc-runtime-db-sqlx | normal | run-0m42.4 | Same crate, chained |
 | run-phase-f.rt.w3-transport-dual | sc-transport, sc-runtime | normal | design closed | |
 | run-phase-f.config.w3-config-layers | sc-config | normal | design closed | |
-| run-phase-f.hex-config-engine | sc-config | fast | config-layers | Same crate, chained |
-| run-phase-f.hex-boundaries-facade | manifests | fast | none | |
-| run-phase-f.hex-cron-errors, with run-phase-f.3 | sc-cron | normal | none | One fix; see 3.3 |
 | New: cron dispatch benchmark, measured before the rework | sc-cron | normal | wave-0 NFR | Without a "before" number the cron countermetric can't be checked |
 
 **Wave 2: sc-cron on sc-storage.**
@@ -144,8 +140,7 @@ Levels (fast, normal, hard) are my assignment; hexide-lite gives no rule for the
 | Bead | Crate | Level | Depends on | Note |
 |---|---|---|---|---|
 | run-phase-f.cron.w3-cron-sqlite | sc-cron | hard | run-0m42.7; Q3; cron records | The bead's design text is v4 and must be replaced if Q3 goes my way |
-| run-phase-f.hex-cron-time, run-g3ej, run-phase-f.2 | sc-cron | hard | cron on storage | One clock, deterministic tests. After the move, because `sqlite_scope.rs:108` is one of its sites and that file goes away |
-| run-phase-f.hex-cron-events | sc-cron | normal | cron on storage | −280 lines estimated |
+| run-phase-f.2 remainder, with hex-cron-time, run-g3ej, run-later-hexide.1 | sc-cron, template, sc-runtime-db-sqlite | hard | stop-clock decision | Most of run-phase-f.2 is done. Three parts remain: one injected clock for the stop domain (sc-cron), the app-control contract (template), and writer positive-delay coverage through a timer seam (sc-runtime-db-sqlite). One bead per module. |
 | run-0m42.6 template bridges | template | normal | run-0m42.4, .5 | |
 | New: hot-path pins for cron dispatch and the monty hook | sc-cron | fast | cron on storage; benchmarks | Section 4 |
 
@@ -153,12 +148,12 @@ Levels (fast, normal, hard) are my assignment; hexide-lite gives no rule for the
 
 **FINAL:** decided by the lead with the architect, on the case-study signal (no real bugs in the last wave, no churn reaching dev, under 2% net reduction).
 
-### 3.3 The 22 beads of run-7y72
+### 3.3 The 22 beads first in run-7y72
 
 | Bead | Wave | Action |
 |---|---|---|
 | run-gh3i | 0 | keep |
-| run-0m42 (parent) | 1 to 2 | keep; closes with its children |
+| run-0m42 (parent) | 1 to 2 | keep as the tracker for #240; closes with its children |
 | run-0m42.9 | none | closed already |
 | run-0m42.3 | 1 | keep |
 | run-0m42.7 | 1 | keep |
@@ -166,17 +161,13 @@ Levels (fast, normal, hard) are my assignment; hexide-lite gives no rule for the
 | run-0m42.6 | 2 | keep |
 | run-phase-f.rt.w3-transport-dual | 1 | keep |
 | run-phase-f.config.w3-config-layers | 1 | keep |
-| run-phase-f.hex-config-engine | 1 | keep |
-| run-phase-f.hex-boundaries-facade | 1 | keep |
-| run-phase-f.hex-cron-errors | 1 | keep |
-| run-phase-f.3 | 1 | **merge into hex-cron-errors**: its own text says it's the same fix |
 | run-phase-f.cron.w3-cron-sqlite | 2 | keep; redesign per Q3 |
-| run-phase-f.hex-cron-store-boundary | 2 | **drop as work**: the cron move resolves it; close with that bead |
-| run-phase-f.2 | 2 | keep; it cites `docs/guidelines/deterministic-tests.md`, which exists only on an unmerged hexide branch |
-| run-phase-f.hex-cron-events | 2 | keep |
-| run-phase-f.qa.3 | none | **drop**: under hexide-lite each wave gets its own review beads; a pre-made "wave 3 QA" bead no longer matches a wave |
+| run-phase-f.hex-cron-store-boundary | 2 | finding, not work: the cron move resolves it; close with that bead |
+| run-phase-f.2 | 2 | keep; three parts remain (3.2) |
+| hex-cron-errors, run-phase-f.3, hex-cron-events, hex-config-engine, hex-boundaries-facade | none | **closed as already fixed in phase-f** (3.4) |
+| run-phase-f.qa.3 | none | **drop**: each wave-3 bead has its own QA check bead |
 | run-phase-f.clean, run-phase-f.qa.5 | none | **close**: every child is closed; only the two parents are open |
-| run-phase-f.later-spawner | none | **drop from 0.5.0**: labelled later, depends on run-later-hexide. The Spawner port is already named in hex-cron-time; if it's built there, close this one |
+| run-phase-f.later-spawner | none | P4; deferred as "later" before this phase |
 
 ### 3.4 Bead changes made on 3 Dec, on Rand's instruction
 
@@ -202,6 +193,14 @@ Rand asked for every unfinished phase-f bead to move to the phase-g epic, P1 to 
 - **Order change from the tables above:** run-phase-f.2 is P1, so it runs first in the sc-cron chain, before the storage move, not after it. Deterministic tests first also make the move checkable.
 
 Not in the original 22 but needed, and now in the epic: run-g3ej and run-phase-f.hex-cron-time. run-gh3i.98 is covered by its parent run-gh3i.
+
+**Correction after draft 1.** Draft 1 treated every open phase-f finding bead as remaining work. That was wrong: phase-f fixed most of them in waves 1 and 2 and left the finding beads open.
+
+- **17 finding beads closed as already fixed**, each with its fix bead and QA check bead cited: hex-cron-errors, run-phase-f.3, hex-cron-events, hex-cron-duplicates, hex-cron-surface, hex-config-engine, hex-config-duplicates, hex-runtime-metrics, hex-runtime-route-scrape, hex-runtime-fixture, hex-template-observability, hex-template-ops, hex-template-minors, hex-layer-record, hex-boundaries-facade, hex-shared-facts, run-phase-f.5.
+- **I closed them from bead state, not from the code.** run-qa has been asked to verify at the phase-g head that each fix landed; I'll reopen any that didn't.
+- **Open findings that are real:** hex-cron-store-boundary (the cron move), hex-transport-extensibility (transport-dual), hex-cron-time and hex-cron-trigger-port (deferred parts), run-phase-f.6 (one sentence in a doc).
+
+**Structure, following hexide-planning.** One feature bead per module with planned work, under the epic: `run-7y72.sqlite`, `.sto`, `.sqlx`, `.cron`, `.rt`, `.xport`, `.config`, `.tmpl`, plus `run-7y72.dec` for decisions. Open work beads are re-parented under their module's feature and keep their ids. No feature was created for sc-command, sc-cron-commands or sc-config-py, which have no planned work.
 
 ## 4. Hot paths
 
