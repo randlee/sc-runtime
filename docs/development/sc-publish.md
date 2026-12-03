@@ -128,9 +128,9 @@ test with that interpreter. Its Python runner reuses the command-ownership
 helper with 120-second venv, 300-second pip, and 120-second test deadlines.
 Cancellation unwinds owned child trees before removing the environment,
 including on failure. This supplies nested generation checks on ephemeral hosted runners.
-Workspace membership lists all eight crates explicitly so the qualified kit's
+Workspace membership lists all nine crates explicitly so the qualified kit's
 literal manifest validator retains the seven public crates and the unpublished
-SQLite crate.
+SQLite and sc-config-py crates.
 
 The benchmark check runs `python3 scripts/benchmark/check_release_evidence.py`.
 A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
