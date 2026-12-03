@@ -1,11 +1,12 @@
 # sc-runtime
 
-Six MIT-licensed library crates and a `cargo-generate` template for a JSON CLI, an HTTP daemon, SQLite, and optional MCP.
+Seven MIT-licensed library crates and a `cargo-generate` template for a JSON CLI, an HTTP daemon, SQLite, and optional MCP.
 
 ## Crates
 
 | Crate | Role |
 | --- | --- |
+| `sc-storage` | Engine-neutral typed row storage contracts |
 | `sc-config` | JSON, YAML and TOML configuration with environment overrides |
 | `sc-transport` | Local endpoint resolution and HTTP between a daemon and its CLI |
 | `sc-command` | Response envelope and REST/MCP conversions |
@@ -13,7 +14,7 @@ Six MIT-licensed library crates and a `cargo-generate` template for a JSON CLI, 
 | `sc-cron` | Persistent scheduling and job execution |
 | `sc-cron-commands` | Scheduler command integration |
 
-The workspace crate version is 0.4.0. Publish order is `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`, then `sc-cron-commands`. The workspace `rust-version` is 1.98.1.
+The workspace crate version is 0.4.0. Publish order is `sc-storage`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`, then `sc-cron-commands`. The workspace `rust-version` is 1.98.1.
 
 ## Generate a project
 

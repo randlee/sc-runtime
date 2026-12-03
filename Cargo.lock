@@ -2234,6 +2234,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sc-storage"
+version = "0.4.0"
+
+[[package]]
 name = "sc-transport"
 version = "0.4.0"
 dependencies = [
