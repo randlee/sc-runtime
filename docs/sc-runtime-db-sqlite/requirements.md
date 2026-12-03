@@ -93,7 +93,7 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 
 ### Rationale
 
-A caller on a Tokio worker never blocks that worker (PRD-ENG-1, PRD-ENG-2). The architecture review ruled on 2026-12-02 that the deadlines match atm-core: one for admission and one for the reply, each as long as the write deadline (atm-core 08db61f4, `crates/atm-storage-rusqlite/src/writer/mod.rs:433-470`). A call therefore ends within twice the write deadline. The write request of a read-write transaction is its begin request, so the reply deadline of a transaction counts from the admission of its begin. A single-row write replaces the row with the same key, so repeating it is safe; the library cannot know that of a transaction body.
+A caller on a Tokio worker never blocks that worker (PRD-ENG-1, PRD-ENG-2). The architecture review ruled on 2026-12-02 that the deadlines match atm-core: one for admission and one for the reply, each as long as the write deadline (atm-core 08db61f4, `crates/atm-storage-rusqlite/src/writer/mod.rs:433-476`). A call therefore ends within twice the write deadline. The write request of a read-write transaction is its begin request, so the reply deadline of a transaction counts from the admission of its begin. A single-row write replaces the row with the same key, so repeating it is safe; the library cannot know that of a transaction body.
 
 ### Success Criteria
 
