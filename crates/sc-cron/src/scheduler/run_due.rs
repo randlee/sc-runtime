@@ -576,7 +576,7 @@ async fn run_monty_due<C: Clock + 'static>(
         correlation,
     };
     let stop = crate::monty_run::drive_feed(
-        clock.as_ref(),
+        Arc::clone(&clock),
         crate::monty_run::FeedLaunch::for_schedule(
             &schedule,
             HookEvent::Stop,
@@ -625,7 +625,7 @@ async fn run_monty_tick_after_stop<C: Clock + 'static>(
     let tick_guard = crate::coord::MontyFeedGuard::enter(&coord);
     let correlation = execution.correlation.clone();
     let tick = crate::monty_run::drive_feed(
-        clock.as_ref(),
+        clock,
         crate::monty_run::FeedLaunch::for_schedule(
             &schedule,
             HookEvent::Tick,

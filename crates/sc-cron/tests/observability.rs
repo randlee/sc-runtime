@@ -803,22 +803,15 @@ async fn rejecting_every_event_preserves_due_results_and_worker_stop_retry_and_d
 }
 
 #[cfg(feature = "monty")]
-#[tokio::test]
-async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_timeout() {
-    // The infinite witness runs only in the owned subprocess below. Its parent
-    // deadline also covers destruction of Tokio's non-abortable blocking pool.
-    let child_root = std::env::var_os("SC_CRON_TIMEOUT_WITNESS_ROOT").map(std::path::PathBuf::from);
-    if let Some(root) = &child_root {
-        std::fs::write(root.join("ready"), "ready").unwrap();
-    }
+async fn monty_outcome_table(only_timeout: bool) {
     let sources = [
         "def cron_stop(hook):\n return {'action': 'continue', 'reason': 'ok'}\ndef cron_tick(hook):\n return None\n",
         "def cron_stop(hook):\n return {'action': 'continue', 'reason': 'ok'}\ndef cron_tick(hook):\n raise ValueError('consumer failure')\n",
         "def cron_stop(hook):\n return {'action': 'disable', 'reason': 'quiet'}\ndef cron_tick(hook):\n return None\n",
-        "def cron_stop(hook):\n return {'action': 'continue', 'reason': 'ok'}\ndef cron_tick(hook):\n while True:\n  pass\n",
+        "def cron_stop(hook):\n return {'action': 'continue', 'reason': 'ok'}\ndef cron_tick(hook):\n while True:\n  advance_clock()\n",
     ];
     for (index, source) in sources.into_iter().enumerate() {
-        if (index == 3) != child_root.is_some() {
+        if (index == 3) != only_timeout {
             continue;
         }
         for worker_path in [false, true] {
@@ -831,11 +824,28 @@ async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_time
                 log.clone() as SharedCanonicalLog,
                 reject.clone() as SharedCanonicalLog,
             ] {
-                let fixture = Fixture::new(logger);
+                let mut fixture = Fixture::new(logger);
+                let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
                 let mut target = spec("monty");
                 target.hook = HookTarget::monty(source).unwrap();
                 if index == 3 {
-                    target.timeout = sc_cron::RunTimeout::new(Duration::from_millis(50)).unwrap();
+                    // The interpreter's real-time budget is only a hang backstop.
+                    // This host call advances the scheduler clock to its deadline.
+                    target.timeout = sc_cron::RunTimeout::new(Duration::from_secs(3600)).unwrap();
+                    let clock = fixture.clock.clone();
+                    let seen = calls.clone();
+                    let registry = sc_cron::MontyHostRegistry::new()
+                        .register("advance_clock", move |_: &sc_cron::MontyHostCall| {
+                            if seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) != 0 {
+                                return Err(CronError::InvalidSpec(
+                                    "deadline was not honored".into(),
+                                ));
+                            }
+                            clock.advance(chrono::Duration::hours(1));
+                            Ok(Value::Null)
+                        })
+                        .unwrap();
+                    fixture.scheduler = fixture.scheduler.with_monty_hosts(registry);
                 }
                 let row = fixture.scheduler.start(target).unwrap();
                 if worker_path {
@@ -868,6 +878,9 @@ async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_time
                         .unwrap();
                     assert_eq!(runs.len(), 1);
                 }
+                if index == 3 {
+                    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+                }
                 let state = fixture.row(&row);
                 states.push((
                     state.last_outcome.clone().unwrap(),
@@ -876,6 +889,9 @@ async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_time
                 ));
             }
             assert_eq!(states[0], states[1]);
+            if index == 3 {
+                assert_eq!(states[0].0, RunOutcome::TimedOut);
+            }
             assert!(reject.attempts() > 1);
             let action = if worker_path {
                 "run.finished"
@@ -898,7 +914,17 @@ async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_time
             assert_envelope(&log);
         }
     }
-    if let Some(root) = child_root {
+}
+
+#[cfg(feature = "monty")]
+#[tokio::test]
+async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_timeout() {
+    let root = std::env::var_os("SC_CRON_TIMEOUT_WITNESS_ROOT").map(std::path::PathBuf::from);
+    if let Some(root) = &root {
+        std::fs::write(root.join("ready"), "ready").unwrap();
+    }
+    monty_outcome_table(root.is_some()).await;
+    if let Some(root) = root {
         std::fs::write(root.join("result"), "passed").unwrap();
     }
 }
@@ -920,16 +946,16 @@ fn monty_nonterminating_feeds_have_external_deadline() {
         root.path().join("ready").is_file(),
         "child never became ready"
     );
-    assert_eq!(
-        std::fs::read_to_string(root.path().join("result")).unwrap(),
-        "passed"
-    );
     assert!(
         output.status.success(),
         "deadline subprocess failed: {}\n{}\n{}",
         output.status,
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("result")).unwrap(),
+        "passed"
     );
 }
 

@@ -225,7 +225,7 @@ where
                 },
             };
             crate::monty_run::drive_feed(
-                clock.as_ref(),
+                clock,
                 crate::monty_run::FeedLaunch::for_schedule(
                     &schedule,
                     phase,

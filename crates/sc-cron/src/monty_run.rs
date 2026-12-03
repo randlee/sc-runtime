@@ -145,8 +145,8 @@ impl FeedLaunch {
 ///
 /// The worker and [`crate::Scheduler::run_due`] both call this so the request,
 /// the blocking handoff, and a panicked task are handled once.
-pub(crate) async fn drive_feed<C: crate::Clock + ?Sized>(
-    clock: &C,
+pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
+    clock: Arc<C>,
     launch: FeedLaunch,
 ) -> FeedDone {
     let FeedLaunch {
@@ -177,7 +177,11 @@ pub(crate) async fn drive_feed<C: crate::Clock + ?Sized>(
     // Project the injected clock's remaining row budget onto the host clock.
     // In production the original deadline is the tighter bound; manual clocks
     // must not extend a blocking child by the virtual time already advanced.
-    let run_deadline = deadline.min(Instant::now() + left);
+    let deadlines = FeedDeadlines {
+        host: deadline.min(Instant::now() + left),
+        injected: deadline,
+        clock,
+    };
     match tokio::task::spawn_blocking(move || {
         execute_feed_with_logger(
             session,
@@ -187,7 +191,7 @@ pub(crate) async fn drive_feed<C: crate::Clock + ?Sized>(
             left,
             &hook,
             &hosts,
-            run_deadline,
+            &deadlines,
             logger,
             environment,
             correlation,
@@ -210,12 +214,18 @@ pub(crate) async fn drive_feed<C: crate::Clock + ?Sized>(
     }
 }
 
+struct FeedDeadlines {
+    host: Instant,
+    injected: Instant,
+    clock: Arc<dyn crate::Clock>,
+}
+
 /// Runs one blocking feed while preserving the injected logger handle.
 #[allow(
     clippy::too_many_arguments,
     reason = "one feed carries source, session, run context, registry and logger"
 )]
-pub(crate) fn execute_feed_with_logger(
+fn execute_feed_with_logger(
     session: Option<MontySession>,
     source: &str,
     phase: HookEvent,
@@ -223,7 +233,7 @@ pub(crate) fn execute_feed_with_logger(
     budget: Duration,
     hook: &Value,
     hosts: &MontyHostRegistry,
-    run_deadline: Instant,
+    deadlines: &FeedDeadlines,
     logger: sc_command::observability::SharedCanonicalLog,
     environment: Arc<EnvironmentSnapshot>,
     correlation: crate::worker::RunCorrelation,
@@ -234,7 +244,7 @@ pub(crate) fn execute_feed_with_logger(
         generation,
         budget,
         Arc::clone(&environment),
-        run_deadline,
+        deadlines,
         hosts,
         &logger,
     ) {
@@ -250,7 +260,7 @@ pub(crate) fn execute_feed_with_logger(
         phase,
         hook,
         hosts,
-        run_deadline,
+        deadlines,
         &logger,
         (&environment, &correlation),
     )
@@ -267,7 +277,7 @@ fn open_session(
     generation: Generation,
     budget: Duration,
     environment: Arc<EnvironmentSnapshot>,
-    deadline: Instant,
+    deadlines: &FeedDeadlines,
     hosts: &MontyHostRegistry,
     logger: &sc_command::observability::SharedCanonicalLog,
 ) -> Result<(MontySession, Duration), FeedDone> {
@@ -280,7 +290,7 @@ fn open_session(
     match session {
         Some(mut session) => {
             session.environment = environment;
-            session.deadline = deadline;
+            session.deadline = deadlines.host;
             Ok((session, budget))
         }
         None => {
@@ -290,7 +300,7 @@ fn open_session(
                 generation,
                 feed_budget(budget),
                 environment,
-                deadline,
+                deadlines,
                 hosts,
                 logger,
             )?;
@@ -305,7 +315,7 @@ fn resume_started_feed(
     phase: HookEvent,
     hook: &Value,
     hosts: &MontyHostRegistry,
-    run_deadline: Instant,
+    deadlines: &FeedDeadlines,
     logger: &sc_command::observability::SharedCanonicalLog,
     context: (&EnvironmentSnapshot, &crate::worker::RunCorrelation),
 ) -> FeedDone {
@@ -328,7 +338,7 @@ fn resume_started_feed(
                 error.error,
                 stage,
                 environment,
-                run_deadline,
+                deadlines.host,
                 Instant::now(),
             );
         }
@@ -339,7 +349,7 @@ fn resume_started_feed(
         phase,
         hook,
         hosts,
-        run_deadline,
+        deadlines,
         logger,
         &snapshot,
         correlation,
@@ -359,13 +369,16 @@ fn drive_progress(
     phase: HookEvent,
     hook: &Value,
     hosts: &MontyHostRegistry,
-    deadline: Instant,
+    deadlines: &FeedDeadlines,
     logger: &sc_command::observability::SharedCanonicalLog,
     environment: &Arc<EnvironmentSnapshot>,
     correlation: &crate::worker::RunCorrelation,
 ) -> Result<(MontyRepl, MontyObject), FeedDone> {
+    let deadline = deadlines.host;
     loop {
-        if Instant::now() >= deadline {
+        // Monty's real-time budget remains a backstop; controlled clocks decide
+        // expiry at host-call suspension points.
+        if deadlines.clock.monotonic_now() >= deadlines.injected || Instant::now() >= deadline {
             return Err(timed_out());
         }
         progress = match progress {
@@ -445,7 +458,7 @@ fn compile(
     generation: Generation,
     budget: Duration,
     environment: Arc<EnvironmentSnapshot>,
-    deadline: Instant,
+    deadlines: &FeedDeadlines,
     hosts: &MontyHostRegistry,
     logger: &sc_command::observability::SharedCanonicalLog,
 ) -> Result<MontySession, FeedDone> {
@@ -463,7 +476,7 @@ fn compile(
                 error.error,
                 FeedStage::Compile,
                 &environment,
-                deadline,
+                deadlines.host,
                 Instant::now(),
             )
         })?;
@@ -473,7 +486,7 @@ fn compile(
         HookEvent::Stop,
         &hook,
         hosts,
-        deadline,
+        deadlines,
         logger,
         &environment,
         &None,
@@ -487,7 +500,7 @@ fn compile(
         repl: Box::new(repl),
         generation,
         environment,
-        deadline,
+        deadline: deadlines.host,
     })
 }
 
