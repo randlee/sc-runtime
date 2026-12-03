@@ -47,57 +47,18 @@ they agree on the endpoint and the instance root.
 
 ### Requirement Statement
 
+Definitions: The crate is the `sc-config` crate (`crates/sc-config`). `load` is the function of the crate with the signature `pub fn load<T: serde::de::DeserializeOwned>(app: AppName) -> Result<T, ConfigError>`. `app` is the argument of `load`, an `sc_config::AppName`. `AppName` is the type `sc_config::AppName` of an application name ([REQ-CFG-0002](requirements.md)). `T` is the type parameter of `load`. `ConfigError` is the public error enum of the crate and the error type of `load` ([REQ-CFG-0004](requirements.md)). A config file is `config/default.json` or `config/local.json`. The `default.json` value is the `serde_json::Value` parsed from `config/default.json`. The `local.json` value is the `serde_json::Value` parsed from `config/local.json`. `merge(base, overlay)` is the merge function that this record decides, where `base` is its first argument and `overlay` is its second argument. `base[key]` is the value of the key `key` in `base` and `overlay[key]` is the value of the key `key` in `overlay`. The merged value is the value that `load` gets when `load` merges the `local.json` value over the `default.json` value. The environment-variable prefix is the app name with every ASCII lower-case letter upper-cased and every `-` replaced by `_`, followed by `__` ([REQ-CFG-0002](requirements.md)). The environment-variable overrides of app `app` are the environment variables whose name starts with the environment-variable prefix of `app` ([REQ-CFG-0002](requirements.md)). The final value is the merged value after the environment-variable overrides are applied.
+
 This item covers the file layer of the `sc-config` crate (`crates/sc-config`).
 The design fixes the two file names and that `local.json` is gitignored. The
 merge rules below are decided in this document. `Loader` runs these rules on
 the layered engine without changing them ([REQ-CFG-0008](requirements.md)).
 
-The crate MUST export this function:
-
-```rust
-pub fn load<T: serde::de::DeserializeOwned>(app: AppName) -> Result<T, ConfigError>
-```
-
 `app` is an `sc_config::AppName`. Callers construct it with `AppName::new` or
 `TryFrom<&str>`. A name that is empty, longer than 64 bytes, or outside ASCII
 letters, digits, `-`, and `_` fails in that constructor with
 `ConfigError::InvalidName` and stable code `APP.INVALID_NAME`. It does not
-reach `load`. The name still selects only the environment-variable prefix
-(entry 9). Display is `as_str` or `AsRef<str>`. The type does not implement
-`Deref`.
-
-1. `load` MUST read `config/default.json`, resolved against the process's
-   current working directory.
-2. `config/default.json` MUST exist. If it does not, `load` MUST return the
-   `ConfigError` variant for a missing default file
-   ([REQ-CFG-0004](requirements.md)).
-3. `load` MUST read `config/local.json` from the same directory when that file
-   exists.
-4. An absent `config/local.json` MUST NOT be an error. The result is then
-   built from `config/default.json` alone.
-5. Each file MUST be read as bytes and parsed as one JSON document into a
-   `serde_json::Value` (`serde_json::from_slice`).
-6. `load` MUST merge the `local.json` value over the `default.json` value with
-   the function `merge(base, overlay)` defined in the table below.
-7. `load` MUST then apply the environment-variable overrides of app `app` to
-   the merged value. Those overrides take precedence over both files
-   ([REQ-CFG-0002](requirements.md)).
-8. `load` MUST deserialise the final value into `T` exactly once, with
-   `serde_json::from_value::<T>`.
-9. The `app` argument MUST NOT change which files are read. It selects only
-   the environment-variable prefix.
-10. `load` MUST NOT write, create or modify any file.
-
-`merge(base, overlay)`, decided in this document:
-
-| `base` is | `overlay` is | Result |
-|---|---|---|
-| JSON object | JSON object | An object holding every key of `base` and every key of `overlay`. A key present in both has the value `merge(base[key], overlay[key])`. |
-| anything | string, number, boolean, array or `null` | `overlay`. Arrays are replaced whole; array elements are never merged or appended. `null` replaces the value; it does not delete the key. |
-| string, number, boolean, array or `null` | JSON object | `overlay`. |
-
-Precedence, lowest to highest: `config/default.json`, `config/local.json`,
-environment variables.
+reach `load`. Display is `as_str` or `AsRef<str>`.
 
 Worked example. `config/default.json`:
 
@@ -133,6 +94,43 @@ Merged value, with no environment overrides set:
 replaced, not concatenated. `logging.level` becomes `null`. `stores` changes
 from an object to a string because a non-object overlay replaces whatever is
 beneath it.
+
+**MUST statements:**
+
+- The crate MUST export the function `pub fn load<T: serde::de::DeserializeOwned>(app: AppName) -> Result<T, ConfigError>`.
+- `load` MUST read `config/default.json`, resolved against the current working directory of the process.
+- `config/default.json` MUST exist.
+- When `config/default.json` does not exist, `load` MUST return the `ConfigError` variant for a missing default file ([REQ-CFG-0004](requirements.md)).
+- When `config/local.json` exists, `load` MUST read `config/local.json` from the same directory as `config/default.json`.
+- When `config/local.json` is absent, the result of `load` MUST be built from `config/default.json` alone.
+- `load` MUST read each config file as bytes.
+- `load` MUST parse each config file as one JSON document into a `serde_json::Value` (`serde_json::from_slice`).
+- `load` MUST merge the `local.json` value over the `default.json` value with the function `merge(base, overlay)`.
+- After the merge, `load` MUST apply the environment-variable overrides of app `app` to the merged value.
+- The environment-variable overrides of app `app` MUST take precedence over both config files ([REQ-CFG-0002](requirements.md)).
+- `load` MUST deserialise the final value into `T` with `serde_json::from_value::<T>`.
+- `load` MUST deserialise the final value into `T` exactly once.
+- The `app` argument MUST select only the environment-variable prefix.
+- When `base` is a JSON object and `overlay` is a JSON object, `merge(base, overlay)` MUST return an object that holds every key of `base`.
+- When `base` is a JSON object and `overlay` is a JSON object, `merge(base, overlay)` MUST return an object that holds every key of `overlay`.
+- When `base` is a JSON object and `overlay` is a JSON object, a key present in both `base` and `overlay` MUST have the value `merge(base[key], overlay[key])` in the result of `merge(base, overlay)`.
+- When `overlay` is a string, number, boolean, array or `null`, `merge(base, overlay)` MUST return `overlay`, whatever `base` is.
+- `merge(base, overlay)` MUST replace an array whole.
+- When `overlay` is `null`, `merge(base, overlay)` MUST replace the value with `null`.
+- When `base` is a string, number, boolean, array or `null` and `overlay` is a JSON object, `merge(base, overlay)` MUST return `overlay`.
+- The precedence of the inputs of `load` MUST be, lowest to highest: `config/default.json`, `config/local.json`, environment variables.
+
+**MUST NOT statements:**
+
+- The type `AppName` MUST NOT implement `Deref`.
+- `load` MUST NOT treat an absent `config/local.json` as an error.
+- The `app` argument MUST NOT change which files `load` reads.
+- `load` MUST NOT write any file.
+- `load` MUST NOT create any file.
+- `load` MUST NOT modify any file.
+- `merge(base, overlay)` MUST NOT merge array elements.
+- `merge(base, overlay)` MUST NOT append array elements.
+- `merge(base, overlay)` MUST NOT delete the key when `overlay` is `null`.
 
 ### Rationale
 
@@ -172,7 +170,7 @@ equality, so key order is irrelevant.
 9. A unit test loads one temporary config directory twice with an empty
    environment, once for app `my-app` and once for app `other-app`, and
    asserts the two results are equal: the app name does not change which
-   files are read (entry 9).
+   files are read (the bullets on the `app` argument).
 
 ---
 
@@ -183,92 +181,38 @@ equality, so key order is irrelevant.
 
 ### Requirement Statement
 
+Definitions: The app name, also written application name, is the name given as `app` to `load` ([REQ-CFG-0001](requirements.md)). The prefix is the environment-variable prefix that the app name selects ([REQ-CFG-0001](requirements.md)). The encoded name of a variable is the variable name's encoded bytes. A matching variable is a variable whose encoded name starts with the prefix. An override is an environment variable that changes a value of the document, as the naming scheme, the value parsing and the path rules of this item decide. The document is the `serde_json::Value` produced by merging `config/default.json` and `config/local.json` ([REQ-CFG-0001](requirements.md)). The caller's type is the type `T` that `load` deserialises the final value into ([REQ-CFG-0001](requirements.md)). A segment is one of the parts that the split of the name after the prefix gives. The key path `k1, k2, ..., kn` is the list of keys at which an override is applied. The override value is the JSON value used for an override after the variable's value is parsed. The walk is the pass that starts at the document root and steps through each of `k1` to `k(n-1)`. The current value is the value the walk is at. The last object is the object at which the walk ends. The load is the run of `load` ([REQ-CFG-0001](requirements.md)) or of `Loader` ([REQ-CFG-0008](requirements.md)) that applies the overrides. `ConfigError` is the public error enum of the `sc-config` crate ([REQ-CFG-0004](requirements.md)). The cannot-be-applied failure is the `ConfigError` variant for an override that cannot be applied ([REQ-CFG-0004](requirements.md)). `AppName::new` is a constructor of `sc_config::AppName` ([REQ-CFG-0001](requirements.md)).
+
 This item covers the environment layer of the `sc-config` crate
 (`crates/sc-config`). The design fixes only that JSON config files have
 environment-variable overrides. The naming scheme, the value parsing and the
 path rules below are decided in this document. `Loader` runs these rules on
 the layered engine without changing them ([REQ-CFG-0008](requirements.md)).
 
-Overrides are applied to the `serde_json::Value` produced by merging
-`config/default.json` and `config/local.json`
-([REQ-CFG-0001](requirements.md)), before that value is deserialised into the
-caller's type.
+Variable name. App `my-app` gives prefix `MY_APP__`. `_` is already that
+character, so `my_app` yields the same prefix. `AppName::env_prefix` is
+the function that implements this rule. Empty segments, application order,
+and non-Unicode names or values are decided below.
+`OTHER_APP__DAEMON__PORT` and `MY_APP_DAEMON_PORT` (single underscores) are
+both ignored for app `my-app`.
+`MY_APP__DAEMON__MAX_CONNECTIONS` addresses key `max_connections` inside
+object `daemon`. A single `_` is part of the key.
 
-Variable name:
+A key that contains an ASCII upper-case letter, or that contains `__`,
+cannot be addressed by an override. Array elements cannot be addressed; an
+array is overridden whole.
 
-1. The prefix MUST be the app name with every ASCII lower-case letter
-   upper-cased and every `-` replaced by `_`, followed by `__` (two
-   underscores). App `my-app` gives prefix `MY_APP__`. `_` is already that
-   character, so `my_app` yields the same prefix. `AppName::env_prefix` is
-   the function that implements this rule.
-2. A variable MUST be treated as an override if and only if its encoded name
-   starts with that prefix. The comparison is exact and case-sensitive. Empty
-   segments, application order, and non-Unicode names or values are decided
-   below.
-3. Every variable whose name does not start with the prefix MUST be ignored,
-   whatever its value. `OTHER_APP__DAEMON__PORT` and `MY_APP_DAEMON_PORT`
-   (single underscores) are both ignored for app `my-app`.
-4. The part of the name after the prefix MUST be split at every
-   non-overlapping occurrence of `__`, scanning left to right (Rust
-   `str::split("__")`).
-5. Each resulting segment MUST be converted to ASCII lower case. The segments,
-   in order, are the key path. `MY_APP__DAEMON__MAX_CONNECTIONS` addresses key
-   `max_connections` inside object `daemon`.
-6. A single `_` MUST NOT separate segments. It is part of the key.
-7. A key that contains an ASCII upper-case letter, or that contains `__`,
-   cannot be addressed by an override. Array elements cannot be addressed; an
-   array is overridden whole.
+Value. `8080` is a number, `true` is a boolean, `null` is JSON null, `["a"]`
+is an array, `{"x":1}` is an object and `"8080"` (with the quotes) is the
+string `8080`. When parsing fails, `debug` becomes `"debug"`, `0.0.0.0`
+becomes `"0.0.0.0"` and the empty value becomes `""`.
 
-Value:
+Empty segments. `MY_APP__`, `MY_APP__A____B`, and `MY_APP__A__` each return
+that variant and carry the variable name.
 
-8. The variable's value MUST be parsed with
-   `serde_json::from_str::<serde_json::Value>`.
-9. If parsing succeeds, the parsed JSON value MUST be used. `8080` is a number,
-   `true` is a boolean, `null` is JSON null, `["a"]` is an array, `{"x":1}` is
-   an object and `"8080"` (with the quotes) is the string `8080`.
-10. If parsing fails, the value MUST be used unchanged as a JSON string.
-    `debug` becomes `"debug"`, `0.0.0.0` becomes `"0.0.0.0"` and the empty
-    value becomes `""`.
-
-Applying an override with key path `k1, k2, ..., kn`:
-
-11. Starting at the document root, for each of `k1` to `k(n-1)`: if the current
-    value is an object that lacks the key, an empty object MUST be created at
-    that key. The walk then moves to the value at that key.
-12. If the current value at any step of that walk, including the root, is not
-    an object (it is a string, number, boolean, array or `null`), the load MUST
-    fail with the `ConfigError` variant for an override that cannot be applied
-    ([REQ-CFG-0004](requirements.md)). The document MUST NOT be silently
-    restructured.
-13. At the last object, key `kn` MUST be set to the override value. An existing
-    value at `kn` is replaced whole, whatever its type. An override value that
-    is an object replaces; it is not merged.
-14. Overrides MUST take precedence over `config/default.json` and
-    `config/local.json`.
-
-Decided: An application name is `sc_config::AppName`, not a free `&str`.
-`AppName::new` accepts only ASCII `A-Z`, `a-z`, `0-9`, `-`, and `_`, length 1
-through 64 bytes. Every other string is `ConfigError::InvalidName` with code
-`APP.INVALID_NAME`. The only accept and reject list is
-`tests/fixtures/app-name-vectors.json`.
-
-Decided: An empty path segment is the cannot-be-applied failure
-(`ConfigError::Override`, code `CFG.OVERRIDE`). `MY_APP__`, `MY_APP__A____B`,
-and `MY_APP__A__` each return that variant and carry the variable name. The
-variable is not ignored.
-
-Decided: Matching variables are applied in ascending order of the
-variable name's encoded bytes. Process-environment order is not used. A name
-that is a byte-prefix of another is applied first, so
+Order. A name that is a byte-prefix of another is applied first, so
 `MY_APP__DAEMON__PORT` wins over `MY_APP__DAEMON` on the keys the longer path
 sets.
-
-Decided: A variable whose encoded name starts with the prefix, and whose
-name or value is not valid Unicode, returns `ConfigError::NonUnicode` (code
-`CFG.NON_UNICODE`) and carries the name as `OsString`. A non-Unicode name
-that does not start with the prefix is ignored. The load does not panic and
-does not apply a lossy conversion
-([NFR-CFG-0001](requirements.md)).
 
 Worked example for app `my-app`. Value after merging the files:
 
@@ -316,6 +260,49 @@ Result:
 not start with `MY_APP__` and are ignored. Adding `MY_APP__DAEMON__PORT__X=1`
 to this environment makes the load fail, because `daemon.port` is a number and
 cannot be descended into.
+
+**MUST statements:**
+
+- Overrides MUST be applied to the document before the document is deserialised into the caller's type.
+- The prefix MUST be the app name with every ASCII lower-case letter upper-cased and every `-` replaced by `_`, followed by `__` (two underscores).
+- A variable MUST be treated as an override if and only if the encoded name of the variable starts with the prefix.
+- The comparison of the encoded name of a variable with the prefix MUST be exact and case-sensitive.
+- Every variable whose name does not start with the prefix MUST be ignored, whatever the value of the variable.
+- The part of the variable name after the prefix MUST be split at every non-overlapping occurrence of `__`, scanning left to right (Rust `str::split("__")`).
+- Each segment MUST be converted to ASCII lower case.
+- The key path MUST be the segments converted to ASCII lower case, in order.
+- The value of a matching variable MUST be parsed with `serde_json::from_str::<serde_json::Value>`.
+- If parsing of the value of a matching variable succeeds, the parsed JSON value MUST be used.
+- If parsing of the value of a matching variable fails, the value MUST be used unchanged as a JSON string.
+- Starting at the document root, for each of `k1` to `k(n-1)`, if the current value is an object that lacks the key, an empty object MUST be created at that key.
+- After each of `k1` to `k(n-1)`, the walk MUST move to the value at that key.
+- If the current value at any step of the walk, including the root, is not an object (the current value is a string, number, boolean, array or `null`), the load MUST fail with the `ConfigError` variant for an override that cannot be applied ([REQ-CFG-0004](requirements.md)).
+- At the last object, key `kn` MUST be set to the override value.
+- An existing value at `kn` MUST be replaced whole, whatever the type of the existing value.
+- Overrides MUST take precedence over `config/default.json`.
+- Overrides MUST take precedence over `config/local.json`.
+- An application name MUST be an `sc_config::AppName`.
+- `AppName::new` MUST accept only a string whose characters are all ASCII `A-Z`, `a-z`, `0-9`, `-` or `_`.
+- `AppName::new` MUST accept only a string whose length is 1 through 64 bytes.
+- Every string that `AppName::new` does not accept MUST give `ConfigError::InvalidName` with code `APP.INVALID_NAME`.
+- The file `tests/fixtures/app-name-vectors.json` MUST be the only accept and reject list for application names.
+- An empty path segment MUST give the cannot-be-applied failure (`ConfigError::Override`, code `CFG.OVERRIDE`).
+- The `ConfigError::Override` returned for each of the variables `MY_APP__`, `MY_APP__A____B` and `MY_APP__A__` MUST carry the variable name.
+- Matching variables MUST be applied in ascending order of the variable name's encoded bytes.
+- When the encoded name of a variable starts with the prefix and the name or the value of that variable is not valid Unicode, the load MUST return `ConfigError::NonUnicode` (code `CFG.NON_UNICODE`).
+- The `ConfigError::NonUnicode` returned for a variable MUST carry the name of that variable as `OsString`.
+- A variable whose name is not valid Unicode and does not start with the prefix MUST be ignored.
+
+**MUST NOT statements:**
+
+- A single `_` MUST NOT separate segments.
+- The document MUST NOT be silently restructured.
+- An override value that is an object MUST NOT be merged with the existing value at `kn`.
+- An application name MUST NOT be a free `&str`.
+- A variable whose name gives an empty path segment MUST NOT be ignored.
+- Process-environment order MUST NOT be used to order the application of matching variables.
+- The load MUST NOT panic ([NFR-CFG-0001](requirements.md)).
+- The load MUST NOT apply a lossy conversion ([NFR-CFG-0001](requirements.md)).
 
 ### Rationale
 
@@ -373,55 +360,67 @@ process environment variables.
 
 ### Requirement Statement
 
+Definitions: The crate is the `sc-config` crate (`crates/sc-config`). `Loader` is the public type of the crate that this item covers. The app name is the `sc_config::AppName` that selects the environment-variable prefix ([REQ-CFG-0001](requirements.md)). The config directory is the filesystem path that the caller gives a `Loader`. The environment source is the input of (variable name, value) pairs that the caller gives a `Loader`. The process environment is the environment of the running process, which is global to that process. An override is an environment variable whose name starts with the prefix of the app name ([REQ-CFG-0002](requirements.md)). The free function `load` is the function `load::<T>(app)` that the crate exports ([REQ-CFG-0001](requirements.md)). The file merge is the merge of the `local.json` value over the `default.json` value with the function `merge(base, overlay)` ([REQ-CFG-0001](requirements.md)). The override rules are the naming scheme, the value parsing and the path rules for overrides ([REQ-CFG-0002](requirements.md)). `T` is the type parameter of `Loader::load` and of the free function `load`. `ConfigError` is the error type that `Loader::load` and the free function `load` return. `Loader::new` is the constructor of `Loader`.
+
 This item covers the `Loader` type of the `sc-config` crate
 (`crates/sc-config`).
 
-1. The crate MUST export a public type `Loader`.
-2. A `Loader` MUST be given three inputs explicitly by the caller: the app
-   name, the config directory (a filesystem path), and the environment source.
-3. The environment source MUST be an iterator of (variable name, value) pairs
-   supplied by the caller. It may be built in memory, for example from a
-   `Vec` of pairs.
-4. `Loader` MUST expose `Loader::load::<T>()` for any
-   `T: serde::de::DeserializeOwned`, returning `Result<T, ConfigError>`.
-5. `Loader::load` MUST read `default.json` and `local.json` from the given
-   config directory and from nowhere else.
-6. `Loader::load` MUST take overrides from the given environment source and
-   from nowhere else. It MUST NOT read the process environment.
-7. `Loader::load` MUST apply the same file merge
-   ([REQ-CFG-0001](requirements.md)) and the same override rules
-   ([REQ-CFG-0002](requirements.md)) as the free function `load`.
-8. The free function `load::<T>(app)` MUST be the convenience form. It MUST
-   behave exactly as a `Loader` given app name `app`, the directory `config`
-   resolved against the current working directory, and the process
-   environment.
-9. When reading the process environment, `load` MUST use
-   `std::env::vars_os`. It MUST NOT use `std::env::vars`, which panics when
-   any variable is not valid Unicode.
-10. No code in the crate may call `std::env::set_var`,
-    `std::env::remove_var` or `std::env::set_current_dir`, in `src/` or in
-    tests. Setting the environment or the working directory of a child
-    process with `std::process::Command::env` and
-    `std::process::Command::current_dir` is allowed, because it does not
-    change the state of the test process.
-11. No file under `crates/sc-config`, code or tests, may contain a literal
-    temporary-directory path or a literal home-directory path (`/tmp/`,
-    `/home/`, `/Users/`). Tests MUST obtain their directories from a
-    temporary-directory API. The repository-wide rule is
-    [NFR-RUN-0005](../requirements.md): non-test code contains no such
-    literal, and every test that writes files uses its own temporary
-    directory. Extending the literal-path ban to this crate's test code is
-    decided in this document.
+The environment source may be built in memory, for example from a `Vec` of
+pairs.
+
+`std::env::vars` panics when any variable is not valid Unicode.
+
+Setting the environment or the working directory of a child process with
+`std::process::Command::env` and `std::process::Command::current_dir` is
+allowed, because it does not change the state of the test process.
+
+The repository-wide rule is [NFR-RUN-0005](../requirements.md): non-test code
+contains no such literal, and every test that writes files uses its own
+temporary directory. Extending the literal-path ban to this crate's test code
+is decided in this document.
 
 Using `./config` and the process environment as the defaults of `load` is
 decided in this document; the design fixes only the file names
 `config/default.json` and `config/local.json`. The call takes
 `AppName::new("my-app")`.
 
-Decided: `Loader::new(app: AppName, config_dir: PathBuf, environment: Vec<(OsString, OsString)>) -> Loader`.
-The constructor stores those arguments and does not return `Result`.
-`Loader::load` and `load` return `Result<T, ConfigError>`. Environment pairs
-are `OsString` so a non-Unicode value is reported instead of panicking.
+Environment pairs are `OsString` so a non-Unicode value is reported instead
+of panicking.
+
+**MUST statements:**
+
+- The crate MUST export a public type `Loader`.
+- A `Loader` MUST be given the app name explicitly by the caller.
+- A `Loader` MUST be given the config directory, a filesystem path, explicitly by the caller.
+- A `Loader` MUST be given the environment source explicitly by the caller.
+- The environment source MUST be an iterator of (variable name, value) pairs supplied by the caller.
+- `Loader` MUST expose `Loader::load::<T>()` for any `T: serde::de::DeserializeOwned`.
+- `Loader::load::<T>()` MUST return `Result<T, ConfigError>`.
+- `Loader::load` MUST read `default.json` from the given config directory.
+- `Loader::load` MUST read `local.json` from the given config directory.
+- `Loader::load` MUST take overrides from the given environment source.
+- `Loader::load` MUST apply the same file merge ([REQ-CFG-0001](requirements.md)) as the free function `load`.
+- `Loader::load` MUST apply the same override rules ([REQ-CFG-0002](requirements.md)) as the free function `load`.
+- The free function `load::<T>(app)` MUST be the convenience form.
+- The free function `load::<T>(app)` MUST behave exactly as a `Loader` given app name `app`, the directory `config` resolved against the current working directory, and the process environment.
+- When reading the process environment, the free function `load` MUST use `std::env::vars_os`.
+- Tests under `crates/sc-config` MUST obtain their directories from a temporary-directory API.
+- The crate MUST provide the constructor `Loader::new(app: AppName, config_dir: PathBuf, environment: Vec<(OsString, OsString)>) -> Loader`.
+- `Loader::new` MUST store the arguments `app`, `config_dir` and `environment`.
+- The free function `load` MUST return `Result<T, ConfigError>`.
+
+**MUST NOT statements:**
+
+- `Loader::load` MUST NOT read `default.json` or `local.json` from any place other than the given config directory.
+- `Loader::load` MUST NOT take overrides from any place other than the given environment source.
+- `Loader::load` MUST NOT read the process environment.
+- The free function `load` MUST NOT use `std::env::vars`.
+- Code in the crate, in `src/` or in tests, MUST NOT call `std::env::set_var`.
+- Code in the crate, in `src/` or in tests, MUST NOT call `std::env::remove_var`.
+- Code in the crate, in `src/` or in tests, MUST NOT call `std::env::set_current_dir`.
+- A file under `crates/sc-config`, code or tests, MUST NOT contain a literal temporary-directory path (`/tmp/`).
+- A file under `crates/sc-config`, code or tests, MUST NOT contain a literal home-directory path (`/home/`, `/Users/`).
+- `Loader::new` MUST NOT return `Result`.
 
 ### Rationale
 
@@ -446,7 +445,8 @@ for the tests of any program that uses it.
    process variable, and asserts the result is `{"a":1}`.
 4. A unit test passes an empty in-memory environment and asserts the result
    equals the file value.
-5. An integration test covers the free function `load` (entries 8 and 9). It
+5. An integration test covers the free function `load` (the bullets on the convenience form
+   `load::<T>(app)` and on how `load` reads the process environment). It
    writes `config/default.json` with content `{"a":0}` under a temporary
    directory `D`. It starts a helper executable with `std::process::Command`,
    with `.current_dir(D)` and `.env("MY_APP__A", "1")`. The helper calls
@@ -454,7 +454,8 @@ for the tests of any program that uses it.
    JSON on standard output. The test asserts the printed value is `{"a":1}`.
    How the helper executable is built (for example a test-only binary target
    of the crate) is left to the implementation.
-6. An integration test covers entry 6. It starts a helper executable the same
+6. An integration test covers the bullets on where `Loader::load` takes
+   overrides from and on the process environment. It starts a helper executable the same
    way, with `.env("MY_APP__A", "1")` set on the child. The helper builds a
    `Loader` for app `my-app` over a directory whose `default.json` is
    `{"a":0}`, with an empty in-memory environment, and prints the result. The
@@ -466,7 +467,8 @@ for the tests of any program that uses it.
    no match.
 9. `grep -rn "env::vars()" crates/sc-config/src` returns no match.
 10. `grep -rnE "/tmp/|/home/|/Users/" crates/sc-config` returns no match: no
-    fixed temporary or home path in code or tests (entry 11).
+    fixed temporary or home path in code or tests (the bullets on literal
+    temporary-directory and home-directory paths).
 
 ---
 
@@ -477,47 +479,61 @@ for the tests of any program that uses it.
 
 ### Requirement Statement
 
+Definitions: `ConfigError` is the public error enum of the `sc-config` crate (`crates/sc-config`). Failure 1 is the failure where a required file does not exist. The required file for `load` and `Loader` is `default.json` in the config directory. Failure 2 is the failure where `default.json` or `local.json` exists but cannot be read (for example permission denied, or the path is a directory). Failure 3 is the failure where a file's content is not valid in the format its `FileSource` parses ([REQ-CFG-0011](requirements.md)), which includes content that is not valid UTF-8. Failure 4 is the failure where an environment override cannot be applied because its key path passes through a value that is not a JSON object. Failure 5 is the failure where the merged document does not deserialise into the caller's type `T`. The failure 1 variant, the failure 2 variant, the failure 3 variant, the failure 4 variant and the failure 5 variant are the variants of `ConfigError` for failure 1, failure 2, failure 3, failure 4 and failure 5.
+
 This item covers the public error enum `ConfigError` of the `sc-config` crate
 (`crates/sc-config`). It is the error type of `load` and of `Loader::load`.
 The variants added to it, and its `#[non_exhaustive]` attribute, are stated in
 [REQ-CFG-0009](requirements.md).
 
-`ConfigError` MUST have one distinct variant for each failure in this table.
-Each variant MUST carry the listed data as typed fields, not only inside a
-message string.
+The failure 2 variant SHOULD also carry the underlying `std::io::Error` or
+its `std::io::ErrorKind`.
 
-| # | Failure | Data the variant MUST carry |
-|---|---|---|
-| 1 | a required file does not exist; for `load` and `Loader` the required file is `default.json` in the config directory | the full path that was looked for |
-| 2 | `default.json` or `local.json` exists but cannot be read (for example permission denied, or the path is a directory) | the file path |
-| 3 | a file's content is not valid in the format its `FileSource` parses ([REQ-CFG-0011](requirements.md)); this includes content that is not valid UTF-8 | the file path, and the line and column reported by the parser of that format; for JSON these are `serde_json::Error::line()` and `column()` |
-| 4 | an environment override cannot be applied because its key path passes through a value that is not a JSON object | the full environment variable name |
-| 5 | the merged document does not deserialise into the caller's type `T` | the message of the `serde_json::Error`, the paths of the files that were read, and the names of the environment variables that were applied |
+Failure 5 lists contributing files and variables because the type mismatch
+is found in the merged document, where the origin of a value is no longer
+known.
 
-1. A missing `local.json` MUST NOT produce an error.
-2. A `local.json` that exists but cannot be read MUST produce failure 2, not
-   be skipped.
-3. Failure 1 and failure 2 MUST be distinct variants: "file not found" for
-   a required file is failure 1, every other I/O error is failure 2.
-   The failure 2 variant SHOULD also carry the underlying `std::io::Error` or
-   its `std::io::ErrorKind`.
-4. `ConfigError` MUST implement `std::fmt::Debug`, `std::fmt::Display` and
-   `std::error::Error`.
-5. The `Display` text of every variant MUST contain the file path or the
-   variable name that the variant carries.
-6. The `Display` text of failure 3 MUST contain the line and the column.
-7. Failure 5 lists contributing files and variables because the type mismatch
-   is found in the merged document, where the origin of a value is no longer
-   known.
-
-Decided: The five load failures are `MissingDefault { path }`,
-`Read { path, source }` where `source` is `std::io::Error`,
-`Parse { path, line, column, message }`, `Override { variable }`, and
-`Deserialize { message, files, variables }`. Name construction adds
-`InvalidName { name }` with code `APP.INVALID_NAME`. A prefix-matching
-non-Unicode environment entry adds `NonUnicode { variable }`. Stable codes
-and recovery steps are the error inventory in
+Stable codes and recovery steps are the error inventory in
 [ADR-CFG-0001](architecture.md).
+
+**MUST statements:**
+
+- `ConfigError` MUST have one distinct variant for each of failure 1, failure 2, failure 3, failure 4 and failure 5.
+- The failure 1 variant MUST carry the full path that was looked for as a typed field, not only inside a message string.
+- The failure 2 variant MUST carry the file path as a typed field, not only inside a message string.
+- The failure 3 variant MUST carry the file path as a typed field, not only inside a message string.
+- The failure 3 variant MUST carry, as a typed field and not only inside a message string, the line reported by the parser of the format that the file's `FileSource` parses.
+- The failure 3 variant MUST carry, as a typed field and not only inside a message string, the column reported by the parser of the format that the file's `FileSource` parses.
+- For JSON, the line that the failure 3 variant carries MUST be `serde_json::Error::line()`.
+- For JSON, the column that the failure 3 variant carries MUST be `column()` of the `serde_json::Error`.
+- The failure 4 variant MUST carry the full environment variable name as a typed field, not only inside a message string.
+- The failure 5 variant MUST carry the message of the `serde_json::Error` as a typed field, not only inside a message string.
+- The failure 5 variant MUST carry the paths of the files that were read as a typed field, not only inside a message string.
+- The failure 5 variant MUST carry the names of the environment variables that were applied as a typed field, not only inside a message string.
+- A `local.json` that exists but cannot be read MUST produce failure 2.
+- Failure 1 and failure 2 MUST be distinct variants.
+- "File not found" for a required file MUST be failure 1.
+- Every I/O error other than "file not found" for a required file MUST be failure 2.
+- `ConfigError` MUST implement `std::fmt::Debug`.
+- `ConfigError` MUST implement `std::fmt::Display`.
+- `ConfigError` MUST implement `std::error::Error`.
+- The `Display` text of every variant MUST contain the file path or the variable name that the variant carries.
+- The `Display` text of failure 3 MUST contain the line.
+- The `Display` text of failure 3 MUST contain the column.
+- The failure 1 variant MUST be `MissingDefault { path }`.
+- The failure 2 variant MUST be `Read { path, source }`.
+- The `source` field of `Read { path, source }` MUST be `std::io::Error`.
+- The failure 3 variant MUST be `Parse { path, line, column, message }`.
+- The failure 4 variant MUST be `Override { variable }`.
+- The failure 5 variant MUST be `Deserialize { message, files, variables }`.
+- `ConfigError` MUST have the variant `InvalidName { name }` for name construction.
+- The variant `InvalidName { name }` MUST have the code `APP.INVALID_NAME`.
+- `ConfigError` MUST have the variant `NonUnicode { variable }` for a prefix-matching non-Unicode environment entry.
+
+**MUST NOT statements:**
+
+- A missing `local.json` MUST NOT produce an error.
+- A `local.json` that exists but cannot be read MUST NOT be skipped.
 
 ### Rationale
 
@@ -570,41 +586,58 @@ directory and an in-memory environment.
 
 ### Requirement Statement
 
+Definitions: A source is a value that implements the `LayerSource` trait. `Layers` is the stack that `Layers::new()` creates and to which `Layers::push(source)` adds sources. `Layer` is the type that `Layer::new(source: Source, value)` builds and that a source's `load` returns inside `Result<Option<Layer>, ConfigError>`. A layer is one `Layer` value. The highest layer is the layer of the source that `Layers::push` added last. The lowest layer is the layer of the source that `Layers::push` added first. The value accumulated so far, also called the accumulated value, is the value accumulated from the layers below. `Ok(None)` is the result of a source's `load` that means the source is absent and contributes nothing. `merge` is the function `merge(base, overlay)` that [REQ-CFG-0001](requirements.md) defines. `Resolved` is the type that `Layers::resolve()` returns. The final value is the accumulated value when `Layers::resolve()` has folded every layer. `T` is the caller's type that the final value is deserialised into. `Source` is the type `Source { kind, name }` ([REQ-CFG-0007](requirements.md)). `ConfigError` is the public error enum of the `sc-config` crate ([REQ-CFG-0004](requirements.md)). `Deserialize` is the `ConfigError` variant `Deserialize { message, files, variables }` ([REQ-CFG-0004](requirements.md)). A deserialise failure is the failure in which the merged document does not deserialise into the caller's type `T` ([REQ-CFG-0004](requirements.md)).
+
 This item covers the layered engine of `sc-config` (`crates/sc-config`):
 `Layers`, the `LayerSource` trait and `Layer`. `Loader`
 ([REQ-CFG-0008](requirements.md)) and `StandardLayers`
 ([REQ-CFG-0010](requirements.md)) are stacks built on it; the crate has no
 other load pipeline ([ADR-CFG-0004](architecture.md)).
 
-1. `LayerSource` MUST be a public, object-safe, unsealed trait:
+The `LayerSource` trait:
 
-   ```rust
-   pub trait LayerSource {
-       fn load(&self, base: &serde_json::Value) -> Result<Option<Layer>, ConfigError>;
-   }
-   ```
+```rust
+pub trait LayerSource {
+    fn load(&self, base: &serde_json::Value) -> Result<Option<Layer>, ConfigError>;
+}
+```
 
-   `base` is the value accumulated from the layers below, read-only.
-   `Ok(None)` means the source is absent and contributes nothing.
-2. `Layer::new(source: Source, value)` builds a layer; `source` is what
-   provenance reports for all its leaves ([REQ-CFG-0007](requirements.md)).
-   `EnvSource` attributes each leaf to its own variable internally; the
-   variables applied and the files read come from those sources.
-   A key path is a list of string segments; criteria write it as
-   `["a","b"]`.
-3. `Layers::new()` creates an empty stack and `Layers::push(source)` adds a
-   source as the new highest layer. Precedence is push order.
-4. `Layers::resolve()` MUST call each source's `load` once, lowest first,
-   with the value accumulated so far; skip `Ok(None)`; return the first
-   `Err` unchanged; and fold each layer onto the accumulated value with
-   `merge` from [REQ-CFG-0001](requirements.md). It starts from `{}` and
-   returns a `Resolved`. On a deserialise failure, `Deserialize.files` and
-   `Deserialize.variables` list the files and variables that contributed
-   (REQ-CFG-0004 criterion 7).
-5. `Layers::load::<T>()` MUST equal `resolve()` followed by
-   `Resolved::deserialize::<T>()`, which calls `serde_json::from_value::<T>`
-   once on the final value. No layer is deserialised into `T` on its own
-   ([ADR-CFG-0002](architecture.md) item 4).
+`base` is the value accumulated from the layers below, read-only.
+`Ok(None)` means the source is absent and contributes nothing.
+
+`Layer::new(source: Source, value)` builds a layer; `source` is what
+provenance reports for all its leaves ([REQ-CFG-0007](requirements.md)).
+`EnvSource` attributes each leaf to its own variable internally; the
+variables applied and the files read come from those sources.
+A key path is a list of string segments; criteria write it as
+`["a","b"]`.
+
+**MUST statements:**
+
+- `LayerSource` MUST be a public trait.
+- The trait `LayerSource` MUST be object-safe.
+- The trait `LayerSource` MUST be unsealed.
+- The trait `LayerSource` MUST declare the method `fn load(&self, base: &serde_json::Value) -> Result<Option<Layer>, ConfigError>`.
+- `Layer::new(source: Source, value)` MUST build a layer.
+- `Layers::new()` MUST create an empty stack.
+- `Layers::push(source)` MUST add `source` as the new highest layer.
+- Precedence among the layers of a `Layers` stack MUST be push order.
+- `Layers::resolve()` MUST call the `load` of each source once.
+- `Layers::resolve()` MUST call the `load` of the sources lowest first.
+- `Layers::resolve()` MUST pass the value accumulated so far to the `load` of each source.
+- `Layers::resolve()` MUST skip a source whose `load` returns `Ok(None)`.
+- `Layers::resolve()` MUST return the first `Err` of a source's `load` unchanged.
+- `Layers::resolve()` MUST fold each layer onto the accumulated value with `merge` from [REQ-CFG-0001](requirements.md).
+- `Layers::resolve()` MUST start from the value `{}`.
+- `Layers::resolve()` MUST return a `Resolved`.
+- On a deserialise failure, `Deserialize.files` MUST list the files that contributed (REQ-CFG-0004 criterion 7).
+- On a deserialise failure, `Deserialize.variables` MUST list the variables that contributed (REQ-CFG-0004 criterion 7).
+- `Layers::load::<T>()` MUST equal `Layers::resolve()` followed by `Resolved::deserialize::<T>()`.
+- `Resolved::deserialize::<T>()` MUST call `serde_json::from_value::<T>` once on the final value.
+
+**MUST NOT statements:**
+
+- A layer MUST NOT be deserialised into `T` on its own ([ADR-CFG-0002](architecture.md) item 4).
 
 ### Rationale
 
@@ -640,46 +673,48 @@ Tests live in `crates/sc-config/tests` and use `ValueSource`
 
 ### Requirement Statement
 
+Definitions: `FileSource`, `EnvSource` and `ValueSource` are the three sources `sc-config` ships. `LayerSource` is the public trait with the method `load(&self, base: &serde_json::Value) -> Result<Option<Layer>, ConfigError>` ([REQ-CFG-0005](requirements.md)). `base` is the value accumulated from the layers below, read-only ([REQ-CFG-0005](requirements.md)). `Ok(None)` is the result of `LayerSource::load` that means the source is absent and contributes nothing ([REQ-CFG-0005](requirements.md)). A key path is a list of string segments ([REQ-CFG-0005](requirements.md)). An accepted path is one of the key paths given to `.accepts(paths)`. `ConfigError` is the public error enum of `sc-config` ([REQ-CFG-0004](requirements.md)). `CFG.OVERRIDE` is the code of `ConfigError::Override`, the failure for an override that cannot be applied ([REQ-CFG-0002](requirements.md)). The prefix is the first argument of `EnvSource::new`. The explicit `Vec<(OsString, OsString)>` is the `environment` argument of `EnvSource::new`. A matched variable is a variable in the explicit `Vec<(OsString, OsString)>` whose name the prefix matches. A prefixed variable is the same as a matched variable. An alias is what `.alias(variable, path)` adds to an `EnvSource`. An alias variable is the variable an alias names. An overridden path is a key path that an `EnvSource` override sets. Provenance is the report of the `Source` of each leaf of a layer ([REQ-CFG-0005](requirements.md)). `Loader` is the `sc-config` type that runs the rules of [REQ-CFG-0001](requirements.md) and [REQ-CFG-0002](requirements.md) on the layered engine. `app.env_prefix()` is the call of `AppName::env_prefix`, the function that builds the prefix from the app name ([REQ-CFG-0002](requirements.md)).
+
 This item covers the three sources `sc-config` ships. Each implements
 `LayerSource` ([REQ-CFG-0005](requirements.md)).
 
-**`FileSource`**
+The consumer gives the prefix, for example `DECIDR_` or `MY_APP__`. `Loader`
+passes `app.env_prefix()`, so its behaviour is unchanged. `ValueSource` is for
+defaults and parsed command-line flags.
 
-1. `FileSource::new(path)` reads one file and parses it by its extension,
-   as [REQ-CFG-0011](requirements.md) states; a `.json` file keeps the
-   parsing and error rules of [REQ-CFG-0001](requirements.md) and
-   [REQ-CFG-0004](requirements.md). A path that exists but is not a regular
-   file is `ConfigError::Read`.
-2. A file is required by default: absent is `ConfigError::MissingDefault
-   { path }`. `.optional()` makes an absent file return `Ok(None)`.
-3. `.accepts(paths)` limits the file to the given key paths: a leaf outside
-   them is `ConfigError::UnknownKey { path, key }`; a leaf is inside an
-   accepted path when its path equals it or lies under it. Without
-   `.accepts`, every key is allowed.
+**MUST statements:**
 
-**`EnvSource`**
+- `FileSource::new(path)` MUST read one file.
+- `FileSource::new(path)` MUST parse the file by the extension of the file, as [REQ-CFG-0011](requirements.md) states.
+- A `FileSource` for a `.json` file MUST keep the parsing and error rules of [REQ-CFG-0001](requirements.md).
+- A `FileSource` for a `.json` file MUST keep the parsing and error rules of [REQ-CFG-0004](requirements.md).
+- A `FileSource` whose path exists but is not a regular file MUST return `ConfigError::Read`.
+- A `FileSource` without `.optional()` MUST return `ConfigError::MissingDefault { path }` when the file is absent.
+- A `FileSource` with `.optional()` MUST return `Ok(None)` when the file is absent.
+- A `FileSource` with `.accepts(paths)` MUST return `ConfigError::UnknownKey { path, key }` for a leaf outside the given key paths.
+- A `FileSource` with `.accepts(paths)` MUST treat a leaf as inside an accepted path when the path of the leaf equals the accepted path or lies under the accepted path.
+- A `FileSource` without `.accepts` MUST allow every key.
+- `EnvSource::new(prefix: impl Into<String>, environment)` MUST take the prefix exactly as the consumer gives the prefix.
+- `EnvSource` MUST match the prefix literally against each variable name in the explicit `Vec<(OsString, OsString)>`.
+- `EnvSource` MUST turn the rest of the name of a matched variable into a key path exactly as in [REQ-CFG-0002](requirements.md), in the rules that follow its rules on which variables are overrides, with the same splitting on `__`.
+- `EnvSource` MUST parse the value of a matched variable exactly as in [REQ-CFG-0002](requirements.md), in the rules that follow its rules on which variables are overrides, with the same JSON or string parsing.
+- `EnvSource` MUST apply matched variables in the same order as in [REQ-CFG-0002](requirements.md), in the rules that follow its rules on which variables are overrides.
+- `EnvSource` MUST return the same errors as in [REQ-CFG-0002](requirements.md), in the rules that follow its rules on which variables are overrides.
+- An `EnvSource` with an empty prefix MUST match every variable.
+- `Loader` MUST pass `app.env_prefix()` as the prefix.
+- `.alias(variable, path)` of `EnvSource` MUST map one exact variable name to a key path.
+- `EnvSource` MUST parse the value of an alias variable with the same value parsing as the value of a prefixed variable.
+- `EnvSource` MUST apply aliases after prefixed variables.
+- `EnvSource` MUST apply aliases in ascending byte order of the variable name.
+- An `EnvSource` override through a non-object in `base` MUST fail with `CFG.OVERRIDE`, as in [REQ-CFG-0002](requirements.md).
+- `EnvSource` MUST replace each overridden path whole.
+- `EnvSource` MUST report each overridden path in provenance under the variable that set the overridden path.
+- `ValueSource::new(source, value)` MUST contribute a caller-built `serde_json::Value`.
 
-4. `EnvSource::new(prefix: impl Into<String>, environment)` takes the
-   prefix exactly as the consumer gives it (for example `DECIDR_` or
-   `MY_APP__`) and matches it literally against each variable name in the
-   explicit `Vec<(OsString, OsString)>`. The rest of the name is turned
-   into a key path and the value parsed exactly as in
-   [REQ-CFG-0002](requirements.md) items 4 onward: same splitting on `__`,
-   same JSON or string parsing, same order and the same errors. It never
-   reads the process environment. An empty prefix matches every variable.
-   `Loader` passes `app.env_prefix()`, so its behaviour is unchanged.
-5. `.alias(variable, path)` maps one exact variable name to a key path,
-   with the same value parsing. Aliases are applied after prefixed
-   variables, in ascending byte order of the variable name.
-6. An override through a non-object in `base` fails with `CFG.OVERRIDE`,
-   as in REQ-CFG-0002; each overridden path is replaced whole and reported
-   in provenance under its variable.
+**MUST NOT statements:**
 
-**`ValueSource`**
-
-7. `ValueSource::new(source, value)` contributes a caller-built
-   `serde_json::Value`, for defaults and parsed command-line flags.
-   `sc-config` does not parse command lines.
+- `EnvSource` MUST NOT read the process environment.
+- `sc-config` MUST NOT parse command lines.
 
 ### Rationale
 
@@ -712,21 +747,44 @@ set (REQ-SAG-0019).
 
 ### Requirement Statement
 
+Definitions: `Resolved` is what `Layers::resolve()` returns ([REQ-CFG-0005](requirements.md)). A leaf is a scalar, an array, `null` or an empty object of the merged value. `Source` is the type `Source { kind, name }`, and `Layer::new(source: Source, value)` takes one as what provenance reports for all the leaves of that layer ([REQ-CFG-0005](requirements.md)). `SourceKind` is the type `SourceKind { File, Env, Flag, Default, Custom(String) }`. A layer is what `Layer::new(source: Source, value)` builds ([REQ-CFG-0005](requirements.md)). A layer is higher than another layer when `Layers::push(source)` added its source later, because `Layers::push(source)` adds a source as the new highest layer ([REQ-CFG-0005](requirements.md)). A key path is a list of string segments ([REQ-CFG-0005](requirements.md)). An environment leaf is a leaf that `EnvSource` set, and `EnvSource` attributes each leaf to its own variable ([REQ-CFG-0005](requirements.md)). `ResolvedRow` is the row type `ResolvedRow { path, source, value }` that `Resolved::rows()` returns.
+
 This item covers the provenance in `Resolved`
 ([REQ-CFG-0005](requirements.md)).
 
-1. `Source { kind, name }` and `SourceKind { File, Env, Flag, Default,
-   Custom(String) }` MUST be public, `#[non_exhaustive]`, `Clone`, `Eq`,
-   `Display` and `Serialize`, built with `Source::file`, `env`, `flag`,
-   `default` and `custom`. A consumer's own kind uses `Custom`.
-2. A leaf is a scalar, an array, `null` or an empty object of the merged
-   value.
-3. `Resolved::rows()` returns every leaf as
-   `ResolvedRow { path, source, value }` (`Serialize`,
-   `#[non_exhaustive]`), sorted by path:
-   `path` is the leaf's segments, `source` the source of the highest layer
-   that set it (an environment leaf names its variable) and `value` the
-   JSON value. A leaf replaced by a higher layer has no row.
+A consumer's own kind uses `Custom`.
+
+**MUST statements:**
+
+- The type `Source { kind, name }` MUST be public.
+- The type `Source` MUST carry the attribute `#[non_exhaustive]`.
+- The type `Source` MUST implement `Clone`.
+- The type `Source` MUST implement `Eq`.
+- The type `Source` MUST implement `Display`.
+- The type `Source` MUST implement `Serialize`.
+- The type `SourceKind { File, Env, Flag, Default, Custom(String) }` MUST be public.
+- The type `SourceKind` MUST carry the attribute `#[non_exhaustive]`.
+- The type `SourceKind` MUST implement `Clone`.
+- The type `SourceKind` MUST implement `Eq`.
+- The type `SourceKind` MUST implement `Display`.
+- The type `SourceKind` MUST implement `Serialize`.
+- `Source::file` MUST build a `Source`.
+- `Source::env` MUST build a `Source`.
+- `Source::flag` MUST build a `Source`.
+- `Source::default` MUST build a `Source`.
+- `Source::custom` MUST build a `Source`.
+- `Resolved::rows()` MUST return every leaf as a `ResolvedRow { path, source, value }`.
+- The type `ResolvedRow` MUST implement `Serialize`.
+- The type `ResolvedRow` MUST carry the attribute `#[non_exhaustive]`.
+- `Resolved::rows()` MUST return its rows sorted by `path`.
+- The `path` of a `ResolvedRow` MUST be the segments of the leaf of that row.
+- The `source` of a `ResolvedRow` MUST be the source of the highest layer that set the leaf of that row.
+- The `source` of a `ResolvedRow` for an environment leaf MUST name the variable of that leaf.
+- The `value` of a `ResolvedRow` MUST be the JSON value of the leaf of that row.
+
+**MUST NOT statements:**
+
+- `Resolved::rows()` MUST NOT return a row for a leaf replaced by a higher layer.
 
 ### Rationale
 
@@ -749,9 +807,12 @@ sc-agent's `config show` needs to say where each setting came from.
 
 ### Requirement Statement
 
-`Loader::load` MUST run on `Layers` ([REQ-CFG-0005](requirements.md)) and
-MUST behave as [REQ-CFG-0001](requirements.md) through
-[REQ-CFG-0004](requirements.md) state.
+Definitions: `Loader` is the public type of the `sc-config` crate that the caller gives an app name, a config directory and an environment source ([REQ-CFG-0003](requirements.md)). `Loader::load` is the method `Loader::load::<T>()` of `Loader`, which returns `Result<T, ConfigError>` ([REQ-CFG-0003](requirements.md)). `Layers` is the stack type of the layered engine of `sc-config`, to which `Layers::push(source)` adds a source as the new highest layer ([REQ-CFG-0005](requirements.md)).
+
+**MUST statements:**
+
+- `Loader::load` MUST run on `Layers` ([REQ-CFG-0005](requirements.md)).
+- `Loader::load` MUST behave as [REQ-CFG-0001](requirements.md) through [REQ-CFG-0004](requirements.md) state.
 
 ### Rationale
 
@@ -770,26 +831,29 @@ Running `Loader` on the engine leaves one pipeline.
 
 ### Requirement Statement
 
-1. `ConfigError` is the crate's only error type and is
-   `#[non_exhaustive]`.
-2. In addition to the variants of [REQ-CFG-0004](requirements.md), it has
-   these variants, each with a stable code and a recovery step in
-   the [ADR-CFG-0001](architecture.md) inventory and a `Display` that names
-   the path, key or source it carries:
+Definitions: `ConfigError` is the public error enum of the `sc-config` crate and the error type of `load` and of `Loader::load` ([REQ-CFG-0004](requirements.md)). The REQ-CFG-0004 variants are the variants of `ConfigError` that [REQ-CFG-0004](requirements.md) states. A new variant is one of the four variants `UnknownKey`, `SourceFailed`, `AmbiguousFile` and `UnsupportedFormat` that this record lists in addition to the REQ-CFG-0004 variants. `Source` is the type of the field `origin` of `SourceFailed`. The inventory is the error inventory in [ADR-CFG-0001](architecture.md), which holds the stable codes and the recovery steps ([REQ-CFG-0004](requirements.md)). A stable code is the code of one variant, for example `CFG.UNKNOWN_KEY`. The `Display` text is the text that the `std::fmt::Display` implementation of `ConfigError` gives for a variant ([REQ-CFG-0004](requirements.md)). `MissingDefault` is the REQ-CFG-0004 variant for failure 1. Failure 1 is the failure of [REQ-CFG-0004](requirements.md) in which a required file does not exist.
 
-   | Variant | Code |
-   |---|---|
-   | `UnknownKey { path, key }` | `CFG.UNKNOWN_KEY` |
-   | `SourceFailed { origin: Source, message }` | `CFG.SOURCE` |
-   | `AmbiguousFile { paths }` | `CFG.AMBIGUOUS_FILE` |
-   | `UnsupportedFormat { path, extension, feature }` | `CFG.UNSUPPORTED_FORMAT` |
+A consumer's `LayerSource` reports its own failure as `SourceFailed`.
 
-   A consumer's `LayerSource` reports its own failure as `SourceFailed`.
-   `AmbiguousFile` is returned as [REQ-CFG-0011](requirements.md) item 5
-   states. `UnsupportedFormat` is returned as REQ-CFG-0011 item 3 states.
-3. The variants of REQ-CFG-0004 and their fields are unchanged.
-   `MissingDefault` is returned for any absent required file
-   (REQ-CFG-0004 failure 1).
+**MUST statements:**
+
+- `ConfigError` MUST be the only error type of the crate `sc-config`.
+- `ConfigError` MUST be `#[non_exhaustive]`.
+- `ConfigError` MUST have the variant `UnknownKey { path, key }`.
+- `ConfigError` MUST have the variant `SourceFailed { origin: Source, message }`.
+- `ConfigError` MUST have the variant `AmbiguousFile { paths }`.
+- `ConfigError` MUST have the variant `UnsupportedFormat { path, extension, feature }`.
+- The variant `UnknownKey` MUST have the stable code `CFG.UNKNOWN_KEY` in the inventory.
+- The variant `SourceFailed` MUST have the stable code `CFG.SOURCE` in the inventory.
+- The variant `AmbiguousFile` MUST have the stable code `CFG.AMBIGUOUS_FILE` in the inventory.
+- The variant `UnsupportedFormat` MUST have the stable code `CFG.UNSUPPORTED_FORMAT` in the inventory.
+- Each new variant MUST have a recovery step in the inventory.
+- The `Display` text of each new variant MUST name the path, key or source that the variant carries.
+- The crate `sc-config` MUST return `AmbiguousFile` as [REQ-CFG-0011](requirements.md), in the bullets on how `StandardLayers` looks for each stem and on the files that exist for a stem, states.
+- The crate `sc-config` MUST return `UnsupportedFormat` as [REQ-CFG-0011](requirements.md), in the bullets on a path whose feature is not enabled, states.
+- The REQ-CFG-0004 variants MUST stay unchanged.
+- The fields of the REQ-CFG-0004 variants MUST stay unchanged.
+- The crate `sc-config` MUST return `MissingDefault` for any absent required file ([REQ-CFG-0004](requirements.md) failure 1).
 
 ### Rationale
 
@@ -812,57 +876,86 @@ callers.
 
 ### Requirement Statement
 
+Definitions: `StandardLayers` is the stack builder of the crate `sc-config` that products use ([ADR-CFG-0005](architecture.md)). `Layers` is the stack of sources of the layered engine, with the methods `Layers::load::<T>()` and `Layers::resolve()` ([REQ-CFG-0005](requirements.md)). The stack is the `Layers` stack that `.load::<T>()` and `.resolve()` of `StandardLayers` build. `T` is the caller's type that the final value is deserialised into ([REQ-CFG-0005](requirements.md)). `LayerSource` is the public trait that every source implements ([REQ-CFG-0005](requirements.md)). A consumer source is the `source` argument of `.insert`. `Slot` is the enum whose variants name the standard slots. A standard slot is one variant of the enum `Slot`. Slot order is the order of the standard slots, lowest first. A slot method is one of the seven methods `.defaults(value)`, `.system()`, `.user()`, `.project()`, `.local()`, `.env(prefixes)` and `.flags(value)` of `StandardLayers`. `prefixes` is the consumer's list of literal env prefixes, one per product ([REQ-CFG-0006](requirements.md), the bullets on the prefix and the explicit environment of `EnvSource`). An alias maps one exact variable name to a key path ([REQ-CFG-0006](requirements.md)). An environment override is a variable that sets a key of the loaded value ([REQ-CFG-0002](requirements.md)). `StandardContext` is the type that names the folder and the files for `StandardLayers`. The context is the `StandardContext` given to `StandardLayers::new`. The context's environment is the `environment` argument of `StandardContext::new`. `AppName` is the validated application name type ([REQ-CFG-0001](requirements.md)). `family` is the first argument of `StandardContext::new` and `<family>` is its text in a path. `family.env_prefix()` is the environment variable prefix of the name `family`, which ends in `__` ([REQ-CFG-0002](requirements.md)). `products` is the second argument of `StandardContext::new`, a product is one entry of `products`, and `<product>` is its text in a file name. List order is the order of the entries of `prefixes` for prefixes and the order of the entries of `products` for files. The home variable is the variable that relocates the user folder. The system dir is the directory that `.with_system_dir(dir)` sets. The project root, written `<project_root>`, is the directory that `.with_project_root(dir)` sets. The system folder is the folder of the `System` slot. The user folder is the folder of the `User` slot. The project folder is the folder of the `Project` slot and of the `Local` slot. `<home>` is the first part of the path `<home>/.<family>/`. `<ext>` is the file extension of a config file ([REQ-CFG-0011](requirements.md)). A stem is a file name without `<ext>`, either `<product>` or `<product>.local` ([REQ-CFG-0011](requirements.md), the bullets on how `StandardLayers` looks for each stem and on the files that exist for a stem). A local file is a file named `<product>.local.<ext>`. `FileSource` is the built-in source that reads one file, and an optional `FileSource` returns `Ok(None)` for an absent file ([REQ-CFG-0006](requirements.md)). `FileSource::accepts` limits a file to the given key paths ([REQ-CFG-0006](requirements.md)). A tool is a product, as the example below names one.
+
 This item covers `StandardLayers`, the stack products use
 ([ADR-CFG-0005](architecture.md)).
 
-1. The standard slots, lowest first, are the variants of the public enum
-   `Slot` (`#[non_exhaustive]`): `Defaults`, `System`, `User`,
-   `Project`, `Local`, `Env`, `Flags`.
-2. `StandardLayers::new(ctx: StandardContext)` and one method per slot,
-   each taking `self` and returning `Self`: `.defaults(value)`,
-   `.system()`, `.user()`, `.project()`, `.local()`, `.env(prefixes)`,
-   `.flags(value)`. `prefixes` is the consumer's list of literal env
-   prefixes, one per product (REQ-CFG-0006 item 4), applied in list order
-   so a later prefix wins; aliases apply after all of them. A slot not
-   called is not loaded; calling one again replaces the earlier call.
-   Call order does not matter: slots load in slot order.
-3. `.load::<T>()` and `.resolve()` build the stack and return what
-   `Layers` does (REQ-CFG-0005).
-4. `.insert(above: Slot, source: impl LayerSource + 'static)` adds a
-   consumer source directly above the named slot; several at one point
-   apply in call order. There is no way to reorder slots.
-5. `StandardContext::new(family: AppName, products: Vec<AppName>,
-   environment: Vec<(OsString, OsString)>)` names the folder and the files. `.with_home(dir)`,
-   `.with_system_dir(dir)` and `.with_project_root(dir)` set the folders.
-   `.with_home_var(name: impl Into<String>)` sets, verbatim, the name of the
-   variable that relocates the user folder; the default is
-   `family.env_prefix()` with its trailing `__` replaced by `_HOME`
-   (`sc-agent` gives `SC_AGENT_HOME`). The home variable is never applied
-   as an environment override, whatever the env prefixes.
-6. Folders: System is the system dir. User is, first match wins:
-   `with_home(dir)` if set; else the home variable (item 5) if set and
-   non-empty in the context's environment. Either is used as the user
-   folder itself, with nothing appended. Otherwise
-   `<home>/.<family>/`, where `<home>` is `USERPROFILE` on Windows and
-   `HOME` elsewhere, from the context's environment. Project and Local are
-   `<project_root>/.<family>/`. A slot whose folder is not set reads
-   nothing. There is no per-tool sub-folder: a tool's file is
-   `<project_root>/.<family>/<tool>.<ext>`, for example
-   `.sc/plan-anchor.yaml` with family `sc` and product `plan-anchor`.
-7. Files: in every folder, each product's `<product>.<ext>` is read in list
-   order, then each product's `<product>.local.<ext>` in list order, so a
-   local file wins. `<ext>` is chosen per stem by
-   [REQ-CFG-0011](requirements.md) item 5. `<product>` and
-   `<product>.local` are different stems, so `settings.yaml` beside
-   `settings.local.json` is allowed. In the project folder the
-   `<product>.<ext>` files are the `Project` slot and the
-   `<product>.local.<ext>` files are the `Local` slot; in the system and
-   user folders both belong to that folder's slot. Every file is an
-   optional `FileSource`.
-8. `.accepts(product, paths)` applies `FileSource::accepts` to that
-   product's files in every slot; a product not in the context is ignored.
-9. `.alias(variable, path)` adds an alias to the `Env` slot; calling it
-   fills that slot even when `.env` is not called.
+`StandardContext::new` names the folder and the files.
+
+Family `sc-agent` gives the home variable name `SC_AGENT_HOME`.
+
+There is no per-tool sub-folder: a tool's file is
+`<project_root>/.<family>/<tool>.<ext>`, for example
+`.sc/plan-anchor.yaml` with family `sc` and product `plan-anchor`.
+
+`<product>` and `<product>.local` are different stems, so `settings.yaml`
+beside `settings.local.json` is allowed.
+
+**MUST statements:**
+
+- The enum `Slot` MUST be public.
+- The enum `Slot` MUST carry the attribute `#[non_exhaustive]`.
+- The standard slots MUST be the variants `Defaults`, `System`, `User`, `Project`, `Local`, `Env` and `Flags` of the enum `Slot`.
+- The standard slots MUST be ordered, lowest first, as `Defaults`, `System`, `User`, `Project`, `Local`, `Env`, `Flags`.
+- `StandardLayers` MUST provide the constructor `StandardLayers::new(ctx: StandardContext)`.
+- `StandardLayers` MUST provide the slot method `.defaults(value)` for the slot `Defaults`.
+- `StandardLayers` MUST provide the slot method `.system()` for the slot `System`.
+- `StandardLayers` MUST provide the slot method `.user()` for the slot `User`.
+- `StandardLayers` MUST provide the slot method `.project()` for the slot `Project`.
+- `StandardLayers` MUST provide the slot method `.local()` for the slot `Local`.
+- `StandardLayers` MUST provide the slot method `.env(prefixes)` for the slot `Env`.
+- `StandardLayers` MUST provide the slot method `.flags(value)` for the slot `Flags`.
+- Each slot method MUST take `self`.
+- Each slot method MUST return `Self`.
+- The `Env` slot MUST apply the prefixes of `prefixes` in list order.
+- A later prefix of `prefixes` MUST win over an earlier prefix of `prefixes`.
+- The `Env` slot MUST apply aliases after all prefixes of `prefixes`.
+- A later call of one slot method MUST replace the earlier call of the same slot method.
+- `StandardLayers` MUST load the slots in slot order, whatever the order of the slot method calls.
+- `.load::<T>()` of `StandardLayers` MUST build the stack.
+- `.load::<T>()` of `StandardLayers` MUST return what `Layers` returns for the stack ([REQ-CFG-0005](requirements.md)).
+- `.resolve()` of `StandardLayers` MUST build the stack.
+- `.resolve()` of `StandardLayers` MUST return what `Layers` returns for the stack ([REQ-CFG-0005](requirements.md)).
+- `.insert(above: Slot, source: impl LayerSource + 'static)` of `StandardLayers` MUST add the consumer source directly above the slot that `above` names.
+- Several consumer sources inserted at one point MUST apply in call order.
+- `StandardContext` MUST provide the constructor `StandardContext::new(family: AppName, products: Vec<AppName>, environment: Vec<(OsString, OsString)>)`.
+- `.with_home(dir)` of `StandardContext` MUST set the user folder.
+- `.with_system_dir(dir)` of `StandardContext` MUST set the system dir.
+- `.with_project_root(dir)` of `StandardContext` MUST set the project root.
+- `.with_home_var(name: impl Into<String>)` of `StandardContext` MUST set, verbatim, the name of the home variable.
+- The default name of the home variable MUST be `family.env_prefix()` with the trailing `__` replaced by `_HOME`.
+- The folder of the `System` slot MUST be the system dir.
+- When `.with_home(dir)` is set, the user folder MUST be `dir` itself, with nothing appended.
+- When `.with_home(dir)` is not set and the home variable is set and non-empty in the context's environment, the user folder MUST be the value of the home variable itself, with nothing appended.
+- When `.with_home(dir)` is not set and the home variable is not set or is empty in the context's environment, the user folder MUST be `<home>/.<family>/`.
+- On Windows, `<home>` in `<home>/.<family>/` MUST be the value of `USERPROFILE` from the context's environment.
+- On a system other than Windows, `<home>` in `<home>/.<family>/` MUST be the value of `HOME` from the context's environment.
+- The folder of the `Project` slot MUST be `<project_root>/.<family>/`.
+- The folder of the `Local` slot MUST be `<project_root>/.<family>/`.
+- A slot whose folder is not set MUST read nothing.
+- In every folder, `StandardLayers` MUST read each product's `<product>.<ext>` in list order.
+- In every folder, `StandardLayers` MUST read each product's `<product>.local.<ext>` in list order.
+- In every folder, `StandardLayers` MUST read the `<product>.local.<ext>` files after the `<product>.<ext>` files.
+- In every folder, a local file MUST win over a `<product>.<ext>` file.
+- `StandardLayers` MUST choose `<ext>` per stem as [REQ-CFG-0011](requirements.md), in the bullets on how `StandardLayers` looks for each stem and on the files that exist for a stem, states.
+- `StandardLayers` MUST treat `<product>` and `<product>.local` as different stems.
+- In the project folder, the `<product>.<ext>` files MUST be the `Project` slot.
+- In the project folder, the `<product>.local.<ext>` files MUST be the `Local` slot.
+- In the system folder, the `<product>.<ext>` files and the `<product>.local.<ext>` files MUST both belong to the `System` slot.
+- In the user folder, the `<product>.<ext>` files and the `<product>.local.<ext>` files MUST both belong to the `User` slot.
+- `StandardLayers` MUST read every file as an optional `FileSource`.
+- `.accepts(product, paths)` of `StandardLayers` MUST apply `FileSource::accepts` to the files of that product in every slot.
+- `.accepts(product, paths)` of `StandardLayers` MUST ignore a product that is not in the context.
+- `.alias(variable, path)` of `StandardLayers` MUST add an alias to the `Env` slot.
+- A call of `.alias(variable, path)` MUST fill the `Env` slot even when `.env` is not called.
+
+**MUST NOT statements:**
+
+- `StandardLayers` MUST NOT load a slot whose slot method is not called, except that a call of `.alias(variable, path)` fills the `Env` slot.
+- `StandardLayers` MUST NOT provide a way to reorder slots.
+- `StandardLayers` MUST NOT apply the home variable as an environment override, whatever the env prefixes.
+- `StandardLayers` MUST NOT use a per-tool sub-folder.
 
 ### Rationale
 
@@ -912,46 +1005,80 @@ Tests use temporary directories passed with `with_home`,
 
 ### Requirement Statement
 
+Definitions: `FileSource` is the built-in source of `sc-config` that reads one file ([REQ-CFG-0006](requirements.md)). The path is the path given to `FileSource::new(path)`. `StandardLayers` is the stack products use ([REQ-CFG-0010](requirements.md)). A parser is `serde_json`, `serde-saphyr` or `toml`, as used to parse one file. A format is the file format of a file: JSON, YAML or TOML. The `yaml` feature and the `toml` feature are features of `sc-config` that a build can enable. The feature of the extensions `.yaml` and `.yml` is `yaml`, and the feature of the extension `.toml` is `toml`. An extension is not enabled when its feature is not enabled. The feature check is the check that finds a `.yaml`, `.yml` or `.toml` path whose feature is not enabled. The absent-file check is the check that finds that the file at the path does not exist ([REQ-CFG-0006](requirements.md)). `.optional()` is the `FileSource` method that makes an absent file return `Ok(None)` ([REQ-CFG-0006](requirements.md)). A stem is `<product>` or `<product>.local` ([REQ-CFG-0010](requirements.md), the bullets on the `<product>.<ext>` and `<product>.local.<ext>` files). A slot is one of the standard slots of `StandardLayers` ([REQ-CFG-0010](requirements.md)). `paths` is the field of `ConfigError::AmbiguousFile { paths }`. `Parse` is the error that non-UTF-8 content of a JSON file gives. `load` is the function of [REQ-CFG-0001](requirements.md) and `Loader` is the type that runs the rules of [REQ-CFG-0001](requirements.md) on the layered engine. Merge is the function `merge(base, overlay)` of [REQ-CFG-0001](requirements.md). `accepts` is the `FileSource` method that limits a file to given key paths ([REQ-CFG-0006](requirements.md)). Provenance is the report of the `Source` of each leaf of a layer ([REQ-CFG-0006](requirements.md)). Deserialisation is the step that turns the final value into the caller's type `T` ([REQ-CFG-0001](requirements.md)). The format table is the table of `sc-config` that names the formats. `FileSource` dispatch is the step in which `FileSource` picks the parser. The probe list is the list of extensions that `StandardLayers` looks for each stem with. The `UnsupportedFormat` text is the text of the error `ConfigError::UnsupportedFormat`.
+
 This item covers how `FileSource` ([REQ-CFG-0006](requirements.md)) and
 `StandardLayers` ([REQ-CFG-0010](requirements.md)) handle file formats.
 
-1. The extension of the path, compared ASCII case-insensitively, picks the
-   parser: `.json` uses `serde_json`; `.yaml` and `.yml` use `serde-saphyr`
-   when the `yaml` feature is enabled; `.toml` uses `toml` when the `toml`
-   feature is enabled.
-2. Every parser produces one `serde_json::Value`. Merge, `accepts`,
-   provenance and deserialisation never see the format
-   ([ADR-CFG-0002](architecture.md)).
-3. A `.yaml`, `.yml` or `.toml` path whose feature is not enabled returns
-   `ConfigError::UnsupportedFormat { path, extension, feature }`, naming
-   the feature to enable. This check comes before the absent-file check,
-   so `.optional()` does not hide it.
-4. A path with any other extension, or with none, is read as JSON.
-5. `StandardLayers` looks for each stem (`<product>` and
-   `<product>.local`, REQ-CFG-0010 item 7) with every extension that is
-   enabled: `.json` always, `.yaml` and `.yml` with `yaml`, `.toml` with
-   `toml`. When none exists, the slot reads nothing for that stem. When one
-   exists, it is read. When two or more exist in one folder,
-   `ConfigError::AmbiguousFile { paths }` lists every path found, in
-   byte order. A file whose extension is not enabled is not looked for,
-   so a default build behaves exactly as before.
-6. A UTF-8 byte-order mark at the start of a YAML or TOML file is
-   accepted; other non-UTF-8 content is `Parse`, as for JSON.
-7. `load` and `Loader` stay JSON-only: they read `config/default.json` and
-   `config/local.json` ([REQ-CFG-0001](requirements.md)) whatever features
-   are enabled.
-8. One internal table, with one row per extension (extension, feature,
-   parser function returning `serde_json::Value`), is the only place a
-   format is named. `FileSource` dispatch, the probe list of item 5 and the
-   `UnsupportedFormat` text all read it, so adding a format is a one-row
-   change. The table is not public.
-9. `ConfigError::AmbiguousFile` and `ConfigError::UnsupportedFormat` exist
-   in every build, whatever features are enabled.
+The feature check comes before the absent-file check, so `.optional()` does
+not hide it.
+
+A file whose extension is not enabled is not looked for, so a default build
+behaves exactly as before.
+
+Other non-UTF-8 content in a YAML or TOML file is `Parse`, as for JSON.
+
+`load` and `Loader` stay JSON-only.
+
+`FileSource` dispatch, the probe list and the `UnsupportedFormat` text all
+read the format table, so adding a format is a one-row change.
+
+**MUST statements:**
+
+- `FileSource` MUST pick the parser by the extension of the path.
+- `FileSource` MUST compare the extension of the path ASCII case-insensitively.
+- `FileSource` MUST use `serde_json` for a `.json` path.
+- `FileSource` MUST use `serde-saphyr` for a `.yaml` path when the `yaml` feature is enabled.
+- `FileSource` MUST use `serde-saphyr` for a `.yml` path when the `yaml` feature is enabled.
+- `FileSource` MUST use `toml` for a `.toml` path when the `toml` feature is enabled.
+- Every parser MUST produce one `serde_json::Value`.
+- `FileSource` MUST return `ConfigError::UnsupportedFormat { path, extension, feature }` for a `.yaml`, `.yml` or `.toml` path whose feature is not enabled.
+- The error `ConfigError::UnsupportedFormat { path, extension, feature }` MUST name the feature to enable.
+- `FileSource` MUST make the feature check before the absent-file check.
+- `FileSource` MUST read a path with any extension other than `.json`, `.yaml`, `.yml` and `.toml` as JSON.
+- `FileSource` MUST read a path with no extension as JSON.
+- `StandardLayers` MUST always look for each stem with the extension `.json`.
+- `StandardLayers` MUST look for each stem with the extension `.yaml` when the `yaml` feature is enabled.
+- `StandardLayers` MUST look for each stem with the extension `.yml` when the `yaml` feature is enabled.
+- `StandardLayers` MUST look for each stem with the extension `.toml` when the `toml` feature is enabled.
+- When no file exists for a stem, the slot MUST read nothing for that stem.
+- When one file exists for a stem, `StandardLayers` MUST read that file.
+- When two or more files exist for a stem in one folder, `StandardLayers` MUST return `ConfigError::AmbiguousFile { paths }`.
+- When two or more files exist for a stem in one folder, the `paths` of the `ConfigError::AmbiguousFile { paths }` MUST list every path found.
+- When two or more files exist for a stem in one folder, the `paths` of the `ConfigError::AmbiguousFile { paths }` MUST be in byte order.
+- `FileSource` MUST accept a UTF-8 byte-order mark at the start of a YAML file.
+- `FileSource` MUST accept a UTF-8 byte-order mark at the start of a TOML file.
+- `FileSource` MUST return `Parse` for a YAML file whose content, apart from a UTF-8 byte-order mark at the start, is not UTF-8.
+- `FileSource` MUST return `Parse` for a TOML file whose content, apart from a UTF-8 byte-order mark at the start, is not UTF-8.
+- `load` MUST read `config/default.json` ([REQ-CFG-0001](requirements.md)) whatever features are enabled.
+- `load` MUST read `config/local.json` ([REQ-CFG-0001](requirements.md)) whatever features are enabled.
+- `Loader` MUST read `config/default.json` ([REQ-CFG-0001](requirements.md)) whatever features are enabled.
+- `Loader` MUST read `config/local.json` ([REQ-CFG-0001](requirements.md)) whatever features are enabled.
+- `sc-config` MUST have one internal format table.
+- The format table MUST have one row per extension.
+- Each row of the format table MUST hold the extension.
+- Each row of the format table MUST hold the feature.
+- Each row of the format table MUST hold the parser function returning `serde_json::Value`.
+- The format table MUST be the only place a format is named.
+- `FileSource` dispatch MUST read the format table.
+- The probe list MUST read the format table.
+- The `UnsupportedFormat` text MUST read the format table.
+- `ConfigError::AmbiguousFile` MUST exist in every build, whatever features are enabled.
+- `ConfigError::UnsupportedFormat` MUST exist in every build, whatever features are enabled.
+
+**MUST NOT statements:**
+
+- Merge MUST NOT see the format ([ADR-CFG-0002](architecture.md)).
+- `accepts` MUST NOT see the format ([ADR-CFG-0002](architecture.md)).
+- Provenance MUST NOT see the format ([ADR-CFG-0002](architecture.md)).
+- Deserialisation MUST NOT see the format ([ADR-CFG-0002](architecture.md)).
+- `StandardLayers` MUST NOT look for a file whose extension is not enabled.
+- The format table MUST NOT be public.
 
 ### Rationale
 
-Reading a path with an unknown extension as JSON (item 4) breaks no
-existing caller: the only consumer outside this crate, sc-agent
+Reading a path with an unknown extension as JSON (the bullets on reading
+a path as JSON) breaks no existing caller: the only consumer outside this crate, sc-agent
 (`crates/sc-agent/src/lib.rs`), passes `sc-agent.json`, `decidr.json` and
 `decidr.local.json` (checked 2026-11-28 with `grep -rn "FileSource::new"`
 over sc-runtime and sc-agent).
@@ -991,35 +1118,58 @@ Tests run with `--all-features` unless stated.
 
 ### Requirement Statement
 
-This item covers the content rules for YAML and TOML files. Each failure
-below is `ConfigError::Parse` with the file path, the line and column the
-parser reports (1-based; `0` when the parser gives none), and a message
-naming the rule.
+Definitions: A content failure is a failure of a YAML or TOML file that this record states as `ConfigError::Parse`. `ConfigError::Parse` is the error that this record names for a content failure, written `Parse` in short. The parser is the parser that reads the YAML or TOML file. The library is the library that provides `serde_saphyr::Budget`. The default budget is the default budget of the library, which has limits. A merge key is the YAML key `<<`. Core-schema tags are the tags of the YAML 1.2 core schema. `serde_json::Value` is the type that this record tests a value of a YAML or TOML file against.
 
-1. YAML is read with the YAML 1.2 core schema. `yes`, `no`, `on`, `off`
-   and their capitalised forms are strings; `0123` is the integer `123`;
-   `~` and `null` are null; a timestamp-looking scalar is a string.
-2. A YAML file holds exactly one document. An empty file, or a second
-   document, is `Parse`.
-3. YAML aliases are allowed with these limits, set through
-   `serde_saphyr::Budget`: at most 64 alias uses per file. Exceeding it is
-   `Parse`. The other limits of the library's default budget (for example
-   its node, event and total-scalar-size limits) also apply; a breach of
-   any of them is reported as `Parse`; their values are the library's and
-   are not part of this crate's contract.
-4. YAML merge keys (`<<`) are `Parse`. Tags other than the core-schema
-   tags are `Parse`.
-5. A mapping key that is not a string is `Parse`, in YAML. TOML keys are
-   always strings.
-6. A duplicate key in one mapping or table is `Parse` in YAML and in
-   TOML. JSON is unchanged: `serde_json` keeps the last value
-   (criterion 6).
-7. A value `serde_json::Value` cannot hold is `Parse`: YAML or TOML
-   `inf`, `-inf` and `nan`; an integer outside `i64` and `u64`.
-8. A TOML date, time or date-time becomes its RFC 3339 string.
-9. Nesting depth is at most 64 in YAML (counted after alias expansion) and
-   in TOML; deeper is `Parse`. JSON is unchanged: `serde_json`'s own
-   recursion limit of 128 applies, as today.
+This item covers the content rules for YAML and TOML files.
+
+The other limits of the library's default budget are, for example, its node, event and total-scalar-size limits; their values are the library's and are not part of this crate's contract.
+
+TOML keys are always strings.
+
+JSON is unchanged for a duplicate key: `serde_json` keeps the last value (criterion 6).
+
+JSON is unchanged for nesting depth: `serde_json`'s own recursion limit of 128 applies, as today.
+
+**MUST statements:**
+
+- The `ConfigError::Parse` of a content failure MUST carry the file path.
+- The `ConfigError::Parse` of a content failure MUST carry the line that the parser reports, counted from 1.
+- The `ConfigError::Parse` of a content failure MUST carry the column that the parser reports, counted from 1.
+- The `ConfigError::Parse` of a content failure MUST carry `0` for the line and column when the parser gives none.
+- The `ConfigError::Parse` of a content failure MUST carry a message that names the rule.
+- A YAML file MUST be read with the YAML 1.2 core schema.
+- The YAML scalar `yes` MUST load as a string.
+- The YAML scalar `no` MUST load as a string.
+- The YAML scalar `on` MUST load as a string.
+- The YAML scalar `off` MUST load as a string.
+- Each capitalised form of the YAML scalars `yes`, `no`, `on` and `off` MUST load as a string.
+- The YAML scalar `0123` MUST load as the integer `123`.
+- The YAML scalar `~` MUST load as null.
+- The YAML scalar `null` MUST load as null.
+- A timestamp-looking YAML scalar MUST load as a string.
+- A YAML file MUST hold exactly one document.
+- An empty YAML file MUST give `ConfigError::Parse`.
+- A YAML file with a second document MUST give `ConfigError::Parse`.
+- YAML aliases MUST be allowed in a YAML file that has at most 64 alias uses.
+- The limit of 64 alias uses per file MUST be set through `serde_saphyr::Budget`.
+- A YAML file with more than 64 alias uses MUST give `ConfigError::Parse`.
+- The other limits of the library's default budget MUST apply to a YAML file.
+- A breach of any other limit of the library's default budget MUST be reported as `ConfigError::Parse`.
+- A YAML merge key (`<<`) MUST give `ConfigError::Parse`.
+- A YAML tag other than the core-schema tags MUST give `ConfigError::Parse`.
+- A YAML mapping key that is not a string MUST give `ConfigError::Parse`.
+- A duplicate key in one mapping or table of a YAML file MUST give `ConfigError::Parse`.
+- A duplicate key in one mapping or table of a TOML file MUST give `ConfigError::Parse`.
+- A value in a YAML or TOML file that `serde_json::Value` cannot hold MUST give `ConfigError::Parse`.
+- A YAML or TOML `inf` MUST give `ConfigError::Parse`.
+- A YAML or TOML `-inf` MUST give `ConfigError::Parse`.
+- A YAML or TOML `nan` MUST give `ConfigError::Parse`.
+- An integer outside `i64` and `u64` in a YAML or TOML file MUST give `ConfigError::Parse`.
+- A TOML date MUST become its RFC 3339 string.
+- A TOML time MUST become its RFC 3339 string.
+- A TOML date-time MUST become its RFC 3339 string.
+- A YAML file with a nesting depth above 64, counted after alias expansion, MUST give `ConfigError::Parse`.
+- A TOML file with a nesting depth above 64 MUST give `ConfigError::Parse`.
 
 ### Rationale
 
@@ -1055,48 +1205,55 @@ consumers can rely on them; no consumer has asked to change them.
 
 ### Requirement Statement
 
+Definitions: `sc-config` is the crate whose code is under `crates/sc-config/src`, which is the code this item binds. `ConfigError` is the public typed error enum of `sc-config` ([REQ-CFG-0004](requirements.md)). `T` in `Result<T, ConfigError>` is the type of the value the caller receives when the call does not fail. A standard trait implementation is an implementation of a standard trait (`Display`, `Debug`, `std::error::Error`, `From`) on a public type of `sc-config`. Test code is code inside `#[cfg(test)]` modules and code under `crates/sc-config/tests/`. `Loader` is a type of `sc-config`. `Loader::new` is the operation of `sc-config` that stores a validated `AppName` plus the caller's directory and environment. `AppName` is a type of `sc-config`. `AppName::new` is an operation of `sc-config` that can fail.
+
 This item binds all code under `crates/sc-config/src`.
 
 The panic rule for the four library crates of this repository is owned by
-[NFR-RUN-0009](../requirements.md). That rule is: code reachable from a public
-function MUST NOT use `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`,
-`unimplemented!`, or panicking `[]` indexing. There is no allowance for a
-commented exception. Test code is exempt. This item applies that rule to
-`sc-config` and adds the crate-specific entries 5 and 6.
+[NFR-RUN-0009](../requirements.md). There is no allowance for a commented
+exception. Test code is exempt. This item applies that rule to `sc-config` and
+adds two crate-specific rules that are stricter than the repository rule and
+are decided in this document: the rule on `assert!`, `assert_eq!` and
+`assert_ne!`, and the rule on `std::env::vars()`.
 
-1. Every public function and public method of `sc-config` that can fail MUST
-   return `Result<T, ConfigError>`, where `ConfigError` is the crate's public
-   typed error enum ([REQ-CFG-0004](requirements.md)). In Rust this is the
-   discriminated union the design calls for: the caller receives either the
-   value or a typed error and must handle both.
-2. No public function or method may return `Option` to signal failure, return
-   a boxed or opaque error (`Box<dyn Error>`, `anyhow::Error`), or report
-   failure by printing or logging.
-3. No code path reachable from a public function or method may panic, for any
-   input: any app name, any directory path, any file content, any environment
-   content including variables that are not valid Unicode.
-4. Code reachable from a public function MUST NOT use `unwrap`, `expect`,
-   `panic!`, `unreachable!`, `todo!`, `unimplemented!`, or panicking `[]`
-   indexing ([NFR-RUN-0009](../requirements.md)). Where a slice, string, `Vec`
-   or `serde_json::Value` is accessed, the code MUST use `get`, pattern
-   matching or iterators.
-5. Stricter than the repository rule, decided in this document: code reachable
-   from a public function MUST NOT use `assert!`, `assert_eq!` or
-   `assert_ne!`.
-6. Stricter than the repository rule, decided in this document: non-test code
-   MUST NOT call `std::env::vars()`, which panics on a variable that is not
-   valid Unicode. It MUST use `std::env::vars_os()`.
-7. Implementations of standard traits on public types (`Display`, `Debug`,
-   `std::error::Error`, `From`) are not "public methods" for entry 1, but
-   entries 3, 4 and 5 apply to them.
-8. Code inside `#[cfg(test)]` modules and under `crates/sc-config/tests/` is
-   exempt from entries 4 and 5.
+In Rust, `Result<T, ConfigError>` is the discriminated union the design calls
+for: the caller receives either the value or a typed error and must handle
+both.
+
+`std::env::vars()` panics on a variable that is not valid Unicode.
+
+Implementations of standard traits on public types (`Display`, `Debug`,
+`std::error::Error`, `From`) are not "public methods" for the rule that a
+public function or public method that can fail returns
+`Result<T, ConfigError>`.
 
 Decided: Only an operation that can fail returns `Result<T, ConfigError>`.
 `Loader::new` stores a validated `AppName` plus the caller's directory and
 environment, so it returns `Loader`. `AppName::new` can fail and returns
 `Result<AppName, ConfigError>`. [NFR-RUN-0009](../requirements.md) requires
 `Result` of operations that can fail.
+
+**MUST statements:**
+
+- Every public function and public method of `sc-config` that can fail, other than a standard trait implementation, MUST return `Result<T, ConfigError>` ([REQ-CFG-0004](requirements.md)).
+- Code reachable from a public function of `sc-config`, other than test code, MUST use `get`, pattern matching or iterators where that code accesses a slice, a string, a `Vec` or a `serde_json::Value`.
+- Code reachable from a standard trait implementation, other than test code, MUST use `get`, pattern matching or iterators where that code accesses a slice, a string, a `Vec` or a `serde_json::Value`.
+- Non-test code of `sc-config` MUST use `std::env::vars_os()` in place of `std::env::vars()`.
+- `Loader::new` MUST return `Loader`.
+- `AppName::new` MUST return `Result<AppName, ConfigError>`.
+
+**MUST NOT statements:**
+
+- A public function or method of `sc-config` MUST NOT return `Option` to signal failure.
+- A public function or method of `sc-config` MUST NOT return a boxed or opaque error (`Box<dyn Error>`, `anyhow::Error`).
+- A public function or method of `sc-config` MUST NOT report failure by printing or logging.
+- A code path reachable from a public function or method of `sc-config` MUST NOT panic for any input, which covers any app name, any directory path, any file content and any environment content including variables that are not valid Unicode.
+- A code path reachable from a standard trait implementation MUST NOT panic for any input, which covers any app name, any directory path, any file content and any environment content including variables that are not valid Unicode.
+- Code reachable from a public function of `sc-config`, other than test code, MUST NOT use `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, or panicking `[]` indexing ([NFR-RUN-0009](../requirements.md)).
+- Code reachable from a standard trait implementation, other than test code, MUST NOT use `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, or panicking `[]` indexing ([NFR-RUN-0009](../requirements.md)).
+- Code reachable from a public function of `sc-config`, other than test code, MUST NOT use `assert!`, `assert_eq!` or `assert_ne!`.
+- Code reachable from a standard trait implementation, other than test code, MUST NOT use `assert!`, `assert_eq!` or `assert_ne!`.
+- Non-test code of `sc-config` MUST NOT call `std::env::vars()`.
 
 ### Rationale
 
@@ -1143,6 +1300,8 @@ code.
 
 ### Requirement Statement
 
+Definitions: `sc-config` is the crate whose manifest is the file `crates/sc-config/Cargo.toml`. The manifest is the file `crates/sc-config/Cargo.toml`. `ConfigError` is a type of the crate `sc-config`. `serde`, `serde_json`, `serde-saphyr` and `toml` are third-party crates. `thiserror` and `anyhow` are crates. The `toml` entry is the entry named `toml` in the `[dependencies]` table. A target-specific dependency table is a `[target.*.dependencies]` table.
+
 This item binds `crates/sc-config/Cargo.toml`. It is the owner of the list of
 third-party crates `sc-config` may depend on. The edges between the crates of
 this workspace, the forbidden edges, and the boundary manifest under
@@ -1150,27 +1309,38 @@ this workspace, the forbidden edges, and the boundary manifest under
 [REQ-RUN-0005](../requirements.md), which refers to this item for the
 third-party list.
 
-1. The `[dependencies]` table of `crates/sc-config/Cargo.toml` MUST contain
-   exactly `serde`, `serde_json`, and two optional entries: `serde-saphyr`
-   (`optional = true`, `default-features = false`, features
-   `["deserialize"]`) and `toml` (`optional = true`).
-2. The `[features]` table MUST be exactly `default = []`,
-   `yaml = ["dep:serde-saphyr"]` and `toml = ["dep:toml"]`.
-3. The `ConfigError` type MUST be written by hand. `thiserror` and `anyhow`
-   MUST NOT be added.
-4. The forbidden edges of `sc-config` are `sc-observability`,
-   `sc-observability-otlp` (the OTel export crate of `sc-observability`),
-   `tokio`, `sc-transport`, `sc-command` and `sc-runtime`. The obligation,
-   and the `forbidden_edges` entries of the boundary manifest that
-   `sc-lint-boundary` checks, are stated in
-   [REQ-RUN-0005](../requirements.md). This item adds only the `cargo tree`
-   check in criterion 3.
-5. `crates/sc-config/Cargo.toml` MUST NOT contain any other optional
-   dependency or any target-specific dependency table.
+The forbidden edges of `sc-config` are `sc-observability`,
+`sc-observability-otlp` (the OTel export crate of `sc-observability`),
+`tokio`, `sc-transport`, `sc-command` and `sc-runtime`. The obligation,
+and the `forbidden_edges` entries of the boundary manifest that
+`sc-lint-boundary` checks, are stated in
+[REQ-RUN-0005](../requirements.md). This item adds only the `cargo tree`
+check in criterion 3.
 
 Decided: `[dev-dependencies]` is empty. Tests create a private directory
 under `std::env::temp_dir` and remove it when the test ends. No third test
 crate is added.
+
+**MUST statements:**
+
+- The `[dependencies]` table of the manifest MUST contain exactly the four entries `serde`, `serde_json`, `serde-saphyr` and `toml`.
+- The `serde-saphyr` entry of the `[dependencies]` table of the manifest MUST set `optional = true`.
+- The `serde-saphyr` entry of the `[dependencies]` table of the manifest MUST set `default-features = false`.
+- The `serde-saphyr` entry of the `[dependencies]` table of the manifest MUST set features `["deserialize"]`.
+- The `toml` entry of the `[dependencies]` table of the manifest MUST set `optional = true`.
+- The `[features]` table of the manifest MUST contain exactly the three entries `default`, `yaml` and `toml`.
+- The `[features]` table of the manifest MUST set `default = []`.
+- The `[features]` table of the manifest MUST set `yaml = ["dep:serde-saphyr"]`.
+- The `[features]` table of the manifest MUST set `toml = ["dep:toml"]`.
+- The `ConfigError` type MUST be written by hand.
+- The `[dev-dependencies]` table of the manifest MUST be empty.
+
+**MUST NOT statements:**
+
+- The crate `thiserror` MUST NOT be added as a dependency of `sc-config`.
+- The crate `anyhow` MUST NOT be added as a dependency of `sc-config`.
+- The manifest MUST NOT contain any optional dependency other than `serde-saphyr` and `toml`.
+- The manifest MUST NOT contain any target-specific dependency table.
 
 ### Rationale
 
@@ -1221,22 +1391,33 @@ or I/O changes.
 
 ### Requirement Statement
 
+Definitions: In this item, the crate `sc-config` is the code under `crates/sc-config/src`, which is the code this item binds. v0.1 is the first release of the crate `sc-config`.
+
 This item binds all code under `crates/sc-config/src` for the first release
 (v0.1).
 
-1. Every public function and method of `sc-config` MUST be synchronous. A call
-   to `load` or `Loader::load` reads the files, applies the overrides,
-   deserialises, and returns on the calling thread.
-2. The crate MUST NOT contain an `async fn`, an `.await`, or a public function
-   that returns a `Future`.
-3. The crate MUST NOT watch files for changes.
-4. The crate MUST NOT reload configuration after a load has returned.
-5. The crate MUST NOT offer change notification: no callbacks, channels or
-   subscriptions.
-6. The crate MUST NOT spawn threads or tasks.
-7. Automatic reloading, change notification and async interop are out of
-   scope for v0.1. If they are built later they SHOULD go into a separate
-   crate, possibly named `sc-config-tokio`, that depends on `sc-config`.
+A call to `load` or `Loader::load` reads the files, applies the overrides,
+deserialises, and returns on the calling thread.
+
+Automatic reloading, change notification and async interop are out of
+scope for v0.1. If they are built later they SHOULD go into a separate
+crate, possibly named `sc-config-tokio`, that depends on `sc-config`.
+
+**MUST statements:**
+
+- In v0.1, every public function of the crate `sc-config` MUST be synchronous.
+- In v0.1, every public method of the crate `sc-config` MUST be synchronous.
+
+**MUST NOT statements:**
+
+- In v0.1, the crate `sc-config` MUST NOT contain an `async fn`.
+- In v0.1, the crate `sc-config` MUST NOT contain an `.await`.
+- In v0.1, the crate `sc-config` MUST NOT contain a public function that returns a `Future`.
+- In v0.1, the crate `sc-config` MUST NOT watch files for changes.
+- In v0.1, the crate `sc-config` MUST NOT reload configuration after a load has returned.
+- In v0.1, the crate `sc-config` MUST NOT offer change notification, whether by callbacks, channels or subscriptions.
+- In v0.1, the crate `sc-config` MUST NOT spawn threads.
+- In v0.1, the crate `sc-config` MUST NOT spawn tasks.
 
 ### Rationale
 

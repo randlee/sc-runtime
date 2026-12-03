@@ -54,7 +54,8 @@ that is in `sc-config`.
   Python without a change to the binding.
 - A Python caller does not get one attribute per error field. It gets the
   code and the message, which names the file, line or variable. A key can
-  be added to the error value later (REQ-CFGPY-0002 item 3).
+  be added to the error value later (REQ-CFGPY-0002, the paragraph on a
+  key added later and the bullet on keys the caller does not know).
 - A Rust panic surfaces as PyO3's `PanicException`. `sc-config` does not
   panic on input ([NFR-CFG-0001](../sc-config/requirements.md)), so a
   panic is a bug and is not turned into a configuration error.
