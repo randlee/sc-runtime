@@ -10,9 +10,9 @@ Counts are operations of `operation-inventory.md` that name the feature as a blo
 |---|---|---|
 | Composite key: a key is an ordered list of columns | REQ-STO-0001, REQ-STO-0002 | atm-core 110 (the only blocker for 81), sc-agent 2 |
 | Raw query kept on `SqliteWriter` (`execute`, `transaction`) | REQ-DBSQ-0014 | the SQLite path for SQL the port cannot express |
-| Bounded `read_where` (`=`, `<`, `<=`, `>`, `>=`, `IN`, one order column, a limit), `count`, `delete` by key | REQ-STO-0012 | the base the counts of this file assume; `sc-cron` and the read benchmark |
+| Bounded `read_where` (`=`, `<`, `<=`, `>`, `>=`, `IN`, `IS NULL`, `IS NOT NULL`, one order column, a limit), `count`, `delete` by key | REQ-STO-0012 | the base the counts of this file assume; `sc-cron` and the read benchmark; atm-core `IS NULL` 10 |
 
-The architecture review ruled on 2026-12-02 (20:50) that the bounded read, the count and the delete by key are in the contract now. The wider filter stays wave 1.
+The architecture review ruled on 2026-12-02 (20:50) that the bounded read, the count and the delete by key are in the contract now. The review ruled at 21:20 that `IS NULL` and `IS NOT NULL` are in the contract now too. The rest of the wider filter stays wave 1.
 
 ## What `sc-cron` needs before it can leave `ScheduleStore`
 
@@ -21,7 +21,7 @@ From part 4 of the inventory: 19 run-time operations, 13 expressible with the 7-
 | Need | Operations | Source |
 |---|---|---|
 | Bounded read and count | REQ-CRON-0021, REQ-CRON-0022 | REQ-STO-0012 |
-| `IS NULL` and `IS NOT NULL` on `ended_at` | 4: the active list, the row-limit count, the Active and the Ended page | wave 1, or a column of the cron schema that an `=` filter can test; not decided |
+| `IS NULL` and `IS NOT NULL` on `ended_at` | 4: the active list, the row-limit count, the Active and the Ended page | REQ-STO-0012 (`IsNull`, `IsNotNull`; architecture review, 2026-12-02 21:20); no column repeats the state |
 | Engine-assigned id | 1: the insert reads `last_insert_rowid()` | not needed: `sc-cron` assigns the id inside the insert transaction (REQ-CRON-0022; architecture review, 2026-12-02) |
 | PRAGMA | 1 | stays in the adapter and the migration library |
 
@@ -31,7 +31,7 @@ Six guarded updates of one row are a read and a write inside one transaction.
 
 | Wave | Feature | Operations it unblocks |
 |---|---|---|
-| 1 | Wider filter: `!=`, `IS NULL`, `IS NOT NULL`, `LIKE`, `OR`, several ORDER BY columns | atm-core: `!=` 15, `OR` 11, `IS NULL` 10, `LIKE` 6, several order columns 7 |
+| 1 | Wider filter: `!=`, `LIKE`, `OR`, several ORDER BY columns | atm-core: `!=` 15, `OR` 11, `LIKE` 6, several order columns 7 |
 | 2 | `update_where` and `delete_where` | atm-core: update by filter 5, delete by filter 6 |
 | 3 | Engine-assigned id returned from an insert | atm-core 5, sc-agent 1 |
 | 4 | Per-engine query escape: SQL text with typed parameters and typed rows, on each adapter | atm-core: SQL functions 10, joins 8, subqueries 8, full-text search 2; sc-agent: 4 entry points that take caller SQL |
