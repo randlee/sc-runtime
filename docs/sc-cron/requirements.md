@@ -341,6 +341,7 @@ Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler 
 **MUST statements:**
 
 - `sc-cron` MUST define the row type `CronRow` for the schedule table.
+- `CronRow` MUST name the column `name` as its one key column.
 - `CronStorage` MUST read schedule rows through the `sc-storage` traits of its adapter.
 - `CronStorage` MUST write schedule rows through the `sc-storage` traits of its adapter.
 - `CronStorage` MUST accept every adapter.
@@ -363,7 +364,7 @@ Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler 
 
 ### Rationale
 
-Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the base for its own rules (PRD-STO-5). The application passes the storage, so the schedule table lives in the application's database (PRD-CRON-3) on whichever engine it chose. This record needs a bounded read and a count, which are among the items that ADR-RUN-0023 decision 14 lists as not yet recorded, and is provisional until they are recorded. Which type the scheduler is generic over is part of that question. The unique `name` column of REQ-CRON-0023 also rejects the second row, so the one-name test of this record shows the outcome and not isolation; the row-limit test with two names fails without serializable isolation. A name has one row: a row that is not active is rewritten, as `crates/sc-cron/src/sqlite.rs` does today, so an insert meets the unique name only when another caller inserted it first. A constraint other than the unique name is a storage failure, so `CronStorage` reads the name before it reports `AlreadyActive`.
+Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the base for its own rules (PRD-STO-5). The application passes the storage, so the schedule table lives in the application's database (PRD-CRON-3) on whichever engine it chose. This record needs a bounded read and a count, which are among the items that ADR-RUN-0023 decision 14 lists as not yet recorded, and is provisional until they are recorded. Which type the scheduler is generic over is part of that question. The unique `name` column of REQ-CRON-0023 also rejects the second row, so the one-name test of this record shows the outcome and not isolation; the row-limit test with two names fails without serializable isolation. The key of `CronRow` is the name, because a key that the engine assigns needs an item of the extension plan that is not built; today's table keys rows by an integer id. A name has one row: a row that is not active is rewritten, as `crates/sc-cron/src/sqlite.rs` does today, so an insert meets the unique name only when another caller inserted it first. A constraint other than the unique name is a storage failure, so `CronStorage` reads the name before it reports `AlreadyActive`.
 
 ### Success Criteria
 

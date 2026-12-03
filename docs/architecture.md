@@ -3433,7 +3433,7 @@ A consumer cannot change engine without changing its code, cron rows cannot shar
 
 ### Rationale
 
-One port lets the application and cron share a database, a writer and an atomic unit on any engine. The SQLite design is copied from code that is already measured. Postgres and MySQL run concurrent writers in the server, so a pool with serializable transactions is the direct design there. Placing the port below both adapters and every consumer follows ADR-RUN-0022 decision 2.
+One trait holds reads and writes because PRD-STO-1 states the contract so; that is a stated departure from the Hexide default of separate read and write ports, and a read-only consumer uses `Storage<T>` too. One port lets the application and cron share a database, a writer and an atomic unit on any engine. The SQLite design is copied from code that is already measured. Postgres and MySQL run concurrent writers in the server, so a pool with serializable transactions is the direct design there. Placing the port below both adapters and every consumer follows ADR-RUN-0022 decision 2.
 
 ### Consequences
 

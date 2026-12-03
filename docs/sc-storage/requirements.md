@@ -253,10 +253,13 @@ The owner ruled on 2026-12-02 that the async and blocking code sit in separate f
 
 ### Requirement Statement
 
-Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -e normal --prefix none`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `AtomicStorage` is the trait of `sc-storage` whose method `transaction` runs several row operations as one atomic unit. A row type is a Rust type that implements `StorageRow`. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library.
+Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -e normal --prefix none`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `AtomicStorage` is the trait of `sc-storage` whose method `transaction` runs several row operations as one atomic unit. A row type is a Rust type that implements `StorageRow`. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. The conformance suite is the set of generic test functions, written against `Storage<T>` and `AtomicStorage` alone, that the acceptance tests of REQ-STO-0001 to REQ-STO-0004 name per adapter. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. An adapter crate is `sc-runtime-db-sqlite` or `sc-runtime-db-sqlx`.
 
 **MUST statements:**
 
+- `sc-storage` MUST hold the conformance suite behind its cargo feature `conformance`.
+- The default features of `sc-storage` MUST leave the cargo feature `conformance` off.
+- Each adapter crate MUST run the conformance suite from its tests.
 - `sc-runtime-db-sqlite` MUST implement `Storage<T>` for every row type.
 - `sc-runtime-db-sqlite` MUST implement `AtomicStorage`.
 - `sc-runtime-db-sqlx` MUST implement `Storage<T>` for every row type on Postgres.
@@ -279,6 +282,7 @@ PRD-STO-2: SQLite, Postgres and MySQL are interchangeable behind the storage tra
 **Acceptance Criteria:**
 
 - [ ] One generic test function, written against `Storage<T>` and `AtomicStorage` alone, passes with each of the three engines.
+- [ ] `rg conformance crates/sc-runtime-db-sqlite/tests crates/sc-runtime-db-sqlx/tests` prints a call of the suite in each crate.
 - [ ] The cargo tree of `sc-storage` contains none of the three names.
 
 ### Related Documents
@@ -483,7 +487,7 @@ Consumers move data as well as tables: judge-jev and plan-anchor will move their
 
 - [ ] A unit test per adapter runs an upgrade step whose data step inserts the rows of a JSON document that the test supplies, and reads those rows and the end version.
 - [ ] A unit test per adapter runs an upgrade step whose data step fails after one insert, and reads no row and the start version.
-- [ ] A unit test calls the blocking `register_schema` with an upgrade path that has a data step and asserts `SchemaMismatch` and the start version.
+- [ ] A unit test built with the features `async` and `blocking` together calls the blocking `register_schema` with an upgrade path that has a data step and asserts `SchemaMismatch` and the start version.
 - [ ] `cargo check -p sc-storage --no-default-features --features blocking` exits 0.
 
 ### Related Documents
