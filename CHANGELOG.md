@@ -13,6 +13,59 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Breaking
 
+- **sc-cron (`monty`):** CLI adapters now use the shared asynchronous child
+  supervisor from the blocking feed. A descendant retaining output pipes after
+  its leader exits now waits until the row deadline, replacing the former
+  five-second post-leader pipe-drain bound; expiry records `TimedOut`.
+  Cleanup emits `CHILD_REAP_TIMEOUT` / `CHILD_KILL_FAILED` in place of
+  `COMPOSE_PIPE_DRAIN_TIMEOUT` / `COMPOSE_CHILD_KILL_TIMEOUT`.
+  Pipe read failures remain `HOST_OUTPUT`, and interrupted reads still retry.
+
+- **sc-cron:** `RunOutcome::Failed(String)` becomes
+  `Failed { code: Option<&'static str>, message: String, recovery: Option<&'static str> }`.
+  Construct and match these fields directly. `RunFailureParts::parse` is removed;
+  `failure_parts()` borrows the typed fields and omits a phase prefix.
+  Display, stored outcome text and terminal event detail bytes keep their existing format.
+  A leading `stop check: ` precedes the code only for `HOST_REPLY` and `HOOK_FAILED`;
+  every other code precedes the complete message.
+  Unknown historical codes decode as opaque messages; custom codes and recovery hints
+  outside the static inventory preserve text but may lose typed identity on a store read.
+
+- **sc-command:** removed `ErrorKind::all` and made `OpError::suggested_action`
+  private. List the kinds your caller handles; read the serialized
+  `suggested_action` field when you need its wire projection. The five wire
+  kinds, status mapping and suggestion string/null representation are unchanged.
+- **sc-transport:** `Endpoint::parse_os` is private to the crate. Pass `OsStr`
+  flag/environment inputs to `resolve_endpoint`, or parse Unicode endpoint
+  text through `FromStr`.
+
+- **sc-runtime-db-sqlite:** the four tuning constants (`CHANNEL_CAPACITY`,
+  `BATCH_TIME_BUDGET`, `WRITE_DEADLINE`, `SHUTDOWN_JOIN`) are private. Remove
+  their imports; `SqliteWriter::open`, `execute` and `transaction` retain their
+  fixed policy and signatures. `SqliteWriterError::ReplyTypeMismatch` and its
+  `DBSQ.REPLY_TYPE_MISMATCH` code are removed: typed reply closures prevent
+  that state. Remove matches or constructors for that variant; actual writer
+  exits, including body panics, still return `ChannelClosed`.
+- **sc-cron:** `HookOutput::stop_decision` and `HookOutput::run_outcome` are
+  private implementation details. Use `PythonHook` through the scheduler or
+  interpret the public `HookOutput` fields in a direct caller.
+- **sc-cron (`test-utils`):** `WorkerHandle::shutdown_probe`,
+  `Scheduler::subscribe_monty_feeds`, and
+  `Scheduler::wait_monty_shutdown_deadlines` are removed from the public API.
+  Exercise shutdown through the worker and application-owned signals.
+- **sc-cron (`test-utils`):** hidden `process::testing` helpers and
+  `SystemJitter::jitter_without_entropy` are removed; fault tests now use private
+  unit-test access. Use the public process supervisor and `JitterSource::jitter`
+  for application behavior.
+- **sc-cron (`monty`):** the `monty-test-handshake` feature is removed. Enable
+  `monty` and coordinate tests through registered `MontyHostRegistry` callbacks.
+- **sc-runtime:** MCP JSON body read errors now return HTTP 400 when the
+  configured size limit was not exceeded; oversized bodies still return 413.
+  Handle other body read failures separately from oversized requests.
+- **sc-transport (`server`):** UDS socket paths that are symbolic links are
+  rejected as `NotASocket`, including dangling links. Replace a link with a
+  socket path rather than matching the previous bind failure or allowing the
+  link to be removed.
 - **sc-cron (0.4.0):** `HOOK_PROTOCOL`, `is_identifier`, and `kill_budget`
   are private implementation details. Remove direct imports and use the public
   hook APIs, `ScheduleName::new`, and `RunTimeout::new`. The `MAX_ENV_*`
@@ -84,6 +137,8 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Added
 
+- **sc-command:** `observability::event` constructs a canonical event with a shared diagnostic timestamp.
+- **sc-cron-commands:** `CronOperation::verb()` returns the canonical wire command for an operation.
 - **sc-cron:** `HookEnvironment::from_document(text)` builds a policy from dotenv text using the existing parser and file limits.
 - **sc-cron:** `CronError::public_message()` provides value-free public error
   text, including typed store persistence facts. Generated daemons use it.
@@ -105,12 +160,19 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Changed
 
+- **sc-transport (`server`):** accept errors now use axum's retry handling.
+  A resource shortage no longer closes the listener and parks the server forever;
+  the listener stays bound and accepts again when capacity returns.
+- **sc-runtime:** instance-root setup failures for existing files now report
+  the operating system's error text; the `InstanceFailed` kind and code remain unchanged.
 - **Workspace:** the shared crate version moves to 0.4.0. Update related
   `sc-*` dependencies together to avoid mixing incompatible shared types.
 - **sc-cron:** a cancelled schedule listing may emit one final `row.corrupt`
   warning for a corrupt row already being decoded.
-- **sc-runtime-db-sqlite:** `SqliteWriter::open` now receives startup readiness
-  without a timeout; a hung `Connection::open` can block indefinitely.
+- **sc-runtime-db-sqlite:** `SqliteWriter::open` opens and configures the
+  connection before starting the writer thread; a hung open can block indefinitely.
+- **sc-command:** malformed envelope and operation-error diagnostics retain the
+  `ENVELOPE.DISCRIMINANT` code but may use different explanatory wording.
 
 ### Template (generated projects, not a published crate)
 
@@ -136,6 +198,12 @@ Releases before 0.3.0 are described in `site/announcements/`.
   widget-row conversion, table validation, and error-redaction helpers.
 - The api-types crate exports `CRON_{START,END,LIST}_{VERB,PATH}` constants,
   shared by CLI, REST, and MCP dispatch without changing operation names.
+
+#### Fixed
+
+- Widget and row deletion now removes the selected row in SQLite, PostgreSQL,
+  and MySQL layouts. Paired layouts delete the remote copy before SQLite;
+  retries are safe if a failure occurs between the two deletes.
 
 #### Changed
 

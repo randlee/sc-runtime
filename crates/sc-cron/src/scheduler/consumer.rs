@@ -42,14 +42,10 @@ impl<S: ScheduleStore + 'static, C: Clock + 'static, J: JitterSource + 'static> 
                 .get(id)?
                 .filter(|row| row.generation == generation && row.is_active())
                 .ok_or(CronError::Fenced { id, generation })?;
-            let at = Timestamp::from_datetime(core.clock.now());
-            if !core.store.stop(id, generation, at, &reason)? {
-                return Err(CronError::Fenced { id, generation });
-            }
+            let at = core.stop(id, generation, &reason)?;
             row.ended_at = Some(at);
             row.stop_reason = Some(reason);
             row.next_run_at = None;
-            core.signal_reload();
             Ok(row)
         })
         .await

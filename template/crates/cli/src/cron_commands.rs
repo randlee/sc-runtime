@@ -1,6 +1,6 @@
 //! Same management verbs for every canonical Rust/Python/Monty target kind.
 use clap::Subcommand;
-use sc_cron_commands::{CronOperation, CronRequest};
+use sc_cron_commands::CronRequest;
 use serde_json::Value;
 use crate::ParseError;
 
@@ -26,18 +26,10 @@ pub(crate) fn parse(action: CronAction) -> Result<Value, ParseError> {
     }
     let request: CronRequest = serde_json::from_str(&body)
         .map_err(|_| ParseError::usage("invalid versioned cron request"))?;
-    if verb(&request) != expected {
+    if request.operation.verb() != expected {
         return Err(ParseError::usage("cron request command does not match the selected subcommand"));
     }
     serde_json::to_value(request).map_err(|_| ParseError::usage("invalid versioned cron request"))
-}
-
-pub(crate) fn verb(request: &CronRequest) -> &'static str {
-    match &request.operation {
-        CronOperation::Start(_) => api_types::CRON_START_VERB,
-        CronOperation::End(_) => api_types::CRON_END_VERB,
-        CronOperation::List(_) => api_types::CRON_LIST_VERB,
-    }
 }
 
 impl std::fmt::Debug for CronAction {

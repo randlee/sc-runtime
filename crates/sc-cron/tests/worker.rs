@@ -789,7 +789,11 @@ async fn refused_and_failed_runs_are_recorded_and_the_schedule_stays_active() {
     let fixture = Fixture::new();
     let schedule = fixture.start(fixture.spec("outcomes"));
     let refused = RunOutcome::Refused("quota".into());
-    let failed = RunOutcome::Failed("bd exited 1".into());
+    let failed = RunOutcome::Failed {
+        code: None,
+        message: "bd exited 1".into(),
+        recovery: None,
+    };
     fixture.job.then(Behavior::Return(refused.clone()));
     fixture.job.then(Behavior::Return(failed.clone()));
     let worker = fixture.worker().await;
@@ -814,7 +818,11 @@ async fn panicking_run_records_failed_and_the_worker_keeps_ticking() {
         .store
         .wait_recorded(
             &schedule,
-            RunOutcome::Failed("JOB_JOIN_FAILED: boom; fix the job panic and retry".into()),
+            RunOutcome::Failed {
+                code: Some("JOB_JOIN_FAILED"),
+                message: "boom".into(),
+                recovery: Some("fix the job panic and retry"),
+            },
         )
         .await;
     fixture.step(60).await;
@@ -969,9 +977,7 @@ async fn shutdown_deadline_aborts_a_hung_run_and_records_nothing() {
     let worker = fixture.worker().await;
     fixture.step(60).await;
     fixture.job.wait_entered(1).await;
-    let stopped = worker
-        .shutdown(tokio::time::Instant::now() + Duration::from_millis(50))
-        .await;
+    let stopped = worker.shutdown(tokio::time::Instant::now()).await;
     assert!(!stopped, "the hung run outlives the shutdown deadline");
     fixture.job.wait_dropped(1).await;
     assert_eq!(fixture.row(&schedule).last_outcome, None);

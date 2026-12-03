@@ -52,9 +52,11 @@ pub(super) fn committed() {
     }
 }
 fn scoped_busy(attempt: i32) -> bool {
+    // SQLite file locks have no wake notification; this external busy source
+    // needs timed rechecks, bounded by the busy limit and live scope.
     #[cfg(test)]
     observe(TestStage::Busy);
-    if attempt >= 5000 || check().is_err() {
+    if attempt >= crate::constants::BUSY_TIMEOUT.as_millis() as i32 || check().is_err() {
         return false;
     }
     std::thread::park_timeout(Duration::from_millis(1));
@@ -184,7 +186,7 @@ impl Drop for Guard<'_> {
             let _ = self.connection.progress_handler(0, None::<fn() -> bool>);
             let _ = self.connection.commit_hook(None::<fn() -> bool>);
             let _ = self.connection.rollback_hook(None::<fn()>);
-            let _ = self.connection.busy_timeout(Duration::from_secs(5));
+            let _ = self.connection.busy_timeout(crate::constants::BUSY_TIMEOUT);
             if let Some(handle) = &self.interrupt {
                 scope.context.state.remove_interrupt(handle);
             }

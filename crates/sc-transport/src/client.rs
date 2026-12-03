@@ -165,20 +165,14 @@ async fn read_json<T: DeserializeOwned>(
     response: reqwest::Response,
 ) -> Result<T, TransportError> {
     let status = response.status().as_u16();
-    let bytes = match response.bytes().await {
-        Ok(bytes) => bytes,
-        // A failure while reading the body is a transfer failure, classified
-        // the same way as `send`: timeout, down daemon, or request.
-        Err(err) => return Err(classify(endpoint, err)),
-    };
-    match serde_json::from_slice::<T>(&bytes) {
-        Ok(value) => Ok(value),
-        Err(err) => Err(TransportError::response_decode(
-            status,
-            err.to_string(),
-            body_preview(&bytes),
-        )),
-    }
+    // Body-read failures have the same classification as send failures.
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|err| classify(endpoint, err))?;
+    serde_json::from_slice::<T>(&bytes).map_err(|err| {
+        TransportError::response_decode(status, err.to_string(), body_preview(&bytes))
+    })
 }
 
 fn body_preview(bytes: &[u8]) -> String {
@@ -202,11 +196,10 @@ fn classify(endpoint: &Endpoint, err: reqwest::Error) -> TransportError {
 }
 
 fn is_daemon_down(err: &reqwest::Error) -> bool {
-    match io_kind(err) {
-        Some(std::io::ErrorKind::NotFound) | Some(std::io::ErrorKind::ConnectionRefused) => true,
-        Some(_) => false,
-        None => false,
-    }
+    matches!(
+        io_kind(err),
+        Some(std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused)
+    )
 }
 
 fn io_kind(err: &reqwest::Error) -> Option<std::io::ErrorKind> {
@@ -223,6 +216,69 @@ fn io_kind(err: &reqwest::Error) -> Option<std::io::ErrorKind> {
 #[cfg(test)]
 mod tests {
     use super::body_preview;
+
+    // The resolver supplies the connect error before any socket can be opened.
+    // The request still exercises reqwest's error chain and our real classifier.
+    #[tokio::test(start_paused = true)]
+    async fn refused_connect_error_is_daemon_not_running() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+        struct Refusing(Arc<AtomicUsize>);
+        impl reqwest::dns::Resolve for Refusing {
+            fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+                assert_eq!(name.as_str(), "controlled.invalid");
+                self.0.fetch_add(1, Ordering::SeqCst);
+                Box::pin(async {
+                    Err(std::io::Error::new(
+                        std::io::ErrorKind::ConnectionRefused,
+                        "controlled connection refusal",
+                    )
+                    .into())
+                })
+            }
+        }
+        let endpoint = crate::Endpoint::Tcp(([127, 0, 0, 1], 0).into());
+        let calls = Arc::new(AtomicUsize::new(0));
+        let http = reqwest::Client::builder()
+            .no_proxy()
+            .dns_resolver(Arc::new(Refusing(Arc::clone(&calls))))
+            .build()
+            .unwrap();
+        let client = super::Client {
+            endpoint: endpoint.clone(),
+            http,
+            base: "http://controlled.invalid".into(),
+            headers: reqwest::header::HeaderMap::new(),
+        };
+        let error = client
+            .get::<serde_json::Value>("/doc")
+            .await
+            .expect_err("refused");
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            1,
+            "one controlled connection attempt"
+        );
+        match &error {
+            crate::TransportError::DaemonNotRunning {
+                code,
+                endpoint: got,
+                cause,
+                ..
+            } => {
+                assert_eq!(*code, "DAEMON.NOT_RUNNING");
+                assert_eq!(got, &endpoint);
+                assert!(!cause.as_str().is_empty());
+            }
+            other => panic!("expected DaemonNotRunning, got {other:?}"),
+        }
+        let rendered = format!("{error:?}");
+        assert!(!rendered.contains("suggested_action"));
+        assert!(!rendered.contains("my-app"));
+        assert!(!rendered.contains("other-app"));
+    }
 
     #[test]
     fn preview_keeps_a_bounded_lossy_prefix() {

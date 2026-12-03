@@ -32,10 +32,7 @@ where
     /// not aborted.
     pub(super) async fn drain(&mut self) {
         let mut siblings_aborted = false;
-        let mut lifecycle = self
-            .controller
-            .as_ref()
-            .map(|controller| controller.subscribe());
+        let mut lifecycle = self.controller.subscribe();
         loop {
             if !self.slots.iter().any(|slot| slot.run.is_some()) {
                 return;
@@ -46,17 +43,14 @@ where
             } else {
                 self.nearest_abortable_deadline()
             };
-            if let Some(budget) = self.controller.as_ref().and_then(|c| c.budget()) {
+            if let Some(budget) = self.controller.budget() {
                 self.handle_deadline = Some(budget.grace.into());
             }
             let shutdown_at = self.handle_deadline.filter(|_| !siblings_aborted);
             let clock = Arc::clone(&self.clock);
             tokio::select! {
                 biased;
-                () = async {
-                    if let Some(lifecycle) = &mut lifecycle { let _ = lifecycle.changed().await; }
-                    else { std::future::pending::<()>().await; }
-                } => {}
+                _ = lifecycle.changed() => {}
                 (index, finished, guard) = finished(&mut self.slots) => {
                     self.on_finished(index, finished, guard).await;
                 }
@@ -87,9 +81,7 @@ where
                 cancel_slot_run(slot).await;
             }
         }
-        if let Some(controller) = &self.controller {
-            controller.note_ordinary_completion();
-        }
+        self.controller.note_ordinary_completion();
     }
 
     fn nearest_abortable_deadline(&self) -> Option<Instant> {
@@ -104,9 +96,21 @@ where
             .min()
     }
 
-    async fn abort_abortable(&mut self, cutoff: Option<Instant>, detail: &'static str) {
+    pub(super) async fn abort_abortable(&mut self, cutoff: Option<Instant>, detail: &'static str) {
         let mut index = 0;
         while index < self.slots.len() {
+            if !self.stopping && self.stop_requested() {
+                return;
+            }
+            // Expiry observes time again after each join/write; shutdown uses
+            // the fixed cutoff selected by drain.
+            let cutoff = cutoff.map(|at| {
+                if self.stopping {
+                    at
+                } else {
+                    self.clock.monotonic_now()
+                }
+            });
             let due = self.slots.get(index).is_some_and(|slot| {
                 slot.run
                     .as_ref()
@@ -121,13 +125,13 @@ where
                 continue;
             };
             let correlation = run.correlation.clone();
-            let event = detail_event(
-                self.coord.logger.service_name().clone(),
-                &self.slots[index].schedule,
+            crate::worker::log(
+                &self.coord.logger,
                 events::RUN_TIMED_OUT,
-                detail,
+                Some(&self.slots[index].schedule),
+                detail_fields(events::RUN_TIMED_OUT, detail),
+                correlation.as_ref(),
             );
-            crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
             let result = await_aborted(run).await;
             if !self.complete(index, result, correlation).await {
                 index += 1;
@@ -167,20 +171,14 @@ where
             .map(|slot| slot.schedule.spec.name.clone());
         let session = name.as_ref().and_then(|name| self.coord.take_repl(name));
         let guard = MontyFeedGuard::enter(&self.coord);
-        self.spawn_feed(
-            index,
-            crate::monty_run::MontyPhase::Stop,
-            session,
-            guard,
-            correlation,
-        );
+        self.spawn_feed(index, crate::HookEvent::Stop, session, guard, correlation);
     }
 
     #[cfg(feature = "monty")]
     fn spawn_feed(
         &mut self,
         index: usize,
-        phase: crate::monty_run::MontyPhase,
+        phase: crate::HookEvent,
         session: Option<crate::monty_run::MontySession>,
         guard: MontyFeedGuard,
         correlation: RunCorrelation,
@@ -196,14 +194,12 @@ where
         let schedule = slot.schedule.clone();
         let clock = Arc::clone(&self.clock);
         let monotonic = self.clock.monotonic_now();
-        let deadline = if phase == crate::monty_run::MontyPhase::Tick {
+        let deadline = if phase == crate::HookEvent::Tick {
             session.as_ref().map_or(monotonic, |s| s.deadline)
         } else {
-            monotonic
-                .checked_add(schedule.spec.timeout.get())
-                .unwrap_or(monotonic)
+            schedule.deadline(monotonic)
         };
-        let snapshot = if phase == crate::monty_run::MontyPhase::Tick {
+        let snapshot = if phase == crate::HookEvent::Tick {
             session.as_ref().map(|s| Arc::clone(&s.environment))
         } else {
             None
@@ -229,21 +225,20 @@ where
                 },
             };
             crate::monty_run::drive_feed(
-                clock.as_ref(),
-                crate::monty_run::FeedLaunch {
-                    logger,
-                    correlation: feed_correlation,
+                clock,
+                crate::monty_run::FeedLaunch::for_schedule(
+                    &schedule,
+                    phase,
                     session,
                     source,
-                    phase,
-                    generation: schedule.generation,
-                    name: schedule.spec.name.clone(),
-                    payload: schedule.spec.payload.clone(),
-                    timeout: schedule.spec.timeout,
                     deadline,
-                    hosts,
-                    environment,
-                },
+                    crate::monty_run::FeedEnv {
+                        hosts,
+                        environment,
+                        logger,
+                        correlation: feed_correlation,
+                    },
+                ),
             )
             .await
         });
@@ -252,7 +247,7 @@ where
             RunHandle::Monty(handle),
             deadline,
             guard,
-            phase == crate::monty_run::MontyPhase::Stop,
+            phase == crate::HookEvent::Stop,
             correlation,
         );
     }
@@ -272,13 +267,13 @@ where
             return;
         };
         if launching {
-            let event = event_record(
-                self.coord.logger.service_name().clone(),
+            crate::worker::log(
+                &self.coord.logger,
                 events::RUN_LAUNCHED,
                 Some(&slot.schedule),
-                serde_json::json!({"deadline_remaining_ms": deadline.saturating_duration_since(self.clock.monotonic_now()).as_millis() as u64}),
+                launched_fields(deadline, self.clock.monotonic_now()),
+                correlation.as_ref(),
             );
-            crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
         }
         slot.run = Some(InFlight {
             correlation,
@@ -320,18 +315,20 @@ where
                 let message = "monty feed task panicked";
                 if let Some(slot) = self.slots.get(index) {
                     let schedule = slot.schedule.clone();
-                    let event = event_record(
-                        self.coord.logger.service_name().clone(),
+                    crate::worker::log(
+                        &self.coord.logger,
                         events::FEED_JOIN_FAILED,
                         Some(&schedule),
                         serde_json::json!({"error": message}),
+                        correlation.as_ref(),
                     );
-                    crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
                     self.record(
                         &schedule,
-                        RunOutcome::Failed(format!(
-                            "{CODE_FEED_JOIN_FAILED}: monty feed task panicked: {message}; {FEED_JOIN_RECOVERY}"
-                        )),
+                        failed_outcome(
+                            CODE_FEED_JOIN_FAILED,
+                            format!("monty feed task panicked: {message}"),
+                            FEED_JOIN_RECOVERY,
+                        ),
                         correlation.clone(),
                     )
                     .await;
@@ -342,13 +339,13 @@ where
             }
             Err(error) => {
                 if let Some(slot) = self.slots.get(index) {
-                    let event = detail_event(
-                        self.coord.logger.service_name().clone(),
-                        &slot.schedule,
+                    crate::worker::log(
+                        &self.coord.logger,
                         events::SCHEDULE_CANCELLED,
-                        &error.to_string(),
+                        Some(&slot.schedule),
+                        detail_fields(events::SCHEDULE_CANCELLED, &error.to_string()),
+                        correlation.as_ref(),
                     );
-                    crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
                 }
                 drop(guard);
                 None
@@ -364,7 +361,7 @@ where
         guard: Option<MontyFeedGuard>,
         correlation: RunCorrelation,
     ) {
-        use crate::monty_run::{FeedResult, MontyPhase};
+        use crate::monty_run::FeedResult;
         let Some(slot) = self.slots.get(index) else {
             drop(done.session);
             drop(guard);
@@ -398,7 +395,7 @@ where
                 drop(guard);
                 self.spawn_feed(
                     index,
-                    MontyPhase::Tick,
+                    HookEvent::Tick,
                     done.session,
                     tick_guard,
                     correlation.clone(),
@@ -526,21 +523,16 @@ pub(super) fn panic_message(error: JoinError) -> String {
         .unwrap_or_else(|| "non-string panic".to_owned())
 }
 
-/// Typed worker-origin failures keep the persisted consumer format in one place.
-pub(super) enum WorkerFailure {
-    TargetResolve,
-    JobJoin,
-}
-impl WorkerFailure {
-    pub(super) fn outcome(self, detail: impl std::fmt::Display) -> RunOutcome {
-        let (code, recovery) = match self {
-            Self::TargetResolve => (
-                "TARGET_RESOLVE_FAILED",
-                "fix hook target configuration and retry",
-            ),
-            Self::JobJoin => ("JOB_JOIN_FAILED", "fix the job panic and retry"),
-        };
-        RunOutcome::Failed(format!("{code}: {detail}; {recovery}"))
+/// Fixed consumer format for persisted driver failures.
+pub(crate) fn failed_outcome(
+    code: &'static str,
+    detail: impl std::fmt::Display,
+    recovery: &'static str,
+) -> RunOutcome {
+    RunOutcome::Failed {
+        code: Some(code),
+        message: detail.to_string(),
+        recovery: Some(recovery),
     }
 }
 
@@ -593,11 +585,15 @@ pub(crate) fn terminal_event(
             None,
             serde_json::json!({"reason": reason}),
         ),
-        RunOutcome::Failed(error) => (
+        RunOutcome::Failed {
+            code,
+            message,
+            recovery,
+        } => (
             Level::Error,
             "failed",
             Some("JOB_FAILED"),
-            serde_json::json!({"error": error}),
+            serde_json::json!({"error": crate::run_failure::detail(*code, message, *recovery)}),
         ),
         RunOutcome::TimedOut => (
             Level::Warn,

@@ -42,7 +42,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::clock::wall_after;
-use crate::process::{Capped, ChildEnv, ChildSpec, TempCwd, supervise_with_correlation};
+use crate::process::{Capped, ChildEnv, ChildSpec, TempCwd, supervise_inner};
 use crate::{Clock, CronError, Job, RunOutcome, RunTimeout, ScheduleName, StopDecision, Timestamp};
 
 /// The start of `stderr` copied into a stored failure message.
@@ -75,6 +75,14 @@ pub enum HookEvent {
 }
 
 impl HookEvent {
+    #[cfg(feature = "monty")]
+    pub(crate) const fn function_name(self) -> &'static str {
+        match self {
+            Self::Tick => crate::constants::TICK_FN,
+            Self::Stop => crate::constants::STOP_FN,
+        }
+    }
+
     /// Returns the event name sent to the hook.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -287,7 +295,7 @@ impl PythonHook {
             input: input.as_bytes(),
             env: self.env.clone(),
         };
-        let captured = supervise_with_correlation(
+        let captured = supervise_inner(
             &spec,
             MAX_HOOK_OUTPUT_BYTES,
             expiry,
@@ -391,7 +399,8 @@ impl HookOutput {
     /// # Errors
     ///
     /// The outcome of a stop check that did not decide, as above.
-    pub fn stop_decision(&self) -> Result<StopDecision, RunOutcome> {
+    #[cfg(test)]
+    pub(crate) fn stop_decision(&self) -> Result<StopDecision, RunOutcome> {
         self.stop_decision_redacted(&crate::environment::EnvironmentSnapshot::default())
     }
 
@@ -403,7 +412,12 @@ impl HookOutput {
             return Err(RunOutcome::TimedOut);
         }
         if let Some(failure) = self.failure_redacted(environment) {
-            return Err(RunOutcome::Failed(format!("stop check: {failure}")));
+            return Err(RunOutcome::Failed {
+                code: None,
+                message: failure,
+                recovery: None,
+            }
+            .with_stop_check());
         }
         parse_reply(self)
             .map(|decision| match decision {
@@ -413,9 +427,11 @@ impl HookOutput {
             })
             .map_err(|why| {
                 let why = environment.redact(&why);
-                RunOutcome::Failed(format!(
-                    "stop check: {CODE_HOST_REPLY}: {why}; {STOP_REPLY_RECOVERY}"
-                ))
+                RunOutcome::Failed {
+                    code: Some(CODE_HOST_REPLY),
+                    message: format!("stop check: {why}"),
+                    recovery: Some(STOP_REPLY_RECOVERY),
+                }
             })
     }
 
@@ -425,7 +441,8 @@ impl HookOutput {
     /// [`RunOutcome::TimedOut`], any other exit [`RunOutcome::Failed`] with
     /// the start of its stderr.
     #[must_use]
-    pub fn run_outcome(&self) -> RunOutcome {
+    #[cfg(test)]
+    pub(crate) fn run_outcome(&self) -> RunOutcome {
         self.run_outcome_redacted(&crate::environment::EnvironmentSnapshot::default())
     }
 
@@ -437,7 +454,11 @@ impl HookOutput {
             return RunOutcome::TimedOut;
         }
         self.failure_redacted(environment)
-            .map_or(RunOutcome::Ok, RunOutcome::Failed)
+            .map_or(RunOutcome::Ok, |message| RunOutcome::Failed {
+                code: None,
+                message,
+                recovery: None,
+            })
     }
 
     /// Describes how the hook failed, or `None` if it exited 0.
@@ -523,7 +544,11 @@ pub(crate) async fn stop_step<C: Clock + ?Sized>(
             Ok(StopDecision::Delete(reason)) => Step::Delete(reason),
             Err(outcome) => Step::Skip(outcome),
         },
-        Err(_) => Step::Skip(RunOutcome::Failed("stop check: HOOK_FAILED: Python hook could not start; Check interpreter and module configuration.".into())),
+        Err(_) => Step::Skip(RunOutcome::Failed {
+            code: Some(crate::constants::CODE_HOOK_FAILED),
+            message: "stop check: Python hook could not start".into(),
+            recovery: Some(crate::constants::HOOK_START_RECOVERY),
+        }),
     }
 }
 
@@ -533,10 +558,7 @@ fn stop_outcome(result: Result<HookOutput, CronError>) -> Step {
     let output = match result {
         Ok(output) => output,
         Err(error) => {
-            return Step::Skip(RunOutcome::Failed(format!(
-                "stop check: {}",
-                error.recorded()
-            )));
+            return Step::Skip(error.recorded().with_stop_check());
         }
     };
     match output.stop_decision() {
@@ -556,10 +578,11 @@ pub(crate) async fn tick_outcome<C: Clock + ?Sized>(
 ) -> RunOutcome {
     match hook.invoke(clock, call).await {
         Ok(output) => output.run_outcome_redacted(environment),
-        Err(_) => RunOutcome::Failed(
-            "HOOK_FAILED: Python hook could not start; Check interpreter and module configuration."
-                .into(),
-        ),
+        Err(_) => RunOutcome::Failed {
+            code: Some(crate::constants::CODE_HOOK_FAILED),
+            message: "Python hook could not start".into(),
+            recovery: Some(crate::constants::HOOK_START_RECOVERY),
+        },
     }
 }
 
@@ -567,7 +590,7 @@ pub(crate) async fn tick_outcome<C: Clock + ?Sized>(
 #[cfg(test)]
 fn tick_result(result: Result<HookOutput, CronError>) -> RunOutcome {
     match result {
-        Err(error) => RunOutcome::Failed(error.recorded()),
+        Err(error) => error.recorded(),
         Ok(output) => output.run_outcome(),
     }
 }
@@ -581,6 +604,10 @@ fn parse_reply(output: &HookOutput) -> Result<StopDecision, String> {
     }
     let reply: Value = serde_json::from_str(output.stdout.trim())
         .map_err(|error| format!("reply is not JSON: {error}"))?;
+    parse_reply_value(&reply)
+}
+
+pub(crate) fn parse_reply_value(reply: &Value) -> Result<StopDecision, String> {
     let action = reply
         .get("action")
         .and_then(Value::as_str)
@@ -737,9 +764,9 @@ mod tests {
         let error = || Err(CronError::HookFailed("no interpreter".to_owned()));
         assert!(matches!(
             stop_outcome(error()),
-            Step::Skip(RunOutcome::Failed(why)) if why.starts_with("stop check: ")
+            Step::Skip(why @ RunOutcome::Failed { .. }) if why.to_string().strip_prefix("failed: ").expect("failed detail").starts_with("stop check: ")
         ));
-        assert!(matches!(tick_result(error()), RunOutcome::Failed(_)));
+        assert!(matches!(tick_result(error()), RunOutcome::Failed { .. }));
     }
 
     #[cfg(unix)]
@@ -747,7 +774,7 @@ mod tests {
     fn a_stop_hook_that_exits_non_zero_decides_nothing_whatever_it_printed() {
         let step = stop_outcome(Ok(exited(2, r#"{"action": "delete", "reason": "x"}"#)));
         assert!(
-            matches!(&step, Step::Skip(RunOutcome::Failed(why)) if why.contains("exit status: 2")),
+            matches!(&step, Step::Skip(why @ RunOutcome::Failed { .. }) if why.to_string().strip_prefix("failed: ").expect("failed detail").contains("exit status: 2")),
             "{step:?}"
         );
     }
@@ -755,9 +782,11 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_malformed_stop_reply_names_host_reply_and_recovery() {
-        let Err(RunOutcome::Failed(why)) = exited(0, "not-json").stop_decision() else {
+        let Err(outcome @ RunOutcome::Failed { .. }) = exited(0, "not-json").stop_decision() else {
             panic!("a reply that is not JSON does not decide");
         };
+        let rendered = outcome.to_string();
+        let why = rendered.strip_prefix("failed: ").expect("failed detail");
         let prefix = format!("stop check: {CODE_HOST_REPLY}: reply is not JSON: ");
         let suffix = format!("; {STOP_REPLY_RECOVERY}");
         assert!(why.starts_with(&prefix), "{why}");
@@ -790,7 +819,11 @@ mod tests {
         failed.stderr = "boom\n".into();
         assert_eq!(
             tick_result(Ok(failed)),
-            RunOutcome::Failed("hook exited with exit status: 3: boom".into())
+            RunOutcome::Failed {
+                code: None,
+                message: "hook exited with exit status: 3: boom".into(),
+                recovery: None
+            }
         );
     }
 
@@ -858,6 +891,8 @@ mod tests {
             r#"{"action": "disable"}"#,
             r#"{"action": "delete", "reason": ""}"#,
             r#"{"action": "delete", "reason": 3}"#,
+            r#"{"action": "continue", "reason": 17}"#,
+            r#"{"action": "continue", "reason": ""}"#,
             r#"{"reason": "x"}"#,
         ] {
             assert!(parse_reply(&reply(bad)).is_err(), "{bad:?}");

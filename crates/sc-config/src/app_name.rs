@@ -66,16 +66,7 @@ impl AppName {
     }
 
     pub(crate) fn env_stem(&self) -> String {
-        let mut prefix = String::with_capacity(self.as_str().len());
-        for byte in self.as_str().bytes() {
-            let mapped = if byte == b'-' {
-                b'_'
-            } else {
-                byte.to_ascii_uppercase()
-            };
-            prefix.push(char::from(mapped));
-        }
-        prefix
+        self.0.replace('-', "_").to_ascii_uppercase()
     }
 }
 

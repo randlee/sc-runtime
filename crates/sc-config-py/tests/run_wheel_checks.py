@@ -82,7 +82,7 @@ def main(argv=None):
     # Pyright's strict mode is a project setting, not a --strict CLI option.
     # JSON output also prevents the wrapper's optional online version check.
     run(python, "-m", "pyright", "--outputjson", "--pythonpath", python, "--project", ROOT / "pyrightconfig.json", timeout=_owned.FAILURE_GUARD, env=_pyright_environment())
-    run(python, "-m", "unittest", "discover", "-s", ROOT / "tests", timeout=_owned.FAILURE_GUARD)
+    run(python, "-m", "pytest", "-q", ROOT / "tests", timeout=_owned.FAILURE_GUARD)
 
 
 if __name__ == "__main__":

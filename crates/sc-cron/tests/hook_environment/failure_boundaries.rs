@@ -394,7 +394,11 @@ async fn assert_unknown_action_boundary(hook: HookTarget, secret: &str, worker: 
     }
     let row = fixture.start(schedule);
     let expected_detail = format!("stop check: HOST_REPLY: {UNKNOWN_ACTION}; {REPLY_RECOVERY}");
-    let expected = RunOutcome::Failed(expected_detail.clone());
+    let expected = RunOutcome::Failed {
+        code: Some("HOST_REPLY"),
+        message: format!("stop check: {UNKNOWN_ACTION}"),
+        recovery: Some(REPLY_RECOVERY),
+    };
     let outcome = if python {
         python_unknown_action_outcome(&fixture, &row, &expected, worker).await
     } else if worker {

@@ -17,7 +17,6 @@ import tempfile
 import threading
 
 ROOT = Path(__file__).resolve().parents[3]
-WAIT = 1800  # Failure-only hang guard; notices and child completion decide success.
 
 
 def owner_module():
@@ -26,6 +25,19 @@ def owner_module():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+WAIT = owner_module().HANG_GUARD  # Failure-only guard; notices decide success.
+
+
+def console_environment():
+    """Forward tool inputs and only guard values present in the real parent."""
+    environment = owner_module().tool_environment()
+    for key in ("SC_RUNTIME_EPHEMERAL_CI", "SC_RUNTIME_GHA_EPHEMERAL_SIGNAL_TEST",
+                "GITHUB_ACTIONS", "RUNNER_ENVIRONMENT"):
+        if key in os.environ:
+            environment[key] = os.environ[key]
+    return environment
 
 
 def guarded(stage, operation, *args, **kwargs):
@@ -122,7 +134,7 @@ def scenario(binary, directory, event, early):
         listener.bind(("127.0.0.1", 0))
         listener.listen()
         listener.settimeout(WAIT)
-        environment = dict(os.environ, SC_RUNTIME_CONSOLE_CHILD="1",
+        environment = dict(console_environment(), SC_RUNTIME_CONSOLE_CHILD="1",
             SC_RUNTIME_CONSOLE_ROOT=str(directory),
             SC_RUNTIME_CONSOLE_CONTROL="%s:%s" % listener.getsockname())
         if early:
@@ -208,6 +220,21 @@ def worker(binary):
             scenario(binary, directory, event, True)   # signal during store setup
 
 
+def compiler_diagnostics(output):
+    """Extract human-readable rustc diagnostics from Cargo's JSON stream."""
+    rendered = []
+    for line in output.splitlines():
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(message, dict) and message.get("reason") == "compiler-message":
+            diagnostic = message.get("message", {}).get("rendered")
+            if diagnostic:
+                rendered.append(diagnostic)
+    return "".join(rendered)
+
+
 def main():
     assert os.name == "nt", "native Windows only"
     assert all(os.environ.get(key) == value for key, value in {
@@ -220,15 +247,17 @@ def main():
     owned = owner_module()
     build = guarded("console fixture build", owned.run, ["cargo", "test", "-p", "sc-runtime", "--features", "test-util",
         "--test", "windows_console", "--no-run", "--message-format=json"], cwd=ROOT,
-        timeout=WAIT, capture_output=True, text=True)
+        # Cargo is a build tool, not the console child under test. Preserve
+        # MSVC/Windows SDK discovery variables for rustc's linker selection.
+        timeout=WAIT, capture_output=True, text=True, env=dict(os.environ))
     if build.returncode:
-        raise RuntimeError(build.stderr)
+        raise RuntimeError(build.stderr + compiler_diagnostics(build.stdout))
     artifacts = [json.loads(line) for line in build.stdout.splitlines() if line.startswith("{")]
     binaries = [entry["executable"] for entry in artifacts
         if entry.get("reason") == "compiler-artifact" and entry.get("target", {}).get("name") == "windows_console" and entry.get("executable")]
     assert len(binaries) == 1, binaries
     result = guarded("console worker completion", owned.run, [sys.executable, __file__, "--worker", binaries[0]], cwd=ROOT,
-        timeout=2 * WAIT, capture_output=True, text=True)
+        timeout=2 * WAIT, capture_output=True, text=True, env=console_environment())
     print(result.stdout, end="")
     if result.returncode:
         raise RuntimeError(result.stderr)

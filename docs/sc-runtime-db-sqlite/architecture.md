@@ -43,7 +43,6 @@ pub enum SqliteWriterError {
     DeadlineExceeded,
     Sqlite { sqlite_code: i32, message: String, source: std::sync::Arc<rusqlite::Error> },
     Commit { sqlite_code: i32, message: String, source: std::sync::Arc<rusqlite::Error> },
-    ReplyTypeMismatch,
 }
 
 impl SqliteWriterError {
@@ -51,15 +50,9 @@ impl SqliteWriterError {
     pub fn recovery(&self) -> &'static str;
 }
 
-/// Matches the measured atm-core queue. Callers block in the reply wait, not in a second queue.
-pub const CHANNEL_CAPACITY: usize = 256;
-/// Drain budget. The writer calls `yield_now` inside this window. It does not sleep.
-pub const BATCH_TIME_BUDGET: std::time::Duration = std::time::Duration::from_millis(1);
-/// How long `execute` and `transaction` wait for a reply after the call starts.
-pub const WRITE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10);
-/// How long dropping the last handle waits for the writer thread.
-pub const SHUTDOWN_JOIN: std::time::Duration = std::time::Duration::from_secs(5);
 ```
+
+The private policy constants are `CHANNEL_CAPACITY = 256`, `BATCH_TIME_BUDGET = 1 ms`, `WRITE_DEADLINE = 10 s`, and `SHUTDOWN_JOIN = 5 s`.
 
 `SqlValue` re-exports `rusqlite::types::Value`, including its `ToSql` implementation and enum exhaustiveness. `WriterConn<'a>` borrows the writer connection for the transaction body; the higher-ranked closure bound prevents that borrow from escaping.
 
@@ -73,7 +66,6 @@ pub const SHUTDOWN_JOIN: std::time::Duration = std::time::Duration::from_secs(5)
 | `DeadlineExceeded` | `DBSQ.DEADLINE_EXCEEDED` | `write deadline exceeded` |
 | `Sqlite` | `DBSQ.SQLITE` | `sqlite error {sqlite_code}: {message}` |
 | `Commit` | `DBSQ.COMMIT` | `commit failed: sqlite error {sqlite_code}: {message}` |
-| `ReplyTypeMismatch` | `DBSQ.REPLY_TYPE_MISMATCH` | `transaction reply type mismatch` |
 
 `Error::source` on `Sqlite` and `Commit` returns the original `rusqlite::Error`. The crate does not build a synthetic `SqliteFailure`. rusqlite 0.43's error is not `Clone`, so the variant stores `Arc<rusqlite::Error>` and every caller in a failed batch shares that same error. `Open`'s source is that rusqlite error, or the `std::io::Error` from starting the thread, when one exists. The `rusqlite::Error` behind `Sqlite.source` and `Commit.source` is public, so the rusqlite pin below is the semver boundary for this crate.
 
@@ -85,7 +77,6 @@ Retry follows the variant, not a shared flag:
 - `Open`: no writer started. Create a missing parent directory and open again.
 - `Sqlite`: the statement failed. Read `sqlite_code` and `source`. This crate does not retry it.
 - `Commit`: the commit failed. Read `sqlite_code` and `source`.
-- `ReplyTypeMismatch`: the transaction reply was not the type the body returned. The job was accepted and the write may already be committed. Do not retry a non-idempotent write until the database has been checked. This is not `ChannelClosed`.
 
 `SqliteWriter` is `Clone + Send + Sync`. `WriterConn` is not `Sync`. `execute` on `SqliteWriter` is the batchable job. Contiguous `execute` calls share one savepoint inside one `BEGIN IMMEDIATE` transaction. A `transaction` body runs alone on the writer thread and calls `WriterConn::execute`. It is not folded into another caller's batch. The body must use only that `WriterConn`. Capturing a `SqliteWriter` and calling `execute` or `transaction` on it deadlocks until `WRITE_DEADLINE`, because the body occupies the only writer thread. The reply is sent only after the outer commit. On any member failure the savepoint is dropped and that batch is replayed one statement at a time.
 
@@ -95,7 +86,7 @@ Retry follows the variant, not a shared flag:
 
 `execute` and `transaction` wait up to `WRITE_DEADLINE` for the reply. If the channel cannot accept the job, the error is `QueueFull`. If the job was accepted and the reply does not arrive in time, the error is `DeadlineExceeded`.
 
-If the writer thread exits for any reason, including a panic, every pending caller receives `Err(ChannelClosed)` and does not block. The thread catches the panic with `std::panic::catch_unwind` and drains pending reply senders with `ChannelClosed` before the thread ends. A failed downcast of a transaction reply returns `ReplyTypeMismatch` and does not panic. It is not `ChannelClosed`. A reply whose shape does not match the job is an invariant breach and panics on the writer thread. That panic is not `ReplyTypeMismatch`.
+If the writer thread exits for any reason, including a panic, every pending caller receives `Err(ChannelClosed)` and does not block. Unwinding drops the active transaction, pending typed reply slots and the job receiver; pending slots send `ChannelClosed`. The completion signal follows disposal of local jobs and the connection on both normal exit and panic.
 
 Dropping the last `SqliteWriter` waits up to `SHUTDOWN_JOIN` for writer completion, then joins the thread; a completion timeout detaches it. The drain uses `yield_now` inside `BATCH_TIME_BUDGET`. The batch path does not emit `tracing`. That lane is not part of this crate. The writer thread is named `sqlite-writer:<file name>`. The job sender is a `SyncSender` and is not behind a mutex. The join handle and completion receiver sit in mutexes. Drop waits for the writer completion signal before joining; that signal follows local job and connection disposal but precedes thread-local destructors.
 

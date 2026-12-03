@@ -13,8 +13,7 @@ mod writer;
 
 #[doc(inline)]
 pub use conn::WriterConn;
-#[doc(inline)]
-pub use constants::{BATCH_TIME_BUDGET, CHANNEL_CAPACITY, SHUTDOWN_JOIN, WRITE_DEADLINE};
+pub(crate) use constants::{BATCH_TIME_BUDGET, CHANNEL_CAPACITY, SHUTDOWN_JOIN, WRITE_DEADLINE};
 #[doc(inline)]
 pub use error::SqliteWriterError;
 #[doc(inline)]

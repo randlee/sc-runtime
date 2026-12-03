@@ -165,13 +165,7 @@ impl RunTimeout {
                 MAX_TIMEOUT.as_secs()
             )));
         }
-        let millis = u64::try_from(millis).map_err(|_| {
-            CronError::InvalidSpec(format!(
-                "timeout {timeout:?} is outside 1 ms..={} s",
-                MAX_TIMEOUT.as_secs()
-            ))
-        })?;
-        Ok(Self(Duration::from_millis(millis)))
+        Ok(Self(Duration::from_millis(millis as u64)))
     }
 
     /// Returns the timeout.
@@ -560,7 +554,21 @@ pub enum RunOutcome {
     /// The job declined this run; the schedule stays active.
     Refused(String),
     /// The job failed or panicked; the schedule stays active.
-    Failed(String),
+    ///
+    /// For `HOST_REPLY` and `HOOK_FAILED`, a leading `stop check: ` in
+    /// `message` is a phase prefix and renders before the code. Every other
+    /// code renders before the complete message, including such prose.
+    /// Uncoded messages render verbatim. Stored unknown codes retain their
+    /// full text as an opaque message; arbitrary application code/recovery
+    /// fields need not retain typed identity after a store read.
+    Failed {
+        /// Stable framework failure code, or absent for application prose.
+        code: Option<&'static str>,
+        /// Failure detail; a stop check retains its `stop check: ` prefix.
+        message: String,
+        /// Fixed operator recovery, when present.
+        recovery: Option<&'static str>,
+    },
     /// The stop check and run together exceeded the schedule's timeout.
     TimedOut,
 }
@@ -572,7 +580,14 @@ impl RunOutcome {
         match self {
             Self::Ok => "ok".to_owned(),
             Self::Refused(message) => format!("refused: {message}"),
-            Self::Failed(message) => format!("failed: {message}"),
+            Self::Failed {
+                code,
+                message,
+                recovery,
+            } => format!(
+                "failed: {}",
+                crate::run_failure::detail(*code, message, *recovery)
+            ),
             Self::TimedOut => "timed_out".to_owned(),
         }
     }
@@ -588,7 +603,7 @@ impl RunOutcome {
                 .map(|message| Self::Refused(message.to_owned()))
                 .or_else(|| {
                     text.strip_prefix("failed: ")
-                        .map(|message| Self::Failed(message.to_owned()))
+                        .map(crate::run_failure::from_stored)
                 }),
         }
     }
@@ -690,7 +705,12 @@ mod tests {
             "refused: quota"
         );
         assert_eq!(
-            RunOutcome::Failed("boom".into()).to_string(),
+            RunOutcome::Failed {
+                code: None,
+                message: "boom".into(),
+                recovery: None
+            }
+            .to_string(),
             "failed: boom"
         );
         assert_eq!(RunOutcome::TimedOut.to_string(), "timed_out");

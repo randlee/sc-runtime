@@ -570,3 +570,8 @@ filled by this crate.
 | `BindFailed` | `sc-transport` could not bind the listener | `RUNTIME.BIND_FAILED` | `String` from the bind error | leave a live endpoint in place, or choose an address that is free |
 | `ServeFailed` | signal registration or serving failed, a fixture lifecycle failed, or the graceful-drain backstop expired | `RUNTIME.SERVE_FAILED` | `String` from the serve error | read the cause and start the daemon again |
 | `RouteConflict` | the project router already defines `GET /health`, `GET /openapi.json`, `GET /metrics`, or `/mcp` | `RUNTIME.ROUTE_CONFLICT` | the reserved path that collided | remove the reserved path from the project router |
+
+The private shutdown-deadline test hook stays behind `cfg(test)` so tests can
+control expiry without adding an always-on production receiver and branches.
+This follows the Phase F owner ruling recorded in
+`~/.config/atm/share/run/rulings-hexide-e6c6c61.md` (sc-runtime F13).

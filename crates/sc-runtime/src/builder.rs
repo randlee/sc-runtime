@@ -297,76 +297,34 @@ where
             ..
         } = self;
         control.on_bound = Some(Box::new(on_bound));
-        let check_mcp = mount.is_some();
-        drive(
-            &app,
-            &config,
-            control,
-            logger,
-            stores,
-            routes,
-            check_mcp,
-            |router, stores| match mount {
+        let mut instance = None;
+        let mut retained_stores = None;
+        let serve_logger = Arc::clone(&logger);
+        // The inner future drops unused startup closures before cleanup.
+        let retained_instance = &mut instance;
+        let stores_for_cleanup = &mut retained_stores;
+        let result = async move {
+            let root = resolve_root(&app, &config)?;
+            let endpoint = resolve_endpoint(&app, &config, &root)?;
+            let signals = shutdown::install(control.listen_for_signals).await?;
+            *retained_instance = Some(lock::acquire(&root)?);
+            let stores = stores().await?;
+            *stores_for_cleanup = Some(stores.clone());
+            let openapi = routes(stores.clone());
+            let router = router::with_runtime_routes(openapi, mount.is_some())?;
+            let router = match mount {
                 Some(mount) => mount(router, stores),
                 None => router,
-            },
-            cleanup,
-        )
-        .await
+            };
+            serve(router, &endpoint, &mut control, signals, serve_logger).await
+        }
+        .await;
+        cleanup().await;
+        drop(retained_stores);
+        drop(instance);
+        drop(logger);
+        result
     }
-}
-
-#[allow(
-    clippy::too_many_arguments,
-    reason = "assembly retains the existing closures and control plus shared logger"
-)]
-async fn drive<S, FStores, Fut, FRoutes, Apply, FCleanup, Cleanup>(
-    app: &AppName,
-    config: &DaemonConfig,
-    mut control: RunControl,
-    logger: SharedCanonicalLog,
-    stores_fn: FStores,
-    routes_fn: FRoutes,
-    check_mcp: bool,
-    apply_mcp: Apply,
-    cleanup: FCleanup,
-) -> Result<(), RuntimeError>
-where
-    S: Clone + Send + 'static,
-    FStores: FnOnce() -> Fut,
-    Fut: Future<Output = Result<S, RuntimeError>>,
-    FRoutes: FnOnce(S) -> OpenApiRouter,
-    Apply: FnOnce(axum::Router, S) -> axum::Router,
-    FCleanup: FnOnce() -> Cleanup,
-    Cleanup: Future<Output = ()>,
-{
-    let mut instance = None;
-    let mut retained_stores = None;
-    let serve_logger = Arc::clone(&logger);
-    // This inner future owns startup closures, including unused senders, and
-    // is dropped before cleanup is called even when an early step fails.
-    let retained_instance = &mut instance;
-    let stores_for_cleanup = &mut retained_stores;
-    let result = async move {
-        let root = resolve_root(app, config)?;
-        let endpoint = resolve_endpoint(app, config, &root)?;
-        let signals = shutdown::install(control.listen_for_signals).await?;
-        *retained_instance = Some(lock::acquire(&root)?);
-        let stores = stores_fn().await?;
-        *stores_for_cleanup = Some(stores.clone());
-        let openapi = routes_fn(stores.clone());
-        let router = match router::with_runtime_routes(openapi, check_mcp) {
-            Ok(router) => apply_mcp(router, stores),
-            Err(err) => return Err(err),
-        };
-        serve(router, &endpoint, &mut control, signals, serve_logger).await
-    }
-    .await;
-    cleanup().await;
-    drop(retained_stores);
-    drop(instance);
-    drop(logger);
-    result
 }
 
 async fn serve(
@@ -398,12 +356,7 @@ async fn serve(
     let metrics = router::RequestMetrics::new();
     let (request_limit, serve_bound) = deadline_limits(control);
     let router = router::with_request_tracking(
-        router::with_body_limit(router::with_request_timeout(
-            router,
-            request_limit,
-            drain_rx,
-            drain,
-        )),
+        router::with_request_timeout(router, request_limit, drain_rx.clone(), drain),
         metrics,
         logger,
     );
@@ -413,10 +366,10 @@ async fn serve(
     } else {
         router
     };
-    let (gate_tx, gate_rx) = tokio::sync::oneshot::channel::<()>();
+    let mut graceful_shutdown = drain_rx;
     let served =
         axum::serve(listener, router.into_make_service()).with_graceful_shutdown(async move {
-            let _ = gate_rx.await;
+            let _ = graceful_shutdown.wait_for(|draining| *draining).await;
         });
     let mut served = Box::pin(served.into_future());
 
@@ -425,11 +378,11 @@ async fn serve(
         () = shutdown::wait(signals, cancel) => None,
     };
     if let Some(result) = early {
-        return finish_serve(served, result);
+        drop(served);
+        return result.map_err(RuntimeError::serve_failed_io);
     }
 
     let _ = drain_tx.send(true);
-    let _ = gate_tx.send(());
     let waited = tokio::time::timeout(serve_bound, &mut served).await.ok();
     drop(served);
     backstop_outcome(waited, serve_bound)
@@ -459,15 +412,6 @@ fn deadline_limits(control: &RunControl) -> (std::time::Duration, std::time::Dur
             .drain
             .saturating_add(crate::constants::DRAIN_BACKSTOP),
     )
-}
-
-/// Drops the server and listener before application cleanup and instance release.
-fn finish_serve<F>(
-    served: std::pin::Pin<Box<F>>,
-    result: Result<(), std::io::Error>,
-) -> Result<(), RuntimeError> {
-    drop(served);
-    result.map_err(RuntimeError::serve_failed_io)
 }
 
 fn resolve_root(app: &AppName, config: &DaemonConfig) -> Result<PathBuf, RuntimeError> {

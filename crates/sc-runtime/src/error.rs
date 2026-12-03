@@ -110,8 +110,24 @@ impl RuntimeError {
         remediation: impl Into<String>,
         cause: Option<String>,
     ) -> Self {
+        Self::new(
+            RuntimeErrorKind::StoresFailed,
+            code,
+            message,
+            remediation,
+            cause,
+        )
+    }
+
+    fn new(
+        kind: RuntimeErrorKind,
+        code: &'static str,
+        message: impl Into<String>,
+        remediation: impl Into<String>,
+        cause: Option<String>,
+    ) -> Self {
         Self {
-            kind: RuntimeErrorKind::StoresFailed,
+            kind,
             code,
             message: message.into(),
             remediation: remediation.into(),
@@ -122,31 +138,23 @@ impl RuntimeError {
     }
 
     pub(crate) fn lock_held() -> Self {
-        Self {
-            kind: RuntimeErrorKind::LockHeld,
-            code: CODE_LOCK_HELD,
-            message: "a daemon already holds the instance lock".to_owned(),
-            remediation:
-                "stop the other daemon for this instance root, or choose a different instance root"
-                    .to_owned(),
-            cause: None,
-            transport: None,
-            io: None,
-        }
+        Self::new(
+            RuntimeErrorKind::LockHeld,
+            CODE_LOCK_HELD,
+            "a daemon already holds the instance lock",
+            "stop the other daemon for this instance root, or choose a different instance root",
+            None,
+        )
     }
 
     pub(crate) fn instance_failed(cause: impl Into<String>) -> Self {
-        Self {
-            kind: RuntimeErrorKind::InstanceFailed,
-            code: CODE_INSTANCE_FAILED,
-            message: "the instance root could not be prepared".to_owned(),
-            remediation:
-                "pass a directory the process can create as TransportConfig::instance_root"
-                    .to_owned(),
-            cause: Some(cause.into()),
-            transport: None,
-            io: None,
-        }
+        Self::new(
+            RuntimeErrorKind::InstanceFailed,
+            CODE_INSTANCE_FAILED,
+            "the instance root could not be prepared",
+            "pass a directory the process can create as TransportConfig::instance_root",
+            Some(cause.into()),
+        )
     }
 
     /// Maps a transport failure onto the assembly step that produced it.
@@ -170,27 +178,19 @@ impl RuntimeError {
                 "the listener could not be bound",
             ),
         };
-        Self {
-            kind,
-            code,
-            message: message.to_owned(),
-            remediation,
-            cause,
-            transport: Some(Box::new(err)),
-            io: None,
-        }
+        let mut failure = Self::new(kind, code, message, remediation, cause);
+        failure.transport = Some(Box::new(err));
+        failure
     }
 
     pub(crate) fn serve_failed(cause: impl Into<String>) -> Self {
-        Self {
-            kind: RuntimeErrorKind::ServeFailed,
-            code: CODE_SERVE_FAILED,
-            message: "serving the router failed".to_owned(),
-            remediation: "read the cause and start the daemon again".to_owned(),
-            cause: Some(cause.into()),
-            transport: None,
-            io: None,
-        }
+        Self::new(
+            RuntimeErrorKind::ServeFailed,
+            CODE_SERVE_FAILED,
+            "serving the router failed",
+            "read the cause and start the daemon again",
+            Some(cause.into()),
+        )
     }
 
     pub(crate) fn serve_failed_io(err: std::io::Error) -> Self {
@@ -211,18 +211,16 @@ impl RuntimeError {
             })
             .collect();
         let last = reserved.pop().unwrap_or_default();
-        Self {
-            kind: RuntimeErrorKind::RouteConflict,
-            code: CODE_ROUTE_CONFLICT,
-            message: format!("the project router already defines reserved path {path}"),
-            remediation: format!(
+        Self::new(
+            RuntimeErrorKind::RouteConflict,
+            CODE_ROUTE_CONFLICT,
+            format!("the project router already defines reserved path {path}"),
+            format!(
                 "remove {}, or {last} from the project router",
                 reserved.join(", ")
             ),
-            cause: Some(path),
-            transport: None,
-            io: None,
-        }
+            Some(path),
+        )
     }
 
     /// Identifies the failed assembly or serving phase.

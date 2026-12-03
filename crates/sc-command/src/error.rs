@@ -1,16 +1,19 @@
 //! Typed operation error carried in an [`Envelope`](crate::Envelope).
 
-use crate::constants::{ALL_KINDS, JUSTIFICATION_KEY, OP_ERROR_KEYS};
+#[cfg(feature = "schema")]
+use crate::constants::ALL_KINDS;
+use crate::constants::JUSTIFICATION_KEY;
+#[cfg(feature = "schema")]
+use crate::constants::OP_ERROR_KEYS;
 
 use std::fmt;
 
 use sc_observability_types::{ErrorCode, RecoverableSteps, Remediation};
-use serde::de::{self, DeserializeOwned};
-use serde::ser::SerializeMap;
+use serde::de;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
-use crate::exact::{discriminant, require_exact_keys, required};
+use crate::exact::discriminant;
 
 /// Coarse class of an [`OpError`]. The HTTP status is a pure function of this
 /// class.
@@ -48,12 +51,6 @@ pub enum ErrorKind {
 }
 
 impl ErrorKind {
-    /// Every variant this crate defines, in declaration order.
-    #[must_use]
-    pub const fn all() -> &'static [Self] {
-        ALL_KINDS
-    }
-
     /// HTTP status that belongs to this kind.
     ///
     /// This is the only kind-to-status table. The `server` conversion reads
@@ -177,7 +174,7 @@ impl OpError {
     /// Wire text of `suggested_action` when remediation projects to a
     /// non-empty recovery step.
     #[must_use]
-    pub fn suggested_action(&self) -> Option<&str> {
+    fn suggested_action(&self) -> Option<&str> {
         self.remediation.as_ref().and_then(wire_suggestion)
     }
 
@@ -208,7 +205,8 @@ impl OpError {
     /// );
     /// assert_eq!(error.kind, ErrorKind::Unavailable);
     /// assert_eq!(error.code.as_str(), "DAEMON.NOT_RUNNING");
-    /// assert_eq!(error.suggested_action(), Some("run my-app daemon start"));
+    /// assert_eq!(serde_json::to_value(&error)?["suggested_action"], "run my-app daemon start");
+    /// # Ok::<(), serde_json::Error>(())
     /// ```
     #[must_use]
     pub fn from_transport_strings(
@@ -249,34 +247,62 @@ impl fmt::Display for OpError {
 
 impl std::error::Error for OpError {}
 
+#[derive(Serialize)]
+struct OpErrorRef<'a> {
+    kind: ErrorKind,
+    code: &'a ErrorCode,
+    message: &'a str,
+    details: Value,
+    suggested_action: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OpErrorWire {
+    kind: ErrorKind,
+    code: ErrorCode,
+    message: String,
+    details: Value,
+    suggested_action: Value,
+}
+
 impl Serialize for OpError {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        let mut map = serializer.serialize_map(Some(5))?;
-        map.serialize_entry("kind", &self.kind)?;
-        map.serialize_entry("code", &self.code)?;
-        map.serialize_entry("message", &self.message)?;
-        map.serialize_entry(
-            "details",
-            &details_json(self.details.as_ref(), self.remediation.as_ref()),
-        )?;
-        map.serialize_entry(
-            "suggested_action",
-            &suggestion_json(self.remediation.as_ref()),
-        )?;
-        map.end()
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        OpErrorRef {
+            kind: self.kind,
+            code: &self.code,
+            message: &self.message,
+            details: details_json(self.details.as_ref(), self.remediation.as_ref()),
+            suggested_action: suggestion_json(self.suggested_action()),
+        }
+        .serialize(serializer)
     }
 }
 
 impl<'de> Deserialize<'de> for OpError {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let value = Value::deserialize(deserializer)?;
-        op_error_from_value(value).map_err(de::Error::custom)
+        if !value.is_object() {
+            return Err(de::Error::custom(discriminant(
+                "error must be a JSON object",
+            )));
+        }
+        let wire: OpErrorWire =
+            serde_json::from_value(value).map_err(|e| de::Error::custom(discriminant(e)))?;
+        let remediation =
+            remediation_from_wire(&wire.suggested_action).map_err(de::Error::custom)?;
+        let details = if wire.details.is_null() {
+            None
+        } else {
+            Some(wire.details)
+        };
+        Ok(OpError {
+            kind: wire.kind,
+            code: wire.code,
+            message: wire.message,
+            details,
+            remediation,
+        })
     }
 }
 
@@ -299,8 +325,8 @@ fn wire_suggestion(remediation: &Remediation) -> Option<&str> {
     }
 }
 
-fn suggestion_json(remediation: Option<&Remediation>) -> Value {
-    match remediation.and_then(wire_suggestion) {
+fn suggestion_json(suggestion: Option<&str>) -> Value {
+    match suggestion {
         None => Value::Null,
         Some(text) => Value::String(text.to_owned()),
     }
@@ -322,39 +348,9 @@ fn details_json(details: Option<&Value>, remediation: Option<&Remediation>) -> V
         }
         Some(other) => serde_json::json!({
             "value": other,
-            "justification": justification,
+            JUSTIFICATION_KEY: justification,
         }),
     }
-}
-
-fn op_error_from_value(value: Value) -> Result<OpError, String> {
-    let map = match value {
-        Value::Object(map) => map,
-        _ => {
-            return Err(discriminant("error must be a JSON object"));
-        }
-    };
-    require_exact_keys(&map, &OP_ERROR_KEYS)?;
-    let kind = from_json_value::<ErrorKind>(required(&map, "kind")?)?;
-    let code = from_json_value::<ErrorCode>(required(&map, "code")?)?;
-    let message = match required(&map, "message")? {
-        Value::String(message) => message.clone(),
-        _ => {
-            return Err(discriminant("message must be a JSON string"));
-        }
-    };
-    let details = match required(&map, "details")? {
-        Value::Null => None,
-        other => Some(other.clone()),
-    };
-    let remediation = remediation_from_wire(required(&map, "suggested_action")?)?;
-    Ok(OpError {
-        kind,
-        code,
-        message,
-        details,
-        remediation,
-    })
 }
 
 fn remediation_from_wire(value: &Value) -> Result<Option<Remediation>, String> {
@@ -370,13 +366,6 @@ fn remediation_from_wire(value: &Value) -> Result<Option<Remediation>, String> {
     }
 }
 
-fn from_json_value<T>(value: &Value) -> Result<T, String>
-where
-    T: DeserializeOwned,
-{
-    T::deserialize(value).map_err(discriminant)
-}
-
 #[cfg(feature = "schema")]
 impl schemars::JsonSchema for ErrorKind {
     fn schema_name() -> std::borrow::Cow<'static, str> {
@@ -387,7 +376,7 @@ impl schemars::JsonSchema for ErrorKind {
             ("type".into(), serde_json::json!("string")),
             (
                 "enum".into(),
-                Self::all().iter().map(|kind| kind.wire_name()).collect(),
+                ALL_KINDS.iter().map(|kind| kind.wire_name()).collect(),
             ),
         ])
         .into()
@@ -399,7 +388,7 @@ impl utoipa::PartialSchema for ErrorKind {
         use utoipa::openapi::schema::{ObjectBuilder, Type};
         ObjectBuilder::new()
             .schema_type(Type::String)
-            .enum_values(Some(Self::all().iter().map(|kind| kind.wire_name())))
+            .enum_values(Some(ALL_KINDS.iter().map(|kind| kind.wire_name())))
             .into()
     }
 }

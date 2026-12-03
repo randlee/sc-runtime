@@ -1,0 +1,8 @@
+# Repo-level Hexide exceptions, read by the architect and the hexide reviewer before they review code.
+- id: X1
+  applies_to: crates/decidr/src/python.rs
+  rule: one composition root; bindings never name a concrete adapter (hexide-F3)
+  statement: decidr's Python Database API names sc-agent-sqlite Db until a store port exists.
+  reason: sc-agent-types has no store port; decidr's Database holds Mutex<Db> and uses Context, RegisterSchema, Statement and UpgradeStep. The session log and reader already go through sc-agent-root (agt-smt7, 470d93c7).
+  deletion_condition: The store port lands.
+  source: arch-ai ruling on hexide-F3 (agt-v9gk), 2 Dec, option B in ai-lead-f3-store-port.md

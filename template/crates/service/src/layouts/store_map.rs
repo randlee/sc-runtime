@@ -21,9 +21,6 @@ fn store_kind(code: schema::StoreCode) -> ErrorKind {
         schema::StoreCode::NotFound => ErrorKind::NotFound,
         schema::StoreCode::Conflict => ErrorKind::Conflict,
         schema::StoreCode::Unavailable | schema::StoreCode::Connection => ErrorKind::Unavailable,
-        schema::StoreCode::Query
-        | schema::StoreCode::Migration
-        | schema::StoreCode::Membership => ErrorKind::Internal,
         _ => ErrorKind::Internal,
     }
 }
@@ -45,15 +42,9 @@ fn open_error(err: schema::StoreError) -> StoreOpenError {
 /// One-store layouts include this file and do not read `membership.toml`.
 #[allow(dead_code)]
 fn membership_error(err: schema::StoreError) -> StoreOpenError {
-    let code = store_code_name(err.code);
-    let recovery = err.remediation();
-    let detail = err.to_string();
-    StoreOpenError {
-        code,
-        cause: format!("membership.toml: {}", err.message),
-        recovery,
-        detail,
-    }
+    let mut error = open_error(err);
+    error.cause = format!("membership.toml: {}", error.cause);
+    error
 }
 
 fn store_query(err: schema::StoreError) -> OpError {

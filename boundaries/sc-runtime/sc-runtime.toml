@@ -27,12 +27,12 @@ allowed_dependencies = [
   "sc-transport",
   "sc-command",
   "axum",
+  "http-body-util",
   "tokio",
   "utoipa",
   "utoipa-axum",
   "serde",
   "rmcp",
-  "tracing",
 ]
 # Full runtime, OTLP, and development adapter remain forbidden. Both libraries
 # use scripts/check_observability_dependencies.py in the existing CI test path

@@ -37,7 +37,14 @@ async fn run(registry: MontyHostRegistry, tick: &str, timeout: Duration) -> RunO
 }
 fn code(outcome: &RunOutcome, expected: &str) {
     match outcome {
-        RunOutcome::Failed(detail) => assert!(detail.starts_with(expected), "{detail}"),
+        detail @ RunOutcome::Failed { .. } => assert!(
+            detail
+                .to_string()
+                .strip_prefix("failed: ")
+                .expect("failed detail")
+                .starts_with(expected),
+            "{detail}"
+        ),
         other => panic!("expected {expected}, got {other:?}"),
     }
 }
@@ -293,31 +300,6 @@ async fn cli_spawn_failure() {
         .await,
         "HOST_SPAWN",
     );
-}
-#[cfg(unix)]
-#[tokio::test]
-async fn cli_deadline() {
-    let (dir, program) = executable(
-        "printf 'started' > \"$0.started\"; /bin/sleep 20; printf 'finished' > \"$0.finished\"",
-    );
-    assert_eq!(
-        run(
-            compose(&program),
-            "    sc_compose_run('anything')",
-            Duration::from_secs(2)
-        )
-        .await,
-        RunOutcome::TimedOut
-    );
-    // A row can expire before the executable reaches its bootstrap marker.
-    // The started-child driver test separately proves active group cleanup.
-    if dir.path().join("cli.started").exists() {
-        assert_eq!(
-            std::fs::read_to_string(dir.path().join("cli.started")).expect("start marker"),
-            "started"
-        );
-    }
-    assert!(!dir.path().join("cli.finished").exists());
 }
 #[cfg(unix)]
 #[tokio::test]

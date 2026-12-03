@@ -83,13 +83,13 @@ impl RunCoord {
     }
 
     /// Subscribes to the outstanding Monty feed count.
-    #[cfg(feature = "test-utils")]
+    #[cfg(all(test, feature = "monty"))]
     pub(crate) fn subscribe_feed_level(&self) -> watch::Receiver<usize> {
         self.feed_level.subscribe()
     }
 
     /// Subscribes to shutdown-deadline observations.
-    #[cfg(feature = "test-utils")]
+    #[cfg(all(test, feature = "monty"))]
     pub(crate) fn subscribe_shutdown_deadlines(&self) -> watch::Receiver<u64> {
         self.shutdown_deadlines.subscribe()
     }

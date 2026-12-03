@@ -257,31 +257,6 @@ impl Capped {
     }
 }
 
-/// Reads one pipe synchronously, keeping at most `cap` bytes.
-///
-/// Retries `ErrorKind::Interrupted`. Any other read error is returned so a
-/// zero exit cannot be treated as a successful truncated render.
-///
-/// The Monty compose wait is the only caller. `supervise` reads pipes on the
-/// runtime, so this stays out of builds that do not enable `monty`.
-#[cfg(feature = "monty")]
-pub(crate) fn read_pipe_capped(
-    mut reader: impl std::io::Read,
-    cap: usize,
-) -> std::io::Result<Capped> {
-    let mut capped = Capped::default();
-    let mut chunk = [0u8; 4096];
-    loop {
-        match reader.read(&mut chunk) {
-            Ok(0) => break,
-            Ok(n) => capped.push(&chunk[..n], cap),
-            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(error) => return Err(error),
-        }
-    }
-    Ok(capped)
-}
-
 /// What a supervised child left behind.
 #[derive(Debug)]
 pub struct Captured {
@@ -338,95 +313,105 @@ pub async fn supervise_with_logger<F: Future<Output = ()>>(
     expiry: F,
     logger: sc_command::observability::SharedCanonicalLog,
 ) -> Result<Captured, crate::CronError> {
-    supervise_with_correlation(spec, cap, expiry, logger, None).await
+    supervise_inner(spec, cap, expiry, logger, None).await
 }
 
-pub(crate) async fn supervise_with_correlation<F: Future<Output = ()>>(
-    spec: &ChildSpec<'_>,
-    cap: usize,
-    expiry: F,
-    logger: sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
-) -> Result<Captured, crate::CronError> {
-    supervise_inner(spec, cap, expiry, logger, correlation)
-        .await
-        .map_err(|error| crate::CronError::HookFailed(error.to_string()))
-}
-
-async fn supervise_inner(
+pub(crate) async fn supervise_inner(
     spec: &ChildSpec<'_>,
     cap: usize,
     expiry: impl Future<Output = ()>,
     logger: sc_command::observability::SharedCanonicalLog,
     correlation: crate::worker::RunCorrelation,
-) -> io::Result<Captured> {
-    let mut command = CommandWrap::with_new(spec.program, |command| {
-        command
-            .args(&spec.args)
-            .current_dir(spec.cwd)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        if let ChildEnv::Only { keep, set } = &spec.env {
-            command.env_clear();
-            for name in keep {
-                if let Some(value) = std::env::var_os(name) {
-                    command.env(name, value);
-                }
-            }
-            command.envs(set.iter().map(|(k, v)| (k, v)));
-        }
-    });
-    command.wrap(KillOnDrop);
-    #[cfg(unix)]
-    command.wrap(ProcessGroup::leader());
-    #[cfg(windows)]
-    command.wrap(JobObject);
-    let mut tree = Tree {
-        child: command.spawn()?,
-        reaped: false,
-    };
-    let stdin = tree.child.stdin().take();
-    let stdout = tree.child.stdout().take();
-    let stderr = tree.child.stderr().take();
-    let (mut out, mut err) = (Capped::default(), Capped::default());
+) -> Result<Captured, crate::CronError> {
+    supervise_with_correlation(spec, cap, expiry, logger, correlation, false)
+        .await
+        .map(|(captured, _output_error)| captured)
+}
 
-    let finished = {
-        let io = async {
-            let (status, (), (), ()) = tokio::join!(
-                tree.child.wait(),
-                feed(stdin, spec.input),
-                drain(stdout, &mut out, cap),
-                drain(stderr, &mut err, cap),
-            );
-            status
+// The Python-facing wrapper keeps its existing read-error behavior; the
+// compose adapter consumes this private error channel as HOST_OUTPUT.
+pub(crate) async fn supervise_with_correlation(
+    spec: &ChildSpec<'_>,
+    cap: usize,
+    expiry: impl Future<Output = ()>,
+    logger: sc_command::observability::SharedCanonicalLog,
+    correlation: crate::worker::RunCorrelation,
+    retry_interrupted: bool,
+) -> Result<(Captured, Option<io::Error>), crate::CronError> {
+    let result: io::Result<(Captured, Option<io::Error>)> = async {
+        let mut command = CommandWrap::with_new(spec.program, |command| {
+            command
+                .args(&spec.args)
+                .current_dir(spec.cwd)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
+            if let ChildEnv::Only { keep, set } = &spec.env {
+                command.env_clear();
+                for name in keep {
+                    if let Some(value) = std::env::var_os(name) {
+                        command.env(name, value);
+                    }
+                }
+                command.envs(set.iter().map(|(k, v)| (k, v)));
+            }
+        });
+        command.wrap(KillOnDrop);
+        #[cfg(unix)]
+        command.wrap(ProcessGroup::leader());
+        #[cfg(windows)]
+        command.wrap(JobObject);
+        let mut tree = Tree {
+            child: command.spawn()?,
+            reaped: false,
         };
-        tokio::pin!(io);
-        tokio::select! {
-            biased;
-            status = &mut io => Some(status),
-            () = expiry => None,
-        }
-    };
-    let status = if let Some(status) = finished {
-        let status = status?;
-        tree.reaped = true;
-        // The leader is gone and the pipes are closed, but a member of its
-        // group or job may be left, having let go of the pipes: end it, so
-        // nothing outlives the run. An empty group is fine (nothing to kill).
-        if let Err(error) = tree.child.start_kill() {
-            kill_failed(&logger, correlation.clone(), tree.child.id(), &error);
-        }
-        Some(status)
-    } else {
-        reap_killed(&mut tree, &logger, correlation).await?;
-        None
-    };
-    Ok(Captured {
-        status,
-        stdout: out,
-        stderr: err,
-    })
+        let stdin = tree.child.stdin().take();
+        let stdout = tree.child.stdout().take();
+        let stderr = tree.child.stderr().take();
+        let (mut out, mut err) = (Capped::default(), Capped::default());
+
+        let finished = {
+            let io = async {
+                let (status, (), stdout_error, stderr_error) = tokio::join!(
+                    tree.child.wait(),
+                    feed(stdin, spec.input),
+                    drain(stdout, &mut out, cap, retry_interrupted),
+                    drain(stderr, &mut err, cap, retry_interrupted),
+                );
+                (status, stdout_error.err().or(stderr_error.err()))
+            };
+            tokio::pin!(io);
+            tokio::select! {
+                biased;
+                status = &mut io => Some(status),
+                () = expiry => None,
+            }
+        };
+        let (status, output_error) = if let Some((status, output_error)) = finished {
+            let status = status?;
+            tree.reaped = true;
+            // The leader is gone and the pipes are closed, but a member of its
+            // group or job may be left, having let go of the pipes: end it, so
+            // nothing outlives the run. An empty group is fine (nothing to kill).
+            if let Err(error) = tree.child.start_kill() {
+                kill_failed(&logger, correlation.clone(), tree.child.id(), &error);
+            }
+            (Some(status), output_error)
+        } else {
+            reap_killed(&mut tree, &logger, correlation).await?;
+            (None, None)
+        };
+        Ok((
+            Captured {
+                status,
+                stdout: out,
+                stderr: err,
+            },
+            output_error,
+        ))
+    }
+    .await;
+    result.map_err(|error| crate::CronError::HookFailed(error.to_string()))
 }
 
 /// After a kill at expiry, reap the group for at most [`REAP_AFTER_KILL`].
@@ -527,12 +512,47 @@ fn kill_failed(
     crate::worker::emit(logger, event, correlation.as_ref());
 }
 
-/// Deterministic process faults for component-contract tests only.
-#[cfg(feature = "test-utils")]
-#[doc(hidden)]
-pub mod testing {
-    use super::*;
+/// Writes `input` to the child and closes its stdin.
+///
+/// A child that exits or closes stdin without reading it breaks the pipe;
+/// its exit status is the answer then, so the write error is not one.
+async fn feed(stdin: Option<ChildStdin>, input: &[u8]) {
+    let Some(mut stdin) = stdin else { return };
+    let _ = stdin.write_all(input).await;
+    let _ = stdin.shutdown().await;
+}
 
+/// Reads `pipe` to its end, keeping the first `cap` bytes and dropping the rest.
+async fn drain<R: AsyncRead + Unpin>(
+    pipe: Option<R>,
+    sink: &mut Capped,
+    cap: usize,
+    retry_interrupted: bool,
+) -> io::Result<()> {
+    let Some(mut pipe) = pipe else { return Ok(()) };
+    // On the heap: two of these futures are alive at once, and an array of
+    // this size would put their state past what a task should carry.
+    let mut chunk = vec![0_u8; READ_CHUNK];
+    loop {
+        match pipe.read(&mut chunk).await {
+            Ok(0) => return Ok(()),
+            Err(error) if retry_interrupted && error.kind() == io::ErrorKind::Interrupted => {
+                // Keep expiry pollable even if a reader is repeatedly interrupted.
+                tokio::task::yield_now().await;
+            }
+            Err(error) => return Err(error),
+            Ok(read) => sink.push(chunk.get(..read).unwrap_or_default(), cap),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_observability::{recorder, row};
+    use sc_command::observability::{RejectingCanonicalLog, SharedCanonicalLog};
+    use sc_observability_types::{Level, ServiceName};
+    use std::sync::Arc;
     #[derive(Debug)]
     struct Unreapable;
     impl ChildWrapper for Unreapable {
@@ -559,7 +579,7 @@ pub mod testing {
     }
 
     /// Injects timer creation failure with a child whose wait never completes.
-    pub async fn failed_reap_timer(
+    async fn failed_reap_timer(
         logger: sc_command::observability::SharedCanonicalLog,
     ) -> Result<(), crate::CronError> {
         let mut tree = Tree {
@@ -574,46 +594,160 @@ pub mod testing {
     }
 
     /// Returns whether an unreapable fake child was reaped after an immediate bound.
-    pub async fn failed_kill_and_reap(
+    async fn failed_kill_and_reap(
         logger: sc_command::observability::SharedCanonicalLog,
+        correlation: crate::worker::RunCorrelation,
     ) -> bool {
         let mut tree = Tree {
             child: Box::new(Unreapable),
             reaped: false,
         };
-        try_kill(&mut tree, &logger, None);
-        await_reap(&mut tree, &logger, None, std::future::ready(())).await;
+        try_kill(&mut tree, &logger, correlation.clone());
+        await_reap(&mut tree, &logger, correlation, std::future::ready(())).await;
         tree.reaped
     }
-}
 
-/// Writes `input` to the child and closes its stdin.
-///
-/// A child that exits or closes stdin without reading it breaks the pipe;
-/// its exit status is the answer then, so the write error is not one.
-async fn feed(stdin: Option<ChildStdin>, input: &[u8]) {
-    let Some(mut stdin) = stdin else { return };
-    let _ = stdin.write_all(input).await;
-    let _ = stdin.shutdown().await;
-}
-
-/// Reads `pipe` to its end, keeping the first `cap` bytes and dropping the rest.
-async fn drain<R: AsyncRead + Unpin>(pipe: Option<R>, sink: &mut Capped, cap: usize) {
-    let Some(mut pipe) = pipe else { return };
-    // On the heap: two of these futures are alive at once, and an array of
-    // this size would put their state past what a task should carry.
-    let mut chunk = vec![0_u8; READ_CHUNK];
-    loop {
-        match pipe.read(&mut chunk).await {
-            Ok(0) | Err(_) => return,
-            Ok(read) => sink.push(chunk.get(..read).unwrap_or_default(), cap),
+    #[tokio::test]
+    async fn failed_kill_and_unreaped_child_emit_exact_rows_with_unchanged_result() {
+        let log = recorder();
+        let correlation =
+            Some(sc_observability_types::CorrelationId::new("controlled-cli-row").unwrap());
+        assert!(!failed_kill_and_reap(log.clone(), correlation.clone()).await);
+        let events = log.events();
+        assert_eq!(events.len(), 2);
+        for event in &events {
+            assert_eq!(event.correlation_id, correlation);
+            assert!(!event.fields.contains_key("correlation_id"));
+        }
+        row(
+            &events[0],
+            "cron.process",
+            "child.kill_failed",
+            Level::Debug,
+            "failed",
+            "CHILD_KILL_FAILED",
+        );
+        assert!(events[0].fields["error"].is_string());
+        assert_eq!(events[0].fields["pid"], 42);
+        row(
+            &events[1],
+            "cron.process",
+            "child.reap_timeout",
+            Level::Warn,
+            "timeout",
+            "CHILD_REAP_TIMEOUT",
+        );
+        assert_eq!(events[1].fields["pid"], 42);
+        assert_eq!(events[1].fields["deadline_remaining_ms"], 0);
+        let reject = Arc::new(RejectingCanonicalLog::new(
+            ServiceName::new("reject").unwrap(),
+        ));
+        assert!(!failed_kill_and_reap(reject.clone(), correlation.clone()).await);
+        assert_eq!(reject.attempts(), 2);
+    }
+    #[tokio::test]
+    async fn reap_timer_start_failure_returns_without_waiting_or_claiming_elapsed_deadline() {
+        for rejecting in [false, true] {
+            let recording = recorder();
+            let rejected = Arc::new(RejectingCanonicalLog::new(
+                ServiceName::new("reject").unwrap(),
+            ));
+            let logger: SharedCanonicalLog = if rejecting {
+                rejected.clone()
+            } else {
+                recording.clone()
+            };
+            let result = failed_reap_timer(logger);
+            tokio::pin!(result);
+            let ready = std::future::poll_fn(|context| {
+                std::task::Poll::Ready(std::future::Future::poll(result.as_mut(), context))
+            })
+            .await;
+            let std::task::Poll::Ready(result) = ready else {
+                panic!("timer-start failure must not await an unreapable child");
+            };
+            let error = result.unwrap_err();
+            assert_eq!(error.code(), "HOOK_FAILED");
+            assert!(error.to_string().contains("reap timer could not start"));
+            if rejecting {
+                assert_eq!(rejected.attempts(), 1);
+            } else {
+                let events = recording.events();
+                assert_eq!(events.len(), 1);
+                assert_eq!(events[0].action.as_str(), "child.kill_failed");
+                assert!(
+                    !events
+                        .iter()
+                        .any(|event| event.action.as_str() == "child.reap_timeout")
+                );
+            }
         }
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+    #[tokio::test]
+    async fn failed_reader_preserves_partial_capture_and_surfaces_its_error() {
+        struct Failing(bool);
+        impl AsyncRead for Failing {
+            fn poll_read(
+                mut self: std::pin::Pin<&mut Self>,
+                _: &mut std::task::Context<'_>,
+                buffer: &mut tokio::io::ReadBuf<'_>,
+            ) -> std::task::Poll<io::Result<()>> {
+                if !self.0 {
+                    self.0 = true;
+                    buffer.put_slice(b"partial");
+                    std::task::Poll::Ready(Ok(()))
+                } else {
+                    std::task::Poll::Ready(Err(io::Error::new(
+                        io::ErrorKind::BrokenPipe,
+                        "controlled read failure",
+                    )))
+                }
+            }
+        }
+        let mut captured = Capped::default();
+        let error = drain(Some(Failing(false)), &mut captured, 100, true)
+            .await
+            .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::BrokenPipe);
+        assert_eq!(captured.bytes, b"partial");
+        assert!(!captured.truncated);
+    }
+
+    #[tokio::test]
+    async fn interrupted_reads_keep_each_callers_existing_policy() {
+        struct Interrupted(u8);
+        impl AsyncRead for Interrupted {
+            fn poll_read(
+                mut self: std::pin::Pin<&mut Self>,
+                _: &mut std::task::Context<'_>,
+                buffer: &mut tokio::io::ReadBuf<'_>,
+            ) -> std::task::Poll<io::Result<()>> {
+                let step = self.0;
+                self.0 += 1;
+                std::task::Poll::Ready(match step {
+                    0 => Err(io::Error::from(io::ErrorKind::Interrupted)),
+                    1 => {
+                        buffer.put_slice(b"continued");
+                        Ok(())
+                    }
+                    _ => Ok(()),
+                })
+            }
+        }
+        let mut python = Capped::default();
+        let error = drain(Some(Interrupted(0)), &mut python, 100, false)
+            .await
+            .expect_err("Python stops on its existing read-error path");
+        assert_eq!(error.kind(), io::ErrorKind::Interrupted);
+        assert!(python.bytes.is_empty());
+        let mut monty = Capped::default();
+        drain(Some(Interrupted(0)), &mut monty, 100, true)
+            .await
+            .expect("Monty retries the interrupted read");
+        assert_eq!(monty.bytes, b"continued");
+        assert!(!monty.truncated);
+    }
 
     #[test]
     fn capped_keeps_the_first_cap_bytes_and_flags_the_rest() {

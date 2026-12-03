@@ -111,11 +111,6 @@ pub(crate) async fn install(listen: bool) -> Result<Option<Signals>, RuntimeErro
             seen,
         }))
     }
-    #[cfg(not(any(unix, windows)))]
-    {
-        let _ = listen;
-        Ok(None)
-    }
 }
 
 /// Waits for Unix signals, Windows Ctrl-C/Ctrl-Break, or the private trigger.
@@ -145,11 +140,6 @@ pub(crate) async fn wait(signals: Option<Signals>, cancel: Option<oneshot::Recei
             _ = ctrl_break.recv() => {}
             _ = recv_cancel(cancel) => {}
         }
-    }
-    #[cfg(not(any(unix, windows)))]
-    {
-        let _ = signals;
-        recv_cancel(cancel).await;
     }
 }
 

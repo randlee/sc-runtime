@@ -76,6 +76,18 @@ pub enum CronOperation {
     List(ListRequest),
 }
 
+impl CronOperation {
+    /// Returns the canonical wire command for this operation.
+    #[must_use]
+    pub const fn verb(&self) -> &'static str {
+        match self {
+            Self::Start(_) => COMMAND_START,
+            Self::End(_) => COMMAND_END,
+            Self::List(_) => COMMAND_LIST,
+        }
+    }
+}
+
 /// Start an application-authorized target on a cron schedule.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, utoipa::ToSchema))]
@@ -396,47 +408,47 @@ impl utoipa::ToSchema for CronRequest {
     }
 }
 
-impl std::fmt::Debug for StartRequest {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("StartRequest").finish_non_exhaustive()
-    }
+macro_rules! opaque_debug {
+    ($($ty:ident),* $(,)?) => {
+        $(
+            impl std::fmt::Debug for $ty {
+                fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                    formatter.debug_struct(stringify!($ty)).finish_non_exhaustive()
+                }
+            }
+        )*
+    };
 }
 
-impl std::fmt::Debug for EndRequest {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("EndRequest").finish_non_exhaustive()
-    }
-}
-
-impl std::fmt::Debug for ExecutionTarget {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ExecutionTarget").finish_non_exhaustive()
-    }
-}
-
-impl std::fmt::Debug for EnvironmentPolicy {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("EnvironmentPolicy").finish_non_exhaustive()
-    }
-}
-
-impl std::fmt::Debug for DotenvSource {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("DotenvSource").finish_non_exhaustive()
-    }
-}
-
-impl std::fmt::Debug for EnvironmentOperation {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("EnvironmentOperation")
-            .finish_non_exhaustive()
-    }
-}
+opaque_debug!(
+    StartRequest,
+    EndRequest,
+    ExecutionTarget,
+    EnvironmentPolicy,
+    DotenvSource,
+    EnvironmentOperation,
+);
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn operation_verb_matches_its_wire_command() {
+        for value in [
+            json!({"command":"cron.start", "request":{
+                "name":"nightly", "cron":"* * * * *", "timeout_ms":1000,
+                "target":{"kind":"rust"}, "payload":{},
+                "environment":{"dotenv":[], "variables":{}}
+            }}),
+            json!({"command":"cron.end", "request":{"name":"nightly", "generation":1, "reason":"operator"}}),
+            json!({"command":"cron.list", "request":{"state":"all", "limit":100, "cursor":null}}),
+        ] {
+            let operation: CronOperation = serde_json::from_value(value.clone()).unwrap();
+            assert_eq!(operation.verb(), value["command"].as_str().unwrap());
+        }
+    }
 
     #[test]
     fn command_names_and_version_pin_the_derived_wire_contract() {

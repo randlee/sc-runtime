@@ -1,14 +1,14 @@
 //! Response envelope `{version, ok, data, error}`.
 
 use serde::de::{self, DeserializeOwned};
-use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::ENVELOPE_VERSION;
+#[cfg(feature = "schema")]
 use crate::constants::ENVELOPE_KEYS;
 use crate::error::OpError;
-use crate::exact::{discriminant, require_exact_keys, required};
+use crate::exact::discriminant;
 
 /// sc-ai-cli response envelope.
 ///
@@ -123,86 +123,82 @@ impl<T> From<Result<T, OpError>> for Envelope<T> {
     }
 }
 
-impl<T> Serialize for Envelope<T>
-where
-    T: Serialize,
-{
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        let mut map = serializer.serialize_map(Some(4))?;
-        match self {
-            Self::Success { version, data } => {
-                map.serialize_entry("version", version)?;
-                map.serialize_entry("ok", &true)?;
-                map.serialize_entry("data", data)?;
-                map.serialize_entry("error", &None::<OpError>)?;
-            }
-            Self::Failure { version, error } => {
-                map.serialize_entry("version", version)?;
-                map.serialize_entry("ok", &false)?;
-                map.serialize_entry("data", &None::<()>)?;
-                map.serialize_entry("error", error)?;
-            }
-        }
-        map.end()
+#[derive(Serialize)]
+struct EnvelopeRef<'a, T> {
+    version: &'a str,
+    ok: bool,
+    data: Option<&'a T>,
+    error: Option<&'a OpError>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EnvelopeWire {
+    version: String,
+    ok: bool,
+    data: Value,
+    error: Value,
+}
+
+impl<T: Serialize> Serialize for Envelope<T> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let wire = match self {
+            Self::Success { version, data } => EnvelopeRef {
+                version,
+                ok: true,
+                data: Some(data),
+                error: None,
+            },
+            Self::Failure { version, error } => EnvelopeRef {
+                version,
+                ok: false,
+                data: None,
+                error: Some(error),
+            },
+        };
+        wire.serialize(serializer)
     }
 }
 
-impl<'de, T> Deserialize<'de> for Envelope<T>
-where
-    T: DeserializeOwned,
-{
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
+impl<'de, T: DeserializeOwned> Deserialize<'de> for Envelope<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let value = Value::deserialize(deserializer)?;
-        envelope_from_value(value).map_err(de::Error::custom)
-    }
-}
-
-fn envelope_from_value<T>(value: Value) -> Result<Envelope<T>, String>
-where
-    T: DeserializeOwned,
-{
-    let map = match value {
-        Value::Object(map) => map,
-        _ => {
-            return Err(discriminant("envelope must be a JSON object"));
+        if !value.is_object() {
+            return Err(de::Error::custom(discriminant(
+                "envelope must be a JSON object",
+            )));
         }
-    };
-    require_exact_keys(&map, &ENVELOPE_KEYS)?;
-    let version = match required(&map, "version")? {
-        Value::String(version) => version.clone(),
-        _ => {
-            return Err(discriminant("version must be a JSON string"));
+        let wire: EnvelopeWire =
+            serde_json::from_value(value).map_err(|e| de::Error::custom(discriminant(e)))?;
+        if wire.ok {
+            if !wire.error.is_null() {
+                return Err(de::Error::custom(discriminant(
+                    "ok is true and error is not null",
+                )));
+            }
+            let data = T::deserialize(wire.data).map_err(|e| de::Error::custom(discriminant(e)))?;
+            Ok(Self::Success {
+                version: wire.version,
+                data,
+            })
+        } else {
+            if !wire.data.is_null() {
+                return Err(de::Error::custom(discriminant(
+                    "ok is false and data is not null",
+                )));
+            }
+            if wire.error.is_null() {
+                return Err(de::Error::custom(discriminant(
+                    "ok is false and error is null",
+                )));
+            }
+            let error =
+                OpError::deserialize(wire.error).map_err(|e| de::Error::custom(discriminant(e)))?;
+            Ok(Self::Failure {
+                version: wire.version,
+                error,
+            })
         }
-    };
-    let ok = match required(&map, "ok")? {
-        Value::Bool(ok) => *ok,
-        _ => {
-            return Err(discriminant("ok must be a JSON boolean"));
-        }
-    };
-    let data = required(&map, "data")?;
-    let error = required(&map, "error")?;
-    if ok {
-        if !error.is_null() {
-            return Err(discriminant("ok is true and error is not null"));
-        }
-        let data = T::deserialize(data).map_err(discriminant)?;
-        Ok(Envelope::Success { version, data })
-    } else {
-        if !data.is_null() {
-            return Err(discriminant("ok is false and data is not null"));
-        }
-        if error.is_null() {
-            return Err(discriminant("ok is false and error is null"));
-        }
-        let error = OpError::deserialize(error).map_err(discriminant)?;
-        Ok(Envelope::Failure { version, error })
     }
 }
 

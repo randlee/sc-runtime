@@ -8,7 +8,7 @@
 
 ## REQ-DBSQ-0002: Public items
 
-The public items are `SqliteWriter`, `WriterConn`, `SqlValue`, `SqliteWriterError`, `CHANNEL_CAPACITY`, `BATCH_TIME_BUDGET`, `WRITE_DEADLINE`, and `SHUTDOWN_JOIN`, with the signatures in the architecture file.
+The public items are `SqliteWriter`, `WriterConn`, `SqlValue`, and `SqliteWriterError`, with the signatures in the architecture file.
 
 ## REQ-DBSQ-0003: Reply after commit
 

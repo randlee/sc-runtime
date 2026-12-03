@@ -56,13 +56,13 @@ impl CronError {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            Self::BadExpression(_) => "BAD_EXPRESSION",
-            Self::InvalidSpec(_) => "INVALID_SPEC",
-            Self::AlreadyActive(_) => "ALREADY_ACTIVE",
-            Self::NotFound(_) => "NOT_FOUND",
-            Self::HookFailed(_) => "HOOK_FAILED",
-            Self::Store(_) => "STORE_FAILED",
-            Self::Fenced { .. } => "FENCED",
+            Self::BadExpression(_) => crate::constants::CODE_BAD_EXPRESSION,
+            Self::InvalidSpec(_) => crate::constants::CODE_INVALID_SPEC,
+            Self::AlreadyActive(_) => crate::constants::CODE_ALREADY_ACTIVE,
+            Self::NotFound(_) => crate::constants::CODE_NOT_FOUND,
+            Self::HookFailed(_) => crate::constants::CODE_HOOK_FAILED,
+            Self::Store(_) => crate::constants::CODE_STORE_FAILED,
+            Self::Fenced { .. } => crate::constants::CODE_FENCED,
         }
     }
 
@@ -90,9 +90,13 @@ impl CronError {
         }
     }
 
-    /// Stable code plus display text, for a stored [`crate::RunOutcome::Failed`].
-    pub(crate) fn recorded(&self) -> String {
-        format!("{}: {self}", self.code())
+    /// Typed code and display message, for a stored [`crate::RunOutcome::Failed`].
+    pub(crate) fn recorded(&self) -> crate::RunOutcome {
+        crate::RunOutcome::Failed {
+            code: Some(self.code()),
+            message: self.to_string(),
+            recovery: None,
+        }
     }
 
     /// Returns what a caller can do about this error.
@@ -232,7 +236,6 @@ pub(crate) enum StoreErrorReason {
     WorkerAlreadyRunning,
     WorkerRuntimeUnavailable,
     CompletionOwnerRequired,
-    ControllerMissing,
     CallbackFailed,
     StoreOwnerFailed,
 }
@@ -248,7 +251,6 @@ impl StoreErrorReason {
             Self::WorkerAlreadyRunning => "worker_already_running",
             Self::WorkerRuntimeUnavailable => "worker_runtime_unavailable",
             Self::CompletionOwnerRequired => "operation_completion_owner_required",
-            Self::ControllerMissing => "operation_controller_missing",
             Self::CallbackFailed => "operation_callback_failed",
             Self::StoreOwnerFailed => "store_owner_failed",
         }
@@ -274,9 +276,6 @@ impl StoreErrorReason {
             }
             Self::CompletionOwnerRequired => {
                 "stop and physically join application-owned work before acknowledging completion; framework workers require their WorkerHandle join"
-            }
-            Self::ControllerMissing => {
-                "configure a cooperative lifecycle controller before submitting store work"
             }
             Self::CallbackFailed | Self::StoreOwnerFailed => StoreErrorKind::Unavailable.recovery(),
         }

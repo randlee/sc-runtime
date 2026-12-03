@@ -222,15 +222,6 @@ fn fixed_origin_rows_use_exact_taxonomy_and_best_effort_envelope() {
         ),
         #[cfg(feature = "monty")]
         (
-            events::MONTY_RESOLVE_FAILED,
-            "cron.scheduler",
-            "monty.resolve_failed",
-            Level::Error,
-            Some("failed"),
-            Some("MONTY_RESOLVE"),
-        ),
-        #[cfg(feature = "monty")]
-        (
             events::MONTY_TICK_FAILED,
             "cron.scheduler",
             "monty.tick_failed",
@@ -340,16 +331,19 @@ async fn feed_join_panic_emits_origin_then_one_recorded_terminal_and_drops_guard
         .unwrap();
     let coord = Arc::new(RunCoord::with_logger(recorder.clone()));
     let (_, shutdown) = tokio::sync::oneshot::channel();
-    let mut worker = Worker::new(
-        store.clone(),
+    let mut worker = Worker::new(WorkerParts {
+        store: store.clone(),
         clock,
-        Arc::new(Idle),
-        MissedTickPolicy::Coalesce,
-        coord.clone(),
-        std::time::Duration::from_secs(30),
+        job: Arc::new(Idle),
+        policy: MissedTickPolicy::Coalesce,
+        coord: coord.clone(),
+        reload_poll: std::time::Duration::from_secs(30),
         shutdown,
-        Arc::new(crate::MontyHostRegistry::new()),
-    );
+        hosts: Arc::new(crate::MontyHostRegistry::new()),
+        environment: Arc::new(crate::HookEnvironmentHost::new()),
+        controller: Arc::new(crate::operation::Controller::new()),
+        cooperative: false,
+    });
     worker.slots.push(Slot {
         schedule: row.clone(),
         next: None,
@@ -402,5 +396,64 @@ impl crate::Job for Idle {
     }
     async fn run(&self, _: &serde_json::Value, _: std::time::Instant) -> RunOutcome {
         RunOutcome::Ok
+    }
+}
+
+#[test]
+fn failed_terminal_rows_keep_exact_legacy_detail_bytes_and_fixed_origin() {
+    let clock = Arc::new(crate::ManualClock::new(
+        chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+    ));
+    let store = Arc::new(
+        crate::SqliteScheduleStore::open_in_memory(crate::ScheduleLimits::default()).unwrap(),
+    );
+    let scheduler = crate::Scheduler::new(store, clock, Arc::new(crate::SeqJitter::default()));
+    let row = scheduler
+        .start(
+            crate::ScheduleSpec::new(
+                "bytes",
+                "* * * * *",
+                std::time::Duration::from_secs(1),
+                serde_json::json!({}),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    for (outcome, expected) in [
+        (
+            RunOutcome::Failed {
+                code: None,
+                message: "job: boom; detail".into(),
+                recovery: None,
+            },
+            "job: boom; detail",
+        ),
+        (
+            RunOutcome::Failed {
+                code: Some("JOB_JOIN_FAILED"),
+                message: "boom".into(),
+                recovery: Some("fix the job panic and retry"),
+            },
+            "JOB_JOIN_FAILED: boom; fix the job panic and retry",
+        ),
+        (
+            RunOutcome::Failed {
+                code: Some("HOST_REPLY"),
+                message: "stop check: reply is not JSON: boom".into(),
+                recovery: Some("Fix hook source."),
+            },
+            "stop check: HOST_REPLY: reply is not JSON: boom; Fix hook source.",
+        ),
+    ] {
+        for event in [events::RUN_FINISHED, events::DUE_FINISHED] {
+            let record =
+                terminal_event(ServiceName::new("bytes").unwrap(), event, &row, &outcome).unwrap();
+            assert_eq!(record.fields["error"], expected);
+            assert_eq!(
+                record.diagnostic.as_ref().unwrap().code.as_str(),
+                "JOB_FAILED"
+            );
+            assert_eq!(record.outcome.as_ref().unwrap().as_str(), "failed");
+        }
     }
 }

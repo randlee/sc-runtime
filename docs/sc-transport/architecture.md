@@ -26,7 +26,7 @@ operations or stores.
 
 | Item | Feature | Purpose |
 |---|---|---|
-| `Endpoint` (`Uds(PathBuf)` or `Tcp(SocketAddr)`) | default | `#[non_exhaustive]` resolved address; text form `uds:<path>` or `tcp:<socket-addr>`. `Endpoint::parse_os` accepts `OsStr` flag and environment values, including a non-UTF-8 UDS path on Unix |
+| `Endpoint` (`Uds(PathBuf)` or `Tcp(SocketAddr)`) | default | `#[non_exhaustive]` resolved address; text form `uds:<path>` or `tcp:<socket-addr>`. `resolve_endpoint` accepts `OsStr` flag and environment values, including a non-UTF-8 UDS path on Unix |
 | `AppName` | default | client wire identity for `resolve_endpoint` and `instance_root` |
 | `resolve_endpoint`, `resolve_endpoint_from_env`, `instance_root` | default | the one resolver both sides call. `resolve_endpoint_from_env` is the ADR-TRN-0002 point 5 convenience and reads only `SC_ENDPOINT`. `instance_root_from_base` is crate-private so tests can pass a base without a second public resolver |
 | `TransportConfig` | default | `#[non_exhaustive]` `serde::Deserialize` value a CLI config uses directly and `sc_runtime::DaemonConfig` embeds. Fields: `endpoint`, `instance_root`, `tcp_port` |

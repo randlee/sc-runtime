@@ -1008,11 +1008,11 @@ the following.
 | `sc-command` with `features = ["server"]` | the axum response and rmcp tool-result conversions of the response envelope, including `GET /health`; temporary canonical port under ADR-RUN-0017 |
 | `sc-observability-types` | canonical request lifecycle values; no sink construction or shutdown |
 | `axum` | the merged `axum::Router` and serving |
+| `http-body-util` | typed classification of MCP body length-limit errors |
 | `tokio` | the async runtime and signal handling |
 | `utoipa-axum` and `utoipa` | the routes closure returns `utoipa_axum::OpenApiRouter`, and the OpenAPI document is a `utoipa` type |
 | `serde` | `DaemonConfig` MUST implement `Deserialize`, because the project loads it as `cfg.daemon` through `sc-config` |
 | `rmcp` | `.mcp(...)` accepts the concrete `StreamableHttpService` and mounts it as given. This crate does not wrap that type and does not re-export it |
-| `tracing` | the request-id span on the assembled router, including `/health`, `/openapi.json`, `/metrics`, and optional `/mcp` |
 
 - The edge `sc-runtime -> sc-config` is absent. `sc-runtime` MUST NOT depend
   on `sc-config` and MUST NOT load configuration
@@ -1049,7 +1049,7 @@ third-party dependency.
 1. `crates/sc-runtime/Cargo.toml` declares `sc-transport` with
    `features = ["server"]` and `sc-command` with `features = ["server"]`.
 2. Every entry under `[dependencies]` in `crates/sc-runtime/Cargo.toml` is
-   one of: `sc-transport`, `sc-command`, `sc-observability-types`, `axum`, `tokio`,
+   one of: `sc-transport`, `sc-command`, `sc-observability-types`, `axum`, `http-body-util`, `tokio`,
    `utoipa-axum`, `utoipa`, `serde`, `rmcp`, `tracing`, or optional `tempfile` enabled
    only by `test-util`. A search of `crates/sc-runtime/src` finds at least one
    `sc_command` use. The criterion fails when that use is absent.

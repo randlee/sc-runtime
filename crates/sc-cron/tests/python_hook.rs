@@ -290,8 +290,8 @@ async fn a_failing_tick_hook_is_recorded_failed_and_the_schedule_goes_on() {
     fixture
         .store
         .wait_write("a failed run", |write| {
-            matches!(write, common::Write::Run { outcome: RunOutcome::Failed(why), changed: true, .. }
-                if why.contains("exit status: 3"))
+            matches!(write, common::Write::Run { outcome: why @ RunOutcome::Failed { .. }, changed: true, .. }
+                if why.to_string().strip_prefix("failed: ").expect("failed detail").contains("exit status: 3"))
         })
         .await;
     shutdown(worker).await;

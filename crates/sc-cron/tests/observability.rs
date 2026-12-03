@@ -11,13 +11,15 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use sc_command::observability::{RecordingCanonicalLog, RejectingCanonicalLog, SharedCanonicalLog};
+use sc_command::observability::{
+    CanonicalLog, RecordingCanonicalLog, RejectingCanonicalLog, SharedCanonicalLog,
+};
 use sc_cron::{
     Clock, CronError, Generation, HookTarget, Job, ManualClock, MissedTickPolicy, NewSchedule,
     RunOutcome, Schedule, ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec, ScheduleStore,
     Scheduler, SeqJitter, StopDecision, StoreError, StoreErrorKind, Timestamp,
 };
-use sc_observability_types::{Level, LogEvent, ServiceName};
+use sc_observability_types::{Level, LogEvent, ServiceName, v2};
 use serde_json::{Value, json};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -197,10 +199,34 @@ fn spec(name: &str) -> ScheduleSpec {
     )
     .unwrap()
 }
-fn recorder() -> Arc<RecordingCanonicalLog> {
-    Arc::new(RecordingCanonicalLog::new(
-        ServiceName::new("cron-tests").unwrap(),
-    ))
+struct SignalledLog {
+    recording: RecordingCanonicalLog,
+    changed: tokio::sync::watch::Sender<u64>,
+}
+
+impl SignalledLog {
+    fn events(&self) -> Vec<LogEvent> {
+        self.recording.events()
+    }
+}
+
+impl CanonicalLog for SignalledLog {
+    fn service_name(&self) -> &ServiceName {
+        self.recording.service_name()
+    }
+
+    fn emit(&self, event: LogEvent) -> Result<(), v2::EventError> {
+        self.recording.emit(event)?;
+        self.changed.send_modify(|count| *count += 1);
+        Ok(())
+    }
+}
+
+fn recorder() -> Arc<SignalledLog> {
+    Arc::new(SignalledLog {
+        recording: RecordingCanonicalLog::new(ServiceName::new("cron-tests").unwrap()),
+        changed: tokio::sync::watch::channel(0).0,
+    })
 }
 
 struct TestJob {
@@ -235,31 +261,29 @@ impl Job for TestJob {
     }
 }
 
-async fn wait_event(log: &RecordingCanonicalLog, action: &str, count: usize) {
-    tokio::time::timeout(common::WAIT, async {
-        loop {
-            if log
-                .events()
+async fn wait_event(log: &SignalledLog, action: &str, count: usize) {
+    let mut changed = log.changed.subscribe();
+    tokio::time::timeout(
+        common::WAIT,
+        changed.wait_for(|_| {
+            log.events()
                 .iter()
-                .filter(|e| e.action.as_str() == action)
+                .filter(|event| event.action.as_str() == action)
                 .count()
                 >= count
-            {
-                return;
-            }
-            tokio::task::yield_now().await;
-        }
-    })
+        }),
+    )
     .await
-    .unwrap_or_else(|_| panic!("missing {action}: {:?}", log.events()));
+    .unwrap_or_else(|_| panic!("missing {action}: {:?}", log.events()))
+    .expect("event signal sender remains alive");
 }
-fn events(log: &RecordingCanonicalLog, action: &str) -> Vec<LogEvent> {
+fn events(log: &SignalledLog, action: &str) -> Vec<LogEvent> {
     log.events()
         .into_iter()
         .filter(|e| e.action.as_str() == action)
         .collect()
 }
-fn only(log: &RecordingCanonicalLog, action: &str) -> LogEvent {
+fn only(log: &SignalledLog, action: &str) -> LogEvent {
     let events = events(log, action);
     assert_eq!(events.len(), 1, "{action}: {events:?}");
     assert_fixed_row(&events[0]);
@@ -270,7 +294,7 @@ fn assert_terminal(event: &LogEvent, outcome: &RunOutcome) {
     let (level, label, code) = match outcome {
         RunOutcome::Ok => (Level::Info, "success", None),
         RunOutcome::Refused(_) => (Level::Info, "refused", None),
-        RunOutcome::Failed(_) => (Level::Error, "failed", Some("JOB_FAILED")),
+        RunOutcome::Failed { .. } => (Level::Error, "failed", Some("JOB_FAILED")),
         RunOutcome::TimedOut => (Level::Warn, "timeout", Some("RUN_TIMEOUT")),
     };
     assert_eq!(event.level, level);
@@ -281,11 +305,17 @@ fn assert_terminal(event: &LogEvent, outcome: &RunOutcome) {
             assert!(!event.fields.contains_key("error") && !event.fields.contains_key("detail"))
         }
         RunOutcome::Refused(reason) => assert_eq!(event.fields["reason"], *reason),
-        RunOutcome::Failed(detail) => assert_eq!(event.fields["error"], *detail),
+        detail @ RunOutcome::Failed { .. } => assert_eq!(
+            event.fields["error"],
+            detail
+                .to_string()
+                .strip_prefix("failed: ")
+                .expect("failed detail")
+        ),
         RunOutcome::TimedOut => assert_eq!(event.fields["deadline_remaining_ms"].as_u64(), Some(0)),
     }
 }
-fn assert_envelope(log: &RecordingCanonicalLog) {
+fn assert_envelope(log: &SignalledLog) {
     for event in log.events() {
         assert_eq!(event.service.as_str(), "cron-tests");
         assert!(!event.fields.contains_key("code"));
@@ -332,7 +362,11 @@ async fn native_worker_and_due_terminal_table_copies_consumer_prose_without_pars
     let outcomes = [
         RunOutcome::Ok,
         RunOutcome::Refused("DUE_JOIN_FAILED: arbitrary; trusted".into()),
-        RunOutcome::Failed("TARGET_RESOLVE_FAILED: arbitrary; trusted".into()),
+        RunOutcome::Failed {
+            code: Some("TARGET_RESOLVE_FAILED"),
+            message: "arbitrary; trusted".into(),
+            recovery: None,
+        },
         RunOutcome::TimedOut,
     ];
     for outcome in outcomes {
@@ -671,9 +705,11 @@ async fn due_final_stop_recovery_distinguishes_failure_fence_and_success() {
         assert!(fixture.row(&row).is_active());
         let runs = fixture
             .scheduler
-            .run_due(TestJob::returning(RunOutcome::Failed(
-                "must not rerun".into(),
-            )))
+            .run_due(TestJob::returning(RunOutcome::Failed {
+                code: None,
+                message: "must not rerun".into(),
+                recovery: None,
+            }))
             .await
             .unwrap();
         assert!(runs.is_empty());
@@ -767,22 +803,15 @@ async fn rejecting_every_event_preserves_due_results_and_worker_stop_retry_and_d
 }
 
 #[cfg(feature = "monty")]
-#[tokio::test]
-async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_timeout() {
-    // The infinite witness runs only in the owned subprocess below. Its parent
-    // deadline also covers destruction of Tokio's non-abortable blocking pool.
-    let child_root = std::env::var_os("SC_CRON_TIMEOUT_WITNESS_ROOT").map(std::path::PathBuf::from);
-    if let Some(root) = &child_root {
-        std::fs::write(root.join("ready"), "ready").unwrap();
-    }
+async fn monty_outcome_table(only_timeout: bool) {
     let sources = [
         "def cron_stop(hook):\n return {'action': 'continue', 'reason': 'ok'}\ndef cron_tick(hook):\n return None\n",
         "def cron_stop(hook):\n return {'action': 'continue', 'reason': 'ok'}\ndef cron_tick(hook):\n raise ValueError('consumer failure')\n",
         "def cron_stop(hook):\n return {'action': 'disable', 'reason': 'quiet'}\ndef cron_tick(hook):\n return None\n",
-        "def cron_stop(hook):\n return {'action': 'continue', 'reason': 'ok'}\ndef cron_tick(hook):\n while True:\n  pass\n",
+        "def cron_stop(hook):\n return {'action': 'continue', 'reason': 'ok'}\ndef cron_tick(hook):\n while True:\n  advance_clock()\n",
     ];
     for (index, source) in sources.into_iter().enumerate() {
-        if (index == 3) != child_root.is_some() {
+        if (index == 3) != only_timeout {
             continue;
         }
         for worker_path in [false, true] {
@@ -795,45 +824,62 @@ async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_time
                 log.clone() as SharedCanonicalLog,
                 reject.clone() as SharedCanonicalLog,
             ] {
-                let fixture = Fixture::new(logger);
+                let mut fixture = Fixture::new(logger);
+                let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
                 let mut target = spec("monty");
                 target.hook = HookTarget::monty(source).unwrap();
                 if index == 3 {
-                    target.timeout = sc_cron::RunTimeout::new(Duration::from_millis(50)).unwrap();
+                    // The interpreter's real-time budget is only a hang backstop.
+                    // This host call advances the scheduler clock to its deadline.
+                    target.timeout = sc_cron::RunTimeout::new(Duration::from_secs(3600)).unwrap();
+                    let clock = fixture.clock.clone();
+                    let seen = calls.clone();
+                    let registry = sc_cron::MontyHostRegistry::new()
+                        .register("advance_clock", move |_: &sc_cron::MontyHostCall| {
+                            if seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) != 0 {
+                                return Err(CronError::InvalidSpec(
+                                    "deadline was not honored".into(),
+                                ));
+                            }
+                            clock.advance(chrono::Duration::hours(1));
+                            Ok(Value::Null)
+                        })
+                        .unwrap();
+                    fixture.scheduler = fixture.scheduler.with_monty_hosts(registry);
                 }
                 let row = fixture.scheduler.start(target).unwrap();
                 if worker_path {
                     let worker = fixture
-                        .worker(TestJob::returning(RunOutcome::Failed(
-                            "wrong target".into(),
-                        )))
+                        .worker(TestJob::returning(RunOutcome::Failed {
+                            code: None,
+                            message: "wrong target".into(),
+                            recovery: None,
+                        }))
                         .await;
                     fixture.advance(60).await;
                     if index == 2 {
                         fixture.store.inner.wait_disabled(&row, "quiet").await;
                     } else {
-                        tokio::time::timeout(common::WAIT, async {
-                            loop {
-                                if fixture.row(&row).last_outcome.is_some() {
-                                    break;
-                                }
-                                tokio::task::yield_now().await;
-                            }
-                        })
-                        .await
-                        .unwrap();
+                        fixture.store.inner.wait_write("Monty outcome recorded", |write| {
+                            matches!(write, common::Write::Run { id, changed: true, .. } if *id == row.id)
+                        }).await;
                     }
                     common::shutdown(worker).await;
                 } else {
                     fixture.clock.advance(chrono::Duration::seconds(60));
                     let runs = fixture
                         .scheduler
-                        .run_due(TestJob::returning(RunOutcome::Failed(
-                            "wrong target".into(),
-                        )))
+                        .run_due(TestJob::returning(RunOutcome::Failed {
+                            code: None,
+                            message: "wrong target".into(),
+                            recovery: None,
+                        }))
                         .await
                         .unwrap();
                     assert_eq!(runs.len(), 1);
+                }
+                if index == 3 {
+                    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
                 }
                 let state = fixture.row(&row);
                 states.push((
@@ -843,6 +889,9 @@ async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_time
                 ));
             }
             assert_eq!(states[0], states[1]);
+            if index == 3 {
+                assert_eq!(states[0].0, RunOutcome::TimedOut);
+            }
             assert!(reject.attempts() > 1);
             let action = if worker_path {
                 "run.finished"
@@ -865,7 +914,17 @@ async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_time
             assert_envelope(&log);
         }
     }
-    if let Some(root) = child_root {
+}
+
+#[cfg(feature = "monty")]
+#[tokio::test]
+async fn monty_recording_and_rejection_preserve_success_failure_refusal_and_timeout() {
+    let root = std::env::var_os("SC_CRON_TIMEOUT_WITNESS_ROOT").map(std::path::PathBuf::from);
+    if let Some(root) = &root {
+        std::fs::write(root.join("ready"), "ready").unwrap();
+    }
+    monty_outcome_table(root.is_some()).await;
+    if let Some(root) = root {
         std::fs::write(root.join("result"), "passed").unwrap();
     }
 }
@@ -887,16 +946,16 @@ fn monty_nonterminating_feeds_have_external_deadline() {
         root.path().join("ready").is_file(),
         "child never became ready"
     );
-    assert_eq!(
-        std::fs::read_to_string(root.path().join("result")).unwrap(),
-        "passed"
-    );
     assert!(
         output.status.success(),
         "deadline subprocess failed: {}\n{}\n{}",
         output.status,
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("result")).unwrap(),
+        "passed"
     );
 }
 
@@ -1158,19 +1217,8 @@ async fn logical_occurrences_and_restarted_generations_have_distinct_correlation
                 if worker_path {
                     let worker = fixture.worker(TestJob::returning(RunOutcome::Ok)).await;
                     fixture.advance(60).await;
-                    tokio::time::timeout(common::WAIT, async {
-                        while log
-                            .events()
-                            .iter()
-                            .filter(|event| event.action.as_str() == "run.finished")
-                            .count()
-                            != occurrence + 1
-                        {
-                            tokio::task::yield_now().await;
-                        }
-                    })
-                    .await
-                    .unwrap();
+                    wait_event(&log, "run.finished", occurrence + 1).await;
+                    assert_eq!(events(&log, "run.finished").len(), occurrence + 1);
                     common::shutdown(worker).await;
                 } else {
                     fixture.clock.advance(chrono::Duration::seconds(60));

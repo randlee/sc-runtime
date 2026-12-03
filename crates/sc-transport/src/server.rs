@@ -85,18 +85,15 @@ pub async fn bind(endpoint: &Endpoint) -> Result<Listener, TransportError> {
 /// [`bind`] for its whole lifetime. Drop removes the socket file and then
 /// releases the lock. The lock file stays on disk.
 ///
-/// [`Listener::accept`](axum::serve::Listener::accept) retries a connection
-/// reset, abort, refusal, interrupt, or `WouldBlock`. Any other accept error
-/// is fatal: the inner socket is closed and `accept` does not return, so the
-/// caller must drop the serve task to release this listener. Fatal errors are
-/// not retried.
+/// [`Listener::accept`](axum::serve::Listener::accept) uses axum's native
+/// TCP/Unix accept-error handling. Errors retry while the listener stays bound;
+/// axum applies its backoff for errors other than connection failures.
 #[derive(Debug)]
 pub struct Listener {
     inner: ListenerInner,
     endpoint: Endpoint,
     socket_path: Option<PathBuf>,
     endpoint_lock: Option<File>,
-    fatal_accept: Option<String>,
 }
 
 impl Listener {
@@ -108,16 +105,9 @@ impl Listener {
     /// # Errors
     ///
     /// Returns [`TransportError::Bind`] when the TCP listener cannot report
-    /// its address, or when a fatal accept error has stopped the listener.
+    /// its address.
     pub fn local_endpoint(&self) -> Result<Endpoint, TransportError> {
-        if let Some(detail) = &self.fatal_accept {
-            return Err(TransportError::bind(self.endpoint.clone(), detail.clone()));
-        }
         match &self.inner {
-            ListenerInner::Closed => Err(TransportError::bind(
-                self.endpoint.clone(),
-                "listener is closed",
-            )),
             ListenerInner::Tcp(listener) => {
                 let addr = TcpListener::local_addr(listener)
                     .map_err(|err| TransportError::bind(self.endpoint.clone(), err.to_string()))?;
@@ -163,54 +153,24 @@ impl axum::serve::Listener for Listener {
     type Addr = ListenerAddr;
 
     async fn accept(&mut self) -> (Self::Io, Self::Addr) {
-        loop {
-            if matches!(self.inner, ListenerInner::Closed) {
-                std::future::pending::<(Self::Io, Self::Addr)>().await;
+        match &mut self.inner {
+            ListenerInner::Tcp(listener) => {
+                let (stream, addr) = axum::serve::Listener::accept(listener).await;
+                (Box::new(stream), ListenerAddr::Tcp(addr))
             }
-            match self.accept_once().await {
-                Ok(pair) => return pair,
-                Err(err) => match accept_class(&err) {
-                    AcceptClass::Transient => {}
-                    AcceptClass::Yield => tokio::task::yield_now().await,
-                    AcceptClass::Fatal => {
-                        self.fatal_accept = Some(err.to_string());
-                        self.inner = ListenerInner::Closed;
-                        std::future::pending::<(Self::Io, Self::Addr)>().await;
-                    }
-                },
+            #[cfg(unix)]
+            ListenerInner::Unix(listener) => {
+                let (stream, addr) = axum::serve::Listener::accept(listener).await;
+                (Box::new(stream), ListenerAddr::Unix(addr))
             }
         }
     }
 
     fn local_addr(&self) -> io::Result<Self::Addr> {
         match &self.inner {
-            ListenerInner::Closed => Err(io::Error::new(
-                io::ErrorKind::NotConnected,
-                "listener stopped after a fatal accept error",
-            )),
             ListenerInner::Tcp(listener) => Ok(ListenerAddr::Tcp(listener.local_addr()?)),
             #[cfg(unix)]
             ListenerInner::Unix(listener) => Ok(ListenerAddr::Unix(listener.local_addr()?)),
-        }
-    }
-}
-
-impl Listener {
-    async fn accept_once(&mut self) -> io::Result<(Box<dyn ListenerStream>, ListenerAddr)> {
-        match &mut self.inner {
-            ListenerInner::Closed => Err(io::Error::new(
-                io::ErrorKind::NotConnected,
-                "listener stopped after a fatal accept error",
-            )),
-            ListenerInner::Tcp(listener) => {
-                let (stream, addr) = TcpListener::accept(listener).await?;
-                Ok((Box::new(stream), ListenerAddr::Tcp(addr)))
-            }
-            #[cfg(unix)]
-            ListenerInner::Unix(listener) => {
-                let (stream, addr) = tokio::net::UnixListener::accept(listener).await?;
-                Ok((Box::new(stream), ListenerAddr::Unix(addr)))
-            }
         }
     }
 }
@@ -220,24 +180,6 @@ enum ListenerInner {
     Tcp(TcpListener),
     #[cfg(unix)]
     Unix(tokio::net::UnixListener),
-    Closed,
-}
-
-enum AcceptClass {
-    Transient,
-    Yield,
-    Fatal,
-}
-
-fn accept_class(err: &io::Error) -> AcceptClass {
-    match err.kind() {
-        io::ErrorKind::ConnectionRefused
-        | io::ErrorKind::ConnectionAborted
-        | io::ErrorKind::ConnectionReset
-        | io::ErrorKind::Interrupted => AcceptClass::Transient,
-        io::ErrorKind::WouldBlock => AcceptClass::Yield,
-        _ => AcceptClass::Fatal,
-    }
 }
 
 async fn bind_tcp(addr: std::net::SocketAddr) -> Result<Listener, TransportError> {
@@ -250,7 +192,6 @@ async fn bind_tcp(addr: std::net::SocketAddr) -> Result<Listener, TransportError
         endpoint,
         socket_path: None,
         endpoint_lock: None,
-        fatal_accept: None,
     })
 }
 
@@ -290,34 +231,31 @@ fn bind_uds_blocking(path: PathBuf) -> Result<Listener, TransportError> {
     let endpoint = Endpoint::Uds(path.clone());
     let lock_path = endpoint_lock_path(&path);
     let lock = acquire_endpoint_lock(&endpoint, &lock_path)?;
-    if path.exists() {
-        let metadata = std::fs::metadata(&path)
-            .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?;
-        if !metadata.file_type().is_socket() {
+    match std::fs::symlink_metadata(&path) {
+        Ok(metadata) if metadata.file_type().is_socket() => {
+            std::fs::remove_file(&path)
+                .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?;
+        }
+        Ok(_) => {
             return Err(TransportError::not_a_socket(
                 endpoint,
                 "path exists and is not a socket",
             ));
         }
-        std::fs::remove_file(&path)
-            .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?;
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(TransportError::bind(endpoint, error.to_string())),
     }
     let listener = match tokio::net::UnixListener::bind(&path) {
         Ok(listener) => listener,
         Err(err) => return Err(TransportError::bind(endpoint, err.to_string())),
     };
-    let mut permissions = std::fs::metadata(&path)
-        .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?
-        .permissions();
-    permissions.set_mode(0o600);
-    std::fs::set_permissions(&path, permissions)
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
         .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?;
     Ok(Listener {
         inner: ListenerInner::Unix(listener),
         endpoint,
         socket_path: Some(path),
         endpoint_lock: Some(lock),
-        fatal_accept: None,
     })
 }
 
@@ -347,21 +285,17 @@ fn acquire_endpoint_lock(endpoint: &Endpoint, lock_path: &Path) -> TransportErro
 #[cfg(unix)]
 fn acquire_endpoint_lock(endpoint: &Endpoint, lock_path: &Path) -> Result<File, TransportError> {
     use std::fs::TryLockError;
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 
     let file = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
+        .mode(0o600)
         .truncate(false)
         .open(lock_path)
         .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?;
-    let mut permissions = file
-        .metadata()
-        .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?
-        .permissions();
-    permissions.set_mode(0o600);
-    std::fs::set_permissions(lock_path, permissions)
+    file.set_permissions(std::fs::Permissions::from_mode(0o600))
         .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?;
     match file.try_lock() {
         Ok(()) => Ok(file),
@@ -372,41 +306,5 @@ fn acquire_endpoint_lock(endpoint: &Endpoint, lock_path: &Path) -> Result<File, 
         Err(TryLockError::Error(err)) => {
             Err(TransportError::bind(endpoint.clone(), err.to_string()))
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::io;
-
-    use super::{AcceptClass, accept_class};
-
-    #[test]
-    fn connection_reset_is_transient() {
-        let err = io::Error::new(io::ErrorKind::ConnectionReset, "reset");
-        assert!(matches!(accept_class(&err), AcceptClass::Transient));
-    }
-
-    #[test]
-    fn would_block_yields_instead_of_stopping() {
-        let err = io::Error::new(io::ErrorKind::WouldBlock, "again");
-        assert!(matches!(accept_class(&err), AcceptClass::Yield));
-    }
-
-    #[test]
-    fn permission_denied_is_fatal() {
-        let err = io::Error::new(io::ErrorKind::PermissionDenied, "denied");
-        assert!(matches!(accept_class(&err), AcceptClass::Fatal));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn too_many_open_files_is_fatal() {
-        let err = io::Error::from_raw_os_error(24);
-        assert!(
-            matches!(accept_class(&err), AcceptClass::Fatal),
-            "{err:?} kind {:?}",
-            err.kind()
-        );
     }
 }

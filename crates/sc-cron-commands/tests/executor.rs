@@ -445,7 +445,12 @@ async fn errors_are_typed_value_free_and_keep_true_commit_evidence() {
             json!({"admission":"admitted","persistence":"committed","completed_after_cutoff":true})
         )
     );
-    assert!(error.suggested_action().unwrap().contains("reconcile"));
+    assert!(
+        serde_json::to_value(&error).expect("error wire")["suggested_action"]
+            .as_str()
+            .expect("suggestion string")
+            .contains("reconcile")
+    );
     assert!(!format!("{error:?}").contains("CANARY"));
 }
 
@@ -468,9 +473,9 @@ async fn capacity_refusal_and_explicit_monty_capability() {
         .unwrap_err();
     assert_eq!(error.code.as_str(), "CRON.COMMAND_CAPACITY_EXHAUSTED");
     assert!(
-        error
-            .suggested_action()
-            .unwrap()
+        serde_json::to_value(&error).expect("error wire")["suggested_action"]
+            .as_str()
+            .expect("suggestion string")
             .contains("wait for owned work")
     );
     let mut monty = start();
@@ -551,9 +556,9 @@ async fn every_store_kind_maps_to_its_unchanged_wire_code() {
             assert_eq!(error.code.as_str(), code, "{kind:?}");
             assert_eq!(error.kind, error_kind, "{kind:?}");
             assert_eq!(
-                error
-                    .suggested_action()
-                    .unwrap()
+                serde_json::to_value(error).expect("error wire")["suggested_action"]
+                    .as_str()
+                    .expect("suggestion string")
                     .contains("wait for owned work"),
                 kind == StoreErrorKind::CapacityExhausted,
                 "{kind:?}",
@@ -658,9 +663,9 @@ async fn capacity_recovery_retains_supplied_outcomes_without_unsafe_suggestions(
         assert_eq!(error.code.as_str(), "CRON.COMMAND_CAPACITY_EXHAUSTED");
         assert_eq!(error.kind, ErrorKind::Unavailable);
         assert_eq!(
-            error
-                .suggested_action()
-                .unwrap()
+            serde_json::to_value(&error).expect("error wire")["suggested_action"]
+                .as_str()
+                .expect("suggestion string")
                 .contains("wait for owned work"),
             unsubmitted,
         );
@@ -768,9 +773,9 @@ async fn all_persistence_states_are_retained_without_retry_or_rollback_claims() 
             true
         );
         assert!(
-            error
-                .suggested_action()
-                .unwrap()
+            serde_json::to_value(&error).expect("error wire")["suggested_action"]
+                .as_str()
+                .expect("suggestion string")
                 .contains("separately authorized")
         );
         assert!(
@@ -803,7 +808,12 @@ async fn invalid_causes_are_static_actionable_and_redacted() {
         assert_eq!(error.kind, ErrorKind::InvalidInput);
         assert_eq!(error.code.as_str(), "CRON.INVALID_INPUT");
         assert_eq!(error.details, Some(json!({"reason": reason})));
-        assert!(error.suggested_action().unwrap().contains(recovery));
+        assert!(
+            serde_json::to_value(error).expect("error wire")["suggested_action"]
+                .as_str()
+                .expect("suggestion string")
+                .contains(recovery)
+        );
         let wire = serde_json::to_value(&response).unwrap();
         assert_eq!(wire["version"], "1");
         assert_eq!(wire["ok"], false);
@@ -848,7 +858,12 @@ async fn invalid_causes_are_static_actionable_and_redacted() {
         assert_eq!(error.kind, ErrorKind::InvalidInput);
         assert_eq!(error.code.as_str(), "CRON.INVALID_INPUT");
         assert_eq!(error.details, Some(json!({"reason": reason})));
-        assert!(error.suggested_action().unwrap().contains(recovery));
+        assert!(
+            serde_json::to_value(error).expect("error wire")["suggested_action"]
+                .as_str()
+                .expect("suggestion string")
+                .contains(recovery)
+        );
         assert!(
             !serde_json::to_string(&response)
                 .unwrap()

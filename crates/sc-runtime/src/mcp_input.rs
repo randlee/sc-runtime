@@ -9,6 +9,8 @@ use axum::response::{IntoResponse, Response};
 #[derive(Clone)]
 struct OriginalBody(Bytes);
 
+const INVALID_BODY: &str = r#"{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"MCP request body cannot be read within its configured limit"}}"#;
+
 /// Reads original MCP HTTP JSON bytes retained before argument normalization.
 ///
 /// Application adapters may deserialize their own canonical request from these
@@ -40,9 +42,20 @@ pub(crate) async fn retain(request: Request, next: Next, limit: usize) -> Respon
     let (mut parts, body) = request.into_parts();
     let bytes = match axum::body::to_bytes(body, limit).await {
         Ok(bytes) => bytes,
-        Err(_) => {
-            return (StatusCode::PAYLOAD_TOO_LARGE, [(header::CONTENT_TYPE, "application/json")],
-                r#"{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"MCP request body cannot be read within its configured limit"}}"#).into_response();
+        Err(error) => {
+            let status = if std::error::Error::source(&error)
+                .is_some_and(|source| source.is::<http_body_util::LengthLimitError>())
+            {
+                StatusCode::PAYLOAD_TOO_LARGE
+            } else {
+                StatusCode::BAD_REQUEST
+            };
+            return (
+                status,
+                [(header::CONTENT_TYPE, "application/json")],
+                INVALID_BODY,
+            )
+                .into_response();
         }
     };
     parts.extensions.insert(OriginalBody(bytes.clone()));
@@ -55,6 +68,56 @@ mod tests {
     use super::*;
     use axum::{Router, routing::post};
     use std::time::Instant;
+
+    fn limited_router() -> Router {
+        Router::new()
+            .route("/mcp", post(|| async { StatusCode::OK }))
+            .layer(axum::middleware::from_fn(|request, next| {
+                retain(request, next, 4)
+            }))
+    }
+
+    #[tokio::test]
+    async fn oversized_mcp_body_returns_413() {
+        use tower::ServiceExt;
+        let request = Request::builder()
+            .method("POST")
+            .uri("/mcp")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from("12345"))
+            .unwrap();
+        let response = limited_router().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
+        let body = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .unwrap();
+        assert_eq!(body.as_ref(), INVALID_BODY.as_bytes());
+    }
+
+    #[tokio::test]
+    async fn failed_mcp_body_read_returns_400() {
+        use http_body_util::{BodyExt, Full};
+        use tower::ServiceExt;
+        let failed = Full::new(Bytes::from_static(b"{}"))
+            .map_err(|never| match never {})
+            .with_trailers(async { Some(Err(std::io::Error::other("controlled read failure"))) });
+        let request = Request::builder()
+            .method("POST")
+            .uri("/mcp")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::new(failed))
+            .unwrap();
+        let response = limited_router().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
+        let bytes = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["jsonrpc"], "2.0");
+        assert_eq!(body["error"]["code"], -32600);
+    }
 
     #[tokio::test]
     async fn retained_bytes_headers_and_deadline_preserve_opaque_duplicate_keys() {

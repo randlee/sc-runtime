@@ -458,10 +458,13 @@ mod environment_tests {
             )
             .expect("due row");
         let runs = scheduler.run_due(Arc::new(Idle)).await.expect("run due");
-        assert_eq!(
-            runs[0].outcome.failure_parts().and_then(|p| p.code),
-            Some("ENV_REFERENCE")
-        );
+        assert!(matches!(
+            runs[0].outcome,
+            sc_cron::RunOutcome::Failed {
+                code: Some("ENV_REFERENCE"),
+                ..
+            }
+        ));
         assert_eq!(resolver.0.load(Ordering::SeqCst), 1);
         drop(scheduler);
         std::fs::remove_file(path).expect("remove test database");

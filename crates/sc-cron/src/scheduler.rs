@@ -24,7 +24,7 @@ use crate::constants::{DEFAULT_RELOAD_POLL, EXHAUSTED, MIN_RELOAD_POLL};
 use crate::coord::RunCoord;
 use crate::limits::{ScheduleLimits, encode_payload};
 use crate::sqlite::SqliteScheduleStore;
-use crate::worker::{Report, Worker};
+use crate::worker::{Report, Worker, WorkerParts};
 use crate::{
     Clock, CronError, Generation, JitterSource, Job, NewSchedule, RunOutcome, Schedule, ScheduleId,
     ScheduleName, ScheduleSpec, ScheduleStore, StoreError, StoreErrorKind, Timestamp, jitter,
@@ -34,8 +34,6 @@ use sc_observability_types::Level;
 
 mod consumer;
 mod run_due;
-
-use run_due::record_due;
 
 /// What the worker does with occurrences that came due while it could not run them.
 ///
@@ -95,14 +93,19 @@ impl<S: ScheduleStore, C: Clock, J: JitterSource> Core<S, C, J> {
         Ok(created)
     }
 
-    fn stop(&self, id: ScheduleId, generation: Generation, reason: &str) -> Result<(), CronError> {
+    fn stop(
+        &self,
+        id: ScheduleId,
+        generation: Generation,
+        reason: &str,
+    ) -> Result<Timestamp, CronError> {
         self.controller.mark_started();
         let at = Timestamp::from_datetime(self.clock.now());
         if !self.store.stop(id, generation, at, reason)? {
             return Err(CronError::Fenced { id, generation });
         }
         self.signal_reload();
-        Ok(())
+        Ok(at)
     }
 
     fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<(), CronError> {
@@ -216,25 +219,25 @@ where
     /// Returns another handle to the same store, clock, worker, and coordination state.
     #[must_use]
     pub fn share(&self) -> Self {
-        Self::from_parts(
-            Arc::clone(&self.core),
-            self.policy,
-            self.reload_poll,
-            Arc::clone(&self.worker_live),
-            Arc::clone(&self.coord),
-            Arc::clone(&self.environment),
+        Self {
+            core: Arc::clone(&self.core),
+            policy: self.policy,
+            reload_poll: self.reload_poll,
+            worker_live: Arc::clone(&self.worker_live),
+            coord: Arc::clone(&self.coord),
+            environment: Arc::clone(&self.environment),
             #[cfg(feature = "monty")]
-            Arc::clone(&self.hosts),
-        )
+            hosts: Arc::clone(&self.hosts),
+        }
     }
 
     /// Subscribes to how many Monty feeds are still inside a run.
     ///
     /// The count changes when a feed starts and when it leaves. A test waits
     /// on it instead of sleeping while the interpreter runs.
-    #[cfg(feature = "test-utils")]
+    #[cfg(all(test, feature = "monty"))]
     #[must_use]
-    pub fn subscribe_monty_feeds(&self) -> watch::Receiver<usize> {
+    pub(crate) fn subscribe_monty_feeds(&self) -> watch::Receiver<usize> {
         self.coord.subscribe_feed_level()
     }
 
@@ -242,31 +245,10 @@ where
     /// than `above` times.
     ///
     /// Returns false when the scheduler drops the watch.
-    #[cfg(feature = "test-utils")]
-    pub async fn wait_monty_shutdown_deadlines(&self, above: u64) -> bool {
+    #[cfg(all(test, feature = "monty"))]
+    pub(crate) async fn wait_monty_shutdown_deadlines(&self, above: u64) -> bool {
         let mut seen = self.coord.subscribe_shutdown_deadlines();
         seen.wait_for(|value| *value > above).await.is_ok()
-    }
-
-    fn from_parts(
-        core: Arc<Core<S, C, J>>,
-        policy: MissedTickPolicy,
-        reload_poll: Duration,
-        worker_live: Arc<AtomicBool>,
-        coord: Arc<RunCoord>,
-        environment: Arc<crate::HookEnvironmentHost>,
-        #[cfg(feature = "monty")] hosts: Arc<crate::MontyHostRegistry>,
-    ) -> Self {
-        Self {
-            core,
-            policy,
-            reload_poll,
-            worker_live,
-            coord,
-            environment,
-            #[cfg(feature = "monty")]
-            hosts,
-        }
     }
 }
 
@@ -432,7 +414,7 @@ where
         generation: Generation,
         reason: &str,
     ) -> Result<(), CronError> {
-        self.core.stop(id, generation, reason)
+        self.core.stop(id, generation, reason).map(|_| ())
     }
 
     /// [`Scheduler::stop`] on tokio's blocking pool.
@@ -449,7 +431,7 @@ where
     ) -> Result<(), CronError> {
         let core = Arc::clone(&self.core);
         let reason = reason.to_owned();
-        blocking(move || core.stop(id, generation, &reason)).await
+        blocking(move || core.stop(id, generation, &reason).map(|_| ())).await
     }
 
     /// Enables or disables the active schedule `name`; only its `enabled`
@@ -597,16 +579,12 @@ where
     /// still running: two workers would run every schedule twice.
     #[must_use]
     pub fn spawn_worker(&self, job: Arc<dyn Job>) -> WorkerHandle {
-        self.spawn_worker_mode(job, false)
-    }
-
-    fn spawn_worker_mode(&self, job: Arc<dyn Job>, cooperative: bool) -> WorkerHandle {
         let runtime = tokio::runtime::Handle::current();
         assert!(
             self.claim_worker().is_ok(),
             "sc-cron: a worker for this scheduler is already running"
         );
-        self.spawn_claimed_worker(job, cooperative, runtime)
+        self.spawn_claimed_worker(job, false, runtime)
     }
 
     fn claim_worker(&self) -> Result<(), CronError> {
@@ -631,20 +609,20 @@ where
         let live = LiveGuard(Arc::clone(&self.worker_live));
         let reload = self.core.reload.subscribe();
         let (shutdown, shutdown_rx) = oneshot::channel();
-        let worker = Worker::new(
-            Arc::clone(&self.core.store),
-            Arc::clone(&self.core.clock),
+        let worker = Worker::new(WorkerParts {
+            store: Arc::clone(&self.core.store),
+            clock: Arc::clone(&self.core.clock),
             job,
-            self.policy,
-            Arc::clone(&self.coord),
-            self.reload_poll,
-            shutdown_rx,
+            policy: self.policy,
+            coord: Arc::clone(&self.coord),
+            reload_poll: self.reload_poll,
+            shutdown: shutdown_rx,
+            environment: Arc::clone(&self.environment),
+            controller: Arc::clone(&self.core.controller),
+            cooperative,
             #[cfg(feature = "monty")]
-            Arc::clone(&self.hosts),
-        );
-        let worker = worker
-            .with_hook_environment(Arc::clone(&self.environment))
-            .with_operation_controller(Arc::clone(&self.core.controller), cooperative);
+            hosts: Arc::clone(&self.hosts),
+        });
         let controller = Arc::clone(&self.core.controller);
         let task = runtime.spawn(async move {
             let _live = live;
@@ -681,10 +659,7 @@ where
     /// # Errors
     ///
     /// [`CronError::Store`] when the file cannot be opened or the schema does
-    /// not match, as [`SqliteScheduleStore::open`]. [`CronError::InvalidSpec`]
-    /// when `limits` does not match [`SqliteScheduleStore::limits`] on the
-    /// store this call opened. That comparison is this process's store, not
-    /// another writer's ceiling.
+    /// not match, as [`SqliteScheduleStore::open`].
     ///
     /// # Examples
     ///
@@ -713,29 +688,11 @@ where
         clock: Arc<C>,
         jitter: Arc<J>,
     ) -> Result<Self, CronError> {
-        let store = SqliteScheduleStore::open(path, limits)?;
-        Self::from_opened_store(store, limits, clock, jitter)
-    }
-
-    /// Builds a scheduler after `store` was opened with `limits`.
-    ///
-    /// Compares `limits` with [`SqliteScheduleStore::limits`]. A mismatch is
-    /// [`CronError::InvalidSpec`]. The ceiling is not read from the file.
-    fn from_opened_store(
-        store: SqliteScheduleStore,
-        limits: ScheduleLimits,
-        clock: Arc<C>,
-        jitter: Arc<J>,
-    ) -> Result<Self, CronError> {
-        let stored = store.limits();
-        if stored != limits {
-            return Err(CronError::InvalidSpec(format!(
-                "passed max_schedule_rows is {} but the store was opened with {}; every writer on one schedule database must open with the same ScheduleLimits",
-                ceiling_label(limits),
-                ceiling_label(stored),
-            )));
-        }
-        Ok(Self::new(Arc::new(store), clock, jitter))
+        Ok(Self::new(
+            Arc::new(SqliteScheduleStore::open(path, limits)?),
+            clock,
+            jitter,
+        ))
     }
 }
 
@@ -758,13 +715,6 @@ impl<C: Clock + 'static> Scheduler<SqliteScheduleStore, C, crate::SystemJitter> 
             Arc::new(jitter),
             logger,
         ))
-    }
-}
-
-fn ceiling_label(limits: ScheduleLimits) -> String {
-    match limits.max_schedule_rows {
-        Some(limit) => limit.to_string(),
-        None => "unlimited".to_owned(),
     }
 }
 
@@ -813,30 +763,6 @@ where
     pub async fn run_due(&self, job: Arc<dyn Job>) -> Result<Vec<DueRun>, CronError> {
         self.core.controller.mark_started();
         run_due::drive(self, job).await
-    }
-
-    /// Records one run of [`Scheduler::run_due`].
-    ///
-    /// The following occurrence, when there is one, was stored before the
-    /// hook ran. A stop-check disable only disables. A run with no further
-    /// occurrence ends the schedule. A refused follow-up write after a
-    /// successful record is a partial write: the outcome stays recorded.
-    pub(super) async fn finish_due(
-        &self,
-        row: &Schedule,
-        report: Report,
-        next: Option<DateTime<Utc>>,
-        correlation: crate::worker::RunCorrelation,
-    ) -> DueRun {
-        record_due(
-            Arc::clone(&self.core),
-            Arc::clone(&self.coord.logger),
-            row,
-            report,
-            next,
-            correlation,
-        )
-        .await
     }
 }
 
@@ -904,29 +830,6 @@ impl std::fmt::Debug for WorkerHandle {
 }
 
 impl WorkerHandle {
-    /// Constructs a gated worker owner to exercise shutdown deadline branches.
-    #[cfg(feature = "test-utils")]
-    #[doc(hidden)]
-    pub fn shutdown_probe(
-        logger: SharedCanonicalLog,
-        outstanding_feeds: usize,
-    ) -> (Self, tokio::sync::oneshot::Sender<()>) {
-        let (release, wait) = tokio::sync::oneshot::channel();
-        let task = tokio::spawn(async move {
-            let _ = wait.await;
-        });
-        (
-            Self {
-                shutdown: None,
-                controller: Arc::new(crate::operation::Controller::new()),
-                cooperative: false,
-                task: Some(task),
-                feeds: Arc::new(AtomicUsize::new(outstanding_feeds)),
-                logger,
-            },
-            release,
-        )
-    }
     /// Stops the worker, waiting for in-flight runs until `deadline`.
     ///
     /// The worker stops launching runs, then waits for each in-flight run
@@ -1026,31 +929,90 @@ impl Drop for WorkerHandle {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::num::NonZeroUsize;
-    use std::sync::Arc;
+mod shutdown_observability_tests {
+    use super::*;
+    use crate::test_observability::{recorder, row};
+    use sc_command::observability::{CanonicalLog, RejectingCanonicalLog};
+    use sc_observability_types::{Level, LogEvent, ServiceName};
+    struct ObservedLog {
+        inner: SharedCanonicalLog,
+        emitted: tokio::sync::Notify,
+    }
+    impl CanonicalLog for ObservedLog {
+        fn service_name(&self) -> &ServiceName {
+            self.inner.service_name()
+        }
+        fn emit(&self, event: LogEvent) -> Result<(), sc_observability_types::v2::EventError> {
+            let result = self.inner.emit(event);
+            self.emitted.notify_one();
+            result
+        }
+    }
 
-    use super::Scheduler;
-    use crate::{CronError, ScheduleLimits, SqliteScheduleStore, SystemClock, SystemJitter};
+    async fn shutdown_branch(
+        log: SharedCanonicalLog,
+        feeds: usize,
+        observed: &tokio::sync::Notify,
+    ) -> bool {
+        let (release, wait) = tokio::sync::oneshot::channel();
+        let task = tokio::spawn(async move {
+            let _ = wait.await;
+        });
+        let worker = WorkerHandle {
+            shutdown: None,
+            controller: Arc::new(crate::operation::Controller::new()),
+            cooperative: false,
+            task: Some(task),
+            feeds: Arc::new(AtomicUsize::new(feeds)),
+            logger: log,
+        };
+        let shutdown = tokio::spawn(worker.shutdown(tokio::time::Instant::now()));
+        tokio::time::timeout(Duration::from_secs(2), observed.notified())
+            .await
+            .unwrap();
+        let _ = release.send(());
+        tokio::time::timeout(Duration::from_secs(2), shutdown)
+            .await
+            .unwrap()
+            .unwrap()
+    }
 
-    #[test]
-    fn open_rejects_limits_that_differ_from_the_store() {
-        let store = SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store");
-        let passed = ScheduleLimits {
-            max_schedule_rows: NonZeroUsize::new(4),
-        };
-        let error = Scheduler::from_opened_store(
-            store,
-            passed,
-            Arc::new(SystemClock),
-            Arc::new(SystemJitter),
-        )
-        .expect_err("mismatch");
-        let CronError::InvalidSpec(detail) = error else {
-            panic!("expected InvalidSpec, got {error}");
-        };
-        assert!(detail.contains("4"), "{detail}");
-        assert!(detail.contains("unlimited"), "{detail}");
-        assert!(detail.contains("same ScheduleLimits"), "{detail}");
+    #[tokio::test]
+    async fn each_shutdown_branch_emits_once_and_returns_false() {
+        for (feeds, action, level, code) in [
+            (
+                0,
+                "shutdown.worker_timeout",
+                Level::Error,
+                "WORKER_SHUTDOWN_TIMEOUT",
+            ),
+            (
+                1,
+                "shutdown.deadline_exceeded",
+                Level::Warn,
+                "SHUTDOWN_DEADLINE_EXCEEDED",
+            ),
+        ] {
+            let log = recorder();
+            let observed = Arc::new(ObservedLog {
+                inner: log.clone(),
+                emitted: tokio::sync::Notify::new(),
+            });
+            assert!(!shutdown_branch(observed.clone(), feeds, &observed.emitted).await);
+            let events = log.events();
+            assert_eq!(events.len(), 1);
+            row(&events[0], "cron.scheduler", action, level, "timeout", code);
+            assert_eq!(events[0].fields["deadline_remaining_ms"], 0);
+            assert_eq!(events[0].fields["worker_count"], 1);
+            let rejecting = Arc::new(RejectingCanonicalLog::new(
+                ServiceName::new("reject").unwrap(),
+            ));
+            let observed = Arc::new(ObservedLog {
+                inner: rejecting.clone(),
+                emitted: tokio::sync::Notify::new(),
+            });
+            assert!(!shutdown_branch(observed.clone(), feeds, &observed.emitted).await);
+            assert_eq!(rejecting.attempts(), 1);
+        }
     }
 }

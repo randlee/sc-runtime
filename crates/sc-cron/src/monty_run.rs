@@ -29,15 +29,7 @@ use serde_json::Value;
 
 use crate::monty_compose_common::ComposeHostError;
 use crate::monty_host::{HostDispatchError, MontyHostCall, MontyHostRegistry};
-use crate::{CronError, Generation, RunOutcome, StopDecision};
-
-/// Which function one feed calls. The first feed of a generation also compiles
-/// `source`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum MontyPhase {
-    Stop,
-    Tick,
-}
+use crate::{CronError, Generation, HookEvent, RunOutcome, StopDecision};
 
 /// A repl whose source has already been fed for `generation`.
 pub(crate) struct MontySession {
@@ -81,34 +73,10 @@ impl FeedStage {
         }
     }
 
-    const fn from_phase(phase: MontyPhase) -> Self {
+    const fn from_phase(phase: HookEvent) -> Self {
         match phase {
-            MontyPhase::Stop => Self::Stop,
-            MontyPhase::Tick => Self::Tick,
-        }
-    }
-}
-
-/// Why a stop reply could not be applied.
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum StopReplyError {
-    NotObject,
-    MissingAction,
-    MissingReason { action: String },
-    UnknownAction,
-}
-
-impl fmt::Display for StopReplyError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotObject => formatter.write_str("reply is not an object"),
-            Self::MissingAction => formatter.write_str("reply has no string \"action\""),
-            Self::MissingReason { action } => {
-                write!(formatter, "action {action:?} needs a \"reason\"")
-            }
-            Self::UnknownAction => {
-                formatter.write_str("unknown action; expected continue, disable or delete")
-            }
+            HookEvent::Stop => Self::Stop,
+            HookEvent::Tick => Self::Tick,
         }
     }
 }
@@ -122,7 +90,7 @@ pub(crate) struct FeedLaunch {
     /// Hook source.
     pub(crate) source: String,
     /// Stop or tick.
-    pub(crate) phase: MontyPhase,
+    pub(crate) phase: HookEvent,
     /// Schedule generation the repl must match.
     pub(crate) generation: Generation,
     /// Schedule name placed in the hook JSON.
@@ -138,12 +106,47 @@ pub(crate) struct FeedLaunch {
     pub(crate) environment: Arc<EnvironmentSnapshot>,
 }
 
+/// Execution context shared by stop and tick feeds for one row.
+#[derive(Clone)]
+pub(crate) struct FeedEnv {
+    pub(crate) hosts: Arc<MontyHostRegistry>,
+    pub(crate) environment: Arc<EnvironmentSnapshot>,
+    pub(crate) logger: sc_command::observability::SharedCanonicalLog,
+    pub(crate) correlation: crate::worker::RunCorrelation,
+}
+
+impl FeedLaunch {
+    pub(crate) fn for_schedule(
+        schedule: &crate::Schedule,
+        phase: HookEvent,
+        session: Option<MontySession>,
+        source: String,
+        deadline: Instant,
+        execution: FeedEnv,
+    ) -> Self {
+        Self {
+            logger: execution.logger,
+            correlation: execution.correlation,
+            hosts: execution.hosts,
+            environment: execution.environment,
+            session,
+            source,
+            phase,
+            generation: schedule.generation,
+            name: schedule.spec.name.clone(),
+            payload: schedule.spec.payload.clone(),
+            timeout: schedule.spec.timeout,
+            deadline,
+        }
+    }
+}
+
 /// Builds the hook request and runs one feed on the blocking pool.
 ///
 /// The worker and [`crate::Scheduler::run_due`] both call this so the request,
 /// the blocking handoff, and a panicked task are handled once.
-pub(crate) async fn drive_feed<C: crate::Clock + ?Sized>(
-    clock: &C,
+pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
+    clock: Arc<C>,
     launch: FeedLaunch,
 ) -> FeedDone {
     let FeedLaunch {
@@ -162,10 +165,7 @@ pub(crate) async fn drive_feed<C: crate::Clock + ?Sized>(
     } = launch;
     let left = deadline.saturating_duration_since(clock.monotonic_now());
     let stamp = crate::Timestamp::from_datetime(crate::clock::wall_after(clock.now(), left));
-    let event = match phase {
-        MontyPhase::Stop => crate::HookEvent::Stop,
-        MontyPhase::Tick => crate::HookEvent::Tick,
-    };
+    let event = phase;
     let call = crate::HookCall {
         event,
         schedule: &name,
@@ -177,7 +177,11 @@ pub(crate) async fn drive_feed<C: crate::Clock + ?Sized>(
     // Project the injected clock's remaining row budget onto the host clock.
     // In production the original deadline is the tighter bound; manual clocks
     // must not extend a blocking child by the virtual time already advanced.
-    let run_deadline = deadline.min(Instant::now() + left);
+    let deadlines = FeedDeadlines {
+        host: deadline.min(Instant::now() + left),
+        injected: deadline,
+        clock,
+    };
     match tokio::task::spawn_blocking(move || {
         execute_feed_with_logger(
             session,
@@ -187,7 +191,7 @@ pub(crate) async fn drive_feed<C: crate::Clock + ?Sized>(
             left,
             &hook,
             &hosts,
-            run_deadline,
+            &deadlines,
             logger,
             environment,
             correlation,
@@ -202,39 +206,18 @@ pub(crate) async fn drive_feed<C: crate::Clock + ?Sized>(
             done
         }
         Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
-        Err(error) => FeedDone {
-            session: None,
-            result: FeedResult::Outcome(RunOutcome::Failed(format!(
-                "{CODE_FEED_TASK}: monty feed task join failed: {error}; {FEED_TASK_RECOVERY}"
-            ))),
-        },
+        Err(error) => failed(
+            CODE_FEED_TASK,
+            format!("monty feed task join failed: {error}"),
+            Some(FEED_TASK_RECOVERY),
+        ),
     }
 }
 
-/// Runs one feed without application hosts; used by interpreter-only tests.
-#[cfg(all(test, feature = "monty-test-handshake"))]
-pub(crate) fn execute_feed(
-    session: Option<MontySession>,
-    source: &str,
-    phase: MontyPhase,
-    generation: Generation,
-    budget: Duration,
-    hook: &Value,
-    run_deadline: Instant,
-) -> FeedDone {
-    execute_feed_with_logger(
-        session,
-        source,
-        phase,
-        generation,
-        budget,
-        hook,
-        &MontyHostRegistry::new(),
-        run_deadline,
-        crate::noop_logger(),
-        Arc::new(EnvironmentSnapshot::default()),
-        None,
-    )
+struct FeedDeadlines {
+    host: Instant,
+    injected: Instant,
+    clock: Arc<dyn crate::Clock>,
 }
 
 /// Runs one blocking feed while preserving the injected logger handle.
@@ -242,15 +225,15 @@ pub(crate) fn execute_feed(
     clippy::too_many_arguments,
     reason = "one feed carries source, session, run context, registry and logger"
 )]
-pub(crate) fn execute_feed_with_logger(
+fn execute_feed_with_logger(
     session: Option<MontySession>,
     source: &str,
-    phase: MontyPhase,
+    phase: HookEvent,
     generation: Generation,
     budget: Duration,
     hook: &Value,
     hosts: &MontyHostRegistry,
-    run_deadline: Instant,
+    deadlines: &FeedDeadlines,
     logger: sc_command::observability::SharedCanonicalLog,
     environment: Arc<EnvironmentSnapshot>,
     correlation: crate::worker::RunCorrelation,
@@ -261,7 +244,7 @@ pub(crate) fn execute_feed_with_logger(
         generation,
         budget,
         Arc::clone(&environment),
-        run_deadline,
+        deadlines,
         hosts,
         &logger,
     ) {
@@ -277,7 +260,7 @@ pub(crate) fn execute_feed_with_logger(
         phase,
         hook,
         hosts,
-        run_deadline,
+        deadlines,
         &logger,
         (&environment, &correlation),
     )
@@ -294,7 +277,7 @@ fn open_session(
     generation: Generation,
     budget: Duration,
     environment: Arc<EnvironmentSnapshot>,
-    deadline: Instant,
+    deadlines: &FeedDeadlines,
     hosts: &MontyHostRegistry,
     logger: &sc_command::observability::SharedCanonicalLog,
 ) -> Result<(MontySession, Duration), FeedDone> {
@@ -307,7 +290,7 @@ fn open_session(
     match session {
         Some(mut session) => {
             session.environment = environment;
-            session.deadline = deadline;
+            session.deadline = deadlines.host;
             Ok((session, budget))
         }
         None => {
@@ -317,7 +300,7 @@ fn open_session(
                 generation,
                 feed_budget(budget),
                 environment,
-                deadline,
+                deadlines,
                 hosts,
                 logger,
             )?;
@@ -329,10 +312,10 @@ fn open_session(
 /// Starts a hook feed and uses the same suspension driver as initialization.
 fn resume_started_feed(
     session: MontySession,
-    phase: MontyPhase,
+    phase: HookEvent,
     hook: &Value,
     hosts: &MontyHostRegistry,
-    run_deadline: Instant,
+    deadlines: &FeedDeadlines,
     logger: &sc_command::observability::SharedCanonicalLog,
     context: (&EnvironmentSnapshot, &crate::worker::RunCorrelation),
 ) -> FeedDone {
@@ -345,7 +328,7 @@ fn resume_started_feed(
         deadline,
     } = session;
     let progress = match repl.feed_start(
-        phase_snippet(phase),
+        &format!("{}(__hook)", phase.function_name()),
         snippet_inputs(hook, hosts),
         PrintWriter::Disabled,
     ) {
@@ -355,7 +338,7 @@ fn resume_started_feed(
                 error.error,
                 stage,
                 environment,
-                run_deadline,
+                deadlines.host,
                 Instant::now(),
             );
         }
@@ -366,7 +349,7 @@ fn resume_started_feed(
         phase,
         hook,
         hosts,
-        run_deadline,
+        deadlines,
         logger,
         &snapshot,
         correlation,
@@ -383,16 +366,19 @@ fn resume_started_feed(
 fn drive_progress(
     mut progress: ReplProgress,
     stage: FeedStage,
-    phase: MontyPhase,
+    phase: HookEvent,
     hook: &Value,
     hosts: &MontyHostRegistry,
-    deadline: Instant,
+    deadlines: &FeedDeadlines,
     logger: &sc_command::observability::SharedCanonicalLog,
     environment: &Arc<EnvironmentSnapshot>,
     correlation: &crate::worker::RunCorrelation,
 ) -> Result<(MontyRepl, MontyObject), FeedDone> {
+    let deadline = deadlines.host;
     loop {
-        if Instant::now() >= deadline {
+        // Monty's real-time budget remains a backstop; controlled clocks decide
+        // expiry at host-call suspension points.
+        if deadlines.clock.monotonic_now() >= deadlines.injected || Instant::now() >= deadline {
             return Err(timed_out());
         }
         progress = match progress {
@@ -431,7 +417,6 @@ fn resume_os(
     deadline: Instant,
     environment: &EnvironmentSnapshot,
 ) -> Result<ReplProgress, FeedDone> {
-    #[cfg(not(feature = "monty-test-handshake"))]
     let _ = deadline;
     let result = match &call.function_call {
         monty_types::OsFunctionCall::Getenv(args) => Some(ExtFunctionResult::Return(
@@ -455,20 +440,8 @@ fn resume_os(
             from_exception(error.error, stage, environment, deadline, Instant::now())
         })
     } else {
-        #[cfg(feature = "monty-test-handshake")]
-        {
-            if stage == FeedStage::Compile || !crate::monty_test_os::os_call_allowed_in_tests(&call)
-            {
-                let operation: &'static str = call.function_call.into();
-                return Err(denied_os(stage, operation));
-            }
-            crate::monty_test_os::resume_test_os(call, Some(deadline))
-        }
-        #[cfg(not(feature = "monty-test-handshake"))]
-        {
-            let operation: &'static str = call.function_call.into();
-            Err(denied_os(stage, operation))
-        }
+        let operation: &'static str = call.function_call.into();
+        Err(denied_os(stage, operation))
     }
 }
 
@@ -485,7 +458,7 @@ fn compile(
     generation: Generation,
     budget: Duration,
     environment: Arc<EnvironmentSnapshot>,
-    deadline: Instant,
+    deadlines: &FeedDeadlines,
     hosts: &MontyHostRegistry,
     logger: &sc_command::observability::SharedCanonicalLog,
 ) -> Result<MontySession, FeedDone> {
@@ -503,17 +476,17 @@ fn compile(
                 error.error,
                 FeedStage::Compile,
                 &environment,
-                deadline,
+                deadlines.host,
                 Instant::now(),
             )
         })?;
     let (repl, _) = drive_progress(
         progress,
         FeedStage::Compile,
-        MontyPhase::Stop,
+        HookEvent::Stop,
         &hook,
         hosts,
-        deadline,
+        deadlines,
         logger,
         &environment,
         &None,
@@ -527,7 +500,7 @@ fn compile(
         repl: Box::new(repl),
         generation,
         environment,
-        deadline,
+        deadline: deadlines.host,
     })
 }
 
@@ -547,63 +520,32 @@ fn from_exception(
         );
     }
     let detail = environment.redact(error.message().unwrap_or("hook raised"));
-    failed(format!(
-        "{CODE_HOST_RAISED}: {label}: {detail}",
-        label = stage.label()
-    ))
+    failed(
+        CODE_HOST_RAISED,
+        format!("{}: {detail}", stage.label()),
+        None,
+    )
 }
 
-fn failed(detail: impl Into<String>) -> FeedDone {
+fn failed(
+    code: &'static str,
+    message: impl Into<String>,
+    recovery: Option<&'static str>,
+) -> FeedDone {
     FeedDone {
         session: None,
-        result: FeedResult::Outcome(RunOutcome::Failed(detail.into())),
+        result: FeedResult::Outcome(RunOutcome::Failed {
+            code: Some(code),
+            message: message.into(),
+            recovery,
+        }),
     }
 }
 
 fn failed_hook(detail: impl fmt::Display) -> FeedDone {
     FeedDone {
         session: None,
-        result: FeedResult::Outcome(RunOutcome::Failed(
-            CronError::HookFailed(detail.to_string()).recorded(),
-        )),
-    }
-}
-
-fn parse_stop(value: &MontyObject) -> Result<StopDecision, StopReplyError> {
-    let pairs = value.as_ref().pairs().ok_or(StopReplyError::NotObject)?;
-    let mut action = None;
-    let mut reason = None;
-    for (key, item) in pairs {
-        let Some(key) = key.as_str() else {
-            continue;
-        };
-        match key {
-            "action" => action = item.as_str().map(str::to_owned),
-            "reason" => reason = item.as_str().map(str::to_owned),
-            _ => {}
-        }
-    }
-    let action = action.ok_or(StopReplyError::MissingAction)?;
-    let needs_reason = || {
-        reason
-            .clone()
-            .filter(|reason| !reason.trim().is_empty())
-            .ok_or_else(|| StopReplyError::MissingReason {
-                action: action.clone(),
-            })
-    };
-    match action.as_str() {
-        "continue" => Ok(StopDecision::Continue),
-        "disable" => needs_reason().map(StopDecision::Disable),
-        "delete" => needs_reason().map(StopDecision::Delete),
-        _ => Err(StopReplyError::UnknownAction),
-    }
-}
-
-fn phase_snippet(phase: MontyPhase) -> &'static str {
-    match phase {
-        MontyPhase::Stop => "cron_stop(__hook)",
-        MontyPhase::Tick => "cron_tick(__hook)",
+        result: FeedResult::Outcome(CronError::HookFailed(detail.to_string()).recorded()),
     }
 }
 
@@ -621,7 +563,7 @@ fn snippet_inputs(hook: &Value, hosts: &MontyHostRegistry) -> NamedValues {
 
 fn host_call(
     call: &monty::ReplFunctionCall,
-    phase: MontyPhase,
+    phase: HookEvent,
     hook: &Value,
     deadline: Instant,
     environment: Arc<EnvironmentSnapshot>,
@@ -653,10 +595,7 @@ fn host_call(
         args,
         kwargs,
         schedule,
-        phase: match phase {
-            MontyPhase::Stop => crate::HookEvent::Stop,
-            MontyPhase::Tick => crate::HookEvent::Tick,
-        },
+        phase,
         deadline,
         environment,
     })
@@ -669,7 +608,7 @@ fn host_call(
 fn resume_host(
     call: monty::ReplFunctionCall,
     stage: FeedStage,
-    phase: MontyPhase,
+    phase: HookEvent,
     hook: &Value,
     hosts: &MontyHostRegistry,
     deadline: Instant,
@@ -696,11 +635,15 @@ fn resume_host(
         }
         Err(HostDispatchError::Denied(why)) => return Err(denied(stage, why)),
         Err(HostDispatchError::Handler(error)) => {
-            return Err(failed(format!(
-                "HOST_CALL_FAILED: {}: {}; Fix the registered application handler.",
-                stage.label(),
-                environment.redact(&error.to_string())
-            )));
+            return Err(failed(
+                crate::constants::CODE_HOST_CALL_FAILED,
+                format!(
+                    "{}: {}",
+                    stage.label(),
+                    environment.redact(&error.to_string())
+                ),
+                Some(crate::constants::HOST_CALL_RECOVERY),
+            ));
         }
         Err(HostDispatchError::Child(ComposeHostError::TimedOut)) => return Err(timed_out()),
         Err(HostDispatchError::Child(error)) => {
@@ -714,8 +657,30 @@ fn resume_host(
     .map_err(|error| from_exception(error.error, stage, environment, deadline, Instant::now()))
 }
 
+/// Preserve Monty's legacy ignored fields/reasons before shared validation.
+fn parse_stop(value: &MontyObject) -> Result<StopDecision, String> {
+    let pairs = value.as_ref().pairs().ok_or("reply is not an object")?;
+    let mut fields = serde_json::Map::new();
+    for (key, value) in pairs {
+        let Some(key @ ("action" | "reason")) = key.as_str() else {
+            continue;
+        };
+        let Some(text) = value.as_str() else {
+            continue;
+        };
+        if key == "reason" && text.trim().is_empty() {
+            continue;
+        }
+        fields.insert(
+            key.to_owned(),
+            crate::monty_host::monty_value_to_json(value).map_err(|error| error.to_string())?,
+        );
+    }
+    crate::hook::parse_reply_value(&Value::Object(fields))
+}
+
 fn finish_phase(
-    phase: MontyPhase,
+    phase: HookEvent,
     generation: Generation,
     repl: MontyRepl,
     value: &MontyObject,
@@ -723,7 +688,7 @@ fn finish_phase(
     deadline: Instant,
 ) -> FeedDone {
     match phase {
-        MontyPhase::Stop => match parse_stop(value) {
+        HookEvent::Stop => match parse_stop(value) {
             Ok(StopDecision::Continue) => kept(
                 repl,
                 generation,
@@ -748,12 +713,14 @@ fn finish_phase(
             Err(why) => {
                 drop(repl);
                 let why = environment.redact(&why.to_string());
-                failed(format!(
-                    "stop check: {CODE_HOST_REPLY}: {why}; {STOP_REPLY_RECOVERY}"
-                ))
+                failed(
+                    CODE_HOST_REPLY,
+                    format!("stop check: {why}"),
+                    Some(STOP_REPLY_RECOVERY),
+                )
             }
         },
-        MontyPhase::Tick => kept(
+        HookEvent::Tick => kept(
             repl,
             generation,
             FeedResult::Outcome(RunOutcome::Ok),
@@ -782,25 +749,30 @@ fn kept(
 }
 
 fn denied(stage: FeedStage, why: &str) -> FeedDone {
-    failed(format!(
-        "{CODE_HOST_DENIED}: {label}: {why}; {DENY_RECOVERY}",
-        label = stage.label()
-    ))
+    failed(
+        CODE_HOST_DENIED,
+        format!("{}: {why}", stage.label()),
+        Some(DENY_RECOVERY),
+    )
 }
 
 fn undefined_name(stage: FeedStage, name: &str) -> FeedDone {
-    failed(format!(
-        "{CODE_HOST_UNDEFINED}: {label}: undefined name `{name}`; Fix hook source; `{name}` is not defined.",
-        label = stage.label()
-    ))
+    failed(
+        CODE_HOST_UNDEFINED,
+        format!(
+            "{}: undefined name `{name}`; Fix hook source; `{name}` is not defined.",
+            stage.label()
+        ),
+        None,
+    )
 }
 
-#[cfg_attr(feature = "monty-test-handshake", allow(dead_code))]
 fn denied_os(stage: FeedStage, operation: &str) -> FeedDone {
-    failed(format!(
-        "{CODE_HOST_OS}: {label}: os call {operation}; {DENY_RECOVERY}",
-        label = stage.label()
-    ))
+    failed(
+        CODE_HOST_OS,
+        format!("{}: os call {operation}", stage.label()),
+        Some(DENY_RECOVERY),
+    )
 }
 
 fn compose_failed(
@@ -808,13 +780,15 @@ fn compose_failed(
     error: &ComposeHostError,
     environment: &EnvironmentSnapshot,
 ) -> FeedDone {
-    failed(format!(
-        "{code}: {label}: {detail}; {recovery}",
-        detail = environment.redact(&error.to_string()),
-        code = error.code(),
-        label = stage.label(),
-        recovery = error.recovery()
-    ))
+    failed(
+        error.code(),
+        format!(
+            "{}: {}",
+            stage.label(),
+            environment.redact(&error.to_string())
+        ),
+        Some(error.recovery()),
+    )
 }
 
 fn timed_out() -> FeedDone {
@@ -854,8 +828,8 @@ mod tests {
                 assert_eq!(done.result, FeedResult::Outcome(RunOutcome::TimedOut));
             } else {
                 assert!(
-                    matches!(done.result, FeedResult::Outcome(RunOutcome::Failed(ref detail))
-                    if detail.starts_with("HOST_RAISED:"))
+                    matches!(done.result, FeedResult::Outcome(ref detail @ RunOutcome::Failed { .. })
+                    if detail.to_string().strip_prefix("failed: ").expect("failed detail").starts_with("HOST_RAISED:"))
                 );
             }
         }

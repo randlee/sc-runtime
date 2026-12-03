@@ -64,19 +64,15 @@ impl EngineStore for Store {
         Self::connect(cfg)
     }
 
-    fn read_rows(
-        &self,
-        table: &TableName,
-    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
-        self.read_table_rows(table)
+    async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
+        table.require_widgets()?;
+        self.read_widget_rows().await
     }
 
-    fn write_rows(
-        &self,
-        table: &TableName,
-        rows: &[RowRecord],
-    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
-        self.write_table_rows(table, rows)
+    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
+        table.require_widgets()?;
+        check_write_limit(rows)?;
+        self.write_widget_rows(rows).await
     }
 }
 
@@ -150,6 +146,20 @@ pub async fn get_widget(
     id: impl AsRef<str>,
 ) -> Result<Option<WidgetRow>, StoreError> {
     store.get_widget(id).await
+}
+
+/// Deletes one widget by id and reports whether a row was removed.
+///
+/// # Errors
+///
+/// Returns a mapped store error when the delete statement fails.
+pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
+    let result = sqlx::query("DELETE FROM widgets WHERE id = ?")
+        .bind(id)
+        .execute(&store.pool)
+        .await
+        .map_err(|err| Store::from_driver(StoreCode::Query, err))?;
+    Ok(result.rows_affected() > 0)
 }
 
 /// Checks that the pool can run a statement.
@@ -374,11 +384,6 @@ impl Store {
         }))
     }
 
-    async fn read_table_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
-        table.require_widgets()?;
-        self.read_widget_rows().await
-    }
-
     async fn read_widget_rows(&self) -> Result<Vec<RowRecord>, StoreError> {
         let mut fetched = sqlx::query!("SELECT id, name FROM widgets").fetch(&self.pool);
         let mut rows = Vec::new();
@@ -391,16 +396,6 @@ impl Store {
             rows.push(schema::widget_record_from_columns(row.id, row.name)?);
         }
         Ok(rows)
-    }
-
-    async fn write_table_rows(
-        &self,
-        table: &TableName,
-        rows: &[RowRecord],
-    ) -> Result<(), StoreError> {
-        table.require_widgets()?;
-        check_write_limit(rows)?;
-        self.write_widget_rows(rows).await
     }
 
     async fn write_widget_rows(&self, rows: &[RowRecord]) -> Result<(), StoreError> {
@@ -774,6 +769,40 @@ mod tests {
         assert!(is_uuid(row.id.as_str()), "{}", row.id.as_str());
         let loaded = store.get_widget(&row.id).await.expect("get");
         assert_eq!(loaded.expect("row").name, "bolt");
+        drop(store);
+        db.close().await;
+    }
+
+    #[tokio::test]
+    async fn delete_widget_removes_only_the_requested_row_and_is_idempotent() {
+        let Some(db) = live_database().await else {
+            return;
+        };
+        let store = open(&OpenConfig::mysql(db.url())).await.expect("open");
+        let first = insert_widget(&store, "first").await.expect("first");
+        let second = insert_widget(&store, "second").await.expect("second");
+        assert!(
+            delete_widget(&store, first.id.as_str())
+                .await
+                .expect("delete")
+        );
+        assert!(
+            get_widget(&store, first.id.as_str())
+                .await
+                .expect("get")
+                .is_none()
+        );
+        assert!(
+            get_widget(&store, second.id.as_str())
+                .await
+                .expect("get")
+                .is_some()
+        );
+        assert!(
+            !delete_widget(&store, first.id.as_str())
+                .await
+                .expect("delete again")
+        );
         drop(store);
         db.close().await;
     }

@@ -1,7 +1,5 @@
 //! Runtime constants.
 
-#[cfg(doc)]
-use crate::router::with_body_limit;
 use std::time::Duration;
 
 pub(crate) const LOCK_FILE: &str = "daemon.lock";
@@ -18,15 +16,6 @@ pub(crate) const REQUEST_ID: &str = "x-request-id";
 
 /// Maximum time one accepted request may spend in a handler.
 pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-
-/// Largest request body the daemon's extractors accept.
-///
-/// This is axum's extractor default of 2 MiB, stated on the runtime so the
-/// limit is an application choice. [`with_body_limit`] applies it before the
-/// server starts. A project route that streams a larger body layers
-/// [`axum::extract::DefaultBodyLimit::disable`] or
-/// [`axum::extract::DefaultBodyLimit::max`] on that route.
-pub(crate) const DEFAULT_REQUEST_BODY_LIMIT: usize = 2_097_152;
 
 pub(crate) const REQUEST_TIMEOUT_BODY: &str = "the handler exceeded its time limit";
 
@@ -70,14 +59,15 @@ pub(crate) const DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
 pub(crate) const DRAIN_BACKSTOP: Duration = Duration::from_secs(1);
 
 #[cfg(feature = "test-util")]
-/// Upper bound for the caller's wait until the daemon thread reports serving.
-pub(crate) const STARTUP_BUDGET: Duration = Duration::from_secs(30);
+/// Failure-only hang guard, not a startup performance measurement.
+pub(crate) const STARTUP_BUDGET: Duration = HANG_GUARD;
 
 #[cfg(feature = "test-util")]
-/// Upper bound for the in-thread `GET /health` probe. Shorter than
-/// [`STARTUP_BUDGET`] so a probe that never succeeds is reported before the
-/// caller gives up.
-pub(crate) const SERVING_PROBE: Duration = Duration::from_secs(15);
+/// Failure-only guard for the in-thread `GET /health` probe.
+pub(crate) const SERVING_PROBE: Duration = HANG_GUARD;
 
-#[cfg(test)]
-pub(crate) const HANG_GUARD: std::time::Duration = std::time::Duration::from_secs(1800);
+#[cfg(any(test, feature = "test-util"))]
+#[path = "test_guard.rs"]
+mod test_guard;
+#[cfg(any(test, feature = "test-util"))]
+pub(crate) use test_guard::HANG_GUARD;

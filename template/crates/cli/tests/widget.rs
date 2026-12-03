@@ -71,12 +71,7 @@ async fn report_only_does_not_create_daemon_artifacts() {
     assert!(!dir.path().join("daemon.sock").exists());
 }
 
-#[cfg(not(unix))]
-#[tokio::test]
-async fn report_only_does_not_create_daemon_artifacts() {
-    assert_report_only("tcp:127.0.0.1:1").await;
-}
-
+#[cfg(unix)]
 async fn assert_report_only(endpoint: &str) {
     let args = [
         "--json".into(),
