@@ -27,6 +27,10 @@ Definitions: A row type is a Rust type that implements `StorageRow`. A key is th
 - The error type of every method of `Storage<T>` MUST be `StorageError`.
 - A call whose key holds another number of values than the row type has key columns MUST return the `StorageError` with code `STO.KEY_MISMATCH`.
 - A call for a row type whose row description is not valid MUST return the `StorageError` with code `STO.INVALID_ROW_TYPE`.
+- The kind of the `STO.KEY_MISMATCH` error MUST be `Other`.
+- The kind of the `STO.INVALID_ROW_TYPE` error MUST be `Other`.
+- `retryable()` MUST be false on the `STO.KEY_MISMATCH` error.
+- `retryable()` MUST be false on the `STO.INVALID_ROW_TYPE` error.
 
 **MUST NOT statements:**
 
@@ -40,8 +44,8 @@ PRD-STO-1 states the contract: `Storage<T>` reads and writes `T`. PRD-ENG-8 requ
 
 **Acceptance Criteria:**
 
-- [ ] A unit test passes a key of one value for a row type with two key columns and asserts the code `STO.KEY_MISMATCH`.
-- [ ] A unit test defines a row type whose key column is not among its columns and asserts the code `STO.INVALID_ROW_TYPE`.
+- [ ] A unit test passes a key of one value for a row type with two key columns and asserts the code `STO.KEY_MISMATCH`, the kind `Other` and `retryable()` false.
+- [ ] A unit test defines a row type whose key column is not among its columns and asserts the code `STO.INVALID_ROW_TYPE`, the kind `Other` and `retryable()` false.
 - [ ] `crates/sc-storage/src/lib.rs` declares `Storage<T>` with `read`, `read_all` and `write`.
 - [ ] A unit test per adapter writes a row, reads it by key, reads a missing key, writes the same key again and reads all rows.
 - [ ] The same unit test passes per adapter for a row type whose key has two columns, and a row that differs in one key column is a second stored row.
@@ -137,6 +141,7 @@ PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 pref
 
 - [ ] A unit test per adapter runs a transaction that writes two row types and then fails, and reads neither row afterwards.
 - [ ] A unit test per adapter runs a transaction that writes two row types and succeeds, and reads both rows afterwards.
+- [ ] A unit test per adapter runs a transaction that inserts a row, reads it, deletes it and reads no row for its key, each through the transaction handle.
 - [ ] A test on each server engine runs two producers: the first reads key A and key B and inserts A when B is absent, the second reads both and inserts B when A is absent; each producer signals after its reads and waits for the other's signal before its insert on its first run; the test reads exactly one of A and B after both end.
 - [ ] On SQLite the first producer signals after its reads and waits for a signal from the test; the second producer is started after that signal with a shortened deadline option and returns the kind `Timeout`; the test then releases the first producer and reads A and not B after it commits.
 - [ ] `crates/sc-storage/src/lib.rs` marks `TransactionSpec` `#[non_exhaustive]`.
@@ -586,6 +591,9 @@ Definitions: `Storage<T>` is the async trait of `sc-storage` whose methods read 
 - A condition with the operator `In` and an empty list MUST be met by no row.
 - A call whose filter or order names a column that the row type does not list MUST return the `StorageError` with code `STO.UNKNOWN_COLUMN`.
 - A call whose filter holds more than 1,000 column values MUST return the `StorageError` with code `STO.FILTER_TOO_LARGE`.
+- A call that passes a real column value that is not a number MUST return the `StorageError` with code `STO.INVALID_VALUE`.
+- The kind of the `STO.INVALID_VALUE` error MUST be `Other`.
+- `retryable()` MUST be false on the `STO.INVALID_VALUE` error.
 - The kind of the `STO.UNKNOWN_COLUMN` error MUST be `Other`.
 - The kind of the `STO.FILTER_TOO_LARGE` error MUST be `Other`.
 - `retryable()` MUST be false on the `STO.UNKNOWN_COLUMN` error.
@@ -606,7 +614,7 @@ Definitions: `Storage<T>` is the async trait of `sc-storage` whose methods read 
 
 ### Rationale
 
-The architecture review ruled on 2026-12-02 that the bounded read, the count and the delete by key are in the contract from the first commit: `sc-cron` (REQ-CRON-0021, REQ-CRON-0022) and the read benchmark of NFR-DBSQ-0002 need them. A required limit bounds the cost of every filtered read. The wider filter (`!=`, `IS NULL`, `LIKE`, `OR`, several order columns) is wave 1 of `docs/plans/phase-f/storage-design/extension-plan.md`; the operator enum is non-exhaustive so that wave adds operators without a breaking change. A comparison with null is never true in SQL on the three engines, and `IS NULL` belongs to wave 1, so a null condition matches nothing. The delete on the transaction handle is in REQ-STO-0003. `Filter`, `Condition` and `Order` have no public field and are built through functions, so wave 1 adds `OR`, `IS NULL` and further order columns as new functions without changing the signature of `read_where`. The consumer's create statements choose the column type on each engine (ADR-RUN-0024); the adapter binds an `i64`, an `f64`, a string or bytes. Byte order for text and a fixed place for null make one result on the three engines: SQLite does this by default, and the Postgres and MySQL adapters add a collation and a null order to their SQL. The 1,000-value bound is under the smallest statement-parameter limit of the three engines (32,766 on SQLite). What a condition returns when its column value has another type than the stored column is not specified, and the conformance suite does not test it. The transaction handle's type is not yet recorded (ADR-RUN-0023 decision 14): the two transaction-handle statements of this record and their acceptance test are not met by the first contract and SQLite work (run-0m42.1, run-0m42.2) and are met by the typed-transaction work (run-0m42.7).
+The architecture review ruled on 2026-12-02 that the bounded read, the count and the delete by key are in the contract from the first commit: `sc-cron` (REQ-CRON-0021, REQ-CRON-0022) and the read benchmark of NFR-DBSQ-0002 need them. A required limit bounds the cost of every filtered read. The wider filter (`!=`, `IS NULL`, `LIKE`, `OR`, several order columns) is wave 1 of `docs/plans/phase-f/storage-design/extension-plan.md`; the operator enum is non-exhaustive so that wave adds operators without a breaking change. A comparison with null is never true in SQL on the three engines, and `IS NULL` belongs to wave 1, so a null condition matches nothing. The delete on the transaction handle is in REQ-STO-0003. `Filter`, `Condition` and `Order` have no public field and are built through functions, so wave 1 adds `OR`, `IS NULL` and further order columns as new functions without changing the signature of `read_where`. The consumer's create statements choose the column type on each engine (ADR-RUN-0024); the adapter binds an `i64`, an `f64`, a string or bytes. Byte order for text and a fixed place for null make one result on the three engines: SQLite does this by default, and the Postgres and MySQL adapters add a collation and a null order to their SQL. The 1,000-value bound is under the smallest statement-parameter limit of the three engines (32,766 on SQLite). SQLite stores a real that is not a number as null and the server engines do not, so such a value is refused on every engine. What a condition returns when its column value has another type than the stored column is not specified, and the conformance suite does not test it. The transaction handle's type is not yet recorded (ADR-RUN-0023 decision 14): the two transaction-handle statements of this record and their acceptance test are not met by the first contract and SQLite work (run-0m42.1, run-0m42.2) and are met by the typed-transaction work (run-0m42.7).
 
 ### Success Criteria
 
@@ -620,6 +628,7 @@ The architecture review ruled on 2026-12-02 that the bounded read, the count and
 - [ ] A unit test per adapter orders rows of which one has a null order column, ascending and descending, and asserts the place of that row.
 - [ ] A unit test per adapter deletes one row of a row type with two key columns and reads the row that shares its first key value.
 - [ ] A unit test builds a filter of 1,001 column values and asserts the code `STO.FILTER_TOO_LARGE`.
+- [ ] A unit test writes a row whose real column value is not a number and asserts the code `STO.INVALID_VALUE`.
 - [ ] A unit test per adapter stores three rows that are equal in the order column and asserts that `read_where` returns them in ascending key order.
 - [ ] A unit test per adapter asserts the result of `count` for a filter with no condition, for one condition of each operator, for a null column value and for `In` with an empty list.
 - [ ] A unit test per adapter deletes a stored key and receives true, deletes it again and receives false, and reads no row for it.
