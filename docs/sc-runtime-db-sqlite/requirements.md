@@ -79,7 +79,7 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 - The write deadline MUST default to 10 seconds.
 - A read-write transaction that has not committed at the write deadline MUST return the `StorageError` with code `DBSQ.DEADLINE_EXCEEDED`.
 - When a read-write transaction reaches the write deadline, `sc-runtime-db-sqlite` MUST drop its producer future.
-- The writer MUST discard a write request whose caller has stopped waiting for the reply.
+- The writer MUST discard a write request that it has not executed and whose caller has stopped waiting for the reply.
 
 **MUST NOT statements:**
 
@@ -198,23 +198,23 @@ A timer sleep stretches the window to the operating system's timer resolution (A
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, or the begin of one read-write transaction. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A single-row write request carries one row operation. A begin request is the write request that begins one read-write transaction. A transaction ends when the writer commits it or rolls it back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. The writer channel is the channel that carries write requests to the writer. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, or the begin of one read-write transaction. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A single-row write request carries one row operation. A begin request is the write request that begins one read-write transaction. A read-write transaction ends when the writer releases its savepoint or rolls its savepoint back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. The writer channel is the channel that carries write requests to the writer. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write.
 
 **MUST statements:**
 
 - The writer MUST execute each batch inside one SQLite transaction opened with `BEGIN IMMEDIATE`.
 - The writer MUST execute each run of consecutive single-row write requests inside one shared savepoint.
-- The writer MUST commit the batch in progress before it begins a read-write transaction.
-- The writer MUST execute each read-write transaction inside a SQLite transaction of its own, opened with `BEGIN IMMEDIATE`.
+- The writer MUST execute each read-write transaction inside a savepoint of its own.
 - The writer MUST run one read-write transaction at a time.
 - While a transaction is open, a write request of another caller MUST wait in the writer channel.
+- The writer MUST commit a batch only after every read-write transaction of that batch has ended.
 - When a member of a shared savepoint fails, the writer MUST roll that savepoint back.
 - After rolling a shared savepoint back, the writer MUST execute each of its members again in a savepoint of its own.
 - The writer MUST commit the other write requests of a batch when one write request fails.
 
 ### Rationale
 
-One transaction per batch is where the throughput comes from (PRD-STO-3). Savepoints keep one caller's failure from another caller's write.
+One transaction per batch is where the throughput comes from (PRD-STO-3). Savepoints keep one caller's failure from another caller's write. A read-write transaction runs in a savepoint inside its batch, as the owner specified (2026-12-02 16:58). A single-row write that executed earlier in the same batch commits only when that transaction ends, so its caller can receive `DBSQ.DEADLINE_EXCEEDED` and the row can still commit. Whether a begin request starts a new batch is undecided.
 
 ### Success Criteria
 
@@ -280,7 +280,7 @@ A caller that holds a success reply can read its row back. That is the durabilit
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, or the begin of one read-write transaction. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A begin request is the write request that begins one read-write transaction. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. The caller's task is the Tokio task that called `AtomicStorage::transaction`. A transaction handle is the value that an adapter passes to the producer of a transaction. `StorageError` is the error type of `sc-storage`. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write. The writer thread is the thread on which the writer runs. A write-mode connection is a SQLite connection opened without the read-only flag. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, or the begin of one read-write transaction. An open transaction is a read-write transaction that the writer has begun and has neither committed nor rolled back. A batch is the set of write requests that the writer executes inside one SQLite transaction. A begin request is the write request that begins one read-write transaction. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. The caller's task is the Tokio task that called `AtomicStorage::transaction`. A transaction handle is the value that an adapter passes to the producer of a transaction. `StorageError` is the error type of `sc-storage`. A producer is the caller's function that returns the future of one transaction run. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write. The writer thread is the thread on which the writer runs. A write-mode connection is a SQLite connection opened without the read-only flag. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch.
 
 **MUST statements:**
 
@@ -290,7 +290,7 @@ Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns th
 - The transaction handle MUST send each row operation of a read-write transaction to the writer over that transaction's own channel.
 - The writer MUST execute every read of a read-write transaction on the write connection.
 - The writer MUST execute every row operation of a read-write transaction on the write connection.
-- When a transaction handle is dropped before its commit, the writer MUST roll that transaction back.
+- When a transaction handle is dropped before its commit, the writer MUST roll that transaction's savepoint back.
 - When the writer thread panics, every caller that awaits a reply MUST receive the `StorageError` with code `DBSQ.CHANNEL_CLOSED`.
 - After the writer thread has exited, every later write MUST return the `StorageError` with code `DBSQ.CHANNEL_CLOSED`.
 
