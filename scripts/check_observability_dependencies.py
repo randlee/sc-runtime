@@ -16,8 +16,8 @@ _owned_spec = importlib.util.spec_from_file_location(
     "sc_runtime_owned_commands", ROOT / "tests/integration/generation/owned_process.py")
 _owned = importlib.util.module_from_spec(_owned_spec)
 _owned_spec.loader.exec_module(_owned)
-OWNERS = ("sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands")
-NO_TYPES = frozenset({"sc-config", "sc-transport"})
+OWNERS = ("sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands")
+NO_TYPES = frozenset({"sc-storage", "sc-config", "sc-transport"})
 FORBIDDEN = frozenset({
     "sc-observability", "sc-observability-otlp", "sc-observability-dev-adapter",
 })
@@ -166,7 +166,7 @@ def main():
     for owner in OWNERS:
         check_graph(metadata, owner)
     check_isolated_features()
-    print("observability normal/build dependency boundary: PASS (six SDKs)")
+    print("observability normal/build dependency boundary: PASS (seven SDKs)")
 
 
 if __name__ == "__main__":

@@ -46,6 +46,9 @@ impl<const LAYOUT: u8> StorageRow for Record<LAYOUT> {
         if LAYOUT == 5 {
             values.pop();
         }
+        if LAYOUT == 6 {
+            values[1] = V::Real(f64::NAN);
+        }
         Ok(values)
     }
     fn decode(values: Vec<V>) -> Result<Self, StorageError> {
@@ -116,6 +119,8 @@ fn key_arity_and_nan_are_checked_before_use() {
 #[test]
 fn malformed_encoding_cannot_silently_truncate_a_key() {
     assert_error(key_values(&record::<5>()), "STO.INVALID_VALUE");
+    assert_error(key_values(&record::<6>()), "STO.INVALID_VALUE");
+    assert_error(key_values(&record::<1>()), "STO.INVALID_ROW_TYPE");
 }
 
 #[test]

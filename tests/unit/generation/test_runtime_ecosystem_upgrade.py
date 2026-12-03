@@ -145,10 +145,11 @@ class RuntimeIdentityTests(unittest.TestCase):
             verify_identities(document, ["sc-runtime"])
 
     def test_affected_versions_and_template_requirements_are_atomic(self):
-        for name in ["sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands"]:
+        for name in ["sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands"]:
             manifest = tomllib.loads((ROOT / "crates" / name / "Cargo.toml").read_text())
             version = manifest["package"]["version"]
             self.assertEqual(root_version() if isinstance(version, dict) else version, "0.4.0")
+        for name in ["sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands"]:
             for template in ["Cargo.toml", "workspace.template.toml"]:
                 spec = tomllib.loads((ROOT / "template" / template).read_text())
                 self.assertEqual(spec["workspace"]["dependencies"][name]["version"], root_version())

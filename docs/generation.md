@@ -134,7 +134,7 @@ command. The paths are the absolute crate directories in this checkout. The
 template keeps the `0.4.0` version requirements either way.
 
 Release mode writes no patch. Pass `--release` or set `SC_RUNTIME_RELEASE=1`.
-The six crates then resolve from the registry after publication.
+These template dependencies then resolve from the registry after publication.
 
 `scripts/new_project.py --patch-checkout DEST` writes that same table and
 exits. The plain `cargo generate` CI job uses it so the patch is not
