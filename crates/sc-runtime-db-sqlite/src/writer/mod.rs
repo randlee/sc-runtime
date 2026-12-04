@@ -440,6 +440,7 @@ mod tests {
     use super::*;
     use crate::observability::NullSqliteObservability;
     use crate::shared_db::SharedDbTarget;
+    mod rollback;
     #[tokio::test(start_paused = true)]
     async fn closed_channel_and_controlled_queue_deadline_map_differently() {
         use sc_storage::StorageErrorKind as K;
