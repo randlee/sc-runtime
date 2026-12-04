@@ -190,3 +190,55 @@ async fn native_actor_remembers_read_rollback_without_a_handle_check() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn dropped_mutation_is_sticky_and_native_bridge_rolls_back() {
+    bounded(async {
+        let (_directory, db) = database(false).await;
+        db.write(&scalar(1, Some("old"))).await.unwrap();
+        let (entered_tx, entered_rx) = oneshot::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+        let entered_tx = std::sync::Mutex::new(Some(entered_tx));
+        db.with_connection(move |connection| {
+            connection.create_scalar_function("gate_dropped_write", 0, rusqlite::functions::FunctionFlags::SQLITE_UTF8, move |_| {
+                if let Some(entered_tx) = entered_tx.lock().unwrap().take() {
+                    entered_tx.send(()).unwrap();
+                    release_rx.recv().unwrap();
+                }
+                Ok(0_i64)
+            }).unwrap();
+            connection.execute_batch("CREATE TRIGGER gate_dropped_write BEFORE UPDATE ON \"scalar\"\" rows\" BEGIN SELECT gate_dropped_write(); END").unwrap();
+            Ok(())
+        }).unwrap();
+        let (drop_tx, drop_rx) = oneshot::channel::<()>();
+        let (dropped_tx, dropped_rx) = oneshot::channel::<()>();
+        let (resume_tx, resume_rx) = oneshot::channel::<()>();
+        let mut slot = Some((drop_rx, dropped_tx, resume_rx));
+        let task_db = db.clone();
+        let task = tokio::spawn(async move {
+            task_db.transaction(&TransactionSpec::new("dropped_write", Mode::ReadWrite), move |tx| {
+                let (drop_rx, dropped_tx, resume_rx) = slot.take().unwrap();
+                Box::pin(async move {
+                    let row = scalar(1, Some("new"));
+                    tokio::select! { result = tx.write(&row) => panic!("write finished before release: {result:?}"), _ = drop_rx => {} }
+                    dropped_tx.send(()).unwrap();
+                    resume_rx.await.unwrap();
+                    tx.write(&scalar(1, Some("later"))).await?;
+                    Ok(())
+                })
+            }).await
+        });
+        entered_rx.await.unwrap();
+        drop_tx.send(()).unwrap();
+        dropped_rx.await.unwrap();
+        release_tx.send(()).unwrap();
+        resume_tx.send(()).unwrap();
+        let error = task.await.unwrap().unwrap_err();
+        assert_eq!((error.code(), error.kind(), error.retryable()), ("STO.INCOMPLETE_OPERATION", StorageErrorKind::Other, false));
+        assert_eq!(Storage::<Scalar>::read_all(&db).await.unwrap(), [scalar(1, Some("old"))]);
+        db.transaction(&TransactionSpec::new("reuse", Mode::ReadWrite), |tx| Box::pin(async move {
+            assert!(tx.read::<Scalar>(&[StorageValue::Integer(1)]).await?.is_some());
+            Ok(())
+        })).await.unwrap();
+    }).await;
+}

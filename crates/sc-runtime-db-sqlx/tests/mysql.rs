@@ -942,3 +942,99 @@ async fn swallowed_lock_timeout_cannot_commit_after_engine_rollback() {
         .expect("lock timeout test hang guard")
         .expect("lock timeout test failed");
 }
+
+async fn dropped_mysql_write_rolls_back(null_key: bool, second_write: bool) {
+    use sc_storage::conformance::{Item, NullableWrite};
+    use sc_storage::{AtomicStorage, StorageErrorKind, TransactionMode, TransactionSpec};
+    async fn cancel<T: sc_storage::StorageRow>(
+        tx: &mut sc_storage::Transaction<'_>,
+        row: &T,
+        drop_rx: tokio::sync::oneshot::Receiver<()>,
+        dropped_tx: tokio::sync::oneshot::Sender<()>,
+        resume_rx: tokio::sync::oneshot::Receiver<()>,
+        second_write: bool,
+    ) -> Result<(), sc_storage::StorageError> {
+        tokio::select! { r = tx.write(row) => panic!("write finished before release: {r:?}"), _ = drop_rx => {} }
+        dropped_tx.send(()).unwrap();
+        resume_rx.await.unwrap();
+        if second_write {
+            tx.write(row).await?;
+        }
+        Ok(())
+    }
+    let options = MySqlOpenOptions {
+        max_connections: 1,
+        serialization_retries: 0,
+        ..MySqlOpenOptions::default()
+    };
+    with_database_url(options, move |db, url| async move {
+        let mut conn = MySqlConnection::connect(&url).await.unwrap();
+        if null_key {
+            conn.execute("CREATE TABLE nullable_write_probe (id BIGINT UNIQUE, payload TEXT NOT NULL)").await.unwrap();
+            conn.execute("INSERT INTO nullable_write_probe VALUES (NULL, 'old')").await.unwrap();
+        } else {
+            conn.execute("INSERT INTO conformance_items VALUES (1, 'old', NULL, 0)").await.unwrap();
+        }
+        let lock = format!("sc_drop_{}_{}_{}", std::process::id(), u8::from(null_key), u8::from(second_write));
+        let acquired: Option<i32> = sqlx::query_scalar("SELECT GET_LOCK(?, 60)").bind(&lock).fetch_one(&mut conn).await.unwrap();
+        assert_eq!(acquired, Some(1));
+        let (event, table) = if null_key { ("DELETE", "nullable_write_probe") } else { ("UPDATE", "conformance_items") };
+        conn.execute(sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE TRIGGER gate_dropped_write BEFORE {event} ON {table} FOR EACH ROW BEGIN DECLARE held INT; SELECT GET_LOCK('{lock}', 60) INTO held; DO RELEASE_LOCK('{lock}'); END")))).await.unwrap();
+        let (drop_tx, drop_rx) = tokio::sync::oneshot::channel::<()>();
+        let (dropped_tx, dropped_rx) = tokio::sync::oneshot::channel::<()>();
+        let (resume_tx, resume_rx) = tokio::sync::oneshot::channel::<()>();
+        let mut slot = Some((drop_rx, dropped_tx, resume_rx));
+        let task_db = db.clone();
+        let task = tokio::spawn(async move {
+            task_db.transaction(&TransactionSpec::new("dropped_write", TransactionMode::ReadWrite), move |tx| {
+                let (drop_rx, dropped_tx, resume_rx) = slot.take().expect("one run");
+                Box::pin(async move {
+                    if null_key { cancel(tx, &NullableWrite { payload: "new".into() }, drop_rx, dropped_tx, resume_rx, second_write).await }
+                    else { cancel(tx, &Item { id: 1, label: "new".into(), score: None, ratio: 0.0 }, drop_rx, dropped_tx, resume_rx, second_write).await }
+                })
+            }).await
+        });
+        bounded(async { loop {
+            let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.processlist WHERE db = DATABASE() AND state = 'User lock'").fetch_one(&mut conn).await.unwrap();
+            if n == 1 { break; } tokio::task::yield_now().await;
+        }}, "write reaches trigger").await;
+        drop_tx.send(()).unwrap();
+        bounded(dropped_rx, "operation dropped").await.unwrap();
+        sqlx::query("SELECT RELEASE_LOCK(?)").bind(&lock).execute(&mut conn).await.unwrap();
+        resume_tx.send(()).unwrap();
+        let result = bounded(task, "transaction finishes").await.unwrap();
+        let payload: Option<String> = if null_key {
+            sqlx::query_scalar("SELECT payload FROM nullable_write_probe WHERE id IS NULL").fetch_optional(&mut conn).await.unwrap()
+        } else {
+            sqlx::query_scalar("SELECT label FROM conformance_items WHERE id = 1").fetch_optional(&mut conn).await.unwrap()
+        };
+        let error = result.expect_err(&format!("dropped operation committed; stored={payload:?}"));
+        assert_eq!((error.code(), error.kind(), error.retryable()), ("STO.INCOMPLETE_OPERATION", StorageErrorKind::Other, false));
+        assert_eq!(payload.as_deref(), Some("old"));
+        db.transaction(&TransactionSpec::new("reuse", TransactionMode::ReadOnly), |tx| Box::pin(async move {
+            if null_key { assert!(tx.read::<NullableWrite>(&[sc_storage::StorageValue::Null]).await?.is_some()); }
+            else { assert!(tx.read::<Item>(&[sc_storage::StorageValue::Integer(1)]).await?.is_some()); }
+            Ok(())
+        })).await.unwrap();
+    }).await;
+}
+#[tokio::test]
+#[ignore = "requires a real MySQL server"]
+async fn dropped_null_key_write_fails_and_rolls_back() {
+    dropped_mysql_write_rolls_back(true, false).await;
+}
+#[tokio::test]
+#[ignore = "requires a real MySQL server"]
+async fn dropped_null_key_write_stays_failed_after_later_write() {
+    dropped_mysql_write_rolls_back(true, true).await;
+}
+#[tokio::test]
+#[ignore = "requires a real MySQL server"]
+async fn dropped_nonnull_replace_fails_and_rolls_back() {
+    dropped_mysql_write_rolls_back(false, false).await;
+}
+#[tokio::test]
+#[ignore = "requires a real MySQL server"]
+async fn dropped_nonnull_replace_stays_failed_after_later_write() {
+    dropped_mysql_write_rolls_back(false, true).await;
+}
