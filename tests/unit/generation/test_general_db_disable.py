@@ -13,7 +13,7 @@ class GeneralDbDisableTests(unittest.TestCase):
             workflow.split("      - name: Store layout general-db disable\n", 1)[1].split("\n  plain-cargo-generate:", 1)[0]
         )
         self.assertIn("matrix.fixture == 'sqlite-mcp.json'", step)
-        self.assertIn("SQLX_OFFLINE: 'true'", step)
+        self.assertNotIn("SQLX_OFFLINE", step)
         self.assertIn("SC_RUNTIME_GENERATED_DIR: ${{ runner.temp }}/app", step)
         self.assertIn("run: just test generated-general-db-off", step)
         recipe = (ROOT / "Justfile").read_text(encoding="utf-8")

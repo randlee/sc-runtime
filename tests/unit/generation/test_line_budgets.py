@@ -11,22 +11,23 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 
-# ceil(1.2 * the largest sc-lint production count across feature choices),
-# measured at wave head 33ef87821019e7577b6f48ee37cead39306621c1.
+# Exact per-layout ceilings approved in run-0m42.6 R8, measured after the
+# store bridge refactor at the current phase-g wave head. Paired layouts retain
+# the sum of their selected store ceilings and the relevant daemon/service cap.
 BUDGETS = {
-    "none": {"api-types": 156, "cli": 813, "daemon": 2132, "service": 335},
-    "sqlite": {"api-types": 156, "cli": 813, "daemon": 2147, "schema": 526,
-               "service": 282, "store-sqlite": 219},
-    "postgres": {"api-types": 156, "cli": 813, "daemon": 2145, "schema": 526,
-                 "service": 284, "store-postgres": 226},
-    "mysql": {"api-types": 156, "cli": 813, "daemon": 2145, "schema": 526,
-              "service": 281, "store-mysql": 284},
-    "sqlite-postgres": {"api-types": 156, "cli": 813, "daemon": 2151, "schema": 526,
-                        "service": 320, "store-postgres": 226,
-                        "store-sqlite": 219},
-    "sqlite-mysql": {"api-types": 156, "cli": 813, "daemon": 2151, "schema": 526,
-                     "service": 320, "store-mysql": 284,
-                     "store-sqlite": 219},
+    "none": {"api-types": 130, "cli": 700, "daemon": 1789, "service": 335},
+    "sqlite": {"api-types": 130, "cli": 700, "daemon": 1789, "schema": 90,
+               "service": 235, "store-sqlite": 55},
+    "postgres": {"api-types": 130, "cli": 700, "daemon": 1787, "schema": 90,
+                 "service": 236, "store-postgres": 30},
+    "mysql": {"api-types": 130, "cli": 700, "daemon": 1787, "schema": 90,
+              "service": 234, "store-mysql": 26},
+    "sqlite-postgres": {"api-types": 130, "cli": 700, "daemon": 1792, "schema": 90,
+                        "service": 235, "store-postgres": 30,
+                        "store-sqlite": 55},
+    "sqlite-mysql": {"api-types": 130, "cli": 700, "daemon": 1792, "schema": 90,
+                     "service": 235, "store-mysql": 26,
+                     "store-sqlite": 55},
 }
 
 

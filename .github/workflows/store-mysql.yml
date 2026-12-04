@@ -1,10 +1,7 @@
-name: Store MySQL
+name: Store Mysql
 
 on:
   pull_request:
-    # `branches` filters on the PR *base*. Any branch a stacked layer can sit
-    # on must be listed, or that layer's PR gets no CI at all. Copied from
-    # sc-compose/atm-core (Rand 2026-12-02 16:08), plus wave/* used here.
     branches:
       - develop
       - main
@@ -29,23 +26,13 @@ on:
 permissions:
   contents: read
 
-# Live SQL gate for template/crates/store-mysql.
-#
-# Local `SQLX_OFFLINE=true cargo test -p store-mysql --manifest-path
-# template/Cargo.toml` still skips when MYSQL_DATABASE_URL is unset.
-# This job is the required live run: it sets REQUIRE_MYSQL=1 and
-# MYSQL_DATABASE_URL against the MySQL service. A skip panics the
-# suite, and the log check below fails the job if that skip text appears.
-# `cargo sqlx prepare --check` runs only after the service database is
-# migrated. SQLX_OFFLINE stays unset for that check and is true for the
-# test compile, so macros use the checked-in .sqlx data.
 concurrency:
   group: store-mysql-${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   live:
-    name: store-mysql live SQL
+    name: generated mysql application live tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
@@ -62,36 +49,52 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-      # sqlx.toml names this variable. The CLI flags below pass the same URL.
       MYSQL_DATABASE_URL: mysql://root:root@127.0.0.1:3306/store_mysql
-      REQUIRE_MYSQL: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@1.98.1
+        with:
+          components: rustfmt, clippy
 
-      - name: Install sqlx-cli
-        run: cargo install sqlx-cli --version 0.9.0 --locked --no-default-features --features mysql,mysql-rsa,rustls,sqlx-toml
+      - name: Install just
+        uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6 # v2
+        with:
+          just-version: '1.58.0'
 
-      # Migrate first so prepare --check sees the widgets table. The live
-      # tests open ephemeral databases and run sqlx::migrate! themselves.
-      - name: Check offline query data
-        working-directory: template/crates/store-mysql
+      - name: Install generation dependencies
+        run: python3 -m pip install -r requirements-generation.txt
+
+      - name: Install cargo-generate
         run: |
           set -euo pipefail
-          cargo sqlx database setup --database-url "$MYSQL_DATABASE_URL"
-          cargo sqlx prepare --check --database-url "$MYSQL_DATABASE_URL" -- --all-targets
+          mkdir -p "$HOME/.local/bin"
+          arch="$(uname -m)"
+          case "$arch" in
+            x86_64) target="x86_64-unknown-linux-gnu" ;;
+            aarch64) target="aarch64-unknown-linux-gnu" ;;
+            *) echo "unsupported runner arch: $arch" >&2; exit 1 ;;
+          esac
+          url="https://github.com/cargo-generate/cargo-generate/releases/download/v0.25.1/cargo-generate-v0.25.1-${target}.tar.gz"
+          curl -fsSL "$url" | tar xz -C "$HOME/.local/bin" cargo-generate
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          cargo generate --version | grep -F '0.25.1'
 
-      - name: Live tests
+      - name: Restore Rust builds and generation tool
+        uses: ./.github/actions/rust-build-cache
+        with:
+          namespace: store-mysql-live-checkout
+          toolchains: 1.98.1
+          target: store-mysql
+
+      - name: Generate checkout-mode application
         env:
-          SQLX_OFFLINE: "true"
-        run: |
-          set -euo pipefail
-          log="$RUNNER_TEMP/store-mysql-test.log"
-          cargo test -p store-mysql --manifest-path template/Cargo.toml 2>&1 | tee "$log"
-          if grep -q 'skipping: MYSQL_DATABASE_URL' "$log"; then
-            echo "live store-mysql tests skipped; REQUIRE_MYSQL=1 must run them" >&2
-            exit 1
-          fi
+          SC_RUNTIME_RELEASE: '0'
+        run: just new "$RUNNER_TEMP/app" --var-file "wizard/fixtures/mysql.json"
+
+      - name: Run generated application tests against live Mysql
+        working-directory: ${{ runner.temp }}/app
+        run: cargo test --workspace -- --include-ignored --test-threads=1

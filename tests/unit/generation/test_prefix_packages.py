@@ -15,7 +15,6 @@ ROLES = {
     "store-sqlite": "acme-store-sqlite",
     "store-postgres": "acme-store-postgres",
     "store-mysql": "acme-store-mysql",
-    "store-adaptor": "acme-store-adaptor",
     "service": "acme-service",
     "daemon": "acme-daemon",
     "cli": "acme-cli",
@@ -70,59 +69,6 @@ class PrefixPackageTests(unittest.TestCase):
                 if role != "schema":
                     self.assertIn('package = "acme-schema"', text, role)
 
-    def test_two_store_render_is_one_adaptor_directory(self):
-        hook = prefix()
-        template = ROOT / "template" / "crates" / "store-adaptor"
-        for db in ("sqlite-postgres", "sqlite-mysql"):
-            with self.subTest(db=db):
-                with tempfile.TemporaryDirectory() as tmp:
-                    dest = Path(tmp)
-                    crate = dest / "crates" / "store-adaptor"
-                    (crate / "src" / "engines").mkdir(parents=True)
-                    for name in (
-                        "Cargo.toml",
-                        "Cargo.sqlite-postgres.toml",
-                        "Cargo.sqlite-mysql.toml",
-                        "src/lib.rs",
-                        "src/shared.rs",
-                        "src/membership.rs",
-                    ):
-                        source = template / name
-                        target = crate / name
-                        target.parent.mkdir(parents=True, exist_ok=True)
-                        target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
-                    for engine in ("sqlite-postgres.rs", "sqlite-mysql.rs"):
-                        source = template / "src" / "engines" / engine
-                        (crate / "src" / "engines" / engine).write_text(
-                            source.read_text(encoding="utf-8"),
-                            encoding="utf-8",
-                        )
-                    sidecar = dest / "crates" / f"store-adaptor-{db}" / "src"
-                    sidecar.mkdir(parents=True)
-                    (sidecar / "lib.rs").write_text("sidecar\n", encoding="utf-8")
-                    hook.prepare_adaptor(dest, db)
-                    hook.prefix_tree("acme", dest)
-                    packages = [
-                        path
-                        for path in (dest / "crates").iterdir()
-                        if path.is_dir() and (path / "Cargo.toml").is_file()
-                    ]
-                    self.assertEqual([path.name for path in packages], ["store-adaptor"])
-                    rendered = crate / "src" / "lib.rs"
-                    self.assertEqual(rendered.read_text(encoding="utf-8"), hook._RENDERED_LIB)
-                    engine = (crate / "src" / "engine.rs").read_text(encoding="utf-8")
-                    engine_name = db.removeprefix("sqlite-")
-                    self.assertIn(f'REMOTE_ENGINE: &str = "{engine_name}"', engine)
-                    self.assertFalse((crate / "src" / "engines").exists())
-                    self.assertFalse((crate / "Cargo.sqlite-postgres.toml").exists())
-                    self.assertFalse((crate / "Cargo.sqlite-mysql.toml").exists())
-                    self.assertFalse((dest / "crates" / f"store-adaptor-{db}").exists())
-                    manifest = (crate / "Cargo.toml").read_text(encoding="utf-8")
-                    self.assertIn('name = "acme-store-adaptor"', manifest)
-                    self.assertIn("[lib]", manifest)
-                    self.assertIn('name = "store_adaptor"', manifest)
-
-
 class TemplateSourceTests(unittest.TestCase):
     def test_generated_schema_does_not_retain_membership_support(self):
         functions = []
@@ -138,16 +84,14 @@ class TemplateSourceTests(unittest.TestCase):
         self.assertFalse((ROOT / "template/crates/schema/membership.toml").exists())
         self.assertFalse((ROOT / "template/crates/schema/src/membership.rs").exists())
 
-    def test_generated_applications_ignore_legacy_adaptor_sources(self):
+    def test_generated_applications_have_no_store_adaptor_crates(self):
         import tomllib
 
         cargo = tomllib.loads(
             (ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8")
         )
-        ignored = cargo["template"]["ignore"]
-        self.assertIn("crates/store-adaptor", ignored)
-        self.assertIn("crates/store-adaptor-sqlite-postgres", ignored)
-        self.assertIn("crates/store-adaptor-sqlite-mysql", ignored)
+        self.assertFalse(any(path.name.startswith("store-adaptor") for path in (ROOT / "template/crates").iterdir()))
+        self.assertNotIn("store-adaptor", str(cargo))
 
     def test_workspace_check_covers_every_db_value(self):
         import json
@@ -156,7 +100,7 @@ class TemplateSourceTests(unittest.TestCase):
         step = (
             workflow.split("      - name: Workspace check\n", 1)[1].split("      - name: Store layout general-db disable", 1)[0]
         )
-        self.assertIn("SQLX_OFFLINE: 'true'", step)
+        self.assertNotIn("SQLX_OFFLINE", step)
         self.assertIn("SC_RUNTIME_GENERATED_DIR: ${{ runner.temp }}/app", step)
         self.assertIn("run: just test generated-workspace", step)
         recipe = (ROOT / "Justfile").read_text(encoding="utf-8")

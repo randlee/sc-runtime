@@ -78,50 +78,47 @@ class StoreBoundaryLayoutTests(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             self.checks.scan_store_tokens(self.root / "crates")
 
-    def test_store_local_copy_is_rejected(self):
+    def test_store_row_api_is_rejected(self):
         crates = link_stores(self.root, ("store-sqlite",))
         store = crates / "store-sqlite"
         store.unlink()
         lib = store / "src" / "lib.rs"
         lib.parent.mkdir(parents=True)
-        lib.write_text("fn known_table() {}", encoding="utf-8")
-        stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
-            self.checks.store_boundaries(crates)
-        self.assertIn("store-sqlite defines local known_table", stderr.getvalue())
-
-    def test_missing_schema_call_is_rejected(self):
-        crates = link_stores(self.root, ("store-mysql",))
-        store = crates / "store-mysql"
-        source = (store / "src" / "lib.rs").read_text(encoding="utf-8")
-        store.unlink()
-        lib = store / "src" / "lib.rs"
-        lib.parent.mkdir(parents=True)
         lib.write_text(
-            source.replace(
-                "schema::widget_from_payload(", "other::widget_from_payload("
-            ),
+            (TEMPLATE_CRATES / "store-sqlite/src/lib.rs").read_text(encoding="utf-8")
+            + "\npub async fn get_widget() {}\n",
             encoding="utf-8",
         )
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
             self.checks.store_boundaries(crates)
-        self.assertIn(
-            "store-mysql missing schema::widget_from_payload(", stderr.getvalue()
-        )
+        self.assertIn("store-sqlite must contain only setup code", stderr.getvalue())
 
-    def test_duplicate_schema_helper_is_rejected(self):
-        crates = link_stores(self.root, ("store-sqlite",))
-        schema = crates / "schema"
-        source = (schema / "src" / "lib.rs").read_text(encoding="utf-8")
-        schema.unlink()
-        lib = schema / "src" / "lib.rs"
-        lib.parent.mkdir(parents=True)
-        lib.write_text(source + "\nfn widget_record() {}\n", encoding="utf-8")
+    def test_second_store_dependency_is_rejected(self):
+        crates = link_stores(self.root, ("store-mysql",))
+        store = crates / "store-mysql"
+        store.unlink()
+        store.mkdir()
+        manifest = store / "Cargo.toml"
+        manifest.write_text(
+            (TEMPLATE_CRATES / "store-mysql/Cargo.toml").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        manifest.write_text(
+            manifest.read_text(encoding="utf-8")
+            + '\nstore-postgres = { path = "../store-postgres" }\n',
+            encoding="utf-8",
+        )
+        source = store / "src"
+        source.mkdir()
+        (source / "lib.rs").write_text(
+            (TEMPLATE_CRATES / "store-mysql/src/lib.rs").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
             self.checks.store_boundaries(crates)
-        self.assertIn("fn widget_record is defined 2 times", stderr.getvalue())
+        self.assertIn("store-mysql depends on another store", stderr.getvalue())
 
 
 if __name__ == "__main__":

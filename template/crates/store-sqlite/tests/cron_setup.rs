@@ -1,4 +1,3 @@
-{% if cron %}
 use rusqlite::Connection;
 use store_sqlite::setup;
 
@@ -41,4 +40,3 @@ fn setup_preserves_an_existing_cron_table() {
         .expect("read existing cron row");
     assert_eq!(marker, "preserve");
 }
-{% endif %}

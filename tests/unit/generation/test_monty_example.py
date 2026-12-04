@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 INTERNAL = {"sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands"}
+RUNTIME = {"sc-storage", "sc-runtime-db-sqlite", "sc-runtime-db-sqlx"}
 
 
 def driver():
@@ -114,15 +115,22 @@ class MontyExampleTests(unittest.TestCase):
             release = tomllib.loads((output / "Cargo.toml").read_text())
             self.assertNotIn("patch", release)
             self.assertTrue(all("path" not in spec for spec in release["workspace"]["dependencies"].values() if isinstance(spec, dict)))
-            self.assertEqual(set(generation.patch_crate_names(ROOT)), INTERNAL)
+            self.assertEqual(set(generation.patch_crate_names(ROOT)), INTERNAL | RUNTIME)
             generation.apply_checkout_patch(output, ROOT)
             checkout = tomllib.loads((output / "Cargo.toml").read_text())
-            self.assertEqual(set(checkout["patch"]["crates-io"]), INTERNAL)
+            self.assertEqual(set(checkout["patch"]["crates-io"]), INTERNAL | RUNTIME)
             self.assertEqual(Path(checkout["patch"]["crates-io"]["sc-cron"]["path"]), ROOT / "crates/sc-cron")
+            for name in RUNTIME:
+                self.assertEqual(
+                    Path(checkout["patch"]["crates-io"][name]["path"]),
+                    ROOT / "crates" / name,
+                )
             source = (output / "crates/daemon/src/observability.rs").read_text()
             self.assertIn("struct LoggerAdapter", source)
             self.assertIn("self.logger.try_log(event)", source)
             dependencies = checkout["workspace"]["dependencies"]
+            for name in RUNTIME:
+                self.assertEqual(dependencies[name]["version"], "0.4.0")
             self.assertEqual(dependencies["sc-observability"]["version"], "=1.5.0")
             self.assertEqual(dependencies["sc-observability-types"]["version"], "=1.5.0")
             self.assertNotIn("sc-observability-dev-adapter", dependencies)
