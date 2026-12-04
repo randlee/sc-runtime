@@ -3,10 +3,13 @@
 //! and its own fresh temporary database, because every function requires both
 //! suite tables to be empty. A failing case names itself in the test name.
 
+#[cfg(any(feature = "async", feature = "blocking"))]
 use sc_storage::conformance::SQLITE_CREATE_STATEMENTS;
+#[cfg(any(feature = "async", feature = "blocking"))]
 use std::path::PathBuf;
 
 /// Creates a fresh database file holding the suite tables, empty.
+#[cfg(any(feature = "async", feature = "blocking"))]
 fn fresh_database() -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().expect("temporary directory");
     let path = dir.path().join("conformance.sqlite3");
