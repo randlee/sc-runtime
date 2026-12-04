@@ -2884,8 +2884,10 @@ capturing host values.
    its CREATE TABLE text; the initial load decodes the required columns and the
    crate checks no version, constraint or index. Byte-for-byte SQL equality and
    exact column ordering are not gates. A table whose columns the initial load
-   cannot read is rejected without mutation with recreate guidance, and corrupt
-   rows are skipped as before; there is no unreleased migration ladder to implement.
+   cannot read is rejected without mutation with recreate guidance. A read that
+   the storage adapter refuses because a stored value cannot be read as its
+   column's type fails as a whole (docs/sc-cron/requirements.md, section "Shared hook environment implementation (B17)");
+   rows with readable but invalid values are skipped as before. There is no unreleased migration ladder to implement.
 8. Environment names and values are UTF-8 and NUL-free. ASCII case-fold name
    collisions are rejected on every platform. An allowlisted non-Unicode
    daemon value fails closed rather than becoming absent. Runtime lookup and
@@ -3157,7 +3159,7 @@ names/kinds/counts only; trusted raw HookOutput fields remain accessible.
 Exact replacement mitigates accidental disclosure and does not isolate hostile
 source. The complete first-release schema is version 1 with canonical
 `hook_environment` default `{"dotenv":[],"variables":{}}`; a schedule table whose columns
-the initial load cannot read is rejected without migrating/overwriting; corrupt rows are skipped as before.
+the initial load cannot read is rejected without migrating/overwriting. A read of the schedule table that the storage adapter refuses because a stored value cannot be read as the type its column has in the shipped CREATE TABLE text fails as a whole: at the initial load the table is rejected in the same way, and a later read returns the store error with that storage error as its source. A row whose stored values are read as their column types but are invalid is skipped as before.
 The library remains general purpose, with open application host registrations,
 no signing/approval gates, and no production dependency on sc-compose or ATM.
 
