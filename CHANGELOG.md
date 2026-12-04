@@ -9,7 +9,7 @@ a minor bump may break the API). All published crates share one version:
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
-## [0.4.0] - Unreleased
+## [0.4.0] - 2026-12-03
 
 ### Breaking
 
