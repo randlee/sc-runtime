@@ -107,7 +107,7 @@ The bundled store sees a storage failure only as a `sc_storage::StorageError`. I
 | `SchemaMismatch` | `SchemaMismatch` |
 | `Constraint`, `Conflict`, `Other` and any kind added later | `Other` |
 
-A failed read-write transaction is reported as REQ-CRON-0020 states (`Indeterminate` when the result is not known); the table gives the kind of a failed read.
+A failed read-write transaction is reported as REQ-CRON-0020 states (`Indeterminate` when the result is not known); the table gives the kind of a failed read whose operation context is still live. A read whose operation context was cancelled or passed its deadline is reported as REQ-CRON-0020 states.
 
 `StoreErrorKind::Corrupt` is for a stored row whose values are not a valid schedule. A damaged database file is not `Corrupt`: the port has no kind for it, so the bundled store reports `Other` with the storage error as the source. Before the store moved to `sc-storage`, the crate read the SQLite result itself and reported a damaged file (`SQLITE_CORRUPT`, `SQLITE_NOTADB`) as `Corrupt`; that changed with the move, and the log reason `operation_store_corrupt` is no longer produced for a damaged file.
 
