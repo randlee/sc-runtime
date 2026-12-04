@@ -1,0 +1,81 @@
+//! Runs the `sc-storage` conformance suite (REQ-STO-0006) against the real
+//! SQLite adapter, async and blocking. Each suite function gets its own test
+//! and its own fresh temporary database, because every function requires both
+//! suite tables to be empty. A failing case names itself in the test name.
+
+use sc_storage::conformance::SQLITE_CREATE_STATEMENTS;
+use std::path::PathBuf;
+
+/// Creates a fresh database file holding the suite tables, empty.
+fn fresh_database() -> (tempfile::TempDir, PathBuf) {
+    let dir = tempfile::tempdir().expect("temporary directory");
+    let path = dir.path().join("conformance.sqlite3");
+    let connection = rusqlite::Connection::open(&path).expect("create database file");
+    for statement in SQLITE_CREATE_STATEMENTS {
+        connection
+            .execute(statement, [])
+            .expect("create suite table");
+    }
+    drop(connection);
+    (dir, path)
+}
+
+#[cfg(feature = "async")]
+mod async_suite {
+    use super::fresh_database;
+    use sc_runtime_db_sqlite::SqliteOpenOptions;
+    use sc_runtime_db_sqlite::async_impl::SqliteDatabase;
+    use sc_storage::conformance as suite;
+
+    macro_rules! async_case {
+        ($($name:ident),+ $(,)?) => {$(
+            #[tokio::test]
+            async fn $name() {
+                let (_dir, path) = fresh_database();
+                let database = SqliteDatabase::open(&path, SqliteOpenOptions::default())
+                    .await
+                    .expect("open adapter");
+                suite::$name(&database).await.expect("suite case");
+            }
+        )+};
+    }
+
+    async_case!(
+        write_read_replace_read_all,
+        two_column_key_write_read_replace_read_all,
+        text_with_quote_round_trips,
+        read_where_one_condition_descending_limit,
+        read_where_two_conditions,
+        read_where_each_operator,
+        is_null_and_is_not_null,
+        text_byte_order,
+        null_order_column_place,
+        delete_keeps_row_sharing_first_key,
+        equal_order_column_ascending_key,
+        count_each_filter,
+        delete_true_then_false,
+        unknown_column_is_refused,
+    );
+}
+
+#[cfg(feature = "blocking")]
+mod blocking_suite {
+    use super::fresh_database;
+    use sc_runtime_db_sqlite::SqliteOpenOptions;
+    use sc_runtime_db_sqlite::blocking::SqliteDatabase;
+    use sc_storage::blocking::conformance as suite;
+
+    macro_rules! blocking_case {
+        ($($name:ident),+ $(,)?) => {$(
+            #[test]
+            fn $name() {
+                let (_dir, path) = fresh_database();
+                let database = SqliteDatabase::open(&path, SqliteOpenOptions::default())
+                    .expect("open adapter");
+                suite::$name(&database).expect("suite case");
+            }
+        )+};
+    }
+
+    blocking_case!(read_where_count_delete_match_async);
+}
