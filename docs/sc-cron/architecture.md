@@ -178,7 +178,7 @@ pub trait Job: Send + Sync {
 
 pub struct CronExpr;
 
-pub struct Scheduler<S: ScheduleStore, C: Clock, J: JitterSource>;
+pub struct Scheduler<S, C: Clock, J: JitterSource>;
 
 pub enum RunOutcome {
     Ok,
@@ -210,10 +210,10 @@ scope forwarding, generation/query and lifecycle responsibilities. No arbitrary
 application fields or portable query framework enter the shared core DTOs.
 
 ```rust
-pub struct Scheduler<S: ScheduleStore, C: Clock, J: JitterSource>;
+pub struct Scheduler<S, C: Clock, J: JitterSource>;
 ```
 
-The production store reaches the table through `Storage<CronRow>` and `AtomicStorage`. `ScheduleStore::limits` defaults to `ScheduleLimits::default()` (unlimited). That store returns the ceiling it was opened with. The crosswalk retains this seam with the copy (REQ-CRON-0009). The public module `process` and `PythonHook` also stay public. They are the retained REQ-CRON-0018 supervisor port (`ChildSpec`, `supervise`, and the related supervisor types). That surface is not an sc-runtime HTTP route, MCP tool, or product API.
+`S` is the bundled store or any `ScheduleStore`. The bundled store reaches the table through `Storage<CronRow>` and `AtomicStorage`; it is asynchronous and is not a `ScheduleStore`, because a synchronous trait cannot call the asynchronous port without blocking on it. A `ScheduleStore` is synchronous and the scheduler runs its calls on the blocking pool. `ScheduleStore::limits` defaults to `ScheduleLimits::default()` (unlimited). The bundled store returns the ceiling it was opened with. The crosswalk retains this seam with the copy (REQ-CRON-0009). The public module `process` and `PythonHook` also stay public. They are the retained REQ-CRON-0018 supervisor port (`ChildSpec`, `supervise`, and the related supervisor types). That surface is not an sc-runtime HTTP route, MCP tool, or product API.
 
 `Scheduler::new_with_logger(store, clock, jitter, logger)` retains the supplied
 generic components and installs scheduler/worker/hook logging. Supplied store
@@ -290,7 +290,7 @@ capture only immutable file/root authorization sets, not the full environment
 host or its application resolver, so an abandoned read cannot retain injected
 logger handles through that resolver.
 
-`Scheduler::open` is the production path. The store is constructed from a storage handle the consumer supplies, together with a `ScheduleLimits`; `Scheduler::open` returns `CronError::InvalidSpec` when that value does not match the opened store's `limits()`. The comparison is the store this call constructed, not another writer's ceiling. The ceiling is not written into the table. `Scheduler::new` reads `ScheduleStore::limits` and does not take a second copy. `Scheduler::limits` reads the same store value, and the store enforces it when a new name is inserted.
+`Scheduler::open` is the production path. The store is constructed from a storage handle the consumer supplies, together with a `ScheduleLimits`; `Scheduler::open` returns `CronError::InvalidSpec` when that value does not match the opened store's `limits()`. The comparison is the store this call constructed, not another writer's ceiling. The ceiling is not written into the table. `Scheduler::new` reads the store's limits and does not take a second copy. `Scheduler::limits` reads the same store value, and the store enforces it when a new name is inserted.
 
 ## What this crate is not
 

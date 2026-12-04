@@ -239,7 +239,9 @@ command adapter is permitted by ADR-RUN-0019.
 
 The crate exposes the same nominal canonical logging receiver and supporting
 values through `sc_cron::observability`; no parallel trait is introduced.
-Existing constructors and legacy store implementations remain source compatible.
+`Scheduler::new`, `Scheduler::new_with_logger` and legacy store implementations remain source compatible.
+`Scheduler::open` takes the storage handle the consumer supplies; sc-cron opens no database file.
+The bundled store is asynchronous over `sc-storage` and is not a `ScheduleStore`; a `Scheduler` is built over either the bundled store or any `ScheduleStore`.
 The open ScheduleStore and generic Scheduler seam permits application-owned
 columns/tables through custom stores; bundled-schema preservation does not
 forbid consumer schemas or add product fields to Schedule/command DTOs.
