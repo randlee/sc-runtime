@@ -33,6 +33,7 @@ allowed_dev_dependencies = ["sc-cron"]
 allowed_dependencies = [
   "sc-command",
   "sc-observability-types",
+  "sc-storage",
   "async-trait",
   "chrono",
   "cron",

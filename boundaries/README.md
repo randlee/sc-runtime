@@ -6,6 +6,8 @@ by `sc-lint lint sc-boundary` ([REQ-RUN-0005](../docs/requirements.md)).
 for `sc-config-py` and `sc-runtime`, and `sc-runtime` only for `sc-transport`
 and `sc-command`.
 
+`tests/integration/cron-consumer` (package `cron-consumer-proof`, its own workspace root) is the one crate that depends on both `sc-cron` and `sc-runtime-db-sqlite`; it hosts their composition test. No workspace member depends on both.
+
 | Crate | Sprint that creates manifest |
 | --- | --- |
 | `sc-config` | a-2 |
