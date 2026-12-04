@@ -16,8 +16,8 @@ struct Actions {
     immediate: bool,
 }
 
-#[tokio::test]
-async fn batch_uses_one_immediate_transaction_and_never_replays_failed_members() {
+#[test]
+fn batch_uses_one_immediate_transaction_and_never_replays_failed_members() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("members.sqlite");
     let target = SharedDbTarget::Path(path.clone());
@@ -80,11 +80,15 @@ async fn batch_uses_one_immediate_transaction_and_never_replays_failed_members()
             Authorization::Allow
         }))
         .unwrap();
-    let (batch, replies) = controlled_batch(&[(1, 10), (2, 20), (3, 30)]).await;
+    let (batch, replies) = controlled_batch(&[(1, 10), (2, 20), (3, 30)]);
     process_batch(&target, &mut connection, &mut WriterStatementCache, batch);
     let mut results = Vec::new();
-    for reply in replies {
-        results.push(reply.await.unwrap());
+    for mut reply in replies {
+        results.push(
+            reply
+                .try_recv()
+                .expect("process_batch sent every reply before returning"),
+        );
     }
     assert_eq!(results[0].as_ref().unwrap(), &1);
     assert!(results[1].is_err());
@@ -120,8 +124,8 @@ async fn batch_uses_one_immediate_transaction_and_never_replays_failed_members()
     assert_eq!(ids, [1, 3]);
 }
 
-#[tokio::test]
-async fn commit_failure_is_returned_to_all_successful_members() {
+#[test]
+fn commit_failure_is_returned_to_all_successful_members() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("commit.sqlite");
     let target = SharedDbTarget::Path(path.clone());
@@ -130,11 +134,16 @@ async fn commit_failure_is_returned_to_all_successful_members() {
         .execute_batch("CREATE TABLE batch_members(id INTEGER PRIMARY KEY, marker INTEGER)")
         .unwrap();
     connection.commit_hook(Some(|| true)).unwrap();
-    let (batch, replies) = controlled_batch(&[(1, 10), (2, 20), (3, 30)]).await;
+    let (batch, replies) = controlled_batch(&[(1, 10), (2, 20), (3, 30)]);
     process_batch(&target, &mut connection, &mut WriterStatementCache, batch);
     let mut errors = Vec::new();
-    for reply in replies {
-        errors.push(reply.await.unwrap().unwrap_err());
+    for mut reply in replies {
+        errors.push(
+            reply
+                .try_recv()
+                .expect("process_batch sent every reply before returning")
+                .unwrap_err(),
+        );
     }
     for error in &errors {
         assert_eq!(error, &errors[0]);
@@ -152,10 +161,16 @@ async fn commit_failure_is_returned_to_all_successful_members() {
         0
     );
     connection.commit_hook(None::<fn() -> bool>).unwrap();
-    let (batch, replies) = controlled_batch(&[(4, 40)]).await;
+    let (batch, replies) = controlled_batch(&[(4, 40)]);
     process_batch(&target, &mut connection, &mut WriterStatementCache, batch);
-    for reply in replies {
-        assert_eq!(reply.await.unwrap().unwrap(), 1);
+    for mut reply in replies {
+        assert_eq!(
+            reply
+                .try_recv()
+                .expect("process_batch sent every reply before returning")
+                .unwrap(),
+            1
+        );
     }
 }
 
