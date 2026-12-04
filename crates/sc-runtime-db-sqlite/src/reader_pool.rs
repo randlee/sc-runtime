@@ -1350,9 +1350,7 @@ mod tests {
                 let _ = right_arrived_tx.send(());
                 Ok::<_, crate::ReadLaneError>((
                     "right",
-                    left_arrived_rx
-                        .recv_timeout(Duration::from_secs(5))
-                        .is_ok(),
+                    left_arrived_rx.recv_timeout(Duration::from_secs(5)).is_ok(),
                 ))
             })
         );
@@ -1503,9 +1501,7 @@ mod tests {
         ));
         started_rx.recv().expect("worker started");
         tokio::time::advance(Duration::from_millis(15)).await;
-        let timed_out = active_task
-            .await
-            .expect_err("deadline");
+        let timed_out = active_task.await.expect_err("deadline");
         tokio::time::resume();
         assert_eq!(
             timed_out,
