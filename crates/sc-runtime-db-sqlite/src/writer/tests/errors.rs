@@ -39,7 +39,6 @@ async fn unadmitted_write_is_retryable_queue_full() {
     ));
 }
 
-#[cfg(feature = "async")]
 #[tokio::test]
 async fn failed_savepoint_release_returns_public_commit() {
     use rusqlite::hooks::{AuthAction, AuthContext, Authorization, TransactionOperation};

@@ -182,9 +182,5 @@ name = "sc-storage-no-default-features"
 command = ["cargo", "test", "-p", "sc-storage", "--no-default-features"]
 
 [[tool.sc-lint.test]]
-name = "sc-runtime-db-sqlite-no-async"
-command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--no-default-features"]
-
-[[tool.sc-lint.test]]
 name = "sc-runtime-db-sqlite-tree"
 command = ["bash", "-lc", "tree=$(cargo tree -p sc-runtime-db-sqlite -e normal --prefix none); echo \"$tree\" | grep -Eq '^sqlx' && exit 1; echo \"$tree\" | grep -Eq '^sc-observability' && exit 1; echo \"$tree\" | grep -Eq '^(sc-config|sc-transport|sc-command|sc-runtime|sc-cron) ' && exit 1; true"]

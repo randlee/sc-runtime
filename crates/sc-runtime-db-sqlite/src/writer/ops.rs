@@ -13,7 +13,6 @@ pub(crate) struct RowType {
     keys: &'static [&'static str],
 }
 impl RowType {
-    #[cfg(feature = "async")]
     fn from_description(row: sc_storage::RowDescription) -> Self {
         Self {
             table: row.table,
@@ -50,7 +49,6 @@ pub(crate) enum WriteOp {
         row: RowType,
         values: Vec<StorageValue>,
     },
-    #[cfg(feature = "async")]
     Insert {
         row: RowType,
         values: Vec<StorageValue>,
@@ -61,7 +59,6 @@ pub(crate) enum WriteOp {
     },
 }
 impl WriteOp {
-    #[cfg(feature = "async")]
     pub(crate) fn from_description(
         row: sc_storage::RowDescription,
         values: Vec<StorageValue>,
@@ -93,14 +90,12 @@ impl WriteOp {
     pub(crate) fn stored(&self, changed: u64) -> bool {
         match self {
             Self::Write { .. } => changed == 1,
-            #[cfg(feature = "async")]
             Self::Insert { .. } => changed == 1,
             _ => true,
         }
     }
     pub(crate) fn execute(&self, connection: &Connection) -> Result<u64, SqliteWriterError> {
         let (sql, params) = match self {
-            #[cfg(feature = "async")]
             Self::Insert { row, values } => return insert(connection, row, values),
             #[cfg(test)]
             Self::Raw { sql, params } => return crate::batch::execute_sql(connection, sql, params),
@@ -168,7 +163,6 @@ pub(crate) enum ReadOutput {
     Count(u64),
 }
 impl ReadOp {
-    #[cfg(feature = "async")]
     pub(crate) fn from_description(row: sc_storage::RowDescription, kind: ReadKind) -> Self {
         Self {
             row: RowType::from_description(row),
@@ -384,7 +378,6 @@ pub(crate) fn execute(
     Ok(changed)
 }
 
-#[cfg(feature = "async")]
 fn insert(
     connection: &Connection,
     row: &RowType,
