@@ -294,12 +294,14 @@ async fn manual_grace_expiry_is_published_without_join_or_releasing_connection()
     let context = control.operation_context();
     context.state.ordinary_admitted.notified().await;
     let now = crate::Clock::monotonic_now(clock.as_ref());
+    let parks_before_stop = clock.parks();
     control
         .request_stop(
             ShutdownBudget::new(now + Duration::from_secs(10), now + Duration::from_secs(20))
                 .unwrap(),
         )
         .unwrap();
+    clock.wait_parks_above(parks_before_stop).await;
     clock.advance(chrono::Duration::seconds(10));
     tokio::time::timeout(
         owned_child::FAILURE_GUARD,
