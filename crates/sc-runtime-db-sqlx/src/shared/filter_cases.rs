@@ -67,3 +67,28 @@ pub(crate) fn cases() -> Vec<Filter> {
     );
     cases
 }
+
+// A compact permanent SQL contract; the wider cases above also check rendering.
+pub(crate) fn fixed_cases() -> [Filter; 6] {
+    let condition = |op, values| Condition::new::<Item>("score", op, values).unwrap();
+    [
+        Filter::new(vec![]).unwrap(),
+        Filter::new(vec![
+            Condition::new::<Item>("label", Op::Eq, vec![V::Text("b".into())]).unwrap(),
+        ])
+        .unwrap(),
+        Filter::new(vec![condition(
+            Op::In,
+            vec![V::Integer(10), V::Integer(50), V::Integer(99)],
+        )])
+        .unwrap(),
+        Filter::new(vec![condition(Op::In, vec![])]).unwrap(),
+        Filter::new(vec![condition(Op::IsNull, vec![])]).unwrap(),
+        Filter::new(vec![
+            condition(Op::Eq, vec![V::Integer(1)]),
+            Condition::new::<Item>("label", Op::Gt, vec![V::Text("Z".into())]).unwrap(),
+            condition(Op::IsNotNull, vec![]),
+        ])
+        .unwrap(),
+    ]
+}
