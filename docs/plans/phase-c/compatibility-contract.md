@@ -6,6 +6,11 @@ specification consumed by c-1/c-3/c-5/c-6/c-4; existing anchor records and quote
 remain unchanged. User-approved new facts await the parent's separate capture
 packet. External consumer evidence informs tests, not scope authority.
 
+Phase G amendment (REQ-CRON-0020, docs/sc-cron/architecture.md): the bundled store is
+asynchronous over `sc-storage`; `SqliteScheduleStore`, its path-opening constructors and the
+SQLite hooks named below are superseded. `Existing APIs keep source-compatible legacy
+defaults` holds for every API except those.
+
 Critical R1 status: both findings are author-corrected pending independent
 verification. The human explicitly approved the admission/outcome contract
 in the preserved decision record: new commit admission stops at the cutoff,
