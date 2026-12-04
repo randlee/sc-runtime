@@ -9,7 +9,6 @@ repository.workspace = true
 rust-version.workspace = true
 description = "One rusqlite connection on one writer thread."
 readme = "README.md"
-publish = false
 
 [features]
 default = ["async"]

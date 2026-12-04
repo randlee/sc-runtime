@@ -80,6 +80,14 @@ publish = true
 publish_order = 8
 wait_after_publish_seconds = 0
 verify_registry_visibility = true
+[[crates]]
+artifact = "sc-runtime-db-sqlite"
+package = "sc-runtime-db-sqlite"
+cargo_toml = "crates/sc-runtime-db-sqlite/Cargo.toml"
+publish = true
+publish_order = 9
+wait_after_publish_seconds = 0
+verify_registry_visibility = true
 
 
 [[python_packages]]

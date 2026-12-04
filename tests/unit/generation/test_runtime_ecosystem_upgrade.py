@@ -147,7 +147,7 @@ class RuntimeIdentityTests(unittest.TestCase):
     def test_affected_versions_and_template_requirements_are_atomic(self):
         for name in [
             "sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime",
-            "sc-cron", "sc-cron-commands", "sc-runtime-db-sqlx",
+            "sc-cron", "sc-cron-commands", "sc-runtime-db-sqlx", "sc-runtime-db-sqlite",
         ]:
             manifest = tomllib.loads((ROOT / "crates" / name / "Cargo.toml").read_text())
             version = manifest["package"]["version"]
