@@ -136,7 +136,9 @@ mod tests {
         let (release, blocked) = mpsc::channel();
         let (exited, worker_exited) = mpsc::channel();
         let worker = thread::spawn(move || {
-            let _ = blocked.recv();
+            blocked
+                .recv_timeout(crate::constants::HANDOFF_GUARD)
+                .expect("reader release hang guard");
             let _ = exited.send(());
         });
         let workers = vec![(worker, Mutex::new(mpsc::sync_channel(1).1))];
@@ -155,8 +157,8 @@ mod tests {
         assert_eq!(waited, [crate::SHUTDOWN_JOIN]);
         release.send(()).expect("detached worker is still alive");
         worker_exited
-            .recv()
-            .expect("detached worker exits after release");
+            .recv_timeout(crate::constants::HANDOFF_GUARD)
+            .expect("detached worker exit hang guard");
     }
 
     #[test]
@@ -167,7 +169,9 @@ mod tests {
         let worker_exited = Arc::clone(&exited);
         let worker = thread::spawn(move || {
             done_tx.send(()).expect("signal completion");
-            blocked.recv().expect("wait for join test");
+            blocked
+                .recv_timeout(crate::constants::HANDOFF_GUARD)
+                .expect("reader join release hang guard");
             worker_exited.store(true, Ordering::SeqCst);
         });
         let workers = vec![(worker, Mutex::new(done_rx))];
