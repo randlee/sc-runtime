@@ -86,6 +86,18 @@ where
     assert_eq!(store.list_active().await.unwrap().len(), 1);
 }
 
+async fn assert_missing_table<A>(adapter: A)
+where
+    A: Storage<CronRow> + AtomicStorage + Send + Sync + 'static,
+{
+    let store = CronStorage::new(adapter, ScheduleLimits::default());
+    let error = store.list_active().await.unwrap_err();
+    let sc_cron::CronError::Store(error) = error else {
+        panic!("expected store error")
+    };
+    assert_eq!(error.kind(), sc_cron::StoreErrorKind::SchemaMismatch);
+}
+
 #[test]
 fn sqlite_schema_is_the_exact_released_text() {
     assert_eq!(
@@ -121,6 +133,46 @@ async fn sqlite_schema_runs_through_the_adapter() {
     roundtrip(adapter).await;
 }
 
+#[test]
+fn sqlite_schema_second_execution_refuses_without_changing_rows() {
+    let connection = rusqlite::Connection::open_in_memory().unwrap();
+    connection.execute_batch(sc_cron::SQLITE_SCHEMA).unwrap();
+    connection.execute("INSERT INTO sc_cron_schedule (id,generation,name,expr,timeout_ms,jitter_ms,payload,created_at,next_run_at) VALUES (1,1,'kept','0 * * * * *',1000,0,'{}','2026-10-19T00:00:00Z','2026-10-19T00:01:00Z')", []).unwrap();
+    assert!(connection.execute_batch(sc_cron::SQLITE_SCHEMA).is_err());
+    let row: (i64, String) = connection
+        .query_row("SELECT id,name FROM sc_cron_schedule", [], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .unwrap();
+    assert_eq!(row, (1, "kept".into()));
+}
+
+#[tokio::test]
+async fn sqlite_store_does_not_create_a_missing_table() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("empty.db");
+    let adapter = sc_runtime_db_sqlite::SharedDb::new(
+        &path,
+        Arc::new(Observer),
+        sc_runtime_db_sqlite::SharedReadPoolConfig::default(),
+    )
+    .unwrap();
+    let store = CronStorage::new(adapter, ScheduleLimits::default());
+    let error = store.list_active().await.unwrap_err();
+    assert!(
+        matches!(error, sc_cron::CronError::Store(ref error) if error.kind() == sc_cron::StoreErrorKind::SchemaMismatch)
+    );
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    let count: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='sc_cron_schedule'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(count, 0, "sc-cron did not create a schedule table");
+}
+
 #[tokio::test]
 #[ignore = "requires SC_SQLX_POSTGRES_URL and a real PostgreSQL server"]
 async fn postgres_schema_has_the_v1_shape_and_runs_through_the_adapter() {
@@ -136,6 +188,14 @@ async fn postgres_schema_has_the_v1_shape_and_runs_through_the_adapter() {
     let isolated = format!("{prefix}/{name}");
     let mut test = tokio::spawn(async move {
         let mut connection = PgConnection::connect(&isolated).await.unwrap();
+        assert_missing_table(
+            PostgresDatabase::open(&isolated, PostgresOpenOptions::default())
+                .await
+                .unwrap(),
+        )
+        .await;
+        let absent: i64 = sqlx::query_scalar("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'sc_cron_schedule'").fetch_one(&mut connection).await.unwrap();
+        assert_eq!(absent, 0);
         connection.execute(sc_cron::POSTGRES_SCHEMA).await.unwrap();
         connection.execute(sc_cron::POSTGRES_SCHEMA).await.unwrap();
         let columns = sqlx::query("SELECT column_name, is_nullable FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'sc_cron_schedule' ORDER BY ordinal_position").fetch_all(&mut connection).await.unwrap();
@@ -187,6 +247,14 @@ async fn mysql_schema_has_the_v1_shape_and_runs_through_the_adapter() {
     let isolated = format!("{prefix}/{name}");
     let mut test = tokio::spawn(async move {
         let mut connection = MySqlConnection::connect(&isolated).await.unwrap();
+        assert_missing_table(
+            MySqlDatabase::open(&isolated, MySqlOpenOptions::default())
+                .await
+                .unwrap(),
+        )
+        .await;
+        let absent: i64 = sqlx::query_scalar("SELECT count(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'sc_cron_schedule'").fetch_one(&mut connection).await.unwrap();
+        assert_eq!(absent, 0);
         connection.execute(sc_cron::MYSQL_SCHEMA).await.unwrap();
         connection.execute(sc_cron::MYSQL_SCHEMA).await.unwrap();
         let columns = sqlx::query("SELECT column_name, is_nullable FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'sc_cron_schedule' ORDER BY ordinal_position").fetch_all(&mut connection).await.unwrap();

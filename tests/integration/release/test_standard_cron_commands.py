@@ -945,6 +945,7 @@ class StandardCronCompositionTests(unittest.TestCase):
         if not registry:
             run(["cargo", "test", "--manifest-path", str(source/"Cargo.toml")],
                 cwd=app, env=env, timeout=600, check=True)
+            run(["cargo", "test", "--locked", "--manifest-path", str(ROOT/"tests/integration/cron-schemas/Cargo.toml")], cwd=app, env=env, timeout=600, check=True)
             return
         proof=app/".c4-consumer-schema-proof"
         (proof/"src").mkdir(parents=True)
