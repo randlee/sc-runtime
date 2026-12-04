@@ -153,6 +153,41 @@ One library replaces the per-engine `sqlx::migrate!` files of the generated stor
 - ADR-RUN-0024
 - ADR-RUN-0023
 
+## REQ-DBSX-0004: The Postgres adapter type and its open options
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-03  
+**Last Updated:** 2026-12-03  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. The Postgres adapter is the adapter of `sc-runtime-db-sqlx` for Postgres. The pool is the `sqlx` connection pool of one database. An operation is a `Storage<T>` call or an `AtomicStorage::transaction` call. The pool deadline is the longest time an operation waits for a pool connection. `PostgresDatabase::open` is the async function of `sc-runtime-db-sqlx` that opens the Postgres adapter. `PostgresOpenOptions` is the type of `sc-runtime-db-sqlx` that carries the limits that `PostgresDatabase::open` applies.
+
+**MUST statements:**
+
+- The Postgres adapter MUST be the type `PostgresDatabase`.
+- `PostgresDatabase::open` MUST take a `PostgresOpenOptions`.
+- `PostgresOpenOptions` MUST let the caller set the pool deadline.
+
+### Rationale
+
+The owner decided that the sqlx adapters mirror the names of the SQLite adapter per engine: `SqliteDatabase`, `SqliteDatabase::open` and `SqliteOpenOptions` (REQ-DBSQ-0015) become `PostgresDatabase`, `PostgresDatabase::open` and `PostgresOpenOptions`. `SqliteOpenOptions` carries the SQLite limits; `PostgresOpenOptions` carries the pool deadline of REQ-DBSX-0002 the same way.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo check -p sc-runtime-db-sqlx --no-default-features --features postgres` exits 0 with a test that calls `PostgresDatabase::open` with a `PostgresOpenOptions`.
+- [ ] A unit test builds a `PostgresOpenOptions` with a set pool deadline and reads that pool deadline back.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+
 ## NFR-DBSX-0001: The sqlx adapter is no slower than the generated stores it replaces
 
 **Status:** Active  
