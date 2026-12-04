@@ -331,10 +331,23 @@ pub(crate) fn written(changed: u64) -> Result<(), StorageError> {
     } else {
         Err(StorageError::new(
             StorageErrorKind::Constraint,
-            "DBSQ.SQLITE",
+            crate::constants::CODE_SQLITE,
             "row was not stored; its unique key conflicts under a different comparison",
             false,
             "Use a binary primary or unique key for the row's declared key columns.",
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::written;
+    use crate::constants::CODE_SQLITE;
+
+    #[test]
+    fn unstored_row_reports_the_sqlite_code_constant() {
+        assert!(written(1).is_ok());
+        let error = written(0).expect_err("row not stored");
+        assert_eq!(error.code(), CODE_SQLITE);
     }
 }
