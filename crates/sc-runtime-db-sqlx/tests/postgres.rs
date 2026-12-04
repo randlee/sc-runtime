@@ -244,3 +244,257 @@ async fn read_write_transaction_uses_serializable_isolation() {
     })
     .await;
 }
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_POSTGRES_URL and a real PostgreSQL server"]
+async fn schema_registration_owners_concurrency_rollback_and_data() {
+    use sc_storage::{
+        SchemaSpec, Storage, StorageEngine, StorageValue, UpgradeStep, register_schema,
+        schema_version,
+    };
+    with_database(|db| async move {
+        let engine = StorageEngine::Postgres;
+        assert_eq!(schema_version(&db, "a").await.unwrap(), None);
+        let create = SchemaSpec::new("a", "1")
+            .add_create_statement(engine, "CREATE TABLE schema_a (id BIGINT PRIMARY KEY)");
+        let (first, second) =
+            tokio::join!(register_schema(&db, &create), register_schema(&db, &create));
+        first.unwrap();
+        second.unwrap();
+        let other = SchemaSpec::new("b", "v1")
+            .add_create_statement(engine, "CREATE TABLE schema_b (id BIGINT PRIMARY KEY)");
+        let third = SchemaSpec::new("c", "v2")
+            .add_create_statement(engine, "CREATE TABLE schema_c (id BIGINT PRIMARY KEY)");
+        let (other_result, third_result) =
+            tokio::join!(register_schema(&db, &other), register_schema(&db, &third));
+        other_result.unwrap();
+        third_result.unwrap();
+        assert_eq!(
+            schema_version(&db, "c").await.unwrap().as_deref(),
+            Some("v2")
+        );
+        assert_eq!(
+            schema_version(&db, "b").await.unwrap().as_deref(),
+            Some("v1")
+        );
+        let bad = SchemaSpec::new("a", "2").add_upgrade_step(
+            UpgradeStep::new("1", "2")
+                .add_statement(engine, "CREATE TABLE upgrade_marker (id BIGINT)")
+                .add_statement(engine, "THIS IS NOT SQL"),
+        );
+        assert!(register_schema(&db, &bad).await.is_err());
+        assert_eq!(
+            schema_version(&db, "a").await.unwrap().as_deref(),
+            Some("1")
+        );
+        let good = SchemaSpec::new("a", "2").add_upgrade_step(
+            UpgradeStep::new("1", "2")
+                .add_statement(engine, "CREATE TABLE upgrade_marker (id BIGINT)")
+                .with_data_step(|tx| {
+                    Box::pin(async move {
+                        let document: serde_json::Value = serde_json::from_str(
+                            r#"[{"id":91,"label":"migrated"},{"id":93,"label":"second"}]"#,
+                        )
+                        .expect("input document");
+                        for item in document.as_array().expect("rows") {
+                            tx.insert(&conformance::Item {
+                                id: item["id"].as_i64().expect("id"),
+                                label: item["label"].as_str().expect("label").into(),
+                                score: None,
+                                ratio: 1.0,
+                            })
+                            .await?;
+                        }
+                        Ok(())
+                    })
+                }),
+        );
+        let (first, second) =
+            tokio::join!(register_schema(&db, &good), register_schema(&db, &good));
+        first.unwrap();
+        second.unwrap();
+        assert_eq!(
+            schema_version(&db, "a").await.unwrap().as_deref(),
+            Some("2")
+        );
+        let row: Option<conformance::Item> = db.read(&[StorageValue::Integer(91)]).await.unwrap();
+        assert_eq!(row.unwrap().label, "migrated");
+        let second: Option<conformance::Item> =
+            db.read(&[StorageValue::Integer(93)]).await.unwrap();
+        assert_eq!(second.unwrap().label, "second");
+        let failed_data = SchemaSpec::new("a", "3").add_upgrade_step(
+            UpgradeStep::new("2", "3")
+                .add_statement(engine, "CREATE TABLE data_step_marker (id BIGINT)")
+                .with_data_step(|tx| {
+                    Box::pin(async move {
+                        tx.insert(&conformance::Item {
+                            id: 92,
+                            label: "rolled back".into(),
+                            score: None,
+                            ratio: 1.0,
+                        })
+                        .await?;
+                        Err(sc_storage::StorageError::new(
+                            sc_storage::StorageErrorKind::Other,
+                            "TEST.FAIL",
+                            "data failed",
+                            false,
+                            "retry",
+                        ))
+                    })
+                }),
+        );
+        assert!(register_schema(&db, &failed_data).await.is_err());
+        assert_eq!(
+            schema_version(&db, "a").await.unwrap().as_deref(),
+            Some("2")
+        );
+        let absent: Option<conformance::Item> =
+            db.read(&[StorageValue::Integer(92)]).await.unwrap();
+        assert!(absent.is_none());
+        let wrong = SchemaSpec::new("a", "9").add_upgrade_step(
+            UpgradeStep::new("8", "9").add_statement(engine, "CREATE TABLE wrong_path (id BIGINT)"),
+        );
+        assert_eq!(
+            register_schema(&db, &wrong).await.unwrap_err().kind(),
+            sc_storage::StorageErrorKind::SchemaMismatch
+        );
+        let missing = SchemaSpec::new("a", "5")
+            .add_upgrade_step(
+                UpgradeStep::new("2", "3").add_statement(engine, "CREATE TABLE path_3 (id BIGINT)"),
+            )
+            .add_upgrade_step(
+                UpgradeStep::new("3", "4").add_statement(engine, "CREATE TABLE path_4 (id BIGINT)"),
+            )
+            .add_upgrade_step(UpgradeStep::new("4", "5"));
+        assert_eq!(
+            register_schema(&db, &missing).await.unwrap_err().kind(),
+            sc_storage::StorageErrorKind::SchemaMismatch
+        );
+        assert_eq!(
+            schema_version(&db, "a").await.unwrap().as_deref(),
+            Some("2")
+        );
+        let two_steps = SchemaSpec::new("a", "4")
+            .add_upgrade_step(
+                UpgradeStep::new("2", "3").add_statement(engine, "CREATE TABLE path_3 (id BIGINT)"),
+            )
+            .add_upgrade_step(
+                UpgradeStep::new("3", "4").add_statement(engine, "CREATE TABLE path_4 (id BIGINT)"),
+            );
+        let (one, two) = tokio::join!(
+            register_schema(&db, &two_steps),
+            register_schema(&db, &two_steps)
+        );
+        one.unwrap();
+        two.unwrap();
+        assert!(
+            !sc_storage::SchemaDriver::run_upgrade_step(&db, "a", &two_steps.upgrade_steps()[0])
+                .await
+                .unwrap()
+        );
+        assert!(
+            !sc_storage::SchemaDriver::create_schema(&db, &create)
+                .await
+                .unwrap()
+        );
+        assert_eq!(
+            schema_version(&db, "a").await.unwrap().as_deref(),
+            Some("4")
+        );
+        assert_eq!(
+            schema_version(&db, "b").await.unwrap().as_deref(),
+            Some("v1")
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_POSTGRES_URL and a real database server"]
+async fn overlapping_two_step_registrations_replan_from_latest_version() {
+    use sc_storage::{
+        SchemaDriver, SchemaSpec, StorageEngine, StorageError, UpgradeStep, register_schema,
+        schema_version,
+    };
+    struct Delayed {
+        database: PostgresDatabase,
+        gate: std::sync::Mutex<
+            Option<(
+                tokio::sync::oneshot::Sender<()>,
+                tokio::sync::oneshot::Receiver<()>,
+            )>,
+        >,
+    }
+    impl SchemaDriver for Delayed {
+        fn engine(&self) -> StorageEngine {
+            StorageEngine::Postgres
+        }
+        async fn stored_version(&self, owner: &str) -> Result<Option<String>, StorageError> {
+            self.database.stored_version(owner).await
+        }
+        async fn create_schema(&self, spec: &SchemaSpec) -> Result<bool, StorageError> {
+            self.database.create_schema(spec).await
+        }
+        async fn run_upgrade_step(
+            &self,
+            owner: &str,
+            step: &UpgradeStep,
+        ) -> Result<bool, StorageError> {
+            let gate = self.gate.lock().expect("gate mutex").take();
+            if let Some((ready, resume)) = gate {
+                ready.send(()).expect("signal stale step about to run");
+                tokio::time::timeout(GUARD, resume)
+                    .await
+                    .expect("resume guard")
+                    .expect("resume signal");
+            }
+            self.database.run_upgrade_step(owner, step).await
+        }
+    }
+    with_database(|db| async move {
+        let engine = StorageEngine::Postgres;
+        let initial = SchemaSpec::new("overlap", "1").add_create_statement(
+            engine,
+            "CREATE TABLE overlap_initial (id BIGINT PRIMARY KEY)",
+        );
+        register_schema(&db, &initial)
+            .await
+            .expect("initial registration");
+        let target = SchemaSpec::new("overlap", "3")
+            .add_upgrade_step(
+                UpgradeStep::new("1", "2")
+                    .add_statement(engine, "CREATE TABLE overlap_two (id BIGINT PRIMARY KEY)"),
+            )
+            .add_upgrade_step(
+                UpgradeStep::new("2", "3")
+                    .add_statement(engine, "CREATE TABLE overlap_three (id BIGINT PRIMARY KEY)"),
+            );
+        let (ready_tx, ready_rx) = tokio::sync::oneshot::channel();
+        let (resume_tx, resume_rx) = tokio::sync::oneshot::channel();
+        let delayed = Delayed {
+            database: db.clone(),
+            gate: std::sync::Mutex::new(Some((ready_tx, resume_rx))),
+        };
+        let delayed_target = target.clone();
+        let task = tokio::spawn(async move { register_schema(&delayed, &delayed_target).await });
+        tokio::time::timeout(GUARD, ready_rx)
+            .await
+            .expect("ready guard")
+            .expect("stale step reached");
+        register_schema(&db, &target)
+            .await
+            .expect("advance both steps");
+        resume_tx.send(()).expect("release delayed registration");
+        tokio::time::timeout(GUARD, task)
+            .await
+            .expect("join guard")
+            .expect("task")
+            .expect("replanned registration");
+        assert_eq!(
+            schema_version(&db, "overlap").await.unwrap().as_deref(),
+            Some("3")
+        );
+    })
+    .await;
+}

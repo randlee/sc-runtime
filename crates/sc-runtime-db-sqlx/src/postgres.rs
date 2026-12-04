@@ -155,8 +155,8 @@ fn decode(row: sqlx::postgres::PgRow) -> Result<Vec<StorageValue>, StorageError>
     }
     Ok(values)
 }
-struct Driver<'a> {
-    connection: &'a mut PgConnection,
+pub(crate) struct Driver<'a> {
+    pub(crate) connection: &'a mut PgConnection,
 }
 impl TransactionDriver for Driver<'_> {
     fn read<'a>(
