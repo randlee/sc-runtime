@@ -1,4 +1,4 @@
-//! Assembles one daemon: instance lock, project stores, one router, one listener.
+//! Assembles one daemon: instance lock, project stores, one router, and an ordered listener set.
 //!
 //! The application loads configuration before [`Daemon::builder`]. This crate
 //! does not read a config file and does not depend on `sc-config`.
@@ -7,12 +7,12 @@
 //!
 //! `run` exists only after `stores` and `routes`. `mcp` is optional on that
 //! ready state. An optional all-phase `.logger(handle)` replaces the fixed
-//! `sc-runtime` Noop; the application owns flushing and shutdown. Endpoint text is resolved before the lock so an invalid
-//! endpoint does not open stores. Signal listeners are registered, and on
+//! `sc-runtime` Noop; the application owns flushing and shutdown. Endpoint text is resolved before the lock so invalid
+//! or duplicate endpoints do not open stores. Signal listeners are registered, and on
 //! Windows Ctrl-C and Ctrl-Break are polled, before the lock and before bind. The order after
 //! a valid endpoint is signals, lock, stores, routes and optional MCP, then
-//! bind. The assembled router limits handler time. Shutdown drains in-flight
-//! requests up to a bound. Project adapters can read the same absolute request
+//! bind. The assembled router applies configured handler and body limits. Shutdown drains in-flight
+//! requests up to the configured bound. Project adapters can read the same absolute request
 //! deadline as a `std::time::Instant` HTTP extension (also in RMCP HTTP parts). [`DaemonBuilder::run_with_cleanup`] then awaits
 //! application background drain while retaining successful stores, the instance
 //! lock, and the runtime logger, including on startup errors. Await its future
@@ -52,7 +52,7 @@ mod shutdown;
 #[doc(inline)]
 pub use builder::{Daemon, DaemonBuilder};
 #[doc(inline)]
-pub use config::DaemonConfig;
+pub use config::{DaemonConfig, ServeLimits};
 #[doc(inline)]
 pub use error::{RuntimeError, RuntimeErrorKind};
 #[doc(inline)]

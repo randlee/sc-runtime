@@ -26,7 +26,7 @@ use crate::builder::DaemonBuilder;
 use crate::error::{RuntimeError, TransportStep};
 use crate::shutdown::RunControl;
 
-type Serving = Result<Endpoint, RuntimeError>;
+type Serving = Result<Vec<Endpoint>, RuntimeError>;
 
 /// A daemon started through the production builder on a private instance root.
 ///
@@ -35,7 +35,7 @@ type Serving = Result<Endpoint, RuntimeError>;
 /// the same and returns the `run` result.
 pub struct DaemonFixture {
     client: Client,
-    endpoint: Endpoint,
+    endpoints: Vec<Endpoint>,
     instance_root: PathBuf,
     running: Running,
     _temp: tempfile::TempDir,
@@ -82,7 +82,13 @@ impl DaemonFixture {
     /// Bound endpoint. Its [`Display`](Endpoint) text is the `--endpoint` form.
     #[must_use]
     pub fn endpoint(&self) -> &Endpoint {
-        &self.endpoint
+        &self.endpoints[0]
+    }
+
+    /// All bound endpoints in the configured order.
+    #[must_use]
+    pub fn endpoints(&self) -> &[Endpoint] {
+        &self.endpoints
     }
 
     /// Endpoint text from [`Endpoint`]'s `Display` implementation.
@@ -90,7 +96,7 @@ impl DaemonFixture {
     /// This is the value accepted by `--endpoint` and the endpoint environment variable.
     #[must_use]
     pub fn endpoint_str(&self) -> String {
-        self.endpoint.to_string()
+        self.endpoint().to_string()
     }
 
     /// Instance root that holds `daemon.lock`.
@@ -146,8 +152,8 @@ where
         shutdown: Some(shutdown_tx),
         thread: Some(thread),
     };
-    let endpoint = match tokio::time::timeout(STARTUP_BUDGET, serving_rx).await {
-        Ok(Ok(Ok(endpoint))) => endpoint,
+    let endpoints = match tokio::time::timeout(STARTUP_BUDGET, serving_rx).await {
+        Ok(Ok(Ok(endpoints))) => endpoints,
         Ok(Ok(Err(err))) => {
             let _ = owner.stop_and_join().await;
             return Err(err);
@@ -165,7 +171,7 @@ where
             )));
         }
     };
-    let client = match Client::new(endpoint.clone()) {
+    let client = match Client::new(endpoints[0].clone()) {
         Ok(client) => client,
         Err(err) => {
             let _ = owner.stop_and_join().await;
@@ -174,7 +180,7 @@ where
     };
     Ok(DaemonFixture {
         client,
-        endpoint,
+        endpoints,
         instance_root: root,
         running: owner,
         _temp: temp,
@@ -317,20 +323,20 @@ where
     let (bound_tx, bound_rx) = oneshot::channel();
     let builder = builder.with_control(RunControl::detached(Some(shutdown_rx)));
     let mut serve = tokio::spawn(builder.run_with_cleanup_and_bound(
-        move |endpoint| {
-            let _ = bound_tx.send(endpoint);
+        move |endpoints| {
+            let _ = bound_tx.send(endpoints.to_vec());
         },
         cleanup,
     ));
-    let endpoint = match bound_rx.await {
-        Ok(endpoint) => endpoint,
+    let endpoints = match bound_rx.await {
+        Ok(endpoints) => endpoints,
         Err(_) => {
             let err = exited_early(serve.await);
             let _ = serving_tx.send(Err(err.clone()));
             return Err(err);
         }
     };
-    let client = match Client::new(endpoint.clone()) {
+    let client = match Client::new(endpoints[0].clone()) {
         Ok(client) => client,
         Err(err) => {
             let err = RuntimeError::from_transport(TransportStep::Bind, err);
@@ -341,7 +347,7 @@ where
     };
     match confirm_serving(&client, &mut serve).await {
         Ok(()) => {
-            let _ = serving_tx.send(Ok(endpoint));
+            let _ = serving_tx.send(Ok(endpoints));
             task_result(serve.await)
         }
         Err(ProbeFailure::StillRunning(err)) => {

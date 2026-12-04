@@ -7,9 +7,11 @@ use tokio::sync::oneshot;
 
 use crate::error::RuntimeError;
 
+pub(crate) type BoundCallback = Box<dyn FnOnce(&[sc_transport::Endpoint]) + Send>;
+
 /// How `run` waits before it stops accepting connections.
 pub(crate) struct RunControl {
-    pub(crate) on_bound: Option<Box<dyn FnOnce(sc_transport::Endpoint) + Send>>,
+    pub(crate) on_bound: Option<BoundCallback>,
     pub(crate) shutdown: Option<oneshot::Receiver<()>>,
     /// Production listens for process signals. The in-process fixture does not,
     /// because a process signal would stop every fixture in the test binary.

@@ -26,7 +26,7 @@ async fn health_at(endpoint: &sc_transport::Endpoint) -> serde_json::Value {
 
 fn port_zero_config() -> DaemonConfig {
     DaemonConfig {
-        endpoint_flag: Some("tcp:127.0.0.1:0".into()),
+        endpoint_flags: vec!["tcp:127.0.0.1:0".into()],
         ..DaemonConfig::default()
     }
 }
@@ -46,7 +46,8 @@ async fn bound_callback_reports_continuously_owned_listener_before_serving() {
             .routes(|()| OpenApiRouter::new())
             .with_control(RunControl::detached(Some(stopped)))
             .run_with_cleanup_and_bound(
-                move |endpoint| {
+                move |endpoints| {
+                    let endpoint = &endpoints[0];
                     let text = endpoint.to_string();
                     let address = text.strip_prefix("tcp:").expect("tcp endpoint");
                     let address: std::net::SocketAddr = address.parse().expect("actual address");
@@ -55,7 +56,7 @@ async fn bound_callback_reports_continuously_owned_listener_before_serving() {
                     // must fail while the original listener remains continuously owned.
                     let error = std::net::TcpListener::bind(address).expect_err("owned listener");
                     assert_eq!(error.kind(), std::io::ErrorKind::AddrInUse);
-                    let _ = receipt.send(endpoint);
+                    let _ = receipt.send(endpoint.clone());
                 },
                 move || async move {
                     cleanups.fetch_add(1, Ordering::SeqCst);
@@ -82,7 +83,7 @@ async fn bound_callback_reports_continuously_owned_listener_before_serving() {
 async fn prebind_failure_drops_unused_stores_before_once_only_cleanup() {
     let root = tempfile::tempdir().expect("root");
     let mut config = rooted_config(root.path());
-    config.endpoint_flag = Some("invalid:endpoint".into());
+    config.endpoint_flags = vec!["invalid:endpoint".into()];
     let (unused, mut dropped) = oneshot::channel::<()>();
     let bound = Arc::new(AtomicBool::new(false));
     let bound_observer = bound.clone();

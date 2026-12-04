@@ -13,6 +13,12 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Breaking
 
+- **sc-runtime:** `DaemonConfig::endpoint_flag` becomes repeatable
+  `endpoint_flags`, and `run_with_cleanup_and_bound` receives the full ordered
+  bound endpoint slice once all listeners bind. The daemon now serves every
+  configured endpoint through one router. `ServeLimits` makes request timeout,
+  drain timeout, and body size configurable, retaining their previous defaults.
+
 - **sc-cron (`monty`):** CLI adapters now use the shared asynchronous child
   supervisor from the blocking feed. A descendant retaining output pipes after
   its leader exits now waits until the row deadline, replacing the former

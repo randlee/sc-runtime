@@ -530,12 +530,9 @@ mod tests {
     async fn slow_handler_returns_request_timeout() {
         let (_shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
         let (router, mut started, release) = blocked_route();
-        let router = with_request_timeout(
-            router,
-            REQUEST_TIMEOUT,
-            shutdown_rx,
-            crate::constants::DRAIN_TIMEOUT,
-        );
+        let limit = Duration::from_secs(5);
+        let router =
+            with_request_timeout(router, limit, shutdown_rx, crate::constants::DRAIN_TIMEOUT);
         let fast = router
             .clone()
             .oneshot(
@@ -558,7 +555,7 @@ mod tests {
             entered = &mut started => entered.expect("handler started"),
             response = &mut slow => panic!("controlled handler returned before expiry: {response:?}"),
         }
-        tokio::time::advance(REQUEST_TIMEOUT + Duration::from_secs(1)).await;
+        tokio::time::advance(limit + Duration::from_secs(1)).await;
         let response = tokio::time::timeout(HANG_GUARD, slow)
             .await
             .expect("request completed")

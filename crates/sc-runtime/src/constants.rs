@@ -2,6 +2,9 @@
 
 use std::time::Duration;
 
+#[cfg(test)]
+pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+
 pub(crate) const LOCK_FILE: &str = "daemon.lock";
 
 pub(crate) const HEALTH: &str = "/health";
@@ -14,14 +17,11 @@ pub(crate) const MCP: &str = "/mcp";
 
 pub(crate) const REQUEST_ID: &str = "x-request-id";
 
-/// Maximum time one accepted request may spend in a handler.
-pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-
 pub(crate) const REQUEST_TIMEOUT_BODY: &str = "the handler exceeded its time limit";
 
 pub(crate) const DRAIN_TIMEOUT_BODY: &str = "shutdown finished waiting for this request";
 
-/// Stable code when a handler exceeds [`REQUEST_TIMEOUT`].
+/// Stable code when a handler exceeds its configured request timeout.
 pub(crate) const CODE_REQUEST_TIMEOUT: &str = "RUNTIME.REQUEST_TIMEOUT";
 
 /// Stable code when shutdown stops waiting for an in-flight handler.
@@ -52,7 +52,7 @@ pub(crate) const CODE_SERVE_FAILED: &str = "RUNTIME.SERVE_FAILED";
 /// Stable code when the project router already defines a reserved runtime path.
 pub(crate) const CODE_ROUTE_CONFLICT: &str = "RUNTIME.ROUTE_CONFLICT";
 
-/// How long in-flight requests may finish after shutdown starts.
+/// Default time in-flight requests may finish after shutdown starts.
 pub(crate) const DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Extra time after [`DRAIN_TIMEOUT`] for connections to close once handlers return.

@@ -17,7 +17,7 @@ pub fn config() -> DaemonConfig {
     #[cfg(windows)]
     {
         let mut config = DaemonConfig::default();
-        config.endpoint_flag = Some(format!("tcp:{}", ephemeral_tcp()));
+        config.endpoint_flags = vec![format!("tcp:{}", ephemeral_tcp())];
         config
     }
     #[cfg(not(windows))]

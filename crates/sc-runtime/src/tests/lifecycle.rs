@@ -38,7 +38,7 @@ async fn cleanup_blocks_restart(startup_error: bool) {
             .with_control(RunControl::detached(Some(stopping)))
             .run_with_cleanup_and_bound(
                 move |ep| {
-                    let _ = ready.send(ep);
+                    let _ = ready.send(ep[0].clone());
                 },
                 move || async move {
                     if !startup_error {
@@ -114,7 +114,7 @@ async fn cleanup_holds_instance_after_worker_startup_error() {
 async fn early_error_drops_unused_startup_sender_before_cleanup() {
     let dir = tempfile::tempdir().expect("root");
     let mut config = rooted_config(dir.path());
-    config.endpoint_flag = Some("not-an-endpoint".to_owned());
+    config.endpoint_flags = vec!["not-an-endpoint".to_owned()];
     let (sender, receiver) = oneshot::channel::<()>();
     let run = Daemon::builder(&app(), &config)
         .stores(move || async move {
