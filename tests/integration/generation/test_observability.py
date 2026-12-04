@@ -430,7 +430,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         contract_runner = (ROOT / "scripts/check_release_contract_sources.py").read_text()
         self.assertIn("requirements-generation.txt", contract_runner)
         self.assertIn("GeneratedObservabilityIntegration.test_release_contract_sources", contract_runner)
-        self.assertEqual(checks["benchmark-pass"], "python3 scripts/benchmark/check_release_evidence.py")
+        self.assertEqual(checks["benchmark-pass"], 'V=$(sed -n \'s/^version = "\\(.*\\)"/\\1/p\' Cargo.toml | head -1); git ls-remote --exit-code --tags origin "refs/tags/benchmark-v$V" >/dev/null || { echo "benchmark tag benchmark-v$V missing" >&2; exit 1; }')
         preflight = consumer["preflight_checks"]
         self.assertLess(next(i for i, check in enumerate(preflight) if check["id"] == "observability-registry-only"),
                         next(i for i, check in enumerate(preflight) if check["id"] == "release-contract-sources"))

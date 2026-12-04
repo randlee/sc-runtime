@@ -93,7 +93,11 @@ class MontyExampleTests(unittest.TestCase):
         for token in ("jev_call", "MontyHostRegistry", "with_monty_hosts", "application-supplied", "no signing", "deadline"):
             self.assertIn(token, doc)
         bench = (ROOT / "crates/sc-cron/tests/sc_compose_bench.rs").read_text()
-        production = bench.split("fn production_bridge_once()", 1)[1].split("async fn production_bridge_run", 1)[0]
+        start = 'const MONTY_HOOK: &str = r#"'
+        self.assertIn(start, bench)
+        tail = bench.split(start, 1)[1]
+        self.assertIn('"#;', tail)
+        production = tail.split('"#;', 1)[0]
         self.assertIn('sc_compose_run("render",', production)
         self.assertNotIn("render_template(", production)
 

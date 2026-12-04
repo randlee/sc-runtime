@@ -132,32 +132,9 @@ Workspace membership lists all nine crates explicitly so the qualified kit's
 literal manifest validator retains the seven public crates and the unpublished
 SQLite and sc-config-py crates.
 
-The benchmark check runs `python3 scripts/benchmark/check_release_evidence.py`.
-A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
-source, submits JSON/HTML and the regenerated index under
-`site/reports/benchmark-monty/`, and quality manager reviews the committed
-results. The workstation can invoke `scripts/benchmark/run_remote_gate.py`
-using its existing SSH connection; hosted workflows never need Tailscale or
-SSH access to the benchmark host. Follow
-[benchmark-run](../../.claude/skills/benchmark-run/SKILL.md) for production,
-review, and publication of every measured campaign, including failures.
-
-Preflight consumes committed evidence: canonical index and report metadata,
-controlled host, release profile, five complete cases, current baseline
-semantics, and exact measured-source equivalence. Only new benchmark
-JSON/HTML and updated benchmark indexes may differ from the measured source;
-any other tracked change requires another campaign. Squash merges preserve
-validity when that source content remains identical. The measured commit must
-exist locally or be fetchable from origin by its exact SHA. The public QA
-report records independent review and the build used; no new approval-file
-schema, signing gate, or tag namespace is introduced. The existing
-release-candidate workflow/tag policy remains in force.
-
-The initial release measures the workspace build, without requiring an
-installed prerelease archive or already-published SDK. Registry-only consumer
-proof runs after publication as described above. Existing numeric baselines
-are all null: complete evidence has status `MEASURED`, not proof of ratified
-performance ceilings.
+The benchmark preflight checks for the remote `benchmark-v<version>` tag. Run the
+[benchmark](../sc-cron/benchmark-monty.md) on the controlled host, commit its HTML
+report, and tag that report commit before publication.
 
 ## Install (a-7 or release maintainer)
 

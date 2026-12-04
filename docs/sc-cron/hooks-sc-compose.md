@@ -90,20 +90,9 @@ registry/dispatcher exercised by application-defined hosts.
 Closed b-10/b-11 records and previously published reports retain their
 historical benchmark descriptions; they do not freeze today's product API.
 
-Operator procedure: [benchmark-run](../../.claude/skills/benchmark-run/SKILL.md).
-Campaign documentation: [benchmark-monty.md](benchmark-monty.md).
-Reports: [benchmark-monty](../../site/reports/benchmark-monty/).
+Benchmark instructions: [benchmark-monty.md](benchmark-monty.md).
 
-```bash
-just --justfile scripts/benchmark/justfile benchmark-monty
-just --justfile scripts/benchmark/justfile benchmark-monty-show
-just --justfile scripts/benchmark/justfile benchmark-monty-publish
-SC_CRON_BENCH=1 cargo test -p sc-cron --features monty --test sc_compose_bench -- --ignored --nocapture
-```
-
-The `production_bridge` case drives a real schedule through
-`Scheduler::run_due` and `drive_feed`; a lab feed_start microbenchmark is
-separate. Test executable fixtures verify non-render compose argv, ATM argv,
+Test executable fixtures verify non-render compose argv, ATM argv,
 nonzero results, missing programs, deadlines, and capture caps without relying
 on live external services. Historical PyO3 renderer comparisons are test-only
 measurements and do not authorize production tool-crate dependencies.
