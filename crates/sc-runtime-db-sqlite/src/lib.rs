@@ -21,7 +21,7 @@ use blocking::SqliteWriter;
 #[cfg(any(test, feature = "blocking"))]
 pub(crate) use blocking::WriterConn;
 pub(crate) use blocking::{SqlValue, SqliteWriterError};
-pub(crate) use constants::{BATCH_TIME_BUDGET, CHANNEL_CAPACITY, SHUTDOWN_JOIN, WRITE_DEADLINE};
+pub use constants::{BATCH_TIME_BUDGET, CHANNEL_CAPACITY, SHUTDOWN_JOIN, WRITE_DEADLINE};
 pub use options::SqliteOpenOptions;
 #[cfg(all(test, feature = "blocking"))]
 mod tests;
