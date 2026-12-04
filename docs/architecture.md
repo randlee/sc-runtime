@@ -3539,7 +3539,7 @@ A consumer cannot change engine without changing its code, cron rows cannot shar
 
    A record that only forbids an edge to `sqlx` or `rusqlite` needs no edit. The conflicts known from three reviews were listed, one per line, in a file that the activating change read and deleted. The command finds a record only when the record names a search term. REQ-CRON-0001 and REQ-CRON-0021 conflict without naming one, so the command does not print them; they were in that file from review, and the command is a lower bound for that kind of conflict. The activating change runs the command again, reads every record it prints, and edits each one that conflicts.
 
-14. Questions for the owner. The owner answered Q1 to Q5 on 2026-12-02. REQ-STO-0003, REQ-CRON-0022 and the data step (REQ-STO-0010, REQ-STO-0011, REQ-DBSQ-0016, REQ-DBSX-0003) use items that no record defines yet, listed under Q2; they are provisional and do not become Active before those items are recorded. An Active statement that uses their items is met when they become Active.
+14. Questions for the owner. The owner answered Q1 to Q5 on 2026-12-02. REQ-STO-0003, REQ-CRON-0022 and the data step (REQ-STO-0010, REQ-STO-0011, REQ-DBSQ-0016, REQ-DBSX-0003) use the transaction handle's type and the bound on the producer, which no record defined until REQ-STO-0003 recorded them on 2026-12-03 (Q2); they keep the status Proposed until a change makes them Active. An Active statement that uses their items is met when they become Active.
 
    Q1. Each consumer owns its schema and migrations and uses the library of ADR-RUN-0024.
 
