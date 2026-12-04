@@ -1,7 +1,7 @@
 use crate::{
     error::map_error,
     pool::PostgresDatabase,
-    shared::{desc, encode, invalid, storage_impl},
+    shared::{desc, driver_method, encode, invalid, storage_impl},
 };
 use sc_storage::{
     AtomicStorage, Filter, Order, RowDescription, Storage, StorageError, StorageErrorKind,
@@ -196,37 +196,10 @@ impl TransactionDriver for Driver<'_> {
                 .collect()
         })
     }
-    fn count<'a>(&'a mut self, row: RowDescription, f: &'a Filter) -> TransactionFuture<'a, u64> {
-        Box::pin(async move {
-            let mut b = QueryBuilder::new(format!("SELECT COUNT(*) FROM {}", quote(row.table)));
-            filter(&mut b, f)?;
-            let row = b
-                .build()
-                .fetch_one(&mut *self.connection)
-                .await
-                .map_err(map_error)?;
-            let n: i64 = row.try_get(0).map_err(map_error)?;
-            u64::try_from(n).map_err(|_| invalid("negative count"))
-        })
-    }
+    driver_method!(count, Postgres, quote, filter, invalid);
 }
 impl Driver<'_> {
-    fn delete<'a>(
-        &'a mut self,
-        row: RowDescription,
-        key: &'a [StorageValue],
-    ) -> TransactionFuture<'a, bool> {
-        Box::pin(async move {
-            let mut b = QueryBuilder::new(format!("DELETE FROM {} WHERE ", quote(row.table)));
-            keys(&mut b, row, key)?;
-            Ok(b.build()
-                .execute(&mut *self.connection)
-                .await
-                .map_err(map_error)?
-                .rows_affected()
-                > 0)
-        })
-    }
+    driver_method!(delete, Postgres, quote, keys);
 
     async fn read_all_rows(
         &mut self,
