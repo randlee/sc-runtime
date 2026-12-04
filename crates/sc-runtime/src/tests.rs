@@ -767,3 +767,5 @@ async fn mcp_retains_the_consumers_configured_body_limit() {
         fixture.shutdown().await.expect("shutdown");
     }
 }
+
+mod transport_limits;
