@@ -1405,22 +1405,26 @@ mod tests {
     #[tokio::test]
     async fn bounded_queue_expires_and_rejects_saturation_without_serializing_reads() {
         let pool = Arc::new(test_pool(test_config(1, 1, Duration::from_millis(20), 1)));
+        let (release_tx, release_rx) = std::sync::mpsc::channel();
         let (started_tx, started_rx) = tokio::sync::oneshot::channel();
         let active_pool = Arc::clone(&pool);
         let active_task = tokio::spawn(async move {
             active_pool
-                .submit(Duration::from_secs(1), move |_, _| {
+                .submit(Duration::from_secs(30), move |_, _| {
                     let _ = started_tx.send(());
-                    std::thread::park_timeout(Duration::from_millis(80));
+                    release_rx.recv().expect("test releases the active worker");
                     Ok::<_, crate::ReadLaneError>(())
                 })
                 .await
         });
         started_rx.await.expect("worker started");
-        // The second request waits in the bounded queue and reaches its own
-        // deadline without being mistaken for an active SQLite statement.
+        // Submit through the production path with a controlled, already-
+        // expired deadline. The client receives its waiting timeout while the
+        // request remains queued for the held worker to drain after release.
+        let queue_deadline = Duration::from_millis(10);
+        let expires_at = std::time::Instant::now() - Duration::from_secs(1);
         let queued = pool
-            .submit(Duration::from_millis(10), |_, _| {
+            .submit_with_class_at(expires_at, queue_deadline, None, |_, _| {
                 Ok::<_, crate::ReadLaneError>(())
             })
             .await
@@ -1439,10 +1443,10 @@ mod tests {
             })
             .await
             .expect_err("full pool plus queue must fail closed");
-        assert!(matches!(
-            saturated,
-            crate::ReadLaneError::Saturated { .. }
-        ));
+        assert!(matches!(saturated, crate::ReadLaneError::Saturated { .. }));
+        release_tx
+            .send(())
+            .expect("active worker waits for release");
         active_task
             .await
             .expect("join active")
