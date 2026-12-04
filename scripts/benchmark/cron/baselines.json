@@ -1,0 +1,15 @@
+{
+  "schema": "sc-runtime/benchmark-cron-baselines/v1",
+  "notes": "Baseline for the sc-cron dispatch benchmark: the median milliseconds of one Scheduler::run_due over a fixed iteration count, per harness case id, measured at revision sha on the controlled host atmbench@rand-m5 (ADR-RUN-0015). A null baseline_median_ms_per_run means the baseline has not been measured on the controlled host. Write it only with `campaign.py --record-baseline <campaign-id>`, which refuses any other user, host or source. max_ms_per_run is the regression ceiling; null means no ceiling, so the case is MEASURED and does not fail. The ceiling is set by the NFR from run-7y72.rec.3, not by this file's author. Do not rewrite older campaign JSON when a number changes.",
+  "sha": "c4d15d0",
+  "allowed_hosts": ["rand-m5"],
+  "campaign_id": null,
+  "host": null,
+  "user": null,
+  "timed_iters": 101,
+  "cases": {
+    "dispatch_due_1": { "baseline_median_ms_per_run": null, "max_ms_per_run": null },
+    "dispatch_due_100": { "baseline_median_ms_per_run": null, "max_ms_per_run": null },
+    "dispatch_due_1000": { "baseline_median_ms_per_run": null, "max_ms_per_run": null }
+  }
+}

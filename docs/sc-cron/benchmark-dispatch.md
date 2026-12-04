@@ -11,27 +11,28 @@ subsystem does not repeat them.
 ## How to run
 
 On the controlled host `atmbench@rand-m5`, in a clean checkout, from the repo
-root (preflight: [`.claude/skills/benchmark-run/SKILL.md`](../../.claude/skills/benchmark-run/SKILL.md)):
+root (procedure: [`.claude/skills/benchmark-run/SKILL.md`](../../.claude/skills/benchmark-run/SKILL.md)):
 
 ```bash
-SC_CRON_BENCH=1 rustup run 1.98.1 cargo test -p sc-cron --release \
-  --test dispatch_bench -- --ignored --nocapture bench_dispatch_run_due
+just --justfile scripts/benchmark/justfile benchmark cron
+just --justfile scripts/benchmark/justfile benchmark-show cron
+just --justfile scripts/benchmark/justfile benchmark-publish cron
 ```
 
-The harness prints one line per case and writes
-`target/sc-cron-dispatch-bench/dispatch.report.json` (or
-`$CARGO_TARGET_DIR/sc-cron-dispatch-bench/dispatch.report.json`). Without
-`SC_CRON_BENCH=1` the ignored test returns at once and measures nothing.
+`benchmark cron` runs the release harness with `SC_CRON_BENCH=1` on Rust
+1.98.1 and writes an immutable campaign under `site/reports/benchmark-cron/`.
+The campaign records the user, the host label, the git SHA and whether the
+checkout is the baseline revision's product source.
 
-A run on any other machine or account only checks that the harness works; its
-numbers are not a baseline.
+A run anywhere else is for checking that the harness works. Give it its own
+host label and keep it out of `site/reports/`:
 
-There is no `scripts/benchmark/cron/campaign.py` yet, so
-`just --justfile scripts/benchmark/justfile benchmark cron` does not exist and
-nothing is published under `site/reports/benchmark-cron/`.
-`scripts/benchmark/check_release_evidence.py` rejects every subsystem other
-than `monty`, and its tests run in `just test`; the campaign is added
-together with a `cron` contract in that script.
+```bash
+SC_BENCH_HOST_LABEL=<label> python3 scripts/benchmark/cron/campaign.py --report-dir <dir>
+```
+
+`python3 scripts/benchmark/cron/campaign.py --self-check` exercises the
+packager on fixed numbers and runs no benchmark.
 
 ## Case ids
 
@@ -76,19 +77,38 @@ With no row due: one `list_active` and nothing else.
 
 ## Baseline
 
-The baseline revision is `c4d15d0` (`origin/integrate/phase-g`). The harness
-uses only items that exist at that revision, so it can be copied into a
-checkout of it.
+The baseline revision is `c4d15d0` (`origin/integrate/phase-g`), recorded as
+`sha` in `scripts/benchmark/cron/baselines.json`. The harness uses only items
+that exist at that revision.
 
-No baseline has been measured on `atmbench@rand-m5`, and no
-`baselines.json` exists for this subsystem. The compared number is the
-`median_ms_per_run` of each case from a release build on that host at that
-revision. The regression ceiling comes from the NFR for dispatch time, not
-from this benchmark.
+The baseline medians are `null` until a campaign has been measured on
+`atmbench@rand-m5` on that revision's product source. Record them with:
+
+```bash
+python3 scripts/benchmark/cron/campaign.py --record-baseline <campaign-id>
+```
+
+The command refuses a campaign from another user or host, a checkout that
+differs from `c4d15d0` outside the harness paths, a dirty checkout, a debug
+build and a baseline that is already recorded. Commit `baselines.json` with
+the campaign it names.
+
+`max_ms_per_run` is the regression ceiling per case. It is `null`, so a
+campaign's status is `MEASURED`, not `PASS`. The ceiling comes from the NFR
+for dispatch time, not from this benchmark.
 
 ## Layout
 
 | Path | Role |
 |------|------|
 | `crates/sc-cron/tests/dispatch_bench.rs` | store-call count test (CI) and the ignored timing harness |
-| `target/sc-cron-dispatch-bench/dispatch.report.json` | harness output |
+| `scripts/benchmark/cron/campaign.py` | runs the harness, packages campaigns, records the baseline |
+| `scripts/benchmark/cron/baselines.json` | baseline revision, baseline medians, ceilings |
+| `site/reports/benchmark-cron/` | immutable `*.campaign.json`, HTML, `index.html` |
+| `target/sc-cron-dispatch-bench/dispatch.report.json` | harness output that `campaign.py` packages |
+
+`scripts/benchmark/check_gate.py` finds this subsystem through its
+`campaign.py` and runs `campaign.py --gate`.
+`scripts/benchmark/check_release_evidence.py` accepts only the `monty`
+subsystem and rejects any other one, so release preflight fails for `cron`
+until that script has a contract for it.

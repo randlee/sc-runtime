@@ -15,6 +15,7 @@ this skill is how an operator produces the next campaign.
 | Campaign | Command | Published under |
 |----------|---------|-----------------|
 | Monty compose hooks | `just --justfile scripts/benchmark/justfile benchmark-monty` | `site/reports/benchmark-monty/` |
+| Cron dispatch | `just --justfile scripts/benchmark/justfile benchmark cron` | `site/reports/benchmark-cron/` |
 
 Underlying harness: `crates/sc-cron/tests/sc_compose_bench.rs`. Interpretation
 notes: `docs/sc-cron/hooks-sc-compose.md`.
@@ -47,7 +48,9 @@ rustup run 1.98.1 rustc --version
 hostname -s
 ```
 
-`hostname -s` on the controlled host is `rand-m5`. `SC_BENCH_HOST_LABEL`
+`hostname -s` on the controlled host is `rand-m5`, and the account is
+`atmbench`. The gate checks both the actual account and host; a host label
+cannot substitute for either. `SC_BENCH_HOST_LABEL`
 overrides the label recorded in the campaign. The publish gate allowlist is
 `rand-m5` plus every label in `scripts/benchmark/<subsystem>/baselines.json`
 (`allowed_hosts`). `SC_BENCH_GATE_ALLOW_ANY_HOST=1` bypasses that check for

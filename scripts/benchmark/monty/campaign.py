@@ -701,7 +701,7 @@ def check_gate_host_allowlist() -> None:
         os.environ.pop("SC_BENCH_GATE_ALLOW_ANY_HOST", None)
         os.environ["SC_BENCH_HOST_LABEL"] = "not-a-controlled-host"
         try:
-            assert_gate_host(BASELINES_PATH)
+            assert_gate_host(BASELINES_PATH, user="atmbench", hostname="rand-m5")
         except GateHostError as exc:
             text = str(exc)
             if "not-a-controlled-host" not in text or "rand-m5" not in text:
@@ -709,11 +709,11 @@ def check_gate_host_allowlist() -> None:
         else:
             raise CampaignError("gate accepted a disallowed host label")
         os.environ["SC_BENCH_HOST_LABEL"] = "rand-m5"
-        if assert_gate_host(BASELINES_PATH) != "rand-m5":
+        if assert_gate_host(BASELINES_PATH, user="atmbench", hostname="rand-m5") != "rand-m5":
             raise CampaignError("rand-m5 was not allowed")
         os.environ["SC_BENCH_GATE_ALLOW_ANY_HOST"] = "1"
         os.environ["SC_BENCH_HOST_LABEL"] = "not-a-controlled-host"
-        if assert_gate_host(BASELINES_PATH) != "not-a-controlled-host":
+        if assert_gate_host(BASELINES_PATH, user="atmbench", hostname="rand-m5") != "not-a-controlled-host":
             raise CampaignError("SC_BENCH_GATE_ALLOW_ANY_HOST=1 did not bypass the allowlist")
         os.environ["SC_BENCH_GATE_ALLOW_ANY_HOST"] = "0"
         with tempfile.TemporaryDirectory() as tmp:
@@ -724,11 +724,11 @@ def check_gate_host_allowlist() -> None:
             )
             os.environ.pop("SC_BENCH_GATE_ALLOW_ANY_HOST", None)
             os.environ["SC_BENCH_HOST_LABEL"] = "lab-host"
-            if assert_gate_host(recorded) != "lab-host":
+            if assert_gate_host(recorded, user="atmbench", hostname="rand-m5") != "lab-host":
                 raise CampaignError("a baselines.json host label was rejected")
             os.environ["SC_BENCH_HOST_LABEL"] = "other-host"
             try:
-                assert_gate_host(recorded)
+                assert_gate_host(recorded, user="atmbench", hostname="rand-m5")
             except GateHostError:
                 pass
             else:
