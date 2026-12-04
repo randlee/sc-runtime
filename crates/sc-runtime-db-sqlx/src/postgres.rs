@@ -34,7 +34,7 @@ fn quote(s: &str) -> String {
 fn cols(s: &[&str]) -> String {
     s.iter().map(|s| quote(s)).collect::<Vec<_>>().join(", ")
 }
-fn bind(b: &mut QueryBuilder<'_, Postgres>, v: &StorageValue) -> Result<(), StorageError> {
+fn bind(b: &mut QueryBuilder<Postgres>, v: &StorageValue) -> Result<(), StorageError> {
     match v {
         StorageValue::Null => {
             b.push_bind(NullParameter);
@@ -56,7 +56,7 @@ fn bind(b: &mut QueryBuilder<'_, Postgres>, v: &StorageValue) -> Result<(), Stor
     Ok(())
 }
 fn keys(
-    b: &mut QueryBuilder<'_, Postgres>,
+    b: &mut QueryBuilder<Postgres>,
     row: RowDescription,
     key: &[StorageValue],
 ) -> Result<(), StorageError> {
@@ -69,7 +69,7 @@ fn keys(
     }
     Ok(())
 }
-fn filter(b: &mut QueryBuilder<'_, Postgres>, f: &Filter) -> Result<(), StorageError> {
+fn filter(b: &mut QueryBuilder<Postgres>, f: &Filter) -> Result<(), StorageError> {
     if f.conditions().is_empty() {
         return Ok(());
     }
@@ -260,7 +260,8 @@ impl Driver<'_> {
         row: RowDescription,
     ) -> Result<Vec<Vec<StorageValue>>, StorageError> {
         let sql = format!("SELECT {} FROM {}", cols(row.columns), quote(row.table));
-        sqlx::query(&sql)
+        QueryBuilder::<Postgres>::new(sql)
+            .build()
             .fetch_all(&mut *self.connection)
             .await
             .map_err(map_error)?
@@ -292,11 +293,11 @@ impl Driver<'_> {
         Ok(())
     }
 }
-fn write_query<'a>(
+fn write_query(
     row: RowDescription,
     values: &[StorageValue],
     replace: bool,
-) -> Result<QueryBuilder<'a, Postgres>, StorageError> {
+) -> Result<QueryBuilder<Postgres>, StorageError> {
     let mut b = QueryBuilder::new(format!(
         "INSERT INTO {} ({}) VALUES (",
         quote(row.table),
@@ -405,10 +406,10 @@ mod tests {
         };
         let write =
             write_query(row, &[StorageValue::Integer(1), StorageValue::Null], true).unwrap();
-        assert!(write.sql().contains("VALUES ($1, $2)"));
+        assert!(write.sql().as_str().contains("VALUES ($1, $2)"));
         let mut key = QueryBuilder::new("SELECT 1 WHERE ");
         keys(&mut key, row, &[StorageValue::Null]).unwrap();
-        assert!(key.sql().contains("$1"));
+        assert!(key.sql().as_str().contains("$1"));
         let f = Filter::new(vec![
             Condition::new::<sc_storage::conformance::Item>(
                 "score",
@@ -420,7 +421,7 @@ mod tests {
         .unwrap();
         let mut predicate = QueryBuilder::new("SELECT 1");
         filter(&mut predicate, &f).unwrap();
-        assert!(predicate.sql().contains("$1"));
+        assert!(predicate.sql().as_str().contains("$1"));
     }
     #[test]
     fn write_uses_postgres_placeholders_and_quoted_identifiers() {
@@ -438,6 +439,7 @@ mod tests {
         assert!(
             query
                 .sql()
+                .as_str()
                 .contains("INSERT INTO \"a\"\"b\" (\"id\", \"value\") VALUES ($1, $2)")
         );
     }

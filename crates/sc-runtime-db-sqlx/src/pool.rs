@@ -136,7 +136,8 @@ mod live_tests {
         let schema = format!("sqlx_pool_{}", std::process::id());
         tokio::time::timeout(
             Duration::from_secs(60),
-            sqlx::query(&format!("CREATE SCHEMA \"{schema}\"")).execute(&mut *held),
+            sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA \"{schema}\"")))
+                .execute(&mut *held),
         )
         .await
         .expect("schema creation guard")
@@ -147,7 +148,7 @@ mod live_tests {
                 .await
                 .expect("pool release signal guard")
                 .expect("pool release signal");
-            sqlx::query(&format!("DROP SCHEMA \"{schema}\""))
+            sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA \"{schema}\"")))
                 .execute(&mut *held)
                 .await
                 .expect("drop isolated schema");
@@ -262,7 +263,8 @@ mod mysql_live_tests {
         let schema = format!("mysql_pool_{}", std::process::id());
         tokio::time::timeout(
             Duration::from_secs(60),
-            sqlx::query(&format!("CREATE SCHEMA `{schema}`")).execute(&mut *held),
+            sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA `{schema}`")))
+                .execute(&mut *held),
         )
         .await
         .expect("schema creation guard")
@@ -273,7 +275,7 @@ mod mysql_live_tests {
                 .await
                 .expect("pool release signal guard")
                 .expect("pool release signal");
-            sqlx::query(&format!("DROP SCHEMA `{schema}`"))
+            sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA `{schema}`")))
                 .execute(&mut *held)
                 .await
                 .expect("drop isolated schema");
