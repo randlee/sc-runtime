@@ -1,6 +1,6 @@
 //! Bounded schedule queries and corrupt-row reporting.
 use super::CronRow;
-use super::adapter::{CronStorage, Value, storage_error};
+use super::adapter::{CronStorage, Value, finish_read, storage_error};
 use crate::{
     CronError, Schedule, SchedulePage, ScheduleQuery, ScheduleSelection, StoreError, StoreErrorKind,
 };
@@ -24,10 +24,7 @@ impl CronStorage {
     ) -> Result<Vec<Schedule>, CronError> {
         self.check_ready(context)?;
         let result = self.list_active_inner().await;
-        if let Some(context) = context {
-            context.check()?;
-        }
-        result
+        finish_read(context, result)
     }
 
     async fn list_active_inner(&self) -> Result<Vec<Schedule>, CronError> {
@@ -133,10 +130,8 @@ impl CronStorage {
                 })
             })
             .await
-            .map_err(storage_error)?;
-        if let Some(context) = context {
-            context.check()?;
-        }
+            .map_err(storage_error);
+        let result = finish_read(context, result)?;
         let mut rows = *result.downcast::<Vec<CronRow>>().map_err(|_| {
             StoreError::new(StoreErrorKind::Other, "transaction result type mismatch")
         })?;

@@ -695,6 +695,59 @@ mod tests {
         }
     }
 
+    async fn assert_cancelled_read_preserves_provider_failure(operation: u8) {
+        use std::error::Error;
+        let adapter = TestAdapter::default();
+        let store = crate::CronStorage::new(adapter.clone(), crate::ScheduleLimits::default());
+        let control = crate::WorkerStopControl::new().unwrap();
+        let context = control.operation_context();
+        let (held, release) = adapter.hold(5);
+        let task = tokio::spawn(async move {
+            match operation {
+                0 => store
+                    .get_scoped(crate::ScheduleId::new(1), Some(&context))
+                    .await
+                    .map(|_| ()),
+                1 => store.list_active_scoped(Some(&context)).await.map(|_| ()),
+                2 => store
+                    .query_scoped(&crate::ScheduleQuery::default(), Some(&context))
+                    .await
+                    .map(|_| ()),
+                _ => unreachable!(),
+            }
+        });
+        entered(held).await;
+        control.cancel_now();
+        release.send(()).unwrap();
+        let error = task.await.unwrap().unwrap_err();
+        let crate::CronError::Store(ref store_error) = error else {
+            panic!("expected store error")
+        };
+        assert_eq!(store_error.kind(), crate::StoreErrorKind::Cancelled);
+        let mut source = error.source();
+        let mut found = false;
+        while let Some(error) = source {
+            found |= error
+                .downcast_ref::<StorageError>()
+                .is_some_and(|e| e.code() == "TEST.READ");
+            source = error.source();
+        }
+        assert!(found, "original storage failure must survive cancellation");
+    }
+
+    #[tokio::test]
+    async fn cancelled_get_preserves_the_provider_failure() {
+        assert_cancelled_read_preserves_provider_failure(0).await;
+    }
+    #[tokio::test]
+    async fn cancelled_list_preserves_the_provider_failure() {
+        assert_cancelled_read_preserves_provider_failure(1).await;
+    }
+    #[tokio::test]
+    async fn cancelled_query_preserves_the_provider_failure() {
+        assert_cancelled_read_preserves_provider_failure(2).await;
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn generation_fenced_terminal_cleanup_has_independent_admission_while_command_intake_is_full()
      {

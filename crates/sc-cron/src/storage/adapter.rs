@@ -259,7 +259,7 @@ impl CronStorage {
             return Ok(None);
         };
         let spec = TransactionSpec::new("cron read", TransactionMode::ReadOnly);
-        let value = self
+        let result = self
             .adapter
             .transaction(&spec, &mut |tx| {
                 Box::pin(async move {
@@ -269,17 +269,29 @@ impl CronStorage {
                 })
             })
             .await
-            .map_err(storage_error)?;
+            .map_err(storage_error);
+        let value = finish_read(context, result)?;
         let row = value
             .downcast::<Option<CronRow>>()
             .map(|value| *value)
             .map_err(|_| {
                 StoreError::new(StoreErrorKind::Other, "transaction result type mismatch")
             })?;
-        if let Some(context) = context {
-            context.check()?;
-        }
         row.map(CronRow::decode_schedule).transpose()
+    }
+}
+
+pub(super) fn finish_read<T>(
+    context: Option<&crate::StoreOperationContext>,
+    result: Result<T, CronError>,
+) -> Result<T, CronError> {
+    match context.map_or(Ok(()), crate::StoreOperationContext::check) {
+        Ok(()) => result,
+        Err(CronError::Store(error)) => Err(match result {
+            Err(source) => error.with_source(source).into(),
+            Ok(_) => error.into(),
+        }),
+        Err(error) => Err(error),
     }
 }
 
