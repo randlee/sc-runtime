@@ -11,7 +11,7 @@ use std::fmt;
 
 use crate::endpoint::Endpoint;
 
-/// Cause text chained from [`TransportError::source`].
+/// Cause text chained from [`std::error::Error::source`].
 ///
 /// Public functions return [`TransportError`]. This type is the `cause`
 /// payload on those variants, not a second `Result` error.
@@ -50,7 +50,7 @@ impl std::error::Error for TransportCause {}
 /// [`TransportError::recovery`] is the next step for every variant. It is
 /// not a remediation type and it does not name a daemon start command.
 ///
-/// Each struct variant is [`non_exhaustive`]. The `code` field is
+/// Each struct variant is `non_exhaustive`. The `code` field is
 /// informational. [`TransportError::code`] is the source of truth.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]

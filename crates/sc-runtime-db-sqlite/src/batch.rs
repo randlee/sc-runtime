@@ -362,7 +362,8 @@ pub(crate) fn execute_sql(
     params: &[SqlValue],
 ) -> Result<u64, SqliteWriterError> {
     let changed = connection
-        .execute(sql, params_from_iter(params))
+        .prepare_cached(sql)
+        .and_then(|mut statement| statement.execute(params_from_iter(params)))
         .map_err(SqliteWriterError::sqlite)?;
     Ok(u64::try_from(changed).unwrap_or(u64::MAX))
 }

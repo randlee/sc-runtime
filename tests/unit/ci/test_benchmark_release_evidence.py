@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location("evidence", ROOT / "scripts/benchmark/check_release_evidence.py")
@@ -21,7 +22,9 @@ class ReleaseEvidenceTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
-        shutil.copytree(ROOT / "scripts/benchmark", self.root / "scripts/benchmark", ignore=shutil.ignore_patterns("__pycache__"))
+        # The historical cases exercise a Monty-only repository. Multi-subsystem
+        # cases below add cron explicitly and verify both contracts together.
+        shutil.copytree(ROOT / "scripts/benchmark", self.root / "scripts/benchmark", ignore=shutil.ignore_patterns("__pycache__", "cron"))
         self.env = {"PATH": os.environ.get("PATH", os.defpath), "HOME": str(self.root),
                     "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
                     "GIT_CONFIG_SYSTEM": os.devnull, "GIT_TERMINAL_PROMPT": "0"}
@@ -300,6 +303,99 @@ except module.EvidenceError as error:
         self.save()
         self.commit("rewrite existing campaign")
         self.rejects("differs from measured source")
+
+    def enable_cron(self):
+        from datetime import datetime, timezone
+        self.git("rm", "-r", "site/reports/benchmark-monty")
+        shutil.copytree(ROOT / "scripts/benchmark/cron", self.root / "scripts/benchmark/cron",
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        self.commit("source with cron subsystem")
+        self.source = self.git("rev-parse", "HEAD").strip()
+        self.report_dir.mkdir(parents=True)
+        self.payload["git_sha"] = self.source
+        self.save()
+        script = self.root / "scripts/benchmark/cron/campaign.py"
+        spec = importlib.util.spec_from_file_location("fixture_cron", script)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        report_dir = self.root / "site/reports/benchmark-cron"
+        cases = []
+        for rows in (1, 100, 1000):
+            cases.append(dict(id=f"dispatch_due_{rows}", due_rows=rows, timed_iters=101,
+                              warmup_iters=5, median_ms_per_run=1.0, ms_per_run=1.2,
+                              min_ms_per_run=0.5, max_ms_per_run_observed=2.0, total_ms=121.2,
+                              store_calls_per_run=dict(list_active=1, get=0, set_next=2*rows,
+                                                       record_run=rows, stop=0, disable=0)))
+        harness = dict(schema=module.HARNESS_SCHEMA, cargo_profile="release",
+                       runtime="tokio current_thread; store calls on the blocking pool",
+                       inputs={"clock": "ManualClock, advanced 60 s before each run_due",
+                               "jitter": "SeqJitter::default() (zero)", "expression": "0 * * * * *",
+                               "job": "returns RunOutcome::Ok at once; stop check continues",
+                               "store": "in-memory double, no I/O"}, cases=cases)
+        payload = module.package_campaign(report_dir=report_dir, harness=harness, host="rand-m5",
+            user="atmbench", git_revision=self.source, rustc_version="rustc 1.98.1 (fixture)",
+            source={"baseline_sha": self.source, "equivalent": True, "dirty": False,
+                    "paths_outside_harness": []}, baselines=module.load_baselines(),
+            when=datetime(2026, 12, 3, 18, 0, tzinfo=timezone.utc))
+        self.commit("monty and cron evidence")
+        return module, report_dir, payload
+
+    def test_cron_and_monty_require_separate_complete_evidence(self):
+        _, report_dir, payload = self.enable_cron()
+        receipts = self.verify()
+        self.assertEqual(len(receipts), 2)
+        self.assertTrue(any("benchmark-cron" in receipt and payload["campaign_id"] in receipt for receipt in receipts))
+        self.assertTrue(any("benchmark-monty" in receipt for receipt in receipts))
+        self.git("rm", "-r", str(report_dir.relative_to(self.root)))
+        self.commit("remove cron evidence")
+        self.rejects("committed benchmark reports are missing")
+
+    def test_cron_contract_rejects_invalid_or_inconsistent_campaigns(self):
+        module, report_dir, original = self.enable_cron()
+        path = report_dir / (original["campaign_id"] + ".campaign.json")
+        mutations = [
+            (lambda p: p.update(user="developer"), "wrong cron user"),
+            (lambda p: p["source"].update(dirty=True), "measured source must be clean"),
+            (lambda p: p.update(harness="other"), "wrong cron user"),
+            (lambda p: p["inputs"].update(clock="wall"), "controlled inputs"),
+            (lambda p: p["cases"].pop(), "three unique"),
+            (lambda p: p["cases"][0].update(median_ms_per_run=float("nan")), "invalid measurements"),
+            (lambda p: p["cases"][0].update(timed_iters=1), "invalid measurements"),
+            (lambda p: p["cases"][0].update(skipped=True), "invalid measurements"),
+            (lambda p: p["cases"][0].update(total_ms=1), "inconsistent"),
+            (lambda p: p["cases"][0].update(status="PASS"), "status does not match"),
+            (lambda p: p.update(status="FAIL"), "not complete"),
+        ]
+        for mutate, message in mutations:
+            with self.subTest(message=message):
+                payload = copy.deepcopy(original)
+                mutate(payload)
+                path.write_text(json.dumps(payload))
+                (report_dir / payload["report_html"]).write_text(module.render_campaign_html(payload))
+                module.write_index(report_dir)
+                self.commit("invalid cron evidence")
+                self.rejects(message)
+
+    def test_unmeasured_cron_baseline_does_not_fabricate_evidence(self):
+        self.git("rm", "-r", "site/reports/benchmark-monty")
+        shutil.copytree(ROOT / "scripts/benchmark/cron", self.root / "scripts/benchmark/cron",
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        report_dir = self.root / "site/reports/benchmark-cron"
+        report_dir.mkdir(parents=True)
+        shutil.copyfile(ROOT / "site/reports/benchmark-cron/index.html", report_dir / "index.html")
+        self.commit("unmeasured cron source")
+        self.rejects("no applicable reviewed-build evidence")
+
+    def test_cron_baseline_rejects_noncontrolled_measurement_and_writer(self):
+        module, report_dir, campaign = self.enable_cron()
+        campaign["user"] = "randlee"
+        with self.assertRaisesRegex(module.CampaignError, "authoritative only"):
+            module.baseline_from(campaign, module.load_baselines(), module.BASELINES_PATH)
+        with mock.patch.dict(os.environ, {"SC_BENCH_GATE_ALLOW_ANY_HOST": "1"}), \
+                mock.patch.object(module, "assert_controlled_identity", side_effect=module.GateHostError("wrong identity")) as identity:
+            with self.assertRaisesRegex(module.CampaignError, "wrong identity"):
+                module.record_baseline(report_dir, campaign["campaign_id"])
+        identity.assert_called_once_with()
 
 
 if __name__ == "__main__":

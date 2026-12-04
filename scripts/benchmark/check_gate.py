@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -19,6 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BENCH = Path(__file__).resolve().parent
 DEFAULT_GATE_HOSTS = frozenset({"rand-m5"})
+CONTROLLED_USER = "atmbench"
+CONTROLLED_HOST = "rand-m5"
 ALLOW_ANY_HOST_ENV = "SC_BENCH_GATE_ALLOW_ANY_HOST"
 HOST_SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
@@ -72,7 +75,29 @@ def allowed_gate_hosts(baselines_path: Path) -> set[str]:
     return hosts
 
 
-def assert_gate_host(baselines_path: Path, label: str | None = None) -> str:
+def current_identity() -> tuple[str, str]:
+    """Read the effective OS account and actual hostname, never environment labels."""
+    try:
+        import pwd
+        return pwd.getpwuid(os.geteuid()).pw_name, socket.gethostname().split(".")[0]
+    except (ImportError, AttributeError, KeyError, OSError) as exc:
+        raise GateHostError("cannot determine benchmark gate identity") from exc
+
+
+def assert_controlled_identity(*, user: str | None = None, hostname: str | None = None) -> None:
+    if user is None or hostname is None:
+        user, hostname = current_identity()
+    actual_host = hostname.split(".")[0]
+    if user != CONTROLLED_USER or actual_host != CONTROLLED_HOST:
+        raise GateHostError(
+            f"benchmark gate requires {CONTROLLED_USER}@{CONTROLLED_HOST}; "
+            f"current identity is {user}@{actual_host}. "
+            "Set SC_BENCH_GATE_ALLOW_ANY_HOST=1 only for local development."
+        )
+
+
+def assert_gate_host(baselines_path: Path, label: str | None = None, *,
+                     user: str | None = None, hostname: str | None = None) -> str:
     """Reject a host that is not on the allowlist.
 
     ``SC_BENCH_GATE_ALLOW_ANY_HOST=1`` skips the check. Any other value,
@@ -81,6 +106,7 @@ def assert_gate_host(baselines_path: Path, label: str | None = None) -> str:
     resolved = host_label() if label is None else safe_host(label)
     if allow_any_host():
         return resolved
+    assert_controlled_identity(user=user, hostname=hostname)
     allowed = allowed_gate_hosts(baselines_path)
     if resolved not in allowed:
         allowed_list = ", ".join(sorted(allowed))

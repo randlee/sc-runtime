@@ -14,6 +14,7 @@ use std::{
 };
 use tokio::sync::mpsc::{Sender, channel};
 pub(crate) mod ops;
+mod sql;
 
 #[cfg(all(test, feature = "blocking"))]
 pub(crate) trait TestWait: Send + Sync {
