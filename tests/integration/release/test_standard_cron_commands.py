@@ -15,6 +15,29 @@ from tests.integration.generation.owned_process import HANG_GUARD, run, tool_env
 from tests.integration.release.test_published_runtime_ecosystem import PUBLIC, WORKSPACE_VERSION, check_daemon_closure
 
 ROOT = Path(__file__).resolve().parents[3]
+
+
+def prepare_registry_consumer(source, proof):
+    """Copy the complete consumer and pin its workspace paths for registry use."""
+    shutil.copytree(source / "src", proof / "src", dirs_exist_ok=True)
+    manifest = (source / "Cargo.toml").read_text()
+    parsed = tomllib.loads(manifest)
+    for section in ("dependencies", "dev-dependencies", "build-dependencies"):
+        for dependency in parsed.get(section, {}).values():
+            if not isinstance(dependency, dict) or "path" not in dependency:
+                continue
+            path = dependency["path"]
+            package_dir = (source / path).resolve()
+            package_dir.relative_to(ROOT / "crates")
+            package = tomllib.loads((package_dir / "Cargo.toml").read_text())["package"]
+            if package.get("version") != {"workspace": True}:
+                raise ValueError(f"consumer dependency does not use the workspace version: {package['name']}")
+            manifest = manifest.replace(
+                f'path = {json.dumps(path)}', f'version = "={WORKSPACE_VERSION}"'
+            )
+    return manifest
+
+
 RUST_PROOF = r'''
 
 
@@ -830,6 +853,22 @@ async fn default_file_factory_opens_selected_root_without_scheduling_work() {
 
 
 class StandardCronCompositionTests(unittest.TestCase):
+    def test_registry_consumer_staging_copies_sources_and_pins_workspace_dependencies(self):
+        source = ROOT / "tests/integration/cron-consumer"
+        with tempfile.TemporaryDirectory(prefix="cron-registry-staging-") as directory:
+            proof = Path(directory)
+            manifest = tomllib.loads(prepare_registry_consumer(source, proof))
+            original = tomllib.loads((source / "Cargo.toml").read_text())
+            for path in (source / "src").rglob("*"):
+                if path.is_file():
+                    self.assertEqual(path.read_bytes(), (proof / "src" / path.relative_to(source / "src")).read_bytes())
+            for section in ("dependencies", "dev-dependencies"):
+                for name, original_spec in original[section].items():
+                    if isinstance(original_spec, dict) and "path" in original_spec:
+                        spec = manifest[section][name]
+                        self.assertNotIn("path", spec)
+                        self.assertEqual(spec["version"], f"={WORKSPACE_VERSION}")
+
     def test_generated_selected_root_and_package_identity(self):
         with tempfile.TemporaryDirectory(prefix="c4-selected-") as temporary:
             temp = Path(temporary)
@@ -910,11 +949,8 @@ class StandardCronCompositionTests(unittest.TestCase):
         proof=app/".c4-consumer-schema-proof"
         (proof/"src").mkdir(parents=True)
         (proof/"tests/support").mkdir(parents=True)
-        for relative in ("src/lib.rs", "tests/application_schema.rs"):
-            shutil.copyfile(source/relative,proof/relative)
-        manifest=(source/"Cargo.toml").read_text()
-        dependency=f'version = "={WORKSPACE_VERSION}"' if registry else 'path = '+json.dumps(str(ROOT/"crates/sc-cron"))
-        manifest=manifest.replace('path = "../../../crates/sc-cron"',dependency)
+        shutil.copyfile(source/"tests/application_schema.rs",proof/"tests/application_schema.rs")
+        manifest=prepare_registry_consumer(source, proof)
         (proof/"Cargo.toml").write_text(manifest)
         support=(source/"tests/support/mod.rs").read_text().replace(
             '../../../../../crates/sc-cron/tests/hook_environment/owned_child.rs',
