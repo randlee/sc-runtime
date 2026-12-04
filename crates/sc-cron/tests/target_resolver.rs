@@ -40,7 +40,7 @@ async fn an_unresolvable_row_is_recorded_failed_and_stays_active_and_enabled() {
                 if *ran == id && why.to_string().strip_prefix("failed: ").expect("failed detail").starts_with("TARGET_RESOLVE_FAILED: "))
         })
         .await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     let row = fixture.row(&schedule);
     assert!(row.is_active() && row.enabled, "{row:?}");
     assert!(
@@ -64,7 +64,7 @@ async fn a_resolved_row_runs_its_target() {
     fixture.clock.wait_parks_above(parks).await;
     fixture.step(60).await;
     fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(job.runs(), 1);
 }
 
@@ -221,7 +221,7 @@ mod python {
             .store
             .wait_recorded(&python_row, RunOutcome::Ok)
             .await;
-        shutdown(worker).await;
+        shutdown(worker, &fixture.clock).await;
         assert_eq!(job.runs(), 1, "the Rust row ran its job once");
         let events: Vec<String> = stub
             .calls()

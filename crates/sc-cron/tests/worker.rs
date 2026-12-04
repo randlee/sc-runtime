@@ -464,8 +464,11 @@ impl Fixture {
     }
 }
 
-async fn shutdown(handle: WorkerHandle) {
-    let stopped = handle.shutdown(tokio::time::Instant::now() + WAIT).await;
+async fn shutdown(handle: WorkerHandle, clock: &ManualClock) {
+    let deadline = clock.monotonic_now() + WAIT;
+    let stopped = tokio::time::timeout(WAIT, handle.shutdown(deadline.into()))
+        .await
+        .expect("worker shutdown did not complete");
     assert!(stopped, "worker stopped before the deadline");
 }
 
@@ -479,7 +482,7 @@ async fn ticks_fire_only_when_the_manual_clock_reaches_them() {
     assert_eq!(fixture.job.runs(), 0);
     fixture.step(1).await;
     fixture.job.wait_entered(1).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(fixture.job.runs(), 1);
     let row = fixture.row(&schedule);
     assert_eq!(row.last_outcome, Some(RunOutcome::Ok));
@@ -502,7 +505,7 @@ async fn missed_ticks_after_a_pause_are_replayed_as_one_run() {
     assert_eq!(fixture.job.runs(), 1);
     fixture.step(1).await;
     fixture.job.wait_entered(2).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(fixture.job.runs(), 2);
 }
 
@@ -515,7 +518,7 @@ async fn skip_policy_drops_missed_ticks_after_a_pause() {
     assert_eq!(fixture.job.runs(), 0);
     fixture.step(60).await;
     fixture.job.wait_entered(1).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(fixture.job.runs(), 1);
 }
 
@@ -534,7 +537,7 @@ async fn ticks_missed_while_down_are_replayed_once_at_worker_start() {
     );
     fixture.step(30).await;
     fixture.job.wait_entered(2).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(fixture.job.runs(), 2);
 }
 
@@ -547,7 +550,7 @@ async fn skip_policy_drops_ticks_missed_while_down() {
     assert_eq!(fixture.job.runs(), 0);
     fixture.step(30).await;
     fixture.job.wait_entered(1).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(fixture.job.runs(), 1);
 }
 
@@ -558,7 +561,7 @@ async fn a_late_but_not_missed_tick_runs_under_skip() {
     fixture.clock.set(at("2026-10-19T00:01:30Z"));
     let worker = fixture.worker().await;
     fixture.job.wait_entered(1).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(fixture.job.runs(), 1);
 }
 
@@ -574,7 +577,7 @@ async fn tick_while_in_flight_is_skipped() {
     fixture.step(60).await;
     assert_eq!(fixture.job.runs(), 1);
     fixture.job.release();
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(fixture.job.runs(), 1);
     assert_eq!(fixture.job.stop_checks(), 1);
 }
@@ -597,7 +600,7 @@ async fn stop_check_runs_before_every_run_and_can_end_the_schedule() {
     fixture.step(60).await;
     fixture.store.wait_stopped(&schedule).await;
     fixture.step(120).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(fixture.job.runs(), 2);
     assert_eq!(fixture.job.stop_checks(), 3);
     let row = fixture.row(&schedule);
@@ -631,7 +634,7 @@ async fn timed_out_run_is_recorded_saw_its_deadline_and_does_not_delay_the_next_
 
     fixture.step(30).await;
     fixture.job.wait_entered(2).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     let row = fixture.row(&schedule);
     assert_eq!(row.last_outcome, Some(RunOutcome::Ok));
     assert_eq!(row.last_run_at, Some(ts("2026-10-19T00:02:00Z")));
@@ -655,7 +658,7 @@ async fn a_wall_clock_jump_does_not_time_a_run_out_early() {
     assert_eq!(fixture.row(&schedule).last_outcome, None, "not timed out");
     fixture.job.release();
     fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
 }
 
 #[tokio::test]
@@ -693,7 +696,7 @@ async fn a_run_from_an_older_generation_cannot_record() {
     // The fenced write made the worker reload: the new generation ticks.
     fixture.step(60).await;
     fixture.job.wait_entered(2).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     let row = fixture.row(&first);
     assert_eq!(row.last_outcome, Some(RunOutcome::Ok));
     assert_eq!(row.last_run_at, Some(ts("2026-10-19T00:02:00Z")));
@@ -713,7 +716,7 @@ async fn a_fenced_launch_reloads_at_once_and_runs_the_new_generation() {
     // ...and the reload is immediate: the new generation's 00:01:30 run fires.
     fixture.step(30).await;
     fixture.job.wait_entered(1).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     let row = fixture.row(&first);
     assert_eq!(row.generation.get(), 2);
     assert_eq!(row.last_run_at, Some(ts("2026-10-19T00:01:30Z")));
@@ -735,7 +738,7 @@ async fn restart_through_the_scheduler_cancels_the_old_generation_run() {
     let restarted = fixture.start(spec);
     fixture.job.wait_dropped(1).await;
     fixture.job.release();
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(fixture.job.runs(), 1);
     let row = fixture.row(&restarted);
     assert_eq!(row.generation.get(), 2);
@@ -754,7 +757,7 @@ async fn stop_ends_ticks_and_a_stale_stop_is_fenced() {
         .expect("stop");
     fixture.clock.wait_parks_above(parks).await;
     fixture.step(120).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(fixture.job.runs(), 0);
     let error = fixture
         .scheduler
@@ -780,7 +783,7 @@ async fn start_while_running_ticks_without_restart() {
     fixture.clock.wait_parks_above(parks).await;
     fixture.step(60).await;
     fixture.job.wait_entered(1).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(fixture.job.runs(), 1);
 }
 
@@ -801,7 +804,7 @@ async fn refused_and_failed_runs_are_recorded_and_the_schedule_stays_active() {
     fixture.store.wait_recorded(&schedule, refused).await;
     fixture.step(60).await;
     fixture.store.wait_recorded(&schedule, failed.clone()).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     let row = fixture.row(&schedule);
     assert!(row.is_active());
     assert_eq!(row.last_outcome, Some(failed));
@@ -827,7 +830,7 @@ async fn panicking_run_records_failed_and_the_worker_keeps_ticking() {
         .await;
     fixture.step(60).await;
     fixture.job.wait_entered(2).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(fixture.row(&schedule).last_outcome, Some(RunOutcome::Ok));
 }
 
@@ -839,7 +842,7 @@ async fn last_finite_occurrence_ends_the_schedule() {
     fixture.step(25 * 60 * 60).await;
     fixture.job.wait_entered(1).await;
     fixture.store.wait_stopped(&schedule).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     let row = fixture.row(&schedule);
     assert_eq!(row.last_outcome, Some(RunOutcome::Ok));
     assert_eq!(row.stop_reason.as_deref(), Some("no future occurrence"));
@@ -872,7 +875,7 @@ async fn worker_fires_at_occurrence_plus_jitter() {
     assert_eq!(fixture.job.runs(), 0);
     fixture.step(1).await;
     fixture.job.wait_entered(1).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(fixture.job.runs(), 1);
 }
 
@@ -881,14 +884,14 @@ async fn restart_inside_the_jitter_window_still_fires_that_occurrence() {
     let fixture = Fixture::new();
     fixture.jitter.push(Duration::from_secs(600));
     fixture.start(spec("window", "@hourly", 20));
-    shutdown(fixture.worker().await).await;
+    shutdown(fixture.worker().await, &fixture.clock).await;
     fixture.clock.set(at("2026-10-19T00:05:00Z"));
     let worker = fixture.worker().await;
     fixture.step(299).await;
     assert_eq!(fixture.job.runs(), 0);
     fixture.step(1).await;
     fixture.job.wait_entered(1).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(fixture.job.runs(), 1);
     assert_eq!(fixture.jitter.calls().len(), 1, "jitter is drawn once");
 }
@@ -904,8 +907,8 @@ async fn a_second_live_worker_is_refused() {
 #[tokio::test]
 async fn a_worker_can_be_spawned_again_after_shutdown() {
     let fixture = Fixture::new();
-    shutdown(fixture.worker().await).await;
-    shutdown(fixture.worker().await).await;
+    shutdown(fixture.worker().await, &fixture.clock).await;
+    shutdown(fixture.worker().await, &fixture.clock).await;
 }
 
 #[tokio::test]
@@ -999,7 +1002,7 @@ async fn a_new_schedule_starts_at_the_first_generation() {
 mod lifecycle;
 
 #[cfg(feature = "monty")]
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() {
     use sc_command::observability::RecordingCanonicalLog;
     use sc_cron::{HookTarget, MontyHostCall, MontyHostRegistry};
@@ -1034,7 +1037,12 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
             callback.entered.send_replace(true);
             let mut released = callback.released.lock().unwrap();
             while !*released {
-                released = callback.wake.wait(released).unwrap();
+                let (next, timed) = callback
+                    .wake
+                    .wait_timeout(released, common::FAILURE_GUARD)
+                    .unwrap();
+                assert!(!timed.timed_out(), "held Monty stop was not released");
+                released = next;
             }
             Ok(json!(null))
         })
@@ -1071,13 +1079,13 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
     wait_on(&hold.entered, "held Monty stop", |entered| *entered).await;
 
     let span = Duration::from_secs(5);
-    let mut shutdown = std::pin::pin!(worker.shutdown(tokio::time::Instant::now() + span));
+    let mut shutdown = std::pin::pin!(worker.shutdown((clock.monotonic_now() + span).into()));
     poll_fn(|context| {
         assert!(shutdown.as_mut().poll(context).is_pending());
         Poll::Ready(())
     })
     .await;
-    tokio::time::advance(span).await;
+    clock.advance(chrono::Duration::seconds(5));
     store.wait_recorded(&rust, RunOutcome::TimedOut).await;
     assert_eq!(
         store.get(rust.id).unwrap().unwrap().last_outcome,
@@ -1085,17 +1093,23 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
     );
     assert!(store.get(monty.id).unwrap().unwrap().last_outcome.is_none());
     job.wait_dropped(1).await;
+    clock.advance(chrono::Duration::from_std(common::FAILURE_GUARD).unwrap());
     hold.release();
     assert!(!tokio::time::timeout(WAIT, shutdown).await.unwrap());
+    store.wait_recorded(&monty, RunOutcome::TimedOut).await;
     let timeouts: Vec<_> = recorder
         .events()
         .into_iter()
         .filter(|event| event.action.as_str() == "run.timed_out")
         .collect();
     assert_eq!(timeouts.len(), 1);
-    assert_eq!(timeouts[0].target.as_str(), "cron.worker");
+    let rust_timeout = timeouts
+        .iter()
+        .find(|event| event.fields.get("schedule") == Some(&json!(rust.id.to_string())))
+        .unwrap();
+    assert_eq!(rust_timeout.target.as_str(), "cron.worker");
     assert_eq!(
-        timeouts[0].fields,
+        rust_timeout.fields,
         json!({"schedule": rust.id.to_string(), "deadline_remaining_ms": 0})
             .as_object()
             .unwrap()

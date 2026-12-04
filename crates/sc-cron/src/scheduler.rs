@@ -295,10 +295,10 @@ where
         Self {
             core: Arc::new(Core {
                 store,
-                clock,
+                clock: Arc::clone(&clock),
                 jitter,
                 reload: watch::channel(0).0,
-                controller: Arc::new(crate::operation::Controller::new()),
+                controller: Arc::new(crate::operation::Controller::new(clock)),
             }),
             policy: MissedTickPolicy::default(),
             reload_poll: DEFAULT_RELOAD_POLL,
@@ -862,7 +862,12 @@ impl WorkerHandle {
         let Some(mut task) = self.task.take() else {
             return true;
         };
-        if tokio::time::timeout_at(deadline, &mut task).await.is_ok() {
+        let finished = tokio::select! {
+            biased;
+            _ = &mut task => true,
+            () = self.controller.sleep_until(deadline.into_std()) => false,
+        };
+        if finished {
             self.controller.join().await;
             return true;
         }
@@ -960,7 +965,9 @@ mod shutdown_observability_tests {
         });
         let worker = WorkerHandle {
             shutdown: None,
-            controller: Arc::new(crate::operation::Controller::new()),
+            controller: Arc::new(crate::operation::Controller::new(Arc::new(
+                crate::SystemClock,
+            ))),
             cooperative: false,
             task: Some(task),
             feeds: Arc::new(AtomicUsize::new(feeds)),

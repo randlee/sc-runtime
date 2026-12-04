@@ -8,6 +8,7 @@ use crate::process::{ChildSpec, supervise_with_correlation};
 use sc_command::observability::SharedCanonicalLog;
 use std::io;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Instant;
 
 #[derive(Debug)]
@@ -21,12 +22,12 @@ pub(crate) fn run_cli(
     program: &Path,
     cwd: Option<&Path>,
     args: &[String],
-    deadline: Instant,
+    (deadline, clock): (Instant, Arc<dyn crate::Clock>),
     logger: &SharedCanonicalLog,
     environment: &crate::environment::EnvironmentSnapshot,
     correlation: &crate::worker::RunCorrelation,
 ) -> Result<ComposeRunResult, ComposeHostError> {
-    if Instant::now() >= deadline {
+    if clock.monotonic_now() >= deadline {
         return Err(ComposeHostError::TimedOut);
     }
     let spawn_error = |source| ComposeHostError::Spawn {
@@ -46,12 +47,13 @@ pub(crate) fn run_cli(
         input: b"",
         env: environment.child_env(),
     };
+    let timer_clock = Arc::clone(&clock);
     run_spec(
         program,
         &spec,
-        deadline,
+        (deadline, clock),
         async move {
-            let _ = tokio::time::timeout_at(deadline.into(), std::future::pending::<()>()).await;
+            crate::clock::sleep_until_monotonic(timer_clock.as_ref(), deadline).await;
         },
         logger,
         correlation,
@@ -61,7 +63,7 @@ pub(crate) fn run_cli(
 fn run_spec(
     program: &Path,
     spec: &ChildSpec<'_>,
-    deadline: Instant,
+    (deadline, clock): (Instant, Arc<dyn crate::Clock>),
     expiry: impl Future<Output = ()> + Send + 'static,
     logger: &SharedCanonicalLog,
     correlation: &crate::worker::RunCorrelation,
@@ -75,9 +77,10 @@ fn run_spec(
     );
     let (logger, correlation) = (logger.clone(), correlation.clone());
     let (send, receive) = tokio::sync::oneshot::channel();
+    let task_clock = Arc::clone(&clock);
     tokio::spawn(async move {
         // The task may have queued after the blocking feed checked admission.
-        if Instant::now() >= deadline {
+        if task_clock.monotonic_now() >= deadline {
             let _ = send.send(None);
             return;
         }
@@ -116,16 +119,16 @@ fn run_spec(
             source: io::Error::other(message),
         }
     })?;
-    finish_capture(program, deadline, captured, output_error)
+    finish_capture(program, (deadline, clock.as_ref()), captured, output_error)
 }
 
 fn finish_capture(
     program: &Path,
-    deadline: Instant,
+    (deadline, clock): (Instant, &dyn crate::Clock),
     captured: crate::process::Captured,
     output_error: Option<io::Error>,
 ) -> Result<ComposeRunResult, ComposeHostError> {
-    if captured.status.is_none() || Instant::now() >= deadline {
+    if captured.status.is_none() || clock.monotonic_now() >= deadline {
         return Err(ComposeHostError::TimedOut);
     }
     let read_error = output_error.or_else(|| {
@@ -176,7 +179,10 @@ mod tests {
                         Path::new("/usr/bin/true"),
                         Some(&cwd),
                         &[],
-                        started + crate::ManualClock::HANG_GUARD,
+                        (
+                            started + crate::ManualClock::HANG_GUARD,
+                            Arc::new(crate::SystemClock),
+                        ),
                         &logger,
                         &environment,
                         &None,
@@ -231,7 +237,7 @@ mod tests {
                 run_spec(
                     &program,
                     &spec,
-                    Instant::now(),
+                    (Instant::now(), Arc::new(crate::SystemClock)),
                     std::future::pending(),
                     &crate::noop_logger(),
                     &None,
@@ -255,7 +261,10 @@ mod tests {
         };
         let error = finish_capture(
             Path::new("controlled-child"),
-            Instant::now() + crate::ManualClock::HANG_GUARD,
+            (
+                Instant::now() + crate::ManualClock::HANG_GUARD,
+                &crate::SystemClock,
+            ),
             captured,
             Some(io::Error::new(
                 io::ErrorKind::BrokenPipe,
@@ -347,7 +356,10 @@ if s.recv(1)==b'x': pathlib.Path('finished').write_text('finished')
                 run_spec(
                     &program,
                     &spec,
-                    Instant::now() + crate::ManualClock::HANG_GUARD,
+                    (
+                        Instant::now() + crate::ManualClock::HANG_GUARD,
+                        Arc::new(crate::SystemClock),
+                    ),
                     async {
                         let _ = tokio::time::timeout(crate::ManualClock::HANG_GUARD, expired).await;
                     },

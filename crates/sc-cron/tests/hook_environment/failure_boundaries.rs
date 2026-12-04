@@ -92,7 +92,7 @@ async fn assert_panic_boundary(
                 if *id == row.id && outcome.failure_parts().and_then(|p| p.code) == Some(code))
             })
             .await;
-        common::shutdown(handle).await;
+        common::shutdown(handle, &fixture.clock).await;
         fixture.row(row).last_outcome.expect("worker persisted")
     } else {
         due(fixture).await
@@ -409,7 +409,7 @@ async fn assert_unknown_action_boundary(hook: HookTarget, secret: &str, worker: 
             .await
             .expect("worker step");
         fixture.store.wait_recorded(&row, expected.clone()).await;
-        common::shutdown(handle).await;
+        common::shutdown(handle, &fixture.clock).await;
         fixture.row(&row).last_outcome.expect("worker recorded")
     } else {
         due(&fixture).await
@@ -475,7 +475,7 @@ async fn python_unknown_action_outcome(
             })
             .await
             .expect("worker write signal");
-        common::shutdown(handle).await;
+        common::shutdown(handle, &fixture.clock).await;
         fixture.row(row).last_outcome.expect("worker recorded")
     } else {
         fixture.clock.advance(chrono::Duration::seconds(60));

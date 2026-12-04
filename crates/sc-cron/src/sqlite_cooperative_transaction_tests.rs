@@ -15,7 +15,9 @@ async fn final_hook_stop_first_vetoes_and_admission_first_reports_committed_late
             let path = directory.path().join("commit-race.db");
             let store =
                 Arc::new(SqliteScheduleStore::open(&path, ScheduleLimits::default()).unwrap());
-            let controller = Arc::new(crate::operation::Controller::new());
+            let controller = Arc::new(crate::operation::Controller::new(Arc::new(
+                crate::SystemClock,
+            )));
             let root = StoreOperationContext::root(Arc::clone(&controller));
             let context = if cleanup { root.terminal() } else { root };
             let (entered, wait_entered) = mpsc::channel();
@@ -158,7 +160,9 @@ async fn implicit_update_commit_hook_races_preserve_generation_and_physical_outc
                     now,
                 )
                 .unwrap();
-            let controller = Arc::new(crate::operation::Controller::new());
+            let controller = Arc::new(crate::operation::Controller::new(Arc::new(
+                crate::SystemClock,
+            )));
             let context = StoreOperationContext::root(Arc::clone(&controller));
             let context = if cleanup { context.terminal() } else { context };
             let (entered, wait_entered) = mpsc::channel();

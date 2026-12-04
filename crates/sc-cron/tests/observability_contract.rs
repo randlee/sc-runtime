@@ -186,7 +186,7 @@ async fn run_due_and_worker_emit_identical_event_sequences() {
             clock.advance(chrono::Duration::seconds(60));
             store.wait_recorded(&row, RunOutcome::Ok).await;
             // Joining is the causal witness that recording and emission both finished.
-            common::shutdown(handle).await;
+            common::shutdown(handle, &clock).await;
         } else {
             clock.advance(chrono::Duration::seconds(60));
             let runs = scheduler.run_due(common::idle_job()).await.unwrap();

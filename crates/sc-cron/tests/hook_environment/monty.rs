@@ -136,7 +136,7 @@ async fn worker_shares_the_snapshot_between_stop_and_tick() {
     fixture.step(60).await;
     fixture.store.wait_recorded(&row, RunOutcome::Ok).await;
     assert_eq!(resolver.0.load(std::sync::atomic::Ordering::SeqCst), 1);
-    common::shutdown(worker).await;
+    common::shutdown(worker, &fixture.clock).await;
 }
 
 #[test]

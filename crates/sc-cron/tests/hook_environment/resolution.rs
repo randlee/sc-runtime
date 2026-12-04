@@ -626,7 +626,7 @@ async fn python_worker_resolves_one_snapshot_for_both_hook_processes() {
     fixture.step(60).await;
     fixture.store.wait_recorded(&row, RunOutcome::Ok).await;
     assert_eq!(resolver.calls.lock().expect("calls").len(), 1);
-    common::shutdown(worker).await;
+    common::shutdown(worker, &fixture.clock).await;
 }
 
 struct ExpiredResolver(Arc<ManualClock>);

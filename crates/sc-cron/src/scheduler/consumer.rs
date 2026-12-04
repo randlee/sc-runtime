@@ -158,7 +158,9 @@ impl WorkerStopControl {
     /// Returns an unavailable error unless called inside the owning Tokio runtime.
     pub fn new() -> Result<Self, CronError> {
         let runtime = current_runtime()?;
-        let controller = Arc::new(crate::operation::Controller::new());
+        let controller = Arc::new(crate::operation::Controller::new(Arc::new(
+            crate::SystemClock,
+        )));
         controller.bind_runtime(runtime);
         Ok(Self {
             controller,

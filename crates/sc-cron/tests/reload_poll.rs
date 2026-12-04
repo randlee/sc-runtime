@@ -63,7 +63,7 @@ async fn start_made_elsewhere_fires(fixture: &Fixture, interval: Duration) {
     fixture.step(60 - secs(interval)).await;
     job.wait_runs(1).await;
     fixture.store.wait_recorded(&late, RunOutcome::Ok).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
 }
 
 #[tokio::test]
@@ -108,7 +108,7 @@ async fn a_restart_made_elsewhere_is_noticed_within_the_poll() {
     fixture.step(60 - secs(DEFAULT_RELOAD_POLL)).await;
     job.wait_runs(1).await;
     fixture.store.wait_recorded(&second, RunOutcome::Ok).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert!(
         !fixture
             .store
@@ -135,6 +135,6 @@ async fn the_worker_reloads_at_least_once_per_interval_whatever_the_rows() {
             "no reload in interval {round}"
         );
     }
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(job.runs(), 0);
 }

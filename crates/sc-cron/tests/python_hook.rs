@@ -239,7 +239,7 @@ async fn hanging_hook_is_killed() {
         .wait_recorded(&schedule, RunOutcome::TimedOut)
         .await;
     wait_pipe(life, "the hook and its grandchild to die").await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
 
     let row = fixture.row(&schedule);
     assert!(
@@ -264,7 +264,7 @@ async fn a_python_target_ticks_with_the_stop_check_first_and_one_deadline() {
     let worker = fixture.worker(common::idle_job()).await;
     fixture.step(60).await;
     fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
 
     let calls = stub.calls();
     let stdin = |n: usize| serde_json::from_str::<Value>(&calls[n].stdin).expect("json");
@@ -294,7 +294,7 @@ async fn a_failing_tick_hook_is_recorded_failed_and_the_schedule_goes_on() {
                 if why.to_string().strip_prefix("failed: ").expect("failed detail").contains("exit status: 3"))
         })
         .await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert!(fixture.row(&schedule).is_active());
 }
 

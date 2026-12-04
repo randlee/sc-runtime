@@ -67,9 +67,12 @@ fn hold(store: Arc<SqliteScheduleStore>) -> (mpsc::Sender<()>, std::thread::Join
     let thread = std::thread::spawn(move || {
         let _connection = store.connection.lock().unwrap();
         held.send(()).unwrap();
-        let _ = wait.recv();
+        wait.recv_timeout(owned_child::FAILURE_GUARD)
+            .expect("connection holder was not released");
     });
-    entered.recv().unwrap();
+    entered
+        .recv_timeout(owned_child::FAILURE_GUARD)
+        .expect("connection holder did not acquire the lock");
     (release, thread)
 }
 // Release and physically join even if an assertion/watchdog fails.
@@ -269,11 +272,20 @@ async fn full_default64_is_shared_by_handles_and_configuration_latches() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn real_grace_expiry_is_published_without_join_or_releasing_connection() {
-    if supervised("real_grace_expiry_is_published_without_join_or_releasing_connection") {
+async fn manual_grace_expiry_is_published_without_join_or_releasing_connection() {
+    if supervised("manual_grace_expiry_is_published_without_join_or_releasing_connection") {
         return;
     }
-    let scheduler = make_scheduler(2);
+    let clock = Arc::new(crate::ManualClock::new(
+        chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+    ));
+    let scheduler = Scheduler::new(
+        Arc::new(SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).unwrap()),
+        clock.clone(),
+        Arc::new(SystemJitter),
+    )
+    .with_command_capacity(2)
+    .unwrap();
     let (release, holder) = hold(Arc::clone(scheduler.store()));
     let _holder = HeldConnection(Some(release.clone()), Some(holder));
     let worker = scheduler.spawn_worker_cooperative(Arc::new(Noop)).unwrap();
@@ -281,16 +293,14 @@ async fn real_grace_expiry_is_published_without_join_or_releasing_connection() {
     let mut status = control.subscribe_status();
     let context = control.operation_context();
     context.state.ordinary_admitted.notified().await;
-    let now = Instant::now();
+    let now = crate::Clock::monotonic_now(clock.as_ref());
     control
         .request_stop(
-            ShutdownBudget::new(
-                now - Duration::from_millis(50),
-                now - Duration::from_millis(25),
-            )
-            .unwrap(),
+            ShutdownBudget::new(now + Duration::from_secs(10), now + Duration::from_secs(20))
+                .unwrap(),
         )
         .unwrap();
+    clock.advance(chrono::Duration::seconds(10));
     tokio::time::timeout(
         owned_child::FAILURE_GUARD,
         status.wait_for(|status| *status == ShutdownStatus::DeadlineExceeded),
@@ -312,7 +322,9 @@ async fn completed_work_retains_missed_deadline_status_before_timer_is_polled() 
         return;
     }
     for cleanup in [false, true] {
-        let controller = Arc::new(crate::operation::Controller::new());
+        let controller = Arc::new(crate::operation::Controller::new(Arc::new(
+            crate::SystemClock,
+        )));
         // No spawned timer can run until the first await. The physical operation
         // completes after the chosen cutoff, then the worker finishes before stop.
         let cutoff = Instant::now();
@@ -456,7 +468,9 @@ async fn every_store_path_observes_shortening_while_waiting_on_real_connection_m
         let store = Arc::clone(scheduler.store());
         let (release, holder) = hold(Arc::clone(&store));
         let _holder = HeldConnection(Some(release.clone()), Some(holder));
-        let controller = Arc::new(crate::operation::Controller::new());
+        let controller = Arc::new(crate::operation::Controller::new(Arc::new(
+            crate::SystemClock,
+        )));
         let context = StoreOperationContext::root(Arc::clone(&controller));
         let (entered, wait_entered) = mpsc::channel();
         let physical = std::thread::spawn(move || {
@@ -566,7 +580,9 @@ async fn sqlite_busy_progress_and_row_decode_observe_live_cutoff_and_restore_sco
         if stage == scope::TestStage::Busy {
             peer.execute_batch("BEGIN IMMEDIATE").unwrap();
         }
-        let controller = Arc::new(crate::operation::Controller::new());
+        let controller = Arc::new(crate::operation::Controller::new(Arc::new(
+            crate::SystemClock,
+        )));
         let context = StoreOperationContext::root(Arc::clone(&controller));
         let (entered, wait_entered) = mpsc::channel();
         let (release, wait_release) = mpsc::channel();

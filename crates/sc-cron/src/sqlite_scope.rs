@@ -99,7 +99,7 @@ pub(super) fn with_scope<T>(
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     outcome.completed_after_cutoff = context
         .deadline()
-        .is_some_and(|cutoff| std::time::Instant::now() >= cutoff);
+        .is_some_and(|cutoff| context.state.now() >= cutoff);
     if outcome.admission == CommitAdmission::Admitted
         && outcome.persistence == PersistenceOutcome::NoMutationAttempted
     {
