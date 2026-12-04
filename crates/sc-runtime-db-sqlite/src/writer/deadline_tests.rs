@@ -98,7 +98,7 @@ async fn caller_deadline_while_sqlite_is_busy_does_not_cancel_the_write() {
         tokio::time::advance(CALLER_BUDGET).await;
         let error = write.await.unwrap_err();
         assert_eq!(error.kind(), StorageErrorKind::Timeout);
-        assert_eq!(error.code(), "ATM_DAEMON_UNAVAILABLE");
+        assert_eq!(error.code(), "DBSQ.DEADLINE_EXCEEDED");
         assert!(!error.retryable());
         tokio::time::resume();
         // The peer and native busy callback are still held when expiry returns.

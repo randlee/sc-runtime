@@ -68,12 +68,33 @@ mod async_suite {
         tokio::time::timeout(std::time::Duration::from_secs(1800), async {
             let (_directory, path) = fresh_database();
             let db = open(&path);
-            suite::constraint_failure_is_typed(&db, "ATM_MAILBOX_WRITE_FAILED")
+            suite::constraint_failure_is_typed(&db, "DBSQ.SQLITE")
                 .await
                 .unwrap();
         })
         .await
         .expect("constraint conformance hang guard");
+    }
+
+    #[tokio::test]
+    async fn constraint_failure_keeps_the_native_sqlite_text() {
+        tokio::time::timeout(std::time::Duration::from_secs(1800), async {
+            let (_directory, path) = fresh_database();
+            let connection = rusqlite::Connection::open(&path).unwrap();
+            let native = connection.execute(
+                "INSERT INTO conformance_items(id,label,score,ratio) VALUES(-1,'invalid',NULL,1.0)", [],
+            ).unwrap_err().to_string();
+            drop(connection);
+            let database = open(&path);
+            let row = suite::Item { id: -1, label: "invalid".into(), score: None, ratio: 1.0 };
+            let error = sc_storage::Storage::write(&database, &row).await.unwrap_err();
+            assert_eq!(error.code(), "DBSQ.SQLITE");
+            assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+            assert!(!error.retryable());
+            assert!(error.to_string().starts_with("DBSQ.SQLITE: SQLite operation failed: "));
+            assert!(error.to_string().contains(&native), "{error}");
+            assert!(std::error::Error::source(&error).is_some());
+        }).await.expect("constraint text hang guard");
     }
 
     macro_rules! async_case {

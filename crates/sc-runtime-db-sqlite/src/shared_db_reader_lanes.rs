@@ -42,7 +42,9 @@ impl SharedDb {
         observability: Arc<dyn SqliteObservability>,
     ) -> Result<Self, sc_storage::StorageError> {
         Self::open_in_memory_with_reader_lanes(observability, SharedReadPoolConfig::default())
-            .map_err(crate::error::storage_error)
+            .map_err(|error| {
+                crate::error::storage_error(error, Some(crate::constants::CODE_OPEN), true)
+            })
     }
 
     pub(crate) fn open_in_memory_with_reader_lanes(
@@ -64,7 +66,9 @@ impl SharedDb {
         observability: Arc<dyn SqliteObservability>,
         reader_lanes: SharedReadPoolConfig,
     ) -> Result<Self, sc_storage::StorageError> {
-        Self::new_inner(path, observability, reader_lanes).map_err(crate::error::storage_error)
+        Self::new_inner(path, observability, reader_lanes).map_err(|error| {
+            crate::error::storage_error(error, Some(crate::constants::CODE_OPEN), true)
+        })
     }
 
     fn new_inner(

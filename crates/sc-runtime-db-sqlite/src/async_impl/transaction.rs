@@ -276,7 +276,7 @@ where
                 });
             let produce = producer_run(driver, ready, spec, producer);
             let (read, produced) = tokio::join!(reader, produce);
-            read.map_err(super::storage_error)?;
+            read.map_err(|error| super::storage_error(error, None, false))?;
             produced
         }
     };

@@ -473,12 +473,17 @@ mod tests {
         .await;
         tokio::time::advance(Duration::from_secs(1)).await;
         assert_eq!(
-            crate::error::storage_error(pending.await.unwrap_err()).kind(),
+            crate::error::storage_error(pending.await.unwrap_err(), None, true).kind(),
             K::Timeout
         );
         receiver.close();
         assert_eq!(
-            crate::error::storage_error(writer.submit_async(make_op()).await.unwrap_err()).kind(),
+            crate::error::storage_error(
+                writer.submit_async(make_op()).await.unwrap_err(),
+                None,
+                true
+            )
+            .kind(),
             K::Closed
         );
     }

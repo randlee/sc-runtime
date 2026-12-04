@@ -92,19 +92,21 @@ mod classification_tests {
     #[test]
     fn closed_and_expired_writer_paths_have_distinct_public_kinds() {
         assert_eq!(
-            crate::error::storage_error(writer_channel_closed_error()).kind(),
+            crate::error::storage_error(writer_channel_closed_error(), None, true).kind(),
             K::Closed
         );
         assert_eq!(
-            crate::error::storage_error(writer_reply_channel_closed_error()).kind(),
+            crate::error::storage_error(writer_reply_channel_closed_error(), None, true).kind(),
             K::Closed
         );
         assert_eq!(
-            crate::error::storage_error(writer_queue_timeout_error(Duration::ZERO)).kind(),
+            crate::error::storage_error(writer_queue_timeout_error(Duration::ZERO), None, true)
+                .kind(),
             K::Timeout
         );
         assert_eq!(
-            crate::error::storage_error(writer_reply_timeout_error(Duration::ZERO)).kind(),
+            crate::error::storage_error(writer_reply_timeout_error(Duration::ZERO), None, true)
+                .kind(),
             K::Timeout
         );
     }
