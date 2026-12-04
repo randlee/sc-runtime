@@ -154,10 +154,14 @@ Definitions: `sc-runtime-db-sqlx` is the workspace crate that implements the sto
 
 The owner decided that each adapter names its handle after its engine: the MySQL adapter has `MySqlDatabase`, `MySqlDatabase::open` and `MySqlOpenOptions`, with MySQL spelled `MySql` as `sqlx` spells it. `MySqlOpenOptions` carries the pool deadline of REQ-DBSX-0002. The adapter on the restarted wave also carries the pool size and the retry count of REQ-DBSX-0002 as public fields with defaults; the wave-1 review found that no record named them (bead run-7y72.sqlx.9), and this record names them.
 
+The MySQL adapter compares text by its bytes on a column of any collation. For an equality on a text column, in a key and in a filter, it emits the plain comparison before the byte comparison, so that MySQL can use an index on the column; the byte comparison then rejects a row that is equal only under the collation (bead run-7y72.w1.11, measured with `EXPLAIN` on MySQL 8.4). A filter with `In`, a range or an order on a text column compares by bytes only and does not use an index of a case-insensitive collation; a consumer that needs an index there declares the column with a binary collation.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
+- [ ] The tests `emitted_key_and_filter_equality_use_the_name_index` and `emitted_equality_uses_case_insensitive_index_with_exact_guard` of `src/mysql/filter_tests.rs` run against a real MySQL server, read the plan of the emitted statements on a 1,024-row indexed table and assert an index lookup for the read, the filter and the delete and a full scan for the byte comparison alone; the second holds `value` and `VALUE` under `utf8mb4_0900_ai_ci` and asserts that only `value` is returned.
+- [ ] The test `equality_prefilter_preserves_binary_matches_and_composite_key_bindings` of `tests/mysql.rs` reads, filters and deletes by a two-column text key and asserts that rows differing by case or by a trailing space are kept apart.
 - [ ] `cargo check -p sc-runtime-db-sqlx --no-default-features --features mysql` exits 0 with a test that calls `MySqlDatabase::open` with a `MySqlOpenOptions`.
 - [ ] A unit test builds a `MySqlOpenOptions` with a set pool deadline and reads that pool deadline back.
 - [ ] A unit test reads 5 and 3 from the fields `max_connections` and `serialization_retries` of the default `MySqlOpenOptions`.
