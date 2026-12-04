@@ -559,3 +559,39 @@ A consumer creates its own tables (REQ-STO-0002). The port records no blocking f
 **Architecture Decisions:**
 
 - ADR-RUN-0023
+
+## NFR-DBSQ-0001: SQLite write rate
+
+**Status:** Proposed  
+**Version:** 0.2.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-04  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The reference is atm-core at commit `08db61f4`. The write benchmark is the storage benchmark of this repository in its single-write case: it takes the worker count, the write count per interval, the stop rule and the written values from the reference's admission-capacity harness for the target `sqlite`, and it submits each write through `Storage<T>::write` on a `SharedDb`. A run is one execution of the write benchmark against this crate and one against the reference, on the same host and the same file system. A write rate is the number of writes that returned `Ok` in a run, divided by the seconds of the run. A median is the median of the write rates of the six runs of one benchmark.
+
+**MUST statements:**
+
+- The median write rate of this crate in the write benchmark MUST be at least 46,000 writes per second.
+- The median write rate of this crate in the write benchmark MUST be at least the median write rate of the reference in the same benchmark.
+- Every write that returned `Ok` in a run MUST be stored in the database when the run ends.
+- The write benchmark MUST fail when a write of this crate returns an error.
+
+### Rationale
+
+The design of this crate is copied from atm-core for its measured write rate (PRD-STO-3), so the copy must not be slower than the original on the same host. The owner set the absolute bar on 2026-12-04: 46,000 writes per second or better, with no error. A rate that counts a write the database does not hold would hide lost data, so each run compares the stored rows with the writes that returned `Ok`. Decided 2026-12-04 (bead run-7y72.sqlite.57): the workload, its parameters and its stop rule are those of the reference's own harness, unchanged; each side is called through its public write function.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The storage benchmark of bead run-7y72.sqlite.57, run on the controlled host, exits 0.
+- [ ] Its report gives, for the single-write case, the six write rates and the median of each side, the stored-row count and the `Ok` count of each run, the error count of each run, both git commits and the host label.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
