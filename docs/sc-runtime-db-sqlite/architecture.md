@@ -77,16 +77,18 @@ The crate builds every statement (`src/writer/ops.rs`). Table and column names a
 
 ## Error translation
 
-The error type of every fallible public function is `sc_storage::StorageError`. Validation errors (`STO.*`) are returned before a request is sent. All other errors carry one of six codes (`src/constants.rs`). Two functions build them: `storage_error` (`src/error.rs`) for errors of the copied machinery, and `native_error` (`src/transaction.rs`) for errors of the transaction commands. One error is built in place: a `write` through a transaction handle that stored no row returns `DBSQ.SQLITE` with the kind `Constraint` and the text "row was not stored; its unique key conflicts under a different comparison" (`written`, `src/writer/ops.rs`).
+The error type of every fallible public function is `sc_storage::StorageError`. Validation errors (`STO.*`) are returned before a request is sent. All other errors carry one of six codes (`src/constants.rs`). Two functions build them: `storage_error` (`src/error.rs`) for errors of the copied machinery, and `native_error` (`src/transaction.rs`) for errors of the transaction commands. A plain write or a write through a transaction handle that stores no row returns `DBSQ.SQLITE` with the kind `Constraint` (`written`, `src/writer/ops.rs`).
 
 | Code | Meaning (text of `storage_error`) | Raised when |
 |---|---|---|
-| `DBSQ.OPEN` | SQLite database could not be opened | A constructor fails. The bridge thread cannot start. The `BEGIN IMMEDIATE` of a bridged transaction fails. |
+| `DBSQ.OPEN` | SQLite database could not be opened | A constructor fails. The bridge thread cannot start. |
 | `DBSQ.CHANNEL_CLOSED` | SQLite operation channel is closed | The write channel, a reply channel or a transaction channel is closed. |
-| `DBSQ.QUEUE_FULL` | SQLite operation capacity is exhausted | The reader pool has no room. The admission deadline of a read-write transaction expires. |
-| `DBSQ.DEADLINE_EXCEEDED` | SQLite operation did not complete within its wait budget | The admission or reply deadline of a write, a read deadline or a transaction deadline expires. SQLite reports busy or locked at the begin or commit of a writer batch on a file database. |
+| `DBSQ.QUEUE_FULL` | SQLite operation capacity is exhausted | The reader pool has no room. A write request or a read-write transaction reaches its admission deadline before being sent. |
+| `DBSQ.DEADLINE_EXCEEDED` | SQLite operation did not complete within its wait budget | The reply deadline of an admitted write, a read deadline or a transaction run deadline expires. SQLite reports busy or locked at the begin or commit of a writer batch on a file database. |
 | `DBSQ.COMMIT` | SQLite transaction commit failed | The commit of a transaction or of one of its savepoints fails. |
-| `DBSQ.SQLITE` | SQLite operation failed | Any other failure, including a failed statement and a failed commit of a writer batch. |
+| `DBSQ.SQLITE` | SQLite operation failed | Any other failure, including a failed statement, a failed `BEGIN IMMEDIATE` of a bridged transaction, and a failed commit of a writer batch. |
+
+The recovery text of `DBSQ.CHANNEL_CLOSED` names the public `SharedDb::new` constructor.
 
 Kind (`sqlite_kind` and `writer_kind`, `src/error.rs`):
 

@@ -16,7 +16,7 @@ pub(crate) const RECOVERY_OPEN: &str =
     "Create the parent directory if it is missing, then open the database again.";
 
 pub(crate) const RECOVERY_CHANNEL_CLOSED: &str =
-    "Reopen the database with SqliteWriter::open. The writer thread has exited.";
+    "Reopen the database with SharedDb::new. The writer thread has exited.";
 
 pub(crate) const RECOVERY_QUEUE_FULL: &str = "Retry the call. The job was not accepted.";
 

@@ -162,7 +162,7 @@ pub(crate) fn storage_error(
         ),
         CODE_CHANNEL_CLOSED => (
             "SQLite operation channel is closed",
-            "Reopen the database before submitting another operation.",
+            "Reopen the database with SharedDb::new before submitting another operation.",
         ),
         CODE_QUEUE_FULL => (
             "SQLite operation capacity is exhausted",
