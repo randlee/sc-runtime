@@ -45,9 +45,10 @@ impl Client {
     ///
     /// A UDS endpoint uses `reqwest::ClientBuilder::unix_socket`. A TCP
     /// endpoint uses `http://<socket-addr>`. The call does not connect.
-    /// Connect and request timeouts are fixed at two seconds in v0.1.
-    /// A future `ClientOptions` is the extension point for timeouts and
-    /// default headers; this constructor stays and uses the defaults.
+    /// Connect and request timeouts are fixed at two seconds. The client
+    /// starts with no default headers; chain [`Self::with_header`] to set one.
+    /// A broader options API may be added later; this constructor stays and
+    /// uses the fixed timeouts.
     ///
     /// # Errors
     ///
