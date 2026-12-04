@@ -695,3 +695,143 @@ async fn killed_null_writer_rolls_back_delete() {
         assert_eq!(Storage::<NullableWrite>::read_all(&db).await.unwrap(), [NullableWrite { payload: "old".into() }]);
     }).await;
 }
+
+#[derive(Debug)]
+struct FixedCharRow {
+    id: i64,
+    value: String,
+}
+impl sc_storage::StorageRow for FixedCharRow {
+    const TABLE: &'static str = "fixed_char_probe";
+    const COLUMNS: &'static [&'static str] = &["id", "value"];
+    const KEY_COLUMNS: &'static [&'static str] = &["id"];
+    fn encode(&self) -> Result<Vec<sc_storage::StorageValue>, sc_storage::StorageError> {
+        Ok(vec![
+            sc_storage::StorageValue::Integer(self.id),
+            sc_storage::StorageValue::Text(self.value.clone()),
+        ])
+    }
+    fn decode(values: Vec<sc_storage::StorageValue>) -> Result<Self, sc_storage::StorageError> {
+        match <[sc_storage::StorageValue; 2]>::try_from(values) {
+            Ok(
+                [
+                    sc_storage::StorageValue::Integer(id),
+                    sc_storage::StorageValue::Text(value),
+                ],
+            ) => Ok(Self { id, value }),
+            _ => Err(sc_storage::StorageError::new(
+                sc_storage::StorageErrorKind::Other,
+                "TEST.DECODE",
+                "unexpected row",
+                false,
+                "Inspect row.",
+            )),
+        }
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires a real MySQL server"]
+async fn rejected_write_does_not_leave_a_committed_row() {
+    use sc_storage::Storage;
+    with_database_url(MySqlOpenOptions::default(), |db, url| async move {
+        let mut conn = MySqlConnection::connect(&url).await.unwrap();
+        conn.execute(
+            "CREATE TABLE fixed_char_probe (id BIGINT PRIMARY KEY, value CHAR(5) NOT NULL)",
+        )
+        .await
+        .unwrap();
+        let result = db
+            .write(&FixedCharRow {
+                id: 1,
+                value: "a ".into(),
+            })
+            .await;
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM fixed_char_probe")
+            .fetch_one(&mut conn)
+            .await
+            .unwrap();
+        let error = result.expect_err("CHAR trimming is refused");
+        assert_eq!(
+            (error.kind(), error.code()),
+            (sc_storage::StorageErrorKind::Constraint, "DBSX.CONSTRAINT")
+        );
+        assert_eq!(count, 0, "a refused write leaves no committed row");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires a real MySQL server"]
+async fn swallowed_verification_failure_does_not_commit_the_write() {
+    use sc_storage::{AtomicStorage, TransactionMode, TransactionSpec};
+    with_database_url(MySqlOpenOptions::default(), |db, url| async move {
+        let mut conn = MySqlConnection::connect(&url).await.unwrap();
+        conn.execute(
+            "CREATE TABLE fixed_char_probe (id BIGINT PRIMARY KEY, value CHAR(5) NOT NULL)",
+        )
+        .await
+        .unwrap();
+        let spec = TransactionSpec::new("swallow_verify", TransactionMode::ReadWrite);
+        db.transaction(&spec, |tx| {
+            Box::pin(async move {
+                let error = tx
+                    .write(&FixedCharRow {
+                        id: 1,
+                        value: "a ".into(),
+                    })
+                    .await
+                    .unwrap_err();
+                assert_eq!(
+                    (error.kind(), error.code()),
+                    (sc_storage::StorageErrorKind::Constraint, "DBSX.CONSTRAINT")
+                );
+                Ok(())
+            })
+        })
+        .await
+        .unwrap();
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM fixed_char_probe")
+            .fetch_one(&mut conn)
+            .await
+            .unwrap();
+        assert_eq!(
+            count, 0,
+            "swallowed verification failure cannot commit the upsert"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires a real MySQL server"]
+async fn cancelling_standalone_write_releases_its_transaction() {
+    use sc_storage::Storage;
+    let options = MySqlOpenOptions {
+        max_connections: 1,
+        ..MySqlOpenOptions::default()
+    };
+    with_database_url(options, |db, url| async move {
+        let mut conn = MySqlConnection::connect(&url).await.unwrap();
+        conn.execute("CREATE TABLE fixed_char_probe (id BIGINT PRIMARY KEY, value CHAR(5) NOT NULL)").await.unwrap();
+        let lock = format!("sc_cancel_write_{}", std::process::id());
+        let acquired: Option<i32> = sqlx::query_scalar("SELECT GET_LOCK(?, 60)").bind(&lock).fetch_one(&mut conn).await.unwrap();
+        assert_eq!(acquired, Some(1));
+        conn.execute(sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE TRIGGER wait_before_write BEFORE INSERT ON fixed_char_probe FOR EACH ROW BEGIN DECLARE held INT; SELECT GET_LOCK('{lock}', 60) INTO held; DO RELEASE_LOCK('{lock}'); END")))).await.unwrap();
+        let worker_db = db.clone();
+        let worker = tokio::spawn(async move { worker_db.write(&FixedCharRow { id: 1, value: "one".into() }).await });
+        bounded(async {
+            loop {
+                let waiting: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.processlist WHERE db = DATABASE() AND state = 'User lock'").fetch_one(&mut conn).await.unwrap();
+                if waiting == 1 { break; }
+                tokio::task::yield_now().await;
+            }
+        }, "standalone write waits inside trigger").await;
+        worker.abort();
+        assert!(worker.await.unwrap_err().is_cancelled());
+        sqlx::query("SELECT RELEASE_LOCK(?)").bind(&lock).execute(&mut conn).await.unwrap();
+        db.write(&FixedCharRow { id: 2, value: "two".into() }).await.unwrap();
+        let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM fixed_char_probe ORDER BY id").fetch_all(&mut conn).await.unwrap();
+        assert_eq!(ids, [2], "aborted write rolled back and pooled connection remains usable");
+    }).await;
+}
