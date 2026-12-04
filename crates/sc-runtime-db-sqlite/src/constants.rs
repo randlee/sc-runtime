@@ -3,19 +3,19 @@
 use std::time::Duration;
 
 /// Default capacity of the single Tokio writer channel.
-pub(crate) const CHANNEL_CAPACITY: usize = 256;
+pub const CHANNEL_CAPACITY: usize = 256;
 
 /// Drain budget. The writer calls `yield_now` inside this window. It does not sleep.
-pub(crate) const BATCH_TIME_BUDGET: std::time::Duration = std::time::Duration::from_millis(1);
+pub const BATCH_TIME_BUDGET: std::time::Duration = std::time::Duration::from_millis(1);
 
 /// Independent budget for admission and then the write reply.
-pub(crate) const WRITE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10);
+pub const WRITE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// Total budget for plain-read admission and its reply.
 pub(crate) const READ_DEADLINE: Duration = Duration::from_secs(10);
 
 /// How long dropping the last handle waits for the writer thread.
-pub(crate) const SHUTDOWN_JOIN: std::time::Duration = std::time::Duration::from_secs(5);
+pub const SHUTDOWN_JOIN: std::time::Duration = std::time::Duration::from_secs(5);
 
 pub(crate) const CODE_OPEN: &str = "DBSQ.OPEN";
 
