@@ -5,7 +5,7 @@ name = "sc-config"
 
 [public]
 facade = "sc_config::AppName, sc_config::ConfigError, sc_config::load, sc_config::Loader, sc_config::Layers, sc_config::Layer, sc_config::LayerSource, sc_config::Resolved, sc_config::FileSource, sc_config::EnvSource, sc_config::ValueSource, sc_config::Source, sc_config::SourceKind, sc_config::ResolvedRow, sc_config::StandardLayers, sc_config::StandardContext, sc_config::Slot"
-notes = "AppName::new, AppName::env_prefix, load, Loader::new, Loader::load, ConfigError; layered engine: Layers, LayerSource, Layer, Resolved, FileSource, EnvSource, ValueSource; standard order: StandardLayers, StandardContext, Slot"
+notes = "AppName::new, AppName::env_prefix, load, Loader::new, Loader::load, ConfigError; layered engine: Layers, LayerSource, Layer, Layer::read_from, Layer::replace_at, Layer::attribute, Layer::applied_variable, Resolved, FileSource, EnvSource, ValueSource; standard order: StandardLayers, StandardContext, Slot"
 
 [implementation]
 type = "marker"
