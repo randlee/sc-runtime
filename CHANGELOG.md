@@ -97,7 +97,7 @@ Releases before 0.3.0 are described in `site/announcements/`.
   `Local`, `Env`, `Flags`. `insert(Slot, source)` adds a source to a slot.
   The user folder is found in this order: `with_home(dir)`; then the
   `<FAMILY>_HOME` variable (for example `SC_AGENT_HOME` for family
-  `sc-agent`), which `with_home_var` can rename; then `<home>/.<family>/`.
+  `sc-agent`); then `<home>/.<family>/`.
   (#157)
 - **sc-runtime:** `testing::instrument_router` is back behind the
   `test-util` feature, with its former five-argument signature. Published
