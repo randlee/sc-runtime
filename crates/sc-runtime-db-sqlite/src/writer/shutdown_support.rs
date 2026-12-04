@@ -2,11 +2,11 @@
 
 use std::time::Duration;
 
-use crate::AtmError;
 use crate::observability::{
     SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
 };
 use crate::shared_db::{SharedDbTarget, SqliteConnection, sqlite_error};
+use crate::{AtmError, AtmErrorCode};
 
 use super::{WriterMessage, WriterMessage::Submit};
 
@@ -16,11 +16,13 @@ pub(super) fn writer_channel_closed_error() -> AtmError {
 }
 
 pub(super) fn writer_queue_timeout_error(deadline: Duration) -> AtmError {
-    AtmError::daemon_unavailable(format!(
-        "sqlite writer submission queue did not accept a write within {:?}",
-        deadline
-    ))
-    .with_kind(Some(sc_storage::StorageErrorKind::Timeout))
+    AtmError::new(
+        AtmErrorCode::DaemonConnectionSaturated,
+        format!(
+            "sqlite writer submission queue did not accept a write within {:?}",
+            deadline
+        ),
+    )
 }
 
 pub(super) fn writer_reply_timeout_error(deadline: Duration) -> AtmError {

@@ -1,4 +1,5 @@
 use super::{Begin, Completion, closed, serve};
+use crate::constants::{CODE_COMMIT, CODE_SQLITE};
 use crate::{AtmError, SharedDb};
 use sc_storage::StorageError;
 use std::sync::{Arc, OnceLock};
@@ -43,15 +44,8 @@ impl Bridge {
     }
 }
 fn outer_error(error: AtmError, commit: bool) -> StorageError {
-    crate::error::storage_error(
-        error,
-        Some(if commit {
-            crate::constants::CODE_COMMIT
-        } else {
-            crate::constants::CODE_OPEN
-        }),
-        true,
-    )
+    let code = if commit { CODE_COMMIT } else { CODE_SQLITE };
+    crate::error::storage_error(error, Some(code), true)
 }
 impl Drop for Bridge {
     fn drop(&mut self) {

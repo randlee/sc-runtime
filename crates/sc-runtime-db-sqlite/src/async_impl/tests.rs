@@ -298,15 +298,17 @@ async fn binary_conflict_identity_does_not_overwrite_a_nocase_key() {
     let (_dir, path) = test_rows::file();
     rusqlite::Connection::open(&path).unwrap().execute_batch("DROP TABLE composite; CREATE TABLE composite(n INTEGER,value TEXT,tenant TEXT COLLATE NOCASE,PRIMARY KEY(tenant,n)); INSERT INTO composite VALUES(1,'preserve','a'); CREATE TABLE audit(tenant TEXT); CREATE TRIGGER attempted BEFORE INSERT ON composite BEGIN INSERT INTO audit VALUES(new.tenant); END").unwrap();
     let db = test_rows::open(&path).unwrap();
-    assert!(
-        db.write(&Composite {
+    let error = db
+        .write(&Composite {
             tenant: "A".into(),
             n: 1,
-            value: "wrong identity".into()
+            value: "wrong identity".into(),
         })
         .await
-        .is_err()
-    );
+        .expect_err("a different binary key must not be stored");
+    assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+    assert_eq!(error.code(), "DBSQ.SQLITE");
+    assert!(!error.retryable());
     assert_eq!(
         Storage::<Composite>::read(&db, &[V::Text("a".into()), V::Integer(1)])
             .await
@@ -421,4 +423,31 @@ async fn native_unique_constraint_maps_to_constraint() {
     db.write(&scalar(1, Some("duplicate"))).await.unwrap();
     let error = db.write(&scalar(2, Some("duplicate"))).await.unwrap_err();
     assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+}
+
+#[tokio::test]
+async fn failed_begin_preserves_sqlite_kind_and_code() {
+    use sc_storage::{AtomicStorage, StorageErrorKind, TransactionMode, TransactionSpec};
+    let (_dir, path) = test_rows::file();
+    let db = test_rows::open(&path).unwrap();
+    db.with_connection(|connection| {
+        connection
+            .busy_timeout(std::time::Duration::ZERO)
+            .map_err(|error| crate::AtmError::mailbox_write(error.to_string()))
+    })
+    .unwrap();
+    let locker = rusqlite::Connection::open(&path).unwrap();
+    locker.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let error = db
+        .transaction(
+            &TransactionSpec::new("held begin", TransactionMode::ReadWrite),
+            |_| Box::pin(async { Ok::<(), sc_storage::StorageError>(()) }),
+        )
+        .await
+        .expect_err("the held native lock must prevent BEGIN");
+    assert_eq!(error.kind(), StorageErrorKind::Timeout);
+    assert_eq!(error.code(), "DBSQ.SQLITE");
+    assert!(!error.retryable());
+    assert!(std::error::Error::source(&error).is_some());
+    locker.execute_batch("ROLLBACK").unwrap();
 }

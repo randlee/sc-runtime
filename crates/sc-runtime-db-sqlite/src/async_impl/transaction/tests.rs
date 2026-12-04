@@ -405,3 +405,17 @@ async fn bridge_is_lazy_shared_and_does_not_keep_its_owner_alive() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn closed_error_recovery_names_public_constructor() {
+    let (begin, ready, _, mut driver) = super::begin(1);
+    drop(begin);
+    drop(ready);
+    let error = driver
+        .finish(true)
+        .await
+        .expect_err("native receiver is closed");
+    assert_eq!(error.code(), "DBSQ.CHANNEL_CLOSED");
+    assert!(error.recovery().contains("SharedDb::new"));
+    assert!(!error.recovery().contains("SqliteWriter::open"));
+}

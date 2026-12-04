@@ -377,7 +377,9 @@ pub(crate) fn execute(
             .with_cause(error)
     })?;
     if !op.stored(changed) {
-        written(changed).map_err(|error| crate::AtmError::validation(error.to_string()))?;
+        written(changed).map_err(|error| {
+            crate::AtmError::validation(error.to_string()).with_kind(Some(error.kind()))
+        })?;
     }
     Ok(changed)
 }

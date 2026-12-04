@@ -227,7 +227,9 @@ Definitions: A write request is one `Storage<T>::write` call or one `Storage<T>:
 
 - The admission deadline MUST be 10 seconds.
 - The reply deadline MUST be 10 seconds.
-- A write request that reaches the admission deadline MUST return a `StorageError` with the kind `Timeout`.
+- A write request that reaches the admission deadline before being sent MUST return the `StorageError` with code `DBSQ.QUEUE_FULL`.
+- The kind of that `DBSQ.QUEUE_FULL` error MUST be `Timeout`.
+- `retryable()` MUST be true on that `DBSQ.QUEUE_FULL` error.
 - A write request that reaches the reply deadline MUST return the `StorageError` with code `DBSQ.DEADLINE_EXCEEDED`.
 - The kind of the `DBSQ.DEADLINE_EXCEEDED` error MUST be `Timeout`.
 - `retryable()` MUST be false on the `DBSQ.DEADLINE_EXCEEDED` error.
@@ -249,6 +251,7 @@ A caller never waits without bound. After the reply deadline the outcome is unkn
 
 **Acceptance Criteria:**
 
+- [ ] The test `unadmitted_write_is_retryable_queue_full` of `src/writer/tests/errors.rs` holds the write channel full under paused time and asserts `DBSQ.QUEUE_FULL`, kind `Timeout`, `retryable()` true, recovery text stating the request was not accepted, and that the request was not sent.
 - [ ] The test `closed_channel_and_controlled_queue_deadline_map_differently` of `src/writer/mod.rs` holds the write channel full under paused time, asserts the kind `Timeout` at a shortened admission deadline, closes the channel, and asserts the kind `Closed`.
 - [ ] The test `caller_deadline_while_sqlite_is_busy_does_not_cancel_the_write` of `src/writer/deadline_tests.rs` asserts the code `DBSQ.DEADLINE_EXCEEDED`, the kind `Timeout` and `retryable()` false at the reply deadline, then reads the row of that request and the row of a later write.
 - [ ] The test `caller_deadline_does_not_interrupt_a_recursive_writer_statement` of `src/writer/deadline_tests.rs` observes the statement still running after the caller received the deadline error.
@@ -318,6 +321,9 @@ The producer stays on the caller's task, so it needs no `'static` bound (REQ-STO
 - [ ] The test `controlled_deadline_drops_the_producer_and_marks_retry_unsafe` of `src/async_impl/transaction/tests.rs` asserts the code `DBSQ.DEADLINE_EXCEEDED`, the kind `Timeout`, `retryable()` false and a dropped producer future.
 - [ ] The test `read_only_deadline_drops_its_producer_and_releases_its_worker` of `src/async_impl/transaction/tests.rs` asserts the same for a read-only transaction on a file database and on an in-memory database.
 - [ ] The test `a_second_producer_times_out_while_the_first_keeps_its_transaction` of `src/async_impl/transaction/tests.rs` asserts the kind `Timeout` for the second transaction and a commit of the first.
+- [ ] The test `failed_begin_preserves_sqlite_kind_and_code` of `src/async_impl/tests.rs` holds the native write lock with a zero writer busy timeout and asserts `DBSQ.SQLITE`, kind `Timeout`, `retryable()` false and a source for the failed begin.
+- [ ] The test `binary_conflict_identity_does_not_overwrite_a_nocase_key` of `src/async_impl/tests.rs` asserts `Constraint`, code `DBSQ.SQLITE` and `retryable()` false when a plain write stores no row, while preserving the existing row and rolling back the attempted insert audit.
+- [ ] The test `closed_error_recovery_names_public_constructor` of `src/async_impl/transaction/tests.rs` closes the native command channel and asserts recovery text naming `SharedDb::new`.
 - [ ] The test `native_retryability_follows_the_public_code` of `src/async_impl/transaction/tests.rs` asserts `retryable()` true for the queue-full error and false for the deadline and closed errors.
 - [ ] The test `file_read_only_transaction_keeps_one_snapshot_while_writer_commits` of `src/async_impl/transaction/tests.rs` reads one row twice around a committed write and asserts equal values, with a pool of one reader worker and a plain read that stays pending.
 - [ ] The test `memory_read_only_transaction_keeps_writes_in_the_writer_queue` of `src/async_impl/transaction/tests.rs` asserts that a write waits for the write connection while a read-only transaction is open.
@@ -445,6 +451,10 @@ Definitions: `StorageError` is the error type of `sc-storage`; it has a code, a 
 
 - The error type of every fallible public function of the crate MUST be `StorageError`.
 - A constructor that fails MUST return the code `DBSQ.OPEN`.
+- A read-write transaction whose `BEGIN IMMEDIATE` fails MUST return the code `DBSQ.SQLITE`.
+- The kind of that failed-begin error MUST follow the SQLite result mapping in this record.
+- A `Storage<T>::write` call or a write through a transaction handle that stores no row MUST return the code `DBSQ.SQLITE` with the kind `Constraint`.
+- The recovery text of a `DBSQ.CHANNEL_CLOSED` error MUST name `SharedDb::new`.
 - `retryable()` MUST be true on a DBSQ error with the code `DBSQ.QUEUE_FULL`.
 - `retryable()` MUST be false on a DBSQ error with any other DBSQ code.
 - The kind MUST be `Timeout` for the SQLite result `SQLITE_BUSY`.
