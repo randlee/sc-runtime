@@ -1,0 +1,12 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:sto3-01 a jj:Definition ; jj:term "`#[non_exhaustive]`" ; jj:text "`#[non_exhaustive]` is the Rust attribute that keeps code outside the defining crate from building the struct with a struct expression." ;
+    jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:sto3-01-1 .
+a:sto3-01-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0003> .
+
+d:sto3-02 a jj:Definition ; jj:term "`TransactionSpec`" ; jj:text "`TransactionSpec` is the struct of `sc-storage` that a caller passes to `AtomicStorage::transaction`." ;
+    jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:sto3-02-1 .
+a:sto3-02-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0003> .
+
