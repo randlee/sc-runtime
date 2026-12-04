@@ -67,6 +67,70 @@ impl Drop for AdvanceOnDrop {
 }
 
 #[tokio::test]
+async fn drain_expires_a_run_when_the_manual_clock_reaches_its_deadline() {
+    let clock = Arc::new(crate::ManualClock::new(DateTime::<Utc>::UNIX_EPOCH));
+    let store = Arc::new(
+        crate::SqliteScheduleStore::open_in_memory(crate::ScheduleLimits::default()).unwrap(),
+    );
+    let scheduler = crate::Scheduler::new(
+        Arc::clone(&store),
+        Arc::clone(&clock),
+        Arc::new(crate::SystemJitter),
+    );
+    let row = scheduler
+        .start(
+            crate::ScheduleSpec::new(
+                "drain-deadline",
+                "* * * * *",
+                Duration::from_secs(5),
+                serde_json::json!({}),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    let (_shutdown_tx, shutdown) = oneshot::channel();
+    let mut worker = Worker::new(WorkerParts {
+        store: Arc::clone(&store),
+        clock: Arc::clone(&clock),
+        job: Arc::new(ExpiryJob),
+        policy: MissedTickPolicy::Coalesce,
+        coord: Arc::new(RunCoord::new()),
+        environment: Arc::new(crate::HookEnvironmentHost::new()),
+        #[cfg(feature = "monty")]
+        hosts: Arc::new(crate::MontyHostRegistry::new()),
+        controller: Arc::new(crate::operation::Controller::new()),
+        cooperative: false,
+        shutdown,
+        reload_poll: Duration::from_secs(30),
+    });
+    worker.slots.push(Slot {
+        next: row.next_run_at.map(|at| at.as_datetime()),
+        schedule: row.clone(),
+        run: Some(InFlight {
+            correlation: None,
+            handle: Some(RunHandle::Abortable(tokio::spawn(std::future::pending::<
+                Report,
+            >()))),
+            deadline: clock.monotonic_now() + Duration::from_secs(5),
+            guard: None,
+        }),
+        queued: Queued::None,
+        last_skipped: None,
+    });
+    let drain = tokio::spawn(async move { worker.drain().await });
+    clock.wait_parks_above(0).await;
+    clock.advance(chrono::Duration::seconds(6));
+    tokio::time::timeout(crate::ManualClock::HANG_GUARD, drain)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        store.get(row.id).unwrap().unwrap().last_outcome,
+        Some(RunOutcome::TimedOut)
+    );
+}
+
+#[tokio::test]
 async fn expiry_rechecks_time_after_joining_each_run() {
     let clock = Arc::new(crate::ManualClock::new(DateTime::<Utc>::UNIX_EPOCH));
     let store = Arc::new(

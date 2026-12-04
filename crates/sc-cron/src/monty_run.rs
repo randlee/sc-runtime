@@ -294,7 +294,7 @@ fn open_session(
             Ok((session, budget))
         }
         None => {
-            let compile_started = Instant::now();
+            let compile_started = deadlines.clock.monotonic_now();
             let compiled = compile(
                 source,
                 generation,
@@ -304,7 +304,11 @@ fn open_session(
                 hosts,
                 logger,
             )?;
-            Ok((compiled, budget.saturating_sub(compile_started.elapsed())))
+            let elapsed = deadlines
+                .clock
+                .monotonic_now()
+                .saturating_duration_since(compile_started);
+            Ok((compiled, budget.saturating_sub(elapsed)))
         }
     }
 }
@@ -801,6 +805,60 @@ fn timed_out() -> FeedDone {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Clock;
+
+    struct AdvanceDuringCompile {
+        manual: crate::ManualClock,
+        reads: std::sync::atomic::AtomicUsize,
+    }
+
+    #[async_trait::async_trait]
+    impl crate::Clock for AdvanceDuringCompile {
+        fn now(&self) -> chrono::DateTime<chrono::Utc> {
+            self.manual.now()
+        }
+
+        fn monotonic_now(&self) -> Instant {
+            if self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 1 {
+                self.manual.advance(chrono::Duration::seconds(4));
+            }
+            self.manual.monotonic_now()
+        }
+
+        async fn sleep_until(&self, target: chrono::DateTime<chrono::Utc>) {
+            self.manual.sleep_until(target).await;
+        }
+    }
+
+    #[test]
+    fn compile_time_is_charged_to_the_injected_clock() {
+        let clock = Arc::new(AdvanceDuringCompile {
+            manual: crate::ManualClock::new(chrono::DateTime::<chrono::Utc>::UNIX_EPOCH),
+            reads: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let deadlines = FeedDeadlines {
+            host: Instant::now() + crate::ManualClock::HANG_GUARD,
+            injected: clock.manual.monotonic_now() + Duration::from_secs(60),
+            clock,
+        };
+        let result = open_session(
+            None,
+            "def cron_stop(h): return {'action':'continue'}\ndef cron_tick(h): return None",
+            Generation::FIRST,
+            crate::ManualClock::HANG_GUARD,
+            Arc::new(EnvironmentSnapshot::default()),
+            &deadlines,
+            &MontyHostRegistry::new(),
+            &crate::noop_logger(),
+        );
+        let Ok((_session, remaining)) = result else {
+            panic!("compile should complete within its controlled budget");
+        };
+        assert_eq!(
+            remaining,
+            crate::ManualClock::HANG_GUARD - Duration::from_secs(4)
+        );
+    }
 
     #[test]
     fn feed_timeout_requires_the_exception_type_and_our_expired_deadline() {

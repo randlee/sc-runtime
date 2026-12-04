@@ -54,7 +54,7 @@ where
                 (index, finished, guard) = finished(&mut self.slots) => {
                     self.on_finished(index, finished, guard).await;
                 }
-                () = sleep_until_monotonic(clock.as_ref(), nearest.unwrap_or(Instant::now())), if nearest.is_some() => {
+                () = sleep_until_monotonic(clock.as_ref(), nearest.unwrap_or_else(|| clock.monotonic_now())), if nearest.is_some() => {
                     self.abort_abortable(Some(self.clock.monotonic_now()), "run deadline passed").await;
                 }
                 () = async {
