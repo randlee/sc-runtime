@@ -38,3 +38,66 @@ async fn unadmitted_write_is_retryable_queue_full() {
         Err(tokio::sync::mpsc::error::TryRecvError::Empty)
     ));
 }
+
+#[cfg(feature = "async")]
+#[tokio::test]
+async fn failed_savepoint_release_returns_public_commit() {
+    use rusqlite::hooks::{AuthAction, AuthContext, Authorization, TransactionOperation};
+    use sc_storage::Storage;
+    use std::sync::atomic::Ordering;
+    let (_directory, path) = crate::test_rows::file();
+    let mut config = crate::SharedReadPoolConfig::default();
+    config.pool.request_deadline = FAILURE_GUARD;
+    let mut db = crate::SharedDb::new(path, crate::test_rows::observability(), config).unwrap();
+    Arc::get_mut(&mut db.writer).unwrap().write_op_deadline = FAILURE_GUARD;
+    let denied = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let observed = Arc::clone(&denied);
+    db.with_connection(|connection| {
+        connection
+            .authorizer(Some(move |context: AuthContext<'_>| {
+                if matches!(
+                    context.action,
+                    AuthAction::Savepoint {
+                        operation: TransactionOperation::Release,
+                        ..
+                    }
+                ) && !observed.swap(true, Ordering::AcqRel)
+                {
+                    Authorization::Deny
+                } else {
+                    Authorization::Allow
+                }
+            }))
+            .unwrap();
+        Ok(())
+    })
+    .unwrap();
+    let error = Storage::<crate::test_rows::Scalar>::write(&db, &crate::test_rows::scalar(1, None))
+        .await
+        .unwrap_err();
+    assert!(
+        denied.load(Ordering::Acquire),
+        "native savepoint release was denied"
+    );
+    assert_eq!(error.code(), "DBSQ.COMMIT");
+    assert_eq!(error.kind(), sc_storage::StorageErrorKind::Other);
+    assert!(!error.retryable());
+    assert!(error.to_string().contains("not authorized"));
+    assert!(std::error::Error::source(&error).is_some());
+    assert!(
+        Storage::<crate::test_rows::Scalar>::read_all(&db)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    db.with_connection(|connection| {
+        connection
+            .authorizer(None::<fn(AuthContext<'_>) -> Authorization>)
+            .unwrap();
+        Ok(())
+    })
+    .unwrap();
+    Storage::<crate::test_rows::Scalar>::write(&db, &crate::test_rows::scalar(2, None))
+        .await
+        .unwrap();
+}

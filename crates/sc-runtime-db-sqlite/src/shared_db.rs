@@ -140,7 +140,7 @@ impl SharedDb {
     }
 }
 
-fn read_lane_storage_error(error: AtmError) -> ReadLaneError {
+pub(crate) fn read_lane_storage_error(error: AtmError) -> ReadLaneError {
     ReadLaneError::Storage {
         code: error.code(),
         kind: error.kind(),
