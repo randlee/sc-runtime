@@ -99,7 +99,6 @@ async fn drain_expires_a_run_when_the_manual_clock_reaches_its_deadline() {
         #[cfg(feature = "monty")]
         hosts: Arc::new(crate::MontyHostRegistry::new()),
         controller: Arc::new(crate::operation::Controller::new(clock.clone())),
-        cooperative: false,
         shutdown,
         reload_poll: Duration::from_secs(30),
     });
@@ -153,7 +152,6 @@ async fn expiry_rechecks_time_after_joining_each_run() {
         #[cfg(feature = "monty")]
         hosts: Arc::new(crate::MontyHostRegistry::new()),
         controller: Arc::new(crate::operation::Controller::new(clock.clone())),
-        cooperative: false,
         shutdown,
         reload_poll: Duration::from_secs(30),
     });

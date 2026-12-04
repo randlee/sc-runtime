@@ -41,7 +41,7 @@ impl EnvironmentReferenceResolver for PanickingResolver {
     }
 }
 
-fn panic_fixture(
+async fn panic_fixture(
     hook: HookTarget,
     host: HookEnvironmentHost,
 ) -> (
@@ -49,24 +49,26 @@ fn panic_fixture(
     Arc<sc_command::observability::RecordingCanonicalLog>,
     Schedule,
 ) {
-    let mut fixture = common::Fixture::new();
+    let mut fixture = common::Fixture::new().await;
     let recorder = Arc::new(sc_command::observability::RecordingCanonicalLog::new(
         sc_observability_types::ServiceName::new("panic-canary").expect("service"),
     ));
     fixture.scheduler = Scheduler::new_with_logger(
-        fixture.store.clone(),
+        fixture.store.inner.clone(),
         fixture.clock.clone(),
         Arc::new(SeqJitter::default()),
         recorder.clone(),
     )
     .with_hook_environment(host);
-    let row = fixture.start(spec(
-        "panic-canary",
-        hook,
-        HookEnvironment::new()
-            .reference("KEY", LOCATOR)
-            .expect("reference"),
-    ));
+    let row = fixture
+        .start(spec(
+            "panic-canary",
+            hook,
+            HookEnvironment::new()
+                .reference("KEY", LOCATOR)
+                .expect("reference"),
+        ))
+        .await;
     (fixture, recorder, row)
 }
 
@@ -93,12 +95,16 @@ async fn assert_panic_boundary(
             })
             .await;
         common::shutdown(handle, &fixture.clock).await;
-        fixture.row(row).last_outcome.expect("worker persisted")
+        fixture
+            .row(row)
+            .await
+            .last_outcome
+            .expect("worker persisted")
     } else {
         due(fixture).await
     };
     assert_code(&outcome, code);
-    assert_eq!(fixture.row(row).last_outcome, Some(outcome.clone()));
+    assert_eq!(fixture.row(row).await.last_outcome, Some(outcome.clone()));
     let events = recorder.events();
     let origin = events
         .iter()
@@ -120,7 +126,7 @@ async fn assert_panic_boundary(
     for detail in [
         outcome.to_string(),
         format!("{events:?}"),
-        format!("{:?}", fixture.row(row).last_outcome),
+        format!("{:?}", fixture.row(row).await.last_outcome),
     ] {
         for rejected in [PANIC_VALUE, LOCATOR, "provider panic"] {
             assert!(!detail.contains(rejected), "{detail}");
@@ -134,7 +140,7 @@ async fn python_resolver_panics_are_value_free_in_due_and_worker_records_and_eve
         let (fixture, recorder, row) = panic_fixture(
             HookTarget::python("never-executed.py").expect("python"),
             HookEnvironmentHost::new().with_reference_resolver(Arc::new(PanickingResolver)),
-        );
+        ).await;
         let (code, action) = if worker {
             ("JOB_JOIN_FAILED", "job.join_failed")
         } else {
@@ -179,7 +185,7 @@ async fn monty_host_panics_are_value_free_in_due_and_worker_records_and_events()
             let (mut fixture, recorder, row) = panic_fixture(
                 HookTarget::monty(source).expect("monty"),
                 HookEnvironmentHost::new().with_reference_resolver(Arc::new(ValueResolver)),
-            );
+            ).await;
             fixture.scheduler = fixture.scheduler.with_monty_hosts(
                 MontyHostRegistry::new()
                     .register("panic_host", |call: &MontyHostCall| {
@@ -207,7 +213,7 @@ async fn monty_resolver_panics_are_value_free_in_due_and_worker_records_and_even
             )
             .expect("monty"),
             HookEnvironmentHost::new().with_reference_resolver(Arc::new(PanickingResolver)),
-        );
+        ).await;
         let (code, action) = if worker {
             ("FEED_JOIN_FAILED", "feed.join_failed")
         } else {
@@ -258,7 +264,7 @@ async fn registered_closure_reads_the_same_set_reference_clear_snapshot_in_both_
             Ok(json!(call.environment_value("REFERENCE")))
         })
         .expect("registry");
-    let mut fixture = common::Fixture::new();
+    let mut fixture = common::Fixture::new().await;
     fixture.scheduler = fixture
         .scheduler
         .with_monty_hosts(registry)
@@ -272,7 +278,7 @@ async fn registered_closure_reads_the_same_set_reference_clear_snapshot_in_both_
         HookEnvironment::new().dotenv(&file, true).expect("file")
             .set("SET", "set-canary").expect("set")
             .reference("REFERENCE", "value:reference-canary").expect("reference")
-            .clear("CLEAR_ME").expect("clear")));
+            .clear("CLEAR_ME").expect("clear"))).await;
     assert_eq!(due(&fixture).await, RunOutcome::Ok);
     assert_eq!(
         *observations.lock().expect("observations"),
@@ -318,19 +324,21 @@ fn fifo_without_writer_child() {
     let runtime = tokio::runtime::Runtime::new().expect("runtime");
     runtime.block_on(async {
         for required in [false, true] {
-            let mut fixture = common::Fixture::new();
+            let mut fixture = common::Fixture::new().await;
             fixture.scheduler = fixture.scheduler.with_hook_environment(
                 HookEnvironmentHost::new()
                     .allow_dotenv_file(&file)
                     .expect("host"),
             );
-            fixture.start(spec(
-                "fifo",
-                HookTarget::python("never-executed.py").expect("hook"),
-                HookEnvironment::new()
-                    .dotenv(&file, required)
-                    .expect("policy"),
-            ));
+            fixture
+                .start(spec(
+                    "fifo",
+                    HookTarget::python("never-executed.py").expect("hook"),
+                    HookEnvironment::new()
+                        .dotenv(&file, required)
+                        .expect("policy"),
+                ))
+                .await;
             fixture.clock.advance(chrono::Duration::seconds(60));
             let runs = fixture
                 .scheduler
@@ -367,12 +375,12 @@ impl EnvironmentReferenceResolver for StopActionResolver {
 
 async fn assert_unknown_action_boundary(hook: HookTarget, secret: &str, worker: bool) {
     let python = matches!(&hook, HookTarget::Python { .. });
-    let mut fixture = common::Fixture::new();
+    let mut fixture = common::Fixture::new().await;
     let recorder = Arc::new(sc_command::observability::RecordingCanonicalLog::new(
         sc_observability_types::ServiceName::new("stop-reply-canary").expect("service"),
     ));
     fixture.scheduler = Scheduler::new_with_logger(
-        fixture.store.clone(),
+        fixture.store.inner.clone(),
         fixture.clock.clone(),
         Arc::new(SeqJitter::default()),
         recorder.clone(),
@@ -392,7 +400,7 @@ async fn assert_unknown_action_boundary(hook: HookTarget, secret: &str, worker: 
         // This is not a timeout scenario; the parent guard bounds the child.
         schedule.timeout = RunTimeout::new(super::owned_child::FAILURE_GUARD).expect("hook budget");
     }
-    let row = fixture.start(schedule);
+    let row = fixture.start(schedule).await;
     let expected_detail = format!("stop check: HOST_REPLY: {UNKNOWN_ACTION}; {REPLY_RECOVERY}");
     let expected = RunOutcome::Failed {
         code: Some("HOST_REPLY"),
@@ -410,7 +418,11 @@ async fn assert_unknown_action_boundary(hook: HookTarget, secret: &str, worker: 
             .expect("worker step");
         fixture.store.wait_recorded(&row, expected.clone()).await;
         common::shutdown(handle, &fixture.clock).await;
-        fixture.row(&row).last_outcome.expect("worker recorded")
+        fixture
+            .row(&row)
+            .await
+            .last_outcome
+            .expect("worker recorded")
     } else {
         due(&fixture).await
     };
@@ -419,7 +431,11 @@ async fn assert_unknown_action_boundary(hook: HookTarget, secret: &str, worker: 
     assert_eq!(parts.code, Some("HOST_REPLY"));
     assert_eq!(parts.message, UNKNOWN_ACTION);
     assert_eq!(parts.recovery, Some(REPLY_RECOVERY));
-    let stored = fixture.row(&row).last_outcome.expect("persisted outcome");
+    let stored = fixture
+        .row(&row)
+        .await
+        .last_outcome
+        .expect("persisted outcome");
     assert_eq!(stored, expected);
     let events = recorder.events();
     let terminal = events
@@ -476,7 +492,11 @@ async fn python_unknown_action_outcome(
             .await
             .expect("worker write signal");
         common::shutdown(handle, &fixture.clock).await;
-        fixture.row(row).last_outcome.expect("worker recorded")
+        fixture
+            .row(row)
+            .await
+            .last_outcome
+            .expect("worker recorded")
     } else {
         fixture.clock.advance(chrono::Duration::seconds(60));
         let runs = fixture

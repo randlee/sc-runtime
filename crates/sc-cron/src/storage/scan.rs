@@ -17,6 +17,21 @@ impl CronStorage {
     /// # Errors
     /// Returns a storage failure.
     pub async fn list_active(&self) -> Result<Vec<Schedule>, CronError> {
+        let result = self.list_active_inner().await;
+        #[cfg(feature = "test-utils")]
+        self.observe(super::TestStorageEvent {
+            operation: super::TestStorageOperation::List,
+            id: None,
+            outcome: if result.is_ok() {
+                super::TestStorageOutcome::Applied(true)
+            } else {
+                super::TestStorageOutcome::Failed
+            },
+        });
+        result
+    }
+
+    async fn list_active_inner(&self) -> Result<Vec<Schedule>, CronError> {
         let spec = TransactionSpec::new("cron list active", TransactionMode::ReadOnly);
         let result = self
             .adapter

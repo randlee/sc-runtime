@@ -230,13 +230,9 @@ impl fmt::Display for StoreErrorKind {
 pub(crate) enum StoreErrorReason {
     CommandCapacityExhausted,
     Stopping,
-    ContextUnsupported,
-    QueryUnsupported,
-    ContextNested,
     WorkerAlreadyRunning,
     WorkerRuntimeUnavailable,
     CompletionOwnerRequired,
-    CallbackFailed,
     StoreOwnerFailed,
 }
 
@@ -245,13 +241,9 @@ impl StoreErrorReason {
         match self {
             Self::CommandCapacityExhausted => "command_capacity_exhausted",
             Self::Stopping => "operation_stopping",
-            Self::ContextUnsupported => "operation_context_unsupported",
-            Self::QueryUnsupported => "schedule_query_unsupported",
-            Self::ContextNested => "operation_context_nested",
             Self::WorkerAlreadyRunning => "worker_already_running",
             Self::WorkerRuntimeUnavailable => "worker_runtime_unavailable",
             Self::CompletionOwnerRequired => "operation_completion_owner_required",
-            Self::CallbackFailed => "operation_callback_failed",
             Self::StoreOwnerFailed => "store_owner_failed",
         }
     }
@@ -262,12 +254,6 @@ impl StoreErrorReason {
             Self::Stopping => {
                 "use a new lifecycle after the current owner physically joins; do not replay admitted mutations"
             }
-            Self::ContextUnsupported | Self::QueryUnsupported => {
-                "use the caller-owned legacy path or a provider implementing the cooperative contract"
-            }
-            Self::ContextNested => {
-                "end the current store scope before entering another scope on this thread"
-            }
             Self::WorkerAlreadyRunning => {
                 "reuse the active worker control or physically join it before starting another worker"
             }
@@ -277,7 +263,7 @@ impl StoreErrorReason {
             Self::CompletionOwnerRequired => {
                 "stop and physically join application-owned work before acknowledging completion; framework workers require their WorkerHandle join"
             }
-            Self::CallbackFailed | Self::StoreOwnerFailed => StoreErrorKind::Unavailable.recovery(),
+            Self::StoreOwnerFailed => StoreErrorKind::Unavailable.recovery(),
         }
     }
 }

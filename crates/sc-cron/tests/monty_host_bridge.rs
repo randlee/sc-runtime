@@ -12,21 +12,23 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 async fn run(registry: MontyHostRegistry, tick: &str, timeout: Duration) -> RunOutcome {
-    let mut fixture = Fixture::new();
+    let mut fixture = Fixture::new().await;
     fixture.scheduler = fixture.scheduler.with_monty_hosts(registry);
     let source = format!(
         "def cron_stop(hook):\n    return {{'action': 'continue'}}\n\ndef cron_tick(hook):\n{tick}\n"
     );
-    fixture.start(
-        ScheduleSpec::with_hook(
-            "host-test",
-            "* * * * *",
-            timeout,
-            json!({}),
-            HookTarget::monty(&source).expect("source"),
+    fixture
+        .start(
+            ScheduleSpec::with_hook(
+                "host-test",
+                "* * * * *",
+                timeout,
+                json!({}),
+                HookTarget::monty(&source).expect("source"),
+            )
+            .expect("spec"),
         )
-        .expect("spec"),
-    );
+        .await;
     fixture.clock.advance(chrono::Duration::seconds(60));
     let runs = tokio::time::timeout(common::WAIT, fixture.scheduler.run_due(idle_job()))
         .await
@@ -316,7 +318,7 @@ async fn cli_output_cap() {
 }
 #[tokio::test]
 async fn callback_deadline_checked_after_return() {
-    let mut fixture = Fixture::new();
+    let mut fixture = Fixture::new().await;
     let clock = fixture.clock.clone();
     let registry = MontyHostRegistry::new()
         .register("late", move |_: &MontyHostCall| {
@@ -337,7 +339,7 @@ async fn callback_deadline_checked_after_return() {
             .expect("source"),
         )
         .expect("spec"),
-    );
+    ).await;
     fixture.clock.advance(chrono::Duration::seconds(60));
     let runs = tokio::time::timeout(common::WAIT, fixture.scheduler.run_due(idle_job()))
         .await
@@ -401,7 +403,7 @@ async fn checked_generated_example_uses_both_opt_in_adapters() {
         .expect("clear")
         .reference("OTHER_API_KEY", "recording://example")
         .expect("reference");
-    let mut fixture = Fixture::new();
+    let mut fixture = Fixture::new().await;
     fixture.scheduler = fixture
         .scheduler
         .with_monty_hosts(registry)
@@ -411,7 +413,7 @@ async fn checked_generated_example_uses_both_opt_in_adapters() {
         "generated-example", "* * * * *", BUDGET,
         json!({"identity": "planner-7", "team": "runtime", "compose_args": ["--root", "/application/templates", "--mode", "file", "--file", "note.j2"]}),
         HookTarget::monty(source).expect("checked example source"),
-    ).expect("schedule").with_environment(environment).expect("environment"));
+    ).expect("schedule").with_environment(environment).expect("environment")).await;
     fixture.clock.advance(chrono::Duration::seconds(60));
     let runs = tokio::time::timeout(common::WAIT, fixture.scheduler.run_due(idle_job()))
         .await

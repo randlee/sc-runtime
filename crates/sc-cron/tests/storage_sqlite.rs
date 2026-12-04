@@ -322,3 +322,156 @@ async fn insert_hook_runs_after_checks_once_for_a_new_row() {
     assert!(store.create(&schedule, now).await.is_err());
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
+
+#[tokio::test]
+async fn existing_v1_cron_database_keeps_its_schedules() {
+    use sc_runtime_db_sqlite::blocking::SqliteWriter;
+    let dir = tempfile::tempdir().expect("temporary directory");
+    let path = dir.path().join("cron.db");
+    {
+        let writer = SqliteWriter::open(&path).expect("legacy writer");
+        writer.execute(r#"CREATE TABLE sc_cron_schedule (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            generation INTEGER NOT NULL CHECK (generation BETWEEN 1 AND 4294967295),
+            name TEXT NOT NULL UNIQUE CHECK (length(CAST(name AS BLOB)) BETWEEN 1 AND 128),
+            expr TEXT NOT NULL CHECK (length(CAST(expr AS BLOB)) <= 256),
+            timeout_ms INTEGER NOT NULL CHECK (timeout_ms > 0),
+            jitter_ms INTEGER NOT NULL CHECK (jitter_ms >= 0),
+            payload TEXT NOT NULL CHECK (length(CAST(payload AS BLOB)) <= 65536),
+            created_at TEXT NOT NULL, next_run_at TEXT, last_run_at TEXT, last_outcome TEXT,
+            ended_at TEXT, stop_reason TEXT,
+            enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+            hook_kind TEXT NOT NULL DEFAULT 'rust' CHECK (hook_kind IN ('rust', 'python', 'monty')),
+            hook_module TEXT NOT NULL DEFAULT '',
+            hook_source TEXT NOT NULL DEFAULT '' CHECK (length(CAST(hook_source AS BLOB)) <= 65536),
+            hook_environment TEXT NOT NULL DEFAULT '{"dotenv":[],"variables":{}}' CHECK (length(CAST(hook_environment AS BLOB)) <= 262144),
+            CHECK ((ended_at IS NULL) = (next_run_at IS NOT NULL)),
+            CHECK ((ended_at IS NULL) = (stop_reason IS NULL))
+        )"#, &[]).expect("legacy schema");
+        writer
+            .execute("PRAGMA user_version = 1", &[])
+            .expect("legacy version");
+        for name in ["first", "second"] {
+            writer.execute("INSERT INTO sc_cron_schedule (generation,name,expr,timeout_ms,jitter_ms,payload,created_at,next_run_at) VALUES (1,?1,'* * * * *',1000,0,'{}','2026-12-03T00:00:00Z','2026-12-03T00:01:00Z')", &[sc_runtime_db_sqlite::blocking::SqlValue::Text(name.into())]).expect("legacy row");
+        }
+    }
+    let db = SqliteDatabase::open(&path, SqliteOpenOptions::default())
+        .await
+        .expect("open existing database");
+    register_schema(&db, &schema_spec())
+        .await
+        .expect("register existing table");
+    let store = CronStorage::new(db, ScheduleLimits::default());
+    let rows = store.list_active().await.expect("read existing rows");
+    assert_eq!(
+        rows.iter()
+            .map(|row| (row.id.get(), row.spec.name.as_str()))
+            .collect::<Vec<_>>(),
+        [(1, "first"), (2, "second")]
+    );
+}
+
+#[tokio::test]
+async fn shared_sqlite_writer_enforces_foreign_keys() {
+    use sc_runtime_db_sqlite::blocking::SqliteWriter;
+    use sc_storage::{StorageError, StorageErrorKind, StorageRow, StorageValue};
+    struct Child;
+    impl StorageRow for Child {
+        const TABLE: &'static str = "legacy_child";
+        const COLUMNS: &'static [&'static str] = &["id", "parent_id"];
+        const KEY_COLUMNS: &'static [&'static str] = &["id"];
+        fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+            Ok(vec![StorageValue::Integer(1), StorageValue::Integer(99)])
+        }
+        fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
+            match values.as_slice() {
+                [StorageValue::Integer(1), StorageValue::Integer(99)] => Ok(Self),
+                _ => Err(StorageError::new(
+                    StorageErrorKind::Other,
+                    "TEST.DECODE",
+                    "invalid row",
+                    false,
+                    "inspect",
+                )),
+            }
+        }
+    }
+    let dir = tempfile::tempdir().expect("temporary directory");
+    let path = dir.path().join("cron.db");
+    {
+        let writer = SqliteWriter::open(&path).expect("fixture writer");
+        writer
+            .execute("CREATE TABLE legacy_parent (id INTEGER PRIMARY KEY)", &[])
+            .expect("parent");
+        writer.execute("CREATE TABLE legacy_child (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES legacy_parent(id))", &[]).expect("child");
+    }
+    let db = SqliteDatabase::open(&path, SqliteOpenOptions::default())
+        .await
+        .expect("open shared store");
+    register_schema(&db, &schema_spec())
+        .await
+        .expect("register cron schema");
+    let error = db
+        .write(&Child)
+        .await
+        .expect_err("missing parent must be refused");
+    assert_eq!(error.kind(), StorageErrorKind::Constraint);
+}
+
+#[tokio::test]
+async fn observer_reports_completed_storage_calls() {
+    use sc_cron::{
+        NewSchedule, RunOutcome, ScheduleSpec, TestStorageOperation, TestStorageOutcome, Timestamp,
+    };
+    use std::time::Duration;
+    let dir = tempfile::tempdir().expect("temporary directory");
+    let db = SqliteDatabase::open(dir.path().join("cron.db"), SqliteOpenOptions::default())
+        .await
+        .expect("open SQLite");
+    register_schema(&db, &schema_spec())
+        .await
+        .expect("register schema");
+    let store = CronStorage::new(db, ScheduleLimits::default());
+    let mut observations = store.subscribe_observations();
+    let now: Timestamp = "2026-12-03T00:00:00Z".parse().expect("timestamp");
+    let next: Timestamp = "2026-12-03T00:01:00Z".parse().expect("timestamp");
+    let schedule = NewSchedule {
+        spec: ScheduleSpec::new(
+            "job",
+            "* * * * *",
+            Duration::from_secs(1),
+            serde_json::json!({}),
+        )
+        .expect("schedule"),
+        jitter: Duration::ZERO,
+        next_run_at: next,
+    };
+    let row = store.create(&schedule, now).await.expect("create");
+    assert!(
+        store
+            .record_run(row.id, row.generation, now, &RunOutcome::Ok)
+            .await
+            .expect("record")
+    );
+    observations
+        .wait_for(|events| !events.is_empty())
+        .await
+        .expect("observer alive");
+    let observed = observations.borrow_and_update();
+    assert_eq!(observed.len(), 1);
+    assert_eq!(
+        observed[0].operation,
+        TestStorageOperation::Run(RunOutcome::Ok)
+    );
+    assert_eq!(observed[0].id, Some(row.id));
+    assert_eq!(observed[0].outcome, TestStorageOutcome::Applied(true));
+    assert_eq!(
+        store
+            .get(row.id)
+            .await
+            .expect("read")
+            .expect("row")
+            .last_outcome,
+        Some(RunOutcome::Ok)
+    );
+}

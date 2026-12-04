@@ -6,16 +6,18 @@ async fn run(
     host: HookEnvironmentHost,
     registry: MontyHostRegistry,
 ) -> RunOutcome {
-    let mut fixture = common::Fixture::new();
+    let mut fixture = common::Fixture::new().await;
     fixture.scheduler = fixture
         .scheduler
         .with_hook_environment(host)
         .with_monty_hosts(registry);
-    fixture.start(spec(
-        "monty-environment",
-        HookTarget::monty(source).expect("source"),
-        environment,
-    ));
+    fixture
+        .start(spec(
+            "monty-environment",
+            HookTarget::monty(source).expect("source"),
+            environment,
+        ))
+        .await;
     due(&fixture).await
 }
 
@@ -100,12 +102,12 @@ async fn retained_module_globals_initialize_once_but_function_reads_current_occu
             Ok(json!(null))
         })
         .expect("record");
-    let mut fixture = common::Fixture::new();
+    let mut fixture = common::Fixture::new().await;
     fixture.scheduler = fixture
         .scheduler
         .with_hook_environment(HookEnvironmentHost::new().with_reference_resolver(resolver.clone()))
         .with_monty_hosts(registry);
-    fixture.start(spec("retained",HookTarget::monty("import os\ninitial=os.getenv('KEY')\ndef cron_stop(hook):\n    record(initial,os.getenv('KEY'))\n    return {'action':'continue'}\ndef cron_tick(hook):\n    record(initial,os.getenv('KEY'))\n").expect("source"),HookEnvironment::new().reference("KEY","changing").expect("reference")));
+    fixture.start(spec("retained",HookTarget::monty("import os\ninitial=os.getenv('KEY')\ndef cron_stop(hook):\n    record(initial,os.getenv('KEY'))\n    return {'action':'continue'}\ndef cron_tick(hook):\n    record(initial,os.getenv('KEY'))\n").expect("source"),HookEnvironment::new().reference("KEY","changing").expect("reference"))).await;
     assert_eq!(due(&fixture).await, RunOutcome::Ok);
     assert_eq!(due(&fixture).await, RunOutcome::Ok);
     assert_eq!(
@@ -127,11 +129,11 @@ async fn retained_module_globals_initialize_once_but_function_reads_current_occu
 #[tokio::test]
 async fn worker_shares_the_snapshot_between_stop_and_tick() {
     let resolver = Arc::new(ChangingResolver(std::sync::atomic::AtomicUsize::new(0)));
-    let mut fixture = common::Fixture::new();
+    let mut fixture = common::Fixture::new().await;
     fixture.scheduler = fixture.scheduler.with_hook_environment(
         HookEnvironmentHost::new().with_reference_resolver(resolver.clone()),
     );
-    let row=fixture.start(spec("worker",HookTarget::monty("import os\ninitial=os.getenv('KEY')\ndef cron_stop(h):\n    assert os.getenv('KEY')==initial\n    return {'action':'continue'}\ndef cron_tick(h):\n    assert os.getenv('KEY')==initial\n").expect("source"),HookEnvironment::new().reference("KEY","changing").expect("reference")));
+    let row=fixture.start(spec("worker",HookTarget::monty("import os\ninitial=os.getenv('KEY')\ndef cron_stop(h):\n    assert os.getenv('KEY')==initial\n    return {'action':'continue'}\ndef cron_tick(h):\n    assert os.getenv('KEY')==initial\n").expect("source"),HookEnvironment::new().reference("KEY","changing").expect("reference"))).await;
     let worker = fixture.worker(common::idle_job()).await;
     fixture.step(60).await;
     fixture.store.wait_recorded(&row, RunOutcome::Ok).await;
@@ -328,12 +330,14 @@ async fn windows_path_child() {
         root.path(),
         "import os,json,sys\nhook=json.load(sys.stdin)\nassert 'PATH' in os.environ\nassert 'Path' not in list(os.environ)\nif hook['event']=='cron.stop': print('{\"action\":\"continue\"}')",
     );
-    let mut fixture = common::Fixture::new();
+    let mut fixture = common::Fixture::new().await;
     fixture.scheduler = fixture.scheduler.with_hook_environment(host);
-    fixture.start(spec(
-        "path",
-        HookTarget::python(module).expect("hook"),
-        HookEnvironment::new(),
-    ));
+    fixture
+        .start(spec(
+            "path",
+            HookTarget::python(module).expect("hook"),
+            HookEnvironment::new(),
+        ))
+        .await;
     assert_eq!(due(&fixture).await, RunOutcome::Ok);
 }

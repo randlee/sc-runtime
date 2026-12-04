@@ -6,13 +6,15 @@ async fn run_policy(policy: HookEnvironment, host: HookEnvironmentHost) -> RunOu
         root.path(),
         "import sys, json\nhook=json.load(sys.stdin)\nif hook['event']=='cron.stop': print('{\"action\":\"continue\"}')\n",
     );
-    let mut fixture = common::Fixture::new();
+    let mut fixture = common::Fixture::new().await;
     fixture.scheduler = fixture.scheduler.with_hook_environment(host);
-    fixture.start(spec(
-        "environment",
-        HookTarget::python(module).expect("hook"),
-        policy,
-    ));
+    fixture
+        .start(spec(
+            "environment",
+            HookTarget::python(module).expect("hook"),
+            policy,
+        ))
+        .await;
     due(&fixture).await
 }
 
@@ -226,7 +228,7 @@ impl EnvironmentReferenceResolver for DeadlineResolver {
 #[tokio::test]
 async fn pending_resolver_is_cancelled_at_the_row_deadline_before_source_execution() {
     let resolver = Arc::new(DeadlineResolver(tokio::sync::Notify::new()));
-    let mut fixture = common::Fixture::new();
+    let mut fixture = common::Fixture::new().await;
     fixture.scheduler = fixture.scheduler.with_hook_environment(
         HookEnvironmentHost::new().with_reference_resolver(resolver.clone()),
     );
@@ -238,7 +240,7 @@ async fn pending_resolver_is_cancelled_at_the_row_deadline_before_source_executi
             .expect("reference"),
     );
     target.timeout = RunTimeout::new(Duration::from_secs(20)).expect("virtual deadline");
-    fixture.start(target);
+    fixture.start(target).await;
     fixture.clock.advance(chrono::Duration::seconds(60));
     let run = fixture.scheduler.run_due(common::idle_job());
     tokio::pin!(run);
@@ -369,13 +371,15 @@ async fn process_environment_child() {
         .expect("clear")
         .reference("REFERENCE", "value:reference-canary")
         .expect("reference");
-    let mut fixture = common::Fixture::new();
+    let mut fixture = common::Fixture::new().await;
     fixture.scheduler = fixture.scheduler.with_hook_environment(host);
-    let row = fixture.start(spec(
-        "python-parity",
-        HookTarget::python(module).expect("hook"),
-        policy.clone(),
-    ));
+    let row = fixture
+        .start(spec(
+            "python-parity",
+            HookTarget::python(module).expect("hook"),
+            policy.clone(),
+        ))
+        .await;
     assert_eq!(due(&fixture).await, RunOutcome::Ok);
     assert_eq!(
         resolver.calls.lock().expect("calls").len(),
@@ -383,7 +387,7 @@ async fn process_environment_child() {
         "stop and tick share one resolution"
     );
     assert_eq!(
-        fixture.row(&row).spec.environment,
+        fixture.row(&row).await.spec.environment,
         policy,
         "resolution never writes back values"
     );
@@ -581,12 +585,14 @@ async fn python_reply_errors_redact_detail_and_preserve_fixed_code_and_recovery(
             root.path(),
             "import os,json,sys\njson.load(sys.stdin)\nprint(json.dumps({'action':'bad-'+os.getenv('KEY')}))\n",
         );
-        let fixture = common::Fixture::new();
-        fixture.start(spec(
-            "reply",
-            HookTarget::python(module).expect("hook"),
-            HookEnvironment::new().set("KEY", value).expect("set"),
-        ));
+        let fixture = common::Fixture::new().await;
+        fixture
+            .start(spec(
+                "reply",
+                HookTarget::python(module).expect("hook"),
+                HookEnvironment::new().set("KEY", value).expect("set"),
+            ))
+            .await;
         let outcome = due(&fixture).await;
         assert_code(&outcome, "HOST_REPLY");
         let parts = outcome.failure_parts().expect("parts");
@@ -611,17 +617,19 @@ async fn python_worker_resolves_one_snapshot_for_both_hook_processes() {
         "import os,json,sys\nhook=json.load(sys.stdin)\nassert os.getenv('KEY')=='worker-reference'\nif hook['event']=='cron.stop': print('{\"action\":\"continue\"}')\n",
     );
     let resolver = Arc::new(RecordingResolver::default());
-    let mut fixture = common::Fixture::new();
+    let mut fixture = common::Fixture::new().await;
     fixture.scheduler = fixture.scheduler.with_hook_environment(
         HookEnvironmentHost::new().with_reference_resolver(resolver.clone()),
     );
-    let row = fixture.start(spec(
-        "worker-python",
-        HookTarget::python(module).expect("hook"),
-        HookEnvironment::new()
-            .reference("KEY", "value:worker-reference")
-            .expect("reference"),
-    ));
+    let row = fixture
+        .start(spec(
+            "worker-python",
+            HookTarget::python(module).expect("hook"),
+            HookEnvironment::new()
+                .reference("KEY", "value:worker-reference")
+                .expect("reference"),
+        ))
+        .await;
     let worker = fixture.worker(common::idle_job()).await;
     fixture.step(60).await;
     fixture.store.wait_recorded(&row, RunOutcome::Ok).await;
@@ -642,7 +650,7 @@ impl EnvironmentReferenceResolver for ExpiredResolver {
 }
 #[tokio::test]
 async fn an_expired_row_wins_over_a_provider_error_returned_after_the_deadline() {
-    let mut fixture = common::Fixture::new();
+    let mut fixture = common::Fixture::new().await;
     let resolver = Arc::new(ExpiredResolver(fixture.clock.clone()));
     fixture.scheduler = fixture
         .scheduler
@@ -655,6 +663,6 @@ async fn an_expired_row_wins_over_a_provider_error_returned_after_the_deadline()
             .expect("reference"),
     );
     target.timeout = RunTimeout::new(Duration::from_secs(20)).expect("virtual deadline");
-    fixture.start(target);
+    fixture.start(target).await;
     assert_eq!(due(&fixture).await, RunOutcome::TimedOut);
 }

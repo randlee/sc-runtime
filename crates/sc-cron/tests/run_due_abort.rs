@@ -50,8 +50,8 @@ impl Job for Hangs {
 /// going (what `run_due_with` did before RBP-F016).
 #[tokio::test]
 async fn dropping_run_due_with_aborts_the_runs_it_started() {
-    let fixture = Fixture::new();
-    let _due = fixture.start(fixture.spec("due"));
+    let fixture = Fixture::new().await;
+    let _due = fixture.start(fixture.spec("due")).await;
     fixture.clock.advance(chrono::Duration::seconds(60));
     let started = Arc::new(Notify::new());
     let dropped = Arc::new(AtomicBool::new(false));

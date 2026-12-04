@@ -24,32 +24,32 @@ fn rust(job: &Arc<ScriptedJob>) -> Arc<dyn sc_cron::Job> {
 
 #[tokio::test]
 async fn stop_hook_continue() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().await;
     let job = Arc::new(ScriptedJob::new());
     job.then_stop(StopScript::Decide(StopDecision::Continue));
-    let schedule = fixture.start(fixture.spec("go"));
+    let schedule = fixture.start(fixture.spec("go")).await;
     let worker = fixture.worker(rust(&job)).await;
     fixture.step(60).await;
     job.wait_runs(1).await;
     fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
     shutdown(worker, &fixture.clock).await;
-    let row = fixture.row(&schedule);
+    let row = fixture.row(&schedule).await;
     assert!(row.is_active() && row.enabled);
     assert_eq!(job.stop_checks(), 1);
 }
 
 #[tokio::test]
 async fn stop_hook_disable() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().await;
     let job = Arc::new(ScriptedJob::new());
     job.then_stop(StopScript::Decide(StopDecision::Disable("quiet".into())));
-    let schedule = fixture.start(fixture.spec("quiet"));
+    let schedule = fixture.start(fixture.spec("quiet")).await;
     let worker = fixture.worker(rust(&job)).await;
     fixture.step(60).await;
     fixture.store.wait_disabled(&schedule, "quiet").await;
 
     // The run did not happen, the row is kept as it was and no longer fires.
-    let row = fixture.row(&schedule);
+    let row = fixture.row(&schedule).await;
     assert!(row.is_active(), "disable does not end the schedule");
     assert!(!row.enabled);
     assert_eq!(row.generation, schedule.generation);
@@ -75,7 +75,7 @@ async fn stop_hook_disable() {
     let name = schedule.spec.name.clone();
     fixture
         .scheduler
-        .set_enabled_async(&name, true)
+        .set_enabled(&name, true)
         .await
         .expect("enable");
     job.wait_runs(1).await;
@@ -84,23 +84,23 @@ async fn stop_hook_disable() {
 
 #[tokio::test]
 async fn stop_hook_delete() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().await;
     let job = Arc::new(ScriptedJob::new());
     job.then_stop(StopScript::Decide(StopDecision::Delete("done".into())));
-    let schedule = fixture.start(fixture.spec("done"));
+    let schedule = fixture.start(fixture.spec("done")).await;
     let worker = fixture.worker(rust(&job)).await;
     fixture.step(60).await;
     fixture.store.wait_stopped(&schedule, "done").await;
     fixture.step(180).await;
     shutdown(worker, &fixture.clock).await;
 
-    let row = fixture.row(&schedule);
+    let row = fixture.row(&schedule).await;
     assert!(!row.is_active());
     assert_eq!(row.stop_reason.as_deref(), Some("done"));
     assert_eq!(job.runs(), 0);
     assert_eq!(job.stop_checks(), 1);
     // The ended name can be started again, with a higher generation.
-    let again = fixture.start(fixture.spec("done"));
+    let again = fixture.start(fixture.spec("done")).await;
     assert_eq!(again.id, schedule.id);
     assert_eq!(again.generation.get(), 2);
 }
@@ -109,10 +109,10 @@ async fn stop_hook_delete() {
 /// skipped and recorded timed out, and the schedule goes on.
 #[tokio::test]
 async fn a_rust_stop_check_that_times_out_skips_the_run_and_keeps_the_row_active() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().await;
     let job = Arc::new(ScriptedJob::new());
     job.then_stop(StopScript::Hang);
-    let schedule = fixture.start(fixture.spec("slow"));
+    let schedule = fixture.start(fixture.spec("slow")).await;
     let worker = fixture.worker(rust(&job)).await;
     fixture.step(60).await;
     fixture.step(20).await;
@@ -120,7 +120,7 @@ async fn a_rust_stop_check_that_times_out_skips_the_run_and_keeps_the_row_active
         .store
         .wait_recorded(&schedule, RunOutcome::TimedOut)
         .await;
-    let row = fixture.row(&schedule);
+    let row = fixture.row(&schedule).await;
     assert!(row.is_active() && row.enabled);
     assert_eq!(job.runs(), 0);
     // The next tick asks again and, now answering, runs.
@@ -181,14 +181,16 @@ mod python {
     async fn python_stop_hook_continue() {
         let stub = Stub::new();
         stub.reply("stop", r#"{"action": "continue"}"#);
-        let fixture = Fixture::new();
-        let schedule = fixture.start(fixture.python_spec("go", stub.module()));
+        let fixture = Fixture::new().await;
+        let schedule = fixture
+            .start(fixture.python_spec("go", stub.module()))
+            .await;
         let worker = fixture.worker(common::idle_job()).await;
         fixture.step(60).await;
         fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
         shutdown(worker, &fixture.clock).await;
         assert_eq!(events(&stub), ["cron.stop", "cron.tick"]);
-        let row = fixture.row(&schedule);
+        let row = fixture.row(&schedule).await;
         assert!(row.is_active() && row.enabled);
     }
 
@@ -196,15 +198,17 @@ mod python {
     async fn python_stop_hook_disable() {
         let stub = Stub::new();
         stub.reply("stop", r#"{"action": "disable", "reason": "quiet"}"#);
-        let fixture = Fixture::new();
-        let schedule = fixture.start(fixture.python_spec("quiet", stub.module()));
+        let fixture = Fixture::new().await;
+        let schedule = fixture
+            .start(fixture.python_spec("quiet", stub.module()))
+            .await;
         let worker = fixture.worker(common::idle_job()).await;
         fixture.step(60).await;
         fixture.store.wait_disabled(&schedule, "quiet").await;
         fixture.step(180).await;
         shutdown(worker, &fixture.clock).await;
 
-        let row = fixture.row(&schedule);
+        let row = fixture.row(&schedule).await;
         assert!(row.is_active() && !row.enabled);
         assert_eq!(row.spec, schedule.spec);
         assert_eq!(row.last_outcome, Some(RunOutcome::Refused("quiet".into())));
@@ -215,15 +219,17 @@ mod python {
     async fn python_stop_hook_delete() {
         let stub = Stub::new();
         stub.reply("stop", r#"{"action": "delete", "reason": "done"}"#);
-        let fixture = Fixture::new();
-        let schedule = fixture.start(fixture.python_spec("done", stub.module()));
+        let fixture = Fixture::new().await;
+        let schedule = fixture
+            .start(fixture.python_spec("done", stub.module()))
+            .await;
         let worker = fixture.worker(common::idle_job()).await;
         fixture.step(60).await;
         fixture.store.wait_stopped(&schedule, "done").await;
         fixture.step(180).await;
         shutdown(worker, &fixture.clock).await;
 
-        let row = fixture.row(&schedule);
+        let row = fixture.row(&schedule).await;
         assert!(!row.is_active());
         assert_eq!(row.stop_reason.as_deref(), Some("done"));
         assert_eq!(events(&stub), ["cron.stop"]);
@@ -234,14 +240,16 @@ mod python {
         let stub = Stub::new();
         stub.reply("stop", r#"{"action": "delete", "reason": "ignored"}"#);
         stub.exit("stop", 2);
-        let fixture = Fixture::new();
-        let schedule = fixture.start(fixture.python_spec("fails", stub.module()));
+        let fixture = Fixture::new().await;
+        let schedule = fixture
+            .start(fixture.python_spec("fails", stub.module()))
+            .await;
         let worker = fixture.worker(common::idle_job()).await;
         fixture.step(60).await;
         failed_stop_check(&fixture, &schedule, "exit status: 2").await;
         shutdown(worker, &fixture.clock).await;
         // A non-zero exit is no decision, whatever it printed.
-        let row = fixture.row(&schedule);
+        let row = fixture.row(&schedule).await;
         assert!(row.is_active() && row.enabled);
         assert_eq!(events(&stub), ["cron.stop"]);
     }
@@ -256,13 +264,15 @@ mod python {
         ] {
             let stub = Stub::new();
             stub.reply("stop", reply);
-            let fixture = Fixture::new();
-            let schedule = fixture.start(fixture.python_spec("garbled", stub.module()));
+            let fixture = Fixture::new().await;
+            let schedule = fixture
+                .start(fixture.python_spec("garbled", stub.module()))
+                .await;
             let worker = fixture.worker(common::idle_job()).await;
             fixture.step(60).await;
             failed_stop_reply(&fixture, &schedule, needle).await;
             shutdown(worker, &fixture.clock).await;
-            let row = fixture.row(&schedule);
+            let row = fixture.row(&schedule).await;
             assert!(row.is_active() && row.enabled, "{reply:?}");
             assert_eq!(
                 events(&stub),
@@ -278,8 +288,10 @@ mod python {
         let stub = Stub::new();
         stub.mode("stop", "hang");
         let ready = common::read_pipe(stub.fifo("ready"));
-        let fixture = Fixture::new();
-        let schedule = fixture.start(fixture.python_spec("slow", stub.module()));
+        let fixture = Fixture::new().await;
+        let schedule = fixture
+            .start(fixture.python_spec("slow", stub.module()))
+            .await;
         let worker = fixture.worker(common::idle_job()).await;
         fixture.step(60).await;
         common::wait_pipe(ready, "the stop hook to start").await;
@@ -289,7 +301,7 @@ mod python {
             .wait_recorded(&schedule, RunOutcome::TimedOut)
             .await;
         shutdown(worker, &fixture.clock).await;
-        let row = fixture.row(&schedule);
+        let row = fixture.row(&schedule).await;
         assert!(row.is_active() && row.enabled);
         assert_eq!(events(&stub), ["cron.stop"]);
     }
@@ -313,11 +325,11 @@ async fn step_until_reloaded(fixture: &Fixture, lists_before: usize) {
 
 #[tokio::test]
 async fn a_failed_disable_is_retried_and_the_schedule_keeps_firing() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().await;
     let job = Arc::new(ScriptedJob::new());
     job.then_stop(StopScript::Decide(StopDecision::Disable("quiet".into())));
     fixture.store.fail_next_disable();
-    let schedule = fixture.start(fixture.spec("flaky"));
+    let schedule = fixture.start(fixture.spec("flaky")).await;
     let worker = fixture.worker(rust(&job)).await;
     let lists = fixture.store.lists();
     fixture.step(60).await;
@@ -325,33 +337,33 @@ async fn a_failed_disable_is_retried_and_the_schedule_keeps_firing() {
     step_until_reloaded(&fixture, lists).await;
 
     // The row is still enabled, so the rebuilt slot fires at the next tick.
-    assert!(fixture.row(&schedule).enabled);
+    assert!(fixture.row(&schedule).await.enabled);
     fixture.step(60).await;
     job.wait_runs(1).await;
     shutdown(worker, &fixture.clock).await;
     assert_eq!(job.stop_checks(), 2);
-    assert!(fixture.row(&schedule).enabled);
+    assert!(fixture.row(&schedule).await.enabled);
 }
 
 #[tokio::test]
 async fn a_failed_delete_is_retried_and_the_schedule_keeps_firing() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().await;
     let job = Arc::new(ScriptedJob::new());
     job.then_stop(StopScript::Decide(StopDecision::Delete("done".into())));
     fixture.store.fail_next_stop();
-    let schedule = fixture.start(fixture.spec("flaky-end"));
+    let schedule = fixture.start(fixture.spec("flaky-end")).await;
     let worker = fixture.worker(rust(&job)).await;
     let lists = fixture.store.lists();
     fixture.step(60).await;
     fixture.store.wait_failures(1).await;
     step_until_reloaded(&fixture, lists).await;
 
-    assert!(fixture.row(&schedule).is_active());
+    assert!(fixture.row(&schedule).await.is_active());
     fixture.step(60).await;
     job.wait_runs(1).await;
     shutdown(worker, &fixture.clock).await;
     assert_eq!(job.stop_checks(), 2);
-    assert!(fixture.row(&schedule).is_active());
+    assert!(fixture.row(&schedule).await.is_active());
 }
 
 /// A schedule whose only occurrence is 00:01:00 on the fixture's first day.
@@ -369,10 +381,10 @@ const EXHAUSTED: &str = "no future occurrence";
 
 #[tokio::test]
 async fn a_failed_stop_of_an_exhausted_schedule_never_runs_its_last_occurrence_again() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().await;
     let job = Arc::new(ScriptedJob::new());
     fixture.store.fail_next_stop();
-    let schedule = fixture.start(once("once"));
+    let schedule = fixture.start(once("once")).await;
     let worker = fixture.worker(rust(&job)).await;
     fixture.step(60).await;
     job.wait_runs(1).await;
@@ -388,15 +400,15 @@ async fn a_failed_stop_of_an_exhausted_schedule_never_runs_its_last_occurrence_a
     }
     shutdown(worker, &fixture.clock).await;
     assert_eq!(job.runs(), 1, "the last occurrence ran exactly once");
-    assert!(!fixture.row(&schedule).is_active());
+    assert!(!fixture.row(&schedule).await.is_active());
 }
 
 #[tokio::test]
 async fn a_stop_of_an_exhausted_schedule_that_keeps_failing_backs_off_and_runs_it_once() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().await;
     let job = Arc::new(ScriptedJob::new());
     fixture.store.fail_every_stop(true);
-    let schedule = fixture.start(once("stuck"));
+    let schedule = fixture.start(once("stuck")).await;
     let worker = fixture.worker(rust(&job)).await;
     fixture.step(60).await;
     job.wait_runs(1).await;
@@ -413,7 +425,10 @@ async fn a_stop_of_an_exhausted_schedule_that_keeps_failing_backs_off_and_runs_i
         "{attempts} stop attempts in 100 s"
     );
     assert_eq!(job.runs(), 1, "the last occurrence did not run again");
-    assert!(fixture.row(&schedule).is_active(), "the stop never landed");
+    assert!(
+        fixture.row(&schedule).await.is_active(),
+        "the stop never landed"
+    );
 
     // The store recovers: the pending stop lands within the 60 s cap.
     fixture.store.fail_every_stop(false);
@@ -423,5 +438,5 @@ async fn a_stop_of_an_exhausted_schedule_that_keeps_failing_backs_off_and_runs_i
     fixture.store.wait_stopped(&schedule, EXHAUSTED).await;
     shutdown(worker, &fixture.clock).await;
     assert_eq!(job.runs(), 1);
-    assert!(!fixture.row(&schedule).is_active());
+    assert!(!fixture.row(&schedule).await.is_active());
 }

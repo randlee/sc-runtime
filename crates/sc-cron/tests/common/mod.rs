@@ -27,9 +27,10 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sc_cron::{
-    Clock, CronError, Generation, HookTarget, Job, ManualClock, NewSchedule, RunOutcome, Schedule,
-    ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec, ScheduleStore, Scheduler, SeqJitter,
-    SqliteScheduleStore, StopDecision, StoreError, StoreErrorKind, Timestamp, WorkerHandle,
+    Clock, CronError, CronStorage, Generation, HookTarget, Job, ManualClock, NewSchedule,
+    RunOutcome, Schedule, ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec, Scheduler,
+    SeqJitter, StopDecision, StoreError, StoreErrorKind, TestStorageOperation, TestStorageOutcome,
+    Timestamp, WorkerHandle,
 };
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -90,7 +91,9 @@ pub(crate) enum Write {
 /// A store that logs every run-state write after it completes, counts its
 /// `list_active` calls, and can fail one `stop` or `disable` call on demand.
 pub(crate) struct RecordingStore {
-    inner: SqliteScheduleStore,
+    pub(crate) inner: Arc<CronStorage>,
+    writer: sc_runtime_db_sqlite::blocking::SqliteWriter,
+    _dir: tempfile::TempDir,
     writes: watch::Sender<Vec<Write>>,
     lists: watch::Sender<usize>,
     failures: watch::Sender<usize>,
@@ -100,43 +103,121 @@ pub(crate) struct RecordingStore {
 }
 
 impl RecordingStore {
-    pub(crate) fn new() -> Self {
-        Self {
-            inner: SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store"),
+    pub(crate) async fn new() -> Arc<Self> {
+        use sc_runtime_db_sqlite::{SqliteOpenOptions, async_impl::SqliteDatabase};
+        let dir = tempfile::tempdir().expect("store directory");
+        let db = SqliteDatabase::open(dir.path().join("cron.db"), SqliteOpenOptions::default())
+            .await
+            .expect("store");
+        sc_storage::register_schema(&db, &sc_cron::schema_spec())
+            .await
+            .expect("schema");
+        let writer = db.writer();
+        let inner = Arc::new(CronStorage::new(db, ScheduleLimits::default()));
+        let mut receiver = inner.subscribe_observations();
+        let store = Arc::new(Self {
+            inner,
+            writer,
+            _dir: dir,
             writes: watch::Sender::new(Vec::new()),
             lists: watch::Sender::new(0),
             failures: watch::Sender::new(0),
             fail_stop: AtomicBool::new(false),
             fail_disable: AtomicBool::new(false),
             fail_every_stop: AtomicBool::new(false),
+        });
+        let weak = Arc::downgrade(&store);
+        tokio::spawn(async move {
+            let mut processed = 0;
+            while receiver.changed().await.is_ok() {
+                let events = receiver.borrow_and_update().clone();
+                let Some(store) = weak.upgrade() else { return };
+                for event in &events[processed..] {
+                    store.received(event);
+                }
+                processed = events.len();
+            }
+        });
+        store
+    }
+    fn trigger(&self, operation: &str, enabled: bool) {
+        let sql = match (operation, enabled) {
+            ("stop", true) => {
+                "CREATE TRIGGER IF NOT EXISTS test_fault_stop BEFORE UPDATE ON sc_cron_schedule WHEN OLD.ended_at IS NULL AND NEW.ended_at IS NOT NULL BEGIN SELECT RAISE(ABORT, 'test stop failure'); END"
+            }
+            ("disable", true) => {
+                "CREATE TRIGGER IF NOT EXISTS test_fault_disable BEFORE UPDATE ON sc_cron_schedule WHEN OLD.enabled = 1 AND NEW.enabled = 0 AND NEW.last_run_at IS NOT NULL BEGIN SELECT RAISE(ABORT, 'test disable failure'); END"
+            }
+            ("stop", false) => "DROP TRIGGER IF EXISTS test_fault_stop",
+            ("disable", false) => "DROP TRIGGER IF EXISTS test_fault_disable",
+            _ => panic!("unknown test fault"),
+        };
+        self.writer.execute(sql, &[]).expect("set test trigger");
+    }
+    fn received(&self, event: &sc_cron::TestStorageEvent) {
+        let changed = match event.outcome {
+            TestStorageOutcome::Applied(changed) => changed,
+            TestStorageOutcome::Failed => {
+                if matches!(event.operation, TestStorageOperation::List) {
+                    self.lists.send_modify(|count| *count += 1);
+                }
+                match &event.operation {
+                    TestStorageOperation::Stop(_)
+                        if self.fail_stop.swap(false, Ordering::SeqCst)
+                            && !self.fail_every_stop.load(Ordering::SeqCst) =>
+                    {
+                        self.trigger("stop", false)
+                    }
+                    TestStorageOperation::Disable(_)
+                        if self.fail_disable.swap(false, Ordering::SeqCst) =>
+                    {
+                        self.trigger("disable", false)
+                    }
+                    _ => {}
+                }
+                self.failures.send_modify(|count| *count += 1);
+                return;
+            }
+        };
+        match (&event.operation, event.id) {
+            (TestStorageOperation::List, _) => self.lists.send_modify(|count| *count += 1),
+            (TestStorageOperation::Run(outcome), Some(id)) => self.log(Write::Run {
+                id,
+                outcome: outcome.clone(),
+                changed,
+            }),
+            (TestStorageOperation::Next, Some(id)) => self.log(Write::Next { id, changed }),
+            (TestStorageOperation::Stop(reason), Some(id)) => self.log(Write::Stop {
+                id,
+                reason: reason.clone(),
+                changed,
+            }),
+            (TestStorageOperation::Disable(reason), Some(id)) => self.log(Write::Disable {
+                id,
+                reason: reason.clone(),
+                changed,
+            }),
+            _ => {}
         }
     }
-
-    /// Makes the next `stop` call fail with a store error, once.
     pub(crate) fn fail_next_stop(&self) {
         self.fail_stop.store(true, Ordering::SeqCst);
+        self.trigger("stop", true);
     }
-
-    /// Makes every `stop` call fail with a store error until turned off.
     pub(crate) fn fail_every_stop(&self, on: bool) {
         self.fail_every_stop.store(on, Ordering::SeqCst);
+        self.trigger("stop", on);
     }
-
-    /// How many planted failures the store has returned.
     pub(crate) fn failure_count(&self) -> usize {
         *self.failures.borrow()
     }
-
-    /// Makes the next `disable` call fail with a store error, once.
     pub(crate) fn fail_next_disable(&self) {
         self.fail_disable.store(true, Ordering::SeqCst);
+        self.trigger("disable", true);
     }
-
-    /// How many `list_active` calls the store has answered.
     pub(crate) fn lists(&self) -> usize {
         *self.lists.borrow()
     }
-
     pub(crate) async fn wait_failures(&self, count: usize) {
         wait_on(
             &self.failures,
@@ -145,41 +226,69 @@ impl RecordingStore {
         )
         .await;
     }
-
-    /// Returns a planted failure if `flag` is set, clearing it.
-    fn planted(&self, flag: &AtomicBool, what: &str) -> Result<(), CronError> {
-        if flag.swap(false, Ordering::SeqCst) {
-            self.failures.send_modify(|seen| *seen += 1);
-            return Err(CronError::Store(StoreError::new(
-                StoreErrorKind::Other,
-                format!("planted {what} failure"),
-            )));
-        }
-        Ok(())
-    }
-
     fn log(&self, write: Write) {
         self.writes.send_modify(|writes| writes.push(write));
     }
-
     pub(crate) fn writes(&self) -> Vec<Write> {
         self.writes.borrow().clone()
     }
-
-    /// Subscribe to completed writes; the caller owns its wait and failure guard.
     pub(crate) fn subscribe_writes(&self) -> watch::Receiver<Vec<Write>> {
         self.writes.subscribe()
     }
-
+    pub(crate) async fn get(&self, id: ScheduleId) -> Result<Option<Schedule>, CronError> {
+        self.inner.get(id).await
+    }
+    pub(crate) async fn list_active(&self) -> Result<Vec<Schedule>, CronError> {
+        self.inner.list_active().await
+    }
+    pub(crate) async fn record_run(
+        &self,
+        id: ScheduleId,
+        generation: Generation,
+        at: Timestamp,
+        outcome: &RunOutcome,
+    ) -> Result<bool, CronError> {
+        self.inner.record_run(id, generation, at, outcome).await
+    }
+    pub(crate) async fn set_next(
+        &self,
+        id: ScheduleId,
+        generation: Generation,
+        at: Timestamp,
+    ) -> Result<bool, CronError> {
+        self.inner.set_next(id, generation, at).await
+    }
+    pub(crate) async fn set_enabled(
+        &self,
+        name: &ScheduleName,
+        enabled: bool,
+    ) -> Result<bool, CronError> {
+        self.inner.set_enabled(name, enabled).await
+    }
+    pub(crate) async fn stop(
+        &self,
+        id: ScheduleId,
+        generation: Generation,
+        at: Timestamp,
+        reason: &str,
+    ) -> Result<bool, CronError> {
+        self.inner.stop(id, generation, at, reason).await
+    }
+    pub(crate) async fn disable(
+        &self,
+        id: ScheduleId,
+        generation: Generation,
+        at: Timestamp,
+        reason: &str,
+    ) -> Result<bool, CronError> {
+        self.inner.disable(id, generation, at, reason).await
+    }
     pub(crate) async fn wait_write(&self, what: &str, condition: impl Fn(&Write) -> bool) {
         wait_on(&self.writes, what, |writes| writes.iter().any(&condition)).await;
     }
-
-    /// Waits until `condition` holds for the whole write log.
     pub(crate) async fn wait_writes(&self, what: &str, condition: impl FnMut(&Vec<Write>) -> bool) {
         wait_on(&self.writes, what, condition).await;
     }
-
     pub(crate) async fn wait_recorded(&self, schedule: &Schedule, outcome: RunOutcome) {
         let id = schedule.id;
         self.wait_write(&format!("{outcome} recorded"), |write| {
@@ -192,25 +301,14 @@ impl RecordingStore {
         })
         .await;
     }
-
     pub(crate) async fn wait_stopped(&self, schedule: &Schedule, reason: &str) {
         let id = schedule.id;
-        self.wait_write("schedule stopped", |write| {
-            matches!(write, Write::Stop { id: stopped, reason: why, changed: true }
-                if *stopped == id && why == reason)
-        })
-        .await;
+        self.wait_write("schedule stopped", |write| matches!(write, Write::Stop { id: stopped, reason: why, changed: true } if *stopped == id && why == reason)).await;
     }
-
     pub(crate) async fn wait_disabled(&self, schedule: &Schedule, reason: &str) {
         let id = schedule.id;
-        self.wait_write("schedule disabled", |write| {
-            matches!(write, Write::Disable { id: disabled, reason: why, changed: true }
-                if *disabled == id && why == reason)
-        })
-        .await;
+        self.wait_write("schedule disabled", |write| matches!(write, Write::Disable { id: disabled, reason: why, changed: true } if *disabled == id && why == reason)).await;
     }
-
     pub(crate) async fn wait_next_refused(&self, schedule: &Schedule) {
         let id = schedule.id;
         self.wait_write(
@@ -218,113 +316,6 @@ impl RecordingStore {
             |write| matches!(write, Write::Next { id: refused, changed: false } if *refused == id),
         )
         .await;
-    }
-}
-
-impl ScheduleStore for RecordingStore {
-    fn limits(&self) -> ScheduleLimits {
-        self.inner.limits()
-    }
-
-    fn create(&self, schedule: &NewSchedule, created_at: Timestamp) -> Result<Schedule, CronError> {
-        self.inner.create(schedule, created_at)
-    }
-
-    fn get(&self, id: ScheduleId) -> Result<Option<Schedule>, CronError> {
-        self.inner.get(id)
-    }
-
-    fn list_active(&self) -> Result<Vec<Schedule>, CronError> {
-        let rows = self.inner.list_active();
-        self.lists.send_modify(|lists| *lists += 1);
-        rows
-    }
-
-    fn record_run(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        outcome: &RunOutcome,
-    ) -> Result<bool, CronError> {
-        let changed = self.inner.record_run(id, generation, at, outcome)?;
-        self.log(Write::Run {
-            id,
-            outcome: outcome.clone(),
-            changed,
-        });
-        Ok(changed)
-    }
-
-    fn set_next(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        next_run_at: Timestamp,
-    ) -> Result<bool, CronError> {
-        let changed = self.inner.set_next(id, generation, next_run_at)?;
-        self.log(Write::Next { id, changed });
-        Ok(changed)
-    }
-
-    fn stop(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        reason: &str,
-    ) -> Result<bool, CronError> {
-        self.planted(&self.fail_stop, "stop")?;
-        if self.fail_every_stop.load(Ordering::SeqCst) {
-            self.failures.send_modify(|seen| *seen += 1);
-            return Err(CronError::Store(StoreError::new(
-                StoreErrorKind::Other,
-                "planted persistent stop failure",
-            )));
-        }
-        let changed = self.inner.stop(id, generation, at, reason)?;
-        self.log(Write::Stop {
-            id,
-            reason: reason.to_owned(),
-            changed,
-        });
-        Ok(changed)
-    }
-
-    fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<bool, CronError> {
-        self.inner.set_enabled(name, enabled)
-    }
-
-    fn set_enabled_many(&self, flags: &[(ScheduleName, bool)]) -> Result<bool, CronError> {
-        self.inner.set_enabled_many(flags)
-    }
-
-    fn replace_and_set_enabled(
-        &self,
-        schedule: &NewSchedule,
-        enabled: bool,
-        created_at: Timestamp,
-        flags: &[(ScheduleName, bool)],
-    ) -> Result<Option<Schedule>, CronError> {
-        self.inner
-            .replace_and_set_enabled(schedule, enabled, created_at, flags)
-    }
-
-    fn disable(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        reason: &str,
-    ) -> Result<bool, CronError> {
-        self.planted(&self.fail_disable, "disable")?;
-        let changed = self.inner.disable(id, generation, at, reason)?;
-        self.log(Write::Disable {
-            id,
-            reason: reason.to_owned(),
-            changed,
-        });
-        Ok(changed)
     }
 }
 
@@ -403,7 +394,7 @@ impl Job for ScriptedJob {
     }
 }
 
-pub(crate) type TestScheduler = Scheduler<RecordingStore, ManualClock, SeqJitter>;
+pub(crate) type TestScheduler = Scheduler<ManualClock, SeqJitter>;
 
 /// A scheduler on a manual clock over a recording in-memory store.
 pub(crate) struct Fixture {
@@ -413,21 +404,21 @@ pub(crate) struct Fixture {
 }
 
 impl Fixture {
-    pub(crate) fn new() -> Self {
-        Self::build(|scheduler| scheduler)
+    pub(crate) async fn new() -> Self {
+        Self::build(|scheduler| scheduler).await
     }
 
     /// A fixture whose worker reloads every `interval` while a disabled
     /// schedule exists.
-    pub(crate) fn with_reload_poll(interval: Duration) -> Self {
-        Self::build(|scheduler| scheduler.with_reload_poll(interval))
+    pub(crate) async fn with_reload_poll(interval: Duration) -> Self {
+        Self::build(|scheduler| scheduler.with_reload_poll(interval)).await
     }
 
-    fn build(configure: impl FnOnce(TestScheduler) -> TestScheduler) -> Self {
-        let store = Arc::new(RecordingStore::new());
+    async fn build(configure: impl FnOnce(TestScheduler) -> TestScheduler) -> Self {
+        let store = RecordingStore::new().await;
         let clock = Arc::new(ManualClock::new(at("2026-10-19T00:00:00Z")));
         let scheduler = configure(Scheduler::new(
-            store.clone(),
+            store.inner.clone(),
             clock.clone(),
             Arc::new(SeqJitter::default()),
         ));
@@ -461,8 +452,8 @@ impl Fixture {
         .expect("spec")
     }
 
-    pub(crate) fn start(&self, spec: ScheduleSpec) -> Schedule {
-        self.scheduler.start(spec).expect("start")
+    pub(crate) async fn start(&self, spec: ScheduleSpec) -> Schedule {
+        self.scheduler.start(spec).await.expect("start")
     }
 
     /// Spawns the worker for `job` and waits until it has settled.
@@ -482,9 +473,10 @@ impl Fixture {
             .await;
     }
 
-    pub(crate) fn row(&self, schedule: &Schedule) -> Schedule {
+    pub(crate) async fn row(&self, schedule: &Schedule) -> Schedule {
         self.store
             .get(schedule.id)
+            .await
             .expect("get")
             .expect("row exists")
     }

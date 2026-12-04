@@ -30,8 +30,8 @@ use crate::worker::{
     run_correlation, run_target_with_environment,
 };
 
-pub(super) async fn record_due<S, C, J>(
-    core: Arc<Core<S, C, J>>,
+pub(super) async fn record_due<C, J>(
+    core: Arc<Core<C, J>>,
     logger: sc_command::observability::SharedCanonicalLog,
     row: &Schedule,
     report: Report,
@@ -39,7 +39,6 @@ pub(super) async fn record_due<S, C, J>(
     correlation: RunCorrelation,
 ) -> DueRun
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
@@ -55,7 +54,7 @@ where
         Report::Delete(_) => "stop",
         Report::Ran(_) => "record_run",
     };
-    let result = blocking(move || persist_report(core, id, generation, at, report, next)).await;
+    let result = persist_report(core, id, generation, at, report, next).await;
     for event in recording_events(
         logger.service_name().clone(),
         row,
@@ -71,8 +70,8 @@ where
     }
 }
 
-fn persist_report<S: ScheduleStore, C: Clock, J: JitterSource>(
-    core: Arc<Core<S, C, J>>,
+async fn persist_report<C: Clock, J: JitterSource>(
+    core: Arc<Core<C, J>>,
     id: crate::ScheduleId,
     generation: crate::Generation,
     at: Timestamp,
@@ -87,20 +86,29 @@ fn persist_report<S: ScheduleStore, C: Clock, J: JitterSource>(
         }
     };
     match report {
-        Report::Disable(reason) => core.store.disable(id, generation, at, &reason).map(write),
+        Report::Disable(reason) => core
+            .store
+            .disable(id, generation, at, &reason)
+            .await
+            .map(write),
         Report::Delete(reason) => {
             core.signal_reload();
-            core.store.stop(id, generation, at, &reason).map(write)
+            core.store
+                .stop(id, generation, at, &reason)
+                .await
+                .map(write)
         }
         Report::Ran(outcome) => {
-            if !core.store.record_run(id, generation, at, &outcome)? {
+            if !core.store.record_run(id, generation, at, &outcome).await? {
                 return Ok(Finish::Fenced);
             }
             let follow_up = match next {
-                Some(next) => core
-                    .store
-                    .set_next(id, generation, Timestamp::from_datetime(next)),
-                None => core.store.stop(id, generation, at, EXHAUSTED),
+                Some(next) => {
+                    core.store
+                        .set_next(id, generation, Timestamp::from_datetime(next))
+                        .await
+                }
+                None => core.store.stop(id, generation, at, EXHAUSTED).await,
             };
             Ok(follow_up_finish(follow_up))
         }
@@ -176,16 +184,15 @@ pub(super) fn last_outcome_refused(row: &Schedule) -> bool {
 }
 
 /// Ends a final run whose record committed and whose `stop` did not.
-pub(super) async fn end_recorded_final<S, C, J>(scheduler: &Scheduler<S, C, J>, row: &Schedule)
+pub(super) async fn end_recorded_final<C, J>(scheduler: &Scheduler<C, J>, row: &Schedule)
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
     let (id, generation) = (row.id, row.generation);
     let at = Timestamp::from_datetime(scheduler.core.clock.now());
     let core = Arc::clone(&scheduler.core);
-    match blocking(move || core.store.stop(id, generation, at, EXHAUSTED)).await {
+    match core.store.stop(id, generation, at, EXHAUSTED).await {
         Ok(true) => {
             crate::worker::log(
                 &scheduler.coord.logger,
@@ -237,17 +244,16 @@ fn follow_up_finish(result: Result<bool, CronError>) -> Finish {
 
 type Launched = (Schedule, Option<DateTime<Utc>>, DueTask, RunCorrelation);
 
-pub(super) async fn drive<S, C, J>(
-    scheduler: &Scheduler<S, C, J>,
+pub(super) async fn drive<C, J>(
+    scheduler: &Scheduler<C, J>,
     job: Arc<dyn Job>,
 ) -> Result<Vec<DueRun>, CronError>
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
     let core = Arc::clone(&scheduler.core);
-    let rows = super::blocking(move || core.store.list_active()).await?;
+    let rows = core.store.list_active().await?;
     let now = scheduler.core.clock.now();
     let mut runs = Vec::new();
     for row in rows {
@@ -258,14 +264,13 @@ where
     collect_runs(scheduler, runs).await
 }
 
-async fn launch_row<S, C, J>(
-    scheduler: &Scheduler<S, C, J>,
+async fn launch_row<C, J>(
+    scheduler: &Scheduler<C, J>,
     job: &Arc<dyn Job>,
     row: Schedule,
     now: DateTime<Utc>,
 ) -> Option<Launched>
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
@@ -333,13 +338,12 @@ where
     ))
 }
 
-async fn store_next_before_launch<S, C, J>(
-    scheduler: &Scheduler<S, C, J>,
+async fn store_next_before_launch<C, J>(
+    scheduler: &Scheduler<C, J>,
     row: &Schedule,
     next: Option<DateTime<Utc>>,
 ) -> bool
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
@@ -349,7 +353,7 @@ where
     let core = Arc::clone(&scheduler.core);
     let (id, generation) = (row.id, row.generation);
     let stamp = Timestamp::from_datetime(next_at);
-    match super::blocking(move || core.store.set_next(id, generation, stamp)).await {
+    match core.store.set_next(id, generation, stamp).await {
         Ok(true) => true,
         Ok(false) => {
             crate::worker::log(
@@ -407,8 +411,8 @@ fn spawn_abortable_due<C: Clock + 'static>(
 }
 
 #[cfg(feature = "monty")]
-fn spawn_monty_due<S, C, J>(
-    scheduler: &Scheduler<S, C, J>,
+fn spawn_monty_due<C, J>(
+    scheduler: &Scheduler<C, J>,
     row: (Schedule, String),
     next: Option<DateTime<Utc>>,
     deadline: std::time::Instant,
@@ -417,7 +421,6 @@ fn spawn_monty_due<S, C, J>(
     correlation: RunCorrelation,
 ) -> Launched
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
@@ -449,12 +452,11 @@ where
     (row, next, DueTask::Monty(handle), correlation)
 }
 
-async fn collect_runs<S, C, J>(
-    scheduler: &Scheduler<S, C, J>,
+async fn collect_runs<C, J>(
+    scheduler: &Scheduler<C, J>,
     runs: Vec<Launched>,
 ) -> Result<Vec<DueRun>, CronError>
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {

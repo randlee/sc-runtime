@@ -105,8 +105,7 @@ pub use consumer_contract::operation_context_probe;
 pub use consumer_contract::{
     CommitAdmission, CronOperationFuture, CronOperations, EndSchedule, EndedSchedule,
     PersistenceOutcome, SchedulePage, ScheduleQuery, ScheduleSelection, ShutdownBudget,
-    ShutdownReport, ShutdownStatus, StoreOperationContext, StoreOperationSupport,
-    TransactionOutcome,
+    ShutdownReport, ShutdownStatus, StoreOperationContext, TransactionOutcome,
 };
 mod environment;
 mod error;
@@ -131,9 +130,7 @@ pub mod observability;
 pub mod process;
 mod run_failure;
 mod scheduler;
-mod sqlite;
 mod storage;
-mod store;
 mod timestamp;
 mod types;
 mod worker;
@@ -146,7 +143,7 @@ pub use clock::{Clock, SystemClock};
 #[doc(inline)]
 pub use constants::{
     DEFAULT_RELOAD_POLL, MAX_ENV_VALUE_BYTES, MAX_EXPR_LEN, MAX_HOOK_OUTPUT_BYTES,
-    MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_PAYLOAD_BYTES, MAX_TIMEOUT, SCHEMA_VERSION,
+    MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_PAYLOAD_BYTES, MAX_TIMEOUT,
 };
 
 #[cfg(feature = "test-utils")]
@@ -206,11 +203,9 @@ pub use monty_host::{
 pub use run_failure::RunFailureParts;
 #[doc(inline)]
 pub use scheduler::{DueRun, MissedTickPolicy, Scheduler, WorkerHandle, WorkerStopControl};
-#[doc(inline)]
-pub use sqlite::SqliteScheduleStore;
 pub use storage::{CronRow, CronStorage, schema_spec};
-#[doc(inline)]
-pub use store::ScheduleStore;
+#[cfg(feature = "test-utils")]
+pub use storage::{TestStorageEvent, TestStorageOperation, TestStorageOutcome};
 #[doc(inline)]
 pub use timestamp::Timestamp;
 #[doc(inline)]

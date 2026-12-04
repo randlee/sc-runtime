@@ -18,9 +18,8 @@ use tokio::task::JoinError;
 use super::*;
 use crate::clock::sleep_until_monotonic;
 
-impl<S, C> Worker<S, C>
+impl<C> Worker<C>
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
 {
     /// Joins every in-flight run at once.

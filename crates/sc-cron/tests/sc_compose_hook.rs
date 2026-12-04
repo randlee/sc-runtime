@@ -35,7 +35,7 @@ async fn python_hook_renders_with_sc_compose() {
     }
 
     let module = fixture_module();
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().await;
     let spec = sc_cron::ScheduleSpec::with_hook(
         "compose",
         "0 * * * * *",
@@ -47,7 +47,7 @@ async fn python_hook_renders_with_sc_compose() {
         sc_cron::HookTarget::python(&module).expect("module path"),
     )
     .expect("spec");
-    let schedule = fixture.start(spec);
+    let schedule = fixture.start(spec).await;
     let worker = fixture.worker(idle_job()).await;
     fixture.step(3600).await;
     fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;

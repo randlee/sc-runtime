@@ -153,7 +153,7 @@ impl Attempt {
     fn refusal(&self) -> Option<CronError> {
         self.context
             .as_ref()
-            .and_then(|context| context.check().err())
+            .and_then(|context| context.admit_write().err())
     }
 }
 async fn load_flags(

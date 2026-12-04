@@ -9,7 +9,7 @@ use crate::{
 };
 
 #[derive(Clone)]
-enum Change {
+pub(crate) enum Change {
     Record(Timestamp, RunOutcome),
     Next(Timestamp),
     Stop(Timestamp, String),
@@ -21,7 +21,40 @@ enum Outcome {
 }
 
 impl CronStorage {
-    async fn change(
+    pub(crate) async fn change(
+        &self,
+        id: ScheduleId,
+        generation: Generation,
+        change: Change,
+        context: Option<StoreOperationContext>,
+    ) -> Result<bool, CronError> {
+        #[cfg(feature = "test-utils")]
+        let observed = change.clone();
+        let result = self.change_inner(id, generation, change, context).await;
+        #[cfg(feature = "test-utils")]
+        {
+            use super::{
+                TestStorageEvent, TestStorageOperation as Op, TestStorageOutcome as Outcome,
+            };
+            let operation = match observed {
+                Change::Record(_, outcome) => Op::Run(outcome),
+                Change::Next(_) => Op::Next,
+                Change::Stop(_, reason) => Op::Stop(reason),
+                Change::Disable(_, reason) => Op::Disable(reason),
+            };
+            let outcome = result
+                .as_ref()
+                .map_or(Outcome::Failed, |changed| Outcome::Applied(*changed));
+            self.observe(TestStorageEvent {
+                operation,
+                id: Some(id),
+                outcome,
+            });
+        }
+        result
+    }
+
+    async fn change_inner(
         &self,
         id: ScheduleId,
         generation: Generation,
@@ -39,7 +72,7 @@ impl CronStorage {
                 let context = context.clone();
                 Box::pin(async move {
                     if let Some(context) = &context
-                        && let Err(error) = context.check()
+                        && let Err(error) = context.admit_write()
                     {
                         return Ok(Box::new(Outcome::Refused(error)) as Value);
                     }
@@ -71,7 +104,7 @@ impl CronStorage {
                         }
                     }
                     if let Some(context) = &context
-                        && let Err(error) = context.check()
+                        && let Err(error) = context.admit_write()
                     {
                         return Ok(Box::new(Outcome::Refused(error)) as Value);
                     }

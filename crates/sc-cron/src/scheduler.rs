@@ -23,11 +23,11 @@ use tokio::task::JoinHandle;
 use crate::constants::{DEFAULT_RELOAD_POLL, EXHAUSTED, MIN_RELOAD_POLL};
 use crate::coord::RunCoord;
 use crate::limits::{ScheduleLimits, encode_payload};
-use crate::sqlite::SqliteScheduleStore;
 use crate::worker::{Report, Worker, WorkerParts};
 use crate::{
-    Clock, CronError, Generation, JitterSource, Job, NewSchedule, RunOutcome, Schedule, ScheduleId,
-    ScheduleName, ScheduleSpec, ScheduleStore, StoreError, StoreErrorKind, Timestamp, jitter,
+    Clock, CronError, CronStorage, Generation, JitterSource, Job, NewSchedule, RunOutcome,
+    Schedule, ScheduleId, ScheduleName, ScheduleSpec, StoreError, StoreErrorKind, Timestamp,
+    jitter,
 };
 use sc_command::observability::SharedCanonicalLog;
 use sc_observability_types::Level;
@@ -54,15 +54,15 @@ pub enum MissedTickPolicy {
 
 /// What `start`, `stop` and their async forms share, so the async forms can
 /// move it onto the blocking pool.
-struct Core<S, C, J> {
-    store: Arc<S>,
+struct Core<C, J> {
+    store: Arc<CronStorage>,
     clock: Arc<C>,
     jitter: Arc<J>,
     reload: watch::Sender<u64>,
     controller: Arc<crate::operation::Controller>,
 }
 
-impl<S: ScheduleStore, C: Clock, J: JitterSource> Core<S, C, J> {
+impl<C: Clock, J: JitterSource> Core<C, J> {
     /// The row `spec` describes, as of the clock's now: the payload checked,
     /// a future occurrence required, the jitter drawn and the next run
     /// computed. `start` and `replace_and_set_enabled` share it.
@@ -84,63 +84,93 @@ impl<S: ScheduleStore, C: Clock, J: JitterSource> Core<S, C, J> {
         Ok((schedule, now))
     }
 
-    fn start(&self, spec: ScheduleSpec) -> Result<Schedule, CronError> {
+    async fn start(&self, spec: ScheduleSpec) -> Result<Schedule, CronError> {
+        self.start_scoped(spec, None).await
+    }
+
+    async fn start_scoped(
+        &self,
+        spec: ScheduleSpec,
+        context: Option<crate::StoreOperationContext>,
+    ) -> Result<Schedule, CronError> {
         let (schedule, now) = self.new_schedule(spec)?;
         let created = self
             .store
-            .create(&schedule, Timestamp::from_datetime(now))?;
+            .create_scoped(&schedule, Timestamp::from_datetime(now), context)
+            .await?;
         self.signal_reload();
         Ok(created)
     }
 
-    fn stop(
+    async fn stop(
         &self,
         id: ScheduleId,
         generation: Generation,
         reason: &str,
     ) -> Result<Timestamp, CronError> {
+        self.stop_scoped(id, generation, reason, None).await
+    }
+
+    async fn stop_scoped(
+        &self,
+        id: ScheduleId,
+        generation: Generation,
+        reason: &str,
+        context: Option<crate::StoreOperationContext>,
+    ) -> Result<Timestamp, CronError> {
         self.controller.mark_started();
         let at = Timestamp::from_datetime(self.clock.now());
-        if !self.store.stop(id, generation, at, reason)? {
+        if !self
+            .store
+            .change(
+                id,
+                generation,
+                crate::storage::Change::Stop(at, reason.to_owned()),
+                context,
+            )
+            .await?
+        {
             return Err(CronError::Fenced { id, generation });
         }
         self.signal_reload();
         Ok(at)
     }
 
-    fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<(), CronError> {
+    async fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<(), CronError> {
         self.controller.mark_started();
-        if !self.store.set_enabled(name, enabled)? {
+        if !self.store.set_enabled(name, enabled).await? {
             return Err(CronError::NotFound(name.clone()));
         }
         self.signal_reload();
         Ok(())
     }
 
-    fn set_enabled_many(&self, flags: &[(ScheduleName, bool)]) -> Result<(), CronError> {
+    async fn set_enabled_many(&self, flags: &[(ScheduleName, bool)]) -> Result<(), CronError> {
         self.controller.mark_started();
-        if !self.store.set_enabled_many(flags)? {
-            return Err(self.first_missing(flags.iter().map(|(name, _)| name))?);
+        if !self.store.set_enabled_many(flags).await? {
+            return Err(self
+                .first_missing(flags.iter().map(|(name, _)| name))
+                .await?);
         }
         self.signal_reload();
         Ok(())
     }
 
-    fn replace_and_set_enabled(
+    async fn replace_and_set_enabled(
         &self,
         spec: ScheduleSpec,
         enabled: bool,
         flags: &[(ScheduleName, bool)],
     ) -> Result<Schedule, CronError> {
         let (schedule, now) = self.new_schedule(spec)?;
-        let Some(written) = self.store.replace_and_set_enabled(
-            &schedule,
-            enabled,
-            Timestamp::from_datetime(now),
-            flags,
-        )?
+        let Some(written) = self
+            .store
+            .replace_and_set_enabled(&schedule, enabled, Timestamp::from_datetime(now), flags)
+            .await?
         else {
-            return Err(self.first_missing(flags.iter().map(|(name, _)| name))?);
+            return Err(self
+                .first_missing(flags.iter().map(|(name, _)| name))
+                .await?);
         };
         self.signal_reload();
         Ok(written)
@@ -149,11 +179,11 @@ impl<S: ScheduleStore, C: Clock, J: JitterSource> Core<S, C, J> {
     /// The invalid-spec error for the first of `names` with no active schedule, after
     /// a store call refused the list for one; a name gone by the time of this
     /// read is reported as the first name.
-    fn first_missing<'n>(
+    async fn first_missing<'n>(
         &self,
         mut names: impl Iterator<Item = &'n ScheduleName> + Clone,
     ) -> Result<CronError, CronError> {
-        let active = self.store.list_active()?;
+        let active = self.store.list_active().await?;
         let first = names.clone().next().cloned();
         let missing = names
             .find(|name| !active.iter().any(|s| s.spec.name == **name))
@@ -199,8 +229,8 @@ impl<S: ScheduleStore, C: Clock, J: JitterSource> Core<S, C, J> {
 /// assert_eq!(scheduler.store().list_active()?.len(), 1);
 /// # Ok::<(), CronError>(())
 /// ```
-pub struct Scheduler<S: ScheduleStore, C: Clock, J: JitterSource> {
-    core: Arc<Core<S, C, J>>,
+pub struct Scheduler<C: Clock, J: JitterSource> {
+    core: Arc<Core<C, J>>,
     policy: MissedTickPolicy,
     reload_poll: Duration,
     worker_live: Arc<AtomicBool>,
@@ -210,9 +240,8 @@ pub struct Scheduler<S: ScheduleStore, C: Clock, J: JitterSource> {
     hosts: Arc<crate::MontyHostRegistry>,
 }
 
-impl<S, C, J> Scheduler<S, C, J>
+impl<C, J> Scheduler<C, J>
 where
-    S: ScheduleStore,
     C: Clock,
     J: JitterSource,
 {
@@ -252,9 +281,8 @@ where
     }
 }
 
-impl<S, C, J> Scheduler<S, C, J>
+impl<C, J> Scheduler<C, J>
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
@@ -267,7 +295,7 @@ where
     /// [`ScheduleLimits::default`] does not cap the table. The missed-tick
     /// policy is [`MissedTickPolicy::Coalesce`].
     #[must_use]
-    pub fn new(store: Arc<S>, clock: Arc<C>, jitter: Arc<J>) -> Self {
+    pub fn new(store: Arc<CronStorage>, clock: Arc<C>, jitter: Arc<J>) -> Self {
         Self::new_with_logger(store, clock, jitter, crate::noop_logger())
     }
 
@@ -277,11 +305,12 @@ where
     /// internal logging. Application code owns logger flush and shutdown.
     #[must_use]
     pub fn new_with_logger(
-        store: Arc<S>,
+        store: Arc<CronStorage>,
         clock: Arc<C>,
         jitter: Arc<J>,
         logger: SharedCanonicalLog,
     ) -> Self {
+        store.attach_logger(Arc::clone(&logger));
         let event = crate::component_event(
             logger.service_name().clone(),
             "cron.scheduler",
@@ -364,7 +393,7 @@ where
 
     /// Returns the store, for reading schedules and their run state.
     #[must_use]
-    pub fn store(&self) -> &Arc<S> {
+    pub fn store(&self) -> &Arc<CronStorage> {
         &self.core.store
     }
 
@@ -384,19 +413,8 @@ where
     /// occurrence, both before anything is stored; then the store's errors,
     /// including [`CronError::AlreadyActive`]. The row-limit refusal names
     /// the limit and the current count.
-    pub fn start(&self, spec: ScheduleSpec) -> Result<Schedule, CronError> {
-        self.core.start(spec)
-    }
-
-    /// [`Scheduler::start`] on tokio's blocking pool.
-    ///
-    /// # Errors
-    ///
-    /// As [`Scheduler::start`], or [`CronError::Store`] if the blocking task
-    /// panics.
-    pub async fn start_async(&self, spec: ScheduleSpec) -> Result<Schedule, CronError> {
-        let core = Arc::clone(&self.core);
-        blocking(move || core.start(spec)).await
+    pub async fn start(&self, spec: ScheduleSpec) -> Result<Schedule, CronError> {
+        self.core.start(spec).await
     }
 
     /// Ends schedule `(id, generation)` with `reason`; its ticks stop.
@@ -408,30 +426,13 @@ where
     ///
     /// [`CronError::Fenced`] if `(id, generation)` is not the active
     /// schedule, or the store's errors.
-    pub fn stop(
+    pub async fn stop(
         &self,
         id: ScheduleId,
         generation: Generation,
         reason: &str,
     ) -> Result<(), CronError> {
-        self.core.stop(id, generation, reason).map(|_| ())
-    }
-
-    /// [`Scheduler::stop`] on tokio's blocking pool.
-    ///
-    /// # Errors
-    ///
-    /// As [`Scheduler::stop`], or [`CronError::Store`] if the blocking task
-    /// panics.
-    pub async fn stop_async(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        reason: &str,
-    ) -> Result<(), CronError> {
-        let core = Arc::clone(&self.core);
-        let reason = reason.to_owned();
-        blocking(move || core.stop(id, generation, &reason).map(|_| ())).await
+        self.core.stop(id, generation, reason).await.map(|_| ())
     }
 
     /// Enables or disables the active schedule `name`; only its `enabled`
@@ -453,24 +454,8 @@ where
     ///
     /// [`CronError::NotFound`] if no active schedule has this name, or the
     /// store's errors.
-    pub fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<(), CronError> {
-        self.core.set_enabled(name, enabled)
-    }
-
-    /// [`Scheduler::set_enabled`] on tokio's blocking pool.
-    ///
-    /// # Errors
-    ///
-    /// As [`Scheduler::set_enabled`], or [`CronError::Store`] if the
-    /// blocking task panics.
-    pub async fn set_enabled_async(
-        &self,
-        name: &ScheduleName,
-        enabled: bool,
-    ) -> Result<(), CronError> {
-        let core = Arc::clone(&self.core);
-        let name = name.clone();
-        blocking(move || core.set_enabled(&name, enabled)).await
+    pub async fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<(), CronError> {
+        self.core.set_enabled(name, enabled).await
     }
 
     /// Sets the `enabled` flag of every named active schedule in one store
@@ -486,22 +471,8 @@ where
     ///
     /// [`CronError::NotFound`] naming a listed schedule that is not active,
     /// with nothing changed, or the store's errors.
-    pub fn set_enabled_many(&self, flags: &[(ScheduleName, bool)]) -> Result<(), CronError> {
-        self.core.set_enabled_many(flags)
-    }
-
-    /// [`Scheduler::set_enabled_many`] on tokio's blocking pool.
-    ///
-    /// # Errors
-    ///
-    /// As [`Scheduler::set_enabled_many`], or [`CronError::Store`] if the
-    /// blocking task panics.
-    pub async fn set_enabled_many_async(
-        &self,
-        flags: Vec<(ScheduleName, bool)>,
-    ) -> Result<(), CronError> {
-        let core = Arc::clone(&self.core);
-        blocking(move || core.set_enabled_many(&flags)).await
+    pub async fn set_enabled_many(&self, flags: &[(ScheduleName, bool)]) -> Result<(), CronError> {
+        self.core.set_enabled_many(flags).await
     }
 
     /// Writes the schedule `spec` with its `enabled` flag and sets each
@@ -524,29 +495,15 @@ where
     /// `flags` names `spec`'s schedule; [`CronError::NotFound`] naming a
     /// listed schedule that is not active, with nothing written; or the
     /// store's errors.
-    pub fn replace_and_set_enabled(
+    pub async fn replace_and_set_enabled(
         &self,
         spec: ScheduleSpec,
         enabled: bool,
         flags: &[(ScheduleName, bool)],
     ) -> Result<Schedule, CronError> {
-        self.core.replace_and_set_enabled(spec, enabled, flags)
-    }
-
-    /// [`Scheduler::replace_and_set_enabled`] on tokio's blocking pool.
-    ///
-    /// # Errors
-    ///
-    /// As [`Scheduler::replace_and_set_enabled`], or [`CronError::Store`] if
-    /// the blocking task panics.
-    pub async fn replace_and_set_enabled_async(
-        &self,
-        spec: ScheduleSpec,
-        enabled: bool,
-        flags: Vec<(ScheduleName, bool)>,
-    ) -> Result<Schedule, CronError> {
-        let core = Arc::clone(&self.core);
-        blocking(move || core.replace_and_set_enabled(spec, enabled, &flags)).await
+        self.core
+            .replace_and_set_enabled(spec, enabled, flags)
+            .await
     }
 
     /// Spawns the worker that runs each active schedule's stored hook.
@@ -584,7 +541,7 @@ where
             self.claim_worker().is_ok(),
             "sc-cron: a worker for this scheduler is already running"
         );
-        self.spawn_claimed_worker(job, false, runtime)
+        self.spawn_claimed_worker(job, runtime)
     }
 
     fn claim_worker(&self) -> Result<(), CronError> {
@@ -602,7 +559,6 @@ where
     fn spawn_claimed_worker(
         &self,
         job: Arc<dyn Job>,
-        cooperative: bool,
         runtime: tokio::runtime::Handle,
     ) -> WorkerHandle {
         self.core.controller.bind_runtime(runtime.clone());
@@ -619,7 +575,6 @@ where
             shutdown: shutdown_rx,
             environment: Arc::clone(&self.environment),
             controller: Arc::clone(&self.core.controller),
-            cooperative,
             #[cfg(feature = "monty")]
             hosts: Arc::clone(&self.hosts),
         });
@@ -632,89 +587,10 @@ where
         WorkerHandle {
             shutdown: Some(shutdown),
             controller: Arc::clone(&self.core.controller),
-            cooperative,
             task: Some(task),
             feeds: Arc::clone(&self.coord.feeds),
             logger: Arc::clone(&self.coord.logger),
         }
-    }
-}
-
-impl<C, J> Scheduler<SqliteScheduleStore, C, J>
-where
-    C: Clock + 'static,
-    J: JitterSource + 'static,
-{
-    /// Opens the schedule database at `path` and builds a scheduler.
-    ///
-    /// This is the production path. `limits` is stored on the
-    /// [`SqliteScheduleStore`], which enforces it in the insert transaction.
-    /// [`Scheduler::new`] reads that ceiling from the store and does not
-    /// keep a second copy. This call does not compare `limits` with another
-    /// writer's ceiling. Every writer of one schedule database must pass
-    /// the same [`ScheduleLimits`]; the ceiling is not stored in the file.
-    /// [`ScheduleLimits::default`] does not cap the table. The file is not
-    /// the application's store-sqlite file.
-    ///
-    /// # Errors
-    ///
-    /// [`CronError::Store`] when the file cannot be opened or the schema does
-    /// not match, as [`SqliteScheduleStore::open`].
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use std::num::NonZeroUsize;
-    /// use std::sync::Arc;
-    ///
-    /// use sc_cron::{ScheduleLimits, Scheduler, SystemClock, SystemJitter};
-    ///
-    /// let dir = tempfile::tempdir().expect("tempdir");
-    /// let limits = ScheduleLimits {
-    ///     max_schedule_rows: NonZeroUsize::new(10),
-    /// };
-    /// let scheduler = Scheduler::open(
-    ///     dir.path().join("cron.db"),
-    ///     limits,
-    ///     Arc::new(SystemClock),
-    ///     Arc::new(SystemJitter),
-    /// )?;
-    /// assert_eq!(scheduler.limits(), limits);
-    /// # Ok::<(), sc_cron::CronError>(())
-    /// ```
-    pub fn open(
-        path: impl AsRef<std::path::Path>,
-        limits: ScheduleLimits,
-        clock: Arc<C>,
-        jitter: Arc<J>,
-    ) -> Result<Self, CronError> {
-        Ok(Self::new(
-            Arc::new(SqliteScheduleStore::open(path, limits)?),
-            clock,
-            jitter,
-        ))
-    }
-}
-
-impl<C: Clock + 'static> Scheduler<SqliteScheduleStore, C, crate::SystemJitter> {
-    /// Opens built-in components sharing one canonical logger.
-    ///
-    /// # Errors
-    /// Returns `CronError` when the store cannot be opened or validated.
-    pub fn open_with_logger(
-        path: impl AsRef<std::path::Path>,
-        limits: ScheduleLimits,
-        clock: Arc<C>,
-        logger: SharedCanonicalLog,
-    ) -> Result<Self, CronError> {
-        let store = SqliteScheduleStore::open_with_logger(path, limits, Arc::clone(&logger))?;
-        let jitter = crate::SystemJitter::with_logger(Arc::clone(&logger));
-        Ok(Self::new_with_logger(
-            Arc::new(store),
-            clock,
-            Arc::new(jitter),
-            logger,
-        ))
     }
 }
 
@@ -728,9 +604,8 @@ pub struct DueRun {
     pub outcome: RunOutcome,
 }
 
-impl<S, C, J> Scheduler<S, C, J>
+impl<C, J> Scheduler<C, J>
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
@@ -766,21 +641,7 @@ where
     }
 }
 
-/// Runs `operation` on the blocking pool, mapping a panic to a store error.
-pub(super) async fn blocking<T: Send + 'static>(
-    operation: impl FnOnce() -> Result<T, CronError> + Send + 'static,
-) -> Result<T, CronError> {
-    tokio::task::spawn_blocking(operation)
-        .await
-        .map_err(|error| {
-            CronError::Store(
-                StoreError::new(StoreErrorKind::Other, "blocking store task failed")
-                    .with_source(error),
-            )
-        })?
-}
-
-impl<S: ScheduleStore, C: Clock, J: JitterSource> std::fmt::Debug for Scheduler<S, C, J> {
+impl<C: Clock, J: JitterSource> std::fmt::Debug for Scheduler<C, J> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut dbg = f.debug_struct("Scheduler");
         dbg.field("service", self.coord.logger.service_name())
@@ -814,7 +675,6 @@ impl Drop for LiveGuard {
 pub struct WorkerHandle {
     shutdown: Option<oneshot::Sender<Option<tokio::time::Instant>>>,
     controller: Arc<crate::operation::Controller>,
-    cooperative: bool,
     task: Option<JoinHandle<()>>,
     feeds: Arc<AtomicUsize>,
     logger: SharedCanonicalLog,
@@ -848,13 +708,11 @@ impl WorkerHandle {
     /// cooperate. Await shutdown to completion before consuming logger shutdown;
     /// dropping this future cannot finish an asynchronous join.
     pub async fn shutdown(mut self, deadline: tokio::time::Instant) -> bool {
-        if self.cooperative {
-            let cutoff = deadline.into_std();
-            let _ = self.controller.stop(crate::ShutdownBudget {
-                grace: cutoff,
-                cleanup: cutoff,
-            });
-        }
+        let cutoff = deadline.into_std();
+        let _ = self.controller.stop(crate::ShutdownBudget {
+            grace: cutoff,
+            cleanup: cutoff,
+        });
         if let Some(shutdown) = self.shutdown.take() {
             // The worker may already have exited; nothing to signal then.
             let _ = shutdown.send(Some(deadline));
@@ -923,7 +781,7 @@ pub struct WorkerStopControl {
 }
 impl Drop for WorkerHandle {
     fn drop(&mut self) {
-        if self.cooperative && self.task.is_some() && !self.controller.stopping() {
+        if self.task.is_some() && !self.controller.stopping() {
             self.controller.cancel();
         }
         if let Some(shutdown) = self.shutdown.take() {
@@ -968,7 +826,6 @@ mod shutdown_observability_tests {
             controller: Arc::new(crate::operation::Controller::new(Arc::new(
                 crate::SystemClock,
             ))),
-            cooperative: false,
             task: Some(task),
             feeds: Arc::new(AtomicUsize::new(feeds)),
             logger: log,

@@ -51,8 +51,8 @@ use crate::clock::wall_after;
 use crate::coord::{MontyFeedGuard, RunCoord};
 use crate::hook::{ResolvedTarget, Step, stop_step, tick_outcome};
 use crate::{
-    Clock, CronError, HookCall, HookEvent, HookTarget, Job, MissedTickPolicy, PythonHook,
-    RunOutcome, Schedule, ScheduleStore, StopDecision, Timestamp,
+    Clock, CronError, CronStorage, HookCall, HookEvent, HookTarget, Job, MissedTickPolicy,
+    PythonHook, RunOutcome, Schedule, StopDecision, Timestamp,
 };
 
 mod event_rows;
@@ -206,8 +206,8 @@ impl ReloadRetry {
     }
 }
 
-pub(crate) struct WorkerParts<S, C> {
-    pub(crate) store: Arc<S>,
+pub(crate) struct WorkerParts<C> {
+    pub(crate) store: Arc<CronStorage>,
     pub(crate) clock: Arc<C>,
     pub(crate) job: Arc<dyn Job>,
     pub(crate) policy: MissedTickPolicy,
@@ -216,13 +216,12 @@ pub(crate) struct WorkerParts<S, C> {
     #[cfg(feature = "monty")]
     pub(crate) hosts: Arc<crate::MontyHostRegistry>,
     pub(crate) controller: Arc<crate::operation::Controller>,
-    pub(crate) cooperative: bool,
     pub(crate) reload_poll: Duration,
     pub(crate) shutdown: oneshot::Receiver<Option<tokio::time::Instant>>,
 }
 
-pub(crate) struct Worker<S, C> {
-    store: Arc<S>,
+pub(crate) struct Worker<C> {
+    store: Arc<CronStorage>,
     clock: Arc<C>,
     job: Arc<dyn Job>,
     policy: MissedTickPolicy,
@@ -231,7 +230,6 @@ pub(crate) struct Worker<S, C> {
     #[cfg(feature = "monty")]
     hosts: Arc<crate::MontyHostRegistry>,
     controller: Arc<crate::operation::Controller>,
-    cooperative: bool,
     shutdown: oneshot::Receiver<Option<tokio::time::Instant>>,
     /// Tokio instant from [`crate::WorkerHandle::shutdown`]. `None` when the
     /// handle was dropped, which stops the worker without a handle deadline.
@@ -376,12 +374,11 @@ pub(crate) async fn run_target<C: Clock + ?Sized>(
     .await
 }
 
-impl<S, C> Worker<S, C>
+impl<C> Worker<C>
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
 {
-    pub(crate) fn new(parts: WorkerParts<S, C>) -> Self {
+    pub(crate) fn new(parts: WorkerParts<C>) -> Self {
         Self {
             store: parts.store,
             clock: parts.clock,
@@ -392,7 +389,6 @@ where
             #[cfg(feature = "monty")]
             hosts: parts.hosts,
             controller: parts.controller,
-            cooperative: parts.cooperative,
             shutdown: parts.shutdown,
             handle_deadline: None,
             stopping: false,
@@ -473,9 +469,7 @@ where
             }
         }
         self.controller.note_ordinary_completion();
-        if self.cooperative {
-            self.controller.status(crate::ShutdownStatus::CleaningUp);
-        }
+        self.controller.status(crate::ShutdownStatus::CleaningUp);
         self.drain().await;
     }
 
@@ -568,7 +562,10 @@ where
         // The interval counts from before the query: a write made after the
         // rows were read is then at most one interval from the next reload.
         let started = self.clock.now();
-        match self.store_call(ScheduleStore::list_active).await {
+        match self
+            .store_call(|store, _| async move { store.list_active().await })
+            .await
+        {
             Ok(rows) => {
                 self.retry.succeeded();
                 self.poll_due = started.checked_add_signed(self.reload_poll);
@@ -924,7 +921,16 @@ where
         let at = self.now_stamp();
         let recorded = outcome.clone();
         let result = self
-            .store_call(move |store| store.record_run(id, generation, at, &outcome))
+            .store_call(move |store, context| async move {
+                store
+                    .change(
+                        id,
+                        generation,
+                        crate::storage::Change::Record(at, outcome),
+                        context,
+                    )
+                    .await
+            })
             .await;
         let fenced = matches!(result, Ok(false));
         emit(
@@ -953,7 +959,11 @@ where
         let (id, generation) = (schedule.id, schedule.generation);
         let next = Timestamp::from_datetime(next);
         match self
-            .store_call(move |store| store.set_next(id, generation, next))
+            .store_call(move |store, context| async move {
+                store
+                    .change(id, generation, crate::storage::Change::Next(next), context)
+                    .await
+            })
             .await
         {
             Ok(true) => true,
@@ -988,7 +998,16 @@ where
         let at = self.now_stamp();
         let owned = reason.to_owned();
         match self
-            .store_call(move |store| store.stop(id, generation, at, &owned))
+            .store_call(move |store, context| async move {
+                store
+                    .change(
+                        id,
+                        generation,
+                        crate::storage::Change::Stop(at, owned),
+                        context,
+                    )
+                    .await
+            })
             .await
         {
             Ok(true) => {
@@ -1022,7 +1041,16 @@ where
         let at = self.now_stamp();
         let owned = reason.to_owned();
         match self
-            .store_call(move |store| store.disable(id, generation, at, &owned))
+            .store_call(move |store, context| async move {
+                store
+                    .change(
+                        id,
+                        generation,
+                        crate::storage::Change::Disable(at, owned),
+                        context,
+                    )
+                    .await
+            })
             .await
         {
             Ok(true) => {

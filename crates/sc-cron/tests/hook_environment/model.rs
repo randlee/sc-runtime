@@ -173,14 +173,14 @@ fn stored_limits_are_enforced_at_and_above_every_bound() {
     assert!(policy.set("Z", "x".repeat(remaining + 1)).is_err());
 }
 
-#[test]
-fn rust_pairing_is_checked_after_public_field_mutation_and_at_store_write() {
+#[tokio::test]
+async fn rust_pairing_is_checked_after_public_field_mutation_and_at_store_write() {
     let policy = HookEnvironment::new().clear("A").expect("clear");
     let mut spec = ScheduleSpec::new("rust", "* * * * *", BUDGET, json!({})).expect("spec");
     assert!(spec.clone().with_environment(policy.clone()).is_err());
     spec.environment = policy;
-    let fixture = common::Fixture::new();
-    assert!(fixture.scheduler.start(spec.clone()).is_err());
+    let fixture = common::Fixture::new().await;
+    assert!(fixture.scheduler.start(spec.clone()).await.is_err());
     let store = SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store");
     let now: Timestamp = "2026-10-01T00:00:00Z".parse().expect("time");
     assert!(

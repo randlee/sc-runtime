@@ -2458,7 +2458,6 @@ dependencies = [
  "monty",
  "monty-types",
  "process-wrap",
- "rusqlite",
  "sc-command",
  "sc-cron",
  "sc-observability-types",

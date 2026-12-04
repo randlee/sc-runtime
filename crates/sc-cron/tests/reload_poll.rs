@@ -29,7 +29,7 @@ fn secs(interval: Duration) -> i64 {
 /// A second scheduler over the fixture's store and clock: another process.
 fn elsewhere(fixture: &Fixture) -> TestScheduler {
     Scheduler::new(
-        Arc::clone(&fixture.store),
+        Arc::clone(&fixture.store.inner),
         Arc::clone(&fixture.clock),
         Arc::new(SeqJitter::default()),
     )
@@ -55,6 +55,7 @@ async fn start_made_elsewhere_fires(fixture: &Fixture, interval: Duration) {
 
     let late = elsewhere(fixture)
         .start(fixture.spec("late"))
+        .await
         .expect("start");
     // The first run is at 00:01:00. The poll finds the row by the end of the
     // first interval; the rest of the minute passes with the slot in place.
@@ -68,14 +69,15 @@ async fn start_made_elsewhere_fires(fixture: &Fixture, interval: Duration) {
 
 #[tokio::test]
 async fn a_start_made_elsewhere_is_noticed_by_a_worker_with_no_rows() {
-    start_made_elsewhere_fires(&Fixture::new(), DEFAULT_RELOAD_POLL).await;
+    start_made_elsewhere_fires(&Fixture::new().await, DEFAULT_RELOAD_POLL).await;
 }
 
 #[tokio::test]
 async fn a_start_made_elsewhere_is_noticed_by_a_worker_with_only_unrelated_rows() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().await;
     elsewhere(&fixture)
         .start(unrelated("january"))
+        .await
         .expect("start");
     start_made_elsewhere_fires(&fixture, DEFAULT_RELOAD_POLL).await;
 }
@@ -83,7 +85,7 @@ async fn a_start_made_elsewhere_is_noticed_by_a_worker_with_only_unrelated_rows(
 #[tokio::test]
 async fn a_start_made_elsewhere_is_noticed_within_a_configured_poll() {
     let interval = Duration::from_secs(10);
-    start_made_elsewhere_fires(&Fixture::with_reload_poll(interval), interval).await;
+    start_made_elsewhere_fires(&Fixture::with_reload_poll(interval).await, interval).await;
 }
 
 #[tokio::test]
@@ -91,15 +93,16 @@ async fn a_restart_made_elsewhere_is_noticed_within_the_poll() {
     // Another process stops the schedule and starts it again: generation 2,
     // with its first run at 00:01:00. The old slot (generation 1) has the same
     // time, but its writes are fenced; the poll swaps in the new slot first.
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().await;
     let job = Arc::new(ScriptedJob::new());
-    let first = fixture.start(fixture.spec("again"));
+    let first = fixture.start(fixture.spec("again")).await;
     let worker = fixture.worker(rust(&job)).await;
     let other = elsewhere(&fixture);
     other
         .stop(first.id, first.generation, "by hand")
+        .await
         .expect("stop");
-    let second = other.start(fixture.spec("again")).expect("start");
+    let second = other.start(fixture.spec("again")).await.expect("start");
     assert_eq!(second.generation.get(), 2);
 
     fixture.step(secs(DEFAULT_RELOAD_POLL)).await;
@@ -121,10 +124,11 @@ async fn a_restart_made_elsewhere_is_noticed_within_the_poll() {
 
 #[tokio::test]
 async fn the_worker_reloads_at_least_once_per_interval_whatever_the_rows() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().await;
     let job = Arc::new(ScriptedJob::new());
     elsewhere(&fixture)
         .start(unrelated("january"))
+        .await
         .expect("start");
     let worker = fixture.worker(rust(&job)).await;
     for round in 1..=5 {

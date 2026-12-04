@@ -342,7 +342,6 @@ async fn feed_join_panic_emits_origin_then_one_recorded_terminal_and_drops_guard
         hosts: Arc::new(crate::MontyHostRegistry::new()),
         environment: Arc::new(crate::HookEnvironmentHost::new()),
         controller: Arc::new(crate::operation::Controller::new(clock)),
-        cooperative: false,
     });
     worker.slots.push(Slot {
         schedule: row.clone(),

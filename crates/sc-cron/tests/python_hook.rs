@@ -19,7 +19,7 @@ use std::time::Duration;
 use common::{Fixture, Stub, at, name, read_pipe, shutdown, wait_pipe};
 use sc_cron::{
     Clock, CronError, HookCall, HookEvent, HookStatus, MAX_HOOK_OUTPUT_BYTES, ManualClock,
-    PythonHook, RunOutcome, RunTimeout, ScheduleStore,
+    PythonHook, RunOutcome, RunTimeout,
 };
 use serde_json::{Value, json};
 
@@ -226,8 +226,10 @@ async fn hanging_hook_is_killed() {
     let (ready, life) = (stub.fifo("ready"), stub.fifo("life"));
     let (ready, life) = (read_pipe(ready), read_pipe(life));
 
-    let fixture = Fixture::new();
-    let schedule = fixture.start(fixture.python_spec("hang", stub.module()));
+    let fixture = Fixture::new().await;
+    let schedule = fixture
+        .start(fixture.python_spec("hang", stub.module()))
+        .await;
     let worker = fixture.worker(common::idle_job()).await;
     fixture.step(60).await;
     wait_pipe(ready, "the hook to start its grandchild").await;
@@ -241,7 +243,7 @@ async fn hanging_hook_is_killed() {
     wait_pipe(life, "the hook and its grandchild to die").await;
     shutdown(worker, &fixture.clock).await;
 
-    let row = fixture.row(&schedule);
+    let row = fixture.row(&schedule).await;
     assert!(
         row.is_active() && row.enabled,
         "a timed-out run keeps the schedule"
@@ -259,8 +261,10 @@ async fn hanging_hook_is_killed() {
 async fn a_python_target_ticks_with_the_stop_check_first_and_one_deadline() {
     let stub = Stub::new();
     stub.reply("stop", r#"{"action": "continue", "reason": "go on"}"#);
-    let fixture = Fixture::new();
-    let schedule = fixture.start(fixture.python_spec("ticks", stub.module()));
+    let fixture = Fixture::new().await;
+    let schedule = fixture
+        .start(fixture.python_spec("ticks", stub.module()))
+        .await;
     let worker = fixture.worker(common::idle_job()).await;
     fixture.step(60).await;
     fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
@@ -283,8 +287,10 @@ async fn a_failing_tick_hook_is_recorded_failed_and_the_schedule_goes_on() {
     let stub = Stub::new();
     stub.reply("stop", r#"{"action": "continue"}"#);
     stub.exit("tick", 3);
-    let fixture = Fixture::new();
-    let schedule = fixture.start(fixture.python_spec("fails", stub.module()));
+    let fixture = Fixture::new().await;
+    let schedule = fixture
+        .start(fixture.python_spec("fails", stub.module()))
+        .await;
     let worker = fixture.worker(common::idle_job()).await;
     fixture.step(60).await;
     fixture
@@ -295,7 +301,7 @@ async fn a_failing_tick_hook_is_recorded_failed_and_the_schedule_goes_on() {
         })
         .await;
     shutdown(worker, &fixture.clock).await;
-    assert!(fixture.row(&schedule).is_active());
+    assert!(fixture.row(&schedule).await.is_active());
 }
 
 #[tokio::test]
@@ -304,10 +310,19 @@ async fn a_python_row_in_the_first_release_schema_runs_with_empty_environment() 
     stub.reply("stop", r#"{"action": "continue", "reason": "ok"}"#);
     let root = tempfile::tempdir().expect("tempdir");
     let path = root.path().join("cron.db");
-    let store = std::sync::Arc::new(
-        sc_cron::SqliteScheduleStore::open(&path, sc_cron::ScheduleLimits::default())
-            .expect("first-release store"),
-    );
+    let db = sc_runtime_db_sqlite::async_impl::SqliteDatabase::open(
+        &path,
+        sc_runtime_db_sqlite::SqliteOpenOptions::default(),
+    )
+    .await
+    .expect("database");
+    sc_storage::register_schema(&db, &sc_cron::schema_spec())
+        .await
+        .expect("schema");
+    let store = std::sync::Arc::new(sc_cron::CronStorage::new(
+        db,
+        sc_cron::ScheduleLimits::default(),
+    ));
     let clock = std::sync::Arc::new(sc_cron::ManualClock::new(at("2026-10-19T00:00:00Z")));
     let scheduler = sc_cron::Scheduler::new(
         store.clone(),
@@ -322,13 +337,18 @@ async fn a_python_row_in_the_first_release_schema_runs_with_empty_environment() 
         sc_cron::HookTarget::python(stub.module()).expect("target"),
     )
     .expect("spec");
-    let row = scheduler.start(spec).expect("start");
+    let row = scheduler.start(spec).await.expect("start");
     assert!(row.spec.environment.is_empty());
     clock.advance(chrono::Duration::seconds(60));
     let runs = scheduler.run_due(common::idle_job()).await.expect("due");
     assert_eq!(runs[0].outcome, RunOutcome::Ok);
     assert_eq!(
-        store.get(row.id).expect("get").expect("row").last_outcome,
+        store
+            .get(row.id)
+            .await
+            .expect("get")
+            .expect("row")
+            .last_outcome,
         Some(RunOutcome::Ok)
     );
     assert_eq!(stub.calls().len(), 2, "stop and tick both ran");

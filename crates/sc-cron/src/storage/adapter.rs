@@ -42,8 +42,16 @@ pub struct CronStorage {
     pub(super) warned: Arc<std::sync::Mutex<std::collections::HashSet<i64>>>,
     #[cfg(feature = "test-utils")]
     pub(super) insert_hook: Option<InsertHook>,
+    #[cfg(feature = "test-utils")]
+    pub(super) observations: tokio::sync::watch::Sender<Vec<super::TestStorageEvent>>,
 }
 impl CronStorage {
+    pub(crate) fn attach_logger(&self, logger: sc_command::observability::SharedCanonicalLog) {
+        *self
+            .logger
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = logger;
+    }
     /// Wraps an adapter and the application's schedule row limit.
     pub fn new<A>(adapter: A, limits: ScheduleLimits) -> Self
     where
@@ -56,11 +64,27 @@ impl CronStorage {
             warned: Arc::new(std::sync::Mutex::new(std::collections::HashSet::new())),
             #[cfg(feature = "test-utils")]
             insert_hook: None,
+            #[cfg(feature = "test-utils")]
+            observations: tokio::sync::watch::channel(Vec::new()).0,
         }
     }
     /// The schedule row limit supplied by the application.
     pub fn limits(&self) -> ScheduleLimits {
         self.limits
+    }
+
+    /// Subscribes to completed storage operations for deterministic tests.
+    #[cfg(feature = "test-utils")]
+    #[must_use]
+    pub fn subscribe_observations(
+        &self,
+    ) -> tokio::sync::watch::Receiver<Vec<super::TestStorageEvent>> {
+        self.observations.subscribe()
+    }
+
+    #[cfg(feature = "test-utils")]
+    pub(super) fn observe(&self, event: super::TestStorageEvent) {
+        self.observations.send_modify(|events| events.push(event));
     }
 
     /// Installs a test-only signal after admission checks and before insertion.

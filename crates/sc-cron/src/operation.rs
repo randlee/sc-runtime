@@ -11,7 +11,6 @@ struct State {
     capacity: u32,
     commands: u32,
     active: usize,
-    interrupts: Vec<(Arc<rusqlite::InterruptHandle>, bool)>,
     cleanup: Option<crate::TransactionOutcome>,
     ordinary_completed: Option<Instant>,
     cleanup_completed: Option<Instant>,
@@ -53,7 +52,6 @@ impl Controller {
                 capacity: 64,
                 commands: 0,
                 active: 0,
-                interrupts: Vec::new(),
                 cleanup: None,
                 ordinary_completed: None,
                 cleanup_completed: None,
@@ -156,7 +154,7 @@ impl Controller {
             self.status(ShutdownStatus::Draining);
         }
         self.changed.notify_waiters();
-        self.interrupt_if_expired();
+        self.update_expiry();
         let owner = Arc::clone(self);
         let runtime = self
             .runtime
@@ -174,7 +172,7 @@ impl Controller {
                         return;
                     };
                     let now = owner.now();
-                    owner.interrupt_if_expired_at(now);
+                    owner.update_expiry_at(now);
                     let cutoff = if now < budget.grace {
                         budget.grace
                     } else if now < budget.cleanup {
@@ -193,54 +191,34 @@ impl Controller {
         }
         Ok(())
     }
-    fn interrupt_if_expired(&self) {
-        self.interrupt_if_expired_at(self.now());
+    fn update_expiry(&self) {
+        self.update_expiry_at(self.now());
     }
-    fn interrupt_if_expired_at(&self, now: Instant) {
-        let handles = {
-            let state = self.lock();
-            if state.worker_finished && state.active == 0 {
-                // A native completion can beat this timer after the cutoff. Preserve
-                // the physical evidence instead of making status depend on poll order.
-                let missed = state.budget.is_some_and(|budget| {
-                    state
-                        .ordinary_completed
-                        .is_some_and(|at| at >= budget.grace)
-                        || state
-                            .cleanup_completed
-                            .is_some_and(|at| at >= budget.cleanup)
-                });
-                if missed {
-                    self.status(ShutdownStatus::DeadlineExceeded);
-                }
-                return;
+    fn update_expiry_at(&self, now: Instant) {
+        let state = self.lock();
+        if state.worker_finished && state.active == 0 {
+            let missed = state.budget.is_some_and(|budget| {
+                state
+                    .ordinary_completed
+                    .is_some_and(|at| at >= budget.grace)
+                    || state
+                        .cleanup_completed
+                        .is_some_and(|at| at >= budget.cleanup)
+            });
+            if missed {
+                self.status(ShutdownStatus::DeadlineExceeded);
             }
-            if !state.cancelled && state.budget.is_none_or(|b| now < b.grace) {
-                return;
-            }
-            state
-                .interrupts
-                .iter()
-                .filter(|(_, cleanup)| {
-                    if *cleanup {
-                        state.budget.is_some_and(|b| now >= b.cleanup)
-                    } else {
-                        state.cancelled || state.budget.is_some_and(|b| now >= b.grace)
-                    }
-                })
-                .map(|(handle, _)| Arc::clone(handle))
-                .collect::<Vec<_>>()
-        };
-        self.status(ShutdownStatus::DeadlineExceeded);
-        for handle in handles {
-            handle.interrupt();
+            return;
         }
-        self.changed.notify_waiters();
+        if state.cancelled || state.budget.is_some_and(|budget| now >= budget.grace) {
+            self.status(ShutdownStatus::DeadlineExceeded);
+            self.changed.notify_waiters();
+        }
     }
     /// Drives the existing expiry callback without advancing time over native I/O.
     #[cfg(test)]
     pub(crate) fn expire_at(&self, now: Instant) {
-        self.interrupt_if_expired_at(now);
+        self.update_expiry_at(now);
     }
     pub(crate) fn cancel(self: &Arc<Self>) {
         let now = self.now();
@@ -249,7 +227,7 @@ impl Controller {
             cleanup: now,
         });
         self.lock().cancelled = true;
-        self.interrupt_if_expired();
+        self.update_expiry();
     }
     pub(crate) fn register(
         self: &Arc<Self>,
@@ -357,15 +335,6 @@ impl Controller {
     pub(crate) fn cleanup_outcome(&self) -> Option<crate::TransactionOutcome> {
         self.lock().cleanup
     }
-    pub(crate) fn add_interrupt(&self, handle: Arc<rusqlite::InterruptHandle>, cleanup: bool) {
-        self.lock().interrupts.push((handle, cleanup));
-        self.interrupt_if_expired();
-    }
-    pub(crate) fn remove_interrupt(&self, handle: &Arc<rusqlite::InterruptHandle>) {
-        self.lock()
-            .interrupts
-            .retain(|(item, _)| !Arc::ptr_eq(item, handle));
-    }
     pub(crate) fn has_active_work(&self) -> bool {
         self.lock().active != 0
     }
@@ -377,12 +346,12 @@ impl Controller {
     pub(crate) async fn run<T: Send + 'static>(
         &self,
         guard: PhysicalGuard,
-        operation: impl FnOnce() -> Result<T, CronError> + Send + 'static,
+        operation: impl std::future::Future<Output = Result<T, CronError>> + Send + 'static,
     ) -> Result<T, CronError> {
         let (send, receive) = tokio::sync::oneshot::channel();
-        let task = tokio::task::spawn_blocking(move || {
+        let task = tokio::spawn(async move {
             let _physical = guard;
-            operation()
+            operation.await
         });
         let owner = tokio::spawn(async move {
             let result = task
@@ -512,7 +481,7 @@ mod tests {
         let budget = controller.budget().unwrap();
         assert!(budget.grace() <= crate::Clock::monotonic_now(clock.as_ref()));
         assert_eq!(budget.grace(), past);
-        controller.interrupt_if_expired_at(now);
+        controller.update_expiry_at(now);
         assert!(controller.cancelled(false));
     }
 
