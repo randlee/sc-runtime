@@ -370,7 +370,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertRegex(pin["revision"], r"^[0-9a-f]{40}$")
         declared = json.loads((ROOT / "release/sc-publish-consumer-input.json").read_text())["crates"]
         rendered = tomllib.loads((ROOT / "release/publish-artifacts.toml").read_text())["crates"]
-        expected = {name: True for name in ("sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands")}
+        expected = {name: True for name in ("sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands", "sc-runtime-db-sqlx")}
         for crates in (declared, rendered):
             self.assertEqual(len(crates), len(expected))
             self.assertEqual({crate["package"]: crate.get("verify_registry_visibility") for crate in crates}, expected)
@@ -419,8 +419,8 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertNotIn("patch", manifest)
         consumer = json.loads((ROOT / "release/sc-publish-consumer-input.json").read_text())
         crates = sorted((c for c in consumer["crates"] if c["publish"]), key=lambda c: c["publish_order"])
-        self.assertEqual([c["package"] for c in crates], ["sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands"])
-        self.assertEqual([c["publish_order"] for c in crates], [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual([c["package"] for c in crates], ["sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands", "sc-runtime-db-sqlx"])
+        self.assertEqual([c["publish_order"] for c in crates], [1, 2, 3, 4, 5, 6, 7, 8])
         checks = {c["id"]: c["run"] for c in consumer["preflight_checks"]}
         self.assertEqual(checks["observability-registry-only"], "python3 scripts/check_observability_release.py")
         self.assertEqual(checks["release-contract-sources"], "bash scripts/check_release_contract_sources.sh")
