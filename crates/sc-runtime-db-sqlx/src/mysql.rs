@@ -161,20 +161,7 @@ impl TransactionDriver for Driver<'_> {
                 .map(|(values, _)| values))
         })
     }
-    fn write<'a>(
-        &'a mut self,
-        row: RowDescription,
-        values: Vec<StorageValue>,
-    ) -> TransactionFuture<'a, ()> {
-        Box::pin(async move { self.insert_values(row, &values, true).await })
-    }
-    fn insert<'a>(
-        &'a mut self,
-        row: RowDescription,
-        values: Vec<StorageValue>,
-    ) -> TransactionFuture<'a, ()> {
-        Box::pin(async move { self.insert_values(row, &values, false).await })
-    }
+    driver_method!(write_insert);
     fn read_where<'a>(
         &'a mut self,
         row: RowDescription,
@@ -226,6 +213,7 @@ impl TransactionDriver for Driver<'_> {
     driver_method!(count, MySql, quote, filter, invalid);
 }
 impl Driver<'_> {
+    crate::shared::nullable_write!(MySql, quote, keys);
     driver_method!(delete, MySql, quote, keys);
 
     async fn read_with_types(
@@ -274,18 +262,7 @@ impl Driver<'_> {
             .await
             .map_err(map_error)?;
         if replace {
-            let key = row
-                .key_columns
-                .iter()
-                .map(|name| {
-                    row.columns
-                        .iter()
-                        .position(|c| c == name)
-                        .and_then(|index| values.get(index))
-                        .cloned()
-                        .ok_or_else(|| invalid("missing key value"))
-                })
-                .collect::<Result<Vec<_>, _>>()?;
+            let key: Vec<_> = crate::shared::row_key(row, values).cloned().collect();
             let matches = self
                 .read_with_types(row, &key)
                 .await?
@@ -307,12 +284,8 @@ impl Driver<'_> {
                         )
                 });
             if !matches {
-                return Err(StorageError::new(
-                    StorageErrorKind::Constraint,
-                    "DBSX.CONSTRAINT",
+                return Err(crate::shared::constraint(
                     "a different key violates a unique constraint",
-                    false,
-                    "Choose a different key.",
                 ));
             }
         }
@@ -469,6 +442,20 @@ mod tests {
             true,
         )
         .unwrap();
+        let insert = write_query(
+            row,
+            &[StorageValue::Integer(1), StorageValue::Text("v".into())],
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            insert.sql().as_str(),
+            "INSERT INTO `a``b` (`id`, `value`) VALUES (?, ?)"
+        );
+        assert_eq!(
+            query.sql().as_str(),
+            "INSERT INTO `a``b` (`id`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `id` = IF(BINARY `id` <=> BINARY VALUES(`id`), VALUES(`id`), `id`), `value` = IF(BINARY `id` <=> BINARY VALUES(`id`), VALUES(`value`), `value`)"
+        );
         assert!(
             query
                 .sql()

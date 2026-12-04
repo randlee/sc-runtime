@@ -582,3 +582,116 @@ async fn equality_prefilter_preserves_binary_matches_and_composite_key_bindings(
         assert_eq!(Storage::<ExactComposite>::read(&db, &keys("team", "value ")).await.unwrap(), Some(rows[2].clone()));
     }).await;
 }
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_MYSQL_URL and a real MySQL server"]
+async fn writing_a_null_key_twice_replaces_the_row() {
+    with_database_url(MySqlOpenOptions::default(), |db, url| async move {
+        let mut conn = MySqlConnection::connect(&url).await.unwrap();
+        conn.execute("CREATE TABLE nullable_write_probe (id BIGINT UNIQUE, payload TEXT NOT NULL)")
+            .await
+            .unwrap();
+        let result = sc_storage::conformance::nullable_key_write_replaces(&db).await;
+        let rows: (i64, Option<String>) =
+            sqlx::query_as("SELECT count(*), max(payload) FROM nullable_write_probe")
+                .fetch_one(&mut conn)
+                .await
+                .unwrap();
+        assert_eq!(rows, (1, Some("second".into())), "second write: {result:?}");
+        result.unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires a real mysql server"]
+async fn concurrent_null_key_writes_are_serialized() {
+    with_database_url(MySqlOpenOptions::default(), |db, url| async move {
+        let mut conn = MySqlConnection::connect(&url).await.unwrap();
+        conn.execute("CREATE TABLE nullable_write_probe (id BIGINT UNIQUE, payload TEXT NOT NULL)")
+            .await
+            .unwrap();
+        let lock = format!("sc_nullable_{}", std::process::id());
+        let acquired: Option<i32> = sqlx::query_scalar("SELECT GET_LOCK(?, 60)").bind(&lock).fetch_one(&mut conn).await.unwrap();
+        assert_eq!(acquired, Some(1));
+        conn.execute(sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE TRIGGER wait_before_null_insert BEFORE INSERT ON nullable_write_probe FOR EACH ROW BEGIN DECLARE held INT; SELECT GET_LOCK('{lock}', 60) INTO held; DO RELEASE_LOCK('{lock}'); END")))).await.unwrap();
+        let attempts = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let deadlocks_before: i64 = sqlx::query_scalar("SELECT count FROM information_schema.innodb_metrics WHERE name = 'lock_deadlocks'").fetch_one(&mut conn).await.unwrap();
+        let tasks = common::start_null_key_writers(db.clone(), attempts.clone());
+        bounded(async {
+            loop {
+                let waiters: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.processlist WHERE db = DATABASE() AND state = 'User lock'").fetch_one(&mut conn).await.unwrap();
+                if waiters == 2 { break; }
+                tokio::task::yield_now().await;
+            }
+        }, "both inserts wait at user lock").await;
+        sqlx::query("SELECT RELEASE_LOCK(?)").bind(&lock).execute(&mut conn).await.unwrap();
+        common::finish_null_key_writers(&db, tasks).await;
+        assert!(attempts.load(std::sync::atomic::Ordering::SeqCst) > 2, "one transaction was retried");
+        let deadlocks_after: i64 = sqlx::query_scalar("SELECT count FROM information_schema.innodb_metrics WHERE name = 'lock_deadlocks'").fetch_one(&mut conn).await.unwrap();
+        assert!(deadlocks_after > deadlocks_before, "a real InnoDB deadlock occurred");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires a real mysql server"]
+async fn null_key_insert_refuses_existing_row() {
+    with_database_url(MySqlOpenOptions::default(), |db, url| async move {
+        let mut conn = MySqlConnection::connect(&url).await.unwrap();
+        conn.execute("CREATE TABLE nullable_write_probe (id BIGINT UNIQUE, payload TEXT NOT NULL)")
+            .await
+            .unwrap();
+        sc_storage::conformance::nullable_key_insert_refuses_duplicate(&db)
+            .await
+            .unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires a real MySQL server"]
+async fn failed_null_key_write_preserves_prior_row_when_error_is_swallowed() {
+    use sc_storage::conformance::NullableWrite;
+    use sc_storage::{AtomicStorage, Storage, TransactionMode, TransactionSpec};
+    with_database_url(MySqlOpenOptions::default(), |db, url| async move {
+        let mut conn = MySqlConnection::connect(&url).await.unwrap();
+        conn.execute("CREATE TABLE nullable_write_probe (id BIGINT UNIQUE, payload TEXT NOT NULL CHECK (payload <> 'bad'))").await.unwrap();
+        db.write(&NullableWrite { payload: "good".into() }).await.unwrap();
+        let spec = TransactionSpec::new("swallow_constraint", TransactionMode::ReadWrite);
+        db.transaction(&spec, |tx| Box::pin(async move {
+            let error = tx.write(&NullableWrite { payload: "bad".into() }).await.unwrap_err();
+            assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+            Ok(())
+        })).await.unwrap();
+        assert_eq!(Storage::<NullableWrite>::read_all(&db).await.unwrap(), [NullableWrite { payload: "good".into() }]);
+    }).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a real mysql server"]
+async fn killed_null_writer_rolls_back_delete() {
+    use sc_storage::{Storage, conformance::NullableWrite};
+    with_database_url(MySqlOpenOptions::default(), |db, url| async move {
+        let mut conn = MySqlConnection::connect(&url).await.unwrap();
+        conn.execute("CREATE TABLE nullable_write_probe (id BIGINT UNIQUE, payload TEXT NOT NULL)").await.unwrap();
+        db.write(&NullableWrite { payload: "old".into() }).await.unwrap();
+        let lock = format!("sc_null_kill_{}", std::process::id());
+        let acquired: Option<i32> = sqlx::query_scalar("SELECT GET_LOCK(?, 60)").bind(&lock).fetch_one(&mut conn).await.unwrap();
+        assert_eq!(acquired, Some(1));
+        conn.execute(sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE TRIGGER wait_before_null_insert BEFORE INSERT ON nullable_write_probe FOR EACH ROW BEGIN DECLARE held INT; SELECT GET_LOCK('{lock}', 60) INTO held; DO RELEASE_LOCK('{lock}'); END")))).await.unwrap();
+        let writer = common::start_one_null_writer(db.clone());
+        let id: u64 = bounded(async {
+            loop {
+                let id: Option<u64> = sqlx::query_scalar("SELECT ID FROM information_schema.processlist WHERE db = DATABASE() AND state = 'User lock'").fetch_optional(&mut conn).await.unwrap();
+                if let Some(id) = id { break id; }
+                tokio::task::yield_now().await;
+            }
+        }, "writer waits inside trigger").await;
+        conn.execute(sqlx::raw_sql(sqlx::AssertSqlSafe(format!("KILL CONNECTION {id}")))).await.unwrap();
+        sqlx::query("SELECT RELEASE_LOCK(?)").bind(&lock).execute(&mut conn).await.unwrap();
+        let error = writer.await.unwrap().unwrap_err();
+        assert_eq!((error.kind(), error.code()), (sc_storage::StorageErrorKind::Other, "DBSX.DATABASE"));
+        assert_eq!(Storage::<NullableWrite>::read_all(&db).await.unwrap(), [NullableWrite { payload: "old".into() }]);
+    }).await;
+}

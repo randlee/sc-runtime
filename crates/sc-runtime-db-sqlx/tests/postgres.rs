@@ -489,3 +489,93 @@ async fn nullable_key_reads_and_deletes_same_row() {
     })
     .await;
 }
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_POSTGRES_URL and a real PostgreSQL server"]
+async fn writing_a_null_key_twice_replaces_the_row() {
+    with_database_url(|db, url| async move {
+        let mut conn = PgConnection::connect(&url).await.unwrap();
+        conn.execute("CREATE TABLE nullable_write_probe (id BIGINT UNIQUE, payload TEXT NOT NULL)")
+            .await
+            .unwrap();
+        let result = sc_storage::conformance::nullable_key_write_replaces(&db).await;
+        let rows: (i64, Option<String>) =
+            sqlx::query_as("SELECT count(*), max(payload) FROM nullable_write_probe")
+                .fetch_one(&mut conn)
+                .await
+                .unwrap();
+        assert_eq!(rows, (1, Some("second".into())), "second write: {result:?}");
+        result.unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires a real postgres server"]
+async fn concurrent_null_key_writes_are_serialized() {
+    with_database_url(|db, url| async move {
+        let mut conn = PgConnection::connect(&url).await.unwrap();
+        conn.execute("CREATE TABLE nullable_write_probe (id BIGINT UNIQUE, payload TEXT NOT NULL)")
+            .await
+            .unwrap();
+        let lock = i64::from(std::process::id()) + 7_000_000;
+        sqlx::query("SELECT pg_advisory_lock($1)").bind(lock).execute(&mut conn).await.unwrap();
+        conn.execute(sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE FUNCTION wait_before_null_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock_shared({lock}); RETURN NEW; END $$; CREATE TRIGGER wait_before_null_insert BEFORE INSERT ON nullable_write_probe FOR EACH ROW EXECUTE FUNCTION wait_before_null_insert();")))).await.unwrap();
+        let attempts = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let tasks = common::start_null_key_writers(db.clone(), attempts.clone());
+        bounded(async {
+            loop {
+                let waiters: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = $1::oid AND NOT granted").bind(lock as i32).fetch_one(&mut conn).await.unwrap();
+                if waiters == 2 { break; }
+                tokio::task::yield_now().await;
+            }
+        }, "both inserts wait at advisory lock").await;
+        sqlx::query("SELECT pg_advisory_unlock($1)").bind(lock).execute(&mut conn).await.unwrap();
+        common::finish_null_key_writers(&db, tasks).await;
+        assert!(attempts.load(std::sync::atomic::Ordering::SeqCst) > 2, "one transaction was retried");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires a real postgres server"]
+async fn null_key_insert_refuses_existing_row() {
+    with_database_url(|db, url| async move {
+        let mut conn = PgConnection::connect(&url).await.unwrap();
+        conn.execute("CREATE TABLE nullable_write_probe (id BIGINT UNIQUE, payload TEXT NOT NULL)")
+            .await
+            .unwrap();
+        sc_storage::conformance::nullable_key_insert_refuses_duplicate(&db)
+            .await
+            .unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires a real PostgreSQL server"]
+async fn killed_null_writer_rolls_back_delete() {
+    use sc_storage::{Storage, conformance::NullableWrite};
+    with_database_url(|db, url| async move {
+        let mut conn = PgConnection::connect(&url).await.unwrap();
+        conn.execute("CREATE TABLE nullable_write_probe (id BIGINT UNIQUE, payload TEXT NOT NULL)").await.unwrap();
+        db.write(&NullableWrite { payload: "old".into() }).await.unwrap();
+        let lock = i64::from(std::process::id()) + 8_000_000;
+        sqlx::query("SELECT pg_advisory_lock($1)").bind(lock).execute(&mut conn).await.unwrap();
+        conn.execute(sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE FUNCTION wait_before_null_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock_shared({lock}); RETURN NEW; END $$; CREATE TRIGGER wait_before_null_insert BEFORE INSERT ON nullable_write_probe FOR EACH ROW EXECUTE FUNCTION wait_before_null_insert();")))).await.unwrap();
+        let writer = common::start_one_null_writer(db.clone());
+        let pid: i32 = bounded(async {
+            loop {
+                let pid: Option<i32> = sqlx::query_scalar("SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND objid = $1::oid AND NOT granted").bind(lock as i32).fetch_optional(&mut conn).await.unwrap();
+                if let Some(pid) = pid { break pid; }
+                tokio::task::yield_now().await;
+            }
+        }, "writer waits inside trigger").await;
+        let terminated: bool = sqlx::query_scalar("SELECT pg_terminate_backend($1)").bind(pid).fetch_one(&mut conn).await.unwrap();
+        assert!(terminated);
+        sqlx::query("SELECT pg_advisory_unlock($1)").bind(lock).execute(&mut conn).await.unwrap();
+        let error = writer.await.unwrap().unwrap_err();
+        assert_eq!((error.kind(), error.code()), (sc_storage::StorageErrorKind::Other, "DBSX.DATABASE"));
+        assert_eq!(Storage::<NullableWrite>::read_all(&db).await.unwrap(), [NullableWrite { payload: "old".into() }]);
+    }).await;
+}
