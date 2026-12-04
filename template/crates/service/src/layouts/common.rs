@@ -39,6 +39,18 @@ pub struct StoreOpenError {
     pub detail: String,
 }
 
+impl std::fmt::Display for StoreOpenError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&api_types::agent_line(
+            self.code,
+            &self.cause,
+            &self.recovery,
+        ))
+    }
+}
+
+impl std::error::Error for StoreOpenError {}
+
 /// Checks that this process can reach its stores.
 ///
 /// The no-database layout has no engine to contact and returns [`Ok`].
