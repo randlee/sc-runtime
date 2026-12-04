@@ -4,7 +4,7 @@ owner_crate_path = "sc_runtime_db_sqlite"
 name = "sc-runtime-db-sqlite"
 
 [public]
-facade = "AtmError, AtmErrorCode, SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome, UnknownAtmErrorCode, async_impl"
+facade = "SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome, async_impl"
 notes = "SharedDb owns the copied SQLite writer and reader pool; its shared file and in-memory constructors accept SqliteObservability. The async Storage<T> port and SqliteDatabase alias share that owner. Error types are exposed only as required by these public signatures."
 
 [implementation]
