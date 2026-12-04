@@ -20,3 +20,5 @@ mod async_impl;
 pub use async_impl::Storage;
 #[cfg(feature = "blocking")]
 pub mod blocking;
+#[cfg(feature = "conformance")]
+pub mod conformance;
