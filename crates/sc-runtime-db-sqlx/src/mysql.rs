@@ -4,9 +4,9 @@ use crate::{
     shared::{desc, driver_method, encode, invalid, storage_impl},
 };
 use sc_storage::{
-    AtomicStorage, Filter, Order, RowDescription, Storage, StorageError, StorageErrorKind,
-    StorageRow, StorageValue, Transaction, TransactionDriver, TransactionFuture, TransactionMode,
-    TransactionSpec, validate_key, validate_row_type,
+    AtomicStorage, Filter, FilterOperator, Order, RowDescription, Storage, StorageError,
+    StorageErrorKind, StorageRow, StorageValue, Transaction, TransactionDriver, TransactionFuture,
+    TransactionMode, TransactionSpec, validate_key, validate_row_type,
 };
 use sqlx::{Column, MySql, MySqlConnection, QueryBuilder, Row, TypeInfo, ValueRef};
 use std::{collections::HashMap, num::NonZeroU32};
@@ -48,6 +48,9 @@ fn keys(
             b.push(" AND ");
         }
         if matches!(value, StorageValue::Text(_)) {
+            b.push(quote(name)).push(" <=> ");
+            bind(b, value)?;
+            b.push(" AND ");
             b.push("BINARY ");
         }
         b.push(quote(name)).push(" <=> ");
@@ -65,6 +68,14 @@ fn filter(b: &mut QueryBuilder<MySql>, f: &Filter) -> Result<(), StorageError> {
                 .values()
                 .iter()
                 .any(|v| matches!(v, StorageValue::Text(_)));
+            if c.operator() == FilterOperator::Eq
+                && let [StorageValue::Text(value)] = c.values()
+            {
+                b.push(&name)
+                    .push(" = ")
+                    .push_bind(value.clone())
+                    .push(" AND ");
+            }
             if text {
                 b.push("BINARY ");
             }

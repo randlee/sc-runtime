@@ -518,3 +518,67 @@ async fn invalid_storage_inputs_are_validated_before_pool_acquisition() {
     })
     .await;
 }
+
+#[derive(Clone, Debug, PartialEq)]
+struct ExactComposite {
+    tenant: String,
+    name: String,
+    label: String,
+}
+impl sc_storage::StorageRow for ExactComposite {
+    const TABLE: &'static str = "exact_composite";
+    const COLUMNS: &'static [&'static str] = &["tenant", "name", "label"];
+    const KEY_COLUMNS: &'static [&'static str] = &["tenant", "name"];
+    fn encode(&self) -> Result<Vec<sc_storage::StorageValue>, sc_storage::StorageError> {
+        use sc_storage::StorageValue::Text;
+        Ok(vec![
+            Text(self.tenant.clone()),
+            Text(self.name.clone()),
+            Text(self.label.clone()),
+        ])
+    }
+    fn decode(values: Vec<sc_storage::StorageValue>) -> Result<Self, sc_storage::StorageError> {
+        use sc_storage::StorageValue::Text;
+        match <[sc_storage::StorageValue; 3]>::try_from(values) {
+            Ok([Text(tenant), Text(name), Text(label)]) => Ok(Self {
+                tenant,
+                name,
+                label,
+            }),
+            _ => Err(sc_storage::StorageError::new(
+                sc_storage::StorageErrorKind::Other,
+                "TEST.ROW",
+                "unexpected row",
+                false,
+                "inspect row",
+            )),
+        }
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_MYSQL_URL and a real MySQL server"]
+async fn equality_prefilter_preserves_binary_matches_and_composite_key_bindings() {
+    use sc_storage::{Condition, Filter, FilterOperator, Order, Storage, StorageValue};
+    with_database_url(MySqlOpenOptions::default(), |db, url| async move {
+        let mut conn = MySqlConnection::connect(&url).await.unwrap();
+        conn.execute("CREATE TABLE exact_composite (tenant VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL, name VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL, label VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL, PRIMARY KEY (tenant,name), INDEX by_label (label))").await.unwrap();
+        conn.close().await.unwrap();
+        let rows: Vec<_> = [("team", "value", "tag"), ("team", "VALUE", "TAG"), ("team", "value ", "tag "), ("value", "team", "other")]
+            .into_iter().map(|(tenant,name,label)| ExactComposite { tenant: tenant.into(), name: name.into(), label: label.into() }).collect();
+        for row in &rows { db.write(row).await.unwrap(); }
+        let keys = |tenant: &str, name: &str| vec![StorageValue::Text(tenant.into()), StorageValue::Text(name.into())];
+        let get = Storage::<ExactComposite>::read(&db, &keys("team", "value")).await.unwrap();
+        assert_eq!(get, Some(rows[0].clone()));
+        assert_eq!(Storage::<ExactComposite>::read(&db, &keys("team", "VALUE")).await.unwrap(), Some(rows[1].clone()));
+        assert_eq!(Storage::<ExactComposite>::read(&db, &keys("team", "value ")).await.unwrap(), Some(rows[2].clone()));
+        assert_eq!(Storage::<ExactComposite>::read(&db, &keys("value", "team")).await.unwrap(), Some(rows[3].clone()));
+        let filter = Filter::new(vec![Condition::new::<ExactComposite>("label", FilterOperator::Eq, vec![StorageValue::Text("tag".into())]).unwrap()]).unwrap();
+        let found = Storage::<ExactComposite>::read_where(&db, &filter, &Order::new::<ExactComposite>("name", false).unwrap(), std::num::NonZeroU32::new(10).unwrap()).await.unwrap();
+        assert_eq!(found, vec![rows[0].clone()], "case-insensitive and space-padded candidates are rejected by the binary guard");
+        assert!(Storage::<ExactComposite>::delete(&db, &keys("team", "value")).await.unwrap());
+        assert_eq!(Storage::<ExactComposite>::read(&db, &keys("team", "value")).await.unwrap(), None);
+        assert_eq!(Storage::<ExactComposite>::read(&db, &keys("team", "VALUE")).await.unwrap(), Some(rows[1].clone()));
+        assert_eq!(Storage::<ExactComposite>::read(&db, &keys("team", "value ")).await.unwrap(), Some(rows[2].clone()));
+    }).await;
+}
