@@ -1,0 +1,18 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:> .
+@prefix a: <urn:judge-jev:attachment:> .
+
+d:req-cron-0018-sc-cron-process a jj:Definition ; jj:term "sc_cron::process" ; jj:text "sc_cron::process is the public module of sc-cron that runs one child process for a caller." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0018-sc-cron-process .
+a:req-cron-0018-sc-cron-process a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0018> .
+d:req-cron-0018-supervise a jj:Definition ; jj:term "supervise" ; jj:text "supervise is the function of sc_cron::process that starts a child process from a ChildSpec and waits for it until a caller-given expiry." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0018-supervise .
+a:req-cron-0018-supervise a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0018> .
+d:req-cron-0018-expiry a jj:Definition ; jj:term "expiry" ; jj:text "The expiry is the future that the caller passes to supervise." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0018-expiry .
+a:req-cron-0018-expiry a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0018> .
+d:req-cron-0018-process-group a jj:Definition ; jj:term "process group" ; jj:text "The process group of a child is the Unix process group, or the Windows job object, that supervise starts it in." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0018-process-group .
+a:req-cron-0018-process-group a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0018> .
+d:req-cron-0018-done a jj:Definition ; jj:term "done" ; jj:text "A child is done when its output pipes are closed and it has exited." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0018-done .
+a:req-cron-0018-done a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0018> .
+d:req-cron-0018-returned-future a jj:Definition ; jj:term "returned future" ; jj:text "The returned future is the future that a call to supervise returns." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0018-returned-future .
+a:req-cron-0018-returned-future a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0018> .
+d:req-cron-0018-reaped a jj:Definition ; jj:term "reaped" ; jj:text "A child is reaped when supervise has collected its exit status." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0018-reaped .
+a:req-cron-0018-reaped a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0018> .
