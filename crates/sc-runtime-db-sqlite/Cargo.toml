@@ -26,5 +26,7 @@ tokio = { version = "1", features = ["sync"] }
 rusqlite = { version = "0.43", default-features = false, features = ["bundled", "cache"] }
 
 [dev-dependencies]
+# `conformance` is dev-only: the normal edge above stays feature-free (REQ-STO-0006).
+sc-storage = { version = "0.4.0", path = "../sc-storage", default-features = false, features = ["conformance"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "test-util"] }
 tempfile = "3"
