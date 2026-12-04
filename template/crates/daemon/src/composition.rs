@@ -198,31 +198,36 @@ fn readiness_line(endpoint: &sc_transport::Endpoint) -> String {
     }
 }
 
-fn report_bound(endpoints: &[sc_transport::Endpoint]) {
+fn write_readiness_lines(
+    mut output: impl Write,
+    endpoints: &[sc_transport::Endpoint],
+) -> std::io::Result<()> {
     for endpoint in endpoints {
-        println!("{}", readiness_line(endpoint));
+        writeln!(output, "{}", readiness_line(endpoint))?;
     }
-    let _ = std::io::stdout().flush();
+    output.flush()
+}
+
+fn report_bound(endpoints: &[sc_transport::Endpoint]) {
+    let _ = write_readiness_lines(std::io::stdout().lock(), endpoints);
 }
 
 #[cfg(test)]
 mod readiness_tests {
-    use super::readiness_line;
+    use super::write_readiness_lines;
     use sc_transport::Endpoint;
 
     #[test]
-    fn reports_bound_tcp_address_and_unix_socket() {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap();
-        assert_ne!(address.port(), 0);
+    fn readiness_lines_per_endpoint() {
+        let endpoints = [
+            Endpoint::Uds("example.sock".into()),
+            Endpoint::Tcp("127.0.0.1:7400".parse().expect("fixed address")),
+        ];
+        let mut output = Vec::new();
+        write_readiness_lines(&mut output, &endpoints).expect("write readiness");
         assert_eq!(
-            readiness_line(&Endpoint::Tcp(address)),
-            format!("listening on http://{address}")
-        );
-        println!("{}", readiness_line(&Endpoint::Tcp(address)));
-        assert_eq!(
-            readiness_line(&Endpoint::Uds("daemon.sock".into())),
-            "listening on uds:daemon.sock"
+            output,
+            b"listening on uds:example.sock\nlistening on http://127.0.0.1:7400\n"
         );
     }
 }
