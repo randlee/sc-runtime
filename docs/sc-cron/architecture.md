@@ -361,7 +361,7 @@ never hold that lock during storage/native I/O. An admitted commit may physicall
 finish late and keeps owned joins. Typed persistence outcomes distinguish
 confirmed late commit, rollback and indeterminate; no blind replay or false
 not-persisted report. G/K is not a universal fsync/physical-2T guarantee.
-Actual state after physical join and no-effects-after-release are required.
+Actual state after physical join and no-effects-after-release are required; REQ-CRON-0020 states the one exception, destruction of the async runtime under the bundled store.
 
 Phase C contract amendment (2026-11-04): the temporary nominal logging
 contract edge is defaults-off `sc-command 0.2.0`, before `sc-cron 0.2.0`

@@ -264,7 +264,7 @@ the schedule `Clock`. Equal deadlines are valid: T=0 cancels immediately and
 grants no cleanup-write budget. Physical joins may take time; no literal
 zero-duration or arbitrary native/custom-host preemption guarantee is made.
 All admitted worker and context-aware command tasks remain physically owned
-until completion even if their async waiter is cancelled. A call into a synchronous `ScheduleStore` holds its permit inside the blocking call, which outlives destruction of the async runtime. An operation of the bundled store runs in a task sc-cron owns and holds its permit until the storage call resolves. When the async runtime is destroyed while a bundled-store operation is in flight, that task ends with the runtime and its permit is released; sc-cron reports nothing about that operation as not persisted, and closing the storage handle, which the consumer owns, is the physical join of that work. The human-approved
+until completion even if their async waiter is cancelled; destruction of the async runtime is the one exception and is stated below. A call into a synchronous `ScheduleStore` holds its permit inside the blocking call, which outlives destruction of the async runtime. An operation of the bundled store runs in a task sc-cron owns and holds its permit until the storage call resolves. Destruction of the async runtime while a bundled-store operation is in flight ends that task and releases its permit. The operation's producer runs no further, so sc-cron submits no further statement and admits no commit for it; a statement or commit sc-cron had already submitted to the storage adapter may still complete. A caller that still awaits the operation receives `StoreErrorKind::Indeterminate`, and the existing rule for an indeterminate result applies to the store. The human-approved
 commit admission/outcome contract forbids new ordinary commit admission at/after
 G and cleanup commit admission at/after K; it does not promise universal physical
 commit/fsync completion by those cutoffs. For the bundled store that sc-cron ships over sc-storage, each mutating store operation is one `AtomicStorage` transaction whose producer reads the row, checks that operation's existing guard and writes; loads and queries are reads. Its last step briefly
@@ -275,7 +275,7 @@ Explicit and implicit writes share the fence. Confirmed committed-late,
 confirmed rollback, no-mutation and indeterminate outcomes are typed distinctly;
 expiry/Drop cannot imply rollback or not-persisted. No replay of uncertain
 mutations or expired-context readback. Bounded separately authorized readback
-may reconcile observed state without claiming exactly-once identity. After an indeterminate result the store remains owned/quarantined. No effects occur after actual physical release; the one exception is a bundled-store operation in flight when the async runtime is destroyed, whose storage transaction may still commit. Cleanup expiry
+may reconcile observed state without claiming exactly-once identity. After an indeterminate result the store remains owned/quarantined. No effects occur after actual physical release; the one exception is the already-submitted statement or commit of a bundled-store operation in flight when the async runtime is destroyed. Cleanup expiry
 and actual persisted result are reported honestly after join; no bool false
 stands for unknown, no instantaneous T=0 join or universal 2T guarantee.
 For the bundled store that sc-cron ships over sc-storage: a stop that arrives after the producer's last check does not veto the commit; the row persists and the outcome is typed committed-late. sc-cron cannot interrupt a queue wait or a statement inside the adapter; the adapter's deadline bounds it. Confirmed rollback or no-mutation is reported only when sc-cron refused before submitting, or its own producer returned the refusal or an error; any other adapter error on a read-write transaction is typed indeterminate. Quarantine covers sc-cron's store, not the application's connection. The port re-runs the producer on a Conflict; a conflict is a rolled-back attempt, not an uncertain mutation, so this is not replay, and the final stop check runs again on each run.
@@ -289,7 +289,7 @@ The standard Scheduler path has finite shared intake for public context-aware
 start/end/query roots: default64, validated pre-start capacity 1..=65536,
 immediate fixed typed unavailable refusal before registered/queued work when
 full. One permit remains owned through actual physical completion even when
-its async waiter is dropped. Stop/deadline/cancellation admission is atomic;
+its async waiter is dropped (runtime destruction: REQ-CRON-0020). Stop/deadline/cancellation admission is atomic;
 no hidden capacity-wait queue or automatic replay. Worker dispatch and restricted
 internal cleanup retain separate existing ownership and cannot serve as a
 public-command bypass. This completes REQ-CRON-0020's admission promise under
