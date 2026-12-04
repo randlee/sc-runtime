@@ -100,6 +100,7 @@ One handle serves both constructors and both traits, so a consumer names one typ
 - [ ] The test `shared_memory_reads_observe_committed_typed_writes` of `src/async_impl/tests.rs` calls `open_in_memory_with_observability`.
 - [ ] The test `bridge_is_lazy_shared_and_does_not_keep_its_owner_alive` of `src/async_impl/transaction/tests.rs` clones a `SharedDb`.
 - [ ] The `[features]` table of the manifest reads `default = ["async"]`.
+- [ ] The check named `sc-runtime-db-sqlite-no-async` in `sc-lint.toml` exits 0.
 
 ### Related Documents
 

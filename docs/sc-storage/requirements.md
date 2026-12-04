@@ -246,52 +246,46 @@ A caller decides on the kind, the code and the retry flag without reading messag
 - ADR-RUN-0023
 - ADR-RUN-0006
 
-## REQ-STO-0005: Async and blocking contracts are cargo features in separate folders
+## REQ-STO-0005: The async contract is a cargo feature in its own folder, and sc-storage has no blocking contract
 
 **Status:** Active  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-03  
+**Last Updated:** 2026-12-04  
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-Definitions: Sync-over-async is a blocking function that drives a future to completion with `block_on`. The async folder of a crate is its directory `src/async_impl/`. The blocking folder of a crate is its directory `src/blocking/`. An async function is a function that is declared `async fn` or that returns `impl Future`. An async item is a trait that has an async function, an implementation of such a trait, or an async function. A blocking item is `BlockingStorage<T>` or an implementation of it. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A row type is a Rust type that implements `StorageRow`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
+Definitions: Sync-over-async is a blocking function that drives a future to completion with `block_on`. The async folder of a crate is its directory `src/async_impl/`. The blocking folder of a crate is its directory `src/blocking/`. An async function is a function that is declared `async fn` or that returns `impl Future`. An async item is a trait that has an async function, an implementation of such a trait, or an async function. A blocking item is a trait whose methods read or write stored rows without an async function, or an implementation of such a trait. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A row type is a Rust type that implements `StorageRow`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
 
 **MUST statements:**
 
 - `sc-storage` MUST export `Storage<T>` when the cargo feature `async` is enabled.
-- `sc-storage` MUST export the blocking trait `BlockingStorage<T>` from its module `blocking` when the cargo feature `blocking` is enabled.
 - Every async item of `sc-storage` MUST be defined in the async folder of `sc-storage`.
-- Every blocking item of `sc-storage` MUST be defined in the blocking folder of `sc-storage`.
-- `BlockingStorage<T>::read` MUST return what `Storage<T>::read` returns for the same stored rows.
-- `BlockingStorage<T>::read_all` MUST return what `Storage<T>::read_all` returns for the same stored rows.
-- `BlockingStorage<T>::write` MUST store what `Storage<T>::write` stores for the same row.
+- A blocking item that a later version adds to `sc-storage` MUST be defined in the blocking folder of `sc-storage` behind a cargo feature named `blocking`.
 - The default features of `sc-storage` MUST be `async` alone.
-- `cargo check -p sc-storage --no-default-features --features blocking` MUST succeed.
-- `cargo check -p sc-storage --features async,blocking` MUST succeed.
+- `cargo test -p sc-storage --no-default-features` MUST succeed.
 
 **MUST NOT statements:**
 
-- An implementation of `BlockingStorage<T>` in this workspace MUST NOT call `block_on`.
-- A file of the blocking folder of `sc-storage` MUST NOT name the module `async_impl`.
+- `sc-storage` MUST NOT export a blocking item.
+- `sc-storage` MUST NOT declare a cargo feature named `blocking`.
+- A blocking item in this workspace MUST NOT call `block_on`.
 - A file of the async folder of `sc-storage` MUST NOT name the path `crate::blocking`.
 - A file of `sc-storage` outside its async folder MUST NOT contain `async fn`.
 
 ### Rationale
 
-The owner ruled on 2026-12-02 that the async and blocking code sit in separate folders, that a crate compiles with both features together, and that the layout copies reqwest: async by default, `blocking` as a module behind a feature of that name. sc-runtime is a Tokio application (PRD-ENG-1), so async is the default. The blocking contract is never sync-over-async (PRD-ENG-2). The blocking contract has no atomic unit of several row operations, and no adapter of this workspace implements the blocking contract.
+The owner ruled on 2026-12-02 that the async and blocking code sit in separate folders, that a crate compiles with both features together, and that the layout copies reqwest: async by default, `blocking` as a module behind a feature of that name. sc-runtime is a Tokio application (PRD-ENG-1), so async is the default. The blocking contract is never sync-over-async (PRD-ENG-2). Amended 2026-12-04 by lead decision (bead run-7y72.sto.13): the trait `BlockingStorage<T>` and the feature `blocking` are removed. The trait had no atomic unit of several row operations, no adapter of this workspace implemented it and no consumer called it, so it was a contract without an implementation. The folder layout of the owner ruling stands: a blocking contract that a consumer needs is added in the blocking folder behind the feature `blocking`, by a record that names the consumer.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] `cargo check -p sc-storage` exits 0 with the default features, with `--no-default-features --features blocking`, and with `--features async,blocking`.
-- [ ] `rg block_on` over every `impl BlockingStorage` item prints nothing.
-- [ ] `rg async_impl crates/sc-storage/src/blocking` prints nothing.
+- [ ] `cargo check -p sc-storage` exits 0 with the default features, and the check `sc-storage-no-default-features` of `sc-lint.toml` exits 0.
 - [ ] `rg 'crate::blocking' crates/sc-storage/src/async_impl` prints nothing.
 - [ ] `rg 'async fn|impl Future' crates/sc-storage/src --glob '!**/async_impl/**'` prints nothing.
-- [ ] `rg 'BlockingStorage' crates/sc-storage/src --glob '!blocking/**' --glob '!lib.rs'` prints nothing.
+- [ ] `rg 'BlockingStorage|feature = "blocking"' crates/sc-storage` prints nothing, and `crates/sc-storage/Cargo.toml` lists no feature `blocking`.
 
 ### Related Documents
 
@@ -408,9 +402,6 @@ Definitions: `Storage<T>` is the async trait of `sc-storage` whose methods read 
 - In a descending order, a row whose order column is null MUST come after every row whose order column is not null.
 - The transaction handle MUST provide `read_where` for any row type.
 - The transaction handle MUST provide `count` for any row type.
-- `BlockingStorage<T>::read_where` MUST return what `Storage<T>::read_where` returns for the same stored rows.
-- `BlockingStorage<T>::count` MUST return what `Storage<T>::count` returns for the same stored rows.
-- `BlockingStorage<T>::delete` MUST remove what `Storage<T>::delete` removes for the same key.
 
 **MUST NOT statements:**
 
@@ -439,7 +430,6 @@ The architecture review ruled on 2026-12-02 that the bounded read, the count and
 - [ ] A unit test per adapter deletes a stored key and receives true, deletes it again and receives false, and reads no row for it.
 - [ ] A unit test per adapter names a column that the row type does not list and asserts the code `STO.UNKNOWN_COLUMN`, the kind `Other` and `retryable()` false.
 - [ ] A unit test per adapter writes a row inside a transaction and reads it with `read_where` and counts it with `count` through the transaction handle before the commit.
-- [ ] A unit test built with the feature `blocking` calls the three blocking methods and asserts the results of the async methods for the same rows.
 
 ### Related Documents
 
