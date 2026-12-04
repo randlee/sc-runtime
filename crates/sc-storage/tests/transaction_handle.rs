@@ -267,3 +267,26 @@ fn producer_can_capture_a_non_static_reference_and_returns_a_send_future() {
     .unwrap();
     assert_eq!(result, input);
 }
+
+#[test]
+fn upgrade_data_step_lends_handle_and_survives_cloning() {
+    let step = sc_storage::UpgradeStep::new("one", "two")
+        .with_data_step(|tx| Box::pin(async move { tx.insert(&Row::<0>(7)).await }));
+    let cloned = step.clone();
+    assert!(format!("{cloned:?}").contains("has_data_step: true"));
+    drop(step);
+    let mut driver = Driver::default();
+    let mut tx = Transaction::new(&mut driver, Mode::ReadWrite);
+    run(cloned.data_step().unwrap()(&mut tx)).unwrap();
+    assert_eq!(driver.calls.len(), 1);
+    assert_eq!(driver.calls[0].0, "insert");
+    assert_eq!(driver.calls[0].2, [V::Integer(7)]);
+    driver.fail = true;
+    let mut tx = Transaction::new(&mut driver, Mode::ReadWrite);
+    assert_eq!(
+        run(cloned.data_step().unwrap()(&mut tx))
+            .unwrap_err()
+            .code(),
+        "TEST.CODEC"
+    );
+}

@@ -8,6 +8,8 @@ mod error;
 mod query;
 mod row;
 mod schema;
+#[cfg(any(feature = "async", feature = "blocking"))]
+mod schema_path;
 mod transaction;
 mod value;
 
@@ -28,3 +30,6 @@ pub use async_impl::{AtomicStorage, Transaction, TransactionDriver, TransactionF
 pub mod blocking;
 #[cfg(feature = "conformance")]
 pub mod conformance;
+
+#[cfg(feature = "async")]
+pub use async_impl::{SchemaDriver, register_schema, schema_version};
