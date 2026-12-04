@@ -31,7 +31,7 @@ pub trait SchemaDriver: Send + Sync {
 /// Returns `SchemaMismatch` for an unsupported path, or the driver's failure.
 pub fn register_schema<D: SchemaDriver>(driver: &D, spec: &SchemaSpec) -> Result<(), StorageError> {
     let mut version = driver.stored_version(spec.owner())?;
-    for _ in 0..=spec.upgrade_steps().len() {
+    for _ in 0..=spec.upgrade_steps().len() + 1 {
         let plan = registration(spec, version.as_deref(), driver.engine())?;
         #[cfg(feature = "async")]
         if plan
