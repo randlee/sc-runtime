@@ -175,7 +175,7 @@ class RuntimeIdentityTests(unittest.TestCase):
         native = tomllib.loads((ROOT / "crates/sc-runtime-db-sqlite/Cargo.toml").read_text())
         cron = tomllib.loads((ROOT / "crates/sc-cron/Cargo.toml").read_text())
         self.assertTrue(native["dependencies"]["rusqlite"]["version"].startswith("0.43"))
-        self.assertTrue(cron["dependencies"]["rusqlite"]["version"].startswith("0.43"))
+        self.assertNotIn("rusqlite", cron["dependencies"])
 
 
 class GenericProjectionTests(unittest.TestCase):
