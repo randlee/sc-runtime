@@ -268,6 +268,20 @@ async fn write_rejects_conflicting_non_key_unique_value() {
             .await
             .expect_err("conflicting unique name must fail");
         assert_eq!(error.kind(), StorageErrorKind::Constraint);
+        let error = db
+            .write(&Named {
+                id: 3,
+                name: "second".into(),
+            })
+            .await
+            .expect_err("other-key collision must fail");
+        assert_eq!(error.kind(), StorageErrorKind::Constraint);
+        assert_eq!(
+            Storage::<Named>::read(&db, &[StorageValue::Integer(3)])
+                .await
+                .expect("read absent key"),
+            None
+        );
         let row = Storage::<Named>::read(&db, &[StorageValue::Integer(1)])
             .await
             .expect("read first row");
@@ -276,6 +290,71 @@ async fn write_rejects_conflicting_non_key_unique_value() {
             Some(Named {
                 id: 1,
                 name: "first".into()
+            })
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_MYSQL_URL and a real MySQL server"]
+async fn float_upsert_accepts_mysql_rounding() {
+    use sc_storage::{
+        SchemaSpec, Storage, StorageEngine, StorageError, StorageErrorKind, StorageRow,
+        StorageValue, register_schema,
+    };
+    #[derive(Debug, PartialEq)]
+    struct FloatRow {
+        id: i64,
+        value: f64,
+    }
+    impl StorageRow for FloatRow {
+        const TABLE: &'static str = "float_rows";
+        const COLUMNS: &'static [&'static str] = &["id", "value"];
+        const KEY_COLUMNS: &'static [&'static str] = &["id"];
+        fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+            Ok(vec![
+                StorageValue::Integer(self.id),
+                StorageValue::Real(self.value),
+            ])
+        }
+        fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
+            match values.as_slice() {
+                [StorageValue::Integer(id), StorageValue::Real(value)] => Ok(Self {
+                    id: *id,
+                    value: *value,
+                }),
+                _ => Err(StorageError::new(
+                    StorageErrorKind::Other,
+                    "TEST.DECODE",
+                    "invalid row",
+                    false,
+                    "inspect",
+                )),
+            }
+        }
+    }
+    with_database(|db| async move {
+        let spec = SchemaSpec::new("float-test", "1").add_create_statement(
+            StorageEngine::MySql,
+            "CREATE TABLE IF NOT EXISTS float_rows (id BIGINT PRIMARY KEY, value FLOAT NOT NULL)",
+        );
+        register_schema(&db, &spec)
+            .await
+            .expect("create float table");
+        db.write(&FloatRow { id: 1, value: 0.1 })
+            .await
+            .expect("insert float");
+        db.write(&FloatRow { id: 1, value: 0.2 })
+            .await
+            .expect("replace float");
+        assert_eq!(
+            Storage::<FloatRow>::read(&db, &[StorageValue::Integer(1)])
+                .await
+                .expect("read float"),
+            Some(FloatRow {
+                id: 1,
+                value: f64::from(0.2_f32)
             })
         );
     })
