@@ -1,4 +1,4 @@
-use crate::{StorageError, StorageValue};
+use crate::{RowDescription, StorageError, StorageValue};
 
 /// A consumer's table, ordered columns, composite identity and owned codec.
 pub trait StorageRow: Sized + Send + Sync + 'static {
@@ -19,6 +19,32 @@ pub trait StorageRow: Sized + Send + Sync + 'static {
     /// # Errors
     /// Returns a storage error when the values cannot form this row.
     fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError>;
+}
+
+/// Builds the engine-neutral description of a row type.
+pub fn row_description<T: StorageRow>() -> RowDescription {
+    RowDescription {
+        table: T::TABLE,
+        columns: T::COLUMNS,
+        key_columns: T::KEY_COLUMNS,
+    }
+}
+
+/// Encodes and validates a row's values in COLUMNS order.
+///
+/// # Errors
+/// Returns a storage error when the row description or encoded values are invalid.
+pub fn encode_row<T: StorageRow>(row: &T) -> Result<Vec<StorageValue>, StorageError> {
+    validate_row_type::<T>()?;
+    let values = row.encode()?;
+    if values.len() != T::COLUMNS.len() {
+        return Err(StorageError::invalid(
+            "STO.INVALID_VALUE",
+            "encoded value count differs from column count",
+        ));
+    }
+    values.iter().try_for_each(StorageValue::validate)?;
+    Ok(values)
 }
 
 /// Validates the row's column and key description.
@@ -65,15 +91,7 @@ pub fn validate_key<T: StorageRow>(key: &[StorageValue]) -> Result<(), StorageEr
 /// # Errors
 /// Returns a description/encoding error or `STO.INVALID_VALUE` for invalid values.
 pub fn key_values<T: StorageRow>(row: &T) -> Result<Vec<StorageValue>, StorageError> {
-    validate_row_type::<T>()?;
-    let values = row.encode()?;
-    if values.len() != T::COLUMNS.len() {
-        return Err(StorageError::invalid(
-            "STO.INVALID_VALUE",
-            "encoded value count differs from column count",
-        ));
-    }
-    values.iter().try_for_each(StorageValue::validate)?;
+    let values = encode_row(row)?;
     T::KEY_COLUMNS
         .iter()
         .map(|key| {

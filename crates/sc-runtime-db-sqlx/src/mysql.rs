@@ -1,7 +1,7 @@
 use crate::{
     error::map_error,
     pool::MySqlDatabase,
-    shared::{desc, driver_method, encode, invalid, storage_impl},
+    shared::{driver_method, storage_impl},
 };
 use sc_storage::{
     AtomicStorage, Filter, FilterOperator, Order, RowDescription, Storage, StorageError,
@@ -34,7 +34,7 @@ fn bind(b: &mut QueryBuilder<MySql>, v: &StorageValue) -> Result<(), StorageErro
         StorageValue::Blob(x) => {
             b.push_bind(x.clone());
         }
-        _ => return Err(invalid("unsupported storage value")),
+        _ => return Err(StorageError::invalid_value("unsupported storage value")),
     }
     Ok(())
 }
@@ -213,7 +213,7 @@ impl TransactionDriver for Driver<'_> {
                 .collect()
         })
     }
-    driver_method!(count, MySql, quote, filter, invalid);
+    driver_method!(count, MySql, quote, filter, StorageError::invalid_value);
 }
 impl Driver<'_> {
     crate::shared::nullable_write!(MySql, quote, keys, true);
@@ -455,7 +455,7 @@ mod tests {
         assert!(arm.contains("sqlx::Connection::begin(&mut *connection)"));
         assert!(arm.contains("connection: &mut transaction"));
         let call = arm
-            .find(".insert_values(desc::<$row_type>(), &$values, true)")
+            .find(".insert_values(sc_storage::row_description::<$row_type>(), &$values, true)")
             .unwrap();
         let commit = arm.find("transaction.commit()").unwrap();
         assert!(call < commit);

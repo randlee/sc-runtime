@@ -11,7 +11,9 @@ mod value;
 
 pub use error::{StorageError, StorageErrorKind};
 pub use query::{Condition, Filter, FilterOperator, Order};
-pub use row::{StorageRow, key_values, validate_key, validate_row_type};
+pub use row::{
+    StorageRow, encode_row, key_values, row_description, validate_key, validate_row_type,
+};
 pub use transaction::{RowDescription, TransactionMode, TransactionSpec};
 pub use value::StorageValue;
 

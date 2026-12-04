@@ -87,6 +87,11 @@ impl StorageError {
         &self.recovery
     }
 
+    /// Constructs a non-retryable invalid-value error.
+    pub fn invalid_value(message: &str) -> Self {
+        Self::invalid("STO.INVALID_VALUE", message)
+    }
+
     pub(crate) fn invalid(code: &'static str, message: &str) -> Self {
         Self::new(
             StorageErrorKind::Other,

@@ -1,34 +1,7 @@
 use sc_storage::{
     Condition, Filter, FilterOperator, RowDescription, StorageError, StorageErrorKind, StorageRow,
-    StorageValue, validate_row_type,
+    StorageValue,
 };
-pub(crate) fn desc<T: StorageRow>() -> RowDescription {
-    RowDescription {
-        table: T::TABLE,
-        columns: T::COLUMNS,
-        key_columns: T::KEY_COLUMNS,
-    }
-}
-pub(crate) fn invalid(msg: &str) -> StorageError {
-    StorageError::new(
-        StorageErrorKind::Other,
-        "STO.INVALID_VALUE",
-        msg,
-        false,
-        "Correct the row or value.",
-    )
-}
-pub(crate) fn encode<T: StorageRow>(row: &T) -> Result<Vec<StorageValue>, StorageError> {
-    validate_row_type::<T>()?;
-    let values = row.encode()?;
-    if values.len() != T::COLUMNS.len() {
-        return Err(invalid("encoded value count differs from columns"));
-    }
-    for v in &values {
-        v.validate()?;
-    }
-    Ok(values)
-}
 
 pub(crate) fn constraint(message: &str) -> StorageError {
     StorageError::new(
@@ -47,8 +20,8 @@ pub(crate) fn row_key(
     row.key_columns.iter().filter_map(move |key| {
         row.columns
             .iter()
-            .position(|column| column == key)
-            .and_then(|index| values.get(index))
+            .zip(values)
+            .find_map(|(col, val)| (col == key).then_some(val))
     })
 }
 
@@ -64,7 +37,9 @@ impl<T: StorageRow> StorageRow for Encoded<T> {
         Ok(self.values.clone())
     }
     fn decode(_: Vec<StorageValue>) -> Result<Self, StorageError> {
-        Err(invalid("encoded write row cannot be decoded"))
+        Err(StorageError::invalid_value(
+            "encoded write row cannot be decoded",
+        ))
     }
 }
 
@@ -111,12 +86,12 @@ pub(crate) fn filter<DB: sqlx::Database>(
                     FilterOperator::Le => " <= ",
                     FilterOperator::Gt => " > ",
                     FilterOperator::Ge => " >= ",
-                    _ => return Err(invalid("unsupported filter operator")),
+                    _ => return Err(StorageError::invalid_value("unsupported filter operator")),
                 });
                 if let Some(v) = c.values().first() {
                     bind(b, v)?;
                 } else {
-                    return Err(invalid("missing filter operand"));
+                    return Err(StorageError::invalid_value("missing filter operand"));
                 }
             }
         }
@@ -237,7 +212,7 @@ macro_rules! standalone_write {
         Driver {
             connection: &mut transaction,
         }
-        .insert_values(desc::<$row_type>(), &$values, true)
+        .insert_values(sc_storage::row_description::<$row_type>(), &$values, true)
         .await?;
         transaction.commit().await.map_err(map_error)
     }};
@@ -246,7 +221,7 @@ macro_rules! standalone_write {
         Driver {
             connection: &mut connection,
         }
-        .write(desc::<$row_type>(), $values)
+        .write(sc_storage::row_description::<$row_type>(), $values)
         .await
     }};
 }
@@ -262,7 +237,7 @@ macro_rules! storage_impl {
                 Driver {
                     connection: &mut connection,
                 }
-                .read(desc::<T>(), key)
+                .read(sc_storage::row_description::<T>(), key)
                 .await?
                 .map(T::decode)
                 .transpose()
@@ -273,15 +248,15 @@ macro_rules! storage_impl {
                 Driver {
                     connection: &mut connection,
                 }
-                .read_all_rows(desc::<T>())
+                .read_all_rows(sc_storage::row_description::<T>())
                 .await?
                 .into_iter()
                 .map(T::decode)
                 .collect()
             }
             async fn write(&self, row: &T) -> Result<(), StorageError> {
-                let values = encode(row)?;
-                if crate::shared::row_key(desc::<T>(), &values)
+                let values = sc_storage::encode_row(row)?;
+                if crate::shared::row_key(sc_storage::row_description::<T>(), &values)
                     .any(|value| matches!(value, StorageValue::Null))
                 {
                     return self
@@ -317,7 +292,7 @@ macro_rules! storage_impl {
                 Driver {
                     connection: &mut connection,
                 }
-                .read_where(desc::<T>(), filter, order, limit)
+                .read_where(sc_storage::row_description::<T>(), filter, order, limit)
                 .await?
                 .into_iter()
                 .map(T::decode)
@@ -329,7 +304,7 @@ macro_rules! storage_impl {
                 Driver {
                     connection: &mut connection,
                 }
-                .count(desc::<T>(), filter)
+                .count(sc_storage::row_description::<T>(), filter)
                 .await
             }
             async fn delete(&self, key: &[StorageValue]) -> Result<bool, StorageError> {
@@ -338,7 +313,7 @@ macro_rules! storage_impl {
                 Driver {
                     connection: &mut connection,
                 }
-                .delete(desc::<T>(), key)
+                .delete(sc_storage::row_description::<T>(), key)
                 .await
             }
         }
