@@ -76,7 +76,7 @@ pub(crate) fn call<T: Send + 'static>(
     if let Some(hook) = hook.filter(|hook| hook.controls_reply()) {
         return controlled_reply(&*hook, &receiver, budget);
     }
-    crate::batch::wait_reply(&receiver, budget, Instant::now())
+    crate::batch::wait_reply(&receiver, budget)
 }
 #[cfg(test)]
 fn controlled_reply<T>(
@@ -211,15 +211,6 @@ mod tests {
             .unwrap();
         assert_eq!(receiver.try_recv().unwrap(), 2);
         crate::constants::join_test_thread(worker, "worker thread completion").unwrap();
-    }
-    #[test]
-    fn reply_wait_has_a_fresh_budget_after_admission() {
-        let start = Instant::now();
-        let budget = Duration::from_secs(10);
-        assert_eq!(
-            crate::batch::reply_wait(start, start + Duration::from_secs(9), budget),
-            budget
-        );
     }
 }
 
