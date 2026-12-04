@@ -85,6 +85,8 @@ Definitions: A row type is a Rust type that implements `StorageRow`. An adapter 
 - `StorageError` MUST provide the associated function `invalid_value`, which returns an error with code `STO.INVALID_VALUE`, kind `Other` and `retryable()` false.
 - `sc-runtime-db-sqlx` MUST build its row descriptions with `row_description`.
 - `sc-runtime-db-sqlx` MUST encode the rows it writes with `encode_row`.
+- `sc-runtime-db-sqlite` MUST encode the rows that `Storage<T>::write` stores with `encode_row`.
+- An adapter crate MUST NOT construct the `STO.INVALID_VALUE` error outside its tests except through `StorageError::invalid_value`.
 - An adapter crate MUST quote every table name that it places in SQL.
 - An adapter crate MUST quote every column name that it places in SQL.
 - An adapter crate MUST pass every column value as a parameter of the SQL statement.
@@ -103,7 +105,7 @@ Definitions: A row type is a Rust type that implements `StorageRow`. An adapter 
 
 ### Rationale
 
-Consumer tables stay out of the engines, so one engine serves every consumer and a consumer changes engine without changing its row code (PRD-STO-2, PRD-STO-5). A consumer's table is created by the consumer's own create statements, which the consumer runs before its first row operation. The owner ruled on 2026-12-03 that the port is copied from the working implementation and that an addition lands only with proof; the copied port creates no table, stores no schema version and runs no migration, and no 0.5.0 consumer needs it to, so this record blocks it. The conformance suite of REQ-STO-0006 needs row types of its own, so the rule for `sc-storage` leaves out the items behind its cargo feature `conformance`. The consumer's create statements must declare the key columns as the primary key or as a unique key, because `write` replaces by key; an adapter does not check it. Decided 2026-12-04 (bead run-7y72.sto.12, a finding of the frozen-wave review): the row description, the row encoding and the invalid-value error were written three times, in `sc-storage` and in both adapters, with three recovery texts; they exist once in `sc-storage`, and `sc-runtime-db-sqlx` uses them. `sc-runtime-db-sqlite` keeps its own in the copied writer until a proof for changing the copy exists.
+Consumer tables stay out of the engines, so one engine serves every consumer and a consumer changes engine without changing its row code (PRD-STO-2, PRD-STO-5). A consumer's table is created by the consumer's own create statements, which the consumer runs before its first row operation. The owner ruled on 2026-12-03 that the port is copied from the working implementation and that an addition lands only with proof; the copied port creates no table, stores no schema version and runs no migration, and no 0.5.0 consumer needs it to, so this record blocks it. The conformance suite of REQ-STO-0006 needs row types of its own, so the rule for `sc-storage` leaves out the items behind its cargo feature `conformance`. The consumer's create statements must declare the key columns as the primary key or as a unique key, because `write` replaces by key; an adapter does not check it. Decided 2026-12-04 (bead run-7y72.sto.12, a finding of the frozen-wave review): the row description, the row encoding and the invalid-value error were written three times, in `sc-storage` and in both adapters, with three recovery texts; they exist once in `sc-storage`, and `sc-runtime-db-sqlx` uses them. The same code of `sc-runtime-db-sqlite` was found to be written in this repository and not copied from atm-core, so it uses the shared row encoding and error as well, and keeps only its own row type for building SQL (bead run-7y72.sqlite.56).
 
 ### Success Criteria
 
@@ -111,6 +113,7 @@ Consumer tables stay out of the engines, so one engine serves every consumer and
 
 - [ ] `crates/sc-storage/src/lib.rs` exports `StorageRow` with the table, key columns, columns, encode and decode items.
 - [ ] `crates/sc-storage/src/lib.rs` exports `row_description` and `encode_row`, and `rg -n 'fn desc|fn encode<|fn invalid\(' crates/sc-runtime-db-sqlx/src` prints no line.
+- [ ] `rg -n '"STO.INVALID_VALUE"' crates/sc-runtime-db-sqlite/src crates/sc-runtime-db-sqlx/src` prints no line outside a test module.
 - [ ] The test `invalid_storage_inputs_are_validated_before_pool_acquisition` of `sc-runtime-db-sqlx` against a real PostgreSQL server and a real MySQL server writes a row that encodes no value for its one column and asserts the code `STO.INVALID_VALUE` and the kind `Other`.
 - [ ] `rg 'impl StorageRow for' crates/sc-storage/src crates/sc-runtime-db-sqlite/src crates/sc-runtime-db-sqlx/src` prints no line outside a `#[cfg(test)]` module and outside an item behind the cargo feature `conformance` of `sc-storage`.
 - [ ] A unit test per adapter stores a row whose text value contains a quote character and reads the same value back.
