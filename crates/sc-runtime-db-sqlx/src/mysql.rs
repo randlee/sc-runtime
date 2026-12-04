@@ -165,8 +165,8 @@ async fn schema_types(
     }
     Ok(types)
 }
-struct Driver<'a> {
-    connection: &'a mut MySqlConnection,
+pub(crate) struct Driver<'a> {
+    pub(crate) connection: &'a mut MySqlConnection,
 }
 impl TransactionDriver for Driver<'_> {
     fn read<'a>(

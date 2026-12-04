@@ -5,6 +5,10 @@ mod error;
 mod pool;
 #[cfg(feature = "postgres")]
 mod postgres;
+#[cfg(feature = "mysql")]
+mod schema_mysql;
+#[cfg(feature = "postgres")]
+mod schema_postgres;
 #[cfg(any(feature = "postgres", feature = "mysql"))]
 mod shared;
 #[cfg(feature = "postgres")]

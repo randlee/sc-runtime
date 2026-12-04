@@ -14,6 +14,8 @@ pub struct PostgresOpenOptions {
     pub pool_deadline: Duration,
     /// Maximum number of pooled connections.
     pub max_connections: u32,
+    /// Maximum wait for each schema registration lock.
+    pub schema_lock_wait: Duration,
     /// Maximum retries following a serialization conflict.
     pub serialization_retries: u32,
 }
@@ -23,6 +25,7 @@ impl Default for PostgresOpenOptions {
         Self {
             pool_deadline: Duration::from_secs(10),
             max_connections: 5,
+            schema_lock_wait: Duration::from_secs(10),
             serialization_retries: 3,
         }
     }
@@ -33,6 +36,7 @@ impl Default for PostgresOpenOptions {
 pub struct PostgresDatabase {
     pub(crate) pool: PgPool,
     pub(crate) retries: u32,
+    pub(crate) schema_lock_wait: Duration,
 }
 #[cfg(feature = "postgres")]
 impl PostgresDatabase {
@@ -50,6 +54,7 @@ impl PostgresDatabase {
         Ok(Self {
             pool,
             retries: options.serialization_retries,
+            schema_lock_wait: options.schema_lock_wait,
         })
     }
 }
@@ -99,6 +104,10 @@ mod tests {
     }
     #[test]
     fn options_expose_pool_deadline() {
+        assert_eq!(
+            PostgresOpenOptions::default().schema_lock_wait,
+            Duration::from_secs(10)
+        );
         let o = PostgresOpenOptions {
             pool_deadline: Duration::from_secs(7),
             ..Default::default()
@@ -184,6 +193,8 @@ pub struct MySqlOpenOptions {
     pub pool_deadline: Duration,
     /// Maximum number of pooled connections.
     pub max_connections: u32,
+    /// Maximum wait for each schema registration lock.
+    pub schema_lock_wait: Duration,
     /// Maximum retries following a serialization conflict.
     pub serialization_retries: u32,
 }
@@ -193,6 +204,7 @@ impl Default for MySqlOpenOptions {
         Self {
             pool_deadline: Duration::from_secs(10),
             max_connections: 5,
+            schema_lock_wait: Duration::from_secs(10),
             serialization_retries: 3,
         }
     }
@@ -203,6 +215,7 @@ impl Default for MySqlOpenOptions {
 pub struct MySqlDatabase {
     pub(crate) pool: MySqlPool,
     pub(crate) retries: u32,
+    pub(crate) schema_lock_wait: Duration,
 }
 #[cfg(feature = "mysql")]
 impl MySqlDatabase {
@@ -220,6 +233,7 @@ impl MySqlDatabase {
         Ok(Self {
             pool,
             retries: options.serialization_retries,
+            schema_lock_wait: options.schema_lock_wait,
         })
     }
 }
@@ -229,6 +243,10 @@ mod mysql_options_tests {
     use super::*;
     #[test]
     fn pool_deadline_can_be_set_and_read() {
+        assert_eq!(
+            MySqlOpenOptions::default().schema_lock_wait,
+            Duration::from_secs(10)
+        );
         let options = MySqlOpenOptions {
             pool_deadline: Duration::from_secs(7),
             ..Default::default()
