@@ -33,12 +33,6 @@ pub trait TransactionDriver: Send {
         row: RowDescription,
         values: Vec<StorageValue>,
     ) -> TransactionFuture<'a, ()>;
-    /// Deletes a full key, returning whether it existed.
-    fn delete<'a>(
-        &'a mut self,
-        row: RowDescription,
-        key: &'a [StorageValue],
-    ) -> TransactionFuture<'a, bool>;
     /// Reads an ordered bounded filter, with ascending full-key ties.
     fn read_where<'a>(
         &'a mut self,
@@ -117,19 +111,6 @@ impl<'t> Transaction<'t> {
     pub async fn insert<T: StorageRow>(&mut self, row: &T) -> Result<(), StorageError> {
         self.writable()?;
         let result = self.driver.insert(description::<T>(), encode(row)?).await;
-        self.remember(result)
-    }
-    /// Deletes a full key, returning whether it existed.
-    ///
-    /// # Errors
-    /// Read-only refusal, invalid row/key or driver failures.
-    pub async fn delete<T: StorageRow>(
-        &mut self,
-        key: &[StorageValue],
-    ) -> Result<bool, StorageError> {
-        self.writable()?;
-        validate_key::<T>(key)?;
-        let result = self.driver.delete(description::<T>(), key).await;
         self.remember(result)
     }
     /// Reads an ordered bounded filter inside this run.

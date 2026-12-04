@@ -5,8 +5,6 @@ mod conn;
 mod database;
 pub(crate) mod error;
 #[cfg(feature = "blocking")]
-mod schema;
-#[cfg(feature = "blocking")]
 mod submit;
 #[cfg(feature = "blocking")]
 mod writer;

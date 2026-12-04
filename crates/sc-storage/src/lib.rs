@@ -8,15 +8,13 @@ mod error;
 mod query;
 mod row;
 mod schema;
-#[cfg(any(feature = "async", feature = "blocking"))]
-mod schema_path;
 mod transaction;
 mod value;
 
 pub use error::{StorageError, StorageErrorKind};
 pub use query::{Condition, Filter, FilterOperator, Order};
 pub use row::{StorageRow, key_values, validate_key, validate_row_type};
-pub use schema::{SchemaSpec, StorageEngine, UpgradeStep};
+pub use schema::{SchemaSpec, StorageEngine};
 pub use transaction::{RowDescription, TransactionMode, TransactionSpec};
 pub use value::StorageValue;
 
@@ -32,4 +30,4 @@ pub mod blocking;
 pub mod conformance;
 
 #[cfg(feature = "async")]
-pub use async_impl::{SchemaDriver, register_schema, schema_version};
+pub use async_impl::{SchemaDriver, register_schema};

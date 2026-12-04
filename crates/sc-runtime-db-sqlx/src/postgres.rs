@@ -200,22 +200,6 @@ impl TransactionDriver for Driver<'_> {
     ) -> TransactionFuture<'a, ()> {
         Box::pin(async move { self.insert_values(row, &values, false).await })
     }
-    fn delete<'a>(
-        &'a mut self,
-        row: RowDescription,
-        key: &'a [StorageValue],
-    ) -> TransactionFuture<'a, bool> {
-        Box::pin(async move {
-            let mut b = QueryBuilder::new(format!("DELETE FROM {} WHERE ", quote(row.table)));
-            keys(&mut b, row, key)?;
-            Ok(b.build()
-                .execute(&mut *self.connection)
-                .await
-                .map_err(map_error)?
-                .rows_affected()
-                > 0)
-        })
-    }
     fn read_where<'a>(
         &'a mut self,
         row: RowDescription,
@@ -262,6 +246,23 @@ impl TransactionDriver for Driver<'_> {
     }
 }
 impl Driver<'_> {
+    fn delete<'a>(
+        &'a mut self,
+        row: RowDescription,
+        key: &'a [StorageValue],
+    ) -> TransactionFuture<'a, bool> {
+        Box::pin(async move {
+            let mut b = QueryBuilder::new(format!("DELETE FROM {} WHERE ", quote(row.table)));
+            keys(&mut b, row, key)?;
+            Ok(b.build()
+                .execute(&mut *self.connection)
+                .await
+                .map_err(map_error)?
+                .rows_affected()
+                > 0)
+        })
+    }
+
     async fn read_all_rows(
         &mut self,
         row: RowDescription,

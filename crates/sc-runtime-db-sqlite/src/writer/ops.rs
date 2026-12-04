@@ -43,16 +43,6 @@ impl WriteOp {
             Self::Write { row, values }
         }
     }
-    #[cfg(feature = "async")]
-    pub(crate) fn delete_description(
-        row: sc_storage::RowDescription,
-        key: Vec<StorageValue>,
-    ) -> Self {
-        Self::Delete {
-            row: RowType::from_description(row),
-            key,
-        }
-    }
     pub(crate) fn write<T: StorageRow>(value: &T) -> Result<Self, StorageError> {
         let row = RowType::of::<T>()?;
         let values = value.encode()?;

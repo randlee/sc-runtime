@@ -1,8 +1,5 @@
 //! Synchronous storage contract, independent of the async feature.
 
-mod schema;
-pub use schema::{SchemaDriver, register_schema, schema_version};
-
 use crate::{Filter, Order, StorageError, StorageRow, StorageValue};
 use std::num::NonZeroU32;
 

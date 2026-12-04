@@ -1,5 +1,5 @@
 pub(crate) mod schema;
-pub use schema::{SchemaDriver, register_schema, schema_version};
+pub use schema::{SchemaDriver, register_schema};
 use std::future::Future;
 use std::num::NonZeroU32;
 

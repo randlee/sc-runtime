@@ -86,12 +86,6 @@ impl TransactionDriver for Driver {
     fn insert<'a>(&'a mut self, row: RowDescription, values: Vec<V>) -> TransactionFuture<'a, ()> {
         Box::pin(async move { self.record("insert", row, values) })
     }
-    fn delete<'a>(&'a mut self, row: RowDescription, key: &'a [V]) -> TransactionFuture<'a, bool> {
-        Box::pin(async move {
-            self.record("delete", row, key.to_vec())?;
-            Ok(true)
-        })
-    }
     fn read_where<'a>(
         &'a mut self,
         row: RowDescription,
@@ -126,13 +120,12 @@ fn transaction_spec_preserves_owned_name_and_mode() {
 #[test]
 fn read_only_mutations_return_the_recorded_error_without_driver_calls() {
     let mut driver = Driver::default();
-    for operation in 0..3 {
+    for operation in 0..2 {
         let failure = {
             let mut tx = Transaction::new(&mut driver, Mode::ReadOnly);
             match operation {
                 0 => run(tx.write(&Row::<0>(1))),
-                1 => run(tx.insert(&Row::<0>(1))),
-                _ => run(tx.delete::<Row>(&[V::Integer(1)])).map(|_| ()),
+                _ => run(tx.insert(&Row::<0>(1))),
             }
             .unwrap_err()
         };
@@ -151,7 +144,6 @@ fn each_method_projects_row_types_values_and_results_through_one_handle() {
         run(tx.write(&Row::<0>(1))).unwrap();
         run(tx.insert(&Row::<1>(2))).unwrap();
         assert_eq!(run(tx.read::<Row>(&[V::Integer(1)])).unwrap(), Some(Row(1)));
-        assert!(run(tx.delete::<Row<1>>(&[V::Integer(2)])).unwrap());
         let filter = Filter::new(vec![]).unwrap();
         let order = Order::new::<Row>("id", false).unwrap();
         assert_eq!(
@@ -161,16 +153,12 @@ fn each_method_projects_row_types_values_and_results_through_one_handle() {
         assert_eq!(run(tx.count::<Row<1>>(&filter)).unwrap(), 7);
     }
     let methods: Vec<_> = driver.calls.iter().map(|(method, _, _)| *method).collect();
-    assert_eq!(
-        methods,
-        ["write", "insert", "read", "delete", "read_where", "count"]
-    );
+    assert_eq!(methods, ["write", "insert", "read", "read_where", "count"]);
     assert_eq!(driver.calls[0].1.table, "items");
     assert_eq!(driver.calls[0].1.columns, ["id"]);
     assert_eq!(driver.calls[0].1.key_columns, ["id"]);
     assert_eq!(driver.calls[1].1.table, "other");
     assert_eq!(driver.calls[1].2, [V::Integer(2)]);
-    assert_eq!(driver.calls[3].1.key_columns, ["other_id"]);
 }
 
 #[test]
@@ -193,12 +181,6 @@ fn invalid_inputs_never_reach_the_driver() {
         assert_eq!(
             run(tx.read::<Row>(&[])).unwrap_err().code(),
             "STO.KEY_MISMATCH"
-        );
-        assert_eq!(
-            run(tx.delete::<Row>(&[V::Real(f64::NAN)]))
-                .unwrap_err()
-                .code(),
-            "STO.INVALID_VALUE"
         );
         let condition = sc_storage::Condition::is_null::<Row<1>>("other_id").unwrap();
         let filter = Filter::new(vec![condition]).unwrap();
@@ -266,27 +248,4 @@ fn producer_can_capture_a_non_static_reference_and_returns_a_send_future() {
     }))
     .unwrap();
     assert_eq!(result, input);
-}
-
-#[test]
-fn upgrade_data_step_lends_handle_and_survives_cloning() {
-    let step = sc_storage::UpgradeStep::new("one", "two")
-        .with_data_step(|tx| Box::pin(async move { tx.insert(&Row::<0>(7)).await }));
-    let cloned = step.clone();
-    assert!(format!("{cloned:?}").contains("has_data_step: true"));
-    drop(step);
-    let mut driver = Driver::default();
-    let mut tx = Transaction::new(&mut driver, Mode::ReadWrite);
-    run(cloned.data_step().unwrap()(&mut tx)).unwrap();
-    assert_eq!(driver.calls.len(), 1);
-    assert_eq!(driver.calls[0].0, "insert");
-    assert_eq!(driver.calls[0].2, [V::Integer(7)]);
-    driver.fail = true;
-    let mut tx = Transaction::new(&mut driver, Mode::ReadWrite);
-    assert_eq!(
-        run(cloned.data_step().unwrap()(&mut tx))
-            .unwrap_err()
-            .code(),
-        "TEST.CODEC"
-    );
 }

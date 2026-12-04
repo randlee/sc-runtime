@@ -9,7 +9,7 @@ mod options;
 mod reader_pool;
 #[cfg(any(feature = "async", feature = "blocking"))]
 mod reply;
-#[cfg(any(feature = "async", feature = "blocking"))]
+#[cfg(feature = "async")]
 mod schema;
 #[cfg(feature = "async")]
 mod transaction;

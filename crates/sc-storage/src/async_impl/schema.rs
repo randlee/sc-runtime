@@ -1,7 +1,7 @@
-//! Engine work remains in the adapter; planning is shared with the blocking API.
+//! Asynchronous, create-only schema registration.
 use std::future::Future;
 
-use crate::{SchemaSpec, StorageEngine, StorageError, UpgradeStep, schema_path::registration};
+use crate::{SchemaSpec, StorageEngine, StorageError};
 
 /// Atomic engine operations used by schema registration.
 ///
@@ -21,84 +21,39 @@ pub trait SchemaDriver: Send + Sync {
         &self,
         spec: &SchemaSpec,
     ) -> impl Future<Output = Result<bool, StorageError>> + Send;
-    /// Runs and stores one step; false means the locked version differs from its start.
-    fn run_upgrade_step(
-        &self,
-        owner: &str,
-        step: &UpgradeStep,
-    ) -> impl Future<Output = Result<bool, StorageError>> + Send;
 }
 
-/// Creates an owner or runs its complete, validated upgrade path.
+/// Creates an absent owner, accepts its existing version, or refuses a mismatch.
 ///
 /// # Errors
-/// Invalid or unsupported paths return `SchemaMismatch`; driver failures propagate.
+/// Missing engine statements or a different stored version return `SchemaMismatch`.
+/// Driver failures propagate unchanged.
 pub async fn register_schema<D: SchemaDriver>(
     driver: &D,
     spec: &SchemaSpec,
 ) -> Result<(), StorageError> {
     let mut version = driver.stored_version(spec.owner()).await?;
-    for _ in 0..=spec.upgrade_steps().len() + 1 {
-        let plan = registration(spec, version.as_deref(), driver.engine())?;
-        match plan {
-            None => {
-                if driver.create_schema(spec).await? {
-                    return Ok(());
-                }
-            }
-            Some(steps) => {
-                let mut completed = true;
-                for step in steps {
-                    if !driver.run_upgrade_step(spec.owner(), step).await? {
-                        completed = false;
-                        break;
-                    }
-                }
-                if completed {
-                    return Ok(());
-                }
-            }
+    if version.is_none() {
+        if spec.create_statements(driver.engine()).is_none() {
+            return Err(mismatch("schema has no create statements for this engine"));
         }
+        driver.create_schema(spec).await?;
         version = driver.stored_version(spec.owner()).await?;
     }
-    Err(crate::schema_path::schema_mismatch(
-        "schema registration did not converge within the upgrade path",
-    ))
-}
-
-/// Reads an owner's stored version without creating any tables.
-///
-/// # Errors
-/// Returns the driver's read failure unchanged.
-pub async fn schema_version<D: SchemaDriver>(
-    driver: &D,
-    owner: &str,
-) -> Result<Option<String>, StorageError> {
-    driver.stored_version(owner).await
-}
-
-/// Shared callable stored by an async upgrade step.
-pub(crate) type DataStep = dyn for<'a> Fn(&'a mut crate::Transaction<'_>) -> crate::TransactionFuture<'a, ()>
-    + Send
-    + Sync;
-
-impl UpgradeStep {
-    /// Attaches the data migration run after this step's statements.
-    #[must_use]
-    pub fn with_data_step<F>(mut self, producer: F) -> Self
-    where
-        F: for<'a> Fn(&'a mut crate::Transaction<'_>) -> crate::TransactionFuture<'a, ()>
-            + Send
-            + Sync
-            + 'static,
-    {
-        self.data_step = Some(std::sync::Arc::new(producer));
-        self
+    if version.as_deref() == Some(spec.target_version()) {
+        Ok(())
+    } else {
+        Err(mismatch(
+            "stored schema version differs from the requested version",
+        ))
     }
-
-    /// Migration to run with the adapter's open transaction, if present.
-    #[must_use]
-    pub fn data_step(&self) -> Option<&DataStep> {
-        self.data_step.as_deref()
-    }
+}
+fn mismatch(message: &str) -> StorageError {
+    StorageError::new(
+        crate::StorageErrorKind::SchemaMismatch,
+        "STO.SCHEMA_MISMATCH",
+        message,
+        false,
+        "Use the schema version already registered for this owner.",
+    )
 }

@@ -1,8 +1,5 @@
-use crate::{error::map_error, mysql::Driver, pool::MySqlDatabase};
-use sc_storage::{
-    SchemaDriver, SchemaSpec, StorageEngine, StorageError, StorageErrorKind, Transaction,
-    TransactionMode, UpgradeStep,
-};
+use crate::{error::map_error, pool::MySqlDatabase};
+use sc_storage::{SchemaDriver, SchemaSpec, StorageEngine, StorageError, StorageErrorKind};
 use sqlx::{MySqlConnection, Row};
 use std::time::Duration;
 
@@ -121,36 +118,6 @@ impl SchemaDriver for MySqlDatabase {
             Ok(true)
         }
         .await;
-        let release = unlock(&mut conn, &name).await;
-        let changed = result?;
-        release?;
-        Ok(changed)
-    }
-    async fn run_upgrade_step(
-        &self,
-        owner: &str,
-        step: &UpgradeStep,
-    ) -> Result<bool, StorageError> {
-        let mut conn = self.pool.acquire().await.map_err(map_error)?;
-        conn.close_on_drop();
-        let name = lock_name(&mut conn, &format!("owner:{owner}")).await?;
-        lock(&mut conn, &name, self.schema_lock_wait).await?;
-        let result = async {
-            let current = version(&mut conn, owner).await?;
-            if current.as_deref() != Some(step.from_version()) { return Ok(false); }
-            let sql = step.statements(StorageEngine::MySql).ok_or_else(|| mismatch("missing MySQL upgrade statements"))?;
-            statements(&mut conn, sql).await?;
-            let mut tx = sqlx::Connection::begin(&mut *conn).await.map_err(map_error)?;
-            if let Some(data) = step.data_step() {
-                let mut driver = Driver { connection: &mut tx };
-                let mut handle = Transaction::new(&mut driver, TransactionMode::ReadWrite);
-                let result = data(&mut handle).await;
-                handle.finish(result).map_err(incomplete)?;
-            }
-            let changed = sqlx::query("UPDATE schema_versions SET schema_version = ? WHERE owner = ? AND schema_version = ?").bind(step.to_version()).bind(owner).bind(step.from_version()).execute(&mut *tx).await.map_err(incomplete)?;
-            if changed.rows_affected() != 1 { return Err(mismatch("schema version compare-and-set failed")); }
-            tx.commit().await.map(|()| true).map_err(incomplete)
-        }.await;
         let release = unlock(&mut conn, &name).await;
         let changed = result?;
         release?;
