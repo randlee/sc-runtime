@@ -101,6 +101,18 @@
       "wait_after_publish_seconds": 0,
       "verify_install": false,
       "verify_registry_visibility": true
+    },
+    {
+      "artifact": "sc-runtime-db-sqlx",
+      "package": "sc-runtime-db-sqlx",
+      "cargo_toml": "crates/sc-runtime-db-sqlx/Cargo.toml",
+      "required": true,
+      "publish": true,
+      "publish_order": 8,
+      "preflight_check": "locked",
+      "wait_after_publish_seconds": 0,
+      "verify_install": false,
+      "verify_registry_visibility": true
     }
   ],
   "release_binaries": [],

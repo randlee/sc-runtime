@@ -20,11 +20,15 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import adr_run_0011_grep as module_context
 from tests.integration.generation.owned_process import run as run_owned
 
-RELEASE = ("sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands")
+RELEASE = (
+    "sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime",
+    "sc-cron", "sc-cron-commands", "sc-runtime-db-sqlx",
+)
 FEATURES = {"sc-storage": (None, "blocking", "async,blocking"), "sc-config": (None,), "sc-transport": (None, "server"),
             "sc-command": (None, "server"), "sc-runtime": (None,),
             "sc-cron": (None, "monty"),
-            "sc-cron-commands": (None, "schema", "scheduler", "schema,scheduler", "monty", "schema,monty")}
+            "sc-cron-commands": (None, "schema", "scheduler", "schema,scheduler", "monty", "schema,monty"),
+            "sc-runtime-db-sqlx": (None, "mysql", "postgres", "mysql,postgres")}
 
 
 def tool_package(name):
