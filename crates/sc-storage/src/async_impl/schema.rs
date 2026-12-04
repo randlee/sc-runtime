@@ -38,7 +38,7 @@ pub async fn register_schema<D: SchemaDriver>(
     spec: &SchemaSpec,
 ) -> Result<(), StorageError> {
     let mut version = driver.stored_version(spec.owner()).await?;
-    for _ in 0..=spec.upgrade_steps().len() {
+    for _ in 0..=spec.upgrade_steps().len() + 1 {
         let plan = registration(spec, version.as_deref(), driver.engine())?;
         match plan {
             None => {

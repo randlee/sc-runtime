@@ -13,6 +13,8 @@ struct State {
     fail_step: bool,
     refuse_step: bool,
     race_to: Option<String>,
+    create_race_to: Option<String>,
+    race_to_after_create: Option<String>,
 }
 #[derive(Default)]
 struct Driver(Mutex<State>);
@@ -30,6 +32,11 @@ impl Driver {
         state
             .calls
             .push(format!("create:{}:{}", spec.owner(), spec.target_version()));
+        if let Some(version) = state.create_race_to.take() {
+            state.version = Some(version);
+            state.race_to = state.race_to_after_create.take();
+            return Ok(false);
+        }
         if let Some(version) = state.race_to.take() {
             state.version = Some(version);
             return Ok(false);
@@ -335,7 +342,7 @@ fn replans_after_refused_creation_and_rejects_a_raced_unknown_version() {
     });
 }
 #[test]
-fn continuously_refused_work_stops_after_steps_plus_one_attempts() {
+fn continuously_refused_work_stops_after_steps_plus_two_passes() {
     each(|api| {
         let driver = Driver::at(Some("one"));
         driver.0.lock().unwrap().refuse_step = true;
@@ -349,8 +356,51 @@ fn continuously_refused_work_stops_after_steps_plus_one_attempts() {
                 .iter()
                 .filter(|call| call.starts_with("step:"))
                 .count(),
-            path().upgrade_steps().len() + 1
+            path().upgrade_steps().len() + 2
         );
         assert_eq!(driver.version().as_deref(), Some("one"));
+    });
+}
+
+#[test]
+fn zero_step_create_losing_to_a_completed_registration_succeeds() {
+    each(|api| {
+        let driver = Driver::default();
+        driver.0.lock().unwrap().create_race_to = Some("target".into());
+        let spec = SchemaSpec::new("jobs", "target").add_create_statement(Engine::Sqlite, "create");
+        api.register(&driver, &spec).unwrap();
+        assert_eq!(
+            driver.calls(),
+            ["read:jobs", "create:jobs:target", "read:jobs"]
+        );
+        assert_eq!(driver.version().as_deref(), Some("target"));
+    });
+}
+#[test]
+fn create_and_upgrade_both_losing_to_other_registrations_succeeds() {
+    each(|api| {
+        let driver = Driver::default();
+        {
+            let mut state = driver.0.lock().unwrap();
+            state.create_race_to = Some("start".into());
+            state.race_to_after_create = Some("target".into());
+        }
+        let spec = SchemaSpec::new("jobs", "target")
+            .add_create_statement(Engine::Sqlite, "create")
+            .add_upgrade_step(
+                UpgradeStep::new("start", "target").add_statement(Engine::Sqlite, "step"),
+            );
+        api.register(&driver, &spec).unwrap();
+        assert_eq!(
+            driver.calls(),
+            [
+                "read:jobs",
+                "create:jobs:target",
+                "read:jobs",
+                "step:jobs:start:target",
+                "read:jobs"
+            ]
+        );
+        assert_eq!(driver.version().as_deref(), Some("target"));
     });
 }
