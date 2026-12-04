@@ -616,22 +616,20 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         rendered = tomllib.loads((ROOT / "release/publish-artifacts.toml").read_text())[
             "crates"
         ]
-        # Registry visibility is checked exactly for the published crates; a
-        # held crate (sc-storage, held for 0.5.0) is unpublished and unchecked.
-        expected = {crate["package"]: crate["publish"] for crate in declared}
-        self.assertIs(expected["sc-storage"], False)
-        self.assertEqual(sum(expected.values()), len(expected) - 1)
+        # A held crate (sc-storage, held for 0.5.0) is absent from the inventory:
+        # release.yml publishes every crate the manifest lists.
+        expected = {crate["package"]: True for crate in declared}
+        self.assertNotIn("sc-storage", expected)
         for crates in (declared, rendered):
             self.assertEqual(len(crates), len(expected))
             self.assertEqual(
                 {
                     crate["package"]: (
-                        crate["publish"],
-                        crate["verify_registry_visibility"],
+                        crate["publish"] and crate["verify_registry_visibility"]
                     )
                     for crate in crates
                 },
-                {name: (flag, flag) for name, flag in expected.items()},
+                expected,
             )
         temp = tempfile.TemporaryDirectory(prefix="sc-publish-inventory-")
         self.addCleanup(temp.cleanup)
@@ -713,10 +711,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(
             [c["publish_order"] for c in crates], list(range(1, len(crates) + 1))
         )
-        self.assertNotIn("sc-storage", [c["package"] for c in crates])
-        held = [c for c in consumer["crates"] if not c["publish"]]
-        self.assertEqual([c["package"] for c in held], ["sc-storage"])
-        self.assertEqual([c["publish_order"] for c in held], [0])
+        self.assertNotIn("sc-storage", [c["package"] for c in consumer["crates"]])
         checks = {c["id"]: c["run"] for c in consumer["preflight_checks"]}
         self.assertEqual(
             checks["observability-registry-only"],
@@ -725,6 +720,10 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(
             checks["release-contract-sources"],
             "bash scripts/check_release_contract_sources.sh",
+        )
+        self.assertEqual(
+            checks["release-plan-dry-run"],
+            "python3 scripts/check_release_plan_dry_run.py",
         )
         contract_runner = (
             ROOT / "scripts/check_release_contract_sources.py"
@@ -736,7 +735,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         )
         self.assertEqual(
             checks["benchmark-pass"],
-            "python3 scripts/benchmark/check_release_evidence.py",
+            r"""V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); git ls-remote --exit-code --tags origin "refs/tags/benchmark-v$V" >/dev/null || { echo "benchmark tag benchmark-v$V missing" >&2; exit 1; }""",
         )
         preflight = consumer["preflight_checks"]
         self.assertLess(

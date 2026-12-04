@@ -19,18 +19,6 @@
   ],
   "crates": [
     {
-      "artifact": "sc-storage",
-      "package": "sc-storage",
-      "cargo_toml": "crates/sc-storage/Cargo.toml",
-      "required": false,
-      "publish": false,
-      "publish_order": 0,
-      "preflight_check": "locked",
-      "verify_install": false,
-      "verify_registry_visibility": false,
-      "wait_after_publish_seconds": 0
-    },
-    {
       "artifact": "sc-config",
       "package": "sc-config",
       "cargo_toml": "crates/sc-config/Cargo.toml",
@@ -179,8 +167,13 @@
     },
     {
       "id": "benchmark-pass",
-      "description": "Verify committed controlled-host benchmark evidence matches the release source and current baselines.",
-      "run": "python3 scripts/benchmark/check_release_evidence.py"
+      "description": "Fail unless the benchmark tag benchmark-v<version> exists.",
+      "run": "V=$(sed -n 's/^version = \"\\(.*\\)\"/\\1/p' Cargo.toml | head -1); git ls-remote --exit-code --tags origin \"refs/tags/benchmark-v$V\" >/dev/null || { echo \"benchmark tag benchmark-v$V missing\" >&2; exit 1; }"
+    },
+    {
+      "id": "release-plan-dry-run",
+      "description": "Dry-run the crates.io publish plan and the Python version sync used by release.yml.",
+      "run": "python3 scripts/check_release_plan_dry_run.py"
     }
   ]
 }

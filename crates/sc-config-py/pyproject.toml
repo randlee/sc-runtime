@@ -4,8 +4,8 @@ build-backend = "maturin"
 
 [project]
 name = "sc-config"
+version = "0.4.0"
 requires-python = ">=3.11"
-dynamic = ["version"]
 description = "Layered configuration with typed errors as values, backed by sc-config"
 readme = "README.md"
 license = "MIT"

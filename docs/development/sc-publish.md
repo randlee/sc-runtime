@@ -132,7 +132,10 @@ Workspace membership lists all nine crates explicitly so the qualified kit's
 literal manifest validator retains the seven public crates and the unpublished
 SQLite and sc-config-py crates.
 
-The benchmark check runs `python3 scripts/benchmark/check_release_evidence.py`.
+The benchmark release preflight check fails only when the tag
+`benchmark-v<version>` is missing on origin (owner ruling, 0.4.0). It does not
+run `scripts/benchmark/check_release_evidence.py`.
+
 A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
 source, submits JSON/HTML and the regenerated index under
 `site/reports/benchmark-monty/`, and quality manager reviews the committed
@@ -142,7 +145,7 @@ SSH access to the benchmark host. Follow
 [benchmark-run](../../.claude/skills/benchmark-run/SKILL.md) for production,
 review, and publication of every measured campaign, including failures.
 
-Preflight consumes committed evidence: canonical index and report metadata,
+The evidence script, run outside preflight, checks committed evidence: canonical index and report metadata,
 controlled host, release profile, five complete cases, current baseline
 semantics, and exact measured-source equivalence. Only new benchmark
 JSON/HTML and updated benchmark indexes may differ from the measured source;
@@ -220,12 +223,14 @@ above are historical release context and do not define current Phase C input.
 
 ## Storage foundation publication
 
-The 0.4.0 inventory holds sc-storage for 0.5.0 (arch-ai approved): its
-declaration stays in the consumer input with `publish=false`, `required=false`
-and `publish_order=0`, and no published 0.4.0 crate depends on it. The six
-original packages publish in their existing relative order (sc-config,
-sc-transport, sc-command, sc-runtime, sc-cron, sc-cron-commands) at orders 1-6
-and verify registry visibility. The SQLite helper also remains unpublished.
-Lifting the hold for 0.5.0 means setting sc-storage back to `publish=true` as
-the first publication and re-running the installer. The Phase C handoff above
-records the earlier six-package release.
+The 0.4.0 inventory holds sc-storage for 0.5.0 (arch-ai approved): it is
+absent from the consumer input, carries `publish = false` in its Cargo.toml, and
+no published 0.4.0 crate depends on it. It is not listed as `publish=false`
+because the pinned kit's `list-publish-plan` emits every listed crate. The six
+original packages publish in order (sc-config, sc-transport, sc-command,
+sc-runtime, sc-cron, sc-cron-commands) and verify registry visibility. The
+SQLite helper also remains unpublished. The `release-plan-dry-run` preflight
+check runs the publish plan and the Python version sync before any release.
+Lifting the hold for 0.5.0 means removing the Cargo flag, adding sc-storage to
+the consumer input as the first publication and re-running the installer. The
+Phase C handoff above records the earlier six-package release.
