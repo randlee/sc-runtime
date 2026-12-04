@@ -1147,7 +1147,7 @@ fn run_worker(
 mod tests {
     use super::{
         DEFAULT_MAX_READER_CONNECTIONS, ReaderLaneMetrics, ReaderPool, ReaderPoolConfig,
-        WorkerLifecycleEvent, WorkerMessage, deadline_at, validate_connection_budget,
+        WorkerLifecycleEvent, deadline_at, validate_connection_budget,
     };
     use crate::shared_db::SharedDbTarget;
     use std::num::NonZeroUsize;
@@ -1189,16 +1189,6 @@ mod tests {
         }
     }
 
-    fn signal_worker_shutdown(pool: &ReaderPool) {
-        let workers = pool.inner.workers.lock().expect("reader pool lock");
-        for worker in &workers.active {
-            worker
-                .sender
-                .try_send(WorkerMessage::Shutdown)
-                .expect("idle test worker accepts controlled shutdown signal");
-        }
-    }
-
     #[test]
     fn documented_default_connection_budget_is_within_the_cap() {
         validate_connection_budget(
@@ -1237,7 +1227,6 @@ mod tests {
     fn dropping_the_last_reader_pool_handle_joins_all_workers() {
         let pool = test_pool(test_config(2, 2, Duration::from_millis(20), 2));
         let exited = pool.inner.worker_exit_count();
-        signal_worker_shutdown(&pool);
         drop(pool);
         assert_eq!(
             exited.load(Ordering::Acquire),
@@ -1267,7 +1256,6 @@ mod tests {
             "still-serving"
         );
 
-        signal_worker_shutdown(&surviving_owner);
         drop(surviving_owner);
         assert_eq!(
             exited.load(Ordering::Acquire),
@@ -1283,7 +1271,6 @@ mod tests {
         let exited = pool.inner.worker_exit_count();
         let shutdowns = Arc::clone(&pool.inner);
         let barrier = Arc::new(Barrier::new(2));
-        signal_worker_shutdown(&pool);
 
         std::thread::scope(|scope| {
             let first_barrier = Arc::clone(&barrier);
@@ -1354,14 +1341,18 @@ mod tests {
                 let _ = left_arrived_tx.send(());
                 Ok::<_, crate::ReadLaneError>((
                     "left",
-                    right_arrived_rx.recv().is_ok(),
+                    right_arrived_rx
+                        .recv_timeout(Duration::from_secs(5))
+                        .is_ok(),
                 ))
             }),
             pool.submit(Duration::from_secs(10), move |_, _| {
                 let _ = right_arrived_tx.send(());
                 Ok::<_, crate::ReadLaneError>((
                     "right",
-                    left_arrived_rx.recv().is_ok(),
+                    left_arrived_rx
+                        .recv_timeout(Duration::from_secs(5))
+                        .is_ok(),
                 ))
             })
         );
