@@ -187,3 +187,10 @@ fn large_owned_payloads_and_text_keys_round_trip_through_borrowed_bindings() {
         );
     }
 }
+
+#[test]
+fn unstored_row_reports_the_sqlite_code_constant() {
+    assert!(written(1).is_ok());
+    let error = written(0).expect_err("row not stored");
+    assert_eq!(error.code(), crate::constants::CODE_SQLITE);
+}

@@ -205,10 +205,28 @@ pub(crate) fn configure_with_timeout(
     connection.pragma_update(None, "foreign_keys", "ON")?;
     // WAL is the journal for a filesystem database. SQLite leaves an
     // in-memory database on the memory journal; that pragma still succeeds.
+    // The pragma reports the mode now in force, so a refused WAL is checked.
     if writer {
-        connection.pragma_update(None, "journal_mode", "WAL")?;
+        let mode: String =
+            connection.query_row("PRAGMA journal_mode = WAL", [], |row| row.get(0))?;
+        require_wal(&mode)?;
     }
     Ok(())
+}
+
+/// Accepts `wal`, or `memory` for an in-memory database; any other mode means
+/// SQLite declined WAL and readers would block the writer.
+fn require_wal(mode: &str) -> Result<(), rusqlite::Error> {
+    if mode.eq_ignore_ascii_case("wal") || mode.eq_ignore_ascii_case("memory") {
+        Ok(())
+    } else {
+        Err(rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR),
+            Some(format!(
+                "SQLite declined WAL journal mode: journal_mode is {mode}"
+            )),
+        ))
+    }
 }
 
 fn process_batch(connection: &mut Connection, batch: Vec<Job>) {
@@ -376,6 +394,32 @@ pub(crate) const fn reply_wait(
 mod tests {
     use super::*;
     use std::sync::{Arc, Mutex, mpsc};
+
+    #[test]
+    fn refused_wal_is_an_error_and_wal_or_memory_is_accepted() {
+        assert!(require_wal("wal").is_ok());
+        assert!(require_wal("memory").is_ok());
+        for refused in ["delete", "truncate", "persist", "off"] {
+            let error = require_wal(refused).expect_err("refused mode");
+            assert!(
+                error.to_string().contains("declined WAL"),
+                "{refused}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn writer_configuration_reports_wal_on_a_file_and_accepts_memory() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let file = Connection::open(dir.path().join("wal.db")).expect("open file");
+        configure_connection(&file).expect("configure file");
+        let mode: String = file
+            .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+            .expect("mode");
+        assert_eq!(mode, "wal");
+        let memory = Connection::open_in_memory().expect("open memory");
+        configure_connection(&memory).expect("configure memory");
+    }
 
     struct ObserveDrop {
         completion: Arc<Mutex<Receiver<()>>>,
