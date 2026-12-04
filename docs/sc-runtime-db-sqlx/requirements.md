@@ -51,7 +51,8 @@ A unique index of Postgres or MySQL does not treat two null values as equal, so 
 - [ ] The test `cancelling_standalone_write_releases_its_transaction` of `tests/mysql.rs` drops a standalone write that is held by the server and asserts that the row is absent and that the next write on the pool succeeds.
 - [ ] The test `standalone_write_keeps_verification_on_the_transaction_connection` of `src/mysql.rs` asserts that the standalone MySQL write begins a transaction, runs the write and its verification read on that transaction's connection, and commits after them. No test drives a second session between the write and the read.
 - [ ] The test `swallowed_lock_timeout_cannot_commit_after_engine_rollback` of `tests/mysql.rs` holds a row lock in a second session, lets a write of the transaction end with MySQL error 1205, lets the producer return `Ok`, and asserts that the transaction returns the error and stores no row. It sets the global `innodb_lock_wait_timeout` to 1 and restores the earlier value.
-- [ ] The test `mysql_transaction_abort_numbers_are_classified` of `src/mysql.rs` asserts that 1205, 1206 and 1213 end the transaction and that 1048, 1062 and 1364 do not. No test produces 1206 or 1213 on a server.
+- [ ] The test `mysql_transaction_abort_numbers_are_classified` of `src/mysql.rs` asserts that 1205, 1206 and 1213 end the transaction and that 1048, 1062 and 1364 do not. No test produces 1206 on a server.
+- [ ] The test `swallowed_deadlock_does_not_report_a_commit` of `tests/mysql.rs` against a real MySQL server makes two transactions deadlock on two rows, checks that the victim's error has the native number 1213, lets the victim's producer return `Ok`, and asserts that the victim's transaction returns an error, that the victim's row is not stored and that the other transaction's row is stored.
 - [ ] A unit test per engine asserts the whole SQL text of a write and of an insert of a row whose key holds no null value.
 
 ### Related Documents
