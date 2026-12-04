@@ -106,7 +106,7 @@ impl RequestId {
 /// Snapshot of the per-lane counters. This is intentionally a value object so
 /// observability can sample it without holding a worker or SQLite connection.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReaderLaneMetricsSnapshot {
+pub(crate) struct ReaderLaneMetricsSnapshot {
     pub lane: &'static str,
     pub queue_depth: usize,
     pub saturated: u64,
@@ -127,7 +127,7 @@ pub struct ReaderLaneMetricsSnapshot {
 /// Backend-neutral value export for reader diagnostics. Lanes are keyed by
 /// name so a future lane can join without changing this public value shape.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReaderLanesMetricsSnapshot {
+pub(crate) struct ReaderLanesMetricsSnapshot {
     lanes: BTreeMap<&'static str, ReaderLaneMetricsSnapshot>,
 }
 
@@ -267,7 +267,7 @@ pub(crate) const DEFAULT_MAX_READER_CONNECTIONS: NonZeroUsize =
 
 /// The one composition-owned shared-read-pool configuration surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct SharedReadPoolConfig {
+pub struct SharedReadPoolConfig {
     pub(crate) pool: ReaderPoolConfig,
     pub(crate) max_connections: NonZeroUsize,
 }

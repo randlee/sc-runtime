@@ -3,6 +3,7 @@
 //! This is deliberately separate from `shared_db`: the durable writer surface
 //! must not grow with reader-lane composition details.
 
+use crate::AtmError;
 #[cfg(test)]
 use crate::observability::NullSqliteObservability;
 use crate::observability::SqliteObservability;
@@ -11,18 +12,15 @@ use crate::reader_pool::{ReaderPool, SharedReadPoolConfig};
 use crate::shared_db::record_opened_connection;
 use crate::shared_db::{SharedDbTarget, configure_connection, sqlite_error, sqlite_open_error};
 use crate::writer::{SerialWriterQueue, SqliteWriter};
-use crate::AtmError;
 use rusqlite::{Connection, OpenFlags};
 use std::path::Path;
 use std::sync::Arc;
-#[cfg(test)]
 use std::sync::atomic::{AtomicU64, Ordering};
 
-#[cfg(test)]
 static NEXT_IN_MEMORY_DB_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone)]
-pub(crate) struct SharedDb {
+pub struct SharedDb {
     pub(crate) target: Arc<SharedDbTarget>,
     pub(crate) writer: Arc<SqliteWriter>,
     pub(crate) writer_queue: Arc<SerialWriterQueue>,
@@ -40,14 +38,12 @@ impl SharedDb {
         Self::open_in_memory_with_observability(Arc::new(NullSqliteObservability))
     }
 
-    #[cfg(test)]
-    pub(crate) fn open_in_memory_with_observability(
+    pub fn open_in_memory_with_observability(
         observability: Arc<dyn SqliteObservability>,
     ) -> Result<Self, AtmError> {
         Self::open_in_memory_with_reader_lanes(observability, SharedReadPoolConfig::default())
     }
 
-    #[cfg(test)]
     pub(crate) fn open_in_memory_with_reader_lanes(
         observability: Arc<dyn SqliteObservability>,
         reader_lanes: SharedReadPoolConfig,
@@ -70,7 +66,7 @@ impl SharedDb {
         Self::new(path, observability, SharedReadPoolConfig::default())
     }
 
-    pub(crate) fn new(
+    pub fn new(
         path: impl AsRef<Path>,
         observability: Arc<dyn SqliteObservability>,
         reader_lanes: SharedReadPoolConfig,
@@ -130,7 +126,6 @@ pub(crate) fn open_read_connection_for_target(
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )
         .map_err(|error| sqlite_open_error(target, error))?,
-        #[cfg(test)]
         SharedDbTarget::InMemory { uri } => Connection::open_with_flags(
             uri,
             OpenFlags::SQLITE_OPEN_READ_WRITE

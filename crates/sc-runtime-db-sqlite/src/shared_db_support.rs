@@ -7,17 +7,13 @@ pub(crate) type SqliteConnection = Connection;
 #[derive(Debug, Clone)]
 pub(crate) enum SharedDbTarget {
     Path(PathBuf),
-    #[cfg(test)]
-    InMemory {
-        uri: String,
-    },
+    InMemory { uri: String },
 }
 
 impl SharedDbTarget {
     pub(crate) fn display(&self) -> String {
         match self {
             Self::Path(path) => path.display().to_string(),
-            #[cfg(test)]
             Self::InMemory { uri } => uri.clone(),
         }
     }
@@ -44,7 +40,6 @@ pub(crate) fn sqlite_error(
                 rusqlite::ffi::ErrorCode::DatabaseBusy
                 | rusqlite::ffi::ErrorCode::DatabaseLocked => match target {
                     SharedDbTarget::Path(path) => AtmError::mailbox_lock_timeout(path),
-                    #[cfg(test)]
                     SharedDbTarget::InMemory { .. } => AtmError::mailbox_lock(format!(
                         "timed out waiting for sqlite database lock on {}",
                         target.display()
@@ -52,7 +47,6 @@ pub(crate) fn sqlite_error(
                 },
                 rusqlite::ffi::ErrorCode::OperationInterrupted => match target {
                     SharedDbTarget::Path(path) => AtmError::mailbox_lock_timeout(path),
-                    #[cfg(test)]
                     SharedDbTarget::InMemory { .. } => AtmError::mailbox_lock(
                         "sqlite query exceeded its caller-provided execution budget",
                     ),

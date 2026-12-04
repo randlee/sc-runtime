@@ -1,4 +1,4 @@
-mod ops;
+pub(crate) mod ops;
 mod shutdown_support;
 mod stmt_cache;
 
@@ -6,8 +6,7 @@ use crate::observability::{
     SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
 };
 use crate::shared_db::{
-    SharedDbTarget, SqliteConnection, open_writer_connection_for_target,
-    sqlite_error,
+    SharedDbTarget, SqliteConnection, open_writer_connection_for_target, sqlite_error,
 };
 use crate::{AtmError, AtmErrorCode};
 pub(crate) use ops::{WriteOp, WriteOpResult};
@@ -93,11 +92,7 @@ impl SerialWriterQueue {
 
 pub(crate) enum ReplyTx {
     Sync(SyncSender<Result<WriteOpResult, AtmError>>),
-    Async(
-        tokio::sync::oneshot::Sender<
-            Result<WriteOpResult, AtmError>,
-        >,
-    ),
+    Async(tokio::sync::oneshot::Sender<Result<WriteOpResult, AtmError>>),
 }
 
 impl ReplyTx {
@@ -288,10 +283,7 @@ impl SqliteWriter {
         })
     }
 
-    pub(crate) fn submit(
-        &self,
-        op: WriteOp,
-    ) -> Result<WriteOpResult, AtmError> {
+    pub(crate) fn submit(&self, op: WriteOp) -> Result<WriteOpResult, AtmError> {
         let sender = self.sender.as_ref().ok_or_else(|| {
             fail_submit(
                 self.observability.as_ref(),
@@ -348,10 +340,7 @@ impl SqliteWriter {
 
     /// Enqueues one operation without blocking the Tokio executor, then awaits
     /// the reply from the single synchronous SQLite writer thread.
-    pub(crate) async fn submit_async(
-        &self,
-        op: WriteOp,
-    ) -> Result<WriteOpResult, AtmError> {
+    pub(crate) async fn submit_async(&self, op: WriteOp) -> Result<WriteOpResult, AtmError> {
         let sender = self.sender.as_ref().ok_or_else(|| {
             fail_submit(
                 self.observability.as_ref(),
@@ -417,8 +406,6 @@ impl SqliteWriter {
         self.observability.emit_or_warn(event);
         error
     }
-
-
 }
 
 impl Drop for SqliteWriter {
@@ -499,11 +486,9 @@ impl SqliteWriter {
 }
 
 mod batch;
-pub(crate) use batch::writer_loop;
 #[cfg(test)]
-pub(crate) use batch::{
-    collect_batch,
-};
+pub(crate) use batch::collect_batch;
+pub(crate) use batch::writer_loop;
 
 #[cfg(test)]
 mod tests {
@@ -537,7 +522,7 @@ mod tests {
             .collect::<Result<Vec<_>, _>>()
             .expect("rows")
     }
-    
+
     #[test]
     fn open_and_execute_round_trip() {
         let dir = tempfile::TempDir::new().expect("temp dir");
@@ -545,7 +530,8 @@ mod tests {
             dir.path().join("db.sqlite"),
             Arc::new(NullSqliteObservability),
             crate::reader_pool::SharedReadPoolConfig::default(),
-        ).expect("open writer");
+        )
+        .expect("open writer");
         let writer = &db.writer;
         writer
             .submit(WriteOp::Raw {
@@ -556,7 +542,10 @@ mod tests {
         let inserted = writer
             .submit(WriteOp::Raw {
                 sql: "INSERT INTO item (id, name) VALUES (?1, ?2)".to_owned(),
-                params: vec![crate::SqlValue::Integer(1), crate::SqlValue::Text("hello".to_owned())],
+                params: vec![
+                    crate::SqlValue::Integer(1),
+                    crate::SqlValue::Text("hello".to_owned()),
+                ],
             })
             .expect("insert");
         assert_eq!(inserted, 1);
@@ -568,7 +557,6 @@ mod tests {
         assert!(!rendered.contains("hello"));
         assert!(!rendered.contains("INSERT"));
     }
-    
 
     #[test]
     fn fail_submit_emits_the_error_once_and_returns_it_unchanged() {
@@ -623,7 +611,10 @@ mod tests {
     fn queued_write() -> WriterMessage {
         let (reply, _receiver) = mpsc::sync_channel(1);
         WriterMessage::Submit {
-            op: Box::new(WriteOp::Raw { sql: "SELECT 1".to_owned(), params: Vec::new() }),
+            op: Box::new(WriteOp::Raw {
+                sql: "SELECT 1".to_owned(),
+                params: Vec::new(),
+            }),
             timing: WriteTiming::new(),
             reply: ReplyTx::Sync(reply),
         }

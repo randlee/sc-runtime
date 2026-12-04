@@ -50,8 +50,7 @@ impl FromStr for AtmErrorCode {
 }
 
 fn parse_known_error_code(value: &str) -> Option<AtmErrorCode> {
-    parse_daemon_or_address_code(value)
-        .or_else(|| parse_mailbox_or_validation_code(value))
+    parse_daemon_or_address_code(value).or_else(|| parse_mailbox_or_validation_code(value))
 }
 
 fn parse_daemon_or_address_code(value: &str) -> Option<AtmErrorCode> {

@@ -13,7 +13,7 @@ pub(crate) fn writer_loop(
     let mut cache = stmt_cache::WriterStatementCache;
     let mut shutting_down = false;
     loop {
-        let Some(work) = runtime.block_on(receive_next_work(
+        let Some(work) = runtime /* allow: dedicated writer OS thread drives its own current-thread runtime, not a Tokio worker; copied from atm-core 08db61f4 (owner 3 Dec) */ .block_on(receive_next_work(
             &mut receiver,
             shutting_down,
         )) else {
@@ -22,7 +22,7 @@ pub(crate) fn writer_loop(
         match work {
             WriterWork::Primary(first) => {
                 let mut batch = vec![first];
-                runtime.block_on(collect_batch(
+                runtime /* allow: dedicated writer OS thread drives its own current-thread runtime, not a Tokio worker; copied from atm-core 08db61f4 (owner 3 Dec) */ .block_on(collect_batch(
                     &mut receiver,
                     &mut batch,
                     &mut shutting_down,
@@ -35,7 +35,6 @@ pub(crate) fn writer_loop(
                     process_batch(&target, connection, &mut cache, batch);
                 });
             }
-
         }
     }
     serial_queue.with_connection(|connection| {
@@ -75,13 +74,16 @@ pub(crate) async fn receive_next_work(
                 None
             }
             Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => None,
-            Err(tokio::sync::mpsc::error::TryRecvError::Empty) => {
-                match receiver.recv().await {
-                    Some(WriterMessage::Submit { op, reply, timing }) => Some(WriterWork::Primary(QueuedWrite { op, reply, timing })),
-                    Some(WriterMessage::Shutdown) => { drain_submit_replies(receiver); None },
-                    None => None,
+            Err(tokio::sync::mpsc::error::TryRecvError::Empty) => match receiver.recv().await {
+                Some(WriterMessage::Submit { op, reply, timing }) => {
+                    Some(WriterWork::Primary(QueuedWrite { op, reply, timing }))
                 }
-            }
+                Some(WriterMessage::Shutdown) => {
+                    drain_submit_replies(receiver);
+                    None
+                }
+                None => None,
+            },
         }
     }
 }
@@ -140,12 +142,15 @@ pub(crate) fn process_batch(
         }
     };
 
-    let mut replies: Vec<(
-        ReplyTx,
-        Result<WriteOpResult, AtmError>,
-    )> = Vec::with_capacity(batch_len);
+    let mut replies: Vec<(ReplyTx, Result<WriteOpResult, AtmError>)> =
+        Vec::with_capacity(batch_len);
     for queued in batch {
-        replies.push(process_queued_write(target, &mut transaction, cache, queued));
+        replies.push(process_queued_write(
+            target,
+            &mut transaction,
+            cache,
+            queued,
+        ));
     }
 
     let commit_error = transaction.commit().err().map(|error| {
@@ -198,10 +203,7 @@ pub(crate) fn process_queued_write(
     transaction: &mut rusqlite::Transaction<'_>,
     cache: &mut stmt_cache::WriterStatementCache,
     queued: QueuedWrite,
-) -> (
-    ReplyTx,
-    Result<WriteOpResult, AtmError>,
-) {
+) -> (ReplyTx, Result<WriteOpResult, AtmError>) {
     let savepoint = match transaction.savepoint() {
         Ok(savepoint) => savepoint,
         Err(error) => {
