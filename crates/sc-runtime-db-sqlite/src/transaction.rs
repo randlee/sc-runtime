@@ -6,11 +6,16 @@ use crate::{
     writer::ops::{ReadOp, ReadOutput, WriteOp},
 };
 use rusqlite::{Connection, Savepoint, Transaction, TransactionBehavior};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 use tokio::sync::mpsc;
 
 pub(crate) struct Begin {
     pub(crate) commands: mpsc::Receiver<Command>,
     pub(crate) ready: ReplySlot<Result<bool, sc_storage::StorageError>>,
+    pub(crate) aborted: Arc<AtomicBool>,
 }
 pub(crate) enum Command {
     Read(ReadOp, ReplySlot<ReadOutput>),
@@ -19,6 +24,16 @@ pub(crate) enum Command {
     Rollback(ReplySlot<()>),
 }
 impl Command {
+    fn fail(self, error: &SqliteWriterError) -> Option<Completion> {
+        match self {
+            Self::Read(_, reply) => reply.send(Err(error.share())),
+            Self::Write(_, reply) => reply.send(Err(error.share())),
+            Self::Commit(reply) | Self::Rollback(reply) => {
+                return Some(reply.completion(Err(error.share())));
+            }
+        }
+        None
+    }
     pub(crate) fn accept(&self) {
         match self {
             Self::Read(_, reply) => reply.accept(),
@@ -31,6 +46,7 @@ pub(crate) fn serve(transaction: &mut Transaction<'_>, begin: Begin) -> Option<C
     let Begin {
         mut commands,
         ready,
+        aborted,
     } = begin;
     if ready.is_closed() {
         return None;
@@ -43,8 +59,15 @@ pub(crate) fn serve(transaction: &mut Transaction<'_>, begin: Begin) -> Option<C
         }
     };
     ready.send(Ok(Ok(true)));
+    let mut abort_error: Option<SqliteWriterError> = None;
     while let Some(command) = commands.blocking_recv() {
         command.accept();
+        if let Some(error) = &abort_error {
+            if let Some(reply) = command.fail(error) {
+                return Some(reply);
+            }
+            continue;
+        }
         match command {
             Command::Read(op, reply) => {
                 if !reply.is_closed() {
@@ -53,7 +76,12 @@ pub(crate) fn serve(transaction: &mut Transaction<'_>, begin: Begin) -> Option<C
             }
             Command::Write(op, reply) => {
                 if !reply.is_closed() {
-                    reply.send(execute(&mut savepoint, &op));
+                    let result = execute(&mut savepoint, &op);
+                    if savepoint.is_autocommit() {
+                        abort_error = result.as_ref().err().map(SqliteWriterError::share);
+                        aborted.store(true, Ordering::Release);
+                    }
+                    reply.send(result);
                 }
             }
             Command::Commit(reply) => {

@@ -346,14 +346,41 @@ fn run_execute_group(transaction: &mut Transaction<'_>, work: Vec<ExecuteWork>) 
 }
 
 fn replay(transaction: &mut Transaction<'_>, work: Vec<ExecuteWork>) -> Vec<Completion> {
-    work.into_iter()
-        .map(|job| {
-            if job.reply.is_closed() {
-                return job.reply.completion(Err(SqliteWriterError::ChannelClosed));
+    let mut results: Vec<Result<u64, SqliteWriterError>> = (0..work.len()).map(|_| Ok(0)).collect();
+    loop {
+        if transaction.is_autocommit() {
+            // SQLite discarded the outer transaction. The remaining independent
+            // jobs must be replayed together inside a new durable transaction.
+            if let Err(error) = transaction.execute_batch("BEGIN IMMEDIATE") {
+                let error = SqliteWriterError::sqlite(error);
+                for result in &mut results {
+                    if result.is_ok() {
+                        *result = Err(error.share());
+                    }
+                }
+                break;
             }
-            let result = replay_one(transaction, &job.op);
-            job.reply.completion(result)
-        })
+        }
+        for (job, result) in work.iter().zip(&mut results) {
+            if result.is_err() {
+                continue;
+            }
+            *result = if job.reply.is_closed() {
+                Err(SqliteWriterError::ChannelClosed)
+            } else {
+                replay_one(transaction, &job.op)
+            };
+            if transaction.is_autocommit() {
+                break;
+            }
+        }
+        if !transaction.is_autocommit() {
+            break;
+        }
+    }
+    work.into_iter()
+        .zip(results)
+        .map(|(job, result)| job.reply.completion(result))
         .collect()
 }
 
@@ -653,3 +680,6 @@ mod commit_tests {
 
 #[cfg(all(test, feature = "blocking"))]
 mod isolation_tests;
+
+#[cfg(all(test, feature = "blocking"))]
+mod rollback_tests;

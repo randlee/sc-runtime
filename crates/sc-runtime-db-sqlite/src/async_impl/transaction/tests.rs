@@ -14,6 +14,7 @@ use std::{
     task::Poll,
 };
 mod edges;
+mod rollback;
 
 type Producer = Box<dyn for<'a> FnMut(&'a mut Transaction<'_>) -> TransactionFuture<'a, ()> + Send>;
 struct Held {

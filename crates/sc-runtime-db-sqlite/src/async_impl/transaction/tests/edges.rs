@@ -6,7 +6,10 @@ use sc_storage::StorageRow;
 async fn accepted_finish_waits_for_reply_after_the_native_receiver_closes() {
     bounded(async {
         let (sender, mut receiver) = mpsc::channel(1);
-        let mut driver = Driver { sender };
+        let mut driver = Driver {
+            sender,
+            aborted: Arc::new(AtomicBool::new(false)),
+        };
         let slot = Arc::new(std::sync::Mutex::new(None));
         let stored = Arc::clone(&slot);
         let mut call = Box::pin(driver.call_after_send(Command::Commit, move || {
@@ -29,7 +32,10 @@ async fn accepted_finish_waits_for_reply_after_the_native_receiver_closes() {
 async fn unaccepted_finish_fails_closed_when_the_native_receiver_discards_it() {
     bounded(async {
         let (sender, receiver) = mpsc::channel(1);
-        let mut driver = Driver { sender };
+        let mut driver = Driver {
+            sender,
+            aborted: Arc::new(AtomicBool::new(false)),
+        };
         let result = driver
             .call_after_send(Command::Commit, move || drop(receiver))
             .await;

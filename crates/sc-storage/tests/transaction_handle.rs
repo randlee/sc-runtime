@@ -57,6 +57,7 @@ impl<const KIND: u8> StorageRow for Row<KIND> {
 struct Driver {
     calls: Vec<(&'static str, RowDescription, Vec<V>)>,
     fail: bool,
+    abort: bool,
 }
 impl Driver {
     fn record(
@@ -70,6 +71,9 @@ impl Driver {
     }
 }
 impl TransactionDriver for Driver {
+    fn transaction_aborted(&self, _: &StorageError) -> bool {
+        self.abort
+    }
     fn read<'a>(
         &'a mut self,
         row: RowDescription,
@@ -103,6 +107,44 @@ impl TransactionDriver for Driver {
             self.record("count", row, vec![])?;
             Ok(7)
         })
+    }
+}
+
+#[test]
+fn aborted_handle_refuses_all_operations_and_preserves_the_first_error() {
+    for producer_fails in [false, true] {
+        let mut driver = Driver {
+            fail: true,
+            abort: true,
+            ..Default::default()
+        };
+        let mut tx = Transaction::new(&mut driver, Mode::ReadWrite);
+        let first = run(tx.write(&Row::<0>(1))).unwrap_err();
+        let filter = Filter::new(vec![]).unwrap();
+        let order = Order::new::<Row>("id", false).unwrap();
+        let errors = [
+            run(tx.write(&Row::<0>(2))).unwrap_err(),
+            run(tx.insert(&Row::<0>(2))).unwrap_err(),
+            run(tx.read::<Row>(&[V::Integer(1)])).unwrap_err(),
+            run(tx.read_where::<Row>(&filter, &order, NonZeroU32::new(1).unwrap())).unwrap_err(),
+            run(tx.count::<Row>(&filter)).unwrap_err(),
+        ];
+        for error in errors {
+            assert_eq!(error.code(), first.code());
+        }
+        let result = if producer_fails {
+            Err(StorageError::new(
+                StorageErrorKind::Other,
+                "TEST.LATER",
+                "later error",
+                false,
+                "Fix the producer.",
+            ))
+        } else {
+            Ok(())
+        };
+        assert_eq!(tx.finish(result).unwrap_err().code(), first.code());
+        assert_eq!(driver.calls.len(), 1, "no driver call after abort");
     }
 }
 
