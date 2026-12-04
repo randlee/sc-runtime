@@ -4,6 +4,108 @@ use sc_storage::{
 };
 use sc_storage::{StorageError, StorageErrorKind, StorageRow, StorageValue as V};
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct NullableComposite {
+    id: i64,
+    payload: String,
+}
+
+impl StorageRow for NullableComposite {
+    const TABLE: &'static str = "nullable_composite_probe";
+    const COLUMNS: &'static [&'static str] = &["nullable_id", "id", "payload"];
+    const KEY_COLUMNS: &'static [&'static str] = &["nullable_id", "id"];
+
+    fn encode(&self) -> Result<Vec<V>, StorageError> {
+        Ok(vec![
+            V::Null,
+            V::Integer(self.id),
+            V::Text(self.payload.clone()),
+        ])
+    }
+
+    fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+        match <[V; 3]>::try_from(values) {
+            Ok([V::Null, V::Integer(id), V::Text(payload)]) => Ok(Self { id, payload }),
+            _ => Err(StorageError::new(
+                StorageErrorKind::Other,
+                "TEST.DECODE",
+                "invalid nullable composite row",
+                false,
+                "Inspect the composite key test fixture.",
+            )),
+        }
+    }
+}
+
+pub async fn composite_nullable_key_preserves_full_identity<D>(db: &D) -> Result<(), StorageError>
+where
+    D: AtomicStorage + Storage<NullableComposite>,
+{
+    let key = [V::Null, V::Integer(1)];
+    let neighbour_key = [V::Null, V::Integer(2)];
+    let first = NullableComposite {
+        id: 1,
+        payload: "first".into(),
+    };
+    let neighbour = NullableComposite {
+        id: 2,
+        payload: "kept".into(),
+    };
+    assert!(db.read_all().await?.is_empty());
+    db.transaction(
+        &TransactionSpec::new("nullable_composite_insert", TransactionMode::ReadWrite),
+        |tx| {
+            let first = first.clone();
+            let neighbour = neighbour.clone();
+            let key = key.clone();
+            let neighbour_key = neighbour_key.clone();
+            Box::pin(async move {
+                tx.insert(&first).await?;
+                tx.insert(&neighbour).await?;
+                assert_eq!(
+                    tx.read::<NullableComposite>(&neighbour_key).await?,
+                    Some(neighbour.clone())
+                );
+                let duplicate = NullableComposite {
+                    id: 1,
+                    payload: "duplicate".into(),
+                };
+                let error = tx
+                    .insert(&duplicate)
+                    .await
+                    .expect_err("duplicate full key is refused");
+                assert_eq!(error.kind(), StorageErrorKind::Constraint);
+                assert_eq!(tx.read::<NullableComposite>(&key).await?, Some(first));
+                assert_eq!(
+                    tx.read::<NullableComposite>(&neighbour_key).await?,
+                    Some(neighbour)
+                );
+                Ok(())
+            })
+        },
+    )
+    .await?;
+    assert_eq!(db.read_all().await?.len(), 2);
+    assert_eq!(db.read(&key).await?, Some(first));
+    assert_eq!(db.read(&neighbour_key).await?, Some(neighbour.clone()));
+
+    let replacement = NullableComposite {
+        id: 1,
+        payload: "replacement".into(),
+    };
+    db.write(&replacement).await?;
+    assert_eq!(db.read_all().await?.len(), 2);
+    assert_eq!(db.read(&key).await?, Some(replacement));
+    assert_eq!(db.read(&neighbour_key).await?, Some(neighbour.clone()));
+
+    assert!(db.delete(&key).await?);
+    assert_eq!(db.read(&key).await?, None);
+    assert_eq!(db.read(&neighbour_key).await?, Some(neighbour.clone()));
+    assert!(!db.delete(&key).await?);
+    assert_eq!(db.read_all().await?, [neighbour]);
+    Ok(())
+}
+
 #[derive(Debug)]
 pub struct SchemaRow<const MISSING_TABLE: bool>;
 
