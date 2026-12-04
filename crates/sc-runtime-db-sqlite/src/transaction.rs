@@ -74,7 +74,12 @@ pub(crate) fn serve(transaction: &mut Transaction<'_>, begin: Begin) -> Option<C
         match command {
             Command::Read(op, reply) => {
                 if !reply.is_closed() {
-                    reply.send(op.execute(&savepoint).map_err(native_error));
+                    let result = op.execute(&savepoint).map_err(native_error);
+                    if savepoint.is_autocommit() {
+                        abort_error = result.as_ref().err().cloned();
+                        aborted.store(true, Ordering::Release);
+                    }
+                    reply.send(result);
                 }
             }
             Command::Write(op, reply) => {
