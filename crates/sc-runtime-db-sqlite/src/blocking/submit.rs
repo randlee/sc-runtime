@@ -61,6 +61,8 @@ pub(crate) fn call<T: Send + 'static>(
     budget: Duration,
     build: impl FnOnce(ReplySlot<T>) -> Job,
 ) -> Result<T, SqliteWriterError> {
+    #[cfg(test)]
+    let hook = writer.test_wait.lock().unwrap().clone();
     let (sender, receiver) = mpsc::sync_channel(1);
     let (reply, _waiting) = ReplySlot::channel(ReplySender::Blocking(sender));
     let job = build(reply);
@@ -70,7 +72,31 @@ pub(crate) fn call<T: Send + 'static>(
         let mut count = writer.queued.lock();
         writer.queued.accept(&mut count);
     }
+    #[cfg(test)]
+    if let Some(hook) = hook.filter(|hook| hook.controls_reply()) {
+        return controlled_reply(&*hook, &receiver, budget);
+    }
     crate::batch::wait_reply(&receiver, budget, Instant::now())
+}
+#[cfg(test)]
+fn controlled_reply<T>(
+    hook: &dyn crate::writer::TestWait,
+    receiver: &mpsc::Receiver<Result<T, SqliteWriterError>>,
+    budget: Duration,
+) -> Result<T, SqliteWriterError> {
+    let started = hook.now();
+    loop {
+        match receiver.try_recv() {
+            Ok(result) => return result,
+            Err(mpsc::TryRecvError::Disconnected) => return Err(SqliteWriterError::ChannelClosed),
+            Err(mpsc::TryRecvError::Empty) => {}
+        }
+        let elapsed = hook.now().saturating_duration_since(started);
+        if elapsed >= budget {
+            return Err(SqliteWriterError::DeadlineExceeded);
+        }
+        hook.reply_wait(budget - elapsed);
+    }
 }
 fn enqueue_writer(writer: &Writer, job: Job, budget: Duration) -> Result<(), SqliteWriterError> {
     #[cfg(test)]

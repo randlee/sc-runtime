@@ -14,15 +14,13 @@ use std::sync::{
 
 struct Clock {
     start: Instant,
+    controls_reply: bool,
     elapsed: AtomicU64,
     observed: mpsc::Sender<Duration>,
     resume: Mutex<mpsc::Receiver<Duration>>,
 }
-impl crate::writer::TestWait for Clock {
-    fn now(&self) -> Instant {
-        self.start + Duration::from_nanos(self.elapsed.load(Ordering::SeqCst))
-    }
-    fn wait(&self, duration: Duration) {
+impl Clock {
+    fn step(&self, duration: Duration) {
         self.observed.send(duration).unwrap();
         let advance = self
             .resume
@@ -32,6 +30,20 @@ impl crate::writer::TestWait for Clock {
             .unwrap();
         self.elapsed
             .fetch_add(u64::try_from(advance.as_nanos()).unwrap(), Ordering::SeqCst);
+    }
+}
+impl crate::writer::TestWait for Clock {
+    fn now(&self) -> Instant {
+        self.start + Duration::from_nanos(self.elapsed.load(Ordering::SeqCst))
+    }
+    fn wait(&self, duration: Duration) {
+        self.step(duration);
+    }
+    fn controls_reply(&self) -> bool {
+        self.controls_reply
+    }
+    fn reply_wait(&self, remaining: Duration) {
+        self.step(remaining);
     }
 }
 pub(super) struct Hold {
@@ -94,6 +106,7 @@ fn full_queue_case(typed: bool, expire: bool) {
     let (resume, resumed) = mpsc::channel();
     let clock = Arc::new(Clock {
         start: Instant::now(),
+        controls_reply: false,
         elapsed: AtomicU64::new(0),
         observed,
         resume: Mutex::new(resumed),
@@ -234,4 +247,116 @@ fn plain_read_admission_expiry_is_a_reply_deadline_for_file_and_memory() {
         drop(release);
         drop(held);
     }
+}
+
+const TICK: Duration = Duration::from_nanos(1);
+const REPLY_DEADLINE: Duration = Duration::from_secs(10);
+
+/// A held writer, an accepted write with a positive reply deadline, and a
+/// controlled clock. The caller blocks inside the seam until the test moves time.
+struct ReplyCase {
+    db: SqliteDatabase,
+    held: Hold,
+    observed: mpsc::Receiver<Duration>,
+    resume: mpsc::Sender<Duration>,
+    result: mpsc::Receiver<Result<u64, SqliteWriterError>>,
+    worker: thread::JoinHandle<()>,
+    _dir: tempfile::TempDir,
+}
+fn reply_case() -> ReplyCase {
+    let (dir, path) = test_rows::file();
+    let db = SqliteDatabase::open(
+        path,
+        crate::SqliteOpenOptions {
+            write_deadline: FAILURE_GUARD,
+            read_deadline: FAILURE_GUARD,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let held = hold(&db);
+    let (observed, observe) = mpsc::channel();
+    let (resume, resumed) = mpsc::channel();
+    *db.core.writer.test_wait.lock().unwrap() = Some(Arc::new(Clock {
+        start: Instant::now(),
+        controls_reply: true,
+        elapsed: AtomicU64::new(0),
+        observed,
+        resume: Mutex::new(resumed),
+    }));
+    let caller = db.writer().with_test_deadline(REPLY_DEADLINE);
+    let (finished, result) = mpsc::channel();
+    let worker = thread::spawn(move || {
+        finished
+            .send(caller.execute("CREATE TABLE late (n INTEGER)", &[]))
+            .unwrap();
+    });
+    ReplyCase {
+        db,
+        held,
+        observed: observe,
+        resume,
+        result,
+        worker,
+        _dir: dir,
+    }
+}
+
+#[test]
+fn reply_wait_does_not_expire_before_a_positive_deadline_on_the_controlled_clock() {
+    let case = reply_case();
+    assert_eq!(
+        case.observed.recv_timeout(FAILURE_GUARD).unwrap(),
+        REPLY_DEADLINE
+    );
+    assert!(matches!(
+        case.result.try_recv(),
+        Err(mpsc::TryRecvError::Empty)
+    ));
+    case.resume.send(REPLY_DEADLINE - TICK).unwrap();
+    assert_eq!(case.observed.recv_timeout(FAILURE_GUARD).unwrap(), TICK);
+    assert!(matches!(
+        case.result.try_recv(),
+        Err(mpsc::TryRecvError::Empty)
+    ));
+    case.resume.send(TICK).unwrap();
+    let error = case
+        .result
+        .recv_timeout(FAILURE_GUARD)
+        .unwrap()
+        .unwrap_err();
+    assert!(matches!(error, SqliteWriterError::DeadlineExceeded));
+    case.worker.join().unwrap();
+    *case.db.core.writer.test_wait.lock().unwrap() = None;
+    drop(case.held);
+}
+
+#[test]
+fn reply_arriving_before_a_positive_deadline_is_returned_not_expired() {
+    let case = reply_case();
+    assert_eq!(
+        case.observed.recv_timeout(FAILURE_GUARD).unwrap(),
+        REPLY_DEADLINE
+    );
+    drop(case.held);
+    // A job queued behind the accepted write is answered after it, so the
+    // accepted write's reply is already in its channel once this one arrives.
+    let (filled, barrier) = mpsc::sync_channel(1);
+    let job = Job::Execute(ExecuteWork {
+        op: WriteOp::Raw {
+            sql: "CREATE TABLE barrier (n INTEGER)".into(),
+            params: vec![],
+        },
+        reply: ReplySlot::new(filled),
+    });
+    {
+        let mut count = case.db.core.writer.queued.lock();
+        case.db.core.writer.sender().unwrap().try_send(job).unwrap();
+        case.db.core.writer.queued.accept(&mut count);
+    }
+    barrier.recv_timeout(FAILURE_GUARD).unwrap().unwrap();
+    case.resume.send(Duration::ZERO).unwrap();
+    assert_eq!(case.result.recv_timeout(FAILURE_GUARD).unwrap().unwrap(), 0);
+    case.worker.join().unwrap();
+    *case.db.core.writer.test_wait.lock().unwrap() = None;
 }

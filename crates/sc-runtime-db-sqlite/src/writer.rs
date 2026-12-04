@@ -20,6 +20,10 @@ mod sql;
 pub(crate) trait TestWait: Send + Sync {
     fn now(&self) -> std::time::Instant;
     fn wait(&self, duration: Duration);
+    /// Whether the reply wait is driven by this clock; admission-only clocks say no.
+    fn controls_reply(&self) -> bool;
+    /// Blocks the reply wait until the controlled clock may have moved.
+    fn reply_wait(&self, remaining: Duration);
 }
 
 pub(crate) struct Writer {
