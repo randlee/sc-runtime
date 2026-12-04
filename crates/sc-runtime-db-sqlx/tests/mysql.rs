@@ -835,3 +835,110 @@ async fn cancelling_standalone_write_releases_its_transaction() {
         assert_eq!(ids, [2], "aborted write rolled back and pooled connection remains usable");
     }).await;
 }
+
+#[tokio::test]
+#[ignore = "requires a live mysql server"]
+async fn unsupported_stored_column_type_is_schema_mismatch() {
+    use sc_storage::{Storage, StorageErrorKind, StorageValue};
+    with_database_url(MySqlOpenOptions::default(), |db, url| async move {
+        let mut conn = MySqlConnection::connect(&url).await.unwrap();
+        conn.execute("CREATE TABLE unsupported_probe (id BIGINT PRIMARY KEY, value DATE NOT NULL)")
+            .await
+            .unwrap();
+        conn.execute("INSERT INTO unsupported_probe (id, value) VALUES (1, '2020-01-01')")
+            .await
+            .unwrap();
+        let error = Storage::<common::UnsupportedRow>::read(&db, &[StorageValue::Integer(1)])
+            .await
+            .unwrap_err();
+        assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
+    })
+    .await;
+}
+
+#[derive(Debug)]
+struct MissingRequired;
+impl sc_storage::StorageRow for MissingRequired {
+    const TABLE: &'static str = "missing_required_probe";
+    const COLUMNS: &'static [&'static str] = &["id"];
+    const KEY_COLUMNS: &'static [&'static str] = &["id"];
+    fn encode(&self) -> Result<Vec<sc_storage::StorageValue>, sc_storage::StorageError> {
+        Ok(vec![sc_storage::StorageValue::Integer(1)])
+    }
+    fn decode(_: Vec<sc_storage::StorageValue>) -> Result<Self, sc_storage::StorageError> {
+        Ok(Self)
+    }
+}
+#[tokio::test]
+#[ignore = "requires a live mysql server"]
+async fn missing_required_column_is_constraint() {
+    use sc_storage::{Storage, StorageErrorKind};
+    with_database_url(MySqlOpenOptions::default(), |db, url| async move {
+        let mut conn = MySqlConnection::connect(&url).await.unwrap();
+        conn.execute("CREATE TABLE missing_required_probe (id BIGINT PRIMARY KEY, required_value BIGINT NOT NULL)").await.unwrap();
+        let error = db.write(&MissingRequired).await.unwrap_err();
+        assert_eq!(error.kind(), StorageErrorKind::Constraint);
+    }).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a real MySQL server and global-variable permission"]
+async fn swallowed_lock_timeout_cannot_commit_after_engine_rollback() {
+    use sc_storage::conformance::Item;
+    use sc_storage::{AtomicStorage, Storage, StorageErrorKind, TransactionMode, TransactionSpec};
+    use std::error::Error;
+    fn row(id: i64) -> Item {
+        Item {
+            id,
+            label: format!("row-{id}"),
+            score: None,
+            ratio: 0.0,
+        }
+    }
+    let url = std::env::var("SC_SQLX_MYSQL_URL").unwrap();
+    let mut admin = MySqlConnection::connect(&url).await.unwrap();
+    let original: u64 = sqlx::query_scalar("SELECT @@GLOBAL.innodb_lock_wait_timeout")
+        .fetch_one(&mut admin)
+        .await
+        .unwrap();
+    admin
+        .execute("SET GLOBAL innodb_lock_wait_timeout = 1")
+        .await
+        .unwrap();
+    let mut task = tokio::spawn(async move {
+        with_database_url(MySqlOpenOptions::default(), |db, url| async move {
+            let mut locker = MySqlConnection::connect(&url).await.unwrap();
+            db.write(&row(2)).await.unwrap();
+            locker.execute("START TRANSACTION").await.unwrap();
+            locker.execute("UPDATE conformance_items SET label = 'locked' WHERE id = 2").await.unwrap();
+            let spec = TransactionSpec::new("swallowed_lock_timeout", TransactionMode::ReadWrite);
+            let result = db.transaction(&spec, |tx| Box::pin(async move {
+                tx.write(&row(1)).await?;
+                let error = tx.write(&row(2)).await.expect_err("held row reaches the engine lock deadline");
+                assert_eq!(error.kind(), StorageErrorKind::Other);
+                let _ = tx.write(&row(3)).await;
+                Ok(())
+            })).await;
+            locker.execute("ROLLBACK").await.unwrap();
+            let rows: Vec<i64> = sqlx::query_scalar("SELECT id FROM conformance_items ORDER BY id").fetch_all(&mut locker).await.unwrap();
+            let error = result.expect_err(&format!("a swallowed lock timeout cannot commit a partial transaction; stored rows: {rows:?}"));
+            let source = error.source().and_then(|source| source.downcast_ref::<sqlx::Error>()).unwrap();
+            assert!(matches!(source, sqlx::Error::Database(e) if e.try_downcast_ref::<sqlx::mysql::MySqlDatabaseError>().is_some_and(|e| e.number() == 1205)));
+            assert_eq!(rows, [2], "no earlier or later write may commit");
+        }).await;
+    });
+    let outcome = tokio::time::timeout(GUARD, &mut task).await;
+    if outcome.is_err() {
+        task.abort();
+        let _ = task.await;
+    }
+    admin
+        .execute(sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "SET GLOBAL innodb_lock_wait_timeout = {original}"
+        ))))
+        .await
+        .unwrap();
+    outcome
+        .expect("lock timeout test hang guard")
+        .expect("lock timeout test failed");
+}

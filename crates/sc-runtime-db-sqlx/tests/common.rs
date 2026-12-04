@@ -206,3 +206,23 @@ where
         .await
     })
 }
+
+#[derive(Debug)]
+pub struct UnsupportedRow;
+impl StorageRow for UnsupportedRow {
+    const TABLE: &'static str = "unsupported_probe";
+    const COLUMNS: &'static [&'static str] = &["id", "value"];
+    const KEY_COLUMNS: &'static [&'static str] = &["id"];
+    fn encode(&self) -> Result<Vec<V>, StorageError> {
+        Ok(vec![V::Integer(1), V::Null])
+    }
+    fn decode(_: Vec<V>) -> Result<Self, StorageError> {
+        Err(StorageError::new(
+            StorageErrorKind::Other,
+            "TEST.DECODE",
+            "decoder should not be reached",
+            false,
+            "Inspect test.",
+        ))
+    }
+}

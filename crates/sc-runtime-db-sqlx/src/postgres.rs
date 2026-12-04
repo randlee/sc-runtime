@@ -114,7 +114,7 @@ fn decode(row: sqlx::postgres::PgRow) -> Result<Vec<StorageValue>, StorageError>
                 StorageValue::Text(row.try_get(i).map_err(map_error)?)
             }
             "BYTEA" => StorageValue::Blob(row.try_get(i).map_err(map_error)?),
-            _ => return Err(invalid("unsupported PostgreSQL column type")),
+            _ => return Err(crate::error::unsupported_type()),
         };
         values.push(v);
     }
