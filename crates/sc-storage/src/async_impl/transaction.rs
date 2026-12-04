@@ -54,6 +54,7 @@ pub struct Transaction<'t> {
     driver: &'t mut dyn TransactionDriver,
     mode: TransactionMode,
     aborted: Option<StorageError>,
+    pending: bool,
 }
 impl<'t> Transaction<'t> {
     /// Adapters lend their open driver for the producer's run.
@@ -62,15 +63,23 @@ impl<'t> Transaction<'t> {
             driver,
             mode,
             aborted: None,
+            pending: false,
         }
     }
-    /// Returns the producer result unless the database aborted its transaction.
+    /// Returns the producer result unless a mutation was dropped or the database aborted.
     ///
     /// # Errors
-    /// Returns the producer error or the first error that aborted the transaction.
+    /// Returns the first abort error, an incomplete-mutation error, or the producer error.
     pub fn finish<R>(self, result: Result<R, StorageError>) -> Result<R, StorageError> {
         match self.aborted {
             Some(error) => Err(error),
+            None if self.pending => Err(StorageError::new(
+                StorageErrorKind::Other,
+                "STO.INCOMPLETE_OPERATION",
+                "a write or insert did not complete",
+                false,
+                "Complete each write before the producer returns, then run the transaction again.",
+            )),
             None => result,
         }
     }
@@ -102,7 +111,8 @@ impl<'t> Transaction<'t> {
     /// Read-only refusal, invalid row/values, codec errors or driver failures.
     pub async fn write<T: StorageRow>(&mut self, row: &T) -> Result<(), StorageError> {
         self.check(true)?;
-        let result = self.driver.write(description::<T>(), encode(row)?).await;
+        let op = self.driver.write(description::<T>(), encode(row)?);
+        let result = tracked(&mut self.pending, op).await;
         self.remember(result)
     }
     /// Inserts a new full key; an existing key returns kind `Constraint`.
@@ -111,7 +121,8 @@ impl<'t> Transaction<'t> {
     /// Read-only refusal, invalid row/values, codec errors or driver failures.
     pub async fn insert<T: StorageRow>(&mut self, row: &T) -> Result<(), StorageError> {
         self.check(true)?;
-        let result = self.driver.insert(description::<T>(), encode(row)?).await;
+        let op = self.driver.insert(description::<T>(), encode(row)?);
+        let result = tracked(&mut self.pending, op).await;
         self.remember(result)
     }
     /// Reads an ordered bounded filter inside this run.
@@ -159,6 +170,13 @@ impl<'t> Transaction<'t> {
         Ok(())
     }
 }
+async fn tracked<T>(incomplete: &mut bool, future: impl Future<Output = T>) -> T {
+    let previous = std::mem::replace(incomplete, true);
+    let result = future.await;
+    *incomplete = previous;
+    result
+}
+
 fn description<T: StorageRow>() -> RowDescription {
     RowDescription {
         table: T::TABLE,
@@ -231,6 +249,8 @@ mod tests {
     struct CountingDriver {
         writes: Arc<AtomicUsize>,
         inserts: Arc<AtomicUsize>,
+        pending_write: bool,
+        pending_insert: bool,
     }
 
     impl TransactionDriver for CountingDriver {
@@ -239,7 +259,7 @@ mod tests {
             _: RowDescription,
             _: &'a [StorageValue],
         ) -> TransactionFuture<'a, Option<Vec<StorageValue>>> {
-            unreachable!("read is not used by this test")
+            Box::pin(std::future::pending())
         }
 
         fn write<'a>(
@@ -248,7 +268,11 @@ mod tests {
             _: Vec<StorageValue>,
         ) -> TransactionFuture<'a, ()> {
             self.writes.fetch_add(1, Ordering::SeqCst);
-            Box::pin(std::future::ready(Ok(())))
+            if std::mem::take(&mut self.pending_write) {
+                Box::pin(std::future::pending())
+            } else {
+                Box::pin(std::future::ready(Ok(())))
+            }
         }
 
         fn insert<'a>(
@@ -257,7 +281,11 @@ mod tests {
             _: Vec<StorageValue>,
         ) -> TransactionFuture<'a, ()> {
             self.inserts.fetch_add(1, Ordering::SeqCst);
-            Box::pin(std::future::ready(Ok(())))
+            if std::mem::take(&mut self.pending_insert) {
+                Box::pin(std::future::pending())
+            } else {
+                Box::pin(std::future::ready(Ok(())))
+            }
         }
 
         fn read_where<'a>(
@@ -308,5 +336,61 @@ mod tests {
 
         assert_eq!(writes.load(Ordering::SeqCst), 0);
         assert_eq!(inserts.load(Ordering::SeqCst), 0);
+    }
+    #[test]
+    fn dropped_mutations_stay_incomplete_after_a_completed_write() {
+        for insert in [false, true] {
+            let mut driver = CountingDriver {
+                pending_write: !insert,
+                pending_insert: insert,
+                ..CountingDriver::default()
+            };
+            let mut transaction = Transaction::new(&mut driver, TransactionMode::ReadWrite);
+            let mut cx = Context::from_waker(Waker::noop());
+            if insert {
+                let mut op = Box::pin(transaction.insert(&Row));
+                assert!(op.as_mut().poll(&mut cx).is_pending());
+            } else {
+                let mut op = Box::pin(transaction.write(&Row));
+                assert!(op.as_mut().poll(&mut cx).is_pending());
+            }
+            let mut later = Box::pin(transaction.write(&Row));
+            assert!(matches!(later.as_mut().poll(&mut cx), Poll::Ready(Ok(()))));
+            drop(later);
+            let error = transaction.finish(Ok(())).unwrap_err();
+            assert_eq!(
+                (error.code(), error.kind(), error.retryable()),
+                ("STO.INCOMPLETE_OPERATION", StorageErrorKind::Other, false)
+            );
+            assert_eq!(
+                error.recovery(),
+                "Complete each write before the producer returns, then run the transaction again."
+            );
+        }
+    }
+
+    #[test]
+    fn completed_write_and_dropped_read_do_not_fail_finish() {
+        let mut driver = CountingDriver::default();
+        let mut transaction = Transaction::new(&mut driver, TransactionMode::ReadWrite);
+        let mut cx = Context::from_waker(Waker::noop());
+        let mut write = Box::pin(transaction.write(&Row));
+        assert!(matches!(write.as_mut().poll(&mut cx), Poll::Ready(Ok(()))));
+        drop(write);
+        let mut read = Box::pin(transaction.read::<Row>(&[StorageValue::Integer(1)]));
+        assert!(read.as_mut().poll(&mut cx).is_pending());
+        drop(read);
+        assert!(transaction.finish(Ok(())).is_ok());
+    }
+    #[test]
+    fn earlier_abort_error_has_priority_over_an_incomplete_write() {
+        let mut driver = CountingDriver {
+            pending_write: true,
+            ..CountingDriver::default()
+        };
+        let mut transaction = Transaction::new(&mut driver, TransactionMode::ReadWrite);
+        transaction.aborted = Some(StorageError::invalid("TEST.ABORT", "first"));
+        transaction.pending = true;
+        assert_eq!(transaction.finish(Ok(())).unwrap_err().code(), "TEST.ABORT");
     }
 }

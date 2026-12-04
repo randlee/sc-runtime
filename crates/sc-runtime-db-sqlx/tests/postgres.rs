@@ -601,3 +601,67 @@ async fn unsupported_stored_column_type_is_schema_mismatch() {
     })
     .await;
 }
+
+async fn dropped_null_write_rolls_back(second_write: bool) {
+    use sc_storage::conformance::NullableWrite;
+    use sc_storage::{AtomicStorage, Storage, StorageErrorKind, TransactionMode, TransactionSpec};
+    let options = PostgresOpenOptions {
+        max_connections: 1,
+        serialization_retries: 0,
+        ..PostgresOpenOptions::default()
+    };
+    with_database_options(options, move |db, url| async move {
+        let mut conn = PgConnection::connect(&url).await.unwrap();
+        conn.execute("CREATE TABLE nullable_write_probe (id BIGINT UNIQUE, payload TEXT NOT NULL)").await.unwrap();
+        conn.execute("INSERT INTO nullable_write_probe VALUES (NULL, 'old')").await.unwrap();
+        let lock = 8_400_000_i64 + i64::from(std::process::id()) * 2 + i64::from(second_write);
+        sqlx::query("SELECT pg_advisory_lock($1)").bind(lock).execute(&mut conn).await.unwrap();
+        conn.execute(sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE FUNCTION gate_dropped_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock_shared({lock}); RETURN OLD; END $$; CREATE TRIGGER gate_dropped_delete BEFORE DELETE ON nullable_write_probe FOR EACH ROW EXECUTE FUNCTION gate_dropped_delete();")))).await.unwrap();
+        let (drop_tx, drop_rx) = tokio::sync::oneshot::channel::<()>();
+        let (dropped_tx, dropped_rx) = tokio::sync::oneshot::channel::<()>();
+        let (resume_tx, resume_rx) = tokio::sync::oneshot::channel::<()>();
+        let mut slot = Some((drop_rx, dropped_tx, resume_rx));
+        let task_db = db.clone();
+        let task = tokio::spawn(async move {
+            task_db.transaction(&TransactionSpec::new("dropped_write", TransactionMode::ReadWrite), move |tx| {
+                let (drop_rx, dropped_tx, resume_rx) = slot.take().expect("one run");
+                Box::pin(async move {
+                    let row = NullableWrite { payload: "new".into() };
+                    tokio::select! { r = tx.write(&row) => panic!("write finished before release: {r:?}"), _ = drop_rx => {} }
+                    dropped_tx.send(()).unwrap();
+                    resume_rx.await.unwrap();
+                    if second_write { tx.write(&NullableWrite { payload: "later".into() }).await?; }
+                    Ok(())
+                })
+            }).await
+        });
+        bounded(async { loop {
+            let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = $1::oid AND NOT granted").bind(lock as i32).fetch_one(&mut conn).await.unwrap();
+            if n == 1 { break; } tokio::task::yield_now().await;
+        }}, "delete reaches trigger").await;
+        drop_tx.send(()).unwrap();
+        bounded(dropped_rx, "operation dropped").await.unwrap();
+        sqlx::query("SELECT pg_advisory_unlock($1)").bind(lock).execute(&mut conn).await.unwrap();
+        resume_tx.send(()).unwrap();
+        let result = bounded(task, "transaction finishes").await.unwrap();
+        let rows = Storage::<NullableWrite>::read_all(&db).await.unwrap();
+        let error = result.expect_err(&format!("dropped operation committed; rows={rows:?}"));
+        assert_eq!((error.code(), error.kind(), error.retryable()), ("STO.INCOMPLETE_OPERATION", StorageErrorKind::Other, false));
+        assert_eq!(rows, [NullableWrite { payload: "old".into() }]);
+        db.transaction(&TransactionSpec::new("reuse", TransactionMode::ReadOnly), |tx| Box::pin(async move {
+            let row = tx.read::<NullableWrite>(&[sc_storage::StorageValue::Null]).await?;
+            assert!(row.is_some()); Ok(())
+        })).await.unwrap();
+    }).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a real PostgreSQL server"]
+async fn dropped_null_key_write_fails_and_rolls_back() {
+    dropped_null_write_rolls_back(false).await;
+}
+#[tokio::test]
+#[ignore = "requires a real PostgreSQL server"]
+async fn dropped_null_key_write_stays_failed_after_later_write() {
+    dropped_null_write_rolls_back(true).await;
+}
