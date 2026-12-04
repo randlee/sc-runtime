@@ -55,15 +55,18 @@ async fn main() {
         "STORE_FAILED"
     );
     let context = control.operation_context();
+    // Take one monotonic origin, then drive every deadline check with fixed
+    // offsets. No assertion depends on elapsed wall time or a sleep.
+    let clock_origin = Instant::now();
     assert_eq!(
         context
-            .with_deadline(Instant::now())
+            .with_deadline(clock_origin - Duration::from_secs(1))
             .check()
             .expect_err("expired deadline")
             .code(),
         "STORE_FAILED"
     );
-    let earlier = Instant::now() + Duration::from_secs(60);
+    let earlier = clock_origin + Duration::from_secs(31_536_000);
     let child = context
         .with_deadline(earlier)
         .with_deadline(earlier + Duration::from_secs(60));
@@ -90,7 +93,7 @@ async fn main() {
                 .code(),
             "STORE_FAILED"
         );
-        let grace = Instant::now() + Duration::from_secs(3600);
+        let grace = earlier;
         stop.request_stop(sc_cron::ShutdownBudget::new(grace, grace).expect("checked budget"))
     });
     owner
