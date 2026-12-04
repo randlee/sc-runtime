@@ -9,7 +9,30 @@ fn message(row: &Record) -> Result<Message, Error> {
         team: row.team.parse()?,
         agent: row.agent.parse()?,
         message_key: MessageKey::new(row.key.clone())?,
-        envelope: serde_json::from_str::<MessageEnvelope>(&row.envelope)?,
+        // atm-core 08db61f4 atm-daemon-benchmark.rs:349-378 builds this directly.
+        envelope: MessageEnvelope {
+            from: "capacity-direct-agent".parse()?,
+            source_chat_id: None,
+            text: row.text.clone(),
+            timestamp: row.timestamp.into(),
+            read: false,
+            source_team: Some(row.team.parse()?),
+            destination_chat_id: None,
+            summary: None,
+            message_id: None,
+            requires_ack: false,
+            pending_ack_at: None,
+            acknowledged_at: None,
+            acknowledges_message_id: None,
+            parent_message_id: None,
+            thread_mode: None,
+            expires_at: None,
+            task_id: None,
+            placement: None,
+            task_op: None,
+            task_complete: None,
+            extra: serde_json::Map::new(),
+        },
     })
 }
 #[derive(Clone)]

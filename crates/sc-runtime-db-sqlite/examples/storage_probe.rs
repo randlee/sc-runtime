@@ -9,32 +9,40 @@ use sc_storage::{
 };
 use std::{path::Path, sync::Arc};
 use workload::{Error, Record, Store};
-impl StorageRow for Record {
+#[derive(Clone)]
+struct Row([String; 4]);
+fn row(record: &Record) -> Row {
+    let envelope = serde_json::json!({
+        "from": "capacity-direct-agent", "text": record.text,
+        "timestamp": record.timestamp.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
+        "read": false,
+        "source_team": record.team, "requires_ack": false
+    });
+    Row([
+        record.key.clone(),
+        record.team.clone(),
+        record.agent.clone(),
+        envelope.to_string(),
+    ])
+}
+impl StorageRow for Row {
     const TABLE: &'static str = "probe_messages";
     const COLUMNS: &'static [&'static str] = &["key", "team", "agent", "envelope"];
     const KEY_COLUMNS: &'static [&'static str] = &["key"];
     fn encode(&self) -> Result<Vec<V>, StorageError> {
-        Ok([&self.key, &self.team, &self.agent, &self.envelope]
-            .map(|x| V::Text(x.clone()))
-            .into())
+        Ok(self.0.iter().cloned().map(V::Text).collect())
     }
     fn decode(values: Vec<V>) -> Result<Self, StorageError> {
-        match <[V; 4]>::try_from(values) {
-            Ok(
-                [
-                    V::Text(key),
-                    V::Text(team),
-                    V::Text(agent),
-                    V::Text(envelope),
-                ],
-            ) => Ok(Self {
-                key,
-                team,
-                agent,
-                envelope,
-            }),
-            _ => Err(StorageError::invalid_value("benchmark row")),
-        }
+        let strings = values
+            .into_iter()
+            .map(|value| match value {
+                V::Text(text) => Ok(text),
+                _ => Err(StorageError::invalid_value("benchmark text column")),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(Self(strings.try_into().map_err(|_| {
+            StorageError::invalid_value("benchmark row width")
+        })?))
     }
 }
 struct Observer;
@@ -56,11 +64,12 @@ impl Store for Database {
             SharedReadPoolConfig::default(),
         )?))
     }
-    async fn write(&self, row: &Record) -> Result<(), Error> {
-        self.0.write(row).await?;
+    async fn write(&self, record: &Record) -> Result<(), Error> {
+        self.0.write(&row(record)).await?;
         Ok(())
     }
     async fn transaction(&self, rows: Vec<Record>) -> Result<(), Error> {
+        let rows: Vec<_> = rows.iter().map(row).collect();
         self.0
             .transaction(
                 &TransactionSpec::new("probe", TransactionMode::ReadWrite),

@@ -19,11 +19,14 @@ def rate(sample):
     for field in ("admitted", "errors", "rows_found", "completed"):
         if type(sample[field]) is not int or sample[field] < 0:
             raise ValueError(f"invalid {field}")
+    if type(sample["interval_count"]) is not int or sample["interval_count"] < 10:
+        raise ValueError("at least ten intervals required")
     rates = sample["interval_rates"]
     if not rates or any(not math.isfinite(x) or x < 0 for x in rates):
         raise ValueError("invalid interval rates")
     if not math.isfinite(sample["seconds"]) or sample["seconds"] <= 0:
         raise ValueError("invalid duration")
+    # atm-core 08db61f4 scripts/smoke/benchmark_policy.py:79-85.
     return statistics.median(rates)
 
 
@@ -42,7 +45,7 @@ def verdict(case, samples):
 class ArithmeticTests(unittest.TestCase):
     def test_verdict(self):
         sample = dict(admitted=2, errors=0, rows_found=2, completed=2,
-                      seconds=1.0, interval_rates=[46_000.0])
+                      seconds=1.0, interval_count=10, interval_rates=[46_000.0])
         samples = {side: [copy.deepcopy(sample) for _ in range(6)] for side in SIDES}
         self.assertTrue(verdict("write", samples)["passed"])
         for field, value in (("errors", 1), ("rows_found", 1),
@@ -63,6 +66,8 @@ class ArithmeticTests(unittest.TestCase):
         self.assertFalse(verdict("write", low)["passed"])
         with self.assertRaises(ValueError):
             verdict("write", {side: [] for side in SIDES})
+        with self.assertRaises(ValueError):
+            rate({**sample, "interval_count": 9})
         self.assertEqual(rate({**sample, "interval_rates": [2., 9., 4., 6.]}), 5.)
 
 
@@ -74,6 +79,7 @@ def main():
     report = {"host": platform.node(), "controlled_host": False, "cases": {},
               "limitations": ["Owned reference backend omits LocalServiceRuntime forwarding.",
                               "Reference retains envelope/projection/FTS work.",
+                              "Reference atomic operation includes a spawn_blocking hop.",
                               "Read-fanout and mixed-read cases omitted to fit the 450-line scope.",
                               "Transaction rates do not isolate Box allocation cost."]}
     try:

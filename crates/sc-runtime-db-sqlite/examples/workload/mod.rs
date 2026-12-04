@@ -16,7 +16,8 @@ pub struct Record {
     pub key: String,
     pub team: String,
     pub agent: String,
-    pub envelope: String,
+    pub text: String,
+    pub timestamp: chrono::DateTime<Utc>,
 }
 pub trait Store: Clone + Send + Sync + 'static {
     fn open(path: &Path) -> Result<Self, Error>;
@@ -26,20 +27,15 @@ pub trait Store: Clone + Send + Sync + 'static {
     fn rows(path: &Path) -> Result<u64, Error>;
 }
 fn record(i: usize, run: &str) -> Record {
-    let team = "capacity-direct-team".to_owned();
-    let envelope = serde_json::json!({
-        "from": "capacity-direct-agent", "text": format!("capacity-direct-{run}-{i}"),
-        "timestamp": Utc::now().to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
-        "read": false, "source_team": team, "requires_ack": false
-    })
-    .to_string();
     Record {
         key: format!("atm:capacity-direct-{run}-{i}"),
-        team,
+        team: "capacity-direct-team".to_owned(),
         agent: "capacity-direct-recipient".to_owned(),
-        envelope,
+        text: format!("capacity-direct-{run}-{i}"),
+        timestamp: Utc::now(),
     }
 }
+
 async fn measure<S: Store>(db: S, case: &str, run: String) -> serde_json::Value {
     let mut admitted = 0;
     let mut errors = 0;
@@ -49,7 +45,6 @@ async fn measure<S: Store>(db: S, case: &str, run: String) -> serde_json::Value 
     while rates.len() < 10 || started.elapsed() < Duration::from_secs(20) {
         let next = Arc::new(AtomicUsize::new(0));
         let start = Instant::now();
-        let before = admitted;
         let offset = rates.len() * 1000;
         let mut tasks = JoinSet::new();
         for _ in 0..512 {
@@ -92,7 +87,7 @@ async fn measure<S: Store>(db: S, case: &str, run: String) -> serde_json::Value 
             }
         }
         admitted += accepted;
-        rates.push((admitted - before) as f64 / start.elapsed().as_secs_f64());
+        rates.push(accepted as f64 / start.elapsed().as_secs_f64());
         if errors != 0 {
             break;
         }
