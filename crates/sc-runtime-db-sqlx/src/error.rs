@@ -5,6 +5,9 @@ pub(crate) fn map_error(error: sqlx::Error) -> StorageError {
     let (kind, code, retryable) = match &error {
         sqlx::Error::PoolTimedOut => (StorageErrorKind::Timeout, "DBSX.POOL_TIMEOUT", true),
         sqlx::Error::PoolClosed => (StorageErrorKind::Closed, "DBSX.POOL_CLOSED", false),
+        sqlx::Error::Database(e) if schema_mismatch(e.code().as_deref()) => {
+            (StorageErrorKind::SchemaMismatch, "DBSX.DATABASE", false)
+        }
         sqlx::Error::Database(e)
             if serialization_failure(e.code().as_deref(), mysql_error_number(e.as_ref())) =>
         {
@@ -30,6 +33,10 @@ pub(crate) fn map_error(error: sqlx::Error) -> StorageError {
     .with_source(error)
 }
 
+fn schema_mismatch(s: Option<&str>) -> bool {
+    matches!(s, Some("42703" | "42P01" | "42S22" | "42S02"))
+}
+
 fn serialization_failure(state: Option<&str>, number: Option<u16>) -> bool {
     matches!(state, Some("40001" | "40P01")) || number == Some(1213)
 }
@@ -48,6 +55,15 @@ pub(crate) fn mysql_error_number(_: &dyn sqlx::error::DatabaseError) -> Option<u
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn undefined_column_and_table_states_are_schema_mismatches() {
+        assert!(super::schema_mismatch(Some("42703")));
+        assert!(super::schema_mismatch(Some("42P01")));
+        assert!(super::schema_mismatch(Some("42S22")));
+        assert!(super::schema_mismatch(Some("42S02")));
+        assert!(!super::schema_mismatch(Some("42000")));
+    }
+
     #[test]
     fn mysql_deadlock_and_serialization_state_are_retryable_conflicts() {
         assert!(super::serialization_failure(Some("40001"), Some(1213)));

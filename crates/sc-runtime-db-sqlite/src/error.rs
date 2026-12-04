@@ -124,8 +124,14 @@ pub(crate) fn writer_kind(
     error: &crate::SqliteWriterError,
 ) -> Option<sc_storage::StorageErrorKind> {
     match error {
-        crate::SqliteWriterError::Sqlite { source, .. }
-        | crate::SqliteWriterError::Commit { source, .. } => sqlite_kind(source),
+        crate::SqliteWriterError::Sqlite {
+            source,
+            schema_mismatch,
+            ..
+        } => (*schema_mismatch)
+            .then_some(sc_storage::StorageErrorKind::SchemaMismatch)
+            .or_else(|| sqlite_kind(source)),
+        crate::SqliteWriterError::Commit { source, .. } => sqlite_kind(source),
         crate::SqliteWriterError::ChannelClosed => Some(sc_storage::StorageErrorKind::Closed),
         crate::SqliteWriterError::QueueFull | crate::SqliteWriterError::DeadlineExceeded => {
             Some(sc_storage::StorageErrorKind::Timeout)
@@ -246,6 +252,20 @@ mod tests {
                     assert_eq!(original.code(), internal_code);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn busy_and_locked_statement_errors_keep_their_existing_kinds() {
+        for code in [rusqlite::ffi::SQLITE_BUSY, rusqlite::ffi::SQLITE_LOCKED] {
+            let error = crate::SqliteWriterError::prepared(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(code),
+                Some("controlled lock error".into()),
+            ));
+            assert_eq!(
+                super::writer_kind(&error),
+                Some(sc_storage::StorageErrorKind::Timeout)
+            );
         }
     }
 

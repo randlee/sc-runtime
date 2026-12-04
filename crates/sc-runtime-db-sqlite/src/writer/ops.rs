@@ -243,11 +243,11 @@ impl ReadOp {
                     })
                 })
                 .map(ReadOutput::Count)
-                .map_err(SqliteWriterError::sqlite);
+                .map_err(|error| SqliteWriterError::generated(connection, &sql, error));
         }
         let mut statement = connection
             .prepare(&sql)
-            .map_err(SqliteWriterError::sqlite)?;
+            .map_err(SqliteWriterError::prepared)?;
         let rows = statement
             .query_map(params_from_iter(&values), |row| {
                 (0..self.row.columns.len())
@@ -421,15 +421,16 @@ fn insert(
         .collect::<Result<Vec<_>, _>>()?;
     if key.iter().any(|v| matches!(v, StorageValue::Null)) {
         let key = native_values(&key)?;
+        let sql = format!(
+            "SELECT {} FROM {} WHERE {}",
+            row.columns(),
+            row.table(),
+            row.predicate()
+        );
         let exists = connection
-            .prepare_cached(&format!(
-                "SELECT {} FROM {} WHERE {}",
-                row.columns(),
-                row.table(),
-                row.predicate()
-            ))
+            .prepare_cached(&sql)
             .and_then(|mut statement| statement.exists(params_from_iter(key)))
-            .map_err(SqliteWriterError::sqlite)?;
+            .map_err(|error| SqliteWriterError::generated(connection, &sql, error))?;
         if exists {
             return Err(SqliteWriterError::sqlite(rusqlite::Error::SqliteFailure(
                 rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CONSTRAINT_PRIMARYKEY),

@@ -315,6 +315,39 @@ pub async fn unknown_column_is_refused<S: Storage<Item>>(storage: &S) -> Result<
     Ok(())
 }
 
+/// Missing generated columns and tables are typed schema failures.
+/// # Errors
+pub async fn missing_schema_is_schema_mismatch<S, C, T>(
+    storage: &S,
+    missing_column: &C,
+    missing_table: &T,
+) -> Result<(), StorageError>
+where
+    C: StorageRow + std::fmt::Debug,
+    T: StorageRow + std::fmt::Debug,
+    S: Storage<C> + Storage<T>,
+{
+    schema_mismatch_cases(storage, missing_column).await?;
+    schema_mismatch_cases(storage, missing_table).await
+}
+
+async fn schema_mismatch_cases<T: StorageRow + std::fmt::Debug, S: Storage<T>>(
+    storage: &S,
+    row: &T,
+) -> Result<(), StorageError> {
+    let order = Order::new::<T>(T::KEY_COLUMNS[0], false)?;
+    let filter = Filter::new(vec![])?;
+    assert_schema(storage.read_all().await);
+    assert_schema(storage.read_where(&filter, &order, ALL).await);
+    assert_schema(storage.write(row).await);
+    Ok(())
+}
+
+fn assert_schema<T: std::fmt::Debug>(result: Result<T, StorageError>) {
+    let error = result.unwrap_err();
+    assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch, "{error:?}");
+}
+
 /// Verifies a NULL in the fixture's NOT NULL score column is a constraint error.
 /// The caller supplies an empty conformance_items table with score NOT NULL.
 /// # Errors
