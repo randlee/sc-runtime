@@ -58,7 +58,10 @@ pub use endpoint::Endpoint;
 #[doc(inline)]
 pub use error::{TransportCause, TransportError};
 #[doc(inline)]
-pub use resolve::{instance_root, resolve_endpoint, resolve_endpoint_from_env, resolve_endpoints};
+pub use resolve::{
+    instance_root, resolve_endpoint, resolve_endpoint_from_env, resolve_endpoints,
+    resolve_endpoints_from_env,
+};
 
 #[cfg(feature = "server")]
 #[doc(inline)]

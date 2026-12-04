@@ -266,3 +266,67 @@ fn resolve_endpoints_without_overrides_returns_one_unix_default() {
     assert_eq!(endpoints, [Endpoint::Uds(root.join("daemon.sock"))]);
     assert!(matches!(endpoints.first(), Some(Endpoint::Uds(_))));
 }
+
+#[test]
+#[ignore = "run only by endpoint_list_from_environment_in_owned_child"]
+fn endpoint_list_environment_child() {
+    let app = app("app-a");
+    let config = config();
+    let resolved = sc_transport::resolve_endpoints_from_env(&app, &[], &config)
+        .expect("environment endpoints");
+    assert_eq!(
+        resolved,
+        vec![
+            "tcp:127.0.0.1:101".parse::<Endpoint>().unwrap(),
+            "tcp:127.0.0.1:102".parse::<Endpoint>().unwrap(),
+        ]
+    );
+    let flags = [OsStr::new("tcp:127.0.0.1:103")];
+    assert_eq!(
+        sc_transport::resolve_endpoints_from_env(&app, &flags, &config).unwrap(),
+        vec!["tcp:127.0.0.1:103".parse::<Endpoint>().unwrap()]
+    );
+    assert_eq!(
+        sc_transport::resolve_endpoint_from_env(&app, None, &config).unwrap(),
+        resolved[0]
+    );
+}
+
+#[path = "common/hang_guard.rs"]
+mod hang_guard;
+
+#[tokio::test]
+async fn endpoint_list_from_environment_in_owned_child() {
+    use std::io::{Read, Seek};
+    use std::process::Stdio;
+
+    let mut output = tempfile::tempfile().expect("capture file");
+    let mut child = tokio::process::Command::new(std::env::current_exe().expect("test executable"))
+        .args([
+            "--ignored",
+            "--exact",
+            "endpoint_list_environment_child",
+            "--nocapture",
+        ])
+        .env("SC_ENDPOINT", "tcp:127.0.0.1:101,tcp:127.0.0.1:102")
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(output.try_clone().expect("stdout capture")))
+        .stderr(Stdio::from(output.try_clone().expect("stderr capture")))
+        .kill_on_drop(true)
+        .spawn()
+        .expect("spawn child");
+    let result = tokio::time::timeout(hang_guard::HANG_GUARD, child.wait()).await;
+    if result.is_err() {
+        child.kill().await.expect("kill and reap timed-out child");
+    }
+    output.rewind().expect("rewind capture");
+    let mut captured = String::new();
+    output.read_to_string(&mut captured).expect("read capture");
+    assert!(
+        result
+            .expect("child exceeded hang guard")
+            .expect("wait for child")
+            .success(),
+        "child failed:\n{captured}"
+    );
+}
