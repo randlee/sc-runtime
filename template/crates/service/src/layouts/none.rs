@@ -91,12 +91,9 @@ impl Stores {
         Ok(Some(RowText { id, name }))
     }
 
-    async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
+    async fn remove_widget_row(&self, id: &str) -> Result<bool, OpError> {
         let mut rows = self.rows.lock().unwrap_or_else(|err| err.into_inner());
-        if rows.rows.remove(id).is_none() {
-            return Ok(Remove::Missing);
-        }
-        Ok(Remove::Gone)
+        Ok(rows.rows.remove(id).is_some())
     }
 }
 

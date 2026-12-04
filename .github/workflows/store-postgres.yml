@@ -101,4 +101,21 @@ jobs:
 
       - name: Run generated application tests against live Postgres
         working-directory: ${{ runner.temp }}/app
-        run: cargo test --workspace -- --include-ignored --test-threads=1
+        run: cargo test --workspace --locked -- --include-ignored --test-threads=1
+
+      - name: Verify cron startup failure against live Postgres
+        working-directory: ${{ runner.temp }}/app
+        run: cargo test -p widget-postgres-daemon --locked --features cron --bin widget-postgres-daemon tests::cron_startup_failure_preserves_exact_code_cause_and_recovery -- --exact --ignored
+
+      - name: Generate paired SQLite and Postgres application
+        env:
+          SC_RUNTIME_RELEASE: '0'
+        run: just new "$RUNNER_TEMP/sqlite-postgres-app" --var-file "wizard/fixtures/sqlite-postgres.json"
+
+      - name: Run paired generated tests against live Postgres
+        working-directory: ${{ runner.temp }}/sqlite-postgres-app
+        run: cargo test --workspace --locked -- --include-ignored --test-threads=1
+
+      - name: Verify paired cron startup failure against live Postgres
+        working-directory: ${{ runner.temp }}/sqlite-postgres-app
+        run: cargo test -p widget-sqlite-postgres-daemon --locked --features cron --bin widget-sqlite-postgres-daemon tests::cron_startup_failure_preserves_exact_code_cause_and_recovery -- --exact --ignored

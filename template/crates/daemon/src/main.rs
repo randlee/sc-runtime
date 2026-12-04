@@ -311,6 +311,15 @@ mod tests {
             Ok(_) => panic!("parent traversal in the cron path must be rejected"),
         };
         assert_eq!(
+            error.to_string(),
+            "invalid schedule: cron.database_path must be a relative path without parent traversal"
+        );
+        assert_eq!(error.code(), "INVALID_SPEC");
+        assert_eq!(
+            error.recovery(),
+            "correct the named field; if the detail names the schedule row limit, stop or delete a schedule to free a row, or raise ScheduleLimits at store open or in app config"
+        );
+        assert_eq!(
             daemon::agent_error::format_agent_error(
                 error.code(),
                 error.public_message(),
@@ -324,6 +333,71 @@ mod tests {
             "failed cron open releases all injected handles"
         );
         observability.shutdown().expect("logger shutdown");
+        assert_no_cron_events(root.path());
+    }
+
+    #[cfg(feature = "cron")]
+    #[tokio::test]
+    #[ignore = "server layouts require a live database; generated SQLite and paired layouts run this explicitly"]
+    async fn cron_startup_failure_preserves_exact_code_cause_and_recovery() {
+        let root = tempfile::tempdir().expect("instance root");
+        let mut values: serde_json::Value =
+            serde_json::from_str(include_str!("../../../config/default.json"))
+                .expect("default config");
+        values["instance_root"] = serde_json::json!(root.path());
+        values["cron"]["database_path"] = serde_json::json!("../outside.db");
+        let configured_url = values
+            .get("remote_database")
+            .and_then(serde_json::Value::as_str)
+            .or_else(|| values.get("database").and_then(serde_json::Value::as_str));
+        if let Some(configured_url) = configured_url {
+            let variable = if configured_url.starts_with("postgres://")
+                || configured_url.starts_with("postgresql://")
+            {
+                "POSTGRES_DATABASE_URL"
+            } else if configured_url.starts_with("mysql://") {
+                "MYSQL_DATABASE_URL"
+            } else {
+                ""
+            };
+            if !variable.is_empty() {
+                let url = std::env::var(variable).unwrap_or_else(|_| {
+                    panic!("{variable} is required for the live cron startup test")
+                });
+                let field = if values.get("remote_database").is_some() {
+                    "remote_database"
+                } else {
+                    "database"
+                };
+                values[field] = serde_json::Value::String(url);
+            }
+        }
+        let mut config: daemon::AppConfig = serde_json::from_value(values).expect("config");
+        config.daemon.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
+        let observability = daemon::observability::Observability::init(
+            daemon::APP_NAME,
+            &config.logging,
+            root.path().to_path_buf(),
+        )
+        .unwrap_or_else(|error| panic!("logger: {error}"));
+        let app = sc_transport::AppName::new(daemon::APP_NAME).expect("app");
+        let result = daemon::composition::run(
+            &config,
+            &app,
+            &observability,
+            daemon::composition::CronServices::default(),
+        )
+        .await;
+        observability.shutdown().expect("logger shutdown");
+        let error = result.expect_err("invalid cron path must fail application startup");
+        let (code, detail) = error.split_once(' ').expect("error code");
+        let (cause, recovery) = detail.split_once(" — ").expect("error recovery");
+        assert_eq!(code, "INVALID_SPEC");
+        assert_eq!(cause, "invalid cron specification");
+        assert_eq!(
+            recovery,
+            "correct the named field; if the detail names the schedule row limit, stop or delete a schedule to free a row, or raise ScheduleLimits at store open or in app config"
+        );
         assert_no_cron_events(root.path());
     }
 

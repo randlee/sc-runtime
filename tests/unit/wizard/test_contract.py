@@ -241,7 +241,8 @@ class WizardContractTests(unittest.TestCase):
         self.assertIn(("unit", "generation"), module.SUITES)
         self.assertIn(("integration", "generation"), module.SUITES)
 
-    def test_driver_drops_the_reserved_database_failure(self):
+    def test_removed_reserved_database_failure_belongs_to_the_legacy_adapter(self):
+        """The retired adapter owned membership checks; generated stores do not."""
         source = (ROOT / "scripts" / "new_project.py").read_text(encoding="utf-8")
         self.assertNotIn("GEN.DB_RESERVED", source)
         self.assertNotIn("reserved_database", source)

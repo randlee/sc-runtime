@@ -225,9 +225,7 @@ impl WidgetServer {
         &self,
         Parameters(body): Parameters<api_types::DeleteWidget>,
     ) -> Result<rmcp::model::CallToolResult, sc_command::McpError> {
-        service::delete_row(&self.stores, "widgets", body.id.as_str())
-            .await
-            .into_mcp()
+        IntoMcp::into_mcp(service::delete_row(&self.stores, "widgets", body.id.as_str()).await)
     }
 
     /// Deletes one row.

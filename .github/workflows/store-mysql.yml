@@ -100,4 +100,21 @@ jobs:
 
       - name: Run generated application tests against live Mysql
         working-directory: ${{ runner.temp }}/app
-        run: cargo test --workspace -- --include-ignored --test-threads=1
+        run: cargo test --workspace --locked -- --include-ignored --test-threads=1
+
+      - name: Verify cron startup failure against live MySQL
+        working-directory: ${{ runner.temp }}/app
+        run: cargo test -p widget-mysql-daemon --locked --features cron --bin widget-mysql-daemon tests::cron_startup_failure_preserves_exact_code_cause_and_recovery -- --exact --ignored
+
+      - name: Generate paired SQLite and MySQL application
+        env:
+          SC_RUNTIME_RELEASE: '0'
+        run: just new "$RUNNER_TEMP/sqlite-mysql-app" --var-file "wizard/fixtures/sqlite-mysql.json"
+
+      - name: Run paired generated tests against live MySQL
+        working-directory: ${{ runner.temp }}/sqlite-mysql-app
+        run: cargo test --workspace --locked -- --include-ignored --test-threads=1
+
+      - name: Verify paired cron startup failure against live MySQL
+        working-directory: ${{ runner.temp }}/sqlite-mysql-app
+        run: cargo test -p widget-sqlite-mysql-daemon --locked --features cron --bin widget-sqlite-mysql-daemon tests::cron_startup_failure_preserves_exact_code_cause_and_recovery -- --exact --ignored

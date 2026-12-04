@@ -30,22 +30,40 @@ fn store_query(error: StorageError) -> OpError {
         .with_details(serde_json::json!({ "code": error.code(), "retryable": error.retryable() }))
 }
 
+fn invalid_stored_value(cause: &str) -> OpError {
+    widget_error(ErrorKind::Internal, "STORE.QUERY", cause, STORE_RECOVERY)
+}
+
 fn text_row(row: WidgetRow) -> Result<RowText, OpError> {
-    let id = WidgetId::parse(row.id.as_str()).map_err(|_| {
-        widget_error(
-            ErrorKind::Internal,
-            "STORE.QUERY",
-            "stored id is invalid",
-            STORE_RECOVERY,
-        )
-    })?;
-    let name = WidgetName::parse(&row.name).map_err(|_| {
-        widget_error(
-            ErrorKind::Internal,
-            "STORE.QUERY",
-            "stored name is invalid",
-            STORE_RECOVERY,
-        )
-    })?;
+    let id = WidgetId::parse(row.id.as_str())
+        .map_err(|_| invalid_stored_value("stored id is invalid"))?;
+    let name =
+        WidgetName::parse(&row.name).map_err(|_| invalid_stored_value("stored name is invalid"))?;
     Ok(RowText { id, name })
+}
+
+#[cfg(test)]
+mod store_map_tests {
+    use super::*;
+
+    #[test]
+    fn invalid_stored_fields_keep_their_errors() {
+        let id_error = text_row(WidgetRow {
+            id: StoredWidgetId::from_column(""),
+            name: "valid".to_owned(),
+        })
+        .err()
+        .expect("empty stored id is rejected");
+        assert_eq!(id_error.code.as_str(), "STORE.QUERY");
+        assert_eq!(id_error.message, "stored id is invalid");
+
+        let name_error = text_row(WidgetRow {
+            id: StoredWidgetId::from_column("id-1"),
+            name: "x".repeat(257),
+        })
+        .err()
+        .expect("overlong stored name is rejected");
+        assert_eq!(name_error.code.as_str(), "STORE.QUERY");
+        assert_eq!(name_error.message, "stored name is invalid");
+    }
 }

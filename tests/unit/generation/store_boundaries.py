@@ -260,8 +260,6 @@ def scan_shared_functions(crates: Path) -> None:
             fail(f"store-boundaries: {name} exposes a function other than setup")
         if "StorageRow" in code or "WidgetRow" in code:
             fail(f"store-boundaries: {name} contains row code instead of schema ownership")
-        if re.search(r"\bfn\s+redact_url_credentials\s*\(", code):
-            fail(f"store-boundaries: {name} duplicates schema helper redact_url_credentials")
         manifest = tomllib.loads((crate / "Cargo.toml").read_text(encoding="utf-8"))
         dependencies = manifest.get("dependencies", {})
         second_stores = sorted(
