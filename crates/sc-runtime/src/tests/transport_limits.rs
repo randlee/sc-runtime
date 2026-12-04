@@ -3,11 +3,10 @@
 use super::*;
 use axum::{
     Json,
-    extract::{Extension, Path},
+    extract::Path,
     routing::{get, post},
 };
 use sc_transport::Endpoint;
-use std::time::{Duration, Instant};
 use tokio::{
     sync::{mpsc, watch},
     task::JoinSet,
@@ -19,15 +18,21 @@ struct Serving {
     task: JoinSet<Result<(), RuntimeError>>,
 }
 impl Serving {
-    async fn start(config: DaemonConfig, routes: OpenApiRouter) -> Self {
+    async fn start(
+        config: DaemonConfig,
+        routes: OpenApiRouter,
+        drain_test: crate::router::DrainTestControl,
+    ) -> Self {
         let (bound, ready) = oneshot::channel();
         let (stop, stopped) = oneshot::channel();
+        let mut control = RunControl::detached(Some(stopped));
+        control.drain_test = Some(drain_test);
         let mut task = JoinSet::new();
         task.spawn(async move {
             Daemon::builder(&app(), &config)
                 .stores(|| async { Ok(()) })
                 .routes(move |()| routes)
-                .with_control(RunControl::detached(Some(stopped)))
+                .with_control(control)
                 .run_with_cleanup_and_bound(
                     move |endpoints| {
                         let _ = bound.send(endpoints.to_vec());
@@ -90,7 +95,7 @@ fn request(endpoint: &Endpoint, path: &str, method: reqwest::Method) -> reqwest:
 }
 struct HeldRoutes {
     router: OpenApiRouter,
-    entered: mpsc::UnboundedReceiver<(usize, Duration)>,
+    entered: mpsc::UnboundedReceiver<usize>,
     _release: watch::Sender<bool>,
     cancelled: [Arc<AtomicBool>; 2],
 }
@@ -105,24 +110,20 @@ fn held_routes() -> HeldRoutes {
     let router = OpenApiRouter::new()
         .route(
             "/hold/{index}",
-            get(
-                move |Path(index): Path<usize>, Extension(deadline): Extension<Instant>| {
-                    let entered = entered.clone();
-                    let mut released = released.clone();
-                    let flag = flags[index].clone();
-                    async move {
-                        let _cancelled = CancelOnDrop(flag);
-                        entered
-                            .send((index, deadline.saturating_duration_since(Instant::now())))
-                            .expect("handler receipt");
-                        released
-                            .wait_for(|ready| *ready)
-                            .await
-                            .expect("test retains handler gate");
-                        "released"
-                    }
-                },
-            ),
+            get(move |Path(index): Path<usize>| {
+                let entered = entered.clone();
+                let mut released = released.clone();
+                let flag = flags[index].clone();
+                async move {
+                    let _cancelled = CancelOnDrop(flag);
+                    entered.send(index).expect("handler receipt");
+                    released
+                        .wait_for(|ready| *ready)
+                        .await
+                        .expect("test retains handler gate");
+                    "released"
+                }
+            }),
         )
         .route(
             "/body",
@@ -161,20 +162,33 @@ async fn drain_spans_both_listeners() {
     tokio::time::timeout(crate::constants::HANG_GUARD, async {
         let root=tempfile::tempdir().expect("instance root");
         let mut config=dual_config(root.path());
-        config.limits.drain_timeout=Duration::from_millis(3);
+        // The explicit expiry input drives this zero-budget drain.
+        config.limits.drain_timeout=std::time::Duration::ZERO;
         // Only shutdown can expire these handlers before the failure-only guard.
         config.limits.request_timeout=crate::constants::HANG_GUARD.saturating_mul(2);
         let HeldRoutes {router,mut entered,_release,cancelled}=held_routes();
-        let mut server = Serving::start(config,router).await;
+        let drain_entered = Arc::new(tokio::sync::Notify::new());
+        let (expire, expired) = watch::channel(false);
+        let control = crate::router::DrainTestControl { entered: Arc::clone(&drain_entered), expired };
+        let mut server = Serving::start(config,router,control).await;
         let mut requests=blocked_requests(&server.endpoints);
         let mut started=std::collections::BTreeSet::new();
         while started.len()<2 {
             tokio::select! {
-                receipt=entered.recv()=>{ started.insert(receipt.expect("handler entered").0); }
+                receipt=entered.recv()=>{ started.insert(receipt.expect("handler entered")); }
                 completed=requests.join_next()=>panic!("request ended before shutdown and gate release: {completed:?}"),
             }
         }
+        // Register both receipts before shutdown: Notify stores only one permit
+        // when there are no waiters, so two late registrations could lose one.
+        let mut first = Box::pin(drain_entered.notified());
+        let mut second = Box::pin(drain_entered.notified());
+        first.as_mut().enable();
+        second.as_mut().enable();
         server.stop();
+        first.await;
+        second.await;
+        expire.send(true).expect("expire both drains");
         let mut seen=std::collections::BTreeSet::new();
         while let Some(response)=requests.join_next().await {
             let response=response.expect("request task");seen.insert(response.0);
@@ -194,7 +208,12 @@ async fn limits_from_config_applied() {
         config.limits.body_limit_bytes = 24;
         config.limits.request_timeout = crate::constants::HANG_GUARD;
         let routes = held_routes();
-        let mut server = Serving::start(config, routes.router).await;
+        let (_expire, expired) = watch::channel(true);
+        let control = crate::router::DrainTestControl {
+            entered: Arc::new(tokio::sync::Notify::new()),
+            expired,
+        };
+        let mut server = Serving::start(config, routes.router, control).await;
         for endpoint in &server.endpoints {
             let response = request(endpoint, "/body", reqwest::Method::POST)
                 .json(&serde_json::json!({"payload":"larger than the configured body limit"}))
@@ -206,38 +225,9 @@ async fn limits_from_config_applied() {
         server.stop();
         server.finish().await;
 
-        let root = tempfile::tempdir().expect("request limit root");
-        let mut config = dual_config(root.path());
-        let request_timeout = Duration::from_millis(3);
-        config.limits.request_timeout = request_timeout;
-        let HeldRoutes {
-            router,
-            mut entered,
-            _release,
-            cancelled,
-        } = held_routes();
-        let mut server = Serving::start(config, router).await;
-        let mut requests = blocked_requests(&server.endpoints);
-        let mut entered_ids = std::collections::BTreeSet::new();
-        for _ in 0..2 {
-            let (index, remaining) = entered.recv().await.expect("blocked handler entered");
-            assert!(entered_ids.insert(index));
-            // Only an upper bound: load can reduce the forwarded budget, never enlarge it.
-            assert!(
-                remaining <= request_timeout,
-                "forwarded request budget {remaining:?} exceeds configured {request_timeout:?}"
-            );
-        }
-        let mut seen = std::collections::BTreeSet::new();
-        while let Some(response) = requests.join_next().await {
-            let response = response.expect("request task");
-            seen.insert(response.0);
-            assert_timeout(response, crate::constants::CODE_REQUEST_TIMEOUT);
-        }
-        assert_eq!(seen, entered_ids);
-        assert!(cancelled.iter().all(|flag| flag.load(Ordering::SeqCst)));
-        server.stop();
-        server.finish().await;
+        // Exact request-budget forwarding is checked without real I/O by
+        // builder::tests::configured_drain_timeout_adds_the_existing_backstop;
+        // router tests drive request expiry with a paused clock.
     })
     .await
     .expect("configured limits hang guard");
