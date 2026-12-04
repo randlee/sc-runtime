@@ -264,7 +264,7 @@ the schedule `Clock`. Equal deadlines are valid: T=0 cancels immediately and
 grants no cleanup-write budget. Physical joins may take time; no literal
 zero-duration or arbitrary native/custom-host preemption guarantee is made.
 All admitted worker and context-aware command tasks remain physically owned
-until completion even if their async waiter is cancelled. The human-approved
+until completion even if their async waiter is cancelled. A call into a synchronous `ScheduleStore` holds its permit inside the blocking call, which outlives destruction of the async runtime. An operation of the bundled store runs in a task sc-cron owns and holds its permit until the storage call resolves. When the async runtime is destroyed while a bundled-store operation is in flight, that task ends with the runtime and its permit is released; sc-cron reports nothing about that operation as not persisted, and closing the storage handle, which the consumer owns, is the physical join of that work. The human-approved
 commit admission/outcome contract forbids new ordinary commit admission at/after
 G and cleanup commit admission at/after K; it does not promise universal physical
 commit/fsync completion by those cutoffs. For the bundled store that sc-cron ships over sc-storage, each mutating store operation is one `AtomicStorage` transaction whose producer reads the row, checks that operation's existing guard and writes; loads and queries are reads. Its last step briefly
