@@ -555,7 +555,7 @@ async fn busy_tcp_port_is_bind_failed() {
 async fn shutdown_drain_is_bounded() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut config = rooted_config(dir.path());
-    config.endpoint_flags = vec!["tcp:127.0.0.1:0".into(), "tcp:127.0.0.1:0".into()];
+    config.endpoint_flags = vec!["tcp:127.0.0.1:0".into(), "tcp:0.0.0.0:0".into()];
     let (ready_tx, ready_rx) = oneshot::channel();
     let (stop_tx, stop_rx) = oneshot::channel();
     let (entered, started) = oneshot::channel();
@@ -614,16 +614,25 @@ async fn shutdown_drain_is_bounded() {
             )
             .await
     });
-    let endpoints = tokio::time::timeout(crate::constants::HANG_GUARD, ready_rx)
-        .await
-        .expect("daemon startup hung")
-        .expect("daemon ready");
+    let endpoints = match tokio::time::timeout(crate::constants::HANG_GUARD, ready_rx).await {
+        Ok(Ok(endpoints)) => endpoints,
+        Ok(Err(_)) => {
+            let startup_error = task
+                .await
+                .expect("daemon startup task joined")
+                .expect_err("startup failed before the bound callback");
+            panic!("daemon startup failed before binding: {startup_error}");
+        }
+        Err(_) => panic!("daemon startup hung before the bound callback"),
+    };
     let endpoint = endpoints[0].clone();
     let other_endpoint = endpoints[1].clone();
     let sc_transport::Endpoint::Tcp(other_address) = other_endpoint else {
         unreachable!("test config uses TCP endpoints")
     };
-    std::net::TcpStream::connect_timeout(&other_address, crate::constants::HANG_GUARD)
+    let other_loopback =
+        std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, other_address.port()));
+    std::net::TcpStream::connect_timeout(&other_loopback, crate::constants::HANG_GUARD)
         .expect("second listener is accepting connections");
     let client = reqwest::Client::builder()
         .connect_timeout(crate::constants::HANG_GUARD)
@@ -662,7 +671,8 @@ async fn shutdown_drain_is_bounded() {
         .expect("timeout envelope");
     assert_eq!(body["error"]["code"], "RUNTIME.DRAIN_TIMEOUT");
     assert!(
-        std::net::TcpStream::connect_timeout(&other_address, crate::constants::HANG_GUARD).is_err(),
+        std::net::TcpStream::connect_timeout(&other_loopback, crate::constants::HANG_GUARD)
+            .is_err(),
         "second listener stopped with the first"
     );
     assert!(
