@@ -4,8 +4,8 @@ owner_crate_path = "sc_runtime_db_sqlx"
 name = "sc-runtime-db-sqlx"
 
 [public]
-facade = "PostgresDatabase, PostgresOpenOptions"
-notes = "PostgreSQL adapter and pool options; MySQL follows under its feature."
+facade = "PostgresDatabase, PostgresOpenOptions, MySqlDatabase, MySqlOpenOptions"
+notes = "PostgreSQL and MySQL adapters and their pool options."
 
 [implementation]
 type = "library"

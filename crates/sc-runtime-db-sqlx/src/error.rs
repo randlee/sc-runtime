@@ -5,7 +5,9 @@ pub(crate) fn map_error(error: sqlx::Error) -> StorageError {
     let (kind, code, retryable) = match &error {
         sqlx::Error::PoolTimedOut => (StorageErrorKind::Timeout, "DBSX.POOL_TIMEOUT", true),
         sqlx::Error::PoolClosed => (StorageErrorKind::Closed, "DBSX.POOL_CLOSED", false),
-        sqlx::Error::Database(e) if e.code().as_deref() == Some("40001") => {
+        sqlx::Error::Database(e)
+            if serialization_failure(e.code().as_deref(), mysql_error_number(e.as_ref())) =>
+        {
             (StorageErrorKind::Conflict, "DBSX.CONFLICT", true)
         }
         sqlx::Error::Database(e)
@@ -25,4 +27,30 @@ pub(crate) fn map_error(error: sqlx::Error) -> StorageError {
         "Inspect the database error before retrying.",
     )
     .with_source(error)
+}
+
+fn serialization_failure(state: Option<&str>, number: Option<u16>) -> bool {
+    state == Some("40001") || number == Some(1213)
+}
+
+#[cfg(feature = "mysql")]
+fn mysql_error_number(error: &dyn sqlx::error::DatabaseError) -> Option<u16> {
+    error
+        .try_downcast_ref::<sqlx::mysql::MySqlDatabaseError>()
+        .map(|e| e.number())
+}
+
+#[cfg(not(feature = "mysql"))]
+fn mysql_error_number(_: &dyn sqlx::error::DatabaseError) -> Option<u16> {
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn mysql_deadlock_and_serialization_state_are_retryable_conflicts() {
+        assert!(super::serialization_failure(Some("40001"), Some(1213)));
+        assert!(super::serialization_failure(None, Some(1213)));
+        assert!(!super::serialization_failure(Some("23000"), Some(1062)));
+    }
 }
