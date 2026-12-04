@@ -55,7 +55,7 @@ impl sc_storage::StorageRow for RollbackRead {
     fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
         match values.as_slice() {
             [StorageValue::Integer(id)] => Ok(Self(*id)),
-            _ => Err(crate::writer::ops::invalid_value("rollback read row")),
+            _ => Err(StorageError::invalid_value("rollback read row")),
         }
     }
 }

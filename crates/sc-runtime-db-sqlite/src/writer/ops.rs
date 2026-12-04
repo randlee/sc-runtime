@@ -22,11 +22,7 @@ impl RowType {
     }
     pub(crate) fn of<T: StorageRow>() -> Result<Self, StorageError> {
         validate_row_type::<T>()?;
-        Ok(Self {
-            table: T::TABLE,
-            columns: T::COLUMNS,
-            keys: T::KEY_COLUMNS,
-        })
+        Ok(Self::from_description(sc_storage::row_description::<T>()))
     }
     fn table(&self) -> String {
         quote(self.table)
@@ -72,12 +68,8 @@ impl WriteOp {
         }
     }
     pub(crate) fn write<T: StorageRow>(value: &T) -> Result<Self, StorageError> {
-        let row = RowType::of::<T>()?;
-        let values = value.encode()?;
-        if values.len() != T::COLUMNS.len() {
-            return Err(invalid_value("encoded value count differs from columns"));
-        }
-        values.iter().try_for_each(StorageValue::validate)?;
+        let values = sc_storage::encode_row(value)?;
+        let row = RowType::from_description(sc_storage::row_description::<T>());
         Ok(Self::Write { row, values })
     }
     pub(crate) fn delete<T: StorageRow>(key: &[StorageValue]) -> Result<Self, StorageError> {
@@ -322,25 +314,16 @@ fn storage_value(value: SqlValue) -> StorageValue {
         SqlValue::Blob(v) => StorageValue::Blob(v),
     }
 }
-pub(crate) fn invalid_value(message: &str) -> StorageError {
-    StorageError::new(
-        StorageErrorKind::Other,
-        "STO.INVALID_VALUE",
-        message,
-        false,
-        "Supply the declared column values.",
-    )
-}
 pub(crate) fn decode<T: StorageRow>(output: ReadOutput) -> Result<Vec<T>, StorageError> {
     match output {
         ReadOutput::Rows(rows) => rows.into_iter().map(T::decode).collect(),
-        ReadOutput::Count(_) => Err(invalid_value("expected rows")),
+        ReadOutput::Count(_) => Err(StorageError::invalid_value("expected rows")),
     }
 }
 pub(crate) fn count(output: ReadOutput) -> Result<u64, StorageError> {
     match output {
         ReadOutput::Count(count) => Ok(count),
-        ReadOutput::Rows(_) => Err(invalid_value("expected count")),
+        ReadOutput::Rows(_) => Err(StorageError::invalid_value("expected count")),
     }
 }
 

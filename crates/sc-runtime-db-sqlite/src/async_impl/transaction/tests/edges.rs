@@ -99,7 +99,7 @@ impl<const NULLABLE: bool> StorageRow for EdgeRow<NULLABLE> {
                     StorageValue::Text(label),
                 ],
             ) => Ok(Self { id, label }),
-            _ => Err(crate::writer::ops::invalid_value("edge row codec")),
+            _ => Err(StorageError::invalid_value("edge row codec")),
         }
     }
 }

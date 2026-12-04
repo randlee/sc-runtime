@@ -137,7 +137,7 @@ impl TransactionDriver for Driver {
 fn rows(output: ReadOutput) -> Result<Vec<Vec<StorageValue>>, StorageError> {
     match output {
         ReadOutput::Rows(rows) => Ok(rows),
-        ReadOutput::Count(_) => Err(crate::writer::ops::invalid_value("expected rows")),
+        ReadOutput::Count(_) => Err(StorageError::invalid_value("expected rows")),
     }
 }
 impl AtomicStorage for SqliteDatabase {
