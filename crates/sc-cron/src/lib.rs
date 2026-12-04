@@ -132,6 +132,7 @@ pub mod process;
 mod run_failure;
 mod scheduler;
 mod sqlite;
+mod storage;
 mod store;
 mod timestamp;
 mod types;
@@ -207,6 +208,7 @@ pub use run_failure::RunFailureParts;
 pub use scheduler::{DueRun, MissedTickPolicy, Scheduler, WorkerHandle, WorkerStopControl};
 #[doc(inline)]
 pub use sqlite::SqliteScheduleStore;
+pub use storage::{CronRow, CronStorage, schema_spec};
 #[doc(inline)]
 pub use store::ScheduleStore;
 #[doc(inline)]
