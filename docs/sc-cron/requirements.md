@@ -45,6 +45,8 @@ The stop/tick ordering, generation fencing, retained REPL, interpreter-checkpoin
 
 sc-cron ships the CREATE TABLE text for one schedule table as data the consumer runs. A test writes a row through `Storage<CronRow>`. The table is the configuration. The release-v1 row includes canonical `hook_environment` text with exact empty default `{"dotenv":[],"variables":{}}`; it does not add a second environment or secret table. The crate does not migrate the consumer's other tables. An embedder-supplied row limit counts enabled and disabled rows, and a new name over that limit is `CronError::InvalidSpec`. Every writer that opens one schedule table must pass identical `ScheduleLimits`. The limit is not stored in the table; a writer opened with a different limit, including unlimited, does not enforce another writer's cap.
 
+The crate exports `SQLITE_SCHEMA`, `POSTGRES_SCHEMA`, and `MYSQL_SCHEMA` as the CREATE TABLE text for those engines. `SQLITE_SCHEMA` is byte-equal to the 0.4.0 text. The three texts declare the same columns, key, and nullability. The SQLite text creates the table once in a database that lacks it; the PostgreSQL and MySQL texts can be executed again without error. The consumer runs the text for its engine; sc-cron runs none of them.
+
 ## REQ-CRON-0005: One error enum
 
 Phase C planned amendment: cooperative operation failures remain CronError::Store

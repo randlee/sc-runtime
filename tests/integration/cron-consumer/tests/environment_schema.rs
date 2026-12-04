@@ -30,7 +30,7 @@ async fn first_release_schema_roundtrip_empty_default_corruption_and_non_destruc
     let root = tempfile::tempdir().expect("root");
     let path = root.path().join("cron.db");
     let connection = rusqlite::Connection::open(&path).unwrap();
-    connection.execute_batch(&sc_cron::schema()).unwrap();
+    connection.execute_batch(sc_cron::SQLITE_SCHEMA).unwrap();
     drop(connection);
     let store = open(&path);
     let now: Timestamp = "2026-10-01T00:00:00Z".parse().expect("time");

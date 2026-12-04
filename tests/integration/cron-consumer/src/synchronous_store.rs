@@ -45,7 +45,7 @@ impl SynchronousStore {
         let exists: bool = connection.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='sc_cron_schedule')", [], |row| row.get(0)).map_err(failure)?;
         if !exists {
             connection
-                .execute_batch(&sc_cron::schema())
+                .execute_batch(sc_cron::SQLITE_SCHEMA)
                 .map_err(failure)?;
         }
         drop(connection);

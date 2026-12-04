@@ -42,7 +42,7 @@ observability implementation.
   writes over a restarted schedule.
 - **Stores read no clock.** Every instant is a `Timestamp` argument.
   `CronStorage` uses the application's storage adapter; the application creates
-  the table using `sc_cron::schema()` and owns the database.
+  the table using `sc_cron::SQLITE_SCHEMA` and owns the database.
   The complete first-release schema includes canonical `hook_environment`.
   Incompatible development tables are rejected with recreate guidance.
   An adapter-refused column value fails the whole read with schema mismatch.

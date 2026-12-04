@@ -76,7 +76,7 @@ async fn damaged_database_fails_initial_load_and_later_reload_without_losing_slo
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("damaged.db");
         let connection = rusqlite::Connection::open(&path).unwrap();
-        connection.execute_batch(&sc_cron::schema()).unwrap();
+        connection.execute_batch(sc_cron::SQLITE_SCHEMA).unwrap();
         drop(connection);
         let adapter =
             SharedDb::new(&path, Arc::new(Observer), SharedReadPoolConfig::default()).unwrap();
@@ -148,7 +148,7 @@ async fn damaged_database_fails_a_read_with_the_real_storage_error() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("damaged.db");
     let connection = rusqlite::Connection::open(&path).unwrap();
-    connection.execute_batch(&sc_cron::schema()).unwrap();
+    connection.execute_batch(sc_cron::SQLITE_SCHEMA).unwrap();
     drop(connection);
     let adapter =
         SharedDb::new(&path, Arc::new(Observer), SharedReadPoolConfig::default()).unwrap();

@@ -55,7 +55,7 @@ async fn public_receiver_observes_actual_target_execution_and_owned_shutdown() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("cron.db");
     let connection = rusqlite::Connection::open(&path).unwrap();
-    connection.execute_batch(&sc_cron::schema()).unwrap();
+    connection.execute_batch(sc_cron::SQLITE_SCHEMA).unwrap();
     drop(connection);
     let adapter = sc_runtime_db_sqlite::SharedDb::new(
         &path,

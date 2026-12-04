@@ -211,7 +211,10 @@ jobs:
         env:
           SC_SQLX_POSTGRES_URL: postgres://postgres:sc_sqlx_ci@127.0.0.1:5432/postgres
           SC_SQLX_MYSQL_URL: mysql://root:sc_sqlx_ci@127.0.0.1:3306/mysql
-        run: cargo test -p sc-runtime-db-sqlx --all-features -- --ignored --test-threads=1
+        run: |
+          cargo test -p sc-runtime-db-sqlx --all-features -- --ignored --test-threads=1
+          cargo test --locked --manifest-path tests/integration/cron-schemas/Cargo.toml --test database_schemas
+          cargo test --locked --manifest-path tests/integration/cron-schemas/Cargo.toml --test database_schemas -- --ignored --test-threads=1
 
       - name: Report Linux runner disk after checks
         if: ${{ always() && needs.ci-scope.outputs.runtime == 'true' }}

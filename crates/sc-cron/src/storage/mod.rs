@@ -10,4 +10,4 @@ mod schema;
 pub use adapter::CronStorage;
 pub(crate) use fence::Change;
 pub use row::CronRow;
-pub use schema::schema;
+pub use schema::{MYSQL_SCHEMA, POSTGRES_SCHEMA, SQLITE_SCHEMA};

@@ -108,7 +108,7 @@ async fn shutdown_timeout_joins_active_store_before_releasing_real_logger() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("cron.db");
     let connection = rusqlite::Connection::open(&path).unwrap();
-    connection.execute_batch(&sc_cron::schema()).unwrap();
+    connection.execute_batch(sc_cron::SQLITE_SCHEMA).unwrap();
     drop(connection);
     let db = SharedDb::new(path, Arc::new(Observer), SharedReadPoolConfig::default()).unwrap();
     let (entered, ready) = oneshot::channel();

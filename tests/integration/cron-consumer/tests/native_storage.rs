@@ -34,7 +34,7 @@ async fn an_existing_v1_file_retains_both_schedules() {
     let path = dir.path().join("cron.db");
     let conn = rusqlite::Connection::open(&path).unwrap();
     let v1_schema = include_str!("cron-v1-schema.sql");
-    assert_eq!(sc_cron::schema(), v1_schema);
+    assert_eq!(sc_cron::SQLITE_SCHEMA, v1_schema);
     conn.execute_batch(v1_schema).unwrap();
     conn.execute_batch("PRAGMA user_version=1; INSERT INTO sc_cron_schedule (id,generation,name,expr,timeout_ms,jitter_ms,payload,created_at,next_run_at) VALUES (1,1,'old-a','* * * * *',1000,0,'{}','2026-10-01T00:00:00Z','2026-10-02T00:00:00Z'),(2,2,'old-b','* * * * *',1000,0,'{}','2026-10-01T00:00:00Z','2026-10-02T00:00:00Z');").unwrap();
     drop(conn);
@@ -65,7 +65,7 @@ async fn a_database_with_other_tables_is_accepted() {
     let path = dir.path().join("app.db");
     let conn = rusqlite::Connection::open(&path).unwrap();
     conn.execute_batch("CREATE TABLE other_table (id INTEGER PRIMARY KEY, value TEXT); INSERT INTO other_table VALUES (1,'keep');").unwrap();
-    conn.execute_batch(&sc_cron::schema()).unwrap();
+    conn.execute_batch(sc_cron::SQLITE_SCHEMA).unwrap();
     drop(conn);
     let store = open(&path);
     let now: Timestamp = "2026-10-01T00:00:00Z".parse().unwrap();
@@ -85,7 +85,7 @@ async fn user_version_is_neither_read_nor_written() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("app.db");
         let conn = rusqlite::Connection::open(&path).unwrap();
-        conn.execute_batch(&sc_cron::schema()).unwrap();
+        conn.execute_batch(sc_cron::SQLITE_SCHEMA).unwrap();
         conn.pragma_update(None, "user_version", version).unwrap();
         drop(conn);
         let store = open(&path);

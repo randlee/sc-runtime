@@ -1,0 +1,22 @@
+[package]
+name = "cron-engine-schema-proof"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dev-dependencies]
+sc-cron = { path = "../../../crates/sc-cron", default-features = false }
+sc-storage = { path = "../../../crates/sc-storage" }
+sc-runtime-db-sqlite = { path = "../../../crates/sc-runtime-db-sqlite" }
+sc-runtime-db-sqlx = { path = "../../../crates/sc-runtime-db-sqlx", default-features = false, features = ["postgres", "mysql"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-native-roots", "postgres", "mysql"] }
+rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+
+[[test]]
+name = "database_schemas"
+path = "tests/database_schemas.rs"

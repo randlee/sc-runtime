@@ -34,7 +34,7 @@
 //!   generation is fenced and records nothing.
 //! - Stores read no clock: every instant is a [`Timestamp`] argument.
 //!   [`CronStorage`] uses an application-supplied storage adapter; the
-//!   application creates the schedule table from [`schema`].
+//!   application creates the schedule table from [`SQLITE_SCHEMA`].
 //! - Time and randomness are injected through [`Clock`] and
 //!   [`JitterSource`]. Feature `test-utils` adds the deterministic
 //!   `ManualClock` and `SeqJitter`.
@@ -208,7 +208,7 @@ pub use monty_host::{
 pub use run_failure::RunFailureParts;
 #[doc(inline)]
 pub use scheduler::{DueRun, MissedTickPolicy, Scheduler, WorkerHandle, WorkerStopControl};
-pub use storage::{CronRow, CronStorage, schema};
+pub use storage::{CronRow, CronStorage, MYSQL_SCHEMA, POSTGRES_SCHEMA, SQLITE_SCHEMA};
 pub use store::ScheduleStore;
 #[doc(inline)]
 pub use timestamp::Timestamp;

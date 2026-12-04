@@ -22,7 +22,7 @@ async fn corrupt_row(log: SharedCanonicalLog) {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("cron.db");
     let connection = rusqlite::Connection::open(&path).unwrap();
-    connection.execute_batch(&sc_cron::schema()).unwrap();
+    connection.execute_batch(sc_cron::SQLITE_SCHEMA).unwrap();
     drop(connection);
     let adapter = sc_runtime_db_sqlite::SharedDb::new(
         &path,
