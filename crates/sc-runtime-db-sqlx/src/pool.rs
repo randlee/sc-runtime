@@ -114,6 +114,37 @@ mod tests {
 #[cfg(all(test, feature = "postgres"))]
 mod live_tests {
     use super::*;
+    use sc_storage::{Storage, StorageError, StorageErrorKind, StorageRow, StorageValue};
+    use sqlx::Row;
+
+    #[derive(Debug)]
+    struct ReadOnlyProbe {
+        id: i64,
+        value: i64,
+    }
+    impl StorageRow for ReadOnlyProbe {
+        const TABLE: &'static str = "sc_sqlx_read_only_probe";
+        const COLUMNS: &'static [&'static str] = &["id", "value"];
+        const KEY_COLUMNS: &'static [&'static str] = &["id"];
+
+        fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+            Ok(vec![
+                StorageValue::Integer(self.id),
+                StorageValue::Integer(self.value),
+            ])
+        }
+
+        fn decode(_: Vec<StorageValue>) -> Result<Self, StorageError> {
+            Err(StorageError::new(
+                StorageErrorKind::Other,
+                "STO.INVALID_VALUE",
+                "read-only probe is used only for writes",
+                false,
+                "",
+            ))
+        }
+    }
+
     #[tokio::test]
     #[ignore = "requires SC_SQLX_POSTGRES_URL and a real server"]
     async fn held_pool_expires_with_retryable_timeout() {
@@ -149,6 +180,92 @@ mod live_tests {
         tokio::time::timeout(guard, db.pool.close())
             .await
             .expect("close guard");
+    }
+
+    #[tokio::test]
+    #[ignore = "requires SC_SQLX_POSTGRES_URL and a real server"]
+    async fn read_only_session_write_is_unavailable() {
+        let url = std::env::var("SC_SQLX_POSTGRES_URL").expect("live database URL required");
+        let db = PostgresDatabase::open(
+            &url,
+            PostgresOpenOptions {
+                max_connections: 1,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("open pool");
+        let mut connection = db.pool.acquire().await.expect("acquire test session");
+        sqlx::query("DROP TABLE IF EXISTS sc_sqlx_read_only_probe")
+            .execute(&mut *connection)
+            .await
+            .expect("remove stale probe table");
+        sqlx::query(
+            "CREATE TABLE sc_sqlx_read_only_probe (id BIGINT PRIMARY KEY, value BIGINT NOT NULL)",
+        )
+        .execute(&mut *connection)
+        .await
+        .expect("create probe table");
+        sqlx::query("SET default_transaction_read_only = on")
+            .execute(&mut *connection)
+            .await
+            .expect("make this pooled session read-only");
+        drop(connection);
+
+        let error = Storage::<ReadOnlyProbe>::write(&db, &ReadOnlyProbe { id: 1, value: 2 })
+            .await
+            .expect_err("read-only session refuses the write");
+        assert_eq!(error.kind(), StorageErrorKind::Unavailable);
+
+        let mut connection = db.pool.acquire().await.expect("reacquire test session");
+        sqlx::query("SET default_transaction_read_only = off")
+            .execute(&mut *connection)
+            .await
+            .expect("restore writable session");
+        sqlx::query("DROP TABLE sc_sqlx_read_only_probe")
+            .execute(&mut *connection)
+            .await
+            .expect("remove probe table");
+        drop(connection);
+        db.pool.close().await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires SC_SQLX_POSTGRES_URL and a real server"]
+    async fn stored_text_value_decoded_as_integer_is_schema_mismatch() {
+        let url = std::env::var("SC_SQLX_POSTGRES_URL").expect("live database URL required");
+        let db = PostgresDatabase::open(&url, PostgresOpenOptions::default())
+            .await
+            .expect("open pool");
+        let mut connection = db.pool.acquire().await.expect("acquire test session");
+        sqlx::query("DROP TABLE IF EXISTS sc_sqlx_column_decode_probe")
+            .execute(&mut *connection)
+            .await
+            .expect("remove stale probe table");
+        sqlx::query("CREATE TABLE sc_sqlx_column_decode_probe (value TEXT NOT NULL)")
+            .execute(&mut *connection)
+            .await
+            .expect("create probe table");
+        sqlx::query("INSERT INTO sc_sqlx_column_decode_probe (value) VALUES ('not an integer')")
+            .execute(&mut *connection)
+            .await
+            .expect("store incompatible value");
+        let row = sqlx::query("SELECT value FROM sc_sqlx_column_decode_probe")
+            .fetch_one(&mut *connection)
+            .await
+            .expect("read stored value");
+        let source = row
+            .try_get::<i64, _>("value")
+            .expect_err("SQLx cannot decode stored text as an integer");
+        let error = crate::error::map_error(source);
+        assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
+
+        sqlx::query("DROP TABLE sc_sqlx_column_decode_probe")
+            .execute(&mut *connection)
+            .await
+            .expect("remove probe table");
+        drop(connection);
+        db.pool.close().await;
     }
 }
 
@@ -220,6 +337,36 @@ mod mysql_options_tests {
 #[cfg(all(test, feature = "mysql"))]
 mod mysql_live_tests {
     use super::*;
+    use sc_storage::{Storage, StorageError, StorageErrorKind, StorageRow, StorageValue};
+    use sqlx::Row;
+
+    #[derive(Debug)]
+    struct ReadOnlyProbe {
+        id: i64,
+        value: i64,
+    }
+    impl StorageRow for ReadOnlyProbe {
+        const TABLE: &'static str = "sc_sqlx_read_only_probe";
+        const COLUMNS: &'static [&'static str] = &["id", "value"];
+        const KEY_COLUMNS: &'static [&'static str] = &["id"];
+
+        fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+            Ok(vec![
+                StorageValue::Integer(self.id),
+                StorageValue::Integer(self.value),
+            ])
+        }
+
+        fn decode(_: Vec<StorageValue>) -> Result<Self, StorageError> {
+            Err(StorageError::new(
+                StorageErrorKind::Other,
+                "STO.INVALID_VALUE",
+                "read-only probe is used only for writes",
+                false,
+                "",
+            ))
+        }
+    }
     #[tokio::test]
     #[ignore = "requires SC_SQLX_MYSQL_URL and a real server"]
     async fn held_pool_expires_with_retryable_timeout() {
@@ -255,5 +402,91 @@ mod mysql_live_tests {
         tokio::time::timeout(guard, db.pool.close())
             .await
             .expect("close guard");
+    }
+
+    #[tokio::test]
+    #[ignore = "requires SC_SQLX_MYSQL_URL and a real server"]
+    async fn read_only_session_write_is_unavailable() {
+        let url = std::env::var("SC_SQLX_MYSQL_URL").expect("live database URL required");
+        let db = MySqlDatabase::open(
+            &url,
+            MySqlOpenOptions {
+                max_connections: 1,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("open pool");
+        let mut connection = db.pool.acquire().await.expect("acquire test session");
+        sqlx::query("DROP TABLE IF EXISTS sc_sqlx_read_only_probe")
+            .execute(&mut *connection)
+            .await
+            .expect("remove stale probe table");
+        sqlx::query(
+            "CREATE TABLE sc_sqlx_read_only_probe (id BIGINT PRIMARY KEY, value BIGINT NOT NULL)",
+        )
+        .execute(&mut *connection)
+        .await
+        .expect("create probe table");
+        sqlx::query("SET SESSION TRANSACTION READ ONLY")
+            .execute(&mut *connection)
+            .await
+            .expect("make this pooled session read-only");
+        drop(connection);
+
+        let error = Storage::<ReadOnlyProbe>::write(&db, &ReadOnlyProbe { id: 1, value: 2 })
+            .await
+            .expect_err("read-only session refuses the write");
+        assert_eq!(error.kind(), StorageErrorKind::Unavailable);
+
+        let mut connection = db.pool.acquire().await.expect("reacquire test session");
+        sqlx::query("SET SESSION TRANSACTION READ WRITE")
+            .execute(&mut *connection)
+            .await
+            .expect("restore writable session");
+        sqlx::query("DROP TABLE sc_sqlx_read_only_probe")
+            .execute(&mut *connection)
+            .await
+            .expect("remove probe table");
+        drop(connection);
+        db.pool.close().await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires SC_SQLX_MYSQL_URL and a real server"]
+    async fn stored_text_value_decoded_as_integer_is_schema_mismatch() {
+        let url = std::env::var("SC_SQLX_MYSQL_URL").expect("live database URL required");
+        let db = MySqlDatabase::open(&url, MySqlOpenOptions::default())
+            .await
+            .expect("open pool");
+        let mut connection = db.pool.acquire().await.expect("acquire test session");
+        sqlx::query("DROP TABLE IF EXISTS sc_sqlx_column_decode_probe")
+            .execute(&mut *connection)
+            .await
+            .expect("remove stale probe table");
+        sqlx::query("CREATE TABLE sc_sqlx_column_decode_probe (value VARCHAR(32) NOT NULL)")
+            .execute(&mut *connection)
+            .await
+            .expect("create probe table");
+        sqlx::query("INSERT INTO sc_sqlx_column_decode_probe (value) VALUES ('not an integer')")
+            .execute(&mut *connection)
+            .await
+            .expect("store incompatible value");
+        let row = sqlx::query("SELECT value FROM sc_sqlx_column_decode_probe")
+            .fetch_one(&mut *connection)
+            .await
+            .expect("read stored value");
+        let source = row
+            .try_get::<i64, _>("value")
+            .expect_err("SQLx cannot decode stored text as an integer");
+        let error = crate::error::map_error(source);
+        assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
+
+        sqlx::query("DROP TABLE sc_sqlx_column_decode_probe")
+            .execute(&mut *connection)
+            .await
+            .expect("remove probe table");
+        drop(connection);
+        db.pool.close().await;
     }
 }
