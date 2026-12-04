@@ -24,12 +24,12 @@ RELEASE = (
     "sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime",
     "sc-cron", "sc-cron-commands", "sc-runtime-db-sqlx", "sc-runtime-db-sqlite",
 )
-FEATURES = {"sc-storage": (None, "blocking", "async,blocking"), "sc-config": (None,), "sc-transport": (None, "server"),
+FEATURES = {"sc-storage": (None,), "sc-config": (None,), "sc-transport": (None, "server"),
             "sc-command": (None, "server"), "sc-runtime": (None,),
             "sc-cron": (None, "monty"),
             "sc-cron-commands": (None, "schema", "scheduler", "schema,scheduler", "monty", "schema,monty"),
             "sc-runtime-db-sqlx": (None, "mysql", "postgres", "mysql,postgres"),
-            "sc-runtime-db-sqlite": (None, "blocking", "async,blocking")}
+            "sc-runtime-db-sqlite": (None,)}
 
 
 def tool_package(name):
