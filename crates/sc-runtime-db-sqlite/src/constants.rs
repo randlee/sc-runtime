@@ -17,46 +17,58 @@ pub(crate) const READ_DEADLINE: Duration = Duration::from_secs(10);
 /// How long dropping the last handle waits for the writer thread.
 pub const SHUTDOWN_JOIN: std::time::Duration = std::time::Duration::from_secs(5);
 
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) const CODE_OPEN: &str = "DBSQ.OPEN";
 
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) const CODE_CHANNEL_CLOSED: &str = "DBSQ.CHANNEL_CLOSED";
 
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) const CODE_QUEUE_FULL: &str = "DBSQ.QUEUE_FULL";
 
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) const CODE_DEADLINE_EXCEEDED: &str = "DBSQ.DEADLINE_EXCEEDED";
 
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) const CODE_SQLITE: &str = "DBSQ.SQLITE";
 
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) const CODE_COMMIT: &str = "DBSQ.COMMIT";
 
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) const RECOVERY_OPEN: &str =
     "Create the parent directory if it is missing, then open the database again.";
 
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) const RECOVERY_CHANNEL_CLOSED: &str =
     "Reopen the database with SqliteWriter::open. The writer thread has exited.";
 
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) const RECOVERY_QUEUE_FULL: &str = "Retry the call. The job was not accepted.";
 
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) const RECOVERY_DEADLINE_EXCEEDED: &str = "Do not retry a non-idempotent write until you check the database. The job was accepted and may already be committed.";
 
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) const RECOVERY_SQLITE: &str =
     "Read the SQLite code and the source error. This crate does not retry the statement.";
 
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) const RECOVERY_COMMIT: &str =
     "Read the SQLite code and the source error. The commit did not succeed.";
 
 /// Default native lock wait, configurable through SqliteOpenOptions.
 pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
-#[cfg(test)]
+#[cfg(all(test, any(feature = "async", feature = "blocking")))]
 pub(crate) const FAILURE_GUARD: Duration = Duration::from_secs(1800);
 
 /// Failure-only bound for test handoffs; never used as an operation deadline.
-#[cfg(test)]
+#[cfg(all(test, any(feature = "async", feature = "blocking")))]
 pub(crate) const HANDOFF_GUARD: Duration = Duration::from_secs(60);
 
 /// A dropped sender releases a test hold; a timeout means the handoff failed.
-#[cfg(test)]
+#[cfg(all(test, any(feature = "async", feature = "blocking")))]
 pub(crate) fn await_test_release<T>(receiver: &std::sync::mpsc::Receiver<T>, what: &str) {
     assert!(
         !matches!(

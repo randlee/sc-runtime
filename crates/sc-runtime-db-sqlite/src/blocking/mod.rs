@@ -1,5 +1,5 @@
 //! Native blocking API, independent of any Tokio runtime.
-#[cfg(any(test, feature = "blocking"))]
+#[cfg(any(feature = "blocking", all(test, feature = "async")))]
 mod conn;
 #[cfg(feature = "blocking")]
 mod database;
@@ -10,7 +10,7 @@ mod schema;
 mod submit;
 #[cfg(feature = "blocking")]
 mod writer;
-#[cfg(any(test, feature = "blocking"))]
+#[cfg(any(feature = "blocking", all(test, feature = "async")))]
 pub use conn::WriterConn;
 #[cfg(feature = "blocking")]
 pub use database::SqliteDatabase;
