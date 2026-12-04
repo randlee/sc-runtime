@@ -579,3 +579,25 @@ async fn killed_null_writer_rolls_back_delete() {
         assert_eq!(Storage::<NullableWrite>::read_all(&db).await.unwrap(), [NullableWrite { payload: "old".into() }]);
     }).await;
 }
+
+#[tokio::test]
+#[ignore = "requires a live postgres server"]
+async fn unsupported_stored_column_type_is_schema_mismatch() {
+    use sc_storage::{Storage, StorageErrorKind, StorageValue};
+    with_database_url(|db, url| async move {
+        let mut conn = PgConnection::connect(&url).await.unwrap();
+        conn.execute(
+            "CREATE TABLE unsupported_probe (id BIGINT PRIMARY KEY, value BOOLEAN NOT NULL)",
+        )
+        .await
+        .unwrap();
+        conn.execute("INSERT INTO unsupported_probe (id, value) VALUES (1, TRUE)")
+            .await
+            .unwrap();
+        let error = Storage::<common::UnsupportedRow>::read(&db, &[StorageValue::Integer(1)])
+            .await
+            .unwrap_err();
+        assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
+    })
+    .await;
+}

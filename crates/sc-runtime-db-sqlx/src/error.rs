@@ -2,15 +2,12 @@
 use sc_storage::{StorageError, StorageErrorKind};
 
 pub(crate) fn map_error(error: sqlx::Error) -> StorageError {
+    let schema = (StorageErrorKind::SchemaMismatch, "DBSX.DATABASE", false);
     let (kind, code, retryable) = match &error {
         sqlx::Error::PoolTimedOut => (StorageErrorKind::Timeout, "DBSX.POOL_TIMEOUT", true),
         sqlx::Error::PoolClosed => (StorageErrorKind::Closed, "DBSX.POOL_CLOSED", false),
-        sqlx::Error::ColumnDecode { .. } => {
-            (StorageErrorKind::SchemaMismatch, "DBSX.DATABASE", false)
-        }
-        sqlx::Error::Database(e) if schema_mismatch(e.code().as_deref()) => {
-            (StorageErrorKind::SchemaMismatch, "DBSX.DATABASE", false)
-        }
+        sqlx::Error::ColumnDecode { .. } => schema,
+        sqlx::Error::Database(e) if schema_mismatch(e.code().as_deref()) => schema,
         sqlx::Error::Database(e)
             if serialization_failure(e.code().as_deref(), mysql_error_number(e.as_ref())) =>
         {
@@ -20,7 +17,8 @@ pub(crate) fn map_error(error: sqlx::Error) -> StorageError {
             if e.code().is_some_and(|s| s.starts_with("23"))
                 || e.is_unique_violation()
                 || e.is_foreign_key_violation()
-                || e.is_check_violation() =>
+                || e.is_check_violation()
+                || matches!(e.kind(), sqlx::error::ErrorKind::NotNullViolation) =>
         {
             (StorageErrorKind::Constraint, "DBSX.CONSTRAINT", false)
         }
@@ -40,6 +38,16 @@ pub(crate) fn map_error(error: sqlx::Error) -> StorageError {
         "Inspect the database error before retrying.",
     )
     .with_source(error)
+}
+
+pub(crate) fn unsupported_type() -> StorageError {
+    StorageError::new(
+        StorageErrorKind::SchemaMismatch,
+        "DBSX.DATABASE",
+        "unsupported stored column type",
+        false,
+        "Inspect the column type.",
+    )
 }
 
 fn schema_mismatch(s: Option<&str>) -> bool {

@@ -123,7 +123,7 @@ fn decode(
                 "BLOB" | "TINYBLOB" | "MEDIUMBLOB" | "LONGBLOB" | "BINARY" | "VARBINARY" => {
                     StorageValue::Blob(row.try_get(i).map_err(map_error)?)
                 }
-                _ => return Err(invalid("unsupported MySQL column type")),
+                _ => return Err(crate::error::unsupported_type()),
             }
         };
         values.push(v);
@@ -145,9 +145,12 @@ async fn schema_types(
 pub(crate) struct Driver<'a> {
     pub(crate) connection: &'a mut MySqlConnection,
 }
+fn aborts_transaction(number: Option<u16>) -> bool {
+    matches!(number, Some(1205 | 1206 | 1213))
+}
 impl TransactionDriver for Driver<'_> {
     fn transaction_aborted(&self, error: &StorageError) -> bool {
-        matches!(std::error::Error::source(error).and_then(|source| source.downcast_ref::<sqlx::Error>()), Some(sqlx::Error::Database(database)) if crate::error::mysql_error_number(database.as_ref()) == Some(1213))
+        matches!(std::error::Error::source(error).and_then(|source| source.downcast_ref::<sqlx::Error>()), Some(sqlx::Error::Database(database)) if aborts_transaction(crate::error::mysql_error_number(database.as_ref())))
     }
     fn read<'a>(
         &'a mut self,
@@ -402,6 +405,16 @@ impl AtomicStorage for MySqlDatabase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mysql_transaction_abort_numbers_are_classified() {
+        for number in [1205, 1206, 1213] {
+            assert!(aborts_transaction(Some(number)), "{number}");
+        }
+        for number in [1048, 1062, 1364] {
+            assert!(!aborts_transaction(Some(number)), "{number}");
+        }
+        assert!(!aborts_transaction(None));
+    }
     #[test]
     fn null_values_use_bound_placeholders_in_writes_keys_and_filters() {
         use sc_storage::{Condition, FilterOperator};
