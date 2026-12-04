@@ -12,8 +12,8 @@ use std::{num::NonZeroU32, path::Path, sync::Arc};
 /// Async handle of one writer and its file readers.
 ///
 /// Dropping the last handle shuts down native workers and may block the current
-/// thread for up to [`crate::SHUTDOWN_JOIN`] per worker. Avoid dropping it on
-/// an async runtime worker.
+/// thread for up to [`crate::SHUTDOWN_JOIN`] for the writer and one total reader
+/// pool budget. Avoid dropping it on an async runtime worker.
 #[derive(Clone)]
 pub struct SqliteDatabase {
     pub(crate) core: Arc<Core>,
