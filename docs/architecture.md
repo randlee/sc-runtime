@@ -3361,7 +3361,7 @@ No new plugin framework, automatic job start or private wiring is required.
 
 ## ADR-RUN-0022: New designs start from ports and adapters with four added rules
 
-**Status:** Proposed  
+**Status:** Active  
 **Decision Date:** 2026-11-29  
 **Source:** Owner, 2026-11-29. The pattern and its rules are those of the
 Hexide guideline (`randlee/hexide`, `README.md` at commit `d21b2a7`). That

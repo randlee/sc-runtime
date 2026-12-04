@@ -90,7 +90,7 @@ Postgres and MySQL run concurrent writers in the server, so a pool is the direct
 
 ## REQ-DBSX-0003: Schema registration on Postgres and MySQL
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  

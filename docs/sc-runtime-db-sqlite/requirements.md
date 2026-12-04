@@ -520,7 +520,7 @@ Limits are values, so a small application opens with fewer readers and no code c
 
 ## REQ-DBSQ-0016: Schema registration runs on the writer
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  

@@ -106,7 +106,7 @@ Consumer tables stay out of the engines, so one engine serves every consumer and
 
 ## REQ-STO-0003: Several row operations run as one atomic transaction
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-03  
@@ -499,7 +499,7 @@ This is the algorithm of sc-agent's `Db::register_schema`: create or upgrade, ve
 
 ## REQ-STO-0010: An upgrade step can migrate data
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
@@ -542,7 +542,7 @@ Consumers move data as well as tables: judge-jev and plan-anchor will move their
 
 ## REQ-STO-0011: Adapters implement one schema driver trait
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  

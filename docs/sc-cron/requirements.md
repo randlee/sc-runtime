@@ -336,7 +336,7 @@ K cannot precede G. Existing framework workers retain WorkerHandle-owned joins.
 
 ## REQ-CRON-0022: CronStorage stores schedule rows through Storage<CronRow>
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-02  
