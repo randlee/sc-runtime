@@ -188,6 +188,41 @@ The owner decided that the sqlx adapters mirror the names of the SQLite adapter 
 
 - ADR-RUN-0023
 
+## REQ-DBSX-0005: The MySQL adapter type and its open options
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-03  
+**Last Updated:** 2026-12-03  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. The MySQL adapter is the adapter of `sc-runtime-db-sqlx` for MySQL. The pool is the `sqlx` connection pool of one database. An operation is a `Storage<T>` call or an `AtomicStorage::transaction` call. The pool deadline is the longest time an operation waits for a pool connection. `MySqlDatabase::open` is the async function of `sc-runtime-db-sqlx` that opens the MySQL adapter. `MySqlOpenOptions` is the type of `sc-runtime-db-sqlx` that carries the limits that `MySqlDatabase::open` applies.
+
+**MUST statements:**
+
+- The MySQL adapter MUST be the type `MySqlDatabase`.
+- `MySqlDatabase::open` MUST take a `MySqlOpenOptions`.
+- `MySqlOpenOptions` MUST let the caller set the pool deadline.
+
+### Rationale
+
+The owner decided that the sqlx adapters mirror the names of the SQLite adapter per engine: `SqliteDatabase`, `SqliteDatabase::open` and `SqliteOpenOptions` (REQ-DBSQ-0015) become `MySqlDatabase`, `MySqlDatabase::open` and `MySqlOpenOptions`, with MySQL spelled `MySql` as `sqlx` spells it. `SqliteOpenOptions` carries the SQLite limits; `MySqlOpenOptions` carries the pool deadline of REQ-DBSX-0002 the same way.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo check -p sc-runtime-db-sqlx --no-default-features --features mysql` exits 0 with a test that calls `MySqlDatabase::open` with a `MySqlOpenOptions`.
+- [ ] A unit test builds a `MySqlOpenOptions` with a set pool deadline and reads that pool deadline back.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+
 ## NFR-DBSX-0001: The sqlx adapter is no slower than the generated stores it replaces
 
 **Status:** Active  
