@@ -695,7 +695,7 @@ mod tests {
         }
     }
 
-    async fn assert_cancelled_read_preserves_provider_failure(operation: u8) {
+    async fn assert_cancelled_read_preserves_provider_failure(operation: u8, expired: bool) {
         use std::error::Error;
         let adapter = TestAdapter::default();
         let store = crate::CronStorage::new(adapter.clone(), crate::ScheduleLimits::default());
@@ -717,13 +717,25 @@ mod tests {
             }
         });
         entered(held).await;
-        control.cancel_now();
+        if expired {
+            let now = std::time::Instant::now();
+            control
+                .request_stop(crate::ShutdownBudget::new(now, now).unwrap())
+                .unwrap();
+        } else {
+            control.cancel_now();
+        }
         release.send(()).unwrap();
         let error = task.await.unwrap().unwrap_err();
         let crate::CronError::Store(ref store_error) = error else {
             panic!("expected store error")
         };
-        assert_eq!(store_error.kind(), crate::StoreErrorKind::Cancelled);
+        let expected = if expired {
+            crate::StoreErrorKind::DeadlineExceeded
+        } else {
+            crate::StoreErrorKind::Cancelled
+        };
+        assert_eq!(store_error.kind(), expected);
         let mut source = error.source();
         let mut found = false;
         while let Some(error) = source {
@@ -737,15 +749,27 @@ mod tests {
 
     #[tokio::test]
     async fn cancelled_get_preserves_the_provider_failure() {
-        assert_cancelled_read_preserves_provider_failure(0).await;
+        assert_cancelled_read_preserves_provider_failure(0, false).await;
     }
     #[tokio::test]
     async fn cancelled_list_preserves_the_provider_failure() {
-        assert_cancelled_read_preserves_provider_failure(1).await;
+        assert_cancelled_read_preserves_provider_failure(1, false).await;
     }
     #[tokio::test]
     async fn cancelled_query_preserves_the_provider_failure() {
-        assert_cancelled_read_preserves_provider_failure(2).await;
+        assert_cancelled_read_preserves_provider_failure(2, false).await;
+    }
+    #[tokio::test]
+    async fn expired_get_preserves_the_provider_failure() {
+        assert_cancelled_read_preserves_provider_failure(0, true).await;
+    }
+    #[tokio::test]
+    async fn expired_list_preserves_the_provider_failure() {
+        assert_cancelled_read_preserves_provider_failure(1, true).await;
+    }
+    #[tokio::test]
+    async fn expired_query_preserves_the_provider_failure() {
+        assert_cancelled_read_preserves_provider_failure(2, true).await;
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

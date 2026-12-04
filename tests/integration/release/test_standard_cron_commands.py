@@ -902,6 +902,11 @@ class StandardCronCompositionTests(unittest.TestCase):
     def run_documented_consumer_schema(self, app, env, registry):
         # Execute C5's existing public application-schema example unchanged in this consumer.
         source=ROOT/"tests/integration/cron-consumer"
+        # Released 0.4.0 predates CronStorage; retain its existing registry proof.
+        if not registry:
+            run(["cargo", "test", "--manifest-path", str(source/"Cargo.toml")],
+                cwd=app, env=env, timeout=600, check=True)
+            return
         proof=app/".c4-consumer-schema-proof"
         (proof/"src").mkdir(parents=True)
         (proof/"tests/support").mkdir(parents=True)
