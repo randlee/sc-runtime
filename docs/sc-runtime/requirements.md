@@ -599,8 +599,8 @@ are `client()`, `endpoint()`, `endpoint_str()`, `instance_root()`, and
 `tcp:<socket-addr>`), which `sc-transport` owns
 ([REQ-TRN-0001](../sc-transport/requirements.md)). The fixture does not format
 that string and does not invent an endpoint. On Windows the caller supplies
-`endpoint_flag`, `transport.endpoint`, or `transport.tcp_port` before
-`start`. The parallelism test runs two fixtures.
+`endpoint_flags`, `transport.endpoint`, `transport.endpoints`, or
+`transport.tcp_port` before `start`. The parallelism test runs two fixtures.
 
 ### Rationale
 
