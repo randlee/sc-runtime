@@ -25,7 +25,6 @@ use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 #[cfg(all(test, feature = "blocking"))]
 use crate::BATCH_TIME_BUDGET;
-use crate::SqlValue;
 use crate::SqliteWriterError;
 #[cfg(any(test, feature = "blocking"))]
 use crate::WriterConn;
@@ -341,7 +340,7 @@ fn in_savepoint<T>(
 pub(crate) fn execute_sql(
     connection: &Connection,
     sql: &str,
-    params: &[SqlValue],
+    params: impl IntoIterator<Item = impl rusqlite::ToSql>,
 ) -> Result<u64, SqliteWriterError> {
     let changed = connection
         .prepare_cached(sql)

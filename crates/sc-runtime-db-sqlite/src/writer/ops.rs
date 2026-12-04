@@ -69,16 +69,24 @@ impl WriteOp {
                 })?;
                 if has_null {
                     let key = key_values().collect::<Result<Vec<_>, _>>()?;
-                    execute_values(connection, &row.statements().delete, key)?;
+                    crate::batch::execute_sql(
+                        connection,
+                        &row.statements().delete,
+                        key.into_iter().map(BoundValue),
+                    )?;
                 }
                 (row.statements(), values)
             }
             Self::Delete { row, key } => {
                 let sql = row.statements();
-                return execute_values(connection, &sql.delete, key.iter());
+                return crate::batch::execute_sql(
+                    connection,
+                    &sql.delete,
+                    key.iter().map(BoundValue),
+                );
             }
         };
-        execute_values(connection, &sql.write, params.iter())
+        crate::batch::execute_sql(connection, &sql.write, params.iter().map(BoundValue))
     }
 }
 pub(crate) enum ReadKind {
@@ -224,19 +232,6 @@ impl ToSql for BoundValue<'_> {
             }
         }))
     }
-}
-fn execute_values<'a>(
-    connection: &Connection,
-    sql: &str,
-    values: impl IntoIterator<Item = &'a StorageValue>,
-) -> Result<u64, SqliteWriterError> {
-    let changed = connection
-        .prepare_cached(sql)
-        .and_then(|mut statement| {
-            statement.execute(params_from_iter(values.into_iter().map(BoundValue)))
-        })
-        .map_err(SqliteWriterError::sqlite)?;
-    Ok(u64::try_from(changed).unwrap_or(u64::MAX))
 }
 fn storage_value(value: SqlValue) -> StorageValue {
     match value {
