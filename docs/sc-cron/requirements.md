@@ -275,7 +275,7 @@ Explicit and implicit writes share the fence. Confirmed committed-late,
 confirmed rollback, no-mutation and indeterminate outcomes are typed distinctly;
 expiry/Drop cannot imply rollback or not-persisted. No replay of uncertain
 mutations or expired-context readback. Bounded separately authorized readback
-may reconcile observed state without claiming exactly-once identity. After an indeterminate result the store remains owned/quarantined. No effects occur after actual physical release. Cleanup expiry
+may reconcile observed state without claiming exactly-once identity. After an indeterminate result the store remains owned/quarantined. No effects occur after actual physical release; the one exception is a bundled-store operation in flight when the async runtime is destroyed, whose storage transaction may still commit. Cleanup expiry
 and actual persisted result are reported honestly after join; no bool false
 stands for unknown, no instantaneous T=0 join or universal 2T guarantee.
 For the bundled store that sc-cron ships over sc-storage: a stop that arrives after the producer's last check does not veto the commit; the row persists and the outcome is typed committed-late. sc-cron cannot interrupt a queue wait or a statement inside the adapter; the adapter's deadline bounds it. Confirmed rollback or no-mutation is reported only when sc-cron refused before submitting, or its own producer returned the refusal or an error; any other adapter error on a read-write transaction is typed indeterminate. Quarantine covers sc-cron's store, not the application's connection. The port re-runs the producer on a Conflict; a conflict is a rolled-back attempt, not an uncertain mutation, so this is not replay, and the final stop check runs again on each run.
