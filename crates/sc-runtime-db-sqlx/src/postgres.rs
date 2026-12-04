@@ -4,9 +4,9 @@ use crate::{
     shared::{desc, encode, invalid, storage_impl},
 };
 use sc_storage::{
-    AtomicStorage, Filter, FilterOperator, Order, RowDescription, Storage, StorageError,
-    StorageErrorKind, StorageRow, StorageValue, Transaction, TransactionDriver, TransactionFuture,
-    TransactionMode, TransactionSpec, validate_key, validate_row_type,
+    AtomicStorage, Filter, Order, RowDescription, Storage, StorageError, StorageErrorKind,
+    StorageRow, StorageValue, Transaction, TransactionDriver, TransactionFuture, TransactionMode,
+    TransactionSpec, validate_key, validate_row_type,
 };
 use sqlx::{Column, PgConnection, Postgres, QueryBuilder, Row, TypeInfo, ValueRef};
 use std::num::NonZeroU32;
@@ -75,62 +75,22 @@ fn keys(
     Ok(())
 }
 fn filter(b: &mut QueryBuilder<Postgres>, f: &Filter) -> Result<(), StorageError> {
-    if f.conditions().is_empty() {
-        return Ok(());
-    }
-    b.push(" WHERE ");
-    for (i, c) in f.conditions().iter().enumerate() {
-        if i != 0 {
-            b.push(" AND ");
-        }
-        let name = quote(c.column());
-        let text = c
-            .values()
-            .iter()
-            .any(|v| matches!(v, StorageValue::Text(_)));
-        b.push(name);
-        if text {
-            b.push(" COLLATE \"C\"");
-        }
-        match c.operator() {
-            FilterOperator::IsNull => {
-                b.push(" IS NULL");
+    crate::shared::filter(
+        b,
+        f,
+        |b, c| {
+            let name = quote(c.column());
+            let text = c
+                .values()
+                .iter()
+                .any(|v| matches!(v, StorageValue::Text(_)));
+            b.push(name);
+            if text {
+                b.push(" COLLATE \"C\"");
             }
-            FilterOperator::IsNotNull => {
-                b.push(" IS NOT NULL");
-            }
-            FilterOperator::In => {
-                if c.values().is_empty() {
-                    b.push(" IN (NULL)");
-                } else {
-                    b.push(" IN (");
-                    for (n, v) in c.values().iter().enumerate() {
-                        if n > 0 {
-                            b.push(", ");
-                        }
-                        bind(b, v)?;
-                    }
-                    b.push(")");
-                }
-            }
-            op => {
-                b.push(match op {
-                    FilterOperator::Eq => " = ",
-                    FilterOperator::Lt => " < ",
-                    FilterOperator::Le => " <= ",
-                    FilterOperator::Gt => " > ",
-                    FilterOperator::Ge => " >= ",
-                    _ => return Err(invalid("unsupported filter operator")),
-                });
-                if let Some(v) = c.values().first() {
-                    bind(b, v)?;
-                } else {
-                    return Err(invalid("missing filter operand"));
-                }
-            }
-        }
-    }
-    Ok(())
+        },
+        bind,
+    )
 }
 fn decode(row: sqlx::postgres::PgRow) -> Result<Vec<StorageValue>, StorageError> {
     let mut values = Vec::new();
@@ -477,3 +437,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod filter_tests;
