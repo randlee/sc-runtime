@@ -5,7 +5,7 @@ use crate::writer::{batch::process_batch, stmt_cache::WriterStatementCache};
 
 type Reply = tokio::sync::oneshot::Receiver<Result<WriteOpResult, AtmError>>;
 
-pub(super) async fn controlled_batch(values: &[(i64, i64)]) -> (Vec<QueuedWrite>, Vec<Reply>) {
+pub(super) fn controlled_batch(values: &[(i64, i64)]) -> (Vec<QueuedWrite>, Vec<Reply>) {
     let (sender, mut receiver) = tokio::sync::mpsc::channel(values.len());
     let mut replies = Vec::new();
     for &(id, marker) in values {
@@ -25,20 +25,22 @@ pub(super) async fn controlled_batch(values: &[(i64, i64)]) -> (Vec<QueuedWrite>
     drop(sender);
     let mut batch = vec![first_queued_write(&mut receiver)];
     let mut shutting_down = false;
-    collect_batch(
-        &mut receiver,
-        &mut batch,
-        &mut shutting_down,
-        BATCH_TIME_BUDGET,
-    )
-    .await;
+    expect_collection_ready(
+        Box::pin(collect_batch(
+            &mut receiver,
+            &mut batch,
+            &mut shutting_down,
+            BATCH_TIME_BUDGET,
+        ))
+        .as_mut(),
+    );
     assert_eq!(batch.len(), values.len());
     assert!(shutting_down);
     (batch, replies)
 }
 
-#[tokio::test]
-async fn engine_rollback_fails_the_entire_collected_batch_and_leaves_writer_usable() {
+#[test]
+fn engine_rollback_fails_the_entire_collected_batch_and_leaves_writer_usable() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("rollback.sqlite3");
     let target = SharedDbTarget::Path(path.clone());
@@ -49,14 +51,14 @@ async fn engine_rollback_fails_the_entire_collected_batch_and_leaves_writer_usab
         )
         .unwrap();
     let mut cache = WriterStatementCache;
-    let (batch, replies) = controlled_batch(&[(1, 10), (2, 10), (3, 30)]).await;
+    let (batch, replies) = controlled_batch(&[(1, 10), (2, 10), (3, 30)]);
     process_batch(&target, &mut connection, &mut cache, batch);
     let mut errors = Vec::new();
-    for reply in replies {
+    for mut reply in replies {
         errors.push(
             reply
-                .await
-                .unwrap()
+                .try_recv()
+                .expect("process_batch sent every reply before returning")
                 .expect_err("no rolled-back member is stored"),
         );
     }
@@ -82,10 +84,16 @@ async fn engine_rollback_fails_the_entire_collected_batch_and_leaves_writer_usab
         );
     }
 
-    let (batch, replies) = controlled_batch(&[(4, 40)]).await;
+    let (batch, replies) = controlled_batch(&[(4, 40)]);
     process_batch(&target, &mut connection, &mut cache, batch);
-    for reply in replies {
-        assert_eq!(reply.await.unwrap().unwrap(), 1);
+    for mut reply in replies {
+        assert_eq!(
+            reply
+                .try_recv()
+                .expect("process_batch sent every reply before returning")
+                .unwrap(),
+            1
+        );
     }
     let id: i64 = connection
         .query_row("SELECT id FROM batch_members", [], |row| row.get(0))
@@ -93,8 +101,8 @@ async fn engine_rollback_fails_the_entire_collected_batch_and_leaves_writer_usab
     assert_eq!(id, 4);
 }
 
-#[tokio::test]
-async fn statement_abort_preserves_other_collected_batch_members() {
+#[test]
+fn statement_abort_preserves_other_collected_batch_members() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("abort.sqlite3");
     let target = SharedDbTarget::Path(path.clone());
@@ -104,11 +112,15 @@ async fn statement_abort_preserves_other_collected_batch_members() {
             "CREATE TABLE batch_members(id INTEGER PRIMARY KEY, marker INTEGER UNIQUE ON CONFLICT ABORT)",
         )
         .unwrap();
-    let (batch, replies) = controlled_batch(&[(1, 10), (2, 10), (3, 30)]).await;
+    let (batch, replies) = controlled_batch(&[(1, 10), (2, 10), (3, 30)]);
     process_batch(&target, &mut connection, &mut WriterStatementCache, batch);
     let mut results = Vec::new();
-    for reply in replies {
-        results.push(reply.await.unwrap());
+    for mut reply in replies {
+        results.push(
+            reply
+                .try_recv()
+                .expect("process_batch sent every reply before returning"),
+        );
     }
     assert_eq!(results[0].as_ref().unwrap(), &1);
     assert_eq!(
