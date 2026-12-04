@@ -4677,7 +4677,7 @@ Definitions: A generated application is the workspace that the template produces
 
 ### Rationale
 
-One storage path per engine for application rows and cron rows (PRD-STO-2, PRD-CRON-3, PRD-CRON-4). An application with SQLite links one SQLite client library. The owner ruled on 2026-12-02 that compile-time-checked `query!` is given up, because the SQL is generated, and that a round-trip test per row type is added; schemas follow ADR-RUN-0024.
+One storage path per engine for application rows and cron rows (PRD-STO-2, PRD-CRON-3, PRD-CRON-4). An application with SQLite links one SQLite client library. The owner ruled on 2026-12-02 that compile-time-checked `query!` is given up, because the SQL is generated, and that a round-trip test per row type is added; schemas follow ADR-RUN-0024. The set of engines is closed for release 0.5.0 at SQLite, Postgres and MySQL, and a further engine is added by amending this record and REQ-STO-0006.
 
 ### Success Criteria
 

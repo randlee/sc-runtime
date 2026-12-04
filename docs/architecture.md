@@ -3850,8 +3850,12 @@ deadlines valid, T=0 cancels immediately) must stay as it is.
    domain, in place of a clock the stop domain reads from the host itself.
 2. Production injects the real clock.
 3. A test injects a clock that the test controls.
-4. This change is part of release 0.5.0.
-5. Everything else in ADR-RUN-0018 is unchanged.
+4. The injected clock of the stop domain is the same `Clock` value that the
+   scheduler gets, passed as one argument. `Clock` is the clock trait of
+   `sc-cron`. The scheduler is the component of `sc-cron` that runs schedules
+   when they are due.
+5. This change is part of release 0.5.0.
+6. Everything else in ADR-RUN-0018 is unchanged.
 
 ### Rationale
 
@@ -3870,8 +3874,7 @@ the stop domain that reads `std::time::Instant::now` or waits on a Tokio
 timer must go through the injected clock, and one place left on the host
 clock makes a test under a controlled clock wait in real time; and a test
 that injects its own clock shows what happens at a deadline but does not
-measure real elapsed time. This ADR does not decide whether the injected
-clock of the stop domain is the clock the schedule reads.
+measure real elapsed time.
 
 ### Alternatives Considered
 

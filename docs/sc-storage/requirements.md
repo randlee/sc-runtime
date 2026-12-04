@@ -94,7 +94,7 @@ Consumer tables stay out of the engines, so one engine serves every consumer and
 
 **Acceptance Criteria:**
 
-- [ ] `crates/sc-storage/src/lib.rs` declares `StorageRow` with the table, key columns, columns, encode and decode items.
+- [ ] `crates/sc-storage/src/lib.rs` exports `StorageRow` with the table, key columns, columns, encode and decode items.
 - [ ] `rg 'impl StorageRow for' crates/sc-storage/src crates/sc-runtime-db-sqlite/src crates/sc-runtime-db-sqlx/src` prints no line outside a `#[cfg(test)]` module and outside an item behind the cargo feature `conformance` of `sc-storage`.
 - [ ] A unit test per adapter stores a row whose text value contains a quote character and reads the same value back.
 
@@ -240,7 +240,7 @@ The owner ruled on 2026-12-02 that the async and blocking code sit in separate f
 - [ ] `rg block_on` over every `impl BlockingStorage` item prints nothing.
 - [ ] `rg async_impl crates/sc-storage/src/blocking` prints nothing.
 - [ ] `rg 'crate::blocking' crates/sc-storage/src/async_impl` prints nothing.
-- [ ] `rg 'async fn|impl Future' crates/sc-storage/src --glob '!async_impl/**'` prints nothing.
+- [ ] `rg 'async fn|impl Future' crates/sc-storage/src --glob '!**/async_impl/**'` prints nothing.
 - [ ] `rg 'BlockingStorage' crates/sc-storage/src --glob '!blocking/**' --glob '!lib.rs'` prints nothing.
 - [ ] `rg 'fn register_schema|trait SchemaDriver' crates/sc-storage/src --glob '!blocking/**' --glob '!async_impl/**'` prints nothing.
 
@@ -284,7 +284,7 @@ Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -
 
 ### Rationale
 
-PRD-STO-2: SQLite, Postgres and MySQL are interchangeable behind the storage trait. The contract crate sits below every adapter and every consumer (ADR-RUN-0022 decision 2).
+PRD-STO-2: SQLite, Postgres and MySQL are interchangeable behind the storage trait. The contract crate sits below every adapter and every consumer (ADR-RUN-0022 decision 2). The set of engines is closed for release 0.5.0 at SQLite, Postgres and MySQL, and a further engine is added by amending this record and REQ-RUN-0333.
 
 ### Success Criteria
 
