@@ -68,16 +68,13 @@ feature, so `rustls` is not in the graph. Adding TLS later is a new feature,
 not a default cost.
 
 `Client::new(Endpoint)` stays the handoff constructor. v0.1 connect and
-request timeouts are each two seconds. The client keeps a private per-client
-header map, initially empty. Since 0.3.0, `Client::with_header` adds or
-replaces one default header sent on each request; callers cannot access or
-provide the map itself. The CLI uses this method for `x-request-id`.
-
-The original v0.1 extension point was a future `#[non_exhaustive]
-ClientOptions` and `Client::with_options(endpoint, options)`. That type was
-not introduced. `Client::new` remains the constructor and uses the fixed
-timeouts; a broader options API remains a possible future extension. A caller
-with a longer operation cannot change the timeout through `with_header`.
+request timeouts are each two seconds, and the client has no header map.
+That limit is not the permanent contract. The extension point is a future
+`#[non_exhaustive] ClientOptions` and `Client::with_options(endpoint, options)`.
+`Client::new` remains and uses the default options. Timeouts and default
+headers are added on `ClientOptions`. v0.1 does not define that type.
+A caller with a longer operation waits for that type; it does not fork the
+client to set a timeout.
 
 ### Error inventory
 
