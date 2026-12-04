@@ -94,7 +94,7 @@ Consumer tables stay out of the engines, so one engine serves every consumer and
 
 **Acceptance Criteria:**
 
-- [ ] `crates/sc-storage/src/lib.rs` declares `StorageRow` with the table, key columns, columns, encode and decode items.
+- [ ] `crates/sc-storage/src/lib.rs` exports `StorageRow` with the table, key columns, columns, encode and decode items.
 - [ ] `rg 'impl StorageRow for' crates/sc-storage/src crates/sc-runtime-db-sqlite/src crates/sc-runtime-db-sqlx/src` prints no line outside a `#[cfg(test)]` module and outside an item behind the cargo feature `conformance` of `sc-storage`.
 - [ ] A unit test per adapter stores a row whose text value contains a quote character and reads the same value back.
 
