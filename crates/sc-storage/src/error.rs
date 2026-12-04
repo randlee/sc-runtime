@@ -10,6 +10,8 @@ pub enum StorageErrorKind {
     Constraint,
     /// An operation reached its deadline.
     Timeout,
+    /// The engine cannot accept work now, for example because it is full or read-only.
+    Unavailable,
     /// The storage owner has shut down.
     Closed,
     /// A transaction must be repeated after a serialization failure.

@@ -366,6 +366,28 @@ async fn held_sqlite_write_lock_maps_to_timeout() {
     locker.execute_batch("ROLLBACK").unwrap();
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn read_only_writer_maps_public_write_to_unavailable() {
+    use sc_storage::StorageErrorKind;
+
+    let (_dir, path) = test_rows::file();
+    let db = test_rows::open(&path).unwrap();
+    tokio::task::block_in_place(|| {
+        db.with_connection(|connection| {
+            connection
+                .execute_batch("PRAGMA query_only=ON")
+                .map_err(|error| crate::AtmError::mailbox_write(error.to_string()))
+        })
+    })
+    .unwrap();
+
+    let error = db
+        .write(&scalar(123, Some("read-only")))
+        .await
+        .expect_err("query-only writer must reject the public write");
+    assert_eq!(error.kind(), StorageErrorKind::Unavailable);
+}
+
 #[tokio::test]
 async fn unreadable_column_is_schema_mismatch_and_missing_table_is_other() {
     use sc_storage::StorageErrorKind;
