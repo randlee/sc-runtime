@@ -573,3 +573,31 @@ REQ-CRON-0002 lets a schedule use a normal crontab string. The six- and seven-fi
 
 - [ ] A test parses `0 0 * * 0` and `0 0 * * 7` and finds that the next run of each from a Saturday is the following Sunday.
 - [ ] A test parses `0 0 13 * 5` and finds next runs on a Friday that is not the 13th and on a 13th that is not a Friday.
+
+## REQ-CRON-0017: Batch flag changes
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-03  
+**Last Updated:** 2026-12-03  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A schedule is one row of the `sc-cron` schedule table. The enabled flag of a schedule is the `enabled` column of its row. `ScheduleStore` is the schedule-store trait of `sc-cron`. `ScheduleStore::set_enabled_many` is its method that sets the enabled flags of a list of named active schedules. `ScheduleStore::replace_and_set_enabled` is its method that writes one schedule with its enabled flag and sets the enabled flags of a list of other named active schedules. A flag change is one enabled flag that one of these methods sets. The writes of `ScheduleStore::replace_and_set_enabled` are the write of its schedule and its flag changes. A store transaction is one transaction of the storage behind a `ScheduleStore`.
+
+**MUST statements:**
+
+- `ScheduleStore::set_enabled_many` MUST make all of its flag changes in one store transaction.
+- `ScheduleStore::replace_and_set_enabled` MUST make all of its writes in one store transaction.
+
+### Rationale
+
+A caller that keeps at most one of several schedules enabled needs another connection to see every flag of the list change at once, or none; separate calls would show a moment with two enabled. REQ-BDC-0720 calls these two methods. They are primitives of the store, not a lock between two rows inside `sc-cron`.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test calls `ScheduleStore::set_enabled_many` with a list that names one schedule that is not active, and finds no flag of the list changed.
+- [ ] A test calls `ScheduleStore::replace_and_set_enabled` with a list that names one schedule that is not active, and finds neither the written schedule nor any flag of the list changed.
