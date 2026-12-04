@@ -1,7 +1,10 @@
 use sc_storage::{
     Condition, Filter, FilterOperator, RowDescription, StorageError, StorageErrorKind, StorageRow,
-    StorageValue, validate_row_type,
+    StorageValue, TransactionFuture, validate_row_type,
 };
+pub(crate) type CountFuture<'a> = TransactionFuture<'a, u64>;
+pub(crate) type DeleteFuture<'a> = TransactionFuture<'a, bool>;
+pub(crate) type DeleteKey<'a> = &'a [StorageValue];
 pub(crate) fn desc<T: StorageRow>() -> RowDescription {
     RowDescription {
         table: T::TABLE,
@@ -85,6 +88,35 @@ pub(crate) fn filter<DB: sqlx::Database>(
     }
     Ok(())
 }
+
+macro_rules! driver_method {
+    (count, $database:ty, $quote:path, $filter:path, $invalid:path) => {
+        fn count<'a>(&'a mut self, row: RowDescription, f: &'a Filter) -> CountFuture<'a> {
+            Box::pin(async move {
+                let table = $quote(row.table);
+                let mut b = QueryBuilder::<$database>::new(format!("SELECT COUNT(*) FROM {table}"));
+                $filter(&mut b, f)?;
+                let executor = &mut *self.connection;
+                let row = b.build().fetch_one(executor).await.map_err(map_error)?;
+                let n: i64 = row.try_get(0).map_err(map_error)?;
+                u64::try_from(n).map_err(|_| $invalid("negative count"))
+            })
+        }
+    };
+    (delete, $database:ty, $quote:path, $keys:path) => {
+        fn delete<'a>(&'a mut self, row: RowDescription, key: DeleteKey<'a>) -> DeleteFuture<'a> {
+            Box::pin(async move {
+                let table = $quote(row.table);
+                let mut b = QueryBuilder::<$database>::new(format!("DELETE FROM {table} WHERE "));
+                $keys(&mut b, row, key)?;
+                let executor = &mut *self.connection;
+                let result = b.build().execute(executor).await.map_err(map_error)?;
+                Ok(result.rows_affected() > 0)
+            })
+        }
+    };
+}
+pub(crate) use driver_method;
 
 macro_rules! storage_impl {
     ($database:ty) => {
