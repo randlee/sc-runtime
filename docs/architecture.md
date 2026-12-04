@@ -67,7 +67,7 @@ remain release predicates; the source change is under verification.
 | Application layer | operations, routes, MCP tools, CLI commands, stores, schemas | the generated project | rendered from `template/` |
 | Generation tooling | options contract, fixtures, driver, wizard | this repo, not published | `wizard/`, `scripts/`, `tests/unit/` |
 
-The scheduler sits above sc-command only (the ADR-RUN-0017 edge); it has no
+The scheduler sits above sc-command (the ADR-RUN-0017 edge) and sc-storage (PRD-CRON-2); it has no
 edge to sc-config or sc-transport (ADR-RUN-0003). The cron command adapter sits
 above the scheduler and sc-command, and the Python binding above sc-config.
 
@@ -2880,11 +2880,12 @@ capturing host values.
    its `Debug` omits output content. Reference strings and provider error prose
    are never emitted.
 7. sc-cron has not shipped a binary or package schema. Sprint b-17 therefore
-   defines one first-release schema at `SCHEMA_VERSION = 1`. It validates
-   the version and required usable columns/defaults/constraints/indexes;
-   byte-for-byte SQL equality and exact column ordering are not gates.
-   Incompatible development files are rejected without mutation with recreate
-   guidance; there is no unreleased migration ladder to implement.
+   defines one first-release schema at `SCHEMA_VERSION = 1`. The consumer runs
+   its CREATE TABLE text; the initial load decodes the required columns and the
+   crate checks no version, constraint or index. Byte-for-byte SQL equality and
+   exact column ordering are not gates. A table whose columns the initial load
+   cannot read is rejected without mutation with recreate guidance, and corrupt
+   rows are skipped as before; there is no unreleased migration ladder to implement.
 8. Environment names and values are UTF-8 and NUL-free. ASCII case-fold name
    collisions are rejected on every platform. An allowlisted non-Unicode
    daemon value fails closed rather than becoming absent. Runtime lookup and
@@ -2899,7 +2900,7 @@ capturing host values.
    against the captured daemon current directory. Secret-bearing `ChildEnv`,
    `ChildSpec`, and `PythonHook` debug output is value-free just like the
    environment model itself. The
-   canonical JSON ordering and required first-release SQLite structure are
+   canonical JSON ordering and required first-release table structure are
    tested as persistence behavior.
 
 ### Consequences
@@ -3154,9 +3155,9 @@ writes. Runtime details and reasons redact distinct nonempty snapshot values,
 longest first, before caps and fixed diagnostic/recovery assembly. Debug exposes
 names/kinds/counts only; trusted raw HookOutput fields remain accessible.
 Exact replacement mitigates accidental disclosure and does not isolate hostile
-source. The complete first-release SQLite schema is version 1 with canonical
-`hook_environment` default `{"dotenv":[],"variables":{}}`; semantic schema checks
-reject incompatible unreleased development tables without migrating/overwriting.
+source. The complete first-release schema is version 1 with canonical
+`hook_environment` default `{"dotenv":[],"variables":{}}`; a schedule table whose columns
+the initial load cannot read is rejected without migrating/overwriting; corrupt rows are skipped as before.
 The library remains general purpose, with open application host registrations,
 no signing/approval gates, and no production dependency on sc-compose or ATM.
 
@@ -3176,7 +3177,7 @@ providers retain responsibility for their explicitly documented overload policy.
 and [the Phase C contract](plans/phase-c/compatibility-contract.md) specify the
 public receiver facade, legacy-safe store admission, directly mutable real
 monotonic budgets, tracked public CRUD/query, restricted generation-fenced
-cleanup, typed expiry and actual physical ownership. This extends ADR-RUN-0013
+cleanup, typed expiry and actual physical ownership. The contract's `commit_hook` and connection-hook clauses are superseded by REQ-CRON-0020 as amended. This extends ADR-RUN-0013
 without changing the bundled schema, existing Rust/Python/Monty targets or environment
 policy in ADR-RUN-0016. It preserves ADR-RUN-0017's temporary nominal command
 logging port rather than claiming upstream observability cleanup.
@@ -3195,7 +3196,7 @@ truthfully declare support or remain on the documented legacy path. C-5 proves
 one application-field store example without changing shared Schedule/DTOs.
 
 Human-approved commit clarification: G/K cut off new commit admission, not
-universal physical commit/fsync completion. The producer's last step
+universal physical commit/fsync completion. For the bundled store that sc-cron ships over sc-storage, the producer's last step
 briefly serializes stop/real-time/class/generation eligibility then releases
 the controller lock before it returns. Admitted transactions may finish later and
 remain physically owned. Report confirmed committed-late, explicit rollback

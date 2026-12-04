@@ -21,8 +21,8 @@ fifth public library. Registry types use compatible `1.5.0`, unified to exact
 1.5.0 by command's temporary pin. Normal cron enables neither command/server
 nor command/test-util; test doubles use dev-dependencies only. The current
 local facade is removed during implementation before initial publication.
-Capability-proven upstream cleanup removes cron -> command and restores the
-original no-sibling boundary. Isolated default/Monty consumers must prove no
+Capability-proven upstream cleanup removes cron -> command, leaving
+`sc-storage` as the only sibling dependency (PRD-CRON-2). Isolated default/Monty consumers must prove no
 axum/rmcp/server leakage; workspace feature unification is not that proof.
 
 ## REQ-CRON-0002: Normal crontab strings
@@ -223,8 +223,8 @@ longest first, before caps and fixed diagnostic/recovery assembly. Debug exposes
 names/kinds/counts only; trusted raw HookOutput fields remain accessible.
 Exact replacement mitigates accidental disclosure and does not isolate hostile
 source. The complete first-release schema is version 1 with canonical
-`hook_environment` default `{"dotenv":[],"variables":{}}`; a schedule table the initial load
-cannot read is rejected without migrating/overwriting.
+`hook_environment` default `{"dotenv":[],"variables":{}}`; a schedule table whose columns the initial load
+cannot read is rejected without migrating/overwriting; corrupt rows are skipped as before.
 The library remains general purpose, with open application host registrations,
 no signing/approval gates, and no production dependency on sc-compose or ATM.
 
@@ -256,7 +256,7 @@ checks observe directly mutable
 deadlines before a transaction is submitted and as the producer's last step. No guard waits indefinitely before consulting context.
 
 Independent stop control closes admission, records only earlier deadlines and
-wakes/interrupts operations while an owning join runs. Grace and cleanup are
+wakes operations while an owning join runs. Grace and cleanup are
 absolute `std::time::Instant` deadlines in a real stop domain distinct from
 the schedule `Clock`. Equal deadlines are valid: T=0 cancels immediately and
 grants no cleanup-write budget. Physical joins may take time; no literal
@@ -265,7 +265,7 @@ All admitted worker and context-aware command tasks remain physically owned
 until completion even if their async waiter is cancelled. The human-approved
 commit admission/outcome contract forbids new ordinary commit admission at/after
 G and cleanup commit admission at/after K; it does not promise universal physical
-commit/fsync completion by those cutoffs. Each store operation is one `AtomicStorage` transaction whose producer reads the row, checks the guard (id, generation, active, enabled) and writes; its last step briefly
+commit/fsync completion by those cutoffs. For the bundled store that sc-cron ships over sc-storage, each mutating store operation is one `AtomicStorage` transaction whose producer reads the row, checks that operation's existing guard and writes; loads and queries are reads. Its last step briefly
 serializes with live stop state/class/generation/real time, releases the
 controller mutex before it returns, returns the existing refusal when stop came first so that nothing commits, and records stop-first/admission-first.
 Second stop remains independently callable while the commit path is blocked.
@@ -276,7 +276,7 @@ mutations or expired-context readback. Bounded separately authorized readback
 may reconcile observed state without claiming exactly-once identity. After an indeterminate result the store remains owned/quarantined. No effects occur after actual physical release. Cleanup expiry
 and actual persisted result are reported honestly after join; no bool false
 stands for unknown, no instantaneous T=0 join or universal 2T guarantee.
-A stop that arrives after the producer's last check does not veto the commit; the row persists and the outcome is typed committed-late. sc-cron cannot interrupt a queue wait or a statement inside the adapter; the adapter's deadline bounds it. Confirmed rollback or no-mutation is reported only when sc-cron's own producer returned the refusal or an error; any other adapter error on a read-write transaction is typed indeterminate. Quarantine covers sc-cron's store, not the application's connection. The port re-runs the producer on a Conflict; a conflict is a rolled-back attempt, not an uncertain mutation, so this is not replay, and the final stop check runs again on each run.
+A stop that arrives after the producer's last check does not veto the commit; the row persists and the outcome is typed committed-late. sc-cron cannot interrupt a queue wait or a statement inside the adapter; the adapter's deadline bounds it. Confirmed rollback or no-mutation is reported only when sc-cron refused before submitting, or its own producer returned the refusal or an error; any other adapter error on a read-write transaction is typed indeterminate. Quarantine covers sc-cron's store, not the application's connection. The port re-runs the producer on a Conflict; a conflict is a rolled-back attempt, not an uncertain mutation, so this is not replay, and the final stop check runs again on each run.
 Legacy direct calls remain
 caller-owned. Preserve bundled schema, generation fencing, stop-before-tick, existing
 Rust/Python/Monty hooks and REQ-CRON-0019 environment policy.
