@@ -32,6 +32,8 @@ Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -
 
 Postgres and MySQL are where sqlx is used (PRD-STO-2). One crate with a feature per engine replaces two generated crates that repeat each other. An application that also uses SQLite links one SQLite client library.
 
+A unique index of Postgres or MySQL does not treat two null values as equal, so the upsert statement of either engine would store a second row for a key that holds a null value (REQ-STO-0001 requires replacement). For such a key, and only for such a key, both adapters delete the rows that match the key with the engine's null-safe comparison and then insert, inside a serializable transaction and a savepoint; a row whose key holds no null value is written with the same single statement as before. As in the SQLite adapter, a replacement by delete and insert fires the table's delete triggers and foreign-key actions (lead decision 2026-12-04, bead run-7y72.sqlx.18).
+
 ### Success Criteria
 
 **Acceptance Criteria:**
@@ -40,6 +42,11 @@ Postgres and MySQL are where sqlx is used (PRD-STO-2). One crate with a feature 
 - [ ] `cargo check -p sc-runtime-db-sqlx --no-default-features --features mysql` exits 0.
 - [ ] The cargo tree with `--all-features` contains neither `sqlx-sqlite` nor `libsqlite3-sys`.
 - [ ] A unit test per engine builds the SQL text of a write of one row type and asserts that engine's placeholder and identifier-quote characters.
+- [ ] The tests `writing_a_null_key_twice_replaces_the_row` and `null_key_insert_refuses_existing_row` of `tests/postgres.rs` and `tests/mysql.rs` run the `sc-storage` conformance functions `nullable_key_write_replaces` and `nullable_key_insert_refuses_duplicate` on a live server and assert one stored row.
+- [ ] The test `concurrent_null_key_writes_are_serialized` of `tests/postgres.rs` and `tests/mysql.rs` holds two writers of the same null key after their delete and before their insert with a lock that the test controls, releases them, and asserts one stored row.
+- [ ] The test `killed_null_writer_rolls_back_delete` of `tests/postgres.rs` and `tests/mysql.rs` ends the session of a writer that is held after its delete and asserts a typed error and the earlier row.
+- [ ] The test `failed_null_key_write_preserves_prior_row_when_error_is_swallowed` of `tests/mysql.rs` makes the insert of a null-key write fail inside a caller's transaction, lets the producer return success, and asserts the earlier row.
+- [ ] A unit test per engine asserts the whole SQL text of a write and of an insert of a row whose key holds no null value.
 
 ### Related Documents
 

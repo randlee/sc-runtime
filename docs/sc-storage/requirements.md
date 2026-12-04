@@ -48,6 +48,7 @@ PRD-STO-1 states the contract: `Storage<T>` reads and writes `T`. PRD-ENG-8 requ
 - [ ] `crates/sc-storage/src/lib.rs` exports `Storage<T>` with `read`, `read_all` and `write`.
 - [ ] A unit test per adapter writes a row, reads it by key, reads a missing key, writes the same key again and reads all rows.
 - [ ] The same unit test passes per adapter for a row type whose key has two columns, and a row that differs in one key column is a second stored row.
+- [ ] The conformance functions `nullable_key_write_replaces` and `nullable_key_insert_refuses_duplicate` of `src/async_impl/conformance.rs` write a row whose key value is null twice and assert one stored row with the second payload, and insert a row with a stored null key and assert the kind `Constraint` and the first row; every adapter runs both.
 
 ### Related Documents
 
