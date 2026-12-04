@@ -84,7 +84,7 @@ pub(crate) async fn read(core: &Core, op: ReadOp) -> Result<ReadOutput, SqliteWr
     .await?
     .map_err(|_| SqliteWriterError::ChannelClosed)?
 }
-fn send_reserved<T>(
+pub(super) fn send_reserved<T>(
     sender: &mpsc::Sender<T>,
     permit: mpsc::Permit<'_, T>,
     job: T,
@@ -115,10 +115,10 @@ async fn wait<T>(
 ) -> Result<T, SqliteWriterError> {
     race(future, expires(budget), error).await
 }
-async fn expires(budget: Duration) {
+pub(super) async fn expires(budget: Duration) {
     let _ = tokio::time::timeout(budget, std::future::pending::<()>()).await;
 }
-async fn race<T>(
+pub(super) async fn race<T>(
     future: impl std::future::Future<Output = T>,
     expiry: impl std::future::Future<Output = ()>,
     error: SqliteWriterError,

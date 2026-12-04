@@ -13,6 +13,8 @@ use tokio::sync::mpsc::{Sender, channel};
 
 pub(crate) enum ReadWork {
     Read(ReadOp, ReplySlot<ReadOutput>),
+    #[cfg(feature = "async")]
+    Begin(crate::transaction::Begin),
     #[cfg(test)]
     Hold(Box<dyn FnOnce(&rusqlite::Connection) + Send>),
 }
@@ -89,6 +91,8 @@ fn reader_loop(
             }
             #[cfg(test)]
             Some(ReadWork::Hold(body)) => body(connection),
+            #[cfg(feature = "async")]
+            Some(ReadWork::Begin(begin)) => crate::transaction::read_only(connection, begin),
             None => break,
         }
     }

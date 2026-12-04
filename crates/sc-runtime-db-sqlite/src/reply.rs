@@ -16,14 +16,34 @@ pub(crate) enum Sender<T> {
 
 pub(crate) struct ReplySlot<T> {
     sender: Option<Sender<T>>,
-    waiting: Arc<AtomicBool>,
+    waiting: Arc<Status>,
+}
+struct Status {
+    waiting: AtomicBool,
+    #[cfg(feature = "async")]
+    accepted: AtomicBool,
+}
+impl Status {
+    fn new() -> Self {
+        Self {
+            waiting: AtomicBool::new(true),
+            #[cfg(feature = "async")]
+            accepted: AtomicBool::new(false),
+        }
+    }
 }
 
 /// Dropped on cancellation or timeout, before unexecuted work can start.
-pub(crate) struct Waiting(Arc<AtomicBool>);
+pub(crate) struct Waiting(Arc<Status>);
+impl Waiting {
+    #[cfg(feature = "async")]
+    pub(crate) fn accepted(&self) -> bool {
+        self.0.accepted.load(Ordering::Acquire)
+    }
+}
 impl Drop for Waiting {
     fn drop(&mut self) {
-        self.0.store(false, Ordering::Release);
+        self.0.waiting.store(false, Ordering::Release);
     }
 }
 
@@ -32,11 +52,11 @@ impl<T> ReplySlot<T> {
     pub(crate) fn new(sender: SyncSender<Result<T, SqliteWriterError>>) -> Self {
         Self {
             sender: Some(Sender::Blocking(sender)),
-            waiting: Arc::new(AtomicBool::new(true)),
+            waiting: Arc::new(Status::new()),
         }
     }
     pub(crate) fn channel(sender: Sender<T>) -> (Self, Waiting) {
-        let waiting = Arc::new(AtomicBool::new(true));
+        let waiting = Arc::new(Status::new());
         (
             Self {
                 sender: Some(sender),
@@ -46,7 +66,7 @@ impl<T> ReplySlot<T> {
         )
     }
     pub(crate) fn is_closed(&self) -> bool {
-        if !self.waiting.load(Ordering::Acquire) {
+        if !self.waiting.waiting.load(Ordering::Acquire) {
             return true;
         }
         #[cfg(feature = "async")]
@@ -54,6 +74,10 @@ impl<T> ReplySlot<T> {
             return sender.is_closed();
         }
         false
+    }
+    #[cfg(feature = "async")]
+    pub(crate) fn accept(&self) {
+        self.waiting.accepted.store(true, Ordering::Release);
     }
     pub(crate) fn completion(self, result: Result<T, SqliteWriterError>) -> Completion
     where

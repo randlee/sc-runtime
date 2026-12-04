@@ -44,6 +44,8 @@ pub(crate) enum Job {
     #[cfg(any(test, feature = "blocking"))]
     Transaction(TransactionBody),
     Read(ReadOp, ReplySlot<ReadOutput>),
+    #[cfg(feature = "async")]
+    Begin(crate::transaction::Begin),
 }
 impl Job {
     #[cfg(any(test, feature = "blocking"))]
@@ -261,6 +263,12 @@ fn process_batch(connection: &mut Connection, batch: Vec<Job>) {
             #[cfg(any(test, feature = "blocking"))]
             Job::Transaction(body) => replies.push(body(Ok(&mut transaction))),
             Job::Read(op, reply) => reply.send(op.execute(&transaction)),
+            #[cfg(feature = "async")]
+            Job::Begin(begin) => {
+                if let Some(reply) = crate::transaction::serve(&mut transaction, begin) {
+                    replies.push(reply);
+                }
+            }
         }
     }
     commit_and_reply(transaction, replies);
@@ -275,6 +283,11 @@ fn fail_batch(batch: impl Iterator<Item = Job>, error: rusqlite::Error) {
             Job::Transaction(body) => body(Err(error.share())),
             Job::Read(_, reply) => {
                 reply.send(Err(error.share()));
+                continue;
+            }
+            #[cfg(feature = "async")]
+            Job::Begin(begin) => {
+                begin.ready.send(Err(error.share()));
                 continue;
             }
         };

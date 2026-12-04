@@ -10,6 +10,8 @@ pub(crate) struct RowType {
 }
 pub(super) struct RowSql {
     pub(super) write: String,
+    #[cfg(feature = "async")]
+    pub(super) insert: String,
     pub(super) delete: String,
     pub(super) select: String,
     pub(super) key: String,
@@ -20,6 +22,14 @@ thread_local! {
     static SQL: RefCell<HashMap<RowType, Rc<RowSql>>> = RefCell::new(HashMap::new());
 }
 impl RowType {
+    #[cfg(feature = "async")]
+    pub(super) fn from_description(row: sc_storage::RowDescription) -> Self {
+        Self {
+            table: row.table,
+            columns: row.columns,
+            keys: row.key_columns,
+        }
+    }
     pub(super) fn of<T: StorageRow>() -> Result<Self, StorageError> {
         validate_row_type::<T>()?;
         Ok(Self {
@@ -63,6 +73,8 @@ impl RowType {
             .join(" AND ");
         let select = format!("SELECT {columns} FROM {table}");
         RowSql {
+            #[cfg(feature = "async")]
+            insert: format!("INSERT INTO {table} ({columns}) VALUES ({binds})"),
             write: format!(
                 "INSERT INTO {table} ({columns}) VALUES ({binds}) ON CONFLICT ({}) DO UPDATE SET {updates} WHERE {identity}",
                 names(self.keys)

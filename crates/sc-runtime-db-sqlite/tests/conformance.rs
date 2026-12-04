@@ -31,11 +31,13 @@ mod async_suite {
         ($($name:ident),+ $(,)?) => {$(
             #[tokio::test]
             async fn $name() {
+                tokio::time::timeout(std::time::Duration::from_secs(1800), async {
                 let (_dir, path) = fresh_database();
                 let database = SqliteDatabase::open(&path, SqliteOpenOptions::default())
                     .await
                     .expect("open adapter");
                 suite::$name(&database).await.expect("suite case");
+                }).await.expect("conformance hang guard");
             }
         )+};
     }
@@ -55,6 +57,11 @@ mod async_suite {
         count_each_filter,
         delete_true_then_false,
         unknown_column_is_refused,
+        transaction_commits_two_row_types,
+        transaction_rolls_back_producer_error,
+        transaction_handle_crud_and_queries,
+        read_only_transaction_refuses_mutations,
+        transaction_value_error_and_borrowed_producer,
     );
 }
 
