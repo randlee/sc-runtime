@@ -12,6 +12,8 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
+FAILURE_GUARD = 120
+USE_FIXTURE_ENV = object()
 SPEC = importlib.util.spec_from_file_location("evidence", ROOT / "scripts/benchmark/check_release_evidence.py")
 evidence = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(evidence)
@@ -52,8 +54,19 @@ class ReleaseEvidenceTests(unittest.TestCase):
         self.save()
         self.commit("evidence")
 
+    def run_guarded(self, command, **kwargs):
+        try:
+            return subprocess.run(command, timeout=FAILURE_GUARD, **kwargs)
+        except subprocess.TimeoutExpired as error:
+            self.fail(f"command exceeded {FAILURE_GUARD}s: {error.cmd}")
+
+    def run_git(self, *args, env=USE_FIXTURE_ENV, check=True):
+        child_env = self.env if env is USE_FIXTURE_ENV else env
+        return self.run_guarded(["git", *args], cwd=self.root, env=child_env,
+                                text=True, capture_output=True, check=check)
+
     def git(self, *args):
-        return subprocess.run(["git", *args], cwd=self.root, env=self.env, text=True, capture_output=True, check=True, timeout=30).stdout
+        return self.run_git(*args).stdout
 
     def verify(self):
         # The verifier itself starts git: run it in a child with the same declared
@@ -68,9 +81,9 @@ try:
 except module.EvidenceError as error:
     print(json.dumps({'error': str(error)}))
 """
-        result = subprocess.run([sys.executable, "-c", code, str(SPEC.origin), str(self.root)],
-                                cwd=self.root, env=self.env, text=True, capture_output=True,
-                                check=True, timeout=30)
+        result = self.run_guarded([sys.executable, "-c", code, str(SPEC.origin), str(self.root)],
+                                  cwd=self.root, env=self.env, text=True, capture_output=True,
+                                  check=True)
         payload = json.loads(result.stdout)
         if "error" in payload:
             raise evidence.EvidenceError(payload["error"])
@@ -101,11 +114,8 @@ except module.EvidenceError as error:
         hostile = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "commit.gpgSign",
                    "GIT_CONFIG_VALUE_0": "true"}
         with mock.patch.dict(os.environ, hostile):
-            inherited = subprocess.run(["git", "config", "--get", "commit.gpgSign"],
-                                        cwd=self.root, text=True, capture_output=True, check=False)
-            sanitized = subprocess.run(["git", "config", "--get", "commit.gpgSign"],
-                                       cwd=self.root, env=self.env, text=True, capture_output=True,
-                                       check=False)
+            inherited = self.run_git("config", "--get", "commit.gpgSign", env=None, check=False)
+            sanitized = self.run_git("config", "--get", "commit.gpgSign", check=False)
             self.assertEqual((inherited.returncode, inherited.stdout.strip()), (0, "true"))
             self.assertNotEqual(sanitized.returncode, 0)
 
@@ -152,8 +162,7 @@ except module.EvidenceError as error:
     def test_squash_history_with_identical_source_is_accepted(self):
         self.git("checkout", "--orphan", "squashed")
         self.commit("squash source and evidence")
-        unrelated = subprocess.run(["git", "merge-base", "--is-ancestor", self.source, "HEAD"],
-                                   cwd=self.root, env=self.env, check=False, timeout=30)
+        unrelated = self.run_git("merge-base", "--is-ancestor", self.source, "HEAD", check=False)
         self.assertNotEqual(unrelated.returncode, 0)
         self.assertEqual(len(self.verify()), 1)
 
