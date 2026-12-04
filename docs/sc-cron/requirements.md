@@ -21,8 +21,8 @@ fifth public library. Registry types use compatible `1.5.0`, unified to exact
 1.5.0 by command's temporary pin. Normal cron enables neither command/server
 nor command/test-util; test doubles use dev-dependencies only. The current
 local facade is removed during implementation before initial publication.
-Capability-proven upstream cleanup removes cron -> command and restores the
-original no-sibling boundary. Isolated default/Monty consumers must prove no
+Capability-proven upstream cleanup removes cron -> command, leaving
+`sc-storage` as the only sibling dependency (PRD-CRON-2). Isolated default/Monty consumers must prove no
 axum/rmcp/server leakage; workspace feature unification is not that proof.
 
 ## REQ-CRON-0002: Normal crontab strings
@@ -223,8 +223,8 @@ longest first, before caps and fixed diagnostic/recovery assembly. Debug exposes
 names/kinds/counts only; trusted raw HookOutput fields remain accessible.
 Exact replacement mitigates accidental disclosure and does not isolate hostile
 source. The complete first-release schema is version 1 with canonical
-`hook_environment` default `{"dotenv":[],"variables":{}}`; a schedule table the initial load
-cannot read is rejected without migrating/overwriting.
+`hook_environment` default `{"dotenv":[],"variables":{}}`; the initial load decodes every
+row, and a table it cannot read or whose rows fail those semantic checks is rejected without migrating/overwriting.
 The library remains general purpose, with open application host registrations,
 no signing/approval gates, and no production dependency on sc-compose or ATM.
 
@@ -256,7 +256,7 @@ checks observe directly mutable
 deadlines before a transaction is submitted and as the producer's last step. No guard waits indefinitely before consulting context.
 
 Independent stop control closes admission, records only earlier deadlines and
-wakes/interrupts operations while an owning join runs. Grace and cleanup are
+wakes operations while an owning join runs. Grace and cleanup are
 absolute `std::time::Instant` deadlines in a real stop domain distinct from
 the schedule `Clock`. Equal deadlines are valid: T=0 cancels immediately and
 grants no cleanup-write budget. Physical joins may take time; no literal
