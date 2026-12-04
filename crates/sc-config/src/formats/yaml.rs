@@ -9,8 +9,14 @@ use serde_saphyr::granit_parser::{Event, Parser, ScalarStyle, Tag};
 use crate::ConfigError;
 use crate::constants::{MAX_NESTING_DEPTH, MAX_YAML_ALIASES};
 
+fn text<'a>(path: &Path, bytes: &'a [u8]) -> Result<&'a str, ConfigError> {
+    let text = std::str::from_utf8(bytes)
+        .map_err(|error| super::failure(path, 0, 0, error.to_string()))?;
+    Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
+}
+
 pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
-    let input = super::text(path, bytes)?;
+    let input = text(path, bytes)?;
     let mut budget = serde_saphyr::Budget::default();
     budget.max_aliases = MAX_YAML_ALIASES;
     budget.max_depth = MAX_NESTING_DEPTH;
