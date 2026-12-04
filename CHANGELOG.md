@@ -4,8 +4,8 @@ All notable changes to the sc-runtime SDK crates are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the crates follow [Semantic Versioning](https://semver.org/) (pre-1.0:
 a minor bump may break the API). All published crates share one version:
-`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron` and
-`sc-cron-commands`.
+`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`,
+`sc-cron-commands` and `sc-runtime-db-sqlx`.
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
