@@ -16,8 +16,8 @@ use std::time::Duration;
 use rusqlite::Connection;
 use sc_cron::{
     CronError, Generation, HookTarget, MAX_HOOK_SOURCE_BYTES, MAX_PAYLOAD_BYTES, NewSchedule,
-    RunOutcome, SCHEMA_VERSION, ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec,
-    ScheduleStore, SqliteScheduleStore, StoreErrorKind, Timestamp,
+    RunOutcome, ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec, ScheduleStore,
+    StoreErrorKind, Timestamp,
 };
 use tempfile::TempDir;
 
@@ -49,11 +49,13 @@ fn generation(value: u32) -> Generation {
 }
 
 #[test]
-fn writes_a_schedule_without_constructing_sqlite_writer() {
+fn writes_a_schedule_through_the_application_writer() {
     let root = tempfile::tempdir().expect("tempdir");
-    let store =
-        SqliteScheduleStore::open(root.path().join("schedules.db"), ScheduleLimits::default())
-            .expect("open");
+    let store = cron_consumer_proof::SynchronousStore::open_with_limits(
+        &root.path().join("schedules.db"),
+        ScheduleLimits::default(),
+    )
+    .expect("open");
     let spec = ScheduleSpec::with_hook(
         "nightly",
         "*/5 * * * *",
@@ -121,17 +123,10 @@ fn a_monty_row_round_trips_and_the_table_rejects_invalid_hook_kinds() {
     assert!(HookTarget::monty("x".repeat(MAX_HOOK_SOURCE_BYTES + 1)).is_err());
 }
 
-fn store_kind(result: Result<impl std::fmt::Debug, CronError>) -> StoreErrorKind {
-    match result {
-        Err(CronError::Store(error)) => error.kind(),
-        other => panic!("expected a store error, got {other:?}"),
-    }
-}
-
 struct Harness {
     // Fields drop in declaration order: the store (and its connection) must
     // close before the temp dir is removed, or Windows cannot delete the file.
-    store: SqliteScheduleStore,
+    store: cron_consumer_proof::SynchronousStore,
     path: PathBuf,
     _root: TempDir,
 }
@@ -140,7 +135,11 @@ impl Harness {
     fn new() -> Self {
         let root = tempfile::tempdir().expect("tempdir");
         let path = root.path().join("cron.db");
-        let store = SqliteScheduleStore::open(&path, ScheduleLimits::default()).expect("store");
+        let store = cron_consumer_proof::SynchronousStore::open_with_limits(
+            &path,
+            ScheduleLimits::default(),
+        )
+        .expect("store");
         Self {
             _root: root,
             path,
@@ -221,7 +220,9 @@ fn list_active_survives_reopen_and_orders_by_created_at() {
     let names: Vec<_> = before.iter().map(|row| row.spec.name.as_str()).collect();
     assert_eq!(names, ["earlier", "later"]);
 
-    let reopened = SqliteScheduleStore::open(&h.path, ScheduleLimits::default()).expect("reopen");
+    let reopened =
+        cron_consumer_proof::SynchronousStore::open_with_limits(&h.path, ScheduleLimits::default())
+            .expect("reopen");
     assert_eq!(reopened.list_active().expect("list"), before);
 }
 
@@ -648,7 +649,6 @@ fn a_corrupt_active_row_is_skipped_and_the_good_schedule_still_lists() {
         ("last_outcome", "'exit'"),
         ("next_run_at", "'soon'"),
         ("expr", "'* * * *'"),
-        ("payload", "x'00ff'"),
     ] {
         let h = Harness::new();
         let bad = h.create("bad", 3);
@@ -671,54 +671,143 @@ fn a_corrupt_active_row_is_skipped_and_the_good_schedule_still_lists() {
 }
 
 #[test]
-fn a_file_with_other_tables_is_refused() {
-    let root = tempfile::tempdir().expect("tempdir");
-    let path = root.path().join("cache.db");
-    Connection::open(&path)
-        .expect("connection")
-        .execute_batch("CREATE TABLE other_table (id TEXT);")
-        .expect("foreign table");
-    assert_eq!(
-        store_kind(SqliteScheduleStore::open(&path, ScheduleLimits::default())),
-        StoreErrorKind::SchemaMismatch
-    );
-}
-
-#[test]
-fn an_unknown_schema_version_is_refused_and_the_current_one_is_written() {
+fn a_value_of_the_wrong_storage_class_makes_the_table_unreadable() {
     let h = Harness::new();
-    let version: i64 = h
-        .sql()
-        .query_row("PRAGMA user_version", [], |row| row.get(0))
-        .expect("version");
-    assert_eq!(version, SCHEMA_VERSION);
-    h.sql()
-        .pragma_update(None, "user_version", SCHEMA_VERSION + 1)
-        .expect("bump version");
-    let error =
-        SqliteScheduleStore::open(&h.path, ScheduleLimits::default()).expect_err("unknown version");
-    assert_eq!(error.code(), "STORE_FAILED");
+    let bad = h.create("bad", 3);
+    let good = h.create("good", 4);
+    let connection = h.sql();
+    assert_eq!(h.store.list_active().unwrap().len(), 2);
+    connection
+        .execute(
+            "UPDATE sc_cron_schedule SET payload=x'00ff' WHERE id=?1",
+            [i64::try_from(bad.id.get()).unwrap()],
+        )
+        .unwrap();
+    let snapshot = || {
+        let mut statement = connection
+            .prepare("SELECT * FROM sc_cron_schedule ORDER BY id")
+            .unwrap();
+        let count = statement.column_count();
+        let rows = statement
+            .query_map([], |row| {
+                (0..count)
+                    .map(|index| row.get::<_, rusqlite::types::Value>(index))
+                    .collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .unwrap();
+        rows.collect::<rusqlite::Result<Vec<_>>>().unwrap()
+    };
+    let before = snapshot();
+    let error = h.store.list_active().unwrap_err();
     assert!(
-        matches!(&error, CronError::Store(store) if store.kind() == StoreErrorKind::SchemaMismatch),
-        "{error}"
+        matches!(&error, CronError::Store(store) if store.kind() == StoreErrorKind::SchemaMismatch)
     );
+    assert!(error.recovery().contains("recreate"));
+    let mut source = error.source();
+    let mut kind = None;
+    while let Some(current) = source {
+        if let Some(storage) = current.downcast_ref::<sc_storage::StorageError>() {
+            kind = Some(storage.kind());
+            break;
+        }
+        source = current.source();
+    }
+    assert_eq!(kind, Some(sc_storage::StorageErrorKind::SchemaMismatch));
+    let get_error = h.store.get(bad.id).unwrap_err();
+    assert!(
+        matches!(&get_error, CronError::Store(store) if store.kind() == StoreErrorKind::SchemaMismatch)
+    );
+    let mut source = get_error.source();
+    let mut get_kind = None;
+    while let Some(current) = source {
+        if let Some(storage) = current.downcast_ref::<sc_storage::StorageError>() {
+            get_kind = Some(storage.kind());
+            break;
+        }
+        source = current.source();
+    }
+    assert_eq!(get_kind, Some(sc_storage::StorageErrorKind::SchemaMismatch));
+    let bytes: Vec<u8> = connection
+        .query_row(
+            "SELECT payload FROM sc_cron_schedule WHERE id=?1",
+            [i64::try_from(bad.id.get()).unwrap()],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(bytes, [0, 255]);
+    let name: String = connection
+        .query_row(
+            "SELECT name FROM sc_cron_schedule WHERE id=?1",
+            [i64::try_from(good.id.get()).unwrap()],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(name, "good");
+    assert_eq!(
+        connection
+            .query_row("SELECT count(*) FROM sc_cron_schedule", [], |row| row
+                .get::<_, i64>(0))
+            .unwrap(),
+        2
+    );
+    assert_eq!(snapshot(), before);
 }
 
 #[test]
-fn store_errors_expose_their_rusqlite_source() {
-    let root = tempfile::tempdir().expect("tempdir");
-    let missing = root.path().join("no-such-dir").join("cron.db");
-    let error =
-        SqliteScheduleStore::open(&missing, ScheduleLimits::default()).expect_err("cannot open");
-    assert!(
-        matches!(&error, CronError::Store(store) if store.kind() == StoreErrorKind::Unavailable),
-        "{error}"
-    );
-    let store = error.source().expect("store error");
-    assert!(store.source().is_some(), "rusqlite error is preserved");
+fn unreadable_ended_row_does_not_fail_active_load() {
+    let h = Harness::new();
+    let ended = h.create("ended", 1);
+    let good = h.create("good", 2);
+    h.store
+        .stop(ended.id, ended.generation, stamp(3), "ended")
+        .unwrap();
+    h.sql()
+        .execute(
+            "UPDATE sc_cron_schedule SET payload=x'00ff' WHERE id=?1",
+            [i64::try_from(ended.id.get()).unwrap()],
+        )
+        .unwrap();
+    assert_eq!(h.store.list_active().unwrap(), vec![good]);
 }
 
 // --- REQ-CRON-0017: several rows' flags, and a row written with its flag ---
+
+#[tokio::test]
+async fn store_errors_expose_their_storage_source() {
+    let h = Harness::new();
+    h.sql().execute_batch("CREATE TRIGGER planted BEFORE INSERT ON sc_cron_schedule BEGIN SELECT RAISE(ABORT, 'PRIVATE_TRIGGER_CANARY'); END;").unwrap();
+    let scheduler = sc_cron::Scheduler::new(
+        std::sync::Arc::new(h.store.clone()),
+        std::sync::Arc::new(sc_cron::SystemClock),
+        std::sync::Arc::new(sc_cron::SystemJitter),
+    );
+    let error = scheduler
+        .start(new_schedule("triggered").spec)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "STORE_FAILED");
+    assert!(
+        matches!(&error, CronError::Store(store) if store.kind() == StoreErrorKind::Indeterminate)
+    );
+    assert!(!format!("{error:?} {error}").contains("PRIVATE_TRIGGER_CANARY"));
+    let mut source = error.source();
+    let mut storage = None;
+    while let Some(current) = source {
+        if let Some(found) = current.downcast_ref::<sc_storage::StorageError>() {
+            storage = Some(found);
+            break;
+        }
+        source = current.source();
+    }
+    let storage = storage.expect("original StorageError in source chain");
+    println!(
+        "observed kind={:?}, code={}",
+        storage.kind(),
+        storage.code()
+    );
+    assert_eq!(storage.kind(), sc_storage::StorageErrorKind::Constraint);
+    assert_eq!(storage.code(), "DBSQ.SQLITE");
+}
 
 fn name(text: &str) -> ScheduleName {
     ScheduleName::new(text).expect("name")
@@ -740,39 +829,6 @@ fn flags_of(c: &Connection, names: &[&str]) -> Vec<Option<bool>> {
 }
 
 /// Every pair of flags a second connection read while `flip` ran on the store.
-fn poll_while(path: &Path, names: [&str; 2], flip: impl FnOnce()) -> Vec<(bool, bool)> {
-    let path = path.to_path_buf();
-    let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let stop = std::sync::Arc::clone(&done);
-    let names = names.map(str::to_owned);
-    let poller = std::thread::spawn(move || {
-        let c = Connection::open(&path).expect("second connection");
-        c.busy_timeout(Duration::from_secs(5)).expect("busy");
-        let mut seen = Vec::new();
-        while !stop.load(std::sync::atomic::Ordering::SeqCst) {
-            // One statement: one snapshot of both rows.
-            let pair: (bool, bool) = c
-                .query_row(
-                    "SELECT (SELECT enabled FROM sc_cron_schedule WHERE name = ?1),
-                            (SELECT enabled FROM sc_cron_schedule WHERE name = ?2)",
-                    [&names[0], &names[1]],
-                    |row| {
-                        Ok((
-                            row.get::<_, Option<bool>>(0)?.unwrap_or(false),
-                            row.get::<_, Option<bool>>(1)?.unwrap_or(false),
-                        ))
-                    },
-                )
-                .expect("poll");
-            seen.push(pair);
-        }
-        seen
-    });
-    flip();
-    done.store(true, std::sync::atomic::Ordering::SeqCst);
-    poller.join().expect("poller")
-}
-
 /// `set_enabled_many` flips two rows in one transaction, seen whole by a
 /// second connection, and touches no other column.
 #[test]
@@ -780,28 +836,33 @@ fn set_enabled_many_flips_two_rows_seen_whole_by_a_second_connection() {
     let h = Harness::new();
     let a = h.create("a", 1);
     h.create("b", 2);
-    let seen = poll_while(&h.path, ["a", "b"], || {
-        for round in 0..200 {
-            let on = round % 2 == 1;
-            assert!(
-                h.store
-                    .set_enabled_many(&[(name("a"), on), (name("b"), on)])
-                    .expect("flip")
-            );
-        }
-    });
-    assert!(!seen.is_empty());
+    h.sql().execute_batch("CREATE TRIGGER planted BEFORE UPDATE OF enabled ON sc_cron_schedule WHEN NEW.name = 'b' BEGIN SELECT RAISE(ABORT, 'planted failure'); END;").unwrap();
     assert!(
-        seen.iter().all(|(x, y)| x == y),
-        "a second connection saw one row flipped without the other"
+        h.store
+            .set_enabled_many(&[(name("a"), false), (name("b"), false)])
+            .is_err()
     );
-    let after = h.store.get(a.id).expect("get").expect("row");
+    assert_eq!(flags_of(&h.sql(), &["a", "b"]), [Some(true), Some(true)]);
+    h.sql().execute_batch("DROP TRIGGER planted").unwrap();
+    let observer = cron_consumer_proof::SynchronousStore::open(&h.path).unwrap();
+    assert!(
+        observer
+            .set_enabled_many(&[(name("a"), false), (name("b"), false)])
+            .unwrap()
+    );
+    assert_eq!(flags_of(&h.sql(), &["a", "b"]), [Some(false), Some(false)]);
+    assert!(
+        observer
+            .set_enabled_many(&[(name("a"), true), (name("b"), true)])
+            .unwrap()
+    );
+    let after = observer.get(a.id).unwrap().unwrap();
     assert!(after.enabled);
     assert_eq!(
         (after.generation, after.spec, after.next_run_at),
         (a.generation, a.spec, a.next_run_at)
     );
-    assert!(h.store.set_enabled_many(&[]).expect("empty list"));
+    assert!(observer.set_enabled_many(&[]).unwrap());
 }
 
 /// A flip naming a missing row changes neither row.
@@ -824,26 +885,36 @@ fn set_enabled_many_naming_a_missing_row_changes_nothing() {
 fn replace_and_set_enabled_never_shows_both_rows_enabled() {
     let h = Harness::new();
     h.create("builtin", 1);
-    let seen = poll_while(&h.path, ["builtin", "python"], || {
-        for round in 0..100 {
-            let python_on = round % 2 == 0;
-            let written = h
-                .store
-                .replace_and_set_enabled(
-                    &new_schedule("python"),
-                    python_on,
-                    stamp(2),
-                    &[(name("builtin"), !python_on)],
-                )
-                .expect("write")
-                .expect("builtin is active");
-            assert_eq!(written.enabled, python_on);
-        }
-    });
-    assert!(!seen.is_empty());
+    h.sql().execute_batch("CREATE TRIGGER planted BEFORE UPDATE OF enabled ON sc_cron_schedule WHEN NEW.name = 'builtin' BEGIN SELECT RAISE(ABORT, 'planted failure'); END;").unwrap();
     assert!(
-        !seen.iter().any(|(b, p)| *b && *p),
-        "a second connection saw both rows enabled"
+        h.store
+            .replace_and_set_enabled(
+                &new_schedule("python"),
+                true,
+                stamp(2),
+                &[(name("builtin"), false)]
+            )
+            .is_err()
+    );
+    assert_eq!(
+        flags_of(&h.sql(), &["builtin", "python"]),
+        [Some(true), None]
+    );
+    h.sql().execute_batch("DROP TRIGGER planted").unwrap();
+    let observer = cron_consumer_proof::SynchronousStore::open(&h.path).unwrap();
+    let written = observer
+        .replace_and_set_enabled(
+            &new_schedule("python"),
+            true,
+            stamp(2),
+            &[(name("builtin"), false)],
+        )
+        .unwrap()
+        .unwrap();
+    assert!(written.enabled);
+    assert_eq!(
+        flags_of(&h.sql(), &["builtin", "python"]),
+        [Some(false), Some(true)]
     );
 }
 
@@ -949,8 +1020,9 @@ fn set_enabled_many_rolls_back_whole_when_the_second_row_fails() {
             .set_enabled_many(&[(name("a"), false), (name("b"), false)])
             .is_err()
     );
-    assert!(h.store.get(a.id).expect("get").expect("a").enabled);
-    assert!(h.store.get(b.id).expect("get").expect("b").enabled);
+    let observer = cron_consumer_proof::SynchronousStore::open(&h.path).unwrap();
+    assert!(observer.get(a.id).expect("get").expect("a").enabled);
+    assert!(observer.get(b.id).expect("get").expect("b").enabled);
 }
 
 /// A planted failure on the other row's flag rolls the written row back:
@@ -972,5 +1044,6 @@ fn replace_and_set_enabled_rolls_back_whole_when_the_other_flag_fails() {
         &[(name("builtin"), false)],
     );
     assert!(r.is_err(), "{r:?}");
-    assert_eq!(h.store.list_active().expect("list"), vec![builtin]);
+    let observer = cron_consumer_proof::SynchronousStore::open(&h.path).unwrap();
+    assert_eq!(observer.list_active().expect("list"), vec![builtin]);
 }

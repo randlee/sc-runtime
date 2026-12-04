@@ -21,7 +21,7 @@
     reason = "test code: a failed expectation is the test failure"
 )]
 
-#[path = "common/child_env.rs"]
+#[path = "../../../../crates/sc-cron/tests/common/child_env.rs"]
 mod child_env;
 
 use std::io::{BufRead, BufReader, Write};
@@ -32,8 +32,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
 use sc_cron::{
-    Generation, ManualClock, RunOutcome, ScheduleId, ScheduleLimits, ScheduleSpec, ScheduleStore,
-    Scheduler, SeqJitter, SqliteScheduleStore, Timestamp,
+    Generation, ManualClock, RunOutcome, ScheduleId, ScheduleSpec, ScheduleStore, Scheduler,
+    SeqJitter, Timestamp,
 };
 
 const PEER_FLAG: &str = "--two-process-peer";
@@ -42,14 +42,22 @@ const PEER_FLAG: &str = "--two-process-peer";
 /// A sqlite call takes milliseconds; this only bounds a hang.
 const PEER_TIMEOUT: Duration = sc_cron::ManualClock::HANG_GUARD;
 
-type Shared = Scheduler<SqliteScheduleStore, ManualClock, SeqJitter>;
+type Shared = Scheduler<cron_consumer_proof::SynchronousStore, ManualClock, SeqJitter>;
+
+fn wait<T>(future: impl std::future::Future<Output = T>) -> T {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime")
+        .block_on(future)
+}
 
 fn scheduler(path: &Path) -> Shared {
     let clock = Arc::new(ManualClock::new(
         "2026-10-25T00:00:00Z".parse().expect("timestamp"),
     ));
     Scheduler::new(
-        Arc::new(SqliteScheduleStore::open(path, ScheduleLimits::default()).expect("open")),
+        Arc::new(cron_consumer_proof::SynchronousStore::open(path).expect("open")),
         clock,
         Arc::new(SeqJitter::default()),
     )
@@ -100,7 +108,7 @@ fn peer(path: &Path) {
         let line = line.expect("command");
         let words: Vec<&str> = line.split_whitespace().collect();
         let reply = match words.first().copied() {
-            Some("start") => match scheduler.start(spec()) {
+            Some("start") => match wait(scheduler.start(spec())) {
                 Ok(row) => format!("started {} {}", row.id, row.generation),
                 Err(error) => format!("error {}", error.code()),
             },
@@ -229,15 +237,14 @@ fn parent() {
     let mut peer = Peer::spawn(&path);
 
     // Process A starts the schedule: generation 1.
-    let first = mine.start(spec()).expect("start");
+    let first = wait(mine.start(spec())).expect("start");
     assert_eq!(first.generation.get(), 1);
 
     // Process B cannot start the name while A holds it active.
     assert_eq!(peer.ask("start"), "error ALREADY_ACTIVE");
 
     // A ends it and B restarts it: same id, generation 2.
-    mine.stop(first.id, first.generation, "handover")
-        .expect("stop");
+    wait(mine.stop(first.id, first.generation, "handover")).expect("stop");
     assert_eq!(
         peer.ask("start"),
         format!("started {} 2", first.id),
@@ -255,7 +262,7 @@ fn parent() {
     assert!(!store.set_next(first.id, stale, stamp()).expect("set_next"));
     assert!(!store.stop(first.id, stale, stamp(), "stale").expect("stop"));
     assert!(matches!(
-        mine.start(spec()),
+        wait(mine.start(spec())),
         Err(sc_cron::CronError::AlreadyActive(_))
     ));
     let row = store.get(first.id).expect("get").expect("row");
@@ -267,7 +274,7 @@ fn parent() {
     // The other way round: B ends generation 2, A restarts it as generation 3,
     // and B's generation-2 writes change nothing.
     assert_eq!(peer.ask(&format!("stop {} 2", first.id)), "changed true");
-    let third = mine.start(spec()).expect("restart");
+    let third = wait(mine.start(spec())).expect("restart");
     assert_eq!((third.id, third.generation.get()), (first.id, 3));
     for command in ["record", "set_next", "stop"] {
         assert_eq!(

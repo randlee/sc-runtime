@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use sc_command::observability::{RecordingCanonicalLog, RejectingCanonicalLog, SharedCanonicalLog};
 use sc_cron::{
-    PythonHook, ScheduleLimits, ScheduleSpec, Scheduler, SeqJitter, SqliteScheduleStore,
-    SystemClock, SystemJitter,
+    CronStorage, PythonHook, ScheduleLimits, ScheduleSpec, Scheduler, SeqJitter, SystemClock,
+    SystemJitter,
 };
 use sc_observability_types::ServiceName;
 
@@ -28,8 +28,8 @@ fn generic_providers_and_shared_coord_keep_original_identity() {
     let shared = scheduler.share();
     assert!(Arc::ptr_eq(shared.store(), &store));
     assert_eq!(Arc::strong_count(&logger), 3); // caller, recorder, one shared RunCoord
-    let row = shared
-        .start(
+    let row = common::memory::wait(
+        shared.start(
             ScheduleSpec::new(
                 "sentinel",
                 "* * * * *",
@@ -37,8 +37,9 @@ fn generic_providers_and_shared_coord_keep_original_identity() {
                 serde_json::json!({}),
             )
             .unwrap(),
-        )
-        .unwrap();
+        ),
+    )
+    .unwrap();
     assert_eq!(row.jitter, Duration::from_millis(123));
     assert_eq!(jitter.calls().len(), 1);
     let events = recorder.events();
@@ -50,13 +51,12 @@ fn generic_providers_and_shared_coord_keep_original_identity() {
 
 #[test]
 fn built_in_open_installs_same_handle_once_and_legacy_defaults_stay_fixed() {
-    let root = tempfile::tempdir().unwrap();
     let recorder = Arc::new(RecordingCanonicalLog::new(
         ServiceName::new("builtins").unwrap(),
     ));
     let logger: SharedCanonicalLog = recorder.clone();
     let scheduler = Scheduler::open_with_logger(
-        root.path().join("cron.db"),
+        common::test_adapter::TestAdapter::default(),
         ScheduleLimits::default(),
         Arc::new(SystemClock),
         Arc::clone(&logger),
@@ -68,7 +68,10 @@ fn built_in_open_installs_same_handle_once_and_legacy_defaults_stay_fixed() {
     assert!(format!("{:?}", scheduler.store()).contains("builtins"));
     drop(scheduler);
     assert_eq!(Arc::strong_count(&logger), 2);
-    let store = SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).unwrap();
+    let store = CronStorage::new(
+        common::test_adapter::TestAdapter::default(),
+        ScheduleLimits::default(),
+    );
     assert!(format!("{store:?}").contains("sc-cron"));
     assert!(format!("{SystemJitter:?}").contains("sc-cron"));
     let legacy = Scheduler::new(
@@ -85,14 +88,17 @@ fn rejection_is_best_effort_for_scheduler_and_python_constructor() {
         ServiceName::new("reject").unwrap(),
     ));
     let scheduler = Scheduler::new_with_logger(
-        Arc::new(SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).unwrap()),
+        Arc::new(CronStorage::new(
+            common::test_adapter::TestAdapter::default(),
+            ScheduleLimits::default(),
+        )),
         Arc::new(SystemClock),
         Arc::new(SystemJitter),
         reject.clone(),
     );
     assert_eq!(reject.attempts(), 1);
-    let row = scheduler
-        .start(
+    let row = common::memory::wait(
+        scheduler.start(
             ScheduleSpec::new(
                 "still-works",
                 "* * * * *",
@@ -100,8 +106,9 @@ fn rejection_is_best_effort_for_scheduler_and_python_constructor() {
                 serde_json::json!({}),
             )
             .unwrap(),
-        )
-        .unwrap();
+        ),
+    )
+    .unwrap();
     assert_eq!(row.spec.name.as_str(), "still-works");
     let hook = PythonHook::new_with_logger("hooks/test.py", reject).unwrap();
     assert_eq!(hook, PythonHook::new("hooks/test.py").unwrap());
@@ -178,6 +185,7 @@ async fn run_due_and_worker_emit_identical_event_sequences() {
                 )
                 .unwrap(),
             )
+            .await
             .unwrap();
         if worker {
             let parks = clock.parks();

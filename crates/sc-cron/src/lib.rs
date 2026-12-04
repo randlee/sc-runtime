@@ -1,4 +1,4 @@
-//! A SQLite-backed cron scheduler with generation fencing.
+//! A storage-backed cron scheduler with generation fencing.
 //!
 //! `sc-cron` runs a caller's [`Job`] on cron schedules kept in a
 //! [`ScheduleStore`]. It was extracted from an earlier in-house scheduler
@@ -33,17 +33,16 @@
 //! - Every run-state write names `(id, generation)`; a run from an older
 //!   generation is fenced and records nothing.
 //! - Stores read no clock: every instant is a [`Timestamp`] argument.
-//!   [`SqliteScheduleStore`] is the rusqlite (bundled) implementation, on
-//!   its own database file.
+//!   [`CronStorage`] uses an application-supplied storage adapter; the
+//!   application creates the schedule table from [`schema`].
 //! - Time and randomness are injected through [`Clock`] and
 //!   [`JitterSource`]. Feature `test-utils` adds the deterministic
 //!   `ManualClock` and `SeqJitter`.
 //!
 //! # Runtime requirements
 //!
-//! - [`Scheduler::start`] and [`Scheduler::stop`] call the store
-//!   synchronously. From async code use [`Scheduler::start_async`] and
-//!   [`Scheduler::stop_async`], which run on tokio's blocking pool.
+//! - [`Scheduler::start`] and [`Scheduler::stop`] are async. Legacy synchronous
+//!   [`ScheduleStore`] implementations run on tokio's blocking pool.
 //! - Run timeouts are cooperative (see [`Job`]); use a multi-thread tokio
 //!   runtime so a misbehaving job cannot stall the worker.
 //! - Stop the worker by awaiting [`WorkerHandle::shutdown`]; dropping the
@@ -56,7 +55,7 @@
 //! use std::time::{Duration, Instant};
 //!
 //! use sc_cron::{
-//!     Job, RunOutcome, ScheduleLimits, ScheduleSpec, Scheduler, SqliteScheduleStore, StopDecision,
+//!     CronRow, Job, RunOutcome, ScheduleLimits, ScheduleSpec, Scheduler, StopDecision,
 //!     SystemClock, SystemJitter,
 //! };
 //!
@@ -74,15 +73,16 @@
 //!     }
 //! }
 //!
-//! # async fn example() -> Result<(), sc_cron::CronError> {
+//! # async fn example<A>(adapter: A) -> Result<(), sc_cron::CronError>
+//! # where A: sc_storage::Storage<CronRow> + sc_storage::AtomicStorage + Send + std::marker::Sync + 'static {
 //! let limits = ScheduleLimits::default();
-//! let scheduler = Scheduler::new(
-//!     Arc::new(SqliteScheduleStore::open("cron.db", limits)?),
+//! let scheduler = Scheduler::open(
+//!     adapter, limits,
 //!     Arc::new(SystemClock),
 //!     Arc::new(SystemJitter),
-//! );
+//! )?;
 //! let spec = ScheduleSpec::new("sync", "*/5 * * * *", Duration::from_secs(25), serde_json::json!({}))?;
-//! scheduler.start_async(spec).await?;
+//! scheduler.start(spec).await?;
 //! let worker = scheduler.spawn_worker(Arc::new(Sync));
 //! // ... later
 //! worker.shutdown(tokio::time::Instant::now() + Duration::from_secs(30)).await;
@@ -93,11 +93,14 @@
 #![forbid(unsafe_code)]
 #![warn(unreachable_pub)]
 
+mod async_store;
 mod clock;
 mod constants;
 pub mod consumer_contract;
 mod coord;
 mod operation;
+#[cfg(test)]
+mod test_adapter;
 #[cfg(feature = "test-utils")]
 #[doc(inline)]
 pub use consumer_contract::operation_context_probe;
@@ -131,7 +134,7 @@ pub mod observability;
 pub mod process;
 mod run_failure;
 mod scheduler;
-mod sqlite;
+mod storage;
 mod store;
 mod timestamp;
 mod types;
@@ -205,9 +208,7 @@ pub use monty_host::{
 pub use run_failure::RunFailureParts;
 #[doc(inline)]
 pub use scheduler::{DueRun, MissedTickPolicy, Scheduler, WorkerHandle, WorkerStopControl};
-#[doc(inline)]
-pub use sqlite::SqliteScheduleStore;
-#[doc(inline)]
+pub use storage::{CronRow, CronStorage, schema};
 pub use store::ScheduleStore;
 #[doc(inline)]
 pub use timestamp::Timestamp;
@@ -245,7 +246,7 @@ pub(crate) fn component_event(
 #[cfg(test)]
 mod test_observability;
 
-#[cfg(all(test, feature = "monty"))]
+#[cfg(test)]
 extern crate self as sc_cron;
 #[cfg(all(test, feature = "monty"))]
 mod test_monty_hook;

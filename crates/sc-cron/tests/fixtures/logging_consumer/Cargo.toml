@@ -11,6 +11,7 @@ publish = false
 sc-cron = { version = "0.4.0", path = "../../.." }
 
 [dev-dependencies]
+sc-storage = { path = "../../../../sc-storage" }
 sc-cron = { version = "0.4.0", path = "../../..", features = ["test-utils"] }
 async-trait = "0.1"
 chrono = "0.4"

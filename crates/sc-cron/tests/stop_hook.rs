@@ -75,7 +75,7 @@ async fn stop_hook_disable() {
     let name = schedule.spec.name.clone();
     fixture
         .scheduler
-        .set_enabled_async(&name, true)
+        .set_enabled(&name, true)
         .await
         .expect("enable");
     job.wait_runs(1).await;

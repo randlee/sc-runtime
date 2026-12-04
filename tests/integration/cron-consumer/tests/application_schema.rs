@@ -32,7 +32,7 @@ async fn extra_field_survives_query_end_restart_and_reopen_with_generation_fenci
         Arc::new(SystemClock),
         Arc::new(SystemJitter),
     );
-    let row = scheduler.start(spec()).unwrap();
+    let row = scheduler.start(spec()).await.unwrap();
     assert_eq!(store.tenant(row.id, row.generation).unwrap(), "tenant-42");
     assert_eq!(
         store.query(&ScheduleQuery::default()).unwrap().items.len(),
@@ -40,6 +40,7 @@ async fn extra_field_survives_query_end_restart_and_reopen_with_generation_fenci
     );
     scheduler
         .stop(row.id, row.generation, "application ended")
+        .await
         .unwrap();
     assert_eq!(
         store
@@ -52,11 +53,11 @@ async fn extra_field_survives_query_end_restart_and_reopen_with_generation_fenci
             .id,
         row.id
     );
-    let replacement = scheduler.start(spec()).unwrap();
+    let replacement = scheduler.start(spec()).await.unwrap();
     assert_eq!(replacement.id, row.id);
     assert_ne!(replacement.generation, Generation::FIRST);
     assert!(matches!(
-        scheduler.stop(row.id, row.generation, "stale"),
+        scheduler.stop(row.id, row.generation, "stale").await,
         Err(CronError::Fenced { .. })
     ));
     let context = sc_cron::WorkerStopControl::new()
@@ -104,8 +105,9 @@ async fn declared_cooperative_forwarder_retains_live_scope_after_admission() {
         return;
     }
     use cron_consumer_proof::CooperativeForwarder;
+    let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(CooperativeForwarder(
-        sc_cron::SqliteScheduleStore::open_in_memory(sc_cron::ScheduleLimits::default()).unwrap(),
+        cron_consumer_proof::SynchronousStore::open(&dir.path().join("schedules.db")).unwrap(),
     ));
     let control = sc_cron::WorkerStopControl::new().unwrap();
     let context = control.operation_context();
@@ -133,15 +135,14 @@ async fn declared_cooperative_forwarder_retains_live_scope_after_admission() {
     let ready = wait_entered.recv_timeout(Duration::from_secs(5));
     control.cancel_now();
     let _ = release.send(());
-    let cutoff = std::time::Instant::now() + Duration::from_secs(5);
-    while !physical.is_finished() {
-        assert!(
-            std::time::Instant::now() < cutoff,
-            "physical custom-provider cleanup failed"
-        );
-        std::thread::park_timeout(Duration::from_millis(1));
-    }
-    let result = physical.join().unwrap();
+    let result = tokio::time::timeout(
+        Duration::from_secs(5),
+        tokio::task::spawn_blocking(move || physical.join()),
+    )
+    .await
+    .expect("physical custom-provider cleanup failed")
+    .unwrap()
+    .unwrap();
     ready.unwrap();
     assert!(result.is_err());
     assert!(store.list_active().unwrap().is_empty());

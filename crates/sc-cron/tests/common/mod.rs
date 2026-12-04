@@ -18,6 +18,8 @@
 )]
 
 pub(crate) mod child_env;
+pub(crate) mod memory;
+pub(crate) mod test_adapter;
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,9 +29,9 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sc_cron::{
-    CronError, Generation, HookTarget, Job, ManualClock, NewSchedule, RunOutcome, Schedule,
-    ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec, ScheduleStore, Scheduler, SeqJitter,
-    SqliteScheduleStore, StopDecision, StoreError, StoreErrorKind, Timestamp, WorkerHandle,
+    CronError, CronRow, Generation, HookTarget, Job, ManualClock, NewSchedule, RunOutcome,
+    Schedule, ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec, ScheduleStore, Scheduler,
+    SeqJitter, StopDecision, StoreError, StoreErrorKind, Timestamp, WorkerHandle,
 };
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -90,7 +92,7 @@ pub(crate) enum Write {
 /// A store that logs every run-state write after it completes, counts its
 /// `list_active` calls, and can fail one `stop` or `disable` call on demand.
 pub(crate) struct RecordingStore {
-    inner: SqliteScheduleStore,
+    inner: memory::MemoryStore,
     writes: watch::Sender<Vec<Write>>,
     lists: watch::Sender<usize>,
     failures: watch::Sender<usize>,
@@ -102,7 +104,7 @@ pub(crate) struct RecordingStore {
 impl RecordingStore {
     pub(crate) fn new() -> Self {
         Self {
-            inner: SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store"),
+            inner: memory::MemoryStore::new(),
             writes: watch::Sender::new(Vec::new()),
             lists: watch::Sender::new(0),
             failures: watch::Sender::new(0),
@@ -462,7 +464,7 @@ impl Fixture {
     }
 
     pub(crate) fn start(&self, spec: ScheduleSpec) -> Schedule {
-        self.scheduler.start(spec).expect("start")
+        memory::wait(self.scheduler.start(spec)).expect("start")
     }
 
     /// Spawns the worker for `job` and waits until it has settled.

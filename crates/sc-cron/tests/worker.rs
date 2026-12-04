@@ -26,7 +26,7 @@ use chrono::{DateTime, Utc};
 use sc_cron::{
     Clock, CronError, Generation, Job, ManualClock, MissedTickPolicy, NewSchedule, RunOutcome,
     RunTimeout, Schedule, ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec, ScheduleStore,
-    Scheduler, SeqJitter, SqliteScheduleStore, StopDecision, Timestamp, WorkerHandle,
+    Scheduler, SeqJitter, StopDecision, Timestamp, WorkerHandle,
 };
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -195,7 +195,7 @@ enum Write {
 
 /// A store that logs every write after it completes, for tests to wait on.
 struct RecordingStore {
-    inner: SqliteScheduleStore,
+    inner: common::memory::MemoryStore,
     writes: watch::Sender<Vec<Write>>,
     /// When set, the next `list_active` signals `listing` and blocks until
     /// the test sends on the paired sender: a reload held mid-flight.
@@ -205,12 +205,10 @@ struct RecordingStore {
 
 impl RecordingStore {
     fn new() -> Self {
-        Self::from_inner(
-            SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store"),
-        )
+        Self::from_inner(common::memory::MemoryStore::new())
     }
 
-    fn from_inner(inner: SqliteScheduleStore) -> Self {
+    fn from_inner(inner: common::memory::MemoryStore) -> Self {
         Self {
             inner,
             writes: watch::Sender::new(Vec::new()),
@@ -414,7 +412,7 @@ impl Fixture {
     }
 
     fn start(&self, spec: ScheduleSpec) -> Schedule {
-        self.scheduler.start(spec).expect("start")
+        common::memory::wait(self.scheduler.start(spec)).expect("start")
     }
 
     async fn worker(&self) -> WorkerHandle {
@@ -731,6 +729,7 @@ async fn restart_through_the_scheduler_cancels_the_old_generation_run() {
     fixture
         .scheduler
         .stop(first.id, first.generation, "manual")
+        .await
         .expect("stop");
     let restarted = fixture.start(spec);
     fixture.job.wait_dropped(1).await;
@@ -751,6 +750,7 @@ async fn stop_ends_ticks_and_a_stale_stop_is_fenced() {
     fixture
         .scheduler
         .stop(schedule.id, schedule.generation, "done")
+        .await
         .expect("stop");
     fixture.clock.wait_parks_above(parks).await;
     fixture.step(120).await;
@@ -759,6 +759,7 @@ async fn stop_ends_ticks_and_a_stale_stop_is_fenced() {
     let error = fixture
         .scheduler
         .stop(schedule.id, schedule.generation, "again")
+        .await
         .expect_err("stale stop");
     assert!(
         matches!(error, CronError::Fenced { id, generation }
@@ -971,13 +972,50 @@ async fn shutdown_during_a_reload_still_drains_and_records_the_in_flight_run() {
 
 #[tokio::test]
 async fn shutdown_deadline_aborts_a_hung_run_and_records_nothing() {
-    let fixture = Fixture::new();
+    struct TimeoutLog {
+        service: sc_observability_types::ServiceName,
+        seen: watch::Sender<bool>,
+    }
+    impl sc_command::observability::CanonicalLog for TimeoutLog {
+        fn service_name(&self) -> &sc_observability_types::ServiceName {
+            &self.service
+        }
+        fn emit(
+            &self,
+            event: sc_observability_types::LogEvent,
+        ) -> Result<(), sc_observability_types::v2::EventError> {
+            if event.action.as_str() == "shutdown.worker_timeout" {
+                self.seen.send_replace(true);
+            }
+            Ok(())
+        }
+    }
+    let mut fixture = Fixture::new();
+    let (seen, _) = watch::channel(false);
+    let logger = Arc::new(TimeoutLog {
+        service: sc_observability_types::ServiceName::new("worker-test").expect("service"),
+        seen: seen.clone(),
+    });
+    fixture.scheduler = Scheduler::new_with_logger(
+        fixture.store.clone(),
+        fixture.clock.clone(),
+        fixture.jitter.clone(),
+        logger,
+    );
     let schedule = fixture.start(fixture.spec("hung"));
     fixture.job.then(Behavior::Hang);
     let worker = fixture.worker().await;
     fixture.step(60).await;
     fixture.job.wait_entered(1).await;
-    let stopped = worker.shutdown(tokio::time::Instant::now()).await;
+    // Keep the worker inside a reload until shutdown's own timeout has fired.
+    let listed = *fixture.store.listing.borrow();
+    let open = fixture.store.gate_next_list();
+    fixture.start(fixture.spec("reload"));
+    fixture.store.wait_listing(listed + 1).await;
+    let shutting = tokio::spawn(worker.shutdown(tokio::time::Instant::now()));
+    wait_on(&seen, "shutdown timeout", |seen| *seen).await;
+    open.send(()).expect("open reload gate");
+    let stopped = shutting.await.expect("shutdown task");
     assert!(!stopped, "the hung run outlives the shutdown deadline");
     fixture.job.wait_dropped(1).await;
     assert_eq!(fixture.row(&schedule).last_outcome, None);
@@ -1001,11 +1039,32 @@ mod lifecycle;
 #[cfg(feature = "monty")]
 #[tokio::test(start_paused = true)]
 async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() {
-    use sc_command::observability::RecordingCanonicalLog;
+    use sc_command::observability::{CanonicalLog, RecordingCanonicalLog};
     use sc_cron::{HookTarget, MontyHostCall, MontyHostRegistry};
     use sc_observability_types::ServiceName;
     use std::future::{Future, poll_fn};
     use std::task::Poll;
+
+    struct DeadlineLog {
+        recording: RecordingCanonicalLog,
+        seen: watch::Sender<bool>,
+    }
+    impl CanonicalLog for DeadlineLog {
+        fn service_name(&self) -> &ServiceName {
+            self.recording.service_name()
+        }
+        fn emit(
+            &self,
+            event: sc_observability_types::LogEvent,
+        ) -> Result<(), sc_observability_types::v2::EventError> {
+            let deadline = event.action.as_str() == "shutdown.deadline_exceeded";
+            self.recording.emit(event)?;
+            if deadline {
+                self.seen.send_replace(true);
+            }
+            Ok(())
+        }
+    }
 
     #[derive(Default)]
     struct Hold {
@@ -1041,9 +1100,11 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
         .unwrap();
     let store = Arc::new(common::RecordingStore::new());
     let clock = Arc::new(ManualClock::new(common::at("2026-10-19T00:00:00Z")));
-    let recorder = Arc::new(RecordingCanonicalLog::new(
-        ServiceName::new("shutdown-test").unwrap(),
-    ));
+    let (seen, _) = watch::channel(false);
+    let recorder = Arc::new(DeadlineLog {
+        recording: RecordingCanonicalLog::new(ServiceName::new("shutdown-test").unwrap()),
+        seen: seen.clone(),
+    });
     let scheduler = Scheduler::new_with_logger(
         store.clone(),
         clock.clone(),
@@ -1056,11 +1117,12 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
             ScheduleSpec::new("hung-rust", "0 * * * * *", common::FAILURE_GUARD, json!({}))
                 .unwrap(),
         )
+        .await
         .unwrap();
     let monty = scheduler.start(ScheduleSpec::with_hook(
         "held-monty", "0 * * * * *", common::FAILURE_GUARD, json!({}),
         HookTarget::monty("def cron_stop(hook):\n    hold_stop()\n    return {'action': 'continue'}\ndef cron_tick(hook):\n    return None\n").unwrap(),
-    ).unwrap()).unwrap();
+    ).unwrap()).await.unwrap();
     let job = Arc::new(TestJob::default());
     job.then(Behavior::Hang);
     let parks = clock.parks();
@@ -1085,9 +1147,15 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
     );
     assert!(store.get(monty.id).unwrap().unwrap().last_outcome.is_none());
     job.wait_dropped(1).await;
+    let mut timeout_seen = seen.subscribe();
+    tokio::select! {
+        result = tokio::time::timeout(WAIT, timeout_seen.wait_for(|seen| *seen)) => { result.unwrap().unwrap(); }
+        result = &mut shutdown => panic!("shutdown returned before the held feed was released: {result}"),
+    }
     hold.release();
     assert!(!tokio::time::timeout(WAIT, shutdown).await.unwrap());
     let timeouts: Vec<_> = recorder
+        .recording
         .events()
         .into_iter()
         .filter(|event| event.action.as_str() == "run.timed_out")

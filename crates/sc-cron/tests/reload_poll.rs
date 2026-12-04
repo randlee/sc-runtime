@@ -55,6 +55,7 @@ async fn start_made_elsewhere_fires(fixture: &Fixture, interval: Duration) {
 
     let late = elsewhere(fixture)
         .start(fixture.spec("late"))
+        .await
         .expect("start");
     // The first run is at 00:01:00. The poll finds the row by the end of the
     // first interval; the rest of the minute passes with the slot in place.
@@ -76,6 +77,7 @@ async fn a_start_made_elsewhere_is_noticed_by_a_worker_with_only_unrelated_rows(
     let fixture = Fixture::new();
     elsewhere(&fixture)
         .start(unrelated("january"))
+        .await
         .expect("start");
     start_made_elsewhere_fires(&fixture, DEFAULT_RELOAD_POLL).await;
 }
@@ -98,8 +100,9 @@ async fn a_restart_made_elsewhere_is_noticed_within_the_poll() {
     let other = elsewhere(&fixture);
     other
         .stop(first.id, first.generation, "by hand")
+        .await
         .expect("stop");
-    let second = other.start(fixture.spec("again")).expect("start");
+    let second = other.start(fixture.spec("again")).await.expect("start");
     assert_eq!(second.generation.get(), 2);
 
     fixture.step(secs(DEFAULT_RELOAD_POLL)).await;
@@ -125,6 +128,7 @@ async fn the_worker_reloads_at_least_once_per_interval_whatever_the_rows() {
     let job = Arc::new(ScriptedJob::new());
     elsewhere(&fixture)
         .start(unrelated("january"))
+        .await
         .expect("start");
     let worker = fixture.worker(rust(&job)).await;
     for round in 1..=5 {

@@ -69,9 +69,10 @@ impl Drop for AdvanceOnDrop {
 #[tokio::test]
 async fn expiry_rechecks_time_after_joining_each_run() {
     let clock = Arc::new(crate::ManualClock::new(DateTime::<Utc>::UNIX_EPOCH));
-    let store = Arc::new(
-        crate::SqliteScheduleStore::open_in_memory(crate::ScheduleLimits::default()).unwrap(),
-    );
+    let store = Arc::new(crate::CronStorage::new(
+        crate::test_adapter::TestAdapter::default(),
+        crate::ScheduleLimits::default(),
+    ));
     let scheduler = crate::Scheduler::new(
         Arc::clone(&store),
         Arc::clone(&clock),
@@ -80,7 +81,7 @@ async fn expiry_rechecks_time_after_joining_each_run() {
     let job: Arc<dyn Job> = Arc::new(ExpiryJob);
     let (_shutdown_tx, shutdown) = oneshot::channel();
     let mut worker = Worker::new(WorkerParts {
-        store: Arc::clone(&store),
+        store: store.clone(),
         clock: Arc::clone(&clock),
         job,
         policy: MissedTickPolicy::Coalesce,
@@ -111,6 +112,7 @@ async fn expiry_rechecks_time_after_joining_each_run() {
                 )
                 .unwrap(),
             )
+            .await
             .unwrap();
         worker.slots.push(Slot {
             next: row.next_run_at.map(|at| at.as_datetime()),
@@ -131,7 +133,12 @@ async fn expiry_rechecks_time_after_joining_each_run() {
     assert!(worker.slots.iter().all(|slot| slot.run.is_none()));
     for slot in &worker.slots {
         assert_eq!(
-            store.get(slot.schedule.id).unwrap().unwrap().last_outcome,
+            store
+                .get(slot.schedule.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .last_outcome,
             Some(RunOutcome::TimedOut)
         );
     }

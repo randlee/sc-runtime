@@ -126,6 +126,7 @@ async fn run_due_disable_does_not_replay_or_end_the_schedule() {
     fixture
         .scheduler
         .set_enabled(&due.spec.name, true)
+        .await
         .expect("enable");
     let again = fixture.scheduler.run_due(job).await.expect("again");
     assert!(again.is_empty(), "{again:?}");
@@ -151,6 +152,7 @@ async fn run_due_disable_does_not_replay_or_end_the_schedule() {
     assert_eq!(row.stop_reason, None);
     once.scheduler
         .set_enabled(&finite.spec.name, true)
+        .await
         .expect("enable");
     let again = once.scheduler.run_due(job).await.expect("again");
     assert!(again.is_empty(), "{again:?}");

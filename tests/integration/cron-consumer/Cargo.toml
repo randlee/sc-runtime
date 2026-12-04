@@ -12,13 +12,22 @@ monty = ["sc-cron/monty"]
 
 [dependencies]
 sc-cron = { path = "../../../crates/sc-cron", default-features = false }
+sc-storage = { path = "../../../crates/sc-storage" }
+sc-runtime-db-sqlite = { path = "../../../crates/sc-runtime-db-sqlite" }
+tokio = { version = "1", features = ["rt", "time"] }
 # Application persistence utility, pinned to the qualified provider family.
 rusqlite = { version = "0.43", default-features = false, features = ["bundled", "hooks"] }
 
 [dev-dependencies]
+sc-command = { path = "../../../crates/sc-command", default-features = false, features = ["test-util"] }
+sc-observability-types = "1.5.0"
 sc-cron = { path = "../../../crates/sc-cron", default-features = false, features = ["test-utils"] }
 async-trait = "0.1"
 chrono = "0.4"
 serde_json = "1"
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+
+[[test]]
+name = "two_process"
+harness = false

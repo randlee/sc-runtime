@@ -14,8 +14,8 @@ fn rust(job: &Arc<ScriptedJob>) -> Arc<dyn sc_cron::Job> {
     job
 }
 
-#[test]
-fn set_enabled_keeps_expression_payload_generation() {
+#[tokio::test]
+async fn set_enabled_keeps_expression_payload_generation() {
     let fixture = Fixture::new();
     let schedule = fixture.start(fixture.spec("keep"));
     assert!(schedule.enabled, "a new schedule is enabled");
@@ -23,6 +23,7 @@ fn set_enabled_keeps_expression_payload_generation() {
     fixture
         .scheduler
         .set_enabled(&schedule.spec.name, false)
+        .await
         .expect("disable");
     let disabled = fixture.row(&schedule);
     assert!(!disabled.enabled);
@@ -39,12 +40,13 @@ fn set_enabled_keeps_expression_payload_generation() {
     fixture
         .scheduler
         .set_enabled(&schedule.spec.name, true)
+        .await
         .expect("enable");
     assert_eq!(fixture.row(&schedule), schedule);
 }
 
-#[test]
-fn set_enabled_leaves_run_state_alone() {
+#[tokio::test]
+async fn set_enabled_leaves_run_state_alone() {
     let fixture = Fixture::new();
     let schedule = fixture.start(fixture.spec("state"));
     let at = ts("2026-10-19T00:01:30Z");
@@ -61,6 +63,7 @@ fn set_enabled_leaves_run_state_alone() {
     fixture
         .scheduler
         .set_enabled(&schedule.spec.name, false)
+        .await
         .expect("disable");
     assert_eq!(
         fixture.row(&schedule),
@@ -71,10 +74,10 @@ fn set_enabled_leaves_run_state_alone() {
     );
 }
 
-#[test]
-fn set_enabled_names_a_schedule_that_is_not_active_as_not_found() {
+#[tokio::test]
+async fn set_enabled_names_a_schedule_that_is_not_active_as_not_found() {
     let fixture = Fixture::new();
-    let missing = fixture.scheduler.set_enabled(&name("nobody"), false);
+    let missing = fixture.scheduler.set_enabled(&name("nobody"), false).await;
     assert!(
         matches!(missing, Err(CronError::NotFound(ref schedule)) if schedule.as_str() == "nobody"),
         "{missing:?}"
@@ -85,8 +88,12 @@ fn set_enabled_names_a_schedule_that_is_not_active_as_not_found() {
     fixture
         .scheduler
         .stop(schedule.id, schedule.generation, "by hand")
+        .await
         .expect("stop");
-    let ended = fixture.scheduler.set_enabled(&schedule.spec.name, false);
+    let ended = fixture
+        .scheduler
+        .set_enabled(&schedule.spec.name, false)
+        .await;
     assert!(
         matches!(ended, Err(CronError::NotFound(ref name)) if name.as_str() == "ended"),
         "{ended:?}"
@@ -94,17 +101,19 @@ fn set_enabled_names_a_schedule_that_is_not_active_as_not_found() {
     assert!(fixture.row(&schedule).enabled, "an ended row is untouched");
 }
 
-#[test]
-fn a_restarted_schedule_is_enabled() {
+#[tokio::test]
+async fn a_restarted_schedule_is_enabled() {
     let fixture = Fixture::new();
     let schedule = fixture.start(fixture.spec("again"));
     fixture
         .scheduler
         .set_enabled(&schedule.spec.name, false)
+        .await
         .expect("disable");
     fixture
         .scheduler
         .stop(schedule.id, schedule.generation, "by hand")
+        .await
         .expect("stop");
     let restarted = fixture.start(fixture.spec("again"));
     assert_eq!(restarted.generation.get(), 2);
@@ -119,7 +128,7 @@ async fn a_disabled_row_never_fires_and_resumes_when_enabled() {
     let schedule = fixture.start(fixture.spec("quiet"));
     fixture
         .scheduler
-        .set_enabled_async(&schedule.spec.name, false)
+        .set_enabled(&schedule.spec.name, false)
         .await
         .expect("disable");
     let worker = fixture.worker(rust(&job)).await;
@@ -132,7 +141,7 @@ async fn a_disabled_row_never_fires_and_resumes_when_enabled() {
 
     fixture
         .scheduler
-        .set_enabled_async(&schedule.spec.name, true)
+        .set_enabled(&schedule.spec.name, true)
         .await
         .expect("enable");
     // The ticks that came due while it was off count as missed, and are
@@ -158,7 +167,7 @@ async fn disabling_while_the_worker_runs_stops_the_next_tick() {
 
     fixture
         .scheduler
-        .set_enabled_async(&schedule.spec.name, false)
+        .set_enabled(&schedule.spec.name, false)
         .await
         .expect("disable");
     fixture.step(180).await;
@@ -202,7 +211,7 @@ async fn disabling_cancels_a_run_in_flight_and_records_nothing() {
 
     fixture
         .scheduler
-        .set_enabled_async(&schedule.spec.name, false)
+        .set_enabled(&schedule.spec.name, false)
         .await
         .expect("disable");
     // The run's deadline passes, but its task is gone: nothing is recorded.
@@ -296,19 +305,21 @@ async fn an_enable_made_elsewhere_resumes_a_row_the_stop_check_disabled() {
 
 /// `Scheduler::set_enabled_many` flips every listed row and refuses a list
 /// naming a schedule that is not active, changing nothing (REQ-CRON-0017).
-#[test]
-fn set_enabled_many_flips_every_listed_row_or_none() {
+#[tokio::test]
+async fn set_enabled_many_flips_every_listed_row_or_none() {
     let fixture = Fixture::new();
     let a = fixture.start(fixture.spec("a"));
     let b = fixture.start(fixture.spec("b"));
     fixture
         .scheduler
         .set_enabled_many(&[(name("a"), false), (name("b"), false)])
+        .await
         .expect("flip");
     assert!(!fixture.row(&a).enabled && !fixture.row(&b).enabled);
     let missing = fixture
         .scheduler
-        .set_enabled_many(&[(name("a"), true), (name("nobody"), true)]);
+        .set_enabled_many(&[(name("a"), true), (name("nobody"), true)])
+        .await;
     assert!(
         matches!(&missing, Err(CronError::NotFound(schedule)) if schedule.as_str() == "nobody"),
         "{missing:?}"
@@ -319,14 +330,15 @@ fn set_enabled_many_flips_every_listed_row_or_none() {
 /// `Scheduler::replace_and_set_enabled` fills the jitter, the next run and
 /// the creation time as `start` does, writes the row with its flag and sets
 /// the listed flags; an active name is replaced in place (REQ-CRON-0017).
-#[test]
-fn replace_and_set_enabled_writes_the_row_with_its_flag_and_the_listed_flags() {
+#[tokio::test]
+async fn replace_and_set_enabled_writes_the_row_with_its_flag_and_the_listed_flags() {
     let fixture = Fixture::new();
     let builtin = fixture.start(fixture.spec("builtin"));
     let started = fixture.start(fixture.spec("probe"));
     let python = fixture
         .scheduler
         .replace_and_set_enabled(fixture.spec("python"), true, &[(name("builtin"), false)])
+        .await
         .expect("write");
     assert!(python.enabled);
     assert!(!fixture.row(&builtin).enabled);
@@ -336,17 +348,17 @@ fn replace_and_set_enabled_writes_the_row_with_its_flag_and_the_listed_flags() {
     let replaced = fixture
         .scheduler
         .replace_and_set_enabled(fixture.spec("python"), false, &[(name("builtin"), true)])
+        .await
         .expect("replace");
     assert_eq!(
         (replaced.id, replaced.generation.get(), replaced.enabled),
         (python.id, 2, false)
     );
     assert!(fixture.row(&builtin).enabled);
-    let missing = fixture.scheduler.replace_and_set_enabled(
-        fixture.spec("python"),
-        true,
-        &[(name("nobody"), false)],
-    );
+    let missing = fixture
+        .scheduler
+        .replace_and_set_enabled(fixture.spec("python"), true, &[(name("nobody"), false)])
+        .await;
     assert!(
         matches!(missing, Err(CronError::NotFound(_))),
         "{missing:?}"
@@ -367,7 +379,7 @@ async fn set_enabled_many_async_stops_the_next_tick() {
     fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
     fixture
         .scheduler
-        .set_enabled_many_async(vec![(schedule.spec.name.clone(), false)])
+        .set_enabled_many(&[(schedule.spec.name.clone(), false)])
         .await
         .expect("disable");
     fixture.step(180).await;
@@ -375,7 +387,7 @@ async fn set_enabled_many_async_stops_the_next_tick() {
     assert_eq!(job.runs(), 1);
     let replaced = fixture
         .scheduler
-        .replace_and_set_enabled_async(fixture.spec("live"), false, Vec::new())
+        .replace_and_set_enabled(fixture.spec("live"), false, &[])
         .await
         .expect("replace");
     assert!(!replaced.enabled);

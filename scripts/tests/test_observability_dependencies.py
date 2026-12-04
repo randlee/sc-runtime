@@ -8,6 +8,7 @@ import subprocess
 import json
 import shutil
 import tempfile
+import tomllib
 
 SPEC = importlib.util.spec_from_file_location(
     "observability_dependencies", Path(__file__).resolve().parents[1] / "check_observability_dependencies.py",
@@ -36,8 +37,22 @@ class ObservabilityDependencies(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="cron-logging-consumer-") as directory:
             root = Path(directory)
             shutil.copytree(fixture / "tests", root / "tests")
-            manifest = (fixture / "Cargo.toml").read_text().replace(
-                '"../../.."', json.dumps(str(CHECK.ROOT / "crates/sc-cron")))
+            manifest = (fixture / "Cargo.toml").read_text()
+            def relocate_paths(value):
+                nonlocal manifest
+                if isinstance(value, dict):
+                    if isinstance(value.get("path"), str):
+                        path = value["path"]
+                        manifest = manifest.replace(
+                            f'path = {json.dumps(path)}',
+                            f'path = {json.dumps(str((fixture / path).resolve()))}',
+                        )
+                    for child in value.values():
+                        relocate_paths(child)
+                elif isinstance(value, list):
+                    for child in value:
+                        relocate_paths(child)
+            relocate_paths(tomllib.loads(manifest))
             (root / "Cargo.toml").write_text(manifest)
             metadata = CHECK.run_metadata(
                 ["cargo", "metadata", "--offline", "--format-version", "1"],

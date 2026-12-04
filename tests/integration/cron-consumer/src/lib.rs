@@ -1,11 +1,12 @@
 //! Consumer-owned schema example: legacy lifecycle, public store/query/fencing APIs.
 use sc_cron::{
-    CronError, Generation, NewSchedule, RunOutcome, Schedule, ScheduleId, ScheduleLimits,
-    ScheduleName, SchedulePage, ScheduleQuery, ScheduleStore, SqliteScheduleStore, StoreError,
-    StoreErrorKind, Timestamp,
+    CronError, Generation, NewSchedule, RunOutcome, Schedule, ScheduleId, ScheduleName,
+    SchedulePage, ScheduleQuery, ScheduleStore, StoreError, StoreErrorKind, Timestamp,
 };
 use std::path::Path;
 use std::sync::Mutex;
+mod synchronous_store;
+pub use synchronous_store::SynchronousStore;
 
 /// Adds a durable application tenant field without extending core Schedule/DTOs.
 ///
@@ -13,7 +14,7 @@ use std::sync::Mutex;
 /// uses a second application-owned database and is not in the bundled store transaction.
 /// It does not advertise cooperative scope or cross-database atomicity.
 pub struct ApplicationStore {
-    schedules: SqliteScheduleStore,
+    schedules: SynchronousStore,
     application: Mutex<rusqlite::Connection>,
     tenant: String,
 }
@@ -29,7 +30,7 @@ impl ApplicationStore {
             )
             .map_err(application_error)?;
         Ok(Self {
-            schedules: SqliteScheduleStore::open(schedules, ScheduleLimits::default())?,
+            schedules: SynchronousStore::open(schedules)?,
             application: Mutex::new(application),
             tenant: tenant.to_owned(),
         })
@@ -133,29 +134,49 @@ impl ScheduleStore for ApplicationStore {
     }
 }
 
-/// A cooperative forwarding provider with no additional unscoped persistence.
-pub struct CooperativeForwarder(pub SqliteScheduleStore);
+/// Test-only scoped forwarding example; its entry check is not a database cancellation guarantee.
+pub struct CooperativeForwarder(pub SynchronousStore);
+thread_local! { static CONTEXT: std::cell::RefCell<Option<sc_cron::StoreOperationContext>> = const { std::cell::RefCell::new(None) }; }
+fn check_context() -> Result<(), CronError> {
+    CONTEXT.with(|slot| match &*slot.borrow() {
+        Some(context) => context.check(),
+        None => Ok(()),
+    })
+}
 impl ScheduleStore for CooperativeForwarder {
     fn operation_support(&self) -> sc_cron::StoreOperationSupport {
-        self.0.operation_support()
+        sc_cron::StoreOperationSupport::Cooperative
     }
     fn with_operation_context<T>(
         &self,
         context: &sc_cron::StoreOperationContext,
         operation: impl FnOnce(&Self) -> Result<T, CronError>,
     ) -> Result<T, CronError> {
-        self.0.with_operation_context(context, |_| operation(self))
+        struct Restore(Option<sc_cron::StoreOperationContext>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                CONTEXT.with(|slot| *slot.borrow_mut() = self.0.take());
+            }
+        }
+        context.check()?;
+        let previous = CONTEXT.with(|slot| slot.borrow_mut().replace(context.clone()));
+        let _restore = Restore(previous);
+        operation(self)
     }
     fn query(&self, query: &ScheduleQuery) -> Result<SchedulePage, CronError> {
+        check_context()?;
         self.0.query(query)
     }
     fn create(&self, schedule: &NewSchedule, at: Timestamp) -> Result<Schedule, CronError> {
+        check_context()?;
         self.0.create(schedule, at)
     }
     fn get(&self, id: ScheduleId) -> Result<Option<Schedule>, CronError> {
+        check_context()?;
         self.0.get(id)
     }
     fn list_active(&self) -> Result<Vec<Schedule>, CronError> {
+        check_context()?;
         self.0.list_active()
     }
     fn record_run(
@@ -165,6 +186,7 @@ impl ScheduleStore for CooperativeForwarder {
         at: Timestamp,
         outcome: &RunOutcome,
     ) -> Result<bool, CronError> {
+        check_context()?;
         self.0.record_run(id, generation, at, outcome)
     }
     fn set_next(
@@ -173,6 +195,7 @@ impl ScheduleStore for CooperativeForwarder {
         generation: Generation,
         next: Timestamp,
     ) -> Result<bool, CronError> {
+        check_context()?;
         self.0.set_next(id, generation, next)
     }
     fn stop(
@@ -182,9 +205,11 @@ impl ScheduleStore for CooperativeForwarder {
         at: Timestamp,
         reason: &str,
     ) -> Result<bool, CronError> {
+        check_context()?;
         self.0.stop(id, generation, at, reason)
     }
     fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<bool, CronError> {
+        check_context()?;
         self.0.set_enabled(name, enabled)
     }
     fn disable(
@@ -194,9 +219,11 @@ impl ScheduleStore for CooperativeForwarder {
         at: Timestamp,
         reason: &str,
     ) -> Result<bool, CronError> {
+        check_context()?;
         self.0.disable(id, generation, at, reason)
     }
     fn set_enabled_many(&self, flags: &[(ScheduleName, bool)]) -> Result<bool, CronError> {
+        check_context()?;
         self.0.set_enabled_many(flags)
     }
     fn replace_and_set_enabled(
@@ -206,6 +233,7 @@ impl ScheduleStore for CooperativeForwarder {
         at: Timestamp,
         flags: &[(ScheduleName, bool)],
     ) -> Result<Option<Schedule>, CronError> {
+        check_context()?;
         self.0.replace_and_set_enabled(schedule, enabled, at, flags)
     }
 }

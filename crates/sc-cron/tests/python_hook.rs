@@ -19,7 +19,7 @@ use std::time::Duration;
 use common::{Fixture, Stub, at, name, read_pipe, shutdown, wait_pipe};
 use sc_cron::{
     Clock, CronError, HookCall, HookEvent, HookStatus, MAX_HOOK_OUTPUT_BYTES, ManualClock,
-    PythonHook, RunOutcome, RunTimeout, ScheduleStore,
+    PythonHook, RunOutcome, RunTimeout,
 };
 use serde_json::{Value, json};
 
@@ -296,40 +296,4 @@ async fn a_failing_tick_hook_is_recorded_failed_and_the_schedule_goes_on() {
         .await;
     shutdown(worker).await;
     assert!(fixture.row(&schedule).is_active());
-}
-
-#[tokio::test]
-async fn a_python_row_in_the_first_release_schema_runs_with_empty_environment() {
-    let stub = Stub::new();
-    stub.reply("stop", r#"{"action": "continue", "reason": "ok"}"#);
-    let root = tempfile::tempdir().expect("tempdir");
-    let path = root.path().join("cron.db");
-    let store = std::sync::Arc::new(
-        sc_cron::SqliteScheduleStore::open(&path, sc_cron::ScheduleLimits::default())
-            .expect("first-release store"),
-    );
-    let clock = std::sync::Arc::new(sc_cron::ManualClock::new(at("2026-10-19T00:00:00Z")));
-    let scheduler = sc_cron::Scheduler::new(
-        store.clone(),
-        clock.clone(),
-        std::sync::Arc::new(sc_cron::SeqJitter::default()),
-    );
-    let spec = sc_cron::ScheduleSpec::with_hook(
-        "stored-python",
-        "0 * * * * *",
-        Duration::from_secs(20),
-        serde_json::json!({}),
-        sc_cron::HookTarget::python(stub.module()).expect("target"),
-    )
-    .expect("spec");
-    let row = scheduler.start(spec).expect("start");
-    assert!(row.spec.environment.is_empty());
-    clock.advance(chrono::Duration::seconds(60));
-    let runs = scheduler.run_due(common::idle_job()).await.expect("due");
-    assert_eq!(runs[0].outcome, RunOutcome::Ok);
-    assert_eq!(
-        store.get(row.id).expect("get").expect("row").last_outcome,
-        Some(RunOutcome::Ok)
-    );
-    assert_eq!(stub.calls().len(), 2, "stop and tick both ran");
 }

@@ -173,7 +173,7 @@ impl Fixture {
         }
     }
     fn start(&self, name: &str) -> Schedule {
-        self.scheduler.start(spec(name)).unwrap()
+        common::memory::wait(self.scheduler.start(spec(name))).unwrap()
     }
     async fn worker(&self, job: Arc<dyn Job>) -> sc_cron::WorkerHandle {
         let parks = self.clock.parks();
@@ -421,7 +421,7 @@ async fn resolution_and_worker_panic_emit_fixed_origins_before_normalized_termin
                 module: "-invalid-path".into(),
             };
         }
-        let row = fixture.scheduler.start(target).unwrap();
+        let row = fixture.scheduler.start(target).await.unwrap();
         let job: Arc<dyn Job> = Arc::new(TestJob {
             outcome: RunOutcome::Ok,
             stop: StopDecision::Continue,
@@ -637,7 +637,7 @@ async fn skipped_missed_cancelled_and_timeout_rows_follow_manual_clock_decisions
     let fixture = Fixture::new(log.clone());
     let mut target = spec("hanging");
     target.timeout = sc_cron::RunTimeout::new(Duration::from_secs(180)).unwrap();
-    let row = fixture.scheduler.start(target).unwrap();
+    let row = fixture.scheduler.start(target).await.unwrap();
     let job = Arc::new(HangingJob {
         entered: tokio::sync::watch::channel(None).0,
     });
@@ -650,6 +650,7 @@ async fn skipped_missed_cancelled_and_timeout_rows_follow_manual_clock_decisions
     fixture
         .scheduler
         .set_enabled(&row.spec.name, false)
+        .await
         .unwrap();
     wait_event(&log, "schedule.cancelled", 1).await;
     common::shutdown(worker).await;
@@ -691,6 +692,7 @@ async fn due_final_stop_recovery_distinguishes_failure_fence_and_success() {
                 )
                 .unwrap(),
             )
+            .await
             .unwrap();
         fixture.store.plant(Operation::Stop, [Answer::Fail, answer]);
         fixture.clock.advance(chrono::Duration::seconds(60));
@@ -847,7 +849,7 @@ async fn monty_outcome_table(only_timeout: bool) {
                         .unwrap();
                     fixture.scheduler = fixture.scheduler.with_monty_hosts(registry);
                 }
-                let row = fixture.scheduler.start(target).unwrap();
+                let row = fixture.scheduler.start(target).await.unwrap();
                 if worker_path {
                     let worker = fixture
                         .worker(TestJob::returning(RunOutcome::Failed {
@@ -1192,7 +1194,7 @@ async fn logical_occurrences_and_restarted_generations_have_distinct_correlation
             if let Some(source) = source {
                 target.hook = HookTarget::monty(source).unwrap();
             }
-            let mut row = fixture.scheduler.start(target.clone()).unwrap();
+            let mut row = fixture.scheduler.start(target.clone()).await.unwrap();
             let first_generation = row.generation;
             let mut correlations = Vec::new();
             for occurrence in 0..3 {
@@ -1200,8 +1202,9 @@ async fn logical_occurrences_and_restarted_generations_have_distinct_correlation
                     fixture
                         .scheduler
                         .stop(row.id, row.generation, "restart")
+                        .await
                         .unwrap();
-                    let restarted = fixture.scheduler.start(target.clone()).unwrap();
+                    let restarted = fixture.scheduler.start(target.clone()).await.unwrap();
                     assert_eq!(restarted.id, row.id);
                     assert_ne!(restarted.generation, first_generation);
                     row = restarted;

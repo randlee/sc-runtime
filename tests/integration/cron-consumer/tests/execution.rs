@@ -2,8 +2,8 @@
 mod support;
 use sc_cron::observability::{CanonicalLog, EventError, LogEvent, ServiceName};
 use sc_cron::{
-    HookTarget, Job, ManualClock, RunOutcome, ScheduleLimits, ScheduleSpec, ScheduleStore,
-    Scheduler, SeqJitter, ShutdownBudget, SqliteScheduleStore, StopDecision,
+    CronStorage, HookTarget, Job, ManualClock, RunOutcome, ScheduleLimits, ScheduleSpec, Scheduler,
+    SeqJitter, ShutdownBudget, StopDecision,
 };
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -23,6 +23,15 @@ impl CanonicalLog for Receiver {
     }
 }
 struct RustJob;
+struct Observer;
+impl sc_runtime_db_sqlite::SqliteObservability for Observer {
+    fn emit(
+        &self,
+        _: sc_runtime_db_sqlite::SqliteObservabilityEvent,
+    ) -> Result<(), sc_storage::StorageError> {
+        Ok(())
+    }
+}
 #[async_trait::async_trait]
 impl Job for RustJob {
     async fn run(&self, _: &serde_json::Value, _: Instant) -> RunOutcome {
@@ -43,8 +52,19 @@ async fn public_receiver_observes_actual_target_execution_and_owned_shutdown() {
         actions: events,
     });
     let clock = Arc::new(ManualClock::new("2026-10-19T00:00:00Z".parse().unwrap()));
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("cron.db");
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    connection.execute_batch(&sc_cron::schema()).unwrap();
+    drop(connection);
+    let adapter = sc_runtime_db_sqlite::SharedDb::new(
+        &path,
+        Arc::new(Observer),
+        sc_runtime_db_sqlite::SharedReadPoolConfig::default(),
+    )
+    .unwrap();
     let scheduler = Scheduler::new_with_logger(
-        Arc::new(SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).unwrap()),
+        Arc::new(CronStorage::new(adapter, ScheduleLimits::default())),
         Arc::clone(&clock),
         Arc::new(SeqJitter::default()),
         receiver,
@@ -59,7 +79,6 @@ async fn public_receiver_observes_actual_target_execution_and_owned_shutdown() {
             .unwrap();
         scheduler.with_monty_hosts(registry)
     };
-    let directory = tempfile::tempdir().unwrap();
     let python = directory.path().join("consumer_tick.py");
     std::fs::write(&python, "import json,sys\nif sys.argv[1]=='cron.stop':\n print(json.dumps({'action':'continue'}))\nelse:\n data=json.load(sys.stdin)\n assert data['payload']['from']=='consumer'\n").unwrap();
     let mut hooks = vec![
@@ -84,7 +103,7 @@ async fn public_receiver_observes_actual_target_execution_and_owned_shutdown() {
         )
         .unwrap();
         assert!(spec.environment.is_empty());
-        rows.push(scheduler.start(spec).unwrap());
+        rows.push(scheduler.start(spec).await.unwrap());
     }
     let worker = scheduler
         .spawn_worker_cooperative(Arc::new(RustJob))
@@ -124,7 +143,13 @@ async fn public_receiver_observes_actual_target_execution_and_owned_shutdown() {
         );
         for row in rows {
             assert_eq!(
-                scheduler.store().get(row.id).unwrap().unwrap().last_outcome,
+                scheduler
+                    .store()
+                    .get(row.id)
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .last_outcome,
                 Some(RunOutcome::Ok)
             );
         }

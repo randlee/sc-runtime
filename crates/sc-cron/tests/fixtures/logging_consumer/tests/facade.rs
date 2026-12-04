@@ -3,11 +3,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use sc_cron::observability::types::{ErrorContext, Remediation, error_codes};
-use sc_cron::observability::{CanonicalLog, EventError, LogEvent, NoopCanonicalLog, ServiceName, SharedCanonicalLog};
-use sc_cron::{
-    Job, ManualClock, RunOutcome, ScheduleLimits, ScheduleSpec, ScheduleStore, Scheduler,
-    SeqJitter, SqliteScheduleStore, StopDecision,
+use sc_cron::observability::{
+    CanonicalLog, EventError, LogEvent, NoopCanonicalLog, ServiceName, SharedCanonicalLog,
 };
+use sc_cron::{
+    CronRow, CronStorage, Job, ManualClock, RunOutcome, ScheduleLimits, ScheduleSpec, Scheduler,
+    SeqJitter, StopDecision,
+};
+mod test_adapter;
 
 struct Receiver {
     service: ServiceName,
@@ -38,7 +41,11 @@ struct FailingJob;
 #[async_trait::async_trait]
 impl Job for FailingJob {
     async fn run(&self, _: &serde_json::Value, _: Instant) -> RunOutcome {
-        RunOutcome::Failed { code: None, message: "consumer failure detail".into(), recovery: None }
+        RunOutcome::Failed {
+            code: None,
+            message: "consumer failure detail".into(),
+            recovery: None,
+        }
     }
     async fn should_stop(&self, _: &serde_json::Value) -> StopDecision {
         StopDecision::Continue
@@ -54,8 +61,9 @@ async fn downstream_receiver_observes_real_events_and_rejection_does_not_change_
             reject,
         });
         let logger: SharedCanonicalLog = receiver.clone();
-        let store =
-            Arc::new(SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).unwrap());
+        let adapter = test_adapter::TestAdapter::default();
+        let (entered, release) = adapter.hold(1);
+        let store = Arc::new(CronStorage::new(adapter, ScheduleLimits::default()));
         let clock = Arc::new(ManualClock::new("2026-10-19T00:00:00Z".parse().unwrap()));
         let scheduler = Scheduler::new_with_logger(
             store.clone(),
@@ -63,24 +71,38 @@ async fn downstream_receiver_observes_real_events_and_rejection_does_not_change_
             Arc::new(SeqJitter::default()),
             logger,
         );
-        let row = scheduler
-            .start(
-                ScheduleSpec::new(
-                    "consumer-job",
-                    "0 * * * * *",
-                    Duration::from_secs(20),
-                    serde_json::json!({"secret": "not-in-event"}),
-                )
-                .unwrap(),
+        let start = scheduler.start(
+            ScheduleSpec::new(
+                "consumer-job",
+                "0 * * * * *",
+                Duration::from_secs(20),
+                serde_json::json!({"secret": "not-in-event"}),
             )
-            .unwrap();
+            .unwrap(),
+        );
+        tokio::pin!(start);
+        tokio::select! {
+            result = &mut start => panic!("start completed before commit gate: {result:?}"),
+            result = tokio::time::timeout(ManualClock::HANG_GUARD, entered) => result.unwrap().unwrap(),
+        }
+        assert_eq!(
+            receiver.events.lock().unwrap().len(),
+            1,
+            "only logger attachment precedes the commit"
+        );
+        release.send(()).unwrap();
+        let row = start.await.unwrap();
         clock.advance(chrono::Duration::seconds(60));
         let runs = scheduler.run_due(Arc::new(FailingJob)).await.unwrap();
         assert_eq!(runs.len(), 1);
-        let outcome = RunOutcome::Failed { code: None, message: "consumer failure detail".into(), recovery: None };
+        let outcome = RunOutcome::Failed {
+            code: None,
+            message: "consumer failure detail".into(),
+            recovery: None,
+        };
         assert_eq!(runs[0].outcome, outcome);
         assert_eq!(
-            store.get(row.id).unwrap().unwrap().last_outcome,
+            store.get(row.id).await.unwrap().unwrap().last_outcome,
             Some(outcome)
         );
         assert!(

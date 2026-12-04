@@ -41,13 +41,13 @@ observability implementation.
   older generation is fenced and records nothing, so a stale run never
   writes over a restarted schedule.
 - **Stores read no clock.** Every instant is a `Timestamp` argument.
-  `SqliteScheduleStore` is the rusqlite implementation (SQLite bundled), on a
-  database file of its own (`PRAGMA user_version` = `SCHEMA_VERSION`, 1).
+  `CronStorage` uses the application's storage adapter; the application creates
+  the table using `sc_cron::schema()` and owns the database.
   The complete first-release schema includes canonical `hook_environment`.
   Incompatible development tables are rejected with recreate guidance.
-  `list_active` skips a row that does not decode and emits the canonical
-  `cron.store` / `row.corrupt` event, so other schedules keep running; `get`
-  on that row still returns the `Corrupt` error. Observing the event requires
+  An adapter-refused column value fails the whole read with schema mismatch.
+  For readable but semantically invalid values, `list_active` skips that row
+  and emits `cron.store` / `row.corrupt`; `get` returns `Corrupt`. Observing the event requires
   a logger-aware store/open construction; legacy constructors install a fixed
   Noop logger.
 - **Injected time and randomness**, through `Clock` and `JitterSource`.
@@ -63,7 +63,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use sc_cron::{
-    Job, RunOutcome, ScheduleLimits, ScheduleSpec, Scheduler, SqliteScheduleStore, StopDecision,
+    CronRow, Job, RunOutcome, ScheduleLimits, ScheduleSpec, Scheduler, StopDecision,
     SystemClock, SystemJitter,
 };
 
@@ -81,15 +81,15 @@ impl Job for Sync {
     }
 }
 
-#[tokio::main(flavor = "multi_thread")]
-async fn main() -> Result<(), sc_cron::CronError> {
+async fn run<A>(adapter: A) -> Result<(), sc_cron::CronError>
+where A: sc_storage::Storage<CronRow> + sc_storage::AtomicStorage + Send + std::marker::Sync + 'static {
     let limits = ScheduleLimits {
         max_schedule_rows: NonZeroUsize::new(10),
     };
-    let scheduler = Scheduler::open("cron.db", limits, Arc::new(SystemClock), Arc::new(SystemJitter))?;
+    let scheduler = Scheduler::open(adapter, limits, Arc::new(SystemClock), Arc::new(SystemJitter))?;
     // Every 30 seconds; each run (stop check included) is cut off after 25 s.
     let spec = ScheduleSpec::new("sync", "*/30 * * * * *", Duration::from_secs(25), serde_json::json!({}))?;
-    scheduler.start_async(spec).await?;
+    scheduler.start(spec).await?;
     let worker = scheduler.spawn_worker(Arc::new(Sync));
     // ... later
     worker.shutdown(tokio::time::Instant::now() + Duration::from_secs(30)).await;
@@ -99,9 +99,8 @@ async fn main() -> Result<(), sc_cron::CronError> {
 
 Runtime notes:
 
-- `Scheduler::start` and `Scheduler::stop` call the store synchronously. From
-  async code, use `start_async` and `stop_async`, which run on tokio's
-  blocking pool.
+- `Scheduler::start` and `Scheduler::stop` are async. Legacy synchronous
+  `ScheduleStore` implementations run on tokio's blocking pool.
 - Run timeouts are cooperative: a job should finish by the `deadline` it is
   handed. Use a multi-thread tokio runtime so a misbehaving job cannot stall
   the worker.
@@ -176,7 +175,8 @@ join owner. Its `operation_context()` is the shared scope for
 the same live cancellation state.
 
 ```rust,no_run
-# async fn example() -> Result<(), sc_cron::CronError> {
+# async fn example<A>(adapter: A) -> Result<(), sc_cron::CronError>
+# where A: sc_storage::Storage<sc_cron::CronRow> + sc_storage::AtomicStorage + Send + Sync + 'static {
 # use std::{sync::Arc, time::{Duration, Instant}};
 # use sc_cron::*;
 # struct ApplicationJob;
@@ -185,10 +185,10 @@ the same live cancellation state.
 # async fn run(&self, _: &serde_json::Value, _: Instant) -> RunOutcome { RunOutcome::Ok }
 # async fn should_stop(&self, _: &serde_json::Value) -> StopDecision { StopDecision::Continue }
 # }
-let scheduler = Scheduler::new(
-    Arc::new(SqliteScheduleStore::open_in_memory(ScheduleLimits::default())?),
+let scheduler = Scheduler::open(
+    adapter, ScheduleLimits::default(),
     Arc::new(SystemClock), Arc::new(SystemJitter),
-).with_command_capacity(64)?;
+)?.with_command_capacity(64)?;
 let worker = scheduler.spawn_worker_cooperative(Arc::new(ApplicationJob))?;
 let stop = worker.stop_control();
 let context = stop.operation_context();
@@ -283,8 +283,8 @@ verify persistence.
 This example deliberately inherits the **legacy caller-owned lifecycle**.
 Its two databases are not one atomic transaction; the consumer owns reconciliation
 if its application write fails after the schedule write. Cooperative admission
-rejects this provider before invoking work. Call its synchronous public scheduler
-methods from an application-owned blocking task and retain/join that task yourself.
+rejects this provider before invoking work. Its synchronous store methods run on
+the scheduler's blocking pool.
 The example does not claim the bundled cooperative shutdown contract.
 
 A forwarding cooperative provider must forward both `operation_support` and
@@ -293,7 +293,7 @@ live scope through **all** application persistence. For example, forwarding only
 the bundled operations while performing an unscoped metadata write would be an
 incorrect cooperative promise. Provider-specific cancellation/admission mechanisms
 are supported; SQLite hooks are not a requirement for a different store. The
-bundled row schema is an invariant of `SqliteScheduleStore`, while a consumer-owned
+bundled row schema is an invariant of `CronStorage`, while a consumer-owned
 schema remains an open extension point.
 
 Applications may instead implement `CronOperations` or provide their own

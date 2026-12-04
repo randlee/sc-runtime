@@ -505,9 +505,7 @@ async fn scheduled_python_details_reasons_and_events_redact_values_before_fixed_
             let recording = Arc::new(sc_command::observability::RecordingCanonicalLog::new(
                 sc_observability_types::ServiceName::new("canary").expect("service"),
             ));
-            let store = Arc::new(
-                SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store"),
-            );
+            let store = Arc::new(common::memory::MemoryStore::new());
             let clock = Arc::new(ManualClock::new(common::at("2026-10-19T00:00:00Z")));
             let scheduler = Scheduler::new_with_logger(
                 store.clone(),
@@ -521,6 +519,7 @@ async fn scheduled_python_details_reasons_and_events_redact_values_before_fixed_
                     HookTarget::python(module).expect("hook"),
                     HookEnvironment::new().set("KEY", value).expect("set"),
                 ))
+                .await
                 .expect("start");
             clock.advance(chrono::Duration::seconds(60));
             let runs = scheduler.run_due(common::idle_job()).await.expect("due");

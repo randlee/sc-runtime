@@ -12,20 +12,20 @@
 use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
+mod common;
 
 use sc_cron::{
     CronError, CronExpr, MAX_EXPR_LEN, MAX_NAME_LEN, MAX_PAYLOAD_BYTES, MAX_TIMEOUT, ManualClock,
-    ScheduleLimits, ScheduleSpec, ScheduleStore, Scheduler, SeqJitter, SqliteScheduleStore,
+    ScheduleSpec, ScheduleStore, Scheduler, SeqJitter,
 };
 
 struct Fixture {
-    store: Arc<SqliteScheduleStore>,
-    scheduler: Scheduler<SqliteScheduleStore, ManualClock, SeqJitter>,
+    store: Arc<common::memory::MemoryStore>,
+    scheduler: Scheduler<common::memory::MemoryStore, ManualClock, SeqJitter>,
 }
 
 fn fixture() -> Fixture {
-    let store =
-        Arc::new(SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store"));
+    let store = Arc::new(common::memory::MemoryStore::new());
     let clock = Arc::new(ManualClock::new(
         "2026-10-19T00:00:00Z".parse().expect("timestamp"),
     ));
@@ -40,7 +40,8 @@ fn spec(expr: &str) -> Result<ScheduleSpec, CronError> {
 /// Builds and starts `expr`; on refusal, checks that nothing was stored.
 fn start(expr: &str) -> Result<(), CronError> {
     let fixture = fixture();
-    let result = spec(expr).and_then(|spec| fixture.scheduler.start(spec).map(drop));
+    let result =
+        spec(expr).and_then(|spec| common::memory::wait(fixture.scheduler.start(spec)).map(drop));
     if result.is_err() {
         assert!(
             fixture.store.list_active().expect("list").is_empty(),
@@ -111,11 +112,10 @@ fn still_refuses_four_fields_and_a_bad_five_field_expression() {
 
 /// The first run `start` stores for `expr` when the clock reads `now`.
 fn first_run(expr: &str, now: &str) -> String {
-    let store =
-        Arc::new(SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store"));
+    let store = Arc::new(common::memory::MemoryStore::new());
     let clock = Arc::new(ManualClock::new(now.parse().expect("timestamp")));
     let scheduler = Scheduler::new(store, clock, Arc::new(SeqJitter::default()));
-    let schedule = scheduler.start(spec(expr).expect("spec")).expect("start");
+    let schedule = common::memory::wait(scheduler.start(spec(expr).expect("spec"))).expect("start");
     schedule.next_run_at.expect("next run").to_string()
 }
 
@@ -249,7 +249,7 @@ fn an_over_size_payload_is_refused_by_the_spec_and_by_start() {
     let mut spec = spec("@hourly").expect("spec");
     spec.payload = big;
     assert!(matches!(
-        fixture.scheduler.start(spec),
+        common::memory::wait(fixture.scheduler.start(spec)),
         Err(CronError::InvalidSpec(_))
     ));
     assert!(fixture.store.list_active().expect("list").is_empty());
@@ -258,13 +258,9 @@ fn an_over_size_payload_is_refused_by_the_spec_and_by_start() {
 #[test]
 fn an_active_name_is_refused_and_nothing_changes() {
     let fixture = fixture();
-    let first = fixture
-        .scheduler
-        .start(spec("@hourly").expect("spec"))
+    let first = common::memory::wait(fixture.scheduler.start(spec("@hourly").expect("spec")))
         .expect("first");
-    let error = fixture
-        .scheduler
-        .start(spec("@daily").expect("spec"))
+    let error = common::memory::wait(fixture.scheduler.start(spec("@daily").expect("spec")))
         .expect_err("duplicate refused");
     assert!(
         matches!(&error, CronError::AlreadyActive(name) if name.as_str() == "test"),
@@ -277,10 +273,12 @@ fn an_active_name_is_refused_and_nothing_changes() {
 #[test]
 fn the_expression_is_kept_byte_identical() {
     let fixture = fixture();
-    let schedule = fixture
-        .scheduler
-        .start(spec(" 0 */5 * * * * ").expect("spec"))
-        .expect("start");
+    let schedule = common::memory::wait(
+        fixture
+            .scheduler
+            .start(spec(" 0 */5 * * * * ").expect("spec")),
+    )
+    .expect("start");
     assert_eq!(schedule.spec.expr.as_str(), " 0 */5 * * * * ");
     assert_eq!(
         schedule.spec.expr,
@@ -293,17 +291,17 @@ async fn async_start_and_stop_run_off_the_executor() {
     let fixture = fixture();
     let schedule = fixture
         .scheduler
-        .start_async(spec("@hourly").expect("spec"))
+        .start(spec("@hourly").expect("spec"))
         .await
         .expect("start");
     fixture
         .scheduler
-        .stop_async(schedule.id, schedule.generation, "done")
+        .stop(schedule.id, schedule.generation, "done")
         .await
         .expect("stop");
     let error = fixture
         .scheduler
-        .stop_async(schedule.id, schedule.generation, "again")
+        .stop(schedule.id, schedule.generation, "again")
         .await
         .expect_err("stale stop");
     assert!(

@@ -2,23 +2,35 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use sc_command::observability::{RejectingCanonicalLog, SharedCanonicalLog};
-use sc_cron::{
-    ScheduleLimits, ScheduleSpec, ScheduleStore, Scheduler, SeqJitter, SqliteScheduleStore,
-    SystemClock,
-};
+use sc_cron::{CronStorage, ScheduleLimits, ScheduleSpec, Scheduler, SeqJitter, SystemClock};
 use sc_observability_types::{Level, ServiceName};
 
-#[path = "../src/test_observability.rs"]
+#[path = "../../../../crates/sc-cron/src/test_observability.rs"]
 mod test_observability;
 use test_observability::{recorder, row};
 
-fn corrupt_row(log: SharedCanonicalLog) {
+struct Observer;
+impl sc_runtime_db_sqlite::SqliteObservability for Observer {
+    fn emit(
+        &self,
+        _: sc_runtime_db_sqlite::SqliteObservabilityEvent,
+    ) -> Result<(), sc_storage::StorageError> {
+        Ok(())
+    }
+}
+async fn corrupt_row(log: SharedCanonicalLog) {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("cron.db");
-    let store = Arc::new(
-        SqliteScheduleStore::open_with_logger(&path, ScheduleLimits::default(), log.clone())
-            .unwrap(),
-    );
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    connection.execute_batch(&sc_cron::schema()).unwrap();
+    drop(connection);
+    let adapter = sc_runtime_db_sqlite::SharedDb::new(
+        &path,
+        Arc::new(Observer),
+        sc_runtime_db_sqlite::SharedReadPoolConfig::default(),
+    )
+    .unwrap();
+    let store = Arc::new(CronStorage::new(adapter, ScheduleLimits::default()));
     let scheduler = Scheduler::new_with_logger(
         store.clone(),
         Arc::new(SystemClock),
@@ -36,6 +48,7 @@ fn corrupt_row(log: SharedCanonicalLog) {
                 )
                 .unwrap(),
             )
+            .await
             .unwrap();
     }
     rusqlite::Connection::open(path)
@@ -46,16 +59,16 @@ fn corrupt_row(log: SharedCanonicalLog) {
         )
         .unwrap();
     for _ in 0..2 {
-        let listed = store.list_active().unwrap();
+        let listed = store.list_active().await.unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].spec.name.as_str(), "good");
     }
 }
 
-#[test]
-fn corrupt_rows_emit_one_canonical_row_and_rejection_does_not_change_skipping() {
+#[tokio::test]
+async fn corrupt_rows_emit_one_canonical_row_and_rejection_does_not_change_skipping() {
     let log = recorder();
-    corrupt_row(log.clone());
+    corrupt_row(log.clone()).await;
     let events: Vec<_> = log
         .events()
         .into_iter()
@@ -76,6 +89,6 @@ fn corrupt_rows_emit_one_canonical_row_and_rejection_does_not_change_skipping() 
     let reject = Arc::new(RejectingCanonicalLog::new(
         ServiceName::new("reject").unwrap(),
     ));
-    corrupt_row(reject.clone());
+    corrupt_row(reject.clone()).await;
     assert_eq!(reject.attempts(), 2); // one attachment plus one corrupt row
 }

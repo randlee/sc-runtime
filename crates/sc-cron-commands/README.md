@@ -28,7 +28,7 @@ Selecting commands does not enable MCP. C4 supplies and verifies the actual
 selected application root binding after consuming these libraries; this
 crate's adapter alone does not install a runnable daemon or migrate a consumer.
 
-The application root opens `SqliteScheduleStore` with its configured
+The application root wraps its storage adapter in `CronStorage` with its configured
 `ScheduleLimits`, builds `Scheduler` with its clock/jitter, and configures
 finite command capacity before starting work. It explicitly starts
 `spawn_worker_cooperative(Arc<dyn Job>)`; that application `Job` dispatches
