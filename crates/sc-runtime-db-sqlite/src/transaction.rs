@@ -141,15 +141,12 @@ fn commit(error: rusqlite::Error) -> StorageError {
 }
 pub(crate) fn native_error(error: SqliteWriterError) -> StorageError {
     let kind = crate::error::writer_kind(&error).unwrap_or(StorageErrorKind::Other);
-    let retryable = matches!(
-        error,
-        SqliteWriterError::QueueFull | SqliteWriterError::DeadlineExceeded
-    );
+    let code = error.code();
     StorageError::new(
         kind,
-        error.code(),
+        code,
         error.to_string(),
-        retryable,
+        crate::error::retryable(code),
         error.recovery(),
     )
     .with_source(error)
