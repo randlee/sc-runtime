@@ -119,7 +119,7 @@ async fn declared_cooperative_forwarder_retains_live_scope_after_admission() {
         std::thread::spawn(move || {
             store.with_operation_context(&context, |store| {
                 entered.send(()).unwrap();
-                let _ = wait_release.recv_timeout(Duration::from_secs(5));
+                let _ = wait_release.recv_timeout(sc_cron::ManualClock::HANG_GUARD);
                 let now = sc_cron::Timestamp::from_datetime(chrono::Utc::now());
                 store.create(
                     &sc_cron::NewSchedule {
@@ -132,11 +132,11 @@ async fn declared_cooperative_forwarder_retains_live_scope_after_admission() {
             })
         })
     };
-    let ready = wait_entered.recv_timeout(Duration::from_secs(5));
+    let ready = wait_entered.recv_timeout(sc_cron::ManualClock::HANG_GUARD);
     control.cancel_now();
     let _ = release.send(());
     let result = tokio::time::timeout(
-        Duration::from_secs(5),
+        sc_cron::ManualClock::HANG_GUARD,
         tokio::task::spawn_blocking(move || physical.join()),
     )
     .await

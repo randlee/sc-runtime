@@ -14,6 +14,6 @@ for features in ([], ["--features", "monty"]):
     assert ("monty" in names) == bool(features)
     metadata = json.loads(run(["cargo", "metadata", "--manifest-path", str(manifest), "--no-deps", "--format-version", "1", "--offline"], timeout=120, capture_output=True, text=True, check=True).stdout)
     consumer = metadata["packages"][0]
-    sdk_edges = [edge["name"] for edge in consumer["dependencies"] if edge["name"].startswith("sc-")]
-    assert set(sdk_edges) == {"sc-cron"}, sdk_edges
-print("PASS default and Monty normal graphs; only sc-cron is a direct SDK edge")
+    sdk_edges = {edge["name"] for edge in consumer["dependencies"] if edge["name"].startswith("sc-")}
+    assert sdk_edges == {"sc-cron", "sc-storage", "sc-runtime-db-sqlite", "sc-command", "sc-observability-types"}, sdk_edges
+print("PASS default and Monty normal graphs; direct SDK edges match the consumer manifest")

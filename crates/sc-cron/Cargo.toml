@@ -1,6 +1,6 @@
 [package]
 name = "sc-cron"
-description = "SQLite-backed cron scheduler with generation fencing, jitter and missed-tick replay."
+description = "Storage-adapter cron scheduler with generation fencing, jitter and missed-tick replay."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,7 +10,7 @@ authors.workspace = true
 homepage.workspace = true
 readme = "README.md"
 documentation = "https://docs.rs/sc-cron"
-keywords = ["cron", "scheduler", "sqlite", "tokio"]
+keywords = ["cron", "scheduler", "storage", "tokio"]
 categories = ["date-and-time", "asynchronous"]
 
 [features]

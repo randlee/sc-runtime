@@ -304,10 +304,10 @@ values alone do not make arbitrary custom code cooperative. Direct legacy store
 and scheduler calls remain caller-owned; await legacy `WorkerHandle::shutdown`
 fully to join its worker, and independently join any direct legacy store tasks.
 
-The isolated consumer's default and `--features monty` execution tests use only
-`sc-cron` as their SDK, including `sc_cron::observability` for the exact nominal
-receiver/event/service/error types. Runtime and test utilities are explicit. Its
-normal graph guard checks default Monty exclusion and excludes full observability,
+The isolated consumer uses `sc-cron`, `sc-storage`, and the SQLite adapter to
+provide its application-owned store. Its tests also use `sc-command` and
+`sc-observability-types` for receiver and event checks. Its normal graph guard
+checks default Monty exclusion and excludes full observability,
 command-server, clap, Axum, RMCP, runtime, and tool crates:
 
 ```sh
