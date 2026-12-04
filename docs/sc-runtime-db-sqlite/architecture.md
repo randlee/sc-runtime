@@ -4,7 +4,7 @@
 
 ## What this crate is
 
-The SQLite adapter of the storage port `sc-storage`. One handle, `SharedDb`, owns one SQLite database: a file or an in-memory database. With the cargo feature `async`, `SharedDb` implements `sc_storage::Storage<T>` for every row type and `sc_storage::AtomicStorage`. The SQLite machinery under the port was copied from `atm-core` at commit `08db61f4` (`src/lib.rs`). The crate is a workspace member and its manifest sets `publish = false`.
+The SQLite adapter of the storage port `sc-storage`. One handle, `SharedDb`, owns one SQLite database: a file or an in-memory database. `SharedDb` implements `sc_storage::Storage<T>` for every row type and `sc_storage::AtomicStorage`. The SQLite machinery under the port was copied from `atm-core` at commit `08db61f4` (`src/lib.rs`). The crate is a workspace member and its manifest sets `publish = false`.
 
 ## Public surface
 
@@ -19,9 +19,9 @@ Every item that another crate can name (`src/lib.rs`):
 | `SqliteObservability` | trait, `Send + Sync` | `emit(&self, SqliteObservabilityEvent) -> Result<(), StorageError>` is required. `emit_or_warn` is provided: it logs a failed `emit` through `tracing`. |
 | `SqliteObservabilityEvent` | struct, `Debug`, `Clone` | Public fields `action`, `outcome`, `message`, `error_code` (`Option<StorageErrorKind>`), `queue_wait_ms`, `run_time_ms`, `queue_depth`. Constructor `new(action, outcome, message, error_code)`. |
 | `SqliteObservabilityOutcome` | enum, `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq` | Variants `Failed`, `Timeout`. `as_str()` gives `"failed"` or `"timeout"`. |
-| `async_impl` | module, feature `async` | Holds `SqliteDatabase`, a re-export of `SharedDb` under a second name, and the two trait implementations. |
+| `async_impl` | module | Holds `SqliteDatabase`, a re-export of `SharedDb` under a second name, and the two trait implementations. |
 
-Cargo features (`Cargo.toml`): `default = ["async"]`. `async` enables `sc-storage/async`, `tokio/time` and `tokio/macros`.
+Cargo features (`Cargo.toml`): none. The crate is async only (decided 2026-12-04, bead run-7y72.sqlite.52): a build without the async port exported no row operation and no consumer used one, so the feature was removed. The crate depends on `sc-storage` with its feature `async`.
 
 The constructors return the code `DBSQ.OPEN` on failure. They open native connections and start threads before they return.
 

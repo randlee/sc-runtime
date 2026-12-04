@@ -76,7 +76,8 @@ Definitions: A public item is an item that another crate can name. The manifest 
 - The crate MUST export the trait `SqliteObservability`.
 - The crate MUST export the struct `SqliteObservabilityEvent`.
 - The crate MUST export the enum `SqliteObservabilityOutcome`.
-- The crate MUST export the module `async_impl` when the cargo feature `async` is enabled.
+- The crate MUST export the module `async_impl`.
+- The manifest of the crate MUST NOT declare a cargo feature.
 - `async_impl::SqliteDatabase` MUST be the type `SharedDb`.
 - The default features of the crate MUST be `async` alone.
 
@@ -99,8 +100,8 @@ One handle serves both constructors and both traits, so a consumer names one typ
 - [ ] The test `not_null_violation_is_constraint` of `tests/not_null_conformance.rs` calls `SharedDb::new`.
 - [ ] The test `shared_memory_reads_observe_committed_typed_writes` of `src/async_impl/tests.rs` calls `open_in_memory_with_observability`.
 - [ ] The test `bridge_is_lazy_shared_and_does_not_keep_its_owner_alive` of `src/async_impl/transaction/tests.rs` clones a `SharedDb`.
-- [ ] The `[features]` table of the manifest reads `default = ["async"]`.
-- [ ] The check named `sc-runtime-db-sqlite-no-async` in `sc-lint.toml` exits 0.
+- [ ] `crates/sc-runtime-db-sqlite/Cargo.toml` has no `[features]` table, and `rg -n 'feature = "' crates/sc-runtime-db-sqlite` prints nothing.
+- [ ] `cargo clippy -p sc-runtime-db-sqlite --all-targets --locked -- -D warnings` exits 0.
 
 ### Related Documents
 
@@ -122,8 +123,8 @@ Definitions: A row type is a Rust type that implements `StorageRow`. `Storage<T>
 
 **MUST statements:**
 
-- `SharedDb` MUST implement `Storage<T>` for every row type when the cargo feature `async` is enabled.
-- `SharedDb` MUST implement `AtomicStorage` when the cargo feature `async` is enabled.
+- `SharedDb` MUST implement `Storage<T>` for every row type.
+- `SharedDb` MUST implement `AtomicStorage`.
 - The tests of the crate MUST run the conformance suite against a `SharedDb` that is opened on a database file.
 - `Storage<T>::write` MUST replace the stored row whose null key is the key of the new row.
 - `Storage<T>::delete` MUST remove the stored row that has the given null key.
