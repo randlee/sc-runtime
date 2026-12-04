@@ -1,0 +1,204 @@
+# sc-runtime-db-sqlx Requirements
+
+**Status:** Active as of 2026-12-02; reconciled on 2026-12-04 to the adapter on the restarted wave (bead run-7y72.5). Decision: [ADR-RUN-0023](../architecture.md). Record number REQ-DBSX-0003 is not used: it described schema registration, which the adapters do not provide (REQ-STO-0002 in `docs/sc-storage/requirements.md`).
+
+## REQ-DBSX-0001: One sqlx adapter crate with an engine per cargo feature
+
+**Status:** Active  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -e normal --prefix none` with the named features. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. The Postgres adapter is the adapter of `sc-runtime-db-sqlx` for Postgres. The MySQL adapter is the adapter of `sc-runtime-db-sqlx` for MySQL.
+
+**MUST statements:**
+
+- `sc-runtime-db-sqlx` MUST provide its Postgres adapter under the cargo feature `postgres`.
+- `sc-runtime-db-sqlx` MUST provide its MySQL adapter under the cargo feature `mysql`.
+- The code that the Postgres adapter and the MySQL adapter share MUST exist once in `sc-runtime-db-sqlx`.
+- The Postgres adapter MUST build its SQL text in code that the MySQL adapter does not call.
+- The MySQL adapter MUST build its SQL text in code that the Postgres adapter does not call.
+
+**MUST NOT statements:**
+
+- The cargo tree of `sc-runtime-db-sqlx` with any feature set MUST NOT list `sqlx-sqlite`.
+- The cargo tree of `sc-runtime-db-sqlx` with any feature set MUST NOT list `libsqlite3-sys`.
+
+### Rationale
+
+Postgres and MySQL are where sqlx is used (PRD-STO-2). One crate with a feature per engine replaces two generated crates that repeat each other. An application that also uses SQLite links one SQLite client library.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo check -p sc-runtime-db-sqlx --no-default-features --features postgres` exits 0.
+- [ ] `cargo check -p sc-runtime-db-sqlx --no-default-features --features mysql` exits 0.
+- [ ] The cargo tree with `--all-features` contains neither `sqlx-sqlite` nor `libsqlite3-sys`.
+- [ ] A unit test per engine builds the SQL text of a write of one row type and asserts that engine's placeholder and identifier-quote characters.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0301
+
+## REQ-DBSX-0002: The sqlx adapter uses a connection pool
+
+**Status:** Active  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The pool is the `sqlx` connection pool of one database. An operation is a `Storage<T>` call or an `AtomicStorage::transaction` call. A serialization failure is the engine's report that a transaction must be run again. The serializable isolation level is the SQL isolation level `SERIALIZABLE`. `StorageError` is the error type of `sc-storage`. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write. The pool deadline is the longest time an operation waits for a pool connection.
+
+**MUST statements:**
+
+- Every operation of `sc-runtime-db-sqlx` MUST run on a connection taken from the pool.
+- The pool deadline MUST have a finite default.
+- A read-write transaction of `sc-runtime-db-sqlx` MUST run at the serializable isolation level.
+- The number of retries after a serialization failure MUST have a finite default.
+- A transaction that fails for a serialization failure after its last retry MUST return a `StorageError` of the kind `Conflict`.
+- An operation whose wait for a pool connection reaches the pool deadline MUST return a `StorageError`.
+- `retryable()` MUST be true on the `StorageError` of an operation that reached the pool deadline.
+
+### Rationale
+
+Postgres and MySQL run concurrent writers in the server, so a pool is the direct design. Serializable isolation keeps a check-then-insert transaction correct under concurrent writers. A writer channel is added only if a campaign measures it faster.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test holds every pool connection and asserts the deadline error and its retry flag.
+- [ ] A test reads the isolation level inside a read-write transaction on each engine.
+- [ ] The campaign of NFR-DBSX-0001 passes on the controlled host.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+
+## REQ-DBSX-0004: The Postgres adapter type and its open options
+
+**Status:** Active  
+**Version:** 0.1.0  
+**Created:** 2026-12-03  
+**Last Updated:** 2026-12-03  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. The Postgres adapter is the adapter of `sc-runtime-db-sqlx` for Postgres. The pool is the `sqlx` connection pool of one database. An operation is a `Storage<T>` call or an `AtomicStorage::transaction` call. The pool deadline is the longest time an operation waits for a pool connection. `PostgresDatabase::open` is the async function of `sc-runtime-db-sqlx` that opens the Postgres adapter. `PostgresOpenOptions` is the type of `sc-runtime-db-sqlx` that carries the limits that `PostgresDatabase::open` applies.
+
+**MUST statements:**
+
+- The Postgres adapter MUST be the type `PostgresDatabase`.
+- `PostgresDatabase::open` MUST take a `PostgresOpenOptions`.
+- `PostgresOpenOptions` MUST let the caller set the pool deadline.
+- `PostgresOpenOptions` MUST have the public field `max_connections`, the largest number of connections in the pool.
+- The default of `max_connections` MUST be 5.
+- `PostgresOpenOptions` MUST have the public field `serialization_retries`, the number of times the adapter runs a read-write transaction again after the engine reports a serialization conflict.
+- The default of `serialization_retries` MUST be 3.
+
+### Rationale
+
+The owner decided that the sqlx adapters mirror the names of the SQLite adapter per engine: `SqliteDatabase`, `SqliteDatabase::open` and `SqliteOpenOptions` (REQ-DBSQ-0015) become `PostgresDatabase`, `PostgresDatabase::open` and `PostgresOpenOptions`. `SqliteOpenOptions` carries the SQLite limits; `PostgresOpenOptions` carries the pool deadline of REQ-DBSX-0002 the same way. The adapter on the restarted wave also carries the pool size and the retry count of REQ-DBSX-0002 as public fields with defaults; the wave-1 review found that no record named them (bead run-7y72.sqlx.9), and this record names them.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo check -p sc-runtime-db-sqlx --no-default-features --features postgres` exits 0 with a test that calls `PostgresDatabase::open` with a `PostgresOpenOptions`.
+- [ ] A unit test builds a `PostgresOpenOptions` with a set pool deadline and reads that pool deadline back.
+- [ ] A unit test reads 5 and 3 from the fields `max_connections` and `serialization_retries` of the default `PostgresOpenOptions`.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+
+## REQ-DBSX-0005: The MySQL adapter type and its open options
+
+**Status:** Active  
+**Version:** 0.1.0  
+**Created:** 2026-12-03  
+**Last Updated:** 2026-12-03  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. The MySQL adapter is the adapter of `sc-runtime-db-sqlx` for MySQL. The pool is the `sqlx` connection pool of one database. An operation is a `Storage<T>` call or an `AtomicStorage::transaction` call. The pool deadline is the longest time an operation waits for a pool connection. `MySqlDatabase::open` is the async function of `sc-runtime-db-sqlx` that opens the MySQL adapter. `MySqlOpenOptions` is the type of `sc-runtime-db-sqlx` that carries the limits that `MySqlDatabase::open` applies.
+
+**MUST statements:**
+
+- The MySQL adapter MUST be the type `MySqlDatabase`.
+- `MySqlDatabase::open` MUST take a `MySqlOpenOptions`.
+- `MySqlOpenOptions` MUST let the caller set the pool deadline.
+- `MySqlOpenOptions` MUST have the public field `max_connections`, the largest number of connections in the pool.
+- The default of `max_connections` MUST be 5.
+- `MySqlOpenOptions` MUST have the public field `serialization_retries`, the number of times the adapter runs a read-write transaction again after the engine reports a serialization conflict.
+- The default of `serialization_retries` MUST be 3.
+
+### Rationale
+
+The owner decided that the sqlx adapters mirror the names of the SQLite adapter per engine: `SqliteDatabase`, `SqliteDatabase::open` and `SqliteOpenOptions` (REQ-DBSQ-0015) become `MySqlDatabase`, `MySqlDatabase::open` and `MySqlOpenOptions`, with MySQL spelled `MySql` as `sqlx` spells it. `SqliteOpenOptions` carries the SQLite limits; `MySqlOpenOptions` carries the pool deadline of REQ-DBSX-0002 the same way. The adapter on the restarted wave also carries the pool size and the retry count of REQ-DBSX-0002 as public fields with defaults; the wave-1 review found that no record named them (bead run-7y72.sqlx.9), and this record names them.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo check -p sc-runtime-db-sqlx --no-default-features --features mysql` exits 0 with a test that calls `MySqlDatabase::open` with a `MySqlOpenOptions`.
+- [ ] A unit test builds a `MySqlOpenOptions` with a set pool deadline and reads that pool deadline back.
+- [ ] A unit test reads 5 and 3 from the fields `max_connections` and `serialization_retries` of the default `MySqlOpenOptions`.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+
+## NFR-DBSX-0001: The sqlx adapter is no slower than the generated stores it replaces
+
+**Status:** Active  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The admission workload is the worker count and the admission count of atm-core's `scripts/smoke/run_admission_capacity.py`. The controlled host is the benchmark host of ADR-RUN-0015. The old store is the generated `store-postgres` or `store-mysql` crate at the commit before `sc-runtime-db-sqlx` replaces it. A campaign is one run of the admission workload against the old store and against `sc-runtime-db-sqlx` for one engine on the controlled host. A p50 value is the median of the per-run values that the harness reports.
+
+**MUST statements:**
+
+- In a Postgres campaign, the p50 writes per second of `sc-runtime-db-sqlx` MUST be at least the p50 writes per second of the old store.
+- In a MySQL campaign, the p50 writes per second of `sc-runtime-db-sqlx` MUST be at least the p50 writes per second of the old store.
+- The campaign report MUST be committed under `site/reports/benchmark-storage/`.
+
+### Rationale
+
+atm-core has no Postgres or MySQL measurement to match. The existing generated store is the only measured reference, and the move must not lose performance.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `just --justfile scripts/benchmark/justfile benchmark-gate storage` exits 0 on the controlled host.
+- [ ] The committed campaign JSON records both p50 values per engine, the git SHA and the host label.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0015
