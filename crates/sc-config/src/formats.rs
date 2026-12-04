@@ -8,52 +8,56 @@ use crate::ConfigError;
 
 pub(crate) type Parser = fn(&Path, &[u8]) -> Result<Value, ConfigError>;
 
+#[cfg(feature = "toml")]
+mod toml;
+#[cfg(feature = "yaml")]
+mod yaml;
+
 struct Format {
     extension: &'static str,
     feature: &'static str,
     parser: Option<Parser>,
 }
 
-macro_rules! row {
-    ($extension:literal, $feature:literal, $parser:path) => {
-        Format {
-            extension: $extension,
-            feature: $feature,
-            #[cfg(feature = $feature)]
-            parser: Some($parser),
-            #[cfg(not(feature = $feature))]
-            parser: None,
-        }
-    };
+#[cfg(any(feature = "yaml", feature = "toml"))]
+fn text<'a>(path: &Path, bytes: &'a [u8]) -> Result<&'a str, ConfigError> {
+    let text =
+        std::str::from_utf8(bytes).map_err(|error| failure(path, 0, 0, error.to_string()))?;
+    Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
 }
 
-// This is the only extension/feature/parser inventory: a format is named once,
-// by its feature, module and extensions. The invocation declares the format's
-// cfg-gated module and its rows. Unknown extensions use the JSON parser
-// directly, preserving historical JSON reads.
-macro_rules! formats {
-    ($($feature:literal => $module:ident: [$($extension:literal),+]);+ $(;)?) => {
-        $(
-            #[cfg(feature = $feature)]
-            mod $module;
-        )+
-
-        const FORMATS: &[Format] = &[
-            Format {
-                extension: "json",
-                feature: "",
-                parser: Some(json),
-            },
-            $($(row!($extension, $feature, $module::parse),)+)+
-        ];
-
-    };
-}
-
-formats! {
-    "yaml" => yaml: ["yaml", "yml"];
-    "toml" => toml: ["toml"];
-}
+// Unknown extensions use the JSON parser directly, preserving historical reads.
+const FORMATS: &[Format] = &[
+    Format {
+        extension: "json",
+        feature: "",
+        parser: Some(json),
+    },
+    Format {
+        extension: "yaml",
+        feature: "yaml",
+        #[cfg(feature = "yaml")]
+        parser: Some(yaml::parse),
+        #[cfg(not(feature = "yaml"))]
+        parser: None,
+    },
+    Format {
+        extension: "yml",
+        feature: "yaml",
+        #[cfg(feature = "yaml")]
+        parser: Some(yaml::parse),
+        #[cfg(not(feature = "yaml"))]
+        parser: None,
+    },
+    Format {
+        extension: "toml",
+        feature: "toml",
+        #[cfg(feature = "toml")]
+        parser: Some(toml::parse),
+        #[cfg(not(feature = "toml"))]
+        parser: None,
+    },
+];
 
 pub(crate) fn parser(path: &Path) -> Result<Parser, ConfigError> {
     let extension = path.extension().and_then(|ext| ext.to_str()).unwrap_or("");
