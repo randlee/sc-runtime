@@ -49,6 +49,7 @@ PRD-STO-1 states the contract: `Storage<T>` reads and writes `T`. PRD-ENG-8 requ
 - [ ] A unit test per adapter writes a row, reads it by key, reads a missing key, writes the same key again and reads all rows.
 - [ ] The same unit test passes per adapter for a row type whose key has two columns, and a row that differs in one key column is a second stored row.
 - [ ] The conformance functions `nullable_key_write_replaces` and `nullable_key_insert_refuses_duplicate` of `src/async_impl/conformance.rs` write a row whose key value is null twice and assert one stored row with the second payload, and insert a row with a stored null key and assert the kind `Constraint` and the first row; every adapter runs both.
+- [ ] The test `composite_nullable_key_preserves_full_identity` of `sc-runtime-db-sqlx` against a real PostgreSQL server and a real MySQL server, and the test `nullable_composite_keys_replace_and_delete_the_full_identity` of `sc-runtime-db-sqlite`, use a two-column key whose first value is null and assert that a second `write` of the same key replaces one row, that `read` returns it, that `delete` returns true and then false, and that the row whose key differs in the second column is unchanged; the `sc-runtime-db-sqlx` test also asserts that a second `insert` of the same key returns the kind `Constraint` and leaves the first row.
 
 ### Related Documents
 
