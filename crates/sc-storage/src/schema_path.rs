@@ -4,10 +4,35 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{SchemaSpec, StorageError, StorageErrorKind, UpgradeStep};
 
-pub(crate) fn find_upgrade_path(
-    spec: &SchemaSpec,
+/// None means creation; an empty path means the target is already stored.
+pub(crate) fn registration<'a>(
+    spec: &'a SchemaSpec,
+    stored: Option<&str>,
+    engine: crate::StorageEngine,
+) -> Result<Option<Vec<&'a UpgradeStep>>, StorageError> {
+    let Some(version) = stored else {
+        // Reject malformed graphs even when creating a fresh owner.
+        find_upgrade_path(spec, spec.target_version())?;
+        if spec.create_statements(engine).is_none() {
+            return Err(schema_mismatch(
+                "schema has no create statements for this engine",
+            ));
+        }
+        return Ok(None);
+    };
+    let steps = find_upgrade_path(spec, version)?;
+    if steps.iter().any(|step| step.statements(engine).is_none()) {
+        return Err(schema_mismatch(
+            "upgrade path has no statements for this engine",
+        ));
+    }
+    Ok(Some(steps))
+}
+
+pub(crate) fn find_upgrade_path<'a>(
+    spec: &'a SchemaSpec,
     stored_version: &str,
-) -> Result<Vec<&UpgradeStep>, StorageError> {
+) -> Result<Vec<&'a UpgradeStep>, StorageError> {
     let mut outgoing = BTreeMap::new();
     for step in spec.upgrade_steps() {
         if outgoing.insert(step.from_version(), step).is_some() {
@@ -35,9 +60,7 @@ pub(crate) fn find_upgrade_path(
     Ok(path)
 }
 
-fn ensure_acyclic<'a>(
-    outgoing: &BTreeMap<&'a str, &'a UpgradeStep>,
-) -> Result<(), StorageError> {
+fn ensure_acyclic<'a>(outgoing: &BTreeMap<&'a str, &'a UpgradeStep>) -> Result<(), StorageError> {
     let mut complete = BTreeSet::new();
     for &start in outgoing.keys() {
         let mut path = BTreeSet::new();
@@ -107,7 +130,7 @@ mod tests {
             .add_upgrade_step(UpgradeStep::new("1", "2"))
             .add_upgrade_step(UpgradeStep::new("2", "3"))
             .add_upgrade_step(UpgradeStep::new("3", "2"))
-            .add_upgrade_step(UpgradeStep::new("3", "4"));
+            .add_upgrade_step(UpgradeStep::new("9", "4"));
 
         let error = find_upgrade_path(&spec, "1").expect_err("cycle");
         assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);

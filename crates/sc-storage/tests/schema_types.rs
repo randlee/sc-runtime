@@ -57,7 +57,22 @@ fn spec_carries_upgrade_steps_in_order() {
 }
 
 #[test]
-fn spec_clones_and_compares_by_value() {
-    assert_eq!(spec(), spec().clone());
-    assert_ne!(spec(), SchemaSpec::new("other", "3"));
+fn cloning_preserves_the_schema_description() {
+    let original = spec();
+    let cloned = original.clone();
+    assert_eq!(original.owner(), cloned.owner());
+    assert_eq!(original.target_version(), cloned.target_version());
+    assert_eq!(
+        original.create_statements(StorageEngine::Sqlite),
+        cloned.create_statements(StorageEngine::Sqlite)
+    );
+    assert_eq!(original.upgrade_steps().len(), cloned.upgrade_steps().len());
+    for (left, right) in original.upgrade_steps().iter().zip(cloned.upgrade_steps()) {
+        assert_eq!(left.from_version(), right.from_version());
+        assert_eq!(left.to_version(), right.to_version());
+        assert_eq!(
+            left.statements(StorageEngine::Sqlite),
+            right.statements(StorageEngine::Sqlite)
+        );
+    }
 }

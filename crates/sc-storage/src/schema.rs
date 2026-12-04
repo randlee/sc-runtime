@@ -38,11 +38,27 @@ pub enum StorageEngine {
 type EngineStatements = BTreeMap<StorageEngine, Vec<String>>;
 
 /// One step that moves a schema owner from one schema version to the next.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone)]
+#[non_exhaustive]
 pub struct UpgradeStep {
     from_version: String,
     to_version: String,
     statements: EngineStatements,
+    #[cfg(feature = "async")]
+    pub(crate) data_step: Option<std::sync::Arc<crate::async_impl::schema::DataStep>>,
+}
+
+impl std::fmt::Debug for UpgradeStep {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut fields = f.debug_struct("UpgradeStep");
+        fields
+            .field("from_version", &self.from_version)
+            .field("to_version", &self.to_version)
+            .field("statements", &self.statements);
+        #[cfg(feature = "async")]
+        fields.field("has_data_step", &self.data_step.is_some());
+        fields.finish()
+    }
 }
 
 impl UpgradeStep {
@@ -53,6 +69,8 @@ impl UpgradeStep {
             from_version: from_version.into(),
             to_version: to_version.into(),
             statements: EngineStatements::new(),
+            #[cfg(feature = "async")]
+            data_step: None,
         }
     }
 
@@ -86,7 +104,7 @@ impl UpgradeStep {
 }
 
 /// One schema owner's schema: target version, create statements, upgrade steps.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct SchemaSpec {
     owner: String,
     target_version: String,
