@@ -3,6 +3,9 @@
 use crate::{Filter, Order, StorageError, StorageRow, StorageValue};
 use std::num::NonZeroU32;
 
+#[cfg(feature = "conformance")]
+pub mod conformance;
+
 /// Blocking port for callers without an async runtime. Implementations use
 /// native blocking operations, never a future-driving wrapper.
 pub trait BlockingStorage<T: StorageRow>: Send + Sync {
