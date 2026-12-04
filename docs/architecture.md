@@ -3874,7 +3874,14 @@ the stop domain that reads `std::time::Instant::now` or waits on a Tokio
 timer must go through the injected clock, and one place left on the host
 clock makes a test under a controlled clock wait in real time; and a test
 that injects its own clock shows what happens at a deadline but does not
-measure real elapsed time.
+measure real elapsed time. One exception stays on the real clock: the real-time
+backstop that the host keeps around Monty interpreter execution, and the
+classification of a timeout by host time, read the real clock. Monty enforces
+`max_feed_duration` on its own execution clock, and the `TimeoutError` it raises
+carries nothing that lets the host tell it from a `TimeoutError` a script raises
+itself, so without the backstop an endless feed is reported as `HOST_RAISED`
+instead of `TimedOut`. The controller, shutdown and SQLite expiry deadlines read
+the injected clock.
 
 ### Alternatives Considered
 
