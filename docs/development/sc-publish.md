@@ -229,8 +229,18 @@ no published 0.4.0 crate depends on it. It is not listed as `publish=false`
 because the pinned kit's `list-publish-plan` emits every listed crate. The six
 original packages publish in order (sc-config, sc-transport, sc-command,
 sc-runtime, sc-cron, sc-cron-commands) and verify registry visibility. The
-SQLite helper also remains unpublished. The `release-plan-dry-run` preflight
-check runs the publish plan and the Python version sync before any release.
+SQLite helper also remains unpublished. The `publish-list` preflight
+check (the kit's opt-in `check_publish_plan.py`) fails when the manifest publish
+list differs from the publishable crates and maturin projects.
 Lifting the hold for 0.5.0 means removing the Cargo flag, adding sc-storage to
 the consumer input as the first publication and re-running the installer. The
 Phase C handoff above records the earlier six-package release.
+
+## 0.4.0 kit revision
+
+The pin is `b8cd818cf03c5c23da671b42d20cbdfbf0647185`, which includes
+[sc-publish#221](https://github.com/randlee/sc-publish/pull/221) (dynamic Python
+version), [#222](https://github.com/randlee/sc-publish/pull/222) (the release tag
+is created after the builds, only at the built commit) and
+[#224](https://github.com/randlee/sc-publish/pull/224) (publish-list check). It
+has 106 installer destinations.

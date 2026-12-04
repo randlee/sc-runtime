@@ -1,6 +1,5 @@
 """The consumer manifest retains every publish crate and rejects missing members."""
 
-import importlib.util
 import json
 import shutil
 import subprocess
@@ -73,41 +72,17 @@ class PublishPreflightTests(unittest.TestCase):
             for table in ("dependencies", "build-dependencies", "dev-dependencies"):
                 self.assertNotIn("sc-storage", deps.get(table, {}), name)
 
-    def planted_workspace_failures(self, planned):
-        """Compare a plan with a workspace of one public and one held crate."""
-        spec = importlib.util.spec_from_file_location(
-            "release_plan_dry_run", ROOT / "scripts/check_release_plan_dry_run.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            (root / "Cargo.toml").write_text(
-                '[workspace]\nmembers = ["public", "held"]\n'
-            )
-            for name, extra in (("public", ""), ("held", "publish = false\n")):
-                (root / name).mkdir()
-                (root / name / "Cargo.toml").write_text(
-                    f'[package]\nname = "{name}"\n{extra}'
-                )
-            return module.compare_publish_plan(root, planned)
-
-    def test_release_plan_matching_the_workspace_passes(self):
-        self.assertEqual(self.planted_workspace_failures(["public"]), [])
-
-    def test_release_plan_with_a_held_crate_fails(self):
-        (failure,) = self.planted_workspace_failures(["public", "held"])
-        self.assertIn("workspace: public\n", failure)
-        self.assertIn("publish plan: held, public", failure)
-
-    def test_release_plan_missing_a_public_crate_fails(self):
-        (failure,) = self.planted_workspace_failures([])
-        self.assertIn("workspace: public\n", failure)
-        self.assertTrue(failure.endswith("publish plan: "), failure)
-
-    def test_release_plan_dry_run_passes(self):
+    def test_declared_publish_list_check_passes(self):
         result = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/check_release_plan_dry_run.py")],
+            [
+                sys.executable,
+                str(ROOT / ".github/scripts/check_publish_plan.py"),
+                "--manifest",
+                str(ROOT / "release/publish-artifacts.toml"),
+                "--workspace-toml",
+                str(ROOT / "Cargo.toml"),
+            ],
+            cwd=ROOT,
             env=tool_environment(),
             capture_output=True,
             text=True,

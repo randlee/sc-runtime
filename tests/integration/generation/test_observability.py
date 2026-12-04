@@ -655,7 +655,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         spec.loader.exec_module(module)
         copies = module.install_inventory(ROOT)
         paths = [relative for _, relative in copies] + list(module.TEMPLATES.values())
-        self.assertEqual(len(paths), 89)
+        self.assertEqual(len(paths), 106)
         self.assertEqual(len(paths), len(set(paths)))
         for path in paths:
             self.assertFalse(
@@ -722,8 +722,9 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "bash scripts/check_release_contract_sources.sh",
         )
         self.assertEqual(
-            checks["release-plan-dry-run"],
-            "python3 scripts/check_release_plan_dry_run.py",
+            checks["publish-list"],
+            "python3 .github/scripts/check_publish_plan.py "
+            "--manifest release/publish-artifacts.toml --workspace-toml Cargo.toml",
         )
         contract_runner = (
             ROOT / "scripts/check_release_contract_sources.py"

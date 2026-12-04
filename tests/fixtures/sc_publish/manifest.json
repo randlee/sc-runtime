@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/randlee/sc-publish",
-  "revision": "22afe2a69df3dd09d064fc1b3c035c6abd596308",
-  "archive": "22afe2a69df3dd09d064fc1b3c035c6abd596308.tar.gz",
-  "sha256": "83ede540f1708d5aba3cfd73fa13ebf4885596ebaf48d49849ddd22b38972b0c",
-  "tree": "baa035cb086416cc0a2d0c47e7d511350ac61741",
+  "revision": "b8cd818cf03c5c23da671b42d20cbdfbf0647185",
+  "archive": "b8cd818cf03c5c23da671b42d20cbdfbf0647185.tar.gz",
+  "sha256": "a174aaf2ca33a9165b5e0ba92c63b3f308e66132a915039aed1991480d934dd3",
+  "tree": "2e48c586829d45643b6ef24117973adc00f489e2",
   "source": "git archive of the pinned upstream commit, restricted to plugins/sc-publish"
 }
