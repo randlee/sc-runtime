@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 /// Endpoint and instance-root inputs the resolver reads from caller configuration.
 ///
-/// v0.1 binds exactly one listener. This type is [`non_exhaustive`] so a later
+/// v0.1 binds exactly one listener. This type is `non_exhaustive` so a later
 /// dual-bind can add a field. It has no `additional_endpoints` field, and v0.1
 /// does not reserve a value that callers are expected to ignore.
 ///

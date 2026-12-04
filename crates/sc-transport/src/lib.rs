@@ -2,7 +2,7 @@
 //!
 //! The default build resolves an [`Endpoint`], computes an instance root, and
 //! sends JSON `GET` and `POST` requests with [`Client`]. The `server` feature
-//! adds [`bind`], which returns a [`Listener`] that `axum::serve` accepts.
+//! adds `bind`, which returns a `Listener` that `axum::serve` accepts.
 //!
 //! This crate reports transport facts. It does not start a daemon, retry for
 //! readiness, or know application envelopes.
