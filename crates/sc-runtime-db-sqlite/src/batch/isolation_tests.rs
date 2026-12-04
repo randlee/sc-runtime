@@ -5,6 +5,33 @@ use std::sync::{Arc, mpsc};
 type JobReply = mpsc::Receiver<Result<u64, SqliteWriterError>>;
 
 #[test]
+fn already_queued_execute_jobs_are_drained_after_the_window_expires() {
+    let (sender, mut jobs) = tokio::sync::mpsc::channel(2);
+    let mut replies = Vec::new();
+    let mut execute = || {
+        let (reply, receiver) = mpsc::sync_channel(1);
+        replies.push(receiver);
+        Job::Execute(ExecuteWork {
+            op: WriteOp::Raw {
+                sql: "SELECT 1".into(),
+                params: vec![],
+            },
+            reply: ReplySlot::new(reply),
+        })
+    };
+    let mut batch = vec![execute()];
+    for _ in 0..2 {
+        sender.try_send(execute()).expect("prequeue execute");
+    }
+    drop(sender);
+    let queued = TestQueue::default();
+    *queued.lock() = 2;
+    assert!(collect_batch(&mut jobs, &mut batch, Duration::ZERO, &queued).is_none());
+    assert_eq!(batch.len(), 3);
+    assert_eq!(*queued.lock(), 0);
+}
+
+#[test]
 fn leading_transaction_has_its_own_outer_commit() {
     assert_transaction_isolated(true);
 }
