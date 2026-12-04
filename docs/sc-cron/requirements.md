@@ -252,8 +252,8 @@ cooperative-or-legacy lifecycle through public scheduling/query/end APIs.
 An opt-in cooperative mode rejects unsupported stores before starting work.
 It installs one shared operation context before initial load, queue submission,
 lock acquisition, reload, decode and all persistence/retry/end paths. Context
-checks observe directly mutable
-deadlines before a transaction is submitted and as the producer's last step. No guard waits indefinitely before consulting context.
+checks and custom-provider interruption observe directly mutable
+deadlines while blocked; for the bundled store that sc-cron ships over sc-storage, context checks run before a transaction is submitted and as the producer's last step. No guard waits indefinitely before consulting context.
 
 Independent stop control closes admission, records only earlier deadlines and
 wakes operations while an owning join runs. Grace and cleanup are
@@ -276,7 +276,7 @@ mutations or expired-context readback. Bounded separately authorized readback
 may reconcile observed state without claiming exactly-once identity. After an indeterminate result the store remains owned/quarantined. No effects occur after actual physical release. Cleanup expiry
 and actual persisted result are reported honestly after join; no bool false
 stands for unknown, no instantaneous T=0 join or universal 2T guarantee.
-A stop that arrives after the producer's last check does not veto the commit; the row persists and the outcome is typed committed-late. sc-cron cannot interrupt a queue wait or a statement inside the adapter; the adapter's deadline bounds it. Confirmed rollback or no-mutation is reported only when sc-cron refused before submitting, or its own producer returned the refusal or an error; any other adapter error on a read-write transaction is typed indeterminate. Quarantine covers sc-cron's store, not the application's connection. The port re-runs the producer on a Conflict; a conflict is a rolled-back attempt, not an uncertain mutation, so this is not replay, and the final stop check runs again on each run.
+For the bundled store that sc-cron ships over sc-storage: a stop that arrives after the producer's last check does not veto the commit; the row persists and the outcome is typed committed-late. sc-cron cannot interrupt a queue wait or a statement inside the adapter; the adapter's deadline bounds it. Confirmed rollback or no-mutation is reported only when sc-cron refused before submitting, or its own producer returned the refusal or an error; any other adapter error on a read-write transaction is typed indeterminate. Quarantine covers sc-cron's store, not the application's connection. The port re-runs the producer on a Conflict; a conflict is a rolled-back attempt, not an uncertain mutation, so this is not replay, and the final stop check runs again on each run.
 Legacy direct calls remain
 caller-owned. Preserve bundled schema, generation fencing, stop-before-tick, existing
 Rust/Python/Monty hooks and REQ-CRON-0019 environment policy.

@@ -76,7 +76,8 @@ neutral contract and temporary cron-command edge are removed by capability-prove
 upstream cleanup in [issue 97](https://github.com/randlee/sc-runtime/issues/97).
 
 The generated `main` constructs the scheduler from the application's storage handle (sc-cron owns no database file; PRD-CRON-3), starts the worker, then joins it after runtime drain
-before dropping the scheduler and consuming the logger owner. `ApplicationJob` refuses Rust jobs
+before dropping the scheduler and consuming the logger owner. Absolute and parent-traversal database paths are rejected before any database
+is opened; configured paths remain below the instance root. `ApplicationJob` refuses Rust jobs
 until the application provides its own implementation; stored Python/Monty
 hooks need no Rust workload implementation.
 
