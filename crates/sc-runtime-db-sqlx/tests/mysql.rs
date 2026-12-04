@@ -505,3 +505,16 @@ async fn column_names_are_case_insensitive() {
     })
     .await;
 }
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_MYSQL_URL and a real MySQL server"]
+async fn invalid_storage_inputs_are_validated_before_pool_acquisition() {
+    let options = MySqlOpenOptions {
+        max_connections: 1,
+        ..Default::default()
+    };
+    with_database_options(options, |db| async move {
+        common::invalid_calls_precede_pool_acquisition(db).await;
+    })
+    .await;
+}
