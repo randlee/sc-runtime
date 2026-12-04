@@ -68,7 +68,7 @@ pub(crate) fn await_test_release<T>(receiver: &std::sync::mpsc::Receiver<T>, wha
 }
 
 /// Joins a test-owned thread with a failure-only bound.
-#[cfg(test)]
+#[cfg(all(test, feature = "blocking"))]
 pub(crate) fn join_test_thread<T: Send + 'static>(
     thread: std::thread::JoinHandle<T>,
     what: &str,
