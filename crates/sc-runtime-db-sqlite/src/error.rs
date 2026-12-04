@@ -106,6 +106,9 @@ pub(crate) fn sqlite_kind(error: &rusqlite::Error) -> Option<sc_storage::Storage
             rusqlite::ffi::ErrorCode::DatabaseBusy | rusqlite::ffi::ErrorCode::DatabaseLocked => {
                 Some(K::Timeout)
             }
+            rusqlite::ffi::ErrorCode::DiskFull | rusqlite::ffi::ErrorCode::ReadOnly => {
+                Some(K::Unavailable)
+            }
             rusqlite::ffi::ErrorCode::ConstraintViolation => Some(K::Constraint),
             _ => None,
         },
@@ -145,7 +148,18 @@ pub(crate) fn storage_error(error: AtmError) -> sc_storage::StorageError {
 
 #[cfg(test)]
 mod tests {
-    use super::{AtmError, AtmErrorCode};
+    use super::{AtmError, AtmErrorCode, sqlite_kind};
+
+    #[test]
+    fn full_and_read_only_sqlite_errors_are_unavailable() {
+        use rusqlite::ffi::Error;
+        use sc_storage::StorageErrorKind;
+
+        for code in [rusqlite::ffi::SQLITE_FULL, rusqlite::ffi::SQLITE_READONLY] {
+            let error = rusqlite::Error::SqliteFailure(Error::new(code), None);
+            assert_eq!(sqlite_kind(&error), Some(StorageErrorKind::Unavailable));
+        }
+    }
 
     #[test]
     fn serializes_only_the_error_contract() {
