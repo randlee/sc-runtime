@@ -2,12 +2,14 @@
 use crate::{
     SqliteOpenOptions, SqliteWriterError,
     reply::ReplySlot,
+    writer::join_after_completion,
     writer::ops::{ReadOp, ReadOutput},
 };
 use std::{
     path::Path,
     sync::{Arc, Mutex, mpsc},
     thread,
+    time::{Duration, Instant},
 };
 use tokio::sync::mpsc::{Sender, channel};
 
@@ -20,7 +22,7 @@ pub(crate) enum ReadWork {
 }
 pub(crate) struct ReaderPool {
     sender: Option<Sender<ReadWork>>,
-    workers: Vec<thread::JoinHandle<()>>,
+    workers: Vec<(thread::JoinHandle<()>, Mutex<mpsc::Receiver<()>>)>,
 }
 impl ReaderPool {
     pub(crate) fn open(
@@ -38,6 +40,7 @@ impl ReaderPool {
             let path = path.to_owned();
             let busy = options.busy_timeout;
             let (ready, opened) = mpsc::sync_channel(1);
+            let (done, finished) = mpsc::sync_channel(1);
             let handle = thread::Builder::new()
                 .name(format!("sqlite-reader:{index}"))
                 .spawn(move || {
@@ -61,9 +64,10 @@ impl ReaderPool {
                             let _ = ready.send(Err(error));
                         }
                     }
+                    let _ = done.send(());
                 })
                 .map_err(SqliteWriterError::open)?;
-            pool.workers.push(handle);
+            pool.workers.push((handle, Mutex::new(finished)));
             opened
                 .recv()
                 .map_err(|_| SqliteWriterError::ChannelClosed)??;
@@ -100,8 +104,119 @@ fn reader_loop(
 impl Drop for ReaderPool {
     fn drop(&mut self) {
         self.sender.take();
-        for worker in self.workers.drain(..) {
-            let _ = worker.join();
+        let deadline = Instant::now() + crate::SHUTDOWN_JOIN;
+        join_workers_until(
+            self.workers.drain(..),
+            || deadline.saturating_duration_since(Instant::now()),
+            |finished, bound| finished.recv_timeout(bound),
+        );
+    }
+}
+
+fn join_workers_until(
+    workers: impl IntoIterator<Item = (thread::JoinHandle<()>, Mutex<mpsc::Receiver<()>>)>,
+    mut remaining: impl FnMut() -> Duration,
+    mut wait: impl FnMut(&mut mpsc::Receiver<()>, Duration) -> Result<(), mpsc::RecvTimeoutError>,
+) {
+    for (worker, mut finished) in workers {
+        let finished = finished
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        join_after_completion(worker, |bound| wait(finished, bound.min(remaining())));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[test]
+    fn timeout_detaches_reader_that_does_not_signal_completion() {
+        let (release, blocked) = mpsc::channel();
+        let (exited, worker_exited) = mpsc::channel();
+        let worker = thread::spawn(move || {
+            let _ = blocked.recv();
+            let _ = exited.send(());
+        });
+        let workers = vec![(worker, Mutex::new(mpsc::sync_channel(1).1))];
+        let mut remaining = [crate::SHUTDOWN_JOIN].into_iter();
+        let mut waited = Vec::new();
+
+        join_workers_until(
+            workers,
+            || remaining.next().expect("one worker budget"),
+            |_, bound| {
+                waited.push(bound);
+                Err(mpsc::RecvTimeoutError::Timeout)
+            },
+        );
+
+        assert_eq!(waited, [crate::SHUTDOWN_JOIN]);
+        release.send(()).expect("detached worker is still alive");
+        worker_exited
+            .recv()
+            .expect("detached worker exits after release");
+    }
+
+    #[test]
+    fn signalled_reader_is_joined() {
+        let (done_tx, done_rx) = mpsc::sync_channel(1);
+        let (release, blocked) = mpsc::channel();
+        let exited = Arc::new(AtomicBool::new(false));
+        let worker_exited = Arc::clone(&exited);
+        let worker = thread::spawn(move || {
+            done_tx.send(()).expect("signal completion");
+            blocked.recv().expect("wait for join test");
+            worker_exited.store(true, Ordering::SeqCst);
+        });
+        let workers = vec![(worker, Mutex::new(done_rx))];
+
+        join_workers_until(
+            workers,
+            || crate::SHUTDOWN_JOIN,
+            |finished, bound| {
+                let result = finished.recv_timeout(bound);
+                release.send(()).expect("allow worker to finish");
+                result
+            },
+        );
+
+        assert!(exited.load(Ordering::SeqCst), "worker was joined");
+    }
+
+    #[test]
+    fn all_readers_share_one_shutdown_budget() {
+        let mut workers = Vec::new();
+        for _ in 0..3 {
+            let (done_tx, done_rx) = mpsc::sync_channel(1);
+            let worker = thread::spawn(move || done_tx.send(()).expect("signal completion"));
+            workers.push((worker, Mutex::new(done_rx)));
         }
+        let mut budgets = [
+            Duration::from_secs(5),
+            Duration::from_secs(3),
+            Duration::ZERO,
+        ]
+        .into_iter();
+        let mut waits = Vec::new();
+
+        join_workers_until(
+            workers,
+            || budgets.next().expect("one budget per worker"),
+            |finished, bound| {
+                waits.push(bound);
+                finished.recv_timeout(bound)
+            },
+        );
+
+        assert_eq!(
+            waits,
+            [
+                Duration::from_secs(5),
+                Duration::from_secs(3),
+                Duration::ZERO
+            ]
+        );
     }
 }
