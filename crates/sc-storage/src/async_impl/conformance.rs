@@ -314,3 +314,19 @@ pub async fn unknown_column_is_refused<S: Storage<Item>>(storage: &S) -> Result<
     assert_unknown_column(storage.count(&foreign).await);
     Ok(())
 }
+
+/// Verifies a NULL in the fixture's NOT NULL score column is a constraint error.
+/// The caller supplies an empty conformance_items table with score NOT NULL.
+/// # Errors
+/// Returns an unexpected storage failure.
+pub async fn not_null_violation_is_constraint<S: Storage<Item>>(
+    storage: &S,
+) -> Result<(), StorageError> {
+    let error = storage
+        .write(&item(1, "null score", None))
+        .await
+        .expect_err("NOT NULL must reject the row");
+    assert_eq!(error.kind(), StorageErrorKind::Constraint);
+    assert!(storage.read_all().await?.is_empty());
+    Ok(())
+}

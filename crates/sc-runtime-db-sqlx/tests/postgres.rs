@@ -284,3 +284,39 @@ async fn swallowed_serialization_error_preserves_conflict_on_next_operation() {
     })
     .await;
 }
+
+#[tokio::test]
+#[ignore = "requires a real database server"]
+async fn not_null_violation_is_a_constraint() {
+    use sc_storage::conformance::Item;
+    use sc_storage::{Storage, StorageErrorKind};
+    with_database_url(|db, url| async move {
+        let mut fixture = PgConnection::connect(&url).await.unwrap();
+        fixture
+            .execute("ALTER TABLE conformance_items ALTER COLUMN score SET NOT NULL")
+            .await
+            .unwrap();
+        fixture.close().await.unwrap();
+        let row = Item {
+            id: 1,
+            label: "null score".into(),
+            score: None,
+            ratio: 0.0,
+        };
+        let error = db.write(&row).await.unwrap_err();
+        let source =
+            std::error::Error::source(&error).and_then(|e| e.downcast_ref::<sqlx::Error>());
+        assert!(
+            matches!(source, Some(sqlx::Error::Database(e)) if e.code().as_deref() == Some("23502"))
+        );
+        assert_eq!(
+            error.kind(),
+            StorageErrorKind::Constraint,
+            "native NOT NULL refusal must be classified as a constraint"
+        );
+        conformance::not_null_violation_is_constraint(&db)
+            .await
+            .unwrap();
+    })
+    .await;
+}
