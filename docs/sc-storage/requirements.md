@@ -12,7 +12,7 @@
 
 ### Requirement Statement
 
-Definitions: A row type is a Rust type that implements `StorageRow`. A key is the ordered list of the values of a row's key columns. A statement about a signature is verified by reading `crates/sc-storage/src/lib.rs`; a statement about what a method returns is verified by a unit test. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `StorageError` is the error type of `sc-storage`. A row description is what a row type states through `StorageRow`: its table, its columns and its key columns. A row description is valid when it names at least one key column, names no column twice, and names every key column among its columns.
+Definitions: A row type is a Rust type that implements `StorageRow`. A key is the ordered list of the values of a row's key columns; its Rust type is `&[StorageValue]`, a slice of values of the enum `StorageValue` (REQ-STO-0012). A statement about a signature is verified by reading `crates/sc-storage/src/lib.rs`; a statement about what a method returns is verified by a unit test. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `StorageError` is the error type of `sc-storage`. A row description is what a row type states through `StorageRow`: its table, its columns and its key columns. A row description is valid when it names at least one key column, names no column twice, and names every key column among its columns.
 
 **MUST statements:**
 
