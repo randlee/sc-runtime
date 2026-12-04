@@ -10,15 +10,11 @@ use crate::error_codes::AtmErrorCode;
 /// A code whose guidance is empty renders the detail alone, so a hook's own
 /// refusal text is returned verbatim without a `Recovery:` line.
 pub(crate) fn render(code: AtmErrorCode, detail: impl Into<String>) -> String {
-    let guidance = guidance(code);
+    let guidance = guidance_inner(code);
     if guidance.is_empty() {
         return detail.into();
     }
     format!("{}\n  Recovery: {}", detail.into(), guidance)
-}
-
-pub(crate) const fn guidance(code: AtmErrorCode) -> &'static str {
-    guidance_inner(code)
 }
 
 const fn guidance_inner(code: AtmErrorCode) -> &'static str {
