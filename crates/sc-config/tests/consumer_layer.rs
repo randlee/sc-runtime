@@ -67,6 +67,12 @@ fn empty_replacement_path_leaves_merge_behavior_unchanged() {
         .resolve()
         .unwrap();
     assert_eq!(resolved.value, json!({"old": 1, "new": 2}));
+    let rows = resolved.rows();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].path, ["new"]);
+    assert_eq!(rows[0].source, Source::custom("keychain", "login"));
+    assert_eq!(rows[1].path, ["old"]);
+    assert_eq!(rows[1].source, Source::default("defaults"));
 }
 
 #[test]
