@@ -14,7 +14,7 @@ Seven MIT-licensed library crates and a `cargo-generate` template for a JSON CLI
 | `sc-cron` | Persistent scheduling and job execution |
 | `sc-cron-commands` | Scheduler command integration |
 
-The workspace crate version is 0.4.0. Publish order is `sc-storage`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`, then `sc-cron-commands`. The workspace `rust-version` is 1.98.1.
+The workspace crate version is 0.4.0. Publish order is `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`, then `sc-cron-commands`. `sc-storage` is held back from the 0.4.0 release (`publish = false`) and is planned for 0.5.0; no published 0.4.0 crate depends on it. The workspace `rust-version` is 1.98.1.
 
 ## Generate a project
 

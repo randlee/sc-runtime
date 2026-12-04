@@ -220,8 +220,12 @@ above are historical release context and do not define current Phase C input.
 
 ## Storage foundation publication
 
-The current 0.4.0 inventory adds sc-storage as the first publication, followed
-by the original six packages in their existing relative order. All seven
-public crates release together and verify registry visibility. The SQLite
-helper remains unpublished. The Phase C handoff above records its earlier
-six-package release.
+The 0.4.0 inventory holds sc-storage for 0.5.0 (arch-ai approved): its
+declaration stays in the consumer input with `publish=false`, `required=false`
+and `publish_order=0`, and no published 0.4.0 crate depends on it. The six
+original packages publish in their existing relative order (sc-config,
+sc-transport, sc-command, sc-runtime, sc-cron, sc-cron-commands) at orders 1-6
+and verify registry visibility. The SQLite helper also remains unpublished.
+Lifting the hold for 0.5.0 means setting sc-storage back to `publish=true` as
+the first publication and re-running the installer. The Phase C handoff above
+records the earlier six-package release.

@@ -48,6 +48,32 @@ class PublishPreflightTests(unittest.TestCase):
         except subprocess.TimeoutExpired:
             self.fail("publish manifest validator exceeded its 30s deadline")
 
+    def test_sc_storage_is_held_for_0_5_0_and_has_no_published_dependent(self):
+        consumer = json.loads(
+            (ROOT / "release/sc-publish-consumer-input.json").read_text()
+        )
+        storage = next(c for c in consumer["crates"] if c["package"] == "sc-storage")
+        self.assertFalse(storage["publish"])
+        self.assertFalse(storage["required"])
+        manifest = tomllib.loads((ROOT / "crates/sc-storage/Cargo.toml").read_text())
+        self.assertIs(manifest["package"]["publish"], False)
+        published = [c["package"] for c in consumer["crates"] if c["publish"]]
+        self.assertEqual(
+            published,
+            [
+                "sc-config",
+                "sc-transport",
+                "sc-command",
+                "sc-runtime",
+                "sc-cron",
+                "sc-cron-commands",
+            ],
+        )
+        for name in published:
+            deps = tomllib.loads((ROOT / "crates" / name / "Cargo.toml").read_text())
+            for table in ("dependencies", "build-dependencies", "dev-dependencies"):
+                self.assertNotIn("sc-storage", deps.get(table, {}), name)
+
     def test_workspace_and_publish_inventory_match(self):
         result = self.validate(ROOT)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
