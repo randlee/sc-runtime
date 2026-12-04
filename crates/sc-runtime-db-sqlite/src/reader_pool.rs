@@ -1147,7 +1147,7 @@ fn run_worker(
 mod tests {
     use super::{
         DEFAULT_MAX_READER_CONNECTIONS, ReaderLaneMetrics, ReaderPool, ReaderPoolConfig,
-        WorkerLifecycleEvent, deadline_at, validate_connection_budget,
+        WorkerLifecycleEvent, WorkerMessage, deadline_at, validate_connection_budget,
     };
     use crate::shared_db::SharedDbTarget;
     use std::num::NonZeroUsize;
@@ -1189,6 +1189,16 @@ mod tests {
         }
     }
 
+    fn signal_worker_shutdown(pool: &ReaderPool) {
+        let workers = pool.inner.workers.lock().expect("reader pool lock");
+        for worker in &workers.active {
+            worker
+                .sender
+                .try_send(WorkerMessage::Shutdown)
+                .expect("idle test worker accepts controlled shutdown signal");
+        }
+    }
+
     #[test]
     fn documented_default_connection_budget_is_within_the_cap() {
         validate_connection_budget(
@@ -1227,6 +1237,7 @@ mod tests {
     fn dropping_the_last_reader_pool_handle_joins_all_workers() {
         let pool = test_pool(test_config(2, 2, Duration::from_millis(20), 2));
         let exited = pool.inner.worker_exit_count();
+        signal_worker_shutdown(&pool);
         drop(pool);
         assert_eq!(
             exited.load(Ordering::Acquire),
@@ -1256,6 +1267,7 @@ mod tests {
             "still-serving"
         );
 
+        signal_worker_shutdown(&surviving_owner);
         drop(surviving_owner);
         assert_eq!(
             exited.load(Ordering::Acquire),
@@ -1271,6 +1283,7 @@ mod tests {
         let exited = pool.inner.worker_exit_count();
         let shutdowns = Arc::clone(&pool.inner);
         let barrier = Arc::new(Barrier::new(2));
+        signal_worker_shutdown(&pool);
 
         std::thread::scope(|scope| {
             let first_barrier = Arc::clone(&barrier);
@@ -1341,16 +1354,14 @@ mod tests {
                 let _ = left_arrived_tx.send(());
                 Ok::<_, crate::ReadLaneError>((
                     "left",
-                    right_arrived_rx
-                        .recv_timeout(Duration::from_secs(5))
-                        .is_ok(),
+                    right_arrived_rx.recv().is_ok(),
                 ))
             }),
             pool.submit(Duration::from_secs(10), move |_, _| {
                 let _ = right_arrived_tx.send(());
                 Ok::<_, crate::ReadLaneError>((
                     "right",
-                    left_arrived_rx.recv_timeout(Duration::from_secs(5)).is_ok(),
+                    left_arrived_rx.recv().is_ok(),
                 ))
             })
         );
@@ -1367,23 +1378,32 @@ mod tests {
     #[tokio::test]
     async fn tool_reads_are_capped_below_shared_pool_capacity() {
         let pool = Arc::new(test_pool(test_config(2, 2, Duration::from_millis(50), 2)));
+        let (release_tx, release_rx) = std::sync::mpsc::channel();
         let (started_tx, started_rx) = tokio::sync::oneshot::channel();
         let tool_task = {
             let pool = Arc::clone(&pool);
             tokio::spawn(async move {
                 pool.submit_tool(Duration::from_secs(1), move |_, _| {
                     let _ = started_tx.send(());
-                    std::thread::park_timeout(Duration::from_millis(80));
+                    release_rx.recv().expect("test releases the tool read");
                     Ok::<_, crate::ReadLaneError>(())
                 })
                 .await
             })
         };
         started_rx.await.expect("tool read started");
-        let capped = pool
-            .submit_tool(Duration::from_millis(10), |_, _| {
-                Ok::<_, crate::ReadLaneError>(())
-            })
+        tokio::time::pause();
+        let mut capped_task = Box::pin(pool.submit_tool(Duration::from_millis(10), |_, _| {
+            Ok::<_, crate::ReadLaneError>(())
+        }));
+        tokio::select! {
+            biased;
+            result = &mut capped_task => panic!("second tool read unexpectedly completed: {result:?}"),
+            _ = tokio::task::yield_now() => {}
+        }
+        tokio::task::yield_now().await;
+        tokio::time::advance(Duration::from_millis(10)).await;
+        let capped = capped_task
             .await
             .expect_err("second tool read must respect the sub-cap");
         assert_eq!(
@@ -1394,12 +1414,16 @@ mod tests {
                 elapsed_ms: 10,
             }
         );
+        tokio::time::resume();
+        release_tx
+            .send(())
+            .expect("first tool read waits for release");
+        tool_task.await.expect("tool join").expect("tool result");
         pool.submit(Duration::from_millis(50), |_, _| {
             Ok::<_, crate::ReadLaneError>("agent")
         })
         .await
         .expect("agent traffic may use the second shared worker");
-        tool_task.await.expect("tool join").expect("tool result");
     }
 
     #[tokio::test]
@@ -1460,9 +1484,9 @@ mod tests {
         assert_eq!(metrics.queue_depth, 0);
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn nonresponsive_worker_is_quarantined_then_replaced_only_after_returning() {
-        let pool = Arc::new(test_pool(test_config(1, 1, Duration::from_millis(20), 1)));
+        let pool = Arc::new(test_pool(test_config(1, 1, Duration::ZERO, 1)));
         let (lifecycle_tx, mut lifecycle_rx) =
             tokio::sync::mpsc::unbounded_channel::<WorkerLifecycleEvent>();
         *pool
@@ -1471,26 +1495,27 @@ mod tests {
             .lock()
             .expect("reader lifecycle event lock") = Some(lifecycle_tx);
         let (release_tx, release_rx) = std::sync::mpsc::channel();
-        let (started_tx, started_rx) = tokio::sync::oneshot::channel();
-        let active_pool = Arc::clone(&pool);
-        let active_task = tokio::spawn(async move {
-            active_pool
-                .submit(Duration::from_millis(15), move |_, _| {
-                    let _ = started_tx.send(());
-                    // Deliberately ignores SQLite's interrupt handle: this is
-                    // the adversarial worker required by A3c.
-                    // The test controls its return explicitly so worker
-                    // retirement is not ordered by a sleep or wall clock.
-                    release_rx.recv().expect("test releases the active worker");
-                    Ok::<_, crate::ReadLaneError>(())
-                })
-                .await
-        });
-        started_rx.await.expect("worker started");
+        let (started_tx, started_rx) = std::sync::mpsc::sync_channel(1);
+        let mut active_task = Box::pin(pool.submit(Duration::from_millis(15), move |_, _| {
+            let _ = started_tx.send(());
+            // Deliberately ignores SQLite's interrupt handle: this is the
+            // adversarial worker required by A3c. The test controls its return
+            // explicitly so worker retirement is not ordered by a sleep.
+            release_rx.recv().expect("test releases the active worker");
+            Ok::<_, crate::ReadLaneError>(())
+        }));
+        let waker = std::task::Waker::noop();
+        let mut context = std::task::Context::from_waker(waker);
+        assert!(matches!(
+            std::future::Future::poll(active_task.as_mut(), &mut context),
+            std::task::Poll::Pending
+        ));
+        started_rx.recv().expect("worker started");
+        tokio::time::advance(Duration::from_millis(15)).await;
         let timed_out = active_task
             .await
-            .expect("join active")
             .expect_err("deadline");
+        tokio::time::resume();
         assert_eq!(
             timed_out,
             crate::ReadLaneError::DeadlineExpired {
