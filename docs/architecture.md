@@ -67,9 +67,9 @@ remain release predicates; the source change is under verification.
 | Application layer | operations, routes, MCP tools, CLI commands, stores, schemas | the generated project | rendered from `template/` |
 | Generation tooling | options contract, fixtures, driver, wizard | this repo, not published | `wizard/`, `scripts/`, `tests/unit/` |
 
-The scheduler sits above the standalone crates (ADR-RUN-0017 edge); the cron
-command adapter sits above the scheduler and sc-command, and the Python binding
-above sc-config.
+The scheduler sits above sc-command only (the ADR-RUN-0017 edge); it has no
+edge to sc-config or sc-transport (ADR-RUN-0003). The cron command adapter sits
+above the scheduler and sc-command, and the Python binding above sc-config.
 
 The dividing rule is upgradeability: generated code cannot be upgraded after
 birth, a dependency can. So anything that should improve across all projects is
