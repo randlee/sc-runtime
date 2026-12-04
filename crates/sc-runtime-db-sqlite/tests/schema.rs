@@ -30,6 +30,15 @@ async fn creates_owners_concurrently_and_refuses_a_different_version() {
             tokio::join!(register_schema(&db, &create), register_schema(&db, &create));
         first.unwrap();
         second.unwrap();
+        let native = rusqlite::Connection::open(directory.path().join("schema.db")).unwrap();
+        let columns = native
+            .prepare("PRAGMA table_info(schema_versions)")
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(1))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(columns, ["owner", "schema_version"]);
         register_schema(&db, &spec("b", "b")).await.unwrap();
         assert_eq!(db.stored_version("a").await.unwrap().as_deref(), Some("1"));
         assert_eq!(db.stored_version("b").await.unwrap().as_deref(), Some("1"));

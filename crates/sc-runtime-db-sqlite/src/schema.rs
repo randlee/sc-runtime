@@ -13,7 +13,7 @@ impl Change {
         {
             return Ok(false);
         }
-        connection.execute("CREATE TABLE IF NOT EXISTS schema_versions (owner TEXT PRIMARY KEY, version TEXT NOT NULL)", [])
+        connection.execute("CREATE TABLE IF NOT EXISTS schema_versions (owner TEXT PRIMARY KEY, schema_version TEXT NOT NULL)", [])
             .map_err(|e| schema_error(SqliteWriterError::sqlite(e)))?;
         let statements = spec.create_statements(StorageEngine::Sqlite);
         let statements = statements.ok_or_else(|| mismatch("no SQLite statement list"))?;
@@ -27,7 +27,7 @@ impl Change {
     pub(crate) fn finish(&self, connection: &Connection) -> Result<(), StorageError> {
         let changed = connection
             .execute(
-                "INSERT INTO schema_versions (owner, version) VALUES (?1, ?2)",
+                "INSERT INTO schema_versions (owner, schema_version) VALUES (?1, ?2)",
                 [self.0.owner(), self.0.target_version()],
             )
             .map_err(|e| schema_error(SqliteWriterError::sqlite(e)))?;
@@ -50,7 +50,7 @@ pub(crate) fn version(
     }
     connection
         .query_row(
-            "SELECT version FROM schema_versions WHERE owner = ?1",
+            "SELECT schema_version FROM schema_versions WHERE owner = ?1",
             [owner],
             |row| row.get(0),
         )
