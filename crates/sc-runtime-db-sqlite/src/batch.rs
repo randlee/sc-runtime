@@ -40,6 +40,7 @@ pub(crate) struct ExecuteWork {
 }
 
 pub(crate) enum Job {
+    Schema(crate::schema::Work),
     Execute(ExecuteWork),
     #[cfg(any(test, feature = "blocking"))]
     Transaction(TransactionBody),
@@ -251,6 +252,7 @@ fn process_batch(connection: &mut Connection, batch: Vec<Job>) {
     };
     while let Some(job) = jobs.next() {
         match job {
+            Job::Schema(work) => replies.push(work.run(&mut transaction)),
             Job::Execute(work) => {
                 let mut group = vec![work];
                 while matches!(jobs.peek(), Some(Job::Execute(_))) {
@@ -278,6 +280,7 @@ fn fail_batch(batch: impl Iterator<Item = Job>, error: rusqlite::Error) {
     let error = SqliteWriterError::sqlite(error);
     for job in batch {
         let reply = match job {
+            Job::Schema(work) => work.fail(&error),
             Job::Execute(work) => work.reply.completion(Err(error.share())),
             #[cfg(any(test, feature = "blocking"))]
             Job::Transaction(body) => body(Err(error.share())),

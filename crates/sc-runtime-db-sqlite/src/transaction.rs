@@ -10,12 +10,14 @@ use tokio::sync::mpsc;
 
 pub(crate) struct Begin {
     pub(crate) commands: mpsc::Receiver<Command>,
-    pub(crate) ready: ReplySlot<()>,
+    pub(crate) ready: ReplySlot<Result<bool, sc_storage::StorageError>>,
+    pub(crate) schema: Option<crate::schema::Change>,
 }
 pub(crate) enum Command {
     Read(ReadOp, ReplySlot<ReadOutput>),
     Write(WriteOp, ReplySlot<u64>),
     Commit(ReplySlot<()>),
+    SchemaCommit(ReplySlot<Result<(), sc_storage::StorageError>>),
     Rollback(ReplySlot<()>),
 }
 impl Command {
@@ -24,6 +26,7 @@ impl Command {
             Self::Read(_, reply) => reply.accept(),
             Self::Write(_, reply) => reply.accept(),
             Self::Commit(reply) | Self::Rollback(reply) => reply.accept(),
+            Self::SchemaCommit(reply) => reply.accept(),
         }
     }
 }
@@ -31,6 +34,7 @@ pub(crate) fn serve(transaction: &mut Transaction<'_>, begin: Begin) -> Option<C
     let Begin {
         mut commands,
         ready,
+        mut schema,
     } = begin;
     if ready.is_closed() {
         return None;
@@ -42,7 +46,21 @@ pub(crate) fn serve(transaction: &mut Transaction<'_>, begin: Begin) -> Option<C
             return None;
         }
     };
-    ready.send(Ok(()));
+    let active = match schema
+        .as_ref()
+        .map(|change| change.start(&savepoint))
+        .transpose()
+    {
+        Ok(active) => active.unwrap_or(true),
+        Err(error) => {
+            ready.send(Ok(Err(error)));
+            return None;
+        }
+    };
+    if !active {
+        schema = None;
+    }
+    ready.send(Ok(Ok(active)));
     while let Some(command) = commands.blocking_recv() {
         command.accept();
         match command {
@@ -55,6 +73,21 @@ pub(crate) fn serve(transaction: &mut Transaction<'_>, begin: Begin) -> Option<C
                 if !reply.is_closed() {
                     reply.send(execute(&mut savepoint, &op));
                 }
+            }
+            Command::SchemaCommit(reply) => {
+                if reply.is_closed() {
+                    return None;
+                }
+                let result = schema
+                    .as_ref()
+                    .map(|change| change.finish(&savepoint))
+                    .transpose();
+                let result = result.and_then(|_| {
+                    savepoint
+                        .commit()
+                        .map_err(|e| crate::schema::schema_error(SqliteWriterError::commit(e)))
+                });
+                return Some(reply.completion(Ok(result)));
             }
             Command::Commit(reply) => {
                 if reply.is_closed() {
