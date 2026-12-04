@@ -21,7 +21,7 @@ pub enum StorageErrorKind {
 }
 
 /// Typed storage failure, retaining the original engine source when present.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct StorageError {
     kind: StorageErrorKind,
     code: &'static str,

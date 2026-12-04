@@ -7,16 +7,22 @@
 mod error;
 mod query;
 mod row;
+mod transaction;
 mod value;
 
 pub use error::{StorageError, StorageErrorKind};
 pub use query::{Condition, Filter, FilterOperator, Order};
 pub use row::{StorageRow, key_values, validate_key, validate_row_type};
+pub use transaction::{RowDescription, TransactionMode, TransactionSpec};
 pub use value::StorageValue;
 
 #[cfg(feature = "async")]
 mod async_impl;
 #[cfg(feature = "async")]
 pub use async_impl::Storage;
+#[cfg(feature = "async")]
+pub use async_impl::{AtomicStorage, Transaction, TransactionDriver, TransactionFuture};
 #[cfg(feature = "blocking")]
 pub mod blocking;
+#[cfg(feature = "conformance")]
+pub mod conformance;
