@@ -111,7 +111,7 @@ Definitions: `sc-runtime-db-sqlx` is the workspace crate that implements the sto
 
 ### Rationale
 
-The owner decided that the sqlx adapters mirror the names of the SQLite adapter per engine: `SqliteDatabase`, `SqliteDatabase::open` and `SqliteOpenOptions` (REQ-DBSQ-0015) become `PostgresDatabase`, `PostgresDatabase::open` and `PostgresOpenOptions`. `SqliteOpenOptions` carries the SQLite limits; `PostgresOpenOptions` carries the pool deadline of REQ-DBSX-0002 the same way. The adapter on the restarted wave also carries the pool size and the retry count of REQ-DBSX-0002 as public fields with defaults; the wave-1 review found that no record named them (bead run-7y72.sqlx.9), and this record names them.
+The owner decided that each adapter names its handle after its engine: the SQLite adapter has `SqliteDatabase`, and the Postgres adapter has `PostgresDatabase`, `PostgresDatabase::open` and `PostgresOpenOptions`. `PostgresOpenOptions` carries the pool deadline of REQ-DBSX-0002. The adapter on the restarted wave also carries the pool size and the retry count of REQ-DBSX-0002 as public fields with defaults; the wave-1 review found that no record named them (bead run-7y72.sqlx.9), and this record names them.
 
 ### Success Criteria
 
@@ -151,7 +151,7 @@ Definitions: `sc-runtime-db-sqlx` is the workspace crate that implements the sto
 
 ### Rationale
 
-The owner decided that the sqlx adapters mirror the names of the SQLite adapter per engine: `SqliteDatabase`, `SqliteDatabase::open` and `SqliteOpenOptions` (REQ-DBSQ-0015) become `MySqlDatabase`, `MySqlDatabase::open` and `MySqlOpenOptions`, with MySQL spelled `MySql` as `sqlx` spells it. `SqliteOpenOptions` carries the SQLite limits; `MySqlOpenOptions` carries the pool deadline of REQ-DBSX-0002 the same way. The adapter on the restarted wave also carries the pool size and the retry count of REQ-DBSX-0002 as public fields with defaults; the wave-1 review found that no record named them (bead run-7y72.sqlx.9), and this record names them.
+The owner decided that each adapter names its handle after its engine: the MySQL adapter has `MySqlDatabase`, `MySqlDatabase::open` and `MySqlOpenOptions`, with MySQL spelled `MySql` as `sqlx` spells it. `MySqlOpenOptions` carries the pool deadline of REQ-DBSX-0002. The adapter on the restarted wave also carries the pool size and the retry count of REQ-DBSX-0002 as public fields with defaults; the wave-1 review found that no record named them (bead run-7y72.sqlx.9), and this record names them.
 
 ### Success Criteria
 
