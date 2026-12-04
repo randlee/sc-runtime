@@ -71,7 +71,7 @@ async fn main() {
     let provider: &dyn CronOperations = &ApplicationOperations;
     assert!(
         provider
-            .query(child.clone(), ScheduleQuery::default())
+            .query(context.clone(), ScheduleQuery::default())
             .await
             .expect("custom query")
             .items
