@@ -30,7 +30,7 @@ pub(crate) fn map_error(error: sqlx::Error) -> StorageError {
 }
 
 fn serialization_failure(state: Option<&str>, number: Option<u16>) -> bool {
-    state == Some("40001") || number == Some(1213)
+    matches!(state, Some("40001" | "40P01")) || number == Some(1213)
 }
 
 #[cfg(feature = "mysql")]
@@ -51,6 +51,7 @@ mod tests {
     fn mysql_deadlock_and_serialization_state_are_retryable_conflicts() {
         assert!(super::serialization_failure(Some("40001"), Some(1213)));
         assert!(super::serialization_failure(None, Some(1213)));
+        assert!(super::serialization_failure(Some("40P01"), None));
         assert!(!super::serialization_failure(Some("23000"), Some(1062)));
     }
 }
