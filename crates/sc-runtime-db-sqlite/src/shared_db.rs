@@ -19,9 +19,7 @@ use std::sync::Mutex;
 const BUSY_TIMEOUT_MARGIN: std::time::Duration = std::time::Duration::from_millis(500);
 const SQLITE_BUSY_TIMEOUT: std::time::Duration =
     crate::SERVER_REQUEST_BUDGET.saturating_sub(BUSY_TIMEOUT_MARGIN);
-const _: () = assert!(
-    SQLITE_BUSY_TIMEOUT.as_nanos() < crate::SERVER_REQUEST_BUDGET.as_nanos()
-);
+const _: () = assert!(SQLITE_BUSY_TIMEOUT.as_nanos() < crate::SERVER_REQUEST_BUDGET.as_nanos());
 
 // Search projection writes touch several B-trees and FTS segments inside the
 // sole durable writer transaction.  The SQLite default is only 2 MiB, which
@@ -337,8 +335,8 @@ pub(crate) fn open_writer_connection_for_target(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared_db_reader_lanes::open_read_connection_for_target;
     use crate::AtmErrorCode;
+    use crate::shared_db_reader_lanes::open_read_connection_for_target;
     const SERIAL_WRITER_BORROWS: usize = 32;
     fn count_probe_rows(db: &SharedDb) -> Result<i64, AtmError> {
         db.with_connection(|connection| {

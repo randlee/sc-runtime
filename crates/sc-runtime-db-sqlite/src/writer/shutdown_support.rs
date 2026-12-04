@@ -2,11 +2,11 @@
 
 use std::time::Duration;
 
+use crate::AtmError;
 use crate::observability::{
     SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
 };
 use crate::shared_db::{SharedDbTarget, SqliteConnection, sqlite_error};
-use crate::AtmError;
 
 use super::{WriterMessage, WriterMessage::Submit};
 

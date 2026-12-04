@@ -3,6 +3,7 @@
 //! This is deliberately separate from `shared_db`: the durable writer surface
 //! must not grow with reader-lane composition details.
 
+use crate::AtmError;
 #[cfg(test)]
 use crate::observability::NullSqliteObservability;
 use crate::observability::SqliteObservability;
@@ -11,7 +12,6 @@ use crate::reader_pool::{ReaderPool, SharedReadPoolConfig};
 use crate::shared_db::record_opened_connection;
 use crate::shared_db::{SharedDbTarget, configure_connection, sqlite_error, sqlite_open_error};
 use crate::writer::{SerialWriterQueue, SqliteWriter};
-use crate::AtmError;
 use rusqlite::{Connection, OpenFlags};
 use std::path::Path;
 use std::sync::Arc;

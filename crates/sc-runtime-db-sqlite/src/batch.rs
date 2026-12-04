@@ -1,5 +1,5 @@
+use crate::{SqlValue, SqliteWriterError};
 use rusqlite::{Connection, params_from_iter};
-use crate::{SqliteWriterError, SqlValue};
 
 pub(crate) fn execute_sql(
     connection: &Connection,
