@@ -105,22 +105,7 @@ impl WriteOp {
             #[cfg(test)]
             Self::Raw { sql, params } => return crate::batch::execute_sql(connection, sql, params),
             Self::Write { row, values } => {
-                let key = row
-                    .keys
-                    .iter()
-                    .map(|name| {
-                        row.columns
-                            .iter()
-                            .position(|c| c == name)
-                            .and_then(|i| values.get(i))
-                            .cloned()
-                            .ok_or_else(|| {
-                                SqliteWriterError::sqlite(rusqlite::Error::InvalidParameterName(
-                                    "missing key column".into(),
-                                ))
-                            })
-                    })
-                    .collect::<Result<Vec<_>, _>>()?;
+                let key = key_values(row, values)?;
                 // SQLite unique constraints do not conflict on NULL. Keep the
                 // storage key's replacement semantics in that case as well.
                 if key.iter().any(|v| matches!(v, StorageValue::Null)) {
@@ -403,22 +388,7 @@ fn insert(
     row: &RowType,
     values: &[StorageValue],
 ) -> Result<u64, SqliteWriterError> {
-    let key = row
-        .keys
-        .iter()
-        .map(|name| {
-            row.columns
-                .iter()
-                .position(|column| column == name)
-                .and_then(|index| values.get(index))
-                .cloned()
-                .ok_or_else(|| {
-                    SqliteWriterError::sqlite(rusqlite::Error::InvalidParameterName(
-                        "missing key column".into(),
-                    ))
-                })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+    let key = key_values(row, values)?;
     if key.iter().any(|v| matches!(v, StorageValue::Null)) {
         let key = native_values(&key)?;
         let sql = format!(
@@ -448,4 +418,25 @@ fn insert(
         ),
         &native_values(values)?,
     )
+}
+
+fn key_values(
+    row: &RowType,
+    values: &[StorageValue],
+) -> Result<Vec<StorageValue>, SqliteWriterError> {
+    row.keys
+        .iter()
+        .map(|name| {
+            row.columns
+                .iter()
+                .position(|column| column == name)
+                .and_then(|index| values.get(index))
+                .cloned()
+                .ok_or_else(|| {
+                    SqliteWriterError::sqlite(rusqlite::Error::InvalidParameterName(
+                        "missing key column".into(),
+                    ))
+                })
+        })
+        .collect::<Result<Vec<_>, _>>()
 }
