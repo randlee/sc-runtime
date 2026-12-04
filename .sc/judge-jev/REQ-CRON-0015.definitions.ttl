@@ -1,0 +1,16 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:> .
+@prefix a: <urn:judge-jev:attachment:> .
+
+d:req-cron-0015-five-field-expression a jj:Definition ; jj:term "five-field expression" ; jj:text "A five-field expression is a cron expression of five fields: minute, hour, day of month, month and day of week." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0015-five-field-expression .
+a:req-cron-0015-five-field-expression a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0015> .
+d:req-cron-0015-crontab-day-numbering a jj:Definition ; jj:term "crontab day numbering" ; jj:text "Crontab day numbering is the numbering in which 0 and 7 are Sunday, 1 is Monday and 6 is Saturday." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0015-crontab-day-numbering .
+a:req-cron-0015-crontab-day-numbering a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0015> .
+d:req-cron-0015-day-fields a jj:Definition ; jj:term "day fields" ; jj:text "The day fields of a five-field expression are its day-of-month field and its day-of-week field." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0015-day-fields .
+a:req-cron-0015-day-fields a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0015> .
+d:req-cron-0015-restricted a jj:Definition ; jj:term "restricted" ; jj:text "A day field is restricted when it is not *." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0015-restricted .
+a:req-cron-0015-restricted a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0015> .
+d:req-cron-0015-sc-cron a jj:Definition ; jj:term "sc-cron" ; jj:text "sc-cron is the workspace crate that holds the cron scheduler." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0015-sc-cron .
+a:req-cron-0015-sc-cron a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0015> .
+d:req-cron-0015-fire a jj:Definition ; jj:term "fire" ; jj:text "A five-field expression fires at the times that it matches." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0015-fire .
+a:req-cron-0015-fire a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0015> .

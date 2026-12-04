@@ -1,0 +1,22 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:> .
+@prefix a: <urn:judge-jev:attachment:> .
+
+d:req-cron-0013-python-hook a jj:Definition ; jj:term "Python hook" ; jj:text "A Python hook is the child process that sc-cron starts from the Python module of a schedule for one hook event, cron.stop or cron.tick." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0013-python-hook .
+a:req-cron-0013-python-hook a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0013> .
+d:req-cron-0013-hook-request a jj:Definition ; jj:term "hook request" ; jj:text "The hook request is the JSON object with the fields protocol, event, schedule, payload and deadline, whose protocol is sc-cron.hook.v1." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0013-hook-request .
+a:req-cron-0013-hook-request a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0013> .
+d:req-cron-0013-process-group a jj:Definition ; jj:term "process group" ; jj:text "The process group of a Python hook is the Unix process group, or the Windows job object, that sc-cron starts it in." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0013-process-group .
+a:req-cron-0013-process-group a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0013> .
+d:req-cron-0013-kill-budget a jj:Definition ; jj:term "kill budget" ; jj:text "The kill budget of a Python hook is the timeout of its schedule, or the time left before the deadline of its run when that is shorter." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0013-kill-budget .
+a:req-cron-0013-kill-budget a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0013> .
+d:req-cron-0013-sc-cron a jj:Definition ; jj:term "sc-cron" ; jj:text "sc-cron is the workspace crate that holds the cron scheduler." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0013-sc-cron .
+a:req-cron-0013-sc-cron a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0013> .
+d:req-cron-0013-output-stream a jj:Definition ; jj:term "output stream" ; jj:text "An output stream of a Python hook is its standard output or its standard error." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0013-output-stream .
+a:req-cron-0013-output-stream a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0013> .
+d:req-cron-0013-max-hook-output-bytes a jj:Definition ; jj:term "MAX_HOOK_OUTPUT_BYTES" ; jj:text "MAX_HOOK_OUTPUT_BYTES is the constant of sc-cron that gives the most bytes kept of one output stream." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0013-max-hook-output-bytes .
+a:req-cron-0013-max-hook-output-bytes a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0013> .
+d:req-cron-0013-cronerror-hookfailed a jj:Definition ; jj:term "CronError::HookFailed" ; jj:text "CronError::HookFailed is the variant of the error enum of sc-cron with the code HOOK_FAILED." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0013-cronerror-hookfailed .
+a:req-cron-0013-cronerror-hookfailed a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0013> .
+d:req-cron-0013-cannot-be-started a jj:Definition ; jj:term "cannot be started" ; jj:text "A Python hook cannot be started when sc-cron cannot create its working directory or cannot spawn its process." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0013-cannot-be-started .
+a:req-cron-0013-cannot-be-started a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0013> .

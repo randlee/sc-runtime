@@ -497,12 +497,14 @@ A run that outlives its schedule names an older generation, so its writes never 
 
 ### Requirement Statement
 
-Definitions: A Python hook is the child process that `sc-cron` starts from the Python module of a schedule for one hook event, `cron.stop` or `cron.tick`. The hook request is the JSON object with the fields `protocol`, `event`, `schedule`, `payload` and `deadline`, whose `protocol` is `sc-cron.hook.v1`. The process group of a Python hook is the Unix process group, or the Windows job object, that `sc-cron` starts it in. The kill budget of a Python hook is the timeout of its schedule, or the time left before the deadline of its run when that is shorter.
+Definitions: A Python hook is the child process that `sc-cron` starts from the Python module of a schedule for one hook event, `cron.stop` or `cron.tick`. The hook request is the JSON object with the fields `protocol`, `event`, `schedule`, `payload` and `deadline`, whose `protocol` is `sc-cron.hook.v1`. The process group of a Python hook is the Unix process group, or the Windows job object, that `sc-cron` starts it in. An output stream of a Python hook is its standard output or its standard error. `MAX_HOOK_OUTPUT_BYTES` is the constant of `sc-cron` that gives the most bytes kept of one output stream. `CronError::HookFailed` is the variant of the error enum of `sc-cron` with the code `HOOK_FAILED`. A Python hook cannot be started when `sc-cron` cannot create its working directory or cannot spawn its process. The kill budget of a Python hook is the timeout of its schedule, or the time left before the deadline of its run when that is shorter.
 
 **MUST statements:**
 
 - `sc-cron` MUST write the hook request to the standard input of each Python hook.
 - `sc-cron` MUST kill the process group of a Python hook when its kill budget ends.
+- `sc-cron` MUST keep at most `MAX_HOOK_OUTPUT_BYTES` bytes of each output stream of a Python hook.
+- `sc-cron` MUST return `CronError::HookFailed` when a Python hook cannot be started.
 
 ### Rationale
 
@@ -525,11 +527,12 @@ The Python target and the Monty target read the same hook request, so one hook m
 
 ### Requirement Statement
 
-Definitions: A schedule is one row of the `sc-cron` schedule table. An active schedule is a schedule whose ended time is not set. The enabled flag of a schedule is the `enabled` column of its row. A disabled schedule is an active schedule whose enabled flag is false. A schedule fires when `sc-cron` starts a run of it. `Scheduler::set_enabled` is the method of the `sc-cron` scheduler that sets the enabled flag of the active schedule of a given name. `CronError::NotFound` is the variant of the error enum of `sc-cron` with the code `NOT_FOUND`.
+Definitions: A schedule is one row of the `sc-cron` schedule table. An active schedule is a schedule whose ended time is not set. The enabled flag of a schedule is the `enabled` column of its row. A disabled schedule is an active schedule whose enabled flag is false. A schedule fires when `sc-cron` starts a run of it. `Scheduler::set_enabled` is the method of the `sc-cron` scheduler that sets the enabled flag of the active schedule of a given name. A worker is the task of a scheduler that starts the runs of its schedules. The reload poll is the interval set with `Scheduler::with_reload_poll`, or `DEFAULT_RELOAD_POLL` when none is set. A reload is one read of every active schedule by a worker. `CronError::NotFound` is the variant of the error enum of `sc-cron` with the code `NOT_FOUND`.
 
 **MUST statements:**
 
 - `Scheduler::set_enabled` MUST return `CronError::NotFound` when no active schedule has the given name.
+- The time between two successive reloads of a worker MUST be at most the reload poll.
 
 **MUST NOT statements:**
 
@@ -556,16 +559,18 @@ A schedule can be switched off and on again without rewriting its row, so it kee
 
 ### Requirement Statement
 
-Definitions: A five-field expression is a cron expression of five fields: minute, hour, day of month, month and day of week. Crontab day numbering is the numbering in which 0 and 7 are Sunday, 1 is Monday and 6 is Saturday. The day fields of a five-field expression are its day-of-month field and its day-of-week field. A day field is restricted when it is not `*`. `sc-cron` is the workspace crate that holds the cron scheduler.
+Definitions: A five-field expression is a cron expression of five fields: minute, hour, day of month, month and day of week. Crontab day numbering is the numbering in which 0 and 7 are Sunday, 1 is Monday and 6 is Saturday. The day fields of a five-field expression are its day-of-month field and its day-of-week field. A day field is restricted when it is not `*`. A five-field expression fires at the times that it matches. `sc-cron` is the workspace crate that holds the cron scheduler.
 
 **MUST statements:**
 
 - `sc-cron` MUST read the day-of-week field of a five-field expression in crontab day numbering.
 - When both day fields of a five-field expression are restricted, `sc-cron` MUST match a day on which either field matches.
+- `sc-cron` MUST read the times of a five-field expression in UTC.
+- A five-field expression MUST fire at second 0 of each minute that it matches.
 
 ### Rationale
 
-REQ-CRON-0002 lets a schedule use a normal crontab string. The six- and seven-field grammar of the `cron` library counts Sunday as 1, so a five-field expression read with that grammar would run a day late. Crontab matches a day when the day of month or the day of week matches if both are restricted, and an operator who writes a crontab string expects that meaning. Five-field expressions are read in UTC with second 0.
+REQ-CRON-0002 lets a schedule use a normal crontab string. The six- and seven-field grammar of the `cron` library counts Sunday as 1, so a five-field expression read with that grammar would run a day late. Crontab matches a day when the day of month or the day of week matches if both are restricted, and an operator who writes a crontab string expects that meaning. Five-field expressions are read in UTC.
 
 ### Success Criteria
 
@@ -612,12 +617,14 @@ A caller that keeps at most one of several schedules enabled needs another conne
 
 ### Requirement Statement
 
-Definitions: `sc_cron::process` is the public module of `sc-cron` that runs one child process for a caller. `supervise` is the function of that module that starts a child process from a `ChildSpec` and waits for it until a caller-given expiry. The expiry is the future that the caller passes to `supervise`. The process group of a child is the Unix process group, or the Windows job object, that `supervise` starts it in. A child is done when its output pipes are closed and it has exited. `sc-cron` is the workspace crate that holds the cron scheduler.
+Definitions: `sc_cron::process` is the public module of `sc-cron` that runs one child process for a caller. `supervise` is the function of that module that starts a child process from a `ChildSpec` and waits for it until a caller-given expiry. The expiry is the future that the caller passes to `supervise`. The process group of a child is the Unix process group, or the Windows job object, that `supervise` starts it in. The returned future is the future that a call to `supervise` returns. A child is reaped when `supervise` has collected its exit status. A child is done when its output pipes are closed and it has exited. `sc-cron` is the workspace crate that holds the cron scheduler.
 
 **MUST statements:**
 
 - `sc_cron::process` MUST export the function `supervise`.
+- `sc_cron::process` MUST export the type `ChildSpec`.
 - `supervise` MUST kill the process group of its child when the expiry completes before the child is done.
+- `supervise` MUST kill the process group of its child when the returned future is dropped before the child is reaped.
 
 ### Rationale
 
