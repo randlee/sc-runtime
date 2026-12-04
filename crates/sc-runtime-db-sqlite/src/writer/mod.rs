@@ -579,6 +579,13 @@ mod tests {
         QueuedWrite { op, reply, timing }
     }
 
+    const FAILURE_GUARD: Duration = Duration::from_secs(1800);
+
+    fn assert_collection_pending<F: std::future::Future>(mut collection: std::pin::Pin<&mut F>) {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        assert!(collection.as_mut().poll(&mut context).is_pending());
+    }
+
     #[tokio::test(start_paused = true)]
     async fn batch_collection_drains_all_currently_queued_writes() {
         let (sender, mut receiver) = tokio::sync::mpsc::channel(128);
@@ -587,7 +594,7 @@ mod tests {
             sender.try_send(queued_write()).expect("queued write");
         }
         let first = first_queued_write(&mut receiver);
-        let collection = tokio::spawn(async move {
+        let mut collection = Box::pin(async move {
             let mut batch = vec![first];
             let mut shutting_down = false;
             collect_batch(
@@ -600,9 +607,11 @@ mod tests {
             (batch, shutting_down)
         });
 
-        tokio::task::yield_now().await;
+        assert_collection_pending(collection.as_mut());
         tokio::time::advance(BATCH_TIME_BUDGET).await;
-        let (batch, shutting_down) = collection.await.expect("collection task");
+        let (batch, shutting_down) = tokio::time::timeout(FAILURE_GUARD, collection)
+            .await
+            .expect("hang guard: collection completion");
 
         assert_eq!(batch.len(), 97);
         assert!(!shutting_down);
@@ -613,7 +622,7 @@ mod tests {
         let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
         sender.try_send(queued_write()).expect("first queued write");
         let first = first_queued_write(&mut receiver);
-        let collection = tokio::spawn(async move {
+        let mut collection = Box::pin(async move {
             let mut batch = vec![first];
             let mut shutting_down = false;
             collect_batch(
@@ -626,13 +635,15 @@ mod tests {
             (batch, shutting_down)
         });
 
-        tokio::task::yield_now().await;
+        assert_collection_pending(collection.as_mut());
         sender
             .try_send(queued_write())
             .expect("write within window");
-        tokio::task::yield_now().await;
+        assert_collection_pending(collection.as_mut());
         tokio::time::advance(BATCH_TIME_BUDGET).await;
-        let (batch, shutting_down) = collection.await.expect("collection task");
+        let (batch, shutting_down) = tokio::time::timeout(FAILURE_GUARD, collection)
+            .await
+            .expect("hang guard: collection completion");
 
         assert_eq!(batch.len(), 2);
         assert!(!shutting_down);
@@ -643,7 +654,7 @@ mod tests {
         let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
         sender.try_send(queued_write()).expect("first queued write");
         let first = first_queued_write(&mut receiver);
-        let collection = tokio::spawn(async move {
+        let mut collection = Box::pin(async move {
             let mut batch = vec![first];
             let mut shutting_down = false;
             collect_batch(
@@ -656,9 +667,11 @@ mod tests {
             (batch, shutting_down, receiver)
         });
 
-        tokio::task::yield_now().await;
+        assert_collection_pending(collection.as_mut());
         tokio::time::advance(BATCH_TIME_BUDGET).await;
-        let (batch, shutting_down, mut receiver) = collection.await.expect("collection task");
+        let (batch, shutting_down, mut receiver) = tokio::time::timeout(FAILURE_GUARD, collection)
+            .await
+            .expect("hang guard: collection completion");
         sender.try_send(queued_write()).expect("write after window");
 
         assert_eq!(batch.len(), 1);
@@ -674,7 +687,7 @@ mod tests {
         let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
         sender.try_send(queued_write()).expect("first queued write");
         let first = first_queued_write(&mut receiver);
-        let collection = tokio::spawn(async move {
+        let mut collection = Box::pin(async move {
             let mut batch = vec![first];
             let mut shutting_down = false;
             collect_batch(
@@ -687,14 +700,16 @@ mod tests {
             (batch, shutting_down)
         });
 
-        tokio::task::yield_now().await;
+        assert_collection_pending(collection.as_mut());
         sender
             .try_send(queued_write())
             .expect("queued write before shutdown");
         sender
             .try_send(WriterMessage::Shutdown)
             .expect("shutdown signal");
-        let (batch, shutting_down) = collection.await.expect("collection task");
+        let (batch, shutting_down) = tokio::time::timeout(FAILURE_GUARD, collection)
+            .await
+            .expect("hang guard: collection completion");
 
         assert_eq!(batch.len(), 2);
         assert!(shutting_down);
@@ -709,13 +724,17 @@ mod tests {
         let mut batch = vec![first];
         let mut shutting_down = false;
 
-        collect_batch(
-            &mut receiver,
-            &mut batch,
-            &mut shutting_down,
-            BATCH_TIME_BUDGET,
+        tokio::time::timeout(
+            FAILURE_GUARD,
+            collect_batch(
+                &mut receiver,
+                &mut batch,
+                &mut shutting_down,
+                BATCH_TIME_BUDGET,
+            ),
         )
-        .await;
+        .await
+        .expect("hang guard: disconnected collector");
 
         assert_eq!(batch.len(), 1);
         assert!(shutting_down);
@@ -726,7 +745,7 @@ mod tests {
         let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
         sender.try_send(queued_write()).expect("first queued write");
         let first = first_queued_write(&mut receiver);
-        let collection = tokio::spawn(async move {
+        let mut collection = Box::pin(async move {
             let mut batch = vec![first];
             let mut shutting_down = false;
             collect_batch(
@@ -739,9 +758,11 @@ mod tests {
             (batch, shutting_down)
         });
 
-        tokio::task::yield_now().await;
+        assert_collection_pending(collection.as_mut());
         drop(sender);
-        let (batch, shutting_down) = collection.await.expect("collection task");
+        let (batch, shutting_down) = tokio::time::timeout(FAILURE_GUARD, collection)
+            .await
+            .expect("hang guard: collection completion");
 
         assert_eq!(batch.len(), 1);
         assert!(shutting_down);
