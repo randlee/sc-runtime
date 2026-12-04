@@ -17,7 +17,7 @@ fn quote(s: &str) -> String {
 fn cols(s: &[&str]) -> String {
     s.iter().map(|s| quote(s)).collect::<Vec<_>>().join(", ")
 }
-fn bind(b: &mut QueryBuilder<'_, MySql>, v: &StorageValue) -> Result<(), StorageError> {
+fn bind(b: &mut QueryBuilder<MySql>, v: &StorageValue) -> Result<(), StorageError> {
     match v {
         StorageValue::Null => {
             b.push_bind(Option::<String>::None);
@@ -39,7 +39,7 @@ fn bind(b: &mut QueryBuilder<'_, MySql>, v: &StorageValue) -> Result<(), Storage
     Ok(())
 }
 fn keys(
-    b: &mut QueryBuilder<'_, MySql>,
+    b: &mut QueryBuilder<MySql>,
     row: RowDescription,
     key: &[StorageValue],
 ) -> Result<(), StorageError> {
@@ -55,7 +55,7 @@ fn keys(
     }
     Ok(())
 }
-fn filter(b: &mut QueryBuilder<'_, MySql>, f: &Filter) -> Result<(), StorageError> {
+fn filter(b: &mut QueryBuilder<MySql>, f: &Filter) -> Result<(), StorageError> {
     if f.conditions().is_empty() {
         return Ok(());
     }
@@ -303,7 +303,8 @@ impl Driver<'_> {
     ) -> Result<Vec<Vec<StorageValue>>, StorageError> {
         let types = schema_types(self.connection, row).await?;
         let sql = format!("SELECT {} FROM {}", cols(row.columns), quote(row.table));
-        sqlx::query(&sql)
+        QueryBuilder::<MySql>::new(sql)
+            .build()
             .fetch_all(&mut *self.connection)
             .await
             .map_err(map_error)?
@@ -348,11 +349,11 @@ impl Driver<'_> {
         Ok(())
     }
 }
-fn write_query<'a>(
+fn write_query(
     row: RowDescription,
     values: &[StorageValue],
     replace: bool,
-) -> Result<QueryBuilder<'a, MySql>, StorageError> {
+) -> Result<QueryBuilder<MySql>, StorageError> {
     let mut b = QueryBuilder::new(format!(
         "INSERT INTO {} ({}) VALUES (",
         quote(row.table),
@@ -467,10 +468,10 @@ mod tests {
         };
         let write =
             write_query(row, &[StorageValue::Integer(1), StorageValue::Null], true).unwrap();
-        assert!(write.sql().contains("VALUES (?, ?)"));
+        assert!(write.sql().as_str().contains("VALUES (?, ?)"));
         let mut key = QueryBuilder::new("SELECT 1 WHERE ");
         keys(&mut key, row, &[StorageValue::Null]).unwrap();
-        assert!(key.sql().contains("?"));
+        assert!(key.sql().as_str().contains("?"));
         let f = Filter::new(vec![
             Condition::new::<sc_storage::conformance::Item>(
                 "score",
@@ -482,7 +483,7 @@ mod tests {
         .unwrap();
         let mut predicate = QueryBuilder::new("SELECT 1");
         filter(&mut predicate, &f).unwrap();
-        assert!(predicate.sql().contains("?"));
+        assert!(predicate.sql().as_str().contains("?"));
     }
     #[test]
     fn write_uses_mysql_placeholders_and_quoted_identifiers() {
@@ -500,6 +501,7 @@ mod tests {
         assert!(
             query
                 .sql()
+                .as_str()
                 .contains("INSERT INTO `a``b` (`id`, `value`) VALUES (?, ?)")
         );
     }

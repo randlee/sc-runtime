@@ -29,7 +29,9 @@ where
         .await
         .expect("connect to PostgreSQL");
     bounded(
-        admin.execute(format!("CREATE DATABASE \"{name}\"").as_str()),
+        admin.execute(sqlx::query(sqlx::AssertSqlSafe(format!(
+            "CREATE DATABASE \"{name}\""
+        )))),
         "database creation",
     )
     .await
@@ -60,7 +62,9 @@ where
         let _ = task.await;
     }
     bounded(
-        admin.execute(format!("DROP DATABASE \"{name}\" WITH (FORCE)").as_str()),
+        admin.execute(sqlx::query(sqlx::AssertSqlSafe(format!(
+            "DROP DATABASE \"{name}\" WITH (FORCE)"
+        )))),
         "database removal",
     )
     .await

@@ -16,7 +16,7 @@ mysql = ["sqlx/mysql"]
 
 [dependencies]
 sc-storage = { path = "../sc-storage", version = "0.4.0" }
-sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-native-roots"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-native-roots"] }
 
 [dev-dependencies]
 sc-storage = { path = "../sc-storage", version = "0.4.0", features = ["conformance"] }
