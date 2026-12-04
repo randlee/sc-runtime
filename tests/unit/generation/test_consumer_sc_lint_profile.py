@@ -132,8 +132,11 @@ class ConsumerProfileTests(unittest.TestCase):
                 expected = {roles['api-types']}
                 if 'schema' in roles:
                     expected.add(roles['schema'])
-                    store = 'store-adaptor' if 'store-adaptor' in roles else 'store-sqlite'
-                    expected.add(roles[store])
+                    expected.update(
+                        package
+                        for role, package in roles.items()
+                        if role.startswith('store-')
+                    )
                 self.assertEqual(set(service['dependencies']['allowed_dependencies']), expected)
                 self.assertEqual((root / 'crates/daemon/src/mcp.rs').exists(), mcp)
                 for prohibited in ('clippy.toml', 'rustfmt.toml', 'deny.toml'):
@@ -186,8 +189,9 @@ class ConsumerProfileTests(unittest.TestCase):
             self.assertEqual(step['command'],
                 f'sc-lint lint {name} --root . --config sc-lint.toml')
         listed = self.command(root, 'just', '--list')
-        for recipe in ('setup', 'lint', 'test', 'upgrade', 'db-prepare'):
+        for recipe in ('setup', 'lint', 'test', 'upgrade'):
             self.assertIn(recipe, listed)
+        self.assertNotIn('db-prepare', listed)
         config = root / 'sc-lint.toml'
         original = config.read_text()
         for mutation in ('member', 'command'):
@@ -228,7 +232,7 @@ class ConsumerProfileTests(unittest.TestCase):
         print('consumer proof: adding a forbidden dependency failed the actual boundary analyzer', flush=True)
         policy.write_text(before + '\n# Consumer-owned policy customization.\n')
         justfile = root / 'Justfile'
-        justfile.write_text(justfile.read_text() + '\nextra-db-prepare:\n    @echo SDK-owned preparation\n')
+        justfile.write_text(justfile.read_text() + '\ncustom-task:\n    @echo SDK-owned task\n')
         custom_config = config.read_text()
         self.assertIn('full = ["fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime"]', custom_config)
         config.write_text(custom_config.replace(
@@ -251,8 +255,8 @@ class ConsumerProfileTests(unittest.TestCase):
             self.assertEqual(tuple(profiles['sdk']), MEMBERS)
             self.assertIn('Consumer-owned policy customization', policy.read_text())
             listed = self.command(root, 'just', '--list')
-            self.assertIn('extra-db-prepare', listed)
-            self.assertIn('SDK-owned preparation', self.command(root, 'just', 'extra-db-prepare'))
+            self.assertIn('custom-task', listed)
+            self.assertIn('SDK-owned task', self.command(root, 'just', 'custom-task'))
         self.assertTrue((root / 'boundaries').is_dir())
         sdk_receipt = json.loads(self.command(
             root, str(binary), '--json', 'lint', '--consumer', '--config',

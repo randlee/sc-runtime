@@ -2,9 +2,6 @@ name: Store Postgres
 
 on:
   pull_request:
-    # `branches` filters on the PR *base*. Any branch a stacked layer can sit
-    # on must be listed, or that layer's PR gets no CI at all. Copied from
-    # sc-compose/atm-core (Rand 2026-12-02 16:08), plus wave/* used here.
     branches:
       - develop
       - main
@@ -29,23 +26,13 @@ on:
 permissions:
   contents: read
 
-# Live SQL gate for template/crates/store-postgres.
-#
-# Local `SQLX_OFFLINE=true cargo test -p store-postgres --manifest-path
-# template/Cargo.toml` still skips when POSTGRES_DATABASE_URL is unset.
-# This job is the required live run: it sets REQUIRE_POSTGRES=1 and
-# POSTGRES_DATABASE_URL against the Postgres service. A skip panics the
-# suite, and the log check below fails the job if that skip text appears.
-# `cargo sqlx prepare --check` runs only after the service database is
-# migrated. SQLX_OFFLINE stays unset for that check and is true for the
-# test compile, so macros use the checked-in .sqlx data.
 concurrency:
   group: store-postgres-${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   live:
-    name: store-postgres live SQL
+    name: generated postgres application live tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
@@ -54,7 +41,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
+          POSTGRES_DB: store_postgres
         ports:
           - 5432:5432
         options: >-
@@ -63,36 +50,52 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      # sqlx.toml names this variable. The CLI flags below pass the same URL.
       POSTGRES_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/store_postgres
-      REQUIRE_POSTGRES: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@1.98.1
+        with:
+          components: rustfmt, clippy
 
-      - name: Install sqlx-cli
-        run: cargo install sqlx-cli --version 0.9.0 --locked --no-default-features --features postgres,rustls,sqlx-toml
+      - name: Install just
+        uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6 # v2
+        with:
+          just-version: '1.58.0'
 
-      # Migrate first so prepare --check sees the widgets table. The live
-      # tests open ephemeral databases and run sqlx::migrate! themselves.
-      - name: Check offline query data
-        working-directory: template/crates/store-postgres
+      - name: Install generation dependencies
+        run: python3 -m pip install -r requirements-generation.txt
+
+      - name: Install cargo-generate
         run: |
           set -euo pipefail
-          cargo sqlx database setup --database-url "$POSTGRES_DATABASE_URL"
-          cargo sqlx prepare --check --database-url "$POSTGRES_DATABASE_URL" -- --all-targets
+          mkdir -p "$HOME/.local/bin"
+          arch="$(uname -m)"
+          case "$arch" in
+            x86_64) target="x86_64-unknown-linux-gnu" ;;
+            aarch64) target="aarch64-unknown-linux-gnu" ;;
+            *) echo "unsupported runner arch: $arch" >&2; exit 1 ;;
+          esac
+          url="https://github.com/cargo-generate/cargo-generate/releases/download/v0.25.1/cargo-generate-v0.25.1-${target}.tar.gz"
+          curl -fsSL "$url" | tar xz -C "$HOME/.local/bin" cargo-generate
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          cargo generate --version | grep -F '0.25.1'
 
-      - name: Live tests
+      - name: Restore Rust builds and generation tool
+        uses: ./.github/actions/rust-build-cache
+        with:
+          namespace: store-postgres-live-checkout
+          toolchains: 1.98.1
+          target: store-postgres
+
+      - name: Generate checkout-mode application
         env:
-          SQLX_OFFLINE: "true"
-        run: |
-          set -euo pipefail
-          log="$RUNNER_TEMP/store-postgres-test.log"
-          cargo test -p store-postgres --manifest-path template/Cargo.toml 2>&1 | tee "$log"
-          if grep -q 'skipping: POSTGRES_DATABASE_URL' "$log"; then
-            echo "live store-postgres tests skipped; REQUIRE_POSTGRES=1 must run them" >&2
-            exit 1
-          fi
+          SC_RUNTIME_RELEASE: '0'
+        run: just new "$RUNNER_TEMP/app" --var-file "wizard/fixtures/postgres.json"
+
+      - name: Run generated application tests against live Postgres
+        working-directory: ${{ runner.temp }}/app
+        run: cargo test --workspace -- --include-ignored --test-threads=1

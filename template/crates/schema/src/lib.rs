@@ -102,3 +102,38 @@ pub fn redact_url_credentials(message: &str) -> String {
     output.push_str(rest);
     output
 }
+
+#[cfg(test)]
+mod tests {
+    use super::redact_url_credentials;
+
+    #[test]
+    fn redacts_passwords_from_postgres_and_mysql_urls() {
+        assert_eq!(
+            redact_url_credentials(
+                "postgres://alice:secret@db/app mysql://root:secret2@db/app"
+            ),
+            "postgres://alice:[REDACTED]@db/app mysql://root:[REDACTED]@db/app"
+        );
+    }
+
+    #[test]
+    fn leaves_usernames_without_passwords_unchanged() {
+        assert_eq!(
+            redact_url_credentials("mysql://service@db/app"),
+            "mysql://service@db/app"
+        );
+    }
+
+    #[test]
+    fn leaves_non_url_text_and_url_paths_unchanged() {
+        assert_eq!(
+            redact_url_credentials("connection failed at /var/lib/app; check permissions"),
+            "connection failed at /var/lib/app; check permissions"
+        );
+        assert_eq!(
+            redact_url_credentials("postgres://alice:secret@db/app/path"),
+            "postgres://alice:[REDACTED]@db/app/path"
+        );
+    }
+}

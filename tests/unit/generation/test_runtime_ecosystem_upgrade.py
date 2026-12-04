@@ -100,6 +100,12 @@ class CargoGuardDiagnosticsTests(unittest.TestCase):
 
 
 class RuntimeIdentityTests(unittest.TestCase):
+    def test_maintainer_and_generated_workspace_manifests_match(self):
+        maintainer = tomllib.loads((ROOT / "template/Cargo.toml").read_text())
+        generated = tomllib.loads((ROOT / "template/workspace.template.toml").read_text())
+        maintainer["workspace"].pop("exclude")
+        self.assertEqual(maintainer, generated)
+
     def test_actual_locked_workspace_uses_frozen_identities(self):
         verify_identities(metadata(ROOT), ["sc-runtime"])
 
@@ -152,7 +158,10 @@ class RuntimeIdentityTests(unittest.TestCase):
             manifest = tomllib.loads((ROOT / "crates" / name / "Cargo.toml").read_text())
             version = manifest["package"]["version"]
             self.assertEqual(root_version() if isinstance(version, dict) else version, "0.4.0")
-        for name in ["sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands"]:
+        for name in [
+            "sc-storage", "sc-runtime-db-sqlite", "sc-runtime-db-sqlx",
+            "sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands",
+        ]:
             for template in ["Cargo.toml", "workspace.template.toml"]:
                 spec = tomllib.loads((ROOT / "template" / template).read_text())
                 self.assertEqual(spec["workspace"]["dependencies"][name]["version"], root_version())
@@ -171,7 +180,13 @@ class RuntimeIdentityTests(unittest.TestCase):
 
     def test_sqlite_manifest_ranges_retain_compatible_native_family(self):
         store = tomllib.loads((ROOT / "template/crates/store-sqlite/Cargo.toml").read_text())
-        self.assertTrue(store["dependencies"]["sqlx"]["version"].startswith("0.9"))
+        self.assertIn("sc-storage", store["dependencies"])
+        self.assertIn("rusqlite", store["dependencies"])
+        self.assertNotIn("sqlx", store["dependencies"])
+        for name in ("store-postgres", "store-mysql"):
+            server_store = tomllib.loads((ROOT / f"template/crates/{name}/Cargo.toml").read_text())
+            self.assertIn("sc-storage", server_store["dependencies"])
+            self.assertIn("sqlx", server_store["dependencies"])
         native = tomllib.loads((ROOT / "crates/sc-runtime-db-sqlite/Cargo.toml").read_text())
         cron = tomllib.loads((ROOT / "crates/sc-cron/Cargo.toml").read_text())
         self.assertTrue(native["dependencies"]["rusqlite"]["version"].startswith("0.43"))

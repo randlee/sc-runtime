@@ -7,6 +7,7 @@ the template store crates and against layout subsets.
 
 import re
 import sys
+import tomllib
 from pathlib import Path
 
 
@@ -26,23 +27,7 @@ _MYSQL_SQL = re.compile(r"RETURNING |ON CONFLICT|AUTOINCREMENT|PRAGMA ")
 # Rustdoc backticks are comments and are stripped before this runs.
 _OTHER_ENGINE_SQL = re.compile(r"UUID\(\)|`")
 
-# The generated schema owns these shared decisions. Store adapters must call
-# them rather than defining per-engine copies.
-_SCHEMA_FUNCTIONS = (
-    "require_widgets",
-    "widget_record",
-    "widget_record_from_columns",
-    "widget_from_payload",
-    "redact_url_credentials",
-    "redact_authority",
-)
-_STORE_HELPERS = (
-    "known_table",
-    "record_from_columns",
-    "widget_from_payload",
-    "redact_credentials",
-    "redact_authority",
-)
+_STORE_SETUP_FUNCTIONS = {"setup", "setup_error"}
 
 
 def _raw_string_end(text: str, index: int) -> int | None:
@@ -255,23 +240,32 @@ def scan_shared_functions(crates: Path) -> None:
     if not schema_path.is_file():
         fail("store-boundaries: missing schema/src/lib.rs")
     schema = strip_comments(schema_path.read_text(encoding="utf-8"), sql=False)
-    for name in _SCHEMA_FUNCTIONS:
-        rust_function(schema, name)
+    if "impl StorageRow for WidgetRow" not in schema:
+        fail("store-boundaries: schema must own the WidgetRow StorageRow implementation")
+    if 'const KEY_COLUMNS: &' not in schema or '&["id"]' not in schema:
+        fail("store-boundaries: WidgetRow must retain the scalar id key")
     for name in sorted(present):
-        path = crates / name / "src" / "lib.rs"
-        code = strip_comments(path.read_text(encoding="utf-8"), sql=False)
-        for helper in _STORE_HELPERS:
-            if re.search(rf"\bfn\s+{helper}\s*\(", code):
-                fail(f"store-boundaries: {name} defines local {helper}")
-        for call in (
-            ".require_widgets()",
-            "schema::widget_record_from_columns(",
-            "schema::widget_from_payload(",
-        ):
-            if call not in code:
-                fail(f"store-boundaries: {name} missing {call}")
-        if name != "store-sqlite" and "schema::redact_url_credentials(" not in code:
-            fail(f"store-boundaries: {name} missing schema credential redaction")
+        crate = crates / name
+        sources = sorted((crate / "src").glob("*.rs"))
+        code = "\n".join(
+            strip_comments(path.read_text(encoding="utf-8"), sql=False)
+            for path in sources
+        )
+        definitions = re.findall(r"\bfn\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", code)
+        if set(definitions) != _STORE_SETUP_FUNCTIONS:
+            fail(f"store-boundaries: {name} must contain only setup code; found functions {sorted(set(definitions))}")
+        if re.search(r"\bpub\s+(?:async\s+)?fn\s+(?!setup\s*\()", code):
+            fail(f"store-boundaries: {name} exposes a function other than setup")
+        if "StorageRow" in code or "WidgetRow" in code:
+            fail(f"store-boundaries: {name} contains row code instead of schema ownership")
+        manifest = tomllib.loads((crate / "Cargo.toml").read_text(encoding="utf-8"))
+        dependencies = manifest.get("dependencies", {})
+        second_stores = sorted(
+            dependency for dependency in dependencies
+            if dependency in {"store-sqlite", "store-postgres", "store-mysql"} - {name}
+        )
+        if second_stores:
+            fail(f"store-boundaries: {name} depends on another store: {second_stores}")
 
 
 def store_boundaries(crates: Path | None = None) -> None:
