@@ -98,7 +98,11 @@ mod tests {
         assert!(e.retryable());
     }
     #[test]
-    fn options_expose_pool_deadline() {
+    fn options_expose_pool_deadline_and_default_limits() {
+        let defaults = PostgresOpenOptions::default();
+        assert_eq!(defaults.max_connections, 5);
+        assert_eq!(defaults.serialization_retries, 3);
+
         let o = PostgresOpenOptions {
             pool_deadline: Duration::from_secs(7),
             ..Default::default()
@@ -200,7 +204,11 @@ impl MySqlDatabase {
 mod mysql_options_tests {
     use super::*;
     #[test]
-    fn pool_deadline_can_be_set_and_read() {
+    fn pool_deadline_can_be_set_and_default_limits_are_recorded() {
+        let defaults = MySqlOpenOptions::default();
+        assert_eq!(defaults.max_connections, 5);
+        assert_eq!(defaults.serialization_retries, 3);
+
         let options = MySqlOpenOptions {
             pool_deadline: Duration::from_secs(7),
             ..Default::default()
