@@ -194,6 +194,9 @@ One commit acknowledges every write that arrived together, and no caller sees su
 
 **Acceptance Criteria:**
 
+- [ ] The test `writer_uses_256_slots_and_ten_second_deadlines` of `src/writer/tests/contract.rs` checks the actual default writer channel capacity is 256.
+- [ ] The test `batch_uses_one_immediate_transaction_and_never_replays_failed_members` of `src/writer/tests/contract.rs` uses native authorizer events to assert one outer begin and one savepoint per member; peer write-lock and read probes before the first member distinguish immediate mode from deferred and exclusive. A denied member returns its own native error once, while the other members commit.
+- [ ] The test `commit_failure_is_returned_to_all_successful_members` of `src/writer/tests/contract.rs` uses a native commit hook to reject the commit, asserts the same commit error reaches every successful member and no row persists, then proves a later batch succeeds.
 - [ ] The tests `serial_writer_queue_reuses_its_one_connection_for_blocking_borrows` and `concurrent_blocking_borrows_share_the_serial_writer_connection` of `src/shared_db.rs` borrow the write connection 32 times and count no newly opened connection.
 - [ ] The test `batch_collection_drains_all_currently_queued_writes` of `src/writer/mod.rs` queues 97 requests and asserts a batch of 97.
 - [ ] The test `batch_collection_includes_write_received_before_deadline` of `src/writer/mod.rs` asserts a batch of 2.
@@ -251,6 +254,9 @@ A caller never waits without bound. After the reply deadline the outcome is unkn
 
 **Acceptance Criteria:**
 
+- [ ] The test `writer_uses_256_slots_and_ten_second_deadlines` of `src/writer/tests/contract.rs` checks the default writer deadline field is ten seconds.
+- [ ] The test `unadmitted_write_uses_the_ten_second_default_deadline` of `src/writer/tests/contract.rs` holds the channel full, remains pending after nine seconds of paused time and returns `DBSQ.QUEUE_FULL` after the tenth second.
+- [ ] The test `admitted_write_uses_the_ten_second_default_reply_deadline` of `src/writer/tests/contract.rs` accepts the request and holds its reply, remains pending after nine seconds of paused time and returns non-retryable `DBSQ.DEADLINE_EXCEEDED` after the tenth second.
 - [ ] The test `unadmitted_write_is_retryable_queue_full` of `src/writer/tests/errors.rs` holds the write channel full under paused time and asserts `DBSQ.QUEUE_FULL`, kind `Timeout`, `retryable()` true, recovery text stating the request was not accepted, and that the request was not sent.
 - [ ] The test `closed_channel_and_controlled_queue_deadline_map_differently` of `src/writer/mod.rs` holds the write channel full under paused time, asserts the kind `Timeout` at a shortened admission deadline, closes the channel, and asserts the kind `Closed`.
 - [ ] The test `caller_deadline_while_sqlite_is_busy_does_not_cancel_the_write` of `src/writer/deadline_tests.rs` asserts the code `DBSQ.DEADLINE_EXCEEDED`, the kind `Timeout` and `retryable()` false at the reply deadline, then reads the row of that request and the row of a later write.
@@ -311,6 +317,7 @@ The producer stays on the caller's task, so it needs no `'static` bound (REQ-STO
 
 **Acceptance Criteria:**
 
+- [ ] The test `transaction_admission_expiry_is_public_queue_full` of `src/writer/tests/contract.rs` holds the native writer lock behind an explicit gate, fills the real bridge channel after its receiver blocks, advances paused time to the admission deadline and asserts the public transaction returns retryable `DBSQ.QUEUE_FULL` without calling its producer.
 - [ ] The test `bridge_is_lazy_shared_and_does_not_keep_its_owner_alive` of `src/async_impl/transaction/tests.rs` asserts no bridge before the first transaction call and after a plain write, and one bridge for a `SharedDb` and its clone.
 - [ ] The test `write_submitted_during_transaction_commits_after_it_ends` of `src/async_impl/transaction/tests.rs` holds a read-write transaction open, asserts a write is pending, ends the transaction, and reads the written row.
 - [ ] The test `deferred_outer_commit_failure_reaches_the_transaction_caller` of `src/async_impl/transaction/tests/edges.rs` asserts the code `DBSQ.COMMIT` and reads no row.
@@ -372,6 +379,8 @@ Reads do not wait behind the writer: SQLite in WAL mode serves readers while one
 
 **Acceptance Criteria:**
 
+- [ ] The test `saturated_reader_pool_returns_public_retryable_queue_full` of `src/async_impl/tests/pool_contract.rs` gates the native worker and fills its bounded queue, then asserts a public read returns `DBSQ.QUEUE_FULL`, kind `Timeout`, and `retryable()` true.
+- [ ] The test `expired_reader_request_returns_public_nonretryable_deadline` of `src/async_impl/tests/pool_contract.rs` holds the native worker and uses a zero caller budget as controlled input, then asserts a public read returns `DBSQ.DEADLINE_EXCEEDED`, kind `Timeout`, and `retryable()` false.
 - [ ] The test `file_read_only_transaction_keeps_one_snapshot_while_writer_commits` of `src/async_impl/transaction/tests.rs` holds the only reader worker and asserts that `read_all` stays pending while a write completes.
 - [ ] The test `connection_budget_fails_closed_and_names_each_contributor` of `src/reader_pool.rs` asserts `read_pool=8` for the default configuration.
 - [ ] The test `shared_reader_default_deadline_is_config_owned` of `src/reader_pool.rs` asserts 10 seconds.
@@ -424,6 +433,8 @@ One place sets the settings, so every `SharedDb` behaves the same. The busy time
 
 **Acceptance Criteria:**
 
+- [ ] The test `native_connections_use_2500_ms_busy_timeout_and_disable_both_dqs_settings` of `src/shared_db/tests/contract.rs` reads native busy timeout and both DQS configuration values on writer and reader connections for file and in-memory databases.
+- [ ] The test `wal_startup_rejects_a_nonwal_mode_returned_by_sqlite` of `src/shared_db/tests/contract.rs` supplies a real memory connection in the file role, observes SQLite return the non-WAL mode `memory`, and asserts the startup helper rejects it.
 - [ ] The test `deferred_outer_commit_failure_reaches_the_transaction_caller` of `src/async_impl/transaction/tests/edges.rs` fails a commit on a foreign key of the write connection.
 - [ ] The test `file_read_only_transaction_keeps_one_snapshot_while_writer_commits` of `src/async_impl/transaction/tests.rs` commits a write while a read connection holds an open read transaction on the same file.
 - [ ] The test `defensive_reader_connection_rejects_writes` of `src/shared_db.rs` asserts that an insert on a read connection fails.
@@ -483,6 +494,7 @@ The port fixes the kinds (REQ-STO-0004), and this record fixes which SQLite resu
 
 **Acceptance Criteria:**
 
+- [ ] The test `failed_public_constructor_returns_open` of `src/shared_db/tests/contract.rs` passes a directory as the file path and asserts the public constructor returns `DBSQ.OPEN`, `retryable()` false and a source.
 - [ ] The test `public_copied_errors_use_neutral_sqlite_contract` of `src/error.rs` asserts, for every internal code, carried kind and phase, a code that begins `DBSQ.`, `retryable()` true only for `DBSQ.QUEUE_FULL`, no banned word in the code, the display text and the recovery text, and the internal error as the source.
 - [ ] The test `native_retryability_follows_the_public_code` of `src/async_impl/transaction/tests.rs` asserts the same retry rule for the errors of the transaction commands.
 - [ ] The test `busy_and_locked_statement_errors_keep_their_existing_kinds` of `src/error.rs` asserts `Timeout` for `SQLITE_BUSY` and for `SQLITE_LOCKED`.

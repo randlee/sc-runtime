@@ -5,7 +5,7 @@ use crate::writer::{batch::process_batch, stmt_cache::WriterStatementCache};
 
 type Reply = tokio::sync::oneshot::Receiver<Result<WriteOpResult, AtmError>>;
 
-async fn controlled_batch(values: &[(i64, i64)]) -> (Vec<QueuedWrite>, Vec<Reply>) {
+pub(super) async fn controlled_batch(values: &[(i64, i64)]) -> (Vec<QueuedWrite>, Vec<Reply>) {
     let (sender, mut receiver) = tokio::sync::mpsc::channel(values.len());
     let mut replies = Vec::new();
     for &(id, marker) in values {

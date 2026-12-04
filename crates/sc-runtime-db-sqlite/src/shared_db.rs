@@ -262,6 +262,7 @@ pub(crate) fn open_writer_connection_for_target(
 #[cfg(test)]
 mod tests {
     use super::*;
+    mod contract;
     use crate::AtmErrorCode;
     use crate::shared_db_reader_lanes::open_read_connection_for_target;
     const SERIAL_WRITER_BORROWS: usize = 32;

@@ -2,6 +2,7 @@
 use super::*;
 use crate::test_rows::{self, Composite, Scalar, scalar};
 use sc_storage::{Condition, FilterOperator as Op, Storage, StorageValue as V};
+mod pool_contract;
 
 #[tokio::test]
 async fn scalar_and_composite_round_trips_are_durable_and_isolate_full_keys() {
