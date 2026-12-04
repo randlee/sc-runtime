@@ -9,7 +9,7 @@ use sc_storage::{
     TransactionMode, TransactionSpec, validate_key, validate_row_type,
 };
 use sqlx::{Column, MySql, MySqlConnection, QueryBuilder, Row, TypeInfo, ValueRef};
-use std::num::NonZeroU32;
+use std::{collections::HashMap, num::NonZeroU32};
 
 fn quote(s: &str) -> String {
     format!("`{}`", s.replace('`', "``"))
@@ -113,7 +113,16 @@ fn filter(b: &mut QueryBuilder<MySql>, f: &Filter) -> Result<(), StorageError> {
     }
     Ok(())
 }
-fn decode(row: sqlx::mysql::MySqlRow, types: &[String]) -> Result<Vec<StorageValue>, StorageError> {
+fn is_textual(ty: &str) -> bool {
+    ty.ends_with("text") || matches!(ty, "varchar" | "char")
+}
+fn column_type<'a>(types: &'a HashMap<String, String>, name: &str) -> Option<&'a str> {
+    types.get(&name.to_ascii_lowercase()).map(String::as_str)
+}
+fn decode(
+    row: sqlx::mysql::MySqlRow,
+    types: &HashMap<String, String>,
+) -> Result<Vec<StorageValue>, StorageError> {
     let mut values = Vec::new();
     for (i, col) in row.columns().iter().enumerate() {
         let raw = row.try_get_raw(i).map_err(map_error)?;
@@ -121,11 +130,8 @@ fn decode(row: sqlx::mysql::MySqlRow, types: &[String]) -> Result<Vec<StorageVal
             values.push(StorageValue::Null);
             continue;
         }
-        let db_type = types.get(i).map(String::as_str).unwrap_or("");
-        let v = if matches!(
-            db_type,
-            "varchar" | "char" | "text" | "tinytext" | "mediumtext" | "longtext"
-        ) {
+        let db_type = column_type(types, col.name()).unwrap_or("");
+        let v = if is_textual(db_type) {
             StorageValue::Text(row.try_get_unchecked(i).map_err(map_error)?)
         } else {
             match col.type_info().name() {
@@ -156,13 +162,13 @@ fn decode(row: sqlx::mysql::MySqlRow, types: &[String]) -> Result<Vec<StorageVal
 async fn schema_types(
     connection: &mut MySqlConnection,
     row: RowDescription,
-) -> Result<Vec<String>, StorageError> {
-    let mut types = Vec::with_capacity(row.columns.len());
-    for name in row.columns {
-        let ty: Option<String> = sqlx::query_scalar("SELECT CAST(DATA_TYPE AS CHAR CHARACTER SET utf8mb4) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?")
-            .bind(row.table).bind(*name).fetch_optional(&mut *connection).await.map_err(map_error)?;
-        types.push(ty.unwrap_or_default());
-    }
+) -> Result<HashMap<String, String>, StorageError> {
+    let types = sqlx::query_as::<_, (String, String)>("SELECT COLUMN_NAME, CAST(DATA_TYPE AS CHAR CHARACTER SET utf8mb4) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ?")
+        .bind(row.table)
+        .fetch_all(&mut *connection).await.map_err(map_error)?
+        .into_iter()
+        .map(|(name, ty)| (name.to_ascii_lowercase(), ty))
+        .collect();
     Ok(types)
 }
 pub(crate) struct Driver<'a> {
@@ -212,15 +218,9 @@ impl TransactionDriver for Driver<'_> {
                 quote(row.table)
             ));
             filter(&mut b, f)?;
+            let types = schema_types(self.connection, row).await?;
             let name = quote(order.column());
-            let ty: Option<String> = sqlx::query_scalar("SELECT CAST(DATA_TYPE AS CHAR CHARACTER SET utf8mb4) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?")
-                .bind(row.table).bind(order.column()).fetch_optional(&mut *self.connection).await.map_err(map_error)?;
-            let textual = ty.as_deref().is_some_and(|t| {
-                matches!(
-                    t,
-                    "text" | "tinytext" | "mediumtext" | "longtext" | "varchar" | "char"
-                )
-            });
+            let textual = column_type(&types, order.column()).is_some_and(is_textual);
             let ordered = if textual {
                 format!("BINARY {name}")
             } else {
@@ -231,14 +231,7 @@ impl TransactionDriver for Driver<'_> {
                 if order.is_descending() { "DESC" } else { "ASC" }
             ));
             for k in row.key_columns {
-                let ty: Option<String> = sqlx::query_scalar("SELECT CAST(DATA_TYPE AS CHAR CHARACTER SET utf8mb4) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?")
-                    .bind(row.table).bind(*k).fetch_optional(&mut *self.connection).await.map_err(map_error)?;
-                let textual = ty.as_deref().is_some_and(|t| {
-                    matches!(
-                        t,
-                        "text" | "tinytext" | "mediumtext" | "longtext" | "varchar" | "char"
-                    )
-                });
+                let textual = column_type(&types, k).is_some_and(is_textual);
                 let name = quote(k);
                 b.push(format!(
                     ", {} ASC",
@@ -250,7 +243,6 @@ impl TransactionDriver for Driver<'_> {
                 ));
             }
             b.push(" LIMIT ").push_bind(i64::from(limit.get()));
-            let types = schema_types(self.connection, row).await?;
             b.build()
                 .fetch_all(&mut *self.connection)
                 .await
@@ -296,7 +288,7 @@ impl Driver<'_> {
         &mut self,
         row: RowDescription,
         key: &[StorageValue],
-    ) -> Result<Option<(Vec<StorageValue>, Vec<String>)>, StorageError> {
+    ) -> Result<Option<(Vec<StorageValue>, HashMap<String, String>)>, StorageError> {
         let mut b = QueryBuilder::new(format!(
             "SELECT {} FROM {} WHERE ",
             cols(row.columns),
@@ -350,22 +342,26 @@ impl Driver<'_> {
                         .ok_or_else(|| invalid("missing key value"))
                 })
                 .collect::<Result<Vec<_>, _>>()?;
-            let matches =
-                self.read_with_types(row, &key)
-                    .await?
-                    .is_some_and(|(stored, types)| {
-                        stored.len() == values.len()
-                            && stored.iter().zip(values).zip(&types).all(
-                                |((actual, expected), ty)| match (actual, expected, ty.as_str()) {
-                                    (
-                                        StorageValue::Real(actual),
-                                        StorageValue::Real(expected),
-                                        "float",
-                                    ) => *actual == f64::from(*expected as f32),
-                                    _ => actual == expected,
-                                },
-                            )
-                    });
+            let matches = self
+                .read_with_types(row, &key)
+                .await?
+                .is_some_and(|(stored, types)| {
+                    stored.len() == values.len()
+                        && stored.iter().zip(values).zip(row.columns).all(
+                            |((actual, expected), column)| match (
+                                actual,
+                                expected,
+                                column_type(&types, column),
+                            ) {
+                                (
+                                    StorageValue::Real(actual),
+                                    StorageValue::Real(expected),
+                                    Some("float"),
+                                ) => *actual == f64::from(*expected as f32),
+                                _ => actual == expected,
+                            },
+                        )
+                });
             if !matches {
                 return Err(StorageError::new(
                     StorageErrorKind::Constraint,

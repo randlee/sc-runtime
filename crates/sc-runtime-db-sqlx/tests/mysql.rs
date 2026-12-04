@@ -430,3 +430,78 @@ async fn not_null_violation_is_a_constraint() {
     })
     .await;
 }
+
+#[derive(Clone, Debug, PartialEq)]
+struct CaseSpelling {
+    id: i64,
+    label: String,
+}
+
+impl sc_storage::StorageRow for CaseSpelling {
+    const TABLE: &'static str = "case_spelling";
+    const COLUMNS: &'static [&'static str] = &["id", "label"];
+    const KEY_COLUMNS: &'static [&'static str] = &["id"];
+
+    fn encode(&self) -> Result<Vec<sc_storage::StorageValue>, sc_storage::StorageError> {
+        Ok(vec![
+            sc_storage::StorageValue::Integer(self.id),
+            sc_storage::StorageValue::Text(self.label.clone()),
+        ])
+    }
+
+    fn decode(values: Vec<sc_storage::StorageValue>) -> Result<Self, sc_storage::StorageError> {
+        match <[sc_storage::StorageValue; 2]>::try_from(values) {
+            Ok(
+                [
+                    sc_storage::StorageValue::Integer(id),
+                    sc_storage::StorageValue::Text(label),
+                ],
+            ) => Ok(Self { id, label }),
+            _ => Err(sc_storage::StorageError::new(
+                sc_storage::StorageErrorKind::Other,
+                "STO.INVALID_VALUE",
+                "invalid case spelling row",
+                false,
+                "Correct the row.",
+            )),
+        }
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires a real database server"]
+async fn column_names_are_case_insensitive() {
+    use sc_storage::{Filter, Order, Storage};
+    with_database_url(MySqlOpenOptions::default(), |db, url| async move {
+        let mut fixture = MySqlConnection::connect(&url).await.unwrap();
+        fixture
+            .execute("CREATE TABLE case_spelling (ID BIGINT PRIMARY KEY, LABEL VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL)")
+            .await
+            .unwrap();
+        fixture.close().await.unwrap();
+
+        let upper = CaseSpelling {
+            id: 2,
+            label: "A".into(),
+        };
+        let lower = CaseSpelling {
+            id: 1,
+            label: "a".into(),
+        };
+        db.write(&upper).await.unwrap();
+        db.write(&lower).await.unwrap();
+        let mut rows = Storage::<CaseSpelling>::read_all(&db).await.unwrap();
+        rows.sort_by_key(|row| row.id);
+        assert_eq!(rows, [lower.clone(), upper.clone()]);
+        let found = Storage::<CaseSpelling>::read_where(
+            &db,
+            &Filter::new(vec![]).unwrap(),
+            &Order::new::<CaseSpelling>("label", false).unwrap(),
+            std::num::NonZeroU32::new(10).unwrap(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(found, [upper, lower]);
+    })
+    .await;
+}
