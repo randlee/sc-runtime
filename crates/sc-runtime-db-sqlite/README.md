@@ -7,8 +7,8 @@ The SQLite worker machinery was copied from `atm-core` at commit `08db61f4`.
 Open the shared database during synchronous startup with
 `SharedDb::new(path, observability, SharedReadPoolConfig::default())`.
 `observability` is the caller's `Arc<dyn SqliteObservability>` adapter. The
-returned handle implements the asynchronous `Storage<T>` trait when the
-(default) `async` feature is enabled. Clones share its writer and reader pool.
+returned handle implements the asynchronous `Storage<T>` trait. Clones share
+its writer and reader pool.
 Both constructors return `StorageError` when opening or configuring the
 database fails.
 
@@ -41,7 +41,7 @@ The former name `async_impl::SqliteDatabase` is an alias for `SharedDb`, using
 these same constructors. Construct handles before runtime request handling;
 the constructors open native connections synchronously.
 
-With the `async` feature, `SharedDb` also implements `AtomicStorage`. Pass a
+`SharedDb` also implements `AtomicStorage`. Pass a
 `TransactionSpec` and a producer future to `transaction`; use its typed handle
 to read, write, insert, filter and count rows. The producer stays on its caller's
 task. Success follows the outer SQLite commit; producer errors, cancellation

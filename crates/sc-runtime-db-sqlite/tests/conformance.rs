@@ -3,18 +3,14 @@
 //! and its own fresh temporary database, because every function requires both
 //! suite tables to be empty. A failing case names itself in the test name.
 
-#[cfg(feature = "async")]
 mod common;
-#[cfg(feature = "async")]
 const SQLITE_CREATE_STATEMENTS: &[&str] = &[
     r#"CREATE TABLE "conformance_items" ("id" INTEGER PRIMARY KEY CHECK ("id" >= 0), "label" TEXT NOT NULL, "score" INTEGER, "ratio" REAL NOT NULL)"#,
     r#"CREATE TABLE "conformance_pairs" ("tenant" TEXT NOT NULL, "sequence" INTEGER NOT NULL, "payload" BLOB NOT NULL, PRIMARY KEY ("tenant", "sequence"))"#,
 ];
-#[cfg(feature = "async")]
 use std::path::PathBuf;
 
 /// Creates a fresh database file holding the suite tables, empty.
-#[cfg(feature = "async")]
 fn fresh_database() -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().expect("temporary directory");
     let path = dir.path().join("conformance.sqlite3");
@@ -28,7 +24,6 @@ fn fresh_database() -> (tempfile::TempDir, PathBuf) {
     (dir, path)
 }
 
-#[cfg(feature = "async")]
 mod async_suite {
     use super::common;
     use super::fresh_database;

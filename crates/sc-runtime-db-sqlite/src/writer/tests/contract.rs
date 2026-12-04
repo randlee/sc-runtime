@@ -229,7 +229,6 @@ async fn admitted_write_uses_the_ten_second_default_reply_deadline() {
     drop(accepted);
 }
 
-#[cfg(feature = "async")]
 #[tokio::test(start_paused = true)]
 async fn transaction_admission_expiry_is_public_queue_full() {
     use sc_storage::{AtomicStorage, StorageError, TransactionMode, TransactionSpec};

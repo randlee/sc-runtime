@@ -1,5 +1,4 @@
 #![cfg(test)]
-#![cfg(feature = "async")]
 use super::*;
 use crate::reader_pool::WorkerMessage;
 use sc_storage::{Storage, StorageErrorKind};

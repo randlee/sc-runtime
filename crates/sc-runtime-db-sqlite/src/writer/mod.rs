@@ -432,7 +432,7 @@ mod batch;
 pub(crate) use batch::collect_batch;
 pub(crate) use batch::writer_loop;
 
-#[cfg(all(test, feature = "async"))]
+#[cfg(test)]
 mod deadline_tests;
 
 #[cfg(test)]
