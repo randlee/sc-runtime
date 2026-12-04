@@ -3,38 +3,12 @@ use crate::{SqlValue, SqliteWriterError};
 use rusqlite::{Connection, params_from_iter};
 use sc_storage::{
     Filter, FilterOperator, Order, StorageError, StorageErrorKind, StorageRow, StorageValue,
-    validate_key, validate_row_type,
+    validate_key,
 };
 
-#[derive(Clone)]
-pub(crate) struct RowType {
-    table: &'static str,
-    columns: &'static [&'static str],
-    keys: &'static [&'static str],
-}
-impl RowType {
-    pub(crate) fn of<T: StorageRow>() -> Result<Self, StorageError> {
-        validate_row_type::<T>()?;
-        Ok(Self {
-            table: T::TABLE,
-            columns: T::COLUMNS,
-            keys: T::KEY_COLUMNS,
-        })
-    }
-    fn table(&self) -> String {
-        quote(self.table)
-    }
-    fn columns(&self) -> String {
-        names(self.columns)
-    }
-    fn predicate(&self) -> String {
-        self.keys
-            .iter()
-            .map(|name| format!("{} COLLATE BINARY IS ?", quote(name)))
-            .collect::<Vec<_>>()
-            .join(" AND ")
-    }
-}
+use super::sql::{RowType, quote};
+use std::borrow::Cow;
+
 pub(crate) enum WriteOp {
     #[cfg(any(test, feature = "blocking"))]
     Raw { sql: String, params: Vec<SqlValue> },
@@ -93,46 +67,18 @@ impl WriteOp {
                 if key.iter().any(|v| matches!(v, StorageValue::Null)) {
                     crate::batch::execute_sql(
                         connection,
-                        &format!("DELETE FROM {} WHERE {}", row.table(), row.predicate()),
+                        &row.statements().delete,
                         &native_values(&key)?,
                     )?;
                 }
-                let binds = vec!["?"; row.columns.len()].join(",");
-                let updates = row
-                    .columns
-                    .iter()
-                    .map(|c| format!("{}=excluded.{}", quote(c), quote(c)))
-                    .collect::<Vec<_>>()
-                    .join(",");
-                let identity = row
-                    .keys
-                    .iter()
-                    .map(|key| {
-                        format!(
-                            "{}.{} COLLATE BINARY IS excluded.{} COLLATE BINARY",
-                            row.table(),
-                            quote(key),
-                            quote(key)
-                        )
-                    })
-                    .collect::<Vec<_>>()
-                    .join(" AND ");
-                (
-                    format!(
-                        "INSERT INTO {} ({}) VALUES ({binds}) ON CONFLICT ({}) DO UPDATE SET {updates} WHERE {identity}",
-                        row.table(),
-                        row.columns(),
-                        names(row.keys)
-                    ),
-                    values,
-                )
+                (row.statements(), values)
             }
-            Self::Delete { row, key } => (
-                format!("DELETE FROM {} WHERE {}", row.table(), row.predicate()),
-                key,
-            ),
+            Self::Delete { row, key } => {
+                let sql = row.statements();
+                return crate::batch::execute_sql(connection, &sql.delete, &native_values(key)?);
+            }
         };
-        crate::batch::execute_sql(connection, &sql, &native_values(params)?)
+        crate::batch::execute_sql(connection, &sql.write, &native_values(params)?)
     }
 }
 pub(crate) enum ReadKind {
@@ -164,39 +110,35 @@ impl ReadOp {
         Ok(Self { row, kind })
     }
     pub(crate) fn execute(&self, connection: &Connection) -> Result<ReadOutput, SqliteWriterError> {
-        let (suffix, values) = match &self.kind {
-            ReadKind::Key(key) => (format!(" WHERE {}", self.row.predicate()), key.clone()),
-            ReadKind::All => (String::new(), vec![]),
+        let cached = self.row.statements();
+        let (sql, values) = match &self.kind {
+            ReadKind::Key(key) => (Cow::Borrowed(cached.key.as_str()), key.clone()),
+            ReadKind::All => (Cow::Borrowed(cached.select.as_str()), vec![]),
             ReadKind::Where(filter, order, limit) => {
                 let (clause, values) = filter_sql(filter)?;
                 let direction = if order.is_descending() { "DESC" } else { "ASC" };
-                let ties = self
-                    .row
-                    .keys
-                    .iter()
-                    .map(|k| format!("{} COLLATE BINARY ASC", quote(k)))
-                    .collect::<Vec<_>>()
-                    .join(",");
                 (
-                    format!(
-                        "{clause} ORDER BY {} COLLATE BINARY {direction},{ties} LIMIT {limit}",
-                        quote(order.column())
-                    ),
+                    Cow::Owned(format!(
+                        "{}{clause} ORDER BY {} COLLATE BINARY {direction},{} LIMIT {limit}",
+                        cached.select,
+                        quote(order.column()),
+                        cached.ties
+                    )),
                     values,
                 )
             }
-            ReadKind::Count(filter) => filter_sql(filter)?,
+            ReadKind::Count(filter) => {
+                let (clause, values) = filter_sql(filter)?;
+                (Cow::Owned(format!("{}{clause}", cached.count)), values)
+            }
         };
-        let columns = if matches!(self.kind, ReadKind::Count(_)) {
-            "COUNT(*)".to_owned()
-        } else {
-            self.row.columns()
-        };
-        let sql = format!("SELECT {columns} FROM {}{suffix}", self.row.table());
         let values = native_values(&values)?;
+        let mut statement = connection
+            .prepare_cached(&sql)
+            .map_err(SqliteWriterError::sqlite)?;
         if matches!(self.kind, ReadKind::Count(_)) {
-            return connection
-                .query_row(&sql, params_from_iter(&values), |r| {
+            return statement
+                .query_row(params_from_iter(&values), |r| {
                     r.get::<_, i64>(0).and_then(|count| {
                         u64::try_from(count)
                             .map_err(|_| rusqlite::Error::IntegralValueOutOfRange(0, count))
@@ -205,9 +147,6 @@ impl ReadOp {
                 .map(ReadOutput::Count)
                 .map_err(SqliteWriterError::sqlite);
         }
-        let mut statement = connection
-            .prepare(&sql)
-            .map_err(SqliteWriterError::sqlite)?;
         let rows = statement
             .query_map(params_from_iter(&values), |row| {
                 (0..self.row.columns.len())
@@ -262,16 +201,6 @@ fn filter_sql(filter: &Filter) -> Result<(String, Vec<StorageValue>), SqliteWrit
         },
         values,
     ))
-}
-fn quote(name: &str) -> String {
-    format!("\"{}\"", name.replace('"', "\"\""))
-}
-fn names(columns: &[&str]) -> String {
-    columns
-        .iter()
-        .map(|c| quote(c))
-        .collect::<Vec<_>>()
-        .join(",")
 }
 fn native_values(values: &[StorageValue]) -> Result<Vec<SqlValue>, SqliteWriterError> {
     values
@@ -338,3 +267,6 @@ pub(crate) fn written(changed: u64) -> Result<(), StorageError> {
         ))
     }
 }
+
+#[cfg(test)]
+mod tests;
