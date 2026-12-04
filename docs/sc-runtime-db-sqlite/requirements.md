@@ -523,44 +523,39 @@ Limits are values, so a small application opens with fewer readers and no code c
 **Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-02  
+**Last Updated:** 2026-12-03  
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one raw request. A raw request is one `execute` call or one `transaction` call of `SqliteWriter`. An open transaction is a read-write transaction that the writer has begun and that has not ended. A read-write transaction ends when the writer releases its savepoint or rolls its savepoint back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. A batch is the set of write requests that the writer executes inside one SQLite transaction. A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. A schema statement is a create statement or a statement of an upgrade step. A begin request is the write request that begins one read-write transaction. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write, or one schema creation or one upgrade step of REQ-DBSQ-0016. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. A producer is the caller's function that returns the future of one transaction run. A data step is a producer that an upgrade step runs with a transaction handle to change stored rows. A transaction handle is the value that an adapter passes to the producer of a transaction.
+Definitions: The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. A write request is a message that a caller sends to the writer over the writer channel: one single-row write, the begin of one read-write transaction, or one raw request. A raw request is one `execute` call or one `transaction` call of `SqliteWriter`. An open transaction is a read-write transaction that the writer has begun and that has not ended. A read-write transaction ends when the writer releases its savepoint or rolls its savepoint back. A savepoint is a SQLite `SAVEPOINT` inside the transaction of a batch. A batch is the set of write requests that the writer executes inside one SQLite transaction. A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. A schema statement is a create statement of a schema spec. A begin request is the write request that begins one read-write transaction. The write connection is the one read-write connection of `sc-runtime-db-sqlite` to a database. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write, or one schema creation of REQ-DBSQ-0016. A schema creation is the run of the create statements of one schema spec together with the storing of its target version. An async function is a function that is declared `async fn` or that returns `impl Future`. A blocking schema-registration API is a public function or a public trait method that registers a schema, or that does the engine work of schema registration, and that is not an async function. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. A producer is the caller's function that returns the future of one transaction run. A transaction handle is the value that an adapter passes to the producer of a transaction.
 
 **MUST statements:**
 
 - `sc-runtime-db-sqlite` MUST implement the async `register_schema` when its cargo feature `async` is enabled.
-- `sc-runtime-db-sqlite` MUST implement the blocking `register_schema` when its cargo feature `blocking` is enabled.
-- `sc-runtime-db-sqlite` MUST run the create statements and the storing of the target version of one schema owner as one read-write transaction.
-- `sc-runtime-db-sqlite` MUST run the statements of one upgrade step as one read-write transaction.
-- `sc-runtime-db-sqlite` MUST store the end version of an upgrade step inside the read-write transaction of that upgrade step.
-- `sc-runtime-db-sqlite` MUST run the data step of an upgrade step inside the read-write transaction of that upgrade step.
-- The begin request of such a read-write transaction MUST carry its schema statements.
+- `sc-runtime-db-sqlite` MUST run each schema creation as one read-write transaction.
+- The begin request of the read-write transaction of a schema creation MUST carry its schema statements.
 - A schema creation MUST have no producer.
-- An upgrade step that has no data step MUST have no producer.
 - `sc-runtime-db-sqlite` MUST create the table `schema_versions` inside the read-write transaction of a schema creation.
 - The writer MUST execute every schema statement on the write connection.
 
 **MUST NOT statements:**
 
 - A schema statement MUST NOT run on a reader.
+- `sc-runtime-db-sqlite` MUST NOT provide a blocking schema-registration API.
 
 ### Rationale
 
-All SQLite writes go through one connection, and schema changes are writes. SQLite schema statements are transactional, so a failed step leaves nothing behind. A creation or a step is a read-write transaction by definition, so the MUST statements of REQ-DBSQ-0007, REQ-DBSQ-0010, REQ-DBSQ-0011 and REQ-DBSQ-0012 apply to it, and the single writer is the registration lock. The data step is provisional until the items that ADR-RUN-0023 decision 14 lists as not yet recorded are recorded. The blocking form is what sc-agent would call; the async form is what atm-core would call.
+All SQLite writes go through one connection, and schema changes are writes. SQLite schema statements are transactional, so a failed creation leaves nothing behind. A creation is a read-write transaction by definition, so the MUST statements of REQ-DBSQ-0007, REQ-DBSQ-0010, REQ-DBSQ-0011 and REQ-DBSQ-0012 apply to it, and the single writer is the registration lock. The async form is what atm-core would call. Amended 2026-12-03 by owner ruling 2026-12-03 (bead run-7y72.w2.23): no 0.5.0 consumer; atm-core has no upgrade graph. The upgrade step, its data step and the blocking `register_schema` are removed (REQ-STO-0009, REQ-STO-0010).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] A unit test runs an upgrade step whose second statement fails, and reads the start version and no table from the first statement.
-- [ ] A unit test calls the blocking `register_schema` from a `std::thread` with no runtime.
+- [ ] A unit test registers a schema spec whose second create statement fails, and reads no stored version and no table from the first create statement.
+- [ ] `rg 'register_schema|SchemaDriver' crates/sc-runtime-db-sqlite/src/blocking` prints nothing.
 - [ ] `rg 'fn register_schema' crates/sc-runtime-db-sqlite/src --glob '!blocking/**' --glob '!async_impl/**'` prints nothing.
-- [ ] The tests of REQ-STO-0008 and REQ-STO-0009 pass on SQLite with the async form and with the blocking form.
-- [ ] The tests of REQ-STO-0010 pass on SQLite with the async form.
+- [ ] The tests of REQ-STO-0008 and REQ-STO-0009 pass on SQLite with the async form.
 
 ### Related Documents
 

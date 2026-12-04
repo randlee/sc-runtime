@@ -3672,7 +3672,7 @@ Gated by NFR-DBSQ-0001, NFR-DBSQ-0002 and NFR-DBSX-0001.
 **Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-02  
+**Last Updated:** 2026-12-03  
 **Owner:** sc-runtime maintainers  
 **Decision Date:** 2026-12-02  
 
@@ -3706,29 +3706,29 @@ Each application writes its own schema versioning and upgrade code, the copies d
 
 ### Decision
 
-1. The storage port gets one schema library. `sc-storage` holds the types `SchemaSpec`, `UpgradeStep` and `StorageEngine`, the functions `register_schema` and `schema_version`, the trait `SchemaDriver`, and the one copy of the code that finds an upgrade path. Each adapter implements `SchemaDriver`, which is only the engine work: read a version, create a schema with its version as one operation, run one upgrade step with its version as one operation. The driver creates `schema_versions` when it is absent.
+1. The storage port gets one schema library. `sc-storage` holds the types `SchemaSpec` and `StorageEngine`, the functions `register_schema` and `schema_version`, and the trait `SchemaDriver`. Each adapter implements `SchemaDriver`, which is only the engine work: read a version, and create a schema with its version as one operation. The driver creates `schema_versions` when it is absent.
 
-2. The model is sc-agent's. A database has one table `schema_versions` with one row per schema owner, and the version is text. A consumer gives a schema spec: its owner name, its target version, its create statements and its ordered upgrade steps. Versions are compared for equality only; the order comes from the steps.
+2. The model is sc-agent's. A database has one table `schema_versions` with one row per schema owner, and the version is text. A consumer gives a schema spec: its owner name, its target version and its create statements. Versions are compared for equality only.
 
-3. `register_schema` creates the schema when the owner has no row. It does nothing when the stored version is the target version. Otherwise it finds a complete path of upgrade steps before it changes anything, and returns the new `StorageErrorKind` `SchemaMismatch` when there is none, which covers a stored version that is newer or unknown. It then runs the steps in order. Each creation and each step runs under a registration lock for that owner, reads the stored version again, skips work that another registration finished, and stores the step's end version with a compare-and-set on its start version. The shared table `schema_versions` is created under a second lock that belongs to no owner, and a lock that is not obtained within the lock wait returns the kind `Timeout`. The lock is the single writer on SQLite, an advisory lock on Postgres and a named lock on MySQL.
+3. `register_schema` creates the schema when the owner has no row. It does nothing when the stored version is the target version. Otherwise it changes nothing and returns the new `StorageErrorKind` `SchemaMismatch`, which covers every stored version that differs from the target version. Each creation runs under a registration lock for that owner, reads the stored version again, and skips work that another registration finished. The shared table `schema_versions` is created under a second lock that belongs to no owner, and a lock that is not obtained within the lock wait returns the kind `Timeout`. The lock is the single writer on SQLite, an advisory lock on Postgres and a named lock on MySQL.
 
 4. Statements are SQL text and are given per engine, in the spec. An adapter runs the statements of its own engine and refuses a spec that has none for it.
 
-5. An upgrade step may carry a data step: a producer that runs with the transaction handle, after the step's statements and in the transaction that stores the step's end version. This is how a consumer moves existing data, such as JSON output, into tables. A data step is async; the blocking `register_schema` refuses a path that has one until a blocking transaction exists.
+5. Removed on 2026-12-03. `sc-storage` defines no upgrade step, no upgrade-path search and no data-migration callback, and schema registration runs no caller-supplied code inside the adapter's transaction (REQ-STO-0010). Amended 2026-12-03 by owner ruling 2026-12-03 (bead run-7y72.w2.23): no 0.5.0 consumer; atm-core has no upgrade graph.
 
-6. On SQLite and Postgres one step commits as a whole. MySQL commits each schema statement when it runs; there the version is stored after the last statement, a failed step leaves the start version and returns the code `DBSX.SCHEMA_STEP_INCOMPLETE`, the next registration runs that step again from its first statement, and the consumer's MySQL statements must be safe to run again.
+6. On SQLite and Postgres one creation commits as a whole. MySQL commits each schema statement when it runs; there the version is stored after the last statement, a failed creation stores no version and returns the code `DBSX.SCHEMA_STEP_INCOMPLETE`, the next registration runs the create statements again from the first, and the consumer's MySQL statements must be safe to run again.
 
 7. The library holds no consumer's schema. `sc-cron` exports its schema spec with the owner `sc-cron`; the composition root registers each consumer's spec at start. `sc-cron` stops creating its table and stops using `PRAGMA user_version`.
 
-8. `register_schema` has an async form and a blocking form, in the folders of ADR-RUN-0023 decision 6. `sc-runtime-db-sqlx` has the async form only.
+8. `register_schema` has an async form only, in the async folder of ADR-RUN-0023 decision 6. `sc-storage` and `sc-runtime-db-sqlite` provide no blocking schema-registration API (REQ-STO-0009, REQ-DBSQ-0016; amended 2026-12-03).
 
-9. This record answers Q1 of ADR-RUN-0023. It supersedes the 'Migrations' row of ADR-RUN-0301 decision 1 (`sqlx::migrate!`) and the sentence 'The crate creates that table' of ADR-RUN-0013 decision 3; both are edited in the change that makes this record Active. The owner answered Q2, Q3 and Q5 of ADR-RUN-0023 separately, and the generated migration files go with Q3. The data step uses the transaction handle, and the way `register_schema` takes its driver is a signature question; both are provisional until the items that ADR-RUN-0023 decision 14 lists as not yet recorded are recorded. No blocking data step is defined, because no record defines a blocking transaction yet.
+9. This record answers Q1 of ADR-RUN-0023. It supersedes the 'Migrations' row of ADR-RUN-0301 decision 1 (`sqlx::migrate!`) and the sentence 'The crate creates that table' of ADR-RUN-0013 decision 3; both are edited in the change that makes this record Active. The owner answered Q2, Q3 and Q5 of ADR-RUN-0023 separately, and the generated migration files go with Q3. The way `register_schema` takes its driver is a signature question; it is provisional until the items that ADR-RUN-0023 decision 14 lists as not yet recorded are recorded.
 
 10. Not decided here: how atm-core and sc-agent move their existing databases onto this library, and how an existing `sc-cron` database with `PRAGMA user_version` gets its first `schema_versions` row. Each is a migration of that consumer and needs its own record. Also not decided: whether `sc-cron` keeps its structural check of the schedule table beside the version check (NFR-CRON-0002), and which schema owner creates the shared remote tables of REQ-RUN-0314.
 
 ### Rationale
 
-sc-agent's model already gives independent versions per consumer and a refusal before any change, and it is the model the owner named. Putting the path search in the port crate and the engine work in the adapters follows ADR-RUN-0022: one capability, one copy. Statements per engine keep ADR-RUN-0301 decision 4.
+sc-agent's model already gives independent versions per consumer and a refusal before any change, and it is the model the owner named. Putting the version check in the port crate and the engine work in the adapters follows ADR-RUN-0022: one capability, one copy. Statements per engine keep ADR-RUN-0301 decision 4. Amended 2026-12-03 by owner ruling 2026-12-03 (bead run-7y72.w2.23): no 0.5.0 consumer; atm-core has no upgrade graph. The library creates a schema and checks its version; it does not upgrade one.
 
 ### Consequences
 
@@ -3741,13 +3741,13 @@ sc-agent's model already gives independent versions per consumer and a refusal b
 **Negative:**
 
 - A consumer that supports three engines writes its statements three times.
-- A MySQL upgrade step is not atomic.
+- A MySQL schema creation is not atomic.
 - The generated stores lose `sqlx::migrate!` and its migration files.
 - `sc-storage` gains items that carry SQL text, which `Storage<T>` and `AtomicStorage` do not.
 
 **Neutral:**
 
-- No downgrade exists. A stored version that is newer than the target is refused.
+- No upgrade and no downgrade exists. A stored version that differs from the target is refused.
 - `SqliteWriter` keeps SQL-text `execute` (ADR-RUN-0023 decision 14, Q5); schema statements do not need it.
 
 ### Alternatives Considered

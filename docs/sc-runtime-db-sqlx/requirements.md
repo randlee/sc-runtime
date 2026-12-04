@@ -93,27 +93,22 @@ Postgres and MySQL run concurrent writers in the server, so a pool is the direct
 **Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-02  
+**Last Updated:** 2026-12-03  
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. The registration lock of a schema owner is a lock that every registration of that schema owner takes before it runs a statement. A schema statement is a create statement or a statement of an upgrade step. MySQL commits each schema statement when it runs, so a MySQL transaction cannot undo one. `StorageError` is the error type of `sc-storage`. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. The table lock is the one lock of a database that every schema driver takes before it creates the table `schema_versions`. The lock wait is the longest time that a registration waits for the table lock or for a registration lock.
+Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. The registration lock of a schema owner is a lock that every registration of that schema owner takes before it runs a statement. A schema statement is a create statement of a schema spec. MySQL commits each schema statement when it runs, so a MySQL transaction cannot undo one. `StorageError` is the error type of `sc-storage`. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. The table lock is the one lock of a database that every schema driver takes before it creates the table `schema_versions`. The lock wait is the longest time that a registration waits for the table lock or for a registration lock.
 
 **MUST statements:**
 
 - `sc-runtime-db-sqlx` MUST implement the async `register_schema` for Postgres.
 - `sc-runtime-db-sqlx` MUST implement the async `register_schema` for MySQL.
 - On Postgres, the adapter MUST commit the create statements and the target version of a schema owner in one transaction.
-- On Postgres, the adapter MUST commit the statements, the data step and the end version of one upgrade step in one transaction.
-- On MySQL, the adapter MUST store the end version of an upgrade step only after the last statement of that upgrade step has run.
-- On MySQL, an upgrade step whose statement fails MUST leave the stored version at the start version of that upgrade step.
 - On MySQL, the adapter MUST store the target version of a new schema owner only after the last create statement has run.
-- On MySQL, a registration after a failed upgrade step MUST run that upgrade step again from its first statement.
-- On MySQL, a failed upgrade step MUST return a `StorageError` with the code `DBSX.SCHEMA_STEP_INCOMPLETE`.
 - On Postgres, the registration lock MUST be a transaction-level advisory lock on the schema owner.
 - On MySQL, the registration lock MUST be a named lock on the schema owner, taken with `GET_LOCK`.
-- On MySQL, the adapter MUST take the registration lock on the connection that runs the upgrade step.
+- On MySQL, the adapter MUST take the registration lock on the connection that runs the create statements.
 - On Postgres, the table lock MUST be a transaction-level advisory lock on one fixed key.
 - On MySQL, the table lock MUST be a named lock with one fixed name, taken with `GET_LOCK`.
 - A registration MUST take its registration lock before it takes the table lock.
@@ -123,7 +118,7 @@ Definitions: A schema owner is a name that identifies one consumer's tables in a
 - A registration that has not taken a lock within the lock wait MUST return a `StorageError` of the kind `Timeout`.
 - On MySQL, a failed create statement MUST return a `StorageError` with the code `DBSX.SCHEMA_STEP_INCOMPLETE`.
 - `retryable()` MUST be true on the `StorageError` with the code `DBSX.SCHEMA_STEP_INCOMPLETE`.
-- The `StorageError` with the code `DBSX.SCHEMA_STEP_INCOMPLETE` MUST state in `recovery()` that statements of the failed step may have been applied.
+- The `StorageError` with the code `DBSX.SCHEMA_STEP_INCOMPLETE` MUST state in `recovery()` that create statements of the failed registration may have been applied.
 - On MySQL, the column `owner` of the table `schema_versions` MUST have the type `VARCHAR(255)`.
 
 **MUST NOT statements:**
@@ -132,19 +127,16 @@ Definitions: A schema owner is a name that identifies one consumer's tables in a
 
 ### Rationale
 
-One library replaces the per-engine `sqlx::migrate!` files of the generated stores, so a consumer writes its schema once per engine and versions it one way. MySQL cannot roll a schema statement back; the stored version then still names the start of the failed step, and the consumer's statements for MySQL must be safe to run again, which is why the error is retryable. The fixed key, the fixed name, the 10 seconds and `VARCHAR(255)` are Proposed values; MySQL needs a bounded type for a primary key. The data step is provisional until the items that ADR-RUN-0023 decision 14 lists as not yet recorded are recorded.
+One library replaces the per-engine `sqlx::migrate!` files of the generated stores, so a consumer writes its schema once per engine and versions it one way. MySQL cannot roll a schema statement back; no version is stored after a failed create statement, and the consumer's statements for MySQL must be safe to run again, which is why the error is retryable. The fixed key, the fixed name, the 10 seconds and `VARCHAR(255)` are Proposed values; MySQL needs a bounded type for a primary key. Amended 2026-12-03 by owner ruling 2026-12-03 (bead run-7y72.w2.23): no 0.5.0 consumer; atm-core has no upgrade graph. The statements on upgrade steps and on the data step are removed (REQ-STO-0010).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] `rg 'migrate!' crates/sc-runtime-db-sqlx/src` prints nothing.
-- [ ] A test on Postgres runs an upgrade step whose second statement fails, and reads the start version and no table from the first statement.
-- [ ] A test on MySQL runs an upgrade step whose second statement fails, and asserts the code `DBSX.SCHEMA_STEP_INCOMPLETE` and the start version.
-- [ ] The same test then registers a spec whose second statement is corrected and whose first statement is safe to run again, and reads the end version.
 - [ ] A test on MySQL runs create statements whose second statement fails, asserts the code `DBSX.SCHEMA_STEP_INCOMPLETE` with `retryable()` true and no stored version, then registers a corrected spec and reads the target version.
 - [ ] A test per engine holds the registration lock of a schema owner on a second connection, registers that owner with a shortened lock wait option, and asserts the kind `Timeout`.
-- [ ] The tests of REQ-STO-0008, REQ-STO-0009 and REQ-STO-0010 pass on Postgres and on MySQL.
+- [ ] The tests of REQ-STO-0008 and REQ-STO-0009 pass on Postgres and on MySQL.
 
 ### Related Documents
 
