@@ -3166,7 +3166,7 @@ no signing/approval gates, and no production dependency on sc-compose or ATM.
 Phase C's default command intake completes this same pre-submission admission
 contract with finite per-Scheduler capacity (default64, validated finite
 pre-start override), immediate typed refusal rather than an unbounded wait
-queue, and permits retained until physical completion after waiter cancellation.
+queue, and permits retained until physical completion after waiter cancellation (destruction of the async runtime under the bundled store: REQ-CRON-0020).
 Stop/cleanup remain independent; public commands cannot use private internal
 paths to bypass capacity. NFR-RUN-0002 and the existing service-hardening
 checklist section 7 motivate this operational bound. Existing row-limit and
@@ -3202,7 +3202,7 @@ the controller lock before it returns. Admitted transactions may finish later an
 remain physically owned. Report confirmed committed-late, explicit rollback
 or indeterminate truthfully; expiry/Drop is not rollback evidence. No uncertain
 mutation replay, expired-budget reconciliation or effects after physical
-release. C-1 freezes typed TransactionOutcome/report/error policy, c-5 proves
+release (one exception, runtime destruction under the bundled store: REQ-CRON-0020). C-1 freezes typed TransactionOutcome/report/error policy, c-5 proves
 the actual admission race and persisted state after join, c-4 proves packaged
 behavior. This changes the prior strict physical-cutoff interpretation by the
 explicit human decision, not a finding waiver or implementation PASS.
