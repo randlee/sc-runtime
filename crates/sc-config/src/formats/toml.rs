@@ -14,6 +14,12 @@ use toml::de::{DeFloat, DeInteger, DeTable, DeValue};
 use crate::ConfigError;
 use crate::constants::MAX_NESTING_DEPTH;
 
+fn text<'a>(path: &Path, bytes: &'a [u8]) -> Result<&'a str, ConfigError> {
+    let text = std::str::from_utf8(bytes)
+        .map_err(|error| super::failure(path, 0, 0, error.to_string()))?;
+    Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
+}
+
 /// A value the parser accepted and JSON cannot hold, with where it is.
 struct Rejected {
     span: Range<usize>,
@@ -21,7 +27,7 @@ struct Rejected {
 }
 
 pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
-    let input = super::text(path, bytes)?;
+    let input = text(path, bytes)?;
     let document = DeTable::parse(input)
         .map_err(|error| located(path, input, error.span(), error.message()))?;
     let span = document.span();

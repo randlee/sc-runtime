@@ -29,8 +29,7 @@ macro_rules! row {
 
 // This is the only extension/feature/parser inventory: a format is named once,
 // by its feature, module and extensions. The invocation declares the format's
-// cfg-gated module, its rows and the shared text decoder, which is compiled only
-// when some listed feature is on. Unknown extensions use the JSON parser
+// cfg-gated module and its rows. Unknown extensions use the JSON parser
 // directly, preserving historical JSON reads.
 macro_rules! formats {
     ($($feature:literal => $module:ident: [$($extension:literal),+]);+ $(;)?) => {
@@ -48,12 +47,6 @@ macro_rules! formats {
             $($(row!($extension, $feature, $module::parse),)+)+
         ];
 
-        #[cfg(any($(feature = $feature),+))]
-        fn text<'a>(path: &Path, bytes: &'a [u8]) -> Result<&'a str, ConfigError> {
-            let text = std::str::from_utf8(bytes)
-                .map_err(|error| failure(path, 0, 0, error.to_string()))?;
-            Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
-        }
     };
 }
 
