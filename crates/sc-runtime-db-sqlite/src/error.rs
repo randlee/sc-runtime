@@ -6,6 +6,7 @@ pub use crate::error_codes::AtmErrorCode;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AtmError {
     code: AtmErrorCode,
+    pub(crate) phase: Option<&'static str>,
     message: String,
     cause: Option<String>,
     kind: Option<sc_storage::StorageErrorKind>,
@@ -16,6 +17,7 @@ impl AtmError {
     pub fn new(code: AtmErrorCode, detail: impl Into<String>) -> Self {
         Self {
             code,
+            phase: None,
             message: crate::error_catalog::render(code, detail),
             cause: None,
             kind: None,
@@ -146,15 +148,17 @@ pub(crate) fn storage_error(
     append_cause: bool,
 ) -> sc_storage::StorageError {
     use crate::constants::*;
-    let code = known_phase.unwrap_or(match (error.code(), error.kind()) {
-        (AtmErrorCode::DaemonConnectionSaturated, _) => CODE_QUEUE_FULL,
-        (AtmErrorCode::DaemonUnavailable, sc_storage::StorageErrorKind::Closed) => {
-            CODE_CHANNEL_CLOSED
-        }
-        (AtmErrorCode::DaemonUnavailable, sc_storage::StorageErrorKind::Timeout)
-        | (AtmErrorCode::MailboxLockTimeout, _) => CODE_DEADLINE_EXCEEDED,
-        _ => CODE_SQLITE,
-    });
+    let code = known_phase
+        .or(error.phase)
+        .unwrap_or(match (error.code(), error.kind()) {
+            (AtmErrorCode::DaemonConnectionSaturated, _) => CODE_QUEUE_FULL,
+            (AtmErrorCode::DaemonUnavailable, sc_storage::StorageErrorKind::Closed) => {
+                CODE_CHANNEL_CLOSED
+            }
+            (AtmErrorCode::DaemonUnavailable, sc_storage::StorageErrorKind::Timeout)
+            | (AtmErrorCode::MailboxLockTimeout, _) => CODE_DEADLINE_EXCEEDED,
+            _ => CODE_SQLITE,
+        });
     let (symptom, recovery) = match code {
         CODE_OPEN => (
             "SQLite database could not be opened",

@@ -7,7 +7,7 @@
 
 use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, Weak, mpsc};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -27,8 +27,7 @@ impl WorkerStatus {
     fn load(source: &AtomicUsize) -> Self {
         match source.load(Ordering::Acquire) {
             value if value == Self::Ready as usize => Self::Ready,
-            value if value == Self::Quarantined as usize => Self::Quarantined,
-            value => unreachable!("invalid reader worker status {value}"),
+            _ => Self::Quarantined,
         }
     }
 
@@ -88,18 +87,18 @@ pub(crate) struct ReaderPoolConfig {
 impl ReaderPoolConfig {
     pub(crate) const fn shared_defaults() -> Self {
         Self {
-            pool_size: NonZeroUsize::new(8).expect("non-zero shared read pool size"),
-            queue_depth: NonZeroUsize::new(32).expect("non-zero shared read queue depth"),
+            pool_size: NonZeroUsize::MIN.saturating_add(7),
+            queue_depth: NonZeroUsize::MIN.saturating_add(31),
             interrupt_grace: Duration::from_millis(250),
             request_deadline: Duration::from_secs(10),
             shutdown_join_deadline: Duration::from_secs(5),
-            max_quarantined: NonZeroUsize::new(8).expect("non-zero shared read quarantine budget"),
+            max_quarantined: NonZeroUsize::MIN.saturating_add(7),
         }
     }
 }
 
 pub(crate) const DEFAULT_MAX_READER_CONNECTIONS: NonZeroUsize =
-    NonZeroUsize::new(32).expect("non-zero maximum reader connections");
+    NonZeroUsize::MIN.saturating_add(31);
 
 /// The one composition-owned shared-read-pool configuration surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -319,18 +318,14 @@ impl ReaderPool {
                 return Err(deadline_expired("waiting in queue", deadline));
             }
             Ok(Err(_)) => {
-                return Err(ReadLaneError::Unavailable {
-                    message: "reader worker stopped".to_owned(),
-                });
+                return Err(reader_closed("reader worker stopped"));
             }
             Ok(Ok(())) => {}
         }
         let remaining = expires_at.saturating_duration_since(Instant::now());
         match tokio::time::timeout(remaining, response).await {
             Err(_) => Err(self.expire_waiting_request(reservation, request_id, deadline)),
-            Ok(Err(_)) => Err(ReadLaneError::Unavailable {
-                message: "reader worker closed its reply channel".to_owned(),
-            }),
+            Ok(Err(_)) => Err(reader_closed("reader worker closed its reply channel")),
             Ok(Ok(result)) => result,
         }
     }
@@ -383,6 +378,12 @@ impl Drop for PoolShutdownGuard {
     }
 }
 
+fn reader_closed(message: &str) -> ReadLaneError {
+    crate::shared_db::read_lane_storage_error(
+        AtmError::daemon_unavailable(message).with_kind(Some(sc_storage::StorageErrorKind::Closed)),
+    )
+}
+
 fn deadline_at(deadline: Duration) -> Result<Instant, ReadLaneError> {
     Instant::now()
         .checked_add(deadline)
@@ -402,14 +403,18 @@ fn deadline_expired(stage: &'static str, budget: Duration) -> ReadLaneError {
 }
 
 impl PoolInner {
+    fn workers(&self) -> MutexGuard<'_, WorkerRegistry> {
+        self.workers.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn worker_count(&self) -> usize {
-        self.workers.lock().expect("reader pool lock").active.len()
+        self.workers().active.len()
     }
 
     fn spawn_worker(self: &Arc<Self>, id: usize) -> Result<(), AtmError> {
         // Hold the registry lock through registration so shutdown either sees
         // this worker's handle or prevents it from being created at all.
-        let mut workers = self.workers.lock().expect("reader pool lock");
+        let mut workers = self.workers();
         if self.shutting_down.load(Ordering::Acquire) {
             return Err(AtmError::daemon_unavailable(format!(
                 "SQLite {} reader pool is shutting down",
@@ -468,7 +473,15 @@ impl PoolInner {
                 message: "reader pool is shutting down".to_owned(),
             });
         }
-        let workers = self.workers.lock().expect("reader pool lock");
+        let workers = self.workers();
+        if !workers.active.is_empty()
+            && workers
+                .active
+                .iter()
+                .all(|worker| worker.sender.is_closed())
+        {
+            return Err(reader_closed("reader workers stopped"));
+        }
         let quarantined = workers
             .active
             .iter()
@@ -506,7 +519,7 @@ impl PoolInner {
     }
 
     fn quarantine_if_still_active(&self, worker_id: usize, request_id: RequestId) {
-        let workers = self.workers.lock().expect("reader pool lock");
+        let workers = self.workers();
         let Some(worker) = workers.active.iter().find(|worker| worker.id == worker_id) else {
             return;
         };
@@ -539,7 +552,7 @@ impl PoolInner {
 
     fn retire_and_replace(self: &Arc<Self>, worker_id: usize) {
         let was_quarantined = {
-            let mut workers = self.workers.lock().expect("reader pool lock");
+            let mut workers = self.workers();
             let Some(position) = workers
                 .active
                 .iter()
@@ -591,7 +604,7 @@ impl PoolInner {
         #[cfg(test)]
         self.shutdown_count.fetch_add(1, Ordering::Relaxed);
         let (active, mut handles) = {
-            let mut workers = self.workers.lock().expect("reader pool lock");
+            let mut workers = self.workers();
             (
                 std::mem::take(&mut workers.active),
                 std::mem::take(&mut workers.retired),
@@ -723,6 +736,7 @@ fn run_worker(
 
 #[cfg(test)]
 mod tests {
+    mod errors;
     use super::{
         DEFAULT_MAX_READER_CONNECTIONS, ReaderPool, ReaderPoolConfig, WorkerLifecycleEvent,
         deadline_at, validate_connection_budget,
@@ -770,6 +784,16 @@ mod tests {
 
     #[test]
     fn documented_default_connection_budget_is_within_the_cap() {
+        let config = ReaderPoolConfig::shared_defaults();
+        assert_eq!(
+            [
+                config.pool_size.get(),
+                config.queue_depth.get(),
+                config.max_quarantined.get()
+            ],
+            [8, 32, 8]
+        );
+        assert_eq!(DEFAULT_MAX_READER_CONNECTIONS.get(), 32);
         validate_connection_budget(
             ReaderPoolConfig::shared_defaults(),
             DEFAULT_MAX_READER_CONNECTIONS,

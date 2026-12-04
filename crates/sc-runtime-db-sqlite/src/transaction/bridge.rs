@@ -24,7 +24,12 @@ impl Bridge {
                     let mut begin = Some(begin);
                     let mut completion: Option<Completion> = None;
                     let result = database.with_transaction(|transaction| {
-                        completion = serve(transaction, begin.take().expect("one bridge request"));
+                        let Some(request) = begin.take() else {
+                            return Err(AtmError::validation(
+                                "transaction request already consumed",
+                            ));
+                        };
+                        completion = serve(transaction, request);
                         Ok(())
                     });
                     let error = result

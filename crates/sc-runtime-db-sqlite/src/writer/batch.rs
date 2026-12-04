@@ -260,9 +260,11 @@ fn commit_savepoint(
     savepoint: rusqlite::Savepoint<'_>,
     op_result: WriteOpResult,
 ) -> Result<WriteOpResult, AtmError> {
-    savepoint
-        .commit()
-        .map_err(|error| sqlite_error(target, "failed to commit sqlite writer savepoint", error))?;
+    savepoint.commit().map_err(|error| {
+        let mut error = sqlite_error(target, "failed to commit sqlite writer savepoint", error);
+        error.phase = Some(crate::constants::CODE_COMMIT);
+        error
+    })?;
     Ok(op_result)
 }
 
