@@ -1,5 +1,7 @@
 //! Async functions of the conformance suite, written against `Storage<T>` alone.
+mod concurrency;
 mod transaction;
+pub use concurrency::*;
 pub use transaction::*;
 
 use crate::conformance::fixtures::{

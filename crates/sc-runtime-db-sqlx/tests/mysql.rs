@@ -116,87 +116,45 @@ cases!(
 #[tokio::test]
 #[ignore = "requires SC_SQLX_MYSQL_URL and a real MySQL server"]
 async fn serializable_transactions_retry_with_a_fresh_producer() {
-    use sc_storage::{
-        AtomicStorage, Storage, StorageError, StorageErrorKind, StorageValue, TransactionMode,
-        TransactionSpec,
-    };
-    use std::sync::Arc;
     with_database(|db| async move {
-        let initial = conformance::Item {
-            id: 1,
-            label: "counter".into(),
-            score: Some(0),
-            ratio: 1.0,
-        };
-        db.write(&initial).await.expect("initial counter");
-        let barrier = Arc::new(tokio::sync::Barrier::new(2));
-        let attempts = Arc::new(AtomicU64::new(0));
-        let mut tasks = Vec::new();
-        for _ in 0..2 {
-            let db = db.clone();
-            let barrier = barrier.clone();
-            let attempts = attempts.clone();
-            tasks.push(tokio::spawn(async move {
-                let spec = TransactionSpec::new("concurrent update", TransactionMode::ReadWrite);
-                let mut first = true;
-                db.transaction(&spec, |tx| {
-                    let wait = first;
-                    first = false;
-                    let barrier = barrier.clone();
-                    let attempts = attempts.clone();
-                    Box::pin(async move {
-                        attempts.fetch_add(1, Ordering::SeqCst);
-                        let mut row = tx
-                            .read::<conformance::Item>(&[StorageValue::Integer(1)])
-                            .await?
-                            .expect("counter exists");
-                        if wait {
-                            tokio::time::timeout(GUARD, barrier.wait())
-                                .await
-                                .expect("both transactions did not read");
-                        }
-                        row.score = Some(row.score.unwrap_or(0) + 1);
-                        tx.write(&row).await?;
-                        Ok(())
-                    })
-                })
-                .await
-            }));
-        }
-        for task in tasks {
-            tokio::time::timeout(GUARD, task)
-                .await
-                .expect("transaction join guard")
-                .expect("transaction task")
-                .expect("transaction result");
-        }
-        let row = Storage::<conformance::Item>::read(&db, &[StorageValue::Integer(1)])
+        let gate = std::sync::Arc::new(tokio::sync::Barrier::new(2));
+        conformance::server_transactions_retry_with_fresh_producers(&db, move || {
+            let gate = std::sync::Arc::clone(&gate);
+            async move {
+                bounded(gate.wait(), "both counter producers read").await;
+            }
+        })
+        .await
+        .expect("fresh retry conformance");
+        conformance::conflicts_exhaust_the_retry_bound(&db, 4).await;
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_MYSQL_URL and a real server"]
+async fn serializable_transactions_prevent_write_skew() {
+    with_database(|db| async move {
+        let gate = std::sync::Arc::new(tokio::sync::Barrier::new(2));
+        conformance::server_transactions_prevent_write_skew(&db, move || {
+            let gate = std::sync::Arc::clone(&gate);
+            async move {
+                bounded(gate.wait(), "both A/B producers read").await;
+            }
+        })
+        .await
+        .expect("write skew conformance");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_MYSQL_URL and a real server"]
+async fn constraint_failure_is_typed() {
+    with_database(|db| async move {
+        conformance::constraint_failure_is_typed(&db, "DBSX.CONSTRAINT")
             .await
-            .expect("read counter")
-            .expect("counter exists");
-        assert_eq!(row.score, Some(2));
-        assert!(attempts.load(Ordering::SeqCst) >= 3);
-        let mut tries = 0;
-        let error = db
-            .transaction(
-                &TransactionSpec::new("exhaust retries", TransactionMode::ReadWrite),
-                |_| {
-                    tries += 1;
-                    Box::pin(async {
-                        Err::<(), _>(StorageError::new(
-                            StorageErrorKind::Conflict,
-                            "TEST.CONFLICT",
-                            "controlled conflict",
-                            true,
-                            "retry",
-                        ))
-                    })
-                },
-            )
-            .await
-            .expect_err("conflicts must exhaust");
-        assert_eq!(tries, 4);
-        assert_eq!(error.kind(), StorageErrorKind::Conflict);
+            .expect("constraint conformance");
     })
     .await;
 }

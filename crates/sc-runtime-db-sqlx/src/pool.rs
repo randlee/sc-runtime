@@ -119,69 +119,41 @@ mod tests {
 #[cfg(all(test, feature = "postgres"))]
 mod live_tests {
     use super::*;
-    use sc_storage::StorageErrorKind;
-    use std::future::{Future, poll_fn};
-    use std::task::Poll;
     #[tokio::test]
-    #[ignore = "requires SC_SQLX_POSTGRES_URL and a real PostgreSQL server"]
+    #[ignore = "requires SC_SQLX_POSTGRES_URL and a real server"]
     async fn held_pool_expires_with_retryable_timeout() {
-        let url = std::env::var("SC_SQLX_POSTGRES_URL").expect("SC_SQLX_POSTGRES_URL is required");
+        let url = std::env::var("SC_SQLX_POSTGRES_URL").expect("live database URL required");
+        let guard = Duration::from_secs(60);
         let options = PostgresOpenOptions {
             max_connections: 1,
             pool_deadline: Duration::from_secs(10),
             ..Default::default()
         };
-        let db = tokio::time::timeout(
-            Duration::from_secs(60),
-            PostgresDatabase::open(&url, options),
-        )
-        .await
-        .expect("pool open guard")
-        .expect("open live pool");
-        let mut held = tokio::time::timeout(Duration::from_secs(60), db.pool.acquire())
+        let db = tokio::time::timeout(guard, PostgresDatabase::open(&url, options))
             .await
-            .expect("connection acquisition guard")
+            .expect("open guard")
+            .expect("open pool");
+        let held = tokio::time::timeout(guard, db.pool.acquire())
+            .await
+            .expect("acquire guard")
             .expect("hold only connection");
-        let schema = format!("sqlx_pool_{}", std::process::id());
+        tokio::time::pause();
         tokio::time::timeout(
-            Duration::from_secs(60),
-            sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA \"{schema}\"")))
-                .execute(&mut *held),
+            guard,
+            sc_storage::conformance::deadline_failure_is_typed(
+                sc_storage::Storage::<sc_storage::conformance::Item>::read_all(&db),
+                tokio::time::advance(Duration::from_secs(10)),
+                "DBSX.POOL_TIMEOUT",
+                true,
+            ),
         )
         .await
-        .expect("schema creation guard")
-        .expect("create isolated schema");
-        let (release, released) = tokio::sync::oneshot::channel::<()>();
-        let holder = tokio::spawn(async move {
-            tokio::time::timeout(Duration::from_secs(60), released)
-                .await
-                .expect("pool release signal guard")
-                .expect("pool release signal");
-            sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA \"{schema}\"")))
-                .execute(&mut *held)
-                .await
-                .expect("drop isolated schema");
-        });
-        tokio::time::pause();
-        let mut acquire = Box::pin(db.pool.acquire());
-        poll_fn(|cx| {
-            assert!(matches!(acquire.as_mut().poll(cx), Poll::Pending));
-            Poll::Ready(())
-        })
-        .await;
-        tokio::time::advance(Duration::from_secs(10)).await;
-        let e = map_error(acquire.await.expect_err("held pool must expire"));
-        assert_eq!(e.kind(), StorageErrorKind::Timeout);
-        assert!(e.retryable());
+        .expect("controlled deadline conformance guard");
         tokio::time::resume();
-        release.send(()).expect("release held connection");
-        tokio::time::timeout(Duration::from_secs(60), holder)
+        drop(held);
+        tokio::time::timeout(guard, db.pool.close())
             .await
-            .expect("holder completion guard")
-            .expect("holder task");
-        tokio::time::timeout(Duration::from_secs(60), db.pool.close())
-            .await
-            .expect("pool close guard");
+            .expect("close guard");
     }
 }
 
@@ -258,65 +230,40 @@ mod mysql_options_tests {
 #[cfg(all(test, feature = "mysql"))]
 mod mysql_live_tests {
     use super::*;
-    use sc_storage::StorageErrorKind;
-    use std::future::{Future, poll_fn};
-    use std::task::Poll;
     #[tokio::test]
-    #[ignore = "requires SC_SQLX_MYSQL_URL and a real MySQL server"]
+    #[ignore = "requires SC_SQLX_MYSQL_URL and a real server"]
     async fn held_pool_expires_with_retryable_timeout() {
-        let url = std::env::var("SC_SQLX_MYSQL_URL").expect("SC_SQLX_MYSQL_URL is required");
+        let url = std::env::var("SC_SQLX_MYSQL_URL").expect("live database URL required");
+        let guard = Duration::from_secs(60);
         let options = MySqlOpenOptions {
             max_connections: 1,
             pool_deadline: Duration::from_secs(10),
             ..Default::default()
         };
-        let db = tokio::time::timeout(Duration::from_secs(60), MySqlDatabase::open(&url, options))
+        let db = tokio::time::timeout(guard, MySqlDatabase::open(&url, options))
             .await
-            .expect("pool open guard")
-            .expect("open live pool");
-        let mut held = tokio::time::timeout(Duration::from_secs(60), db.pool.acquire())
+            .expect("open guard")
+            .expect("open pool");
+        let held = tokio::time::timeout(guard, db.pool.acquire())
             .await
-            .expect("connection acquisition guard")
+            .expect("acquire guard")
             .expect("hold only connection");
-        let schema = format!("mysql_pool_{}", std::process::id());
+        tokio::time::pause();
         tokio::time::timeout(
-            Duration::from_secs(60),
-            sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA `{schema}`")))
-                .execute(&mut *held),
+            guard,
+            sc_storage::conformance::deadline_failure_is_typed(
+                sc_storage::Storage::<sc_storage::conformance::Item>::read_all(&db),
+                tokio::time::advance(Duration::from_secs(10)),
+                "DBSX.POOL_TIMEOUT",
+                true,
+            ),
         )
         .await
-        .expect("schema creation guard")
-        .expect("create isolated schema");
-        let (release, released) = tokio::sync::oneshot::channel::<()>();
-        let holder = tokio::spawn(async move {
-            tokio::time::timeout(Duration::from_secs(60), released)
-                .await
-                .expect("pool release signal guard")
-                .expect("pool release signal");
-            sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA `{schema}`")))
-                .execute(&mut *held)
-                .await
-                .expect("drop isolated schema");
-        });
-        tokio::time::pause();
-        let mut acquire = Box::pin(db.pool.acquire());
-        poll_fn(|cx| {
-            assert!(matches!(acquire.as_mut().poll(cx), Poll::Pending));
-            Poll::Ready(())
-        })
-        .await;
-        tokio::time::advance(Duration::from_secs(10)).await;
-        let e = map_error(acquire.await.expect_err("held pool must expire"));
-        assert_eq!(e.kind(), StorageErrorKind::Timeout);
-        assert!(e.retryable());
+        .expect("controlled deadline conformance guard");
         tokio::time::resume();
-        release.send(()).expect("release held connection");
-        tokio::time::timeout(Duration::from_secs(60), holder)
+        drop(held);
+        tokio::time::timeout(guard, db.pool.close())
             .await
-            .expect("holder completion guard")
-            .expect("holder task");
-        tokio::time::timeout(Duration::from_secs(60), db.pool.close())
-            .await
-            .expect("pool close guard");
+            .expect("close guard");
     }
 }
