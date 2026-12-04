@@ -34,6 +34,23 @@ these same constructors. Construct handles before runtime request handling;
 the constructors open native connections synchronously. Shutdown retains the
 copied bounded completion waits.
 
-Errors expose the copied `AtmError` code, message and textual cause through
-`StorageError`. Original native error objects are not retained by this copy;
-that restoration is tracked in `run-7y72.sqlite.33`.
+With the `async` feature, `SharedDb` also implements `AtomicStorage`. Pass a
+`TransactionSpec` and a producer future to `transaction`; use its typed handle
+to read, write, insert, filter and count rows. The producer stays on its caller's
+task. Success follows the outer SQLite commit; producer errors, cancellation
+and panic roll back the unit. File read-only transactions use reader workers;
+in-memory transactions use the writer to preserve their snapshot.
+
+The first writer-backed transaction starts one shared native bridge thread
+and a bounded control channel. Databases that never use that path start no
+bridge thread. It opens no additional SQLite connection. Read-write admission
+and the producer/reply wait each have a ten-second deadline. Read-only work uses
+the configured reader request deadline. Expiry cancels the producer; completed
+work remains subject to SQLite's native execution and lock waits. Bridge
+shutdown uses the copied writer's five-second join bound. Ordinary writes
+continue through the direct writer path and wait while a transaction owns it.
+
+Errors return `StorageError` with a typed kind, engine code and recovery
+guidance. Native transaction operation errors retain their native source;
+errors crossing the copied database boundary retain its typed class and textual
+cause. No error classification parses message text.

@@ -36,7 +36,7 @@ const BATCH_TIME_BUDGET: Duration = Duration::from_millis(1);
 const WRITE_OP_DEADLINE: Duration = crate::SQLITE_WRITER_REPLY_TIMEOUT;
 // Keep shutdown bounded if the writer thread stalls after a queue drain or
 // filesystem delay; callers can restart cleanly after this deadline expires.
-const WRITER_SHUTDOWN_JOIN_DEADLINE: Duration = Duration::from_secs(5);
+pub(crate) const WRITER_SHUTDOWN_JOIN_DEADLINE: Duration = Duration::from_secs(5);
 const SUBMIT_RETRY_INTERVAL: Duration = Duration::from_millis(5);
 
 /// The sole mutable SQLite connection. Both typed writer operations and the

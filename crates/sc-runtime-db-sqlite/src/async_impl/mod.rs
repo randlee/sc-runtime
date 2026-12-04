@@ -61,3 +61,5 @@ impl<T: StorageRow> sc_storage::Storage<T> for SharedDb {
 }
 #[cfg(test)]
 mod tests;
+
+mod transaction;

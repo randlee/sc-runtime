@@ -29,3 +29,8 @@ pub use reader_pool::SharedReadPoolConfig;
 pub use shared_db_reader_lanes::SharedDb;
 #[cfg(test)]
 mod test_rows;
+
+#[cfg(feature = "async")]
+mod reply;
+#[cfg(feature = "async")]
+mod transaction;
