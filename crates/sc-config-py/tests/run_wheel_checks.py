@@ -73,7 +73,7 @@ def _pyright_environment():
 
 
 def wheel(directory, platform):
-    files = list(Path(directory).glob("sc_config-*.whl"))
+    files = list(Path(directory).glob("sc_config_py-*.whl"))
     if len(files) != 1:
         raise RuntimeError(
             f"expected one sc_config wheel in {directory}, found {files}"

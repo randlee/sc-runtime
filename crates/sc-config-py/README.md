@@ -4,7 +4,7 @@ Load JSON, YAML and TOML through the synchronous Rust `sc-config` engine.
 Python 3.11 or newer is required; PyYAML is not required.
 
 After the 0.4.0 release is published, install it with
-`python -m pip install sc-config==0.4.0` and import it as `sc_config`.
+`python -m pip install sc-config-py==0.4.0` and import it as `sc_config`.
 
 ```python
 import sc_config

@@ -152,7 +152,7 @@ Releases before 0.3.0 are described in `site/announcements/`.
 - **sc-config:** optional `yaml` and `toml` features add YAML and TOML
   configuration files to the existing synchronous layered loader. JSON remains
   available without either feature.
-- **sc-config for Python:** the `sc-config` wheel provides `load_standard`
+- **sc-config for Python:** the `sc-config-py` wheel provides `load_standard`
   and `load_files`, with configuration failures and per-value provenance
   returned in dictionaries: success has a list of provenance rows. The wheel
   enables YAML and TOML without PyYAML.
