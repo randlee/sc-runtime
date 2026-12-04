@@ -21,10 +21,29 @@ SPEC = importlib.util.spec_from_file_location(
 )
 BRIDGE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BRIDGE)
+GATE_SPEC = importlib.util.spec_from_file_location(
+    "benchmark_gate", ROOT / "scripts/benchmark/check_gate.py"
+)
+GATE = importlib.util.module_from_spec(GATE_SPEC)
+GATE_SPEC.loader.exec_module(GATE)
 SHA = "a" * 40
 
 
 class RemoteBenchmarkGateTests(unittest.TestCase):
+    def test_gate_requires_controlled_user_and_actual_host(self):
+        with tempfile.TemporaryDirectory() as directory:
+            baseline = Path(directory) / "baselines.json"
+            baseline.write_text(json.dumps({"allowed_hosts": ["lab-host"]}))
+            with mock.patch.dict(os.environ, {"SC_BENCH_GATE_ALLOW_ANY_HOST": "0"}):
+                self.assertEqual(GATE.assert_gate_host(baseline, "lab-host", user="atmbench", hostname="rand-m5.local"), "lab-host")
+                for user, host in (("randlee", "rand-m5"), ("atmbench", "other-host"), ("randlee", "other-host")):
+                    with self.subTest(user=user, host=host), self.assertRaisesRegex(GATE.GateHostError, "atmbench@rand-m5"):
+                        GATE.assert_gate_host(baseline, "rand-m5", user=user, hostname=host)
+                with self.assertRaisesRegex(GATE.GateHostError, "allowlist"):
+                    GATE.assert_gate_host(baseline, "not-allowed", user="atmbench", hostname="rand-m5")
+            with mock.patch.dict(os.environ, {"SC_BENCH_GATE_ALLOW_ANY_HOST": "1"}):
+                self.assertEqual(GATE.assert_gate_host(baseline, "local", user="randlee", hostname="other-host"), "local")
+
     def test_closed_output_retains_all_measured_pairs_after_checkout_cleanup(self):
         class ClosedOutput:
             def write(self, _value):

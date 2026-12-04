@@ -18,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = frozenset({"cli", "py_render", "py_hook", "monty", "production_bridge"})
+CRON_CASES = {"dispatch_due_1": 1, "dispatch_due_100": 100, "dispatch_due_1000": 1000}
 
 
 class EvidenceError(Exception):
@@ -67,7 +68,60 @@ def source_equivalent(root: Path, sha: object, directories: set[str]) -> bool:
         return False
     return True
 
-def verify_campaign(root: Path, payload: dict, path: Path, module, directories: set[str]) -> None:
+def verify_cron_campaign(payload: dict, module) -> None:
+    if (payload.get("user") != "atmbench"
+            or payload.get("harness") != "crates/sc-cron/tests/dispatch_bench.rs"
+            or payload.get("runtime") != "tokio current_thread; store calls on the blocking pool"):
+        raise EvidenceError("wrong cron user, harness, or runtime")
+    if not isinstance(payload.get("source"), dict) or payload["source"].get("dirty") is not False:
+        raise EvidenceError("cron measured source must be clean")
+    inputs = payload.get("inputs")
+    expected_inputs = {
+        "clock": "ManualClock, advanced 60 s before each run_due",
+        "jitter": "SeqJitter::default() (zero)", "expression": "0 * * * * *",
+        "job": "returns RunOutcome::Ok at once; stop check continues",
+        "store": "in-memory double, no I/O",
+    }
+    if inputs != expected_inputs:
+        raise EvidenceError("wrong cron controlled inputs")
+    cases = payload.get("cases")
+    if (not isinstance(cases, list) or len(cases) != len(CRON_CASES)
+            or any(not isinstance(case, dict) for case in cases)
+            or {case.get("id") for case in cases} != set(CRON_CASES)):
+        raise EvidenceError("cron campaign must contain all three unique required cases")
+    baselines = module.load_baselines()
+    expected = module.annotate_cases(cases, baselines)
+    for case, computed in zip(cases, expected):
+        rows = CRON_CASES[case["id"]]
+        metrics = ("median_ms_per_run", "ms_per_run", "min_ms_per_run", "max_ms_per_run_observed", "total_ms")
+        calls = {"list_active": 1, "get": 0, "set_next": 2 * rows,
+                 "record_run": rows, "stop": 0, "disable": 0}
+        if (type(case.get("due_rows")) is not int or case["due_rows"] != rows
+                or type(case.get("timed_iters")) is not int
+                or case["timed_iters"] != 101 or type(case.get("warmup_iters")) is not int or case["warmup_iters"] != 5
+                or case.get("skipped") not in (None, False) or case.get("skip_reason") is not None
+                or case.get("store_calls_per_run") != calls
+                or any(type(value) is not int for value in case.get("store_calls_per_run", {}).values())
+                or any(not positive_number(case.get(key)) for key in metrics)):
+            raise EvidenceError("cron case is incomplete or has invalid measurements")
+        if (not case["min_ms_per_run"] <= case["median_ms_per_run"] <= case["max_ms_per_run_observed"]
+                or not case["min_ms_per_run"] <= case["ms_per_run"] <= case["max_ms_per_run_observed"]
+                or not math.isclose(case["total_ms"] / case["timed_iters"], case["ms_per_run"], rel_tol=1e-5, abs_tol=1e-5)):
+            raise EvidenceError("cron case measurements are inconsistent")
+        for key in ("baseline_median_ms_per_run", "max_ms_per_run"):
+            value = computed[key]
+            if value is not None and not positive_number(value):
+                raise EvidenceError("invalid current cron baseline")
+            if case.get(key) != value:
+                raise EvidenceError("cron case does not match current baselines")
+        if case.get("status") != computed["status"]:
+            raise EvidenceError("cron case status does not match current baselines")
+    if payload.get("status") != module.campaign_status(expected) or payload.get("status") not in {"PASS", "MEASURED"}:
+        raise EvidenceError("cron campaign is not complete and accepted by current baselines")
+    module.validate_gate(payload)
+
+
+def verify_campaign(root: Path, payload: dict, path: Path, module, directories: set[str], subsystem: str = "monty") -> None:
     campaign_id = payload.get("campaign_id")
     if payload.get("schema") != module.CAMPAIGN_SCHEMA:
         raise EvidenceError("invalid campaign schema")
@@ -82,8 +136,15 @@ def verify_campaign(root: Path, payload: dict, path: Path, module, directories: 
     if campaign_id != when.strftime("%Y%m%dT%H%M%SZ-rand-m5"):
         raise EvidenceError("campaign id does not match UTC")
     if (payload.get("host") != "rand-m5" or payload.get("cargo_profile") != "release"
-            or payload.get("harness") != "crates/sc-cron/tests/sc_compose_bench.rs"
-            or not str(payload.get("rustc", "")).startswith(f"rustc {RUSTC_VERSION} ")
+            or not str(payload.get("rustc", "")).startswith(f"rustc {RUSTC_VERSION} ")):
+        raise EvidenceError("wrong host, profile, harness, or tool metadata")
+    if subsystem == "cron":
+        verify_cron_campaign(payload, module)
+        actual_html = (path.parent / payload["report_html"]).read_bytes()
+        if actual_html != module.render_campaign_html(payload).encode("utf-8"):
+            raise EvidenceError("HTML twin differs from complete canonical campaign rendering")
+        return
+    if (payload.get("harness") != "crates/sc-cron/tests/sc_compose_bench.rs"
             or payload.get("python_sc_compose") is not True
             or not str(payload.get("sc_compose_cli_version", "")).startswith("sc-compose ")):
         raise EvidenceError("wrong host, profile, harness, or tool metadata")
@@ -124,7 +185,7 @@ def verify(root: Path = ROOT) -> list[str]:
     directories = {f"site/reports/benchmark-{script.parent.name}" for script in subsystems}
     accepted = []
     for script in subsystems:
-        if script.parent.name != "monty":
+        if script.parent.name not in {"monty", "cron"}:
             raise EvidenceError(f"release evidence contract required for subsystem {script.parent.name}")
         spec = importlib.util.spec_from_file_location("release_evidence_campaign", script)
         module = importlib.util.module_from_spec(spec)
@@ -147,9 +208,11 @@ def verify(root: Path = ROOT) -> list[str]:
                 continue
             # Choose the newest applicable run BEFORE accepting its result.
             # Never hide a later failure by falling back to an older success.
+            campaign_errors = (module.CampaignError, getattr(module, "ReportError", module.CampaignError),
+                               OSError, ValueError, TypeError, KeyError)
             try:
-                verify_campaign(root, payload, path, module, directories)
-            except (module.CampaignError, module.ReportError, OSError, ValueError, TypeError, KeyError) as exc:
+                verify_campaign(root, payload, path, module, directories, script.parent.name)
+            except campaign_errors as exc:
                 raise EvidenceError(f"latest applicable campaign {path.name}: {exc}") from exc
             accepted.append(f"{path.relative_to(root)} source={payload['git_sha']} status={payload['status']}")
             break
