@@ -16,3 +16,7 @@ run = "bash scripts/check_release_contract_sources.sh"
 id = "benchmark-pass"
 description = "Verify committed controlled-host benchmark evidence matches the release source and current baselines."
 run = "python3 scripts/benchmark/check_release_evidence.py"
+[[checks]]
+id = "release-plan-dry-run"
+description = "Dry-run the crates.io publish plan and the Python version sync used by release.yml."
+run = "python3 scripts/check_release_plan_dry_run.py"

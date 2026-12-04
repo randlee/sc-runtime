@@ -17,14 +17,6 @@ os = "ubuntu-latest"
 archive = "tar.gz"
 
 [[crates]]
-artifact = "sc-storage"
-package = "sc-storage"
-cargo_toml = "crates/sc-storage/Cargo.toml"
-publish = false
-publish_order = 0
-wait_after_publish_seconds = 0
-verify_registry_visibility = false
-[[crates]]
 artifact = "sc-config"
 package = "sc-config"
 cargo_toml = "crates/sc-config/Cargo.toml"

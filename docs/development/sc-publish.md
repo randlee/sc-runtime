@@ -220,12 +220,14 @@ above are historical release context and do not define current Phase C input.
 
 ## Storage foundation publication
 
-The 0.4.0 inventory holds sc-storage for 0.5.0 (arch-ai approved): its
-declaration stays in the consumer input with `publish=false`, `required=false`
-and `publish_order=0`, and no published 0.4.0 crate depends on it. The six
-original packages publish in their existing relative order (sc-config,
-sc-transport, sc-command, sc-runtime, sc-cron, sc-cron-commands) at orders 1-6
-and verify registry visibility. The SQLite helper also remains unpublished.
-Lifting the hold for 0.5.0 means setting sc-storage back to `publish=true` as
-the first publication and re-running the installer. The Phase C handoff above
-records the earlier six-package release.
+The 0.4.0 inventory holds sc-storage for 0.5.0 (arch-ai approved): it is
+absent from the consumer input, carries `publish = false` in its Cargo.toml, and
+no published 0.4.0 crate depends on it. It is not listed as `publish=false`
+because the pinned kit's `list-publish-plan` emits every listed crate. The six
+original packages publish in order (sc-config, sc-transport, sc-command,
+sc-runtime, sc-cron, sc-cron-commands) and verify registry visibility. The
+SQLite helper also remains unpublished. The `release-plan-dry-run` preflight
+check runs the publish plan and the Python version sync before any release.
+Lifting the hold for 0.5.0 means removing the Cargo flag, adding sc-storage to
+the consumer input as the first publication and re-running the installer. The
+Phase C handoff above records the earlier six-package release.
