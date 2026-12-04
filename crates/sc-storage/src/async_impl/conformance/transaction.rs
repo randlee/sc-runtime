@@ -83,6 +83,48 @@ where
     Ok(())
 }
 
+/// Checks the outcome when a producer ignores a database constraint error.
+///
+/// # Errors
+/// Returns unexpected adapter errors.
+pub async fn transaction_ignored_statement_error<S>(
+    storage: &S,
+    aborts: bool,
+) -> Result<(), StorageError>
+where
+    S: AtomicStorage + Storage<Item>,
+{
+    assert!(Storage::<Item>::read_all(storage).await?.is_empty());
+    let spec = TransactionSpec::new("ignored statement error", Mode::ReadWrite);
+    let result = storage
+        .transaction(&spec, |tx| {
+            Box::pin(async move {
+                tx.write(&item(1, "first", None)).await?;
+                let refused = tx.write(&item(-1, "violates check", None)).await;
+                assert_eq!(
+                    refused.err().map(|e| e.kind()),
+                    Some(StorageErrorKind::Constraint)
+                );
+                Ok(())
+            })
+        })
+        .await;
+    if aborts {
+        assert_eq!(
+            result.err().map(|e| e.kind()),
+            Some(StorageErrorKind::Constraint)
+        );
+        assert!(Storage::<Item>::read_all(storage).await?.is_empty());
+    } else {
+        result?;
+        assert_eq!(
+            Storage::<Item>::read(storage, &[V::Integer(1)]).await?,
+            Some(item(1, "first", None))
+        );
+    }
+    Ok(())
+}
+
 /// REQ-STO-0003/0012: CRUD, existing-key refusal and queries work before commit.
 /// # Errors
 /// Returns unexpected adapter/codec errors.

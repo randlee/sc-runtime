@@ -108,6 +108,17 @@ cases!(
 
 #[tokio::test]
 #[ignore = "requires SC_SQLX_POSTGRES_URL and a real PostgreSQL server"]
+async fn transaction_ignored_statement_error() {
+    with_database(|db| async move {
+        conformance::transaction_ignored_statement_error(&db, true)
+            .await
+            .expect("storage conformance");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_POSTGRES_URL and a real PostgreSQL server"]
 async fn serializable_transactions_retry_with_a_fresh_producer() {
     with_database(|db| async move {
         let gate = std::sync::Arc::new(tokio::sync::Barrier::new(2));

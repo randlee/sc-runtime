@@ -17,6 +17,13 @@ where
     F: FnOnce(MySqlDatabase) -> Fut,
     Fut: std::future::Future<Output = ()> + Send + 'static,
 {
+    with_database_options(MySqlOpenOptions::default(), test).await;
+}
+async fn with_database_options<F, Fut>(options: MySqlOpenOptions, test: F)
+where
+    F: FnOnce(MySqlDatabase) -> Fut,
+    Fut: std::future::Future<Output = ()> + Send + 'static,
+{
     let url = std::env::var("SC_SQLX_MYSQL_URL")
         .expect("SC_SQLX_MYSQL_URL is required for live MySQL tests");
     let (prefix, _) = url.rsplit_once('/').expect("URL must include a database");
@@ -37,12 +44,9 @@ where
     .await
     .expect("create isolated database");
     let isolated = format!("{prefix}/{name}");
-    let db = bounded(
-        MySqlDatabase::open(&isolated, MySqlOpenOptions::default()),
-        "isolated pool",
-    )
-    .await
-    .expect("open isolated database");
+    let db = bounded(MySqlDatabase::open(&isolated, options), "isolated pool")
+        .await
+        .expect("open isolated database");
     let mut conn = bounded(MySqlConnection::connect(&isolated), "fixture connection")
         .await
         .expect("connect fixture");
@@ -113,6 +117,76 @@ cases!(
     read_only_transaction_refuses_mutations,
     transaction_value_error_and_borrowed_producer
 );
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_MYSQL_URL and a real MySQL server"]
+async fn transaction_ignored_statement_error() {
+    with_database(|db| async move {
+        conformance::transaction_ignored_statement_error(&db, false)
+            .await
+            .expect("storage conformance");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_MYSQL_URL and a real MySQL server"]
+async fn swallowed_deadlock_does_not_report_a_commit() {
+    use sc_storage::conformance::Item;
+    use sc_storage::{
+        AtomicStorage, Storage, StorageErrorKind, StorageValue, TransactionMode, TransactionSpec,
+    };
+    use std::sync::Arc;
+
+    fn row(id: i64, label: &str) -> Item {
+        Item {
+            id,
+            label: label.into(),
+            score: None,
+            ratio: 0.0,
+        }
+    }
+    let options = MySqlOpenOptions {
+        serialization_retries: 0,
+        ..Default::default()
+    };
+    with_database_options(options, |db| async move {
+        for id in [1, 2, 10, 20] {
+            Storage::<Item>::write(&db, &row(id, "before")).await.expect("seed row");
+        }
+        let barrier = Arc::new(tokio::sync::Barrier::new(2));
+        let spec = TransactionSpec::new("deadlock", TransactionMode::ReadWrite);
+        let run = |first: i64, second: i64, marker: i64, label: &'static str| {
+            let barrier = Arc::clone(&barrier);
+            let db = &db;
+            let spec = &spec;
+            async move {
+                db.transaction(spec, move |tx| {
+                    let barrier = Arc::clone(&barrier);
+                    Box::pin(async move {
+                        tx.write(&row(first, label)).await?;
+                        tx.write(&row(marker, label)).await?;
+                        barrier.wait().await;
+                        let _ignored = tx.write(&row(second, label)).await;
+                        Ok(())
+                    })
+                }).await
+            }
+        };
+        let (left, right) = tokio::join!(run(1, 2, 10, "left"), run(2, 1, 20, "right"));
+        let (victim, winner) = match (left, right) {
+            (Err(error), Ok(())) => (error, "right"),
+            (Ok(()), Err(error)) => (error, "left"),
+            other => panic!("expected one deadlock victim, got {other:?}"),
+        };
+        assert_eq!(victim.kind(), StorageErrorKind::Conflict);
+        let source = std::error::Error::source(&victim).and_then(|e| e.downcast_ref::<sqlx::Error>());
+        assert!(matches!(source, Some(sqlx::Error::Database(e)) if e.try_downcast_ref::<sqlx::mysql::MySqlDatabaseError>().is_some_and(|e| e.number() == 1213)));
+        for (id, expected) in [(10, if winner == "left" { "left" } else { "before" }), (20, if winner == "right" { "right" } else { "before" })] {
+            assert_eq!(Storage::<Item>::read(&db, &[StorageValue::Integer(id)]).await.expect("read marker"), Some(row(id, expected)));
+        }
+    }).await;
+}
 
 #[tokio::test]
 #[ignore = "requires SC_SQLX_MYSQL_URL and a real MySQL server"]

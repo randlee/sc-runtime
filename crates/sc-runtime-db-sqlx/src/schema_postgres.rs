@@ -125,7 +125,8 @@ impl SchemaDriver for PostgresDatabase {
                 connection: &mut tx,
             };
             let mut handle = Transaction::new(&mut driver, TransactionMode::ReadWrite);
-            data(&mut handle).await?;
+            let result = data(&mut handle).await;
+            handle.finish(result)?;
         }
         let result = sqlx::query("UPDATE schema_versions SET schema_version = $1 WHERE owner = $2 AND schema_version = $3").bind(step.to_version()).bind(owner).bind(step.from_version()).execute(&mut *tx).await.map_err(map_error)?;
         if result.rows_affected() != 1 {

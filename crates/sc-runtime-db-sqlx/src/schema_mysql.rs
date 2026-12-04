@@ -144,7 +144,8 @@ impl SchemaDriver for MySqlDatabase {
             if let Some(data) = step.data_step() {
                 let mut driver = Driver { connection: &mut tx };
                 let mut handle = Transaction::new(&mut driver, TransactionMode::ReadWrite);
-                data(&mut handle).await.map_err(incomplete)?;
+                let result = data(&mut handle).await;
+                handle.finish(result).map_err(incomplete)?;
             }
             let changed = sqlx::query("UPDATE schema_versions SET schema_version = ? WHERE owner = ? AND schema_version = ?").bind(step.to_version()).bind(owner).bind(step.from_version()).execute(&mut *tx).await.map_err(incomplete)?;
             if changed.rows_affected() != 1 { return Err(mismatch("schema version compare-and-set failed")); }

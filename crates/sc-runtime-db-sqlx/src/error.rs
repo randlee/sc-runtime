@@ -34,14 +34,14 @@ fn serialization_failure(state: Option<&str>, number: Option<u16>) -> bool {
 }
 
 #[cfg(feature = "mysql")]
-fn mysql_error_number(error: &dyn sqlx::error::DatabaseError) -> Option<u16> {
+pub(crate) fn mysql_error_number(error: &dyn sqlx::error::DatabaseError) -> Option<u16> {
     error
         .try_downcast_ref::<sqlx::mysql::MySqlDatabaseError>()
         .map(|e| e.number())
 }
 
 #[cfg(not(feature = "mysql"))]
-fn mysql_error_number(_: &dyn sqlx::error::DatabaseError) -> Option<u16> {
+pub(crate) fn mysql_error_number(_: &dyn sqlx::error::DatabaseError) -> Option<u16> {
     None
 }
 
