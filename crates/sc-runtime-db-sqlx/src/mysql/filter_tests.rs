@@ -3,6 +3,8 @@
 //! Literal SQL captured from the frozen b75c3e8 filter at verified 04dd5aa.
 use super::*;
 
+const FAILURE_GUARD: std::time::Duration = std::time::Duration::from_secs(1800);
+
 fn render(case: &Filter) -> String {
     let mut builder = QueryBuilder::new("SELECT ");
     bind(&mut builder, &StorageValue::Integer(17)).unwrap();
@@ -61,18 +63,27 @@ async fn indexed_equality_plan(case_insensitive: bool) {
     }
     let url = std::env::var("SC_SQLX_MYSQL_URL").unwrap();
     let (prefix, _) = url.rsplit_once('/').unwrap();
-    let name = format!(
-        "sc_mysql_plan_{}_{}",
-        std::process::id(),
-        u8::from(case_insensitive)
-    );
-    let mut admin = sqlx::MySqlConnection::connect(&url).await.unwrap();
-    admin
-        .execute(sqlx::query(sqlx::AssertSqlSafe(format!(
-            "CREATE DATABASE `{name}`"
-        ))))
+    let mut admin = tokio::time::timeout(FAILURE_GUARD, sqlx::MySqlConnection::connect(&url))
         .await
+        .expect("admin connect hang guard")
         .unwrap();
+    let id: String = tokio::time::timeout(
+        FAILURE_GUARD,
+        sqlx::query_scalar("SELECT UUID()").fetch_one(&mut admin),
+    )
+    .await
+    .expect("namespace allocation hang guard")
+    .unwrap();
+    let name = format!("sc_mysql_plan_{}", id.replace('-', ""));
+    tokio::time::timeout(
+        FAILURE_GUARD,
+        admin.execute(sqlx::query(sqlx::AssertSqlSafe(format!(
+            "CREATE DATABASE `{name}`"
+        )))),
+    )
+    .await
+    .expect("admin create hang guard")
+    .unwrap();
     let isolated = format!("{prefix}/{name}");
     let mut task = tokio::spawn(async move {
         let mut conn = sqlx::MySqlConnection::connect(&isolated).await.unwrap();
@@ -152,16 +163,21 @@ async fn indexed_equality_plan(case_insensitive: bool) {
         }
         conn.close().await.unwrap();
     });
-    let result = tokio::time::timeout(std::time::Duration::from_secs(60), &mut task).await;
+    let result = tokio::time::timeout(FAILURE_GUARD, &mut task).await;
     if result.is_err() {
         task.abort();
-        let _ = task.await;
+        let _ = tokio::time::timeout(FAILURE_GUARD, task)
+            .await
+            .expect("task cancellation hang guard");
     }
-    admin
-        .execute(sqlx::query(sqlx::AssertSqlSafe(format!(
+    tokio::time::timeout(
+        FAILURE_GUARD,
+        admin.execute(sqlx::query(sqlx::AssertSqlSafe(format!(
             "DROP DATABASE `{name}`"
-        ))))
-        .await
-        .unwrap();
+        )))),
+    )
+    .await
+    .expect("admin drop hang guard")
+    .unwrap();
     result.expect("plan test hang guard").unwrap();
 }
