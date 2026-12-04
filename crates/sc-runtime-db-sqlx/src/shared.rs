@@ -30,6 +30,44 @@ pub(crate) fn encode<T: StorageRow>(row: &T) -> Result<Vec<StorageValue>, Storag
     Ok(values)
 }
 
+pub(crate) fn constraint(message: &str) -> StorageError {
+    StorageError::new(
+        StorageErrorKind::Constraint,
+        "DBSX.CONSTRAINT",
+        message,
+        false,
+        "Choose a different key.",
+    )
+}
+
+pub(crate) fn row_key(
+    row: RowDescription,
+    values: &[StorageValue],
+) -> impl Iterator<Item = &StorageValue> + Clone {
+    row.key_columns.iter().filter_map(move |key| {
+        row.columns
+            .iter()
+            .position(|column| column == key)
+            .and_then(|index| values.get(index))
+    })
+}
+
+pub(crate) struct Encoded<T> {
+    pub(crate) values: Vec<StorageValue>,
+    pub(crate) marker: std::marker::PhantomData<T>,
+}
+impl<T: StorageRow> StorageRow for Encoded<T> {
+    const TABLE: &'static str = T::TABLE;
+    const COLUMNS: &'static [&'static str] = T::COLUMNS;
+    const KEY_COLUMNS: &'static [&'static str] = T::KEY_COLUMNS;
+    fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+        Ok(self.values.clone())
+    }
+    fn decode(_: Vec<StorageValue>) -> Result<Self, StorageError> {
+        Err(invalid("encoded write row cannot be decoded"))
+    }
+}
+
 pub(crate) fn filter<DB: sqlx::Database>(
     b: &mut sqlx::QueryBuilder<DB>,
     f: &Filter,
@@ -86,7 +124,70 @@ pub(crate) fn filter<DB: sqlx::Database>(
     Ok(())
 }
 
+macro_rules! nullable_write {
+    ($database:ty, $quote:path, $keys:path) => {
+        async fn write_or_insert(
+            &mut self,
+            row: RowDescription,
+            values: &[StorageValue],
+            replace: bool,
+        ) -> Result<(), StorageError> {
+            let key = crate::shared::row_key(row, values);
+            if !key.clone().any(|value| matches!(value, StorageValue::Null)) {
+                return self.insert_values(row, values, replace).await;
+            }
+            let key: Vec<_> = key.cloned().collect();
+            sqlx::raw_sql("SAVEPOINT sc_storage_null_key")
+                .execute(&mut *self.connection)
+                .await
+                .map_err(map_error)?;
+            let result = async {
+                if replace {
+                    self.delete(row, &key).await?;
+                } else {
+                    if self.read(row, &key).await?.is_some() {
+                        return Err(crate::shared::constraint("key already exists"));
+                    }
+                }
+                self.insert_values(row, values, false).await
+            }
+            .await;
+            if let Err(error) = &result {
+                if !self.transaction_aborted(error) {
+                    sqlx::raw_sql("ROLLBACK TO SAVEPOINT sc_storage_null_key")
+                        .execute(&mut *self.connection)
+                        .await
+                        .map_err(map_error)?;
+                }
+            } else {
+                sqlx::raw_sql("RELEASE SAVEPOINT sc_storage_null_key")
+                    .execute(&mut *self.connection)
+                    .await
+                    .map_err(map_error)?;
+            }
+            result
+        }
+    };
+}
+pub(crate) use nullable_write;
+
 macro_rules! driver_method {
+    (write_insert) => {
+        fn write<'a>(
+            &'a mut self,
+            row: RowDescription,
+            values: Vec<StorageValue>,
+        ) -> TransactionFuture<'a, ()> {
+            Box::pin(async move { self.write_or_insert(row, &values, true).await })
+        }
+        fn insert<'a>(
+            &'a mut self,
+            row: RowDescription,
+            values: Vec<StorageValue>,
+        ) -> TransactionFuture<'a, ()> {
+            Box::pin(async move { self.write_or_insert(row, &values, false).await })
+        }
+    };
     (count, $database:ty, $quote:path, $filter:path, $invalid:path) => {
         fn count<'a>(
             &'a mut self,
@@ -151,6 +252,28 @@ macro_rules! storage_impl {
             }
             async fn write(&self, row: &T) -> Result<(), StorageError> {
                 let values = encode(row)?;
+                if crate::shared::row_key(desc::<T>(), &values)
+                    .any(|value| matches!(value, StorageValue::Null))
+                {
+                    return self
+                        .transaction(
+                            &sc_storage::TransactionSpec::new(
+                                "null_key_write",
+                                sc_storage::TransactionMode::ReadWrite,
+                            ),
+                            |tx| {
+                                let values = values.clone();
+                                Box::pin(async move {
+                                    tx.write(&crate::shared::Encoded::<T> {
+                                        values,
+                                        marker: std::marker::PhantomData,
+                                    })
+                                    .await
+                                })
+                            },
+                        )
+                        .await;
+                }
                 let mut connection = self.pool.acquire().await.map_err(map_error)?;
                 Driver {
                     connection: &mut connection,

@@ -363,3 +363,87 @@ pub async fn not_null_violation_is_constraint<S: Storage<Item>>(
     assert!(storage.read_all().await?.is_empty());
     Ok(())
 }
+
+/// Row with a nullable key for replacement conformance.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NullableWrite {
+    /// Non-key payload.
+    pub payload: String,
+}
+impl StorageRow for NullableWrite {
+    const TABLE: &'static str = "nullable_write_probe";
+    const COLUMNS: &'static [&'static str] = &["id", "payload"];
+    const KEY_COLUMNS: &'static [&'static str] = &["id"];
+    fn encode(&self) -> Result<Vec<V>, StorageError> {
+        Ok(vec![V::Null, V::Text(self.payload.clone())])
+    }
+    fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+        match <[V; 2]>::try_from(values) {
+            Ok([V::Null, V::Text(payload)]) => Ok(Self { payload }),
+            _ => Err(StorageError::new(
+                StorageErrorKind::Other,
+                "STO.INVALID_VALUE",
+                "invalid nullable row",
+                false,
+                "Inspect the row.",
+            )),
+        }
+    }
+}
+
+/// REQ-STO-0001: writing the same NULL key replaces its row.
+///
+/// # Errors
+/// Returns an unexpected storage error.
+pub async fn nullable_key_write_replaces<S: Storage<NullableWrite>>(
+    storage: &S,
+) -> Result<(), StorageError> {
+    storage
+        .write(&NullableWrite {
+            payload: "first".into(),
+        })
+        .await?;
+    storage
+        .write(&NullableWrite {
+            payload: "second".into(),
+        })
+        .await?;
+    assert_eq!(
+        storage.read_all().await?,
+        [NullableWrite {
+            payload: "second".into()
+        }]
+    );
+    Ok(())
+}
+
+/// REQ-STO-0003: inserting an existing NULL key refuses without changing it.
+///
+/// # Errors
+/// Returns an unexpected storage error.
+pub async fn nullable_key_insert_refuses_duplicate<
+    S: Storage<NullableWrite> + crate::AtomicStorage,
+>(
+    storage: &S,
+) -> Result<(), StorageError> {
+    let original = NullableWrite {
+        payload: "first".into(),
+    };
+    storage.write(&original).await?;
+    let spec = crate::TransactionSpec::new("nullable_insert", crate::TransactionMode::ReadWrite);
+    storage
+        .transaction(&spec, |tx| {
+            Box::pin(async move {
+                let result = tx
+                    .insert(&NullableWrite {
+                        payload: "second".into(),
+                    })
+                    .await;
+                assert_eq!(result.unwrap_err().kind(), StorageErrorKind::Constraint);
+                Ok(())
+            })
+        })
+        .await?;
+    assert_eq!(storage.read_all().await?, [original]);
+    Ok(())
+}

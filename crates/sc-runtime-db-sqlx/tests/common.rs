@@ -128,3 +128,81 @@ where
         ]
     );
 }
+
+pub fn start_null_key_writers<D>(
+    db: D,
+    attempts: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+) -> Vec<tokio::task::JoinHandle<Result<(), StorageError>>>
+where
+    D: AtomicStorage
+        + Storage<sc_storage::conformance::NullableWrite>
+        + Clone
+        + Send
+        + Sync
+        + 'static,
+{
+    use sc_storage::conformance::NullableWrite;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+    let barrier = Arc::new(tokio::sync::Barrier::new(2));
+    let mut tasks = Vec::new();
+    for payload in ["first", "second"] {
+        let db = db.clone();
+        let barrier = Arc::clone(&barrier);
+        let attempts = Arc::clone(&attempts);
+        tasks.push(tokio::spawn(async move {
+            let first = AtomicBool::new(true);
+            let spec = TransactionSpec::new("concurrent_nullable", TransactionMode::ReadWrite);
+            db.transaction(&spec, |tx| {
+                attempts.fetch_add(1, Ordering::SeqCst);
+                let wait = first.swap(false, Ordering::SeqCst);
+                let barrier = Arc::clone(&barrier);
+                Box::pin(async move {
+                    let _ = tx.read::<NullableWrite>(&[V::Null]).await?;
+                    if wait {
+                        barrier.wait().await;
+                    }
+                    tx.write(&NullableWrite {
+                        payload: payload.into(),
+                    })
+                    .await
+                })
+            })
+            .await
+        }));
+    }
+    tasks
+}
+
+pub async fn finish_null_key_writers<D: Storage<sc_storage::conformance::NullableWrite>>(
+    db: &D,
+    tasks: Vec<tokio::task::JoinHandle<Result<(), StorageError>>>,
+) {
+    use sc_storage::conformance::NullableWrite;
+    for task in tasks {
+        task.await.unwrap().unwrap();
+    }
+    let rows = Storage::<NullableWrite>::read_all(db).await.unwrap();
+    assert_eq!(rows.len(), 1, "one NULL key after both writers");
+    assert!(["first", "second"].contains(&rows[0].payload.as_str()));
+}
+
+pub fn start_one_null_writer<D>(db: D) -> tokio::task::JoinHandle<Result<(), StorageError>>
+where
+    D: AtomicStorage + Send + Sync + 'static,
+{
+    tokio::spawn(async move {
+        let spec = TransactionSpec::new("killed_nullable_writer", TransactionMode::ReadWrite);
+        db.transaction(&spec, |tx| {
+            Box::pin(async move {
+                tx.write(&sc_storage::conformance::NullableWrite {
+                    payload: "new".into(),
+                })
+                .await
+            })
+        })
+        .await
+    })
+}

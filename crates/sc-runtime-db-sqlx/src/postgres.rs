@@ -151,20 +151,7 @@ impl TransactionDriver for Driver<'_> {
                 .transpose()
         })
     }
-    fn write<'a>(
-        &'a mut self,
-        row: RowDescription,
-        values: Vec<StorageValue>,
-    ) -> TransactionFuture<'a, ()> {
-        Box::pin(async move { self.insert_values(row, &values, true).await })
-    }
-    fn insert<'a>(
-        &'a mut self,
-        row: RowDescription,
-        values: Vec<StorageValue>,
-    ) -> TransactionFuture<'a, ()> {
-        Box::pin(async move { self.insert_values(row, &values, false).await })
-    }
+    driver_method!(write_insert);
     fn read_where<'a>(
         &'a mut self,
         row: RowDescription,
@@ -199,6 +186,7 @@ impl TransactionDriver for Driver<'_> {
     driver_method!(count, Postgres, quote, filter, invalid);
 }
 impl Driver<'_> {
+    crate::shared::nullable_write!(Postgres, quote, keys);
     driver_method!(delete, Postgres, quote, keys);
 
     async fn read_all_rows(
@@ -228,13 +216,7 @@ impl Driver<'_> {
             .await
             .map_err(map_error)?;
         if !replace && result.rows_affected() == 0 {
-            return Err(StorageError::new(
-                StorageErrorKind::Constraint,
-                "DBSX.CONSTRAINT",
-                "key already exists",
-                false,
-                "Choose a different key.",
-            ));
+            return Err(crate::shared::constraint("key already exists"));
         }
         Ok(())
     }
@@ -402,6 +384,20 @@ mod tests {
             true,
         )
         .unwrap();
+        let insert = write_query(
+            row,
+            &[StorageValue::Integer(1), StorageValue::Text("v".into())],
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            insert.sql().as_str(),
+            "INSERT INTO \"a\"\"b\" (\"id\", \"value\") VALUES ($1, $2) ON CONFLICT DO NOTHING"
+        );
+        assert_eq!(
+            query.sql().as_str(),
+            "INSERT INTO \"a\"\"b\" (\"id\", \"value\") VALUES ($1, $2) ON CONFLICT (\"id\") DO UPDATE SET \"id\" = EXCLUDED.\"id\", \"value\" = EXCLUDED.\"value\""
+        );
         assert!(
             query
                 .sql()
