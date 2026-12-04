@@ -1,7 +1,6 @@
 pub(crate) use crate::shared_db_reader_lanes::SharedDb;
 use crate::writer::{WriteOp, WriteOpResult};
 use crate::{AtmError, ReadLaneError};
-#[cfg(test)]
 use rusqlite::OpenFlags;
 use rusqlite::{Connection, Error as RusqliteError, TransactionBehavior};
 use std::path::PathBuf;
@@ -210,7 +209,6 @@ impl SharedDb {
     pub(crate) fn target_path(&self) -> Option<&PathBuf> {
         match self.target.as_ref() {
             SharedDbTarget::Path(path) => Some(path),
-            #[cfg(test)]
             SharedDbTarget::InMemory { .. } => None,
         }
     }
@@ -273,10 +271,7 @@ fn enable_write_ahead_log(
     connection: &mut Connection,
     target: &SharedDbTarget,
 ) -> Result<(), AtmError> {
-    #[cfg(test)]
     let enable_wal = !matches!(target, SharedDbTarget::InMemory { .. });
-    #[cfg(not(test))]
-    let enable_wal = true;
     if enable_wal {
         // `PRAGMA journal_mode = WAL` returns the selected mode. Use a query
         // rather than Rusqlite's execute-only pragma helper, which correctly
@@ -306,7 +301,6 @@ pub(crate) fn open_connection_for_target(target: &SharedDbTarget) -> Result<Conn
             // request handling starts.
             Connection::open(path).map_err(|error| sqlite_open_error(target, error))?
         }
-        #[cfg(test)]
         SharedDbTarget::InMemory { uri } => Connection::open_with_flags(
             uri,
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE,
