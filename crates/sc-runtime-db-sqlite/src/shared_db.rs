@@ -170,14 +170,14 @@ impl SharedDb {
     /// blocking code paths inside `atm-storage-rusqlite`.
     pub(crate) fn with_transaction<T>(
         &self,
-        operation: impl FnOnce(&rusqlite::Transaction<'_>) -> Result<T, AtmError>,
+        operation: impl FnOnce(&mut rusqlite::Transaction<'_>) -> Result<T, AtmError>,
     ) -> Result<T, AtmError> {
         debug_assert_blocking_only("SharedDb::with_transaction");
         self.writer_queue.with_connection(|connection| {
             // Acquire the SQLite writer lock up front so concurrent write paths
             // wait under the configured busy_timeout instead of failing during
             // deferred lock escalation on slower Windows schedulers.
-            let transaction = connection
+            let mut transaction = connection
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(|error| {
                     sqlite_error(
@@ -186,7 +186,7 @@ impl SharedDb {
                         error,
                     )
                 })?;
-            let value = operation(&transaction)?;
+            let value = operation(&mut transaction)?;
             transaction.commit().map_err(|error| {
                 sqlite_error(
                     self.target.as_ref(),
