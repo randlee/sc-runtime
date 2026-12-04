@@ -98,15 +98,22 @@ except module.EvidenceError as error:
             self.verify()
 
     def test_parent_git_configuration_cannot_change_fixture_or_verifier(self):
-        env = dict(self.env, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="commit.gpgSign",
-                   GIT_CONFIG_VALUE_0="true")
-        result = subprocess.run(
-            [sys.executable, "-m", "unittest",
-             "tests.unit.ci.test_benchmark_release_evidence.ReleaseEvidenceTests."
-             "test_metadata_only_malformed_and_contradictory_html_are_rejected"],
-            cwd=ROOT, env=env, text=True, capture_output=True, timeout=30,
-        )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        hostile = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "commit.gpgSign",
+                   "GIT_CONFIG_VALUE_0": "true"}
+        with mock.patch.dict(os.environ, hostile):
+            inherited = subprocess.run(["git", "config", "--get", "commit.gpgSign"],
+                                        cwd=self.root, text=True, capture_output=True, check=False)
+            sanitized = subprocess.run(["git", "config", "--get", "commit.gpgSign"],
+                                       cwd=self.root, env=self.env, text=True, capture_output=True,
+                                       check=False)
+            self.assertEqual((inherited.returncode, inherited.stdout.strip()), (0, "true"))
+            self.assertNotEqual(sanitized.returncode, 0)
+
+            # Both helpers pass the minimal fixture environment explicitly, so
+            # a hostile configuration inherited by this process cannot affect
+            # fixture commits or the verifier's Git subprocesses.
+            self.git("commit", "--allow-empty", "-qm", "commit under hostile parent Git configuration")
+            self.assertEqual(len(self.verify()), 1)
 
     def test_report_only_commit_is_accepted(self):
         result = self.verify()
