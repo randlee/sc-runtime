@@ -174,7 +174,18 @@ only after `stores` and `routes`. `NeedStores`, `NeedRoutes`, and `Ready` are
 `sc_transport::TransportConfig`, flattened by serde, and carries `endpoint`,
 `endpoints`, `instance_root`, and `tcp_port`. Field `endpoint_flags` is
 `Vec<String>`, the repeatable `--endpoint` text the project's `main` already
-parsed ([ADR-RUN-0205](../architecture.md)). `SC_ENDPOINT` is
+parsed ([ADR-RUN-0205](../architecture.md)). Field `limits` is
+`ServeLimits`, read from the `[daemon.limits]` keys `request_timeout`,
+`drain_timeout` and `body_limit_bytes`.
+
+`ServeLimits` is a public `#[non_exhaustive]` struct of `sc-runtime` with the
+fields `request_timeout: Duration`, `drain_timeout: Duration` and
+`body_limit_bytes: usize`. Its `Default` MUST be 30 s, 30 s and 2 MiB
+(2097152 bytes). `run()` MUST apply `limits.request_timeout` as the
+request-handler timeout. `run()` MUST apply `limits.body_limit_bytes` as the
+request body limit. The duration keys are strings such as `"30s"`: an
+integer followed by `s`, `ms` or `m`, parsed by code inside `sc-runtime`
+with no new dependency. `SC_ENDPOINT` is
 not a field. A project's CLI cannot name `DaemonConfig`, because the CLI does
 not depend on `sc-runtime`. It uses `TransportConfig` from `sc-transport`
 with default features. `DaemonConfig` embeds that type.
@@ -474,7 +485,9 @@ The same six-step sequence MUST run when shutdown is started by the
 crate-private trigger that `testing::DaemonFixture` uses to stop its own
 daemon ([REQ-RT-0006](requirements.md)). That trigger MUST NOT be public.
 
-The request-handler timeout and shutdown drain timeout are each 30 seconds.
+The request-handler timeout is `limits.request_timeout` and the shutdown drain
+timeout is `limits.drain_timeout` ([REQ-RT-0001](requirements.md)); each is
+30 seconds by default.
 When the handler deadline wins, the middleware returns the existing 503
 envelope with code `RUNTIME.REQUEST_TIMEOUT`. When shutdown's drain deadline
 wins first, it returns the existing 503 envelope with code
@@ -882,6 +895,7 @@ machine, never on a developer's host
 | Entry type whose only public function is the constructor that returns the builder | one | `Daemon` (`Daemon::builder`) |
 | Builder type with exactly seven public methods: three project closure setters, one optional all-phase logger setter, and three alternative ready-state terminal run methods | one | `DaemonBuilder` (`stores`, `routes`, `mcp`, `logger`, `run`, `run_with_cleanup`, `run_with_cleanup_and_bound`) |
 | Configuration struct implementing `serde::Deserialize` | one | `DaemonConfig` |
+| Serve-limits struct, `#[non_exhaustive]`, implementing `Default` | one | `ServeLimits` |
 | Error enum | one | `RuntimeError` |
 | Public module for tests, containing the fixture and router instrumentation helper, behind `test-util` | one | `testing` (`testing::DaemonFixture`, `testing::instrument_router`) |
 | Read-only original MCP request body accessor | one | `mcp_request_body(&axum::http::request::Parts) -> Option<&[u8]>` |
@@ -909,9 +923,9 @@ libraries, and would be code every project has to learn.
 1. `crates/sc-runtime/Cargo.toml` has no `proc-macro = true` and the crate
    source contains no `macro_rules!` exported with `#[macro_export]`.
 2. The `[public] facade` list of `boundaries/sc-runtime/sc-runtime.toml` is
-   `Daemon, DaemonBuilder, DaemonConfig, RuntimeError, mcp_request_body, testing`. It does not
+   `Daemon, DaemonBuilder, DaemonConfig, ServeLimits, RuntimeError, mcp_request_body, testing`. It does not
    list `AppName`. It contains exactly one entry type, one builder type, one
-   configuration struct, one error enum, the one read-only raw-body accessor and one test module, and nothing else.
+   configuration struct, one serve-limits struct, one error enum, the one read-only raw-body accessor and one test module, and nothing else.
    `just lint` (which runs `sc-lint lint sc-boundary`) is clean. A default
    build does not expose `testing`. With `test-util`, the module exposes
    `DaemonFixture` and `instrument_router`; the latter accepts and returns an
