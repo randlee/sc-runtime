@@ -3559,7 +3559,7 @@ One trait holds reads and writes because PRD-STO-1 states the contract so; that 
 
 **Positive:**
 
-- Cron rows live in the application's database and commit in the same batches as application rows.
+- Cron rows live in the application's database, and each cron write is its own transaction.
 - No workspace crate reaches storage through `spawn_blocking`.
 - An application with SQLite links one SQLite client library.
 - The SQLite open policy, the Postgres and MySQL shared code and the cron store each exist once. This closes hexide findings sc-cron F20, F3 and F15, db-sqlite F11 and template F13, F15 and F16.
