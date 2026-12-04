@@ -393,23 +393,12 @@ pub(crate) fn execute_sql(
 pub(crate) fn wait_reply<T>(
     receiver: &Receiver<Result<T, SqliteWriterError>>,
     deadline: Duration,
-    started: Instant,
 ) -> Result<T, SqliteWriterError> {
-    let remaining = reply_wait(started, Instant::now(), deadline);
-    match receiver.recv_timeout(remaining) {
+    match receiver.recv_timeout(deadline) {
         Ok(result) => result,
         Err(RecvTimeoutError::Timeout) => Err(SqliteWriterError::DeadlineExceeded),
         Err(RecvTimeoutError::Disconnected) => Err(SqliteWriterError::ChannelClosed),
     }
-}
-
-#[cfg(feature = "blocking")]
-pub(crate) const fn reply_wait(
-    _started: Instant,
-    _admitted: Instant,
-    budget: Duration,
-) -> Duration {
-    budget
 }
 
 #[cfg(all(test, feature = "blocking"))]
