@@ -59,7 +59,7 @@ async fn rejecting_receiver_preserves_runtime_failure() {
     ));
     let mut config = DaemonConfig::default();
     // Endpoint validation fails before any signal, lock or application store side effect.
-    config.endpoint_flag = Some("not-an-endpoint".into());
+    config.endpoint_flags = vec!["not-an-endpoint".into()];
     let outcome = Daemon::builder(&app, &config)
         .logger(receiver)
         .stores(|| async {

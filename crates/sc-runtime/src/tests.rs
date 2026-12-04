@@ -25,12 +25,12 @@ fn rooted_config(root: &std::path::Path) -> DaemonConfig {
     config.transport.instance_root = Some(root.to_path_buf());
     #[cfg(unix)]
     {
-        config.endpoint_flag = Some(format!("uds:{}", root.join("daemon.sock").display()));
+        config.endpoint_flags = vec![format!("uds:{}", root.join("daemon.sock").display())];
     }
     #[cfg(windows)]
     {
         let addr = std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, 0));
-        config.endpoint_flag = Some(format!("tcp:{addr}"));
+        config.endpoint_flags = vec![format!("tcp:{addr}")];
     }
     config
 }
@@ -97,7 +97,7 @@ async fn lock_precedes_stores_then_routes_and_mcp() {
             .with_control(RunControl::detached(Some(stop_rx)))
             .run_with_cleanup_and_bound(
                 move |ep| {
-                    let _ = ready_tx.send(ep);
+                    let _ = ready_tx.send(ep[0].clone());
                 },
                 || async {},
             )
@@ -128,7 +128,7 @@ async fn lock_contention_skips_stores() {
                 .with_control(RunControl::detached(Some(stop_rx)))
                 .run_with_cleanup_and_bound(
                     move |ep| {
-                        let _ = ready_tx.send(ep);
+                        let _ = ready_tx.send(ep[0].clone());
                     },
                     || async {},
                 )
@@ -136,9 +136,11 @@ async fn lock_contention_skips_stores() {
         }
     });
     let _endpoint = ready_rx.await.expect("holder ready");
+    let mut contender_config = config.clone();
+    contender_config.endpoint_flags = vec!["tcp:127.0.0.1:0".into()];
     let called = Arc::new(Mutex::new(false));
     let flag = Arc::clone(&called);
-    let err = Daemon::builder(&app(), &config)
+    let err = Daemon::builder(&app(), &contender_config)
         .stores(move || {
             let flag = Arc::clone(&flag);
             async move {
@@ -166,7 +168,7 @@ async fn stores_error_skips_routes_and_bind() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut config = rooted_config(dir.path());
     let endpoint = dir.path().join("daemon.sock");
-    config.endpoint_flag = Some(format!("uds:{}", endpoint.display()));
+    config.endpoint_flags = vec![format!("uds:{}", endpoint.display())];
     let routes_called = Arc::new(Mutex::new(false));
     let flag = Arc::clone(&routes_called);
     let err = Daemon::builder(&app(), &config)
@@ -227,7 +229,7 @@ async fn file_instance_root_is_not_lock_held() {
 async fn bad_endpoint_does_not_bind() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut config = rooted_config(dir.path());
-    config.endpoint_flag = Some("not-an-endpoint".to_owned());
+    config.endpoint_flags = vec!["not-an-endpoint".to_owned()];
     let called = Arc::new(Mutex::new(false));
     let flag = Arc::clone(&called);
     let err = Daemon::builder(&app(), &config)
@@ -252,6 +254,205 @@ async fn bad_endpoint_does_not_bind() {
     assert!(cause.contains(transport.code()), "{cause}");
     assert_ne!(cause, transport.to_string());
     assert!(!*called.lock().expect("flag"));
+    assert!(!dir.path().join("daemon.lock").exists());
+}
+
+#[tokio::test]
+async fn duplicate_endpoints_fail_before_lock_and_stores() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let mut config = rooted_config(dir.path());
+    config.endpoint_flags = vec!["tcp:127.0.0.1:9001".into(), "tcp:127.0.0.1:9001".into()];
+    let called = Arc::new(Mutex::new(false));
+    let flag = Arc::clone(&called);
+    let error = Daemon::builder(&app(), &config)
+        .stores(move || {
+            let flag = Arc::clone(&flag);
+            async move {
+                *flag.lock().expect("flag") = true;
+                Ok(())
+            }
+        })
+        .routes(|()| OpenApiRouter::new())
+        .run()
+        .await
+        .expect_err("duplicate endpoint");
+    assert_eq!(error.kind(), crate::RuntimeErrorKind::EndpointFailed);
+    assert_eq!(
+        error.transport().expect("transport").code(),
+        sc_transport::CODE_DUPLICATE_ENDPOINT
+    );
+    assert!(!*called.lock().expect("flag"));
+    assert!(!dir.path().join("daemon.lock").exists());
+}
+
+#[tokio::test]
+async fn daemon_serves_the_same_router_on_tcp_and_uds_once_each() {
+    let dir = tempfile::tempdir().expect("root");
+    let mut config = rooted_config(dir.path());
+    #[cfg(unix)]
+    {
+        config.endpoint_flags = vec![
+            "tcp:127.0.0.1:0".into(),
+            format!("uds:{}", dir.path().join("second.sock").display()),
+        ];
+    }
+    #[cfg(windows)]
+    {
+        let first = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("first");
+        let second =
+            std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("second");
+        config.endpoint_flags = vec![
+            format!("tcp:{}", first.local_addr().expect("first address")),
+            format!("tcp:{}", second.local_addr().expect("second address")),
+        ];
+        drop((first, second));
+    }
+    let (bound_tx, bound_rx) = oneshot::channel();
+    let (stop_tx, stop_rx) = oneshot::channel();
+    let callback_count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let callback_count_in_run = Arc::clone(&callback_count);
+    let task = tokio::spawn(async move {
+        Daemon::builder(&app(), &config)
+            .stores(|| async { Ok(()) })
+            .routes(|()| {
+                OpenApiRouter::new()
+                    .route("/shared", axum::routing::get(|| async { "same router" }))
+            })
+            .with_control(RunControl::detached(Some(stop_rx)))
+            .run_with_cleanup_and_bound(
+                move |endpoints| {
+                    callback_count_in_run.fetch_add(1, Ordering::SeqCst);
+                    let _ = bound_tx.send(endpoints.to_vec());
+                },
+                || async {},
+            )
+            .await
+    });
+    let endpoints = tokio::time::timeout(crate::constants::HANG_GUARD, bound_rx)
+        .await
+        .expect("bound callback")
+        .expect("bound endpoints");
+    assert_eq!(endpoints.len(), 2);
+    assert_eq!(callback_count.load(Ordering::SeqCst), 1);
+    for endpoint in &endpoints {
+        let client = reqwest::Client::builder().timeout(crate::constants::HANG_GUARD);
+        let (client, url) = match endpoint {
+            sc_transport::Endpoint::Tcp(address) => {
+                assert_ne!(address.port(), 0);
+                (client, format!("http://{address}/shared"))
+            }
+            #[cfg(unix)]
+            sc_transport::Endpoint::Uds(path) => (
+                client.unix_socket(path.clone()),
+                "http://localhost/shared".to_owned(),
+            ),
+            other => panic!("unsupported endpoint: {other}"),
+        };
+        let response = client
+            .build()
+            .expect("client")
+            .get(url)
+            .send()
+            .await
+            .expect("request");
+        assert_eq!(response.status(), reqwest::StatusCode::OK);
+        assert_eq!(response.text().await.expect("body"), "same router");
+    }
+    stop_tx.send(()).expect("stop");
+    task.await.expect("join").expect("serve");
+    for endpoint in &endpoints {
+        let client = reqwest::Client::builder().timeout(crate::constants::HANG_GUARD);
+        let (client, url) = match endpoint {
+            sc_transport::Endpoint::Tcp(address) => (client, format!("http://{address}/shared")),
+            #[cfg(unix)]
+            sc_transport::Endpoint::Uds(path) => (
+                client.unix_socket(path.clone()),
+                "http://localhost/shared".to_owned(),
+            ),
+            other => panic!("unsupported endpoint: {other}"),
+        };
+        assert!(
+            client
+                .build()
+                .expect("client")
+                .get(url)
+                .send()
+                .await
+                .is_err()
+        );
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn second_bind_failure_drops_the_first_listener_before_cleanup() {
+    let held = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("held");
+    let held_addr = held.local_addr().expect("held address");
+    let dir = tempfile::tempdir().expect("root");
+    let mut config = rooted_config(dir.path());
+    let first_path = dir.path().join("first.sock");
+    config.endpoint_flags = vec![
+        format!("uds:{}", first_path.display()),
+        format!("tcp:{held_addr}"),
+    ];
+    let callback_count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let callback_count_in_run = Arc::clone(&callback_count);
+    let error = Daemon::builder(&app(), &config)
+        .stores(|| async { Ok(()) })
+        .routes(|()| OpenApiRouter::new())
+        .run_with_cleanup_and_bound(
+            move |_| {
+                callback_count_in_run.fetch_add(1, Ordering::SeqCst);
+            },
+            || async {},
+        )
+        .await
+        .expect_err("second bind must fail");
+    assert_eq!(error.kind(), crate::RuntimeErrorKind::BindFailed);
+    assert_eq!(callback_count.load(Ordering::SeqCst), 0);
+    assert!(
+        !first_path.exists(),
+        "first UDS listener was released on rollback"
+    );
+}
+
+#[tokio::test]
+async fn configured_body_limit_rejects_an_oversized_json_request() {
+    use crate::testing::DaemonFixture;
+    use axum::{Json, routing::post};
+
+    let config = DaemonConfig {
+        endpoint_flags: vec!["tcp:127.0.0.1:0".into()],
+        limits: crate::ServeLimits {
+            body_limit_bytes: 24,
+            ..crate::ServeLimits::default()
+        },
+        ..DaemonConfig::default()
+    };
+    let fixture = DaemonFixture::start_with(
+        Daemon::builder(&app(), &config)
+            .stores(|| async { Ok(()) })
+            .routes(|_| {
+                OpenApiRouter::new().route(
+                    "/echo",
+                    post(|Json(body): Json<serde_json::Value>| async move { Json(body) }),
+                )
+            }),
+        || async {},
+    )
+    .await
+    .expect("fixture");
+    let address = fixture.endpoint_str();
+    let address = address.strip_prefix("tcp:").expect("TCP endpoint");
+    let response = reqwest::Client::new()
+        .post(format!("http://{address}/echo"))
+        .timeout(crate::constants::HANG_GUARD)
+        .json(&serde_json::json!({"payload":"larger than the configured body limit"}))
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), reqwest::StatusCode::PAYLOAD_TOO_LARGE);
+    fixture.shutdown().await.expect("shutdown");
 }
 
 #[tokio::test]
@@ -281,7 +482,7 @@ async fn busy_tcp_port_is_bind_failed() {
     let addr = listener.local_addr().expect("addr");
     let dir = tempfile::tempdir().expect("temp dir");
     let mut config = rooted_config(dir.path());
-    config.endpoint_flag = Some(format!("tcp:{addr}"));
+    config.endpoint_flags = vec![format!("tcp:{addr}")];
     let err = Daemon::builder(&app(), &config)
         .stores(|| async { Ok(()) })
         .routes(|()| OpenApiRouter::new())
@@ -311,10 +512,15 @@ async fn busy_tcp_port_is_bind_failed() {
     drop(listener);
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn shutdown_drain_is_bounded() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let config = rooted_config(dir.path());
+    let mut config = rooted_config(dir.path());
+    config.endpoint_flags = vec![
+        "tcp:127.0.0.1:0".into(),
+        format!("uds:{}", dir.path().join("second.sock").display()),
+    ];
     let (ready_tx, ready_rx) = oneshot::channel();
     let (stop_tx, stop_rx) = oneshot::channel();
     let (entered, started) = oneshot::channel();
@@ -367,16 +573,28 @@ async fn shutdown_drain_is_bounded() {
             .with_control(control)
             .run_with_cleanup_and_bound(
                 move |ep| {
-                    let _ = ready_tx.send(ep);
+                    let _ = ready_tx.send(ep.to_vec());
                 },
                 || async {},
             )
             .await
     });
-    let endpoint = tokio::time::timeout(crate::constants::HANG_GUARD, ready_rx)
+    let endpoints = tokio::time::timeout(crate::constants::HANG_GUARD, ready_rx)
         .await
         .expect("daemon startup hung")
         .expect("daemon ready");
+    let endpoint = endpoints[0].clone();
+    let other_endpoint = endpoints[1].clone();
+    let connect = |endpoint: &sc_transport::Endpoint| match endpoint {
+        sc_transport::Endpoint::Tcp(address) => {
+            std::net::TcpStream::connect_timeout(address, crate::constants::HANG_GUARD).map(drop)
+        }
+        sc_transport::Endpoint::Uds(path) => {
+            std::os::unix::net::UnixStream::connect(path).map(drop)
+        }
+        _ => unreachable!("only TCP and UDS are configured"),
+    };
+    connect(&other_endpoint).expect("second listener is accepting connections");
     let client = reqwest::Client::builder()
         .connect_timeout(crate::constants::HANG_GUARD)
         .timeout(crate::constants::HANG_GUARD);
@@ -418,6 +636,10 @@ async fn shutdown_drain_is_bounded() {
         .expect("request joined")
         .expect("timeout envelope");
     assert_eq!(body["error"]["code"], "RUNTIME.DRAIN_TIMEOUT");
+    assert!(
+        connect(&other_endpoint).is_err(),
+        "second listener stopped with the first"
+    );
     assert!(
         cancelled.load(Ordering::SeqCst),
         "handler future must be dropped"
@@ -468,9 +690,18 @@ impl Drop for CancelOnDrop {
 #[test]
 fn daemon_config_deserializes() {
     let config: DaemonConfig = serde_json::from_str(
-        r#"{"endpoint":"tcp:127.0.0.1:9","instance_root":"instance","tcp_port":9,"endpoint_flag":"uds:sock"}"#,
+        r#"{"endpoint":"tcp:127.0.0.1:9","instance_root":"instance","tcp_port":9,"endpoint_flags":["uds:sock"],"limits":{"request_timeout":"5s","drain_timeout":"7ms","body_limit_bytes":4096}}"#,
     )
     .expect("json");
+    assert_eq!(
+        config.limits.request_timeout,
+        std::time::Duration::from_secs(5)
+    );
+    assert_eq!(
+        config.limits.drain_timeout,
+        std::time::Duration::from_millis(7)
+    );
+    assert_eq!(config.limits.body_limit_bytes, 4096);
     let _ = Daemon::builder(&app(), &config);
 }
 
@@ -490,7 +721,7 @@ async fn mcp_retains_the_consumers_configured_body_limit() {
     use crate::testing::DaemonFixture;
     use axum::http::StatusCode;
     let config = DaemonConfig {
-        endpoint_flag: Some("tcp:127.0.0.1:0".into()),
+        endpoint_flags: vec!["tcp:127.0.0.1:0".into()],
         ..DaemonConfig::default()
     };
     for limit in [64, 4096] {

@@ -57,7 +57,7 @@ async fn child() -> Result<(), RuntimeError> {
             .expect("root")
             .into(),
     );
-    config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
+    config.endpoint_flags = vec!["tcp:127.0.0.1:0".into()];
     if std::env::var_os("SC_RUNTIME_CONSOLE_LOCK_PROBE").is_some() {
         let opened = Arc::new(AtomicBool::new(false));
         let attempted = opened.clone();
@@ -91,7 +91,7 @@ async fn child() -> Result<(), RuntimeError> {
         })
         .routes(|_| OpenApiRouter::new().routes(utoipa_axum::routes!(slow)))
         .run_with_cleanup_and_bound(
-            |endpoint| {
+            |endpoints| {
                 let address = std::env::var(CONTROL).expect("control endpoint");
                 let mut stream = std::net::TcpStream::connect_timeout(
                     &address.parse().expect("control address"),
@@ -99,7 +99,8 @@ async fn child() -> Result<(), RuntimeError> {
                 )
                 .expect("bound connection");
                 stream.set_write_timeout(Some(WAIT)).expect("write timeout");
-                let body = serde_json::json!({"event":"bound", "endpoint":endpoint.to_string()});
+                let body =
+                    serde_json::json!({"event":"bound", "endpoint":endpoints[0].to_string()});
                 writeln!(stream, "{body}").expect("bound receipt");
             },
             move || async move {

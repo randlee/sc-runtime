@@ -123,7 +123,7 @@ async fn serve_child() -> bool {
         let serve = tokio::spawn(async move {
             let mut config = DaemonConfig::default();
             config.transport.instance_root = Some(root);
-            config.endpoint_flag = Some(endpoint_for_run);
+            config.endpoint_flags = vec![endpoint_for_run];
             sc_runtime::Daemon::builder(&common::app(), &config)
                 .stores(|| async { Ok(()) })
                 .routes(slow_router)
@@ -296,7 +296,7 @@ async fn drive_signal(signal: &str) {
     assert!(later.is_err(), "listener still accepts");
     let mut restarted = DaemonConfig::default();
     restarted.transport.instance_root = Some(dir.path().to_path_buf());
-    restarted.endpoint_flag = Some(format!("uds:{}", sock.display()));
+    restarted.endpoint_flags = vec![format!("uds:{}", sock.display())];
     let fixture = DaemonFixture::start_with(
         sc_runtime::Daemon::builder(&common::app(), &(restarted))
             .stores(|| async { Ok(()) })

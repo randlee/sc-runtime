@@ -8,7 +8,7 @@ use std::sync::Arc;
 use sc_command::observability::{NoopCanonicalLog, SharedCanonicalLog};
 
 use rmcp::transport::streamable_http_server::StreamableHttpService;
-use sc_transport::{AppName, Endpoint};
+use sc_transport::{AppName, Endpoint, Listener};
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::config::DaemonConfig;
@@ -202,7 +202,7 @@ where
         self
     }
 
-    /// Locks, opens stores, mounts routes and optional MCP, binds one listener, and serves.
+    /// Locks, opens stores, mounts routes and optional MCP, binds all configured listeners, and serves.
     ///
     /// `run` is available only after [`stores`](DaemonBuilder::stores) and
     /// [`routes`](DaemonBuilder::routes). [`mcp`](DaemonBuilder::mcp) is optional
@@ -266,10 +266,10 @@ where
         self.run_with_cleanup_and_bound(|_| {}, cleanup).await
     }
 
-    /// Reports the actual owned endpoint after binding, then runs with application cleanup.
+    /// Reports the actual owned endpoints after binding, then runs with application cleanup.
     ///
-    /// `on_bound` runs once after successful binding while the same listener
-    /// remains owned. It reports binding, not health readiness, and must return
+    /// `on_bound` runs once after every configured listener binds successfully.
+    /// It reports binding, not health readiness, and must return
     /// promptly. Handle a dropped receipt receiver without panicking. No callback
     /// is made on a pre-bind failure. Startup order and cleanup ownership are the
     /// same as [`Self::run_with_cleanup`]; await the returned future to completion.
@@ -282,7 +282,7 @@ where
         cleanup: FCleanup,
     ) -> Result<(), RuntimeError>
     where
-        FBound: FnOnce(Endpoint) + Send + 'static,
+        FBound: FnOnce(&[Endpoint]) + Send + 'static,
         FCleanup: FnOnce() -> Cleanup,
         Cleanup: Future<Output = ()>,
     {
@@ -305,9 +305,10 @@ where
         let stores_for_cleanup = &mut retained_stores;
         let result = async move {
             let root = resolve_root(&app, &config)?;
-            let endpoint = resolve_endpoint(&app, &config, &root)?;
+            let endpoints = resolve_endpoints(&app, &config, &root)?;
             let signals = shutdown::install(control.listen_for_signals).await?;
             *retained_instance = Some(lock::acquire(&root)?);
+            control.drain = config.limits.drain_timeout;
             let stores = stores().await?;
             *stores_for_cleanup = Some(stores.clone());
             let openapi = routes(stores.clone());
@@ -316,7 +317,15 @@ where
                 Some(mount) => mount(router, stores),
                 None => router,
             };
-            serve(router, &endpoint, &mut control, signals, serve_logger).await
+            serve(
+                router,
+                &endpoints,
+                &mut control,
+                signals,
+                serve_logger,
+                &config,
+            )
+            .await
         }
         .await;
         cleanup().await;
@@ -329,34 +338,36 @@ where
 
 async fn serve(
     router: axum::Router,
-    endpoint: &Endpoint,
+    endpoints: &[Endpoint],
     control: &mut RunControl,
     signals: Option<shutdown::Signals>,
     logger: SharedCanonicalLog,
+    config: &DaemonConfig,
 ) -> Result<(), RuntimeError> {
-    let listener = match sc_transport::bind(endpoint).await {
-        Ok(listener) => listener,
-        Err(err) => {
-            return Err(RuntimeError::from_transport(TransportStep::Bind, err));
-        }
-    };
-    let bound = match listener.local_endpoint() {
-        Ok(bound) => bound,
-        Err(err) => {
-            drop(listener);
-            return Err(RuntimeError::from_transport(TransportStep::Bind, err));
-        }
-    };
+    let mut listeners = Vec::with_capacity(endpoints.len());
+    let mut bound = Vec::with_capacity(endpoints.len());
+    for endpoint in endpoints {
+        let listener = sc_transport::bind(endpoint)
+            .await
+            .map_err(|err| RuntimeError::from_transport(TransportStep::Bind, err))?;
+        let local_endpoint = listener
+            .local_endpoint()
+            .map_err(|err| RuntimeError::from_transport(TransportStep::Bind, err))?;
+        listeners.push(listener);
+        bound.push(local_endpoint);
+    }
     if let Some(on_bound) = control.on_bound.take() {
-        on_bound(bound);
+        on_bound(&bound);
     }
     let drain = control.drain;
     let cancel = control.shutdown.take();
     let (drain_tx, drain_rx) = tokio::sync::watch::channel(false);
     let metrics = router::RequestMetrics::new();
-    let (request_limit, serve_bound) = deadline_limits(control);
+    let (request_limit, serve_bound) = deadline_limits(control, &config.limits);
     let router = router::with_request_tracking(
-        router::with_request_timeout(router, request_limit, drain_rx.clone(), drain),
+        router::with_request_timeout(router, request_limit, drain_rx.clone(), drain).layer(
+            axum::extract::DefaultBodyLimit::max(config.limits.body_limit_bytes),
+        ),
         metrics,
         logger,
     );
@@ -366,50 +377,84 @@ async fn serve(
     } else {
         router
     };
-    let mut graceful_shutdown = drain_rx;
-    let served =
-        axum::serve(listener, router.into_make_service()).with_graceful_shutdown(async move {
-            let _ = graceful_shutdown.wait_for(|draining| *draining).await;
-        });
-    let mut served = Box::pin(served.into_future());
-
-    let early = tokio::select! {
-        result = &mut served => Some(result),
-        () = shutdown::wait(signals, cancel) => None,
-    };
-    if let Some(result) = early {
-        drop(served);
-        return result.map_err(RuntimeError::serve_failed_io);
+    let mut tasks = tokio::task::JoinSet::new();
+    for listener in listeners {
+        spawn_listener(&mut tasks, listener, router.clone(), drain_rx.clone());
     }
-
+    let mut signal_wait = Box::pin(shutdown::wait(signals, cancel));
+    let first_exit = tokio::select! {
+        result = tasks.join_next() => Some(result),
+        () = &mut signal_wait => None,
+    };
+    let early_error = first_exit.flatten().and_then(|result| match result {
+        Ok(Ok(())) => Some(RuntimeError::serve_failed("listener stopped unexpectedly")),
+        other => joined_listener_error(other),
+    });
     let _ = drain_tx.send(true);
-    let waited = tokio::time::timeout(serve_bound, &mut served).await.ok();
-    drop(served);
-    backstop_outcome(waited, serve_bound)
+    let waited = tokio::time::timeout(serve_bound, async {
+        let mut first_error = early_error;
+        while let Some(result) = tasks.join_next().await {
+            if first_error.is_none() {
+                first_error = joined_listener_error(result);
+            }
+        }
+        first_error
+    })
+    .await;
+    match waited {
+        Ok(Some(error)) => Err(error),
+        Ok(None) => Ok(()),
+        Err(_) => {
+            tasks.abort_all();
+            while tasks.join_next().await.is_some() {}
+            Err(RuntimeError::serve_failed(format!(
+                "listeners did not finish within {serve_bound:?} after shutdown"
+            )))
+        }
+    }
 }
 
-fn backstop_outcome(
-    waited: Option<std::io::Result<()>>,
-    bound: std::time::Duration,
-) -> Result<(), RuntimeError> {
-    match waited {
-        Some(result) => result.map_err(RuntimeError::serve_failed_io),
-        None => Err(RuntimeError::serve_failed(format!(
-            "server did not finish within {bound:?} after shutdown"
+fn spawn_listener(
+    tasks: &mut tokio::task::JoinSet<std::io::Result<()>>,
+    listener: Listener,
+    router: axum::Router,
+    mut drain: tokio::sync::watch::Receiver<bool>,
+) {
+    tasks.spawn(async move {
+        axum::serve(listener, router.into_make_service())
+            .with_graceful_shutdown(async move {
+                let _ = drain.wait_for(|draining| *draining).await;
+            })
+            .into_future()
+            .await
+    });
+}
+
+fn joined_listener_error(
+    result: Result<std::io::Result<()>, tokio::task::JoinError>,
+) -> Option<RuntimeError> {
+    match result {
+        Ok(Ok(())) => None,
+        Ok(Err(error)) => Some(RuntimeError::serve_failed_io(error)),
+        Err(error) => Some(RuntimeError::serve_failed(format!(
+            "listener task failed: {error}"
         ))),
     }
 }
 
 /// Keep real-time fallback guards out of tests that explicitly signal expiry.
-fn deadline_limits(control: &RunControl) -> (std::time::Duration, std::time::Duration) {
+fn deadline_limits(
+    _control: &RunControl,
+    limits: &crate::ServeLimits,
+) -> (std::time::Duration, std::time::Duration) {
     #[cfg(test)]
-    if control.drain_test.is_some() {
+    if _control.drain_test.is_some() {
         return (crate::constants::HANG_GUARD, crate::constants::HANG_GUARD);
     }
     (
-        crate::constants::REQUEST_TIMEOUT,
-        control
-            .drain
+        limits.request_timeout,
+        limits
+            .drain_timeout
             .saturating_add(crate::constants::DRAIN_BACKSTOP),
     )
 }
@@ -422,23 +467,35 @@ fn resolve_root(app: &AppName, config: &DaemonConfig) -> Result<PathBuf, Runtime
         .map_err(|err| RuntimeError::from_transport(TransportStep::Instance, err))
 }
 
-fn resolve_endpoint(
+fn resolve_endpoints(
     app: &AppName,
     config: &DaemonConfig,
     root: &Path,
-) -> Result<Endpoint, RuntimeError> {
+) -> Result<Vec<Endpoint>, RuntimeError> {
     let mut transport = config.transport.clone();
     transport.instance_root = Some(root.to_path_buf());
-    let flag = config.flag_os();
-    sc_transport::resolve_endpoint_from_env(app, flag.as_deref(), &transport)
+    let flags = config.flag_os();
+    let flag_refs = flags
+        .iter()
+        .map(std::ffi::OsString::as_os_str)
+        .collect::<Vec<_>>();
+    let environment = std::env::var_os("SC_ENDPOINT");
+    sc_transport::resolve_endpoints(app, &flag_refs, environment.as_deref(), &transport)
         .map_err(|err| RuntimeError::from_transport(TransportStep::Endpoint, err))
 }
 
 #[cfg(test)]
-mod backstop_tests {
+mod deadline_tests {
     #[test]
-    fn backstop_elapsed_is_serve_failed() {
-        let error = super::backstop_outcome(None, std::time::Duration::from_secs(1)).unwrap_err();
-        assert_eq!(error.code(), crate::constants::CODE_SERVE_FAILED);
+    fn configured_drain_timeout_adds_the_existing_backstop() {
+        let control = crate::shutdown::RunControl::production();
+        let configured = crate::ServeLimits {
+            request_timeout: std::time::Duration::from_secs(7),
+            drain_timeout: std::time::Duration::from_secs(41),
+            ..crate::ServeLimits::default()
+        };
+        let limits = super::deadline_limits(&control, &configured);
+        assert_eq!(limits.0, std::time::Duration::from_secs(7));
+        assert_eq!(limits.1, std::time::Duration::from_secs(42));
     }
 }

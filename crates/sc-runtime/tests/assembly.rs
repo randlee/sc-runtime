@@ -231,7 +231,7 @@ async fn second_root_cannot_replace_a_live_socket() {
     let sock_dir = tempfile::tempdir().expect("socket dir");
     let sock = sock_dir.path().join("live.sock");
     let mut config = common::config();
-    config.endpoint_flag = Some(format!("uds:{}", sock.display()));
+    config.endpoint_flags = vec![format!("uds:{}", sock.display())];
     let fixture = DaemonFixture::start_with(
         sc_runtime::Daemon::builder(&common::app(), &(config))
             .stores(|| async { Ok(()) })
@@ -243,7 +243,7 @@ async fn second_root_cannot_replace_a_live_socket() {
     let other = tempfile::tempdir().expect("other root");
     let mut second = DaemonConfig::default();
     second.transport.instance_root = Some(other.path().to_path_buf());
-    second.endpoint_flag = Some(format!("uds:{}", sock.display()));
+    second.endpoint_flags = vec![format!("uds:{}", sock.display())];
     let called = Arc::new(Mutex::new(false));
     let flag = Arc::clone(&called);
     let err = Daemon::builder(&common::app(), &second)
@@ -301,7 +301,7 @@ async fn endpoint_override_skips_the_default_socket() {
     let sock_dir = tempfile::tempdir().expect("socket dir");
     let sock = sock_dir.path().join("override.sock");
     let mut config = DaemonConfig::default();
-    config.endpoint_flag = Some(format!("uds:{}", sock.display()));
+    config.endpoint_flags = vec![format!("uds:{}", sock.display())];
     let fixture = DaemonFixture::start_with(
         sc_runtime::Daemon::builder(&common::app(), &(config))
             .stores(|| async { Ok(()) })
@@ -559,7 +559,7 @@ async fn child_uses_the_endpoint_string() {
 #[test]
 fn daemon_config_json_round_trip_shape() {
     let config: DaemonConfig =
-        serde_json::from_str(r#"{"tcp_port":9,"endpoint_flag":null}"#).expect("json");
+        serde_json::from_str(r#"{"tcp_port":9,"endpoint_flags":[]}"#).expect("json");
     assert_eq!(config.transport.tcp_port, Some(9));
-    assert!(config.endpoint_flag.is_none());
+    assert!(config.endpoint_flags.is_empty());
 }

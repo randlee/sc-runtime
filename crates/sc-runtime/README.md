@@ -3,16 +3,19 @@
 `sc-runtime` 0.1.0 is published on crates.io under the MIT license. The repository is <https://github.com/randlee/sc-runtime>. It is published after `sc-config`, `sc-transport`, and `sc-command`.
 
 `sc-runtime` assembles one daemon: the instance lock, the project's stores,
-one router, and one listener. The application loads configuration before
+one router, and an ordered set of listeners. The application loads configuration before
 `Daemon::builder`. This crate does not read a config file and does not depend
 on `sc-config`.
 
 `run` is available only after `stores` and `routes`. `mcp` is optional.
-Inside `run` the order is signals, lock, stores, routes and optional MCP,
-then bind. On Windows, Ctrl-C is registered and polled before the lock.
+It resolves endpoint configuration before taking the instance lock. Then it
+installs signal handlers, locks, opens stores, builds routes and optional MCP,
+and binds. All configured endpoints must bind successfully before the bound
+callback runs. Each listener serves the same router. On Windows, Ctrl-C is registered and polled before the lock.
 SIGINT, SIGTERM, and Windows Ctrl-C stop accepting connections, drain
-in-flight requests up to a bound, and return `Ok(())`. Each request has a
-handler timeout.
+in-flight requests up to the configured drain timeout, and return `Ok(())`.
+`DaemonConfig::limits` sets the handler timeout, drain timeout, and request body
+limit; defaults are 30 seconds, 30 seconds, and 2 MiB.
 
 Applications with background work can use ready-state
 `run_with_cleanup(|| async { /* stop and join application tasks */ })`.
