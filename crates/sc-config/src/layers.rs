@@ -222,6 +222,9 @@ impl Layers {
             }
             variables.extend(layer.variables.iter().cloned());
             for path in &layer.replace {
+                if path.is_empty() {
+                    continue;
+                }
                 remove_path(&mut value, path);
                 provenance.remove_under(path);
             }
