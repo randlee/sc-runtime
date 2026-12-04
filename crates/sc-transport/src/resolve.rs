@@ -67,9 +67,9 @@ pub(crate) fn instance_root_from_base(
 /// Resolves one endpoint from the first source that supplies a value.
 ///
 /// Precedence is the `--endpoint` flag (`flag`), then `SC_ENDPOINT`
-/// (`environment`), then [`TransportConfig::endpoint`], then the platform
-/// default. `None` means that source is absent. A present value that does not
-/// parse is an error and does not fall through.
+/// (`environment`), then the configuration, then the platform default. This
+/// is a compatibility wrapper around [`resolve_endpoints`] and returns the
+/// first endpoint in its result.
 ///
 /// The Unix default is a UDS path `<instance-root>/daemon.sock`. An explicit
 /// [`TransportConfig::instance_root`] is used unchanged. The Windows default
@@ -102,16 +102,108 @@ pub fn resolve_endpoint(
     environment: Option<&OsStr>,
     config: &TransportConfig,
 ) -> Result<Endpoint, TransportError> {
-    if let Some(flag) = flag {
-        return Endpoint::parse_os(flag);
+    let flags = flag.into_iter().collect::<Vec<_>>();
+    resolve_endpoints(app, &flags, environment, config)?
+        .into_iter()
+        .next()
+        .ok_or_else(|| {
+            TransportError::invalid_endpoint(
+                "resolved endpoint list",
+                "the resolver returned no endpoints",
+            )
+        })
+}
+
+/// Resolves an ordered, nonempty endpoint list from the first source present.
+///
+/// Precedence is the repeatable `--endpoint` flags, then `SC_ENDPOINT`
+/// (`environment`), then [`TransportConfig::endpoints`] or the legacy
+/// [`TransportConfig::endpoint`], then the platform default. A present source
+/// supplies the whole list. `SC_ENDPOINT` uses commas between endpoint texts.
+/// Every value must parse, and an endpoint may appear only once.
+///
+/// # Errors
+///
+/// Returns [`TransportError::InvalidEndpoint`] for an invalid endpoint value
+/// or when both configuration endpoint fields are set, and
+/// [`TransportError::DuplicateEndpoint`] when an endpoint is repeated.
+pub fn resolve_endpoints(
+    app: &AppName,
+    flags: &[&OsStr],
+    environment: Option<&OsStr>,
+    config: &TransportConfig,
+) -> Result<Vec<Endpoint>, TransportError> {
+    let endpoints = if !flags.is_empty() {
+        parse_endpoints(flags.iter().copied())?
+    } else if let Some(environment) = environment {
+        parse_endpoints(split_environment(environment)?)?
+    } else if let Some(configured) = configured_endpoints(config)? {
+        configured
+    } else {
+        vec![platform_default(app, config)?]
+    };
+
+    reject_duplicates(endpoints)
+}
+
+fn configured_endpoints(config: &TransportConfig) -> Result<Option<Vec<Endpoint>>, TransportError> {
+    if let Some(endpoint) = &config.endpoint
+        && !config.endpoints.is_empty()
+    {
+        return Err(TransportError::invalid_endpoint(
+            format!(
+                "endpoint = {endpoint:?}; endpoints = {:?}",
+                config.endpoints
+            ),
+            "TransportConfig.endpoint and TransportConfig.endpoints cannot both be set",
+        ));
     }
-    if let Some(environment) = environment {
-        return Endpoint::parse_os(environment);
+    if !config.endpoints.is_empty() {
+        return parse_endpoints(config.endpoints.iter().map(OsStr::new)).map(Some);
     }
-    if let Some(configured) = &config.endpoint {
-        return configured.parse();
+    if let Some(endpoint) = &config.endpoint {
+        return endpoint.parse().map(|endpoint| Some(vec![endpoint]));
     }
-    platform_default(app, config)
+    Ok(None)
+}
+
+fn parse_endpoints<'a>(
+    values: impl IntoIterator<Item = &'a OsStr>,
+) -> Result<Vec<Endpoint>, TransportError> {
+    values.into_iter().map(Endpoint::parse_os).collect()
+}
+
+#[cfg(unix)]
+fn split_environment(value: &OsStr) -> Result<Vec<&OsStr>, TransportError> {
+    use std::os::unix::ffi::OsStrExt;
+
+    Ok(value
+        .as_bytes()
+        .split(|byte| *byte == b',')
+        .map(OsStr::from_bytes)
+        .collect())
+}
+
+#[cfg(not(unix))]
+fn split_environment(value: &OsStr) -> Result<Vec<&OsStr>, TransportError> {
+    let Some(text) = value.to_str() else {
+        return Err(TransportError::invalid_endpoint(
+            value.to_string_lossy(),
+            "endpoint list is not valid Unicode",
+        ));
+    };
+    Ok(text.split(',').map(OsStr::new).collect())
+}
+
+fn reject_duplicates(endpoints: Vec<Endpoint>) -> Result<Vec<Endpoint>, TransportError> {
+    let mut seen = Vec::with_capacity(endpoints.len());
+    for endpoint in &endpoints {
+        if seen.contains(endpoint) {
+            return Err(TransportError::duplicate_endpoint(endpoint.to_string()));
+        }
+        seen.push(endpoint.clone());
+    }
+    Ok(endpoints)
 }
 
 /// Resolves an endpoint, reading `SC_ENDPOINT` from the process environment.

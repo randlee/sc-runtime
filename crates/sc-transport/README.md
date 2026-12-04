@@ -7,6 +7,18 @@ requests with reqwest, and optionally binds UDS/TCP listeners when built with
 the `server` feature. Failures are `TransportError` values; the crate does not
 start daemons or decode application envelopes.
 
+`TransportConfig.endpoint` remains available for one endpoint. Set
+`TransportConfig.endpoints` for an ordered list; `resolve_endpoints` applies
+the same flag, environment, config, and platform-default precedence as
+`resolve_endpoint`. Repeat `--endpoint` to pass multiple values, or provide a
+comma-separated `SC_ENDPOINT`. A UDS path cannot contain a comma. Endpoint
+lists reject repeated values with `TRANSPORT.DUPLICATE_ENDPOINT`.
+
+```toml
+[daemon.transport]
+endpoints = ["uds:/run/my-app/daemon.sock", "tcp:127.0.0.1:7400"]
+```
+
 ```rust,no_run
 use sc_transport::{resolve_endpoint, AppName, Endpoint, TransportConfig};
 

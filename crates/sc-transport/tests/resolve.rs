@@ -5,6 +5,7 @@ use std::net::Ipv4Addr;
 
 use sc_transport::{
     AppName, Endpoint, TransportConfig, TransportError, instance_root, resolve_endpoint,
+    resolve_endpoints,
 };
 
 fn app(name: &str) -> AppName {
@@ -142,4 +143,126 @@ fn config_type_deserializes() {
         serde_json::from_str(r#"{"tcp_port":9,"endpoint":"tcp:127.0.0.1:9"}"#).unwrap();
     assert_eq!(parsed.tcp_port, Some(9));
     assert_eq!(parsed.endpoint.as_deref(), Some("tcp:127.0.0.1:9"));
+}
+
+#[test]
+fn transport_config_endpoints_deserialize_with_empty_default() {
+    assert!(config().endpoints.is_empty());
+    let parsed: TransportConfig =
+        serde_json::from_str(r#"{"endpoints":["uds:a","tcp:127.0.0.1:9"]}"#).unwrap();
+    assert_eq!(parsed.endpoints, ["uds:a", "tcp:127.0.0.1:9"]);
+}
+
+#[test]
+fn resolve_endpoints_precedence_and_single_compat() {
+    let app = app("app-a");
+    let mut cfg = config();
+    cfg.endpoint = Some("tcp:127.0.0.1:8".to_owned());
+    cfg.endpoints = vec!["tcp:127.0.0.1:7".to_owned()];
+
+    let flags = [OsStr::new("uds:/flags.sock"), OsStr::new("tcp:127.0.0.1:1")];
+    let from_flags = resolve_endpoints(
+        &app,
+        &flags,
+        Some(OsStr::new("tcp:127.0.0.1:2,tcp:127.0.0.1:3")),
+        &cfg,
+    )
+    .unwrap_or_else(|err| panic!("{err}"));
+    assert_eq!(
+        from_flags,
+        [
+            Endpoint::Uds("/flags.sock".into()),
+            "tcp:127.0.0.1:1".parse::<Endpoint>().unwrap()
+        ]
+    );
+
+    let from_environment = resolve_endpoints(
+        &app,
+        &[],
+        Some(OsStr::new("tcp:127.0.0.1:2,tcp:127.0.0.1:3")),
+        &cfg,
+    )
+    .unwrap_or_else(|err| panic!("{err}"));
+    assert_eq!(
+        from_environment,
+        [
+            "tcp:127.0.0.1:2".parse::<Endpoint>().unwrap(),
+            "tcp:127.0.0.1:3".parse::<Endpoint>().unwrap()
+        ]
+    );
+
+    cfg.endpoint = None;
+    let from_config =
+        resolve_endpoints(&app, &[], None, &cfg).unwrap_or_else(|err| panic!("{err}"));
+    assert_eq!(
+        from_config,
+        ["tcp:127.0.0.1:7".parse::<Endpoint>().unwrap()]
+    );
+
+    cfg.endpoints = vec!["tcp:127.0.0.1:7".to_owned(), "uds:second.sock".to_owned()];
+    assert_eq!(
+        resolve_endpoint(&app, None, None, &cfg).unwrap_or_else(|err| panic!("{err}")),
+        "tcp:127.0.0.1:7".parse::<Endpoint>().unwrap()
+    );
+
+    cfg.endpoint = Some("uds:legacy.sock".to_owned());
+    cfg.endpoints.clear();
+    assert_eq!(
+        resolve_endpoint(&app, None, None, &cfg).unwrap_or_else(|err| panic!("{err}")),
+        Endpoint::Uds("legacy.sock".into())
+    );
+}
+
+#[test]
+fn resolve_endpoints_rejects_duplicates() {
+    let flags = [OsStr::new("tcp:127.0.0.1:9"), OsStr::new("tcp:127.0.0.1:9")];
+    let err =
+        resolve_endpoints(&app("app-a"), &flags, None, &config()).expect_err("duplicate endpoint");
+    assert!(matches!(err, TransportError::DuplicateEndpoint { .. }));
+    assert_eq!(err.code(), "TRANSPORT.DUPLICATE_ENDPOINT");
+    assert!(err.detail().contains("tcp:127.0.0.1:9"));
+    assert!(err.recovery().contains("Remove duplicate endpoints"));
+}
+
+#[test]
+fn resolve_endpoints_rejects_comma_in_uds_path() {
+    let err = resolve_endpoints(
+        &app("app-a"),
+        &[],
+        Some(OsStr::new("uds:/tmp/socket,with-comma")),
+        &config(),
+    )
+    .expect_err("comma in a UDS path is parsed as a list separator");
+    assert!(matches!(err, TransportError::InvalidEndpoint { .. }));
+    assert_eq!(err.code(), "TRANSPORT.INVALID_ENDPOINT");
+}
+
+#[test]
+fn resolve_endpoints_rejects_endpoint_and_endpoints_conflict() {
+    let mut cfg = config();
+    cfg.endpoint = Some("uds:single.sock".to_owned());
+    cfg.endpoints = vec!["tcp:127.0.0.1:9".to_owned()];
+
+    let err =
+        resolve_endpoints(&app("app-a"), &[], None, &cfg).expect_err("both config fields set");
+    let TransportError::InvalidEndpoint { source, detail, .. } = &err else {
+        panic!("expected InvalidEndpoint, got {err:?}");
+    };
+    assert!(source.contains("endpoint ="), "{source}");
+    assert!(source.contains("endpoints ="), "{source}");
+    assert!(detail.contains("TransportConfig.endpoint"), "{detail}");
+    assert!(detail.contains("TransportConfig.endpoints"), "{detail}");
+}
+
+#[cfg(unix)]
+#[test]
+fn resolve_endpoints_without_overrides_returns_one_unix_default() {
+    let root = std::path::PathBuf::from("/fixed/instance-root");
+    let mut cfg = config();
+    cfg.instance_root = Some(root.clone());
+
+    let endpoints =
+        resolve_endpoints(&app("app-a"), &[], None, &cfg).unwrap_or_else(|err| panic!("{err}"));
+    assert_eq!(endpoints, [Endpoint::Uds(root.join("daemon.sock"))]);
+    assert!(matches!(endpoints.first(), Some(Endpoint::Uds(_))));
 }

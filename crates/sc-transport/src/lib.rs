@@ -48,16 +48,17 @@ pub use client::Client;
 pub use config::TransportConfig;
 #[doc(inline)]
 pub use constants::{
-    CODE_BIND, CODE_DAEMON_NOT_RUNNING, CODE_ENDPOINT_BUSY, CODE_INSTANCE_ROOT,
-    CODE_INVALID_ENDPOINT, CODE_INVALID_NAME, CODE_MISSING_TCP_PORT, CODE_NOT_A_SOCKET,
-    CODE_REQUEST, CODE_RESPONSE_DECODE, CODE_TIMED_OUT, CODE_UNSUPPORTED_ENDPOINT,
+    CODE_BIND, CODE_DAEMON_NOT_RUNNING, CODE_DUPLICATE_ENDPOINT, CODE_ENDPOINT_BUSY,
+    CODE_INSTANCE_ROOT, CODE_INVALID_ENDPOINT, CODE_INVALID_NAME, CODE_MISSING_TCP_PORT,
+    CODE_NOT_A_SOCKET, CODE_REQUEST, CODE_RESPONSE_DECODE, CODE_TIMED_OUT,
+    CODE_UNSUPPORTED_ENDPOINT,
 };
 #[doc(inline)]
 pub use endpoint::Endpoint;
 #[doc(inline)]
 pub use error::{TransportCause, TransportError};
 #[doc(inline)]
-pub use resolve::{instance_root, resolve_endpoint, resolve_endpoint_from_env};
+pub use resolve::{instance_root, resolve_endpoint, resolve_endpoint_from_env, resolve_endpoints};
 
 #[cfg(feature = "server")]
 #[doc(inline)]

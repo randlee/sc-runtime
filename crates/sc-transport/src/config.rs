@@ -6,9 +6,10 @@ use serde::Deserialize;
 
 /// Endpoint and instance-root inputs the resolver reads from caller configuration.
 ///
-/// v0.1 binds exactly one listener. This type is `non_exhaustive` so a later
-/// dual-bind can add a field. It has no `additional_endpoints` field, and v0.1
-/// does not reserve a value that callers are expected to ignore.
+/// A daemon can bind every endpoint in an ordered list. `endpoint` remains
+/// available for one-endpoint configuration; use `endpoints` for a list.
+/// Setting both fields is invalid. This type is `non_exhaustive` and has no
+/// `additional_endpoints` field or reserved value.
 ///
 /// Construct it with [`Default`], then set the fields you need. Other crates
 /// cannot use a struct literal.
@@ -28,12 +29,19 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[non_exhaustive]
 pub struct TransportConfig {
-    /// Endpoint text from configuration, in the same form as `--endpoint`.
+    /// Single endpoint text from configuration, in the same form as `--endpoint`.
     ///
     /// `None` means this source is absent. A present value that does not parse
-    /// is an error and does not fall through to the platform default.
+    /// is an error and does not fall through to the platform default. This
+    /// field cannot be set together with [`Self::endpoints`].
     #[serde(default)]
     pub endpoint: Option<String>,
+    /// Ordered endpoint texts from configuration, each in the same form as `--endpoint`.
+    ///
+    /// An empty list means this source is absent. A nonempty list cannot be
+    /// set together with [`Self::endpoint`].
+    #[serde(default)]
+    pub endpoints: Vec<String>,
     /// Instance root used unchanged in place of the per-user default.
     #[serde(default)]
     pub instance_root: Option<PathBuf>,
