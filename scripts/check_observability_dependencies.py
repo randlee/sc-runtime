@@ -18,7 +18,7 @@ _owned = importlib.util.module_from_spec(_owned_spec)
 _owned_spec.loader.exec_module(_owned)
 OWNERS = (
     "sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime",
-    "sc-cron", "sc-cron-commands", "sc-runtime-db-sqlx",
+    "sc-cron", "sc-cron-commands", "sc-runtime-db-sqlx", "sc-runtime-db-sqlite",
 )
 NO_TYPES = frozenset({"sc-storage", "sc-config", "sc-transport"})
 FORBIDDEN = frozenset({
@@ -169,7 +169,7 @@ def main():
     for owner in OWNERS:
         check_graph(metadata, owner)
     check_isolated_features()
-    print("observability normal/build dependency boundary: PASS (eight SDKs)")
+    print(f"observability normal/build dependency boundary: PASS ({len(OWNERS)} SDKs)")
 
 
 if __name__ == "__main__":

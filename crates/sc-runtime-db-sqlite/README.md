@@ -1,6 +1,6 @@
 # sc-runtime-db-sqlite
 
-An unpublished SQLite implementation of `sc_storage::Storage<T>`. Consumers
+A SQLite implementation of `sc_storage::Storage<T>`. Consumers
 implement `StorageRow` for their row types and create their tables before use.
 The SQLite worker machinery was copied from `atm-core` at commit `08db61f4`.
 
