@@ -237,6 +237,8 @@ A caller decides on the kind, the code and the retry flag without reading messag
 - [ ] A unit test of `sc-runtime-db-sqlite` maps the SQLite results for a full database and for a read-only database to the kind `Unavailable`.
 - [ ] Unit tests of `sc-runtime-db-sqlx` map to the kind `Unavailable` the PostgreSQL states 53100 (disk full) and 25006 (read-only transaction) and the MySQL 8.4 errors 1114 (table full), 1290 and 1836 (read-only server), and MySQL error 1792 through its state 25006: `postgres_disk_full_and_read_only_are_unavailable`, `mysql_full_and_read_only_errors_are_unavailable`.
 - [ ] A test per `sc-runtime-db-sqlx` engine against a real server writes in a read-only transaction and asserts the kind `Unavailable`: `read_only_session_write_is_unavailable`.
+- [ ] A test per `sc-runtime-db-sqlx` engine against a real server reads a stored column whose type the adapter does not support and asserts the kind `SchemaMismatch`: `unsupported_stored_column_type_is_schema_mismatch`.
+- [ ] The test `missing_required_column_is_constraint` of `sc-runtime-db-sqlx` against a real MySQL server writes a row that omits a required column (MySQL error 1364) and asserts the kind `Constraint`.
 - [ ] A test per `sc-runtime-db-sqlx` engine against a real server reads stored text as an integer column and asserts the kind `SchemaMismatch`: `stored_text_value_decoded_as_integer_is_schema_mismatch`.
 
 ### Related Documents
