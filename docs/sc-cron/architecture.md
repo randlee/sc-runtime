@@ -231,7 +231,7 @@ points return `CronError` with their existing argument lists. `RunCoord` owns th
 store, clock and jitter; the storage-handle/SystemJitter construction path shares one Arc
 across all built-ins and emits `cron.scheduler/logger.attached` exactly once.
 No library path flushes or shuts down the full runtime. Component rejection
-preserves zero jitter, corrupt-row skipping, process capture, Monty outcomes
+preserves zero jitter, skipping of rows with invalid values, process capture, Monty outcomes
 and shutdown decisions. The five component rows and both shutdown rows are
 verified by `observability_components`; b-16 owns the future child-kill row.
 
@@ -336,7 +336,7 @@ names/kinds/counts only; trusted raw HookOutput fields remain accessible.
 Exact replacement mitigates accidental disclosure and does not isolate hostile
 source. The complete first-release schema is version 1 with canonical
 `hook_environment` default `{"dotenv":[],"variables":{}}`; a schedule table whose columns the initial load
-cannot read is rejected without migrating/overwriting; corrupt rows are skipped as before.
+cannot read is rejected without migrating/overwriting. A stored value whose storage class differs from its column's type makes the table one the load cannot read. A row whose stored values are read as their column types but are invalid is skipped as before.
 The library remains general purpose, with open application host registrations,
 no signing/approval gates, and no production dependency on sc-compose or ATM.
 
