@@ -291,6 +291,8 @@ mod tests {
             Poll::Pending => panic!("read-only write unexpectedly waited"),
         };
         assert_eq!(write_error.code(), "STO.READ_ONLY_TRANSACTION");
+        assert_eq!(write_error.kind(), StorageErrorKind::Other);
+        assert!(!write_error.retryable());
         drop(write);
 
         let mut insert = Box::pin(transaction.insert(&Row));
@@ -300,6 +302,8 @@ mod tests {
             Poll::Pending => panic!("read-only insert unexpectedly waited"),
         };
         assert_eq!(insert_error.code(), "STO.READ_ONLY_TRANSACTION");
+        assert_eq!(insert_error.kind(), StorageErrorKind::Other);
+        assert!(!insert_error.retryable());
         drop(insert);
 
         assert_eq!(writes.load(Ordering::SeqCst), 0);
