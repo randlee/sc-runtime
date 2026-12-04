@@ -24,16 +24,33 @@ def run(*args: str) -> str:
     ).stdout
 
 
+def publishable_members(root: Path) -> set[str]:
+    """Names of workspace members whose Cargo.toml does not set publish=false."""
+    workspace = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
+    names = set()
+    for pattern in workspace["workspace"]["members"]:
+        for member in root.glob(pattern):
+            crate = tomllib.loads((member / "Cargo.toml").read_text(encoding="utf-8"))
+            if crate["package"].get("publish", True) is not False:
+                names.add(crate["package"]["name"])
+    return names
+
+
+def compare_publish_plan(root: Path, planned: list[str]) -> list[str]:
+    """The publish plan must equal the publishable workspace members exactly."""
+    members = publishable_members(root)
+    if members == set(planned):
+        return []
+    return [
+        "publish plan differs from the publishable workspace crates\n"
+        f"  workspace: {', '.join(sorted(members))}\n"
+        f"  publish plan: {', '.join(sorted(planned))}"
+    ]
+
+
 def check_publish_plan() -> list[str]:
-    """Every crate the release loop would publish must be publishable by cargo."""
-    plan = run("list-publish-plan", "--include-manifest", "--manifest", str(MANIFEST))
-    failures = []
-    for row in plan.splitlines():
-        package, _wait, cargo_toml = row.split("|")
-        crate = tomllib.loads((ROOT / cargo_toml).read_text(encoding="utf-8"))
-        if crate["package"].get("publish", True) is False:
-            failures.append(f"publish plan includes {package}, which has publish=false")
-    return failures
+    plan = run("list-publish-plan", "--manifest", str(MANIFEST))
+    return compare_publish_plan(ROOT, [row.split("|")[0] for row in plan.splitlines()])
 
 
 def check_python_version_sync() -> list[str]:
