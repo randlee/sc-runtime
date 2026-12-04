@@ -145,8 +145,9 @@ impl SqliteWriter {
     ///
     /// Returns the same queue, deadline, and channel errors as [`Self::execute`].
     /// An error returned by `body` is returned to this caller after the rest of
-    /// the outer batch commits or fails. A panic inside `body` closes the writer,
-    /// and this call returns [`SqliteWriterError::ChannelClosed`].
+    /// the outer batch commits or fails. A panic inside `body` rolls back that
+    /// body's writes and returns [`SqliteWriterError::Sqlite`] with
+    /// [`rusqlite::Error::UnwindingPanic`]. The writer remains available.
     pub fn transaction<T, F>(&self, body: F) -> Result<T, SqliteWriterError>
     where
         F: for<'a> FnOnce(&mut super::WriterConn<'a>) -> Result<T, SqliteWriterError>
@@ -157,14 +158,6 @@ impl SqliteWriter {
         super::submit::call(&self.shared, self.deadline(), |reply| {
             Job::transaction(body, reply)
         })
-    }
-
-    /// Enqueues a job that panics on the writer thread before commit.
-    ///
-    /// Every caller queued with that batch receives [`SqliteWriterError::ChannelClosed`].
-    #[cfg(test)]
-    pub(crate) fn panic_for_test(&self) -> Result<(), SqliteWriterError> {
-        self.transaction::<(), _>(|_| panic!("sqlite writer panicked before commit"))
     }
 
     #[cfg(test)]

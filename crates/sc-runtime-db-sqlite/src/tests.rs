@@ -396,15 +396,21 @@ fn accepted_job_returns_deadline_exceeded_when_the_writer_is_held() {
 }
 
 #[test]
-fn writer_panic_closes_every_enqueued_caller() {
-    let writer = SqliteWriter::open(":memory:")
-        .expect("open")
-        .with_test_deadline(crate::constants::FAILURE_GUARD);
+fn transaction_panic_rolls_back_only_its_job_and_the_writer_survives() {
+    let (directory, writer) = file_writer();
+    writer
+        .execute("CREATE TABLE item(id INTEGER PRIMARY KEY, name TEXT)", &[])
+        .expect("table");
     let held = hold(&writer);
     let panic_writer = writer.clone();
     let first = writer.clone();
     let second = writer.clone();
-    let panic_call = thread::spawn(move || panic_writer.panic_for_test());
+    let panic_call = thread::spawn(move || {
+        panic_writer.transaction::<(), _>(|connection| {
+            connection.execute("INSERT INTO item VALUES (1, 'rolled back')", &[])?;
+            panic!("transaction body panic");
+        })
+    });
     wait_until_queued(&writer, 1);
     let first_call = thread::spawn(move || first.execute("CREATE TABLE panic_a (n INTEGER)", &[]));
     wait_until_queued(&writer, 2);
@@ -412,23 +418,21 @@ fn writer_panic_closes_every_enqueued_caller() {
         thread::spawn(move || second.execute("CREATE TABLE panic_b (n INTEGER)", &[]));
     wait_until_queued(&writer, 3);
     held.release().expect("release hold");
-    assert!(matches!(
-        crate::constants::join_test_thread(panic_call, "panic_call thread completion")
-            .expect("panic thread"),
-        Err(SqliteWriterError::ChannelClosed)
-    ));
-    assert!(matches!(
-        crate::constants::join_test_thread(first_call, "first_call thread completion")
-            .expect("first thread"),
-        Err(SqliteWriterError::ChannelClosed)
-    ));
-    assert!(matches!(
-        crate::constants::join_test_thread(second_call, "second_call thread completion")
-            .expect("second thread"),
-        Err(SqliteWriterError::ChannelClosed)
-    ));
-    let follow_up = writer.execute("CREATE TABLE after_panic (n INTEGER)", &[]);
-    assert!(matches!(follow_up, Err(SqliteWriterError::ChannelClosed)));
+    let error = crate::constants::join_test_thread(panic_call, "panic_call thread completion")
+        .expect("panic thread")
+        .expect_err("panicking job fails");
+    assert!(matches!(error, SqliteWriterError::Sqlite { ref source, .. }
+        if matches!(source.as_ref(), rusqlite::Error::UnwindingPanic)));
+    crate::constants::join_test_thread(first_call, "first_call thread completion")
+        .expect("first thread")
+        .expect("first queued job commits");
+    crate::constants::join_test_thread(second_call, "second_call thread completion")
+        .expect("second thread")
+        .expect("second queued job commits");
+    writer
+        .execute("INSERT INTO item VALUES (1, 'committed')", &[])
+        .expect("reuse writer and rolled-back primary key");
+    assert_eq!(names(&directory.path().join("db.sqlite")), ["committed"]);
 }
 
 #[test]

@@ -370,7 +370,8 @@ fn in_savepoint<T>(
     body: impl FnOnce(&Connection) -> Result<T, SqliteWriterError>,
 ) -> Result<T, SqliteWriterError> {
     let savepoint = transaction.savepoint().map_err(SqliteWriterError::sqlite)?;
-    let value = body(&savepoint)?;
+    let value = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| body(&savepoint)))
+        .map_err(|_| SqliteWriterError::sqlite(rusqlite::Error::UnwindingPanic))??;
     savepoint.commit().map_err(SqliteWriterError::commit)?;
     Ok(value)
 }
@@ -474,10 +475,11 @@ mod tests {
             dropped: Arc::clone(&dropped),
         };
         let (panic_reply, _panic_result) = mpsc::sync_channel(1);
-        jobs.blocking_send(Job::transaction(
-            |_| -> Result<(), SqliteWriterError> { panic!("writer panic") },
-            ReplySlot::new(panic_reply),
-        ))
+        // A fatal actor failure still disposes queued bodies before completion.
+        jobs.blocking_send(Job::Transaction(Box::new(move |_| {
+            let _reply = ReplySlot::<()>::new(panic_reply);
+            panic!("writer infrastructure panic")
+        })))
         .expect("queue panic");
         let (reply, _result) = mpsc::sync_channel(1);
         jobs.blocking_send(Job::transaction(
@@ -490,7 +492,7 @@ mod tests {
         .expect("queue body after panic");
         let queued = Arc::new(TestQueue::default());
         *queued.lock() = 2;
-        thread::spawn(move || {
+        let writer = thread::spawn(move || {
             writer_thread(
                 Connection::open_in_memory().expect("connection"),
                 WriterParts {
@@ -501,9 +503,9 @@ mod tests {
                     finished: Arc::new(AtomicBool::new(false)),
                 },
             )
-        })
-        .join()
-        .expect_err("writer panics without interception");
+        });
+        crate::constants::join_test_thread(writer, "failed writer completion")
+            .expect_err("writer infrastructure panics");
         assert!(dropped.load(Ordering::SeqCst));
         assert_eq!(
             completion.lock().expect("completion receiver").try_recv(),
@@ -551,10 +553,10 @@ mod tests {
         let (third, _third_result) = mpsc::sync_channel(1);
         let batch = vec![
             Job::transaction(move |_| Ok(completed_value), ReplySlot::new(first)),
-            Job::transaction(
-                |_| -> Result<(), SqliteWriterError> { panic!("body panic") },
-                ReplySlot::new(second),
-            ),
+            Job::Transaction(Box::new(move |_| {
+                let _reply = ReplySlot::<()>::new(second);
+                panic!("writer infrastructure panic")
+            })),
             Job::transaction(
                 move |_| {
                     drop(queued_capture);
@@ -563,9 +565,9 @@ mod tests {
                 ReplySlot::new(third),
             ),
         ];
-        thread::spawn(move || process_batch(&mut connection, batch))
-            .join()
-            .expect_err("body panics");
+        let writer = thread::spawn(move || process_batch(&mut connection, batch));
+        crate::constants::join_test_thread(writer, "failed batch completion")
+            .expect_err("writer infrastructure panics");
         assert!(
             completed.load(Ordering::SeqCst),
             "completed value drops after rollback"
