@@ -1,10 +1,7 @@
 use sc_storage::{
     Condition, Filter, FilterOperator, RowDescription, StorageError, StorageErrorKind, StorageRow,
-    StorageValue, TransactionFuture, validate_row_type,
+    StorageValue, validate_row_type,
 };
-pub(crate) type CountFuture<'a> = TransactionFuture<'a, u64>;
-pub(crate) type DeleteFuture<'a> = TransactionFuture<'a, bool>;
-pub(crate) type DeleteKey<'a> = &'a [StorageValue];
 pub(crate) fn desc<T: StorageRow>() -> RowDescription {
     RowDescription {
         table: T::TABLE,
@@ -91,7 +88,11 @@ pub(crate) fn filter<DB: sqlx::Database>(
 
 macro_rules! driver_method {
     (count, $database:ty, $quote:path, $filter:path, $invalid:path) => {
-        fn count<'a>(&'a mut self, row: RowDescription, f: &'a Filter) -> CountFuture<'a> {
+        fn count<'a>(
+            &'a mut self,
+            row: RowDescription,
+            f: &'a Filter,
+        ) -> TransactionFuture<'a, u64> {
             Box::pin(async move {
                 let table = $quote(row.table);
                 let mut b = QueryBuilder::<$database>::new(format!("SELECT COUNT(*) FROM {table}"));
@@ -104,7 +105,11 @@ macro_rules! driver_method {
         }
     };
     (delete, $database:ty, $quote:path, $keys:path) => {
-        fn delete<'a>(&'a mut self, row: RowDescription, key: DeleteKey<'a>) -> DeleteFuture<'a> {
+        fn delete<'a>(
+            &'a mut self,
+            row: RowDescription,
+            key: &'a [StorageValue],
+        ) -> TransactionFuture<'a, bool> {
             Box::pin(async move {
                 let table = $quote(row.table);
                 let mut b = QueryBuilder::<$database>::new(format!("DELETE FROM {table} WHERE "));

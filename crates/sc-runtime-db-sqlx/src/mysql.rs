@@ -1,9 +1,7 @@
 use crate::{
     error::map_error,
     pool::MySqlDatabase,
-    shared::{
-        CountFuture, DeleteFuture, DeleteKey, desc, driver_method, encode, invalid, storage_impl,
-    },
+    shared::{desc, driver_method, encode, invalid, storage_impl},
 };
 use sc_storage::{
     AtomicStorage, Filter, Order, RowDescription, Storage, StorageError, StorageErrorKind,
