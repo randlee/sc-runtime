@@ -77,7 +77,6 @@ Definitions: A public item is an item that another crate can name. The manifest 
 - The crate MUST export the struct `SqliteObservabilityEvent`.
 - The crate MUST export the enum `SqliteObservabilityOutcome`.
 - The crate MUST export the module `async_impl`.
-- The manifest of the crate MUST NOT declare a cargo feature.
 - `async_impl::SqliteDatabase` MUST be the type `SharedDb`.
 - The default features of the crate MUST be `async` alone.
 
@@ -85,6 +84,7 @@ Definitions: A public item is an item that another crate can name. The manifest 
 
 - `src/lib.rs` MUST NOT export a public item that this record does not name.
 - `SharedReadPoolConfig` MUST NOT have a public field.
+- The manifest of the crate MUST NOT declare a cargo feature.
 
 ### Rationale
 

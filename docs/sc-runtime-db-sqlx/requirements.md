@@ -212,7 +212,7 @@ atm-core has no Postgres or MySQL measurement to match. The existing generated s
 
 **Acceptance Criteria:**
 
-- [ ] A storage campaign of the benchmark harness under `scripts/benchmark` exits 0 on the controlled host. No storage campaign exists at 2026-12-04.
+- [ ] A storage campaign for PostgreSQL and a storage campaign for MySQL exit 0 on the controlled host. No storage campaign exists at 2026-12-04.
 - [ ] The committed campaign JSON records both p50 values per engine, the git SHA and the host label.
 
 ### Related Documents

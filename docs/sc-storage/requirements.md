@@ -86,7 +86,6 @@ Definitions: A row type is a Rust type that implements `StorageRow`. An adapter 
 - `sc-runtime-db-sqlx` MUST build its row descriptions with `row_description`.
 - `sc-runtime-db-sqlx` MUST encode the rows it writes with `encode_row`.
 - `sc-runtime-db-sqlite` MUST encode the rows that `Storage<T>::write` stores with `encode_row`.
-- An adapter crate MUST NOT construct the `STO.INVALID_VALUE` error outside its tests except through `StorageError::invalid_value`.
 - An adapter crate MUST quote every table name that it places in SQL.
 - An adapter crate MUST quote every column name that it places in SQL.
 - An adapter crate MUST pass every column value as a parameter of the SQL statement.
@@ -102,6 +101,7 @@ Definitions: A row type is a Rust type that implements `StorageRow`. An adapter 
 - An adapter crate MUST NOT create a consumer's table.
 - An adapter crate MUST NOT alter a consumer's table.
 - An adapter crate MUST NOT store a version of a consumer's schema.
+- An adapter crate MUST NOT construct the `STO.INVALID_VALUE` error outside its tests except through `StorageError::invalid_value`.
 
 ### Rationale
 
@@ -169,10 +169,8 @@ Definitions: A producer is the caller's function that returns the future of one 
 - The kind of the `STO.READ_ONLY_TRANSACTION` error MUST be `Other`.
 - `retryable()` MUST be false on the `STO.READ_ONLY_TRANSACTION` error.
 - A transaction whose producer run started a `write` or an `insert` through the handle and returned before that call completed MUST return the `StorageError` with code `STO.INCOMPLETE_OPERATION`, unless an earlier error aborted the transaction.
-- A transaction that returns the code `STO.INCOMPLETE_OPERATION` MUST NOT change the stored rows.
 - The kind of the `STO.INCOMPLETE_OPERATION` error MUST be `Other`.
 - `retryable()` MUST be false on the `STO.INCOMPLETE_OPERATION` error.
-- A `read`, `read_where` or `count` through the handle that the producer run started and did not complete MUST NOT by itself make the transaction fail.
 - An adapter MUST start a retry only for a producer run or commit that returned the kind `Conflict`.
 
 **MUST NOT statements:**
@@ -180,6 +178,8 @@ Definitions: A producer is the caller's function that returns the future of one 
 - `AtomicStorage::transaction` MUST NOT require a `'static` producer.
 - The transaction handle MUST NOT provide `delete`.
 - `Transaction` MUST NOT call its `TransactionDriver` for a call that returns the code `STO.READ_ONLY_TRANSACTION`.
+- A transaction that returns the code `STO.INCOMPLETE_OPERATION` MUST NOT change the stored rows.
+- A `read`, `read_where` or `count` through the handle that the producer run started and did not complete MUST NOT by itself make the transaction fail.
 
 ### Rationale
 
