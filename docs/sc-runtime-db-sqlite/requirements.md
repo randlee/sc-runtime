@@ -447,7 +447,7 @@ The owner ruled on 2026-12-02 that async and blocking code sit in separate folde
 - [ ] `cargo check -p sc-runtime-db-sqlite` exits 0 with the default features, with `--no-default-features --features blocking`, and with `--features async,blocking`.
 - [ ] `rg async_impl crates/sc-runtime-db-sqlite/src/blocking` prints nothing.
 - [ ] `rg 'crate::blocking' crates/sc-runtime-db-sqlite/src/async_impl` prints nothing.
-- [ ] `rg 'async fn' crates/sc-runtime-db-sqlite/src --glob '!async_impl/**'` prints nothing.
+- [ ] `rg 'async fn|impl Future' crates/sc-runtime-db-sqlite/src --glob '!**/async_impl/**'` prints nothing.
 - [ ] `rg 'BlockingStorage' crates/sc-runtime-db-sqlite/src --glob '!blocking/**' --glob '!lib.rs'` prints nothing.
 - [ ] `rg '(struct|enum) (SqliteWriter|WriterConn|SqlValue|SqliteWriterError)\b' crates/sc-runtime-db-sqlite/src --glob '!blocking/**'` prints nothing.
 - [ ] A unit test submits two `execute` requests, the second violating a constraint, and reads the row of the first afterwards.

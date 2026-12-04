@@ -240,7 +240,7 @@ The owner ruled on 2026-12-02 that the async and blocking code sit in separate f
 - [ ] `rg block_on` over every `impl BlockingStorage` item prints nothing.
 - [ ] `rg async_impl crates/sc-storage/src/blocking` prints nothing.
 - [ ] `rg 'crate::blocking' crates/sc-storage/src/async_impl` prints nothing.
-- [ ] `rg 'async fn|impl Future' crates/sc-storage/src --glob '!async_impl/**'` prints nothing.
+- [ ] `rg 'async fn|impl Future' crates/sc-storage/src --glob '!**/async_impl/**'` prints nothing.
 - [ ] `rg 'BlockingStorage' crates/sc-storage/src --glob '!blocking/**' --glob '!lib.rs'` prints nothing.
 - [ ] `rg 'fn register_schema|trait SchemaDriver' crates/sc-storage/src --glob '!blocking/**' --glob '!async_impl/**'` prints nothing.
 
