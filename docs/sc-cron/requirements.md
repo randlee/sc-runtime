@@ -458,3 +458,31 @@ Cron is a feature that owns its tables and versions them as its own schema owner
 
 - ADR-RUN-0024
 - ADR-RUN-0023
+
+## REQ-CRON-0007: Generation fencing
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-03  
+**Last Updated:** 2026-12-03  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A schedule is one row of the `sc-cron` schedule table. An active schedule is a schedule whose ended time is not set. The generation of a schedule is the integer stored on its row that names one version of that schedule. A run-state write is a store write that records a run's outcome, the next run time, the end or the disabling of one schedule, and that names the id and the generation of that schedule. Replacing an active schedule is writing a new schedule over the active schedule of the same name with `ScheduleStore::replace_and_set_enabled`.
+
+**MUST statements:**
+
+- A run-state write MUST change no row when its id and generation do not name an active schedule.
+- Replacing an active schedule MUST raise its generation by one.
+
+### Rationale
+
+A run that outlives its schedule names an older generation, so its writes never land on a schedule that was restarted or replaced while it ran. The store reports such a write as refused, and the worker then reloads its schedules. The `Fenced` error with the code `FENCED` names this condition.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test replaces an active schedule, makes a run-state write with the old generation, and reads `Ok(false)` and an unchanged row.
+- [ ] A test replaces an active schedule and reads the same id with a generation one higher.
