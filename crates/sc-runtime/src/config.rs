@@ -65,7 +65,7 @@ where
     let value = String::deserialize(deserializer)?;
     parse_duration(&value).ok_or_else(|| {
         serde::de::Error::custom(format!(
-            "invalid {field} duration value {value:?}; expected an integer followed by s, ms, or m"
+            "invalid {field} duration value {value:?}; expected an integer followed by s, ms, or m within the runtime clock range"
         ))
     })
 }
@@ -79,12 +79,14 @@ fn parse_duration(value: &str) -> Option<Duration> {
         (value.strip_suffix('m')?, "m")
     };
     let number: u64 = number.parse().ok()?;
-    Some(match unit {
+    let duration = match unit {
         "ms" => Duration::from_millis(number),
         "s" => Duration::from_secs(number),
         "m" => Duration::from_secs(number.checked_mul(60)?),
         _ => return None,
-    })
+    };
+    std::time::Instant::now().checked_add(duration)?;
+    Some(duration)
 }
 
 /// Settings `run` reads. The application loads this value. This crate does not.
@@ -151,6 +153,18 @@ mod tests {
                 body_limit_bytes: 2 * 1024 * 1024,
             }
         );
+    }
+
+    #[test]
+    fn durations_outside_the_runtime_clock_range_are_config_errors() {
+        for field in ["request_timeout", "drain_timeout"] {
+            let json = format!(r#"{{"{field}":"18446744073709551615s"}}"#);
+            let error = serde_json::from_str::<ServeLimits>(&json)
+                .expect_err("unrepresentable deadline must be refused before serving");
+            let message = error.to_string();
+            assert!(message.contains(field), "{message}");
+            assert!(message.contains("18446744073709551615s"), "{message}");
+        }
     }
 
     #[test]
