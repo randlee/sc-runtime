@@ -2565,8 +2565,6 @@ dependencies = [
  "rusqlite",
  "sc-lint-attributes 0.8.9",
  "sc-storage",
- "serde",
- "serde_json",
  "tempfile",
  "tokio",
  "tracing",

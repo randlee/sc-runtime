@@ -656,7 +656,6 @@ dependencies = [
  "rusqlite",
  "sc-lint-attributes",
  "sc-storage",
- "serde",
  "tokio",
  "tracing",
 ]

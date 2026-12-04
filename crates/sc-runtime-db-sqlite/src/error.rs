@@ -1,17 +1,13 @@
 use std::fmt;
 
-use serde::{Deserialize, Serialize};
-
 pub use crate::error_codes::AtmErrorCode;
 
-/// ATM's sole serializable error contract.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+/// Internal error retained by the copied engine.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AtmError {
     code: AtmErrorCode,
     message: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     cause: Option<String>,
-    #[serde(skip)]
     kind: Option<sc_storage::StorageErrorKind>,
 }
 
@@ -305,16 +301,6 @@ mod tests {
     }
 
     #[test]
-    fn serializes_only_the_error_contract() {
-        let error = AtmError::new(AtmErrorCode::DaemonUnavailable, "daemon unavailable");
-
-        assert_eq!(
-            serde_json::to_string(&error).expect("serialize error"),
-            r#"{"code":"ATM_DAEMON_UNAVAILABLE","message":"daemon unavailable\n  Recovery: Ensure atm-daemon binary is installed, then restore the single local daemon to a healthy serving state and retry."}"#
-        );
-    }
-
-    #[test]
     fn adapter_cause_is_preserved_without_changing_the_error_code() {
         let error = AtmError::daemon_unavailable("daemon connection failed").with_cause(
             std::io::Error::new(std::io::ErrorKind::ConnectionRefused, "connection refused"),
@@ -322,10 +308,5 @@ mod tests {
 
         assert_eq!(error.code(), AtmErrorCode::DaemonUnavailable);
         assert_eq!(error.cause(), Some("connection refused"));
-        assert!(
-            serde_json::to_string(&error)
-                .expect("serialize error")
-                .contains(r#""cause":"connection refused""#)
-        );
     }
 }
