@@ -46,6 +46,14 @@ cases: a Unix domain socket (UDS) path, or a TCP socket address. In the
 crate's public-surface sketch these are `Endpoint::Uds(PathBuf)` and
 `Endpoint::Tcp(SocketAddr)`, produced by `resolve_endpoint(...)`.
 
+The crate MUST also expose `resolve_endpoints(...)`, which returns an ordered
+list of endpoints from the same sources ([ADR-RUN-0205](../architecture.md)).
+The first source below that is present supplies the whole list.
+`resolve_endpoints` MUST return an error with code
+`TRANSPORT.DUPLICATE_ENDPOINT` when the list names one endpoint twice.
+`resolve_endpoint` MUST return the first endpoint of the list that
+`resolve_endpoints` returns for the same inputs.
+
 The resolver MUST pick the first source below that supplies a value. This
 precedence order is decided in this document; the sc-runtime design lists the
 sources (`--endpoint`, `SC_ENDPOINT`, config, platform default) but not their
@@ -114,22 +122,29 @@ holding endpoint logic. The conversion is `Display` and `FromStr` on
 `Endpoint`: `uds:<path>` and `tcp:<socket-addr>`. `tcp:` takes a literal
 `SocketAddr` and does not resolve DNS. An empty string is
 `TransportError::InvalidEndpoint` and does not fall through.
+On Unix, the resolver MUST return `TransportError::InvalidEndpoint` for a
+UDS path that is not valid UTF-8.
 
 Pinned by sprint a-3:
 
 - The endpoint type is `Endpoint::{Uds(PathBuf), Tcp(SocketAddr)}`.
 - The resolver is
   `resolve_endpoint(&AppName, flag: Option<&OsStr>, environment: Option<&OsStr>, &TransportConfig) -> Result<Endpoint, TransportError>`.
+- The list resolver is
+  `resolve_endpoints(app, flags: &[&OsStr], env, config) -> Result<Vec<Endpoint>, TransportError>`.
+  `--endpoint` is repeatable. `SC_ENDPOINT` accepts a comma-separated list,
+  and a UDS path containing a comma is rejected. Setting both `endpoint` and
+  `endpoints` in `TransportConfig` is an error.
   `resolve_endpoint_from_env` is the convenience form and reads only
   `std::env::var_os("SC_ENDPOINT")`.
 - An unparseable value is `TransportError::InvalidEndpoint`
   (`TRANSPORT.INVALID_ENDPOINT`).
 - The configuration type is `TransportConfig`. It is `#[non_exhaustive]`
   and `serde::Deserialize`. Its fields are `endpoint: Option<String>`,
-  `instance_root: Option<PathBuf>`, and `tcp_port: Option<u16>`. It has no
-  `additional_endpoints` field. v0.1 binds exactly one listener per config.
-  A later dual-bind adds a field on this type. v0.1 does not ignore a
-  reserved value. `DaemonConfig` field names stay with
+  `instance_root: Option<PathBuf>`, `tcp_port: Option<u16>`, and
+  `#[serde(default)] endpoints: Vec<String>` ([ADR-RUN-0205](../architecture.md)).
+  It has no `additional_endpoints` field. v0.1 does not ignore a reserved
+  value. `DaemonConfig` field names stay with
   [REQ-RT-0001](../sc-runtime/requirements.md); that type embeds
   `TransportConfig`.
 - On Windows, a missing `tcp_port` with no override is

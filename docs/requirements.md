@@ -1163,7 +1163,7 @@ not removed the hand-assembly they exist to remove.
 
 ---
 
-## REQ-RUN-0205: One listener serves routes, OpenAPI, health and `/mcp`
+## REQ-RUN-0205: One router served on every listener
 
 **Status:** Active  
 
@@ -1185,11 +1185,11 @@ mounts to achieve it is [REQ-RT-0004](sc-runtime/requirements.md).
 1. MCP MUST NOT run in a separate process, binary or port.
 2. When the project gives no `.mcp(...)` closure, `/mcp` MUST NOT be served,
    and the other three MUST still be served.
-3. v0.1 binds exactly one listener. `TransportConfig` is `#[non_exhaustive]`
-   and has no `additional_endpoints` field. `sc-transport` can bind either a
-   Unix domain socket or a TCP address ([REQ-TRN-0003](sc-transport/requirements.md));
-   `Daemon::builder()` serves the one endpoint that resolver returns. A later
-   release may add a second listener without changing that v0.1 field list.
+3. `TransportConfig` is `#[non_exhaustive]` and has no
+   `additional_endpoints` field. `sc-transport` can bind either a Unix domain socket or a TCP address
+   ([REQ-TRN-0003](sc-transport/requirements.md)); `Daemon::builder()` binds
+   every endpoint the resolver returns and serves that one router on each of
+   them ([ADR-RUN-0205](architecture.md)).
 
 The OpenAPI document is `GET /openapi.json`. The health route is `GET /health`,
 status 200, and the body is the `sc_command` success envelope from
