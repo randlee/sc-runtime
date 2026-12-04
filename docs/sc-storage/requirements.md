@@ -284,7 +284,7 @@ Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -
 
 ### Rationale
 
-PRD-STO-2: SQLite, Postgres and MySQL are interchangeable behind the storage trait. The contract crate sits below every adapter and every consumer (ADR-RUN-0022 decision 2).
+PRD-STO-2: SQLite, Postgres and MySQL are interchangeable behind the storage trait. The contract crate sits below every adapter and every consumer (ADR-RUN-0022 decision 2). The set of engines is closed for release 0.5.0 at SQLite, Postgres and MySQL, and a further engine is added by amending this record and REQ-RUN-0333.
 
 ### Success Criteria
 
