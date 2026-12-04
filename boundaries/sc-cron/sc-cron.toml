@@ -39,7 +39,6 @@ allowed_dependencies = [
   "cron",
   "getrandom",
   "process-wrap",
-  "rusqlite",
   "serde_json",
   "serde",
   "tempfile",
