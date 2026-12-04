@@ -1584,36 +1584,77 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn active_sqlite_statement_is_interrupted_and_worker_capacity_is_reclaimed() {
         let pool = test_pool(test_config(1, 1, Duration::from_millis(100), 1));
-        let (started_tx, started_rx) = tokio::sync::oneshot::channel();
+        let (started_tx, started_rx) = std::sync::mpsc::sync_channel(1);
         let (interrupted_tx, interrupted_rx) = std::sync::mpsc::sync_channel(1);
-        let timed_out = pool
-            .submit(Duration::from_millis(500), move |connection, _| {
-                let _ = started_tx.send(());
-                let result = connection.query_row(
+        let mut active_task = Box::pin(pool.submit(Duration::from_millis(500), move |connection, _| {
+            let mut statement = connection
+                .prepare(
                     "WITH RECURSIVE count(value) AS (
                          VALUES(0)
                          UNION ALL
-                         SELECT value + 1 FROM count WHERE value < 1000000000
+                         SELECT value + 1 FROM count
                      )
-                     SELECT sum(value) FROM count;",
-                    [],
-                    |_| Ok(()),
-                );
-                let interrupted = matches!(
-                    &result,
-                    Err(rusqlite::Error::SqliteFailure(error, _))
-                        if error.code == rusqlite::ErrorCode::OperationInterrupted
-                );
-                let _ = interrupted_tx.send(interrupted);
-                result.map_err(|error| crate::ReadLaneError::Unavailable {
+                     SELECT value FROM count;",
+                )
+                .map_err(|error| crate::ReadLaneError::Unavailable {
                     message: error.to_string(),
-                })
-            })
+                })?;
+            let mut rows = statement
+                .query([])
+                .map_err(|error| crate::ReadLaneError::Unavailable {
+                    message: error.to_string(),
+                })?;
+            match rows.next() {
+                Ok(Some(_)) => {}
+                Ok(None) => return Ok(()),
+                Err(error) => {
+                    let interrupted = matches!(
+                        &error,
+                        rusqlite::Error::SqliteFailure(sqlite_error, _)
+                            if sqlite_error.code == rusqlite::ErrorCode::OperationInterrupted
+                    );
+                    let _ = interrupted_tx.send(interrupted);
+                    return Err(crate::ReadLaneError::Unavailable {
+                        message: error.to_string(),
+                    });
+                }
+            }
+            started_tx.send(()).expect("test waits for the first row");
+            loop {
+                match rows.next() {
+                    Ok(Some(_)) => {}
+                    Ok(None) => return Ok(()),
+                    Err(error) => {
+                        let interrupted = matches!(
+                            &error,
+                            rusqlite::Error::SqliteFailure(sqlite_error, _)
+                                if sqlite_error.code == rusqlite::ErrorCode::OperationInterrupted
+                        );
+                        let _ = interrupted_tx.send(interrupted);
+                        return Err(crate::ReadLaneError::Unavailable {
+                            message: error.to_string(),
+                        });
+                    }
+                }
+            }
+        }));
+        let waker = std::task::Waker::noop();
+        let mut context = std::task::Context::from_waker(waker);
+        assert!(matches!(
+            std::future::Future::poll(active_task.as_mut(), &mut context),
+            std::task::Poll::Pending
+        ));
+        started_rx
+            .recv_timeout(Duration::from_secs(1))
+            .expect("recursive statement yielded its first row before the deadline");
+        tokio::time::advance(Duration::from_millis(501)).await;
+        let timed_out = active_task
             .await
             .expect_err("active recursive statement must reach its deadline");
+        tokio::time::resume();
         assert_eq!(
             timed_out,
             crate::ReadLaneError::DeadlineExpired {
@@ -1622,7 +1663,6 @@ mod tests {
                 elapsed_ms: 500,
             }
         );
-        started_rx.await.expect("statement started before deadline");
         assert!(
             interrupted_rx
                 .recv_timeout(Duration::from_secs(1))
