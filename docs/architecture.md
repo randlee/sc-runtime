@@ -44,7 +44,7 @@ project. The public release artifacts are `sc-config`, `sc-transport`,
 `sc-command`, `sc-runtime`, optional `sc-cron` and optional `sc-cron-commands`
 (ADR-RUN-0019), each independently versioned; the workspace also holds the
 intentionally unpublished `sc-runtime-db-sqlite` building block and
-`sc-config-py`, which ships only as the sc-config wheel (ADR-CFGPY-0001). Under the 2026-10-30 timing amendment
+`sc-config-py`, which ships only as the sc-config-py wheel (ADR-CFGPY-0001). Under the 2026-10-30 timing amendment
 in [REQ-RUN-0702](requirements.md), b-18 owns real development composition,
 JSONL/lifecycle proof, qualified exact-kit installation, and pre-publication
 source contracts. Actual publication, registry-only generated proof, and the
@@ -62,7 +62,7 @@ remain release predicates; the source change is under verification.
 | Assembly crate | singleton lock, router merge, serve, graceful shutdown, test fixture | this repo, public release artifact | `crates/sc-runtime` |
 | Optional reusable scheduler | SQLite-backed Rust/Python/Monty cron hooks | this repo, public release artifact | `crates/sc-cron` |
 | Optional cron command adapter | versioned cron command DTOs and an injectable executor; uses sc-cron only under the `scheduler` feature | this repo, public release artifact (ADR-RUN-0019) | `crates/sc-cron-commands` |
-| Python binding | thin binding of sc-config, shipped only as the sc-config wheel; no dependents | this repo, `publish = false` (ADR-CFGPY-0001) | `crates/sc-config-py` |
+| Python binding | thin binding of sc-config, shipped only as the sc-config-py wheel; no dependents | this repo, `publish = false` (ADR-CFGPY-0001) | `crates/sc-config-py` |
 | Internal SQLite writer building block | one rusqlite writer connection/thread | this repo, unpublished | `crates/sc-runtime-db-sqlite` |
 | Application layer | operations, routes, MCP tools, CLI commands, stores, schemas | the generated project | rendered from `template/` |
 | Generation tooling | options contract, fixtures, driver, wizard | this repo, not published | `wizard/`, `scripts/`, `tests/unit/` |
@@ -472,7 +472,7 @@ path: every fix would have to be re-applied by hand in every project.
 9. The source archive of each GitHub Release is the source archive GitHub
    generates automatically for the release tag. The kit does not build or
    upload a separate workspace source archive. `release_binaries` stays empty:
-   sc-runtime ships crates, the template and the sc-config wheel, and no
+   sc-runtime ships crates, the template and the sc-config-py wheel, and no
    release binaries.
 
 **OPEN:** point 3's same-commit testing needs a generated project to resolve
