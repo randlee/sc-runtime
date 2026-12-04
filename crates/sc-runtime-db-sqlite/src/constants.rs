@@ -60,6 +60,9 @@ pub(crate) const RECOVERY_COMMIT: &str =
 /// Default native lock wait, configurable through SqliteOpenOptions.
 pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Writer-only page-cache budget, matching atm-core's 32 MiB cache.
+pub(crate) const WRITER_CACHE_KIB: i64 = 32 * 1024;
+
 #[cfg(all(test, any(feature = "async", feature = "blocking")))]
 pub(crate) const FAILURE_GUARD: Duration = Duration::from_secs(1800);
 
