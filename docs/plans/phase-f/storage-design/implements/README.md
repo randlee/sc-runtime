@@ -25,4 +25,6 @@ PY
 
 The command exits 0 when the query matches at least once, and 1 when it matches nothing, a file is missing, or the query does not compile.
 
-The `files` entries are planned paths until the code of run-0m42.2 and run-0m42.3 is pushed; they are corrected to the real paths then (run-gh3i.106).
+The `files` entries of the eight `REQ-DBSQ` files are real paths in `crates/sc-runtime-db-sqlite`. The `files` entry of `REQ-DBSX-0002.toml` is a planned path: the crate `sc-runtime-db-sqlx` does not exist yet.
+
+A query can show that a construct is present. It cannot count matches or show that a construct is absent, so `REQ-DBSQ-0012.toml` does not fail on a second `Connection::open` and `REQ-DBSQ-0013.toml` does not fail on a second reader open without the read-only flag.
