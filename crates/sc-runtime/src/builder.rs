@@ -336,6 +336,26 @@ where
     }
 }
 
+async fn bind_all<L, B, Fut>(
+    endpoints: &[Endpoint],
+    mut bind: B,
+) -> Result<(Vec<L>, Vec<Endpoint>), RuntimeError>
+where
+    B: FnMut(Endpoint) -> Fut,
+    Fut: Future<Output = Result<(L, Endpoint), sc_transport::TransportError>>,
+{
+    let mut listeners = Vec::with_capacity(endpoints.len());
+    let mut bound = Vec::with_capacity(endpoints.len());
+    for endpoint in endpoints {
+        let (listener, local_endpoint) = bind(endpoint.clone())
+            .await
+            .map_err(|err| RuntimeError::from_transport(TransportStep::Bind, err))?;
+        listeners.push(listener);
+        bound.push(local_endpoint);
+    }
+    Ok((listeners, bound))
+}
+
 async fn serve(
     router: axum::Router,
     endpoints: &[Endpoint],
@@ -344,18 +364,12 @@ async fn serve(
     logger: SharedCanonicalLog,
     config: &DaemonConfig,
 ) -> Result<(), RuntimeError> {
-    let mut listeners = Vec::with_capacity(endpoints.len());
-    let mut bound = Vec::with_capacity(endpoints.len());
-    for endpoint in endpoints {
-        let listener = sc_transport::bind(endpoint)
-            .await
-            .map_err(|err| RuntimeError::from_transport(TransportStep::Bind, err))?;
-        let local_endpoint = listener
-            .local_endpoint()
-            .map_err(|err| RuntimeError::from_transport(TransportStep::Bind, err))?;
-        listeners.push(listener);
-        bound.push(local_endpoint);
-    }
+    let (listeners, bound) = bind_all(endpoints, |endpoint| async move {
+        let listener = sc_transport::bind(&endpoint).await?;
+        let local_endpoint = listener.local_endpoint()?;
+        Ok((listener, local_endpoint))
+    })
+    .await?;
     if let Some(on_bound) = control.on_bound.take() {
         on_bound(&bound);
     }
@@ -485,6 +499,53 @@ fn resolve_endpoints(
 
 #[cfg(test)]
 mod deadline_tests {
+    #[tokio::test]
+    async fn failed_second_bind_drops_first_listener() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
+
+        struct ListenerWitness(Arc<AtomicBool>);
+        impl Drop for ListenerWitness {
+            fn drop(&mut self) {
+                self.0.store(true, Ordering::SeqCst);
+            }
+        }
+
+        let dropped = Arc::new(AtomicBool::new(false));
+        let endpoints = [
+            "tcp:127.0.0.1:1".parse().expect("first endpoint"),
+            "tcp:127.0.0.1:2".parse().expect("second endpoint"),
+        ];
+        let mut calls = 0;
+        let result = super::bind_all(&endpoints, |endpoint| {
+            calls += 1;
+            let first = calls == 1;
+            let dropped = Arc::clone(&dropped);
+            async move {
+                if first {
+                    Ok((ListenerWitness(dropped), endpoint))
+                } else {
+                    Err("invalid"
+                        .parse::<sc_transport::Endpoint>()
+                        .expect_err("invalid endpoint"))
+                }
+            }
+        })
+        .await;
+        let error = match result {
+            Err(error) => error,
+            Ok(_) => panic!("second bind must fail"),
+        };
+        assert_eq!(error.kind(), crate::RuntimeErrorKind::BindFailed);
+        assert_eq!(calls, 2);
+        assert!(
+            dropped.load(Ordering::SeqCst),
+            "first listener must be dropped before the bind error returns"
+        );
+    }
+
     #[test]
     fn configured_drain_timeout_adds_the_existing_backstop() {
         let control = crate::shutdown::RunControl::production();

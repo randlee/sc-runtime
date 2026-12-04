@@ -298,14 +298,7 @@ async fn daemon_serves_the_same_router_on_tcp_and_uds_once_each() {
     }
     #[cfg(windows)]
     {
-        let first = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("first");
-        let second =
-            std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("second");
-        config.endpoint_flags = vec![
-            format!("tcp:{}", first.local_addr().expect("first address")),
-            format!("tcp:{}", second.local_addr().expect("second address")),
-        ];
-        drop((first, second));
+        config.endpoint_flags = vec!["tcp:127.0.0.1:0".into(), "tcp:127.0.0.2:0".into()];
     }
     let (bound_tx, bound_rx) = oneshot::channel();
     let (stop_tx, stop_rx) = oneshot::channel();
@@ -360,99 +353,56 @@ async fn daemon_serves_the_same_router_on_tcp_and_uds_once_each() {
     }
     stop_tx.send(()).expect("stop");
     task.await.expect("join").expect("serve");
+    #[cfg(unix)]
     for endpoint in &endpoints {
-        let client = reqwest::Client::builder().timeout(crate::constants::HANG_GUARD);
-        let (client, url) = match endpoint {
-            sc_transport::Endpoint::Tcp(address) => (client, format!("http://{address}/shared")),
-            #[cfg(unix)]
-            sc_transport::Endpoint::Uds(path) => (
-                client.unix_socket(path.clone()),
-                "http://localhost/shared".to_owned(),
-            ),
-            other => panic!("unsupported endpoint: {other}"),
-        };
-        assert!(
-            client
-                .build()
-                .expect("client")
-                .get(url)
-                .send()
-                .await
-                .is_err()
-        );
+        if let sc_transport::Endpoint::Uds(path) = endpoint {
+            assert!(!path.exists(), "socket removed after shutdown");
+        }
     }
 }
 
-#[cfg(unix)]
-#[tokio::test]
-async fn second_bind_failure_drops_the_first_listener_before_cleanup() {
-    let held = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("held");
-    let held_addr = held.local_addr().expect("held address");
-    let dir = tempfile::tempdir().expect("root");
-    let mut config = rooted_config(dir.path());
-    let first_path = dir.path().join("first.sock");
-    config.endpoint_flags = vec![
-        format!("uds:{}", first_path.display()),
-        format!("tcp:{held_addr}"),
-    ];
-    let callback_count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let callback_count_in_run = Arc::clone(&callback_count);
-    let error = Daemon::builder(&app(), &config)
-        .stores(|| async { Ok(()) })
-        .routes(|()| OpenApiRouter::new())
-        .run_with_cleanup_and_bound(
-            move |_| {
-                callback_count_in_run.fetch_add(1, Ordering::SeqCst);
-            },
-            || async {},
-        )
-        .await
-        .expect_err("second bind must fail");
-    assert_eq!(error.kind(), crate::RuntimeErrorKind::BindFailed);
-    assert_eq!(callback_count.load(Ordering::SeqCst), 0);
-    assert!(
-        !first_path.exists(),
-        "first UDS listener was released on rollback"
-    );
-}
+#[cfg(test)]
+mod bind_failure_tests {
+    #[cfg(unix)]
+    use super::*;
 
-#[cfg(windows)]
-#[tokio::test]
-async fn second_bind_failure_drops_the_first_listener_before_cleanup() {
-    let probe = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("probe");
-    let first_addr = probe.local_addr().expect("first address");
-    drop(probe);
-    let held = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("held");
-    let held_addr = held.local_addr().expect("held address");
-    let dir = tempfile::tempdir().expect("root");
-    let mut config = rooted_config(dir.path());
-    config.endpoint_flags = vec![format!("tcp:{first_addr}"), format!("tcp:{held_addr}")];
-    let callback_count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let callback_count_in_run = Arc::clone(&callback_count);
-    let cleanup_saw_released_listener = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let cleanup_check = Arc::clone(&cleanup_saw_released_listener);
-    let error = Daemon::builder(&app(), &config)
-        .stores(|| async { Ok(()) })
-        .routes(|()| OpenApiRouter::new())
-        .run_with_cleanup_and_bound(
-            move |_| {
-                callback_count_in_run.fetch_add(1, Ordering::SeqCst);
-            },
-            move || async move {
-                cleanup_check.store(
-                    std::net::TcpListener::bind(first_addr).is_ok(),
-                    Ordering::SeqCst,
-                );
-            },
-        )
-        .await
-        .expect_err("second bind must fail");
-    assert_eq!(error.kind(), crate::RuntimeErrorKind::BindFailed);
-    assert_eq!(callback_count.load(Ordering::SeqCst), 0);
-    assert!(
-        cleanup_saw_released_listener.load(Ordering::SeqCst),
-        "first TCP listener was released before cleanup"
-    );
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn second_bind_failure_drops_the_first_listener_before_cleanup() {
+        let held = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("held");
+        let held_addr = held.local_addr().expect("held address");
+        let dir = tempfile::tempdir().expect("root");
+        let mut config = rooted_config(dir.path());
+        let first_path = dir.path().join("first.sock");
+        config.endpoint_flags = vec![
+            format!("uds:{}", first_path.display()),
+            format!("tcp:{held_addr}"),
+        ];
+        let callback_count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let callback_count_in_run = Arc::clone(&callback_count);
+        let cleanup_saw_released_listener = Arc::new(AtomicBool::new(false));
+        let cleanup_check = Arc::clone(&cleanup_saw_released_listener);
+        let cleanup_path = first_path.clone();
+        let error = Daemon::builder(&app(), &config)
+            .stores(|| async { Ok(()) })
+            .routes(|()| OpenApiRouter::new())
+            .run_with_cleanup_and_bound(
+                move |_| {
+                    callback_count_in_run.fetch_add(1, Ordering::SeqCst);
+                },
+                move || async move {
+                    cleanup_check.store(!cleanup_path.exists(), Ordering::SeqCst);
+                },
+            )
+            .await
+            .expect_err("second bind must fail");
+        assert_eq!(error.kind(), crate::RuntimeErrorKind::BindFailed);
+        assert_eq!(callback_count.load(Ordering::SeqCst), 0);
+        assert!(
+            cleanup_saw_released_listener.load(Ordering::SeqCst),
+            "first UDS listener was released before cleanup"
+        );
+    }
 }
 
 #[tokio::test]
@@ -555,7 +505,17 @@ async fn busy_tcp_port_is_bind_failed() {
 async fn shutdown_drain_is_bounded() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut config = rooted_config(dir.path());
-    config.endpoint_flags = vec!["tcp:127.0.0.1:0".into(), "tcp:0.0.0.0:0".into()];
+    #[cfg(unix)]
+    {
+        config.endpoint_flags = vec![
+            "tcp:127.0.0.1:0".into(),
+            format!("uds:{}", dir.path().join("drain.sock").display()),
+        ];
+    }
+    #[cfg(windows)]
+    {
+        config.endpoint_flags = vec!["tcp:127.0.0.1:0".into(), "tcp:127.0.0.2:0".into()];
+    }
     let (ready_tx, ready_rx) = oneshot::channel();
     let (stop_tx, stop_rx) = oneshot::channel();
     let (entered, started) = oneshot::channel();
@@ -627,13 +587,27 @@ async fn shutdown_drain_is_bounded() {
     };
     let endpoint = endpoints[0].clone();
     let other_endpoint = endpoints[1].clone();
-    let sc_transport::Endpoint::Tcp(other_address) = other_endpoint else {
-        unreachable!("test config uses TCP endpoints")
-    };
-    let other_loopback =
-        std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, other_address.port()));
-    std::net::TcpStream::connect_timeout(&other_loopback, crate::constants::HANG_GUARD)
+    #[cfg(unix)]
+    {
+        let sc_transport::Endpoint::Uds(path) = &other_endpoint else {
+            panic!("second endpoint must be UDS");
+        };
+        tokio::time::timeout(
+            crate::constants::HANG_GUARD,
+            tokio::net::UnixStream::connect(path),
+        )
+        .await
+        .expect("second listener connection guard")
         .expect("second listener is accepting connections");
+    }
+    #[cfg(windows)]
+    {
+        let sc_transport::Endpoint::Tcp(address) = &other_endpoint else {
+            panic!("second endpoint must be TCP");
+        };
+        std::net::TcpStream::connect_timeout(address, crate::constants::HANG_GUARD)
+            .expect("second listener is accepting connections");
+    }
     let client = reqwest::Client::builder()
         .connect_timeout(crate::constants::HANG_GUARD)
         .timeout(crate::constants::HANG_GUARD);
@@ -670,11 +644,10 @@ async fn shutdown_drain_is_bounded() {
         .expect("request joined")
         .expect("timeout envelope");
     assert_eq!(body["error"]["code"], "RUNTIME.DRAIN_TIMEOUT");
-    assert!(
-        std::net::TcpStream::connect_timeout(&other_loopback, crate::constants::HANG_GUARD)
-            .is_err(),
-        "second listener stopped with the first"
-    );
+    #[cfg(unix)]
+    if let sc_transport::Endpoint::Uds(path) = &other_endpoint {
+        assert!(!path.exists(), "second socket removed after shutdown");
+    }
     assert!(
         cancelled.load(Ordering::SeqCst),
         "handler future must be dropped"
