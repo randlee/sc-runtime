@@ -440,6 +440,7 @@ mod tests {
     use super::*;
     use crate::observability::NullSqliteObservability;
     use crate::shared_db::SharedDbTarget;
+    mod contract;
     mod errors;
     mod rollback;
     #[tokio::test(start_paused = true)]
