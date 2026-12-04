@@ -219,6 +219,7 @@ pub(crate) fn configure_with_timeout(
         let mode: String =
             connection.query_row("PRAGMA journal_mode = WAL", [], |row| row.get(0))?;
         require_wal(&mode)?;
+        connection.pragma_update(None, "cache_size", -crate::constants::WRITER_CACHE_KIB)?;
     }
     Ok(())
 }
@@ -430,6 +431,21 @@ mod tests {
         assert_eq!(mode, "wal");
         let memory = Connection::open_in_memory().expect("open memory");
         configure_connection(&memory).expect("configure memory");
+        for writer in [&file, &memory] {
+            let cache: i64 = writer
+                .query_row("PRAGMA cache_size", [], |row| row.get(0))
+                .expect("writer cache");
+            assert_eq!(cache, -32768);
+        }
+        let reader = Connection::open(dir.path().join("wal.db")).expect("open reader");
+        let original: i64 = reader
+            .query_row("PRAGMA cache_size", [], |row| row.get(0))
+            .expect("default reader cache");
+        configure_with_timeout(&reader, BUSY_TIMEOUT, false).expect("configure reader");
+        let cache: i64 = reader
+            .query_row("PRAGMA cache_size", [], |row| row.get(0))
+            .expect("reader cache");
+        assert_eq!(cache, original);
     }
 
     struct ObserveDrop {
