@@ -1,0 +1,22 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:> .
+@prefix a: <urn:judge-jev:attachment:> .
+
+d:req-cron-0014-schedule a jj:Definition ; jj:term "schedule" ; jj:text "A schedule is one row of the sc-cron schedule table." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0014-schedule .
+a:req-cron-0014-schedule a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0014> .
+d:req-cron-0014-active-schedule a jj:Definition ; jj:term "active schedule" ; jj:text "An active schedule is a schedule whose ended time is not set." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0014-active-schedule .
+a:req-cron-0014-active-schedule a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0014> .
+d:req-cron-0014-disabled-schedule a jj:Definition ; jj:term "disabled schedule" ; jj:text "A disabled schedule is an active schedule whose enabled flag is false. The enabled flag of a schedule is the enabled column of its row." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0014-disabled-schedule .
+a:req-cron-0014-disabled-schedule a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0014> .
+d:req-cron-0014-fire a jj:Definition ; jj:term "fire" ; jj:text "A schedule fires when sc-cron starts a run of it." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0014-fire .
+a:req-cron-0014-fire a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0014> .
+d:req-cron-0014-scheduler-set-enabled a jj:Definition ; jj:term "Scheduler::set_enabled" ; jj:text "Scheduler::set_enabled is the method of the sc-cron scheduler that sets the enabled flag of the active schedule of a given name." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0014-scheduler-set-enabled .
+a:req-cron-0014-scheduler-set-enabled a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0014> .
+d:req-cron-0014-cronerror-notfound a jj:Definition ; jj:term "CronError::NotFound" ; jj:text "CronError::NotFound is the variant of the error enum of sc-cron with the code NOT_FOUND." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0014-cronerror-notfound .
+a:req-cron-0014-cronerror-notfound a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0014> .
+d:req-cron-0014-worker a jj:Definition ; jj:term "worker" ; jj:text "A worker is the task of a scheduler that starts the runs of its schedules." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0014-worker .
+a:req-cron-0014-worker a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0014> .
+d:req-cron-0014-reload-poll a jj:Definition ; jj:term "reload poll" ; jj:text "The reload poll is the interval set with Scheduler::with_reload_poll, or DEFAULT_RELOAD_POLL when none is set." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0014-reload-poll .
+a:req-cron-0014-reload-poll a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0014> .
+d:req-cron-0014-reload a jj:Definition ; jj:term "reload" ; jj:text "A reload is one read of every active schedule by a worker." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0014-reload .
+a:req-cron-0014-reload a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0014> .

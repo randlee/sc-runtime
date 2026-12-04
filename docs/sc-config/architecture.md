@@ -439,9 +439,12 @@ precedence, a separate error type without codes and a per-layer decode into
 1. `sc-config` has one layered engine: `Layers` over an ordered list of
    `LayerSource`s ([REQ-CFG-0005](requirements.md)). `Loader` and
    `StandardLayers` are stacks on it.
-2. Consumers extend `sc-config` in two ways only: by implementing the
-   public `LayerSource` trait, and by passing their own names (family,
-   products, env prefix, aliases) when they build a stack. The built-in
+2. Consumers extend `sc-config` in three ways only: by implementing the
+   public `LayerSource` trait, by building that source's `Layer` with the
+   public `Layer` builders (`read_from`, `replace_at`, `attribute`,
+   `applied_variable`; [REQ-CFG-0005](requirements.md) item 2), and by
+   passing their own names (family, products, env prefix, aliases) when
+   they build a stack. The built-in
    sources have only the options their consumers use (`optional`,
    `accepts`, `alias`): no format hook beyond the built-in `yaml` and
    `toml` features ([REQ-CFG-0011](requirements.md)), no size cap, no

@@ -588,8 +588,20 @@ other load pipeline ([ADR-CFG-0004](architecture.md)).
    `Ok(None)` means the source is absent and contributes nothing.
 2. `Layer::new(source: Source, value)` builds a layer; `source` is what
    provenance reports for all its leaves ([REQ-CFG-0007](requirements.md)).
-   `EnvSource` attributes each leaf to its own variable internally; the
-   variables applied and the files read come from those sources.
+   Each of these four `Layer` builders MUST be public:
+   - `read_from(path)` records the file the layer was read from; it is
+     listed in `Deserialize.files`.
+   - `replace_at(path)` marks a key path whose value replaces the value
+     below instead of merging into it; an empty path does nothing.
+   - `attribute(path, source)` attributes the leaves at and below `path` to
+     `source`; where attributed paths overlap, the deepest path wins.
+   - `applied_variable(name)` records an environment variable the layer
+     applied; it is listed in `Deserialize.variables`.
+
+   `EnvSource` attributes each leaf to its own variable through `attribute`.
+   The built-in sources and a consumer's `LayerSource` build layers with
+   the same builders; the files read and the variables applied come from
+   the layers that record them.
    A key path is a list of string segments; criteria write it as
    `["a","b"]`.
 3. `Layers::new()` creates an empty stack and `Layers::push(source)` adds a
@@ -738,6 +750,11 @@ sc-agent's `config show` needs to say where each setting came from.
    `a.b` from `MY_APP__A__B` with `3` and `a.c` from the file with `2`.
 2. Stack `[{"a":{"b":1}}, {"a":5}]` gives a row for `a` and none for `a.b`.
 3. A source with `Source::custom("keychain", "login")` is reported as such.
+4. A source defined in the test file returns
+   `Layer::new(Source::custom("keychain", "login"), {"a":{"b":1,"c":2}})`
+   with `.attribute(["a","b"], Source::custom("keychain", "item"))`; rows
+   give `a.b` from `Source::custom("keychain", "item")` and `a.c` from
+   `Source::custom("keychain", "login")`, as for a built-in source.
 4. `serde_json::to_value(rows)` succeeds.
 
 ---
@@ -834,10 +851,9 @@ This item covers `StandardLayers`, the stack products use
 5. `StandardContext::new(family: AppName, products: Vec<AppName>,
    environment: Vec<(OsString, OsString)>)` names the folder and the files. `.with_home(dir)`,
    `.with_system_dir(dir)` and `.with_project_root(dir)` set the folders.
-   `.with_home_var(name: impl Into<String>)` sets, verbatim, the name of the
-   variable that relocates the user folder; the default is
-   `family.env_prefix()` with its trailing `__` replaced by `_HOME`
-   (`sc-agent` gives `SC_AGENT_HOME`). The home variable is never applied
+   The variable that relocates the user folder is `family.env_prefix()` with
+   its trailing `__` replaced by `_HOME` (`sc-agent` gives `SC_AGENT_HOME`).
+   The home variable is never applied
    as an environment override, whatever the env prefixes.
 6. Folders: System is the system dir. User is, first match wins:
    `with_home(dir)` if set; else the home variable (item 5) if set and
@@ -894,9 +910,7 @@ Tests use temporary directories passed with `with_home`,
 8. With no `with_home` and `HOME` (or `USERPROFILE` on Windows) set to a
    temporary directory in the context's environment, `.user()` reads
    `<home>/.<family>/`. With `SC_AGENT_HOME` also set to another temporary
-   directory, `.user()` reads that directory instead, and with
-   `.with_home_var("ATM_HOME")` it reads the directory named by
-   `ATM_HOME`. With `with_home(dir)` also set, it reads `dir`. With prefix
+   directory, `.user()` reads that directory instead. With `with_home(dir)` also set, it reads `dir`. With prefix
    `SC_AGENT_` and `SC_AGENT_HOME` set, the result has no `home` key.
 9. `.alias("SC_PROJECT", ["project"])` with no `.env` call and
    `SC_PROJECT=p` gives `project` = `"p"`. With `.env(["SC_AGENT_"])` also called and

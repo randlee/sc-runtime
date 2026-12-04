@@ -1,0 +1,16 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:> .
+@prefix a: <urn:judge-jev:attachment:> .
+
+d:req-cron-0017-schedule a jj:Definition ; jj:term "schedule" ; jj:text "A schedule is one row of the sc-cron schedule table." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0017-schedule .
+a:req-cron-0017-schedule a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0017> .
+d:req-cron-0017-schedulestore-set-enabled-many a jj:Definition ; jj:term "ScheduleStore::set_enabled_many" ; jj:text "ScheduleStore::set_enabled_many is the method of the sc-cron schedule-store trait that sets the enabled flags of a list of named active schedules. The enabled flag of a schedule is the enabled column of its row." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0017-schedulestore-set-enabled-many .
+a:req-cron-0017-schedulestore-set-enabled-many a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0017> .
+d:req-cron-0017-schedulestore-replace-and-set-enabled a jj:Definition ; jj:term "ScheduleStore::replace_and_set_enabled" ; jj:text "ScheduleStore::replace_and_set_enabled is the method of the sc-cron schedule-store trait that writes one schedule with its enabled flag and sets the enabled flags of a list of other named active schedules." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0017-schedulestore-replace-and-set-enabled .
+a:req-cron-0017-schedulestore-replace-and-set-enabled a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0017> .
+d:req-cron-0017-flag-changes a jj:Definition ; jj:term "flag changes" ; jj:text "A flag change is one enabled flag that ScheduleStore::set_enabled_many or ScheduleStore::replace_and_set_enabled sets." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0017-flag-changes .
+a:req-cron-0017-flag-changes a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0017> .
+d:req-cron-0017-writes a jj:Definition ; jj:term "writes" ; jj:text "The writes of ScheduleStore::replace_and_set_enabled are the write of its schedule and its flag changes." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0017-writes .
+a:req-cron-0017-writes a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0017> .
+d:req-cron-0017-store-transaction a jj:Definition ; jj:term "store transaction" ; jj:text "A store transaction is one transaction of the storage behind a ScheduleStore." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0017-store-transaction .
+a:req-cron-0017-store-transaction a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0017> .

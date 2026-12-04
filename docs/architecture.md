@@ -1400,6 +1400,7 @@ inside `run`.
 **Decision Date:** 2026-09-19  
 **Source:** sc-runtime design, 2026-09-19: stated by the owner and carried unchanged from the earlier SC scaffold decisions. The non-zero exit in point 5 is decided in this document  
 **Carries:** SC scaffold ADR-014 (daemon always running)  
+Amended by: [ADR-RUN-0205](architecture.md) for the paragraph that binds exactly one listener: the daemon binds every resolved endpoint.  
 
 ### Context
 
@@ -1865,6 +1866,119 @@ process spawn that inherits the caller's environment.
 - [REQ-RT-0002](sc-runtime/requirements.md): the `daemon.lock` singleton
 - [NFR-RUN-0005](requirements.md): tests never use the developer's real instance root
 - [ADR-RUN-0201](architecture.md): amended by this ADR
+
+---
+
+## ADR-RUN-0205: The daemon serves one router on every resolved endpoint
+
+**Status:** Proposed  
+**Version:** 1.0.0  
+**Decision Date:** 2026-12-02  
+Source: the transport-dual design, approved by the owner on 2026-12-02; the owner accepted on 2026-12-03 that this ADR amends the one-listener decisions  
+Amends: [ADR-RUN-0201](architecture.md) (one listener), [ADR-TRN-0002](sc-transport/architecture.md) decisions 2, 7 and 10, [ADR-RT-0001](sc-runtime/architecture.md), [ADR-RT-0004](sc-runtime/architecture.md), [ADR-RT-0005](sc-runtime/architecture.md)  
+
+### Context
+
+A daemon built with `sc_runtime::Daemon::builder()` binds one endpoint and
+runs one `axum::serve`. ADR-RUN-0201, ADR-TRN-0002 decisions 2, 7 and 10,
+ADR-RT-0001, ADR-RT-0004 and ADR-RT-0005 each state that exactly one listener
+is bound, and ADR-TRN-0002 closes the dual-bind question. A project needs the
+same daemon reachable on a Unix domain socket by its local CLI and on TCP by a
+browser frontend at the same time. The forces are: the singleton lock must
+still guard the instance root whatever endpoints a daemon asks for; a partly
+bound daemon must not be left running; one shutdown signal must stop every
+listener; the CLI and the daemon must still resolve endpoints with one shared
+resolver; and an existing caller that passes one `--endpoint` must see no
+change in behaviour.
+
+### Decision
+
+1. `run()` resolves an ordered, non-empty list of endpoints and binds every
+   endpoint in that list. Each listener runs its own `axum::serve` over the
+   same `Router`. The listeners share one gate, one drain watch and one
+   `RequestMetrics`.
+2. Bind is all or nothing. If binding endpoint N fails, the listeners for
+   endpoints 0 to N-1 are dropped before the error is returned.
+3. Endpoint resolution completes before the lock is taken. The start-up order
+   of ADR-RT-0001 is unchanged: one `daemon.lock` per instance root is taken
+   before any bind and is released only after every listener and cleanup has
+   been dropped. A second daemon fails on the lock whatever endpoints it asks
+   for.
+4. Drain is fail-fast. One signal drains all listeners under one deadline.
+   If one listener fails while serving, all listeners shut down and that
+   error is returned. Every UDS path is unlinked before cleanup runs.
+5. `run_with_cleanup_and_bound` takes `FBound: FnOnce(&[Endpoint])`
+   (previously `FnOnce(Endpoint)`). `on_bound(&[Endpoint])` is called once,
+   after every bind has succeeded.
+6. `DaemonConfig.endpoint_flag: Option<String>` becomes
+   `DaemonConfig.endpoint_flags: Vec<String>`. `--endpoint` is repeatable.
+7. `TransportConfig` adds `#[serde(default)] pub endpoints: Vec<String>`.
+   Setting both `endpoint` and `endpoints` is an error. A single
+   `endpoint = "X"` is still accepted.
+8. `sc-transport` adds
+   `resolve_endpoints(app, flags: &[&OsStr], env, config) -> Result<Vec<Endpoint>, TransportError>`.
+   The precedence order is unchanged (flags, then env, then config, then the
+   platform default), and the first source that is present supplies the whole
+   list. A duplicate endpoint is the new error `TRANSPORT.DUPLICATE_ENDPOINT`.
+   `SC_ENDPOINT` accepts a comma-separated list, and a UDS path containing a
+   comma is rejected. `resolve_endpoint` stays as a wrapper that returns the
+   first endpoint of that list.
+9. With no endpoint set, the daemon runs one platform-default listener. It
+   never adds a TCP listener on its own.
+
+### Rationale
+
+All-or-nothing bind and fail-fast drain leave the daemon in one of two
+states: serving on every endpoint the configuration names, or stopped with
+its listeners dropped and its lock free to be taken again. Resolving every
+endpoint before the lock keeps the ADR-RT-0001 property that an invalid
+endpoint takes no lock and opens no store. Keeping `resolve_endpoint` and the
+single `endpoint` key means an existing one-endpoint caller changes nothing.
+
+### Consequences
+
+A project can serve its CLI on UDS and a frontend on TCP from one daemon,
+with one router, one lock and one shutdown. `--endpoint X` gives `[X]` and
+behaves exactly as before. Two public signatures break: `DaemonConfig`
+(`endpoint_flags`) and `run_with_cleanup_and_bound` (`&[Endpoint]`); every
+caller, including the template `main.rs` and the test support, changes in the
+same stack. A single failing listener now stops the whole daemon. A TCP
+listener has no authentication, so the documentation says to bind it to
+loopback. The single-endpoint resolver returns only the first endpoint, so a
+CLI that uses it reaches the daemon on the first configured endpoint.
+
+### Alternatives Considered
+
+- Keep one listener per daemon and run a second daemon for TCP. Rejected
+  because a second daemon on the same instance root fails on `daemon.lock`,
+  and a second instance root means a second database.
+- Bind each endpoint independently and keep serving on the ones that bound.
+  Rejected because a partly bound daemon is not the daemon the configuration
+  asked for, and a client of the failed endpoint cannot reach it.
+- Keep serving on the other listeners when one listener fails while serving.
+  Rejected because the daemon would keep running in a state the
+  configuration did not ask for; fail-fast returns the error to the caller.
+
+### Implementation
+
+Enforced by: the tests named in the transport-dual design:
+`resolve_endpoints_precedence_and_single_compat`,
+`resolve_endpoints_rejects_duplicates`, `serves_same_router_on_uds_and_tcp`,
+`on_bound_called_once_with_all_endpoints`,
+`second_bind_failure_releases_first`, `drain_spans_both_listeners`,
+`lock_contention_with_disjoint_endpoints` and `readiness_lines_per_endpoint`.
+
+### Related Documents
+
+- [ADR-RUN-0201](architecture.md): amended by this ADR
+- [ADR-TRN-0002](sc-transport/architecture.md): decisions 2, 7 and 10 amended by this ADR
+- [ADR-RT-0001](sc-runtime/architecture.md): amended by this ADR
+- [ADR-RT-0004](sc-runtime/architecture.md): amended by this ADR
+- [ADR-RT-0005](sc-runtime/architecture.md): amended by this ADR
+- [REQ-RUN-0205](requirements.md): one router served on every listener
+- [REQ-TRN-0001](sc-transport/requirements.md): endpoint resolution
+- [REQ-RT-0001](sc-runtime/requirements.md): the start-up order and bind
+- [REQ-RT-0005](sc-runtime/requirements.md): graceful shutdown
 
 ---
 
@@ -3187,6 +3301,8 @@ without changing the bundled schema, existing Rust/Python/Monty targets or envir
 policy in ADR-RUN-0016. It preserves ADR-RUN-0017's temporary nominal command
 logging port rather than claiming upstream observability cleanup.
 
+Amended by: [ADR-RUN-0025](architecture.md) for the sentence on the shared real stop clock: the stop domain reads its grace and cleanup times from an injected clock, and production injects the real clock.
+
 Caller absolute G/K permits equality. T=0 cancels immediately with no hidden
 cleanup allowance or instantaneous-join promise. The shared real stop clock
 is independent of schedule ManualClock; test-only forced expiry proves
@@ -3245,7 +3361,7 @@ No new plugin framework, automatic job start or private wiring is required.
 
 ## ADR-RUN-0022: New designs start from ports and adapters with four added rules
 
-**Status:** Proposed  
+**Status:** Active  
 **Decision Date:** 2026-11-29  
 **Source:** Owner, 2026-11-29. The pattern and its rules are those of the
 Hexide guideline (`randlee/hexide`, `README.md` at commit `d21b2a7`). That
@@ -3325,7 +3441,7 @@ tool checks them.
 **Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-02  
+**Last Updated:** 2026-12-03  
 **Owner:** sc-runtime maintainers  
 **Supersedes:** ADR-RUN-0012  
 **Decision Date:** 2026-12-02  
@@ -3407,7 +3523,7 @@ A consumer cannot change engine without changing its code, cron rows cannot shar
    | `sc-command` | 0 | `sc-observability-types` | unchanged by this record | `sc-storage`, every layer-1 crate | `sc-cron`, composition roots, command crates |
    | `sc-runtime-db-sqlite` | 1 | `sc-storage` | the port items and the schema items of ADR-RUN-0024 | `sc-runtime-db-sqlx`, `sc-cron`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime` | composition roots |
    | `sc-runtime-db-sqlx` | 1 | `sc-storage` | the same | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx-sqlite` | composition roots |
-   | `sc-cron` | 1 | `sc-storage`, `sc-command`, `sc-observability-types` | the async port items, `SchemaSpec`, `UpgradeStep`, `StorageEngine` | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `rusqlite` | `sc-cron-commands`, composition roots |
+   | `sc-cron` | 1 | `sc-storage`, `sc-command`, `sc-observability-types` | the async port items, `SchemaSpec`, `StorageEngine` | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `rusqlite` | `sc-cron-commands`, composition roots |
 
    The tests that run `CronStorage` on a real adapter are integration tests of `sc-cron` and use a dev-dependency on each adapter. A dev-dependency is not a normal edge and is not in the table. It is an edge between two layer-1 crates, which is a stated departure from ADR-RUN-0022 decision 2: the alternative is one more crate that holds only tests.
 
@@ -3423,11 +3539,11 @@ A consumer cannot change engine without changing its code, cron rows cannot shar
 
    A record that only forbids an edge to `sqlx` or `rusqlite` needs no edit. The conflicts known from three reviews were listed, one per line, in a file that the activating change read and deleted. The command finds a record only when the record names a search term. REQ-CRON-0001 and REQ-CRON-0021 conflict without naming one, so the command does not print them; they were in that file from review, and the command is a lower bound for that kind of conflict. The activating change runs the command again, reads every record it prints, and edits each one that conflicts.
 
-14. Questions for the owner. The owner answered Q1 to Q5 on 2026-12-02. REQ-STO-0003, REQ-CRON-0022 and the data step (REQ-STO-0010, REQ-STO-0011, REQ-DBSQ-0016, REQ-DBSX-0003) use items that no record defines yet, listed under Q2; they are provisional and do not become Active before those items are recorded. An Active statement that uses their items is met when they become Active.
+14. Questions for the owner. The owner answered Q1 to Q5 on 2026-12-02. REQ-STO-0003 and REQ-CRON-0022 use the transaction handle's type and the bound on the producer, which no record defined until REQ-STO-0003 recorded them on 2026-12-03 (Q2); they keep the status Proposed until a change makes them Active. An Active statement that uses their items is met when they become Active.
 
    Q1. Each consumer owns its schema and migrations and uses the library of ADR-RUN-0024.
 
-   Q2. Issue randlee/sc-runtime#240: a key is an ordered list of columns, and that is built now (REQ-STO-0001, REQ-STO-0002). The port keeps `read`, `read_all` and `write` on `Storage<T>`, and `read`, `write`, `insert` and `delete` on the transaction handle. A bounded `read_where`, `count` and `delete` by key are in the contract (REQ-STO-0012; architecture review, 2026-12-02). The operations of atm-core and sc-agent that this set cannot express are listed in `docs/plans/phase-f/storage-design/operation-inventory.md`. The items that would express them are an ordered plan in `extension-plan.md` beside it and are not decided records: a wider filter, `update_where` and `delete_where`, an engine-assigned id returned from an insert, and a per-engine query escape. The port is used through generics, not trait objects. Not yet recorded: the transaction handle's type, the bound on the producer, and a blocking form of `AtomicStorage`. REQ-CRON-0020 and REQ-CRON-0021 stay Active. `CronStorage` selects active rows with `IsNull` (REQ-STO-0012).
+   Q2. Issue randlee/sc-runtime#240: a key is an ordered list of columns, and that is built now (REQ-STO-0001, REQ-STO-0002). The port keeps `read`, `read_all` and `write` on `Storage<T>`, and `read`, `write` and `insert` on the transaction handle (amended 2026-12-03: the handle has no `delete`, REQ-STO-0003). A bounded `read_where`, `count` and `delete` by key are in the contract (REQ-STO-0012; architecture review, 2026-12-02). The operations of atm-core and sc-agent that this set cannot express are listed in `docs/plans/phase-f/storage-design/operation-inventory.md`. The items that would express them are an ordered plan in `extension-plan.md` beside it and are not decided records: a wider filter, `update_where` and `delete_where`, an engine-assigned id returned from an insert, and a per-engine query escape. Consumers are generic over `AtomicStorage` and `Storage<T>`. The transaction handle is the one concrete type `Transaction`, which reaches the adapter through the trait object `TransactionDriver`. REQ-STO-0003 records the transaction handle's type and the bound on the producer (owner, 2026-12-03). Not yet recorded: a blocking form of `AtomicStorage`. REQ-CRON-0020 and REQ-CRON-0021 keep the status Active. The owner decided on 2026-12-03 that the `ScheduleStore` trait is deleted and that the scheduler is `Scheduler<C, J>` over the concrete `CronStorage`; REQ-CRON-0022 supersedes the wording of REQ-CRON-0020 on the `ScheduleStore` seam, and `read_where` and `count` of REQ-STO-0012 serve the bounded schedule query of REQ-CRON-0021. `CronStorage` selects active rows with `IsNull` (REQ-STO-0012).
 
    Q3. `query!` is given up (decision 10).
 
@@ -3443,7 +3559,7 @@ One trait holds reads and writes because PRD-STO-1 states the contract so; that 
 
 **Positive:**
 
-- Cron rows live in the application's database and commit in the same batches as application rows.
+- Cron rows live in the application's database, and each cron write is its own transaction.
 - No workspace crate reaches storage through `spawn_blocking`.
 - An application with SQLite links one SQLite client library.
 - The SQLite open policy, the Postgres and MySQL shared code and the cron store each exist once. This closes hexide findings sc-cron F20, F3 and F15, db-sqlite F11 and template F13, F15 and F16.
@@ -3556,7 +3672,7 @@ Gated by NFR-DBSQ-0001, NFR-DBSQ-0002 and NFR-DBSX-0001.
 **Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-02  
+**Last Updated:** 2026-12-03  
 **Owner:** sc-runtime maintainers  
 **Decision Date:** 2026-12-02  
 
@@ -3590,29 +3706,29 @@ Each application writes its own schema versioning and upgrade code, the copies d
 
 ### Decision
 
-1. The storage port gets one schema library. `sc-storage` holds the types `SchemaSpec`, `UpgradeStep` and `StorageEngine`, the functions `register_schema` and `schema_version`, the trait `SchemaDriver`, and the one copy of the code that finds an upgrade path. Each adapter implements `SchemaDriver`, which is only the engine work: read a version, create a schema with its version as one operation, run one upgrade step with its version as one operation. The driver creates `schema_versions` when it is absent.
+1. The storage port gets one schema library. `sc-storage` holds the types `SchemaSpec` and `StorageEngine`, the functions `register_schema` and `schema_version`, and the trait `SchemaDriver`. Each adapter implements `SchemaDriver`, which is only the engine work: read a version, and create a schema with its version as one operation. The driver creates `schema_versions` when it is absent.
 
-2. The model is sc-agent's. A database has one table `schema_versions` with one row per schema owner, and the version is text. A consumer gives a schema spec: its owner name, its target version, its create statements and its ordered upgrade steps. Versions are compared for equality only; the order comes from the steps.
+2. The model is sc-agent's. A database has one table `schema_versions` with one row per schema owner, and the version is text. A consumer gives a schema spec: its owner name, its target version and its create statements. Versions are compared for equality only.
 
-3. `register_schema` creates the schema when the owner has no row. It does nothing when the stored version is the target version. Otherwise it finds a complete path of upgrade steps before it changes anything, and returns the new `StorageErrorKind` `SchemaMismatch` when there is none, which covers a stored version that is newer or unknown. It then runs the steps in order. Each creation and each step runs under a registration lock for that owner, reads the stored version again, skips work that another registration finished, and stores the step's end version with a compare-and-set on its start version. The shared table `schema_versions` is created under a second lock that belongs to no owner, and a lock that is not obtained within the lock wait returns the kind `Timeout`. The lock is the single writer on SQLite, an advisory lock on Postgres and a named lock on MySQL.
+3. `register_schema` creates the schema when the owner has no row. It does nothing when the stored version is the target version. Otherwise it changes nothing and returns the new `StorageErrorKind` `SchemaMismatch`, which covers every stored version that differs from the target version. Each creation runs under a registration lock for that owner, reads the stored version again, and skips work that another registration finished. The shared table `schema_versions` is created under a second lock that belongs to no owner, and a lock that is not obtained within the lock wait returns the kind `Timeout`. The lock is the single writer on SQLite, an advisory lock on Postgres and a named lock on MySQL.
 
 4. Statements are SQL text and are given per engine, in the spec. An adapter runs the statements of its own engine and refuses a spec that has none for it.
 
-5. An upgrade step may carry a data step: a producer that runs with the transaction handle, after the step's statements and in the transaction that stores the step's end version. This is how a consumer moves existing data, such as JSON output, into tables. A data step is async; the blocking `register_schema` refuses a path that has one until a blocking transaction exists.
+5. Removed on 2026-12-03. `sc-storage` defines no upgrade step, no upgrade-path search and no data-migration callback, and schema registration runs no caller-supplied code inside the adapter's transaction (REQ-STO-0010). Amended 2026-12-03 by owner ruling 2026-12-03 (bead run-7y72.w2.23): no 0.5.0 consumer; atm-core has no upgrade graph.
 
-6. On SQLite and Postgres one step commits as a whole. MySQL commits each schema statement when it runs; there the version is stored after the last statement, a failed step leaves the start version and returns the code `DBSX.SCHEMA_STEP_INCOMPLETE`, the next registration runs that step again from its first statement, and the consumer's MySQL statements must be safe to run again.
+6. On SQLite and Postgres one creation commits as a whole. MySQL commits each schema statement when it runs; there the version is stored after the last statement, a failed creation stores no version and returns the code `DBSX.SCHEMA_STEP_INCOMPLETE`, the next registration runs the create statements again from the first, and the consumer's MySQL statements must be safe to run again.
 
 7. The library holds no consumer's schema. `sc-cron` exports its schema spec with the owner `sc-cron`; the composition root registers each consumer's spec at start. `sc-cron` stops creating its table and stops using `PRAGMA user_version`.
 
-8. `register_schema` has an async form and a blocking form, in the folders of ADR-RUN-0023 decision 6. `sc-runtime-db-sqlx` has the async form only.
+8. `register_schema` has an async form only, in the async folder of ADR-RUN-0023 decision 6. `sc-storage` and `sc-runtime-db-sqlite` provide no blocking schema-registration API (REQ-STO-0009, REQ-DBSQ-0016; amended 2026-12-03).
 
-9. This record answers Q1 of ADR-RUN-0023. It supersedes the 'Migrations' row of ADR-RUN-0301 decision 1 (`sqlx::migrate!`) and the sentence 'The crate creates that table' of ADR-RUN-0013 decision 3; both are edited in the change that makes this record Active. The owner answered Q2, Q3 and Q5 of ADR-RUN-0023 separately, and the generated migration files go with Q3. The data step uses the transaction handle, and the way `register_schema` takes its driver is a signature question; both are provisional until the items that ADR-RUN-0023 decision 14 lists as not yet recorded are recorded. No blocking data step is defined, because no record defines a blocking transaction yet.
+9. This record answers Q1 of ADR-RUN-0023. It supersedes the 'Migrations' row of ADR-RUN-0301 decision 1 (`sqlx::migrate!`) and the sentence 'The crate creates that table' of ADR-RUN-0013 decision 3; both are edited in the change that makes this record Active. The owner answered Q2, Q3 and Q5 of ADR-RUN-0023 separately, and the generated migration files go with Q3. The way `register_schema` takes its driver is a signature question; it is provisional until the items that ADR-RUN-0023 decision 14 lists as not yet recorded are recorded.
 
 10. Not decided here: how atm-core and sc-agent move their existing databases onto this library, and how an existing `sc-cron` database with `PRAGMA user_version` gets its first `schema_versions` row. Each is a migration of that consumer and needs its own record. Also not decided: whether `sc-cron` keeps its structural check of the schedule table beside the version check (NFR-CRON-0002), and which schema owner creates the shared remote tables of REQ-RUN-0314.
 
 ### Rationale
 
-sc-agent's model already gives independent versions per consumer and a refusal before any change, and it is the model the owner named. Putting the path search in the port crate and the engine work in the adapters follows ADR-RUN-0022: one capability, one copy. Statements per engine keep ADR-RUN-0301 decision 4.
+sc-agent's model already gives independent versions per consumer and a refusal before any change, and it is the model the owner named. Putting the version check in the port crate and the engine work in the adapters follows ADR-RUN-0022: one capability, one copy. Statements per engine keep ADR-RUN-0301 decision 4. Amended 2026-12-03 by owner ruling 2026-12-03 (bead run-7y72.w2.23): no 0.5.0 consumer; atm-core has no upgrade graph. The library creates a schema and checks its version; it does not upgrade one.
 
 ### Consequences
 
@@ -3625,13 +3741,13 @@ sc-agent's model already gives independent versions per consumer and a refusal b
 **Negative:**
 
 - A consumer that supports three engines writes its statements three times.
-- A MySQL upgrade step is not atomic.
+- A MySQL schema creation is not atomic.
 - The generated stores lose `sqlx::migrate!` and its migration files.
 - `sc-storage` gains items that carry SQL text, which `Storage<T>` and `AtomicStorage` do not.
 
 **Neutral:**
 
-- No downgrade exists. A stored version that is newer than the target is refused.
+- No upgrade and no downgrade exists. A stored version that differs from the target is refused.
 - `SqliteWriter` keeps SQL-text `execute` (ADR-RUN-0023 decision 14, Q5); schema statements do not need it.
 
 ### Alternatives Considered
@@ -3701,3 +3817,142 @@ It does not give ordered migrations or data migration, which the owner asked for
 **Performance Impact:**
 
 None on the read and write paths. Registration runs once at start.
+
+---
+
+## ADR-RUN-0025: The stop domain reads grace and cleanup time from an injected clock
+
+**Status:** Proposed  
+**Version:** 1.0.0  
+**Decision Date:** 2026-12-03  
+Source: the owner's stop-clock decision of 2026-12-03: "include an injectable clock for testing, the real clock in production; the stop-clock work is in 0.5.0."  
+Amends: [ADR-RUN-0018](architecture.md) (the shared real stop clock)  
+
+### Context
+
+ADR-RUN-0018 and REQ-CRON-0020 give owned shutdown two absolute
+`std::time::Instant` deadlines, grace (G) and cleanup (K). The stop domain is
+the code that compares the current time with G and K. Today it reads the real
+clock, which is the host's monotonic time, `std::time::Instant::now`, and
+ADR-RUN-0018 states that this stop clock is independent of the schedule
+`ManualClock`. The problem is that a test cannot move stop time: the test of
+grace expiry on the cooperative SQLite path sets real deadlines of 25 ms and
+50 ms and waits for them, so its result depends on how fast the host runs.
+The forces are: a test of grace expiry must be able to advance time instead
+of waiting for it; production shutdown must still be bounded by real elapsed
+time; and the deadline contract of ADR-RUN-0018 (absolute G and K, equal
+deadlines valid, T=0 cancels immediately) must stay as it is.
+
+### Decision
+
+1. The stop domain reads the time for its grace and cleanup deadlines from an
+   injected clock. An injected clock is a clock that is passed to the stop
+   domain, in place of a clock the stop domain reads from the host itself.
+2. Production injects the real clock.
+3. A test injects a clock that the test controls.
+4. The injected clock of the stop domain is the same `Clock` value that the
+   scheduler gets, passed as one argument. `Clock` is the clock trait of
+   `sc-cron`. The scheduler is the component of `sc-cron` that runs schedules
+   when they are due.
+5. This change is part of release 0.5.0.
+6. Everything else in ADR-RUN-0018 is unchanged.
+
+### Rationale
+
+The owner decided it in the words quoted under Source. With stop time read
+from an injected clock, a test advances its clock past a deadline and checks
+the expiry without waiting. Production injects the real clock, so shutdown in
+production is bounded by real elapsed time as before.
+
+### Consequences
+
+The test of grace expiry is decided by advancing a clock, with no real wait
+and no real time budget. Production behaviour does not change. The costs are:
+the code that builds the stop domain must be given a clock, so its
+constructor changes and every caller of it changes with it; every place in
+the stop domain that reads `std::time::Instant::now` or waits on a Tokio
+timer must go through the injected clock, and one place left on the host
+clock makes a test under a controlled clock wait in real time; and a test
+that injects its own clock shows what happens at a deadline but does not
+measure real elapsed time. One exception stays on the real clock: the real-time
+backstop that the host keeps around Monty interpreter execution, and the
+classification of a timeout by host time, read the real clock. Monty enforces
+`max_feed_duration` on its own execution clock, and the `TimeoutError` it raises
+carries nothing that lets the host tell it from a `TimeoutError` a script raises
+itself, so without the backstop an endless feed is reported as `HOST_RAISED`
+instead of `TimedOut`. The controller, shutdown and SQLite expiry deadlines read
+the injected clock.
+
+### Alternatives Considered
+
+- Keep the real stop clock of ADR-RUN-0018 and prove propagation with a
+  test-only forced expiry. Rejected because the test of grace expiry still
+  waits on real deadlines of 25 ms and 50 ms, and the owner decided for an
+  injectable clock.
+- Leave the stop-clock change out of release 0.5.0 and keep the real-clock
+  tests. Rejected because the owner kept those tests only until an injectable
+  clock exists, and decided on 2026-12-03 that the change is in 0.5.0.
+
+### Related Documents
+
+- [ADR-RUN-0018](architecture.md): amended by this ADR
+- [REQ-CRON-0020](sc-cron/requirements.md): the grace and cleanup deadlines
+
+## ADR-RUN-0026: One public Spawner port in sc-cron with an async and a sync entry point
+
+**Status:** Proposed  
+**Version:** 1.0.0  
+**Decision Date:** 2026-12-03  
+Source: the owner's decision of 2026-12-03 15:42 on the shape of the sc-cron Spawner port (decision bead run-7y72.dec.26): one public trait `Spawner`, held by `Scheduler` beside the `Clock`, with the default `SystemSpawner`.  
+
+### Context
+
+`sc-cron` starts child processes and reads the host's working directory and executable lookup directly, in the code of the Python hook, the Monty host adapters and the process supervisor. A test of those paths cannot replace the real child process, because no port stands between the code and the host. The owner ruled on 2026-12-01 that a new port is new public API. A public port needs a record first, and this ADR is that record.
+
+Definitions used in this ADR:
+
+- `Spawner` is the trait of `sc-cron` through which `sc-cron` starts a child process and reads the host's working directory and executable lookup.
+- `Scheduler` is the component of `sc-cron` that runs schedules when they are due.
+- `Clock` is the clock trait of `sc-cron`. `Scheduler` already holds one `Clock`.
+- `SystemSpawner` is the `Spawner` that starts real child processes on the host.
+- A consumer is an application that embeds `sc-cron`.
+- `ChildSpec` is the `sc-cron` value that describes what to run: a program, its arguments, its working directory, its input and its environment.
+- `Captured` is the `sc-cron` value that a run returns: the child's status and its output, or, when the run's `expiry` completed first, the output read so far with no status.
+- `cap` is the number of bytes that a run keeps from each output pipe.
+- `expiry` is the value that a run waits on to learn that its time is up; when it completes before the child ends, the run kills the child's whole process group or job and reaps it.
+- The Monty blocking driver is the child driver in `monty_compose` that the Monty host adapters share and that runs on the blocking feed thread.
+- A site is a call in `sc-cron` that starts a child process, resolves a program to a path, reads the working directory, or starts the reap timer, and that `Spawner` takes over.
+
+[ADR-RUN-0013](architecture.md) decision 4 is Active. It says that the Monty host adapters share the Monty blocking driver and do not call the async `process::supervise` from the blocking feed thread, and that they do not introduce a `block_on` bridge. A single async method therefore cannot serve the Monty blocking driver. The forces are: a consumer must be able to supply its own `Spawner`; a test must be able to replace real child processes; and the rule of ADR-RUN-0013 decision 4 must stay true.
+
+### Decision
+
+1. `sc-cron` has one public trait `Spawner`.
+2. `Spawner` is public because a consumer supplies it.
+3. `Scheduler` holds one `Spawner` beside its `Clock`.
+4. The `Spawner` that `Scheduler` holds by default is `SystemSpawner`.
+5. `Spawner` has an async method `run(&self, spec: &ChildSpec, cap: usize, expiry) -> io::Result<Captured>`.
+6. `Spawner` has a method `cwd(&self) -> io::Result<PathBuf>`.
+7. `Spawner` has a method `resolve(&self, program: &Path) -> io::Result<PathBuf>`.
+8. `Spawner` has a synchronous entry point for the Monty blocking driver.
+9. Each of these sites goes through `Spawner`: the working-directory read, the two program resolutions and the call of `supervise_inner` in `hook.rs`; the four host-call sites in `monty_host.rs`; the two sites in `monty_compose.rs`; and the three spawn sites and the reap timer in `process.rs`.
+
+### Rationale
+
+The owner accepted the list of decision 5 through decision 7 and the default of decision 4 on 2026-12-03. A consumer supplies a `Spawner` of its own, so the trait is public. A test that supplies a `Spawner` replaces real child processes. ADR-RUN-0013 decision 4 keeps the Monty blocking driver off the async `process::supervise`, so `Spawner` has a synchronous entry point as well as `run`.
+
+### Consequences
+
+A consumer or a test can replace every site with one value. The first cost is that a public trait is public API: a change to its methods is a change to the API of `sc-cron`. The second cost is that every site now depends on `Spawner`, so the sites must change with it. The third cost is that `Spawner` has two entry points, async and synchronous, and a `Spawner` of a consumer must supply both. The decision leaves the name and the signature of the synchronous entry point, and the type of `expiry`, open; they are set by the owner before the code is written.
+
+### Alternatives Considered
+
+- One trait with the single async `run`, `cwd` and `resolve`, as in the planner's first recommendation. Rejected because ADR-RUN-0013 decision 4 forbids calling the async `process::supervise` from the Monty blocking feed thread, so the Monty blocking driver cannot use it.
+- Leave the Monty blocking driver outside the port. Rejected because the owner's decision requires this ADR to state a synchronous and an asynchronous entry point.
+- A crate-private trait. Rejected because a consumer supplies the `Spawner`, and a consumer cannot name a crate-private trait.
+
+### Related Documents
+
+- [ADR-RUN-0013](architecture.md): decision 4 binds the Monty blocking driver
+- [ADR-RUN-0025](architecture.md): names the `Clock` trait of `sc-cron`
+- [REQ-CRON-0018](sc-cron/requirements.md): the public child-process supervisor

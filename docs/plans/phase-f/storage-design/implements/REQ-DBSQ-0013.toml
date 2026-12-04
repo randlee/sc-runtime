@@ -1,6 +1,10 @@
 record   = "REQ-DBSQ-0013"
 language = "rust"
 files    = ["crates/sc-runtime-db-sqlite/src/reader_pool.rs"]
+# Matches a Connection::open_with_flags call whose flags argument has SQLITE_OPEN_READ_ONLY as an operand. It cannot show that no other open exists in the file.
 query    = '''
-((identifier) @flag (#eq? @flag "SQLITE_OPEN_READ_ONLY"))
+(call_expression
+  function: (scoped_identifier path: (scoped_identifier name: (identifier) @t) name: (identifier) @f)
+  arguments: (arguments (binary_expression (scoped_identifier name: (identifier) @flag)))
+  (#eq? @t "Connection") (#eq? @f "open_with_flags") (#eq? @flag "SQLITE_OPEN_READ_ONLY"))
 '''

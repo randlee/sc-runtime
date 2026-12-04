@@ -46,7 +46,7 @@ the application. Emission rejection never changes assembly or HTTP results.
 |---|---|
 | `Daemon::builder(&sc_transport::AppName, &DaemonConfig)` | start assembly |
 | `DaemonBuilder::logger / stores / routes / mcp / run / run_with_cleanup / run_with_cleanup_and_bound` | exactly seven methods; same-state logger, three project closures and three alternative Ready-state terminal runs; NFR-RT-0001, no new typestate or callback engine |
-| `DaemonConfig` | `#[non_exhaustive]` settings the project loads; `transport` is flattened `sc_transport::TransportConfig` (`endpoint`, `instance_root`, `tcp_port`); `endpoint_flag` is `Option<String>` for `--endpoint` ([ADR-RT-0001](#adr-rt-0001-daemonbuilder-run-is-assembly-only-in-a-fixed-order), [REQ-RT-0001](requirements.md), [REQ-RT-0008](requirements.md)) |
+| `DaemonConfig` | `#[non_exhaustive]` settings the project loads; `transport` is flattened `sc_transport::TransportConfig` (`endpoint`, `endpoints`, `instance_root`, `tcp_port`); `endpoint_flags` is `Vec<String>` for the repeatable `--endpoint` ([ADR-RT-0001](#adr-rt-0001-daemonbuilder-run-is-assembly-only-in-a-fixed-order), [REQ-RT-0001](requirements.md), [REQ-RT-0008](requirements.md)) |
 | `RuntimeError` | typed error naming the failing step |
 | `mcp_request_body(&axum::http::request::Parts)` | read-only original bounded HTTP JSON bytes for application-owned canonical validation, NFR-RT-0001 |
 | `testing::DaemonFixture` | an isolated daemon per test; exposes a connected client, its endpoint string and its instance-root path |
@@ -90,6 +90,7 @@ cleanup is future work.
 **Status:** Active  
 **Version:** 1.0.0  
 Amended by: [ADR-RT-0005](#adr-rt-0005-await-application-cleanup-before-releasing-runtime-ownership) for the additive ready-state cleanup boundary.  
+Amended by: [ADR-RUN-0205](../architecture.md) for the one-listener text: step 5 binds every resolved endpoint, `on_bound` receives `&[Endpoint]`, and `DaemonConfig.endpoint_flags` is `Vec<String>`.  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, section "The crates" (sc-runtime is a bootstrap, not a framework layer); applies repo [ADR-RUN-0001](../architecture.md), [ADR-RUN-0201](../architecture.md)  
 
@@ -142,7 +143,7 @@ does exactly five things, always in this order:
 In the daemon, the component that calls the `sc-transport` instance-root
 function and endpoint resolver is `run()`; the generated `main.rs` does not,
 and `sc-runtime` has no endpoint logic of its own. The `--endpoint` flag
-value (parsed by the project's `main`), the configured endpoint and an
+values (parsed by the project's `main`), the configured endpoints and an
 explicit instance root reach `run()` inside `DaemonConfig`; the builder gains
 no method for them. Honouring `SC_ENDPOINT` through the resolver is not
 loading configuration. This paragraph is decided in this document
@@ -171,7 +172,7 @@ listener ([REQ-TRN-0003](../sc-transport/requirements.md)). The resolver
 returns one endpoint, and step 5 binds that endpoint.
 
 `DaemonConfig.transport` is `sc_transport::TransportConfig`.
-`DaemonConfig.endpoint_flag` is `Option<String>`. `run` calls
+`DaemonConfig.endpoint_flags` is `Vec<String>`. `run` calls
 `sc_transport::resolve_endpoint_from_env`, which reads `SC_ENDPOINT`. The
 name does not appear in this crate ([REQ-RT-0008](requirements.md)).
 
@@ -379,6 +380,7 @@ public test middleware helper, RMCP wrapper or command registry is introduced.
 **Status:** Active  
 **Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
+Amended by: [ADR-RUN-0205](../architecture.md) for the single-endpoint text: `DaemonConfig.endpoint_flag` becomes `endpoint_flags`.  
 Source: sc-runtime design, 2026-09-19, section "The crates" (`DaemonFixture` starts a daemon on a tempdir instance root per test)  
 
 ### Context
@@ -482,6 +484,7 @@ retry/sleep workaround, new transport API or alternate lifecycle is introduced.
 **Version:** 1.0.0  
 **Decision Date:** 2026-10-30  
 Amends: ADR-RT-0001 and ADR-RT-0002  
+Amended by: [ADR-RUN-0205](../architecture.md) for the bound-endpoint callback: it receives every bound `Endpoint` once, after every bind has succeeded.  
 Source: B18 corrective lifecycle integration; preserves the existing startup contract and application-owned workers/logger.
 
 ### Context

@@ -1,0 +1,28 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:sto2-row-type a jj:Definition ; jj:term "row type" ; jj:text "A row type is a Rust type that implements `StorageRow`." ;
+    jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:sto2-row-type-1 .
+a:sto2-row-type-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0002> .
+
+d:sto2-adapter-crate a jj:Definition ; jj:term "adapter crate" ; jj:text "An adapter crate is `sc-runtime-db-sqlite` or `sc-runtime-db-sqlx`." ;
+    jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:sto2-adapter-crate-1 .
+a:sto2-adapter-crate-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0002> .
+
+d:sto2-consumer a jj:Definition ; jj:term "consumer" ; jj:text "A consumer is a crate that defines a row type." ;
+    jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:sto2-consumer-1 .
+a:sto2-consumer-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0002> .
+
+d:sto2-storage-t a jj:Definition ; jj:term "`Storage<T>`" ; jj:text "`Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`." ;
+    jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:sto2-storage-t-1 .
+a:sto2-storage-t-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0002> .
+
+d:sto2-column-value a jj:Definition ; jj:term "column value" ; jj:text "A column value is a value of the enum `StorageValue` (REQ-STO-0012)." ;
+    jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:sto2-column-value-1 .
+a:sto2-column-value-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0002> .
+
+d:sto2-cargo-feature a jj:Definition ; jj:term "cargo feature" ; jj:text "A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`." ;
+    jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:sto2-cargo-feature-1 .
+a:sto2-cargo-feature-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0002> .
+

@@ -1,0 +1,14 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:> .
+@prefix a: <urn:judge-jev:attachment:> .
+
+d:req-cron-0007-schedule a jj:Definition ; jj:term "schedule" ; jj:text "A schedule is one row of the sc-cron schedule table." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0007-schedule .
+a:req-cron-0007-schedule a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0007> .
+d:req-cron-0007-active-schedule a jj:Definition ; jj:term "active schedule" ; jj:text "An active schedule is a schedule whose ended time is not set." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0007-active-schedule .
+a:req-cron-0007-active-schedule a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0007> .
+d:req-cron-0007-generation a jj:Definition ; jj:term "generation" ; jj:text "The generation of a schedule is the integer stored on its row that names one version of that schedule." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0007-generation .
+a:req-cron-0007-generation a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0007> .
+d:req-cron-0007-run-state-write a jj:Definition ; jj:term "run-state write" ; jj:text "A run-state write is a store write that records a run's outcome, the next run time, the end or the disabling of one schedule, and that names the id and the generation of that schedule." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0007-run-state-write .
+a:req-cron-0007-run-state-write a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0007> .
+d:req-cron-0007-replacing-an-active-schedule a jj:Definition ; jj:term "Replacing an active schedule" ; jj:text "Replacing an active schedule is writing a new schedule over the active schedule of the same name with ScheduleStore::replace_and_set_enabled." ; jj:source "docs/sc-cron/requirements.md" ; jj:attachedTo a:req-cron-0007-replacing-an-active-schedule .
+a:req-cron-0007-replacing-an-active-schedule a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0007> .
