@@ -217,6 +217,7 @@ impl SharedDb {
 fn read_lane_storage_error(error: AtmError) -> ReadLaneError {
     ReadLaneError::Storage {
         code: error.code(),
+        kind: error.kind(),
         message: error.message().to_owned(),
         cause: error.cause().map(str::to_owned),
     }

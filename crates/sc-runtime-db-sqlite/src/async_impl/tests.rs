@@ -346,3 +346,57 @@ async fn shared_memory_reads_observe_committed_typed_writes() {
     db.write(&row).await.unwrap();
     assert_eq!(Storage::<Composite>::read_all(&db).await.unwrap(), [row]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn held_sqlite_write_lock_maps_to_timeout() {
+    use sc_storage::StorageErrorKind;
+    let (_dir, path) = test_rows::file();
+    let db = test_rows::open(&path).unwrap();
+    tokio::task::block_in_place(|| {
+        db.with_connection(|connection| {
+            connection.busy_timeout(std::time::Duration::ZERO).unwrap();
+            Ok(())
+        })
+    })
+    .unwrap();
+    let locker = rusqlite::Connection::open(&path).unwrap();
+    locker.execute_batch("BEGIN IMMEDIATE").unwrap(); // completed acquisition is the handshake
+    let error = db.write(&scalar(123, Some("locked"))).await.unwrap_err();
+    assert_eq!(error.kind(), StorageErrorKind::Timeout);
+    locker.execute_batch("ROLLBACK").unwrap();
+}
+
+#[tokio::test]
+async fn unreadable_column_is_schema_mismatch_and_missing_table_is_other() {
+    use sc_storage::StorageErrorKind;
+    let (_dir, path) = test_rows::file();
+    let db = test_rows::open(&path).unwrap();
+    let external = rusqlite::Connection::open(&path).unwrap();
+    external
+        .execute_batch(
+            "INSERT INTO \"scalar\"\" rows\" VALUES (1, CAST(x'80' AS TEXT), 1.25, x'00')",
+        )
+        .unwrap();
+    let error = Storage::<Scalar>::read_all(&db).await.unwrap_err();
+    assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
+    external
+        .execute_batch("DROP TABLE \"scalar\"\" rows\"")
+        .unwrap();
+    let error = Storage::<Scalar>::read_all(&db).await.unwrap_err();
+    assert_eq!(error.kind(), StorageErrorKind::Other);
+}
+
+#[tokio::test]
+async fn native_unique_constraint_maps_to_constraint() {
+    let (_dir, path) = test_rows::file();
+    let external = rusqlite::Connection::open(&path).unwrap();
+    external
+        .execute_batch(
+            "CREATE UNIQUE INDEX unique_label ON \"scalar\"\" rows\"(\"label\"\" value\")",
+        )
+        .unwrap();
+    let db = test_rows::open(&path).unwrap();
+    db.write(&scalar(1, Some("duplicate"))).await.unwrap();
+    let error = db.write(&scalar(2, Some("duplicate"))).await.unwrap_err();
+    assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+}

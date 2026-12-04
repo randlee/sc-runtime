@@ -63,7 +63,9 @@ pub(crate) fn sqlite_error(
             },
             _ => AtmError::mailbox_write(message),
         };
-    error.with_cause(source)
+    error
+        .with_kind(crate::error::sqlite_kind(&source))
+        .with_cause(source)
 }
 
 pub(crate) fn ensure_column(

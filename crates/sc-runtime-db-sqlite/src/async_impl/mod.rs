@@ -1,7 +1,8 @@
 //! The generic asynchronous storage port over the copied SQLite machinery.
+use crate::error::storage_error;
 use crate::writer::ops::{ReadKind, ReadOp, ReadOutput, WriteOp, count, decode};
-use crate::{AtmError, AtmErrorCode, SharedDb};
-use sc_storage::{Filter, Order, StorageError, StorageErrorKind, StorageRow, StorageValue};
+use crate::{AtmError, SharedDb};
+use sc_storage::{Filter, Order, StorageError, StorageRow, StorageValue};
 use std::num::NonZeroU32;
 
 /// The original public name, sharing the one SharedDb constructor and owner.
@@ -11,31 +12,15 @@ impl SharedDb {
     async fn read_op<T: StorageRow>(&self, kind: ReadKind) -> Result<ReadOutput, StorageError> {
         let operation = ReadOp::new::<T>(kind)?;
         self.read_with_deadline_async(self.read_pool.request_deadline(), move |connection| {
-            operation
-                .execute(connection)
-                .map_err(|error| AtmError::mailbox_read(error.to_string()).with_cause(error))
+            operation.execute(connection).map_err(|error| {
+                AtmError::mailbox_read(error.to_string())
+                    .with_kind(crate::error::writer_kind(&error))
+                    .with_cause(error)
+            })
         })
         .await
         .map_err(storage_error)
     }
-}
-
-fn storage_error(error: AtmError) -> StorageError {
-    let (kind, retryable) = match error.code() {
-        AtmErrorCode::DaemonConnectionSaturated => (StorageErrorKind::Timeout, true),
-        AtmErrorCode::MailboxLockFailed | AtmErrorCode::MailboxLockTimeout => {
-            (StorageErrorKind::Timeout, false)
-        }
-        _ => (StorageErrorKind::Other, false),
-    };
-    StorageError::new(
-        kind,
-        error.code().as_str(),
-        error.message(),
-        retryable,
-        crate::error_catalog::guidance(error.code()),
-    )
-    .with_source(error)
 }
 
 impl<T: StorageRow> sc_storage::Storage<T> for SharedDb {

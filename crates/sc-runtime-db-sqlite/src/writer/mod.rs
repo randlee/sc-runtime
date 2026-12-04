@@ -2,13 +2,15 @@ pub(crate) mod ops;
 mod shutdown_support;
 mod stmt_cache;
 
+use crate::AtmError;
+#[cfg(test)]
+use crate::AtmErrorCode;
 use crate::observability::{
     SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
 };
 use crate::shared_db::{
     SharedDbTarget, SqliteConnection, open_writer_connection_for_target, sqlite_error,
 };
-use crate::{AtmError, AtmErrorCode};
 pub(crate) use ops::{WriteOp, WriteOpResult};
 use rusqlite::TransactionBehavior;
 use shutdown_support::{
@@ -155,7 +157,7 @@ fn fail_submit(
         stage,
         outcome,
         error.message().to_owned(),
-        Some(error.code()),
+        Some(error.kind()),
     ));
     error
 }
@@ -245,7 +247,7 @@ impl SqliteWriter {
                 "writer_start",
                 SqliteObservabilityOutcome::Failed,
                 error.message().to_owned(),
-                Some(error.code()),
+                Some(error.kind()),
             ));
             error
         })?;
@@ -270,7 +272,7 @@ impl SqliteWriter {
                     "writer_start",
                     SqliteObservabilityOutcome::Failed,
                     error.message().to_owned(),
-                    Some(error.code()),
+                    Some(error.kind()),
                 ));
                 error
             })?;
@@ -398,7 +400,7 @@ impl SqliteWriter {
             "writer_reply",
             SqliteObservabilityOutcome::Timeout,
             error.message().to_owned(),
-            Some(error.code()),
+            Some(error.kind()),
         );
         event.queue_wait_ms = Some(queue_wait_ms);
         event.run_time_ms = Some(run_time_ms);
@@ -427,7 +429,7 @@ impl Drop for SqliteWriter {
                             "writer_shutdown_signal",
                             SqliteObservabilityOutcome::Failed,
                             detail,
-                            Some(AtmErrorCode::DaemonUnavailable),
+                            Some(sc_storage::StorageErrorKind::Other),
                         ));
                 }
             }
@@ -461,7 +463,7 @@ impl SqliteWriter {
                 "writer_shutdown_join",
                 SqliteObservabilityOutcome::Failed,
                 detail,
-                Some(AtmErrorCode::DaemonUnavailable),
+                Some(sc_storage::StorageErrorKind::Other),
             ));
     }
 
@@ -480,7 +482,7 @@ impl SqliteWriter {
                 "writer_shutdown_join",
                 SqliteObservabilityOutcome::Timeout,
                 detail,
-                Some(AtmErrorCode::DaemonUnavailable),
+                Some(sc_storage::StorageErrorKind::Other),
             ));
     }
 }
@@ -495,11 +497,54 @@ mod tests {
     use super::*;
     use crate::observability::NullSqliteObservability;
     use crate::shared_db::SharedDbTarget;
+    #[tokio::test(start_paused = true)]
+    async fn closed_channel_and_controlled_queue_deadline_map_differently() {
+        use sc_storage::StorageErrorKind as K;
+        use std::future::Future;
+        let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
+        let make_op = || WriteOp::Raw {
+            sql: "SELECT 1".into(),
+            params: vec![],
+        };
+        let (reply, _reply_rx) = tokio::sync::oneshot::channel();
+        sender
+            .try_send(WriterMessage::Submit {
+                op: Box::new(make_op()),
+                reply: ReplyTx::Async(reply),
+                timing: WriteTiming::new(),
+            })
+            .ok()
+            .unwrap();
+        let writer = SqliteWriter {
+            sender: Some(sender),
+            worker: None,
+            observability: Arc::new(NullSqliteObservability),
+            write_op_deadline: Duration::from_secs(1),
+            shutdown_join_deadline: Duration::from_secs(1),
+        };
+        let mut pending = Box::pin(writer.submit_async(make_op()));
+        std::future::poll_fn(|cx| {
+            assert!(pending.as_mut().poll(cx).is_pending());
+            std::task::Poll::Ready(())
+        })
+        .await;
+        tokio::time::advance(Duration::from_secs(1)).await;
+        assert_eq!(
+            crate::error::storage_error(pending.await.unwrap_err()).kind(),
+            K::Timeout
+        );
+        receiver.close();
+        assert_eq!(
+            crate::error::storage_error(writer.submit_async(make_op()).await.unwrap_err()).kind(),
+            K::Closed
+        );
+    }
+
     #[derive(Default)]
     struct RecordingObservability(Mutex<Vec<SqliteObservabilityEvent>>);
 
     impl SqliteObservability for RecordingObservability {
-        fn emit(&self, event: SqliteObservabilityEvent) -> Result<(), AtmError> {
+        fn emit(&self, event: SqliteObservabilityEvent) -> Result<(), sc_storage::StorageError> {
             self.0
                 .lock()
                 .expect("observability events lock")
@@ -579,7 +624,10 @@ mod tests {
         assert_eq!(events[0].action, "writer_reply");
         assert_eq!(events[0].outcome, SqliteObservabilityOutcome::Timeout);
         assert_eq!(events[0].message, message);
-        assert_eq!(events[0].error_code, Some(code));
+        assert_eq!(
+            events[0].error_code,
+            Some(sc_storage::StorageErrorKind::Timeout)
+        );
     }
 
     #[test]

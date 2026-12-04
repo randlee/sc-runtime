@@ -20,6 +20,7 @@ pub(crate) enum ReadLaneError {
         code: AtmErrorCode,
         message: String,
         cause: Option<String>,
+        kind: sc_storage::StorageErrorKind,
     },
 }
 
@@ -84,6 +85,12 @@ impl From<ReadLaneError> for AtmError {
                 "bounded mailbox reader request failed: variant=storage stage=reader_lane error_code={code}"
             ),
         };
-        AtmError::new(code, detail).with_cause(error)
+        let kind = match &error {
+            ReadLaneError::Storage { kind, .. } => Some(*kind),
+            _ => None,
+        };
+        AtmError::new(code, detail)
+            .with_kind(kind)
+            .with_cause(error)
     }
 }
