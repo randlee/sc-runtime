@@ -598,6 +598,7 @@ other load pipeline ([ADR-CFG-0004](architecture.md)).
    - `applied_variable(name)` records an environment variable the layer
      applied; it is listed in `Deserialize.variables`.
 
+   `EnvSource` attributes each leaf to its own variable through `attribute`.
    The built-in sources and a consumer's `LayerSource` build layers with
    the same builders; the files read and the variables applied come from
    the layers that record them.
