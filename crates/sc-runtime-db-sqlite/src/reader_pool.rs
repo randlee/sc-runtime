@@ -2,6 +2,7 @@
 use crate::{
     SqliteOpenOptions, SqliteWriterError,
     reply::ReplySlot,
+    writer::join_after_completion,
     writer::ops::{ReadOp, ReadOutput},
 };
 use std::{
@@ -20,7 +21,7 @@ pub(crate) enum ReadWork {
 }
 pub(crate) struct ReaderPool {
     sender: Option<Sender<ReadWork>>,
-    workers: Vec<thread::JoinHandle<()>>,
+    workers: Vec<(thread::JoinHandle<()>, Mutex<mpsc::Receiver<()>>)>,
 }
 impl ReaderPool {
     pub(crate) fn open(
@@ -38,6 +39,7 @@ impl ReaderPool {
             let path = path.to_owned();
             let busy = options.busy_timeout;
             let (ready, opened) = mpsc::sync_channel(1);
+            let (done, finished) = mpsc::sync_channel(1);
             let handle = thread::Builder::new()
                 .name(format!("sqlite-reader:{index}"))
                 .spawn(move || {
@@ -61,9 +63,10 @@ impl ReaderPool {
                             let _ = ready.send(Err(error));
                         }
                     }
+                    let _ = done.send(());
                 })
                 .map_err(SqliteWriterError::open)?;
-            pool.workers.push(handle);
+            pool.workers.push((handle, Mutex::new(finished)));
             opened
                 .recv()
                 .map_err(|_| SqliteWriterError::ChannelClosed)??;
@@ -100,8 +103,11 @@ fn reader_loop(
 impl Drop for ReaderPool {
     fn drop(&mut self) {
         self.sender.take();
-        for worker in self.workers.drain(..) {
-            let _ = worker.join();
+        for (worker, mut finished) in self.workers.drain(..) {
+            let finished = finished
+                .get_mut()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            join_after_completion(worker, |bound| finished.recv_timeout(bound));
         }
     }
 }
