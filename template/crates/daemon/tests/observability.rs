@@ -27,7 +27,7 @@ async fn production_http_and_cron_share_jsonl_and_release_handles() {
         .expect("production scheduler composition");
     let worker = scheduler.spawn_worker(Arc::new(cron::ApplicationJob));
     let mut config = DaemonConfig::default();
-    config.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
+    config.endpoint_flags = vec!["tcp:127.0.0.1:0".to_owned()];
     let daemon = DaemonFixture::start_with(
         sc_runtime::Daemon::builder(
             &sc_transport::AppName::new(daemon::APP_NAME).expect("app"),

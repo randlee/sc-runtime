@@ -16,9 +16,9 @@ use clap::Parser;
 #[derive(Parser, Debug)]
 #[command(name = daemon::APP_NAME)]
 struct Args {
-    /// Listen endpoint override (`uds:<path>` or `tcp:<socket-addr>`).
-    #[arg(long)]
-    endpoint: Option<String>,
+    /// Listen endpoint override; may be supplied more than once.
+    #[arg(long = "endpoint")]
+    endpoint: Vec<String>,
 }
 
 #[tokio::main]
@@ -35,8 +35,8 @@ async fn main() -> ExitCode {
         Ok(config) => config,
         Err(err) => return config_exit(&err),
     };
-    if args.endpoint.is_some() {
-        config.daemon.endpoint_flag = args.endpoint;
+    if !args.endpoint.is_empty() {
+        config.daemon.endpoint_flags = args.endpoint;
     }
     let transport_name = match sc_transport::AppName::new(daemon::APP_NAME) {
         Ok(name) => name,
@@ -157,7 +157,7 @@ mod tests {
         values["instance_root"] = serde_json::json!(root.path());
         values["cron"]["database_path"] = serde_json::json!("invalid-endpoint-cron.db");
         let mut config: daemon::AppConfig = serde_json::from_value(values).expect("config");
-        config.daemon.endpoint_flag = Some("invalid-endpoint".to_owned());
+        config.daemon.endpoint_flags = vec!["invalid-endpoint".to_owned()];
         let observability = daemon::observability::Observability::init(
             daemon::APP_NAME, &config.logging, root.path().to_path_buf(),
         ).unwrap_or_else(|error| panic!("logger: {error}"));
@@ -193,7 +193,7 @@ mod tests {
     async fn lock_loser_leaves_fresh_cron_database_absent_and_never_starts_worker() {
         let app = sc_transport::AppName::new(daemon::APP_NAME).expect("app");
         let mut runtime_config = sc_runtime::DaemonConfig::default();
-        runtime_config.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
+        runtime_config.endpoint_flags = vec!["tcp:127.0.0.1:0".to_owned()];
         let holder = sc_runtime::testing::DaemonFixture::start_with(
             sc_runtime::Daemon::builder(&app, &runtime_config)
                 .stores(|| async { Ok(()) })
@@ -205,7 +205,7 @@ mod tests {
         values["instance_root"] = serde_json::json!(root);
         values["cron"]["database_path"] = serde_json::json!("losing-invocation-cron.db");
         let mut config: daemon::AppConfig = serde_json::from_value(values).expect("config");
-        config.daemon.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
+        config.daemon.endpoint_flags = vec!["tcp:127.0.0.1:0".to_owned()];
         let observability = daemon::observability::Observability::init(
             daemon::APP_NAME, &config.logging, root.to_path_buf(),
         ).unwrap_or_else(|error| panic!("logger: {error}"));
@@ -232,7 +232,7 @@ mod tests {
         values["instance_root"] = serde_json::json!(root.path());
         values["cron"]["database_path"] = serde_json::json!("../outside.db");
         let mut config: daemon::AppConfig = serde_json::from_value(values).expect("config");
-        config.daemon.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
+        config.daemon.endpoint_flags = vec!["tcp:127.0.0.1:0".to_owned()];
         let observability = daemon::observability::Observability::init(
             daemon::APP_NAME, &config.logging, root.path().to_path_buf(),
         ).unwrap_or_else(|error| panic!("logger: {error}"));

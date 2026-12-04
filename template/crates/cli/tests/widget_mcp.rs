@@ -216,7 +216,7 @@ fn fixture_config() -> DaemonConfig {
         let mut config = DaemonConfig::default();
         // Port 0 binds an ephemeral port. The fixture reads the bound address
         // from the listener after `sc-transport` accepts the socket.
-        config.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
+        config.endpoint_flags = vec!["tcp:127.0.0.1:0".to_owned()];
         config
     }
 }
