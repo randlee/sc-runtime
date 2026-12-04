@@ -24,6 +24,13 @@ where
     F: FnOnce(MySqlDatabase) -> Fut,
     Fut: std::future::Future<Output = ()> + Send + 'static,
 {
+    with_database_url(options, |db, _| test(db)).await;
+}
+async fn with_database_url<F, Fut>(options: MySqlOpenOptions, test: F)
+where
+    F: FnOnce(MySqlDatabase, String) -> Fut,
+    Fut: std::future::Future<Output = ()> + Send + 'static,
+{
     let url = std::env::var("SC_SQLX_MYSQL_URL")
         .expect("SC_SQLX_MYSQL_URL is required for live MySQL tests");
     let (prefix, _) = url.rsplit_once('/').expect("URL must include a database");
@@ -67,7 +74,7 @@ where
     bounded(conn.close(), "fixture close")
         .await
         .expect("close fixture");
-    let mut task = tokio::spawn(test(db));
+    let mut task = tokio::spawn(test(db, isolated));
     let outcome = tokio::time::timeout(GUARD, &mut task).await;
     if outcome.is_err() {
         task.abort();
@@ -439,7 +446,7 @@ async fn float_upsert_accepts_mysql_rounding() {
 #[ignore = "requires SC_SQLX_MYSQL_URL and a real MySQL server"]
 async fn schema_registration_creates_owners_concurrently_and_refuses_version_mismatch() {
     use sc_storage::{SchemaDriver, SchemaSpec, StorageEngine, register_schema};
-    with_database(|db| async move {
+    with_database_url(MySqlOpenOptions::default(), |db, url| async move {
         let engine = StorageEngine::MySql;
         assert_eq!(db.stored_version("a").await.unwrap(), None);
         let failed_create = SchemaSpec::new("a", "1")
@@ -466,6 +473,11 @@ async fn schema_registration_creates_owners_concurrently_and_refuses_version_mis
             tokio::join!(register_schema(&db, &create), register_schema(&db, &create));
         first.unwrap();
         second.unwrap();
+        let mut catalog = MySqlConnection::connect(&url).await.unwrap();
+        let columns: Vec<String> = sqlx::query_scalar("SELECT column_name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'schema_versions' ORDER BY ordinal_position")
+            .fetch_all(&mut catalog).await.unwrap();
+        assert_eq!(columns, ["owner", "schema_version"]);
+        catalog.close().await.unwrap();
         let other = SchemaSpec::new("b", "v1")
             .add_create_statement(engine, "CREATE TABLE schema_b (id BIGINT PRIMARY KEY)");
         let third = SchemaSpec::new("c", "v2")
