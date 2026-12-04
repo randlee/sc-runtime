@@ -202,8 +202,12 @@ async fn writer_panic_closes_waiting_typed_callers_and_future_writes() {
     let (_dir, db) = database().await;
     let held = hold(&db.core.writer).await;
     let (sender, receiver) = oneshot::channel();
-    let (reply, _waiting) = ReplySlot::channel(Sender::Async(sender));
-    let job = Job::transaction::<(), _>(|_| panic!("controlled actor panic"), reply);
+    let (reply, _waiting) = ReplySlot::<()>::channel(Sender::Async(sender));
+    // Bypass the user-body isolation to exercise a fatal actor failure.
+    let job = Job::Transaction(Box::new(move |_| {
+        let _reply = reply;
+        panic!("controlled actor infrastructure panic")
+    }));
     {
         let mut count = db.core.writer.queued.lock();
         db.core.writer.sender().unwrap().try_send(job).unwrap();
