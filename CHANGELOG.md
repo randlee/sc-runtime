@@ -11,6 +11,11 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ## [0.5.0] - Unreleased
 
+### Fixed
+
+- **sc-cron:** `WorkerHandle::shutdown` now waits for its deadline using the
+  injected monotonic clock.
+
 ### Breaking
 
 - **sc-runtime:** `DaemonBuilder::run_with_cleanup_and_bound` now calls its

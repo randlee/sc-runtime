@@ -109,6 +109,6 @@ for dispatch time, not from this benchmark.
 
 `scripts/benchmark/check_gate.py` finds this subsystem through its
 `campaign.py` and runs `campaign.py --gate`.
-`scripts/benchmark/check_release_evidence.py` accepts only the `monty`
-subsystem and rejects any other one, so release preflight fails for `cron`
-until that script has a contract for it.
+`scripts/benchmark/check_release_evidence.py` accepts the `monty` and `cron`
+subsystems using their separate evidence contracts, and rejects any other
+registered benchmark subsystem.
