@@ -140,6 +140,7 @@ source for a custom connector or hand-written HTTP.
 **Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19  
+Amended by: [ADR-RUN-0205](../architecture.md) amends decisions 2, 7 and 10: `resolve_endpoints` returns an ordered list, `TransportConfig` adds `endpoints`, and the daemon binds every resolved endpoint.  
 
 ### Context
 
