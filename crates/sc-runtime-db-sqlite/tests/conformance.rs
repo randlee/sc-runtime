@@ -31,6 +31,21 @@ mod async_suite {
     use sc_storage::conformance as suite;
 
     #[tokio::test]
+    async fn transaction_ignored_statement_error() {
+        tokio::time::timeout(std::time::Duration::from_secs(1800), async {
+            let (_dir, path) = fresh_database();
+            let db = SqliteDatabase::open(&path, SqliteOpenOptions::default())
+                .await
+                .expect("open adapter");
+            suite::transaction_ignored_statement_error(&db, false)
+                .await
+                .expect("suite case");
+        })
+        .await
+        .expect("conformance hang guard");
+    }
+
+    #[tokio::test]
     async fn constraint_failure_is_typed() {
         tokio::time::timeout(std::time::Duration::from_secs(1800), async {
             let (_directory, path) = fresh_database();

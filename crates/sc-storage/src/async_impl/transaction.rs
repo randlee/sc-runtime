@@ -11,6 +11,10 @@ pub type TransactionFuture<'a, R> =
 /// Adapter side of one open transaction. Inputs have been checked by the handle.
 /// Identifiers describe a row; values are bound parameters, never SQL text.
 pub trait TransactionDriver: Send {
+    /// Whether this error means the database has aborted the whole transaction.
+    fn transaction_aborted(&self, _error: &StorageError) -> bool {
+        false
+    }
     /// Reads the full key, returning owned values in column order.
     fn read<'a>(
         &'a mut self,
@@ -55,11 +59,35 @@ pub trait TransactionDriver: Send {
 pub struct Transaction<'t> {
     driver: &'t mut dyn TransactionDriver,
     mode: TransactionMode,
+    aborted: Option<StorageError>,
 }
 impl<'t> Transaction<'t> {
     /// Adapters lend their open driver for the producer's run.
     pub fn new(driver: &'t mut dyn TransactionDriver, mode: TransactionMode) -> Self {
-        Self { driver, mode }
+        Self {
+            driver,
+            mode,
+            aborted: None,
+        }
+    }
+    /// Returns the producer result unless the database aborted its transaction.
+    ///
+    /// # Errors
+    /// Returns the producer error or the first error that aborted the transaction.
+    pub fn finish<R>(self, result: Result<R, StorageError>) -> Result<R, StorageError> {
+        result.and_then(|value| match self.aborted {
+            Some(error) => Err(error),
+            None => Ok(value),
+        })
+    }
+    fn remember<R>(&mut self, result: Result<R, StorageError>) -> Result<R, StorageError> {
+        if let Err(error) = &result
+            && self.aborted.is_none()
+            && self.driver.transaction_aborted(error)
+        {
+            self.aborted = Some(error.clone());
+        }
+        result
     }
     /// Reads a full key and decodes owned column values.
     ///
@@ -70,11 +98,8 @@ impl<'t> Transaction<'t> {
         key: &[StorageValue],
     ) -> Result<Option<T>, StorageError> {
         validate_key::<T>(key)?;
-        self.driver
-            .read(description::<T>(), key)
-            .await?
-            .map(T::decode)
-            .transpose()
+        let result = self.driver.read(description::<T>(), key).await;
+        self.remember(result)?.map(T::decode).transpose()
     }
     /// Stores or replaces one full key inside this run.
     ///
@@ -82,7 +107,8 @@ impl<'t> Transaction<'t> {
     /// Read-only refusal, invalid row/values, codec errors or driver failures.
     pub async fn write<T: StorageRow>(&mut self, row: &T) -> Result<(), StorageError> {
         self.writable()?;
-        self.driver.write(description::<T>(), encode(row)?).await
+        let result = self.driver.write(description::<T>(), encode(row)?).await;
+        self.remember(result)
     }
     /// Inserts a new full key; an existing key returns kind `Constraint`.
     ///
@@ -90,7 +116,8 @@ impl<'t> Transaction<'t> {
     /// Read-only refusal, invalid row/values, codec errors or driver failures.
     pub async fn insert<T: StorageRow>(&mut self, row: &T) -> Result<(), StorageError> {
         self.writable()?;
-        self.driver.insert(description::<T>(), encode(row)?).await
+        let result = self.driver.insert(description::<T>(), encode(row)?).await;
+        self.remember(result)
     }
     /// Deletes a full key, returning whether it existed.
     ///
@@ -102,7 +129,8 @@ impl<'t> Transaction<'t> {
     ) -> Result<bool, StorageError> {
         self.writable()?;
         validate_key::<T>(key)?;
-        self.driver.delete(description::<T>(), key).await
+        let result = self.driver.delete(description::<T>(), key).await;
+        self.remember(result)
     }
     /// Reads an ordered bounded filter inside this run.
     ///
@@ -116,12 +144,11 @@ impl<'t> Transaction<'t> {
     ) -> Result<Vec<T>, StorageError> {
         filter.validate::<T>()?;
         order.validate::<T>()?;
-        self.driver
+        let result = self
+            .driver
             .read_where(description::<T>(), filter, order, limit)
-            .await?
-            .into_iter()
-            .map(T::decode)
-            .collect()
+            .await;
+        self.remember(result)?.into_iter().map(T::decode).collect()
     }
     /// Counts rows meeting a filter inside this run.
     ///
@@ -129,7 +156,8 @@ impl<'t> Transaction<'t> {
     /// Invalid row/filter or driver failures.
     pub async fn count<T: StorageRow>(&mut self, filter: &Filter) -> Result<u64, StorageError> {
         filter.validate::<T>()?;
-        self.driver.count(description::<T>(), filter).await
+        let result = self.driver.count(description::<T>(), filter).await;
+        self.remember(result)
     }
     fn writable(&self) -> Result<(), StorageError> {
         if self.mode == TransactionMode::ReadOnly {

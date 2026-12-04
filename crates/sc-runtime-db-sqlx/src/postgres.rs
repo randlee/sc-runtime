@@ -159,6 +159,13 @@ pub(crate) struct Driver<'a> {
     pub(crate) connection: &'a mut PgConnection,
 }
 impl TransactionDriver for Driver<'_> {
+    fn transaction_aborted(&self, error: &StorageError) -> bool {
+        matches!(
+            std::error::Error::source(error)
+                .and_then(|source| source.downcast_ref::<sqlx::Error>()),
+            Some(sqlx::Error::Database(_))
+        )
+    }
     fn read<'a>(
         &'a mut self,
         row: RowDescription,
@@ -358,7 +365,8 @@ impl AtomicStorage for PostgresDatabase {
                     connection: &mut transaction,
                 };
                 let mut handle = Transaction::new(&mut driver, spec.mode());
-                producer(&mut handle).await
+                let result = producer(&mut handle).await;
+                handle.finish(result)
             };
             match result {
                 Ok(value) => match transaction.commit().await {
