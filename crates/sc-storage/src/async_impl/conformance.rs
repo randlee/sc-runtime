@@ -1,4 +1,6 @@
 //! Async functions of the conformance suite, written against `Storage<T>` alone.
+mod transaction;
+pub use transaction::*;
 
 use crate::conformance::fixtures::{
     ALL, NOT_EMPTY, THREE, by, ids, item, operator_cases, row_count, score_is, scored,

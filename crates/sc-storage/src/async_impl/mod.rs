@@ -2,6 +2,8 @@ use std::future::Future;
 use std::num::NonZeroU32;
 
 use crate::{Filter, Order, StorageError, StorageRow, StorageValue};
+mod transaction;
+pub use transaction::{AtomicStorage, Transaction, TransactionDriver, TransactionFuture};
 
 #[cfg(feature = "conformance")]
 pub(crate) mod conformance;
