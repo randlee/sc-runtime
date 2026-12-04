@@ -1,4 +1,8 @@
-use crate::{error::map_error, pool::PostgresDatabase};
+use crate::{
+    error::map_error,
+    pool::PostgresDatabase,
+    shared::{desc, encode, invalid, storage_impl},
+};
 use sc_storage::{
     AtomicStorage, Filter, FilterOperator, Order, RowDescription, Storage, StorageError,
     StorageErrorKind, StorageRow, StorageValue, Transaction, TransactionDriver, TransactionFuture,
@@ -7,43 +11,33 @@ use sc_storage::{
 use sqlx::{Column, PgConnection, Postgres, QueryBuilder, Row, TypeInfo, ValueRef};
 use std::num::NonZeroU32;
 
-fn desc<T: StorageRow>() -> RowDescription {
-    RowDescription {
-        table: T::TABLE,
-        columns: T::COLUMNS,
-        key_columns: T::KEY_COLUMNS,
+// An untyped NULL lets PostgreSQL infer the target column's type while still
+// passing the value as a bound parameter.
+struct NullParameter;
+impl sqlx::Type<Postgres> for NullParameter {
+    fn type_info() -> sqlx::postgres::PgTypeInfo {
+        sqlx::postgres::PgTypeInfo::with_name("unknown")
     }
 }
+impl<'q> sqlx::Encode<'q, Postgres> for NullParameter {
+    fn encode_by_ref(
+        &self,
+        _: &mut sqlx::postgres::PgArgumentBuffer,
+    ) -> Result<sqlx::encode::IsNull, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(sqlx::encode::IsNull::Yes)
+    }
+}
+
 fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('"', "\"\""))
 }
 fn cols(s: &[&str]) -> String {
     s.iter().map(|s| quote(s)).collect::<Vec<_>>().join(", ")
 }
-fn invalid(msg: &str) -> StorageError {
-    StorageError::new(
-        StorageErrorKind::Other,
-        "STO.INVALID_VALUE",
-        msg,
-        false,
-        "Correct the row or value.",
-    )
-}
-fn encode<T: StorageRow>(row: &T) -> Result<Vec<StorageValue>, StorageError> {
-    validate_row_type::<T>()?;
-    let values = row.encode()?;
-    if values.len() != T::COLUMNS.len() {
-        return Err(invalid("encoded value count differs from columns"));
-    }
-    for v in &values {
-        v.validate()?;
-    }
-    Ok(values)
-}
 fn bind(b: &mut QueryBuilder<'_, Postgres>, v: &StorageValue) -> Result<(), StorageError> {
     match v {
         StorageValue::Null => {
-            b.push("NULL");
+            b.push_bind(NullParameter);
         }
         StorageValue::Integer(x) => {
             b.push_bind(*x);
@@ -126,7 +120,7 @@ fn filter(b: &mut QueryBuilder<'_, Postgres>, f: &Filter) -> Result<(), StorageE
                 if let Some(v) = c.values().first() {
                     bind(b, v)?;
                 } else {
-                    b.push("NULL");
+                    return Err(invalid("missing filter operand"));
                 }
             }
         }
@@ -261,6 +255,19 @@ impl TransactionDriver for Driver<'_> {
     }
 }
 impl Driver<'_> {
+    async fn read_all_rows(
+        &mut self,
+        row: RowDescription,
+    ) -> Result<Vec<Vec<StorageValue>>, StorageError> {
+        let sql = format!("SELECT {} FROM {}", cols(row.columns), quote(row.table));
+        sqlx::query(&sql)
+            .fetch_all(&mut *self.connection)
+            .await
+            .map_err(map_error)?
+            .into_iter()
+            .map(decode)
+            .collect()
+    }
     async fn insert_values(
         &mut self,
         row: RowDescription,
@@ -320,76 +327,7 @@ fn write_query<'a>(
     Ok(b)
 }
 
-impl<T: StorageRow> Storage<T> for PostgresDatabase {
-    async fn read(&self, key: &[StorageValue]) -> Result<Option<T>, StorageError> {
-        validate_key::<T>(key)?;
-        let mut connection = self.pool.acquire().await.map_err(map_error)?;
-        Driver {
-            connection: &mut connection,
-        }
-        .read(desc::<T>(), key)
-        .await?
-        .map(T::decode)
-        .transpose()
-    }
-    async fn read_all(&self) -> Result<Vec<T>, StorageError> {
-        validate_row_type::<T>()?;
-        let mut connection = self.pool.acquire().await.map_err(map_error)?;
-        let sql = format!("SELECT {} FROM {}", cols(T::COLUMNS), quote(T::TABLE));
-        sqlx::query(&sql)
-            .fetch_all(&mut *connection)
-            .await
-            .map_err(map_error)?
-            .into_iter()
-            .map(|r| decode(r).and_then(T::decode))
-            .collect()
-    }
-    async fn write(&self, row: &T) -> Result<(), StorageError> {
-        let values = encode(row)?;
-        let mut connection = self.pool.acquire().await.map_err(map_error)?;
-        Driver {
-            connection: &mut connection,
-        }
-        .write(desc::<T>(), values)
-        .await
-    }
-    async fn read_where(
-        &self,
-        filter: &Filter,
-        order: &Order,
-        limit: NonZeroU32,
-    ) -> Result<Vec<T>, StorageError> {
-        filter.validate::<T>()?;
-        order.validate::<T>()?;
-        let mut connection = self.pool.acquire().await.map_err(map_error)?;
-        Driver {
-            connection: &mut connection,
-        }
-        .read_where(desc::<T>(), filter, order, limit)
-        .await?
-        .into_iter()
-        .map(T::decode)
-        .collect()
-    }
-    async fn count(&self, filter: &Filter) -> Result<u64, StorageError> {
-        filter.validate::<T>()?;
-        let mut connection = self.pool.acquire().await.map_err(map_error)?;
-        Driver {
-            connection: &mut connection,
-        }
-        .count(desc::<T>(), filter)
-        .await
-    }
-    async fn delete(&self, key: &[StorageValue]) -> Result<bool, StorageError> {
-        validate_key::<T>(key)?;
-        let mut connection = self.pool.acquire().await.map_err(map_error)?;
-        Driver {
-            connection: &mut connection,
-        }
-        .delete(desc::<T>(), key)
-        .await
-    }
-}
+storage_impl!(PostgresDatabase);
 impl AtomicStorage for PostgresDatabase {
     async fn transaction<R, F>(
         &self,
@@ -456,6 +394,33 @@ mod tests {
     #[test]
     fn postgres_identifiers_are_quoted() {
         assert_eq!(quote("a\"b"), "\"a\"\"b\"");
+    }
+    #[test]
+    fn null_values_use_bound_placeholders_in_writes_keys_and_filters() {
+        use sc_storage::{Condition, FilterOperator};
+        let row = RowDescription {
+            table: "items",
+            columns: &["id", "score"],
+            key_columns: &["id"],
+        };
+        let write =
+            write_query(row, &[StorageValue::Integer(1), StorageValue::Null], true).unwrap();
+        assert!(write.sql().contains("VALUES ($1, $2)"));
+        let mut key = QueryBuilder::new("SELECT 1 WHERE ");
+        keys(&mut key, row, &[StorageValue::Null]).unwrap();
+        assert!(key.sql().contains("$1"));
+        let f = Filter::new(vec![
+            Condition::new::<sc_storage::conformance::Item>(
+                "score",
+                FilterOperator::Eq,
+                vec![StorageValue::Null],
+            )
+            .unwrap(),
+        ])
+        .unwrap();
+        let mut predicate = QueryBuilder::new("SELECT 1");
+        filter(&mut predicate, &f).unwrap();
+        assert!(predicate.sql().contains("$1"));
     }
     #[test]
     fn write_uses_postgres_placeholders_and_quoted_identifiers() {
