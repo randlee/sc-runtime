@@ -50,3 +50,34 @@ pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[cfg(test)]
 pub(crate) const FAILURE_GUARD: Duration = Duration::from_secs(1800);
+
+/// Failure-only bound for test handoffs; never used as an operation deadline.
+#[cfg(test)]
+pub(crate) const HANDOFF_GUARD: Duration = Duration::from_secs(60);
+
+/// A dropped sender releases a test hold; a timeout means the handoff failed.
+#[cfg(test)]
+pub(crate) fn await_test_release<T>(receiver: &std::sync::mpsc::Receiver<T>, what: &str) {
+    assert!(
+        !matches!(
+            receiver.recv_timeout(HANDOFF_GUARD),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+        ),
+        "timed out waiting for {what}"
+    );
+}
+
+/// Joins a test-owned thread with a failure-only bound.
+#[cfg(test)]
+pub(crate) fn join_test_thread<T: Send + 'static>(
+    thread: std::thread::JoinHandle<T>,
+    what: &str,
+) -> std::thread::Result<T> {
+    let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let _ = sender.send(thread.join());
+    });
+    receiver
+        .recv_timeout(HANDOFF_GUARD)
+        .unwrap_or_else(|error| panic!("timed out waiting for {what}: {error}"))
+}

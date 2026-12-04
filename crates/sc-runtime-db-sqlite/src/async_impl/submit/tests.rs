@@ -27,7 +27,7 @@ fn queued_hold(writer: &Writer) -> (Hold, oneshot::Receiver<()>) {
         move |connection| {
             connection.execute("CREATE TABLE IF NOT EXISTS hold_probe(n INTEGER)", &[])?;
             let _ = entered.send(());
-            let _ = released.recv_timeout(FAILURE_GUARD);
+            crate::constants::await_test_release(&released, "held worker release");
             Ok(())
         },
         reply,
@@ -48,9 +48,9 @@ fn queued_hold(writer: &Writer) -> (Hold, oneshot::Receiver<()>) {
 }
 async fn hold(writer: &Writer) -> Hold {
     let (held, entry) = queued_hold(writer);
-    tokio::time::timeout(FAILURE_GUARD, entry)
+    tokio::time::timeout(crate::constants::HANDOFF_GUARD, entry)
         .await
-        .unwrap()
+        .expect("timed out waiting for entry")
         .unwrap();
     held
 }
@@ -106,8 +106,14 @@ async fn full_async_queue_waits_for_capacity_without_blocking_the_runtime() {
     pending(second.as_mut()).await;
     assert_eq!(db.core.writer.sender().unwrap().capacity(), 0);
     drop(held);
-    first.await.unwrap();
-    second.await.unwrap();
+    tokio::time::timeout(crate::constants::HANDOFF_GUARD, first)
+        .await
+        .expect("timed out waiting for first write")
+        .unwrap();
+    tokio::time::timeout(crate::constants::HANDOFF_GUARD, second)
+        .await
+        .expect("timed out waiting for second write")
+        .unwrap();
     assert_eq!(Storage::<Composite>::read_all(&db).await.unwrap().len(), 2);
 }
 #[tokio::test]
@@ -166,12 +172,15 @@ async fn reply_budget_starts_after_admission_and_abandoned_work_is_discarded() {
         Err(oneshot::error::TryRecvError::Empty)
     ));
     drop(first);
-    tokio::time::timeout(FAILURE_GUARD, entered)
+    tokio::time::timeout(crate::constants::HANDOFF_GUARD, entered)
         .await
-        .unwrap()
+        .expect("timed out waiting for entered")
         .unwrap();
     pending(call.as_mut()).await;
-    started.await.unwrap();
+    tokio::time::timeout(crate::constants::HANDOFF_GUARD, started)
+        .await
+        .expect("timed out waiting for reply wait to start")
+        .unwrap();
     // The second hold owns the actor: the newly admitted row cannot execute.
     pending(call.as_mut()).await;
     expire.send(()).unwrap();
@@ -204,8 +213,13 @@ async fn writer_panic_closes_waiting_typed_callers_and_future_writes() {
     let mut call = Box::pin(db.write(&value));
     pending(call.as_mut()).await;
     drop(held);
-    let _ = receiver.await;
-    let error = call.await.unwrap_err();
+    let _ = tokio::time::timeout(crate::constants::HANDOFF_GUARD, receiver)
+        .await
+        .expect("timed out waiting for panic job reply");
+    let error = tokio::time::timeout(crate::constants::HANDOFF_GUARD, call)
+        .await
+        .expect("timed out waiting for typed caller after panic")
+        .unwrap_err();
     assert_eq!(error.code(), "DBSQ.CHANNEL_CLOSED");
     assert_eq!(error.kind(), sc_storage::StorageErrorKind::Closed);
     assert_eq!(
@@ -286,20 +300,23 @@ async fn configured_read_deadline_expires_on_held_file_and_memory_workers() {
                 .unwrap()
                 .send(ReadWork::Hold(Box::new(move |_| {
                     ready.send(()).unwrap();
-                    let _ = released.recv_timeout(FAILURE_GUARD);
+                    crate::constants::await_test_release(&released, "held worker release");
                 })))
                 .await
                 .unwrap();
-            tokio::time::timeout(FAILURE_GUARD, entered)
+            tokio::time::timeout(crate::constants::HANDOFF_GUARD, entered)
                 .await
-                .unwrap()
+                .expect("timed out waiting for entered")
                 .unwrap();
             None
         };
-        let error = tokio::time::timeout(FAILURE_GUARD, Storage::<Composite>::read_all(&db))
-            .await
-            .unwrap()
-            .unwrap_err();
+        let error = tokio::time::timeout(
+            crate::constants::HANDOFF_GUARD,
+            Storage::<Composite>::read_all(&db),
+        )
+        .await
+        .expect("timed out waiting for expired read result")
+        .unwrap_err();
         assert_eq!(error.code(), "DBSQ.DEADLINE_EXCEEDED");
         assert_eq!(error.kind(), sc_storage::StorageErrorKind::Timeout);
         let capacity = match &db.core.readers {

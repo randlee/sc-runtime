@@ -26,8 +26,8 @@ impl Clock {
             .resume
             .lock()
             .unwrap()
-            .recv_timeout(FAILURE_GUARD)
-            .unwrap();
+            .recv_timeout(crate::constants::HANDOFF_GUARD)
+            .expect("timed out waiting for controlled clock advance");
         self.elapsed
             .fetch_add(u64::try_from(advance.as_nanos()).unwrap(), Ordering::SeqCst);
     }
@@ -54,7 +54,7 @@ impl Drop for Hold {
     fn drop(&mut self) {
         self.release.take();
         if let Some(thread) = self.thread.take() {
-            thread.join().unwrap();
+            crate::constants::join_test_thread(thread, "thread thread completion").unwrap();
         }
     }
 }
@@ -65,12 +65,14 @@ pub(super) fn hold(db: &SqliteDatabase) -> Hold {
     let worker = thread::spawn(move || {
         raw.transaction(move |_| {
             entered.send(()).unwrap();
-            let _ = released.recv_timeout(FAILURE_GUARD);
+            crate::constants::await_test_release(&released, "held worker release");
             Ok(())
         })
         .unwrap();
     });
-    entry.recv_timeout(FAILURE_GUARD).unwrap();
+    entry
+        .recv_timeout(crate::constants::HANDOFF_GUARD)
+        .expect("timed out waiting for entry");
     Hold {
         release: Some(release),
         thread: Some(worker),
@@ -145,21 +147,37 @@ fn full_queue_case(typed: bool, expire: bool) {
         };
         finished.send(outcome).unwrap();
     });
-    let requested = full.recv_timeout(FAILURE_GUARD).unwrap();
+    let requested = full
+        .recv_timeout(crate::constants::HANDOFF_GUARD)
+        .expect("timed out waiting for full");
     assert!(requested <= RETRY);
     assert!(matches!(result.try_recv(), Err(mpsc::TryRecvError::Empty)));
     if expire {
         resume.send(FAILURE_GUARD).unwrap();
-        assert!(!result.recv_timeout(FAILURE_GUARD).unwrap());
+        assert!(
+            !result
+                .recv_timeout(crate::constants::HANDOFF_GUARD)
+                .expect("timed out waiting for result")
+        );
         drop(held);
-        fill_reply.recv_timeout(FAILURE_GUARD).unwrap().unwrap();
+        fill_reply
+            .recv_timeout(crate::constants::HANDOFF_GUARD)
+            .expect("timed out waiting for fill_reply")
+            .unwrap();
     } else {
         drop(held);
-        fill_reply.recv_timeout(FAILURE_GUARD).unwrap().unwrap();
+        fill_reply
+            .recv_timeout(crate::constants::HANDOFF_GUARD)
+            .expect("timed out waiting for fill_reply")
+            .unwrap();
         resume.send(Duration::ZERO).unwrap();
-        assert!(result.recv_timeout(FAILURE_GUARD).unwrap());
+        assert!(
+            result
+                .recv_timeout(crate::constants::HANDOFF_GUARD)
+                .expect("timed out waiting for result")
+        );
     }
-    worker.join().unwrap();
+    crate::constants::join_test_thread(worker, "worker thread completion").unwrap();
     *db.core.writer.test_wait.lock().unwrap() = None;
     assert_eq!(
         BlockingStorage::<Composite>::read_all(&db).unwrap().len(),
@@ -213,10 +231,12 @@ fn plain_read_admission_expiry_is_a_reply_deadline_for_file_and_memory() {
                 .unwrap()
                 .try_send(ReadWork::Hold(Box::new(move |_| {
                     entered.send(()).unwrap();
-                    let _ = released.recv_timeout(FAILURE_GUARD);
+                    crate::constants::await_test_release(&released, "held worker release");
                 })))
                 .unwrap();
-            entry.recv_timeout(FAILURE_GUARD).unwrap();
+            entry
+                .recv_timeout(crate::constants::HANDOFF_GUARD)
+                .expect("timed out waiting for entry");
             None
         };
         let (sender, _reply) = mpsc::sync_channel(1);
@@ -306,7 +326,9 @@ fn reply_case() -> ReplyCase {
 fn reply_wait_does_not_expire_before_a_positive_deadline_on_the_controlled_clock() {
     let case = reply_case();
     assert_eq!(
-        case.observed.recv_timeout(FAILURE_GUARD).unwrap(),
+        case.observed
+            .recv_timeout(crate::constants::HANDOFF_GUARD)
+            .expect("timed out waiting for case.observed"),
         REPLY_DEADLINE
     );
     assert!(matches!(
@@ -314,7 +336,12 @@ fn reply_wait_does_not_expire_before_a_positive_deadline_on_the_controlled_clock
         Err(mpsc::TryRecvError::Empty)
     ));
     case.resume.send(REPLY_DEADLINE - TICK).unwrap();
-    assert_eq!(case.observed.recv_timeout(FAILURE_GUARD).unwrap(), TICK);
+    assert_eq!(
+        case.observed
+            .recv_timeout(crate::constants::HANDOFF_GUARD)
+            .expect("timed out waiting for case.observed"),
+        TICK
+    );
     assert!(matches!(
         case.result.try_recv(),
         Err(mpsc::TryRecvError::Empty)
@@ -322,11 +349,11 @@ fn reply_wait_does_not_expire_before_a_positive_deadline_on_the_controlled_clock
     case.resume.send(TICK).unwrap();
     let error = case
         .result
-        .recv_timeout(FAILURE_GUARD)
-        .unwrap()
+        .recv_timeout(crate::constants::HANDOFF_GUARD)
+        .expect("timed out waiting for .result")
         .unwrap_err();
     assert!(matches!(error, SqliteWriterError::DeadlineExceeded));
-    case.worker.join().unwrap();
+    crate::constants::join_test_thread(case.worker, "case.worker thread completion").unwrap();
     *case.db.core.writer.test_wait.lock().unwrap() = None;
     drop(case.held);
 }
@@ -335,7 +362,9 @@ fn reply_wait_does_not_expire_before_a_positive_deadline_on_the_controlled_clock
 fn reply_arriving_before_a_positive_deadline_is_returned_not_expired() {
     let case = reply_case();
     assert_eq!(
-        case.observed.recv_timeout(FAILURE_GUARD).unwrap(),
+        case.observed
+            .recv_timeout(crate::constants::HANDOFF_GUARD)
+            .expect("timed out waiting for case.observed"),
         REPLY_DEADLINE
     );
     drop(case.held);
@@ -354,9 +383,18 @@ fn reply_arriving_before_a_positive_deadline_is_returned_not_expired() {
         case.db.core.writer.sender().unwrap().try_send(job).unwrap();
         case.db.core.writer.queued.accept(&mut count);
     }
-    barrier.recv_timeout(FAILURE_GUARD).unwrap().unwrap();
+    barrier
+        .recv_timeout(crate::constants::HANDOFF_GUARD)
+        .expect("timed out waiting for barrier")
+        .unwrap();
     case.resume.send(Duration::ZERO).unwrap();
-    assert_eq!(case.result.recv_timeout(FAILURE_GUARD).unwrap().unwrap(), 0);
-    case.worker.join().unwrap();
+    assert_eq!(
+        case.result
+            .recv_timeout(crate::constants::HANDOFF_GUARD)
+            .expect("timed out waiting for case.result")
+            .unwrap(),
+        0
+    );
+    crate::constants::join_test_thread(case.worker, "case.worker thread completion").unwrap();
     *case.db.core.writer.test_wait.lock().unwrap() = None;
 }

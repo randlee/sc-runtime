@@ -1,6 +1,5 @@
 #![cfg(all(test, feature = "blocking"))]
 use super::*;
-use crate::constants::FAILURE_GUARD;
 use std::sync::{Arc, mpsc};
 
 type JobReply = mpsc::Receiver<Result<u64, SqliteWriterError>>;
@@ -112,6 +111,8 @@ fn run_writer(connection: Connection, jobs: JobReceiver<Job>) {
             },
         );
     });
-    completed.recv_timeout(FAILURE_GUARD).expect("writer exits");
-    writer.join().expect("writer thread");
+    completed
+        .recv_timeout(crate::constants::HANDOFF_GUARD)
+        .expect("writer exits");
+    crate::constants::join_test_thread(writer, "writer thread completion").expect("writer thread");
 }
