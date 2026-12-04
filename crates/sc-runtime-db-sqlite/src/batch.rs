@@ -155,10 +155,16 @@ impl TestQueue {
 
     #[cfg(feature = "blocking")]
     pub(crate) fn wait_until(&self, expected: usize) {
-        let _guard = self
+        let (guard, _) = self
             .changed
-            .wait_while(self.lock(), |count| *count < expected as isize)
+            .wait_timeout_while(self.lock(), crate::constants::HANDOFF_GUARD, |count| {
+                *count < expected as isize
+            })
             .expect("test queue wait");
+        assert!(
+            *guard >= expected as isize,
+            "timed out waiting for {expected} queued jobs; observed {guard}"
+        );
     }
 }
 
@@ -591,14 +597,14 @@ mod commit_tests {
             let completion: Completion = Box::new(move |error| {
                 assert!(error.is_none());
                 committed.send(()).unwrap();
-                let _ = released.recv_timeout(crate::constants::FAILURE_GUARD);
+                crate::constants::await_test_release(&released, "held worker release");
                 reply(error);
             });
             commit_and_reply(transaction, vec![completion]);
         });
         observed
-            .recv_timeout(crate::constants::FAILURE_GUARD)
-            .unwrap();
+            .recv_timeout(crate::constants::HANDOFF_GUARD)
+            .expect("timed out waiting for observed");
         assert!(matches!(
             receiver.try_recv(),
             Err(std::sync::mpsc::TryRecvError::Empty)
@@ -612,7 +618,7 @@ mod commit_tests {
         );
         drop(receiver);
         release.send(()).unwrap();
-        worker.join().unwrap();
+        crate::constants::join_test_thread(worker, "worker thread completion").unwrap();
         assert_eq!(
             reader
                 .query_row("SELECT COUNT(*) FROM composite", [], |r| r.get::<_, i64>(0))

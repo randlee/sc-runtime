@@ -31,7 +31,8 @@ impl Hold {
 
     fn join(&mut self) -> Result<(), SqliteWriterError> {
         match self.thread.take() {
-            Some(thread) => thread.join().expect("holder thread"),
+            Some(thread) => crate::constants::join_test_thread(thread, "thread thread completion")
+                .expect("holder thread"),
             None => Ok(()),
         }
     }
@@ -55,11 +56,13 @@ fn hold(writer: &SqliteWriter) -> Hold {
             entered_tx
                 .send(())
                 .map_err(|_| SqliteWriterError::ChannelClosed)?;
-            let _ = release_rx.recv();
+            crate::constants::await_test_release(&release_rx, "writer hold release");
             Ok(())
         })
     });
-    entered_rx.recv().expect("writer entered hold");
+    entered_rx
+        .recv_timeout(crate::constants::HANDOFF_GUARD)
+        .expect("timed out waiting for writer to enter hold");
     Hold {
         release: Some(release_tx),
         thread: Some(thread),
@@ -218,9 +221,14 @@ fn concurrent_executes_reply_after_commit() {
     });
     wait_until_queued(&writer, 2);
     held.release().expect("release hold");
-    let (first_inserted, first_visible) = first_call.join().expect("first thread").expect("first");
+    let (first_inserted, first_visible) =
+        crate::constants::join_test_thread(first_call, "first_call thread completion")
+            .expect("first thread")
+            .expect("first");
     let (second_inserted, second_visible) =
-        second_call.join().expect("second thread").expect("second");
+        crate::constants::join_test_thread(second_call, "second_call thread completion")
+            .expect("second thread")
+            .expect("second");
     assert_eq!(first_inserted, 1);
     assert_eq!(second_inserted, 1);
     assert_eq!(first_visible, 2);
@@ -250,7 +258,7 @@ fn transaction_body_is_not_interleaved() {
             entered_tx
                 .send(())
                 .map_err(|_| SqliteWriterError::ChannelClosed)?;
-            let _ = proceed_rx.recv();
+            crate::constants::await_test_release(&proceed_rx, "transaction body release");
             connection.execute(
                 "INSERT INTO item (id, name) VALUES (?1, ?2)",
                 &[SqlValue::Integer(2), SqlValue::Text("B".to_owned())],
@@ -261,7 +269,9 @@ fn transaction_body_is_not_interleaved() {
             Ok(())
         })
     });
-    entered_rx.recv().expect("body entered");
+    entered_rx
+        .recv_timeout(crate::constants::HANDOFF_GUARD)
+        .expect("timed out waiting for transaction body entry");
     let other = writer.clone();
     let other_call = thread::spawn(move || {
         other.execute(
@@ -271,8 +281,12 @@ fn transaction_body_is_not_interleaved() {
     });
     wait_until_queued(&writer, 1);
     proceed_tx.send(()).expect("proceed");
-    body.join().expect("body thread").expect("transaction");
-    other_call.join().expect("other thread").expect("execute");
+    crate::constants::join_test_thread(body, "body thread completion")
+        .expect("body thread")
+        .expect("transaction");
+    crate::constants::join_test_thread(other_call, "other_call thread completion")
+        .expect("other thread")
+        .expect("execute");
     assert_eq!(
         names(&path),
         vec!["A".to_owned(), "B".to_owned(), "C".to_owned()]
@@ -308,7 +322,10 @@ fn savepoint_replay_keeps_the_statements_around_a_failure() {
     held.release().expect("release hold");
     let mut results = Vec::new();
     for call in calls {
-        results.push(call.join().expect("replay thread"));
+        results.push(
+            crate::constants::join_test_thread(call, "call thread completion")
+                .expect("replay thread"),
+        );
     }
     assert!(results[0].is_ok());
     assert!(matches!(results[1], Err(SqliteWriterError::Sqlite { .. })));
@@ -354,7 +371,9 @@ fn queue_full_returns_at_the_admission_deadline() {
     assert!(matches!(error, SqliteWriterError::QueueFull));
     held.release().expect("release hold");
     for call in calls {
-        call.join().expect("filler thread").expect("filler insert");
+        crate::constants::join_test_thread(call, "call thread completion")
+            .expect("filler thread")
+            .expect("filler insert");
     }
 }
 
@@ -368,7 +387,9 @@ fn accepted_job_returns_deadline_exceeded_when_the_writer_is_held() {
     let caller = writer.clone();
     let call = thread::spawn(move || caller.execute("CREATE TABLE late (n INTEGER)", &[]));
     wait_until_queued(&writer, 1);
-    let error = call.join().expect("deadline thread").expect_err("deadline");
+    let error = crate::constants::join_test_thread(call, "call thread completion")
+        .expect("deadline thread")
+        .expect_err("deadline");
     assert!(matches!(error, SqliteWriterError::DeadlineExceeded));
     // The held writer cannot answer the accepted job until it is released.
     let _ = held.release();
@@ -392,15 +413,18 @@ fn writer_panic_closes_every_enqueued_caller() {
     wait_until_queued(&writer, 3);
     held.release().expect("release hold");
     assert!(matches!(
-        panic_call.join().expect("panic thread"),
+        crate::constants::join_test_thread(panic_call, "panic_call thread completion")
+            .expect("panic thread"),
         Err(SqliteWriterError::ChannelClosed)
     ));
     assert!(matches!(
-        first_call.join().expect("first thread"),
+        crate::constants::join_test_thread(first_call, "first_call thread completion")
+            .expect("first thread"),
         Err(SqliteWriterError::ChannelClosed)
     ));
     assert!(matches!(
-        second_call.join().expect("second thread"),
+        crate::constants::join_test_thread(second_call, "second_call thread completion")
+            .expect("second thread"),
         Err(SqliteWriterError::ChannelClosed)
     ));
     let follow_up = writer.execute("CREATE TABLE after_panic (n INTEGER)", &[]);
@@ -520,7 +544,7 @@ fn outer_commit_failure_reaches_successes_without_overwriting_body_errors() {
     let errors: Vec<_> = writes
         .into_iter()
         .map(|call| {
-            call.join()
+            crate::constants::join_test_thread(call, "call thread completion")
                 .expect("execute caller")
                 .expect_err("deferred FK fails commit")
         })
@@ -538,7 +562,8 @@ fn outer_commit_failure_reaches_successes_without_overwriting_body_errors() {
     );
     assert!(
         matches!(
-            failed_body.join().expect("body caller"),
+            crate::constants::join_test_thread(failed_body, "failed_body thread completion")
+                .expect("body caller"),
             Err(SqliteWriterError::Sqlite { .. })
         ),
         "the body error wins over outer commit failure"

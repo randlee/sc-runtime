@@ -292,14 +292,14 @@ async fn file_readers_are_read_only_apply_options_and_wait_for_a_free_worker() {
                             .is_err()
                     );
                     ready.send(()).unwrap();
-                    let _ = released.recv_timeout(crate::constants::FAILURE_GUARD);
+                    crate::constants::await_test_release(&released, "held worker release");
                 },
             )))
             .await
             .unwrap();
-        tokio::time::timeout(crate::constants::FAILURE_GUARD, started)
+        tokio::time::timeout(crate::constants::HANDOFF_GUARD, started)
             .await
-            .unwrap()
+            .expect("timed out waiting for started")
             .unwrap();
         releases.push(release);
     }
@@ -555,7 +555,7 @@ async fn cancelled_open_factory_closes_native_workers_before_exiting() {
             entered
                 .send(std::sync::Arc::clone(&core.writer.finished))
                 .unwrap();
-            let _ = released.recv_timeout(crate::constants::FAILURE_GUARD);
+            crate::constants::await_test_release(&released, "held worker release");
             Ok(core)
         },
         || {},
@@ -568,16 +568,16 @@ async fn cancelled_open_factory_closes_native_workers_before_exiting() {
         std::task::Poll::Ready(())
     })
     .await;
-    let finished = tokio::time::timeout(crate::constants::FAILURE_GUARD, entry)
+    let finished = tokio::time::timeout(crate::constants::HANDOFF_GUARD, entry)
         .await
-        .unwrap()
+        .expect("timed out waiting for entry")
         .unwrap();
     drop(call);
     assert!(!finished.load(Ordering::SeqCst));
     release.send(()).unwrap();
-    tokio::time::timeout(crate::constants::FAILURE_GUARD, exited)
+    tokio::time::timeout(crate::constants::HANDOFF_GUARD, exited)
         .await
-        .unwrap()
+        .expect("timed out waiting for exited")
         .unwrap();
     assert!(finished.load(Ordering::SeqCst));
 }
@@ -596,8 +596,8 @@ async fn cancellation_after_factory_readiness_keeps_cleanup_on_the_factory() {
                 let _ = closed.send(std::thread::current().id());
             }));
             released
-                .recv_timeout(crate::constants::FAILURE_GUARD)
-                .unwrap();
+                .recv_timeout(crate::constants::HANDOFF_GUARD)
+                .expect("timed out waiting for released");
             Ok(core)
         },
         move || {
@@ -613,20 +613,20 @@ async fn cancellation_after_factory_readiness_keeps_cleanup_on_the_factory() {
     })
     .await;
     release.send(()).unwrap();
-    tokio::time::timeout(crate::constants::FAILURE_GUARD, readiness)
+    tokio::time::timeout(crate::constants::HANDOFF_GUARD, readiness)
         .await
-        .unwrap()
+        .expect("timed out waiting for readiness")
         .unwrap();
     // Ready, but unclaimed: cancellation must leave native ownership here.
     drop(call);
-    let owner = tokio::time::timeout(crate::constants::FAILURE_GUARD, closure)
+    let owner = tokio::time::timeout(crate::constants::HANDOFF_GUARD, closure)
         .await
-        .unwrap()
+        .expect("timed out waiting for closure")
         .unwrap();
     assert_ne!(owner, caller);
-    tokio::time::timeout(crate::constants::FAILURE_GUARD, exited)
+    tokio::time::timeout(crate::constants::HANDOFF_GUARD, exited)
         .await
-        .unwrap()
+        .expect("timed out waiting for exited")
         .unwrap();
 }
 

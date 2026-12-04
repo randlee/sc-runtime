@@ -193,24 +193,24 @@ mod tests {
                     assert!(wait <= RETRY);
                     full.send(()).unwrap();
                     released
-                        .recv_timeout(crate::constants::FAILURE_GUARD)
-                        .unwrap();
+                        .recv_timeout(crate::constants::HANDOFF_GUARD)
+                        .expect("timed out waiting for released");
                 },
             );
             let _ = finished.send(outcome);
         });
         observed
-            .recv_timeout(crate::constants::FAILURE_GUARD)
-            .unwrap();
+            .recv_timeout(crate::constants::HANDOFF_GUARD)
+            .expect("timed out waiting for observed");
         assert!(matches!(result.try_recv(), Err(mpsc::TryRecvError::Empty)));
         assert_eq!(receiver.try_recv().unwrap(), 1);
         release.send(()).unwrap();
         result
-            .recv_timeout(crate::constants::FAILURE_GUARD)
-            .unwrap()
+            .recv_timeout(crate::constants::HANDOFF_GUARD)
+            .expect("timed out waiting for result")
             .unwrap();
         assert_eq!(receiver.try_recv().unwrap(), 2);
-        worker.join().unwrap();
+        crate::constants::join_test_thread(worker, "worker thread completion").unwrap();
     }
     #[test]
     fn reply_wait_has_a_fresh_budget_after_admission() {
