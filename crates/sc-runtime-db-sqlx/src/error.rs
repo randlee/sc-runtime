@@ -11,7 +11,8 @@ pub(crate) fn map_error(error: sqlx::Error) -> StorageError {
             (StorageErrorKind::Conflict, "DBSX.CONFLICT", true)
         }
         sqlx::Error::Database(e)
-            if e.is_unique_violation()
+            if e.code().is_some_and(|s| s.starts_with("23"))
+                || e.is_unique_violation()
                 || e.is_foreign_key_violation()
                 || e.is_check_violation() =>
         {
