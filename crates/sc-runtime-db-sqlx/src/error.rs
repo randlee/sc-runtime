@@ -5,6 +5,9 @@ pub(crate) fn map_error(error: sqlx::Error) -> StorageError {
     let (kind, code, retryable) = match &error {
         sqlx::Error::PoolTimedOut => (StorageErrorKind::Timeout, "DBSX.POOL_TIMEOUT", true),
         sqlx::Error::PoolClosed => (StorageErrorKind::Closed, "DBSX.POOL_CLOSED", false),
+        sqlx::Error::ColumnDecode { .. } => {
+            (StorageErrorKind::SchemaMismatch, "DBSX.DATABASE", false)
+        }
         sqlx::Error::Database(e) if schema_mismatch(e.code().as_deref()) => {
             (StorageErrorKind::SchemaMismatch, "DBSX.DATABASE", false)
         }
@@ -20,6 +23,12 @@ pub(crate) fn map_error(error: sqlx::Error) -> StorageError {
                 || e.is_check_violation() =>
         {
             (StorageErrorKind::Constraint, "DBSX.CONSTRAINT", false)
+        }
+        sqlx::Error::Database(e)
+            if unavailable(e.code().as_deref(), mysql_error_number(e.as_ref())) =>
+        {
+            // 1290 is broad; this adapter's row statements use it for read-only write refusal.
+            (StorageErrorKind::Unavailable, "DBSX.DATABASE", false)
         }
         _ => (StorageErrorKind::Other, "DBSX.DATABASE", false),
     };
@@ -39,6 +48,10 @@ fn schema_mismatch(s: Option<&str>) -> bool {
 
 fn serialization_failure(state: Option<&str>, number: Option<u16>) -> bool {
     matches!(state, Some("40001" | "40P01")) || number == Some(1213)
+}
+
+fn unavailable(state: Option<&str>, number: Option<u16>) -> bool {
+    matches!(state, Some("53100" | "25006")) || matches!(number, Some(1114 | 1290 | 1836))
 }
 
 #[cfg(feature = "mysql")]
@@ -106,6 +119,17 @@ mod tests {
             source: Box::new(source),
         });
         assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
+    }
+
+    #[test]
+    fn mysql_full_and_read_only_errors_are_unavailable() {
+        for number in [1114, 1290, 1836] {
+            assert!(
+                super::unavailable(None, Some(number)),
+                "MySQL error {number}"
+            );
+        }
+        assert!(super::unavailable(Some("25006"), None));
     }
 
     #[test]
