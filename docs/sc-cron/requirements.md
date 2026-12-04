@@ -486,3 +486,31 @@ A run that outlives its schedule names an older generation, so its writes never 
 
 - [ ] A test replaces an active schedule, makes a run-state write with the old generation, and reads `Ok(false)` and an unchanged row.
 - [ ] A test replaces an active schedule and reads the same id with a generation one higher.
+
+## REQ-CRON-0013: Python hook target
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-03  
+**Last Updated:** 2026-12-03  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A Python hook is the child process that `sc-cron` starts from the Python module of a schedule for one hook event, `cron.stop` or `cron.tick`. The hook request is the JSON object with the fields `protocol`, `event`, `schedule`, `payload` and `deadline`, whose `protocol` is `sc-cron.hook.v1`. The process group of a Python hook is the Unix process group, or the Windows job object, that `sc-cron` starts it in. The kill budget of a Python hook is the timeout of its schedule, or the time left before the deadline of its run when that is shorter.
+
+**MUST statements:**
+
+- `sc-cron` MUST write the hook request to the standard input of each Python hook.
+- `sc-cron` MUST kill the process group of a Python hook when its kill budget ends.
+
+### Rationale
+
+The Python target and the Monty target read the same hook request, so one hook module serves both. Killing the process group, and not only the child, ends any process the hook started, so nothing a hook started outlives its run. Capping the timeout by the time left before the run's deadline makes the stop check and the run both end by that deadline.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test runs a Python hook that copies its standard input to a file and reads the hook request with the protocol `sc-cron.hook.v1`.
+- [ ] A test runs a Python hook that starts a child process and sleeps past its kill budget, and finds neither process alive after the kill budget ends.
