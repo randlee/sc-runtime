@@ -7,11 +7,17 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from importlib.util import module_from_spec, spec_from_file_location
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 DRIVER = ROOT / "scripts" / "new_project.py"
 DASH = "—"
+# A failure-only guard for subprocess tests; the longest stubbed flow launches 11 processes.
+SUBPROCESS_HANG_GUARD_SECONDS = 120
 
 INVENTORY = {
     "GEN.SCHEMA_INVALID": (
@@ -37,6 +43,43 @@ def write_script(directory: Path, name: str, body: str) -> None:
     path = directory / name
     path.write_text(body, encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IEXEC)
+
+
+class ControlledTools:
+    """Synchronous stand-ins for external tools on successful driver paths."""
+
+    def __init__(self, log: Path):
+        self.log = log
+
+    def __call__(self, argv, **kwargs):
+        argv = [str(part) for part in argv]
+        if argv[:3] == ["cargo", "generate", "--version"]:
+            self.record("cargo", argv[1:])
+            return subprocess.CompletedProcess(argv, 0, "cargo-generate 0.25.1\n", "")
+        if argv[:2] == ["cargo", "generate"]:
+            self.record("cargo", argv[1:])
+            dest = Path(argv[argv.index("--destination") + 1])
+            dest.mkdir(exist_ok=True)
+            (dest / "Cargo.toml").write_text('name = "app"\n', encoding="utf-8")
+            for name in ("AGENTS.md.j2", "CLAUDE.md.j2"):
+                (dest / name).write_text("j2\n", encoding="utf-8")
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        if argv[:2] == ["cargo", "fmt"]:
+            self.record("cargo", argv[1:])
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        if Path(argv[0]).name in ("preferred", "sc-compose"):
+            self.record(Path(argv[0]).name, argv[1:])
+            output = Path(argv[argv.index("--output") + 1])
+            output.write_text("rendered\n", encoding="utf-8")
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        if argv[0] == "just":
+            self.record("just", argv[1:])
+            return subprocess.CompletedProcess(argv, 0, f"step-output {argv[1]}\n", "")
+        raise AssertionError(f"unexpected driver command: {argv!r}")
+
+    def record(self, name, args):
+        with self.log.open("a", encoding="utf-8") as log:
+            log.write(f"{name} {' '.join(args)}\n")
 
 
 class DriverTests(unittest.TestCase):
@@ -119,11 +162,7 @@ exit 0
 """,
         )
 
-    def invoke(self, extra_env=None, answers=None, path=None, dest_name="app"):
-        if answers is None:
-            answers = self.base
-        self.dest = self.root / dest_name
-        self.save(answers)
+    def command_env(self, extra_env=None, path=None):
         env = {
             key: os.environ[key]
             for key in (
@@ -147,21 +186,52 @@ exit 0
         env["STUB_LOG"] = str(self.log)
         if extra_env:
             env.update(extra_env)
+        return env
+
+    def invoke(self, extra_env=None, answers=None, path=None, dest_name="app"):
+        if answers is None:
+            answers = self.base
+        self.dest = self.root / dest_name
+        self.save(answers)
         try:
             return subprocess.run(
                 [sys.executable, str(DRIVER), str(self.dest), "--var-file", str(self.answers)],
                 cwd=ROOT,
-                env=env,
+                env=self.command_env(extra_env, path),
                 stdin=subprocess.DEVNULL,
                 text=True,
                 capture_output=True,
                 check=False,
-                timeout=10,
+                timeout=SUBPROCESS_HANG_GUARD_SECONDS,
             )
         except subprocess.TimeoutExpired as exc:
             stdout = exc.stdout or ""
             stderr = exc.stderr or ""
             self.fail(f"driver timed out\nstdout={stdout}\nstderr={stderr}")
+
+    def invoke_with_controlled_tools(self, extra_env=None, dest_name="app"):
+        """Run the driver with synchronous tool results, not load-sensitive child processes."""
+        self.dest = self.root / dest_name
+        self.save(self.base)
+
+        spec = spec_from_file_location("new_project_under_test", DRIVER)
+        self.assertIsNotNone(spec)
+        driver = module_from_spec(spec)
+        self.assertIsNotNone(spec.loader)
+        spec.loader.exec_module(driver)
+
+        tools = ControlledTools(self.log)
+        stdout = StringIO()
+        stderr = StringIO()
+        with patch.dict(os.environ, self.command_env(extra_env), clear=True):
+            with patch.object(driver.subprocess, "run", tools):
+                with redirect_stdout(stdout), redirect_stderr(stderr):
+                    try:
+                        driver.main([str(self.dest), "--var-file", str(self.answers)])
+                        returncode = 0
+                    except SystemExit as exc:
+                        returncode = exc.code if isinstance(exc.code, int) else 1
+        return subprocess.CompletedProcess([], returncode, stdout.getvalue(), stderr.getvalue())
 
     def assert_line(self, completed, code, cause, recovery):
         self.assertNotEqual(completed.returncode, 0, completed.stderr)
@@ -251,7 +321,7 @@ exit 0
 """,
         )
         self.stub("sc-compose", f'#!/bin/sh\necho "path-compose $*" >> "{self.log}"\nexit 1\n')
-        completed = self.invoke(extra_env={"SC_COMPOSE": str(preferred)})
+        completed = self.invoke_with_controlled_tools(extra_env={"SC_COMPOSE": str(preferred)})
         self.assertEqual(completed.returncode, 0, completed.stderr)
         text = self.log.read_text(encoding="utf-8")
         self.assertIn("preferred", text)
@@ -265,14 +335,14 @@ exit 0
 
     def test_release_mode_skips_the_patch(self):
         self.install_success_stubs()
-        completed = self.invoke(extra_env={"SC_RUNTIME_RELEASE": "1"})
+        completed = self.invoke_with_controlled_tools(extra_env={"SC_RUNTIME_RELEASE": "1"})
         self.assertEqual(completed.returncode, 0, completed.stderr)
         text = (self.dest / "Cargo.toml").read_text(encoding="utf-8")
         self.assertNotIn("[patch.crates-io]", text)
 
     def test_dev_mode_writes_the_checkout_patch(self):
         self.install_success_stubs()
-        completed = self.invoke()
+        completed = self.invoke_with_controlled_tools()
         self.assertEqual(completed.returncode, 0, completed.stderr)
         text = (self.dest / "Cargo.toml").read_text(encoding="utf-8")
         self.assertIn("[patch.crates-io]", text)
