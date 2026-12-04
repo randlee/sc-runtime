@@ -13,21 +13,22 @@ use crate::{StorageError, StorageRow, StorageValue as V};
 pub use crate::async_impl::conformance::*;
 
 /// Create statements of the suite's tables for SQLite.
+/// The item key check supplies a real engine constraint failure for a negative key.
 pub const SQLITE_CREATE_STATEMENTS: &[&str] = &[
-    r#"CREATE TABLE "conformance_items" ("id" INTEGER PRIMARY KEY, "label" TEXT NOT NULL, "score" INTEGER, "ratio" REAL NOT NULL)"#,
+    r#"CREATE TABLE "conformance_items" ("id" INTEGER PRIMARY KEY CHECK ("id" >= 0), "label" TEXT NOT NULL, "score" INTEGER, "ratio" REAL NOT NULL)"#,
     r#"CREATE TABLE "conformance_pairs" ("tenant" TEXT NOT NULL, "sequence" INTEGER NOT NULL, "payload" BLOB NOT NULL, PRIMARY KEY ("tenant", "sequence"))"#,
 ];
 
 /// Create statements of the suite's tables for Postgres.
 pub const POSTGRES_CREATE_STATEMENTS: &[&str] = &[
-    r#"CREATE TABLE "conformance_items" ("id" BIGINT PRIMARY KEY, "label" TEXT NOT NULL, "score" BIGINT, "ratio" DOUBLE PRECISION NOT NULL)"#,
+    r#"CREATE TABLE "conformance_items" ("id" BIGINT PRIMARY KEY CHECK ("id" >= 0), "label" TEXT NOT NULL, "score" BIGINT, "ratio" DOUBLE PRECISION NOT NULL)"#,
     r#"CREATE TABLE "conformance_pairs" ("tenant" TEXT NOT NULL, "sequence" BIGINT NOT NULL, "payload" BYTEA NOT NULL, PRIMARY KEY ("tenant", "sequence"))"#,
 ];
 
 /// Create statements of the suite's tables for MySQL. The text key column is
 /// bounded and binary-collated because MySQL keys need both.
 pub const MYSQL_CREATE_STATEMENTS: &[&str] = &[
-    "CREATE TABLE `conformance_items` (`id` BIGINT PRIMARY KEY, `label` TEXT NOT NULL, `score` BIGINT, `ratio` DOUBLE NOT NULL)",
+    "CREATE TABLE `conformance_items` (`id` BIGINT PRIMARY KEY CHECK (`id` >= 0), `label` TEXT NOT NULL, `score` BIGINT, `ratio` DOUBLE NOT NULL)",
     "CREATE TABLE `conformance_pairs` (`tenant` VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, `sequence` BIGINT NOT NULL, `payload` LONGBLOB NOT NULL, PRIMARY KEY (`tenant`, `sequence`))",
 ];
 

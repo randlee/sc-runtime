@@ -183,65 +183,67 @@ async fn controlled_deadline_drops_the_producer_and_marks_retry_unsafe() {
 #[tokio::test]
 async fn a_second_producer_times_out_while_the_first_keeps_its_transaction() {
     bounded(async {
-        let (_dir, db) = database(false, options()).await;
-        let (entry_sender, entry) = oneshot::channel();
-        let (release, release_receiver) = oneshot::channel();
-        let mut signals = Some((entry_sender, release_receiver));
-        let spec = TransactionSpec::new("first", Mode::ReadWrite);
-        let mut first = Box::pin(db.transaction(&spec, move |tx| {
-            let (entry, released) = signals.take().unwrap();
-            Box::pin(async move {
-                assert!(
-                    tx.read::<Scalar>(&[StorageValue::Integer(1)])
-                        .await?
-                        .is_none()
-                );
-                assert!(
-                    tx.read::<Scalar>(&[StorageValue::Integer(2)])
-                        .await?
-                        .is_none()
-                );
+        let (_directory, path) = test_rows::file();
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        for statement in sc_storage::conformance::SQLITE_CREATE_STATEMENTS {
+            connection.execute_batch(statement).unwrap();
+        }
+        drop(connection);
+        let db = SqliteDatabase::open(
+            &path,
+            crate::SqliteOpenOptions {
+                write_deadline: std::time::Duration::ZERO,
+                ..options()
+            },
+        )
+        .await
+        .unwrap();
+        let (entry, entered) = oneshot::channel();
+        let (release, released) = oneshot::channel();
+        sc_storage::conformance::serialized_transaction_times_out_behind_first(
+            &WithoutExpiry(&db),
+            &db,
+            || {
                 entry.send(()).unwrap();
-                released.await.unwrap();
-                tx.insert(&scalar(1, Some("inside"))).await
-            })
-        }));
-        entered(first.as_mut(), entry).await;
-        let (expire, expired) = oneshot::channel();
-        let called = Arc::new(AtomicBool::new(false));
-        let probe = Arc::clone(&called);
-        let mut second = Box::pin(writer_transaction(
-            &db.core,
-            &spec,
-            move |tx| {
-                probe.store(true, Ordering::SeqCst);
-                Box::pin(async move {
-                    let first = tx.read::<Scalar>(&[StorageValue::Integer(1)]).await?;
-                    let _second = tx.read::<Scalar>(&[StorageValue::Integer(2)]).await?;
-                    if first.is_none() {
-                        tx.insert(&scalar(2, Some("second"))).await?;
-                    }
-                    Ok(())
-                })
             },
-            std::future::pending::<()>(),
-            || async {
-                expired.await.unwrap();
+            async move {
+                bounded(released).await.unwrap();
             },
-        ));
-        pending(second.as_mut()).await;
-        assert_eq!(*db.core.writer.queued.lock(), 1);
-        expire.send(()).unwrap();
-        assert_eq!(second.await.unwrap_err().kind(), StorageErrorKind::Timeout);
-        assert!(!called.load(Ordering::SeqCst));
-        release.send(()).unwrap();
-        first.await.unwrap();
-        assert_eq!(
-            Storage::<Scalar>::read_all(&db).await.unwrap(),
-            [scalar(1, Some("inside"))]
-        );
+            async {
+                bounded(entered).await.unwrap();
+            },
+            || {
+                release.send(()).unwrap();
+            },
+        )
+        .await
+        .unwrap();
     })
     .await;
+}
+
+// The real handle is opened with a zero deadline. This first-caller view uses
+// the existing private expiry seam so the gate can hold that same writer.
+struct WithoutExpiry<'a>(&'a SqliteDatabase);
+impl AtomicStorage for WithoutExpiry<'_> {
+    async fn transaction<R, F>(
+        &self,
+        spec: &TransactionSpec,
+        producer: F,
+    ) -> Result<R, StorageError>
+    where
+        R: Send,
+        F: for<'a> FnMut(&'a mut Transaction<'_>) -> TransactionFuture<'a, R> + Send,
+    {
+        writer_transaction(
+            &self.0.core,
+            spec,
+            producer,
+            std::future::pending::<()>(),
+            std::future::pending::<()>,
+        )
+        .await
+    }
 }
 
 #[tokio::test]

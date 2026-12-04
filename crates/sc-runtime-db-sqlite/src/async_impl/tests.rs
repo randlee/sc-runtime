@@ -332,8 +332,7 @@ async fn typed_constraint_and_commit_errors_retain_native_sources() {
         value: "child".into(),
     };
     let error = db.write(&row).await.unwrap_err();
-    assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
-    assert_eq!(error.code(), "DBSQ.COMMIT");
+    sc_storage::conformance::assert_constraint_failure(&error, "DBSQ.COMMIT");
     assert!(
         std::error::Error::source(&error)
             .unwrap()

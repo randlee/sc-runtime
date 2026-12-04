@@ -30,6 +30,21 @@ mod async_suite {
     use sc_runtime_db_sqlite::async_impl::SqliteDatabase;
     use sc_storage::conformance as suite;
 
+    #[tokio::test]
+    async fn constraint_failure_is_typed() {
+        tokio::time::timeout(std::time::Duration::from_secs(1800), async {
+            let (_directory, path) = fresh_database();
+            let db = SqliteDatabase::open(&path, SqliteOpenOptions::default())
+                .await
+                .unwrap();
+            suite::constraint_failure_is_typed(&db, "DBSQ.SQLITE")
+                .await
+                .unwrap();
+        })
+        .await
+        .expect("constraint conformance hang guard");
+    }
+
     macro_rules! async_case {
         ($($name:ident),+ $(,)?) => {$(
             #[tokio::test]
