@@ -18,6 +18,9 @@ pub const CODE_INVALID_NAME: &str = "APP.INVALID_NAME";
 /// Stable code for an endpoint string that is not `uds:` or `tcp:`.
 pub const CODE_INVALID_ENDPOINT: &str = "TRANSPORT.INVALID_ENDPOINT";
 
+/// Stable code when an endpoint list names the same endpoint more than once.
+pub const CODE_DUPLICATE_ENDPOINT: &str = "TRANSPORT.DUPLICATE_ENDPOINT";
+
 /// Stable code when the Windows platform default has no configured port.
 pub const CODE_MISSING_TCP_PORT: &str = "TRANSPORT.MISSING_TCP_PORT";
 

@@ -89,6 +89,7 @@ Variants that carry `cause` return that `TransportCause` from `Error::source`.
 |---|---|---|---|---|
 | `InvalidName` | `AppName::new` rejected the string | `APP.INVALID_NAME` | `name`, `detail` | `detail` says empty, longer than 64 bytes, or which character was outside ASCII `A-Z`, `a-z`, `0-9`, `-`, `_` |
 | `InvalidEndpoint` | Endpoint text did not parse | `TRANSPORT.INVALID_ENDPOINT` | `source`, `detail` | Use `uds:<path>` or `tcp:<socket-addr>`. An empty string is invalid |
+| `DuplicateEndpoint` | An endpoint list names the same endpoint more than once | `TRANSPORT.DUPLICATE_ENDPOINT` | `source`, `detail` | Remove duplicate endpoints from the list |
 | `MissingTcpPort` | Windows default has no `tcp_port` | `TRANSPORT.MISSING_TCP_PORT` | `code`, `detail` | `detail` says to set `TransportConfig.tcp_port` or pass a `tcp:` override. This crate has no default port |
 | `InstanceRootUnavailable` | Per-user base directory is missing | `TRANSPORT.INSTANCE_ROOT_UNAVAILABLE` | `detail` | Set `XDG_RUNTIME_DIR` or `HOME` on Unix, or `LOCALAPPDATA` on Windows, or pass `TransportConfig.instance_root` |
 | `DaemonNotRunning` | UDS path missing, or the connection was refused | `DAEMON.NOT_RUNNING` | `code`, `endpoint`, `cause` | Report the code, endpoint, and cause. `Error::source` is the cause. The variant has no `suggested_action`, no `AppName`, and no `ErrorCode`. This crate does not name `daemon start` |

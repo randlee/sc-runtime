@@ -1,10 +1,10 @@
 //! Typed failures for endpoint resolution, the client, and listener binding.
 
 use crate::constants::{
-    CODE_BIND, CODE_DAEMON_NOT_RUNNING, CODE_ENDPOINT_BUSY, CODE_INSTANCE_ROOT,
-    CODE_INVALID_ENDPOINT, CODE_INVALID_NAME, CODE_MISSING_TCP_PORT, CODE_NOT_A_SOCKET,
-    CODE_REQUEST, CODE_RESPONSE_DECODE, CODE_TIMED_OUT, CODE_UNSUPPORTED_ENDPOINT,
-    MISSING_TCP_PORT_DETAIL,
+    CODE_BIND, CODE_DAEMON_NOT_RUNNING, CODE_DUPLICATE_ENDPOINT, CODE_ENDPOINT_BUSY,
+    CODE_INSTANCE_ROOT, CODE_INVALID_ENDPOINT, CODE_INVALID_NAME, CODE_MISSING_TCP_PORT,
+    CODE_NOT_A_SOCKET, CODE_REQUEST, CODE_RESPONSE_DECODE, CODE_TIMED_OUT,
+    CODE_UNSUPPORTED_ENDPOINT, MISSING_TCP_PORT_DETAIL,
 };
 
 use std::fmt;
@@ -73,6 +73,16 @@ pub enum TransportError {
         /// The text that failed to parse.
         source: String,
         /// Why parsing failed.
+        detail: String,
+    },
+    /// An endpoint list names the same endpoint more than once.
+    #[non_exhaustive]
+    DuplicateEndpoint {
+        /// Informational copy of [`CODE_DUPLICATE_ENDPOINT`]. Prefer [`TransportError::code`].
+        code: &'static str,
+        /// The repeated endpoint text.
+        source: String,
+        /// Why the endpoint list was rejected.
         detail: String,
     },
     /// The Windows default needs `TransportConfig::tcp_port` or a `tcp:` override.
@@ -184,6 +194,7 @@ impl TransportError {
         match self {
             Self::InvalidName { .. } => CODE_INVALID_NAME,
             Self::InvalidEndpoint { .. } => CODE_INVALID_ENDPOINT,
+            Self::DuplicateEndpoint { .. } => CODE_DUPLICATE_ENDPOINT,
             Self::MissingTcpPort { .. } => CODE_MISSING_TCP_PORT,
             Self::InstanceRootUnavailable { .. } => CODE_INSTANCE_ROOT,
             Self::DaemonNotRunning { .. } => CODE_DAEMON_NOT_RUNNING,
@@ -203,7 +214,9 @@ impl TransportError {
     pub fn subject(&self) -> String {
         match self {
             Self::InvalidName { name, .. } => name.clone(),
-            Self::InvalidEndpoint { source, .. } => source.clone(),
+            Self::InvalidEndpoint { source, .. } | Self::DuplicateEndpoint { source, .. } => {
+                source.clone()
+            }
             Self::MissingTcpPort { .. } | Self::InstanceRootUnavailable { .. } => String::new(),
             Self::ResponseDecode { status, .. } => format!("http {status}"),
             Self::DaemonNotRunning { endpoint, .. }
@@ -222,6 +235,7 @@ impl TransportError {
         match self {
             Self::InvalidName { detail, .. }
             | Self::InvalidEndpoint { detail, .. }
+            | Self::DuplicateEndpoint { detail, .. }
             | Self::InstanceRootUnavailable { detail, .. } => detail.clone(),
             Self::MissingTcpPort { detail, .. } => (*detail).to_owned(),
             Self::ResponseDecode {
@@ -276,6 +290,7 @@ impl TransportError {
         match self {
             Self::InvalidName { .. } => "Use 1 to 64 bytes of ASCII letters, digits, '-', and '_'.",
             Self::InvalidEndpoint { .. } => "Use uds:<path> or tcp:<socket-addr>.",
+            Self::DuplicateEndpoint { .. } => "Remove duplicate endpoints from the list.",
             Self::MissingTcpPort { .. } => MISSING_TCP_PORT_DETAIL,
             Self::InstanceRootUnavailable { .. } => {
                 "Set XDG_RUNTIME_DIR or HOME on Unix, LOCALAPPDATA on Windows, or pass TransportConfig::instance_root."
@@ -318,6 +333,16 @@ impl TransportError {
             code: CODE_INVALID_ENDPOINT,
             source: source.into(),
             detail: detail.into(),
+        }
+    }
+
+    pub(crate) fn duplicate_endpoint(source: impl Into<String>) -> Self {
+        let source = source.into();
+        let detail = format!("endpoint {source:?} is listed more than once");
+        Self::DuplicateEndpoint {
+            code: CODE_DUPLICATE_ENDPOINT,
+            source,
+            detail,
         }
     }
 
@@ -438,6 +463,7 @@ impl TransportError {
             | Self::UnsupportedEndpoint { cause, .. } => Some(cause),
             Self::InvalidName { .. }
             | Self::InvalidEndpoint { .. }
+            | Self::DuplicateEndpoint { .. }
             | Self::MissingTcpPort { .. }
             | Self::InstanceRootUnavailable { .. } => None,
         }
@@ -483,6 +509,11 @@ mod tests {
                 TransportError::invalid_endpoint("bad source", "bad endpoint detail"),
                 "bad source",
                 "bad endpoint detail",
+            ),
+            (
+                TransportError::duplicate_endpoint("tcp:127.0.0.1:9"),
+                "tcp:127.0.0.1:9",
+                "endpoint \"tcp:127.0.0.1:9\" is listed more than once",
             ),
             (
                 TransportError::missing_tcp_port(),
