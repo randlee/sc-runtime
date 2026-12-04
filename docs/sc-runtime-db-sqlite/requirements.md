@@ -569,6 +569,44 @@ All SQLite writes go through one connection, and schema changes are writes. SQLi
 - ADR-RUN-0024
 - ADR-RUN-0023
 
+## REQ-DBSQ-0017: A cancelled async open shuts down the threads it started
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-03  
+**Last Updated:** 2026-12-03  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: The open future is the future that the async function `SqliteDatabase::open` of `sc-runtime-db-sqlite` returns. The factory thread is the thread that the open future starts to open a database. The writer is the one thread of `sc-runtime-db-sqlite` that owns the write connection of a database. The reader pool is the set of threads of `sc-runtime-db-sqlite` that each own one read-only connection to a database. A worker thread is the writer or a thread of the reader pool. A cancelled open is an open future that its caller drops after the factory thread has started and before the open future returns its result. The factory thread stops a worker thread when it makes the worker thread close its connection and exit.
+
+**MUST statements:**
+
+- The factory thread of a cancelled open MUST stop every worker thread that the factory thread started.
+- The factory thread of a cancelled open MUST exit.
+
+**MUST NOT statements:**
+
+- The drop of an open future MUST NOT wait for the factory thread.
+
+### Rationale
+
+Async code cancels a call by dropping its future, and the thread that drops it is a runtime worker that serves other tasks. Closing a connection and joining a thread are blocking work, so they stay on the factory thread, which owns what it opened until the open future takes it. Without the shutdown, the writer and the reader pool of a database that no caller holds would stay alive.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test holds the factory thread on a channel of the test, drops the open future, asserts that the writer has not exited, releases the factory thread, and asserts that the writer has exited when the factory thread signals its exit.
+- [ ] A unit test lets the factory thread finish opening the database, drops the open future before the open future returns its result, and asserts that the database was shut down on a thread other than the thread of the test and that the factory thread signals its exit.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+
 ## NFR-DBSQ-0001: SQLite write throughput matches or beats atm-core
 
 **Status:** Active  

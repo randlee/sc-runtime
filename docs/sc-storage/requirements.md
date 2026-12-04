@@ -44,7 +44,7 @@ PRD-STO-1 states the contract: `Storage<T>` reads and writes `T`. PRD-ENG-8 requ
 
 - [ ] A unit test passes a key of one value for a row type with two key columns and asserts the code `STO.KEY_MISMATCH`, the kind `Other` and `retryable()` false.
 - [ ] A unit test defines a row type whose key column is not among its columns and asserts the code `STO.INVALID_ROW_TYPE`, the kind `Other` and `retryable()` false.
-- [ ] `crates/sc-storage/src/lib.rs` declares `Storage<T>` with `read`, `read_all` and `write`.
+- [ ] `crates/sc-storage/src/lib.rs` exports `Storage<T>` with `read`, `read_all` and `write`.
 - [ ] A unit test per adapter writes a row, reads it by key, reads a missing key, writes the same key again and reads all rows.
 - [ ] The same unit test passes per adapter for a row type whose key has two columns, and a row that differs in one key column is a second stored row.
 
@@ -143,7 +143,7 @@ PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 pref
 - [ ] A unit test per adapter runs a transaction that inserts a row, reads it, deletes it and reads no row for its key, each through the transaction handle.
 - [ ] A test on each server engine runs two producers: the first reads key A and key B and inserts A when B is absent, the second reads both and inserts B when A is absent; each producer signals after its reads and waits for the other's signal before its insert on its first run; the test reads exactly one of A and B after both end.
 - [ ] On SQLite the first producer signals after its reads and waits for a signal from the test; the second producer is started after that signal with a shortened deadline option and returns the kind `Timeout`; the test then releases the first producer and reads A and not B after it commits.
-- [ ] `crates/sc-storage/src/lib.rs` marks `TransactionSpec` `#[non_exhaustive]`.
+- [ ] `crates/sc-storage/src/lib.rs` exports `TransactionSpec`, and the declaration of `TransactionSpec` is marked `#[non_exhaustive]`.
 
 ### Related Documents
 
@@ -206,7 +206,7 @@ A caller decides on the kind, the code and the retry flag without reading messag
 
 ### Requirement Statement
 
-Definitions: Sync-over-async is a blocking function that drives a future to completion with `block_on`. The async folder of a crate is its directory `src/async_impl/`. The blocking folder of a crate is its directory `src/blocking/`. An async item is a trait that has an `async fn`, an implementation of such a trait, or an `async fn`. A blocking item is `BlockingStorage<T>`, an implementation of it, the blocking `register_schema`, or the blocking schema driver trait. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A row type is a Rust type that implements `StorageRow`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
+Definitions: Sync-over-async is a blocking function that drives a future to completion with `block_on`. The async folder of a crate is its directory `src/async_impl/`. The blocking folder of a crate is its directory `src/blocking/`. An async function is a function that is declared `async fn` or that returns `impl Future`. An async item is a trait that has an async function, an implementation of such a trait, or an async function. A blocking item is `BlockingStorage<T>`, an implementation of it, the blocking `register_schema`, or the blocking schema driver trait. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A row type is a Rust type that implements `StorageRow`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
 
 **MUST statements:**
 
@@ -230,7 +230,7 @@ Definitions: Sync-over-async is a blocking function that drives a future to comp
 
 ### Rationale
 
-The owner ruled on 2026-12-02 that the async and blocking code sit in separate folders, that a crate compiles with both features together, and that the layout copies reqwest: async by default, `blocking` as a module behind a feature of that name. sc-runtime is a Tokio application (PRD-ENG-1), so async is the default. The blocking contract keeps the existing blocking writer usable and is never sync-over-async (PRD-ENG-2).
+The owner ruled on 2026-12-02 that the async and blocking code sit in separate folders, that a crate compiles with both features together, and that the layout copies reqwest: async by default, `blocking` as a module behind a feature of that name. sc-runtime is a Tokio application (PRD-ENG-1), so async is the default. The blocking contract keeps the existing blocking writer usable and is never sync-over-async (PRD-ENG-2). The blocking contract has no atomic unit of several row operations; a blocking consumer of the SQLite adapter gets one from `SqliteWriter::transaction` (REQ-DBSQ-0014), which is outside this contract.
 
 ### Success Criteria
 
@@ -240,7 +240,7 @@ The owner ruled on 2026-12-02 that the async and blocking code sit in separate f
 - [ ] `rg block_on` over every `impl BlockingStorage` item prints nothing.
 - [ ] `rg async_impl crates/sc-storage/src/blocking` prints nothing.
 - [ ] `rg 'crate::blocking' crates/sc-storage/src/async_impl` prints nothing.
-- [ ] `rg 'async fn' crates/sc-storage/src --glob '!async_impl/**'` prints nothing.
+- [ ] `rg 'async fn|impl Future' crates/sc-storage/src --glob '!async_impl/**'` prints nothing.
 - [ ] `rg 'BlockingStorage' crates/sc-storage/src --glob '!blocking/**' --glob '!lib.rs'` prints nothing.
 - [ ] `rg 'fn register_schema|trait SchemaDriver' crates/sc-storage/src --glob '!blocking/**' --glob '!async_impl/**'` prints nothing.
 
