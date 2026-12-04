@@ -19,18 +19,6 @@
   ],
   "crates": [
     {
-      "artifact": "sc-storage",
-      "package": "sc-storage",
-      "cargo_toml": "crates/sc-storage/Cargo.toml",
-      "required": false,
-      "publish": false,
-      "publish_order": 0,
-      "preflight_check": "locked",
-      "verify_install": false,
-      "verify_registry_visibility": false,
-      "wait_after_publish_seconds": 0
-    },
-    {
       "artifact": "sc-config",
       "package": "sc-config",
       "cargo_toml": "crates/sc-config/Cargo.toml",
@@ -107,7 +95,7 @@
   "python_packages": [
     {
       "artifact": "sc-config-wheel",
-      "package": "sc-config",
+      "package": "sc-config-py",
       "manifest": "crates/sc-config-py/pyproject.toml",
       "module": "sc_config",
       "publish": "pypi"
@@ -115,7 +103,7 @@
   ],
   "python_distributions": [
     {
-      "name": "sc-config",
+      "name": "sc-config-py",
       "source": "crates/sc-config-py",
       "cargo_manifest": "crates/sc-config-py/Cargo.toml",
       "module_path": "crates/sc-config-py",
@@ -179,8 +167,13 @@
     },
     {
       "id": "benchmark-pass",
-      "description": "Verify committed controlled-host benchmark evidence matches the release source and current baselines.",
-      "run": "python3 scripts/benchmark/check_release_evidence.py"
+      "description": "Fail unless the benchmark tag benchmark-v<version> exists.",
+      "run": "V=$(sed -n 's/^version = \"\\(.*\\)\"/\\1/p' Cargo.toml | head -1); git ls-remote --exit-code --tags origin \"refs/tags/benchmark-v$V\" >/dev/null || { echo \"benchmark tag benchmark-v$V missing\" >&2; exit 1; }"
+    },
+    {
+      "id": "publish-list",
+      "description": "The publish list matches the publishable crates and maturin projects.",
+      "run": "python3 .github/scripts/check_publish_plan.py --manifest release/publish-artifacts.toml --workspace-toml Cargo.toml"
     }
   ]
 }

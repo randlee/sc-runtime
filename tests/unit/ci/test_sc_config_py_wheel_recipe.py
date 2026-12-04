@@ -178,7 +178,7 @@ class BuildEnvironmentTests(unittest.TestCase):
             member = tarfile.TarInfo("controlled-source/pyproject.toml")
             member.size = len(data)
             with tarfile.open(
-                sdists / "sc_config-controlled.tar.gz", "w:gz"
+                sdists / "sc_config_py-controlled.tar.gz", "w:gz"
             ) as archive:
                 archive.addfile(member, io.BytesIO(data))
             driver.rebuild_sdist(owner, ["controlled-maturin"], environment, output)

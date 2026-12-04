@@ -17,14 +17,6 @@ os = "ubuntu-latest"
 archive = "tar.gz"
 
 [[crates]]
-artifact = "sc-storage"
-package = "sc-storage"
-cargo_toml = "crates/sc-storage/Cargo.toml"
-publish = false
-publish_order = 0
-wait_after_publish_seconds = 0
-verify_registry_visibility = false
-[[crates]]
 artifact = "sc-config"
 package = "sc-config"
 cargo_toml = "crates/sc-config/Cargo.toml"
@@ -76,13 +68,13 @@ verify_registry_visibility = true
 
 [[python_packages]]
 artifact = "sc-config-wheel"
-package = "sc-config"
+package = "sc-config-py"
 manifest = "crates/sc-config-py/pyproject.toml"
 module = "sc_config"
 publish = "pypi"
 
 [[python_distributions]]
-name = "sc-config"
+name = "sc-config-py"
 source = "crates/sc-config-py"
 cargo_manifest = "crates/sc-config-py/Cargo.toml"
 module_path = "crates/sc-config-py"

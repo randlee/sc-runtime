@@ -82,7 +82,7 @@ def build_command(maturin, out, environ, *, relocated=False):
 
 def built_wheel(directory):
     """The one wheel in `directory`, with actionable output on a build fault."""
-    wheels = sorted(Path(directory).glob("sc_config-*.whl"))
+    wheels = sorted(Path(directory).glob("sc_config_py-*.whl"))
     if len(wheels) != 1:
         raise WheelTestError(
             f"WHEEL.BUILD_OUTPUT expected one sc_config wheel in {directory}, found "
@@ -118,7 +118,7 @@ def rebuild_sdist(owned, maturin, environ, output):
         check=True,
         env=dict(environ),
     )
-    archives = sorted(sdists.glob("sc_config-*.tar.gz"))
+    archives = sorted(sdists.glob("sc_config_py-*.tar.gz"))
     if len(archives) != 1:
         raise WheelTestError(
             f"WHEEL.SDIST_OUTPUT expected one sdist in {sdists}, found {archives}"

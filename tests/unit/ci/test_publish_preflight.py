@@ -52,9 +52,7 @@ class PublishPreflightTests(unittest.TestCase):
         consumer = json.loads(
             (ROOT / "release/sc-publish-consumer-input.json").read_text()
         )
-        storage = next(c for c in consumer["crates"] if c["package"] == "sc-storage")
-        self.assertFalse(storage["publish"])
-        self.assertFalse(storage["required"])
+        self.assertNotIn("sc-storage", [c["package"] for c in consumer["crates"]])
         manifest = tomllib.loads((ROOT / "crates/sc-storage/Cargo.toml").read_text())
         self.assertIs(manifest["package"]["publish"], False)
         published = [c["package"] for c in consumer["crates"] if c["publish"]]
@@ -73,6 +71,25 @@ class PublishPreflightTests(unittest.TestCase):
             deps = tomllib.loads((ROOT / "crates" / name / "Cargo.toml").read_text())
             for table in ("dependencies", "build-dependencies", "dev-dependencies"):
                 self.assertNotIn("sc-storage", deps.get(table, {}), name)
+
+    def test_declared_publish_list_check_passes(self):
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / ".github/scripts/check_publish_plan.py"),
+                "--manifest",
+                str(ROOT / "release/publish-artifacts.toml"),
+                "--workspace-toml",
+                str(ROOT / "Cargo.toml"),
+            ],
+            cwd=ROOT,
+            env=tool_environment(),
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_workspace_and_publish_inventory_match(self):
         result = self.validate(ROOT)
