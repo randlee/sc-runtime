@@ -1,99 +1,113 @@
 # sc-runtime-db-sqlite Architecture
 
-**Status:** Active as of 2026-10-25. Binding decision: [ADR-RUN-0012](../architecture.md). Sprint `b-1` implements this file. It replaces the withdrawn `StorageBackend` text.
+**Status:** Active as of 2026-12-04. Binding decision: [ADR-RUN-0023](../architecture.md). This file replaces the 0.4.0 text (ADR-RUN-0012 writer), which described a blocking writer this crate no longer exports.
 
 ## What this crate is
 
-One rusqlite connection on one thread. Callers enqueue and wait for the reply that follows the commit. The crate does not implement a trait shared with sqlx. Template `store-sqlite` does not depend on it.
+The SQLite adapter of the storage port `sc-storage`. One handle, `SharedDb`, owns one SQLite database: a file or an in-memory database. With the cargo feature `async`, `SharedDb` implements `sc_storage::Storage<T>` for every row type and `sc_storage::AtomicStorage`. The SQLite machinery under the port was copied from `atm-core` at commit `08db61f4` (`src/lib.rs`). The crate is a workspace member and its manifest sets `publish = false`.
 
-## Public types
+## Public surface
 
-```rust
-pub struct SqliteWriter { /* sender; connection stays on the writer thread */ }
+Every item that another crate can name (`src/lib.rs`):
 
-impl SqliteWriter {
-    pub fn open(path: impl AsRef<std::path::Path>) -> Result<Self, SqliteWriterError>;
-    pub fn execute(&self, sql: &str, params: &[SqlValue]) -> Result<u64, SqliteWriterError>;
-    pub fn transaction<T, F>(&self, body: F) -> Result<T, SqliteWriterError>
-    where
-        F: for<'a> FnOnce(&mut WriterConn<'a>) -> Result<T, SqliteWriterError> + Send + 'static,
-        T: Send + 'static;
-}
-
-impl std::fmt::Debug for SqliteWriter { /* does not print SQL or row bytes */ }
-
-pub struct WriterConn<'a> { /* borrows the connection for one transaction body */ }
-
-impl WriterConn<'_> {
-    pub fn execute(&mut self, sql: &str, params: &[SqlValue]) -> Result<u64, SqliteWriterError>;
-}
-
-impl std::fmt::Debug for WriterConn<'_> { /* does not print SQL or row bytes */ }
-
-pub use rusqlite::types::Value as SqlValue;
-
-#[non_exhaustive]
-pub enum SqliteWriterError {
-    Open {
-        message: String,
-        source: Option<Box<dyn std::error::Error + Send + Sync>>,
-    },
-    ChannelClosed,
-    QueueFull,
-    DeadlineExceeded,
-    Sqlite { sqlite_code: i32, message: String, source: std::sync::Arc<rusqlite::Error> },
-    Commit { sqlite_code: i32, message: String, source: std::sync::Arc<rusqlite::Error> },
-}
-
-impl SqliteWriterError {
-    pub fn code(&self) -> &'static str;
-    pub fn recovery(&self) -> &'static str;
-}
-
-```
-
-The private policy constants are `CHANNEL_CAPACITY = 256`, `BATCH_TIME_BUDGET = 1 ms`, `WRITE_DEADLINE = 10 s`, and `SHUTDOWN_JOIN = 5 s`.
-
-`SqlValue` re-exports `rusqlite::types::Value`, including its `ToSql` implementation and enum exhaustiveness. `WriterConn<'a>` borrows the writer connection for the transaction body; the higher-ranked closure bound prevents that borrow from escaping.
-
-`SqliteWriterError` implements `Display` and `std::error::Error`. `code()` is the stable code. `recovery()` is the next step. Display text is `{code}: {symptom}; {recovery}`:
-
-| Variant | Code | Symptom |
+| Item | Kind | Notes |
 |---|---|---|
-| `Open` | `DBSQ.OPEN` | `open failed: {message}` |
-| `ChannelClosed` | `DBSQ.CHANNEL_CLOSED` | `writer channel closed` |
-| `QueueFull` | `DBSQ.QUEUE_FULL` | `write queue full` |
-| `DeadlineExceeded` | `DBSQ.DEADLINE_EXCEEDED` | `write deadline exceeded` |
-| `Sqlite` | `DBSQ.SQLITE` | `sqlite error {sqlite_code}: {message}` |
-| `Commit` | `DBSQ.COMMIT` | `commit failed: sqlite error {sqlite_code}: {message}` |
+| `SharedDb` | struct, `Clone`, `Debug` | The handle. No public field. `Debug` prints the target only. |
+| `SharedDb::new(path, observability, reader_lanes)` | fn | Takes `impl AsRef<Path>`, `Arc<dyn SqliteObservability>`, `SharedReadPoolConfig`. Returns `Result<SharedDb, StorageError>`. Not async. Creates the missing parent directory of `path`. |
+| `SharedDb::open_in_memory_with_observability(observability)` | fn | Takes `Arc<dyn SqliteObservability>`. Returns `Result<SharedDb, StorageError>`. Not async. Uses the default `SharedReadPoolConfig`. |
+| `SharedReadPoolConfig` | struct, `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Default` | No public field and no public function. A caller can build only the default value. |
+| `SqliteObservability` | trait, `Send + Sync` | `emit(&self, SqliteObservabilityEvent) -> Result<(), StorageError>` is required. `emit_or_warn` is provided: it logs a failed `emit` through `tracing`. |
+| `SqliteObservabilityEvent` | struct, `Debug`, `Clone` | Public fields `action`, `outcome`, `message`, `error_code` (`Option<StorageErrorKind>`), `queue_wait_ms`, `run_time_ms`, `queue_depth`. Constructor `new(action, outcome, message, error_code)`. |
+| `SqliteObservabilityOutcome` | enum, `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq` | Variants `Failed`, `Timeout`. `as_str()` gives `"failed"` or `"timeout"`. |
+| `async_impl` | module, feature `async` | Holds `SqliteDatabase`, a re-export of `SharedDb` under a second name, and the two trait implementations. |
 
-`Error::source` on `Sqlite` and `Commit` returns the original `rusqlite::Error`. The crate does not build a synthetic `SqliteFailure`. rusqlite 0.43's error is not `Clone`, so the variant stores `Arc<rusqlite::Error>` and every caller in a failed batch shares that same error. `Open`'s source is that rusqlite error, or the `std::io::Error` from starting the thread, when one exists. The `rusqlite::Error` behind `Sqlite.source` and `Commit.source` is public, so the rusqlite pin below is the semver boundary for this crate.
+Cargo features (`Cargo.toml`): `default = ["async"]`. `async` enables `sc-storage/async`, `tokio/time` and `tokio/macros`. `blocking` enables `sc-storage/blocking` and nothing else: no item of this crate is behind `blocking`.
 
-Retry follows the variant, not a shared flag:
+The constructors return the code `DBSQ.OPEN` on failure. They open native connections and start threads before they return.
 
-- `QueueFull`: the job was not accepted. Retrying the call is safe.
-- `DeadlineExceeded`: the job was accepted and the outcome is unknown. The write may still commit. Do not retry a non-idempotent write until the database has been checked.
-- `ChannelClosed`: the writer thread is gone. Reopen with `SqliteWriter::open`. Do not reuse the handle.
-- `Open`: no writer started. Create a missing parent directory and open again.
-- `Sqlite`: the statement failed. Read `sqlite_code` and `source`. This crate does not retry it.
-- `Commit`: the commit failed. Read `sqlite_code` and `source`.
+## Threads
 
-`SqliteWriter` is `Clone + Send + Sync`. `WriterConn` is not `Sync`. `execute` on `SqliteWriter` is the batchable job. Contiguous `execute` calls share one savepoint inside one `BEGIN IMMEDIATE` transaction. A `transaction` body runs alone on the writer thread and calls `WriterConn::execute`. It is not folded into another caller's batch. The body must use only that `WriterConn`. Capturing a `SqliteWriter` and calling `execute` or `transaction` on it deadlocks until `WRITE_DEADLINE`, because the body occupies the only writer thread. The reply is sent only after the outer commit. On any member failure the savepoint is dropped and that batch is replayed one statement at a time.
+| Thread | Name | Started | Owns |
+|---|---|---|---|
+| Writer | `atm-sqlite-writer` | by the constructor | The receiving end of the write channel and a current-thread Tokio runtime with the timer enabled. |
+| Transaction bridge | `sqlite-transaction-bridge` | by the first transaction that needs the write connection | The receiving end of the transaction channel. |
+| Reader workers | `atm-sqlite-shared-reader-<id>` | by the constructor, 8 by default | One read connection each and the receiving end of its own queue. |
 
-`WriterConn::execute` is write-only. rusqlite rejects a statement that returns rows, so `SELECT`, `INSERT ... RETURNING`, and `SELECT last_insert_rowid()` are unsupported. Supply the primary key in the bound parameters. Read committed rows from a separate connection after the reply. The reply is sent only after the outer commit.
+The one write connection sits in a `std::sync::Mutex` (`SerialWriterQueue`, `src/writer/mod.rs`). The writer thread locks it for one batch. The bridge thread locks it for one transaction. No other thread uses it outside tests. Clones of a `SharedDb` share the writer, the bridge and the reader pool. Short-lived helper threads join a worker at shutdown or watch a reader that passed its deadline.
 
-`open`, `execute`, and `transaction` block the calling thread. From async code, call them inside `tokio::task::spawn_blocking`. Do not drop the last handle on a runtime worker. This crate does not add an async wrapper.
+The writer thread calls `block_on` on its own runtime twice per batch, to wait for the first request and to collect the batch (`src/writer/batch.rs`). ADR-RUN-0011 point 1 bans `Runtime::block_on` in production code, and point 6 allows a local allow with a written reason. Each of the two calls carries this same-line comment, which `scripts/adr_run_0011_grep.py` accepts: `/* allow: dedicated writer OS thread drives its own current-thread runtime, not a Tokio worker; copied from atm-core 08db61f4 (owner 3 Dec) */`. The function `writer_loop` also carries `sc_lint(allow(SCB-RUNTIME-006))` with a reason. The bridge and the reader workers run no future: they call `blocking_recv`.
 
-`execute` and `transaction` wait up to `WRITE_DEADLINE` for the reply. If the channel cannot accept the job, the error is `QueueFull`. If the job was accepted and the reply does not arrive in time, the error is `DeadlineExceeded`.
+## Write path
 
-If the writer thread exits for any reason, including a panic, every pending caller receives `Err(ChannelClosed)` and does not block. Unwinding drops the active transaction, pending typed reply slots and the job receiver; pending slots send `ChannelClosed`. The completion signal follows disposal of local jobs and the connection on both normal exit and panic.
+`Storage::write` and `Storage::delete` (`src/async_impl/mod.rs`, `src/writer/`):
 
-Dropping the last `SqliteWriter` waits up to `SHUTDOWN_JOIN` for writer completion, then joins the thread; a completion timeout detaches it. The drain uses `yield_now` inside `BATCH_TIME_BUDGET`. The batch path does not emit `tracing`. That lane is not part of this crate. The writer thread is named `sqlite-writer:<file name>`. The job sender is a `SyncSender` and is not behind a mutex. The join handle and completion receiver sit in mutexes. Drop waits for the writer completion signal before joining; that signal follows local job and connection disposal but precedes thread-local destructors.
+1. The caller's task validates the row type, the key and the values. A refused value returns an `STO.*` error and nothing is sent.
+2. The request is sent on the write channel, a bounded Tokio channel of capacity 256 (`CHANNEL_CAPACITY`). The send waits up to 10 s (the admission deadline).
+3. The caller awaits the reply for up to 10 s more (the reply deadline). A reply deadline that expires does not cancel the request: the writer may still commit it.
+4. The writer thread takes the first request, then drains the channel for up to 1 ms (`BATCH_TIME_BUDGET`). It takes every queued request at once and calls `yield_now` between arrivals. It does not sleep.
+5. The batch runs in one `BEGIN IMMEDIATE` transaction. Each member runs in its own savepoint. A member that fails, or panics, loses its savepoint and gets its own error. The other members stay in the transaction. A failed member is not run again.
+6. The writer commits the transaction and only then sends the replies. If the commit fails, every member whose statement succeeded receives the commit error.
 
-`open` takes a path only ([ADR-RUN-0012](../architecture.md) point 7). Before the first transaction it sets three fixed connection settings: `PRAGMA foreign_keys = ON`, a 5 second `busy_timeout`, and `journal_mode = WAL` for a filesystem database. An in-memory database stays on SQLite's memory journal, because WAL needs a file. These are not `open` arguments. Tests may use a `#[cfg(test)]` constructor that shortens `WRITE_DEADLINE`. That constructor is not public.
+At shutdown the writer answers queued requests it will not run with a `Closed` error, runs `PRAGMA wal_checkpoint(PASSIVE)`, and exits. The drop of the last owner waits up to 5 s for the thread.
 
-`rusqlite` is pinned to the 0.43 line with default features off and the `bundled` feature on. That line resolves `libsqlite3-sys` 0.40 (past the RUSTSEC-2026-0459 fix), inside the range `sqlx` 0.9.1 sqlite accepts (`>=0.30.1, <0.41.0`). The default `cache` feature is rusqlite's statement cache and is unused here. `libsqlite3-sys` uses `links = "sqlite3"`, so a process that also links template `store-sqlite` must resolve one copy. `crates/sc-runtime-db-sqlite/tests/fixtures/sqlx-resolve` is the gate: its lockfile resolves this crate beside `sqlx` 0.9 sqlite, and the crate test checks that metadata contains one `libsqlite3-sys`. The `bundled` feature builds SQLite into this crate; sqlx links that same `libsqlite3-sys`. A later bump to a libsqlite3-sys 0.41 line fails that gate. cargo-deny also sees `foldhash` (Zlib) through rusqlite's wasm-only `sqlite-wasm-rs` dependency, and `deny.toml` allows that OSI license.
+## Transaction path
+
+`AtomicStorage::transaction` (`src/async_impl/transaction.rs`, `src/transaction.rs`, `src/transaction/bridge.rs`). The producer runs on the caller's task and is called once per call. The crate starts no retry. Each row method of the handle sends one typed command to a native thread and awaits its reply.
+
+- **Read-write.** The request is sent on the transaction channel (capacity 256) with a 10 s admission deadline. From admission, the whole run has a 10 s deadline. The bridge thread calls `SharedDb::with_transaction`: it locks the write connection, opens `BEGIN IMMEDIATE`, and serves the commands inside one savepoint. Each write runs in a nested savepoint, so a failed statement leaves the earlier ones in place. The final reply is sent after the outer commit. A failed outer commit returns `DBSQ.COMMIT`. Writer batches wait while a transaction holds the connection.
+- **Read-only, file database.** The transaction runs on one reader worker, in one deferred transaction on that worker's connection, so every read sees one snapshot. The whole run has the reader request deadline.
+- **Read-only, in-memory database.** The transaction runs through the bridge on the write connection, bounded by the reader request deadline.
+- **End without commit.** A producer error sends a rollback. A dropped future, a producer panic or an expired deadline drops the command channel, and the native side rolls back. If SQLite itself rolls the transaction back, every later command of that transaction receives the error that caused it.
+
+## Read path
+
+`Storage::read`, `read_all`, `read_where` and `count` run on the reader pool (`src/reader_pool.rs`). Defaults, all private: 8 workers, a total queue depth of 32 (4 per worker), a 10 s request deadline, a 250 ms interrupt grace, at most 8 quarantined workers, a 5 s shutdown join, and a validated cap of 32 connections.
+
+A request goes to the next ready worker that has queue room. If none has room, the call fails at once with `DBSQ.QUEUE_FULL`. The request deadline covers the wait in the queue and the query. At the deadline the caller gets `DBSQ.DEADLINE_EXCEEDED`, and a statement that is still running is interrupted through its SQLite interrupt handle. A worker that is still busy after the interrupt grace is quarantined. It exits when its statement returns, and a new worker with a new connection replaces it.
+
+For a file database a read connection is opened with `SQLITE_OPEN_READ_ONLY`. An in-memory database is one shared-cache database with a URI that is unique in the process, so its read connections are opened read-write and see the writer's committed rows. Every read connection then sets `query_only=ON`, `trusted_schema=OFF` and `defensive=ON`.
+
+## Connection settings
+
+Set on every connection (`configure_connection`, `src/shared_db.rs`): a busy timeout of 2.5 s (a 3 s budget less a 500 ms margin), double-quoted string literals off for DML and DDL, and `foreign_keys = ON`. The write connection also sets `journal_mode = WAL` for a file database, fails to open if SQLite reports another mode, and sets `cache_size` to 32 MiB. None of these is a caller option.
+
+## SQL text
+
+The crate builds every statement (`src/writer/ops.rs`). Table and column names are double-quoted, with an embedded quote doubled. Column values are bound parameters. Key predicates, filter conditions and orders use `COLLATE BINARY`. `write` is an `INSERT ... ON CONFLICT (key) DO UPDATE` whose update applies only when the stored key equals the new key under binary comparison. A write whose key holds a null first deletes the row with that key, because a SQLite unique key does not conflict on null.
+
+## Error translation
+
+The error type of every fallible public function is `sc_storage::StorageError`. Validation errors (`STO.*`) are returned before a request is sent. All other errors carry one of six codes (`src/constants.rs`). Two functions build them: `storage_error` (`src/error.rs`) for errors of the copied machinery, and `native_error` (`src/transaction.rs`) for errors of the transaction commands. One error is built in place: a `write` through a transaction handle that stored no row returns `DBSQ.SQLITE` with the kind `Constraint` and the text "row was not stored; its unique key conflicts under a different comparison" (`written`, `src/writer/ops.rs`).
+
+| Code | Meaning (text of `storage_error`) | Raised when |
+|---|---|---|
+| `DBSQ.OPEN` | SQLite database could not be opened | A constructor fails. The bridge thread cannot start. The `BEGIN IMMEDIATE` of a bridged transaction fails. |
+| `DBSQ.CHANNEL_CLOSED` | SQLite operation channel is closed | The write channel, a reply channel or a transaction channel is closed. |
+| `DBSQ.QUEUE_FULL` | SQLite operation capacity is exhausted | The reader pool has no room. The admission deadline of a read-write transaction expires. |
+| `DBSQ.DEADLINE_EXCEEDED` | SQLite operation did not complete within its wait budget | The admission or reply deadline of a write, a read deadline or a transaction deadline expires. SQLite reports busy or locked at the begin or commit of a writer batch on a file database. |
+| `DBSQ.COMMIT` | SQLite transaction commit failed | The commit of a transaction or of one of its savepoints fails. |
+| `DBSQ.SQLITE` | SQLite operation failed | Any other failure, including a failed statement and a failed commit of a writer batch. |
+
+Kind (`sqlite_kind` and `writer_kind`, `src/error.rs`):
+
+| Cause | `StorageErrorKind` |
+|---|---|
+| SQLite busy or locked | `Timeout` |
+| SQLite disk full or read-only | `Unavailable` |
+| SQLite constraint violation | `Constraint` |
+| rusqlite `Utf8Error`, `InvalidColumnType`, `FromSqlConversionFailure`, `IntegralValueOutOfRange` | `SchemaMismatch` |
+| A generated statement that SQLite refuses to prepare with its generic error code (a missing table or column) | `SchemaMismatch` |
+| A closed channel | `Closed` |
+| A full queue or an expired deadline | `Timeout` |
+| Anything else | `Other` |
+
+`retryable()` is true for the code `DBSQ.QUEUE_FULL` and false for every other `DBSQ.*` code (`retryable`, `src/error.rs`). The crate never builds the kind `Conflict`. Each `DBSQ.*` error from these two functions carries a source.
 
 ## What this crate is not
 
-No read pool. No r2d2. No `query` cursor shared with another backend. No migration macro. No `PluginContext`. No method on `DaemonBuilder`.
+- It does not create or alter a table and stores no schema version. The consumer creates its tables (REQ-STO-0002).
+- It has no blocking API and no `BlockingStorage` implementation. The folder `src/blocking/` holds one private error type.
+- No public function takes SQL text.
+- It has no public open options: no public constant, no public field and no setter for a capacity, a deadline, a pool size or a pragma.
+- It does not run a producer twice.
+- It defines no row type outside its tests.
