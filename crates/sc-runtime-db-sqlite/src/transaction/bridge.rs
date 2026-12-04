@@ -43,21 +43,15 @@ impl Bridge {
     }
 }
 fn outer_error(error: AtmError, commit: bool) -> StorageError {
-    // The phase is known from whether the copied closure ran. The copied
-    // boundary retains its error class; never infer classes from text.
-    let kind = error.kind();
-    StorageError::new(
-        kind,
-        if commit {
+    crate::error::storage_error(
+        error,
+        Some(if commit {
             crate::constants::CODE_COMMIT
         } else {
             crate::constants::CODE_OPEN
-        },
-        error.message(),
-        false,
-        crate::error_catalog::guidance(error.code()),
+        }),
+        true,
     )
-    .with_source(error)
 }
 impl Drop for Bridge {
     fn drop(&mut self) {

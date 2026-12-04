@@ -134,21 +134,142 @@ pub(crate) fn writer_kind(
     }
 }
 
-pub(crate) fn storage_error(error: AtmError) -> sc_storage::StorageError {
+pub(crate) fn storage_error(
+    error: AtmError,
+    known_phase: Option<&'static str>,
+    append_cause: bool,
+) -> sc_storage::StorageError {
+    use crate::constants::*;
+    let code = known_phase.unwrap_or(match (error.code(), error.kind()) {
+        (AtmErrorCode::DaemonConnectionSaturated, _) => CODE_QUEUE_FULL,
+        (AtmErrorCode::DaemonUnavailable, sc_storage::StorageErrorKind::Closed) => {
+            CODE_CHANNEL_CLOSED
+        }
+        (AtmErrorCode::DaemonUnavailable, sc_storage::StorageErrorKind::Timeout)
+        | (AtmErrorCode::MailboxLockTimeout, _) => CODE_DEADLINE_EXCEEDED,
+        _ => CODE_SQLITE,
+    });
+    let (symptom, recovery) = match code {
+        CODE_OPEN => (
+            "SQLite database could not be opened",
+            "Check the database path and access permissions, then open it again.",
+        ),
+        CODE_CHANNEL_CLOSED => (
+            "SQLite operation channel is closed",
+            "Reopen the database before submitting another operation.",
+        ),
+        CODE_QUEUE_FULL => (
+            "SQLite operation capacity is exhausted",
+            "Retry after capacity becomes available; this operation was not accepted.",
+        ),
+        CODE_DEADLINE_EXCEEDED => (
+            "SQLite operation did not complete within its wait budget",
+            "Check the database before retrying a write whose result is unknown.",
+        ),
+        CODE_COMMIT => (
+            "SQLite transaction commit failed",
+            "Inspect the source error and check the database before retrying.",
+        ),
+        _ => (
+            "SQLite operation failed",
+            "Inspect the source error and correct the SQLite operation before retrying.",
+        ),
+    };
+    // Read-lane conversions have already replaced the native cause with their
+    // own rendered wrapper. Keep that wrapper only in the diagnostic source.
+    let detail = match error.cause().filter(|_| append_cause) {
+        Some(cause) => format!("{symptom}: {cause}"),
+        None => symptom.to_owned(),
+    };
     let retryable = error.code() == AtmErrorCode::DaemonConnectionSaturated;
-    sc_storage::StorageError::new(
-        error.kind(),
-        error.code().as_str(),
-        error.message(),
-        retryable,
-        crate::error_catalog::guidance(error.code()),
-    )
-    .with_source(error)
+    sc_storage::StorageError::new(error.kind(), code, detail, retryable, recovery)
+        .with_source(error)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{AtmError, AtmErrorCode, sqlite_kind};
+    use super::{AtmError, AtmErrorCode, sqlite_kind, storage_error};
+
+    #[test]
+    fn public_copied_errors_use_neutral_sqlite_contract() {
+        use AtmErrorCode::*;
+        use sc_storage::StorageErrorKind as K;
+        let cases = [
+            (DaemonUnavailable, "DBSQ.SQLITE"),
+            (DaemonConnectionSaturated, "DBSQ.QUEUE_FULL"),
+            (MailboxReadFailed, "DBSQ.SQLITE"),
+            (MailboxWriteFailed, "DBSQ.SQLITE"),
+            (MailboxLockFailed, "DBSQ.SQLITE"),
+            (MailboxLockTimeout, "DBSQ.DEADLINE_EXCEEDED"),
+            (MessageValidationFailed, "DBSQ.SQLITE"),
+        ];
+        for (internal_code, expected_code) in cases {
+            for carried in [
+                None,
+                Some(K::Constraint),
+                Some(K::Timeout),
+                Some(K::Unavailable),
+                Some(K::Closed),
+                Some(K::Conflict),
+                Some(K::SchemaMismatch),
+                Some(K::Other),
+            ] {
+                for phase in [None, Some("DBSQ.OPEN"), Some("DBSQ.COMMIT")] {
+                    let internal = AtmError::new(internal_code, "ATM daemon mailbox message")
+                        .with_kind(carried);
+                    let kind = internal.kind();
+                    let retryable = internal_code == DaemonConnectionSaturated;
+                    let expected_code = phase.unwrap_or(match (internal_code, kind) {
+                        (DaemonUnavailable, K::Closed) => "DBSQ.CHANNEL_CLOSED",
+                        (DaemonUnavailable, K::Timeout) => "DBSQ.DEADLINE_EXCEEDED",
+                        _ => expected_code,
+                    });
+                    let public = storage_error(internal, phase, true);
+                    assert_eq!(public.code(), expected_code);
+                    assert!(public.code().starts_with("DBSQ."));
+                    assert_eq!(public.kind(), kind);
+                    assert_eq!(public.retryable(), retryable);
+                    for field in [
+                        public.code().to_owned(),
+                        public.to_string(),
+                        public.recovery().to_owned(),
+                    ] {
+                        let field = field.to_ascii_lowercase();
+                        for banned in ["atm", "daemon", "mailbox", "message"] {
+                            assert!(!field.contains(banned), "{internal_code}: {field}");
+                        }
+                    }
+                    let original = std::error::Error::source(&public)
+                        .unwrap()
+                        .downcast_ref::<AtmError>()
+                        .unwrap();
+                    assert_eq!(original.code(), internal_code);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn read_wrapper_stays_in_the_source_without_becoming_public_detail() {
+        let internal = AtmError::from(crate::ReadLaneError::Storage {
+            code: AtmErrorCode::MailboxReadFailed,
+            message: "ATM mailbox diagnostic".into(),
+            cause: Some("original detail".into()),
+            kind: sc_storage::StorageErrorKind::SchemaMismatch,
+        });
+        let original_cause = internal.cause().unwrap().to_owned();
+        let public = storage_error(internal, None, false);
+        assert_eq!(
+            public.to_string(),
+            "DBSQ.SQLITE: SQLite operation failed. Inspect the source error and correct the SQLite operation before retrying."
+        );
+        assert_eq!(public.kind(), sc_storage::StorageErrorKind::SchemaMismatch);
+        let source = std::error::Error::source(&public)
+            .unwrap()
+            .downcast_ref::<AtmError>()
+            .unwrap();
+        assert_eq!(source.cause(), Some(original_cause.as_str()));
+    }
 
     #[test]
     fn full_and_read_only_sqlite_errors_are_unavailable() {

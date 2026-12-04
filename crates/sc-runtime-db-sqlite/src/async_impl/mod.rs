@@ -19,7 +19,7 @@ impl SharedDb {
             })
         })
         .await
-        .map_err(storage_error)
+        .map_err(|error| storage_error(error, None, false))
     }
 }
 
@@ -34,7 +34,7 @@ impl<T: StorageRow> sc_storage::Storage<T> for SharedDb {
         self.writer
             .submit_async(WriteOp::write(row)?)
             .await
-            .map_err(storage_error)
+            .map_err(|error| storage_error(error, None, true))
             .and_then(crate::writer::ops::written)
     }
     async fn read_where(
@@ -56,7 +56,7 @@ impl<T: StorageRow> sc_storage::Storage<T> for SharedDb {
             .submit_async(WriteOp::delete::<T>(key)?)
             .await
             .map(|n| n != 0)
-            .map_err(storage_error)
+            .map_err(|error| storage_error(error, None, true))
     }
 }
 #[cfg(test)]
