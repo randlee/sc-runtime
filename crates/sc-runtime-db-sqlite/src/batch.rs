@@ -8,6 +8,6 @@ pub(crate) fn execute_sql(
 ) -> Result<u64, SqliteWriterError> {
     let changed = connection
         .execute(sql, params_from_iter(params))
-        .map_err(SqliteWriterError::sqlite)?;
+        .map_err(|error| SqliteWriterError::generated(connection, sql, error))?;
     Ok(u64::try_from(changed).unwrap_or(u64::MAX))
 }

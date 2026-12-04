@@ -4,6 +4,8 @@
 //! suite tables to be empty. A failing case names itself in the test name.
 
 #[cfg(feature = "async")]
+mod common;
+#[cfg(feature = "async")]
 const SQLITE_CREATE_STATEMENTS: &[&str] = &[
     r#"CREATE TABLE "conformance_items" ("id" INTEGER PRIMARY KEY CHECK ("id" >= 0), "label" TEXT NOT NULL, "score" INTEGER, "ratio" REAL NOT NULL)"#,
     r#"CREATE TABLE "conformance_pairs" ("tenant" TEXT NOT NULL, "sequence" INTEGER NOT NULL, "payload" BLOB NOT NULL, PRIMARY KEY ("tenant", "sequence"))"#,
@@ -28,6 +30,7 @@ fn fresh_database() -> (tempfile::TempDir, PathBuf) {
 
 #[cfg(feature = "async")]
 mod async_suite {
+    use super::common;
     use super::fresh_database;
     use sc_runtime_db_sqlite::{
         SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
@@ -49,6 +52,23 @@ mod async_suite {
     }
     use sc_runtime_db_sqlite::async_impl::SqliteDatabase;
     use sc_storage::conformance as suite;
+
+    #[tokio::test]
+    async fn missing_schema_is_schema_mismatch() {
+        tokio::time::timeout(std::time::Duration::from_secs(1800), async {
+            let (_dir, path) = fresh_database();
+            let database = open(&path);
+            suite::missing_schema_is_schema_mismatch(
+                &database,
+                &common::SchemaRow::<false>,
+                &common::SchemaRow::<true>,
+            )
+            .await
+            .expect("schema mismatch conformance");
+        })
+        .await
+        .expect("schema mismatch conformance hang guard");
+    }
 
     #[tokio::test]
     async fn transaction_ignored_statement_error() {

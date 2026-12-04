@@ -389,7 +389,7 @@ async fn read_only_writer_maps_public_write_to_unavailable() {
 }
 
 #[tokio::test]
-async fn unreadable_column_is_schema_mismatch_and_missing_table_is_other() {
+async fn unreadable_column_and_missing_table_are_schema_mismatch() {
     use sc_storage::StorageErrorKind;
     let (_dir, path) = test_rows::file();
     let db = test_rows::open(&path).unwrap();
@@ -405,7 +405,7 @@ async fn unreadable_column_is_schema_mismatch_and_missing_table_is_other() {
         .execute_batch("DROP TABLE \"scalar\"\" rows\"")
         .unwrap();
     let error = Storage::<Scalar>::read_all(&db).await.unwrap_err();
-    assert_eq!(error.kind(), StorageErrorKind::Other);
+    assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
 }
 
 #[tokio::test]

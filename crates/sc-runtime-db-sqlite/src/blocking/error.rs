@@ -70,6 +70,7 @@ pub enum SqliteWriterError {
         /// not `Clone` on rusqlite 0.43, and this crate does not build a new
         /// `SqliteFailure`.
         source: Arc<rusqlite::Error>,
+        schema_mismatch: bool,
     },
 
     /// The outer commit or a savepoint commit failed.
@@ -117,12 +118,35 @@ impl SqliteWriterError {
     }
 
     pub(crate) fn sqlite(error: rusqlite::Error) -> Self {
+        Self::typed_sqlite(error, false)
+    }
+
+    pub(crate) fn prepared(error: rusqlite::Error) -> Self {
+        let schema_mismatch = is_generic_sqlite_error(&error);
+        Self::typed_sqlite(error, schema_mismatch)
+    }
+
+    fn typed_sqlite(error: rusqlite::Error, schema_mismatch: bool) -> Self {
         let (sqlite_code, message, source) = sqlite_parts(error);
         Self::Sqlite {
             sqlite_code,
             message,
             source,
+            schema_mismatch,
         }
+    }
+
+    pub(crate) fn generated(
+        connection: &rusqlite::Connection,
+        sql: &str,
+        error: rusqlite::Error,
+    ) -> Self {
+        if is_generic_sqlite_error(&error)
+            && let Err(prepare_error) = connection.prepare(sql)
+        {
+            return Self::prepared(prepare_error);
+        }
+        Self::sqlite(error)
     }
 
     pub(crate) fn commit(error: rusqlite::Error) -> Self {
@@ -185,6 +209,11 @@ fn sqlite_code(error: &rusqlite::Error) -> i32 {
         .sqlite_error()
         .map(|sqlite| sqlite.extended_code)
         .unwrap_or(0)
+}
+
+pub(crate) fn is_generic_sqlite_error(error: &rusqlite::Error) -> bool {
+    matches!(error, rusqlite::Error::SqlInputError { error, .. } if error.code == rusqlite::ffi::ErrorCode::Unknown)
+        || error.sqlite_error_code() == Some(rusqlite::ffi::ErrorCode::Unknown)
 }
 
 fn sqlite_message(error: &rusqlite::Error) -> String {

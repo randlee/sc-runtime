@@ -1,7 +1,6 @@
 pub(crate) use crate::shared_db_reader_lanes::SharedDb;
 use crate::{AtmError, ReadLaneError};
-use rusqlite::OpenFlags;
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, OpenFlags, TransactionBehavior, config::DbConfig};
 use std::path::PathBuf;
 #[cfg(test)]
 use std::sync::Arc;
@@ -186,6 +185,12 @@ pub(crate) fn configure_connection(
     connection
         .busy_timeout(SQLITE_BUSY_TIMEOUT)
         .map_err(|error| sqlite_error(target, "failed to configure sqlite busy timeout", error))?;
+    connection
+        .set_db_config(DbConfig::SQLITE_DBCONFIG_DQS_DML, false)
+        .map_err(|error| sqlite_error(target, "failed to disable sqlite DQS", error))?;
+    connection
+        .set_db_config(DbConfig::SQLITE_DBCONFIG_DQS_DDL, false)
+        .map_err(|error| sqlite_error(target, "failed to disable sqlite DQS", error))?;
     connection
         .pragma_update(None, "foreign_keys", "ON")
         .map_err(|error| sqlite_error(target, "failed to enable sqlite foreign keys", error))?;

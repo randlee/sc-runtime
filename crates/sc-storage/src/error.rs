@@ -16,7 +16,7 @@ pub enum StorageErrorKind {
     Closed,
     /// A transaction must be repeated after a serialization failure.
     Conflict,
-    /// A schema registration was refused.
+    /// The table does not match the row type, or a stored value cannot be read as the column's type.
     SchemaMismatch,
     /// A failure outside the other classifications.
     Other,

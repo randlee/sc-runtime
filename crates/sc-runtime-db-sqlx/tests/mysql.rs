@@ -1,4 +1,5 @@
 #![cfg(feature = "mysql")]
+mod common;
 use sc_runtime_db_sqlx::{MySqlDatabase, MySqlOpenOptions};
 use sc_storage::conformance;
 use sqlx::{Connection, Executor, MySqlConnection};
@@ -124,6 +125,21 @@ cases!(
     read_only_transaction_refuses_mutations,
     transaction_value_error_and_borrowed_producer
 );
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_MYSQL_URL and a real MySQL server"]
+async fn missing_schema_is_schema_mismatch() {
+    with_database(|db| async move {
+        conformance::missing_schema_is_schema_mismatch(
+            &db,
+            &common::SchemaRow::<false>,
+            &common::SchemaRow::<true>,
+        )
+        .await
+        .expect("schema mismatch conformance");
+    })
+    .await;
+}
 
 #[tokio::test]
 #[ignore = "requires SC_SQLX_MYSQL_URL and a real MySQL server"]
