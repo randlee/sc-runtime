@@ -1,5 +1,6 @@
 use sc_storage::{
-    RowDescription, StorageError, StorageErrorKind, StorageRow, StorageValue, validate_row_type,
+    Condition, Filter, FilterOperator, RowDescription, StorageError, StorageErrorKind, StorageRow,
+    StorageValue, validate_row_type,
 };
 pub(crate) fn desc<T: StorageRow>() -> RowDescription {
     RowDescription {
@@ -27,6 +28,62 @@ pub(crate) fn encode<T: StorageRow>(row: &T) -> Result<Vec<StorageValue>, Storag
         v.validate()?;
     }
     Ok(values)
+}
+
+pub(crate) fn filter<DB: sqlx::Database>(
+    b: &mut sqlx::QueryBuilder<DB>,
+    f: &Filter,
+    mut column: impl FnMut(&mut sqlx::QueryBuilder<DB>, &Condition),
+    mut bind: impl FnMut(&mut sqlx::QueryBuilder<DB>, &StorageValue) -> Result<(), StorageError>,
+) -> Result<(), StorageError> {
+    if f.conditions().is_empty() {
+        return Ok(());
+    }
+    b.push(" WHERE ");
+    for (i, c) in f.conditions().iter().enumerate() {
+        if i != 0 {
+            b.push(" AND ");
+        }
+        column(b, c);
+        match c.operator() {
+            FilterOperator::IsNull => {
+                b.push(" IS NULL");
+            }
+            FilterOperator::IsNotNull => {
+                b.push(" IS NOT NULL");
+            }
+            FilterOperator::In => {
+                if c.values().is_empty() {
+                    b.push(" IN (NULL)");
+                } else {
+                    b.push(" IN (");
+                    for (n, v) in c.values().iter().enumerate() {
+                        if n > 0 {
+                            b.push(", ");
+                        }
+                        bind(b, v)?;
+                    }
+                    b.push(")");
+                }
+            }
+            op => {
+                b.push(match op {
+                    FilterOperator::Eq => " = ",
+                    FilterOperator::Lt => " < ",
+                    FilterOperator::Le => " <= ",
+                    FilterOperator::Gt => " > ",
+                    FilterOperator::Ge => " >= ",
+                    _ => return Err(invalid("unsupported filter operator")),
+                });
+                if let Some(v) = c.values().first() {
+                    bind(b, v)?;
+                } else {
+                    return Err(invalid("missing filter operand"));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 macro_rules! storage_impl {
@@ -104,3 +161,6 @@ macro_rules! storage_impl {
     };
 }
 pub(crate) use storage_impl;
+
+#[cfg(test)]
+pub(crate) mod filter_cases;

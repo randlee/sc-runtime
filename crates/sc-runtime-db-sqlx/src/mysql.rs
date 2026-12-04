@@ -4,9 +4,9 @@ use crate::{
     shared::{desc, encode, invalid, storage_impl},
 };
 use sc_storage::{
-    AtomicStorage, Filter, FilterOperator, Order, RowDescription, Storage, StorageError,
-    StorageErrorKind, StorageRow, StorageValue, Transaction, TransactionDriver, TransactionFuture,
-    TransactionMode, TransactionSpec, validate_key, validate_row_type,
+    AtomicStorage, Filter, Order, RowDescription, Storage, StorageError, StorageErrorKind,
+    StorageRow, StorageValue, Transaction, TransactionDriver, TransactionFuture, TransactionMode,
+    TransactionSpec, validate_key, validate_row_type,
 };
 use sqlx::{Column, MySql, MySqlConnection, QueryBuilder, Row, TypeInfo, ValueRef};
 use std::{collections::HashMap, num::NonZeroU32};
@@ -56,62 +56,22 @@ fn keys(
     Ok(())
 }
 fn filter(b: &mut QueryBuilder<MySql>, f: &Filter) -> Result<(), StorageError> {
-    if f.conditions().is_empty() {
-        return Ok(());
-    }
-    b.push(" WHERE ");
-    for (i, c) in f.conditions().iter().enumerate() {
-        if i != 0 {
-            b.push(" AND ");
-        }
-        let name = quote(c.column());
-        let text = c
-            .values()
-            .iter()
-            .any(|v| matches!(v, StorageValue::Text(_)));
-        if text {
-            b.push("BINARY ");
-        }
-        b.push(name);
-        match c.operator() {
-            FilterOperator::IsNull => {
-                b.push(" IS NULL");
+    crate::shared::filter(
+        b,
+        f,
+        |b, c| {
+            let name = quote(c.column());
+            let text = c
+                .values()
+                .iter()
+                .any(|v| matches!(v, StorageValue::Text(_)));
+            if text {
+                b.push("BINARY ");
             }
-            FilterOperator::IsNotNull => {
-                b.push(" IS NOT NULL");
-            }
-            FilterOperator::In => {
-                if c.values().is_empty() {
-                    b.push(" IN (NULL)");
-                } else {
-                    b.push(" IN (");
-                    for (n, v) in c.values().iter().enumerate() {
-                        if n > 0 {
-                            b.push(", ");
-                        }
-                        bind(b, v)?;
-                    }
-                    b.push(")");
-                }
-            }
-            op => {
-                b.push(match op {
-                    FilterOperator::Eq => " = ",
-                    FilterOperator::Lt => " < ",
-                    FilterOperator::Le => " <= ",
-                    FilterOperator::Gt => " > ",
-                    FilterOperator::Ge => " >= ",
-                    _ => return Err(invalid("unsupported filter operator")),
-                });
-                if let Some(v) = c.values().first() {
-                    bind(b, v)?;
-                } else {
-                    return Err(invalid("missing filter operand"));
-                }
-            }
-        }
-    }
-    Ok(())
+            b.push(name);
+        },
+        bind,
+    )
 }
 fn is_textual(ty: &str) -> bool {
     ty.ends_with("text") || matches!(ty, "varchar" | "char")
@@ -533,3 +493,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod filter_tests;
