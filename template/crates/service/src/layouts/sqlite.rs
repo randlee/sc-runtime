@@ -1,84 +1,91 @@
 include!("common.rs");
 include!("store_map.rs");
 
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
 
-use schema::WidgetRow;
+use sc_runtime_db_sqlite::{SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent};
 
-/// SQLite-only stores. There is no adaptor.
+#[derive(Debug)]
+struct StoreObserver;
+
+impl SqliteObservability for StoreObserver {
+    fn emit(&self, _event: SqliteObservabilityEvent) -> Result<(), sc_storage::StorageError> {
+        Ok(())
+    }
+}
+
+/// SQLite-backed application stores.
 #[derive(Debug, Clone)]
 pub struct Stores {
-    sqlite: store_sqlite::Store,
+    db: SharedDb,
 }
 
 impl Stores {
-    /// Opens the SQLite file at `path`.
-    ///
-    /// Constructs `OpenConfig { url }` for this store. `url` is that filesystem
-    /// path. A relative path is already joined to the instance root by the daemon.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`StoreOpenError`] when the database cannot be opened.
+    /// Creates the application schema, then opens the SQLite storage adapter.
     pub async fn open(path: PathBuf) -> Result<Self, StoreOpenError> {
-        let config = schema::OpenConfig::sqlite(path);
-        let sqlite = store_sqlite::open(&config).await.map_err(open_error)?;
-        Ok(Self { sqlite })
+        store_sqlite::setup(&path).map_err(open_error)?;
+        let db = SharedDb::new(path, Arc::new(StoreObserver), SharedReadPoolConfig::default())
+            .map_err(open_error)?;
+        Ok(Self { db })
     }
 
     async fn check_connectivity(&self) -> Result<(), OpError> {
-        store_sqlite::probe(&self.sqlite).await.map_err(store_query)
+        self.db.check_widget_storage().await.map_err(store_query)
     }
 
     async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
-        let row: WidgetRow = store_sqlite::insert_widget(&self.sqlite, name)
-            .await
-            .map_err(store_query)?;
+        let row = widget_row(name);
+        self.db.put_widget(&row).await.map_err(store_query)?;
         text_row(row)
     }
 
     async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
-        match store_sqlite::get_widget(&self.sqlite, id)
+        self.db
+            .get_widget(id)
             .await
             .map_err(store_query)?
-        {
-            Some(row) => Ok(Some(text_row(row)?)),
-            None => Ok(None),
-        }
+            .map(text_row)
+            .transpose()
     }
 
     async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
-        let removed = store_sqlite::delete_widget(&self.sqlite, id)
-            .await
-            .map_err(store_query)?;
-        Ok(if removed { Remove::Gone } else { Remove::Missing })
+        Ok(if self.db.delete_widget(id).await.map_err(store_query)? {
+            Remove::Gone
+        } else {
+            Remove::Missing
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sc_storage::{Storage, StorageValue};
 
     #[tokio::test]
-    async fn delete_row_removes_widget_and_reports_missing() {
+    async fn repeatable_setup_and_storage_keep_case_sensitive_widget_identity() {
         let directory = tempfile::tempdir().expect("temporary directory");
-        let stores = Stores::open(directory.path().join("widgets.db")).await.expect("open");
-        let widget = create_widget(&stores, CreateWidget { name: WidgetName::parse("one").unwrap() })
-            .await.expect("create");
-        let id = widget.id.as_str();
-        let deleted = delete_row(&stores, "widgets", id).await.expect("delete");
-        assert_eq!(deleted.table, "widgets");
-        assert_eq!(deleted.id, id);
-        let error = delete_row(&stores, "widgets", id).await.expect_err("missing");
-        assert_eq!(error.code.as_str(), "ROW.NOT_FOUND");
-        let error = get_widget(&stores, GetWidget { id: widget.id }).await.expect_err("missing widget");
-        assert_eq!(error.code.as_str(), "WIDGET.NOT_FOUND");
-        let second = create_widget(&stores, CreateWidget { name: WidgetName::parse("two").unwrap() })
-            .await.expect("create second");
-        let second_id = second.id.clone();
-        let deleted = delete_widget(&stores, DeleteWidget { id: second.id }).await.expect("delete widget");
-        assert_eq!(deleted.id, second_id.as_str());
-        let error = get_widget(&stores, GetWidget { id: second_id }).await.expect_err("missing second widget");
-        assert_eq!(error.code.as_str(), "WIDGET.NOT_FOUND");
+        let path = directory.path().join("widgets.db");
+        store_sqlite::setup(&path).expect("first setup");
+        store_sqlite::setup(&path).expect("repeat setup");
+        let stores = Stores::open(path).await.expect("open");
+        let lower = WidgetRow {
+            id: StoredWidgetId::from_column("abc"),
+            name: "lower".to_owned(),
+        };
+        let upper = WidgetRow {
+            id: StoredWidgetId::from_column("ABC"),
+            name: "upper".to_owned(),
+        };
+        stores.db.write(&lower).await.expect("write lower");
+        stores.db.write(&upper).await.expect("write upper");
+        assert_eq!(
+            stores.db.read(&[StorageValue::Text("abc".to_owned())]).await.expect("read lower"),
+            Some(lower)
+        );
+        assert_eq!(
+            stores.db.read(&[StorageValue::Text("ABC".to_owned())]).await.expect("read upper"),
+            Some(upper)
+        );
     }
 }

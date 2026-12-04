@@ -1,93 +1,45 @@
 include!("common.rs");
 include!("store_map.rs");
 
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
+use sc_runtime_db_sqlite::{SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent};
+use sc_runtime_db_sqlx::{MySqlDatabase, MySqlOpenOptions};
 
-use schema::WidgetRow;
-
-/// SQLite plus MySQL. Service depends on the adaptor, not on the store crates.
-///
-/// Deletion is remote-first without a cross-database transaction. If SQLite
-/// fails, its row remains available for a retry; a missing remote row is safe.
-#[derive(Debug, Clone)]
-pub struct Stores {
-    sqlite: store_adaptor::SqliteStore,
-    remote: store_adaptor::MysqlStore,
-    flags: store_adaptor::TableFlags,
+#[derive(Debug)]
+struct StoreObserver;
+impl SqliteObservability for StoreObserver {
+    fn emit(&self, _event: SqliteObservabilityEvent) -> Result<(), sc_storage::StorageError> { Ok(()) }
 }
 
+/// SQLite rows mirrored to MySQL.
+#[derive(Debug, Clone)]
+pub struct Stores { sqlite: SharedDb, remote: MySqlDatabase }
+
 impl Stores {
-    /// Opens SQLite at `sqlite` and MySQL at `remote`.
-    ///
-    /// `sqlite` is a filesystem path. `remote` is a MySQL URL. Each value
-    /// becomes its own `OpenConfig { url }`. This function does not read a
-    /// `mysql://` prefix to choose an engine, and it does not open SQLite
-    /// with the remote URL.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`StoreOpenError`] when membership rejects `widgets` or either
-    /// database cannot be opened.
-    pub async fn open(sqlite: PathBuf, remote: String) -> Result<Self, StoreOpenError> {
-        let flags = store_adaptor::layout_flags().map_err(membership_error)?;
-        flags
-            .ensure_shared_table("widgets")
-            .map_err(membership_error)?;
-        let sqlite = store_adaptor::open_sqlite(&schema::OpenConfig::sqlite(sqlite))
-            .await
-            .map_err(open_error)?;
-        let remote = store_adaptor::open_mysql(&schema::OpenConfig::mysql(remote))
-            .await
-            .map_err(open_error)?;
-        Ok(Self {
-            sqlite,
-            remote,
-            flags,
-        })
+    /// Creates both application schemas, then opens both storage adapters.
+    pub async fn open(path: PathBuf, url: String) -> Result<Self, StoreOpenError> {
+        store_sqlite::setup(&path).map_err(open_error)?;
+        store_mysql::setup(&url).await.map_err(open_error)?;
+        let sqlite = SharedDb::new(path, Arc::new(StoreObserver), SharedReadPoolConfig::default()).map_err(open_error)?;
+        let remote = MySqlDatabase::open(&url, MySqlOpenOptions::default()).await.map_err(open_error)?;
+        Ok(Self { sqlite, remote })
     }
-
     async fn check_connectivity(&self) -> Result<(), OpError> {
-        store_adaptor::probe_sqlite(&self.sqlite)
-            .await
-            .map_err(store_query)?;
-        store_adaptor::probe_mysql(&self.remote)
-            .await
-            .map_err(store_query)
+        self.sqlite.check_widget_storage().await.map_err(store_query)?;
+        self.remote.check_widget_storage().await.map_err(store_query)
     }
-
     async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
-        let row: WidgetRow = store_adaptor::insert_widget(&self.sqlite, name)
-            .await
-            .map_err(store_query)?;
-        store_adaptor::copy_shared_rows(
-            &self.sqlite,
-            &self.remote,
-            &schema::TableName::widgets(),
-            &self.flags,
-            &store_adaptor::CopyRollup,
-        )
-        .await
-        .map_err(store_query)?;
+        let row = widget_row(name);
+        self.sqlite.put_widget(&row).await.map_err(store_query)?;
+        self.remote.put_widget(&row).await.map_err(store_query)?;
         text_row(row)
     }
-
     async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
-        match store_adaptor::get_widget(&self.sqlite, id)
-            .await
-            .map_err(store_query)?
-        {
-            Some(row) => Ok(Some(text_row(row)?)),
-            None => Ok(None),
-        }
+        self.sqlite.get_widget(id).await.map_err(store_query)?.map(text_row).transpose()
     }
-
     async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
-        let removed = store_adaptor::delete_paired(
-            store_adaptor::delete_mysql(&self.remote, id),
-            store_adaptor::delete_sqlite(&self.sqlite, id),
-        )
-        .await
-        .map_err(store_query)?;
-        Ok(if removed { Remove::Gone } else { Remove::Missing })
+        self.remote.delete_widget(id).await.map_err(store_query)?;
+        let local = self.sqlite.delete_widget(id).await.map_err(store_query)?;
+        Ok(if local { Remove::Gone } else { Remove::Missing })
     }
 }

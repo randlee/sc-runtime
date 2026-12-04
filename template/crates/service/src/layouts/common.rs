@@ -42,14 +42,14 @@ pub struct StoreOpenError {
     /// What happened. This is the store error's message.
     pub cause: String,
     /// How to recover.
-    pub recovery: &'static str,
+    pub recovery: String,
     /// Store detail.
     pub detail: String,
 }
 
 impl std::fmt::Display for StoreOpenError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&api_types::agent_line(self.code, &self.cause, self.recovery))
+        formatter.write_str(&api_types::agent_line(self.code, &self.cause, &self.recovery))
     }
 }
 

@@ -11,10 +11,5 @@ rust-version.workspace = true
 description = "Row types and the shared store trait for paired database engines."
 
 [dependencies]
-serde = { workspace = true }
-serde_json = { workspace = true }
-
-[dev-dependencies]
-serde = { workspace = true }
-tokio = { workspace = true, features = ["macros", "rt"] }
-toml = { workspace = true }
+sc-storage.workspace = true
+serde.workspace = true
