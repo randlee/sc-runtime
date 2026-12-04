@@ -55,6 +55,59 @@ pub(crate) fn mysql_error_number(_: &dyn sqlx::error::DatabaseError) -> Option<u
 
 #[cfg(test)]
 mod tests {
+    use sc_storage::StorageErrorKind;
+
+    #[derive(Debug)]
+    struct DatabaseFailure(&'static str);
+    impl std::fmt::Display for DatabaseFailure {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("database failure")
+        }
+    }
+    impl std::error::Error for DatabaseFailure {}
+    impl sqlx::error::DatabaseError for DatabaseFailure {
+        fn message(&self) -> &str {
+            "database failure"
+        }
+        fn code(&self) -> Option<std::borrow::Cow<'_, str>> {
+            Some(self.0.into())
+        }
+        fn as_error(&self) -> &(dyn std::error::Error + Send + Sync + 'static) {
+            self
+        }
+        fn as_error_mut(&mut self) -> &mut (dyn std::error::Error + Send + Sync + 'static) {
+            self
+        }
+        fn into_error(self: Box<Self>) -> Box<dyn std::error::Error + Send + Sync + 'static> {
+            self
+        }
+        fn kind(&self) -> sqlx::error::ErrorKind {
+            sqlx::error::ErrorKind::Other
+        }
+    }
+
+    #[test]
+    fn postgres_disk_full_and_read_only_are_unavailable() {
+        for state in ["53100", "25006"] {
+            let error = super::map_error(sqlx::Error::Database(Box::new(DatabaseFailure(state))));
+            assert_eq!(
+                error.kind(),
+                StorageErrorKind::Unavailable,
+                "SQLSTATE {state}"
+            );
+        }
+    }
+
+    #[test]
+    fn sqlx_column_decode_is_a_schema_mismatch() {
+        let source = "not an integer".parse::<i64>().unwrap_err();
+        let error = super::map_error(sqlx::Error::ColumnDecode {
+            index: "value".into(),
+            source: Box::new(source),
+        });
+        assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
+    }
+
     #[test]
     fn undefined_column_and_table_states_are_schema_mismatches() {
         assert!(super::schema_mismatch(Some("42703")));
