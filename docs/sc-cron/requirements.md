@@ -601,3 +601,31 @@ A caller that keeps at most one of several schedules enabled needs another conne
 
 - [ ] A test calls `ScheduleStore::set_enabled_many` with a list that names one schedule that is not active, and finds no flag of the list changed.
 - [ ] A test calls `ScheduleStore::replace_and_set_enabled` with a list that names one schedule that is not active, and finds neither the written schedule nor any flag of the list changed.
+
+## REQ-CRON-0018: Public child-process supervisor
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-03  
+**Last Updated:** 2026-12-03  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: `sc_cron::process` is the public module of `sc-cron` that runs one child process for a caller. `supervise` is the function of that module that starts a child process from a `ChildSpec` and waits for it until a caller-given expiry. The expiry is the future that the caller passes to `supervise`. The process group of a child is the Unix process group, or the Windows job object, that `supervise` starts it in. A child is done when its output pipes are closed and it has exited. `sc-cron` is the workspace crate that holds the cron scheduler.
+
+**MUST statements:**
+
+- `sc_cron::process` MUST export the function `supervise`.
+- `supervise` MUST kill the process group of its child when the expiry completes before the child is done.
+
+### Rationale
+
+The Python hook target runs on this supervisor, and a caller that runs a child process of its own, such as a post-sync hook, can use the same one. Killing the process group, and not only the child, ends any process that the child started. A caller is not required to use this module.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test outside the crate calls `sc_cron::process::supervise`.
+- [ ] A test supervises a child that starts a grandchild and sleeps, completes the expiry first, and finds neither process alive after `supervise` returns.
