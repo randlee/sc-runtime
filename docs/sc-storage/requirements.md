@@ -60,12 +60,12 @@ PRD-STO-1 states the contract: `Storage<T>` reads and writes `T`. PRD-ENG-8 requ
 **Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-02  
+**Last Updated:** 2026-12-03  
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-Definitions: A row type is a Rust type that implements `StorageRow`. An adapter crate is `sc-runtime-db-sqlite` or `sc-runtime-db-sqlx`. A consumer is a crate that defines a row type. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A column value is a value of the enum `StorageValue` (REQ-STO-0012).
+Definitions: A row type is a Rust type that implements `StorageRow`. An adapter crate is `sc-runtime-db-sqlite` or `sc-runtime-db-sqlx`. A consumer is a crate that defines a row type. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A column value is a value of the enum `StorageValue` (REQ-STO-0012). A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
 
 **MUST statements:**
 
@@ -82,19 +82,19 @@ Definitions: A row type is a Rust type that implements `StorageRow`. An adapter 
 **MUST NOT statements:**
 
 - A method of `Storage<T>` MUST NOT take SQL text as an argument.
-- `sc-storage` MUST NOT define a row type.
+- `sc-storage` MUST NOT define a row type outside items behind its cargo feature `conformance`.
 - An adapter crate MUST NOT define a row type outside its tests.
 
 ### Rationale
 
-Consumer tables stay out of the engines, so one engine serves every consumer and a consumer changes engine without changing its row code (PRD-STO-2, PRD-STO-5). A consumer's table is created from the consumer's schema spec (ADR-RUN-0024). The consumer's create statements must declare the key columns as the primary key or as a unique key, because `write` replaces by key; an adapter does not check it.
+Consumer tables stay out of the engines, so one engine serves every consumer and a consumer changes engine without changing its row code (PRD-STO-2, PRD-STO-5). A consumer's table is created from the consumer's schema spec (ADR-RUN-0024). The conformance suite of REQ-STO-0006 needs row types of its own, so the rule for `sc-storage` leaves out the items behind its cargo feature `conformance`. The consumer's create statements must declare the key columns as the primary key or as a unique key, because `write` replaces by key; an adapter does not check it.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] `crates/sc-storage/src/lib.rs` declares `StorageRow` with the table, key columns, columns, encode and decode items.
-- [ ] `rg 'impl StorageRow for' crates/sc-storage/src crates/sc-runtime-db-sqlite/src crates/sc-runtime-db-sqlx/src` prints no line outside a `#[cfg(test)]` module.
+- [ ] `rg 'impl StorageRow for' crates/sc-storage/src crates/sc-runtime-db-sqlite/src crates/sc-runtime-db-sqlx/src` prints no line outside a `#[cfg(test)]` module and outside an item behind the cargo feature `conformance` of `sc-storage`.
 - [ ] A unit test per adapter stores a row whose text value contains a quote character and reads the same value back.
 
 ### Related Documents
