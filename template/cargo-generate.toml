@@ -82,11 +82,11 @@ ignore = [
     "crates/daemon/src/open/sqlite-mysql.rs",
     "crates/cli/tests/open/sqlite.rs",
     "crates/daemon/tests/application_storage.rs",
-    "crates/daemon/tests/application_storage-sqlite.rs",
-    "crates/daemon/tests/application_storage-postgres.rs",
-    "crates/daemon/tests/application_storage-mysql.rs",
-    "crates/daemon/tests/application_storage-sqlite-postgres.rs",
-    "crates/daemon/tests/application_storage-sqlite-mysql.rs",
+    "crates/daemon/tests/application_storage/sqlite.rs",
+    "crates/daemon/tests/application_storage/postgres.rs",
+    "crates/daemon/tests/application_storage/mysql.rs",
+    "crates/daemon/tests/application_storage/sqlite-postgres.rs",
+    "crates/daemon/tests/application_storage/sqlite-mysql.rs",
 ]
 
 [conditional.'db == "sqlite"']
@@ -105,10 +105,10 @@ ignore = [
     "crates/daemon/src/open/sqlite-postgres.rs",
     "crates/daemon/src/open/sqlite-mysql.rs",
     "crates/cli/tests/open/none.rs",
-    "crates/daemon/tests/application_storage-postgres.rs",
-    "crates/daemon/tests/application_storage-mysql.rs",
-    "crates/daemon/tests/application_storage-sqlite-postgres.rs",
-    "crates/daemon/tests/application_storage-sqlite-mysql.rs",
+    "crates/daemon/tests/application_storage/postgres.rs",
+    "crates/daemon/tests/application_storage/mysql.rs",
+    "crates/daemon/tests/application_storage/sqlite-postgres.rs",
+    "crates/daemon/tests/application_storage/sqlite-mysql.rs",
 ]
 
 [conditional.'db == "postgres"']
@@ -128,10 +128,10 @@ ignore = [
     "crates/daemon/src/open/mysql.rs",
     "crates/daemon/src/open/sqlite-postgres.rs",
     "crates/daemon/src/open/sqlite-mysql.rs",
-    "crates/daemon/tests/application_storage-sqlite.rs",
-    "crates/daemon/tests/application_storage-mysql.rs",
-    "crates/daemon/tests/application_storage-sqlite-postgres.rs",
-    "crates/daemon/tests/application_storage-sqlite-mysql.rs",
+    "crates/daemon/tests/application_storage/sqlite.rs",
+    "crates/daemon/tests/application_storage/mysql.rs",
+    "crates/daemon/tests/application_storage/sqlite-postgres.rs",
+    "crates/daemon/tests/application_storage/sqlite-mysql.rs",
 ]
 
 [conditional.'db == "mysql"']
@@ -151,10 +151,10 @@ ignore = [
     "crates/daemon/src/open/postgres.rs",
     "crates/daemon/src/open/sqlite-postgres.rs",
     "crates/daemon/src/open/sqlite-mysql.rs",
-    "crates/daemon/tests/application_storage-sqlite.rs",
-    "crates/daemon/tests/application_storage-postgres.rs",
-    "crates/daemon/tests/application_storage-sqlite-postgres.rs",
-    "crates/daemon/tests/application_storage-sqlite-mysql.rs",
+    "crates/daemon/tests/application_storage/sqlite.rs",
+    "crates/daemon/tests/application_storage/postgres.rs",
+    "crates/daemon/tests/application_storage/sqlite-postgres.rs",
+    "crates/daemon/tests/application_storage/sqlite-mysql.rs",
 ]
 
 [conditional.'db == "sqlite-postgres"']
@@ -174,10 +174,10 @@ ignore = [
     "crates/daemon/src/open/postgres.rs",
     "crates/daemon/src/open/mysql.rs",
     "crates/daemon/src/open/sqlite-mysql.rs",
-    "crates/daemon/tests/application_storage-sqlite.rs",
-    "crates/daemon/tests/application_storage-postgres.rs",
-    "crates/daemon/tests/application_storage-mysql.rs",
-    "crates/daemon/tests/application_storage-sqlite-mysql.rs",
+    "crates/daemon/tests/application_storage/sqlite.rs",
+    "crates/daemon/tests/application_storage/postgres.rs",
+    "crates/daemon/tests/application_storage/mysql.rs",
+    "crates/daemon/tests/application_storage/sqlite-mysql.rs",
 ]
 
 [conditional.'db == "sqlite-mysql"']
@@ -197,8 +197,8 @@ ignore = [
     "crates/daemon/src/open/postgres.rs",
     "crates/daemon/src/open/mysql.rs",
     "crates/daemon/src/open/sqlite-postgres.rs",
-    "crates/daemon/tests/application_storage-sqlite.rs",
-    "crates/daemon/tests/application_storage-postgres.rs",
-    "crates/daemon/tests/application_storage-mysql.rs",
-    "crates/daemon/tests/application_storage-sqlite-postgres.rs",
+    "crates/daemon/tests/application_storage/sqlite.rs",
+    "crates/daemon/tests/application_storage/postgres.rs",
+    "crates/daemon/tests/application_storage/mysql.rs",
+    "crates/daemon/tests/application_storage/sqlite-postgres.rs",
 ]

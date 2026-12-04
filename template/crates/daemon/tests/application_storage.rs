@@ -1,1 +1,1 @@
-include!("application_storage-{{db}}.rs");
+include!("application_storage/{{db}}.rs");

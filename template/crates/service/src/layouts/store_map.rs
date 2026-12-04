@@ -36,7 +36,7 @@ fn open_error(error: StorageError) -> StoreOpenError {
         code: "STORE.OPEN",
         cause: error.to_string(),
         recovery: error.recovery().to_owned(),
-        detail: error.to_string(),
+        detail: error.message().to_owned(),
     }
 }
 
@@ -55,10 +55,20 @@ fn store_query(error: StorageError) -> OpError {
 
 fn text_row(row: WidgetRow) -> Result<RowText, OpError> {
     let id = WidgetId::parse(row.id.as_str()).map_err(|_| {
-        widget_error(ErrorKind::Internal, "STORE.QUERY", "stored id is invalid", STORE_RECOVERY)
+        widget_error(
+            ErrorKind::Internal,
+            "STORE.QUERY",
+            "stored id is invalid",
+            STORE_RECOVERY,
+        )
     })?;
     let name = WidgetName::parse(&row.name).map_err(|_| {
-        widget_error(ErrorKind::Internal, "STORE.QUERY", "stored name is invalid", STORE_RECOVERY)
+        widget_error(
+            ErrorKind::Internal,
+            "STORE.QUERY",
+            "stored name is invalid",
+            STORE_RECOVERY,
+        )
     })?;
     Ok(RowText { id, name })
 }

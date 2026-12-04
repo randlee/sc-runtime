@@ -32,7 +32,7 @@ concurrency:
 
 jobs:
   live:
-    name: generated mysql application live tests
+    name: store-mysql live SQL
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:

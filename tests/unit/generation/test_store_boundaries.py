@@ -84,15 +84,51 @@ class StoreBoundaryLayoutTests(unittest.TestCase):
         store.unlink()
         lib = store / "src" / "lib.rs"
         lib.parent.mkdir(parents=True)
-        lib.write_text(
-            (TEMPLATE_CRATES / "store-sqlite/src/lib.rs").read_text(encoding="utf-8")
-            + "\npub async fn get_widget() {}\n",
+        manifest = TEMPLATE_CRATES / "store-sqlite" / "Cargo.toml"
+        (store / "Cargo.toml").write_text(manifest.read_text(encoding="utf-8"), encoding="utf-8")
+        source = TEMPLATE_CRATES / "store-sqlite" / "src"
+        for source_file in source.glob("*.rs"):
+            (lib.parent / source_file.name).write_text(
+                source_file.read_text(encoding="utf-8"), encoding="utf-8"
+            )
+        self.checks.store_boundaries(crates)
+        lib.write_text(lib.read_text(encoding="utf-8") + "\npub async fn get_widget() {}\n", encoding="utf-8")
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
+            self.checks.store_boundaries(crates)
+        self.assertIn(
+            "store-sqlite must contain only setup code; found functions ['get_widget', 'setup', 'setup_error']",
+            stderr.getvalue(),
+        )
+
+    def test_duplicate_schema_helper_is_rejected(self):
+        crates = self.root / "crates"
+        crates.mkdir()
+        schema = crates / "schema"
+        schema.mkdir()
+        (schema / "src").mkdir()
+        schema_source = TEMPLATE_CRATES / "schema" / "src" / "lib.rs"
+        (schema / "src" / "lib.rs").write_text(
+            schema_source.read_text(encoding="utf-8")
+            + "\nfn redact_url_credentials(message: &str) -> String { message.to_owned() }\n",
+            encoding="utf-8",
+        )
+        store = crates / "store-sqlite"
+        store.mkdir()
+        (store / "Cargo.toml").write_text(
+            (TEMPLATE_CRATES / "store-sqlite" / "Cargo.toml").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        source = store / "src"
+        source.mkdir()
+        (source / "lib.rs").write_text(
+            (TEMPLATE_CRATES / "store-sqlite" / "src" / "lib.rs").read_text(encoding="utf-8"),
             encoding="utf-8",
         )
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
             self.checks.store_boundaries(crates)
-        self.assertIn("store-sqlite must contain only setup code", stderr.getvalue())
+        self.assertIn("schema must own exactly one redact_url_credentials helper", stderr.getvalue())
 
     def test_second_store_dependency_is_rejected(self):
         crates = link_stores(self.root, ("store-mysql",))

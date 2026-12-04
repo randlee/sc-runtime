@@ -3,8 +3,8 @@
 use sc_storage::{StorageError, StorageErrorKind};
 use sqlx::{Connection, postgres::PgConnection};
 
-const CREATE_EXTENSION: &str = "CREATE EXTENSION IF NOT EXISTS pgcrypto";
-const CREATE_WIDGETS: &str = "CREATE TABLE IF NOT EXISTS widgets (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)";
+const CREATE_WIDGETS: &str =
+    "CREATE TABLE IF NOT EXISTS widgets (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)";
 
 /// Creates the application's tables before its Postgres adapter is opened.
 ///
@@ -12,12 +12,10 @@ const CREATE_WIDGETS: &str = "CREATE TABLE IF NOT EXISTS widgets (id TEXT PRIMAR
 /// Returns a typed storage error when the database or schema cannot be opened.
 pub async fn setup(url: &str) -> Result<(), StorageError> {
     let mut connection = PgConnection::connect(url).await.map_err(setup_error)?;
-    for statement in [CREATE_EXTENSION, CREATE_WIDGETS] {
-        sqlx::query(statement)
-            .execute(&mut connection)
-            .await
-            .map_err(setup_error)?;
-    }
+    sqlx::query(CREATE_WIDGETS)
+        .execute(&mut connection)
+        .await
+        .map_err(setup_error)?;
     Ok(())
 }
 

@@ -76,6 +76,11 @@ impl StorageError {
     pub const fn code(&self) -> &'static str {
         self.code
     }
+    /// Diagnostic message without the stable code or recovery guidance.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
     /// Whether repeating the call is safe.
     #[must_use]
     pub const fn retryable(&self) -> bool {

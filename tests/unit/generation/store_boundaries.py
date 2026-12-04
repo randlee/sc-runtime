@@ -242,6 +242,8 @@ def scan_shared_functions(crates: Path) -> None:
     schema = strip_comments(schema_path.read_text(encoding="utf-8"), sql=False)
     if "impl StorageRow for WidgetRow" not in schema:
         fail("store-boundaries: schema must own the WidgetRow StorageRow implementation")
+    if len(re.findall(r"\bfn\s+redact_url_credentials\s*\(", schema)) != 1:
+        fail("store-boundaries: schema must own exactly one redact_url_credentials helper")
     if 'const KEY_COLUMNS: &' not in schema or '&["id"]' not in schema:
         fail("store-boundaries: WidgetRow must retain the scalar id key")
     for name in sorted(present):
@@ -258,6 +260,8 @@ def scan_shared_functions(crates: Path) -> None:
             fail(f"store-boundaries: {name} exposes a function other than setup")
         if "StorageRow" in code or "WidgetRow" in code:
             fail(f"store-boundaries: {name} contains row code instead of schema ownership")
+        if re.search(r"\bfn\s+redact_url_credentials\s*\(", code):
+            fail(f"store-boundaries: {name} duplicates schema helper redact_url_credentials")
         manifest = tomllib.loads((crate / "Cargo.toml").read_text(encoding="utf-8"))
         dependencies = manifest.get("dependencies", {})
         second_stores = sorted(

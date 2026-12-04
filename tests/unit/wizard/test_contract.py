@@ -247,17 +247,26 @@ class WizardContractTests(unittest.TestCase):
         self.assertNotIn("reserved_database", source)
         self.assertIn("def entry_answers", source)
         self.assertIn("--allow-commands", source)
-        postgres = (
-            ROOT / "template/crates/store-adaptor-sqlite-postgres/src/lib.rs"
-        ).read_text(encoding="utf-8")
-        mysql = (
-            ROOT / "template/crates/store-adaptor-sqlite-mysql/src/lib.rs"
-        ).read_text(encoding="utf-8")
-        shared = 'include!("../../store-adaptor/src/membership.rs");'
-        self.assertIn(shared, postgres)
-        self.assertIn(shared, mysql)
-        self.assertNotIn("fn membership_from_toml", postgres)
-        self.assertNotIn("fn membership_from_toml", mysql)
+        template = ROOT / "template" / "crates"
+        for removed in ("store-adaptor", "store-adaptor-sqlite-postgres", "store-adaptor-sqlite-mysql"):
+            self.assertFalse((template / removed).exists(), removed)
+        for replacement in ("store-sqlite", "store-postgres", "store-mysql"):
+            self.assertTrue((template / replacement / "src" / "lib.rs").is_file(), replacement)
+        self.assertFalse((template / "schema" / "membership.toml").exists())
+        self.assertFalse((template / "schema" / "src" / "membership.rs").exists())
+        self.assertFalse((template / "schema" / "tests" / "common" / "membership_toml.rs").exists())
+        replacement_sources = "\n".join(
+            path.read_text(encoding="utf-8")
+            for name in ("store-sqlite", "store-postgres", "store-mysql")
+            for path in (template / name / "src").glob("*.rs")
+        )
+        self.assertNotIn("membership_from_toml", replacement_sources)
+
+    def test_application_storage_sources_are_not_cargo_test_targets(self):
+        tests = ROOT / "template" / "crates" / "daemon" / "tests"
+        self.assertTrue((tests / "application_storage.rs").is_file())
+        self.assertFalse(list(tests.glob("application_storage-*.rs")))
+        self.assertTrue((tests / "application_storage" / "sqlite.rs").is_file())
 
 
 if __name__ == "__main__":
