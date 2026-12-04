@@ -529,14 +529,14 @@ The port fixes the kinds (REQ-STO-0004), and this record fixes which SQLite resu
 
 ### Requirement Statement
 
-Definitions: Production code is the Rust code under `crates/sc-runtime-db-sqlite/src` outside a `#[cfg(test)]` item and outside a file that only a `#[cfg(test)]` module includes. A public function is a function that another crate can call. `BlockingStorage<T>` is the blocking trait of `sc-storage`. A producer is the caller's function that returns the future of an `AtomicStorage::transaction` call.
+Definitions: Production code is the Rust code under `crates/sc-runtime-db-sqlite/src` outside a `#[cfg(test)]` item and outside a file that only a `#[cfg(test)]` module includes. A public function is a function that another crate can call. A blocking item is a trait whose methods read or write stored rows without an async function, or an implementation of such a trait (REQ-STO-0005). A producer is the caller's function that returns the future of an `AtomicStorage::transaction` call.
 
 **MUST NOT statements:**
 
 - Production code MUST NOT contain a `CREATE TABLE` statement.
 - Production code MUST NOT contain an `ALTER TABLE` statement.
 - Production code MUST NOT store a schema version.
-- The crate MUST NOT implement `BlockingStorage<T>`.
+- The crate MUST NOT export a blocking item.
 - A public function of the crate MUST NOT take SQL text as an argument.
 - The crate MUST NOT run a producer again after a failure.
 
@@ -549,7 +549,7 @@ A consumer creates its own tables (REQ-STO-0002). The port records no blocking f
 **Acceptance Criteria:**
 
 - [ ] `rg -n -i 'register_schema|SchemaDriver|SchemaSpec|schema_version|CREATE TABLE|ALTER TABLE' crates/sc-runtime-db-sqlite/src` prints lines only in `test_rows.rs`, in the `tests` module of `shared_db.rs`, and in files named `tests.rs` or under a `tests/` folder.
-- [ ] `rg -n 'BlockingStorage' crates/sc-runtime-db-sqlite/src crates/sc-runtime-db-sqlite/tests` prints nothing.
+- [ ] `rg -n 'BlockingStorage|feature = "blocking"' crates/sc-runtime-db-sqlite` prints nothing, and no public item of the crate reads or writes stored rows without an async function.
 - [ ] `rg -n 'sql: (&str|String)' crates/sc-runtime-db-sqlite/src` prints no line of a public function: the variant `WriteOp::Raw` is behind `#[cfg(test)]`, the functions `execute_sql` and `SqliteWriterError::generated` are `pub(crate)`, and `raw` is a test helper.
 - [ ] The suite function `transaction_value_error_and_borrowed_producer`, run by `tests/conformance.rs`, asserts that a producer that returns an error ran once.
 

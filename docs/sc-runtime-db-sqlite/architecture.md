@@ -108,7 +108,7 @@ Kind (`sqlite_kind` and `writer_kind`, `src/error.rs`):
 ## What this crate is not
 
 - It does not create or alter a table and stores no schema version. The consumer creates its tables (REQ-STO-0002).
-- It has no blocking API and no `BlockingStorage` implementation. The folder `src/blocking/` holds one private error type.
+- It has no blocking API. The folder `src/blocking/` holds one private error type.
 - No public function takes SQL text.
 - It has no public open options: no public constant, no public field and no setter for a capacity, a deadline, a pool size or a pragma.
 - It does not run a producer twice.
