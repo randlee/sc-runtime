@@ -70,14 +70,15 @@ Definitions: A row type is a Rust type that implements `StorageRow`. An adapter 
 **MUST statements:**
 
 - A row type MUST name its table through `StorageRow`.
-- A row type MUST name its key columns, in their order, through `StorageRow`.
+- A row type MUST name its key columns through `StorageRow`.
+- A row type MUST name the order of its key columns through `StorageRow`.
 - A row type MUST name at least one key column.
 - A row type MUST list its columns through `StorageRow`.
 - A row type MUST encode itself to column values through `StorageRow`.
 - A row type MUST decode itself from column values through `StorageRow`.
-- An adapter crate MUST quote every table identifier that it places in SQL.
-- An adapter crate MUST quote every column identifier that it places in SQL.
-- An adapter crate MUST bind every row value as a statement parameter.
+- An adapter crate MUST quote every table name that it places in SQL.
+- An adapter crate MUST quote every column name that it places in SQL.
+- An adapter crate MUST pass every column value as a parameter of the SQL statement.
 
 **MUST NOT statements:**
 
