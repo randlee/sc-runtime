@@ -42,8 +42,9 @@ store backends). See [`framework-charter.md`](framework-charter.md).
 template that is rendered once into a project and then belongs to that
 project. The public release artifacts are `sc-config`, `sc-transport`,
 `sc-command`, `sc-runtime`, optional `sc-cron` and optional `sc-cron-commands`
-(ADR-RUN-0019), each independently versioned; the workspace also holds the
-intentionally unpublished `sc-runtime-db-sqlite` building block and
+(ADR-RUN-0019), each independently versioned, and from release 0.5.0 the storage
+crates `sc-storage`, `sc-runtime-db-sqlx` and `sc-runtime-db-sqlite` (ADR-RUN-0023;
+`sc-runtime-db-sqlite` was unpublished through release 0.4.0); the workspace also holds
 `sc-config-py`, which ships only as the sc-config wheel (ADR-CFGPY-0001). Under the 2026-10-30 timing amendment
 in [REQ-RUN-0702](requirements.md), b-18 owns real development composition,
 JSONL/lifecycle proof, qualified exact-kit installation, and pre-publication
@@ -63,7 +64,7 @@ remain release predicates; the source change is under verification.
 | Optional reusable scheduler | Rust/Python/Monty cron hooks stored through `Storage<CronRow>` | this repo, public release artifact | `crates/sc-cron` |
 | Optional cron command adapter | versioned cron command DTOs and an injectable executor; uses sc-cron only under the `scheduler` feature | this repo, public release artifact (ADR-RUN-0019) | `crates/sc-cron-commands` |
 | Python binding | thin binding of sc-config, shipped only as the sc-config wheel; no dependents | this repo, `publish = false` (ADR-CFGPY-0001) | `crates/sc-config-py` |
-| Internal SQLite writer building block | one rusqlite writer connection/thread | this repo, unpublished | `crates/sc-runtime-db-sqlite` |
+| SQLite storage adapter | the SQLite adapter of `sc-storage`: one writer thread and a reader pool (ADR-RUN-0023) | this repo, published from release 0.5.0 | `crates/sc-runtime-db-sqlite` |
 | Application layer | operations, routes, MCP tools, CLI commands, stores, schemas | the generated project | rendered from `template/` |
 | Generation tooling | options contract, fixtures, driver, wizard | this repo, not published | `wizard/`, `scripts/`, `tests/unit/` |
 
