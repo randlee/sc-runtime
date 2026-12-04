@@ -4,18 +4,13 @@
 //! does not check the widget database. `GET /ready` is this project's
 //! readiness route: it probes store connectivity and is not liveness.
 
-use std::sync::atomic::{AtomicU64, Ordering};
-
 use api_types::{CreateWidget, GetWidget, Widget};
 #[cfg(feature = "general-db")]
 use api_types::{DeleteRow, DeleteWidget, DeletedRow};
 use axum::Json;
-use axum::extract::{Request, State};
-use axum::middleware::{self, Next};
-use axum::response::Response;
+use axum::extract::State;
 use sc_command::Envelope;
 use service::Stores;
-use tracing::Instrument;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
@@ -37,9 +32,7 @@ pub fn openapi_router() -> OpenApiRouter<Stores> {
 ///
 /// `GET /ready` stays on this router so it can read [`Stores`].
 pub fn router(stores: Stores) -> OpenApiRouter {
-    openapi_router()
-        .route_layer(middleware::from_fn(request_id))
-        .with_state(stores)
+    openapi_router().with_state(stores)
 }
 
 #[derive(Debug, serde::Serialize, utoipa::ToSchema)]
@@ -53,7 +46,11 @@ struct ReadyBody {
     responses((status = 200, description = "Stores are reachable", body = ReadyBody))
 )]
 async fn ready_route(State(stores): State<Stores>) -> Envelope<ReadyBody> {
-    Envelope::from(service::ready(&stores).await.map(|()| ReadyBody { status: "ready" }))
+    Envelope::from(
+        service::ready(&stores)
+            .await
+            .map(|()| ReadyBody { status: "ready" }),
+    )
 }
 
 #[utoipa::path(
@@ -110,32 +107,6 @@ async fn delete_row_route(
     Envelope::from(service::delete_row(&stores, &body.table, &body.id).await)
 }
 
-async fn request_id(request: Request, next: Next) -> Response {
-    let request_id = request_id_value(request.headers());
-    let span = tracing::info_span!("request", request_id = %request_id);
-    let mut response = next.run(request).instrument(span).await;
-    if let Ok(value) = axum::http::HeaderValue::from_str(&request_id) {
-        response.headers_mut().insert("x-request-id", value);
-    }
-    response
-}
-
-fn request_id_value(headers: &axum::http::HeaderMap) -> String {
-    if let Some(value) = headers
-        .get("x-request-id")
-        .and_then(|value| value.to_str().ok())
-        && (1..=128).contains(&value.len())
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
-    {
-        return value.to_owned();
-    }
-    static NEXT: AtomicU64 = AtomicU64::new(1);
-    let tick = NEXT.fetch_add(1, Ordering::Relaxed);
-    format!("req-{tick}")
-}
-
 #[cfg(test)]
 mod tests {
     use api_types::{DELETE_ROW_PATH, WIDGET_CREATE_PATH, WIDGET_DELETE_PATH, WIDGET_GET_PATH};
@@ -155,7 +126,10 @@ mod tests {
             paths.contains(&WIDGET_GET_PATH),
             "get path missing from {paths:?}"
         );
-        assert!(paths.contains(&"/ready"), "ready path missing from {paths:?}");
+        assert!(
+            paths.contains(&"/ready"),
+            "ready path missing from {paths:?}"
+        );
         #[cfg(feature = "general-db")]
         {
             assert!(

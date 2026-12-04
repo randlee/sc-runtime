@@ -5,8 +5,10 @@
 
 mod common;
 
+use common::child_env;
+
 use std::path::PathBuf;
-use std::process::Command;
+
 use std::time::Duration;
 
 use common::{Fixture, idle_job, shutdown};
@@ -14,7 +16,7 @@ use sc_cron::RunOutcome;
 use serde_json::json;
 
 fn sc_compose_available() -> bool {
-    Command::new("python3")
+    child_env::command("python3")
         .args(["-c", "import sc_compose"])
         .status()
         .map(|s| s.success())

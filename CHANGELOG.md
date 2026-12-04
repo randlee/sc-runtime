@@ -9,7 +9,225 @@ a minor bump may break the API). All published crates share one version:
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
-## [0.3.0] - Unreleased
+## [0.4.0] - Unreleased
+
+### Breaking
+
+- **sc-cron (`monty`):** CLI adapters now use the shared asynchronous child
+  supervisor from the blocking feed. A descendant retaining output pipes after
+  its leader exits now waits until the row deadline, replacing the former
+  five-second post-leader pipe-drain bound; expiry records `TimedOut`.
+  Cleanup emits `CHILD_REAP_TIMEOUT` / `CHILD_KILL_FAILED` in place of
+  `COMPOSE_PIPE_DRAIN_TIMEOUT` / `COMPOSE_CHILD_KILL_TIMEOUT`.
+  Pipe read failures remain `HOST_OUTPUT`, and interrupted reads still retry.
+
+- **sc-cron:** `RunOutcome::Failed(String)` becomes
+  `Failed { code: Option<&'static str>, message: String, recovery: Option<&'static str> }`.
+  Construct and match these fields directly. `RunFailureParts::parse` is removed;
+  `failure_parts()` borrows the typed fields and omits a phase prefix.
+  Display, stored outcome text and terminal event detail bytes keep their existing format.
+  A leading `stop check: ` precedes the code only for `HOST_REPLY` and `HOOK_FAILED`;
+  every other code precedes the complete message.
+  Unknown historical codes decode as opaque messages; custom codes and recovery hints
+  outside the static inventory preserve text but may lose typed identity on a store read.
+
+- **sc-command:** removed `ErrorKind::all` and made `OpError::suggested_action`
+  private. List the kinds your caller handles; read the serialized
+  `suggested_action` field when you need its wire projection. The five wire
+  kinds, status mapping and suggestion string/null representation are unchanged.
+- **sc-transport:** `Endpoint::parse_os` is private to the crate. Pass `OsStr`
+  flag/environment inputs to `resolve_endpoint`, or parse Unicode endpoint
+  text through `FromStr`.
+
+- **sc-runtime-db-sqlite:** the four tuning constants (`CHANNEL_CAPACITY`,
+  `BATCH_TIME_BUDGET`, `WRITE_DEADLINE`, `SHUTDOWN_JOIN`) are private. Remove
+  their imports; `SqliteWriter::open`, `execute` and `transaction` retain their
+  fixed policy and signatures. `SqliteWriterError::ReplyTypeMismatch` and its
+  `DBSQ.REPLY_TYPE_MISMATCH` code are removed: typed reply closures prevent
+  that state. Remove matches or constructors for that variant; actual writer
+  exits, including body panics, still return `ChannelClosed`.
+- **sc-cron:** `HookOutput::stop_decision` and `HookOutput::run_outcome` are
+  private implementation details. Use `PythonHook` through the scheduler or
+  interpret the public `HookOutput` fields in a direct caller.
+- **sc-cron (`test-utils`):** `WorkerHandle::shutdown_probe`,
+  `Scheduler::subscribe_monty_feeds`, and
+  `Scheduler::wait_monty_shutdown_deadlines` are removed from the public API.
+  Exercise shutdown through the worker and application-owned signals.
+- **sc-cron (`test-utils`):** hidden `process::testing` helpers and
+  `SystemJitter::jitter_without_entropy` are removed; fault tests now use private
+  unit-test access. Use the public process supervisor and `JitterSource::jitter`
+  for application behavior.
+- **sc-cron (`monty`):** the `monty-test-handshake` feature is removed. Enable
+  `monty` and coordinate tests through registered `MontyHostRegistry` callbacks.
+- **sc-runtime:** MCP JSON body read errors now return HTTP 400 when the
+  configured size limit was not exceeded; oversized bodies still return 413.
+  Handle other body read failures separately from oversized requests.
+- **sc-transport (`server`):** UDS socket paths that are symbolic links are
+  rejected as `NotASocket`, including dangling links. Replace a link with a
+  socket path rather than matching the previous bind failure or allowing the
+  link to be removed.
+- **sc-cron (0.4.0):** `HOOK_PROTOCOL`, `is_identifier`, and `kill_budget`
+  are private implementation details. Remove direct imports and use the public
+  hook APIs, `ScheduleName::new`, and `RunTimeout::new`. The `MAX_ENV_*`
+  constants other than `MAX_ENV_VALUE_BYTES`, plus
+  `Scheduler::subscribe_monty_feeds` and
+  `Scheduler::wait_monty_shutdown_deadlines`, now require `test-utils`.
+  Enable that feature only in test dependencies. `RunFailureParts` and
+  `RunOutcome::failure_parts` remain public for consumers.
+- **sc-transport (`server`):** `ListenerIo` is removed, and the listener's
+  stream and peer-address representations have changed. `Listener` remains
+  usable with `axum::serve`; use its associated types through
+  `axum::serve::Listener` when explicit bounds are needed, and do not parse
+  their debug text.
+- **sc-transport:** `TransportCause::is_empty` and `AsRef<str>` are removed.
+  Use `cause.as_str()` and `cause.as_str().is_empty()` instead. Error display
+  now uses the canonical `code()`, even when an informational `code` field was
+  modified; use `code()` for classification rather than mutating that field.
+- **sc-transport:** non-timeout connection failures without a typed I/O cause
+  are now `Request`, rather than being guessed as `DaemonNotRunning` from text.
+  Handle `Request` separately; trigger daemon-start advice only for
+  `DAEMON.NOT_RUNNING`.
+- **sc-runtime:** `RuntimeError` is now a struct. Replace variant matching with
+  `kind()` and `RuntimeErrorKind`, read fields through the accessors, and
+  construct application store failures with `RuntimeError::stores_failed`.
+- **sc-runtime (`test-util`):** `testing::instrument_router` is removed.
+  Exercise runtime middleware through `DaemonFixture`, or compose middleware
+  on an ordinary Axum router in the test.
+- **sc-runtime (`test-util`):** fixture `start`, `start_with_cleanup`,
+  `start_with_logger`, and `start_with_mcp` are replaced by
+  `DaemonFixture::start_with(ready_builder, cleanup)`. Configure stores, routes,
+  logger, and optional MCP on `Daemon::builder`; pass `|| async {}` when no
+  cleanup is needed. Startup reports the first failed health probe, and
+  `shutdown()` joins without returning a false `ServeFailed` for a slow join.
+  Await shutdown completion and handle actual runtime errors or thread panics.
+- **sc-runtime:** a server that exceeds the shutdown backstop now returns
+  `RUNTIME.SERVE_FAILED`. Lock contention no longer carries an operating-system
+  cause, and transport error causes no longer use the former field labels.
+  Handle the shutdown result explicitly and use error codes and accessors
+  instead of matching the old cause text.
+- **sc-command:** `ErrorKind::is_caller_error` and `OpError::with_remediation`
+  are removed. Identify caller errors by a 4xx `http_status_code()` and set the public
+  `remediation` field when attaching structured remediation.
+- **sc-config:** explicit `.yaml`, `.yml`, and `.toml` paths now select their
+  format instead of being parsed as JSON. A disabled format returns
+  `CFG.UNSUPPORTED_FORMAT`, even for an absent optional file. Enable the format
+  feature or rename JSON inputs; check matches for the new `UnsupportedFormat`
+  and `AmbiguousFile` variants. Cargo feature unification can enable additional
+  formats and make standard-layer file probing ambiguous; keep one file per stem.
+- **sc-config:** non-regular file paths (FIFOs, devices) return `CFG.READ`
+  from both `Loader` and file sources; `Loader` no longer reads them. Environment
+  override paths are limited to 64 segments. Replace non-regular inputs and
+  shorten longer paths. `Parse` and `Override` display text has changed; use
+  stable error codes rather than matching message text.
+- **sc-config:** `StandardContext::with_home_var` is removed. Use the derived
+  `<FAMILY>_HOME` variable (for example `SC_AGENT_HOME`) or `with_home(dir)`.
+- **sc-cron-commands:** `cron.end` validates generation, then name, then reason.
+  When both name and reason are invalid, `details.reason` is now
+  `invalid_specification` instead of `end_reason`; `CRON.INVALID_INPUT` is
+  unchanged. Update validation-error matches to follow this precedence.
+- **sc-runtime-db-sqlite:** `SqlValue` now re-exports
+  `rusqlite::types::Value`: type identity changes, the enum is exhaustive,
+  and it implements `ToSql`. Use that native type and align direct rusqlite
+  dependencies with 0.43, which is now part of this crate's public API.
+- **sc-runtime-db-sqlite:** `WriterConn` gains a lifetime, and `transaction`
+  requires a closure valid for every borrowed connection lifetime. Update
+  explicit annotations to `WriterConn<'_>` and avoid retaining the borrowed
+  connection outside the transaction closure; inferred closures still work.
+
+### Added
+
+- **sc-command:** `observability::event` constructs a canonical event with a shared diagnostic timestamp.
+- **sc-cron-commands:** `CronOperation::verb()` returns the canonical wire command for an operation.
+- **sc-cron:** `HookEnvironment::from_document(text)` builds a policy from dotenv text using the existing parser and file limits.
+- **sc-cron:** `CronError::public_message()` provides value-free public error
+  text, including typed store persistence facts. Generated daemons use it.
+  `encode_payload` is now public for external schedule-store implementations.
+  `EndSchedule::new` validates the reason when constructing an end operation.
+- **sc-transport:** `TransportError::subject()` and `detail()` expose shared
+  error context without duplicating variant matching in consumers.
+  `TransportError::fact_text()` returns the `subject: detail` text used by
+  `Display` and by sc-runtime's transport errors.
+- **sc-config:** `ConfigError::cause()` returns cause text without the stable
+  error code or recovery advice.
+- **sc-config:** optional `yaml` and `toml` features add YAML and TOML
+  configuration files to the existing synchronous layered loader. JSON remains
+  available without either feature.
+- **sc-config for Python:** the `sc-config` wheel provides `load_standard`
+  and `load_files`, with configuration failures and per-value provenance
+  returned in dictionaries: success has a list of provenance rows. The wheel
+  enables YAML and TOML without PyYAML.
+
+### Changed
+
+- **sc-transport (`server`):** accept errors now use axum's retry handling.
+  Errors such as file-descriptor exhaustion (`EMFILE`) are retried with backoff
+  instead of closing the listener and parking the server forever. The listener
+  stays bound and can accept again when capacity returns.
+- **sc-runtime:** instance-root setup failures for existing files now report
+  the operating system's error text; the `InstanceFailed` kind and code remain unchanged.
+- **Workspace:** the shared crate version moves to 0.4.0. Update related
+  `sc-*` dependencies together to avoid mixing incompatible shared types.
+- **sc-cron:** a cancelled schedule listing may emit one final `row.corrupt`
+  warning for a corrupt row already being decoded.
+- **sc-runtime-db-sqlite:** `SqliteWriter::open` opens and configures the
+  connection before starting the writer thread; a hung open can block indefinitely.
+- **sc-command:** malformed envelope and operation-error diagnostics retain the
+  `ENVELOPE.DISCRIMINANT` code but may use different explanatory wording.
+
+### Fixed
+
+- **sc-transport:** `Client::with_header` returns `TRANSPORT.REQUEST` for an
+  invalid header name instead of panicking. (#255)
+- **sc-cron:** hook environment resolution enforces its entry limit at each
+  intermediate insertion, even when later operations would reduce the count. (#256)
+- **sc-config:** environment provenance follows override order when a later
+  alias replaces an ancestor of an earlier value. (#257)
+- **sc-config:** the configured home variable is excluded from environment
+  aliases as well as prefix-based overrides. (#258)
+
+### Template (generated projects, not a published crate)
+
+#### Breaking
+
+- `CronScheduleLimitsFields` and `schedule_limits_fields()` are removed.
+  Pass `CronConfig::row_limit()` to `ScheduleLimits::with_max_schedule_rows`.
+- Daemon logging configuration now uses the application-owned `LoggingConfig`,
+  and logger shutdown returns `ObservabilityShutdown`. Update direct uses of
+  `sc_observability::LogSettings` and shutdown error types; existing camelCase
+  logging configuration keys remain valid except `retainedLogPolicy`, which is
+  now rejected (it was accepted but never applied). Remove it from config.
+- CLI transport error details now include the `http ` status prefix and omit
+  the separator for an empty response preview. For `UnsupportedEndpoint`, the
+  endpoint is now the subject instead of an empty subject plus full display
+  text. Update consumers that match these diagnostic fields or text.
+- `schema::widget_record` is private. Build records with
+  `schema::widget_record_from_columns`.
+
+#### Added
+
+- The generated CLI exposes `run(Command)`; the schema crate provides shared
+  widget-row conversion, table validation, and error-redaction helpers.
+- The api-types crate exports `CRON_{START,END,LIST}_{VERB,PATH}` constants,
+  shared by CLI, REST, and MCP dispatch without changing operation names.
+
+#### Fixed
+
+- Widget and row deletion now removes the selected row in SQLite, PostgreSQL,
+  and MySQL layouts. Paired layouts delete the remote copy before SQLite;
+  retries are safe if a failure occurs between the two deletes.
+
+#### Changed
+
+- SQLite `read_rows` rejects serialized row payloads above
+  `MAX_ROW_PAYLOAD_BYTES` instead of returning oversized payloads.
+- Malformed CLI configuration is reported on stderr. The daemon relies on
+  sc-runtime's request-ID middleware and no longer installs duplicate
+  request-ID middleware or unused tracing instrumentation.
+- MCP service constructors share one internal builder; `service`,
+  `service_with_cron_executor`, and the `CronServices::with_*` setters remain
+  available.
+
+## [0.3.0] - 2026-11-23
 
 ### Breaking
 
@@ -129,4 +347,5 @@ Releases before 0.3.0 are described in `site/announcements/`.
   Slotted Nanoservice PRD draft (#144, #149), sc-config layered design
   (#154).
 
-[0.3.0]: https://github.com/randlee/sc-runtime/compare/v0.2.0...develop
+[0.4.0]: https://github.com/randlee/sc-runtime/compare/v0.3.0...develop
+[0.3.0]: https://github.com/randlee/sc-runtime/compare/v0.2.0...v0.3.0

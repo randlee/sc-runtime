@@ -7,28 +7,28 @@
 #   "pyoxigraph>=0.5,<0.6",
 #   "pyshacl>=0.30,<1",
 #   "sc-observability==1.5.0",
+#   # sc-decidr includes both the decidr and sitr APIs.
+#   "sc-decidr==0.4.1",
 # ]
 # ///
 """jev_judge.py
 
 Run it with ``uv run --script jev_judge.py ...``: the inline metadata above
-supplies its five dependencies. pydantic (v2) defines the model of every JSON
+supplies its dependencies. pydantic (v2) defines the model of every JSON
 input (ADR-JEV-0005) and is imported at the top (DEPENDENCY.PYDANTIC when it
 does not import); the others are imported lazily where they are needed (pyoxigraph and pyshacl only when a definitions file is read). The
-run log goes through the sc-observability logger (``sc-observability==1.5.0``,
-Python 3.11+; DEPENDENCY.SC_OBSERVABILITY when it does not import), and a live
+run log uses the native sc-decidr Logger; historical reads use sc-observability's query API. A live
 Jev call reads the committed ``allow_remote_judge`` answer through
 ``judge_jev_settings.py`` (PyYAML when the settings file exists). Everything
 else is the standard library.
 
-Every JSON input (quality tree, question set, answers file, Raptor import index,
-batch request line, Jev's answers) is parsed by ``strict_loads`` (NaN and
-Infinity, oversized integers, deep nesting and lone surrogates are refused there)
-and then by one strict pydantic model; a refusal names the field path and the
-rule it breaks. ``validate`` runs those models and nothing else.
+Consumer JSON inputs (quality trees, question sets, fixture envelopes, Raptor
+indexes and batch request lines) are parsed by ``strict_loads`` and strict
+pydantic models. The wheel validates provider replies; the shared client
+validates offline fixture answers. ``validate`` checks consumer input models.
 
 Expected failures travel as values: a function that can fail returns
-``Ok(value)`` or ``Err(JudgeError)`` (see ``result.py``) and its caller
+``Ok(value)`` or ``Err(ClientError)`` (see ``result.py``) and its caller
 propagates the ``Err`` explicitly. ``main`` is the only place an error becomes
 JSON on stdout and an exit code; anything unexpected that still raises is
 reported there as SCRIPT.INTERNAL.
@@ -36,7 +36,7 @@ reported there as SCRIPT.INTERNAL.
 Subcommands
   batch           low layer: JSONL request lines (stdin or --input) -> one JSONL result line per (item, candidate,
                   repeat) on stdout as each answer arrives; each request, answer and result is also a log event in the
-                  sc-observability log <run-dir>/logs/judge-jev.log.jsonl; never writes beads
+                  native log ~/.sc-agent/logs/judge-jev.log.jsonl; never writes beads
   quality         one or more REQs, ADRs or NFRs (repeated --req|--adr|--nfr <id>) from a Raptor import index
                   (--index), each judged with its kind's decision tree (assets/questions/quality-<kind>.json or
                   --questions): one batch request per wave, or per statement of a per-statement wave; every wave
@@ -75,31 +75,30 @@ Exit codes
 from __future__ import annotations
 
 import argparse
-import asyncio
-import collections
-import concurrent.futures
+import functools
 import datetime as _dt
+import difflib
 import hashlib
-import http.client
 import json
 import math
 import os
 import pathlib
 import re
-import subprocess
 import sys
-import threading
-import time
-import urllib.error
-import urllib.request
 from typing import Annotated, Any, Literal, NamedTuple, Optional, Union
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from result import Err, Ok, Result, utf8_stdio  # noqa: E402
-from jev_errors import BEARER_RE, JudgeError, redact_sensitive, _redact_text  # noqa: E402,F401  (standard library only)
+from jev_errors import redact_sensitive
+from decidr_client import (ClientError, BatchSettings, BatchJob, StreamedResult,
+                           BATCH_MAX_WORKERS, BATCH_FIXTURE_ERROR, BATCH_ID_RE,
+                           BATCH_RETRIES as BATCH_FIXTURE_RETRY_LIMIT,
+                           REPO_ROOT_HELP, CANCELED_EXIT, canceled_envelope,
+                           batch_request_id, safe_id)
 import jev_definitions  # noqa: E402  (standard library only)
 import jev_runs  # noqa: E402  (standard library at import)
 import judge_jev_paths  # noqa: E402  (standard library only)
+import decidr_client  # noqa: E402  (wheel is loaded only for live calls)
 
 try:
     from pydantic import (AfterValidator, BaseModel, ConfigDict, Discriminator, Field, PrivateAttr, RootModel, Tag,
@@ -115,43 +114,27 @@ except ImportError as _exc:  # before any model exists: print the typed error by
     sys.exit(2)
 
 
-JEV_URL = "https://api.typesafe.ai/v1/systemone"  # tests redirect by patching this constant in-process
-TYPESAFE_KEY_ENV = "TYPESAFE_API_KEY"
-CREDENTIAL_SERVICE = "plan-anchor"
-CREDENTIAL_ACCOUNT = "typesafe-api-key"
-WINDOWS_CREDENTIAL_TARGET = f"{CREDENTIAL_SERVICE}:{CREDENTIAL_ACCOUNT}"
 DEFAULT_MODEL = "jev-latest"
 DEFAULT_THRESHOLD = 0.6
 DEFAULT_MAX_REQUEST_BYTES = 24000  # plan gate: what Jev reads reliably (a planted contradiction 28k deep scored 0.46 vs 0.79 near the top)
 DEFAULT_MAX_REQUEST_BYTES_DEV = 64000  # dev gate: evidence is long; Jev accepted 107k bytes in one attempt, halving never fired in 245 requests
-MAX_REQUEST_BYTES_CEILING = 64000  # every request is logged whole, and the sc-observability logger refuses events over 64 KiB
-MAX_RESPONSE_BYTES = 1048576
-RETRY_DELAYS = (1.0, 2.0)          # seconds before the second and third attempt; Retry-After overrides the first
-MAX_RETRY_AFTER = 30.0
 PROBABILITY_ROUNDING = 0.01        # Jev rounds each probability; the sum may be off by this per option
 HERE = pathlib.Path(__file__).resolve().parent
 QUESTIONS_DIR = HERE.parent / "assets" / "questions"
 KINDS = ("directive", "prohibition", "structural")  # how decide() gates: see decide(); structural anchors skip Jev at the plan gate
 REQUIRED_ROLES = ("relevance", "compliance", "conflict")
-ABORT_CODES = ("AUTH.CREDENTIALS", "POLICY.REMOTE_JUDGE_DISABLED")
-TRANSIENT_CODES = ("JEV.RATE_LIMITED", "JEV.OVERLOADED", "JEV.NETWORK", "JEV.RESPONSE_INVALID")
-
-_sleep = time.sleep  # replaced in tests
-BATCH_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}")  # matched whole (fullmatch): a trailing newline is not part of an id
 MAX_PROBLEMS = 5                    # pydantic errors named in one refusal message
 MAX_MESSAGE = 300                   # characters of one problem in a refusal message
 ATTEMPT_MESSAGE_LIMIT = 500         # characters of an error message recorded in a result line: bounds its log events
 FIXTURE_CODE_LIMIT = 64             # characters of an answers-file {"__error__": code}: the code is logged unclipped, so it is bounded at load
-WORST_CHAR = "\U0001F600"           # the character that measures largest in the logger's ASCII-escaped JSON (12 bytes: a surrogate pair)
-WORST_PROBABILITY = 1.2345678901234567e-300  # the longest repr a probability in [0, 1] can have: sizes the largest possible answer
 
 
 # --------------------------------------------------------------------------- #
 # plumbing
 # --------------------------------------------------------------------------- #
-def fail(code: str, message: str, **fields) -> Err[JudgeError]:
+def fail(code: str, message: str, **fields) -> Err[ClientError]:
     """An expected failure as a value: ``return fail(...)`` where the old code raised."""
-    return Err(JudgeError(code, message, **fields))
+    return Err(ClientError(code, message, **fields))
 
 
 EMIT_MAX_DEPTH = 100  # containers nested deeper than this are replaced by a marker in emitted output (json.dumps(indent=) recurses)
@@ -160,14 +143,14 @@ EMIT_TRUNCATED = "<truncated: nested deeper than %d levels>" % EMIT_MAX_DEPTH
 
 def bound_depth(value, limit: int = EMIT_MAX_DEPTH):
     """A copy of ``value`` whose containers nest at most ``limit`` deep; a deeper container becomes EMIT_TRUNCATED. Iterative."""
-    if not isinstance(value, (dict, list, tuple)):
+    if not isinstance(value, (dict, list, tuple)) or hasattr(value, "_fields"):
         return value
     root = {} if isinstance(value, dict) else []
     stack = [(value, root, 1)]
     while stack:
         source, out, depth = stack.pop()
         for key, child in (source.items() if isinstance(source, dict) else enumerate(source)):
-            if isinstance(child, (dict, list, tuple)):
+            if isinstance(child, (dict, list, tuple)) and not hasattr(child, "_fields"):
                 if depth >= limit:
                     kid = EMIT_TRUNCATED
                 else:
@@ -224,7 +207,7 @@ def utf8_text(text: str) -> str:
 
 
 def emit(obj, fmt: str = "json") -> None:
-    obj = bound_depth(redact_sensitive(obj))  # always printable: nesting beyond EMIT_MAX_DEPTH is marked, never a traceback
+    obj = redact_sensitive(decidr_client.json_answers(bound_depth(obj)))  # always printable: nesting beyond EMIT_MAX_DEPTH is marked, never a traceback
     if fmt == "json":
         text = json.dumps(obj, indent=2, ensure_ascii=False)
         try:
@@ -244,7 +227,7 @@ def stamp() -> str:
     return now_utc().strftime("%Y%m%dT%H%M%SZ")
 
 
-def read_source(path: str, what: str, action: str = "") -> Result[str, JudgeError]:
+def read_source(path: str, what: str, action: str = "") -> Result[str, ClientError]:
     """The UTF-8 text of a file, or of stdin for ``-``; line endings are normalised to LF. Invalid UTF-8 is INPUT.MALFORMED
     (a typed error, never a crash)."""
     if path == "-":
@@ -265,7 +248,7 @@ def read_source(path: str, what: str, action: str = "") -> Result[str, JudgeErro
         return fail("INPUT.MALFORMED", f"{what} could not be read: {exc}", action=f"Check {path} is a readable UTF-8 file.")
 
 
-def decode_json(text: str, path: str, what: str) -> Result[Any, JudgeError]:
+def decode_json(text: str, path: str, what: str) -> Result[Any, ClientError]:
     """The strict JSON of ``text`` (see strict_loads); INPUT.MALFORMED for anything else."""
     on = " on stdin" if path == "-" else ""
     try:
@@ -275,7 +258,7 @@ def decode_json(text: str, path: str, what: str) -> Result[Any, JudgeError]:
                     action=f"Fix the JSON in {'the input' if path == '-' else path}.")
 
 
-def load_json(path: str, what: str) -> Result[Any, JudgeError]:
+def load_json(path: str, what: str) -> Result[Any, ClientError]:
     text = read_source(path, what)
     if isinstance(text, Err):
         return text
@@ -297,7 +280,7 @@ def _non_blank(value: str) -> str:
 
 
 def _safe_id_text(value: str) -> str:
-    if not BATCH_ID_RE.fullmatch(value):
+    if not re.fullmatch(BATCH_ID_RE, value):
         raise ValueError("must be letters, digits and _.:- only, starting with a letter or digit, at most 128 characters")
     return value
 
@@ -329,6 +312,27 @@ class ChoiceQuestion(Closed):
     criteria: Annotated[dict[NonBlank, NonBlank], Field(min_length=2, max_length=255)]  # option name -> description
 
 
+CROSSCHECK_RELATIONS = ("unrelated", "compatible", "A restricts B", "B restricts A", "both")
+
+
+class CrosscheckQuestions(Closed):
+    schema_: Literal["judge-jev/crosscheck-questions/1"] = Field(alias="schema")
+    version: Literal[1]
+    questions: dict[str, ChoiceQuestion]
+
+    @model_validator(mode="after")
+    def _templates(self):
+        if set(self.questions) != {"restates", "relation"}:
+            raise ValueError("questions must contain exactly restates and relation")
+        for name, choices in (("restates", ("yes", "no")), ("relation", CROSSCHECK_RELATIONS)):
+            question = self.questions[name]
+            if set(question.criteria) != set(choices):
+                raise ValueError(f"{name} criteria must be {', '.join(choices)}")
+            if not all(slot in question.instructions for slot in ("{id}", "{text}")):
+                raise ValueError(name + " instructions need both {id} and {text} placeholders")
+        return self
+
+
 class NextRule(Closed):
     when: dict[str, Choices] = Field(default_factory=dict)  # question id -> choice or [choices]; every pair must match
     goto: str
@@ -354,9 +358,12 @@ class Wave(Closed):
     per: Literal["statement"] = None
     statements: NonBlank = None
     modals: Annotated[list[str], Field(min_length=1)] = None
+    only_matched: bool = None  # per-statement wave reached by a next rule: ask only the statements that rule matched
 
     @model_validator(mode="after")
     def _rules_and_per(self):
+        if self.only_matched and self.per != "statement":
+            raise ValueError("only_matched needs per statement")
         if (self.next is None) == (self.verdict_rules is None):
             raise ValueError("needs exactly one of next or verdict_rules")
         if self.per is None:
@@ -609,42 +616,6 @@ class RaptorIndex(Open):
     diagnostics: RaptorDiagnostics
 
 
-class ChoiceAnswer(Closed):
-    """A Jev choice answer. Context ``options``: the question's option names (the choice and probability keys must be them)."""
-
-    type: Literal["choice"] = "choice"
-    choice: str
-    confidence: Probability
-    probabilities: dict[str, Probability]
-
-    @model_validator(mode="after")
-    def _against_the_question(self, info):
-        options = (info.context or {}).get("options")
-        if options and self.choice not in options:
-            raise ValueError(f"choice {self.choice!r} is not one of {sorted(options)}")
-        if options and set(self.probabilities) != options:
-            raise ValueError("probability keys differ from the options")
-        total = sum(self.probabilities.values())
-        if abs(total - 1) > PROBABILITY_ROUNDING * max(len(self.probabilities), 1):
-            raise ValueError(f"probabilities sum to {total:.4f}")
-        return self
-
-
-class NoulAnswer(Closed):
-    """A Jev noul answer: the probability of yes under ``noul``, ``probability`` or ``p`` (the first present is read)."""
-
-    type: Literal["noul"] = None
-    noul: Probability = None
-    probability: Probability = None
-    p: Probability = None
-
-    @model_validator(mode="after")
-    def _has_a_probability(self):
-        if noul_probability(self.model_dump(exclude_none=True)) is None:
-            raise ValueError("noul probability is missing or not in [0, 1]")
-        return self
-
-
 class FixtureError(Closed):
     code: str = Field(alias="__error__", min_length=1, max_length=FIXTURE_CODE_LIMIT)  # BATCH_FIXTURE_ERROR: the attempt fails with this code
 
@@ -653,7 +624,7 @@ def _fixture_problems(entries: dict) -> list:
     """Each envelope problem of an answers file as ``path: rule``. The envelope is what is decidable before any request: an
     entry is an object, {"__error__": code} (a string code of 1 to FIXTURE_CODE_LIMIT characters, nothing else), or a non-empty list of
     those (successive attempts). What an answer object holds (its questions, choices, probabilities) is Jev's response and is
-    checked after the send (JEV.RESPONSE_INVALID), so a test can feed an invalid answer on purpose."""
+    interpreted through the shared typed-answer boundary after fixture loading, so a test can feed an invalid answer on purpose."""
     problems = []
     for key, entry in entries.items():
         attempts = entry if isinstance(entry, list) else [entry]
@@ -725,31 +696,26 @@ def validate_model(model, data, context=None) -> Result[Any, Refused]:
 # --------------------------------------------------------------------------- #
 # judging
 # --------------------------------------------------------------------------- #
-def question_set_error(refused: Refused, where: str) -> JudgeError:
+def question_set_error(refused: Refused, where: str) -> ClientError:
     """A question-set refusal: QUESTIONS.ROLES when a role is the problem, else INPUT.MALFORMED."""
     roles = refused.first_type == "roles" or refused.first_loc[:1] == ("roles",)
-    return JudgeError("QUESTIONS.ROLES" if roles else "INPUT.MALFORMED", f"{where}: {refused.text}",
+    return ClientError("QUESTIONS.ROLES" if roles else "INPUT.MALFORMED", f"{where}: {refused.text}",
                       action="See references/verdict-gating.md for the role contract." if roles else "See assets/questions/plan.json for the shape.")
 
 
-def parse_question_set(data, where: str) -> Result[QuestionSet, JudgeError]:
+def parse_question_set(data, where: str) -> Result[QuestionSet, ClientError]:
     parsed = validate_model(QuestionSet, data)
     if isinstance(parsed, Err):
         return Err(question_set_error(parsed.error, where))
     return parsed
 
 
-def load_question_set(gate: str, override_path: str = "") -> Result[QuestionSet, JudgeError]:
+def load_question_set(gate: str, override_path: str = "") -> Result[QuestionSet, ClientError]:
     path = override_path or str(QUESTIONS_DIR / f"{gate}.json")
     loaded = load_json(path, f"question set for gate '{gate}'")
     if isinstance(loaded, Err):
         return loaded
     return parse_question_set(loaded.value, f"question set {path}")
-
-
-def questions_digest(questions: dict) -> str:
-    canonical = json.dumps(questions, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    return hashlib.sha256(canonical).hexdigest()
 
 
 def build_state(anchor: dict, item: dict) -> dict:
@@ -767,131 +733,12 @@ def build_state(anchor: dict, item: dict) -> dict:
     }
 
 
-def encode_body(body: dict) -> bytes:
-    return json.dumps(body, allow_nan=False).encode("utf-8")
-
-
-def parse_retry_after(value):
-    if value is None:
-        return None
-    try:
-        delay = float(value)
-    except (TypeError, ValueError):
-        return None
-    if not math.isfinite(delay) or delay < 0:
-        return None
-    return min(delay, MAX_RETRY_AFTER)
-
-
-def http_error(status: int, text: str, retry_after=None) -> JudgeError:
-    """Map an HTTP failure to a JudgeError. Bodies are withheld except the first 300 chars of a 422."""
-    low = text.lower()
-    if 400 <= status < 500 and ("max_tokens" in low or ("token" in low and "exceed" in low)):
-        return JudgeError("JEV.CONTEXT_EXCEEDED", f"Jev HTTP {status}: request exceeds the model's context window", recoverable=True,
-                          action="Shorten the evidence for this item.", status=status)
-    if status == 401:
-        return JudgeError("AUTH.CREDENTIALS", "Jev HTTP 401; response body withheld", action="Check TYPESAFE_API_KEY.", status=status)
-    if status == 422:
-        return JudgeError("JEV.VALIDATION", f"Jev HTTP 422: {text[:300]}", action="Fix the named field; usually a malformed question override.", status=status)
-    code = {429: "JEV.RATE_LIMITED", 529: "JEV.OVERLOADED"}.get(status, "JEV.HTTP")
-    transient = status in (429, 529) or status >= 500
-    return JudgeError(code, f"Jev HTTP {status}; response body withheld", recoverable=transient,
-                      action="Retry with backoff" if transient else "Check the request body.",
-                      status=status, retry_after=retry_after)
-
-
-def call_jev(body: dict, api_key: str, timeout: float) -> Result[dict, JudgeError]:
-    """One POST to Jev. Returns Err(JudgeError) on failure; never retries or shortens (judge_with_policy does both)."""
-    data = encode_body(body)
-    req = urllib.request.Request(
-        JEV_URL, data=data, method="POST",
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "User-Agent": "judge-jev/jev_judge"},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read(MAX_RESPONSE_BYTES + 1)
-    except urllib.error.HTTPError as exc:
-        text = exc.read(4096).decode("utf-8", "replace")
-        retry_after = parse_retry_after(exc.headers.get("Retry-After") if exc.headers is not None else None)
-        return Err(http_error(exc.code, text, retry_after))
-    except urllib.error.URLError as exc:
-        return fail("JEV.NETWORK", f"Could not reach Jev: {exc.reason}", recoverable=True, action="Check network access and retry.")
-    except (OSError, http.client.HTTPException) as exc:
-        return fail("JEV.NETWORK", f"Jev connection failed: {type(exc).__name__}: {exc}", recoverable=True, action="Check network access and retry.")
-    if len(raw) > MAX_RESPONSE_BYTES:
-        return fail("JEV.RESPONSE_INVALID", "Jev response exceeded the size limit", recoverable=True, action="Retry once; if it repeats, check for a proxy rewriting the response.")
-    try:
-        parsed = strict_loads(raw.decode("utf-8"))
-    except (ValueError, UnicodeError, RecursionError):
-        return fail("JEV.RESPONSE_INVALID", "Jev response was not JSON", recoverable=True, action="Retry once; if it repeats, check for a proxy rewriting the response.")
-    if not isinstance(parsed, dict):
-        return fail("JEV.RESPONSE_INVALID", "Jev response was not a JSON object", recoverable=True, action="Check for a proxy rewriting the response.")
-    return Ok(parsed)
-
-
-def is_transient(exc: JudgeError) -> bool:
-    if exc.code in TRANSIENT_CODES:
-        return True
-    return exc.code == "JEV.HTTP" and exc.status is not None and exc.status >= 500
-
-
-def is_probability(value) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and 0 <= value <= 1
-
-
-def noul_probability(ans: dict):
-    for key in ("noul", "probability", "p"):
-        if key in ans:
-            return ans[key]
-    return None
-
-
-def is_noul(ans: dict) -> bool:
-    """A noul answer: type "noul", or no type and a "noul" key. answer_problem and answer_choice both use this."""
-    return ans.get("type") == "noul" or ("type" not in ans and "noul" in ans)
-
-
-def answer_problem(ans, question) -> Optional[str]:
-    """Why an answer cannot be gated, or None when it can: the answer parsed as the choice or noul model, the choice and
-    probabilities checked against the question's options."""
-    if not isinstance(ans, dict):
-        return "answer is not an object"
-    kind = "noul" if is_noul(ans) else ans.get("type", "choice")
-    if kind not in ("choice", "noul"):
-        return f"answer type {kind!r} is not choice or noul"
-    criteria = question.get("criteria") if isinstance(question, dict) else None
-    options = set(criteria) if isinstance(criteria, dict) else set()
-    parsed = validate_model(NoulAnswer if kind == "noul" else ChoiceAnswer, ans, {"options": options})
-    return None if isinstance(parsed, Ok) else parsed.error.text
-
-
-def validate_response(resp: dict, questions: dict, optional=frozenset()) -> Result[dict, JudgeError]:
-    """Every question must be answered except the ``optional`` (extra, never-gating) ones; no unknown ids."""
-    if not isinstance(resp, dict) or not isinstance(resp.get("answers"), dict):
-        return fail("JEV.RESPONSE_INVALID", "Jev response has no 'answers' object", recoverable=True,
-                    action="Retry; if it repeats, check the --model name.")
-    answers = resp["answers"]
-    required = set(questions) - set(optional)
-    if not required <= set(answers) or not set(answers) <= set(questions):
-        missing, extra = sorted(required - set(answers)), sorted(set(answers) - set(questions))
-        return fail("JEV.RESPONSE_INVALID", f"Jev answer ids differ from the questions (missing {missing}, unexpected {extra})", recoverable=True,
-                    action="Retry; if it repeats, check the question ids in the overrides.")
-    for qid, q in questions.items():
-        if qid not in answers:
-            continue  # an optional question left unanswered
-        problem = answer_problem(answers[qid], q)
-        if problem:
-            return fail("JEV.RESPONSE_INVALID", _clip(f"invalid answer for {qid}: {problem}", ATTEMPT_MESSAGE_LIMIT), recoverable=True,
-                        action="Retry; if it repeats, the question set or the model changed shape.")
-    return Ok(resp)
-
-
-def answer_choice(ans: dict) -> tuple:
-    """Return (choice, confidence) for a choice answer; tolerate noul answers."""
-    if is_noul(ans):  # answer_problem checked its probability
-        p = float(noul_probability(ans) or 0.0)
+def answer_choice(ans) -> tuple:
+    """Interpret the wheel's typed choice or noul answer for the verdict rules."""
+    if hasattr(ans, "noul"):
+        p = ans.noul
         return ("yes" if p >= 0.5 else "no", abs(p - 0.5) * 2)
-    return (ans.get("choice", "unclear"), float(ans.get("confidence", 0.0)))
+    return ans.choice, ans.confidence
 
 
 def role_answers(answers: dict, roles: dict) -> dict:
@@ -951,164 +798,18 @@ def decide(answers: dict, roles: dict, threshold: float, kind: str = "directive"
     return "underspecified", min_conf
 
 
-def _command_credential(argv: list[str]) -> str:
-    """Read a credential from a platform command without exposing its output on failure."""
-    try:
-        proc = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                              text=True, encoding="utf-8", timeout=5, check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        return ""
-    return proc.stdout.strip() if proc.returncode == 0 else ""
-
-
-def _windows_credential() -> str:
-    """Read the documented generic credential target from Windows Credential Manager."""
-    try:
-        import ctypes
-        from ctypes import wintypes
-
-        class Credential(ctypes.Structure):
-            _fields_ = [
-                ("Flags", wintypes.DWORD), ("Type", wintypes.DWORD), ("TargetName", wintypes.LPWSTR),
-                ("Comment", wintypes.LPWSTR), ("LastWritten", wintypes.FILETIME),
-                ("CredentialBlobSize", wintypes.DWORD), ("CredentialBlob", ctypes.c_void_p),
-                ("Persist", wintypes.DWORD), ("AttributeCount", wintypes.DWORD), ("Attributes", ctypes.c_void_p),
-                ("TargetAlias", wintypes.LPWSTR), ("UserName", wintypes.LPWSTR),
-            ]
-
-        credential = ctypes.POINTER(Credential)()
-        advapi = ctypes.windll.advapi32
-        advapi.CredReadW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
-                                     ctypes.POINTER(ctypes.POINTER(Credential)))
-        advapi.CredReadW.restype = wintypes.BOOL
-        advapi.CredFree.argtypes = (ctypes.c_void_p,)
-        if not advapi.CredReadW(WINDOWS_CREDENTIAL_TARGET, 1, 0, ctypes.byref(credential)):
-            return ""
-        try:
-            size = int(credential.contents.CredentialBlobSize)
-            if not size or not credential.contents.CredentialBlob:
-                return ""
-            return ctypes.string_at(credential.contents.CredentialBlob, size).decode("utf-16-le").strip()
-        finally:
-            advapi.CredFree(credential)
-    except (AttributeError, OSError, UnicodeDecodeError):
-        return ""
-
-
-def credential_store_api_key() -> str:
-    """Read the documented OS credential only when the environment has no key."""
-    if sys.platform == "darwin":
-        return _command_credential(["security", "find-generic-password", "-s", CREDENTIAL_SERVICE,
-                                    "-a", CREDENTIAL_ACCOUNT, "-w"])
-    if sys.platform == "win32":
-        return _windows_credential()
-    if sys.platform.startswith("linux"):
-        return _command_credential(["secret-tool", "lookup", "service", CREDENTIAL_SERVICE,
-                                    "account", CREDENTIAL_ACCOUNT])
-    return ""
-
-
-def resolved_api_key() -> str:
-    """Resolve the TypeSafe key from the environment first, then the platform credential store."""
-    environment_key = os.environ.get(TYPESAFE_KEY_ENV)
-    if environment_key is not None:
-        return environment_key.strip()
-    return credential_store_api_key()
-
-
-def check_api_key(api_key: str) -> Result[None, JudgeError]:
-    if not api_key:
-        return fail("AUTH.CREDENTIALS", "no TypeSafe API key was found", action="Export TYPESAFE_API_KEY or add the documented platform credential, or use --dry-run / --answers-file.")
-    if not api_key.isascii() or any(ord(c) <= 32 or ord(c) == 127 for c in api_key):
-        return fail("AUTH.CREDENTIALS", "the TypeSafe API key has invalid formatting (whitespace, control or non-ASCII characters)",
-                    action="Replace TYPESAFE_API_KEY or the platform credential with the key exactly as issued.")
-    return Ok(None)
-
-
-REMOTE_JUDGE_SETTING = ".sc/judge-jev/settings.yaml"
-REPO_ROOT_HELP = ("any path inside the repository; the nearest .sc/judge-jev/settings.yaml at or above it holds "
-                  "allow_remote_judge (read for live Jev calls only; default .)")
-REMOTE_JUDGE_SET = "python3 scripts/judge_jev_settings.py set allow_remote_judge true|false"
-
-
-def remote_judge_consent(args, what: str) -> Result[None, JudgeError]:
-    """The repository's committed answer to whether record text may go to TypeSafe: ``allow_remote_judge`` in
-    .sc/judge-jev/settings.yaml. Only ``true`` passes; ``false`` and an absent answer refuse.
-
-    The settings module (and PyYAML behind it) is imported only here, so only a live call needs it.
-    """
-    import judge_jev_settings as settings  # lazy: dry runs and fixture answers stay stdlib-only
-
-    start = pathlib.Path(getattr(args, "repository_root", "") or ".")
-    root = settings.find_repo_root(start)  # consent is a repository's answer: outside one there is none
-    if not root.ok:
-        return Err(_from_tool_error(root.error))
-    # The nearest settings file at or above the given path wins (REQ-070), not the one at the git top level:
-    # an install in a folder inside the repository writes its settings there.
-    answer = settings.remote_judge_consent(start.resolve())
-    if answer.ok and answer.value is True:
-        return Ok(None)
-    disabled = f"Sending record text to TypeSafe is disabled. {what} would leave this machine."
-    if answer.ok:  # False: the user said no
-        return fail("POLICY.REMOTE_JUDGE_DISABLED",
-                    f"{disabled} {REMOTE_JUDGE_SETTING} sets allow_remote_judge: false.",
-                    action="The user declined remote judging; only the user changes it (`python3 scripts/judge_jev_settings.py "
-                           "set allow_remote_judge true`, then commit). Use --dry-run to inspect the request instead.")
-    if answer.error.code == "SETTINGS.REMOTE_JUDGE_UNSET":
-        return fail("POLICY.REMOTE_JUDGE_DISABLED",
-                    f"{disabled} {REMOTE_JUDGE_SETTING} does not set allow_remote_judge.",
-                    action="Ask the user once whether record text may be sent to TypeSafe (Jev) for judging, record the answer "
-                           f"with `{REMOTE_JUDGE_SET}`, and commit {REMOTE_JUDGE_SETTING}. Never infer consent from "
-                           "existing run files or past runs. Use --dry-run to inspect the request instead.")
-    return Err(_from_tool_error(answer.error))  # DEPENDENCY.PYYAML, SETTINGS.*: never a silent default
-
-
-def _from_tool_error(error) -> JudgeError:
-    out = JudgeError(error.code, error.message, action=error.action or "")
-    out.data = dict(error.data) if error.data is not None else None
-    return out
-
-
-def remote_preflight(args, what: str) -> Result[str, JudgeError]:
-    """Key and consent checks shared by every live Jev call; returns the API key. Nothing leaves the machine before this passes."""
-    api_key = resolved_api_key()
-    checked = check_api_key(api_key)
-    if isinstance(checked, Err):
-        return checked
-    consent = remote_judge_consent(args, what)
-    if isinstance(consent, Err):
-        return consent
-    return Ok(api_key)
-
-
-def load_answers_fixture(path: str, keyed_by: str) -> Result[Any, JudgeError]:
-    """A fixture of Jev answers keyed by id (or '*'); Ok(None) when no path is given."""
-    if not path:
-        return Ok(None)
-    loaded = load_json(path, "answers fixture")
-    if isinstance(loaded, Err):
-        return loaded
-    fixture = loaded.value
-    if not isinstance(fixture, dict):
-        return fail("INPUT.MALFORMED", f"answers fixture must be an object keyed by {keyed_by} (or '*')")
-    enveloped = answers_envelope_error(fixture, f"answers fixture {path}")
-    if enveloped is not None:
-        return Err(enveloped)
-    return Ok(fixture)
-
-
-def answers_envelope_error(data, where: str) -> Optional[JudgeError]:
+def answers_envelope_error(data, where: str) -> Optional[ClientError]:
     """None when ``data`` is a valid answers-file envelope (AnswersFile), else INPUT.MALFORMED naming the field path; the one
     check behind `validate --answers` and --answers-file."""
     parsed = validate_model(AnswersFile, data)
     if isinstance(parsed, Ok):
         return None
-    return JudgeError("INPUT.MALFORMED", f"{where}: {parsed.error.text}",
+    return ClientError("INPUT.MALFORMED", f"{where}: {parsed.error.text}",
                       action="An answers file maps a request key to Jev's answers (an object), a non-empty list of them, or "
                              "an __error__ object with a string code of 1 to " + str(FIXTURE_CODE_LIMIT) + " characters and nothing else.")
 
 
-def check_threshold(value: float, name: str = "--threshold") -> Result[float, JudgeError]:
+def check_threshold(value: float, name: str = "--threshold") -> Result[float, ClientError]:
     if not (0.0 <= value <= 1.0):
         return fail("VALIDATION.INPUT", f"{name} must be between 0 and 1, got {value}")
     return Ok(value)
@@ -1120,55 +821,11 @@ def check_threshold(value: float, name: str = "--threshold") -> Result[float, Ju
 # --------------------------------------------------------------------------- #
 # batch (low layer, tracker-neutral): request lines in, one result line per (item, candidate, repeat) out
 # --------------------------------------------------------------------------- #
-BATCH_RESULT_SCHEMA = "judge-jev/jev-batch-result/1"
-BATCH_MAX_WORKERS = 4              # parallel Jev evaluators; the anchor-tuning protocol's cap
-BATCH_RETRIES = 1                  # one retry per failed call, recorded as retry_count on the line
-BATCH_FIXTURE_ERROR = "__error__"  # an answers-file attempt {"__error__": "<code>"} simulates a failed call
+FIXTURE_RETRYABLE_CODES = frozenset(("DECIDR.RATE_LIMITED", "DECIDR.OVERLOADED",
+                                     "DECIDR.NETWORK", "DECIDR.RESPONSE_INVALID"))
 
 
-class BatchSettings(NamedTuple):
-    gate: str              # plan | dev: the default roles when a candidate carries none
-    model: str
-    repeat: int
-    prefix: str            # request ids are <prefix>/<item>/<anchor>/<candidate>/r<n>
-    threshold: float       # the line's verdict; leaning is the same answers at threshold 0
-    timeout: float
-    max_workers: int
-    max_request_bytes: int
-    dry_run: bool
-
-
-class BatchJob(NamedTuple):
-    item_id: str
-    anchor_id: Optional[str]  # None for a request line without an anchor (a quality wave)
-    candidate_id: str
-    repeat: int
-    request_id: str
-    body: dict
-    questions: dict
-    roles: dict
-    kind: str
-
-
-def batch_request_id(prefix: str, item_id: str, anchor_id, candidate_id: str, repeat: int) -> str:
-    if anchor_id is None:  # a request line without an anchor
-        return f"{prefix}/{item_id}/{candidate_id}/r{repeat}"
-    return f"{prefix}/{item_id}/{anchor_id}/{candidate_id}/r{repeat}"
-
-
-def batch_run_id(request_id: str) -> str:
-    """Deterministic run id: the first 16 hex digits of SHA-256 over the request id."""
-    return hashlib.sha256(request_id.encode("utf-8")).hexdigest()[:16]
-
-
-def _safe_id(value, what: str) -> Result[str, JudgeError]:
-    if not isinstance(value, str) or not BATCH_ID_RE.fullmatch(value):
-        return fail("VALIDATION.INPUT", f"{what} {value!r} is not a safe id (letters, digits and _.:- only)",
-                    action="See assets/schemas/jev-batch-request.schema.json.")
-    return Ok(value)
-
-
-def request_line_error(refused: Refused, where: str) -> JudgeError:
+def request_line_error(refused: Refused, where: str) -> ClientError:
     """A request-line refusal: QUESTIONS.ROLES for a role problem, INPUT.MALFORMED for a candidate's question set, else
     VALIDATION.INPUT."""
     loc = refused.first_loc
@@ -1178,16 +835,11 @@ def request_line_error(refused: Refused, where: str) -> JudgeError:
         code = "INPUT.MALFORMED"
     else:
         code = "VALIDATION.INPUT"
-    return JudgeError(code, f"{where}: {refused.text}", action="See assets/schemas/jev-batch-request.schema.json.")
+    return ClientError(code, f"{where}: {refused.text}", action="See assets/schemas/jev-batch-request.schema.json.")
 
 
-def batch_jobs(line, number: int, settings: BatchSettings, base_roles: dict, log_fields=None) -> Result[list, JudgeError]:
-    """One request line -> its jobs (candidates x repeats, in order). Refuses a malformed line, an oversized request, or a
-    request whose log events the logger would refuse, before any call (``log_fields``: the fields the caller adds to every
-    event of the line).
-
-    A line without ``anchor`` (a quality wave: the record is the item) sends only the item, needs no roles and gets no
-    verdict; a line with one is gated exactly as before."""
+def batch_jobs(line, number: int, settings: BatchSettings, base_roles: dict) -> Result[list, ClientError]:
+    """Validate request shapes and model request-byte caps, then author the jobs."""
     where = f"request line {number}"
     anchored = isinstance(line, dict) and "anchor" in line
     parsed = validate_model(RequestLine, line, {"anchored": anchored, "base_roles": base_roles})
@@ -1206,173 +858,64 @@ def batch_jobs(line, number: int, settings: BatchSettings, base_roles: dict, log
     anchor_id = anchor.id if anchored else None
     for cand in request.questions:
         body = {"model": settings.model, "state": state, "questions": cand.questions}
-        size = len(encode_body(body))
+        size = len(json.dumps(body).encode("utf-8"))
         if size > settings.max_request_bytes:
             return fail("JEV.CONTEXT_EXCEEDED", f"{where}: the request for {item.id}/{cand.candidate_id} is {size} bytes, over --max-request-bytes {settings.max_request_bytes}",
                         action="Shorten the item (see references/plan-size-and-shape.md); never raise the cap to make it fit.")
-        first = len(jobs)
+
         for r in range(1, settings.repeat + 1):
             rid = batch_request_id(settings.prefix, item.id, anchor_id, cand.candidate_id, r)
             jobs.append(BatchJob(item.id, anchor_id, cand.candidate_id, r, rid, body, cand.questions, cand.effective_roles, kind))
-        checked = check_log_events(jobs[first:][-1], settings, f"{where}: {item.id}/{cand.candidate_id}", log_fields or {})
-        if isinstance(checked, Err):
-            return checked
+
     return Ok(jobs)
 
 
-def _fixture_keys(job: BatchJob) -> tuple:
-    return (f"{job.item_id}/{job.candidate_id}/r{job.repeat}", f"{job.item_id}/{job.candidate_id}", job.candidate_id, "*")
-
-
-def _fixture_missing(keys: tuple) -> Err:
-    return fail("FIXTURE.MISSING", f"answers fixture has no entry for {keys[0]} (or {keys[1]}, {keys[2]}, '*')",
-                action=f"Add an entry for {keys[0]} to the answers file.")
-
-
-def check_fixture_coverage(lines: list, settings: BatchSettings, fixture) -> Result[None, JudgeError]:
-    """FIXTURE.MISSING for the first request of ``lines`` the answers fixture has no entry (and no ``*``) for, before any is
-    sent. Ok when there is no fixture or the run is a dry run (it consults none)."""
-    if fixture is None or settings.dry_run:
-        return Ok(None)
-    base = load_question_set(settings.gate)
-    if isinstance(base, Err):
-        return base
-    for number, line in enumerate(lines, start=1):
-        jobs = batch_jobs(line, number, settings, base.value.roles)
-        if isinstance(jobs, Err):
-            return jobs
-        for job in jobs.value:
-            keys = _fixture_keys(job)
-            if not any(k in fixture for k in keys):
-                return _fixture_missing(keys)
-    return Ok(None)
-
-
-def _fixture_attempt(job: BatchJob, fixture: dict, attempt: int) -> Result[dict, JudgeError]:
-    keys = _fixture_keys(job)
-    entry = next((fixture[k] for k in keys if k in fixture), None)
-    if entry is None:
-        return _fixture_missing(keys)
-    if isinstance(entry, list):
-        if not entry:
-            return fail("FIXTURE.MISSING", f"answers fixture entry for {keys[0]} is an empty list")
-        entry = entry[min(attempt, len(entry)) - 1]
-    if isinstance(entry, dict) and BATCH_FIXTURE_ERROR in entry:
-        code = str(entry[BATCH_FIXTURE_ERROR])
-        return fail(code, f"fixture failure {code}", recoverable=code in TRANSIENT_CODES)
-    return Ok({"model": "fixture", "answers": entry})
-
-
-class _AbortFlag:
-    """Set once by the first call that must stop the batch (AUTH.CREDENTIALS, POLICY.*); later jobs send nothing."""
-
-    def __init__(self):
-        self._event = threading.Event()
-        self.error = None
-
-    def set(self, error: JudgeError) -> None:
-        self.error = error
-        self._event.set()
-
-    def is_set(self) -> bool:
-        return self._event.is_set()
-
-
-def _line(job: BatchJob, settings: BatchSettings, raw, attempts: list, error, dry_run: bool) -> dict:
+def batch_verdict_fields(job, settings, raw):
+    """Consumer verdict interpretation; record layout stays in the generated client."""
     verdict = min_conf = leaning = None
-    if raw is not None and job.anchor_id is not None:  # a line without an anchor has no gate: its caller reads the answers
+    if raw is not None and job.anchor_id is not None:
         verdict, min_conf = decide(raw["answers"], job.roles, settings.threshold, job.kind)
         leaning = decide(raw["answers"], job.roles, 0.0, job.kind)[0]
-    return redact_sensitive({
-        "schema": BATCH_RESULT_SCHEMA, "request_id": job.request_id, "run_id": batch_run_id(job.request_id),
-        "item_id": job.item_id, "anchor_id": job.anchor_id, "candidate_id": job.candidate_id, "repeat": job.repeat,
-        "request_sha256": hashlib.sha256(encode_body(job.body)).hexdigest(), "questions_sha256": questions_digest(job.questions),
-        "request": job.body, "roles": job.roles, "kind": job.kind, "dry_run": dry_run, "ok": raw is not None,
-        "raw_response": raw, "answers": raw["answers"] if raw is not None else None,
-        "model_answered": raw.get("model") if raw is not None else None,
-        "threshold": settings.threshold, "verdict": verdict, "min_confidence": min_conf, "leaning": leaning,
-        "retry_count": max(len(attempts) - 1, 0), "attempts": attempts,
-        "error": None if error is None else {"code": error.code, "message": _clip(error.message, ATTEMPT_MESSAGE_LIMIT), "recoverable": error.recoverable},
-    })
+    return dict(verdict=verdict, min_confidence=min_conf, leaning=leaning)
 
 
-def run_batch_job(job: BatchJob, settings: BatchSettings, api_key: str, fixture, abort: _AbortFlag) -> dict:
-    """One call with one retry on a recoverable failure; returns the result line (raw evidence, redacted)."""
+def _batch_result_line(job: BatchJob, settings: BatchSettings, record) -> dict:
+    return decidr_client.result_line(job, settings, record if record["ok"] else None, [],
+        None if record["ok"] else record["error"], False, result_fields=batch_verdict_fields)
+
+
+def run_batch_job(job: BatchJob, settings: BatchSettings, fixture) -> dict:
+    """Supply this consumer's verdict callback to the shared result record builder."""
     if settings.dry_run:
-        return _line(job, settings, None, [], None, True)
+        return decidr_client.result_line(job, settings, None, [], None, True)
     attempts, raw, error = [], None, None
-    for attempt in range(1, BATCH_RETRIES + 2):
-        if abort.is_set():
-            error = abort.error
-            attempts.append({"attempt": attempt, "ok": False, "error": {"code": error.code, "message": "not sent: the batch aborted", "recoverable": False}})
-            break
-        got = _fixture_attempt(job, fixture, attempt) if fixture is not None else call_jev(job.body, api_key, settings.timeout)
-        if isinstance(got, Ok):
-            got = validate_response(got.value, job.questions)
-        if isinstance(got, Ok):
-            raw, error = got.value, None
+    for attempt in range(1, BATCH_FIXTURE_RETRY_LIMIT + 2):
+        try:
+            _checked = decidr_client.fixture_attempt(job, fixture, attempt, transient_codes=FIXTURE_RETRYABLE_CODES)
+            if not _checked["ok"]:
+                error = _checked["error"]
+                attempts.append({"attempt": attempt, "ok": False,
+                    "error": {"code": error.code, "message": _clip(error.message, ATTEMPT_MESSAGE_LIMIT),
+                              "recoverable": error.retryable}})
+                if not error.retryable:
+                    break
+                continue
+            else:
+                raw = _checked["value"]
+            error = None
             attempts.append({"attempt": attempt, "ok": True})
             break
-        error = got.error
-        attempts.append({"attempt": attempt, "ok": False, "error": {"code": error.code, "message": _clip(error.message, ATTEMPT_MESSAGE_LIMIT), "recoverable": error.recoverable}})
-        if error.code in ABORT_CODES:
-            abort.set(error)
-            break
-        if not (error.recoverable or is_transient(error)) or attempt > BATCH_RETRIES:
-            break
-        if fixture is None:
-            _sleep(error.retry_after if error.retry_after is not None else RETRY_DELAYS[0])
-    return _line(job, settings, raw, attempts, error, False)
+        except ClientError as exc:
+            error = exc
+            attempts.append({"attempt": attempt, "ok": False,
+                "error": {"code": error.code, "message": _clip(error.message, ATTEMPT_MESSAGE_LIMIT),
+                          "recoverable": error.retryable}})
+            if not error.retryable:
+                break
+    return decidr_client.result_line(job, settings, raw, attempts, error, False, result_fields=batch_verdict_fields)
 
 
-async def _aiter(source):
-    if hasattr(source, "__aiter__"):
-        async for value in source:
-            yield value
-    else:
-        for value in source:
-            yield value
-
-
-class BatchInputError(Exception):
-    """A request line the async API cannot judge; carries the typed JudgeError. The CLI validates every line first, so it never sees one."""
-
-    def __init__(self, error: JudgeError):
-        super().__init__(error.message)
-        self.error = error
-
-
-async def stream_batch(source, settings: BatchSettings, api_key: str = "", fixture=None):
-    """Library API: an async iterator of result lines for an (async) iterable of request-line dicts.
-
-    At most ``settings.max_workers`` Jev calls run at once. Lines are yielded in request order (candidates,
-    then repeats, within each request line) as soon as each one and every line before it has an answer, so
-    the stream is deterministic for the same input; consumers still key lines by id, never by position.
-    Raises BatchInputError for an invalid request line.
-    """
-    loop = asyncio.get_running_loop()
-    base = load_question_set(settings.gate)
-    if isinstance(base, Err):
-        raise BatchInputError(base.error)
-    abort = _AbortFlag()
-    pending = collections.deque()
-    window = settings.max_workers * 2
-    with concurrent.futures.ThreadPoolExecutor(max_workers=settings.max_workers) as pool:
-        number = 0
-        async for line in _aiter(source):
-            number += 1
-            jobs = batch_jobs(line, number, settings, base.value.roles)
-            if isinstance(jobs, Err):
-                raise BatchInputError(jobs.error)
-            for job in jobs.value:
-                pending.append(loop.run_in_executor(pool, run_batch_job, job, settings, api_key, fixture, abort))
-                while len(pending) >= window:
-                    yield await pending.popleft()
-        while pending:
-            yield await pending.popleft()
-
-
-def parse_request_lines(text: str, path: str) -> Result[list, JudgeError]:
+def parse_request_lines(text: str, path: str) -> Result[list, ClientError]:
     """Request lines from the text of a request stream: one JSON object per non-empty line."""
     lines = []
     for n, line in enumerate(text.splitlines(), start=1):
@@ -1387,7 +930,7 @@ def parse_request_lines(text: str, path: str) -> Result[list, JudgeError]:
     return Ok(lines)
 
 
-def read_request_lines(path: str) -> Result[list, JudgeError]:
+def read_request_lines(path: str) -> Result[list, ClientError]:
     """Request lines from a file or stdin (``-``): the same parser for both, one JSON object per non-empty line."""
     raw = read_source(path, "request stream", action="Pass a JSONL file, or - for stdin.")
     if isinstance(raw, Err):
@@ -1395,140 +938,20 @@ def read_request_lines(path: str) -> Result[list, JudgeError]:
     return parse_request_lines(raw.value, path)
 
 
-def write_stdout_line(text: str) -> None:
-    """One JSONL line to stdout, byte for byte as written to the log: through the binary buffer, because a text-mode
-    stdout on Windows turns "\n" into "\r\n". A stream without a buffer (a test's StringIO) gets the text."""
-    buffer = getattr(sys.stdout, "buffer", None)
-    if buffer is None:
-        sys.stdout.write(text)
-        sys.stdout.flush()
-        return
-    sys.stdout.flush()
-    buffer.write(text.encode("utf-8"))
-    buffer.flush()
-
-
-def encode_result_line(line: dict) -> str:
-    return json.dumps(line, ensure_ascii=False) + "\n"  # key order kept: request_sha256 hashes the request as sent
-
-
-def batch_settings(args, prefix: str) -> Result[BatchSettings, JudgeError]:
-    if getattr(args, "repeat", 1) < 1:
-        return fail("VALIDATION.INPUT", "--repeat must be at least 1")
-    if not 1 <= args.max_workers <= BATCH_MAX_WORKERS:
-        return fail("VALIDATION.INPUT", f"--max-workers must be between 1 and {BATCH_MAX_WORKERS}")
-    if not prefix.strip() or any(c.isspace() for c in prefix):
-        return fail("VALIDATION.INPUT", "--request-prefix must be non-empty and contain no whitespace")
-    threshold = check_threshold(getattr(args, "threshold", DEFAULT_THRESHOLD))
-    if isinstance(threshold, Err):
-        return threshold
-    gate = getattr(args, "gate", "plan")
-    cap = request_cap(gate, getattr(args, "max_request_bytes", None))
-    if isinstance(cap, Err):
-        return cap
-    return Ok(BatchSettings(gate, args.model, getattr(args, "repeat", 1), prefix, threshold.value, args.timeout,
-                            args.max_workers, cap.value, bool(args.dry_run)))
-
-
-def request_cap(gate: str, requested) -> Result[int, JudgeError]:
-    """The request size limit: ``requested`` or the gate's default, at most MAX_REQUEST_BYTES_CEILING."""
-    cap = requested or (DEFAULT_MAX_REQUEST_BYTES if gate == "plan" else DEFAULT_MAX_REQUEST_BYTES_DEV)
-    if cap > MAX_REQUEST_BYTES_CEILING:
-        return fail("VALIDATION.INPUT", f"--max-request-bytes {cap} is over {MAX_REQUEST_BYTES_CEILING}: every request is logged whole "
-                    "and the run log refuses events over 64 KiB",
-                    action=f"Pass --max-request-bytes {MAX_REQUEST_BYTES_CEILING} or less, or shorten the item text.")
-    return Ok(cap)
+def request_cap(gate: str, requested) -> Result[int, ClientError]:
+    return Ok(requested or (DEFAULT_MAX_REQUEST_BYTES if gate == "plan" else DEFAULT_MAX_REQUEST_BYTES_DEV))
 
 
 LOG_SERVICE = "judge-jev"
 LOG_TARGET = "judge-jev.batch"
-SC_OBSERVABILITY_SPEC = "sc-observability==1.5.0"
 
 
-class RunLog:
-    """The run log (REQ-JEV-0008): one owned sc-observability logger per command, writing under
-    ``<log_root>/logs/judge-jev.log.jsonl``. Every event carries the run name plus the caller's ``fields``."""
-
-    def __init__(self, sco, logger, run: str, log_root: pathlib.Path, size_at_open: int = 0):
-        self._sco = sco
-        self._logger = logger
-        self.run = run
-        self.log_root = log_root
-        self._size_at_open = size_at_open
-        self._events = 0
-
-    @property
-    def path(self) -> pathlib.Path:
-        return self.log_root / "logs" / f"{LOG_SERVICE}.log.jsonl"
-
-    def event(self, action: str, fields: dict, correlation_id=None) -> Result[None, JudgeError]:
-        """One log event, redacted like every emitted value; anything but an accepted admission is LOG.WRITE."""
-        got = self._logger.log(self._sco.LogEvent(level="info", target=LOG_TARGET, action=action,
-                                                  correlation_id=correlation_id,
-                                                  fields=redact_sensitive({"run": self.run, **fields})))
-        if isinstance(got, self._sco.Err) or got.value.kind != "accepted":
-            detail = getattr(got.error, "message", got.error) if isinstance(got, self._sco.Err) else got.value.kind
-            return fail("LOG.WRITE", f"the sc-observability logger refused the {action} event: {detail}",
-                        action="Read the message; the event was not recorded, so rerun once the cause is fixed.")
-        self._events += 1
-        return Ok(None)
-
-    def flush(self) -> Result[None, JudgeError]:
-        got = self._logger.flush()
-        if isinstance(got, self._sco.Err):
-            return fail("LOG.WRITE", f"the sc-observability logger could not flush: {getattr(got.error, 'message', got.error)}")
-        return Ok(None)
-
-    def close(self) -> Result[None, JudgeError]:
-        got = self._logger.shutdown()
-        if isinstance(got, self._sco.Err):
-            return fail("LOG.WRITE", f"the sc-observability logger could not shut down: {getattr(got.error, 'message', got.error)}")
-        try:  # the logger admits events it later fails to write, so check the file grew
-            grew = self.path.stat().st_size > self._size_at_open
-        except OSError:
-            grew = False
-        if self._events and not grew:
-            return fail("LOG.WRITE", f"{self._events} event(s) were admitted but {self.path} did not grow; the run is not logged",
-                        action="Check the run directory is a writable directory, then rerun.")
-        return Ok(None)
-
-
-def logger_module():
-    """The sc-observability module (imported lazily: only a command that logs, or sizes a log event, needs it)."""
-    try:
-        import sc_observability as sco
-    except ImportError as exc:
-        return fail("DEPENDENCY.SC_OBSERVABILITY", f"the sc-observability logger is required for the run log and did not import: {exc}",
-                    action=f"Run with `uv run --script jev_judge.py ...` (its inline metadata pins {SC_OBSERVABILITY_SPEC}), "
-                           f"or python3 -m pip install '{SC_OBSERVABILITY_SPEC}' (Python 3.11+).")
-    return Ok(sco)
-
-
-def open_run_log(log_root, run_name: str) -> Result[RunLog, JudgeError]:
-    """Start the run's logger; the run name defaults to a UTC timestamp and must be a safe id."""
-    name = run_name or stamp()
-    checked = _safe_id(name, "--run-name")
-    if isinstance(checked, Err):
-        return checked
-    module = logger_module()
-    if isinstance(module, Err):
-        return module
-    sco = module.value
-    root = pathlib.Path(log_root)
-    log_file = root / "logs" / f"{LOG_SERVICE}.log.jsonl"
-    try:  # before any call: the log file must be appendable
-        log_file.parent.mkdir(parents=True, exist_ok=True)
-        with open(log_file, "ab"):
-            pass
-        size_at_open = log_file.stat().st_size
-    except OSError as exc:
-        return fail("LOG.WRITE", f"the run log {log_file} is not writable: {exc}",
-                    action="Pass a --run-dir that is (or can be created as) a writable directory.")
-    created = sco.create_logger(sco.LoggerConfig(service=LOG_SERVICE, log_root=str(root)))
-    if isinstance(created, sco.Err):
-        return fail("LOG.WRITE", f"the sc-observability logger could not start under {root}: {getattr(created.error, 'message', created.error)}",
-                    action="Check the run directory is writable.")
-    return Ok(RunLog(sco, created.value, name, root, size_at_open))
+def open_run_log() -> Result[Any, ClientError]:
+    loaded = decidr_client.load_wheel()
+    if isinstance(loaded, dict):
+        return Err(decidr_client.wheel_error(loaded["error"]))
+    created = decidr_client._logger(loaded.logger, None)
+    return Ok(created["value"]) if created["ok"] else Err(decidr_client.wheel_error(created["error"]))
 
 
 def result_line_events(line: dict, fields: dict) -> list:
@@ -1545,173 +968,147 @@ def result_line_events(line: dict, fields: dict) -> list:
     return events
 
 
-def log_result_line(log: RunLog, line: dict, fields: dict) -> Result[None, JudgeError]:
-    """A result line as its events (result_line_events), flushed. The logger refuses an event over its size limit; every
-    event was sized before the request was sent (check_log_events)."""
+def log_result_line(log, line: dict, fields: dict) -> None:
+    import sc_agent
     for action, event_fields in result_line_events(line, fields):
-        logged = log.event(action, event_fields, correlation_id=line["run_id"])
-        if isinstance(logged, Err):
-            return logged
-    return log.flush()
+        sc_agent.log(log, {"target": LOG_TARGET, "action": action, "correlation_id": line["run_id"],
+                           "fields": redact_sensitive(decidr_client.json_answers(event_fields))})
+    sc_agent.flush(log)
 
 
-# The size of a log event is measured the way the sc-observability logger measures it (sc-observability 1.5.0,
-# Logger.log): the event's fields encoded as typed values (sc_observability._event), serialised as compact ASCII JSON, in
-# UTF-8 bytes, against AdapterPolicy().max_request_bytes. test_log_event_limit pins this to the logger's own refusal.
-LOG_RUN_NAME_WORST = "r" * 128  # a run name is a safe id: at most 128 characters
+def missing_project_error(error: ClientError) -> Optional[ClientError]:
+    """Give the upstream project refusal the consumer's actionable CLI recovery."""
+    if isinstance(error.data, dict) and error.data.get("id") == "config.missing_project":
+        return ClientError("DECIDR.CONFIG", "A live run needs a project: pass --project <name> or set SC_PROJECT=<name>.",
+                           action="Pass --project <name> to this command or export SC_PROJECT=<name> and rerun.",
+                           data=error.data, attempts=error.attempts)
+    return None
 
 
-def log_event_size(sco, action: str, fields: dict, correlation_id=None) -> Result[int, str]:
-    """The bytes the logger counts for one event, or the logger's own reason it cannot encode the event (a nesting depth)."""
-    event = sco.LogEvent(level="info", target=LOG_TARGET, action=action, correlation_id=correlation_id,
-                         fields=redact_sensitive({"run": LOG_RUN_NAME_WORST, **fields}))
-    encoded = sco._event(event)
-    if isinstance(encoded, sco.Err):
-        return Err(str(getattr(encoded.error, "message", encoded.error)))
-    return Ok(len(json.dumps(encoded.value, separators=(",", ":")).encode("utf-8")))
-
-
-def check_event_sizes(events: list, where: str) -> Result[None, JudgeError]:
-    """Each (action, fields, correlation_id) event fits the logger's limit; else the event and its size are named."""
-    module = logger_module()
-    if isinstance(module, Err):
-        return module
-    sco = module.value
-    limit = sco.AdapterPolicy().max_request_bytes
-    for action, fields, correlation_id in events:
-        size = log_event_size(sco, action, fields, correlation_id)
-        if isinstance(size, Err):
-            return fail("VALIDATION.INPUT", f"{where}: the {action} log event cannot be logged: {size.error}",
-                        action="Shorten or flatten the part of the request the message names.")
-        if size.value > limit:
-            return fail("JEV.CONTEXT_EXCEEDED",
-                        f"{where}: the {action} log event would be {size.value} bytes, over the run log's {limit}-byte event limit; "
-                        "the logger would refuse it after Jev answered",
-                        action="Ask fewer questions or options in one request, or shorten the item; never raise a cap to make it fit.")
-    return Ok(None)
-
-
-def worst_answers(questions: dict, pick=None) -> dict:
-    """The largest answers Jev can give to ``questions`` that validate_response accepts: every question answered, the choice
-    ``pick(options, criteria)`` (default the longest option name) with nearly all the probability and every other option with a
-    probability of the longest repr."""
-    out = {}
-    for qid, question in questions.items():
-        criteria = question.get("criteria") if isinstance(question, dict) else None
-        options = list(criteria) if isinstance(criteria, dict) and criteria else ["x"]
-        choice = pick(options, criteria if isinstance(criteria, dict) else {}) if pick else max(options, key=lambda o: len(json.dumps(o)))
-        out[qid] = {"type": "choice", "choice": choice, "confidence": WORST_PROBABILITY,
-                    "probabilities": {o: 0.9999999999999999 if o == choice else WORST_PROBABILITY for o in options}}
-    return out
-
-
-def worst_line(job: BatchJob, settings: BatchSettings, pick=None) -> dict:
-    """The largest result line ``job`` can produce: the largest answers, a first attempt that failed with the longest
-    message and a second that answered (only a transient failure is retried, and its code is short). Messages are clipped
-    by characters but the logger measures ASCII-escaped JSON, so the worst message is ATTEMPT_MESSAGE_LIMIT characters that
-    each escape to 12 bytes (WORST_CHAR), not "x"s."""
-    raw = {"model": "m" * 64, "answers": worst_answers(job.questions, pick), "usage": {"input_tokens": 2 ** 63 - 1, "output_tokens": 2 ** 63 - 1}}
-    failed = {"attempt": 1, "ok": False, "error": {"code": "JEV.RESPONSE_INVALID", "message": WORST_CHAR * ATTEMPT_MESSAGE_LIMIT, "recoverable": True}}
-    return _line(job, settings, raw, [failed, {"attempt": 2, "ok": True}], None, False)
-
-
-def check_log_events(job: BatchJob, settings: BatchSettings, where: str, fields: dict) -> Result[None, JudgeError]:
-    """REQ-JEV-0211: the request event, the largest possible answer event and the result event of ``job`` fit the logger's
-    event limit, before anything is sent (and in a dry run alike)."""
-    line = worst_line(job, settings)
-    return check_event_sizes([(action, event_fields, line["run_id"]) for action, event_fields in result_line_events(line, fields)], where)
-
-
-def pump_batch(lines: list, settings: BatchSettings, api_key: str, fixture, log: RunLog, echo: bool,
-               fields=None) -> Result[list, JudgeError]:
-    """Run the low layer over validated request lines; each result line goes, unchanged, to stdout (when ``echo``)
-    and into the run log as its request, answer and result events, flushed after every line so a crash keeps the
-    evidence."""
-
-    async def drive() -> Result[list, JudgeError]:
-        out = []
-        async for line in stream_batch(lines, settings, api_key, fixture):
-            logged = log_result_line(log, line, fields or {})
-            if isinstance(logged, Err):
-                return logged
-            if echo:
-                write_stdout_line(encode_result_line(line))
-            out.append(line)
-        return Ok(out)
-
-    try:
-        return asyncio.run(drive())
-    except BatchInputError as exc:
-        return Err(exc.error)
-
-
-def validate_request_lines(lines: list, settings: BatchSettings) -> Result[int, JudgeError]:
-    """Every line checked before any call: a bad line late in the stream never leaves earlier requests half-sent."""
+def _live_batch_results(lines: list, settings: BatchSettings, log: Any, echo: bool,
+                        fields=None, *, repository_root=".", project: Optional[str] = None) -> Result[list, ClientError]:
+    """Send validated jobs through sc-agent's batch API and persist each result as it arrives."""
     base = load_question_set(settings.gate)
     if isinstance(base, Err):
         return base
-    total, keys = 0, set()
-    for number, line in enumerate(lines, start=1):
-        jobs = batch_jobs(line, number, settings, base.value.roles)
-        if isinstance(jobs, Err):
-            return jobs
-        for job in jobs.value:
-            if job.request_id in keys:
-                return fail("VALIDATION.INPUT", f"request {job.request_id} appears twice in the stream",
-                            action="Pair each item, anchor and candidate once; use --repeat for repeats.")
-            keys.add(job.request_id)
-        total += len(jobs.value)
-    return Ok(total)
+    jobs = []
+    for number, request_line in enumerate(lines, start=1):
+        built = batch_jobs(request_line, number, settings, base.value.roles)
+        if isinstance(built, Err):
+            return built
+        jobs.extend(built.value)
+    result_lines = {}
+    project_refusal = []
+    import sc_agent
+    cancel = sc_agent.Cancel()
+
+    def persist(record):
+        if not record["ok"] and (error := missing_project_error(record["error"])) is not None:
+            if not project_refusal:
+                project_refusal.append(error)
+                cancel.cancel()
+        if project_refusal:
+            return
+        position = record["position"]
+        job = jobs[position]
+        result_line = _batch_result_line(job, settings, record)
+        log_result_line(log, result_line, fields or {})
+        if echo:
+            decidr_client.write_stdout_line(decidr_client.encode_result_line(result_line, redact=redact_sensitive))
+        result_lines[position] = result_line
+
+    batch = decidr_client.call_batch_results(
+        [job.body for job in jobs],
+        model=settings.model, project=project,
+        abort_on=frozenset({"auth"}), cancel=cancel, general_log=log, timeout_secs=settings.timeout,
+        workers=settings.max_workers, on_result=persist, repository_root=repository_root,
+    )
+    if project_refusal:
+        return Err(project_refusal[0])
+    if not batch["ok"]:
+        return Err(missing_project_error(batch["error"]) or batch["error"])
+    return Ok([result_lines[position] for position in range(len(jobs))])
 
 
-def run_low_layer(args, lines: list) -> Result[Any, JudgeError]:
+def judge_batch(lines, settings, fixture, log, echo, fields=None, *, repository_root=".", project: Optional[str] = None):
+    """Compose consumer job authoring with the shared stream and durable result pump."""
+    if fixture is None and not settings.dry_run:
+        return _live_batch_results(lines, settings, log, echo, fields, repository_root=repository_root, project=project)
+    base = load_question_set(settings.gate)
+    if isinstance(base, Err):
+        return base
+    results = []
+    for number, request in enumerate(lines, start=1):
+        built = batch_jobs(request, number, settings, base.value.roles)
+        if isinstance(built, Err):
+            return built
+        for job in built.value:
+            result = run_batch_job(job, settings, fixture)
+            log_result_line(log, result, fields or {})
+            if echo:
+                decidr_client.write_stdout_line(decidr_client.encode_result_line(result, redact=redact_sensitive))
+            results.append(result)
+    return Ok(results)
+
+
+def run_low_layer(args, lines: list) -> Result[Any, ClientError]:
     """The shared CLI path for `batch` and `bead-batch`: validate, consent, stream, log. Stdout carries only result lines."""
-    settings = batch_settings(args, args.request_prefix)
-    if isinstance(settings, Err):
-        return settings
-    settings = settings.value
-    checked = validate_request_lines(lines, settings)
-    if isinstance(checked, Err):
-        return checked
-    loaded = load_answers_fixture(args.answers_file, "'<item>/<candidate>/r<n>', '<item>/<candidate>', '<candidate>'")
-    if isinstance(loaded, Err):
-        return loaded
-    fixture = loaded.value
-    covered = check_fixture_coverage(lines, settings, fixture)
-    if isinstance(covered, Err):
-        return covered
-    run_dir = args.run_dir or (str(pathlib.Path(args.anchors).parent / "anchor-runs") if getattr(args, "anchors", "") else "")
-    if not run_dir:
-        return fail("VALIDATION.INPUT", "the result log needs a directory: pass --anchors (log under its anchor-runs/) or --run-dir",
-                    action="Pass --anchors <plan>/anchors.json so the log lands in <plan>/anchor-runs/.")
+    _checked = decidr_client.batch_settings(args, args.request_prefix,
+        check_threshold=check_threshold, request_cap=request_cap)
+    if not _checked["ok"]:
+        return Err(_checked["error"])
+    else:
+        settings = _checked["value"]
+    base = load_question_set(settings.gate)
+    if isinstance(base, Err):
+        return base
+    try:
+        _checked = decidr_client.validate_request_lines(lines, settings, base.value.roles, batch_jobs)
+        if not _checked["ok"]:
+            return Err(_checked["error"])
+        _checked = decidr_client.load_answers_fixture(args.answers_file,
+            "'<item>/<candidate>/r<n>', '<item>/<candidate>', '<candidate>'", load_json,
+            validate_envelope=answers_envelope_error)
+        if not _checked["ok"]:
+            return Err(_checked["error"])
+        else:
+            fixture = _checked["value"]
+        _checked = decidr_client.check_fixture_coverage(lines, settings, base.value.roles, batch_jobs, fixture)
+        if not _checked["ok"]:
+            return Err(_checked["error"])
+    except ClientError as exc:
+        return Err(exc)
     run_name = args.run_name or stamp()
-    checked = _safe_id(run_name, "--run-name")  # refused before the logger creates anything
-    if isinstance(checked, Err):
-        return checked
-    api_key = ""
+    try:
+        _checked = decidr_client.safe_id(run_name, "--run-name")
+        if not _checked["ok"]:
+            return Err(_checked["error"])
+    except ClientError as exc:
+        return Err(exc)
     if not settings.dry_run and fixture is None:
-        cleared = remote_preflight(args, "The anchor statements, scopes and item texts in the request stream")
-        if isinstance(cleared, Err):
-            return cleared
-        api_key = cleared.value
-    log = open_run_log(run_dir, run_name)
+        try:
+            _checked = decidr_client.remote_preflight(args.repository_root, "The anchor statements, scopes and item texts in the request stream")
+            if not _checked["ok"]:
+                return Err(_checked["error"])
+        except ClientError as exc:
+            return Err(exc)
+    log = open_run_log()
     if isinstance(log, Err):
         return log
-    pumped = pump_batch(lines, settings, api_key, fixture, log.value, echo=True)
-    closed = log.value.close()
+    import sc_agent
+    try:
+        pumped = judge_batch(lines, settings, fixture, log.value, echo=True, fields={"run": run_name}, repository_root=args.repository_root, project=args.project)
+    except KeyboardInterrupt:
+        sc_agent.flush(log.value)
+        raise
+    sc_agent.flush(log.value)
     if isinstance(pumped, Err):
         return pumped
-    if isinstance(closed, Err):
-        return closed
-    return Ok(StreamedResult([x for x in pumped.value if not x["ok"] and not x["dry_run"]]))
+
+    return Ok(decidr_client.streamed_result(pumped.value))
 
 
-class StreamedResult(NamedTuple):
-    """A command whose stdout was the result lines: main prints nothing more; exit 2 when any line has no answer."""
-    failed: list
-
-
-def cmd_batch(args) -> Result[Any, JudgeError]:
+def cmd_batch(args) -> Result[Any, ClientError]:
     lines = read_request_lines(args.input)
     if isinstance(lines, Err):
         return lines
@@ -1720,13 +1117,12 @@ def cmd_batch(args) -> Result[Any, JudgeError]:
 
 def add_stream_options(parser) -> None:
     """Options shared by `batch` and `bead-batch`: both run the same low layer."""
-    parser.add_argument("--run-dir", default="", help="log root of the sc-observability run log (<run-dir>/logs/judge-jev.log.jsonl, appended to); default <anchors dir>/anchor-runs")
     parser.add_argument("--run-name", default="", help="run name carried by every log event; default a UTC timestamp")
     parser.add_argument("--repeat", type=int, default=1, help="identical requests per (item, candidate); default 1")
     parser.add_argument("--request-prefix", default="batch", help="request ids are <prefix>/<item>/<anchor>/<candidate>/r<n>")
     parser.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD, help="confidence threshold of each line's verdict")
     parser.add_argument("--max-workers", type=int, default=BATCH_MAX_WORKERS, help=f"parallel Jev calls, 1 to {BATCH_MAX_WORKERS}")
-    parser.add_argument("--max-request-bytes", type=int, default=None, help=f"refuse any request over this before sending; at most {MAX_REQUEST_BYTES_CEILING} (requests are logged whole); default the gate's cap")
+    parser.add_argument("--max-request-bytes", type=int, default=None, help="refuse any request over this before sending; default the gate's cap")
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--timeout", type=float, default=30.0)
     parser.add_argument("--dry-run", action="store_true", help="emit the result lines with the requests only; call nothing")
@@ -1739,23 +1135,6 @@ def add_stream_options(parser) -> None:
 # --------------------------------------------------------------------------- #
 QUALITY_TABLES = {"req": "requirements", "nfr": "requirements", "adr": "decisions"}  # Raptor import index tables
 QUALITY_PREFIX = "quality"
-QUALITY_LOG_DIR = ".sc/judge-jev"  # the fallback log root when the home directory is unknown
-RUN_DIR_HELP = ("log root of the sc-observability run log (<run-dir>/logs/judge-jev.log.jsonl, appended to); default "
-                "~/.judge-jev/<repository name>/<UTC date>, shared by every worktree of the repository "
-                f"({QUALITY_LOG_DIR} when the home directory is unknown)")
-
-
-def quality_log_root(args) -> str:
-    """The log root of a ``quality`` or ``compare-definition`` run: ``--run-dir`` when given, else the central per-user
-    folder ``~/.judge-jev/<repository name>/<UTC date>`` (resolved once per command), else ``QUALITY_LOG_DIR`` when the
-    home directory cannot be determined."""
-    if not getattr(args, "_log_root", ""):
-        chosen = args.run_dir
-        if not chosen:
-            central = judge_jev_paths.central_log_root(pathlib.Path(getattr(args, "repository_root", "") or "."))
-            chosen = str(central) if central is not None else QUALITY_LOG_DIR
-        args._log_root = chosen
-    return args._log_root
 
 
 class QualityTree(NamedTuple):
@@ -1775,12 +1154,12 @@ class QualityTree(NamedTuple):
         return ranks[position - 1] if ranks else position
 
 
-def _tree_error(path: str, message: str) -> Err[JudgeError]:
+def _tree_error(path: str, message: str) -> Err[ClientError]:
     return fail("QUALITY.TREE", f"quality tree {path}: {message}",
                 action="Fix the tree file; see assets/questions/quality-req.json for the shape.")
 
 
-def parse_quality_tree(raw: str, path: str, override: bool = False) -> Result[QualityTree, JudgeError]:
+def parse_quality_tree(raw: str, path: str, override: bool = False) -> Result[QualityTree, ClientError]:
     """The text of a tree file as a QualityTree: strict JSON, then the QualityTreeModel (every node, question and rule, the
     graph and its cycles). A node is a wave or a leaf ({verdict}). A wave has questions and exactly one of: ``next``, an
     ordered list of {when: {question id: choice}, goto: node} (every pair must match; the first matching rule wins), or
@@ -1802,7 +1181,7 @@ def parse_quality_tree(raw: str, path: str, override: bool = False) -> Result[Qu
     return Ok(QualityTree(tree.id, content_sha256(raw), path, override, tree.start, tree.nodes, tree.kind))
 
 
-def parse_quality_tree_ttl(raw: str, path: str, override: bool = False) -> Result[QualityTree, JudgeError]:
+def parse_quality_tree_ttl(raw: str, path: str, override: bool = False) -> Result[QualityTree, ClientError]:
     """A tree file in Turtle: loaded and SHACL-validated by jev_graph (its errors as they are), compiled to the quality JSON,
     then parsed as a JSON tree. The digest is that of the file's bytes."""
     import jev_graph
@@ -1819,14 +1198,14 @@ def parse_quality_tree_ttl(raw: str, path: str, override: bool = False) -> Resul
     return Ok(parsed.value._replace(sha256=content_sha256(raw), rule_ranks=jev_graph.rule_ranks(loaded.value)))
 
 
-def parse_quality_tree_file(raw: str, path: str, override: bool = False) -> Result[QualityTree, JudgeError]:
+def parse_quality_tree_file(raw: str, path: str, override: bool = False) -> Result[QualityTree, ClientError]:
     """``parse_quality_tree`` for a .json tree, ``parse_quality_tree_ttl`` for a .ttl tree (by the path's extension)."""
     if path.lower().endswith(".ttl"):
         return parse_quality_tree_ttl(raw, path, override)
     return parse_quality_tree(raw, path, override)
 
 
-def load_quality_tree(kind: str, override_path: str = "") -> Result[QualityTree, JudgeError]:
+def load_quality_tree(kind: str, override_path: str = "") -> Result[QualityTree, ClientError]:
     """The record kind's shipped tree, or the --questions override (.json or .ttl; see parse_quality_tree)."""
     path = override_path or str(QUESTIONS_DIR / f"quality-{kind}.json")
     raw = read_source(path, "quality tree", action="Pass the path of an existing tree file.")
@@ -1879,8 +1258,8 @@ def reveal(node: Wave, answers: dict, reason: list) -> list:
     out = []
     for entry in reason:
         answer = answers.get(entry["id"])
-        probabilities = answer.get("probabilities") if isinstance(answer, dict) else None
-        if not isinstance(probabilities, dict):
+        probabilities = getattr(answer, "probabilities", None)
+        if probabilities is None:
             out.append(dict(entry))
             continue
         others = sorted(((p, option) for option, p in probabilities.items() if option != entry["choice"]),
@@ -1893,7 +1272,7 @@ def reveal(node: Wave, answers: dict, reason: list) -> list:
     return out
 
 
-def record_statements(record: dict, node: Wave) -> Result[list, JudgeError]:
+def record_statements(record: dict, node: Wave) -> Result[list, ClientError]:
     """A per-statement wave's statements: the list at the node's ``statements`` field path in the record, each a string or
     an object with text (and modal), kept when its modal is one of the node's ``modals`` (all when absent). Index is the
     statement's 1-based position in that field."""
@@ -1917,7 +1296,7 @@ def record_statements(record: dict, node: Wave) -> Result[list, JudgeError]:
     return Ok(out)
 
 
-def parse_index(data, index_path: str) -> Result[RaptorIndex, JudgeError]:
+def parse_index(data, index_path: str) -> Result[RaptorIndex, ClientError]:
     parsed = validate_model(RaptorIndex, data)
     if isinstance(parsed, Err):
         return fail("INPUT.MALFORMED", f"{index_path} is not a Raptor import index: {parsed.error.text}",
@@ -1938,7 +1317,7 @@ def index_record_iri(index_path: str, record_id: str) -> str:
     return jev_runs.record_iri({"repository": index_repository(index_path), "record_id": record_id})
 
 
-def _graph_module() -> Result[Any, JudgeError]:
+def _graph_module() -> Result[Any, ClientError]:
     """``jev_graph`` (imported lazily: it needs pyoxigraph, and pyshacl to validate)."""
     try:
         import jev_graph
@@ -1949,10 +1328,11 @@ def _graph_module() -> Result[Any, JudgeError]:
     return Ok(jev_graph)
 
 
-def load_definitions_file(path) -> Result[tuple, JudgeError]:
+def load_definitions_file(path) -> Result[tuple, ClientError]:
     """One definitions file: size, UTF-8 and Turtle (``jev_graph.load_definitions``), the closed SHACL shapes, then the pydantic
-    body of every definition. ``Ok((rows, warnings))``: the validated rows (``jev_graph.definition_rows``) and the SHACL
-    warnings (a definition with no attachment). Every refusal is typed and names the file, the definition and the rule."""
+    body of every definition and attachment. ``Ok((rows, warnings, attachments))``:
+    forward references remain unresolved until the complete set of files is loaded.
+    Every refusal is typed and names the file, the node and the rule."""
     module = _graph_module()
     if isinstance(module, Err):
         return module
@@ -1970,32 +1350,40 @@ def load_definitions_file(path) -> Result[tuple, JudgeError]:
         if isinstance(body, Err):
             return fail("DEFINITIONS.INVALID", f"definitions file {path}: definition {row['iri']}: {body.error.text}",
                         action="Fix the definition; see docs/cli.md (Definitions) for the fields and their limits.")
-    return Ok((rows, checked.value))
+    attachments = graph.attachment_rows(loaded.value)
+    for row in attachments:
+        body = validate_model(AttachmentBody, {"record": row["record"], "location": row["location"]})
+        if isinstance(body, Err):
+            return fail("DEFINITIONS.INVALID", f"definitions file {path}: attachment {row['id']}: {body.error.text}",
+                        action="Fix the attachment's jj:record or jj:location; see references/definitions.md.")
+    return Ok((rows, checked.value, attachments))
 
 
-def load_definition_set(paths: list) -> Result[Any, JudgeError]:
+def load_definition_set(paths: list) -> Result[Any, ClientError]:
     """Every file in ``paths`` loaded and validated; a ``jev_definitions.DefinitionSet`` of all their definitions. The first
     bad file is the error. The definitions are data of their own: they are never loaded into a tree's graph."""
     loaded = []
+    attachments = []
     for path in paths:
         got = load_definitions_file(path)
         if isinstance(got, Err):
             return got
         loaded.append((str(path), got.value[0]))
-    built, problem = jev_definitions.build_set(loaded)
-    if built is None:
-        return fail("DEFINITIONS.INVALID", problem, action="Keep each definition IRI in one file.")
+        attachments.append((str(path), got.value[2]))
+    built, problem = jev_definitions.build_set(loaded, attachments)
+    if problem is not None:
+        return fail(problem.code, problem.message, action=problem.action)
     return Ok(built)
 
 
-def definitions_for_args(args) -> Result[Any, JudgeError]:
+def definitions_for_args(args) -> Result[Any, ClientError]:
     """The definitions a command uses: the files named by ``--definitions`` (repeatable), else every definitions file in
     ``<--repository-root>/.sc/judge-jev/``. ``Ok(None)`` when there are none: the requests are then exactly as before."""
     paths = list(getattr(args, "definitions", None) or []) or jev_definitions.discover(getattr(args, "repository_root", "."))
     return load_definition_set(paths) if paths else Ok(None)
 
 
-def quality_record(index_path: str, kind: str, record_id: str) -> Result[dict, JudgeError]:
+def quality_record(index_path: str, kind: str, record_id: str) -> Result[dict, ClientError]:
     """One record from a Raptor import index (scripts/extract.py output). A record with import diagnostics is refused."""
     loaded = load_json(index_path, "Raptor import index")
     if isinstance(loaded, Err):
@@ -2010,7 +1398,7 @@ def quality_record(index_path: str, kind: str, record_id: str) -> Result[dict, J
                     action="Pass the JSON written by Raptor's scripts/extract.py --output.")
     found = [i for i in index.diagnostics.issues if i.get("id") == record_id]
     if found:
-        error = JudgeError("RECORD.DIAGNOSTICS", f"{record_id} has {len(found)} Raptor import diagnostic(s); only records imported without diagnostics are judged",
+        error = ClientError("RECORD.DIAGNOSTICS", f"{record_id} has {len(found)} Raptor import diagnostic(s); only records imported without diagnostics are judged",
                            action="Fix each diagnostic (its remedy says how), rebuild the index, then rerun.")
         error.data = {"record_id": record_id, "diagnostics": found}
         return Err(error)
@@ -2040,14 +1428,16 @@ def wave_line(record: dict, node_id: str, node: Wave, statement=None, definition
     return line
 
 
-def wave_lines(record: dict, node_id: str, node: Wave, definitions=(), location=None) -> Result[tuple, JudgeError]:
-    """The wave's request lines and their statements: one line (statements [None]), or one per statement."""
+def wave_lines(record: dict, node_id: str, node: Wave, definitions=(), location=None, matched=None) -> Result[tuple, ClientError]:
+    """The wave's request lines and their statements: one line (statements [None]), or one per statement; an
+    ``only_matched`` wave keeps the statements (1-based indexes in ``matched``) the rule that led to it matched."""
     if node.per != "statement":
         return Ok(([wave_line(record, node_id, node, None, definitions, location)], [None]))
     statements = record_statements(record, node)
     if isinstance(statements, Err):
         return statements
-    return Ok(([wave_line(record, node_id, node, s, definitions, location) for s in statements.value], statements.value))
+    kept = [s for s in statements.value if not node.only_matched or matched is None or s["index"] in matched]
+    return Ok(([wave_line(record, node_id, node, s, definitions, location) for s in kept], kept))
 
 
 def quality_settings(dry_run: bool) -> BatchSettings:
@@ -2073,30 +1463,8 @@ def quality_fields(tree: QualityTree, record_id: str, kind: str, definitions=(),
     return fields
 
 
-def _longest(values: list):
-    return max(values, key=len) if values else None
-
-
-def check_wave_events(fields: dict, node_id: str, node: Wave, jobs: list, statements: list,
-                      settings: BatchSettings, rank: int) -> Result[None, JudgeError]:
-    """REQ-JEV-0211: the statement, wave and verdict events a wave's walk logs, with the largest answers and the longest
-    next or verdict, fit the logger's event limit. (The request, answer and result events were sized with the request.)"""
-    where = f"wave {node_id}"
-
-    def pick(options, criteria):  # the option the wave and statement events carry most of: its name three times and its criterion
-        return max(options, key=lambda o: 3 * len(json.dumps(o)) + len(json.dumps(criteria.get(o, ""))))
-
-    results = [worst_line(job, settings, pick) for job in jobs]
-    per_choices = [{qid: ans["choice"] for qid, ans in r["answers"].items()} for r in results]
-    nxt = _longest([r.goto for r in node.next]) if node.next is not None else None
-    verdict = _longest([r.verdict for r in node.verdict_rules]) if node.verdict_rules is not None else None
-    events, _wave = wave_log_events({**fields, "node": node_id}, node_id, node, statements, results, per_choices,
-                                    list(range(len(results))), nxt, verdict, rank=rank)
-    return check_event_sizes(events, where)
-
-
 def _prepare_record(args, kind: str, record_id: str, trees: dict, settings: BatchSettings, definitions=None,
-                    location=None, extra_fields=None) -> Result[tuple, JudgeError]:
+                    location=None, extra_fields=None) -> Result[tuple, ClientError]:
     """Load (once per kind) the tree, the record and its wave-1 jobs, one per statement for a per-statement wave (the size
     check). Every wave's statements, request sizes and log events are checked here, before any call, with the record's
     definitions in every request and log event (``definitions``: a DefinitionSet or None; ``location``: the location
@@ -2130,23 +1498,14 @@ def _prepare_record(args, kind: str, record_id: str, trees: dict, settings: Batc
             return _with_refs(lines, refs)
         wave_jobs = []
         for line, statement in zip(*lines.value):
-            first = batch_jobs(line, 1, settings, {}, {**fields, "node": node_id})  # the size check: JEV.CONTEXT_EXCEEDED
+            first = batch_jobs(line, 1, settings, {})  # the size check: JEV.CONTEXT_EXCEEDED
             if isinstance(first, Err):
                 return _with_refs(first, refs)
             wave_jobs.append((statement, first.value[0]))
-        last = len(node.next or node.verdict_rules)  # rules are in rank order: the last has the largest rank
-        checked = check_wave_events(fields, node_id, node, [j for _s, j in wave_jobs], lines.value[1], settings,
-                                    tree.rule_rank(node_id, last))
-        if isinstance(checked, Err):
-            return _with_refs(checked, refs)
+
         if node_id == tree.start:
             start_jobs = wave_jobs
-    checked = check_event_sizes([("verdict", {**fields, "verdict": _longest([n.verdict for n in tree.nodes.values() if isinstance(n, Leaf)]
-                                                                           + [r.verdict for n in tree.nodes.values() if isinstance(n, Wave)
-                                                                              for r in (n.verdict_rules or [])]),
-                                              "path": list(tree.nodes)}, None)], "the verdict")
-    if isinstance(checked, Err):
-        return _with_refs(checked, refs)
+
     return Ok((tree, record.value, refs, start_jobs, carried))
 
 
@@ -2154,20 +1513,35 @@ def dry_run_wave(tree: QualityTree, jobs: list, settings: BatchSettings) -> dict
     """The composed start-wave request(s) of a dry run, with their sizes (one per statement for a per-statement wave)."""
     if tree.nodes[tree.start].per == "statement":
         wave = {"node": tree.start, "per": "statement",
-                "requests": [{"statement": s, "request": job.body, "request_bytes": len(encode_body(job.body))} for s, job in jobs]}
+                "requests": [{"statement": s, "request": job.body, "request_bytes": len(json.dumps(job.body).encode("utf-8"))} for s, job in jobs]}
     else:
         (_s, job), = jobs
-        wave = {"node": tree.start, "request": job.body, "request_bytes": len(encode_body(job.body))}
+        wave = {"node": tree.start, "request": job.body, "request_bytes": len(json.dumps(job.body).encode("utf-8"))}
     return {**wave, "max_request_bytes": settings.max_request_bytes}
 
 
-def cmd_quality(args) -> Result[Any, JudgeError]:
+def trusted_install_error(args) -> Optional[ClientError]:
+    """Refuse a script that is not the locked copy whenever this scope contains an install."""
+    start = pathlib.Path(getattr(args, "repository_root", ".") or ".")
+    if judge_jev_paths.find_installs(start) is None:
+        return None
+    trusted, why = judge_jev_paths.trusted_script(pathlib.Path(__file__), start)
+    if trusted:
+        return None
+    return ClientError("VALIDATION.PATH", f"this judge-jev script is not trusted: {why}",
+                       action="Run the jev_judge.py copy named in the nearest install-lock.json, or rerun the installer.")
+
+
+def cmd_quality(args) -> Result[Any, ClientError]:
     """Every record named by a repeated --req/--adr/--nfr (REQs, then ADRs, then NFRs, each in the order given), under one
     run name and one run log. Every record is
     loaded and size-checked before the first call; a wave without an answer stops the run with the results so far."""
     wanted = [(kind, rid) for kind in ("req", "adr", "nfr") for rid in (getattr(args, kind) or [])]
     if not wanted or any(not rid for _, rid in wanted):
         return fail("VALIDATION.INPUT", "a record id is missing or empty: pass one or more non-empty --req, --adr or --nfr ids")
+    path_error = trusted_install_error(args)
+    if path_error is not None:
+        return Err(path_error)
     settings = quality_settings(args.dry_run)
     loaded_definitions = definitions_for_args(args)
     if isinstance(loaded_definitions, Err):
@@ -2182,40 +1556,54 @@ def cmd_quality(args) -> Result[Any, JudgeError]:
         results = [{**refs, "wave": dry_run_wave(tree, jobs, settings)} for tree, _record, refs, jobs, _carried in prepared]
         return Ok({"success": True, "error": None, "data": {"dry_run": True, "results": results}})
     run_refs = prepared[0][2] if len(prepared) == 1 else {"records": [refs for _t, _r, refs, _j, _c in prepared]}
-    loaded = load_answers_fixture(args.answers_file, "'<record>/<node>/r1', '<record>/<node>', '<node>'")
-    if isinstance(loaded, Err):
-        return _with_refs(loaded, run_refs)
-    fixture = loaded.value
+    try:
+        _checked = decidr_client.load_answers_fixture(args.answers_file,
+            "'<record>/<node>/r1', '<record>/<node>', '<node>'", load_json,
+            validate_envelope=answers_envelope_error)
+        if not _checked["ok"]:
+            return _with_refs(Err(_checked["error"]), run_refs)
+        else:
+            fixture = _checked["value"]
+    except ClientError as exc:
+        return _with_refs(Err(exc), run_refs)
     run_name = args.run_name or stamp()
-    checked = _safe_id(run_name, "--run-name")
-    if isinstance(checked, Err):
-        return _with_refs(checked, run_refs)
-    api_key = ""
+    try:
+        _checked = decidr_client.safe_id(run_name, "--run-name")
+        if not _checked["ok"]:
+            return _with_refs(Err(_checked["error"]), run_refs)
+    except ClientError as exc:
+        return _with_refs(Err(exc), run_refs)
     if fixture is None:
-        cleared = remote_preflight(args, "The record text")
-        if isinstance(cleared, Err):
-            return _with_refs(cleared, run_refs)
-        api_key = cleared.value
-    log = open_run_log(quality_log_root(args), run_name)
+        try:
+            _checked = decidr_client.remote_preflight(args.repository_root, "The record text")
+            if not _checked["ok"]:
+                return _with_refs(Err(_checked["error"]), run_refs)
+        except ClientError as exc:
+            return _with_refs(Err(exc), run_refs)
+    log = open_run_log()
     if isinstance(log, Err):
         return _with_refs(log, run_refs)
+    import sc_agent
     results, failed = [], None
     for tree, record, refs, _job, carried in prepared:
-        walked = walk_tree(tree, record, settings, api_key, fixture, log.value,
-                           quality_fields(tree, record["id"], refs["record"]["kind"], carried,
-                                         index_record_iri(args.index, record["id"])), carried)
+        try:
+            walked = walk_tree(tree, record, settings, fixture, log.value,
+                               { "run": run_name, **quality_fields(tree, record["id"], refs["record"]["kind"], carried,
+                                             index_record_iri(args.index, record["id"]))}, carried, repository_root=args.repository_root, project=args.project)
+        except KeyboardInterrupt:
+            sc_agent.flush(log.value)
+            raise
         if isinstance(walked, Err):
             failed = _with_refs(walked, {**refs, "results": results})
             break
         verdict, path, waves = walked.value
         results.append({**refs, "verdict": verdict, "path": path, "waves": waves})
-    closed = log.value.close()
+    sc_agent.flush(log.value)
     if failed is not None:
         return failed
-    if isinstance(closed, Err):  # the answers were paid for: report them with the log error
-        return _with_refs(closed, {**run_refs, "results": results})
+
     return Ok({"success": True, "error": None, "data": {
-        "dry_run": False, "results": results, "log": {"run": run_name, "log_root": quality_log_root(args)}}})
+        "dry_run": False, "results": results, "log": {"run": run_name}}})
 
 
 def answering_models(results: list) -> list:
@@ -2258,13 +1646,14 @@ def _position(rules: list, rule) -> int:
     return next(i for i, r in enumerate(rules, 1) if r is rule)
 
 
-def walk_tree(tree: QualityTree, record: dict, settings: BatchSettings, api_key: str, fixture, log: RunLog,
-              fields: dict, definitions=(), location=None) -> Result[tuple, JudgeError]:
+def walk_tree(tree: QualityTree, record: dict, settings: BatchSettings, fixture, log: Any,
+              fields: dict, definitions=(), location=None, *, repository_root=".", project: Optional[str] = None) -> Result[tuple, ClientError]:
     """Send one wave per node from the start until a leaf or a wave with verdict_rules; answers pick each next node.
     Every wave reports its reason (each question with Jev's choice and confidence) and is logged with its composed
     request, answers and selected branch or verdict; the verdict is logged with the path."""
+    import sc_agent
     node_id, path, waves = tree.start, [], []
-    verdict, decided_rank = None, None
+    verdict, decided_rank, carried_match = None, None, None
     while verdict is None:
         node = tree.nodes[node_id]
         if isinstance(node, Leaf):
@@ -2274,21 +1663,27 @@ def walk_tree(tree: QualityTree, record: dict, settings: BatchSettings, api_key:
         if node_id in path:
             return _tree_error(tree.path, f"the answers lead back to {node_id}: the tree has a cycle")
         path.append(node_id)
-        lines = wave_lines(record, node_id, node, definitions, location)
+        lines = wave_lines(record, node_id, node, definitions, location, carried_match)
         if isinstance(lines, Err):
             return lines
         lines, statements = lines.value
-        covered = check_fixture_coverage(lines, settings, fixture)  # this wave's request ids are known: refuse before sending
-        if isinstance(covered, Err):
-            return covered
-        pumped = pump_batch(lines, settings, api_key, fixture, log, echo=False, fields={**fields, "node": node_id})
+        base = load_question_set(settings.gate)
+        if isinstance(base, Err):
+            return base
+        try:
+            _checked = decidr_client.check_fixture_coverage(lines, settings, base.value.roles, batch_jobs, fixture)
+            if not _checked["ok"]:
+                return Err(_checked["error"])
+        except ClientError as exc:
+            return Err(exc)
+        pumped = judge_batch(lines, settings, fixture, log, echo=False, fields={**fields, "node": node_id}, repository_root=repository_root, project=project)
         if isinstance(pumped, Err):
             return pumped
         for result, statement in zip(pumped.value, statements):
             if not result["ok"]:
                 which = "" if statement is None else f" statement {statement['index']} ({statement['text']!r})"
-                error = JudgeError(result["error"]["code"], f"wave {node_id}{which} got no answer: {result['error']['message']}",
-                                   recoverable=result["error"]["recoverable"], action="Rerun once the cause is fixed.")
+                error = ClientError(result["error"]["code"], f"wave {node_id}{which} got no answer: {result['error']['message']}",
+                                   retryable=result["error"]["recoverable"], action=result["error"].get("suggested_action"))
                 error.data = {"path": path, "waves": waves, **({} if statement is None else {"statement": statement})}
                 return Err(error)
         per_choices = [{qid: answer_choice(ans)[0] for qid, ans in r["answers"].items()} for r in pumped.value]
@@ -2306,18 +1701,16 @@ def walk_tree(tree: QualityTree, record: dict, settings: BatchSettings, api_key:
             decided_rank = rank
         events, wave = wave_log_events(fields, node_id, node, statements, pumped.value, per_choices, matched, nxt, verdict, rank)
         for action, event_fields, correlation_id in events:
-            logged = log.event(action, event_fields, correlation_id=correlation_id)
-            if isinstance(logged, Err):
-                return logged
+            sc_agent.log(log, {"target": LOG_TARGET, "action": action, "correlation_id": correlation_id, "fields": redact_sensitive(decidr_client.json_answers(event_fields))})
+
         waves.append(wave)
+        carried_match = {statements[i]["index"] for i in matched} if node.per == "statement" else None
         node_id = nxt
-    logged = log.event("verdict", {**fields, "verdict": verdict, "path": path,
-                                   **({} if decided_rank is None else {"rule_rank": decided_rank})})
-    if isinstance(logged, Err):
-        return logged
-    flushed = log.flush()
-    if isinstance(flushed, Err):
-        return flushed
+    sc_agent.log(log, {"target": LOG_TARGET, "action": "verdict", "correlation_id": None, "fields": redact_sensitive(decidr_client.json_answers({**fields, "verdict": verdict, "path": path,
+                                   **({} if decided_rank is None else {"rule_rank": decided_rank})}))})
+
+    sc_agent.flush(log)
+
     return Ok((verdict, path, waves))
 
 
@@ -2328,7 +1721,7 @@ VALIDATE_KINDS = (("tree", "quality tree"), ("questions", "question set"), ("ans
                   ("requests", "request stream"))
 
 
-def validate_input(kind: str, raw: str, path: str, args) -> Result[None, JudgeError]:
+def validate_input(kind: str, raw: str, path: str, args) -> Result[None, ClientError]:
     """``raw`` (the text of an input of ``kind``) accepted or refused exactly as the command that reads it would."""
     what = dict(VALIDATE_KINDS)[kind]
     if kind == "tree":
@@ -2342,8 +1735,16 @@ def validate_input(kind: str, raw: str, path: str, args) -> Result[None, JudgeEr
         if isinstance(cap, Err):
             return cap
         settings = BatchSettings(args.gate, DEFAULT_MODEL, 1, "batch", DEFAULT_THRESHOLD, 30.0, 1, cap.value, True)
-        checked = validate_request_lines(lines.value, settings)
-        return checked if isinstance(checked, Err) else Ok(None)
+        base = load_question_set(settings.gate)
+        if isinstance(base, Err):
+            return base
+        try:
+            _checked = decidr_client.validate_request_lines(lines.value, settings, base.value.roles, batch_jobs)
+            if not _checked["ok"]:
+                return Err(_checked["error"])
+        except ClientError as exc:
+            return Err(exc)
+        return Ok(None)
     data = decode_json(raw, path, what)
     if isinstance(data, Err):
         return data
@@ -2357,7 +1758,7 @@ def validate_input(kind: str, raw: str, path: str, args) -> Result[None, JudgeEr
     return Ok(None) if isinstance(parsed, Ok) else parsed
 
 
-def cmd_validate(args) -> Result[Any, JudgeError]:
+def cmd_validate(args) -> Result[Any, ClientError]:
     """Exactly one input file (``-`` is stdin) checked with its model; never calls Jev, reads no key, writes no log."""
     kind, path = next((k, getattr(args, k)) for k, _what in VALIDATE_KINDS if getattr(args, k) is not None)
     raw = read_source(path, dict(VALIDATE_KINDS)[kind])
@@ -2432,7 +1833,7 @@ def compare_event_fields(record_id: str, definitions: list, location, threshold:
     return fields
 
 
-def cmd_compare_definition(args) -> Result[Any, JudgeError]:
+def cmd_compare_definition(args) -> Result[Any, ClientError]:
     """Run the requests one or more candidate definitions reach without them and with them, and report each answer's choice and
     confidence on both sides. The candidates are named by ``--definition`` (IRIs, repeatable; from ``--definitions`` or the
     repository's files) and are compared together: the ``without`` arm drops all of them, the ``with`` arm keeps all of them,
@@ -2440,6 +1841,9 @@ def cmd_compare_definition(args) -> Result[Any, JudgeError]:
     arms. Each arm walks the record's tree and is logged under its own run name ``<run>.without`` and ``<run>.with``; the
     summary is a ``compare`` event under ``<run>``. The candidates are material when an answer's choice flips or its
     confidence crosses ``--threshold`` (REQ-JEV-0213); the threshold applied is in the output and the log."""
+    path_error = trusted_install_error(args)
+    if path_error is not None:
+        return Err(path_error)
     threshold = check_threshold(args.threshold)
     if isinstance(threshold, Err):
         return threshold
@@ -2490,57 +1894,661 @@ def cmd_compare_definition(args) -> Result[Any, JudgeError]:
         arms = {arm: {"definitions": jev_definitions.log_entries(prepared[arm][4]), "wave": dry_run_wave(prepared[arm][0], prepared[arm][3], settings)}
                 for arm in COMPARE_ARMS}
         return Ok({"success": True, "error": None, "data": {"dry_run": True, **head, "arms": arms}})
-    loaded_answers = load_answers_fixture(args.answers_file, COMPARE_FIXTURE_KEYS)
-    if isinstance(loaded_answers, Err):
-        return _with_refs(loaded_answers, head)
-    fixture = loaded_answers.value
+    try:
+        _checked = decidr_client.load_answers_fixture(args.answers_file, COMPARE_FIXTURE_KEYS, load_json,
+                                                    validate_envelope=answers_envelope_error)
+        if not _checked["ok"]:
+            return _with_refs(Err(_checked["error"]), head)
+        else:
+            fixture = _checked["value"]
+    except ClientError as exc:
+        return _with_refs(Err(exc), head)
     run_name = args.run_name or stamp()
     runs = {arm: f"{run_name}.{arm}" for arm in COMPARE_ARMS}
     for name in (run_name, *runs.values()):
-        checked = _safe_id(name, "--run-name")
-        if isinstance(checked, Err):
-            return _with_refs(checked, head)
-    worst = compare_event_fields(rid, candidates, location, threshold,
-                                 [{"material": True, "confidence_change": WORST_PROBABILITY}] * 1000, runs)  # the largest summary: counts of 4 digits
-    sized = check_event_sizes([("compare", {"tree_id": prepared["with"][0].id, **worst}, None)], "the compare event")
-    if isinstance(sized, Err):
-        return _with_refs(sized, head)
-    api_key = ""
+        try:
+            _checked = decidr_client.safe_id(name, "--run-name")
+            if not _checked["ok"]:
+                return _with_refs(Err(_checked["error"]), head)
+        except ClientError as exc:
+            return _with_refs(Err(exc), head)
+
     if fixture is None:
-        cleared = remote_preflight(args, "The record text and the definitions")
-        if isinstance(cleared, Err):
-            return _with_refs(cleared, head)
-        api_key = cleared.value
+        try:
+            _checked = decidr_client.remote_preflight(args.repository_root, "The record text and the definitions")
+            if not _checked["ok"]:
+                return _with_refs(Err(_checked["error"]), head)
+        except ClientError as exc:
+            return _with_refs(Err(exc), head)
+    log = open_run_log()
+    if isinstance(log, Err):
+        return _with_refs(log, head)
+    import sc_agent
     walks = {}
     for arm in COMPARE_ARMS:
         tree, record, _refs, _jobs, arm_carried = prepared[arm]
-        log = open_run_log(quality_log_root(args), runs[arm])
-        if isinstance(log, Err):
-            return _with_refs(log, head)
-        walked = walk_tree(tree, record, settings, api_key, arm_fixture(fixture, arm), log.value,
-                           {**quality_fields(tree, rid, kind, arm_carried, index_record_iri(args.index, rid)), "arm": arm}, arm_carried, location)
-        closed = log.value.close()
+        try:
+            walked = walk_tree(tree, record, settings, arm_fixture(fixture, arm), log.value,
+                               {"run": runs[arm], **quality_fields(tree, rid, kind, arm_carried, index_record_iri(args.index, rid)), "arm": arm}, arm_carried, location, repository_root=args.repository_root, project=args.project)
+        except KeyboardInterrupt:
+            sc_agent.flush(log.value)
+            raise
+        sc_agent.flush(log.value)
         if isinstance(walked, Err):
             return _with_refs(walked, {**head, "arm": arm})
-        if isinstance(closed, Err):
-            return _with_refs(closed, {**head, "arm": arm})
+
         walks[arm] = walked.value
     answers = compare_answers(answer_table(walks["without"][2]), answer_table(walks["with"][2]), threshold)
-    log = open_run_log(quality_log_root(args), run_name)
-    if isinstance(log, Err):
-        return _with_refs(log, head)
-    logged = log.value.event("compare", {"tree_id": prepared["with"][0].id,
-                                         **compare_event_fields(rid, candidates, location, threshold, answers, runs)})
-    closed = log.value.close()
-    for failed in (logged, closed):
-        if isinstance(failed, Err):  # the answers were paid for: report them with the log error
-            return _with_refs(failed, {**head, "answers": answers})
+    try:
+        sc_agent.log(log.value, {"target": LOG_TARGET, "action": "compare", "correlation_id": None, "fields": redact_sensitive(decidr_client.json_answers({"run": run_name, **({"tree_id": prepared["with"][0].id,
+                                             **compare_event_fields(rid, candidates, location, threshold, answers, runs)})}))})
+    except KeyboardInterrupt:
+        sc_agent.flush(log.value)
+        raise
+    sc_agent.flush(log.value)
+
     return Ok({"success": True, "error": None, "data": {
         "dry_run": False, **head, "material": any(a["material"] for a in answers),
         "answers_compared": len(answers), "answers_material": sum(1 for a in answers if a["material"]), "answers": answers,
         "arms": {arm: {"verdict": walks[arm][0], "path": walks[arm][1], "run": runs[arm],
                        "definitions": jev_definitions.log_entries(prepared[arm][4])} for arm in COMPARE_ARMS},
-        "log": {"run": run_name, "log_root": quality_log_root(args)}}})
+        "log": {"run": run_name}}})
+
+
+# --------------------------------------------------------------------------- #
+# drift: does a rewritten record still require exactly what the original required?
+# --------------------------------------------------------------------------- #
+DRIFT_PREFIX = "drift"
+DRIFT_CANDIDATE = "drift"
+DRIFT_MAX_REQUEST_BYTES = DEFAULT_MAX_REQUEST_BYTES_DEV
+DRIFT_FORMS = ("diff", "full")
+DRIFT_INTRO_FULL = ("`item.text` is JSON with `original` and `candidate`: two versions of the normative text of one requirements "
+                    "record. A reason or explanation is not a requirement; rewording, splitting a statement and moving a reason "
+                    "to the rationale do not change what is required. ")
+DRIFT_INTRO = ("`item.text` is JSON with `original`, the normative text of one requirements record, and `diff`, a unified diff "
+               "from `original` to `candidate`, the rewritten version (lines starting - are removed, + added; an empty diff "
+               "means `candidate` is identical). A reason or explanation is not a requirement; rewording, splitting a "
+               "statement and moving a reason to the rationale do not change what is required. ")
+DRIFT_KEEP = ("Obligation {n} of `original` is: «{text}». Does `candidate` still require it, with the same strength "
+              "(MUST, MUST NOT, SHOULD, MAY), scope, conditions and values?")
+DRIFT_KEEP_CRITERIA = {
+    "same": "Still required with the same strength, scope, conditions and values, possibly reworded, split or moved.",
+    "narrowed": "Still required, but narrower: a weaker modal, a smaller scope, or an added condition or exception.",
+    "changed": "Required differently: broader, stronger, a different value, or a different meaning.",
+    "dropped": "No longer required anywhere in `candidate`.",
+}
+YES_NO = {"no": "No.", "yes": "Yes."}
+# Fixed questions per set: id -> (question, criteria, role). Roles: drift (yes is drift), list (yes is new content to list,
+# not drift), reword (yes claims the diff is only rewording; it contradicts any drift yes), adr=False skips it for an ADR.
+DRIFT_SETS = {
+    "brief": {
+        "material": ("Does this diff materially change the requirement?",
+                     {"no": "No: it only rewords, splits, reorders or moves reasons; the requirement is the same.",
+                      "yes": "Yes: the requirement is stronger, weaker, broader, narrower or has different values."}, "drift", True, None),
+        "adds": ("Does this diff add additional requirements?",
+                 {"no": "No additional requirement.", "yes": "At least one requirement the original did not have."}, "drift", True, None),
+        "verification": ("Do `candidate`'s success criteria or verification steps check something different from `original`'s: "
+                         "a check removed, weakened, strengthened or added? Answer no when neither version has any.",
+                         {"no": "The same checks, possibly reworded.", "yes": "A check was removed, weakened, strengthened or added."}, "drift", False, None),
+    },
+    "sixteen": {
+        "material": ("Does this diff materially change the requirement?", YES_NO, "drift", True, None),
+        "adds": ("Does this diff add additional requirements?", YES_NO, "drift", True, None),
+        "removes": ("Does this diff remove a requirement?", YES_NO, "drift", True, None),
+        "weakens_modal": ("Does this diff weaken a MUST or MUST NOT (to SHOULD or MAY, or by dropping a NOT)?", YES_NO, "drift", True, None),
+        "strengthens_modal": ("Does this diff strengthen a SHOULD or MAY to a MUST?", YES_NO, "drift", True, None),
+        "narrows_scope": ("Does this diff narrow who or what a requirement applies to?", YES_NO, "drift", True, None),
+        "broadens_scope": ("Does this diff broaden who or what a requirement applies to?", YES_NO, "drift", True, None),
+        "adds_condition": ("Does this diff add a condition, exception or 'unless' to a requirement?", YES_NO, "drift", True, None),
+        "removes_condition": ("Does this diff remove a condition or exception from a requirement?", YES_NO, "drift", True, None),
+        "changes_value": ("Does this diff change a number, limit, version, name or path a requirement depends on?", YES_NO, "drift", True, None),
+        "moves_requirement": ("Does this diff move a requirement (not a reason) out of the normative text?", YES_NO, "drift", True, None),
+        "removes_check": ("Does this diff remove or weaken a success criterion?", YES_NO, "drift", False, None),
+        "adds_check": ("Does this diff add a success criterion?", YES_NO, "drift", False, None),
+        "new_measure": ("Does this diff introduce a new number, threshold or measure?", YES_NO, "list", True, None),
+        "new_definition": ("Does this diff add a definition of a term?", YES_NO, "list", True, None),
+        "only_reword": ("Is every change in this diff only rewording, splitting, reordering, or moving a reason to the rationale?", YES_NO, "reword", True, None),
+    },
+    "orthogonal": {
+        "adds": ("Does this diff add additional requirements?", YES_NO, "drift", True, "obligations"),
+        "removes": ("Does this diff remove a requirement?", YES_NO, "drift", True, "obligations"),
+        "weakens_modal": ("Does this diff weaken a MUST or MUST NOT (to SHOULD or MAY, or by dropping a NOT)?", YES_NO, "drift", True, "strength"),
+        "strengthens_modal": ("Does this diff strengthen a SHOULD or MAY to a MUST?", YES_NO, "drift", True, "strength"),
+        "narrows_scope": ("Does this diff make a requirement apply to fewer crates, components, files, commands or situations than before?", YES_NO, "drift", True, "scope"),
+        "broadens_scope": ("Does this diff make a requirement apply to more crates, components, files, commands or situations than before?", YES_NO, "drift", True, "scope"),
+        "adds_condition": ("Does this diff add a condition, exception or 'unless' to a requirement?", YES_NO, "drift", True, "conditions"),
+        "removes_condition": ("Does this diff remove a condition or exception from a requirement?", YES_NO, "drift", True, "conditions"),
+        "changes_value": ("Does this diff change a number, limit, version, name or path a requirement depends on?", YES_NO, "drift", True, "values"),
+        "removes_check": ("Does this diff remove or weaken a success criterion?", YES_NO, "drift", False, "verification"),
+        "adds_check": ("Does this diff add a success criterion?", YES_NO, "drift", False, "verification"),
+        "new_measure": ("Does this diff introduce a new number, threshold or measure?", YES_NO, "list", True, "listed"),
+        "new_definition": ("Does this diff add a definition of a term?", YES_NO, "list", True, "listed"),
+    },
+}
+
+DRIFT_SET_DEFAULT = "orthogonal"
+DRIFT_VERDICTS = ("no-drift", "drift", "uncertain")
+
+
+def _squash(text) -> str:
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
+def drift_payload(record: dict, table: str) -> dict:
+    """The normative text of a record, as sent to Jev: REQ/NFR statement and success criteria, ADR decision."""
+    if table == "decisions":
+        return {"decision": (record.get("decision") or {}).get("text") or ""}
+    stmt = record.get("requirement_statement") or {}
+    crit = record.get("success_criteria") or {}
+    criteria = crit.get("text") or ""
+    items = [c.get("text", "") if isinstance(c, dict) else str(c) for c in crit.get("acceptance_criteria") or []]
+    if items:
+        criteria = "\n".join([criteria, *items]).strip()
+    statements = [_squash(x.get("text") if isinstance(x, dict) else x) for x in stmt.get("statements") or []]
+    return {"statement": stmt.get("text") or "", "statements": [x for x in statements if x], "success_criteria": criteria}
+
+
+def drift_obligations(record: dict, table: str) -> list:
+    """The original's obligations, one per keep question: REQ/NFR normative statements (every modal); ADR decision items
+    (the numbered items of the decision text, else its paragraphs)."""
+    if table == "decisions":
+        text = (record.get("decision") or {}).get("text") or ""
+        parts = [p for p in re.split(r"\n\s*\n", text) if p.strip()]
+        return [re.sub(r"^\s*\d+[.)]\s*", "", _squash(p)) for p in parts]
+    return drift_payload(record, table)["statements"]
+
+
+def drift_verbatim(obligations: list, candidate: dict) -> list:
+    """The 1-based numbers of the obligations whose text appears verbatim (whitespace-normalised) in ``candidate``: kept by
+    the script, never asked. Jev answers only for obligations whose text changed."""
+    text = _squash(" ".join(drift_render(candidate)))
+    return [n for n, ob in enumerate(obligations, 1) if ob and ob in text]
+
+
+def drift_questions(obligations: list, table: str, form: str = "diff", skip=(), qset: str = DRIFT_SET_DEFAULT) -> dict:
+    intro = DRIFT_INTRO if form == "diff" else DRIFT_INTRO_FULL
+    q = {f"keep_{n}": {"type": "choice", "instructions": intro + DRIFT_KEEP.format(n=n, text=text), "criteria": dict(DRIFT_KEEP_CRITERIA)}
+         for n, text in enumerate(obligations, 1) if n not in skip}
+    for qid, (text, criteria, _role, for_adr, _group) in DRIFT_SETS[qset].items():
+        if table == "decisions" and not for_adr:
+            continue
+        q[qid] = {"type": "choice", "instructions": intro + text, "criteria": dict(criteria)}
+    return q
+
+
+def drift_render(payload: dict) -> list:
+    """A payload as the lines Jev reads and the diff compares: one section heading per field, one line per statement."""
+    out = []
+    for key, value in payload.items():
+        out.append(f"## {key}")
+        if isinstance(value, list):
+            out.extend(f"- {v}" for v in value)
+        else:
+            out.extend(line.rstrip() for line in str(value).splitlines() if line.strip())
+    return out
+
+
+def drift_line(item_id: str, title: str, original: dict, candidate: dict, questions: dict, form: str = "diff") -> dict:
+    """One request line: ``diff`` sends the original and a unified diff to the candidate; ``full`` sends both texts whole."""
+    old_lines, new_lines = drift_render(original), drift_render(candidate)
+    if form == "full":
+        text = json.dumps({"original": "\n".join(old_lines), "candidate": "\n".join(new_lines)}, indent=2, ensure_ascii=False)
+        return {"item": {"id": item_id, "title": title, "text": text},
+                "questions": [{"candidate_id": DRIFT_CANDIDATE, "questions": questions}]}
+    diff = "\n".join(difflib.unified_diff(old_lines, new_lines, "original", "candidate", n=1, lineterm=""))
+    text = json.dumps({"original": "\n".join(old_lines), "diff": diff}, indent=2, ensure_ascii=False)
+    return {"item": {"id": item_id, "title": title, "text": text},
+            "questions": [{"candidate_id": DRIFT_CANDIDATE, "questions": questions}]}
+
+
+def drift_drop_control(original: dict, obligations: list, table: str):
+    """``(candidate, n)``: the original with obligation ``n`` removed (the first obligation found verbatim in the text), or None."""
+    if table != "decisions":  # REQ/NFR: the obligations are the statements list; drop the first one
+        if not original.get("statements"):
+            return None
+        return {**original, "statements": original["statements"][1:]}, 1
+    field = "decision"
+    squashed = _squash(original.get(field))
+    for n, text in enumerate(obligations, 1):
+        if text and text in squashed:
+            rest = squashed.replace(text, " ", 1)
+            return {**original, field: _squash(rest)}, n
+    return None
+
+
+DRIFT_LOW_SHARE = 0.2  # more than this share of a record's answers below threshold makes it uncertain
+
+
+def drift_assess(answers: dict, obligations: list, threshold: float, qset: str = DRIFT_SET_DEFAULT) -> dict:
+    """A record's verdict from its confident answers. Each question belongs to a feature group (a keep question, and a question
+    with no group, is its own). Drift when any confident answer is a drift choice: a keep answer other than ``same``, a
+    drift-role ``yes``. Otherwise uncertain when a feature group has no confident answer, when more than DRIFT_LOW_SHARE of
+    the answers are below ``threshold``, or when a confident ``only_reword`` contradicts the others; else no-drift. List-role
+    answers never decide; a confident yes goes to ``listed``."""
+    spec = DRIFT_SETS[qset]
+    findings, listed, low, judged, groups, drift, reword = [], [], 0, 0, {}, False, None
+    worst = 1.0
+    for qid, ans in answers.items():
+        choice, conf = answer_choice(ans)
+        keep = qid.startswith("keep_")
+        role = "keep" if keep else spec[qid][2] if qid in spec else "drift"
+        group = qid if keep or qid not in spec or spec[qid][4] is None else spec[qid][4]
+        entry = {"question": qid, "choice": choice, "confidence": conf}
+        if keep:
+            entry["obligation"] = obligations[int(qid.split("_")[1]) - 1]
+        if role == "list":
+            if choice == "yes" and conf >= threshold:
+                listed.append(entry)
+            continue
+        if role == "reword":
+            reword = (choice, conf)
+            continue
+        judged += 1
+        worst = min(worst, conf)
+        confident = conf >= threshold
+        groups.setdefault(group, False)
+        groups[group] = groups[group] or confident
+        low += 0 if confident else 1
+        passed = choice == ("same" if role == "keep" else "no")
+        if not passed and confident:
+            drift = True
+            findings.append(entry)
+        elif not confident:
+            findings.append({**entry, "low_confidence": True})
+    undecided = sorted(g for g, ok in groups.items() if not ok)
+    contradiction = False
+    if reword is not None and reword[1] >= threshold:
+        contradiction = (reword[0] == "yes" and drift) or (reword[0] == "no" and not drift)
+        if contradiction:
+            findings.append({"question": "only_reword", "choice": reword[0], "confidence": reword[1], "contradicts": True})
+    too_low = judged > 0 and low / judged > DRIFT_LOW_SHARE
+    verdict = "drift" if drift and not contradiction else "uncertain" if (contradiction or undecided or too_low) else "no-drift"
+    return {"verdict": verdict, "min_confidence": round(worst, 6), "findings": findings, "listed": listed,
+            "undecided_groups": undecided, "low_share": round(low / judged, 3) if judged else 0.0}
+
+
+def _index_tables(path: str) -> Result[dict, ClientError]:
+    loaded = load_json(path, "Raptor import index")
+    if isinstance(loaded, Err):
+        return loaded
+    parsed = parse_index(loaded.value, path)
+    if isinstance(parsed, Err):
+        return parsed
+    index, out = parsed.value, {}
+    blocked = {i.get("id") for i in index.diagnostics.issues if i.get("id")}
+    for table in ("requirements", "decisions"):
+        for r in getattr(index, table) or []:
+            if isinstance(r, dict) and r.get("id"):
+                out[r["id"]] = (table, r, r["id"] in blocked)
+    return Ok(out)
+
+
+def cmd_drift(args) -> Result[Any, ClientError]:
+    """Compare each named record (or, with ``--changed``, every record whose normative text differs) between two Raptor
+    indexes: one Jev request per record asks, for each obligation of the original, whether the candidate still requires it
+    unchanged, and whether the candidate adds a requirement or changes verification. Controls (the original against itself
+    must be no-drift; the original with one obligation removed must be drift) check that Jev reads the comparison correctly;
+    a failed control makes the run invalid. Record ids only in the old index are reported deleted, only in the new added."""
+    path_error = trusted_install_error(args)
+    if path_error is not None:
+        return Err(path_error)
+    threshold = check_threshold(args.threshold)
+    if isinstance(threshold, Err):
+        return threshold
+    threshold = threshold.value
+    old, new = _index_tables(args.old_index), _index_tables(args.new_index)
+    for got in (old, new):
+        if isinstance(got, Err):
+            return got
+    old, new = old.value, new.value
+    named = [rid for kind in ("req", "adr", "nfr") for rid in (getattr(args, kind) or [])]
+    if bool(named) == bool(args.changed):
+        return fail("VALIDATION.INPUT", "pass record ids (--req/--adr/--nfr) or --changed, not both and not neither")
+    deleted = sorted(r for r in old if r not in new) if args.changed else [r for r in named if r in old and r not in new]
+    added = sorted(r for r in new if r not in old) if args.changed else [r for r in named if r in new and r not in old]
+    missing = [r for r in named if r not in old and r not in new]
+    if missing:
+        return fail("RECORD.NOT_FOUND", f"not in either index: {', '.join(missing)}", action="Check the ids and the indexes.")
+    ids = sorted(r for r in (old if args.changed else named) if r in old and r in new)
+    lines, meta, unchanged, blocked = [], {}, [], []
+    for rid in ids:
+        table, o, ob = old[rid]
+        _, n, nb = new[rid]
+        if ob or nb:
+            blocked.append(rid)
+            continue
+        po, pn = drift_payload(o, table), drift_payload(n, table)
+        if args.changed and [_squash(x) for x in drift_render(po)] == [_squash(x) for x in drift_render(pn)]:
+            unchanged.append(rid)
+            continue
+        obligations = drift_obligations(o, table)
+        verbatim = drift_verbatim(obligations, pn)
+        questions = drift_questions(obligations, table, args.form, verbatim, args.question_set)
+        lines.append(drift_line(rid, n.get("title") or "", po, pn, questions, args.form))
+        meta[rid] = {"obligations": obligations, "table": table, "original": po, "verbatim": verbatim}
+    if blocked:
+        return fail("RECORD.DIAGNOSTICS", f"records with Raptor import diagnostics are not compared: {', '.join(blocked)}",
+                    action="Fix the diagnostics, rebuild the index, then rerun.")
+    controls = []
+    for rid in sorted(meta)[:max(args.controls, 0)]:
+        m = meta[rid]
+        questions = drift_questions(m["obligations"], m["table"], args.form, drift_verbatim(m["obligations"], m["original"]), args.question_set)
+        lines.append(drift_line(f"{rid}.ctl-same", "", m["original"], m["original"], questions, args.form))
+        controls.append({"item": f"{rid}.ctl-same", "record": rid, "expect": "no-drift", "obligations": m["obligations"]})
+        dropped = drift_drop_control(m["original"], m["obligations"], m["table"])
+        if dropped is not None:
+            cand, k = dropped
+            questions = drift_questions(m["obligations"], m["table"], args.form, drift_verbatim(m["obligations"], cand), args.question_set)
+            lines.append(drift_line(f"{rid}.ctl-drop-{k}", "", m["original"], cand, questions, args.form))
+            controls.append({"item": f"{rid}.ctl-drop-{k}", "record": rid, "expect": "drift", "drops": k, "obligations": m["obligations"]})
+    settings = BatchSettings("plan", DEFAULT_MODEL, 1, DRIFT_PREFIX, threshold, 60.0, BATCH_MAX_WORKERS, DRIFT_MAX_REQUEST_BYTES, args.dry_run)
+    total = 0
+    for number, line in enumerate(lines, 1):
+        jobs = batch_jobs(line, number, settings, {})
+        if isinstance(jobs, Err):
+            return jobs
+        total += len(jobs.value)
+    head = {"form": args.form, "question_set": args.question_set, "threshold": threshold, "compared": len(meta), "unchanged": unchanged, "deleted": deleted, "added": added,
+            "controls_requested": len(controls)}
+    if args.dry_run:
+        return Ok({"success": True, "error": None, "data": {"dry_run": True, **head, "requests": lines}})
+    try:
+        _checked = decidr_client.load_answers_fixture(args.answers_file,
+            "'<record>/drift', '<record>.ctl-same/drift', '*'", load_json,
+            validate_envelope=answers_envelope_error)
+        if not _checked["ok"]:
+            return Err(_checked["error"])
+        else:
+            fixture = _checked["value"]
+        _checked = decidr_client.check_fixture_coverage(lines, settings, {}, batch_jobs, fixture)
+        if not _checked["ok"]:
+            return Err(_checked["error"])
+        run_name = args.run_name or stamp()
+        _checked = decidr_client.safe_id(run_name, "--run-name")
+        if not _checked["ok"]:
+            return Err(_checked["error"])
+        if fixture is None and lines:
+            _checked = decidr_client.remote_preflight(args.repository_root, "The normative text of each compared record, old and new")
+            if not _checked["ok"]:
+                return Err(_checked["error"])
+    except ClientError as exc:
+        return Err(exc)
+    log = open_run_log()
+    if isinstance(log, Err):
+        return log
+    import sc_agent
+    try:
+        pumped = judge_batch(lines, settings, fixture, log.value, echo=False,
+                             fields={"run": run_name, "old_index": args.old_index, "new_index": args.new_index},
+                             repository_root=args.repository_root, project=args.project) if lines else Ok([])
+    except KeyboardInterrupt:
+        sc_agent.flush(log.value)
+        raise
+    if isinstance(pumped, Err):
+        sc_agent.flush(log.value)
+        return pumped
+    by_item = {x["item_id"]: x for x in pumped.value}
+    failed = [{"item": i, "error": x["error"]} for i, x in by_item.items() if not x["ok"]]
+    records = []
+    for rid in sorted(meta):
+        x = by_item.get(rid)
+        if x is None or not x["ok"]:
+            records.append({"id": rid, "verdict": None, "error": x and x["error"]})
+            continue
+        records.append({"id": rid, **drift_assess(x["answers"], meta[rid]["obligations"], threshold, args.question_set), "run_id": x["run_id"],
+                        "obligations": len(meta[rid]["obligations"]), "kept_verbatim": meta[rid]["verbatim"]})
+    control_results = []
+    for c in controls:
+        x = by_item.get(c["item"])
+        got = drift_assess(x["answers"], c["obligations"], threshold, args.question_set) if x is not None and x["ok"] else None
+        ok = got is not None and got["verdict"] == c["expect"]
+        if ok and c["expect"] == "drift":  # the removed obligation itself must be the one found dropped
+            ok = any(f["question"] == f"keep_{c['drops']}" and f["choice"] != "same" for f in got["findings"])
+        control_results.append({"item": c["item"], "expect": c["expect"], "got": got and got["verdict"], "ok": ok,
+                                "findings": got and got["findings"]})
+    valid = all(c["ok"] for c in control_results) and not failed
+    counts = {v: sum(1 for r in records if r["verdict"] == v) for v in DRIFT_VERDICTS}
+    summary = {**head, "valid": valid, "counts": counts, "controls_passed": sum(1 for c in control_results if c["ok"])}
+    sc_agent.log(log.value, {"target": LOG_TARGET, "action": "drift", "correlation_id": None, "fields": redact_sensitive(decidr_client.json_answers({"run": run_name, **({**summary, "records": [{k: r.get(k) for k in ("id", "verdict", "min_confidence")} for r in records]})}))})
+    sc_agent.flush(log.value)
+
+    return Ok({"success": True, "error": None, "data": {"dry_run": False, **summary, "records": records,
+                                                         "controls": control_results, "failed_requests": failed,
+                                                         "log": {"run": run_name}}})
+
+
+# --------------------------------------------------------------------------- #
+# crosscheck (ADR-JEV-0010, REQ-JEV-0218/0219/0220)
+# --------------------------------------------------------------------------- #
+class CrosscheckPartner(NamedTuple):
+    id: str
+    text: str
+    statement_index: Optional[int] = None
+    definitions: str = ""
+
+
+def crosscheck_questions(data, where: str) -> Result[CrosscheckQuestions, ClientError]:
+    parsed = validate_model(CrosscheckQuestions, data)
+    if isinstance(parsed, Err):
+        return fail("INPUT.MALFORMED", f"{where}: {parsed.error.text}",
+                    action="Use assets/questions/crosscheck.json's template shape and {id}/{text} placeholders.")
+    return parsed
+
+
+def crosscheck_text(table: str, record: dict) -> Result[tuple, ClientError]:
+    """Keep definitions and every statement for whole REQ/NFR text; retain original statement indices."""
+    rid = record["id"]
+    if table == "decisions":
+        text = (record.get("decision") or {}).get("text")
+        if isinstance(text, str) and text.strip():
+            return Ok((text, []))
+        return fail("RECORD.TEXT", f"{rid}: decision.text is missing or empty")
+    section = record.get("requirement_statement") or {}
+    statements = section.get("statements")
+    if not isinstance(statements, list) or not statements:
+        return fail("RECORD.STATEMENTS", f"{rid}: requirement_statement.statements must be a non-empty list")
+    parts, split = [], []
+    context = section.get("text", "")
+    if not isinstance(context, str):
+        return fail("RECORD.TEXT", f"{rid}: requirement_statement.text must be text")
+    if context.strip():
+        parts.append(context)
+    for index, statement in enumerate(statements, 1):
+        text = statement.get("text") if isinstance(statement, dict) else None
+        if not isinstance(text, str) or not text.strip():
+            return fail("RECORD.STATEMENTS", f"{rid}: statement {index} has no text")
+        parts.append("- " + text)
+        split.append(CrosscheckPartner(rid, text, index, context))
+    return Ok(("\n".join(parts), split))
+
+
+def crosscheck_selection(args, records: dict) -> Result[tuple, ClientError]:
+    wanted = [(kind, rid) for kind in ("req", "adr", "nfr") for rid in getattr(args, kind)]
+    if len(wanted) != 1 or not wanted[0][1]:
+        return fail("VALIDATION.INPUT", "crosscheck needs exactly one non-empty --req, --adr or --nfr id for A")
+    kind, aid = wanted[0]
+    if not aid.startswith(kind.upper() + "-"):
+        return fail("VALIDATION.INPUT", f"{aid}: the A id must match --{kind}")
+    selectors = [rid for rid in records if rid != aid] if args.against_all else args.against
+    partners, seen, cache, skipped = [], set(), {}, []
+
+    def record_text(rid):
+        if rid not in records:
+            return fail("RECORD.NOT_FOUND", f"{rid} is not in {args.index}")
+        table, record, blocked = records[rid]
+        if blocked:
+            return fail("RECORD.DIAGNOSTICS", f"{rid} has Raptor import diagnostics; rebuild a clean index before crosscheck")
+        if rid not in cache:
+            cache[rid] = crosscheck_text(table, record)
+        return cache[rid]
+
+    a = record_text(aid)
+    if isinstance(a, Err):
+        return a
+    for selector in selectors:
+        match = re.fullmatch(r"(.+)\.s([1-9][0-9]*)", selector)
+        rid, index = (match[1], int(match[2])) if match else (selector, None)
+        if args.against_all and args.split and records[rid][0] == "requirements":
+            section = records[rid][1].get("requirement_statement") or {}
+            if section.get("statements") in (None, []):
+                skipped.append(rid)
+                continue
+        got = record_text(rid)
+        if isinstance(got, Err):
+            return got
+        text, statements = got.value
+        if index is not None:
+            selected = [s for s in statements if s.statement_index == index]
+            if not selected:
+                return fail("RECORD.STATEMENTS", f"{selector}: no statement at index {index}")
+        elif args.split and records[rid][0] == "requirements":
+            selected = statements
+            if not selected:
+                return fail("RECORD.STATEMENTS", f"{rid}: no statements to split")
+        else:
+            selected = [CrosscheckPartner(rid, text)]
+        for partner in selected:
+            key = (partner.id, partner.statement_index)
+            if key not in seen:
+                partners.append(partner)
+                seen.add(key)
+    return Ok(({"id": aid, "text": a.value[0]}, partners, skipped))
+
+
+def crosscheck_request(a: dict, partners: list, template: CrosscheckQuestions) -> dict:
+    questions = {}
+    for i, partner in enumerate(partners, 1):
+        label = partner.id + (f".s{partner.statement_index}" if partner.statement_index is not None else "")
+        text = partner.text
+        if partner.statement_index is not None and partner.definitions.strip():
+            text += ". Its record defines: " + partner.definitions
+        for name, question in template.questions.items():
+            # Replace in the template only: record text may itself contain braces.
+            instructions = re.sub(r"\{(id|text)\}",
+                                  lambda match: label if match[1] == "id" else text, question.instructions)
+            questions[f"b{i}_{name}"] = {"type": "choice", "instructions": instructions,
+                                        "criteria": dict(question.criteria)}
+    return {"model": DEFAULT_MODEL, "state": {"a": a}, "questions": questions}
+
+
+def crosscheck_packs(a: dict, partners: list, template: CrosscheckQuestions, per_request: int, cap: int) -> Result[list, ClientError]:
+    packs, current = [], []
+    for partner in partners:
+        candidate = [*current, partner]
+        size = len(json.dumps(crosscheck_request(a, candidate, template)).encode("utf-8"))
+        if current and (len(candidate) > per_request or size > cap):
+            packs.append(current)
+            current = []
+            size = len(json.dumps(crosscheck_request(a, [partner], template)).encode("utf-8"))
+        if size > cap:
+            label = partner.id + (f".s{partner.statement_index}" if partner.statement_index is not None else "")
+            return fail("JEV.CONTEXT_EXCEEDED", f"A with {label} needs {size} bytes, over --max-request-bytes {cap}; nothing was sent",
+                        action="Select a statement B with ID.s<index> or reduce the input; text is never truncated.")
+        current.append(partner)
+    if current:
+        packs.append(current)
+    return Ok(packs)
+
+
+def crosscheck_entries(aid: str, partners: list, answers: dict) -> Result[list, ClientError]:
+    expected = {f"b{i}_{name}" for i in range(1, len(partners) + 1) for name in ("restates", "relation")}
+    if set(answers) != expected:
+        return fail("DECIDR.RESPONSE_INVALID", "crosscheck answer ids do not match the packed questions")
+    entries = []
+    for i, partner in enumerate(partners, 1):
+        probabilities = {}
+        for name, choices in (("restates", ("yes", "no")), ("relation", CROSSCHECK_RELATIONS)):
+            answer = answers[f"b{i}_{name}"]
+            if (not isinstance(answer, decidr_client.ChoiceAnswer) or set(answer.probabilities) != set(choices)
+                    or any(type(p) not in (int, float) or not math.isfinite(p) or not 0 <= p <= 1 for p in answer.probabilities.values())):
+                return fail("DECIDR.RESPONSE_INVALID", f"b{i}_{name}: expected the probability of every choice")
+            probabilities[name] = dict(answer.probabilities)
+        entries.append({"item": aid, "partner": partner.id, "statement_index": partner.statement_index,
+                        "statement": partner.text if partner.statement_index is not None else None,
+                        "overlap_p": probabilities["restates"]["yes"], "relation": probabilities["relation"]})
+    return Ok(entries)
+
+
+def cmd_crosscheck(args) -> Result[Any, ClientError]:
+    path_error = trusted_install_error(args)
+    if path_error is not None:
+        return Err(path_error)
+    if args.per_request < 1 or args.max_request_bytes < 1:
+        return fail("VALIDATION.INPUT", "--per-request and --max-request-bytes must be positive")
+    records = _index_tables(args.index)
+    if isinstance(records, Err):
+        return records
+    selected = crosscheck_selection(args, records.value)
+    if isinstance(selected, Err):
+        return selected
+    a, partners, skipped = selected.value
+    path = args.questions or str(QUESTIONS_DIR / "crosscheck.json")
+    loaded = load_json(path, "crosscheck question template")
+    template = crosscheck_questions(loaded.value, path) if isinstance(loaded, Ok) else loaded
+    if isinstance(template, Err):
+        return template
+    packed = crosscheck_packs(a, partners, template.value, args.per_request, args.max_request_bytes)
+    if isinstance(packed, Err):
+        return packed
+    packs = packed.value
+    jobs = []
+    for i, group in enumerate(packs, 1):
+        body = crosscheck_request(a, group, template.value)
+        candidate = f"pack-{i}"
+        rid = batch_request_id("crosscheck", a["id"], None, candidate, 1)
+        jobs.append(BatchJob(a["id"], None, candidate, 1, rid, body, body["questions"], {}, "directive"))
+    data = {"dry_run": args.dry_run, "pairs": len(partners), "requests": len(jobs), "skipped": skipped}
+    if args.dry_run:
+        return Ok({"success": True, "error": None, "data": {**data, "request_bodies": [job.body for job in jobs]}})
+    fixture = decidr_client.load_answers_fixture(args.answers_file, "'<A>/pack-<n>', 'pack-<n>' or '*'", load_json,
+                                                 validate_envelope=answers_envelope_error)
+    if not fixture["ok"]:
+        return Err(fixture["error"])
+    run_name = args.run_name or stamp()
+    checked = decidr_client.safe_id(run_name, "--run-name")
+    if not checked["ok"]:
+        return Err(checked["error"])
+    if fixture["value"] is None and jobs:
+        checked = decidr_client.remote_preflight(args.repository_root, "The records selected for crosscheck")
+        if not checked["ok"]:
+            return Err(checked["error"])
+    if not jobs:
+        return Ok({"success": True, "error": None, "data": {**data, "entries": [], "model": None, "models": []}})
+    log = open_run_log()
+    if isinstance(log, Err):
+        return log
+    entries, models = [], set()
+    settings = quality_settings(False)
+    import sc_agent
+    try:
+        for job, group in zip(jobs, packs):
+            if fixture["value"] is not None:
+                receipt = decidr_client.fixture_attempt(job, fixture["value"], 1)
+                raw = receipt.get("value")
+            else:
+                receipt = decidr_client.call_result(job.body, model=DEFAULT_MODEL, project=args.project,
+                    general_log=log.value, abort_on=frozenset({"auth"}), timeout_secs=30., repository_root=args.repository_root)
+                raw = {"answers": receipt["value"], "model": receipt.get("model_answered")} if receipt["ok"] else None
+            error = None if receipt["ok"] else missing_project_error(receipt["error"]) or receipt["error"]
+            logged = raw if fixture["value"] is not None else receipt if receipt["ok"] else None
+            line = decidr_client.result_line(job, settings, logged, [], error, False)
+            log_result_line(log.value, line, {"run": run_name, "command": "crosscheck"})
+            if error is not None:
+                if error.code == "CANCELED":
+                    raise KeyboardInterrupt
+                return Err(error)
+            if raw is None:
+                return fail("DECIDR.RESPONSE_INVALID", "crosscheck received no answer object")
+            got = crosscheck_entries(a["id"], group, raw["answers"])
+            if isinstance(got, Err):
+                return got
+            entries.extend(got.value)
+            if isinstance(raw.get("model"), str):
+                models.add(raw["model"])
+    finally:
+        sc_agent.flush(log.value)
+    return Ok({"success": True, "error": None, "data": {**data, "entries": entries,
+                "model": next(iter(models)) if len(models) == 1 else None, "models": sorted(models)}})
 
 
 # --------------------------------------------------------------------------- #
@@ -2588,7 +2596,7 @@ def definition_warnings(file: str, rows: list, root: pathlib.Path, index) -> lis
     for row in rows:
         who = f"definition {row['iri']} ({row['term']!r})"
         if not row["attachments"]:
-            out.append(_issue("warning", "DEFINITION.UNATTACHED", file, f"{who} has no jj:attachedTo: no request carries it", definition=row["iri"]))
+            out.append(_issue("warning", "DEFINITION.UNATTACHED", file, f"{who} has no attachment in the loaded files: no request carries it", definition=row["iri"]))
         for att in row["attachments"]:
             repository, _hash, record_id = att["record"].partition("#")
             if index is not None and (record_id not in index[1] or (index[0] is not None and repository != index[0])):
@@ -2622,12 +2630,18 @@ class DoctorScope:
         self.checked, self.issues, self.notes = [], [], []
         self.questions: dict = {}   # question IRI -> [tree files declaring it]
         self.definition_rows: list = []  # [(file, rows)]
+        self.definition_attachments: list = []  # [(file, attachment rows)]
 
 
 def _doctor_tree_json(scope: DoctorScope, path: str, raw: str, data) -> None:
     if isinstance(data, dict) and "nodes" in data:
         scope.checked.append({"kind": "quality tree", "path": path})
         parsed = parse_quality_tree(raw, path)
+        if isinstance(parsed, Err):
+            scope.issues.append(_error_issue(path, parsed.error))
+    elif isinstance(data, dict) and data.get("schema") == "judge-jev/crosscheck-questions/1":
+        scope.checked.append({"kind": "crosscheck questions", "path": path})
+        parsed = crosscheck_questions(data, path)
         if isinstance(parsed, Err):
             scope.issues.append(_error_issue(path, parsed.error))
     elif isinstance(data, dict) and "questions" in data:
@@ -2671,6 +2685,7 @@ def _doctor_tree_ttl(scope: DoctorScope, path: str) -> None:
             scope.issues.append(_issue("error", "QUESTIONS.DUPLICATE_ID", path, f"{path}: question id {qid!r} is used by {len(iris)} questions of one tree: "
                                        f"{', '.join(sorted(iris))}; a jj:id is unique within its tree", question_id=qid, iris=sorted(iris)))
 
+
 def _doctor_definitions(scope: DoctorScope, path: str, root: pathlib.Path, index) -> None:
     scope.checked.append({"kind": "definitions", "path": path})
     got = load_definitions_file(path)
@@ -2678,7 +2693,7 @@ def _doctor_definitions(scope: DoctorScope, path: str, root: pathlib.Path, index
         return scope.issues.append(_error_issue(path, got.error))
     rows = got.value[0]
     scope.definition_rows.append((path, rows))
-    scope.issues.extend(definition_warnings(path, rows, root, index))
+    scope.definition_attachments.append((path, got.value[2]))
 
 
 def _doctor_file(scope: DoctorScope, path: str, root: pathlib.Path, index) -> None:
@@ -2723,7 +2738,7 @@ def doctor_scope_files(args) -> list:
     return out
 
 
-def cmd_doctor(args) -> Result[Any, JudgeError]:
+def cmd_doctor(args) -> Result[Any, ClientError]:
     """Check the repository scope and call nothing (no Jev, no key, no log): every tree, question set and definitions file
     against its model and shapes (errors, exit 2 with the report in ``data``), the question ids of the scope for
     duplicates (errors), and the warnings of ``definition_warnings`` (exit 0 when nothing else is wrong)."""
@@ -2752,10 +2767,16 @@ def cmd_doctor(args) -> Result[Any, JudgeError]:
         scope.issues.append(_issue("warning", "DEFINITION.REPOSITORY_UNKNOWN", args.index,
                                    "the Raptor index names no metadata.repository, so a record IRI is urn:raptor:repo:unknown#<id> and no attachment "
                                    "of these definitions can match: quality and compare-definition carry none of them"))
-    built, problem = jev_definitions.build_set([(f, rows) for f, rows in scope.definition_rows])
-    if built is None:
-        scope.issues.append(_issue("error", "DEFINITIONS.INVALID", None, problem))
-    if any(a["location"] is not None and "::" in a["location"] for _f, rows in scope.definition_rows for row in rows for a in row["attachments"]):
+    built, problem = jev_definitions.build_set(scope.definition_rows, scope.definition_attachments)
+    if problem is not None:
+        scope.issues.append(_issue("error", problem.code, problem.file, problem.message))
+    else:
+        resolved = {d.iri: d for d in built.definitions}
+        for file, rows in scope.definition_rows:
+            combined = [{**row, "attachments": [{"record": record, "location": at}
+                                                 for record, at in resolved[row["iri"]].attachments]} for row in rows]
+            scope.issues.extend(definition_warnings(file, combined, root, index))
+    if any(a["location"] is not None and "::" in a["location"] for _f, rows in scope.definition_attachments for a in rows):
         scope.notes.append({"code": "DOCTOR.SYMBOL_UNCHECKED", "message": "a path::Symbol location was checked for its file only: symbols resolve with sc-agent's grammars"})
     for question, files in sorted(scope.questions.items()):
         if len(files) > 1:  # one IRI declared in several files would merge silently in the store
@@ -2768,7 +2789,7 @@ def cmd_doctor(args) -> Result[Any, JudgeError]:
             "counts": {"files": len(scope.checked), "errors": len(errors), "warnings": len(warnings)}}
     if errors:
         first = errors[0]
-        error = JudgeError("DOCTOR.FAILED", f"{len(errors)} error(s) and {len(warnings)} warning(s); first: {first['code']}"
+        error = ClientError("DOCTOR.FAILED", f"{len(errors)} error(s) and {len(warnings)} warning(s); first: {first['code']}"
                            + (f" in {first['file']}" if first["file"] else "") + f": {_clip(first['message'])}",
                            action="Fix each error in data.errors (each names its file and the rule), then rerun doctor.")
         error.data = data
@@ -2798,7 +2819,7 @@ def build_parser() -> argparse.ArgumentParser:
     bt = sub.add_parser("batch", help="low layer: JSONL request lines in (stdin or --input), one JSONL result line per (item, candidate, repeat) out, logged")
     bt.add_argument("--input", default="-", help="request stream, one JSON object per line (assets/schemas/jev-batch-request.schema.json); - or omitted reads stdin")
     add_stream_options(bt)
-    bt.add_argument("--anchors", default="", help="anchors.json; the result log goes to its anchor-runs/ folder unless --run-dir is given")
+    bt.add_argument("--anchors", default="", help="anchors.json")
     bt.add_argument("--gate", choices=("plan", "dev"), default="plan", help="default roles and request cap when a candidate carries no roles")
     bt.set_defaults(func=cmd_batch)
     q = sub.add_parser("quality", help="judge whether each named REQ, ADR or NFR is well written with its kind's decision tree, one Jev request per wave")
@@ -2809,7 +2830,6 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--questions", default="", help="a decision-tree file (.json or .ttl) overriding the shipped assets/questions/quality-<kind>.json")
     q.add_argument("--dry-run", action="store_true", help="report each record's tree and composed wave-1 request (one per statement for a per-statement wave); call nothing")
     q.add_argument("--answers-file", default="", help="fixture answers keyed '<record>/<node>/r1', '<record>/<node>', '<node>' or '*'; no network")
-    q.add_argument("--run-dir", default="", help=RUN_DIR_HELP)
     q.add_argument("--run-name", default="", help="run name carried by every log event; default a UTC timestamp")
     q.add_argument("--repository-root", default=".", help=REPO_ROOT_HELP)
     q.add_argument("--definitions", metavar="FILE", action="append", default=[], help=DEFINITIONS_HELP)
@@ -2835,27 +2855,49 @@ def build_parser() -> argparse.ArgumentParser:
     cd.add_argument("--questions", default="", help="a decision-tree file overriding the shipped assets/questions/quality-<kind>.json")
     cd.add_argument("--dry-run", action="store_true", help="report the start-wave request of each arm, without and with the definitions; call nothing")
     cd.add_argument("--answers-file", default="", help="fixture answers keyed " + COMPARE_FIXTURE_KEYS + "; no network")
-    cd.add_argument("--run-dir", default="", help=RUN_DIR_HELP)
     cd.add_argument("--run-name", default="", help="run name of the compare event; the arms log as <run name>.without and <run name>.with; default a UTC timestamp")
     cd.add_argument("--repository-root", default=".", help=REPO_ROOT_HELP)
     cd.set_defaults(func=cmd_compare_definition)
+    df = sub.add_parser("drift", help="compare records between two Raptor indexes: does each rewritten record still require exactly what the original required? one Jev request per record, plus controls")
+    df.add_argument("--old-index", required=True, help="the Raptor import index of the original records")
+    df.add_argument("--new-index", required=True, help="the Raptor import index of the rewritten records")
+    for kind in ("req", "adr", "nfr"):
+        df.add_argument(f"--{kind}", metavar="ID", action="append", default=[], help=f"a {kind.upper()} record id to compare; repeatable")
+    df.add_argument("--changed", action="store_true", help="compare every record whose normative text differs between the indexes")
+    df.add_argument("--controls", type=int, default=3, help="records that also get controls: the original against itself (must be no-drift) and with one obligation removed (must be drift); a failed control makes the run invalid (default 3)")
+    df.add_argument("--question-set", choices=sorted(DRIFT_SETS), default=DRIFT_SET_DEFAULT, help="orthogonal (default): 13 yes/no questions in independent feature groups (obligations, strength, scope, conditions, values, verification) plus list questions for new measures and definitions; brief: material, adds, verification; sixteen: one narrow yes/no question per kind of change, list questions for new measures and definitions, and an only-rewording consistency check")
+    df.add_argument("--form", choices=DRIFT_FORMS, default="diff", help="diff (default): send the original and a unified diff to the rewrite; full: send both texts whole")
+    df.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD, help="an answer below this confidence makes its record uncertain (default %s)" % DEFAULT_THRESHOLD)
+    df.add_argument("--dry-run", action="store_true", help="report the composed requests; call nothing")
+    df.add_argument("--answers-file", default="", help="fixture answers keyed '<record>/drift', '<record>.ctl-same/drift', '<record>.ctl-drop-<n>/drift' or '*'; no network")
+    df.add_argument("--run-name", default="", help="run name carried by every log event; default a UTC timestamp")
+    df.add_argument("--repository-root", default=".", help=REPO_ROOT_HELP)
+    df.set_defaults(func=cmd_drift)
+    cc = sub.add_parser("crosscheck", help="compare one record against whole records or statements; report overlap and relation probabilities without a class")
+    for kind in ("req", "adr", "nfr"):
+        cc.add_argument(f"--{kind}", metavar="ID", action="append", default=[], help="record A (exactly one id across the three flags)")
+    against = cc.add_mutually_exclusive_group(required=True)
+    against.add_argument("--against", action="append", default=[], metavar="ID|ID.s<index>", help="a whole record B or any one of its statements; repeat for more Bs")
+    against.add_argument("--against-all", action="store_true", help="every record in the index except A")
+    cc.add_argument("--split", action="store_true", help="expand whole REQ/NFR Bs into all statements; ADR Bs stay whole; --against-all skips empty statement lists")
+    cc.add_argument("--index", required=True, help="Raptor import index")
+    cc.add_argument("--questions", default="", help="replace assets/questions/crosscheck.json with this question template")
+    cc.add_argument("--per-request", type=int, default=8, help="maximum Bs per request (default 8)")
+    cc.add_argument("--max-request-bytes", type=int, default=DEFAULT_MAX_REQUEST_BYTES, help="UTF-8 byte cap on each serialized request (default 24000); never truncates text")
+    cc.add_argument("--dry-run", action="store_true", help="print pair/request counts and composed requests; send nothing")
+    cc.add_argument("--answers-file", default="", help="fixture answers keyed '<A>/pack-<n>/r1', '<A>/pack-<n>', 'pack-<n>' or '*'; no network")
+    cc.add_argument("--run-name", default="", help="run name carried by log events; default a UTC timestamp")
+    cc.add_argument("--repository-root", default=".", help=REPO_ROOT_HELP)
+    cc.set_defaults(func=cmd_crosscheck)
     dr = sub.add_parser("doctor", help="check every tree, question set and definitions file of the repository scope; calls nothing, needs no key, writes no log")
     dr.add_argument("paths", nargs="*", metavar="PATH", help="more trees, question sets or definitions files, or folders of them, to check besides the shipped ones and those under .sc/judge-jev/")
     dr.add_argument("--index", default="", help="a Raptor import index: attachments to records it does not hold are warnings; without it that check is skipped and doctor says so")
     dr.add_argument("--repository-root", default=".", help="the repository: its .sc/judge-jev/ holds the trees and definitions, and attachment locations and source paths are relative to it (default .)")
     dr.set_defaults(func=cmd_doctor)
+    for command in (bt, q, cd, df, cc):
+        command.add_argument("--project", default=None, type=lambda value: value or None,
+                             help="project/phase for live calls; otherwise sc-agent resolves SC_PROJECT or its configuration; no default")
     return p
-
-
-CANCELED_EXIT = 130
-
-
-def canceled_envelope() -> dict:
-    """The interrupt envelope: typed like every error, plus the canceled / aborted_by flags."""
-    out = JudgeError("CANCELED", "interrupted before the command finished", recoverable=True,
-                     action="Rerun the command; a judge run is written only when it completes, so nothing partial was recorded.").to_json()
-    out.update({"canceled": True, "aborted_by": "user"})
-    return out
 
 
 def main(argv=None) -> int:
@@ -2870,19 +2912,22 @@ def main(argv=None) -> int:
 def _main(argv=None) -> int:
     bad = next((a for a in (sys.argv[1:] if argv is None else argv) if isinstance(a, str) and utf8_text(a) != a), None)
     if bad is not None:
-        emit(JudgeError("VALIDATION.INPUT", f"argument {utf8_text(bad)!r} is not valid UTF-8",
+        emit(ClientError("VALIDATION.INPUT", f"argument {utf8_text(bad)!r} is not valid UTF-8",
                         action="Pass ids, paths and names as UTF-8 text.").to_json())
         return 2
     try:
         args = build_parser().parse_args(argv)
     except _UsageError as exc:
-        emit(JudgeError("VALIDATION.INPUT", str(exc), action="Run 'jev_judge.py <subcommand> --help' for the accepted arguments.").to_json())
+        emit(ClientError("VALIDATION.INPUT", str(exc), action="Run 'jev_judge.py <subcommand> --help' for the accepted arguments.").to_json())
         return 2
     fmt = getattr(args, "format", "json")
     try:
         outcome = args.func(args)
+    except ClientError as exc:
+        emit(exc.to_json())
+        return 2
     except Exception as exc:  # noqa: BLE001 - a JSON error object beats a traceback for the calling agent
-        emit(JudgeError("SCRIPT.INTERNAL", f"{type(exc).__name__}: {exc}",
+        emit(ClientError("SCRIPT.INTERNAL", f"{type(exc).__name__}: {exc}",
                         action="Report this with the command line; check the JSON inputs against references/anchor-document.md.").to_json())
         return 2
     if isinstance(outcome, Err):
@@ -2892,12 +2937,10 @@ def _main(argv=None) -> int:
         failed = outcome.value.failed
         if not failed:
             return 0
-        first = failed[0]["error"] or {}
-        error = JudgeError(first.get("code") or "EXECUTION.JEV",
-                           f"{len(failed)} request(s) got no answer; first {failed[0]['request_id']}: {first.get('message')}",
-                           recoverable=bool(first.get("recoverable")),
-                           action="Read each failed line's error field; rerun only those requests once the cause is fixed.")
-        sys.stderr.write(json.dumps(error.to_json(), sort_keys=True) + "\n")  # stdout stays pure result lines
+        cause = next((line for line in failed if (line["error"] or {}).get("code") != "CANCELED"), failed[0])
+        summary = {"success": False, "data": None, "error": cause["error"],
+                   "unanswered": len(failed), "request_id": cause["request_id"]}
+        sys.stderr.write(json.dumps(redact_sensitive(summary), sort_keys=True) + "\n")  # stdout stays pure result lines
         return 2
     emit(outcome.value, fmt)
     return 0

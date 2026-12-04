@@ -37,3 +37,5 @@ template/Cargo.lock
 
 # Python bytecode caches, including nested tooling directories.
 __pycache__/
+
+/artifacts/

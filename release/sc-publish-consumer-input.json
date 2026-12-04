@@ -19,6 +19,18 @@
   ],
   "crates": [
     {
+      "artifact": "sc-storage",
+      "package": "sc-storage",
+      "cargo_toml": "crates/sc-storage/Cargo.toml",
+      "required": false,
+      "publish": false,
+      "publish_order": 0,
+      "preflight_check": "locked",
+      "verify_install": false,
+      "verify_registry_visibility": false,
+      "wait_after_publish_seconds": 0
+    },
+    {
       "artifact": "sc-config",
       "package": "sc-config",
       "cargo_toml": "crates/sc-config/Cargo.toml",
@@ -92,8 +104,66 @@
     }
   ],
   "release_binaries": [],
-  "python_packages": [],
-  "python_distributions": [],
+  "python_packages": [
+    {
+      "artifact": "sc-config-wheel",
+      "package": "sc-config",
+      "manifest": "crates/sc-config-py/pyproject.toml",
+      "module": "sc_config",
+      "publish": "pypi"
+    }
+  ],
+  "python_distributions": [
+    {
+      "name": "sc-config",
+      "source": "crates/sc-config-py",
+      "cargo_manifest": "crates/sc-config-py/Cargo.toml",
+      "module_path": "crates/sc-config-py",
+      "sdist": true,
+      "wheels": [
+        {
+          "id": "linux-x86_64",
+          "os": "ubuntu-24.04",
+          "target": "x86_64-unknown-linux-gnu",
+          "platform": "manylinux_2_28_x86_64",
+          "manylinux": "2_28"
+        },
+        {
+          "id": "linux-aarch64",
+          "os": "ubuntu-24.04-arm",
+          "target": "aarch64-unknown-linux-gnu",
+          "platform": "manylinux_2_28_aarch64",
+          "manylinux": "2_28"
+        },
+        {
+          "id": "macos-x86_64",
+          "os": "macos-15-intel",
+          "target": "x86_64-apple-darwin",
+          "platform": "macosx_11_0_x86_64",
+          "deployment_target": "11.0"
+        },
+        {
+          "id": "macos-arm64",
+          "os": "macos-15",
+          "target": "aarch64-apple-darwin",
+          "platform": "macosx_11_0_arm64",
+          "deployment_target": "11.0"
+        },
+        {
+          "id": "windows-x86_64",
+          "os": "windows-2022",
+          "target": "x86_64-pc-windows-msvc",
+          "platform": "win_amd64"
+        },
+        {
+          "id": "windows-arm64",
+          "os": "windows-11-arm",
+          "target": "aarch64-pc-windows-msvc",
+          "platform": "win_arm64"
+        }
+      ]
+    }
+  ],
   "npm_packages": [],
   "channels": {},
   "preflight_checks": [

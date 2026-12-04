@@ -12,11 +12,12 @@
     reason = "each test crate uses a subset of these helpers"
 )]
 #![expect(
-    clippy::expect_used,
     clippy::clone_on_ref_ptr,
     clippy::unused_self,
     reason = "test code: a failed expectation is the test failure"
 )]
+
+pub(crate) mod child_env;
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -33,23 +34,30 @@ use sc_cron::{
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
+/// Failure-only backstop for test-owned processes and causal handshakes.
+pub(crate) const FAILURE_GUARD: Duration = sc_cron::ManualClock::HANG_GUARD;
+
 /// Longest a failing test waits for a signal.
-pub const WAIT: Duration = Duration::from_secs(30);
+pub(crate) const WAIT: Duration = FAILURE_GUARD;
 
-pub fn at(text: &str) -> DateTime<Utc> {
+pub(crate) fn at(text: &str) -> DateTime<Utc> {
     text.parse().expect("timestamp")
 }
 
-pub fn ts(text: &str) -> Timestamp {
+pub(crate) fn ts(text: &str) -> Timestamp {
     text.parse().expect("timestamp")
 }
 
-pub fn name(text: &str) -> ScheduleName {
+pub(crate) fn name(text: &str) -> ScheduleName {
     ScheduleName::new(text).expect("name")
 }
 
 /// Waits until `condition` holds for the value in `sender`.
-pub async fn wait_on<T>(sender: &watch::Sender<T>, what: &str, condition: impl FnMut(&T) -> bool) {
+pub(crate) async fn wait_on<T>(
+    sender: &watch::Sender<T>,
+    what: &str,
+    condition: impl FnMut(&T) -> bool,
+) {
     let mut receiver = sender.subscribe();
     let reached = tokio::time::timeout(WAIT, receiver.wait_for(condition)).await;
     assert!(matches!(reached, Ok(Ok(_))), "timed out waiting for {what}");
@@ -57,7 +65,7 @@ pub async fn wait_on<T>(sender: &watch::Sender<T>, what: &str, condition: impl F
 
 /// One store write, and whether the store applied it.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Write {
+pub(crate) enum Write {
     Run {
         id: ScheduleId,
         outcome: RunOutcome,
@@ -81,7 +89,7 @@ pub enum Write {
 
 /// A store that logs every run-state write after it completes, counts its
 /// `list_active` calls, and can fail one `stop` or `disable` call on demand.
-pub struct RecordingStore {
+pub(crate) struct RecordingStore {
     inner: SqliteScheduleStore,
     writes: watch::Sender<Vec<Write>>,
     lists: watch::Sender<usize>,
@@ -92,7 +100,7 @@ pub struct RecordingStore {
 }
 
 impl RecordingStore {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             inner: SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store"),
             writes: watch::Sender::new(Vec::new()),
@@ -105,31 +113,31 @@ impl RecordingStore {
     }
 
     /// Makes the next `stop` call fail with a store error, once.
-    pub fn fail_next_stop(&self) {
+    pub(crate) fn fail_next_stop(&self) {
         self.fail_stop.store(true, Ordering::SeqCst);
     }
 
     /// Makes every `stop` call fail with a store error until turned off.
-    pub fn fail_every_stop(&self, on: bool) {
+    pub(crate) fn fail_every_stop(&self, on: bool) {
         self.fail_every_stop.store(on, Ordering::SeqCst);
     }
 
     /// How many planted failures the store has returned.
-    pub fn failure_count(&self) -> usize {
+    pub(crate) fn failure_count(&self) -> usize {
         *self.failures.borrow()
     }
 
     /// Makes the next `disable` call fail with a store error, once.
-    pub fn fail_next_disable(&self) {
+    pub(crate) fn fail_next_disable(&self) {
         self.fail_disable.store(true, Ordering::SeqCst);
     }
 
     /// How many `list_active` calls the store has answered.
-    pub fn lists(&self) -> usize {
+    pub(crate) fn lists(&self) -> usize {
         *self.lists.borrow()
     }
 
-    pub async fn wait_failures(&self, count: usize) {
+    pub(crate) async fn wait_failures(&self, count: usize) {
         wait_on(
             &self.failures,
             &format!("{count} planted failures"),
@@ -154,20 +162,25 @@ impl RecordingStore {
         self.writes.send_modify(|writes| writes.push(write));
     }
 
-    pub fn writes(&self) -> Vec<Write> {
+    pub(crate) fn writes(&self) -> Vec<Write> {
         self.writes.borrow().clone()
     }
 
-    pub async fn wait_write(&self, what: &str, condition: impl Fn(&Write) -> bool) {
+    /// Subscribe to completed writes; the caller owns its wait and failure guard.
+    pub(crate) fn subscribe_writes(&self) -> watch::Receiver<Vec<Write>> {
+        self.writes.subscribe()
+    }
+
+    pub(crate) async fn wait_write(&self, what: &str, condition: impl Fn(&Write) -> bool) {
         wait_on(&self.writes, what, |writes| writes.iter().any(&condition)).await;
     }
 
     /// Waits until `condition` holds for the whole write log.
-    pub async fn wait_writes(&self, what: &str, condition: impl FnMut(&Vec<Write>) -> bool) {
+    pub(crate) async fn wait_writes(&self, what: &str, condition: impl FnMut(&Vec<Write>) -> bool) {
         wait_on(&self.writes, what, condition).await;
     }
 
-    pub async fn wait_recorded(&self, schedule: &Schedule, outcome: RunOutcome) {
+    pub(crate) async fn wait_recorded(&self, schedule: &Schedule, outcome: RunOutcome) {
         let id = schedule.id;
         self.wait_write(&format!("{outcome} recorded"), |write| {
             *write
@@ -180,7 +193,7 @@ impl RecordingStore {
         .await;
     }
 
-    pub async fn wait_stopped(&self, schedule: &Schedule, reason: &str) {
+    pub(crate) async fn wait_stopped(&self, schedule: &Schedule, reason: &str) {
         let id = schedule.id;
         self.wait_write("schedule stopped", |write| {
             matches!(write, Write::Stop { id: stopped, reason: why, changed: true }
@@ -189,7 +202,7 @@ impl RecordingStore {
         .await;
     }
 
-    pub async fn wait_disabled(&self, schedule: &Schedule, reason: &str) {
+    pub(crate) async fn wait_disabled(&self, schedule: &Schedule, reason: &str) {
         let id = schedule.id;
         self.wait_write("schedule disabled", |write| {
             matches!(write, Write::Disable { id: disabled, reason: why, changed: true }
@@ -198,7 +211,7 @@ impl RecordingStore {
         .await;
     }
 
-    pub async fn wait_next_refused(&self, schedule: &Schedule) {
+    pub(crate) async fn wait_next_refused(&self, schedule: &Schedule) {
         let id = schedule.id;
         self.wait_write(
             "set_next refused",
@@ -316,14 +329,14 @@ impl ScheduleStore for RecordingStore {
 }
 
 /// What the stop check of a [`ScriptedJob`] does on one call.
-pub enum StopScript {
+pub(crate) enum StopScript {
     Decide(StopDecision),
     /// Never answer.
     Hang,
 }
 
 /// A Rust job with a scripted stop check, that counts its calls.
-pub struct ScriptedJob {
+pub(crate) struct ScriptedJob {
     stops: Mutex<VecDeque<StopScript>>,
     stop_checks: watch::Sender<usize>,
     runs: watch::Sender<usize>,
@@ -331,7 +344,7 @@ pub struct ScriptedJob {
 }
 
 impl ScriptedJob {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             stops: Mutex::new(VecDeque::new()),
             stop_checks: watch::Sender::new(0),
@@ -341,15 +354,15 @@ impl ScriptedJob {
     }
 
     /// Queues the answer of the next stop check; later checks continue.
-    pub fn then_stop(&self, script: StopScript) {
+    pub(crate) fn then_stop(&self, script: StopScript) {
         self.stops.lock().expect("stops").push_back(script);
     }
 
-    pub fn stop_checks(&self) -> usize {
+    pub(crate) fn stop_checks(&self) -> usize {
         *self.stop_checks.borrow()
     }
 
-    pub async fn wait_stop_checks(&self, count: usize) {
+    pub(crate) async fn wait_stop_checks(&self, count: usize) {
         wait_on(
             &self.stop_checks,
             &format!("{count} stop checks"),
@@ -358,15 +371,15 @@ impl ScriptedJob {
         .await;
     }
 
-    pub fn runs(&self) -> usize {
+    pub(crate) fn runs(&self) -> usize {
         *self.runs.borrow()
     }
 
-    pub fn deadlines(&self) -> Vec<Instant> {
+    pub(crate) fn deadlines(&self) -> Vec<Instant> {
         self.run_deadlines.lock().expect("deadlines").clone()
     }
 
-    pub async fn wait_runs(&self, count: usize) {
+    pub(crate) async fn wait_runs(&self, count: usize) {
         wait_on(&self.runs, &format!("{count} runs"), |runs| *runs >= count).await;
     }
 }
@@ -390,23 +403,23 @@ impl Job for ScriptedJob {
     }
 }
 
-pub type TestScheduler = Scheduler<RecordingStore, ManualClock, SeqJitter>;
+pub(crate) type TestScheduler = Scheduler<RecordingStore, ManualClock, SeqJitter>;
 
 /// A scheduler on a manual clock over a recording in-memory store.
-pub struct Fixture {
-    pub store: Arc<RecordingStore>,
-    pub clock: Arc<ManualClock>,
-    pub scheduler: TestScheduler,
+pub(crate) struct Fixture {
+    pub(crate) store: Arc<RecordingStore>,
+    pub(crate) clock: Arc<ManualClock>,
+    pub(crate) scheduler: TestScheduler,
 }
 
 impl Fixture {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self::build(|scheduler| scheduler)
     }
 
     /// A fixture whose worker reloads every `interval` while a disabled
     /// schedule exists.
-    pub fn with_reload_poll(interval: Duration) -> Self {
+    pub(crate) fn with_reload_poll(interval: Duration) -> Self {
         Self::build(|scheduler| scheduler.with_reload_poll(interval))
     }
 
@@ -426,7 +439,7 @@ impl Fixture {
     }
 
     /// A spec that runs every minute at :00 with a 20 s timeout and a Rust hook.
-    pub fn spec(&self, name: &str) -> ScheduleSpec {
+    pub(crate) fn spec(&self, name: &str) -> ScheduleSpec {
         ScheduleSpec::new(
             name,
             "0 * * * * *",
@@ -437,7 +450,7 @@ impl Fixture {
     }
 
     /// As [`Fixture::spec`], running `python3 <module>`.
-    pub fn python_spec(&self, name: &str, module: &std::path::Path) -> ScheduleSpec {
+    pub(crate) fn python_spec(&self, name: &str, module: &std::path::Path) -> ScheduleSpec {
         ScheduleSpec::with_hook(
             name,
             "0 * * * * *",
@@ -448,14 +461,14 @@ impl Fixture {
         .expect("spec")
     }
 
-    pub fn start(&self, spec: ScheduleSpec) -> Schedule {
+    pub(crate) fn start(&self, spec: ScheduleSpec) -> Schedule {
         self.scheduler.start(spec).expect("start")
     }
 
     /// Spawns the worker for `job` and waits until it has settled.
     ///
     /// Rust rows call `job`. Python rows run the module stored on the row.
-    pub async fn worker(&self, job: Arc<dyn Job>) -> WorkerHandle {
+    pub(crate) async fn worker(&self, job: Arc<dyn Job>) -> WorkerHandle {
         let parks = self.clock.parks();
         let handle = self.scheduler.spawn_worker(job);
         self.clock.wait_parks_above(parks).await;
@@ -463,13 +476,13 @@ impl Fixture {
     }
 
     /// Moves the clock `seconds` and waits until the worker has seen it.
-    pub async fn step(&self, seconds: i64) {
+    pub(crate) async fn step(&self, seconds: i64) {
         self.clock
             .advance_settled(chrono::Duration::seconds(seconds))
             .await;
     }
 
-    pub fn row(&self, schedule: &Schedule) -> Schedule {
+    pub(crate) fn row(&self, schedule: &Schedule) -> Schedule {
         self.store
             .get(schedule.id)
             .expect("get")
@@ -478,17 +491,17 @@ impl Fixture {
 }
 
 /// A job that continues and records a successful run. Python rows do not call it.
-pub fn idle_job() -> Arc<dyn Job> {
+pub(crate) fn idle_job() -> Arc<dyn Job> {
     Arc::new(ScriptedJob::new())
 }
 
-pub async fn shutdown(handle: WorkerHandle) {
+pub(crate) async fn shutdown(handle: WorkerHandle) {
     let stopped = handle.shutdown(tokio::time::Instant::now() + WAIT).await;
     assert!(stopped, "worker stopped before the deadline");
 }
 
 #[cfg(unix)]
-pub use stub::{Call, Stub, read_pipe, wait_pipe};
+pub(crate) use stub::{Call, Stub, read_pipe, wait_pipe};
 
 /// A stub Python interpreter: a shell script that records how it was called
 /// and behaves as the test says, so no test needs Python.
@@ -497,13 +510,12 @@ mod stub {
     use std::fs;
     use std::io::Read;
     use std::path::{Path, PathBuf};
-    use std::process::Command;
     use std::sync::mpsc;
 
     use sc_cron::PythonHook;
     use tempfile::TempDir;
 
-    use super::WAIT;
+    use super::{WAIT, child_env};
 
     /// The script. `argv`, `cwd` and `stdin` of call N land in `calls/N/`.
     /// What it does next is read from `<event>.mode`, `<event>.out` and
@@ -580,19 +592,19 @@ raise SystemExit(0)
 
     /// One recorded call of the stub.
     #[derive(Debug)]
-    pub struct Call {
-        pub argv: Vec<String>,
-        pub cwd: PathBuf,
-        pub stdin: String,
+    pub(crate) struct Call {
+        pub(crate) argv: Vec<String>,
+        pub(crate) cwd: PathBuf,
+        pub(crate) stdin: String,
     }
 
-    pub struct Stub {
+    pub(crate) struct Stub {
         dir: TempDir,
         script: PathBuf,
     }
 
     impl Stub {
-        pub fn new() -> Self {
+        pub(crate) fn new() -> Self {
             let dir = tempfile::Builder::new()
                 .prefix("sc-cron-stub-")
                 .tempdir()
@@ -607,16 +619,16 @@ raise SystemExit(0)
             }
         }
 
-        pub fn dir(&self) -> &Path {
+        pub(crate) fn dir(&self) -> &Path {
             self.dir.path()
         }
 
         /// The Python file `python3` runs for this stub.
-        pub fn module(&self) -> &Path {
+        pub(crate) fn module(&self) -> &Path {
             &self.script
         }
 
-        pub fn hook(&self, _module: &str) -> PythonHook {
+        pub(crate) fn hook(&self, _module: &str) -> PythonHook {
             PythonHook::new(&self.script).expect("hook")
         }
 
@@ -625,30 +637,33 @@ raise SystemExit(0)
         }
 
         /// What the hook prints for `event` (`stop` or `tick`).
-        pub fn reply(&self, event: &str, stdout: &str) {
+        pub(crate) fn reply(&self, event: &str, stdout: &str) {
             self.put(&format!("{event}.out"), stdout);
         }
 
         /// The exit code of the hook for `event`.
-        pub fn exit(&self, event: &str, code: i32) {
+        pub(crate) fn exit(&self, event: &str, code: i32) {
             self.put(&format!("{event}.exit"), &code.to_string());
         }
 
         /// The special behaviour for `event`: `hang`, `fork` or `flood`.
-        pub fn mode(&self, event: &str, mode: &str) {
+        pub(crate) fn mode(&self, event: &str, mode: &str) {
             self.put(&format!("{event}.mode"), mode);
         }
 
         /// Makes the named pipe `name` in the stub directory.
-        pub fn fifo(&self, name: &str) -> PathBuf {
+        pub(crate) fn fifo(&self, name: &str) -> PathBuf {
             let path = self.dir.path().join(name);
-            let status = Command::new("mkfifo").arg(&path).status().expect("mkfifo");
+            let status = child_env::command("mkfifo")
+                .arg(&path)
+                .status()
+                .expect("mkfifo");
             assert!(status.success(), "mkfifo {}", path.display());
             path
         }
 
         /// The calls so far, oldest first.
-        pub fn calls(&self) -> Vec<Call> {
+        pub(crate) fn calls(&self) -> Vec<Call> {
             let mut calls = Vec::new();
             for n in 1.. {
                 let call = self.dir.path().join("calls").join(n.to_string());
@@ -673,7 +688,7 @@ raise SystemExit(0)
     /// when the stub has written (`ready`) or every process holding the pipe
     /// has died (`life`). The thread is detached, so a pipe nobody ever
     /// writes cannot hang the test process.
-    pub fn read_pipe(path: PathBuf) -> mpsc::Receiver<Vec<u8>> {
+    pub(crate) fn read_pipe(path: PathBuf) -> mpsc::Receiver<Vec<u8>> {
         let (sender, receiver) = mpsc::channel();
         std::thread::spawn(move || {
             let mut bytes = Vec::new();
@@ -689,7 +704,7 @@ raise SystemExit(0)
 
     /// Waits for the end of the data of a pipe read by [`read_pipe`], failing
     /// after [`WAIT`].
-    pub async fn wait_pipe(receiver: mpsc::Receiver<Vec<u8>>, what: &str) -> Vec<u8> {
+    pub(crate) async fn wait_pipe(receiver: mpsc::Receiver<Vec<u8>>, what: &str) -> Vec<u8> {
         let heard = tokio::task::spawn_blocking(move || receiver.recv_timeout(WAIT))
             .await
             .expect("join");

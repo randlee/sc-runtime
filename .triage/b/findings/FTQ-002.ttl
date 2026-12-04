@@ -7,4 +7,6 @@
   qa:issue "The new deadline test awaits an HTTP request to an intentionally pending handler without an independent client timeout or outer deadline. If request/drain deadline enforcement stops completing the request, this test waits forever instead of reporting the regression. The later server abort is unreachable while this await is stuck." ;
   qa:remedy "Give the HTTP exchange an independent hard bound covering both send and response-body collection, with a clear timeout failure, and ensure the test server is aborted and joined on failure. A reqwest client with an explicit whole-request timeout or a tokio timeout around the complete exchange can provide the bound." ;
   qa:sourceCommit "e47ce120dd24035a6bbcb9ec67cc028c47181fdf" ;
-  qa:status "open" .
+  qa:fixedCommit "098bfd1f109b5f3587824c4edbe05e74459fc0f7" ;
+  qa:resolution "crates/sc-runtime/src/tests/observability_http.rs::deadline_codes_and_rejection_are_best_effort now exercises Router::oneshot without native I/O or a server task. A handler-start handshake precedes controlled Tokio clock advancement; an independent hang guard bounds the pending response. Timeout status, body, request-id correlation, recorder fields and rejecting-recorder behavior remain asserted." ;
+  qa:status "fixed" .

@@ -62,8 +62,6 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-
-
 def render_campaign_html(campaign: dict[str, Any]) -> str:
     """Render the complete published report from its immutable JSON twin.
 
@@ -71,6 +69,7 @@ def render_campaign_html(campaign: dict[str, Any]) -> str:
     HTML, ambient timestamp, file content, or unreviewed prose is interpolated.
     """
     require_examples(campaign, label="campaign")
+
     def esc(value: Any) -> str:
         return html.escape(str(value))
 
@@ -83,27 +82,40 @@ def render_campaign_html(campaign: dict[str, Any]) -> str:
         for key, title in (("subprocess", "Subprocess"), ("in_process", "In-process")):
             size = case.get(f"{key}_rss_bytes")
             if size is not None:
-                memory.append(f"{title}: {size / 1048576:.2f} MiB — {case.get(f'{key}_rss_note')}")
+                memory.append(
+                    f"{title}: {size / 1048576:.2f} MiB — {case.get(f'{key}_rss_note')}"
+                )
         limit = case.get("max_ms_per_run")
         ceiling = "none (unratified)" if limit is None else f"{number(limit)} ms"
         rows.append(
             f'<tr id="{esc(case["id"])}"><td><strong>{esc(case.get("label", case["id"]))}</strong>'
             f'<p class="strategy">{esc(case.get("strategy", ""))}</p></td>'
-            f'<td>{esc(number(case.get("ms_per_run")))} ms</td>'
-            f'<td>{esc(number(case.get("total_ms")))} ms total</td>'
-            f'<td>{esc(case.get("timed_iters"))} + 1 warmup</td>'
-            f'<td>{esc(case.get("status"))}<br>{esc(case.get("skip_reason") or "")}</td>'
-            f'<td>{esc(ceiling)}</td><td>{esc("; ".join(memory) or "Not measured")}</td></tr>'
+            f"<td>{esc(number(case.get('ms_per_run')))} ms</td>"
+            f"<td>{esc(number(case.get('total_ms')))} ms total</td>"
+            f"<td>{esc(case.get('timed_iters'))} + 1 warmup</td>"
+            f"<td>{esc(case.get('status'))}<br>{esc(case.get('skip_reason') or '')}</td>"
+            f"<td>{esc(ceiling)}</td><td>{esc('; '.join(memory) or 'Not measured')}</td></tr>"
         )
     examples = example_blocks_html(campaign["examples"])
-    for key, title in (("compose_run", "sc_compose_run hook"),
-                       ("lab_resume_loop", "Lab feed_start / resume loop")):
+    for key, title in (
+        ("compose_run", "sc_compose_run hook"),
+        ("lab_resume_loop", "Lab feed_start / resume loop"),
+    ):
         if key in campaign["examples"]:
-            examples += f'\n<h3>{title}</h3>\n<pre><code>{esc(campaign["examples"][key])}</code></pre>'
+            examples += f"\n<h3>{title}</h3>\n<pre><code>{esc(campaign['examples'][key])}</code></pre>"
     metadata = "\n".join(
-        f'<dt>{esc(key)}</dt><dd><code>{esc(campaign.get(key))}</code></dd>'
-        for key in ("campaign_id", "utc", "host", "git_sha", "rustc", "cargo_profile",
-                    "harness", "sc_compose_cli_version", "python_sc_compose")
+        f"<dt>{esc(key)}</dt><dd><code>{esc(campaign.get(key))}</code></dd>"
+        for key in (
+            "campaign_id",
+            "utc",
+            "host",
+            "git_sha",
+            "rustc",
+            "cargo_profile",
+            "harness",
+            "sc_compose_cli_version",
+            "python_sc_compose",
+        )
     )
     body = "\n".join(rows)
     return f"""<!DOCTYPE html>
@@ -111,7 +123,7 @@ def render_campaign_html(campaign: dict[str, Any]) -> str:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>sc-runtime Monty benchmark — {esc(campaign['campaign_id'])}</title>
+<title>sc-runtime Monty benchmark — {esc(campaign["campaign_id"])}</title>
 <style>
 :root {{ color-scheme: dark; }}
 body {{ font: 16px system-ui, sans-serif; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; background: #0f1419; color: #e7ecf3; }}
@@ -127,7 +139,7 @@ dd {{ overflow-wrap: anywhere; }}
 <h1>Monty compose hook benchmark</h1>
 <section><h2>Campaign</h2><dl>
 {metadata}
-</dl><p>Campaign status: <strong>{esc(campaign['status'])}</strong>.</p>
+</dl><p>Campaign status: <strong>{esc(campaign["status"])}</strong>.</p>
 <p>MEASURED means complete execution with one or more unratified (null) numerical ceilings; it is not a numerical performance PASS.</p></section>
 <section><h2>Methodology</h2>
 <p>Release-profile Rust harness. Each case has one untimed warmup before its recorded timed iterations. Wall-clock measurements use Rust Instant over the timed block only.</p>

@@ -26,7 +26,7 @@ operations or stores.
 
 | Item | Feature | Purpose |
 |---|---|---|
-| `Endpoint` (`Uds(PathBuf)` or `Tcp(SocketAddr)`) | default | `#[non_exhaustive]` resolved address; text form `uds:<path>` or `tcp:<socket-addr>`. `Endpoint::parse_os` accepts `OsStr` flag and environment values, including a non-UTF-8 UDS path on Unix |
+| `Endpoint` (`Uds(PathBuf)` or `Tcp(SocketAddr)`) | default | `#[non_exhaustive]` resolved address; text form `uds:<path>` or `tcp:<socket-addr>`. `resolve_endpoint` accepts `OsStr` flag and environment values, including a non-UTF-8 UDS path on Unix |
 | `AppName` | default | client wire identity for `resolve_endpoint` and `instance_root` |
 | `resolve_endpoint`, `resolve_endpoint_from_env`, `instance_root` | default | the one resolver both sides call. `resolve_endpoint_from_env` is the ADR-TRN-0002 point 5 convenience and reads only `SC_ENDPOINT`. `instance_root_from_base` is crate-private so tests can pass a base without a second public resolver |
 | `TransportConfig` | default | `#[non_exhaustive]` `serde::Deserialize` value a CLI config uses directly and `sc_runtime::DaemonConfig` embeds. Fields: `endpoint`, `instance_root`, `tcp_port` |
@@ -39,8 +39,9 @@ operations or stores.
 ## ADR-TRN-0001: Client uses reqwest `unix_socket`, no custom connector
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19  
+Source: sc-runtime design, 2026-09-19  
 
 ### Context
 
@@ -118,7 +119,7 @@ no UDS client on Windows; that is why the Windows default endpoint is TCP on
 
 ### Implementation
 
-**Enforced by:** inspection of `crates/sc-transport/Cargo.toml` (no
+Enforced by: inspection of `crates/sc-transport/Cargo.toml` (no
 `hyperlocal`; `reqwest` at `0.13` with `json` and without `rustls`);
 `cargo tree -p sc-transport -e normal --prefix none`, with and without
 `--features server`, printing no line beginning with `hyperlocal ` or
@@ -136,8 +137,9 @@ source for a custom connector or hand-written HTTP.
 ## ADR-TRN-0002: One endpoint resolver shared by daemon and CLI
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19  
+Source: sc-runtime design, 2026-09-19  
 
 ### Context
 
@@ -213,7 +215,7 @@ design names the sources but not their precedence. The Windows address
 `127.0.0.1` is stated by the design; that the Windows port comes from
 configuration is decided in this document.
 
-**OPEN:** Whether v0.1 of the template renders a default TCP port into a
+OPEN: Whether v0.1 of the template renders a default TCP port into a
 generated project's configuration is not decided
 ([REQ-RUN-0301](../requirements.md)). This crate does not close that point.
 
@@ -240,7 +242,7 @@ different inputs.
 
 ### Implementation
 
-**Enforced by:** the precedence unit tests of
+Enforced by: the precedence unit tests of
 [REQ-TRN-0001](requirements.md); the end-to-end tests of
 [REQ-RUN-0310](../requirements.md) and
 [REQ-RT-0008](../sc-runtime/requirements.md), in which a client and a daemon
@@ -262,11 +264,12 @@ anywhere.
 ## ADR-TRN-0003: Response types and `OpError` mapping belong to the caller
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Amended:** 2026-10-23 by sprint a-3. `DaemonNotRunning` carries `code`,
+Amended: 2026-10-23 by sprint a-3. `DaemonNotRunning` carries `code`,
 the endpoint, and the cause. Sprint a-1 (2026-10-24,
 [ADR-RUN-0004](../architecture.md)) kept the code a `&'static str`.
-**Source:** decided in this document; applies repo [ADR-RUN-0003](../architecture.md)  
+Source: decided in this document; applies repo [ADR-RUN-0003](../architecture.md)  
 
 ### Context
 
@@ -325,7 +328,7 @@ other at compile time.
 
 ### Implementation
 
-**Enforced by:** `cargo tree -p sc-transport -e normal --prefix none`, with
+Enforced by: `cargo tree -p sc-transport -e normal --prefix none`, with
 and without `--features server`, printing no line beginning with
 `sc-config `, `sc-command `, `sc-runtime `, `sc-runtime-db-sqlite `,
 `sc-cron `, `sc-observability `, `sc-observability-types `, or
@@ -353,8 +356,9 @@ inspection criterion of [REQ-TRN-0005](requirements.md).
 ## ADR-TRN-0004: The `server` cargo feature gates axum and listener binding
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19; applies repo [ADR-RUN-0003](../architecture.md)  
+Source: sc-runtime design, 2026-09-19; applies repo [ADR-RUN-0003](../architecture.md)  
 
 ### Context
 
@@ -402,7 +406,7 @@ axum" is therefore defined for a CLI built as its own selection
 (`cargo build -p cli`), and evidence must come from `cargo tree` on the CLI
 or on this crate alone, not from a workspace build.
 
-**OPEN:** Whether workspace-wide builds are exempt from the no-axum
+OPEN: Whether workspace-wide builds are exempt from the no-axum
 property, or the crate must instead be split into a client crate and a
 server crate, is not decided; the spike must measure it. The open point is
 owned by [NFR-RUN-0001](../requirements.md) and
@@ -420,7 +424,7 @@ owned by [NFR-RUN-0001](../requirements.md) and
 
 ### Implementation
 
-**Enforced by:** `cargo tree -p sc-transport -e normal --prefix none`
+Enforced by: `cargo tree -p sc-transport -e normal --prefix none`
 printing no line beginning with `axum ` (the name followed by a space), and
 the same command with `--features server` printing one; `just test` running
 `cargo test -p sc-transport` and `cargo test -p sc-transport --features
@@ -439,8 +443,9 @@ decision; it enforces only the inter-crate edges of
 ## ADR-TRN-0005: Transport access control is UDS file permissions only
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19  
+Source: sc-runtime design, 2026-09-19  
 
 ### Context
 
@@ -509,7 +514,7 @@ limits are accepted for v0.1.
 
 ### Implementation
 
-**Enforced by:** the permission test of [REQ-TRN-0004](requirements.md)
+Enforced by: the permission test of [REQ-TRN-0004](requirements.md)
 (criterion 1: `mode & 0o077 == 0` after bind); the Windows default test of
 [REQ-TRN-0001](requirements.md) (criterion 5: the address is `127.0.0.1`);
 the `arch-qa` review agent checks that `crates/sc-transport/src` and
@@ -527,8 +532,9 @@ default TCP address other than `127.0.0.1`.
 ## ADR-TRN-0006: endpoint lock guards UDS replacement and listener lifetime
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** decided in this document; the sc-runtime design does not state it  
+Source: decided in this document; the sc-runtime design does not state it  
 
 ### Context
 
@@ -578,8 +584,8 @@ The lock, unlink of a stale socket, and permission change run inside
 `tokio::task::spawn_blocking` during `bind`, so the async caller does not
 stall a runtime worker. Drop of the listener still unlinks the socket
 synchronously: `Drop` cannot await, and the unlink must happen while this
-listener still holds the lock. A non-transient accept error closes the
-inner socket and stops `accept` instead of retrying forever.
+listener still holds the lock. Accept errors are retried using axum's handling;
+errors other than connection failures use backoff while the listener stays bound.
 
 ### Alternatives Considered
 
@@ -596,7 +602,7 @@ inner socket and stops `accept` instead of retrying forever.
 
 ### Implementation
 
-**Enforced by:** the stale-socket, competing-owner, rustdoc, cleanup, and
+Enforced by: the stale-socket, competing-owner, rustdoc, cleanup, and
 no-probe criteria of [REQ-TRN-0004](requirements.md); on the caller side, the
 start-up order of `sc_runtime`'s `run()`, which takes `daemon.lock` before
 `bind` acquires endpoint ownership

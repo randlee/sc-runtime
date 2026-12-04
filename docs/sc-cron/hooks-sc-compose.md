@@ -45,6 +45,7 @@ Python and Monty receive `sc-cron.hook.v1` with `protocol`, `event`,
 def cron_stop(hook):
     return {"action": "continue", "reason": "scheduled"}
 
+
 def cron_tick(hook):
     payload = hook["payload"]
     composed = sc_compose_run(payload["compose_command"], payload["compose_args"])

@@ -196,3 +196,29 @@ async fn regular_file_is_not_unlinked() {
     assert_eq!(err.code(), "TRANSPORT.NOT_A_SOCKET");
     assert_eq!(std::fs::read(&path).unwrap(), b"plain");
 }
+
+#[tokio::test]
+#[cfg(unix)]
+async fn existing_endpoint_lock_is_restricted() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("daemon.sock");
+    let lock_path = dir.path().join("daemon.sock.lock");
+    std::fs::write(&lock_path, b"").unwrap();
+    std::fs::set_permissions(&lock_path, std::fs::Permissions::from_mode(0o666)).unwrap();
+    let listener = bind(&Endpoint::Uds(path)).await.unwrap();
+    let mode = std::fs::metadata(&lock_path).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    drop(listener);
+}
+
+#[tokio::test]
+#[cfg(unix)]
+async fn dangling_symlink_is_not_treated_as_a_stale_socket() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("daemon.sock");
+    let target = dir.path().join("missing.sock");
+    std::os::unix::fs::symlink(&target, &path).unwrap();
+    let error = bind(&Endpoint::Uds(path.clone())).await.unwrap_err();
+    assert!(matches!(error, TransportError::NotASocket { .. }));
+    assert_eq!(std::fs::read_link(&path).unwrap(), target);
+}

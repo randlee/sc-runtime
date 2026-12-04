@@ -149,7 +149,7 @@ fn python_monty_and_both_cli_children_use_one_allowlisted_map() {
             .env("SC_ENV_UNLISTED", "unlisted-secret")
             .env("ATM_IDENTITY", "daemon-identity")
             .env("ATM_TEAM", "daemon-team"),
-        super::common::WAIT,
+        super::owned_child::FAILURE_GUARD,
     );
     assert!(
         output.status.success(),
@@ -293,7 +293,7 @@ fn windows_path_spelling_is_uppercase_for_python_and_monty_and_lookup_ignores_ca
         std::process::Command::new(std::env::current_exe().expect("self"))
             .args(["--exact", "monty::windows_path_child", "--nocapture"])
             .env("SC_CRON_ENV_CHILD", "windows-path"),
-        super::common::WAIT,
+        super::owned_child::FAILURE_GUARD,
     );
     assert!(
         output.status.success(),

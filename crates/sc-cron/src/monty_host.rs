@@ -27,7 +27,7 @@ impl MontyHostName {
     /// Invalid identifiers and reserved hook names return InvalidSpec.
     pub fn new(name: impl Into<String>) -> Result<Self, CronError> {
         let name = name.into();
-        if !crate::is_identifier(&name)
+        if !crate::hook::is_identifier(&name)
             || matches!(name.as_str(), "__hook" | "cron_stop" | "cron_tick")
         {
             return Err(CronError::InvalidSpec(format!(
@@ -461,11 +461,6 @@ fn monty_integer_to_json(value: ObjectRef<'_>) -> Result<Value, MontyJsonError> 
         .parse::<u64>()
         .map_err(|_| MontyJsonError)?;
     Ok(Value::Number(unsigned.into()))
-}
-
-#[cfg(feature = "monty-test-handshake")]
-pub(crate) fn host_budget_exhausted(deadline: Option<Instant>) -> bool {
-    deadline.is_some_and(|deadline| Instant::now() >= deadline)
 }
 
 #[cfg(test)]

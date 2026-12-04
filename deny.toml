@@ -9,6 +9,8 @@
 [graph]
 all-features = false
 no-default-features = false
+# Audit both optional sc-config parsers (NFR-CFG-0002).
+features = ["sc-config/yaml", "sc-config/toml"]
 
 [advisories]
 # Keep separate from cargo-audit's default (~/.cargo/advisory-db). deny leaves a

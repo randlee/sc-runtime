@@ -5,6 +5,7 @@
 async fn production_http_and_cron_share_jsonl_and_release_handles() {
     use std::sync::Arc;
     use std::time::Duration;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     use daemon::{cron, observability::Observability};
     use sc_observability_types::LogEvent;
@@ -27,17 +28,57 @@ async fn production_http_and_cron_share_jsonl_and_release_handles() {
     let worker = scheduler.spawn_worker(Arc::new(cron::ApplicationJob));
     let mut config = DaemonConfig::default();
     config.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
-    let daemon = DaemonFixture::start_with_logger(
-        &sc_transport::AppName::new(daemon::APP_NAME).expect("app"),
-        config,
-        || async { Ok(()) },
-        |()| OpenApiRouter::new(),
-        Arc::clone(&shared),
+    let daemon = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(
+            &sc_transport::AppName::new(daemon::APP_NAME).expect("app"),
+            &config,
+        )
+        .logger(Arc::clone(&shared))
+        .stores(|| async { Ok(()) })
+        .routes(|()| {
+            OpenApiRouter::new().route("/fixture", axum::routing::get(|| async { "ok" }))
+        }),
+        || async {},
     )
     .await
     .expect("serving handshake within fixture deadline");
     let response: serde_json::Value = daemon.client().get("/health").await.expect("real health");
     assert_eq!(response["ok"], true);
+    let sc_transport::Endpoint::Tcp(address) = daemon.endpoint() else {
+        panic!("fixture uses TCP");
+    };
+    for supplied in [Some("abc-1"), Some("bad id!"), None] {
+        let mut stream = tokio::net::TcpStream::connect(address)
+            .await
+            .expect("connect");
+        let header =
+            supplied.map_or_else(String::new, |value| format!("x-request-id: {value}\r\n"));
+        stream
+            .write_all(
+                format!(
+                    "GET /fixture HTTP/1.1\r\nhost: localhost\r\n{header}connection: close\r\n\r\n"
+                )
+                .as_bytes(),
+            )
+            .await
+            .expect("request");
+        let mut bytes = Vec::new();
+        stream.read_to_end(&mut bytes).await.expect("response");
+        let text = String::from_utf8(bytes).expect("HTTP response");
+        let id = text
+            .lines()
+            .find_map(|line| {
+                line.split_once(':')
+                    .filter(|(name, _)| name.eq_ignore_ascii_case("x-request-id"))
+                    .map(|(_, value)| value.trim())
+            })
+            .expect("request id header");
+        if supplied == Some("abc-1") {
+            assert_eq!(id, "abc-1");
+        } else {
+            assert!(id.starts_with("req-"), "{id}");
+        }
+    }
     daemon.shutdown().await.expect("runtime drained and joined");
     assert!(
         worker

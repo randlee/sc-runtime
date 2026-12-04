@@ -23,12 +23,9 @@ impl StoreOperationContext {
     /// Returns the earliest local or shared operation cutoff.
     #[must_use]
     pub fn deadline(&self) -> Option<Instant> {
-        let shared = self.state.cutoff(self.cleanup);
-        self.parents
-            .iter()
-            .filter_map(|(state, deadline)| state.cutoff(false).into_iter().chain(*deadline).min())
-            .chain(self.deadline)
-            .chain(shared)
+        self.external_deadline()
+            .into_iter()
+            .chain(self.state.cutoff(self.cleanup))
             .min()
     }
 
@@ -43,21 +40,16 @@ impl StoreOperationContext {
     /// # Errors
     /// Returns a value-free cancellation or deadline error after revocation.
     pub fn check(&self) -> Result<(), CronError> {
-        if self.state.cancelled(self.cleanup) {
-            return Err(StoreError::new(StoreErrorKind::Cancelled, "operation_cancelled").into());
-        }
-        if self.parents.iter().any(|(state, _)| state.cancelled(false)) {
+        if self.state.cancelled(self.cleanup)
+            || self.parents.iter().any(|(state, _)| state.cancelled(false))
+        {
             return Err(StoreError::new(StoreErrorKind::Cancelled, "operation_cancelled").into());
         }
         if self
             .deadline()
             .is_some_and(|deadline| Instant::now() >= deadline)
         {
-            return Err(StoreError::new(
-                StoreErrorKind::DeadlineExceeded,
-                "operation_deadline_exceeded",
-            )
-            .into());
+            return Err(crate::error::deadline_exceeded());
         }
         Ok(())
     }
@@ -120,8 +112,8 @@ pub fn operation_context_probe(deadline: Instant) -> StoreOperationContext {
         .with_deadline(deadline)
 }
 
-pub(crate) fn unavailable(reason: &'static str) -> CronError {
-    StoreError::new(StoreErrorKind::Unavailable, reason)
+pub(crate) fn unavailable(reason: crate::error::StoreErrorReason) -> CronError {
+    StoreError::for_reason(StoreErrorKind::Unavailable, reason)
         .with_transaction_outcome(TransactionOutcome {
             admission: CommitAdmission::NotAttempted,
             persistence: PersistenceOutcome::NoMutationAttempted,
@@ -276,7 +268,7 @@ impl Default for ScheduleQuery {
             selection: ScheduleSelection::Active,
             name: None,
             after_id: None,
-            limit: 100,
+            limit: crate::constants::DEFAULT_QUERY_LIMIT,
         }
     }
 }
@@ -299,6 +291,30 @@ pub struct EndSchedule {
     pub generation: Generation,
     /// Application-supplied terminal reason.
     pub reason: String,
+}
+
+impl EndSchedule {
+    /// Validates the terminal reason without including rejected input in errors.
+    ///
+    /// # Errors
+    /// Returns InvalidSpec for an empty reason, NUL, or more than MAX_PAYLOAD_BYTES.
+    pub fn new(
+        name: ScheduleName,
+        generation: Generation,
+        reason: impl Into<String>,
+    ) -> Result<Self, CronError> {
+        let reason = reason.into();
+        if reason.is_empty() || !crate::environment::text_valid(&reason, crate::MAX_PAYLOAD_BYTES) {
+            return Err(CronError::InvalidSpec(
+                "invalid or oversized terminal reason".into(),
+            ));
+        }
+        Ok(Self {
+            name,
+            generation,
+            reason,
+        })
+    }
 }
 
 /// Successfully ended schedule identity.
@@ -342,6 +358,26 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn end_schedule_new_rejects_empty_nul_and_oversize_reason() {
+        let name = ScheduleName::new("end-me").unwrap();
+        for reason in [
+            String::new(),
+            "a\0b".into(),
+            "x".repeat(crate::MAX_PAYLOAD_BYTES + 1),
+        ] {
+            assert!(matches!(
+                EndSchedule::new(name.clone(), Generation::FIRST, reason),
+                Err(CronError::InvalidSpec(_))
+            ));
+        }
+        let reason = "x".repeat(crate::MAX_PAYLOAD_BYTES);
+        let request = EndSchedule::new(name.clone(), Generation::FIRST, reason.clone()).unwrap();
+        assert_eq!(request.name, name);
+        assert_eq!(request.generation, Generation::FIRST);
+        assert_eq!(request.reason, reason);
+    }
+
     #[tokio::test(flavor = "current_thread")]
     async fn child_deadline_never_extends_shared_scope() {
         let deadline = Instant::now() + Duration::from_secs(60);
@@ -364,11 +400,22 @@ mod tests {
         assert!(parent.check().is_ok());
         assert!(child.check().is_ok());
         control.cancel_now();
-        assert!(parent.check().is_err());
-        assert!(child.check().is_err());
+        assert!(matches!(parent.check(), Err(CronError::Store(error))
+            if error.kind() == StoreErrorKind::Cancelled));
+        assert!(matches!(child.check(), Err(CronError::Store(error))
+            if error.kind() == StoreErrorKind::Cancelled));
         control
             .finish_application_shutdown()
             .expect("no provider work remains");
+    }
+
+    #[tokio::test]
+    async fn an_expired_child_deadline_has_a_typed_error() {
+        let control = crate::WorkerStopControl::new().unwrap();
+        let context = control.operation_context().with_deadline(Instant::now());
+        assert!(matches!(context.check(), Err(CronError::Store(error))
+            if error.kind() == StoreErrorKind::DeadlineExceeded
+                && error.context() == "operation_deadline_exceeded"));
     }
 
     #[test]
@@ -399,11 +446,11 @@ mod tests {
         connection
             .progress_handler(0, None::<fn() -> bool>)
             .expect("remove progress handler");
-        assert!(
-            connection
-                .execute("INSERT INTO probe VALUES (1)", [])
-                .is_err()
-        );
+        assert!(matches!(
+            connection.execute("INSERT INTO probe VALUES (1)", []),
+            Err(rusqlite::Error::SqliteFailure(error, _))
+                if error.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_COMMITHOOK
+        ));
         connection
             .commit_hook(None::<fn() -> bool>)
             .expect("remove commit hook");

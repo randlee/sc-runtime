@@ -48,12 +48,37 @@ impl Stores {
     }
 
     async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
-        let row = store_sqlite::get_widget(&self.sqlite, id)
+        let removed = store_sqlite::delete_widget(&self.sqlite, id)
             .await
             .map_err(store_query)?;
-        if row.is_none() {
-            return Ok(Remove::Missing);
-        }
-        Ok(Remove::Unsupported)
+        Ok(if removed { Remove::Gone } else { Remove::Missing })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn delete_row_removes_widget_and_reports_missing() {
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let stores = Stores::open(directory.path().join("widgets.db")).await.expect("open");
+        let widget = create_widget(&stores, CreateWidget { name: WidgetName::parse("one").unwrap() })
+            .await.expect("create");
+        let id = widget.id.as_str();
+        let deleted = delete_row(&stores, "widgets", id).await.expect("delete");
+        assert_eq!(deleted.table, "widgets");
+        assert_eq!(deleted.id, id);
+        let error = delete_row(&stores, "widgets", id).await.expect_err("missing");
+        assert_eq!(error.code.as_str(), "ROW.NOT_FOUND");
+        let error = get_widget(&stores, GetWidget { id: widget.id }).await.expect_err("missing widget");
+        assert_eq!(error.code.as_str(), "WIDGET.NOT_FOUND");
+        let second = create_widget(&stores, CreateWidget { name: WidgetName::parse("two").unwrap() })
+            .await.expect("create second");
+        let second_id = second.id.clone();
+        let deleted = delete_widget(&stores, DeleteWidget { id: second.id }).await.expect("delete widget");
+        assert_eq!(deleted.id, second_id.as_str());
+        let error = get_widget(&stores, GetWidget { id: second_id }).await.expect_err("missing second widget");
+        assert_eq!(error.code.as_str(), "WIDGET.NOT_FOUND");
     }
 }

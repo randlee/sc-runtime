@@ -6,6 +6,8 @@
 //! clock after each, so a wall-clock jump or a host suspend is noticed
 //! within one slice.
 
+use crate::constants::MAX_SLEEP_SLICE;
+
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
@@ -39,9 +41,6 @@ pub trait Clock: Send + Sync {
 /// The real clock: `chrono::Utc::now`, `Instant::now` and tokio timers.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SystemClock;
-
-/// Longest single sleep, so wall-clock changes are noticed promptly.
-pub(crate) const MAX_SLEEP_SLICE: Duration = Duration::from_secs(30);
 
 pub(crate) fn system_sleep_step(now: DateTime<Utc>, target: DateTime<Utc>) -> Duration {
     (target - now)
@@ -112,9 +111,6 @@ mod manual {
 
     use super::Clock;
 
-    /// Longest a test helper waits for the worker before panicking.
-    const SETTLE_TIMEOUT: Duration = Duration::from_secs(10);
-
     /// One park: how many sleepers have blocked so far, and the time the last one saw.
     #[derive(Clone, Copy, Debug)]
     struct Park {
@@ -125,10 +121,9 @@ mod manual {
     /// A clock that moves only when a test moves it.
     ///
     /// Every time a [`Clock::sleep_until`] caller blocks, the clock records
-    /// a park together with the time that caller saw. The scheduler's worker
-    /// is its only sleeper, so after [`ManualClock::advance_settled`]
-    /// returns, the worker has seen the new time, handled every tick due at
-    /// it, and is waiting again. Monotonic time moves forward with every
+    /// a park together with the time that caller saw. A hook expiry also sleeps
+    /// here: tests with hooks must observe their ready/write signal rather than
+    /// treating any park as worker completion. Monotonic time moves forward with every
     /// positive step and never moves back.
     #[derive(Debug)]
     pub struct ManualClock {
@@ -142,6 +137,9 @@ mod manual {
     }
 
     impl ManualClock {
+        /// Failure-only bound for test signals and owned I/O, never a latency assertion.
+        pub const HANG_GUARD: Duration = Duration::from_secs(1800);
+
         /// Creates a clock reading `start`.
         #[must_use]
         pub fn new(start: DateTime<Utc>) -> Self {
@@ -194,8 +192,7 @@ mod manual {
         ///
         /// # Panics
         ///
-        /// Panics if that does not happen within ten seconds of real time,
-        /// so a test fails instead of hanging.
+        /// Panics if the failure-only [`Self::HANG_GUARD`] expires.
         pub async fn wait_parks_above(&self, count: u64) {
             self.wait_park(count, DateTime::<Utc>::MIN_UTC).await;
         }
@@ -212,7 +209,7 @@ mod manual {
         async fn wait_park(&self, count: u64, at: DateTime<Utc>) {
             let mut parks = self.parks.subscribe();
             let settled = tokio::time::timeout(
-                SETTLE_TIMEOUT,
+                Self::HANG_GUARD,
                 parks.wait_for(|park| park.count > count && park.observed >= at),
             )
             .await;
@@ -226,11 +223,11 @@ mod manual {
             );
         }
 
-        /// Advances by `step`, then waits for the worker to block again at the new time.
+        /// Advances by `step`, then waits for a sleeper to block at the new time.
         ///
         /// A park recorded by a sleeper that still saw the old time does not
-        /// count, so the wait cannot be satisfied before the worker has
-        /// handled the new time.
+        /// count. With multiple sleepers, observe a hook/job/store signal when
+        /// the test needs completion rather than merely a clock observation.
         ///
         /// # Panics
         ///

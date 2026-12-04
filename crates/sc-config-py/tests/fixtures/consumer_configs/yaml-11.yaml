@@ -1,0 +1,7 @@
+git:
+  protected_branches:
+  - main
+  - develop
+  - integrate/phase-n
+  - fix/n-6-i-851
+  - chore/release-0.8.6

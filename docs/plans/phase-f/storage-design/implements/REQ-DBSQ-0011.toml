@@ -1,0 +1,6 @@
+record   = "REQ-DBSQ-0011"
+language = "rust"
+files    = ["crates/sc-runtime-db-sqlite/src/writer/batch.rs"]
+query    = '''
+(call_expression function: (field_expression value: (identifier) @recv field: (field_identifier) @f) (#eq? @recv "transaction") (#eq? @f "commit"))
+'''

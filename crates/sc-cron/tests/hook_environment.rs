@@ -1,6 +1,7 @@
 //! Shared policy, store, resolver, Python/Monty/CLI parity and redaction canaries.
 #![expect(clippy::expect_used, reason = "integration assertions")]
 mod common;
+use sc_cron::process as supervisor;
 #[cfg(test)]
 #[path = "hook_environment/failure_boundaries.rs"]
 mod failure_boundaries;
@@ -20,7 +21,7 @@ use serde_json::json;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-const BUDGET: Duration = Duration::from_secs(20);
+const BUDGET: Duration = sc_cron::ManualClock::HANG_GUARD;
 fn python_program() -> &'static str {
     if cfg!(windows) { "python" } else { "python3" }
 }

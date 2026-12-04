@@ -7,7 +7,8 @@ use std::fs;
 use std::path::Path;
 
 use sc_config::{
-    AppName, ConfigError, Layer, LayerSource, Slot, Source, StandardContext, StandardLayers,
+    AppName, ConfigError, EnvSource, Layer, LayerSource, Layers, Slot, Source, StandardContext,
+    StandardLayers,
 };
 use serde_json::{Value, json};
 use support::{TempDir, environment};
@@ -242,7 +243,6 @@ fn later_env_prefixes_win_and_aliases_apply_last() {
 fn the_user_folder_comes_from_the_home_variable_chain() {
     let home = TempDir::new();
     let relocated = TempDir::new();
-    let named = TempDir::new();
     write(
         &home.path().join(".sc-agent"),
         "sc-agent.json",
@@ -253,28 +253,23 @@ fn the_user_folder_comes_from_the_home_variable_chain() {
         "sc-agent.json",
         r#"{"from":"sc-agent-home"}"#,
     );
-    write(named.path(), "sc-agent.json", r#"{"from":"atm-home"}"#);
     let home_name = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
     let home_value = home.path().to_string_lossy().into_owned();
     let relocated_value = relocated.path().to_string_lossy().into_owned();
-    let named_value = named.path().to_string_lossy().into_owned();
 
-    let user = |env: &[(&str, &str)], var: Option<&str>| -> Value {
-        let mut context = context(&["sc-agent"], env);
-        if let Some(var) = var {
-            context = context.with_home_var(var);
-        }
-        StandardLayers::new(context).user().load().unwrap()
+    let user = |env: &[(&str, &str)]| -> Value {
+        StandardLayers::new(context(&["sc-agent"], env))
+            .user()
+            .load()
+            .unwrap()
     };
     let base = [(home_name, home_value.as_str())];
-    assert_eq!(user(&base, None), json!({"from": "home"}));
+    assert_eq!(user(&base), json!({"from": "home"}));
     let both = [
         (home_name, home_value.as_str()),
         ("SC_AGENT_HOME", relocated_value.as_str()),
-        ("ATM_HOME", named_value.as_str()),
     ];
-    assert_eq!(user(&both, None), json!({"from": "sc-agent-home"}));
-    assert_eq!(user(&both, Some("ATM_HOME")), json!({"from": "atm-home"}));
+    assert_eq!(user(&both), json!({"from": "sc-agent-home"}));
 }
 
 #[test]
@@ -344,22 +339,49 @@ fn an_alias_wins_over_prefixed_variables_in_either_call_order() {
 }
 
 #[test]
+fn provenance_tracks_a_later_ancestor_alias_replacement() {
+    let env = [("APP__A__B", "1"), ("OVERRIDE", r#"{"b":2}"#)];
+    let resolved = Layers::new()
+        .push(EnvSource::new("APP__", environment(&env)).alias("OVERRIDE", ["a"]))
+        .resolve()
+        .unwrap();
+
+    assert_eq!(resolved.value, json!({"a": {"b": 2}}));
+    let rows = resolved.rows();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].path, ["a", "b"]);
+    assert_eq!(rows[0].value, json!(2));
+    assert_eq!(rows[0].source, Source::env("OVERRIDE"));
+}
+
+#[test]
 fn the_home_variable_is_never_applied_as_a_setting() {
     let relocated = TempDir::new();
     write(relocated.path(), "sc-agent.json", r#"{"from":"user"}"#);
     let value = relocated.path().to_string_lossy().into_owned();
-    for (variable, builder) in [("SC_AGENT_HOME", None), ("ATM_HOME", Some("ATM_HOME"))] {
-        let mut context = context(&["sc-agent"], &[(variable, value.as_str())]);
-        if let Some(name) = builder {
-            context = context.with_home_var(name);
-        }
-        let loaded: Value = StandardLayers::new(context)
-            .user()
-            .env(["SC_AGENT_", "ATM_"])
-            .load()
-            .unwrap();
-        assert_eq!(loaded, json!({"from": "user"}), "{variable}");
-    }
+    let variable = "SC_AGENT_HOME";
+    let context = context(&["sc-agent"], &[(variable, value.as_str())]);
+    let loaded: Value = StandardLayers::new(context)
+        .user()
+        .env(["SC_AGENT_", "ATM_"])
+        .load()
+        .unwrap();
+    assert_eq!(loaded, json!({"from": "user"}), "{variable}");
+}
+
+#[test]
+fn the_family_home_variable_is_excluded_even_when_aliased() {
+    let env = [("SC_HOME", "/chosen"), ("SC_OTHER", "other")];
+    let family = name("sc");
+    let context = StandardContext::new(family, Vec::new(), environment(&env));
+    let resolved = StandardLayers::new(context)
+        .alias("SC_HOME", ["home"])
+        .alias("SC_OTHER", ["other"])
+        .resolve()
+        .unwrap();
+
+    assert_eq!(resolved.value, json!({"other": "other"}));
+    assert_eq!(resolved.rows().len(), 1);
 }
 
 #[test]

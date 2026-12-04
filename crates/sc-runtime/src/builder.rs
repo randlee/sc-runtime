@@ -112,6 +112,12 @@ impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
     }
 
     #[cfg(feature = "test-util")]
+    pub(crate) fn with_instance_root(mut self, root: PathBuf) -> Self {
+        self.config.transport.instance_root = Some(root);
+        self
+    }
+
+    #[cfg(feature = "test-util")]
     pub(crate) fn with_control(mut self, control: RunControl) -> Self {
         self.control = control;
         self
@@ -122,7 +128,7 @@ impl DaemonBuilder<NeedStores> {
     /// Stores the closure that opens the project's stores.
     ///
     /// The closure runs once, after the instance lock is held and before
-    /// routes, MCP, or bind. Its error must be [`RuntimeError::StoresFailed`].
+    /// routes, MCP, or bind. Its error must be [`crate::RuntimeErrorKind::StoresFailed`].
     #[must_use]
     pub fn stores<S, F, Fut>(self, stores: F) -> DaemonBuilder<NeedRoutes, S, F>
     where
@@ -291,83 +297,34 @@ where
             ..
         } = self;
         control.on_bound = Some(Box::new(on_bound));
-        let check_mcp = mount.is_some();
-        drive(
-            &app,
-            &config,
-            control,
-            logger,
-            stores,
-            routes,
-            check_mcp,
-            |router, stores| match mount {
+        let mut instance = None;
+        let mut retained_stores = None;
+        let serve_logger = Arc::clone(&logger);
+        // The inner future drops unused startup closures before cleanup.
+        let retained_instance = &mut instance;
+        let stores_for_cleanup = &mut retained_stores;
+        let result = async move {
+            let root = resolve_root(&app, &config)?;
+            let endpoint = resolve_endpoint(&app, &config, &root)?;
+            let signals = shutdown::install(control.listen_for_signals).await?;
+            *retained_instance = Some(lock::acquire(&root)?);
+            let stores = stores().await?;
+            *stores_for_cleanup = Some(stores.clone());
+            let openapi = routes(stores.clone());
+            let router = router::with_runtime_routes(openapi, mount.is_some())?;
+            let router = match mount {
                 Some(mount) => mount(router, stores),
                 None => router,
-            },
-            cleanup,
-        )
-        .await
+            };
+            serve(router, &endpoint, &mut control, signals, serve_logger).await
+        }
+        .await;
+        cleanup().await;
+        drop(retained_stores);
+        drop(instance);
+        drop(logger);
+        result
     }
-}
-
-#[allow(
-    clippy::too_many_arguments,
-    reason = "assembly retains the existing closures and control plus shared logger"
-)]
-async fn drive<S, FStores, Fut, FRoutes, Apply, FCleanup, Cleanup>(
-    app: &AppName,
-    config: &DaemonConfig,
-    mut control: RunControl,
-    logger: SharedCanonicalLog,
-    stores_fn: FStores,
-    routes_fn: FRoutes,
-    check_mcp: bool,
-    apply_mcp: Apply,
-    cleanup: FCleanup,
-) -> Result<(), RuntimeError>
-where
-    S: Clone + Send + 'static,
-    FStores: FnOnce() -> Fut,
-    Fut: Future<Output = Result<S, RuntimeError>>,
-    FRoutes: FnOnce(S) -> OpenApiRouter,
-    Apply: FnOnce(axum::Router, S) -> axum::Router,
-    FCleanup: FnOnce() -> Cleanup,
-    Cleanup: Future<Output = ()>,
-{
-    let mut instance = None;
-    let mut retained_stores = None;
-    let serve_logger = Arc::clone(&logger);
-    // This inner future owns startup closures, including unused senders, and
-    // is dropped before cleanup is called even when an early step fails.
-    let retained_instance = &mut instance;
-    let stores_for_cleanup = &mut retained_stores;
-    let result = async move {
-        let root = resolve_root(app, config)?;
-        let endpoint = resolve_endpoint(app, config, &root)?;
-        let signals = shutdown::install(control.listen_for_signals).await?;
-        let root_for_lock = root.clone();
-        *retained_instance = Some(
-            tokio::task::spawn_blocking(move || lock::acquire(&root_for_lock))
-                .await
-                .map_err(|err| {
-                    RuntimeError::instance_failed(format!("instance lock task failed: {err}"))
-                })??,
-        );
-        let stores = stores_fn().await?;
-        *stores_for_cleanup = Some(stores.clone());
-        let openapi = routes_fn(stores.clone());
-        let router = match router::with_runtime_routes(openapi, check_mcp) {
-            Ok(router) => apply_mcp(router, stores),
-            Err(err) => return Err(err),
-        };
-        serve(router, &endpoint, &mut control, signals, serve_logger).await
-    }
-    .await;
-    cleanup().await;
-    drop(retained_stores);
-    drop(instance);
-    drop(logger);
-    result
 }
 
 async fn serve(
@@ -391,29 +348,28 @@ async fn serve(
         }
     };
     if let Some(on_bound) = control.on_bound.take() {
-        on_bound(bound.clone());
-    }
-    if let Some(ready) = control.ready.take() {
-        let _ = ready.send(bound);
+        on_bound(bound);
     }
     let drain = control.drain;
     let cancel = control.shutdown.take();
     let (drain_tx, drain_rx) = tokio::sync::watch::channel(false);
     let metrics = router::RequestMetrics::new();
+    let (request_limit, serve_bound) = deadline_limits(control);
     let router = router::with_request_tracking(
-        router::with_body_limit(router::with_request_timeout(
-            router,
-            router::REQUEST_TIMEOUT,
-            drain_rx,
-            drain,
-        )),
+        router::with_request_timeout(router, request_limit, drain_rx.clone(), drain),
         metrics,
         logger,
     );
-    let (gate_tx, gate_rx) = tokio::sync::oneshot::channel::<()>();
+    #[cfg(test)]
+    let router = if let Some(control) = control.drain_test.take() {
+        router.layer(axum::Extension(control))
+    } else {
+        router
+    };
+    let mut graceful_shutdown = drain_rx;
     let served =
         axum::serve(listener, router.into_make_service()).with_graceful_shutdown(async move {
-            let _ = gate_rx.await;
+            let _ = graceful_shutdown.wait_for(|draining| *draining).await;
         });
     let mut served = Box::pin(served.into_future());
 
@@ -422,27 +378,40 @@ async fn serve(
         () = shutdown::wait(signals, cancel) => None,
     };
     if let Some(result) = early {
-        return finish_serve(served, result);
+        drop(served);
+        return result.map_err(RuntimeError::serve_failed_io);
     }
 
     let _ = drain_tx.send(true);
-    let _ = gate_tx.send(());
-    let waited =
-        tokio::time::timeout(drain.saturating_add(shutdown::DRAIN_BACKSTOP), &mut served).await;
-    let result = match waited {
-        Ok(result) => result,
-        Err(_elapsed) => Ok(()),
-    };
-    finish_serve(served, result)
+    let waited = tokio::time::timeout(serve_bound, &mut served).await.ok();
+    drop(served);
+    backstop_outcome(waited, serve_bound)
 }
 
-/// Drops the server and listener before application cleanup and instance release.
-fn finish_serve<F>(
-    served: std::pin::Pin<Box<F>>,
-    result: Result<(), std::io::Error>,
+fn backstop_outcome(
+    waited: Option<std::io::Result<()>>,
+    bound: std::time::Duration,
 ) -> Result<(), RuntimeError> {
-    drop(served);
-    result.map_err(RuntimeError::serve_failed_io)
+    match waited {
+        Some(result) => result.map_err(RuntimeError::serve_failed_io),
+        None => Err(RuntimeError::serve_failed(format!(
+            "server did not finish within {bound:?} after shutdown"
+        ))),
+    }
+}
+
+/// Keep real-time fallback guards out of tests that explicitly signal expiry.
+fn deadline_limits(control: &RunControl) -> (std::time::Duration, std::time::Duration) {
+    #[cfg(test)]
+    if control.drain_test.is_some() {
+        return (crate::constants::HANG_GUARD, crate::constants::HANG_GUARD);
+    }
+    (
+        crate::constants::REQUEST_TIMEOUT,
+        control
+            .drain
+            .saturating_add(crate::constants::DRAIN_BACKSTOP),
+    )
 }
 
 fn resolve_root(app: &AppName, config: &DaemonConfig) -> Result<PathBuf, RuntimeError> {
@@ -463,4 +432,13 @@ fn resolve_endpoint(
     let flag = config.flag_os();
     sc_transport::resolve_endpoint_from_env(app, flag.as_deref(), &transport)
         .map_err(|err| RuntimeError::from_transport(TransportStep::Endpoint, err))
+}
+
+#[cfg(test)]
+mod backstop_tests {
+    #[test]
+    fn backstop_elapsed_is_serve_failed() {
+        let error = super::backstop_outcome(None, std::time::Duration::from_secs(1)).unwrap_err();
+        assert_eq!(error.code(), crate::constants::CODE_SERVE_FAILED);
+    }
 }

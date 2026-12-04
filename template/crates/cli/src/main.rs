@@ -16,13 +16,7 @@ async fn main() -> ExitCode {
             }
             report.code
         }
-        Ok(command) => {
-            let (code, text) = cli::execute(command).await;
-            if !text.is_empty() {
-                println!("{text}");
-            }
-            code
-        }
+        Ok(command) => cli::run(command).await,
         Err(error) => {
             if let Some(help) = &error.help {
                 print!("{help}");

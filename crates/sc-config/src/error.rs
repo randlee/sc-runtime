@@ -24,18 +24,32 @@ pub enum ConfigError {
         /// Underlying I/O failure.
         source: std::io::Error,
     },
-    /// A configuration file is not valid JSON, including content that is not UTF-8.
+    /// A configuration file is not valid in its format, including content that is not UTF-8.
     Parse {
         /// Path of the file that failed to parse.
         path: PathBuf,
-        /// 1-based line reported by the JSON parser.
+        /// 1-based line reported by the parser, or 0 when unavailable.
         line: usize,
-        /// 1-based column reported by the JSON parser.
+        /// 1-based column reported by the parser, or 0 when unavailable.
         column: usize,
         /// Parser message.
         message: String,
     },
-    /// An environment override key path is empty or walks through a non-object.
+    /// Multiple enabled files exist for one stem in a folder.
+    AmbiguousFile {
+        /// Every competing path, sorted by encoded bytes.
+        paths: Vec<PathBuf>,
+    },
+    /// The path names a format whose feature is disabled.
+    UnsupportedFormat {
+        /// Path requested, even when the file is absent.
+        path: PathBuf,
+        /// Extension as supplied by the caller.
+        extension: String,
+        /// Cargo feature needed to read the file.
+        feature: &'static str,
+    },
+    /// An environment override path exceeds 64 segments, is empty, or meets a non-object.
     Override {
         /// Full environment variable name.
         variable: String,
@@ -76,12 +90,25 @@ pub enum ConfigError {
 }
 
 impl ConfigError {
+    /// Returns the cause text without its code or recovery advice.
+    pub fn cause(&self) -> String {
+        struct Cause<'a>(&'a ConfigError);
+        impl fmt::Display for Cause<'_> {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                self.0.fmt_cause(formatter)
+            }
+        }
+        Cause(self).to_string()
+    }
+
     /// Returns the stable code for this failure.
     pub fn code(&self) -> &'static str {
         match self {
             Self::MissingDefault { .. } => "CFG.MISSING_DEFAULT",
             Self::Read { .. } => "CFG.READ",
             Self::Parse { .. } => "CFG.PARSE",
+            Self::AmbiguousFile { .. } => "CFG.AMBIGUOUS_FILE",
+            Self::UnsupportedFormat { .. } => "CFG.UNSUPPORTED_FORMAT",
             Self::Override { .. } => "CFG.OVERRIDE",
             Self::Deserialize { .. } => "CFG.DESERIALIZE",
             Self::InvalidName { .. } => "APP.INVALID_NAME",
@@ -99,10 +126,14 @@ impl ConfigError {
                 "Make the file readable, or replace a directory at that path with a file."
             }
             Self::Parse { .. } => {
-                "Fix the JSON at the reported line and column. The file must be UTF-8."
+                "Fix the file at the reported line and column. The file must be UTF-8."
+            }
+            Self::AmbiguousFile { .. } => "Keep one file per stem; delete or rename the others.",
+            Self::UnsupportedFormat { .. } => {
+                "Enable the named Cargo feature, or use an enabled format."
             }
             Self::Override { .. } => {
-                "Remove the empty path segment, or change the variable so its path does not walk through a non-object value."
+                "Use at most 64 non-empty path segments, and avoid walking through a non-object value."
             }
             Self::Deserialize { .. } => {
                 "Align the merged JSON with the requested type. The error lists the files and variables that were applied."
@@ -123,21 +154,23 @@ impl ConfigError {
 
 impl fmt::Display for ConfigError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}: ", self.code())?;
+        self.fmt_cause(formatter)?;
+        write!(formatter, "; {}", self.recovery())
+    }
+}
+
+impl ConfigError {
+    fn fmt_cause(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingDefault { path } => write!(
                 formatter,
-                "{}: required configuration file not found: {}; {}",
-                self.code(),
+                "required configuration file not found: {}",
                 path.display(),
-                self.recovery()
             ),
-            Self::Read { path, source } => write!(
-                formatter,
-                "{}: cannot read {}: {source}; {}",
-                self.code(),
-                path.display(),
-                self.recovery()
-            ),
+            Self::Read { path, source } => {
+                write!(formatter, "cannot read {}: {source}", path.display(),)
+            }
             Self::Parse {
                 path,
                 line,
@@ -145,55 +178,50 @@ impl fmt::Display for ConfigError {
                 message,
             } => write!(
                 formatter,
-                "{}: invalid JSON in {} at line {line} column {column}: {message}; {}",
-                self.code(),
+                "invalid configuration in {} at line {line} column {column}: {message}",
                 path.display(),
-                self.recovery()
             ),
-            Self::Override { variable } => write!(
+            Self::AmbiguousFile { paths } => write!(
                 formatter,
-                "{}: cannot apply environment variable {variable}; {}",
-                self.code(),
-                self.recovery()
+                "competing configuration files: {}",
+                join_list(paths.iter().map(|path| path.display())),
             ),
+            Self::UnsupportedFormat {
+                path,
+                extension,
+                feature,
+            } => write!(
+                formatter,
+                "cannot read {} with extension {extension}; enable feature `{feature}`",
+                path.display(),
+            ),
+            Self::Override { variable } => {
+                write!(formatter, "cannot apply environment variable {variable}",)
+            }
             Self::Deserialize {
                 message,
                 files,
                 variables,
             } => write!(
                 formatter,
-                "{}: configuration does not match the requested type: {message}; files: {}; variables: {}; {}",
-                self.code(),
+                "configuration does not match the requested type: {message}; files: {}; variables: {}",
                 join_list(files.iter().map(|path| path.display())),
                 join_list(variables.iter()),
-                self.recovery()
             ),
-            Self::InvalidName { name } => write!(
-                formatter,
-                "{}: application name `{name}` is invalid; {}",
-                self.code(),
-                self.recovery()
-            ),
+            Self::InvalidName { name } => {
+                write!(formatter, "application name `{name}` is invalid",)
+            }
             Self::NonUnicode { variable } => write!(
                 formatter,
-                "{}: environment variable {} is not valid Unicode; {}",
-                self.code(),
+                "environment variable {} is not valid Unicode",
                 variable.to_string_lossy(),
-                self.recovery()
             ),
-            Self::UnknownKey { path, key } => write!(
-                formatter,
-                "{}: key {key} in {} is not accepted; {}",
-                self.code(),
-                path.display(),
-                self.recovery()
-            ),
-            Self::SourceFailed { origin, message } => write!(
-                formatter,
-                "{}: source {origin} failed: {message}; {}",
-                self.code(),
-                self.recovery()
-            ),
+            Self::UnknownKey { path, key } => {
+                write!(formatter, "key {key} in {} is not accepted", path.display(),)
+            }
+            Self::SourceFailed { origin, message } => {
+                write!(formatter, "source {origin} failed: {message}",)
+            }
         }
     }
 }
@@ -216,4 +244,42 @@ fn join_list(items: impl IntoIterator<Item = impl fmt::Display>) -> String {
         rendered.push_str(&item.to_string());
     }
     rendered
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ConfigError;
+
+    #[test]
+    fn override_recovery_names_the_limit() {
+        let error = ConfigError::Override {
+            variable: "TEST".into(),
+        };
+        assert!(
+            error
+                .recovery()
+                .contains(&crate::constants::MAX_NESTING_DEPTH.to_string())
+        );
+    }
+
+    #[test]
+    fn cause_is_display_without_code_and_recovery() {
+        let errors = [
+            ConfigError::MissingDefault {
+                path: "missing.json".into(),
+            },
+            ConfigError::Parse {
+                path: "bad.json".into(),
+                line: 2,
+                column: 3,
+                message: "bad value".into(),
+            },
+        ];
+        for error in errors {
+            assert_eq!(
+                format!("{}: {}; {}", error.code(), error.cause(), error.recovery()),
+                error.to_string()
+            );
+        }
+    }
 }

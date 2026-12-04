@@ -3,9 +3,13 @@
 mod common;
 
 #[cfg(unix)]
+#[path = "common/child_env.rs"]
+mod child_env;
+
+#[cfg(unix)]
 use std::path::PathBuf;
 #[cfg(unix)]
-use std::process::{Child, Command, ExitStatus};
+use std::process::{Child, ExitStatus};
 #[cfg(unix)]
 use std::time::Duration;
 
@@ -62,7 +66,7 @@ async fn hold_until_release() {
     let mut reader = tokio::io::BufReader::new(stream);
     let mut line = String::new();
     let read = tokio::time::timeout(
-        Duration::from_secs(10),
+        common::HANG_GUARD,
         tokio::io::AsyncBufReadExt::read_line(&mut reader, &mut line),
     )
     .await;
@@ -115,6 +119,7 @@ async fn serve_child() -> bool {
         let endpoint = std::env::var("SC_RUNTIME_SIGNAL_ENDPOINT").expect("endpoint");
         let sync_sock = PathBuf::from(std::env::var(common::SYNC_SOCK_ENV).expect("sync sock"));
         let endpoint_for_run = endpoint.clone();
+        let (bound_tx, bound_rx) = tokio::sync::oneshot::channel();
         let serve = tokio::spawn(async move {
             let mut config = DaemonConfig::default();
             config.transport.instance_root = Some(root);
@@ -122,9 +127,18 @@ async fn serve_child() -> bool {
             sc_runtime::Daemon::builder(&common::app(), &config)
                 .stores(|| async { Ok(()) })
                 .routes(slow_router)
-                .run()
+                .run_with_cleanup_and_bound(
+                    move |_| {
+                        let _ = bound_tx.send(());
+                    },
+                    || async {},
+                )
                 .await
         });
+        tokio::time::timeout(common::HANG_GUARD, bound_rx)
+            .await
+            .expect("listener bound guard")
+            .expect("listener bound");
         common::announce_serving(&endpoint, &sync_sock).await;
         matches!(serve.await, Ok(Ok(())))
     }
@@ -138,7 +152,7 @@ struct ChildGuard {
 #[cfg(unix)]
 impl ChildGuard {
     fn spawn(dir: &std::path::Path, endpoint: &str, sync_sock: &std::path::Path) -> Self {
-        let mut command = Command::new(std::env::current_exe().expect("exe"));
+        let mut command = child_env::command(std::env::current_exe().expect("exe"));
         command
             .arg("--exact")
             .arg("child_daemon_main")
@@ -155,7 +169,7 @@ impl ChildGuard {
 
     fn signal(&self, signal: &str) {
         let child = self.child.as_ref().expect("child still owned");
-        let status = Command::new("kill")
+        let status = child_env::command("kill")
             .args([format!("-{signal}"), child.id().to_string()])
             .status()
             .expect("kill");
@@ -180,10 +194,10 @@ impl ChildGuard {
                 panic!("child wait disconnected");
             }
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                let _ = Command::new("kill")
+                let _ = child_env::command("kill")
                     .args(["-KILL", &pid.to_string()])
                     .status();
-                match rx.recv_timeout(Duration::from_secs(2)) {
+                match rx.recv_timeout(common::HANG_GUARD) {
                     Ok(Ok(status)) => {
                         let _ = waiter.join();
                         panic!("child {pid} did not exit within {timeout:?}; killed ({status})");
@@ -272,7 +286,7 @@ async fn drive_signal(signal: &str) {
         .expect("flush release");
     let body = request.await.expect("request task");
     assert_eq!(body, "done");
-    let finished = child.wait_or_kill(Duration::from_secs(10)).await;
+    let finished = child.wait_or_kill(common::HANG_GUARD).await;
     assert!(finished.success(), "child status {finished}");
     assert!(!sock.exists(), "socket file remains");
     let later = sc_transport::Client::new(endpoint.parse().expect("endpoint"))
@@ -283,9 +297,14 @@ async fn drive_signal(signal: &str) {
     let mut restarted = DaemonConfig::default();
     restarted.transport.instance_root = Some(dir.path().to_path_buf());
     restarted.endpoint_flag = Some(format!("uds:{}", sock.display()));
-    let fixture = DaemonFixture::start(&common::app(), restarted, || async { Ok(()) }, slow_router)
-        .await
-        .expect("restart");
+    let fixture = DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&common::app(), &(restarted))
+            .stores(|| async { Ok(()) })
+            .routes(slow_router),
+        || async {},
+    )
+    .await
+    .expect("restart");
     fixture.shutdown().await.expect("restart shutdown");
 }
 

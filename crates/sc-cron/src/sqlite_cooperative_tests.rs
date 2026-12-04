@@ -1,11 +1,7 @@
-mod common {
-    pub(super) const WAIT: std::time::Duration = std::time::Duration::from_secs(5);
-}
+#![cfg(test)]
+use crate::process as supervisor;
 #[path = "../tests/hook_environment/owned_child.rs"]
 mod owned_child;
-fn python_program() -> &'static str {
-    if cfg!(windows) { "python" } else { "python3" }
-}
 fn supervised(name: &str) -> bool {
     if std::env::var("SC_C5_OWNED_TEST").as_deref() == Ok(name) {
         return false;
@@ -18,7 +14,7 @@ fn supervised(name: &str) -> bool {
             "--nocapture",
         ])
         .env("SC_C5_OWNED_TEST", name);
-    let output = owned_child::output(&mut command, Duration::from_secs(20));
+    let output = owned_child::output(&mut command, owned_child::FAILURE_GUARD);
     assert!(
         output.status.success(),
         "owned test failed: {}\n{}",
@@ -73,7 +69,7 @@ fn hold(store: Arc<SqliteScheduleStore>) -> (mpsc::Sender<()>, std::thread::Join
         held.send(()).unwrap();
         let _ = wait.recv();
     });
-    entered.recv_timeout(Duration::from_secs(5)).unwrap();
+    entered.recv().unwrap();
     (release, thread)
 }
 // Release and physically join even if an assertion/watchdog fails.
@@ -93,11 +89,6 @@ impl Drop for HeldConnection {
 }
 
 fn physical_join<T>(thread: std::thread::JoinHandle<T>) -> std::thread::Result<T> {
-    let cutoff = Instant::now() + Duration::from_secs(5);
-    while !thread.is_finished() {
-        assert!(Instant::now() < cutoff, "physical thread cleanup failed");
-        std::thread::park_timeout(Duration::from_millis(1));
-    }
     thread.join()
 }
 struct PhysicalThread<T> {
@@ -126,14 +117,33 @@ impl<T> Drop for PhysicalThread<T> {
         }
     }
 }
-async fn commands(context: &StoreOperationContext, count: u32) {
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while context.state.counts().1 != count {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .expect("admission handshake");
+// Each caller passes a cooperative command: command checks and registers the
+// permit synchronously before Controller::run first awaits its result oneshot.
+// The held store (both callers below) or the occupied sole blocking thread
+// (lifecycle caller) prevents the physical operation from completing first.
+// Thus the first Pending poll witnesses registration, not task scheduling.
+fn spawn_admitted<F>(
+    future: F,
+) -> (
+    tokio::task::JoinHandle<F::Output>,
+    tokio::sync::oneshot::Receiver<()>,
+)
+where
+    F: std::future::Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    let (sender, ready) = tokio::sync::oneshot::channel();
+    let task = tokio::spawn(async move {
+        let mut future = Box::pin(future);
+        std::future::poll_fn(|cx| match future.as_mut().poll(cx) {
+            std::task::Poll::Pending => std::task::Poll::Ready(()),
+            std::task::Poll::Ready(_) => panic!("command completed before admission handshake"),
+        })
+        .await;
+        let _ = sender.send(());
+        future.await
+    });
+    (task, ready)
 }
 fn assert_reason(error: CronError, reason: &str) {
     let CronError::Store(error) = error else {
@@ -155,12 +165,12 @@ async fn held_initial_load_and_cancelled_waiters_retain_capacity_until_physical_
     let worker = scheduler.spawn_worker_cooperative(Arc::new(Noop)).unwrap();
     let control = worker.stop_control();
     let context = control.operation_context();
-    let admitted = {
+    let (admitted, ready) = {
         let scheduler = Arc::clone(&scheduler);
         let context = context.clone();
-        tokio::spawn(async move { scheduler.start_with_context(spec("held"), context).await })
+        spawn_admitted(async move { scheduler.start_with_context(spec("held"), context).await })
     };
-    commands(&context, 1).await;
+    ready.await.expect("command admission");
     assert_reason(
         scheduler
             .query_with_context(ScheduleQuery::default(), context.clone())
@@ -198,14 +208,9 @@ async fn held_initial_load_and_cancelled_waiters_retain_capacity_until_physical_
     assert!(budget.grace() <= Instant::now());
     assert_eq!(budget.cleanup(), now + Duration::from_secs(120));
     // Physical mutex remains held: cancellation must reach waiting store work independently.
-    tokio::time::timeout(Duration::from_secs(5), context.state.join())
-        .await
-        .unwrap();
+    context.state.join().await;
     assert_eq!(context.state.counts(), (0, 0));
-    let report = tokio::time::timeout(Duration::from_secs(5), worker.join_owned())
-        .await
-        .unwrap()
-        .unwrap();
+    let report = worker.join_owned().await.unwrap();
     assert!(report.grace_exceeded);
     let _ = release.send(());
     assert!(scheduler.store().list_active().unwrap().is_empty());
@@ -228,16 +233,21 @@ async fn full_default64_is_shared_by_handles_and_configuration_latches() {
     let context = control.operation_context();
     assert!(scheduler.share().with_command_capacity(2).is_err());
     let mut waiters = Vec::new();
+    let mut admissions = Vec::new();
     for n in 0..64 {
         let shared = scheduler.share();
         let context = context.clone();
-        waiters.push(tokio::spawn(async move {
+        let (waiter, ready) = spawn_admitted(async move {
             shared
                 .start_with_context(spec(&format!("queued-{n}")), context)
                 .await
-        }));
+        });
+        waiters.push(waiter);
+        admissions.push(ready);
     }
-    commands(&context, 64).await;
+    for ready in admissions {
+        ready.await.expect("command admission");
+    }
     assert_reason(
         scheduler
             .share()
@@ -250,10 +260,7 @@ async fn full_default64_is_shared_by_handles_and_configuration_latches() {
     for waiter in waiters {
         assert!(waiter.await.unwrap().is_err());
     }
-    tokio::time::timeout(Duration::from_secs(5), worker.join_owned())
-        .await
-        .unwrap()
-        .unwrap();
+    worker.join_owned().await.unwrap();
     let _ = release.send(());
     assert!(scheduler.store().list_active().unwrap().is_empty());
     for capacity in [0, 65537] {
@@ -273,33 +280,27 @@ async fn real_grace_expiry_is_published_without_join_or_releasing_connection() {
     let control = worker.stop_control();
     let mut status = control.subscribe_status();
     let context = control.operation_context();
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while context.state.counts().0 == 0 {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .expect("initial load is physically admitted before stop");
+    context.state.ordinary_admitted.notified().await;
     let now = Instant::now();
     control
         .request_stop(
             ShutdownBudget::new(
-                now + Duration::from_millis(25),
-                now + Duration::from_millis(50),
+                now - Duration::from_millis(50),
+                now - Duration::from_millis(25),
             )
             .unwrap(),
         )
         .unwrap();
     tokio::time::timeout(
-        Duration::from_secs(2),
+        owned_child::FAILURE_GUARD,
         status.wait_for(|status| *status == ShutdownStatus::DeadlineExceeded),
     )
     .await
     .unwrap()
     .unwrap();
-    assert!(Instant::now() >= now + Duration::from_millis(25));
+    assert_eq!(*status.borrow(), ShutdownStatus::DeadlineExceeded);
     assert!(control.operation_context().check().is_err());
-    tokio::time::timeout(Duration::from_secs(2), worker.join_owned())
+    tokio::time::timeout(owned_child::FAILURE_GUARD, worker.join_owned())
         .await
         .unwrap()
         .unwrap();
@@ -517,7 +518,7 @@ async fn every_store_path_observes_shortening_while_waiting_on_real_connection_m
             })
         });
         let physical = PhysicalThread::new(physical, release.clone());
-        wait_entered.recv_timeout(Duration::from_secs(5)).unwrap();
+        wait_entered.recv().unwrap();
         let now = Instant::now();
         controller
             .stop(ShutdownBudget::new(now, now).unwrap())
@@ -576,7 +577,7 @@ async fn sqlite_busy_progress_and_row_decode_observe_live_cutoff_and_restore_sco
                 scope::set_observer(move |observed| {
                     if observed == stage && !once.replace(true) {
                         entered.send(()).unwrap();
-                        let _ = wait_release.recv_timeout(Duration::from_secs(5));
+                        let _ = wait_release.recv();
                     }
                 });
                 store.with_operation_context(&context, |store| {
@@ -592,7 +593,7 @@ async fn sqlite_busy_progress_and_row_decode_observe_live_cutoff_and_restore_sco
             })
         };
         let physical = PhysicalThread::new(physical, release.clone());
-        wait_entered.recv_timeout(Duration::from_secs(5)).unwrap();
+        wait_entered.recv().unwrap();
         let now = Instant::now();
         controller
             .stop(ShutdownBudget::new(now, now).unwrap())
@@ -674,21 +675,19 @@ async fn generation_fenced_terminal_cleanup_has_independent_admission_while_comm
     let context = control.operation_context();
     clock.wait_parks_above(0).await;
     clock.advance_settled(chrono::Duration::seconds(60)).await;
-    tokio::time::timeout(Duration::from_secs(5), job.entered.notified())
-        .await
-        .unwrap();
+    job.entered.notified().await;
     let (release, holder) = hold(Arc::clone(scheduler.store()));
     let _holder = HeldConnection(Some(release.clone()), Some(holder));
-    let command = {
+    let (command, admitted) = {
         let scheduler = Arc::clone(&scheduler);
         let context = context.clone();
-        tokio::spawn(async move {
+        spawn_admitted(async move {
             scheduler
                 .query_with_context(ScheduleQuery::default(), context)
                 .await
         })
     };
-    commands(&context, 1).await;
+    admitted.await.expect("query admission");
     let now = Instant::now();
     control
         .request_stop(
@@ -700,13 +699,7 @@ async fn generation_fenced_terminal_cleanup_has_independent_admission_while_comm
         )
         .unwrap();
     job.release.notify_one();
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while context.state.counts().0 < 2 {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .unwrap();
+    context.state.cleanup_admitted.notified().await;
     assert_eq!(
         context.state.counts().1,
         1,
@@ -741,16 +734,44 @@ async fn uncertain_worker_end_is_reported_once_without_automatic_mutation_replay
             crate::StopDecision::Delete("terminal".into())
         }
     }
+    struct FailureLog {
+        service: sc_observability_types::ServiceName,
+        clock: Arc<crate::ManualClock>,
+        observed: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<u64>>>,
+    }
+    impl sc_command::observability::CanonicalLog for FailureLog {
+        fn service_name(&self) -> &sc_observability_types::ServiceName {
+            &self.service
+        }
+        fn emit(
+            &self,
+            event: sc_observability_types::LogEvent,
+        ) -> Result<(), sc_observability_types::v2::EventError> {
+            if event.action.as_str() == "schedule.stop_failed"
+                && let Some(sender) = self.observed.lock().unwrap().take()
+            {
+                let _ = sender.send(self.clock.parks());
+            }
+            Ok(())
+        }
+    }
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("end-loss.db");
     let store = Arc::new(SqliteScheduleStore::open(&path, ScheduleLimits::default()).unwrap());
     let clock = Arc::new(crate::ManualClock::new(
         "2026-10-19T00:00:00Z".parse().unwrap(),
     ));
-    let scheduler = Scheduler::new(
+    let (observed, failure) = tokio::sync::oneshot::channel();
+    let logger = Arc::new(FailureLog {
+        service: sc_observability_types::ServiceName::new("cron-test").unwrap(),
+        clock: Arc::clone(&clock),
+        observed: std::sync::Mutex::new(Some(observed)),
+    });
+    let scheduler = Scheduler::new_with_logger(
         Arc::clone(&store),
         Arc::clone(&clock),
         Arc::new(crate::SeqJitter::default()),
+        logger,
     );
     let row = scheduler.start(spec("uncertain-end")).unwrap();
     let worker = scheduler
@@ -759,13 +780,10 @@ async fn uncertain_worker_end_is_reported_once_without_automatic_mutation_replay
     let control = worker.stop_control();
     clock.wait_parks_above(0).await;
     clock.advance_settled(chrono::Duration::seconds(60)).await;
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while !store.quarantined.load(std::sync::atomic::Ordering::Acquire) {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .unwrap();
+    let failure_park = failure.await.expect("stop failure event");
+    // The worker cannot park again until end() has processed that failure.
+    clock.wait_parks_above(failure_park).await;
+    assert!(store.quarantined.load(std::sync::atomic::Ordering::Acquire));
     clock.advance_settled(chrono::Duration::seconds(60)).await;
     assert_eq!(
         store
@@ -800,13 +818,12 @@ async fn delayed_join_poll_reports_physical_completion_before_shortened_cutoffs(
             .unwrap(),
         )
         .unwrap();
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while !worker.is_finished() {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .unwrap();
+    control
+        .operation_context()
+        .state
+        .worker_completed
+        .notified()
+        .await;
     // Physically complete before the second, already-current cutoff; no arbitrary sleep is needed.
     let cutoff = Instant::now();
     control

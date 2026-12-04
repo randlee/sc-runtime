@@ -1,7 +1,9 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/sc-storage",
     "crates/sc-config",
+    "crates/sc-config-py",
     "crates/sc-transport",
     "crates/sc-command",
     "crates/sc-runtime",
@@ -11,7 +13,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 authors = ["Rand Lee"]
 edition = "2024"
 homepage = "https://github.com/randlee/sc-runtime"

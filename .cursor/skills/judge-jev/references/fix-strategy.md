@@ -1,6 +1,6 @@
 ---
 name: fix-strategy
-version: 0.2.0
+version: 0.11.4
 description: How to fix a REQ, NFR or ADR record that fails Jev or passes below the confidence gate - ask Jev why with the diagnostic tree, pick strategies from the table, run one proposer per strategy in parallel, measure, accept and freeze. Rules, stop conditions, commit and report format.
 ---
 
@@ -34,10 +34,10 @@ Two commands do all the measuring. Each is one step: paste it whole.
 cp "$F" "$W/<v>.md"
 "$RAPTOR/.venv/bin/python" "$RAPTOR/scripts/extract.py" --project-root . --output "$W/index-<v>.json" | jq '.issues'   # must print 0
 for r in 1 2 3; do uv run -q --script "$J" quality --$KIND "$ID" --index "$W/index-<v>.json" --run-name "$ID-<v>-r$r" > "$W/<v>-r$r.json" & done; wait
-python3 "$G" --threshold "$T" "$W"/<v>-r1.json "$W"/<v>-r2.json "$W"/<v>-r3.json | jq -r 'if .success | not then "ERROR \(.error.code): \(.error.message)" else .data.records[] | "\(.id) pass=\(.pass) verdicts=\(.verdicts | join(",")) lowest=\(.lowest.median // "n/a")", (.low[] | "  s\(.statement // "-") \(.question)=\(.choice) median \(.median) \(.confidences)" + (if .runner_up then "\n      nearly: \(.runner_up.choice) (\(.runner_up.probability)) \(.runner_up.criterion)" else "" end)) end'
+python3 "$G" --threshold "$T" "$W"/<v>-r1.json "$W"/<v>-r2.json "$W"/<v>-r3.json | jq -r 'if .success | not then "ERROR \(.error.code): \(.error.message)" else .data.records[] | "\(.id) pass=\(.pass) verdicts=\(.verdicts | join(",")) lowest=\(.lowest.median // "n/a")", (.answers[] | "  s\(.statement // "-") \(.question)=\(.choice) median \(.median) runs=\(.runs | tojson)") end'
 ```
 
-It prints one line for the record and, for each gate answer whose median is below `T`, the answer and the option Jev nearly chose instead (`nearly:`), with that option's probability and its criterion. Read `nearly:` first: a low confidence is Jev torn between its choice and that option, so it says what the statement is being read as, and its criterion often names the fix (`obligations=1` nearly `2`: the statement reads as two obligations; `check=inspection or grep` nearly `CLI run`: it does not say whether a file or a run decides it). `pass=true` is the only pass. `ERROR` is a tool error, not a verdict: rerun once, then report the code and message verbatim.
+It prints each gate answer's median and per-run reasons (`runs`, with `runner_up`). Only `pass=true` passes; read failing verdicts' reasons in all three run files. On `ERROR`, rerun once, then report the code and message verbatim.
 
 `diagnose <v>`: ask Jev why, once, for the variant `verify` just snapshotted.
 
@@ -46,13 +46,13 @@ uv run -q --script "$J" quality --$KIND "$ID" --index "$W/index-<v>.json" --ques
 jq -r 'if .success | not then "ERROR \(.error.code): \(.error.message)" else .data.results[] | .waves[] | .reason[] | if has("statement") then "s\(.statement.index): \(.statement.text)", (.answers[] | "    \(.id)=\(.choice) @\(.confidence)") else "  \(.id)=\(.choice) @\(.confidence)" end end' "$W/<v>-diag.json"
 ```
 
-`diag-<kind>.json` is the shipped gate tree with `d_*` diagnostic questions appended. Its gate questions and verdict rules are the shipped ones. Run it when `nearly:` does not settle the cause, and read the `d_*` answers of the statements `verify` listed. Every answer in a `quality` result also carries `probabilities` (every option) and `runner_up`. The gate itself is always `verify`, never this run.
+`diag-<kind>.json` appends `d_*` questions to the shipped tree. Diagnose every failing record; read its `d_*` answers. Only `verify` gates.
 
 ## 1. Verify, then diagnose
 
-`verify base`. If it prints `pass=true`, go to step 5. Otherwise read each `nearly:` line, `diagnose base` where the cause is still open, and append `{"round": n, "step": "diagnose", "low": [...]}` to `$W/state.jsonl`.
+`verify base`. If it prints `pass=true`, go to step 5. Otherwise `diagnose base`. If a statement answers `obligations` `2` or more with `joined_by` `and-list`, `alternatives` or `obligation+rationale`, or three or more statements are weak, do not edit: have the record written from its tenets (`references/write-records.md`). Otherwise read the per-run reasons and append `{"round": n, "step": "diagnose", "low": [...]}` to `$W/state.jsonl`.
 
-If a cause is still unclear, copy `$D`, add up to 10 choice questions of your own under `.nodes["wave-1"].questions` (same shape as the `d_*` ones), and run the `diagnose` command with `--questions <copy>`. Ask them all in one call. A question costs a fraction of a cent; a minute of your reasoning costs more than a thousand of them. Never edit a gate question, a criterion or a verdict rule.
+If a cause is still unclear, copy `$D`, add up to 10 choice questions of your own under `.nodes["wave-1"].questions` (same shape as the `d_*` ones), and run the `diagnose` command with `--questions <copy>`. Ask them all in one call. A question costs a fraction of a cent; a minute of your reasoning costs more than a thousand of them.
 
 ## 2. Pick strategies
 
@@ -61,13 +61,13 @@ For each weak statement, take every row whose trigger matches, three at most.
 | Strategy | Trigger: gate answer weak or failing, with these `d_*` answers | The one edit |
 | --- | --- | --- |
 | `name-referent` | `term`; `d_term_where` or `d_ambiguous` = `reference`, or `d_term_fix` = `replace reference` | Replace the back-reference ("that type", "as follows", "it", "the same") with the full noun phrase or the named table. |
-| `define-term` | `term` = `project term defined nowhere` or `undefined acronym`; `d_term_fix` = `define in record` | One sentence in the record's `Definitions:` paragraph (first paragraph under `### Requirement Statement`; create it if absent), built from facts already in the record or the repository. Only the term Jev blames. Jev sees only this record. |
+| `define-term` | `term` weak or `no`; `d_term_why` = `definition missing`, `acronym` or `sure no`, or `d_term_kind` = `project term defined nowhere` or `undefined acronym`, or `d_term_fix` = `define in record` | Only the term Jev blames, as [definitions.md](definitions.md) says. When the proposer returns it as a need, add it as that page says, then run step 1 (verify, three runs) again: accepting needs `pass=true`, not a compare result. |
 | `plain-words` | `term`; `d_term_fix` = `plain words`, or `d_term_where` = `qualifier` | Replace the jargon or qualifier with plain words that say the same thing. A vague qualifier takes the number the code or tests use; no number in the repository means unresolved. |
-| `observable` | `check`; `d_check_kind` = `runtime` or `unclear`; `d_check_why` = `observable` or `trigger` | State what can be observed in place of an internal property: "use the base URL" becomes "each request goes to the URL ...". |
-| `inspect-target` | `check`; `d_check_kind` = `static`; `d_check_why` = `location` or `test kind` | Name the file or command to inspect and what it shows. Do not recast the statement as behaviour: that adds a condition and reads as two obligations. Never write "checked by ...". |
+| `observable` | `checkable` weak or not `yes`; `d_check_method` = `needs a measure` or `none`, or `d_check_kind` = `runtime` or `unclear`; `d_check_why` = `observable` or `trigger` | State what can be observed in place of an internal property: "use the base URL" becomes "each request goes to the URL ...". |
+| `inspect-target` | `checkable` weak or not `yes`; `d_check_kind` = `static`; `d_check_why` = `location` or `test kind` | Name the file or command to inspect and what it shows. Do not recast the statement as behaviour: that adds a condition and reads as two obligations. Never write "checked by ...". |
 | `split` | `obligations` 2+ with `and-list`; `d_obligations_why` = `list` | One statement per item, same subject and modal, every item and gloss kept. |
 | `collapse-to-term` | Same as `split`, when the items are the parts of one named thing (a call chain, a field set) | Define the thing once, listing every part, and require the thing. |
-| `one-choice` | `joined_by` = `alternatives` | Define the set and require exactly one member. |
+| `one-choice` | `joined_by` = `alternatives` (asked only of statements with `obligations` 2+) | Define the set and require exactly one member. |
 | `move-rationale` | `joined_by` = `obligation+rationale`; `d_obligations_why` = `purpose` | Move the reason to `### Rationale`. |
 | `lift-condition` | `d_obligations_why` = `condition`, `ordering` or `default` | Lead with the condition ("When ...,"), or state the default and its exception as two statements. |
 | `siblings` | Two or more near-identical statements in the record are weak on the same answer | One candidate that edits all of them the same way. Fixing one alone makes the others fail. |
@@ -76,6 +76,27 @@ For each weak statement, take every row whose trigger matches, three at most.
 | `adr-consequences` | ADR `consequences`; `d_cons_gap`, `d_cons_weak` | The cost the record or the code already shows. |
 
 Fix `term` answers first and re-diagnose before the others: structure answers often settle once the terms are clear.
+
+### When `term` is weak or `no`
+
+`term` is one verdict over every term in the statement, so its confidence falls with every term Jev cannot see a definition for. Walk this tree per weak statement, in order; each step names one edit, then `verify`:
+
+1. **Every project term is an entry.** List the statement's project terms: each backticked span, named component, command, error id, role and coined phrase. Each one must be a `jj:term` in a definitions file attached to this record, spelled exactly as the statement uses it ([definitions.md](definitions.md)). The run file's `definitions` lists what the request carried: a term missing from it is undefined to Jev, whatever the record's prose says. Move any term defined only in a `Definitions:` paragraph into a definitions file. This is the usual cause (#170) and the first edit to make.
+2. **Ask why.** `diagnose` and read `d_term_why`, then apply its row:
+
+   | `d_term_why` | The one edit |
+   | --- | --- |
+   | `definition missing` or `sure no` | Step 1 missed a term. Read `d_term_where` for its kind and add that definition. |
+   | `definition elsewhere` | The definition is in a linked record Jev cannot see. Attach it to this record; `Requires:` alone carries nothing. |
+   | `definition unclear` | Rewrite the blamed definition's `jj:text` in common words or other defined terms. |
+   | `term differs` | Use the defined form in the statement, or make `jj:term` the form the statement uses. |
+   | `acronym` | Define the acronym or product name as its own entry. |
+   | `sure yes` at 0.6 or above, while `term` is still below `T` | Go to step 3. |
+
+3. **Fewer terms per statement.** A statement passes more easily the fewer project terms it carries. Lead with the condition ("When <condition>, <subject> MUST ..."), keep one condition and one obligation, drop a qualifier a definition already implies (the profile name inside a defined hook name), and replace "when one exists" and other back-references with the noun.
+4. **Stop.** If `d_term_why` answers `sure yes` at 0.6 or above in all three runs and `term` stays below `T`, stop rewording: report the record unresolved with each run's `term` and `d_term_why` probabilities. Do not lower `T`, do not move terms back into prose, and do not reword the statement further.
+
+Every report names the step that ended the walk and the definitions the request carried.
 
 Do not edit for these known misreads; list them: a lowercase or hyphenated product name read as `undefined acronym` once it is defined; `undefined acronym` on a statement with no acronym; `project term defined nowhere` near 0.3 for a term this record defines.
 
@@ -92,13 +113,13 @@ Launch one `jev-fix-proposer` per statement and strategy, all in one message, wi
   "record_text": "<the record as it is now>",
   "original_text": "<the record as its author wrote it>",
   "statement": {"index": 3, "text": "<statement text>"},
-  "answers": "term=none median 0.41, nearly project term defined nowhere (0.38); check=CLI run @0.94; d_term_where=reference @0.83; d_term_fix=replace reference @0.80",
+  "answers": "term=none median 0.41, nearly project term defined nowhere (0.38); checkable=yes @0.94; d_term_where=reference @0.83; d_term_fix=replace reference @0.80",
   "blocked": ["<an edit rejected in an earlier round, with the reason>"],
   "sources": ["docs/", "src/"]
 }
 ```
 
-Each returns one candidate. If no agent can be launched, write the candidates yourself, one per strategy. Append each candidate to `$W/state.jsonl` as `{"round", "step": "candidate", "id", "statement", "strategy", "old", "new"}`.
+Each returns one candidate. Append each candidate to `$W/state.jsonl` as `{"round", "step": "candidate", "id", "statement", "strategy", "old", "new"}`.
 
 ## 4. Measure
 
@@ -119,21 +140,21 @@ PY
 
 For each remaining candidate `c<n>`: apply it to `$F`, `verify c<n>`, then `cp "$W/base.md" "$F"`.
 
-For each statement keep the candidate that lifts its lowest median highest without pushing any other answer in the record below `T`. Apply the kept candidates together and `verify comb`. If `comb` is worse than its parts, drop the weakest candidate and verify again. Append `{"round", "step": "measure", "kept": [...], "lowest": x}`. If the record improved, `cp "$W/comb.md" "$W/base.md"`: the next round starts from it.
+Compare candidates with base using all `verify` medians. Reject other answers dropping over 0.05 or newly below `T`. Gain is the median rise of the candidate's own weak answer; a changed choice gains only with a present criterion lacking `Fix:` and median at least `T`, otherwise it worsens. Prefer changed-choice gains, then greatest median gain per statement. If any are kept, apply them; `verify comb`. While comb loses a gain, drop the smallest-gain candidate and reverify. If gains hold, copy `$W/comb.md` to `$W/base.md`; otherwise restore base to `$F`. Append `{"round", "step": "measure", "kept": [...], "lowest": x}`.
 
 ## 5. Accept and freeze
 
 A record is accepted when `verify` prints `pass=true`. Otherwise start the next round at step 1 on the current text, with the rejected edits in `blocked`.
 
-When a record is accepted, run the guard on `$W/original.md` against `$F` and read `diff -u "$W/original.md" "$F"` against rule 1. Then append `{"id", "sha256": "<of the record text>", "runs": [...], "lowest": x}` to `.sc/judge-jev/accepted.jsonl`. An accepted record is frozen: do not judge it again unless its text changes. Re-judging unchanged text only finds chance failures.
+When a record is accepted, run the guard on `$W/original.md` against `$F` and read `diff -u "$W/original.md" "$F"` against rule 1. Then append `{"id", "sha256": "<of the record text>", "runs": [...], "lowest": x}` to `.sc/judge-jev/accepted.jsonl`.
 
-Three rounds at most. A statement still below `T` after round 3 is unresolved: keep the best text reached and list it.
+Keep running rounds until the record passes, or until two rounds in a row keep no candidate. Then the record is unresolved: keep the best text reached and list it. An unresolved record goes to `references/write-records.md` once.
 
 ## Rules
 
 1. **Obligations do not change.** No obligation is added, dropped, narrowed, widened or made stricter, and no rationale becomes a MUST. A fix that needs any of these is not applied: list it for the owner with both texts.
 2. **Nothing is invented.** Every number, definition and alternative comes from the record or the repository. Cite the file and line in your report, never in the record.
-3. **A statement never names how it is checked.**
+3. **Never append a checked-by clause.**
 4. **The gate is not edited.** Diagnostic questions are appended; gate questions, criteria, verdict rules and `T` stay as shipped.
 5. **No record is deleted, and no statement is removed, to make a record pass.**
 
@@ -169,6 +190,6 @@ Result: lowest <before> to <after>
 
 ## Report
 
-One table, only measured results: record, accepted or unresolved, lowest gate answer before and after, strategies that worked, statements added or removed. Then, for each unresolved statement: its text, Jev's gate and `d_*` answers verbatim, what was tried with its measured result, and the one fact needed from the owner. Then every change that rule 1 sent to the owner, with both texts.
+One table: record, accepted or unresolved, lowest median before and after, strategies and statements changed. For each failing or weak answer, quote each run's choice, confidence, criterion, runner-up, probability and criterion, plus `d_*` answers; mark missing fields unavailable. Include tried edits, results, owner facts and rule 1 changes with both texts.
 
-Leave `$W` and `.sc/judge-jev/accepted.jsonl` in place. Every Jev request and answer is logged under `~/.judge-jev/<repository name>/<UTC date>/logs/`, outside the repository; never delete it.
+Leave `$W` and `.sc/judge-jev/accepted.jsonl` in place. Jev requests and answers are logged to `~/.sc-agent/logs/judge-jev.log.jsonl`; pruning follows the sc-observability retention policy.

@@ -1,13 +1,14 @@
 //! Response envelope `{version, ok, data, error}`.
 
 use serde::de::{self, DeserializeOwned};
-use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
+use crate::ENVELOPE_VERSION;
+#[cfg(feature = "schema")]
+use crate::constants::ENVELOPE_KEYS;
 use crate::error::OpError;
-use crate::exact::{require_exact_keys, required};
-use crate::{DISCRIMINANT_CODE, ENVELOPE_VERSION};
+use crate::exact::discriminant;
 
 /// sc-ai-cli response envelope.
 ///
@@ -16,7 +17,7 @@ use crate::{DISCRIMINANT_CODE, ENVELOPE_VERSION};
 /// [`ENVELOPE_VERSION`]. Deserialization keeps the `version` string from the
 /// input. An `ok` flag that disagrees with the other field, or an object that
 /// does not have exactly the four keys, is rejected with
-/// [`DISCRIMINANT_CODE`] in the error.
+/// [`crate::DISCRIMINANT_CODE`] in the error.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Envelope<T> {
     /// `ok` is true and `data` is `T`.
@@ -122,97 +123,82 @@ impl<T> From<Result<T, OpError>> for Envelope<T> {
     }
 }
 
-impl<T> Serialize for Envelope<T>
-where
-    T: Serialize,
-{
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        let mut map = serializer.serialize_map(Some(4))?;
-        match self {
-            Self::Success { version, data } => {
-                map.serialize_entry("version", version)?;
-                map.serialize_entry("ok", &true)?;
-                map.serialize_entry("data", data)?;
-                map.serialize_entry("error", &None::<OpError>)?;
-            }
-            Self::Failure { version, error } => {
-                map.serialize_entry("version", version)?;
-                map.serialize_entry("ok", &false)?;
-                map.serialize_entry("data", &None::<()>)?;
-                map.serialize_entry("error", error)?;
-            }
-        }
-        map.end()
+#[derive(Serialize)]
+struct EnvelopeRef<'a, T> {
+    version: &'a str,
+    ok: bool,
+    data: Option<&'a T>,
+    error: Option<&'a OpError>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EnvelopeWire {
+    version: String,
+    ok: bool,
+    data: Value,
+    error: Value,
+}
+
+impl<T: Serialize> Serialize for Envelope<T> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let wire = match self {
+            Self::Success { version, data } => EnvelopeRef {
+                version,
+                ok: true,
+                data: Some(data),
+                error: None,
+            },
+            Self::Failure { version, error } => EnvelopeRef {
+                version,
+                ok: false,
+                data: None,
+                error: Some(error),
+            },
+        };
+        wire.serialize(serializer)
     }
 }
 
-impl<'de, T> Deserialize<'de> for Envelope<T>
-where
-    T: DeserializeOwned,
-{
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
+impl<'de, T: DeserializeOwned> Deserialize<'de> for Envelope<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let value = Value::deserialize(deserializer)?;
-        envelope_from_value(value).map_err(de::Error::custom)
-    }
-}
-
-fn envelope_from_value<T>(value: Value) -> Result<Envelope<T>, String>
-where
-    T: DeserializeOwned,
-{
-    let map = match value {
-        Value::Object(map) => map,
-        _ => {
-            return Err(format!(
-                "{DISCRIMINANT_CODE}: envelope must be a JSON object"
-            ));
+        if !value.is_object() {
+            return Err(de::Error::custom(discriminant(
+                "envelope must be a JSON object",
+            )));
         }
-    };
-    require_exact_keys(&map, &["version", "ok", "data", "error"])?;
-    let version = match required(&map, "version")? {
-        Value::String(version) => version.clone(),
-        _ => {
-            return Err(format!(
-                "{DISCRIMINANT_CODE}: version must be a JSON string"
-            ));
+        let wire: EnvelopeWire =
+            serde_json::from_value(value).map_err(|e| de::Error::custom(discriminant(e)))?;
+        if wire.ok {
+            if !wire.error.is_null() {
+                return Err(de::Error::custom(discriminant(
+                    "ok is true and error is not null",
+                )));
+            }
+            let data = T::deserialize(wire.data).map_err(|e| de::Error::custom(discriminant(e)))?;
+            Ok(Self::Success {
+                version: wire.version,
+                data,
+            })
+        } else {
+            if !wire.data.is_null() {
+                return Err(de::Error::custom(discriminant(
+                    "ok is false and data is not null",
+                )));
+            }
+            if wire.error.is_null() {
+                return Err(de::Error::custom(discriminant(
+                    "ok is false and error is null",
+                )));
+            }
+            let error =
+                OpError::deserialize(wire.error).map_err(|e| de::Error::custom(discriminant(e)))?;
+            Ok(Self::Failure {
+                version: wire.version,
+                error,
+            })
         }
-    };
-    let ok = match required(&map, "ok")? {
-        Value::Bool(ok) => *ok,
-        _ => {
-            return Err(format!("{DISCRIMINANT_CODE}: ok must be a JSON boolean"));
-        }
-    };
-    let data = required(&map, "data")?;
-    let error = required(&map, "error")?;
-    if ok {
-        if !error.is_null() {
-            return Err(format!(
-                "{DISCRIMINANT_CODE}: ok is true and error is not null"
-            ));
-        }
-        let data = T::deserialize(data).map_err(|error| format!("{DISCRIMINANT_CODE}: {error}"))?;
-        Ok(Envelope::Success { version, data })
-    } else {
-        if !data.is_null() {
-            return Err(format!(
-                "{DISCRIMINANT_CODE}: ok is false and data is not null"
-            ));
-        }
-        if error.is_null() {
-            return Err(format!(
-                "{DISCRIMINANT_CODE}: ok is false and error is null"
-            ));
-        }
-        let error =
-            OpError::deserialize(error).map_err(|error| format!("{DISCRIMINANT_CODE}: {error}"))?;
-        Ok(Envelope::Failure { version, error })
     }
 }
 
@@ -222,10 +208,10 @@ fn envelope_schema(data: Value, error: Value) -> serde_json::Map<String, Value> 
         "oneOf".into(),
         serde_json::json!([
             {"type":"object", "additionalProperties":false,
-             "required":["version","ok","data","error"],
+             "required":ENVELOPE_KEYS,
              "properties":{"version":{"type":"string"},"ok":{"type":"boolean","enum":[true]},"data":data,"error":{"type":"null"}}},
             {"type":"object", "additionalProperties":false,
-             "required":["version","ok","data","error"],
+             "required":ENVELOPE_KEYS,
              "properties":{"version":{"type":"string"},"ok":{"type":"boolean","enum":[false]},"data":{"type":"null"},"error":error}}
         ]),
     )])
@@ -253,13 +239,14 @@ impl<T: utoipa::ToSchema> utoipa::__dev::ComposeSchema for Envelope<T> {
     ) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
         use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, OneOfBuilder, Type};
         let object = || {
-            ObjectBuilder::new()
-                .schema_type(Type::Object)
-                .additional_properties(Some(AdditionalProperties::FreeForm(false)))
-                .required("version")
-                .required("ok")
-                .required("data")
-                .required("error")
+            ENVELOPE_KEYS
+                .into_iter()
+                .fold(
+                    ObjectBuilder::new()
+                        .schema_type(Type::Object)
+                        .additional_properties(Some(AdditionalProperties::FreeForm(false))),
+                    |builder, key| builder.required(key),
+                )
                 .property("version", <String as utoipa::PartialSchema>::schema())
         };
         let success = object()

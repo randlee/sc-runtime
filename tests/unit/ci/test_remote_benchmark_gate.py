@@ -13,6 +13,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests.integration.generation.owned_process import tool_environment
+
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location(
     "remote_benchmark_gate", ROOT / "scripts/benchmark/run_remote_gate.py"
@@ -38,49 +40,105 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
                 reports = source / "site/reports/benchmark-monty"
                 reports.mkdir(parents=True)
                 for status in ("FAIL", "INCOMPLETE"):
-                    (reports / f"{status}.campaign.json").write_text(json.dumps({
-                        "git_sha": SHA, "report_html": f"{status}.html", "status": status,
-                    }))
+                    (reports / f"{status}.campaign.json").write_text(
+                        json.dumps(
+                            {
+                                "git_sha": SHA,
+                                "report_html": f"{status}.html",
+                                "status": status,
+                            }
+                        )
+                    )
                     (reports / f"{status}.html").write_text(f"<html>{status}</html>")
-                with mock.patch.object(BRIDGE, "REMOTE_EVIDENCE_ROOT", root / "retained"), \
-                        contextlib.redirect_stdout(ClosedOutput()):
+                with (
+                    mock.patch.object(
+                        BRIDGE, "REMOTE_EVIDENCE_ROOT", root / "retained"
+                    ),
+                    contextlib.redirect_stdout(ClosedOutput()),
+                ):
                     with self.assertRaises(BrokenPipeError):
                         BRIDGE.emit_reports(source, set(), SHA)
             self.assertFalse(source.exists())
-            retained = list((root / "retained").glob("*/run-*/site/reports/benchmark-monty/*"))
+            retained = list(
+                (root / "retained").glob("*/run-*/site/reports/benchmark-monty/*")
+            )
             self.assertEqual(len(retained), 4)
             for report in retained:
                 self.assertTrue(report.read_text())
 
-    def test_success_requires_canonical_nonnegative_status_and_failures_keep_evidence(self):
+    def test_success_requires_canonical_nonnegative_status_and_failures_keep_evidence(
+        self,
+    ):
         missing = object()
-        for status in ("PASS", "MEASURED", "FAIL", "INCOMPLETE", "SKIPPED", "UNKNOWN", None, 7, missing):
+        for status in (
+            "PASS",
+            "MEASURED",
+            "FAIL",
+            "INCOMPLETE",
+            "SKIPPED",
+            "UNKNOWN",
+            None,
+            7,
+            missing,
+        ):
             for ssh_status in (0, 19):
-                with self.subTest(status=status, ssh_status=ssh_status), tempfile.TemporaryDirectory() as directory:
+                with (
+                    self.subTest(status=status, ssh_status=ssh_status),
+                    tempfile.TemporaryDirectory() as directory,
+                ):
                     root = Path(directory)
                     campaign = {"git_sha": SHA, "report_html": "fresh.html"}
                     if status is not missing:
                         campaign["status"] = status
                     files = {
-                        "site/reports/benchmark-monty/fresh.campaign.json": json.dumps(campaign).encode(),
+                        "site/reports/benchmark-monty/fresh.campaign.json": json.dumps(
+                            campaign
+                        ).encode(),
                         "site/reports/benchmark-monty/fresh.html": b"<html>measurement</html>",
                     }
-                    output = BRIDGE.ARTIFACT_PREFIX + json.dumps({
-                        "source_sha": SHA,
-                        "files": {name: base64.b64encode(content).decode() for name, content in files.items()},
-                    }) + "\n"
+                    output = (
+                        BRIDGE.ARTIFACT_PREFIX
+                        + json.dumps(
+                            {
+                                "source_sha": SHA,
+                                "files": {
+                                    name: base64.b64encode(content).decode()
+                                    for name, content in files.items()
+                                },
+                            }
+                        )
+                        + "\n"
+                    )
                     owned = mock.Mock()
                     owned.run.side_effect = lambda command, **_kwargs: (
-                        subprocess.CompletedProcess(command, 0, SHA if command[1] == "rev-parse" else "")
-                        if command[0] == "git" else subprocess.CompletedProcess(command, ssh_status, output, "")
+                        subprocess.CompletedProcess(
+                            command, 0, SHA if command[1] == "rev-parse" else ""
+                        )
+                        if command[0] == "git"
+                        else subprocess.CompletedProcess(
+                            command, ssh_status, output, ""
+                        )
                     )
-                    with mock.patch.object(BRIDGE, "ROOT", root), \
-                            mock.patch.object(BRIDGE, "load_owned", return_value=owned), \
-                            contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                        expected = ssh_status or (0 if status in ("PASS", "MEASURED") else 1)
+                    with (
+                        mock.patch.object(BRIDGE, "ROOT", root),
+                        mock.patch.object(BRIDGE, "load_owned", return_value=owned),
+                        contextlib.redirect_stdout(io.StringIO()),
+                        contextlib.redirect_stderr(io.StringIO()),
+                    ):
+                        expected = ssh_status or (
+                            0 if status in ("PASS", "MEASURED") else 1
+                        )
                         self.assertEqual(BRIDGE.main(), expected)
-                    retained = list((root / "target/benchmark-preflight").glob("*/run-*/site/reports/benchmark-monty/*"))
-                    self.assertEqual(len(retained), 2, "negative and malformed status evidence must remain")
+                    retained = list(
+                        (root / "target/benchmark-preflight").glob(
+                            "*/run-*/site/reports/benchmark-monty/*"
+                        )
+                    )
+                    self.assertEqual(
+                        len(retained),
+                        2,
+                        "negative and malformed status evidence must remain",
+                    )
 
     def remote_owner(self, sha=SHA, dirty="", status=0, measured=False):
         owned = mock.Mock()
@@ -95,36 +153,55 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
             if command[0] != "git" and measured:
                 reports = kwargs["cwd"] / "site/reports/benchmark-monty"
                 reports.mkdir(parents=True)
-                payload = {"git_sha": SHA, "report_html": "fresh.html", "status": "FAIL"}
+                payload = {
+                    "git_sha": SHA,
+                    "report_html": "fresh.html",
+                    "status": "FAIL",
+                }
                 (reports / "fresh.campaign.json").write_text(json.dumps(payload))
                 (reports / "fresh.html").write_text("<html>measured failure</html>")
-            return subprocess.CompletedProcess(command, status if command[0] != "git" else 0)
+            return subprocess.CompletedProcess(
+                command, status if command[0] != "git" else 0
+            )
 
         owned.run.side_effect = run
         return owned
 
     def test_wrong_source_or_dirty_checkout_never_runs_gate(self):
         for sha, dirty in (("b" * 40, ""), (SHA, " M Cargo.toml\n")):
-            with self.subTest(sha=sha, dirty=dirty), tempfile.TemporaryDirectory() as directory:
+            with (
+                self.subTest(sha=sha, dirty=dirty),
+                tempfile.TemporaryDirectory() as directory,
+            ):
                 owned = self.remote_owner(sha=sha, dirty=dirty)
-                with mock.patch.object(BRIDGE.socket, "gethostname", return_value="rand-m5.local"):
+                with mock.patch.object(
+                    BRIDGE.socket, "gethostname", return_value="rand-m5.local"
+                ):
                     with self.assertRaises(RuntimeError):
                         BRIDGE.run_remote(SHA, Path(directory) / "source", owned)
-                self.assertFalse(any("scripts/benchmark/check_gate.py" in call.args[0]
-                                     for call in owned.run.call_args_list))
+                self.assertFalse(
+                    any(
+                        "scripts/benchmark/check_gate.py" in call.args[0]
+                        for call in owned.run.call_args_list
+                    )
+                )
 
     def test_real_hostname_required_even_with_label_override(self):
         owned = self.remote_owner()
-        with mock.patch.object(BRIDGE.socket, "gethostname", return_value="runner"), \
-                mock.patch.dict(os.environ, {"SC_BENCH_HOST_LABEL": "rand-m5"}):
+        with (
+            mock.patch.object(BRIDGE.socket, "gethostname", return_value="runner"),
+            mock.patch.dict(os.environ, {"SC_BENCH_HOST_LABEL": "rand-m5"}),
+        ):
             with self.assertRaisesRegex(RuntimeError, "not the controlled host"):
                 BRIDGE.run_remote(SHA, Path("unused"), owned)
         owned.run.assert_not_called()
 
     def test_success_without_fresh_evidence_is_rejected(self):
-        with tempfile.TemporaryDirectory() as directory, \
-                mock.patch.object(BRIDGE.socket, "gethostname", return_value="rand-m5"), \
-                contextlib.redirect_stdout(io.StringIO()):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.object(BRIDGE.socket, "gethostname", return_value="rand-m5"),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
             with self.assertRaisesRegex(RuntimeError, "success without a campaign"):
                 BRIDGE.run_remote(SHA, Path(directory) / "source", self.remote_owner())
 
@@ -133,39 +210,79 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
             source = Path(directory) / "source"
             owned = self.remote_owner(status=19, measured=True)
             output = io.StringIO()
-            with mock.patch.object(BRIDGE.socket, "gethostname", return_value="rand-m5"), \
-                    mock.patch.dict(os.environ, {
-                        "SC_BENCH_HOST_LABEL": "spoof", "SC_BENCH_GATE_ALLOW_ANY_HOST": "1",
-                    }), mock.patch.object(BRIDGE, "REMOTE_EVIDENCE_ROOT", Path(directory) / "remote-evidence"), \
-                    contextlib.redirect_stdout(output):
-                self.assertEqual(BRIDGE.run_remote(SHA, source, owned, "/prepared/venv/bin/python3"), 19)
-            fetch = next(call for call in owned.run.call_args_list if call.args[0][1] == "fetch")
+            with (
+                mock.patch.object(BRIDGE.socket, "gethostname", return_value="rand-m5"),
+                mock.patch.dict(
+                    os.environ,
+                    {
+                        "SC_BENCH_HOST_LABEL": "spoof",
+                        "SC_BENCH_GATE_ALLOW_ANY_HOST": "1",
+                    },
+                ),
+                mock.patch.object(
+                    BRIDGE, "REMOTE_EVIDENCE_ROOT", Path(directory) / "remote-evidence"
+                ),
+                contextlib.redirect_stdout(output),
+            ):
+                self.assertEqual(
+                    BRIDGE.run_remote(SHA, source, owned, "/prepared/venv/bin/python3"),
+                    19,
+                )
+            fetch = next(
+                call for call in owned.run.call_args_list if call.args[0][1] == "fetch"
+            )
             self.assertEqual(fetch.args[0][-1], SHA)
-            gate = next(call for call in owned.run.call_args_list
-                        if "scripts/benchmark/check_gate.py" in call.args[0])
+            gate = next(
+                call
+                for call in owned.run.call_args_list
+                if "scripts/benchmark/check_gate.py" in call.args[0]
+            )
             self.assertEqual(gate.args[0][1], "scripts/benchmark/check_gate.py")
             self.assertEqual(gate.args[0][0], "/prepared/venv/bin/python3")
-            self.assertTrue(gate.kwargs["env"]["PATH"].startswith("/prepared/venv/bin" + os.pathsep))
+            self.assertTrue(
+                gate.kwargs["env"]["PATH"].startswith("/prepared/venv/bin" + os.pathsep)
+            )
             self.assertEqual(gate.kwargs["timeout"], BRIDGE.GATE_TIMEOUT)
             self.assertNotIn("SC_BENCH_HOST_LABEL", gate.kwargs["env"])
             self.assertNotIn("SC_BENCH_GATE_ALLOW_ANY_HOST", gate.kwargs["env"])
-            self.assertEqual(gate.kwargs["env"]["CARGO_TARGET_DIR"], str(source / "target"))
-            remote_reports = list((Path(directory) / "remote-evidence").glob("*/run-*/site/reports/benchmark-monty/fresh.campaign.json"))
+            self.assertEqual(
+                gate.kwargs["env"]["CARGO_TARGET_DIR"], str(source / "target")
+            )
+            remote_reports = list(
+                (Path(directory) / "remote-evidence").glob(
+                    "*/run-*/site/reports/benchmark-monty/fresh.campaign.json"
+                )
+            )
             self.assertEqual(len(remote_reports), 1)
             destination = Path(directory) / "evidence"
             with contextlib.redirect_stdout(io.StringIO()):
                 BRIDGE.save_reports(output.getvalue(), SHA, destination)
                 BRIDGE.save_reports(output.getvalue(), SHA, destination)
-            saved = sorted(destination.glob("run-*/site/reports/benchmark-monty/fresh.campaign.json"))
-            self.assertEqual(len(saved), 2, "a repeat transfer must not overwrite evidence")
+            saved = sorted(
+                destination.glob(
+                    "run-*/site/reports/benchmark-monty/fresh.campaign.json"
+                )
+            )
+            self.assertEqual(
+                len(saved), 2, "a repeat transfer must not overwrite evidence"
+            )
             for report in saved:
                 self.assertEqual(json.loads(report.read_text())["status"], "FAIL")
-                self.assertEqual(report.with_name("fresh.html").read_text(), "<html>measured failure</html>")
+                self.assertEqual(
+                    report.with_name("fresh.html").read_text(),
+                    "<html>measured failure</html>",
+                )
 
     def test_artifact_source_traversal_and_unpaired_html_fail_closed(self):
-        campaign = base64.b64encode(json.dumps({
-            "git_sha": SHA, "report_html": "missing.html", "status": "MEASURED",
-        }).encode()).decode()
+        campaign = base64.b64encode(
+            json.dumps(
+                {
+                    "git_sha": SHA,
+                    "report_html": "missing.html",
+                    "status": "MEASURED",
+                }
+            ).encode()
+        ).decode()
         for source, files in (
             ("b" * 40, {}),
             (SHA, {"site/reports/benchmark-monty/../../escape.html": ""}),
@@ -173,7 +290,9 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
         ):
             with tempfile.TemporaryDirectory() as directory:
                 destination = Path(directory) / "evidence"
-                output = BRIDGE.ARTIFACT_PREFIX + json.dumps({"source_sha": source, "files": files})
+                output = BRIDGE.ARTIFACT_PREFIX + json.dumps(
+                    {"source_sha": source, "files": files}
+                )
                 with self.assertRaises(ValueError):
                     BRIDGE.save_reports(output, SHA, destination)
                 self.assertFalse(destination.exists())
@@ -183,22 +302,37 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
             root = Path(directory)
             reports = root / "source/site/reports/benchmark-monty"
             reports.mkdir(parents=True)
-            (reports / "fresh.campaign.json").write_text(json.dumps({
-                "git_sha": SHA, "report_html": "fresh.html", "status": "INCOMPLETE",
-            }))
+            (reports / "fresh.campaign.json").write_text(
+                json.dumps(
+                    {
+                        "git_sha": SHA,
+                        "report_html": "fresh.html",
+                        "status": "INCOMPLETE",
+                    }
+                )
+            )
             (reports / "fresh.html").write_text("<html>incomplete measurement</html>")
-            with mock.patch.object(BRIDGE, "MAX_ARTIFACT_BYTES", 0), \
-                    mock.patch.object(BRIDGE, "REMOTE_EVIDENCE_ROOT", root / "retained"), \
-                    contextlib.redirect_stdout(io.StringIO()):
+            with (
+                mock.patch.object(BRIDGE, "MAX_ARTIFACT_BYTES", 0),
+                mock.patch.object(BRIDGE, "REMOTE_EVIDENCE_ROOT", root / "retained"),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
                 with self.assertRaisesRegex(ValueError, "transfer bound"):
                     BRIDGE.emit_reports(root / "source", set(), SHA)
-            saved = list((root / "retained").glob("*/run-*/site/reports/benchmark-monty/fresh.campaign.json"))
+            saved = list(
+                (root / "retained").glob(
+                    "*/run-*/site/reports/benchmark-monty/fresh.campaign.json"
+                )
+            )
             self.assertEqual(len(saved), 1)
             self.assertEqual(json.loads(saved[0].read_text())["status"], "INCOMPLETE")
             self.assertTrue(saved[0].with_name("fresh.html").is_file())
 
     def test_ssh_failure_and_timeout_are_not_passes(self):
-        for failure, expected in ((255, 255), (subprocess.TimeoutExpired("ssh", 1), 124)):
+        for failure, expected in (
+            (255, 255),
+            (subprocess.TimeoutExpired("ssh", 1), 124),
+        ):
             owned = mock.Mock()
 
             def run(command, **kwargs):
@@ -215,11 +349,16 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
                 self.assertEqual(kwargs["timeout"], BRIDGE.SSH_TIMEOUT)
                 if isinstance(failure, Exception):
                     raise failure
-                return subprocess.CompletedProcess(command, failure, "", "SSH unavailable\n")
+                return subprocess.CompletedProcess(
+                    command, failure, "", "SSH unavailable\n"
+                )
 
             owned.run.side_effect = run
-            with mock.patch.object(BRIDGE, "load_owned", return_value=owned), \
-                    contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            with (
+                mock.patch.object(BRIDGE, "load_owned", return_value=owned),
+                contextlib.redirect_stderr(io.StringIO()),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
                 self.assertEqual(BRIDGE.main(), expected)
 
     def test_bootstrap_cleans_only_owned_checkout_on_failure(self):
@@ -237,9 +376,18 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
                 "    raise RuntimeError('gate setup failed')\n"
             )
             result = subprocess.run(
-                [sys.executable, "-c", BRIDGE.BOOTSTRAP], input=json.dumps({
-                    "sha": SHA, "helper": "", "bridge": bridge,
-                }), capture_output=True, text=True, timeout=10,
+                [sys.executable, "-c", BRIDGE.BOOTSTRAP],
+                env=tool_environment(),
+                input=json.dumps(
+                    {
+                        "sha": SHA,
+                        "helper": "",
+                        "bridge": bridge,
+                    }
+                ),
+                capture_output=True,
+                text=True,
+                timeout=10,
             )
             self.assertEqual(result.returncode, 1)
             self.assertIn("gate setup failed", result.stderr)
@@ -255,14 +403,23 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
         owned = mock.Mock()
         owned.run.return_value = subprocess.CompletedProcess([], 1)
         with mock.patch.object(BRIDGE.socket, "gethostname", return_value="rand-m5"):
-            with self.assertRaisesRegex(RuntimeError, "prepare ~/.cache/sc-runtime/benchmark-python"):
+            with self.assertRaisesRegex(
+                RuntimeError, "prepare ~/.cache/sc-runtime/benchmark-python"
+            ):
                 BRIDGE.run_remote(SHA, Path("unused"), owned)
         self.assertEqual(owned.run.call_count, 1)
         self.assertEqual(owned.run.call_args.args[0][1:], ["-c", "import sc_compose"])
 
     def test_remote_interpreter_override_is_quoted_and_relative_paths_rejected(self):
-        self.assertIn("$HOME/.cache/sc-runtime/benchmark-python/bin/python3", BRIDGE.remote_command(None))
+        self.assertIn(
+            "$HOME/.cache/sc-runtime/benchmark-python/bin/python3",
+            BRIDGE.remote_command(None),
+        )
         self.assertIn("else exec python3", BRIDGE.remote_command(None))
-        self.assertTrue(BRIDGE.remote_command("/prepared venv/bin/python3").startswith("exec '/prepared venv/bin/python3' -c "))
+        self.assertTrue(
+            BRIDGE.remote_command("/prepared venv/bin/python3").startswith(
+                "exec '/prepared venv/bin/python3' -c "
+            )
+        )
         with self.assertRaises(ValueError):
             BRIDGE.remote_command("relative/python3")

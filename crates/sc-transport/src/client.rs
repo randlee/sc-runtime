@@ -1,18 +1,12 @@
 //! HTTP client over a resolved endpoint.
 
-use std::time::Duration;
+use crate::constants::{BODY_PREVIEW_LIMIT, CONNECT_TIMEOUT, REQUEST_TIMEOUT};
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::endpoint::Endpoint;
 use crate::error::TransportError;
-
-/// Connect timeout applied by [`Client::new`]. Not caller-configurable in v0.1.
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
-
-/// Whole-request timeout applied by [`Client::new`]. Not caller-configurable in v0.1.
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// JSON HTTP client for one resolved [`Endpoint`].
 ///
@@ -60,27 +54,38 @@ impl Client {
     /// Returns [`TransportError::Request`] when the reqwest client cannot be
     /// built, or on a non-Unix target when `endpoint` is a UDS path.
     pub fn new(endpoint: Endpoint) -> Result<Self, TransportError> {
-        match &endpoint {
-            Endpoint::Tcp(addr) => build(endpoint.clone(), None, format!("http://{addr}")),
+        let builder = reqwest::Client::builder()
+            .connect_timeout(CONNECT_TIMEOUT)
+            .timeout(REQUEST_TIMEOUT);
+        let (builder, base) = match &endpoint {
+            Endpoint::Tcp(addr) => (builder, format!("http://{addr}")),
             Endpoint::Uds(path) => {
                 #[cfg(unix)]
                 {
-                    build(
-                        endpoint.clone(),
-                        Some(path.clone()),
+                    (
+                        builder.unix_socket(path.clone()),
                         "http://localhost".to_owned(),
                     )
                 }
                 #[cfg(not(unix))]
                 {
                     let _ = path;
-                    Err(TransportError::request(
+                    return Err(TransportError::request(
                         endpoint,
                         "UDS endpoints are not supported on this platform",
-                    ))
+                    ));
                 }
             }
-        }
+        };
+        let http = builder
+            .build()
+            .map_err(|err| TransportError::request(endpoint.clone(), err.to_string()))?;
+        Ok(Self {
+            endpoint,
+            http,
+            base,
+            headers: reqwest::header::HeaderMap::new(),
+        })
     }
 
     /// Sets a default header sent on every later request.
@@ -89,12 +94,13 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// Returns [`TransportError::Request`] when `value` is not a valid header value.
+    /// Returns [`TransportError::Request`] when `name` or `value` is not a valid header.
     pub fn with_header(mut self, name: &'static str, value: &str) -> Result<Self, TransportError> {
         let header_value = reqwest::header::HeaderValue::from_str(value)
             .map_err(|err| TransportError::request(self.endpoint.clone(), err.to_string()))?;
-        self.headers
-            .insert(reqwest::header::HeaderName::from_static(name), header_value);
+        let header_name = reqwest::header::HeaderName::from_bytes(name.as_bytes())
+            .map_err(|err| TransportError::request(self.endpoint.clone(), err.to_string()))?;
+        self.headers.insert(header_name, header_value);
         Ok(self)
     }
 
@@ -109,14 +115,8 @@ impl Client {
     /// [`TransportError::Request`] for any other client failure, including a
     /// failure to read the body after headers arrived.
     pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, TransportError> {
-        let response = self
-            .http
-            .get(request_url(&self.base, path))
-            .headers(self.headers.clone())
-            .send()
+        self.send(self.http.get(request_url(&self.base, path)))
             .await
-            .map_err(|err| classify(&self.endpoint, err))?;
-        read_json(&self.endpoint, response).await
     }
 
     /// Sends `POST path` with `body` as JSON and deserializes the response as `T`.
@@ -130,11 +130,16 @@ impl Client {
         path: &str,
         body: &B,
     ) -> Result<T, TransportError> {
-        let response = self
-            .http
-            .post(request_url(&self.base, path))
+        self.send(self.http.post(request_url(&self.base, path)).json(body))
+            .await
+    }
+
+    async fn send<T: DeserializeOwned>(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<T, TransportError> {
+        let response = request
             .headers(self.headers.clone())
-            .json(body)
             .send()
             .await
             .map_err(|err| classify(&self.endpoint, err))?;
@@ -150,63 +155,25 @@ impl std::fmt::Debug for Client {
     }
 }
 
-fn build(
-    endpoint: Endpoint,
-    unix: Option<std::path::PathBuf>,
-    base: String,
-) -> Result<Client, TransportError> {
-    let builder = reqwest::Client::builder()
-        .connect_timeout(CONNECT_TIMEOUT)
-        .timeout(REQUEST_TIMEOUT);
-    #[cfg(unix)]
-    let builder = if let Some(path) = unix {
-        builder.unix_socket(path)
-    } else {
-        builder
-    };
-    #[cfg(not(unix))]
-    let builder = {
-        let _ = unix;
-        builder
-    };
-    let http = builder
-        .build()
-        .map_err(|err| TransportError::request(endpoint.clone(), err.to_string()))?;
-    Ok(Client {
-        endpoint,
-        http,
-        base,
-        headers: reqwest::header::HeaderMap::new(),
-    })
-}
-
 fn request_url(base: &str, path: &str) -> String {
     let base = base.trim_end_matches('/');
     let path = path.trim_start_matches('/');
     format!("{base}/{path}")
 }
 
-const BODY_PREVIEW_LIMIT: usize = 512;
-
 async fn read_json<T: DeserializeOwned>(
     endpoint: &Endpoint,
     response: reqwest::Response,
 ) -> Result<T, TransportError> {
     let status = response.status().as_u16();
-    let bytes = match response.bytes().await {
-        Ok(bytes) => bytes,
-        // A failure while reading the body is a transfer failure, classified
-        // the same way as `send`: timeout, down daemon, or request.
-        Err(err) => return Err(classify(endpoint, err)),
-    };
-    match serde_json::from_slice::<T>(&bytes) {
-        Ok(value) => Ok(value),
-        Err(err) => Err(TransportError::response_decode(
-            status,
-            err.to_string(),
-            body_preview(&bytes),
-        )),
-    }
+    // Body-read failures have the same classification as send failures.
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|err| classify(endpoint, err))?;
+    serde_json::from_slice::<T>(&bytes).map_err(|err| {
+        TransportError::response_decode(status, err.to_string(), body_preview(&bytes))
+    })
 }
 
 fn body_preview(bytes: &[u8]) -> String {
@@ -230,17 +197,10 @@ fn classify(endpoint: &Endpoint, err: reqwest::Error) -> TransportError {
 }
 
 fn is_daemon_down(err: &reqwest::Error) -> bool {
-    match io_kind(err) {
-        Some(std::io::ErrorKind::NotFound) | Some(std::io::ErrorKind::ConnectionRefused) => true,
-        Some(_) => false,
-        None if err.is_connect() => {
-            let text = err.to_string().to_ascii_lowercase();
-            text.contains("connection refused")
-                || text.contains("no such file")
-                || text.contains("not found")
-        }
-        None => false,
-    }
+    matches!(
+        io_kind(err),
+        Some(std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused)
+    )
 }
 
 fn io_kind(err: &reqwest::Error) -> Option<std::io::ErrorKind> {
@@ -257,6 +217,69 @@ fn io_kind(err: &reqwest::Error) -> Option<std::io::ErrorKind> {
 #[cfg(test)]
 mod tests {
     use super::body_preview;
+
+    // The resolver supplies the connect error before any socket can be opened.
+    // The request still exercises reqwest's error chain and our real classifier.
+    #[tokio::test(start_paused = true)]
+    async fn refused_connect_error_is_daemon_not_running() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+        struct Refusing(Arc<AtomicUsize>);
+        impl reqwest::dns::Resolve for Refusing {
+            fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+                assert_eq!(name.as_str(), "controlled.invalid");
+                self.0.fetch_add(1, Ordering::SeqCst);
+                Box::pin(async {
+                    Err(std::io::Error::new(
+                        std::io::ErrorKind::ConnectionRefused,
+                        "controlled connection refusal",
+                    )
+                    .into())
+                })
+            }
+        }
+        let endpoint = crate::Endpoint::Tcp(([127, 0, 0, 1], 0).into());
+        let calls = Arc::new(AtomicUsize::new(0));
+        let http = reqwest::Client::builder()
+            .no_proxy()
+            .dns_resolver(Arc::new(Refusing(Arc::clone(&calls))))
+            .build()
+            .unwrap();
+        let client = super::Client {
+            endpoint: endpoint.clone(),
+            http,
+            base: "http://controlled.invalid".into(),
+            headers: reqwest::header::HeaderMap::new(),
+        };
+        let error = client
+            .get::<serde_json::Value>("/doc")
+            .await
+            .expect_err("refused");
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            1,
+            "one controlled connection attempt"
+        );
+        match &error {
+            crate::TransportError::DaemonNotRunning {
+                code,
+                endpoint: got,
+                cause,
+                ..
+            } => {
+                assert_eq!(*code, "DAEMON.NOT_RUNNING");
+                assert_eq!(got, &endpoint);
+                assert!(!cause.as_str().is_empty());
+            }
+            other => panic!("expected DaemonNotRunning, got {other:?}"),
+        }
+        let rendered = format!("{error:?}");
+        assert!(!rendered.contains("suggested_action"));
+        assert!(!rendered.contains("my-app"));
+        assert!(!rendered.contains("other-app"));
+    }
 
     #[test]
     fn preview_keeps_a_bounded_lossy_prefix() {

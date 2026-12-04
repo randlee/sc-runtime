@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="phase-root-bead" content="run-phase-e">
+  <meta name="wyvern:width" content="1536">
+  <meta name="wyvern:height" content="864">
+  <title>Sprint review · Phase E</title>
+  <script id="wyvern-initial-size">
+    (() => {
+      function sizeWindow(event) {
+        const bounds = (event && event.detail) || window.__wyvernViewportBounds || {};
+        const screen = window.screen || {};
+        const width = Math.round(0.8 * (bounds.available_width || screen.availWidth || 1920));
+        const height = Math.round(0.8 * (bounds.available_height || screen.availHeight || 1080));
+        document.querySelector('meta[name="wyvern:width"]').content = String(width);
+        document.querySelector('meta[name="wyvern:height"]').content = String(height);
+        if (window.ipc && typeof window.ipc.postMessage === 'function') {
+          window.ipc.postMessage('resize:' + width + 'x' + height);
+        }
+      }
+      window.addEventListener('wyvern:viewport-bounds', sizeWindow);
+      sizeWindow();
+    })();
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #172b43; background: white; font: 14px system-ui, sans-serif; }
+    header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px;
+      padding: 12px 18px; background: #f8fafc; border-bottom: 1px solid #dbe3ed; }
+    h1 { margin: 0 auto 0 0; font-size: 17px; }
+    button { font: inherit; color: inherit; background: white; border: 1px solid #a8b7c9;
+      border-radius: 5px; padding: 5px 12px; cursor: pointer; }
+    button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+    output { min-width: 45px; text-align: center; }
+    main { overflow: auto; height: calc(100vh - 59px); padding: 12px; }
+    #diagram { width: 100%; }
+    #diagram > svg { display: block; width: 100%; height: auto; }
+    @media print { header { position: static; } button, output { display: none; }
+      main { height: auto; overflow: visible; } #diagram { width: 100% !important; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Sprint review · Phase E</h1>
+    <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+    <output id="zoom-level" aria-live="polite">100%</output>
+    <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+    <button id="fit" type="button">Fit</button>
+  </header>
+  <main aria-label="Sprint dependency diagram">
+    <div id="diagram"><svg xmlns="http://www.w3.org/2000/svg" width="1228.0pt" height="308.0pt" viewBox="0.0 0.0 1228.0 308.0">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(28.8 190.8)">
+<title>execution</title>
+<polygon fill="white" stroke="none" points="-28.8,28.8 -28.8,-190.8 1199.24,-190.8 1199.24,28.8 -28.8,28.8" />
+<text xml:space="preserve" text-anchor="middle" x="585.22" y="-140" font-family="Arial" font-size="20.00">Phase E — execution order</text>
+<text xml:space="preserve" text-anchor="middle" x="585.22" y="-116" font-family="Arial" font-size="20.00">Sprint completes → its gate passes → downstream sprint starts</text>
+<g id="clust1" class="cluster">
+<title>cluster_run-e-1.group-dev</title>
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_run-e-2.group-dev</title>
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_run-e-3.group-dev</title>
+</g>
+
+<g id="node1" class="node">
+<title>run-e-1.group-dev — Blocked by unfinished prerequisites</title>
+<path fill="#edf3fb" stroke="#9caec2" d="M125.34,-71C125.34,-71 28,-71 28,-71 22,-71 16,-65 16,-59 16,-59 16,-47 16,-47 16,-41 22,-35 28,-35 28,-35 125.34,-35 125.34,-35 131.34,-35 137.34,-41 137.34,-47 137.34,-47 137.34,-59 137.34,-59 137.34,-65 131.34,-71 125.34,-71" />
+<text xml:space="preserve" text-anchor="middle" x="76.67" y="-49.1" font-family="Arial" font-size="13.00" fill="#172b43">run-e-1.group-dev</text>
+</g>
+
+<g id="node2" class="node">
+<title>run-e-1.group-sanity — Blocked by unfinished prerequisites; completed sanity iterations: 0</title>
+<path fill="#e6f1e9" stroke="#a0b8a8" d="M361.89,-60.21C361.89,-60.21 331.54,-83.02 331.54,-83.02 326.74,-86.63 315.94,-90.23 309.94,-90.23 309.94,-90.23 234.87,-90.23 234.87,-90.23 228.87,-90.23 218.08,-86.63 213.28,-83.02 213.28,-83.02 182.93,-60.21 182.93,-60.21 178.13,-56.6 178.13,-49.4 182.93,-45.79 182.93,-45.79 213.28,-22.98 213.28,-22.98 218.08,-19.37 228.87,-15.77 234.87,-15.77 234.87,-15.77 309.94,-15.77 309.94,-15.77 315.94,-15.77 326.74,-19.37 331.54,-22.98 331.54,-22.98 361.89,-45.79 361.89,-45.79 366.68,-49.4 366.68,-56.6 361.89,-60.21" />
+<text xml:space="preserve" text-anchor="middle" x="272.41" y="-56.9" font-family="Arial" font-size="13.00" fill="#172b43">run-e-1.group-dev</text>
+<text xml:space="preserve" text-anchor="middle" x="272.41" y="-41.3" font-family="Arial" font-size="13.00" fill="#172b43">sanity gate</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>run-e-1.group-dev-&gt;run-e-1.group-sanity</title>
+<path fill="none" stroke="#647a94" stroke-width="1.15" d="M137.64,-53C145.89,-53 154.56,-53 163.35,-53" />
+<polygon fill="#647a94" stroke="#647a94" stroke-width="1.15" points="163.3,-55.63 170.8,-53 163.3,-50.38 163.3,-55.63" />
+</g>
+
+<g id="node3" class="node">
+<title>run-e-2.group-dev — Blocked by unfinished prerequisites</title>
+<path fill="#edf3fb" stroke="#9caec2" d="M516.82,-71C516.82,-71 419.48,-71 419.48,-71 413.48,-71 407.48,-65 407.48,-59 407.48,-59 407.48,-47 407.48,-47 407.48,-41 413.48,-35 419.48,-35 419.48,-35 516.82,-35 516.82,-35 522.82,-35 528.82,-41 528.82,-47 528.82,-47 528.82,-59 528.82,-59 528.82,-65 522.82,-71 516.82,-71" />
+<text xml:space="preserve" text-anchor="middle" x="468.15" y="-49.1" font-family="Arial" font-size="13.00" fill="#172b43">run-e-2.group-dev</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>run-e-1.group-sanity-&gt;run-e-2.group-dev</title>
+<path fill="none" stroke="#647a94" stroke-width="1.15" d="M372.26,-53C381.03,-53 389.78,-53 398.22,-53" />
+<polygon fill="#647a94" stroke="#647a94" stroke-width="1.15" points="398,-55.63 405.5,-53 398,-50.38 398,-55.63" />
+</g>
+
+<g id="node4" class="node">
+<title>run-e-2.group-sanity — Blocked by unfinished prerequisites; completed sanity iterations: 0</title>
+<path fill="#e6f1e9" stroke="#a0b8a8" d="M753.37,-60.21C753.37,-60.21 723.02,-83.02 723.02,-83.02 718.22,-86.63 707.42,-90.23 701.42,-90.23 701.42,-90.23 626.35,-90.23 626.35,-90.23 620.35,-90.23 609.56,-86.63 604.76,-83.02 604.76,-83.02 574.41,-60.21 574.41,-60.21 569.61,-56.6 569.61,-49.4 574.41,-45.79 574.41,-45.79 604.76,-22.98 604.76,-22.98 609.56,-19.37 620.35,-15.77 626.35,-15.77 626.35,-15.77 701.42,-15.77 701.42,-15.77 707.42,-15.77 718.22,-19.37 723.02,-22.98 723.02,-22.98 753.37,-45.79 753.37,-45.79 758.16,-49.4 758.16,-56.6 753.37,-60.21" />
+<text xml:space="preserve" text-anchor="middle" x="663.89" y="-56.9" font-family="Arial" font-size="13.00" fill="#172b43">run-e-2.group-dev</text>
+<text xml:space="preserve" text-anchor="middle" x="663.89" y="-41.3" font-family="Arial" font-size="13.00" fill="#172b43">sanity gate</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>run-e-2.group-dev-&gt;run-e-2.group-sanity</title>
+<path fill="none" stroke="#647a94" stroke-width="1.15" d="M529.12,-53C537.37,-53 546.04,-53 554.83,-53" />
+<polygon fill="#647a94" stroke="#647a94" stroke-width="1.15" points="554.78,-55.63 562.28,-53 554.78,-50.38 554.78,-55.63" />
+</g>
+
+<g id="node5" class="node">
+<title>run-e-3.group-dev — Blocked by unfinished prerequisites</title>
+<path fill="#edf3fb" stroke="#9caec2" d="M908.3,-71C908.3,-71 810.96,-71 810.96,-71 804.96,-71 798.96,-65 798.96,-59 798.96,-59 798.96,-47 798.96,-47 798.96,-41 804.96,-35 810.96,-35 810.96,-35 908.3,-35 908.3,-35 914.3,-35 920.3,-41 920.3,-47 920.3,-47 920.3,-59 920.3,-59 920.3,-65 914.3,-71 908.3,-71" />
+<text xml:space="preserve" text-anchor="middle" x="859.63" y="-49.1" font-family="Arial" font-size="13.00" fill="#172b43">run-e-3.group-dev</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>run-e-2.group-sanity-&gt;run-e-3.group-dev</title>
+<path fill="none" stroke="#647a94" stroke-width="1.15" d="M763.74,-53C772.51,-53 781.26,-53 789.7,-53" />
+<polygon fill="#647a94" stroke="#647a94" stroke-width="1.15" points="789.48,-55.63 796.98,-53 789.48,-50.38 789.48,-55.63" />
+</g>
+
+<g id="node6" class="node">
+<title>run-e-3.group-sanity — Blocked by unfinished prerequisites; completed sanity iterations: 0</title>
+<path fill="#e6f1e9" stroke="#a0b8a8" d="M1144.85,-60.21C1144.85,-60.21 1114.5,-83.02 1114.5,-83.02 1109.7,-86.63 1098.9,-90.23 1092.9,-90.23 1092.9,-90.23 1017.83,-90.23 1017.83,-90.23 1011.83,-90.23 1001.04,-86.63 996.24,-83.02 996.24,-83.02 965.89,-60.21 965.89,-60.21 961.09,-56.6 961.09,-49.4 965.89,-45.79 965.89,-45.79 996.24,-22.98 996.24,-22.98 1001.04,-19.37 1011.83,-15.77 1017.83,-15.77 1017.83,-15.77 1092.9,-15.77 1092.9,-15.77 1098.9,-15.77 1109.7,-19.37 1114.5,-22.98 1114.5,-22.98 1144.85,-45.79 1144.85,-45.79 1149.64,-49.4 1149.64,-56.6 1144.85,-60.21" />
+<text xml:space="preserve" text-anchor="middle" x="1055.37" y="-56.9" font-family="Arial" font-size="13.00" fill="#172b43">run-e-3.group-dev</text>
+<text xml:space="preserve" text-anchor="middle" x="1055.37" y="-41.3" font-family="Arial" font-size="13.00" fill="#172b43">sanity gate</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>run-e-3.group-dev-&gt;run-e-3.group-sanity</title>
+<path fill="none" stroke="#647a94" stroke-width="1.15" d="M920.6,-53C928.85,-53 937.52,-53 946.31,-53" />
+<polygon fill="#647a94" stroke="#647a94" stroke-width="1.15" points="946.26,-55.63 953.76,-53 946.26,-50.38 946.26,-55.63" />
+</g>
+<g class="state-badges"><g class="state-badge" transform="translate(66.67 -80)"><rect width="20" height="18" rx="6" fill="white" stroke="#b91c1c" stroke-width="1.2" /><text x="10" y="13" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#b91c1c">!</text></g><g class="qa-badge" transform="translate(66.67 -44)"><rect width="20" height="18" rx="6" fill="white" stroke="#64748b" stroke-width="1.2" /><path d="M4 10V14H16V10 M10 3V10 M7 7L10 10L13 7" fill="none" stroke="#64748b" stroke-width="1.5" /><title>QA IN PROGRESS; run-e-1.group-qa</title></g><g class="state-badge" transform="translate(253.41 -99.23)"><rect width="38" height="18" rx="6" fill="white" stroke="#b91c1c" stroke-width="1.2" /><text x="10" y="13" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#b91c1c">!</text><text x="27" y="13" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="#b91c1c">0</text></g><g class="state-badge" transform="translate(458.15 -80)"><rect width="20" height="18" rx="6" fill="white" stroke="#b91c1c" stroke-width="1.2" /><text x="10" y="13" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#b91c1c">!</text></g><g class="qa-badge" transform="translate(458.15 -44)"><rect width="20" height="18" rx="6" fill="white" stroke="#64748b" stroke-width="1.2" /><path d="M4 10V14H16V10 M10 3V10 M7 7L10 10L13 7" fill="none" stroke="#64748b" stroke-width="1.5" /><title>QA IN PROGRESS; run-e-2.group-qa</title></g><g class="state-badge" transform="translate(644.89 -99.23)"><rect width="38" height="18" rx="6" fill="white" stroke="#b91c1c" stroke-width="1.2" /><text x="10" y="13" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#b91c1c">!</text><text x="27" y="13" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="#b91c1c">0</text></g><g class="state-badge" transform="translate(849.63 -80)"><rect width="20" height="18" rx="6" fill="white" stroke="#b91c1c" stroke-width="1.2" /><text x="10" y="13" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#b91c1c">!</text></g><g class="qa-badge" transform="translate(849.63 -44)"><rect width="20" height="18" rx="6" fill="white" stroke="#64748b" stroke-width="1.2" /><path d="M4 10V14H16V10 M10 3V10 M7 7L10 10L13 7" fill="none" stroke="#64748b" stroke-width="1.5" /><title>QA IN PROGRESS; run-e-3.group-qa</title></g><g class="state-badge" transform="translate(1036.37 -99.23)"><rect width="38" height="18" rx="6" fill="white" stroke="#b91c1c" stroke-width="1.2" /><text x="10" y="13" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#b91c1c">!</text><text x="27" y="13" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="#b91c1c">0</text></g></g></g>
+<g class="state-legend" font-family="Arial" font-size="14" fill="#334155"><rect x="0" y="220.0" width="1228.0" height="88" fill="white" /><g class="state-badge" transform="translate(30 229)"><rect width="20" height="18" rx="6" fill="white" stroke="#15803d" stroke-width="1.2" /><path d="M 5 9 L 8 12 L 14 5" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></g><text x="56" y="243.0">Complete / sanity PASS</text><g class="state-badge" transform="translate(232 229)"><rect width="20" height="18" rx="6" fill="white" stroke="#64748b" stroke-width="1.2" /><text x="10" y="13" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#64748b">○</text></g><text x="258" y="243.0">Pending</text><g class="state-badge" transform="translate(329 229)"><rect width="20" height="18" rx="6" fill="white" stroke="#b91c1c" stroke-width="1.2" /><text x="10" y="13" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#b91c1c">!</text></g><text x="355" y="243.0">Blocked</text><g class="state-badge" transform="translate(426 229)"><rect width="20" height="18" rx="6" fill="white" stroke="#2563eb" stroke-width="1.2" /><text x="10" y="13" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#2563eb">↻</text></g><text x="452" y="243.0">Active</text><g class="state-badge" transform="translate(516 229)"><rect width="20" height="18" rx="6" fill="white" stroke="#b91c1c" stroke-width="1.2" /><text x="10" y="13" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#b91c1c">!</text></g><text x="542" y="243.0">Findings</text><g class="state-badge" transform="translate(620 229)"><rect width="20" height="18" rx="6" fill="white" stroke="#b45309" stroke-width="1.2" /><text x="10" y="13" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#b45309">?</text></g><text x="646" y="243.0">Unconfirmed</text><g class="state-badge" transform="translate(745 229)"><rect width="20" height="18" rx="6" fill="white" stroke="#7e22ce" stroke-width="1.2" /><text x="10" y="13" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#7e22ce">↷</text></g><text x="771" y="243.0">User override</text><text x="30" y="272.0" font-size="12">Top = dev/sanity; gate number = completed sanity iterations; ? = unavailable. Dev check requires sanity PASS. Snapshot: 2026-11-29T03:20:34.187448+00:00</text><text x="30" y="294.0" font-size="12">Bottom = QA: assigned / active / pass, or open blocking:important:minor findings after FAIL. Blank = undispatched.</text></g></svg></div>
+  </main>
+  <script>
+    const diagram = document.getElementById('diagram');
+    let zoom = 1;
+    function setZoom(value) {
+      zoom = Math.max(0.5, Math.min(4, value));
+      diagram.style.width = (zoom * 100) + '%';
+      document.getElementById('zoom-level').textContent = Math.round(zoom * 100) + '%';
+    }
+    document.getElementById('zoom-out').addEventListener('click', () => setZoom(zoom / 1.25));
+    document.getElementById('zoom-in').addEventListener('click', () => setZoom(zoom * 1.25));
+    document.getElementById('fit').addEventListener('click', () => setZoom(1));
+  </script>
+</body>
+</html>

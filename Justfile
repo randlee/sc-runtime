@@ -3,6 +3,12 @@ set windows-shell := ["cmd.exe", "/c"]
 
 python := if os_family() == "windows" { "python" } else { "python3" }
 
+# Hand edit (not from `sc-lint init --just`; re-apply after regenerating until
+# sc-lint adopts it upstream): on Unix, `bash -lc` steps source
+# scripts/python-env.sh so they use .sc-lint/venv's Python, not /usr/bin/python3.
+export SC_RUNTIME_ROOT := justfile_directory()
+export BASH_ENV := if os_family() == "windows" { "" } else { justfile_directory() / "scripts/python-env.sh" }
+
 # The `full` profile runs boundary, line-counts, fmt, clippy
 # (`-D warnings` and `-D clippy::await_holding_lock`), sc-portability,
 # sc-runtime, function-length, identity-literals, compatibility, the
@@ -22,7 +28,7 @@ lint *profile:
     just supply-chain
 
 test *layer:
-    {{ if layer == "owned-process-windows" { python + " tests/integration/generation/test_owned_process.py" } else if layer == "generated-workspace" { "bash -eu -c 'cd \"$SC_RUNTIME_GENERATED_DIR\"; cargo check --workspace'" } else if layer == "generated-general-db-off" { "bash -eu -c 'cd \"$SC_RUNTIME_GENERATED_DIR\"; cargo test -p widget-app-cli --no-default-features --lib general_db_off_omits_delete_commands; cargo test -p widget-app-daemon --no-default-features --lib openapi_paths_omit_general_delete; cargo test -p widget-app-cli --no-default-features --test widget_mcp'" } else if layer == "lifecycle-signal" { python + " scripts/run_lifecycle_signal_test.py" } else if layer == "windows-hook-default" { "cargo +1.98.1 test -p sc-cron --test hook_environment" } else if layer == "windows-hook-monty" { "cargo +1.98.1 test -p sc-cron --features monty --test hook_environment" } else if layer == "windows-host-monty" { "cargo +1.98.1 test -p sc-cron --features monty --test monty_host_bridge" } else { python + " .sc-lint/bootstrap.py test --config sc-lint.toml " + layer } }}
+    {{ if layer == "owned-process-windows" { python + " tests/integration/generation/test_owned_process.py" } else if layer == "generated-workspace" { "bash -eu -c 'cd \"$SC_RUNTIME_GENERATED_DIR\"; cargo check --workspace'" } else if layer == "generated-general-db-off" { "bash -eu -c 'cd \"$SC_RUNTIME_GENERATED_DIR\"; cargo test -p widget-app-cli --no-default-features --lib general_db_off_omits_delete_commands; cargo test -p widget-app-daemon --no-default-features --lib openapi_paths_omit_general_delete; cargo test -p widget-app-cli --no-default-features --test widget_mcp'" } else if layer == "sc-config-py-wheel" { python + " scripts/run_sc_config_py_wheel_test.py" } else if layer == "lifecycle-signal" { python + " scripts/run_lifecycle_signal_test.py" } else if layer == "windows-hook-default" { "cargo +1.98.1 test -p sc-cron --test hook_environment" } else if layer == "windows-hook-monty" { "cargo +1.98.1 test -p sc-cron --features monty --test hook_environment" } else if layer == "windows-host-monty" { "cargo +1.98.1 test -p sc-cron --features monty --test monty_host_bridge" } else { python + " .sc-lint/bootstrap.py test --config sc-lint.toml " + layer } }}
 
 upgrade:
     {{python}} .sc-lint/bootstrap.py upgrade --config sc-lint.toml

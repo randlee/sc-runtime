@@ -54,6 +54,34 @@ fn unreadable_default_and_local_are_read_errors() {
     }
 }
 
+/// Both Loader and FileSource reject character devices at configuration paths.
+#[cfg(unix)]
+#[test]
+fn loader_and_file_source_refuse_a_character_device() {
+    use sc_config::{FileSource, Layers};
+
+    for name in ["default.json", "local.json"] {
+        let dir = TempDir::new();
+        write_file(dir.path(), "default.json", "{}");
+        let path = dir.path().join(name);
+        let _ = std::fs::remove_file(&path);
+        std::os::unix::fs::symlink("/dev/null", &path).unwrap();
+
+        let error = load_value(dir.path(), "my-app", &[]).unwrap_err();
+        assert_eq!(error.code(), "CFG.READ", "{name}: {error}");
+        match error {
+            ConfigError::Read { path: reported, .. } => assert_eq!(reported, path),
+            other => panic!("unexpected {other}"),
+        }
+
+        let error = Layers::new()
+            .push(FileSource::new(&path))
+            .load::<serde_json::Value>()
+            .unwrap_err();
+        assert_eq!(error.code(), "CFG.READ", "{name}: {error}");
+    }
+}
+
 #[test]
 fn invalid_json_reports_line_and_path() {
     let dir = TempDir::new();

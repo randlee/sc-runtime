@@ -42,14 +42,10 @@ impl<S: ScheduleStore + 'static, C: Clock + 'static, J: JitterSource + 'static> 
                 .get(id)?
                 .filter(|row| row.generation == generation && row.is_active())
                 .ok_or(CronError::Fenced { id, generation })?;
-            let at = Timestamp::from_datetime(core.clock.now());
-            if !core.store.stop(id, generation, at, &reason)? {
-                return Err(CronError::Fenced { id, generation });
-            }
+            let at = core.stop(id, generation, &reason)?;
             row.ended_at = Some(at);
             row.stop_reason = Some(reason);
             row.next_run_at = None;
-            core.signal_reload();
             Ok(row)
         })
         .await
@@ -74,11 +70,7 @@ impl<S: ScheduleStore + 'static, C: Clock + 'static, J: JitterSource + 'static> 
         context: crate::StoreOperationContext,
         operation: impl FnOnce() -> Result<T, CronError> + Send + 'static,
     ) -> Result<T, CronError> {
-        if self.core.store.operation_support() != crate::StoreOperationSupport::Cooperative {
-            return Err(crate::consumer_contract::unavailable(
-                "operation_context_unsupported",
-            ));
-        }
+        require_cooperative(self.core.store.as_ref())?;
         let context = context.bind(Arc::clone(&self.core.controller));
         context.check()?;
         let guard =
@@ -100,16 +92,13 @@ impl<S: ScheduleStore + 'static, C: Clock + 'static, J: JitterSource + 'static> 
     /// # Errors
     /// Refuses legacy stores before spawning tasks or loading rows.
     pub fn spawn_worker_cooperative(&self, job: Arc<dyn Job>) -> Result<WorkerHandle, CronError> {
-        if self.core.store.operation_support() != crate::StoreOperationSupport::Cooperative {
+        require_cooperative(self.core.store.as_ref())?;
+        if self.core.controller.stopping() {
             return Err(crate::consumer_contract::unavailable(
-                "operation_context_unsupported",
+                crate::error::StoreErrorReason::Stopping,
             ));
         }
-        if self.core.controller.stopping() {
-            return Err(crate::consumer_contract::unavailable("operation_stopping"));
-        }
-        let runtime = tokio::runtime::Handle::try_current()
-            .map_err(|_| crate::consumer_contract::unavailable("worker_runtime_unavailable"))?;
+        let runtime = current_runtime()?;
         self.claim_worker()?;
         Ok(self.spawn_claimed_worker(job, true, runtime))
     }
@@ -168,8 +157,7 @@ impl WorkerStopControl {
     /// # Errors
     /// Returns an unavailable error unless called inside the owning Tokio runtime.
     pub fn new() -> Result<Self, CronError> {
-        let runtime = tokio::runtime::Handle::try_current()
-            .map_err(|_| crate::consumer_contract::unavailable("worker_runtime_unavailable"))?;
+        let runtime = current_runtime()?;
         let controller = Arc::new(crate::operation::Controller::new());
         controller.bind_runtime(runtime);
         Ok(Self {
@@ -192,7 +180,7 @@ impl WorkerStopControl {
             || self.controller.has_active_work()
         {
             return Err(crate::consumer_contract::unavailable(
-                "operation_completion_owner_required",
+                crate::error::StoreErrorReason::CompletionOwnerRequired,
             ));
         }
         self.controller.cancel();
@@ -268,4 +256,21 @@ impl<S: ScheduleStore + 'static, C: Clock + 'static, J: JitterSource + 'static>
     ) -> crate::CronOperationFuture<'_, crate::SchedulePage> {
         Box::pin(self.query_with_context(query, context))
     }
+}
+
+fn require_cooperative(store: &impl ScheduleStore) -> Result<(), CronError> {
+    if store.operation_support() != crate::StoreOperationSupport::Cooperative {
+        return Err(crate::consumer_contract::unavailable(
+            crate::error::StoreErrorReason::ContextUnsupported,
+        ));
+    }
+    Ok(())
+}
+
+fn current_runtime() -> Result<tokio::runtime::Handle, CronError> {
+    tokio::runtime::Handle::try_current().map_err(|_| {
+        crate::consumer_contract::unavailable(
+            crate::error::StoreErrorReason::WorkerRuntimeUnavailable,
+        )
+    })
 }

@@ -38,7 +38,7 @@ struct FailingJob;
 #[async_trait::async_trait]
 impl Job for FailingJob {
     async fn run(&self, _: &serde_json::Value, _: Instant) -> RunOutcome {
-        RunOutcome::Failed("consumer failure detail".into())
+        RunOutcome::Failed { code: None, message: "consumer failure detail".into(), recovery: None }
     }
     async fn should_stop(&self, _: &serde_json::Value) -> StopDecision {
         StopDecision::Continue
@@ -77,7 +77,7 @@ async fn downstream_receiver_observes_real_events_and_rejection_does_not_change_
         clock.advance(chrono::Duration::seconds(60));
         let runs = scheduler.run_due(Arc::new(FailingJob)).await.unwrap();
         assert_eq!(runs.len(), 1);
-        let outcome = RunOutcome::Failed("consumer failure detail".into());
+        let outcome = RunOutcome::Failed { code: None, message: "consumer failure detail".into(), recovery: None };
         assert_eq!(runs[0].outcome, outcome);
         assert_eq!(
             store.get(row.id).unwrap().unwrap().last_outcome,

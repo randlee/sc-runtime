@@ -1,0 +1,131 @@
+name: sc-config Python wheel
+
+on:
+  pull_request:
+    # `branches` filters on the PR *base*. Any branch a stacked layer can sit
+    # on must be listed, or that layer's PR gets no CI at all. Copied from
+    # sc-compose/atm-core (Rand 2026-12-02 16:08), plus wave/* used here.
+    branches:
+      - develop
+      - main
+      - "integrate/**"
+      - "integration/*"
+      - "wave/*"
+      - "sprint/*"
+      - "fix/*"
+      - "hotfix/*"
+      - "feature/*"
+      - "plan/*"
+      - "docs/*"
+      - "chore/*"
+      - "ci/*"
+      - "release/*"
+      - "merge/*"
+      - "evidence/*"
+      - "triage/*"
+  push:
+    branches: [develop, main, "integrate/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sc-config-py-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  wheel:
+    name: sc-config ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            platform: manylinux_2_28_x86_64
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            platform: manylinux_2_28_aarch64
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+            platform: macosx_11_0_x86_64
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            platform: macosx_11_0_arm64
+          - runner: windows-2022
+            target: x86_64-pc-windows-msvc
+            platform: win_amd64
+          - runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            platform: win_arm64
+    runs-on: ${{ matrix.runner }}
+    # Three one-hour build/export bounds, checks, cleanup and setup margin.
+    timeout-minutes: 300
+    env:
+      RUSTUP_TOOLCHAIN: 1.98.1
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          architecture: ${{ contains(matrix.target, 'aarch64') && 'arm64' || 'x64' }}
+      - uses: dtolnay/rust-toolchain@1.98.1
+        with:
+          targets: ${{ matrix.target }}
+      - name: Install just
+        if: matrix.platform != 'win_arm64'
+        uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6 # v2
+        with:
+          just-version: '1.58.0'
+      # setup-just v2 has no Windows arm64 target; install the same release's
+      # prebuilt binary, verified against the checksum in its SHA256SUMS.
+      # Each download attempt is bounded: 30 s to connect, 120 s in total. With
+      # the first attempt and 3 retries (1 + 2 + 4 s apart) curl fails within
+      # 4 x 120 + 7 = 487 s, inside the step's 10 minute limit.
+      - name: Install just (Windows arm64)
+        if: matrix.platform == 'win_arm64'
+        timeout-minutes: 10
+        shell: bash
+        env:
+          JUST_ARCHIVE: just-1.58.0-aarch64-pc-windows-msvc.zip
+          JUST_SHA256: 3a39ed629eb67678976c811a4da46f7985a2c22f4dbabe017b8b2eb5ceb5d01c
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location \
+            --connect-timeout 30 --max-time 120 --retry 3 --output "$JUST_ARCHIVE" \
+            "https://github.com/casey/just/releases/download/1.58.0/$JUST_ARCHIVE"
+          echo "$JUST_SHA256  $JUST_ARCHIVE" | sha256sum --check --strict
+          mkdir just-bin
+          unzip -q "$JUST_ARCHIVE" just.exe -d just-bin
+          cygpath -w "$RUNNER_TEMP/just-bin" >> "$GITHUB_PATH"
+          just-bin/just.exe --version
+      - name: Install maturin
+        shell: bash
+        run: python -m pip install '${{ runner.os == 'Linux' && 'maturin[zig]==1.14.1' || 'maturin==1.14.1' }}'
+      # One recipe builds the production wheel and runs the
+      # installed-wheel checks (no PyYAML, strict typing, Python tests).
+      - name: Build and test the production wheel
+        shell: bash
+        env:
+          SC_CONFIG_PY_TARGET: ${{ matrix.target }}
+          SC_CONFIG_PY_PLATFORM: ${{ matrix.platform }}
+          SC_CONFIG_PY_MANYLINUX: ${{ runner.os == 'Linux' && '2_28' || '' }}
+        run: just test sc-config-py-wheel
+      - name: Stage production wheel
+        shell: bash
+        run: |
+          mkdir -p target/sc-config-py-wheel/dist
+          cp -f target/sc-config-py-wheel/run-*/dist/*.whl target/sc-config-py-wheel/dist/
+      - name: Source distribution
+        if: matrix.platform == 'manylinux_2_28_x86_64'
+        uses: PyO3/maturin-action@v1
+        with:
+          command: sdist
+          args: --manifest-path crates/sc-config-py/Cargo.toml --out target/sc-config-py-wheel/dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sc-config-${{ matrix.platform }}
+          path: target/sc-config-py-wheel/dist/*
+          if-no-files-found: error

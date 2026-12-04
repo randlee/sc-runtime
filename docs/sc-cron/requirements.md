@@ -6,8 +6,8 @@
 
 `crates/sc-cron` is a workspace member, ported from beads-cache
 `crates/sc-cron` at `develop`. For the initial release ADR-RUN-0017 permits
-only a temporary normal `sc-command` 0.2.0 Phase C dependency (initial
-release 0.1.1) with
+only a temporary normal `sc-command` dependency at the shared workspace
+version with
 `default-features = false` and no features for the canonical port. Canonical
 event values remain direct registry `sc-observability-types` imports.
 `sc-runtime` does not name it. The generated daemon may name it only as the
@@ -35,7 +35,7 @@ sc-cron is a general-purpose scheduler for application-defined jobs. A schedule 
 
 Monty hosts are application-owned registrations in an immutable `MontyHostRegistry` installed with `Scheduler::with_monty_hosts`. The empty registry registers no application call. `MontyHostHandler: Send + Sync` accepts a `MontyHostCall` containing its validated `MontyHostName`, positional/keyword JSON arguments, schedule name, hook phase, and row deadline and returns `Result<serde_json::Value, CronError>`; matching closures are supported. `MontyHostName::new` validates the identifier and `as_str()` borrows it; registry keys use the same type while registration still accepts strings. Registration rejects invalid identifiers, duplicate names, and reserved `__hook`, `cron_stop`, and `cron_tick` bindings with `InvalidSpec`. Source can invoke registered functions but cannot install or replace handlers. An unregistered name fails with `HOST_UNDEFINED`. Bridge argument conversion and supplied CLI adapter shape rejection fail with `HOST_DENIED`; a custom handler's returned error, including `CronError::InvalidSpec`, records `HOST_CALL_FAILED` after configured-value redaction. Private typed dispatch preserves supplied-adapter errors without parsing custom error prose. The host checks the row deadline before and after a synchronous handler, but cannot preempt arbitrary application code.
 
-Phase B supplies opt-in `sc_compose_run(subcommand, args)` and `atm_run(subcommand, args)` adapters through this same registry. `ScComposeHostConfig` and `AtmHostConfig` select non-empty executable paths (defaults `sc-compose` and `atm`) and working directories (default the daemon directory captured at configuration). Each adapter accepts one command/subcommand string and an optional list of string arguments, with no keyword arguments. It forwards the non-empty command/subcommand followed by those ordered arguments directly as argv, never through a shell. Every command/subcommand is supported; flags including `--root` are forwarded unchanged. Neither adapter forces render arguments or temp-root staging. Scripts choose arguments, not the configured executable or working directory. Both adapters share the existing blocking child driver in `monty_compose`, generalized for argv/cwd, with row deadline, process-group termination, and `MAX_HOOK_OUTPUT_BYTES` per stream. They do not call the async `process::supervise` from the blocking feed thread or introduce a runtime/`block_on` bridge. A completed child returns `{stdout, stderr, exit_code}`, including nonzero exits; script code decides how that result affects its hook. A deadline expiration records `TimedOut`; spawn, decoding, and capture-limit failures record stable host errors. The adapters receive the resolved environment snapshot from ADR-RUN-0016. Neither CLI is required when its adapter is unused. `render_template` is not a product requirement; an internal helper may remain an implementation convenience without becoming a mandatory registered host function.
+Phase B supplies opt-in `sc_compose_run(subcommand, args)` and `atm_run(subcommand, args)` adapters through this same registry. `ScComposeHostConfig` and `AtmHostConfig` select non-empty executable paths (defaults `sc-compose` and `atm`) and working directories (default the daemon directory captured at configuration). Each adapter accepts one command/subcommand string and an optional list of string arguments, with no keyword arguments. It forwards the non-empty command/subcommand followed by those ordered arguments directly as argv, never through a shell. Every command/subcommand is supported; flags including `--root` are forwarded unchanged. Neither adapter forces render arguments or temp-root staging. Scripts choose arguments, not the configured executable or working directory. Both adapters launch an owned asynchronous task using the shared `process::supervise_with_correlation` implementation, with row deadline, process-group termination, and `MAX_HOOK_OUTPUT_BYTES` per stream. The `drive_feed` blocking thread receives the result through a Tokio oneshot `blocking_recv`; it does not drive the runtime. The supervisor waits for child exit and pipe completion together until the row deadline, including when a descendant retains the pipes after the leader exits. Cleanup uses the shared `CHILD_REAP_TIMEOUT` and `CHILD_KILL_FAILED` events. A completed child returns `{stdout, stderr, exit_code}`, including nonzero exits; script code decides how that result affects its hook. A deadline expiration records `TimedOut`; spawn, decoding, and capture-limit failures record stable host errors. The adapters receive the resolved environment snapshot from ADR-RUN-0016. Neither CLI is required when its adapter is unused. `render_template` is not a product requirement; an internal helper may remain an implementation convenience without becoming a mandatory registered host function.
 
 MVP accepts application-supplied Monty source without signatures, a separate script-approval mechanism, or a consumer option enabling such a mechanism. Capability registration and environment policy are enforced independently. In-process Monty and custom Rust handlers retain stack-overflow, allocator-abort, panic, and non-cooperative deadline risks; they are not an isolation boundary for hostile code.
 
@@ -48,7 +48,7 @@ The bundled store creates one schedule table. A test writes a row without constr
 ## REQ-CRON-0005: One error enum
 
 Phase C planned amendment: cooperative operation failures remain CronError::Store
-with non-exhaustive StoreErrorKind additions Cancelled, DeadlineExceeded and
+with non-exhaustive StoreErrorKind additions CapacityExhausted, Cancelled, DeadlineExceeded and
 Indeterminate, and optional typed TransactionOutcome accessor. No second error
 enum/channel or raw SQL/provider prose is added. DeadlineExceeded may carry
 confirmed committed-late evidence and must not trigger automatic retry;
@@ -66,7 +66,7 @@ Application-implemented callback protocols retain their documented results.
 those failures or a missing reference to fixed `ENV_REFERENCE` outcomes.
 Provider prose is never a second public library error channel.
 
-With feature `monty`, a feed may record `RunOutcome::Failed` or `RunOutcome::TimedOut` instead of returning `CronError`. Stable code tokens appear in `Failed` detail strings as `CODE: message; recovery`. [`RunOutcome::failure_parts`](../../crates/sc-cron/src/run_failure.rs) and [`RunFailureParts`](../../crates/sc-cron/src/run_failure.rs) parse that form for agents and UIs. Host-adapter errors remain internal and do not add a public CronError variant. The inventory matches [architecture.md](architecture.md):
+With feature `monty`, a feed may record `RunOutcome::Failed` or `RunOutcome::TimedOut` instead of returning `CronError`. The `Failed { code, message, recovery }` variant carries an optional static code, owned message and optional static recovery. [`RunOutcome::failure_parts`](../../crates/sc-cron/src/run_failure.rs) returns a borrowed [`RunFailureParts`](../../crates/sc-cron/src/run_failure.rs) view without parsing; its message omits a phase prefix. Display and stored text retain `CODE: message; recovery`. A leading `stop check: ` is a phase prefix before the code only for `HOST_REPLY` and `HOOK_FAILED`; every other code precedes the complete message. Storage decodes known static codes and exact fixed recovery suffixes; unknown historical codes and any decoded layout that would change bytes remain opaque message text, with no code or recovery field. Dynamic recovery text remains in the message. Stored bytes round-trip unchanged; arbitrary application code/recovery fields may decode as opaque text rather than retaining typed identity. Host-adapter errors remain internal and do not add a public CronError variant. The inventory matches [architecture.md](architecture.md):
 
 | Condition | Code | `RunOutcome` | Operator recovery |
 |---|---|---|---|
@@ -323,3 +323,132 @@ revokes existing and newly obtained scopes even when G was in the future.
 The runtime must remain alive for independent status notifications. A checked
 ShutdownBudget has private fields and read-only grace()/cleanup() accessors;
 K cannot precede G. Existing framework workers retain WorkerHandle-owned joins.
+
+<!-- run-gh3i draft: proposed records below -->
+
+## REQ-CRON-0022: CronStorage stores schedule rows through Storage<CronRow>
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler reads and writes schedule rows. An adapter is a type that implements `Storage<CronRow>` and `AtomicStorage`. An active row is a schedule row that has no ended time; the enabled flag of a row is a separate column and does not make a row active or not active. The cargo tree of `sc-cron` is the output of `cargo tree -p sc-cron -e normal --prefix none`. `CronError::Store` is the variant of the error enum of `sc-cron` for a storage failure. `StorageError` is the error type of `sc-storage`. A row type is a Rust type that implements `StorageRow`. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. `CronRow` is the row type of one schedule. The schedule row limit is the largest number of schedule rows, given by the embedding application (ADR-RUN-0014). A run-state write is a write of a schedule row's last-run fields by the scheduler. The generation of a schedule row is the integer that each edit of that schedule increases by one. The embedding application is the program that constructs the scheduler. The scheduler is the component of `sc-cron` that runs schedules when they are due.
+
+**MUST statements:**
+
+- `sc-cron` MUST define the row type `CronRow` for the schedule table.
+- `CronRow` MUST name the integer column `id` as its one key column.
+- `CronStorage` MUST assign the `id` of a new schedule row inside the transaction that inserts it.
+- The `id` of a new schedule row MUST be one more than the largest stored `id`.
+- The `id` of a new schedule row MUST be 1 when no schedule row is stored.
+- `CronStorage` MUST read schedule rows through the `sc-storage` traits of its adapter.
+- `CronStorage` MUST write schedule rows through the `sc-storage` traits of its adapter.
+- `CronStorage` MUST accept every adapter.
+- The scheduler MUST take its `CronStorage` from the embedding application.
+- `CronStorage` MUST reject a second active row with the name of an existing active row inside the transaction that would insert it, with `CronError::AlreadyActive`.
+- `CronStorage` MUST reject a row over the schedule row limit inside the transaction that would insert it, with `CronError::InvalidSpec`.
+- A run-state write whose generation is lower than the generation of the stored row MUST change no row.
+- `CronStorage` MUST return `CronError::Store` for a `StorageError` of the kind `Conflict`.
+- When a schedule row of the new name exists and is not active, `CronStorage` MUST rewrite that row and insert none.
+- A rewritten schedule row MUST keep its `id`.
+- When the insert of a schedule row returns a `StorageError` of the kind `Constraint`, `CronStorage` MUST read the active row of that name.
+- `CronStorage` MUST return `CronError::AlreadyActive` when that read finds a row.
+- When that read finds no row and a schedule row with the assigned `id` is stored, `CronStorage` MUST run the insert transaction again.
+- `CronStorage` MUST return `CronError::Store` for an insert that it has run again 3 times and that returns the kind `Constraint` once more.
+- `CronStorage` MUST return `CronError::Store` when that read finds no row and no schedule row has the assigned `id`.
+
+**MUST NOT statements:**
+
+- The cargo tree of `sc-cron` MUST NOT list `rusqlite`.
+- The cargo tree of `sc-cron` MUST NOT list `sc-runtime-db-sqlite`.
+- The cargo tree of `sc-cron` MUST NOT list `sc-runtime-db-sqlx`.
+- `sc-cron` MUST NOT call `tokio::task::spawn_blocking` for a `CronStorage` call.
+- `sc-cron` MUST NOT delete a schedule row.
+
+### Rationale
+
+Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the base for its own rules (PRD-STO-5). The application passes the storage, so the schedule table lives in the application's database (PRD-CRON-3) on whichever engine it chose. This record uses the bounded read and the count of REQ-STO-0012. Its active-row filter is the operator `IsNull` on the ended time, which REQ-STO-0012 holds (architecture review, 2026-12-02); the schedule table gets no column that repeats that state. Which type the scheduler is generic over is not recorded. The unique `name` column of REQ-CRON-0023 also rejects the second row, so the one-name test of this record shows the outcome and not isolation; the row-limit test with two names fails without serializable isolation. The key of `CronRow` is the integer `id`, as in today's table, because REQ-CRON-0021 pages by ascending id and ends a specific id. The architecture review ruled on 2026-12-02 that `sc-cron` assigns the id inside the insert transaction, so no engine-assigned id is needed. On SQLite the one writer keeps two inserts from reading the same largest id; on Postgres and MySQL the serializable transaction of REQ-STO-0003 does. `sc-cron` deletes no schedule row, so an id is never given twice. On a server engine two inserts can read the same largest id; the primary key on `id` (REQ-CRON-0023) refuses the second, and `CronStorage` runs it again with the next id. Each such rerun follows another insert that succeeded; the bound of 3 reruns ends the loop if an adapter misreports. A name has one row: a row that is not active is rewritten, as `crates/sc-cron/src/sqlite.rs` does today, so an insert meets the unique name only when another caller inserted it first. A constraint other than the unique name is a storage failure, so `CronStorage` reads the name before it reports `AlreadyActive`.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The ported one-active-row, row-limit and generation-fencing tests pass with the SQLite adapter.
+- [ ] The same three tests pass with the Postgres adapter.
+- [ ] A test on the Postgres adapter runs two inserts of an active row of one name, each signalling after its check and waiting for the other's signal before its insert on its first run, and reads one active row after both end.
+- [ ] The same test passes on the MySQL adapter.
+- [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Conflict` and asserts `CronError::Store`.
+- [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Constraint` on an insert with an active row of that name stored, and asserts `CronError::AlreadyActive`.
+- [ ] A test per adapter ends a schedule, creates a schedule of the same name, and reads one row of that name, which is active.
+- [ ] A test on the Postgres adapter runs two inserts of different names, each signalling after its read of the largest id and waiting for the other's signal before its insert on its first run, and reads two rows with different ids after both end.
+- [ ] The same two-id test passes on the MySQL adapter.
+- [ ] `rg -i 'delete' crates/sc-cron/src/storage` prints nothing.
+- [ ] A test per adapter creates two schedules and reads the ids 1 and 2, ends the first, creates a schedule of its name, and reads the id 1 on that row.
+- [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Constraint` on an insert with no row of that name and no row of the assigned `id` stored, and asserts `CronError::Store`.
+- [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Constraint` on an insert with a row of the assigned `id` stored and no active row of that name, and asserts that the insert runs again with the next `id`.
+- [ ] A unit test gives `CronStorage` the kind `Constraint` on an insert and on each of 3 reruns, with a row of each assigned `id` stored, and asserts `CronError::Store`.
+- [ ] A test on the Postgres adapter stores one row fewer than the schedule row limit and runs two inserts of different names, each signalling after its count and waiting for the other's signal before its insert on its first run, and counts as many rows as the schedule row limit after both end.
+- [ ] The same row-limit test passes on the MySQL adapter.
+- [ ] The cargo tree of `sc-cron` contains none of the three names.
+- [ ] `rg spawn_blocking crates/sc-cron/src/storage` prints nothing.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0014
+- ADR-RUN-0022
+
+## REQ-CRON-0023: sc-cron ships its schema as a schema spec
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. The composition root is the crate that builds the application: the generated `daemon` crate or the embedding application. `sc-cron` is the workspace crate that holds the cron scheduler. The scheduler is the component of `sc-cron` that runs schedules when they are due. Cron is the scheduler feature of a generated application.
+
+**MUST statements:**
+
+- `sc-cron` MUST export one schema spec whose schema owner is `sc-cron`.
+- The schema spec of `sc-cron` MUST carry create statements for SQLite.
+- The schema spec of `sc-cron` MUST carry create statements for Postgres.
+- The schema spec of `sc-cron` MUST carry create statements for MySQL.
+- The create statements of `sc-cron` MUST declare the schedule column `name` unique.
+- The create statements of `sc-cron` MUST declare the schedule column `id` as the primary key.
+- The target version of the schema spec of `sc-cron` MUST be the text `1`.
+- The MySQL create statements of `sc-cron` MUST succeed when they run a second time.
+- The composition root MUST register the schema spec of `sc-cron` before it starts the scheduler.
+
+**MUST NOT statements:**
+
+- `sc-cron` MUST NOT execute a schema statement.
+- `sc-cron` MUST NOT read or write `PRAGMA user_version`.
+
+### Rationale
+
+Cron is a feature that owns its tables and versions them as its own schema owner, with the library's tools and no migration code of its own (owner, 2026-12-02). Today `sc-cron` creates its table itself and keeps the version in `PRAGMA user_version`, which is one number for the whole database and exists only on SQLite.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test per adapter inserts two schedule rows with one `id` through the adapter and asserts the kind `Constraint` on the second.
+- [ ] A test per engine registers the schema spec of `sc-cron` on an empty database and then runs the tests of REQ-CRON-0022.
+- [ ] A test on MySQL runs the create statements of `sc-cron` twice.
+- [ ] `rg 'user_version|CREATE TABLE' crates/sc-cron/src --glob '!schema.rs'` prints nothing.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0024
+- ADR-RUN-0023

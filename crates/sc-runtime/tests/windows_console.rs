@@ -1,6 +1,9 @@
 //! Native console child, invoked only by the isolated Windows CI driver.
 #![cfg(windows)]
 
+#[path = "../src/test_guard.rs"]
+mod hang_guard;
+
 use std::io::Write;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -15,7 +18,8 @@ use utoipa_axum::router::OpenApiRouter;
 
 const CHILD: &str = "SC_RUNTIME_CONSOLE_CHILD";
 const CONTROL: &str = "SC_RUNTIME_CONSOLE_CONTROL";
-const WAIT: Duration = Duration::from_secs(15);
+// Failure-only guard; the controller release is the causal completion signal.
+const WAIT: Duration = hang_guard::HANG_GUARD;
 
 async fn exchange(event: &str) {
     let mut stream =
@@ -29,7 +33,12 @@ async fn exchange(event: &str) {
     let mut line = String::new();
     let count = tokio::time::timeout(WAIT, tokio::io::BufReader::new(stream).read_line(&mut line))
         .await
-        .expect("control deadline")
+        .unwrap_or_else(|_| {
+            panic!(
+                "HANG waiting for console {event} release after {}s",
+                WAIT.as_secs()
+            )
+        })
         .expect("control release");
     assert!(count > 0 && line.trim() == "release");
 }
@@ -61,7 +70,7 @@ async fn child() -> Result<(), RuntimeError> {
             .run()
             .await
             .expect_err("old owner still holds lock during cleanup");
-        assert!(matches!(error, RuntimeError::LockHeld { .. }));
+        assert!(error.kind() == sc_runtime::RuntimeErrorKind::LockHeld);
         assert!(!opened.load(Ordering::SeqCst));
         return Ok(());
     }

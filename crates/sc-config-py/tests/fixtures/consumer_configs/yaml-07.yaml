@@ -1,0 +1,16 @@
+# SC shared tooling settings.
+#
+# Consumed by the sc-git-worktree scripts (worktree_shared.py) to resolve
+# protected branches. Without this file those scripts fail closed with
+# CONFIG.MISSING and refuse to operate:
+#
+#   Protected branches not configured.
+#   Please create .sc/shared-settings.yaml with:
+#   git:
+#     protected_branches: [main, develop]
+#
+# This repo is main-only today; add `develop` here if/when a git-flow
+# integration branch is created.
+git:
+  protected_branches:
+    - main

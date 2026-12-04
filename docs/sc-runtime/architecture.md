@@ -24,7 +24,7 @@ depends on `sc-transport` and `sc-command`, each with the `server` feature.
 The edge `sc-runtime` → `sc-config` is absent
 ([ADR-RUN-0003](../architecture.md), [NFR-RT-0003](requirements.md)).
 [NFR-RT-0003](requirements.md) owns this crate's allowed-dependency list:
-`sc-transport`, `sc-command`, `sc-observability-types`, `axum`, `tokio`, `fd-lock`, `utoipa-axum`,
+`sc-transport`, `sc-command`, `sc-observability-types`, `axum`, `tokio`, `utoipa-axum`,
 `utoipa`, `serde`, `rmcp`, `tracing`, and optional `tempfile` behind `test-util`.
 Everything it receives from the project (config, stores, router, MCP service)
 it passes through untouched. Observability is **not** initialised here; the
@@ -47,10 +47,10 @@ the application. Emission rejection never changes assembly or HTTP results.
 | `Daemon::builder(&sc_transport::AppName, &DaemonConfig)` | start assembly |
 | `DaemonBuilder::logger / stores / routes / mcp / run / run_with_cleanup / run_with_cleanup_and_bound` | exactly seven methods; same-state logger, three project closures and three alternative Ready-state terminal runs; NFR-RT-0001, no new typestate or callback engine |
 | `DaemonConfig` | `#[non_exhaustive]` settings the project loads; `transport` is flattened `sc_transport::TransportConfig` (`endpoint`, `instance_root`, `tcp_port`); `endpoint_flag` is `Option<String>` for `--endpoint` ([ADR-RT-0001](#adr-rt-0001-daemonbuilder-run-is-assembly-only-in-a-fixed-order), [REQ-RT-0001](requirements.md), [REQ-RT-0008](requirements.md)) |
-| `RuntimeError` | typed error naming the failing step |
+| `RuntimeError` | error struct with private fields and accessors |
+| `RuntimeErrorKind` | non-exhaustive enum naming the failing step returned by `RuntimeError::kind()` |
 | `mcp_request_body(&axum::http::request::Parts)` | read-only original bounded HTTP JSON bytes for application-owned canonical validation, NFR-RT-0001 |
 | `testing::DaemonFixture` | an isolated daemon per test; exposes a connected client, its endpoint string and its instance-root path |
-| `testing::instrument_router` | test-util-only composition of the existing timeout and tracking/logger middleware on an ordinary Axum router |
 
 Shape of use, from the design:
 
@@ -82,15 +82,16 @@ free function authorized: it is gated by `test-util`, composes existing
 middleware on an ordinary Axum router, and adds no builder method, callback,
 lifecycle hook, or assembly behavior.
 
-**2026-10-31 amendment:** ADR-RUN-0017 changes only canonical port ownership
+2026-10-31 amendment: ADR-RUN-0017 changes only canonical port ownership
 to command for initial release; the existing command edge carries it. No
 assembly phase, lifecycle or dependency budget is added. Upstream direct Arc
 cleanup is future work.
 
 **Status:** Active  
-**Amended by:** [ADR-RT-0005](#adr-rt-0005-await-application-cleanup-before-releasing-runtime-ownership) for the additive ready-state cleanup boundary.  
+**Version:** 1.0.0  
+Amended by: [ADR-RT-0005](#adr-rt-0005-await-application-cleanup-before-releasing-runtime-ownership) for the additive ready-state cleanup boundary.  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19, section "The crates" (sc-runtime is a bootstrap, not a framework layer); applies repo [ADR-RUN-0001](../architecture.md), [ADR-RUN-0201](../architecture.md)  
+Source: sc-runtime design, 2026-09-19, section "The crates" (sc-runtime is a bootstrap, not a framework layer); applies repo [ADR-RUN-0001](../architecture.md), [ADR-RUN-0201](../architecture.md)  
 
 ### Context
 
@@ -199,7 +200,7 @@ and `sc-command`.
 
 ### Implementation
 
-**Enforced by:** the step-order and failure-stops-later-steps tests required
+Enforced by: the step-order and failure-stops-later-steps tests required
 by [REQ-RT-0001](requirements.md); the explicit-instance-root and
 endpoint-override tests of [REQ-RT-0008](requirements.md), and its check that
 `grep -rn "daemon\.sock\|127\.0\.0\.1" crates/sc-runtime/src` prints no
@@ -216,12 +217,13 @@ of `DaemonBuilder` (exactly `stores`, `routes`, `mcp`, `logger`, `run`,
 
 ---
 
-## ADR-RT-0002: Daemon singleton by `fd-lock` on `daemon.lock`
+## ADR-RT-0002: Daemon singleton by `std::fs::File::try_lock` on `daemon.lock`
 
 **Status:** Active  
-**Amended by:** [ADR-RT-0005](#adr-rt-0005-await-application-cleanup-before-releasing-runtime-ownership) for the additive ready-state cleanup boundary.  
+**Version:** 1.0.0  
+Amended by: [ADR-RT-0005](#adr-rt-0005-await-application-cleanup-before-releasing-runtime-ownership) for the additive ready-state cleanup boundary.  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19, section "Runtime architecture"  
+Source: sc-runtime design, 2026-09-19, section "Runtime architecture"  
 
 ### Context
 
@@ -238,12 +240,12 @@ both start. Both need clean-up code that does not run on a crash.
 
 ### Decision
 
-`sc-runtime` takes an OS exclusive file lock, using the `fd-lock` crate, on
+`sc-runtime` takes an OS exclusive file lock, using `std::fs::File::try_lock`, on
 the file `<instance-root>/daemon.lock`. The lock is taken in `run()` before
 the project's stores closure is called and before any listener is bound, and
 is held for the life of the process. If the lock is already held, `run()`
-returns the "lock held" variant of `RuntimeError` without waiting: the
-attempt is a non-blocking try-lock (decided in this document; the design
+returns a `RuntimeError` with kind `RuntimeErrorKind::LockHeld` without
+waiting: the attempt is a non-blocking try-lock (decided in this document; the design
 states the exclusive lock but not whether the attempt waits). The crate
 writes no PID file and probes no port.
 
@@ -276,10 +278,10 @@ protected.
 
 ### Implementation
 
-**Enforced by:** the two-daemon test required by
+Enforced by: the two-daemon test required by
 [REQ-RT-0002](requirements.md): a second `run()` on the same instance root
 returns the "lock held" error and its stores closure never runs.
-`crates/sc-runtime/Cargo.toml` lists `fd-lock`.
+`crates/sc-runtime/src/lock.rs` calls `std::fs::File::try_lock`.
 
 ### Related Documents
 
@@ -292,8 +294,9 @@ returns the "lock held" error and its stores closure never runs.
 ## ADR-RT-0003: The project's `Stores`, router and rmcp service pass through
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19, section "The crates" (`Stores` is a plain struct defined by the project); applies repo [ADR-RUN-0001](../architecture.md)  
+Source: sc-runtime design, 2026-09-19, section "The crates" (`Stores` is a plain struct defined by the project); applies repo [ADR-RUN-0001](../architecture.md)  
 
 ### Context
 
@@ -341,7 +344,7 @@ the process only.
 
 ### Implementation
 
-**Enforced by:** the `forbidden_edges` entry `sc-runtime -> sqlx` in the
+Enforced by: the `forbidden_edges` entry `sc-runtime -> sqlx` in the
 boundary manifest under `boundaries/sc-runtime/`, checked by
 `sc-lint-boundary` through `just lint`; `cargo tree -p sc-runtime -e normal
 --prefix none` printing no line beginning with `sqlx ` or `sqlx-`
@@ -374,8 +377,9 @@ public test middleware helper, RMCP wrapper or command registry is introduced.
 ## ADR-RT-0004: `DaemonFixture` runs the real daemon
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19, section "The crates" (`DaemonFixture` starts a daemon on a tempdir instance root per test)  
+Source: sc-runtime design, 2026-09-19, section "The crates" (`DaemonFixture` starts a daemon on a tempdir instance root per test)  
 
 ### Context
 
@@ -415,7 +419,7 @@ this document:
 
 On Windows the fixture does not invent an endpoint. The caller sets
 `endpoint_flag`, `transport.endpoint`, or `transport.tcp_port` before
-`start`. A fresh temporary instance root still isolates the lock file. The
+`start_with`. A fresh temporary instance root still isolates the lock file. The
 fixture module is behind the non-default `test-util` feature.
 
 ### Consequences
@@ -440,7 +444,7 @@ up as a failure in many tests at once, which is the intended signal.
 
 ### Implementation
 
-**Enforced by:** `req-qa` requirements review of the tests required by
+Enforced by: `req-qa` requirements review of the tests required by
 [REQ-RT-0006](requirements.md), in particular the concurrent-fixtures test,
 the `SC_ENDPOINT` child-process test and the stop-one-of-two test;
 inspection that `DaemonFixture` calls `Daemon::builder()` and has no separate
@@ -459,9 +463,10 @@ terminal method and the bound-receipt alternative alongside run. All three
 are Ready-only alternatives through the same runner, as reconciled in
 ADR-RT-0001; no extra setter, registry, wrapper or callback engine is added.
 
-Phase C target amendment (planned): REQ-RT-0006's additive portable
-`DaemonFixture::start_with_cleanup` reuses this production ownership sequence
-and common internal fixture runner; ordinary start uses empty cleanup. Preserve
+Phase C fixture cleanup amendment: REQ-RT-0006's single
+`DaemonFixture::start_with(builder, cleanup)` reuses this production ownership
+sequence and common internal fixture runner; callers without cleanup pass an
+empty asynchronous closure. Preserve
 once-only cleanup, primary startup error, stores/logger/instance-lock lifetimes,
 endpoint ordering and physical fixture-thread join. REQ-RT-0005 additionally
 selects Windows Ctrl-Break with early registration/polling alongside Ctrl-C;
@@ -475,9 +480,10 @@ real-signal test IPC; it is not a health signal. No reserve/drop/rebind helper,
 retry/sleep workaround, new transport API or alternate lifecycle is introduced.
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-10-30  
-**Amends:** ADR-RT-0001 and ADR-RT-0002  
-**Source:** B18 corrective lifecycle integration; preserves the existing startup contract and application-owned workers/logger.
+Amends: ADR-RT-0001 and ADR-RT-0002  
+Source: B18 corrective lifecycle integration; preserves the existing startup contract and application-owned workers/logger.
 
 ### Context
 
@@ -536,7 +542,7 @@ application-owned observability lifecycle remain unchanged.
 
 ### Implementation
 
-**Enforced by:** the runtime lifecycle regressions in
+Enforced by: the runtime lifecycle regressions in
 `crates/sc-runtime/src/tests/lifecycle.rs`, including retained successful
 stores/lock/logger during cleanup, replacement-daemon rejection until cleanup
 returns, and early unused-closure disposal; the generated production composition
@@ -549,17 +555,28 @@ startup, singleton, and graceful-shutdown obligations.
 ## Runtime error inventory
 
 `RuntimeError` is not generic. Public signatures contain no `Box<dyn Error>`.
-There is no `AppName` variant and no `APP.INVALID_NAME` row. `run` does not
-construct `sc_transport::AppName`. Each variant's cause payload is plain text.
-Callers do not use `source()` or a downcast. `StoresFailed` is filled by the
-application's stores closure. The other variants are filled by this crate.
+There is no `AppName` kind and no `APP.INVALID_NAME` row. `run` does not
+construct `sc_transport::AppName`. `RuntimeError` is a struct with private
+fields; `kind()` returns `RuntimeErrorKind`. Text accessors expose message,
+remediation and optional cause. `transport()` exposes a retained transport
+error, and `source()` exposes an underlying I/O or transport error when
+present. `IoCause` stays internal to the private error module
+([NFR-RT-0001](requirements.md)). `StoresFailed` is constructed by the
+application's stores closure with `RuntimeError::stores_failed`; its cause
+remains plain text and has no source for downcasting. The other kinds are
+filled by this crate.
 
-| Variant | Failure mode | Stable code | Cause payload | Recovery text |
+| `RuntimeErrorKind` | Failure mode | Stable code | Cause payload | Recovery text |
 |---|---|---|---|---|
 | `LockHeld` | another daemon holds `<instance-root>/daemon.lock`; stores did not run | `RUNTIME.LOCK_HELD` | optional `String` from the lock call | stop the other daemon for this instance root, or choose a different instance root |
 | `StoresFailed` | the stores closure returned this value; routes and bind did not run | caller `&'static str` | `message`, `remediation`, and optional `cause`, each `String` the caller built | the `remediation` string the caller supplied |
 | `InstanceFailed` | the instance root could not be prepared or `daemon.lock` could not be opened, and this is not lock contention | `RUNTIME.INSTANCE_FAILED` | `String` from the resolver or the I/O error | pass a directory the process can create as `TransportConfig::instance_root` |
 | `EndpointFailed` | endpoint resolution failed; no listener was bound | `RUNTIME.ENDPOINT_FAILED` | `String` from the resolver | use `uds:<path>` or `tcp:<socket-addr>`, or set `TransportConfig::tcp_port` when the platform default needs a port |
 | `BindFailed` | `sc-transport` could not bind the listener | `RUNTIME.BIND_FAILED` | `String` from the bind error | leave a live endpoint in place, or choose an address that is free |
-| `ServeFailed` | `axum::serve` returned an error | `RUNTIME.SERVE_FAILED` | `String` from the serve error | read the cause and start the daemon again |
-| `RouteConflict` | the project router already defines `GET /health`, `GET /openapi.json`, or `/mcp` | `RUNTIME.ROUTE_CONFLICT` | the reserved path that collided | remove the reserved path from the project router |
+| `ServeFailed` | signal registration or serving failed, a fixture lifecycle failed, or the graceful-drain backstop expired | `RUNTIME.SERVE_FAILED` | `String` from the serve error | read the cause and start the daemon again |
+| `RouteConflict` | the project router already defines `GET /health`, `GET /openapi.json`, `GET /metrics`, or `/mcp` | `RUNTIME.ROUTE_CONFLICT` | the reserved path that collided | remove the reserved path from the project router |
+
+The private shutdown-deadline test hook stays behind `cfg(test)` so tests can
+control expiry without adding an always-on production receiver and branches.
+This follows the Phase F owner ruling recorded in
+`~/.config/atm/share/run/rulings-hexide-e6c6c61.md` (sc-runtime F13).

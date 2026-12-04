@@ -71,12 +71,7 @@ async fn report_only_does_not_create_daemon_artifacts() {
     assert!(!dir.path().join("daemon.sock").exists());
 }
 
-#[cfg(not(unix))]
-#[tokio::test]
-async fn report_only_does_not_create_daemon_artifacts() {
-    assert_report_only("tcp:127.0.0.1:1").await;
-}
-
+#[cfg(unix)]
 async fn assert_report_only(endpoint: &str) {
     let args = [
         "--json".into(),
@@ -157,9 +152,14 @@ async fn cli_keeps_unknown_envelope_content() {
 
 async fn start() -> DaemonFixture {
     let app = AppName::new(APP_NAME).expect("app");
-    DaemonFixture::start(&app, fixture_config(), open_temp, daemon::routes::router)
-        .await
-        .expect("start")
+    DaemonFixture::start_with(
+        sc_runtime::Daemon::builder(&app, &fixture_config())
+            .stores(open_temp)
+            .routes(daemon::routes::router),
+        || async {},
+    )
+    .await
+    .expect("start")
 }
 
 fn fixture_config() -> DaemonConfig {

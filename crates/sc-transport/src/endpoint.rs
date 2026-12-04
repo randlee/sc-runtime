@@ -40,7 +40,7 @@ impl Endpoint {
     ///
     /// Returns [`TransportError::InvalidEndpoint`] when `text` is empty, is not
     /// valid Unicode on Windows, or is not `uds:<path>` or `tcp:<socket-addr>`.
-    pub fn parse_os(text: &OsStr) -> Result<Self, TransportError> {
+    pub(crate) fn parse_os(text: &OsStr) -> Result<Self, TransportError> {
         parse_bytes(&os_bytes(text)?, text)
     }
 }

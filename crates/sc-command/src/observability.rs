@@ -4,9 +4,57 @@
 //! lifecycle. This temporary 1.5.0 contract is removed after upstream capability
 //! proof: <https://github.com/randlee/sc-runtime/issues/97> (ADR-RUN-0017).
 
-use sc_observability_types::{LogEvent, ServiceName, v2};
+use sc_observability_types::{
+    ActionName, ErrorCode, ErrorContext, Level, LogEvent, OBSERVATION_SCHEMA_VERSION, OutcomeLabel,
+    ProcessIdentity, Remediation, ServiceName, TargetCategory, Timestamp, v2,
+};
 
 use std::sync::Arc;
+
+/// Constructs a canonical event with a matching diagnostic timestamp.
+///
+/// Returns `None` when the target or action is invalid. The optional diagnostic
+/// carries its stable code, message and recovery in that order.
+#[must_use]
+pub fn event(
+    service: ServiceName,
+    target: &str,
+    action: &str,
+    level: Level,
+    outcome: Option<&str>,
+    diagnostic: Option<(&'static str, &str, &str)>,
+) -> Option<LogEvent> {
+    let target = TargetCategory::new(target).ok()?;
+    let action = ActionName::new(action).ok()?;
+    let timestamp = Timestamp::now_utc();
+    let diagnostic = diagnostic.map(|(code, message, recovery)| {
+        let context = ErrorContext::new(
+            ErrorCode::new_static(code),
+            message,
+            Remediation::recoverable(recovery, [] as [&str; 0]),
+        );
+        let mut diagnostic = context.diagnostic().clone();
+        diagnostic.timestamp = timestamp;
+        diagnostic
+    });
+    Some(LogEvent {
+        version: (*OBSERVATION_SCHEMA_VERSION).clone(),
+        timestamp,
+        level,
+        service,
+        target,
+        action,
+        message: None,
+        identity: ProcessIdentity::default(),
+        trace: None,
+        request_id: None,
+        correlation_id: None,
+        outcome: outcome.and_then(|value| OutcomeLabel::new(value).ok()),
+        diagnostic,
+        state_transition: None,
+        fields: Default::default(),
+    })
+}
 
 /// A trusted synchronous canonical event receiver.
 ///

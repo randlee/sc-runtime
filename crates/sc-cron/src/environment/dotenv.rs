@@ -67,7 +67,7 @@ fn shell_expansion(value: &str) -> bool {
 
 pub(super) fn parse(input: &[u8]) -> Result<BTreeMap<EnvName, String>, EnvironmentFailure> {
     let text = std::str::from_utf8(input).map_err(|_| file_invalid())?;
-    if text.contains('\0') {
+    if input.len() > MAX_ENV_FILE_BYTES || text.contains('\0') {
         return Err(file_invalid());
     }
     let mut entries = BTreeMap::new();
@@ -88,10 +88,7 @@ pub(super) fn parse(input: &[u8]) -> Result<BTreeMap<EnvName, String>, Environme
         }
         let (name, raw) = line.split_once('=').ok_or_else(file_invalid)?;
         let name = EnvName::new(horizontal(name)).map_err(|_| file_invalid())?;
-        if entries
-            .keys()
-            .any(|n: &EnvName| n.0.eq_ignore_ascii_case(&name.0))
-        {
+        if entries.keys().any(|n: &EnvName| n.same_name(&name)) {
             return Err(file_invalid());
         }
         entries.insert(name, value(raw)?);

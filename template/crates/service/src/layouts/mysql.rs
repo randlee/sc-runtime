@@ -46,12 +46,9 @@ impl Stores {
     }
 
     async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
-        let row = store_mysql::get_widget(&self.mysql, id)
+        let removed = store_mysql::delete_widget(&self.mysql, id)
             .await
             .map_err(store_query)?;
-        if row.is_none() {
-            return Ok(Remove::Missing);
-        }
-        Ok(Remove::Unsupported)
+        Ok(if removed { Remove::Gone } else { Remove::Missing })
     }
 }

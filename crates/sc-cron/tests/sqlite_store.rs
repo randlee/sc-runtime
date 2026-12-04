@@ -397,7 +397,11 @@ fn every_outcome_class_round_trips() {
     for outcome in [
         RunOutcome::Ok,
         RunOutcome::Refused("quota: full".into()),
-        RunOutcome::Failed("job panicked: boom".into()),
+        RunOutcome::Failed {
+            code: None,
+            message: "job panicked: boom".into(),
+            recovery: None,
+        },
         RunOutcome::TimedOut,
     ] {
         assert!(

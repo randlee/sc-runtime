@@ -1,7 +1,7 @@
 # Managed by sc-lint; regenerate with `sc-lint init --just`, then re-apply
 # sc-runtime maintainer profiles below (REQ-RUN-0004 / REQ-RUN-0005).
 [tool.sc-lint]
-minimum_version = "0.8.6"
+minimum_version = "0.8.9"
 
 # Source-maintainer checks (this repository). Generated applications use the
 # consumer template from sprint a-6 with the same minimum_version floor.
@@ -9,6 +9,10 @@ minimum_version = "0.8.6"
 [[tool.sc-lint.lint]]
 name = "production-tool-boundary"
 command = ["python3", "tests/unit/test_production_tool_boundary.py", "--check", "--tree"]
+
+[[tool.sc-lint.lint]]
+name = "ruff-format"
+command = ["python3", "-m", "ruff", "format", "--check", "."]
 
 [[tool.sc-lint.lint]]
 name = "observability-boundary"
@@ -29,6 +33,10 @@ command = ["cargo", "fmt", "--all", "--check"]
 [[tool.sc-lint.lint]]
 name = "clippy"
 command = ["cargo", "clippy", "--workspace", "--exclude", "sc-cron", "--all-targets", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
+
+[[tool.sc-lint.lint]]
+name = "clippy-sc-config-all-features"
+command = ["cargo", "clippy", "-p", "sc-config", "--all-features", "--all-targets", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
 
 # `monty` 1.6 requires rustc 1.98, the single toolchain for the workspace.
 [[tool.sc-lint.lint]]
@@ -75,7 +83,7 @@ command = ["cargo", "xwin", "clippy", "--workspace", "--exclude", "sc-runtime-db
 # Fast boundary-only pass while leaf crates land (a-2..a-4).
 gates = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts"]
 # Full maintainer gate once the workspace exists (a-5+).
-full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "fmt", "clippy", "clippy-sc-cron", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check", "xwin-clippy"]
+full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "fmt", "clippy", "clippy-sc-config-all-features", "clippy-sc-cron", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check", "xwin-clippy"]
 
 # Cargo removes the versionless checkout-only cron dev-self edge at packaging.
 # sc-lint 0.8.6 requires a version on that edge. The mandatory observability
@@ -99,10 +107,23 @@ forbidden_literals = []
 max_production_lines = 1000
 paths = ["crates/*/src/**/*.rs", "template/**/*.rs"]
 
+[line_counts.exclusions]
+"crates/sc-command/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-config/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-cron/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-cron-commands/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-runtime/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-runtime-db-sqlite/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-transport/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+
 # Shared package-identity boundary check and negative fixtures for both libraries.
 [[tool.sc-lint.test]]
 name = "observability-dependencies"
 command = ["python3", "-m", "unittest", "discover", "-s", "scripts/tests", "-p", "test_observability_dependencies.py"]
+
+[[tool.sc-lint.test]]
+name = "boundary-facades"
+command = ["python3", "-m", "unittest", "discover", "-s", "tests/unit/boundaries", "-p", "test_*.py"]
 
 [[tool.sc-lint.test]]
 name = "workspace"
@@ -115,6 +136,10 @@ command = ["cargo", "test", "-p", "sc-cron"]
 [[tool.sc-lint.test]]
 name = "sc-config"
 command = ["cargo", "test", "-p", "sc-config"]
+
+[[tool.sc-lint.test]]
+name = "sc-config-all-features"
+command = ["cargo", "test", "-p", "sc-config", "--all-features"]
 
 [[tool.sc-lint.test]]
 name = "sc-transport-default"
@@ -159,3 +184,11 @@ command = ["bash", "-lc", "tree=$(rustup run 1.98.1 cargo tree -p sc-cron --feat
 [[tool.sc-lint.test]]
 name = "sc-runtime-db-sqlite-tree"
 command = ["bash", "-lc", "tree=$(cargo tree -p sc-runtime-db-sqlite -e normal --prefix none); echo \"$tree\" | grep -Eq '^sqlx' && exit 1; echo \"$tree\" | grep -Eq '^sc-observability' && exit 1; echo \"$tree\" | grep -Eq '^(sc-config|sc-transport|sc-command|sc-runtime|sc-cron) ' && exit 1; true"]
+
+[[tool.sc-lint.test]]
+name = "sc-storage-blocking"
+command = ["cargo", "test", "-p", "sc-storage", "--no-default-features", "--features", "blocking"]
+
+[[tool.sc-lint.test]]
+name = "sc-storage-both"
+command = ["cargo", "test", "-p", "sc-storage", "--features", "async,blocking"]

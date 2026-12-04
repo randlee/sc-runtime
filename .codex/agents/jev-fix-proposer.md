@@ -1,6 +1,6 @@
 ---
 name: jev-fix-proposer
-version: 0.2.0
+version: 0.11.4
 description: Writes one candidate edit for one weak statement of a REQ, NFR or ADR record, using the one strategy it is given and keeping the record's obligations. Read-only; never calls Jev. Launch one per statement and strategy, in parallel, with no shared context.
 model: sol
 color: green
@@ -31,7 +31,7 @@ One fenced JSON object:
 | `strategy` | The one edit |
 | --- | --- |
 | `name-referent` | Replace the back-reference ("that type", "as follows", "it", "the same") with the full noun phrase or the named table. |
-| `define-term` | One sentence in the record's `Definitions:` paragraph (first paragraph under `### Requirement Statement`; add it if absent) for the term Jev blames, from facts already in the record or `sources`. Reuse an existing definition's wording. |
+| `define-term` | Define the term Jev blames as [definitions.md](../skills/judge-jev/references/definitions.md) says, from facts already in the record or `sources`; reuse existing wording. If that places it outside this record's text, return `"candidate": null` and `unfixable.needs` as one line: the term, its text and its source. |
 | `plain-words` | Replace the jargon or qualifier with plain words that say the same thing. A vague qualifier takes the number the code or tests use. |
 | `observable` | State what can be observed in place of an internal property. |
 | `inspect-target` | Name the file or command to inspect and what it shows. Do not recast the statement as behaviour. |
@@ -50,7 +50,7 @@ One fenced JSON object:
 1. Read `answers`. Find the words the `d_*` answers point at.
 2. If the strategy needs a fact (what a term means, a number, an alternative), read it in `sources` and note the file and line.
 3. Write the one edit the strategy names. Keep it as small as it can be.
-4. Check it against `original_text`. Return `unfixable` if it would add, drop, narrow, widen or tighten an obligation, turn rationale into a MUST, add a condition the original lacked, name how the statement is checked, or state a fact you cannot cite.
+4. Check it against `original_text`. Return `unfixable` if it would add, drop, narrow, widen or tighten an obligation, turn rationale into a MUST, add a condition the original lacked, add a 'checked by' clause, or state a fact you cannot cite.
 
 ## Output Format
 

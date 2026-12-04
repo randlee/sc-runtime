@@ -1,0 +1,3 @@
+# Preserve captured source bytes on checkouts with core.autocrlf enabled.
+*.toml -text
+*.yaml -text

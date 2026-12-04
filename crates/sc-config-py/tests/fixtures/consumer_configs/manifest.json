@@ -1,0 +1,897 @@
+{
+  "scan_rule": "All immediate main Git checkouts (a .git directory) under ~/github, recursively within .sc, *.toml/*.yml/*.yaml; linked worktrees excluded. Working-tree bytes, commit as provenance context; matches_commit distinguishes dirty/untracked sources.",
+  "deduplication": "Format and recursive mapping keys, scalar types, and ordered array element shapes; representative copied verbatim, all source mappings retained. Scalar values are not part of shape.",
+  "source_count": 46,
+  "repositories": [
+    {
+      "repo": "atm-bd",
+      "commit": "17833085392536df0fb22ba2d74a9aa62171d4b1",
+      "branch": "feature/abd-kof-phase-config",
+      "source_count": 3
+    },
+    {
+      "repo": "atm-bd-orchestration",
+      "commit": "9ab8be433f2c1743e61db99533c93924e77fdbc8",
+      "branch": "fix/bead-groups-python311",
+      "source_count": 0
+    },
+    {
+      "repo": "atm-core",
+      "commit": "08db61f4f4e5057b1f6b77301a9a6766b2224a1d",
+      "branch": "develop",
+      "source_count": 2
+    },
+    {
+      "repo": "atm-shpherd",
+      "commit": "1e0dfe4dd4f7fb0ce6ffc5094522149137187f17",
+      "branch": "fix/codex-no-daemon",
+      "source_count": 0
+    },
+    {
+      "repo": "beads",
+      "commit": "c9d5848a9f844883f269ec59442bb95a0fdc5311",
+      "branch": "main",
+      "source_count": 0
+    },
+    {
+      "repo": "beads-cache",
+      "commit": "8e883ee99cb9c34dfb89fb39e25323d54ae6f2ad",
+      "branch": "develop",
+      "source_count": 1
+    },
+    {
+      "repo": "beads-task-issue-tracker",
+      "commit": "519b688fa4e3dcd48794c483ea97cf7d5bce76a3",
+      "branch": "main",
+      "source_count": 0
+    },
+    {
+      "repo": "dagu-test",
+      "commit": "2b3490604a150ac18c0889c625703f428fa0e6a6",
+      "branch": "main",
+      "source_count": 1
+    },
+    {
+      "repo": "docli",
+      "commit": "dffebc80f568d4d2e56cc81685e81c1a1a2c3c69",
+      "branch": "main",
+      "source_count": 0
+    },
+    {
+      "repo": "hendrix",
+      "commit": "765ff2c25a8fde350243b0bc79fd6e220e5474f1",
+      "branch": "main",
+      "source_count": 1
+    },
+    {
+      "repo": "hendrix-reports",
+      "commit": "2c235b678a5fde27877bfa3a1d608259e95f7fd5",
+      "branch": "main",
+      "source_count": 1
+    },
+    {
+      "repo": "hexide-bd",
+      "commit": "2b76c90bf860bee0ece5b58cb2bf48c445dc91a0",
+      "branch": "records/hexide-lite-close-hook",
+      "source_count": 2
+    },
+    {
+      "repo": "insanity",
+      "commit": "61aeeb4bb3f3fc2aa93d2135db76639d714a44e5",
+      "branch": "develop",
+      "source_count": 0
+    },
+    {
+      "repo": "judge-jev",
+      "commit": "90d074c0cd795fa4958ecc220986a5ff4e9d7ee8",
+      "branch": "",
+      "source_count": 1
+    },
+    {
+      "repo": "plan-anchor",
+      "commit": "61a2f3e691d9b16b5c6f85b48084a5e74a33d1f9",
+      "branch": "develop",
+      "source_count": 2
+    },
+    {
+      "repo": "raptor",
+      "commit": "0fe75e623e00e516411e35467aaa84b88f893014",
+      "branch": "develop",
+      "source_count": 0
+    },
+    {
+      "repo": "sc-agent",
+      "commit": "7ac845a01186901cdbe0304d27fe04e49b3f6682",
+      "branch": "develop",
+      "source_count": 3
+    },
+    {
+      "repo": "sc-compose",
+      "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+      "branch": "develop",
+      "source_count": 18
+    },
+    {
+      "repo": "sc-lint",
+      "commit": "ab1dd95794caf0fb6e9ac1a904157b51724624a2",
+      "branch": "develop",
+      "source_count": 3
+    },
+    {
+      "repo": "sc-observability",
+      "commit": "8bb620f1f4d4140dc3b18803a82a4af5c16098c1",
+      "branch": "develop",
+      "source_count": 4
+    },
+    {
+      "repo": "sc-publish",
+      "commit": "f15a4f0628ddd0edb9bc7ec4307abe68907ff9df",
+      "branch": "fix/partial-cratesio-retry",
+      "source_count": 0
+    },
+    {
+      "repo": "sc-runtime",
+      "commit": "07f57baab2107f6d6c51d2b415cb334f333eb749",
+      "branch": "develop",
+      "source_count": 3
+    },
+    {
+      "repo": "simple-si-units",
+      "commit": "8d4e5c36ad70b853686d9931372f76cfc05922fb",
+      "branch": "main",
+      "source_count": 1
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "yaml-01",
+      "fixture": "yaml-01.yaml",
+      "sha256": "8e18ab6f787c13d719cad4ed6c411046876054704ab4dd1c82792c9e50c49b3c",
+      "shape": {
+        "allow_remote_judge": "bool",
+        "schema_version": "int"
+      },
+      "expected": {
+        "schema_version": 1,
+        "allow_remote_judge": true
+      },
+      "sources": [
+        {
+          "repo": "atm-bd",
+          "path": ".sc/judge-jev/settings.yaml",
+          "commit": "17833085392536df0fb22ba2d74a9aa62171d4b1",
+          "sha256": "8e18ab6f787c13d719cad4ed6c411046876054704ab4dd1c82792c9e50c49b3c",
+          "matches_commit": true
+        },
+        {
+          "repo": "hexide-bd",
+          "path": ".sc/judge-jev/settings.yaml",
+          "commit": "2b76c90bf860bee0ece5b58cb2bf48c445dc91a0",
+          "sha256": "8e18ab6f787c13d719cad4ed6c411046876054704ab4dd1c82792c9e50c49b3c",
+          "matches_commit": true
+        },
+        {
+          "repo": "judge-jev",
+          "path": ".sc/judge-jev/settings.yaml",
+          "commit": "90d074c0cd795fa4958ecc220986a5ff4e9d7ee8",
+          "sha256": "8e18ab6f787c13d719cad4ed6c411046876054704ab4dd1c82792c9e50c49b3c",
+          "matches_commit": true
+        },
+        {
+          "repo": "plan-anchor",
+          "path": ".sc/judge-jev/settings.yaml",
+          "commit": "61a2f3e691d9b16b5c6f85b48084a5e74a33d1f9",
+          "sha256": "8e18ab6f787c13d719cad4ed6c411046876054704ab4dd1c82792c9e50c49b3c",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-agent",
+          "path": ".sc/judge-jev/settings.yaml",
+          "commit": "7ac845a01186901cdbe0304d27fe04e49b3f6682",
+          "sha256": "8e18ab6f787c13d719cad4ed6c411046876054704ab4dd1c82792c9e50c49b3c",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-lint",
+          "path": ".sc/judge-jev/settings.yaml",
+          "commit": "ab1dd95794caf0fb6e9ac1a904157b51724624a2",
+          "sha256": "8e18ab6f787c13d719cad4ed6c411046876054704ab4dd1c82792c9e50c49b3c",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-runtime",
+          "path": ".sc/judge-jev/settings.yaml",
+          "commit": "07f57baab2107f6d6c51d2b415cb334f333eb749",
+          "sha256": "8e18ab6f787c13d719cad4ed6c411046876054704ab4dd1c82792c9e50c49b3c",
+          "matches_commit": true
+        }
+      ]
+    },
+    {
+      "id": "yaml-02",
+      "fixture": "yaml-02.yaml",
+      "sha256": "de8f659d18c33f08f5fe4d60c723adc7bfc4e0b1c853e0bbe7e550bf462423a5",
+      "shape": {
+        "allow_remote_judge": "bool",
+        "anchor_tracker": "str",
+        "plan_dir": "str",
+        "schema_version": "int"
+      },
+      "expected": {
+        "schema_version": 1,
+        "anchor_tracker": "bd",
+        "allow_remote_judge": true,
+        "plan_dir": "docs/plans/atm-bd-shared-tool"
+      },
+      "sources": [
+        {
+          "repo": "atm-bd",
+          "path": ".sc/plan-anchor/settings.yaml",
+          "commit": "17833085392536df0fb22ba2d74a9aa62171d4b1",
+          "sha256": "de8f659d18c33f08f5fe4d60c723adc7bfc4e0b1c853e0bbe7e550bf462423a5",
+          "matches_commit": true
+        },
+        {
+          "repo": "atm-core",
+          "path": ".sc/plan-anchor/settings.yaml",
+          "commit": "08db61f4f4e5057b1f6b77301a9a6766b2224a1d",
+          "sha256": "2ec8328e052f20a9b3b8e83609185de45003f2f1898cf89db591afa315b77f2d",
+          "matches_commit": true
+        },
+        {
+          "repo": "hexide-bd",
+          "path": ".sc/plan-anchor/settings.yaml",
+          "commit": "2b76c90bf860bee0ece5b58cb2bf48c445dc91a0",
+          "sha256": "d0a2508d8c984b5429a9d9df1003e3a348901073b4d9c419f19154c2ee790bcd",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-agent",
+          "path": ".sc/plan-anchor/settings.yaml",
+          "commit": "7ac845a01186901cdbe0304d27fe04e49b3f6682",
+          "sha256": "f903b581a019d40883748c621d60f1cbbdb62e61290f14b612113eced9f29841",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/plan-anchor/settings.yaml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "6c4dba6ede322adc7df10438061d72545d5a30d9ee2b8d91e7f992710dd3bdd2",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-runtime",
+          "path": ".sc/plan-anchor/settings.yaml",
+          "commit": "07f57baab2107f6d6c51d2b415cb334f333eb749",
+          "sha256": "0e813822c9d5d649cb43c5eeab75c5e0ff74a7fae985ffc419413445603d08f6",
+          "matches_commit": true
+        }
+      ]
+    },
+    {
+      "id": "yaml-03",
+      "fixture": "yaml-03.yaml",
+      "sha256": "2b7a8db7fec85e6357e456bc762ed0583987d9e270eb3bf0ff68aeac8582ee09",
+      "shape": {
+        "git": {
+          "protected_branches": [
+            "str",
+            "str",
+            "str",
+            "str"
+          ]
+        }
+      },
+      "expected": {
+        "git": {
+          "protected_branches": [
+            "main",
+            "develop",
+            "integrate/*",
+            "release/*"
+          ]
+        }
+      },
+      "sources": [
+        {
+          "repo": "atm-bd",
+          "path": ".sc/shared-settings.yaml",
+          "commit": "17833085392536df0fb22ba2d74a9aa62171d4b1",
+          "sha256": "2b7a8db7fec85e6357e456bc762ed0583987d9e270eb3bf0ff68aeac8582ee09",
+          "matches_commit": true
+        }
+      ]
+    },
+    {
+      "id": "yaml-04",
+      "fixture": "yaml-04.yaml",
+      "sha256": "ac30918d1d98dfb046da86c7f4468842acc213be78e11dc38a0e347ce2144d26",
+      "shape": {
+        "git": {
+          "protected_branches": [
+            "str",
+            "str"
+          ]
+        }
+      },
+      "expected": {
+        "git": {
+          "protected_branches": [
+            "main",
+            "develop"
+          ]
+        }
+      },
+      "sources": [
+        {
+          "repo": "atm-core",
+          "path": ".sc/shared-settings.yaml",
+          "commit": "08db61f4f4e5057b1f6b77301a9a6766b2224a1d",
+          "sha256": "ac30918d1d98dfb046da86c7f4468842acc213be78e11dc38a0e347ce2144d26",
+          "matches_commit": false
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/shared-settings.yaml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "e82eaac8f4c8e7147eaea0cb276ebbca83dfb8d7a11b54b604a7d63b2d4da3fa",
+          "matches_commit": false
+        },
+        {
+          "repo": "sc-observability",
+          "path": ".sc/shared-settings.yaml",
+          "commit": "8bb620f1f4d4140dc3b18803a82a4af5c16098c1",
+          "sha256": "ac30918d1d98dfb046da86c7f4468842acc213be78e11dc38a0e347ce2144d26",
+          "matches_commit": false
+        }
+      ]
+    },
+    {
+      "id": "yaml-05",
+      "fixture": "yaml-05.yaml",
+      "sha256": "7ea1767db19fee8351cd9457fe11939aa8d6f611d3d8140a268a579a260a74a2",
+      "shape": {
+        "allow_remote_judge": "bool",
+        "anchor_tracker": "str",
+        "schema_version": "int"
+      },
+      "expected": {
+        "schema_version": 1,
+        "anchor_tracker": "br",
+        "allow_remote_judge": true
+      },
+      "sources": [
+        {
+          "repo": "beads-cache",
+          "path": ".sc/plan-anchor/settings.yaml",
+          "commit": "8e883ee99cb9c34dfb89fb39e25323d54ae6f2ad",
+          "sha256": "7ea1767db19fee8351cd9457fe11939aa8d6f611d3d8140a268a579a260a74a2",
+          "matches_commit": true
+        },
+        {
+          "repo": "plan-anchor",
+          "path": ".sc/plan-anchor/settings.yaml",
+          "commit": "61a2f3e691d9b16b5c6f85b48084a5e74a33d1f9",
+          "sha256": "7ea1767db19fee8351cd9457fe11939aa8d6f611d3d8140a268a579a260a74a2",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-lint",
+          "path": ".sc/plan-anchor/settings.yaml",
+          "commit": "ab1dd95794caf0fb6e9ac1a904157b51724624a2",
+          "sha256": "fbb905a7d4a1c3c5bbca05c7934aa766d0b0f20bf76e81eae8353b7a037236f5",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-observability",
+          "path": ".sc/plan-anchor/settings.yaml",
+          "commit": "8bb620f1f4d4140dc3b18803a82a4af5c16098c1",
+          "sha256": "fbb905a7d4a1c3c5bbca05c7934aa766d0b0f20bf76e81eae8353b7a037236f5",
+          "matches_commit": true
+        }
+      ]
+    },
+    {
+      "id": "yaml-06",
+      "fixture": "yaml-06.yaml",
+      "sha256": "2a0d4eb0638b0327341e2eb64254a5b2627af445acc66098ed1891cb7bff062c",
+      "shape": {
+        "git": {
+          "protected_branches": [
+            "str",
+            "str",
+            "str"
+          ]
+        }
+      },
+      "expected": {
+        "git": {
+          "protected_branches": [
+            "main",
+            "master",
+            "develop"
+          ]
+        }
+      },
+      "sources": [
+        {
+          "repo": "dagu-test",
+          "path": ".sc/shared-settings.yaml",
+          "commit": "2b3490604a150ac18c0889c625703f428fa0e6a6",
+          "sha256": "2a0d4eb0638b0327341e2eb64254a5b2627af445acc66098ed1891cb7bff062c",
+          "matches_commit": false
+        },
+        {
+          "repo": "simple-si-units",
+          "path": ".sc/shared-settings.yaml",
+          "commit": "8d4e5c36ad70b853686d9931372f76cfc05922fb",
+          "sha256": "dd060242a49468dc33eb902ac463ed4a135adeb4f1b961add3b2452c8dbc92a6",
+          "matches_commit": true
+        }
+      ]
+    },
+    {
+      "id": "yaml-07",
+      "fixture": "yaml-07.yaml",
+      "sha256": "36036d7ceafa57c9e39e0e43c93385e1c52c74d03314ac9021e6f7754454aa02",
+      "shape": {
+        "git": {
+          "protected_branches": [
+            "str"
+          ]
+        }
+      },
+      "expected": {
+        "git": {
+          "protected_branches": [
+            "main"
+          ]
+        }
+      },
+      "sources": [
+        {
+          "repo": "hendrix",
+          "path": ".sc/shared-settings.yaml",
+          "commit": "765ff2c25a8fde350243b0bc79fd6e220e5474f1",
+          "sha256": "36036d7ceafa57c9e39e0e43c93385e1c52c74d03314ac9021e6f7754454aa02",
+          "matches_commit": true
+        },
+        {
+          "repo": "hendrix-reports",
+          "path": ".sc/shared-settings.yaml",
+          "commit": "2c235b678a5fde27877bfa3a1d608259e95f7fd5",
+          "sha256": "36036d7ceafa57c9e39e0e43c93385e1c52c74d03314ac9021e6f7754454aa02",
+          "matches_commit": true
+        }
+      ]
+    },
+    {
+      "id": "yaml-08",
+      "fixture": "yaml-08.yaml",
+      "sha256": "7f6ea6ac6b05d6bc7042ab9ec2ed428d660b6de2f5169e83624602c661a3f671",
+      "shape": [
+        {
+          "applies_to": "str",
+          "deletion_condition": "str",
+          "id": "str",
+          "reason": "str",
+          "rule": "str",
+          "source": "str",
+          "statement": "str"
+        }
+      ],
+      "expected": [
+        {
+          "id": "X1",
+          "applies_to": "crates/decidr/src/python.rs",
+          "rule": "one composition root; bindings never name a concrete adapter (hexide-F3)",
+          "statement": "decidr's Python Database API names sc-agent-sqlite Db until a store port exists.",
+          "reason": "sc-agent-types has no store port; decidr's Database holds Mutex<Db> and uses Context, RegisterSchema, Statement and UpgradeStep. The session log and reader already go through sc-agent-root (agt-smt7, 470d93c7).",
+          "deletion_condition": "The store port lands.",
+          "source": "arch-ai ruling on hexide-F3 (agt-v9gk), 2 Dec, option B in ai-lead-f3-store-port.md"
+        }
+      ],
+      "sources": [
+        {
+          "repo": "sc-agent",
+          "path": ".sc/size-ledger/review-kit/exception.yaml",
+          "commit": "7ac845a01186901cdbe0304d27fe04e49b3f6682",
+          "sha256": "7f6ea6ac6b05d6bc7042ab9ec2ed428d660b6de2f5169e83624602c661a3f671",
+          "matches_commit": false
+        }
+      ]
+    },
+    {
+      "id": "yaml-09",
+      "fixture": "yaml-09.yaml",
+      "sha256": "61081cb6741eb83a7f228ce308e9e0d91d4ff95b9a870eb9b44f2f43dbcd8135",
+      "shape": {
+        "annotated": [
+          {
+            "label": "str",
+            "path": "str"
+          },
+          {
+            "label": "str",
+            "path": "str"
+          },
+          {
+            "label": "str",
+            "path": "str"
+          }
+        ],
+        "diagrams": [
+          {
+            "description": "str",
+            "type": "str"
+          }
+        ],
+        "modules": [
+          "str",
+          "str"
+        ],
+        "repo": {
+          "description": "str",
+          "name": "str"
+        }
+      },
+      "expected": {
+        "repo": {
+          "name": "sc-compose",
+          "description": "Synaptic Canvas composition engine — Rust workspace with CLI and composer crate"
+        },
+        "modules": [
+          "crates/sc-compose",
+          "crates/sc-composer"
+        ],
+        "annotated": [
+          {
+            "path": "bindings/python",
+            "label": "Maturin FFI bindings — unreachable to Rust call graph"
+          },
+          {
+            "path": "prototype",
+            "label": "Product management prototypes — experimental, not production"
+          },
+          {
+            "path": "scripts",
+            "label": "Standalone utility scripts"
+          }
+        ],
+        "diagrams": [
+          {
+            "type": "crate-dependency",
+            "description": "Crate dependency graph: sc-compose CLI ↔ sc-composer engine"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "repo": "sc-compose",
+          "path": ".sc/repowise.yaml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "61081cb6741eb83a7f228ce308e9e0d91d4ff95b9a870eb9b44f2f43dbcd8135",
+          "matches_commit": true
+        }
+      ]
+    },
+    {
+      "id": "toml-10",
+      "fixture": "toml-10.toml",
+      "sha256": "9502affad3d8a467a36de31b46298b45b421d98900ed6a5a31c6afd0d2e21353",
+      "shape": {
+        "command": "str",
+        "report_kind": "str"
+      },
+      "expected": {
+        "command": "check.native",
+        "report_kind": "lint"
+      },
+      "sources": [
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/check-native.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "9502affad3d8a467a36de31b46298b45b421d98900ed6a5a31c6afd0d2e21353",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/check-xwin.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "8eb07e78f2b1ed7a85c706c5e55bc3839bd841499bc1e8e42ddc2e52bed34f22",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/ci.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "6f44929a99e5c0878d380c4462c77632a12b05c3a7a55f2e7dc1c0896aef137e",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/clippy-native.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "e84b75c3cda7cb853ff98e3b667cb434aafd9490ee996dcb6088ccb0313bfd95",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/clippy-xwin.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "406d9807aaddb9ee1ca215569a5d9ca96bf3b6b640d24f3a3948046f21b1ba36",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/identity-literals.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "d07c7e14c289febc86505770caa2e11cdfb4380f8e6de9017f7e2b51a90e699c",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/line-counts.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "68b4ac905b1f7fb962e7f6f629a1e6ddb34978a5c06546be0c3a91bce2196113",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/lint-ci.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "7ad8d341c3f790dca10b06653019247303588cb18839396a2a8514a566a0bc37",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/lint-fast.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "1bf8d06e95028fad106a62099fc96c442648afe88653eb1d0311363645a61ae9",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/lint-full.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "86b99b09ce393519c69d73b4bfc0db1da0bc7a87d9538c1053c3829eaffb65db",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/sc-boundary.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "d2a6feba64d64457146266f5c22816628e29e71f85f509e1bce822f48359def9",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/sc-portability.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "2e5708d0543358132b315d75fa01cab023d1bc9057b719c001de395bb16a0a50",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/sc-runtime.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "683ec29161962b0f1b80017e51646853c2baa02c54d25d14130139a2e70df8cf",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/template-contracts.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "768e72e2df11e2271a3be0aa27dd38ef6394e6166aa100a735c0782054108c34",
+          "matches_commit": true
+        },
+        {
+          "repo": "sc-compose",
+          "path": ".sc/sc-lint/targets/view-findings.toml",
+          "commit": "c4dd08c1ac35514102ed80c519819aac051e6e08",
+          "sha256": "4de841d8b0eca3efa263eb08999bf19148cc19b46047b17d081adfe19338f922",
+          "matches_commit": true
+        }
+      ]
+    },
+    {
+      "id": "yaml-11",
+      "fixture": "yaml-11.yaml",
+      "sha256": "42fcc7b890bb5020dcfbbe2cc95d5985d092aa093b643de54ce18d3aa5d9de16",
+      "shape": {
+        "git": {
+          "protected_branches": [
+            "str",
+            "str",
+            "str",
+            "str",
+            "str"
+          ]
+        }
+      },
+      "expected": {
+        "git": {
+          "protected_branches": [
+            "main",
+            "develop",
+            "integrate/phase-n",
+            "fix/n-6-i-851",
+            "chore/release-0.8.6"
+          ]
+        }
+      },
+      "sources": [
+        {
+          "repo": "sc-lint",
+          "path": ".sc/shared-settings.yaml",
+          "commit": "ab1dd95794caf0fb6e9ac1a904157b51724624a2",
+          "sha256": "42fcc7b890bb5020dcfbbe2cc95d5985d092aa093b643de54ce18d3aa5d9de16",
+          "matches_commit": false
+        }
+      ]
+    },
+    {
+      "id": "toml-12",
+      "fixture": "toml-12.toml",
+      "sha256": "a57e5ec6e0bd2c0affd962f811bfe261bffcebba426353f500097fd458642858",
+      "shape": {
+        "dependencies": {
+          "sc-observability-types": {
+            "path": "str"
+          },
+          "serde_json": "str"
+        },
+        "package": {
+          "edition": "str",
+          "name": "str",
+          "version": "str"
+        },
+        "workspace": {}
+      },
+      "expected": {
+        "package": {
+          "name": "ext-consumer",
+          "version": "0.0.0",
+          "edition": "2021"
+        },
+        "workspace": {},
+        "dependencies": {
+          "sc-observability-types": {
+            "path": "/Users/randlee/github/sc-observability-worktrees/lead-scratch/integrate-10dd1ab/crates/sc-observability-types"
+          },
+          "serde_json": "1"
+        }
+      },
+      "sources": [
+        {
+          "repo": "sc-observability",
+          "path": ".sc/qa-evidence/phase-d-ending-review-2/rbp-f001-ext-consumer/Cargo.toml",
+          "commit": "8bb620f1f4d4140dc3b18803a82a4af5c16098c1",
+          "sha256": "a57e5ec6e0bd2c0affd962f811bfe261bffcebba426353f500097fd458642858",
+          "matches_commit": false
+        }
+      ]
+    },
+    {
+      "id": "yaml-13",
+      "fixture": "yaml-13.yaml",
+      "sha256": "0eb0af328c30d8488f9f9ec64524fa32e5cb84a6dd807c3a461fa592f9cff768",
+      "shape": {
+        "github": {
+          "pr_url_template": "str"
+        },
+        "otlp": {
+          "endpoint": "str"
+        },
+        "service": "str",
+        "sources": [
+          {
+            "kind": "str",
+            "path": "str",
+            "phase": "str"
+          },
+          {
+            "kind": "str",
+            "path": "str",
+            "phase": "str",
+            "reviewer": "str"
+          },
+          {
+            "kind": "str",
+            "path": "str",
+            "phase": "str"
+          },
+          {
+            "kind": "str",
+            "path": "str",
+            "phase": "str"
+          }
+        ],
+        "store": {
+          "path": "str"
+        },
+        "team": "str"
+      },
+      "expected": {
+        "service": "sc-observability",
+        "team": "sc-obs",
+        "github": {
+          "pr_url_template": "https://github.com/randlee/sc-observability/pull/{pr_number}"
+        },
+        "otlp": {
+          "endpoint": "http://localhost:4318"
+        },
+        "store": {
+          "path": ".sc/telemetry-state/store.sqlite"
+        },
+        "sources": [
+          {
+            "path": ".sc/qa-log/phase-d.jsonl",
+            "kind": "qa",
+            "phase": "phase-d"
+          },
+          {
+            "path": ".sc/sanity-log/sanity-llm.jsonl",
+            "kind": "sanity",
+            "phase": "phase-d",
+            "reviewer": "sanity-llm"
+          },
+          {
+            "path": ".sc/sanity-log/phase-d.jsonl",
+            "kind": "sanity",
+            "phase": "phase-d"
+          },
+          {
+            "path": ".sc/qa-log/phase-d-stats.jsonl",
+            "kind": "finding-counts",
+            "phase": "phase-d"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "repo": "sc-observability",
+          "path": ".sc/telemetry.yaml",
+          "commit": "8bb620f1f4d4140dc3b18803a82a4af5c16098c1",
+          "sha256": "0eb0af328c30d8488f9f9ec64524fa32e5cb84a6dd807c3a461fa592f9cff768",
+          "matches_commit": true
+        }
+      ]
+    },
+    {
+      "id": "yaml-14",
+      "fixture": "yaml-14.yaml",
+      "sha256": "de625aab245333dd7f6b621a723279c500baa1b3e78cbfc0fde000a9788ce88d",
+      "shape": [
+        {
+          "applies_to": "str",
+          "id": "str",
+          "reason": "str",
+          "rule": "str",
+          "source": "str",
+          "statement": "str"
+        }
+      ],
+      "expected": [
+        {
+          "id": "X1",
+          "applies_to": "crates/sc-runtime-db-sqlite",
+          "rule": "minimal (default 13)",
+          "statement": "Do not remove crates/sc-runtime-db-sqlite, even though nothing in this repository references it.",
+          "reason": "It will be used by template consumers and integrated into sc-runtime more thoroughly in the future.",
+          "source": "Rand, 2026-12-01 14:05 PT"
+        }
+      ],
+      "sources": [
+        {
+          "repo": "sc-runtime",
+          "path": ".sc/hexide/exception.yaml",
+          "commit": "07f57baab2107f6d6c51d2b415cb334f333eb749",
+          "sha256": "de625aab245333dd7f6b621a723279c500baa1b3e78cbfc0fde000a9788ce88d",
+          "matches_commit": true
+        }
+      ]
+    }
+  ]
+}

@@ -10,16 +10,15 @@
 //! [`CronExpr`](crate::CronExpr) and [`RunTimeout`] cannot hold an invalid
 //! value, so the scheduler and stores never check them again.
 
+use crate::constants::MAX_MODULE_LEN;
+
 use std::fmt;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::time::Duration;
 
-/// Longest stored Python module path, in bytes.
-const MAX_MODULE_LEN: usize = 1024;
-
-use crate::limits::{MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_TIMEOUT};
+use crate::constants::{MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_TIMEOUT};
 use crate::{CronError, CronExpr, Timestamp};
 
 /// Stable row id of one schedule; kept when an ended name is started again.
@@ -166,13 +165,7 @@ impl RunTimeout {
                 MAX_TIMEOUT.as_secs()
             )));
         }
-        let millis = u64::try_from(millis).map_err(|_| {
-            CronError::InvalidSpec(format!(
-                "timeout {timeout:?} is outside 1 ms..={} s",
-                MAX_TIMEOUT.as_secs()
-            ))
-        })?;
-        Ok(Self(Duration::from_millis(millis)))
+        Ok(Self(Duration::from_millis(millis as u64)))
     }
 
     /// Returns the timeout.
@@ -187,7 +180,7 @@ impl RunTimeout {
 /// `Rust` calls the [`Job`](crate::Job) passed to
 /// [`Scheduler::spawn_worker`](crate::Scheduler::spawn_worker). `Python`
 /// and [`HookTarget::Monty`] run `cron.stop` and `cron.tick` with the
-/// [`sc-cron.hook.v1`](crate::hook::HOOK_PROTOCOL) JSON object (required
+/// `sc-cron.hook.v1` JSON object (required
 /// `protocol`, `event`, `schedule`, `payload`, and `deadline`). Python
 /// writes it to the child's stdin; Monty passes it as the hook argument.
 #[derive(Clone, PartialEq, Eq)]
@@ -270,12 +263,7 @@ impl HookTarget {
     /// [`MAX_HOOK_SOURCE_BYTES`](crate::MAX_HOOK_SOURCE_BYTES).
     pub fn monty(source: impl Into<String>) -> Result<Self, CronError> {
         let source = source.into();
-        if source.len() > MAX_HOOK_SOURCE_BYTES {
-            return Err(CronError::InvalidSpec(format!(
-                "Monty source is {} bytes; the limit is {MAX_HOOK_SOURCE_BYTES}",
-                source.len()
-            )));
-        }
+        check_monty_source_len(&source).map_err(CronError::InvalidSpec)?;
         Ok(Self::Monty { source })
     }
 
@@ -304,15 +292,24 @@ impl HookTarget {
                 module: PathBuf::from(module),
             }),
             HookKind::Monty if !module.is_empty() => Err("monty hook has a module path".to_owned()),
-            HookKind::Monty if source.len() > MAX_HOOK_SOURCE_BYTES => Err(format!(
-                "Monty source is {} bytes; the limit is {MAX_HOOK_SOURCE_BYTES}",
-                source.len()
-            )),
-            HookKind::Monty => Ok(Self::Monty {
-                source: source.to_owned(),
-            }),
+            HookKind::Monty => {
+                check_monty_source_len(source)?;
+                Ok(Self::Monty {
+                    source: source.to_owned(),
+                })
+            }
         }
     }
+}
+
+fn check_monty_source_len(source: &str) -> Result<(), String> {
+    if source.len() > MAX_HOOK_SOURCE_BYTES {
+        return Err(format!(
+            "Monty source is {} bytes; the limit is {MAX_HOOK_SOURCE_BYTES}",
+            source.len()
+        ));
+    }
+    Ok(())
 }
 
 /// Stored hook kind. The database column stays text; this is the only parser.
@@ -439,13 +436,8 @@ impl ScheduleSpec {
         payload: serde_json::Value,
         hook: HookTarget,
     ) -> Result<Self, CronError> {
-        if let HookTarget::Monty { source } = &hook
-            && source.len() > MAX_HOOK_SOURCE_BYTES
-        {
-            return Err(CronError::InvalidSpec(format!(
-                "Monty source is {} bytes; the limit is {MAX_HOOK_SOURCE_BYTES}",
-                source.len()
-            )));
+        if let HookTarget::Monty { source } = &hook {
+            check_monty_source_len(source).map_err(CronError::InvalidSpec)?;
         }
         let spec = Self {
             name: ScheduleName::new(name)?,
@@ -562,7 +554,21 @@ pub enum RunOutcome {
     /// The job declined this run; the schedule stays active.
     Refused(String),
     /// The job failed or panicked; the schedule stays active.
-    Failed(String),
+    ///
+    /// For `HOST_REPLY` and `HOOK_FAILED`, a leading `stop check: ` in
+    /// `message` is a phase prefix and renders before the code. Every other
+    /// code renders before the complete message, including such prose.
+    /// Uncoded messages render verbatim. Stored unknown codes retain their
+    /// full text as an opaque message; arbitrary application code/recovery
+    /// fields need not retain typed identity after a store read.
+    Failed {
+        /// Stable framework failure code, or absent for application prose.
+        code: Option<&'static str>,
+        /// Failure detail; a stop check retains its `stop check: ` prefix.
+        message: String,
+        /// Fixed operator recovery, when present.
+        recovery: Option<&'static str>,
+    },
     /// The stop check and run together exceeded the schedule's timeout.
     TimedOut,
 }
@@ -574,7 +580,14 @@ impl RunOutcome {
         match self {
             Self::Ok => "ok".to_owned(),
             Self::Refused(message) => format!("refused: {message}"),
-            Self::Failed(message) => format!("failed: {message}"),
+            Self::Failed {
+                code,
+                message,
+                recovery,
+            } => format!(
+                "failed: {}",
+                crate::run_failure::detail(*code, message, *recovery)
+            ),
             Self::TimedOut => "timed_out".to_owned(),
         }
     }
@@ -590,7 +603,7 @@ impl RunOutcome {
                 .map(|message| Self::Refused(message.to_owned()))
                 .or_else(|| {
                     text.strip_prefix("failed: ")
-                        .map(|message| Self::Failed(message.to_owned()))
+                        .map(crate::run_failure::from_stored)
                 }),
         }
     }
@@ -692,7 +705,12 @@ mod tests {
             "refused: quota"
         );
         assert_eq!(
-            RunOutcome::Failed("boom".into()).to_string(),
+            RunOutcome::Failed {
+                code: None,
+                message: "boom".into(),
+                recovery: None
+            }
+            .to_string(),
             "failed: boom"
         );
         assert_eq!(RunOutcome::TimedOut.to_string(), "timed_out");

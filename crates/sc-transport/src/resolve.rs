@@ -1,5 +1,8 @@
 //! Endpoint and instance-root resolution.
 
+#[cfg(unix)]
+use crate::constants::DAEMON_SOCKET_FILE;
+
 use std::ffi::OsStr;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
@@ -8,9 +11,6 @@ use crate::app_name::AppName;
 use crate::config::TransportConfig;
 use crate::endpoint::Endpoint;
 use crate::error::TransportError;
-
-#[cfg(unix)]
-const DAEMON_SOCKET_FILE: &str = "daemon.sock";
 
 /// Returns the default instance root for `app` and the current user.
 ///

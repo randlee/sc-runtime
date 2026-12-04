@@ -57,28 +57,37 @@ pub(super) fn native(error: CronError) -> OpError {
 }
 
 fn store(error: sc_cron::StoreError) -> OpError {
-    let (code, message) = match error.kind() {
-        StoreErrorKind::Cancelled => ("CRON.CANCELLED", "cron operation cancelled"),
-        StoreErrorKind::DeadlineExceeded => {
-            ("CRON.DEADLINE_EXCEEDED", "cron operation deadline exceeded")
-        }
+    let (kind, code, message) = match error.kind() {
+        StoreErrorKind::Cancelled => (
+            ErrorKind::Unavailable,
+            "CRON.CANCELLED",
+            "cron operation cancelled",
+        ),
+        StoreErrorKind::DeadlineExceeded => (
+            ErrorKind::Unavailable,
+            "CRON.DEADLINE_EXCEEDED",
+            "cron operation deadline exceeded",
+        ),
         StoreErrorKind::Indeterminate => (
+            ErrorKind::Unavailable,
             "CRON.INDETERMINATE",
             "cron persistence outcome is indeterminate",
         ),
-        _ if error.context() == "command_capacity_exhausted" => (
+        StoreErrorKind::CapacityExhausted => (
+            ErrorKind::Unavailable,
             "CRON.COMMAND_CAPACITY_EXHAUSTED",
             "cron command capacity exhausted",
         ),
-        StoreErrorKind::Busy | StoreErrorKind::Unavailable => {
-            ("CRON.UNAVAILABLE", "cron operation unavailable")
-        }
-        _ => ("CRON.INTERNAL", "cron operation failed"),
-    };
-    let kind = if code == "CRON.INTERNAL" {
-        ErrorKind::Internal
-    } else {
-        ErrorKind::Unavailable
+        StoreErrorKind::Busy | StoreErrorKind::Unavailable => (
+            ErrorKind::Unavailable,
+            "CRON.UNAVAILABLE",
+            "cron operation unavailable",
+        ),
+        _ => (
+            ErrorKind::Internal,
+            "CRON.INTERNAL",
+            "cron operation failed",
+        ),
     };
     let mut mapped = OpError::from_code(kind, code, message).with_suggestion(
         "reconcile any admitted mutation through a separately authorized read before replay",
@@ -98,7 +107,7 @@ fn store(error: sc_cron::StoreError) -> OpError {
         mapped = mapped.with_details(serde_json::json!({"admission":admission,
             "persistence":persistence,"completed_after_cutoff":outcome.completed_after_cutoff}));
     }
-    if error.context() == "command_capacity_exhausted"
+    if error.kind() == StoreErrorKind::CapacityExhausted
         && error
             .transaction_outcome()
             .is_none_or(|outcome| outcome.persistence == PersistenceOutcome::NoMutationAttempted)

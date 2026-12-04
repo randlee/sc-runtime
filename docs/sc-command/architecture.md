@@ -37,15 +37,16 @@ handler.
 
 ## ADR-CMD-0001: `OpError` is built on `sc-observability-types`
 
-**2026-10-31 amendment:** [ADR-RUN-0017](../architecture.md#adr-run-0017-initial-release-observability-shim)
+2026-10-31 amendment: [ADR-RUN-0017](../architecture.md#adr-run-0017-initial-release-observability-shim)
 adds only the command-owned canonical port and foreign EventError signature.
 It explicitly supersedes the exact-pin rejection below for the temporary
 registry types `=1.5.0` bridge; initial locks prove 1.5.0, while 1.5.1 is
 capability-gated future cleanup. Event/error value identity remains upstream.
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19, sections "The crates" and "API surface"; applies [ADR-RUN-0004](../architecture.md)  
+Source: sc-runtime design, 2026-09-19, sections "The crates" and "API surface"; applies [ADR-RUN-0004](../architecture.md)  
 
 ### Context
 
@@ -105,7 +106,7 @@ spelling fails deserialization with `ENVELOPE.DISCRIMINANT`. HTTP status is
 `ErrorKind::http_status_code`. The `server` conversion passes the `u16` to
 `StatusCode::from_u16` and uses 500 when the number is not a status code.
 The first three kinds are caller errors. The last two are internal errors.
-`ErrorKind::all` returns `&'static [ErrorKind]`. The `ENVELOPE.KIND.*`
+The `ENVELOPE.KIND.*`
 codes in the inventory below name the mapping in this ADR. They are
 documentation of the mapping. They are not a public method and they are not
 emitted. The service chooses `OpError.code`. A project that needs another
@@ -221,7 +222,7 @@ no SC logging still compiles `sc-observability-types`, which is small.
 
 ### Implementation
 
-**Enforced by:** The boundary manifest `boundaries/sc-command/sc-command.toml`,
+Enforced by: The boundary manifest `boundaries/sc-command/sc-command.toml`,
 checked by `sc-lint lint sc-boundary --root .` on the workspace.
 `allowed_dependents` temporarily includes runtime+cron under ADR-RUN-0017. `allowed_dependencies` includes
 `sc-observability-types` and does not treat it as a forbidden edge.
@@ -253,14 +254,15 @@ a test asserts that a supplied suggestion serialises as a JSON string
 
 ## ADR-CMD-0002: REST and MCP edges are conversions, not wrappers
 
-**2026-10-31 bounded exception:** ADR-RUN-0017 allows only the neutral
+2026-10-31 bounded exception: ADR-RUN-0017 allows only the neutral
 CanonicalLog event-receiver trait in `observability`. It adds no REST/MCP
 handler, extractor, middleware, router or framework dialect. All conversion
 and handler prohibitions below continue to apply.
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19, section "API surface"; applies [ADR-RUN-0001](../architecture.md)  
+Source: sc-runtime design, 2026-09-19, section "API surface"; applies [ADR-RUN-0001](../architecture.md)  
 
 ### Context
 
@@ -332,7 +334,7 @@ keeping the three surfaces in step is left to lint tooling.
 
 ### Implementation
 
-**Enforced by:** `arch-qa` architecture review of `crates/sc-command/src`
+Enforced by: `arch-qa` architecture review of `crates/sc-command/src`
 against the MUST NOT list in the Decision: no `proc-macro = true` in
 `crates/sc-command/Cargo.toml`; no `macro_rules!`; no `impl` of
 `FromRequest`, `FromRequestParts`, `Layer`, `Service` or `Handler`; no
@@ -365,14 +367,15 @@ narrow compileable declaration/manifest baseline before c-3's later migration;
 c-6 preserves/tests it and c-4 proves actual typed wire/schema parity. All
 ordinary error/conversion rules remain governed by ADR-CMD-0001/0002.
 
-**2026-10-31 amendment:** ADR-RUN-0017 adds `test-util = []`, off by default
+2026-10-31 amendment: ADR-RUN-0017 adds `test-util = []`, off by default
 and independent of `server`; it exposes std-only recorder/rejector doubles.
 The public canonical port/Noop is unconditional. Exact bridge types pin is
 `=1.5.0`; verify isolated default/test-util/cron consumers do not activate server.
 
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19, section "Repository layout"; applies [ADR-RUN-0003](../architecture.md)  
+Source: sc-runtime design, 2026-09-19, section "Repository layout"; applies [ADR-RUN-0003](../architecture.md)  
 
 ### Context
 
@@ -420,7 +423,7 @@ generated workspace's crate graph is owned by
 The generated `service` crate takes `sc-command` (default features) as a
 direct dependency, because it may not depend on `sc-runtime`.
 
-**OPEN:** Whether the generated `daemon` crate takes `sc-command` as a direct
+OPEN: Whether the generated `daemon` crate takes `sc-command` as a direct
 dependency with `features = ["server"]`, or reaches it through a re-export
 from `sc-runtime`, is not decided. A re-export would have to be added to the
 public surface of `sc-runtime`. Once decided in
@@ -437,7 +440,7 @@ links no axum or rmcp" is defined for the CLI built as its own selection
 (`cargo build -p cli`), and evidence must come from `cargo tree -p` on the
 CLI crate or on `sc-command` alone, not from a whole-workspace build.
 
-**OPEN:** Under `cargo build --workspace` cargo unifies features, so the CLI
+OPEN: Under `cargo build --workspace` cargo unifies features, so the CLI
 is built against a `server`-enabled `sc-command`. Whether workspace-wide
 builds are exempt from the property, or the crates must instead be split
 into client and server crates, is not decided; it is recorded on
@@ -457,7 +460,7 @@ into client and server crates, is not decided; it is recorded on
 
 ### Implementation
 
-**Enforced by:** `cargo tree -p sc-command -e normal --prefix none` with
+Enforced by: `cargo tree -p sc-command -e normal --prefix none` with
 default features printing no line beginning with `axum ` or `rmcp ` (name
 then a space), and with `--features server` printing a line beginning with
 each; `just test`, which runs `cargo test -p sc-command` and

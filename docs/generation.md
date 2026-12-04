@@ -127,13 +127,14 @@ diagnostics and then the driver's one inventory line.
 ## Development and release
 
 Development and pull-request mode writes `[patch.crates-io]` for `sc-config`,
-`sc-transport`, `sc-command`, and `sc-runtime` into the generated
+`sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`, and
+`sc-cron-commands` into the generated
 `Cargo.toml` after `cargo generate` returns and before the first Cargo
 command. The paths are the absolute crate directories in this checkout. The
-template keeps the `0.1.0` version requirements either way.
+template keeps the `0.4.0` version requirements either way.
 
 Release mode writes no patch. Pass `--release` or set `SC_RUNTIME_RELEASE=1`.
-The four crates then resolve from the registry.
+These template dependencies then resolve from the registry after publication.
 
 `scripts/new_project.py --patch-checkout DEST` writes that same table and
 exits. The plain `cargo generate` CI job uses it so the patch is not

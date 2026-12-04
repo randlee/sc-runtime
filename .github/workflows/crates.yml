@@ -2,10 +2,29 @@ name: Crate CI
 
 on:
   pull_request:
-  push:
+    # `branches` filters on the PR *base*. Any branch a stacked layer can sit
+    # on must be listed, or that layer's PR gets no CI at all. Copied from
+    # sc-compose/atm-core (Rand 2026-12-02 16:08), plus wave/* used here.
     branches:
       - develop
       - main
+      - "integrate/**"
+      - "integration/*"
+      - "wave/*"
+      - "sprint/*"
+      - "fix/*"
+      - "hotfix/*"
+      - "feature/*"
+      - "plan/*"
+      - "docs/*"
+      - "chore/*"
+      - "ci/*"
+      - "release/*"
+      - "merge/*"
+      - "evidence/*"
+      - "triage/*"
+  push:
+    branches: [develop, main, "integrate/**"]
 
 permissions:
   contents: read
@@ -43,6 +62,7 @@ jobs:
 
   crates:
     name: just lint and just test
+    timeout-minutes: 90
     needs: ci-scope
     runs-on: ubuntu-latest
     env:
@@ -173,6 +193,8 @@ jobs:
 
   cron-environment-windows:
     name: Windows hook environment execution
+    # Console build (30 min) + worker (60 min), with setup/other checks margin.
+    timeout-minutes: 120
     needs: ci-scope
     if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
     runs-on: windows-latest
@@ -199,6 +221,8 @@ jobs:
         run: cargo test -p sc-runtime --features test-util --lib
       - name: Execute standard cron adapter on Windows
         run: cargo +1.98.1 test -p sc-cron-commands --no-default-features --features schema,scheduler
+      - name: Verify console notice and early-exit decisions
+        run: python -m unittest tests.unit.ci.test_windows_console_driver
       - name: Execute isolated runtime Ctrl-C and Ctrl-Break lifecycle
         env:
           SC_RUNTIME_EPHEMERAL_CI: '1'

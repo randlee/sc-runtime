@@ -2,18 +2,21 @@
 //!
 //! The slots, lowest first: defaults, system, user, project, local,
 //! environment, flags. A family names the folder and each product names its
-//! files:
+//! files (the enabled extension is selected per stem; competing files are
+//! [`ConfigError::AmbiguousFile`]):
 //!
-//! - system: `<system_dir>/<product>.json`
-//! - user: `<home>/.<family>/<product>.json` (see [`StandardContext::with_home`])
-//! - project: `<project_root>/.<family>/<product>.json`
-//! - local: `<project_root>/.<family>/<product>.local.json`
+//! - system: `<system_dir>/<product>.<ext>`
+//! - user: `<home>/.<family>/<product>.<ext>` (see [`StandardContext::with_home`])
+//! - project: `<project_root>/.<family>/<product>.<ext>`
+//! - local: `<project_root>/.<family>/<product>.local.<ext>`
 //!
-//! In the system and user folders `<product>.local.json` is also read, after
-//! the `.json` files of the same folder, so a local file wins.
+//! JSON (`.json`) is always enabled; YAML (`.yaml` or `.yml`) requires the
+//! `yaml` feature, and TOML (`.toml`) requires the `toml` feature. In the
+//! system and user folders, `<product>.local.<ext>` is also read after
+//! `<product>.<ext>`, so a local file wins.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -21,8 +24,9 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::app_name::AppName;
+use crate::constants::SLOTS;
 use crate::error::ConfigError;
-use crate::layers::{LayerSource, Layers, Resolved};
+use crate::layers::{Layer, LayerSource, Layers, Resolved};
 use crate::provenance::Source;
 use crate::sources::{EnvSource, FileSource, ValueSource, strs};
 
@@ -46,16 +50,6 @@ pub enum Slot {
     Flags,
 }
 
-const SLOTS: [Slot; 7] = [
-    Slot::Defaults,
-    Slot::System,
-    Slot::User,
-    Slot::Project,
-    Slot::Local,
-    Slot::Env,
-    Slot::Flags,
-];
-
 /// Names and folders for a [`StandardLayers`] stack.
 #[derive(Clone, Debug)]
 pub struct StandardContext {
@@ -78,9 +72,7 @@ impl StandardContext {
         products: Vec<AppName>,
         environment: Vec<(OsString, OsString)>,
     ) -> Self {
-        let prefix = family.env_prefix();
-        let stem = prefix.strip_suffix("__").unwrap_or(&prefix);
-        let home_var = OsString::from(format!("{stem}_HOME"));
+        let home_var = OsString::from(format!("{}_HOME", family.env_stem()));
         Self {
             family,
             products,
@@ -95,23 +87,12 @@ impl StandardContext {
     /// Sets the user folder itself, ahead of any variable.
     ///
     /// Without it the user folder is, first match wins: the value of the home
-    /// variable (`SC_AGENT_HOME` for family `sc-agent`; see
-    /// [`with_home_var`](Self::with_home_var)) from the context's environment,
+    /// variable (`SC_AGENT_HOME` for family `sc-agent`) from the context's environment,
     /// used as the folder itself; else `<home>/.<family>/`, where `<home>` is
     /// `USERPROFILE` on Windows and `HOME` elsewhere.
     #[must_use]
     pub fn with_home(mut self, dir: impl Into<PathBuf>) -> Self {
         self.home = Some(dir.into());
-        self
-    }
-
-    /// Names the variable that relocates the user folder.
-    ///
-    /// The default is the family name upper-cased with `-` mapped to `_`, plus
-    /// `_HOME`.
-    #[must_use]
-    pub fn with_home_var(mut self, name: impl Into<String>) -> Self {
-        self.home_var = OsString::from(name.into());
         self
     }
 
@@ -133,7 +114,7 @@ impl StandardContext {
         self
     }
 
-    fn variable(&self, name: &str) -> Option<PathBuf> {
+    fn variable(&self, name: &OsStr) -> Option<PathBuf> {
         self.environment
             .iter()
             .find(|(key, value)| key.as_os_str() == name && !value.is_empty())
@@ -144,13 +125,13 @@ impl StandardContext {
         if let Some(dir) = &self.home {
             return Some(dir.clone());
         }
-        let relocated = self
-            .environment
-            .iter()
-            .find(|(key, value)| *key == self.home_var && !value.is_empty())
-            .map(|(_, value)| PathBuf::from(value));
+        let relocated = self.variable(&self.home_var);
         relocated.or_else(|| {
-            let home = self.variable(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?;
+            let home = self.variable(OsStr::new(if cfg!(windows) {
+                "USERPROFILE"
+            } else {
+                "HOME"
+            }))?;
             Some(home.join(format!(".{}", self.family)))
         })
     }
@@ -185,8 +166,7 @@ impl StandardContext {
 pub struct StandardLayers {
     context: StandardContext,
     filled: BTreeSet<Slot>,
-    defaults: Option<Value>,
-    flags: Option<Value>,
+    values: BTreeMap<Slot, Value>,
     env_prefixes: Vec<String>,
     aliases: Vec<(String, Vec<String>)>,
     accepts: BTreeMap<AppName, Vec<Vec<String>>>,
@@ -208,8 +188,7 @@ impl StandardLayers {
         Self {
             context,
             filled: BTreeSet::new(),
-            defaults: None,
-            flags: None,
+            values: BTreeMap::new(),
             env_prefixes: Vec::new(),
             aliases: Vec::new(),
             accepts: BTreeMap::new(),
@@ -225,7 +204,7 @@ impl StandardLayers {
     /// Fills the `Defaults` slot with `value`.
     #[must_use]
     pub fn defaults(mut self, value: Value) -> Self {
-        self.defaults = Some(value);
+        self.values.insert(Slot::Defaults, value);
         self.fill(Slot::Defaults)
     }
 
@@ -265,7 +244,7 @@ impl StandardLayers {
     /// Fills the `Flags` slot with `value`.
     #[must_use]
     pub fn flags(mut self, value: Value) -> Self {
-        self.flags = Some(value);
+        self.values.insert(Slot::Flags, value);
         self.fill(Slot::Flags)
     }
 
@@ -347,12 +326,12 @@ impl StandardLayers {
     }
 
     fn value_for(&self, slot: Slot) -> Option<ValueSource> {
-        let (source, value) = match slot {
-            Slot::Defaults => (Source::default("defaults"), self.defaults.clone()?),
-            Slot::Flags => (Source::flag("flags"), self.flags.clone()?),
+        let source = match slot {
+            Slot::Defaults => Source::default("defaults"),
+            Slot::Flags => Source::flag("flags"),
             _ => return None,
         };
-        Some(ValueSource::new(source, value))
+        Some(ValueSource::new(source, self.values.get(&slot)?.clone()))
     }
 
     fn env_sources(&self) -> Vec<EnvSource> {
@@ -360,12 +339,10 @@ impl StandardLayers {
         let mut sources: Vec<EnvSource> = self
             .env_prefixes
             .iter()
-            .map(|prefix| EnvSource::new(prefix.clone(), environment.clone()))
-            .collect();
-        // The home variable relocates the user folder and is never a setting.
-        sources = sources
-            .into_iter()
-            .map(|source| source.exclude(self.context.home_var.clone()))
+            .map(|prefix| {
+                EnvSource::new(prefix.clone(), environment.clone())
+                    .exclude(self.context.home_var.clone())
+            })
             .collect();
         if !self.aliases.is_empty() {
             let mut aliases = EnvSource::aliases_only(environment.clone());
@@ -377,8 +354,8 @@ impl StandardLayers {
         sources
     }
 
-    /// The file sources of a file slot: `.json` files, then `.local.json` files.
-    fn files(&self, slot: Slot) -> Vec<FileSource> {
+    /// The file stems of a slot: plain files, then local files.
+    fn files(&self, slot: Slot) -> Vec<StemSource> {
         if !self.filled.contains(&slot) {
             return Vec::new();
         }
@@ -393,7 +370,7 @@ impl StandardLayers {
         let Some(folder) = folder else {
             return Vec::new();
         };
-        let suffixes = [(plain, ".json"), (local, ".local.json")];
+        let suffixes = [(plain, ""), (local, ".local")];
         let mut files = Vec::new();
         for (wanted, suffix) in suffixes {
             if !wanted {
@@ -406,11 +383,42 @@ impl StandardLayers {
         files
     }
 
-    fn product_file(&self, folder: &Path, product: &AppName, suffix: &str) -> FileSource {
-        let file = FileSource::new(folder.join(format!("{product}{suffix}"))).optional();
-        match self.accepts.get(product) {
-            Some(paths) => file.with_accepted(Some(paths.clone())),
-            None => file,
+    fn product_file(&self, folder: &Path, product: &AppName, suffix: &str) -> StemSource {
+        StemSource {
+            folder: folder.to_owned(),
+            stem: format!("{product}{suffix}"),
+            accepted: self.accepts.get(product).cloned(),
         }
+    }
+}
+
+/// Probe when this layer is reached, retaining the engine's first-error order.
+struct StemSource {
+    folder: PathBuf,
+    stem: String,
+    accepted: Option<Vec<Vec<String>>>,
+}
+
+impl LayerSource for StemSource {
+    fn load(&self, base: &Value) -> Result<Option<Layer>, ConfigError> {
+        let Some(path) = crate::formats::probe(&self.folder, &self.stem)? else {
+            return Ok(None);
+        };
+        FileSource::new(path)
+            .optional()
+            .with_accepted(self.accepted.clone())
+            .load(base)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn home_var_default_is_stem_plus_home() {
+        let family = AppName::new("sc-agent").expect("family");
+        let context = StandardContext::new(family.clone(), vec![family], Vec::new());
+        assert_eq!(context.home_var, OsString::from("SC_AGENT_HOME"));
     }
 }

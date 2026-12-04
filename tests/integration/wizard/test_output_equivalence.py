@@ -20,15 +20,20 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.integration.generation.owned_process import HANG_GUARD
+
 ROOT = Path(__file__).resolve().parents[3]
 DRIVER = ROOT / "scripts" / "new_project.py"
 FIXTURE = ROOT / "wizard" / "fixtures" / "sqlite-mcp.json"
 OTHER_FIXTURE = ROOT / "wizard" / "fixtures" / "sqlite-no-mcp.json"
-GENERATE_TIMEOUT_SECONDS = 1200
+GENERATE_TIMEOUT_SECONDS = HANG_GUARD
 
 
 def _ci_requires_real_pipeline() -> bool:
-    return os.environ.get("CI") == "true" or os.environ.get("SC_RUNTIME_EPHEMERAL_CI") == "1"
+    return (
+        os.environ.get("CI") == "true"
+        or os.environ.get("SC_RUNTIME_EPHEMERAL_CI") == "1"
+    )
 
 
 def write_script(directory: Path, name: str, body: str) -> None:
@@ -139,7 +144,9 @@ class OutputEquivalenceTests(unittest.TestCase):
                         "for REQ-RUN-0603 tree equivalence"
                     )
                 if os.name != "posix":
-                    self.skipTest("pipeline stubs require a POSIX shell; install sc-compose")
+                    self.skipTest(
+                        "pipeline stubs require a POSIX shell; install sc-compose"
+                    )
                 pipeline_stub = stub_pipeline_tools(root)
             else:
                 pipeline_stub = None
@@ -158,7 +165,9 @@ class OutputEquivalenceTests(unittest.TestCase):
             from_wizard = snapshot(wizard_dest)
             from_file = snapshot(file_dest)
             self.assertEqual(sorted(from_wizard), sorted(from_file))
-            changed = [rel for rel, data in from_wizard.items() if data != from_file[rel]]
+            changed = [
+                rel for rel, data in from_wizard.items() if data != from_file[rel]
+            ]
             self.assertEqual(changed, [])
 
     def test_different_var_files_produce_different_trees(self):
@@ -172,10 +181,16 @@ class OutputEquivalenceTests(unittest.TestCase):
             dest_a = root / "a"
             dest_b = root / "b"
             run_a = self.generate(
-                [str(dest_a), "--var-file", str(FIXTURE)], stub, root, pipeline_stub=None
+                [str(dest_a), "--var-file", str(FIXTURE)],
+                stub,
+                root,
+                pipeline_stub=None,
             )
             run_b = self.generate(
-                [str(dest_b), "--var-file", str(OTHER_FIXTURE)], stub, root, pipeline_stub=None
+                [str(dest_b), "--var-file", str(OTHER_FIXTURE)],
+                stub,
+                root,
+                pipeline_stub=None,
             )
             self.assertEqual(run_a.returncode, 0, run_a.stdout + run_a.stderr)
             self.assertEqual(run_b.returncode, 0, run_b.stdout + run_b.stderr)
@@ -199,7 +214,7 @@ class OutputEquivalenceTests(unittest.TestCase):
                 "LANG": "C.UTF-8",
             }
         else:
-            env = os.environ.copy()
+            env = dict(os.environ)
             env["WYVERN_BIN"] = str(wyvern)
             env.pop("SC_RUNTIME_RELEASE", None)
             # Exercise the canonical shim template with the normal SDK checkout patches.

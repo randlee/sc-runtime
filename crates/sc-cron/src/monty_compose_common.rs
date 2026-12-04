@@ -13,16 +13,16 @@ pub(crate) enum ComposeHostError {
 impl ComposeHostError {
     pub(crate) const fn code(&self) -> &'static str {
         match self {
-            Self::Spawn { .. } => "HOST_SPAWN",
-            Self::Output { .. } => "HOST_OUTPUT",
-            Self::TimedOut => "HOST_TIMEOUT",
+            Self::Spawn { .. } => crate::constants::CODE_HOST_SPAWN,
+            Self::Output { .. } => crate::constants::CODE_HOST_OUTPUT,
+            Self::TimedOut => crate::constants::CODE_HOST_TIMEOUT,
         }
     }
     pub(crate) const fn recovery(&self) -> &'static str {
         match self {
-            Self::Spawn { .. } => "Check the configured executable and working directory.",
-            Self::Output { .. } => "Return valid UTF-8 output within each stream's output cap.",
-            Self::TimedOut => "Finish the CLI command within the schedule deadline.",
+            Self::Spawn { .. } => crate::constants::HOST_SPAWN_RECOVERY,
+            Self::Output { .. } => crate::constants::HOST_OUTPUT_RECOVERY,
+            Self::TimedOut => crate::constants::HOST_TIMEOUT_RECOVERY,
         }
     }
 }

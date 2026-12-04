@@ -1,0 +1,17 @@
+[package]
+name = "sc-storage"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Engine-neutral row storage contracts with ordered composite keys."
+# Held for 0.5.0: no published 0.4.0 crate depends on it (arch-ai approved).
+publish = false
+
+[features]
+default = ["async"]
+async = []
+blocking = []

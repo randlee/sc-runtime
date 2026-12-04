@@ -5,11 +5,12 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value};
 
+use crate::constants::MAX_NESTING_DEPTH;
 use crate::error::ConfigError;
 use crate::layers::{Layer, LayerSource};
 use crate::provenance::{Source, leaves};
 
-/// One JSON file.
+/// One file, parsed by extension with the enabled format features.
 ///
 /// The file is required unless [`optional`](Self::optional) is called.
 ///
@@ -31,7 +32,7 @@ pub struct FileSource {
 }
 
 impl FileSource {
-    /// Reads the JSON file at `path`.
+    /// Reads the file at `path`; unknown extensions are parsed as JSON.
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Self {
             path: path.into(),
@@ -63,6 +64,18 @@ impl FileSource {
     }
 
     fn read(&self) -> Result<Option<Value>, ConfigError> {
+        let parser = crate::formats::parser(&self.path)?;
+        if let Ok(metadata) = std::fs::metadata(&self.path)
+            && !metadata.is_file()
+        {
+            return Err(ConfigError::Read {
+                path: self.path.clone(),
+                source: std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "configuration path is not a regular file",
+                ),
+            });
+        }
         let bytes = match std::fs::read(&self.path) {
             Ok(bytes) => bytes,
             Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
@@ -81,14 +94,7 @@ impl FileSource {
                 });
             }
         };
-        serde_json::from_slice(&bytes)
-            .map(Some)
-            .map_err(|error| ConfigError::Parse {
-                path: self.path.clone(),
-                line: error.line(),
-                column: error.column(),
-                message: error.to_string(),
-            })
+        parser(&self.path, &bytes).map(Some)
     }
 
     fn check_accepted(&self, value: &Value) -> Result<(), ConfigError> {
@@ -212,7 +218,7 @@ impl EnvSource {
         aliases.sort_by(|left, right| left.0.cmp(&right.0));
         for (variable, path) in aliases {
             for (name, value) in &self.environment {
-                if name.as_os_str() == variable.as_str() {
+                if self.excluded.as_ref() != Some(name) && name.as_os_str() == variable.as_str() {
                     prefixed.push((name, value, Some(path)));
                 }
             }
@@ -255,7 +261,10 @@ impl LayerSource for EnvSource {
             overlay,
         );
         for (path, origin) in applied {
-            layer = layer.replace_at(path.clone()).attribute(path, origin);
+            layer = layer
+                .replace_at(path.clone())
+                .applied_variable(origin.name.clone())
+                .attribute(path, origin);
         }
         Ok(Some(layer))
     }
@@ -276,9 +285,12 @@ fn parse_value(raw: &str) -> Value {
 
 /// Sets `value` at `path`, creating missing objects on the way.
 ///
-/// Fails on an empty path or empty segment, or when the walk meets a value
-/// that is not an object.
+/// Fails before creating objects when the path exceeds 64 segments. Also fails
+/// on an empty path/segment or when the walk meets a non-object.
 fn set_path(root: &mut Value, path: &[String], value: Value) -> Result<(), ()> {
+    if path.len() > MAX_NESTING_DEPTH {
+        return Err(());
+    }
     let Some((leaf, parents)) = path.split_last() else {
         return Err(());
     };

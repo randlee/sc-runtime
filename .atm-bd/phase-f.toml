@@ -1,0 +1,6 @@
+profile = "hexide-lite"
+profile_path = ".claude/skills/hexide-lite/profile.toml"
+lead = "run-lead"
+root = "run-phase-f"
+integration_branch = "integrate/phase-f"
+repo = "randlee/sc-runtime"

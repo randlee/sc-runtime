@@ -99,7 +99,7 @@ each waits until a project asks for it.
 The GitHub repository `randlee/sc-runtime` MUST contain one Cargo workspace,
 declared in the root `Cargo.toml`.
 
-The workspace members MUST be exactly these library crates. Amended 2026-10-25 ([ADR-RUN-0012](architecture.md), [ADR-RUN-0013](architecture.md)): `sc-runtime-db-sqlite` and `sc-cron` are members. `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](requirements.md); feature-off generated builds do not link it.
+The workspace members MUST be exactly these crates. Amended 2026-10-25 ([ADR-RUN-0012](architecture.md), [ADR-RUN-0013](architecture.md)): `sc-runtime-db-sqlite` and `sc-cron` are members. `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](requirements.md); feature-off generated builds do not link it.
 
 | Member path | Crate name | Purpose |
 |---|---|---|
@@ -110,6 +110,7 @@ The workspace members MUST be exactly these library crates. Amended 2026-10-25 (
 | `crates/sc-runtime-db-sqlite` | `sc-runtime-db-sqlite` | rusqlite write actor; one connection, one thread |
 | `crates/sc-cron` | `sc-cron` | SQLite-backed cron; the app registers the job |
 | `crates/sc-cron-commands` (Phase C target) | `sc-cron-commands` | optional standard cron DTOs and scheduler adapter; ADR-RUN-0019 |
+| `crates/sc-config-py` | `sc-config-py` | Python binding of `sc-config`, shipped only as the `sc-config` wheel; [REQ-CFGPY-0001](sc-config-py/requirements.md) |
 
 Phase C amendment: the new adapter member is planned, not yet implemented.
 Its default DTO graph and optional scheduler edge are defined by
@@ -168,8 +169,8 @@ are not valid Rust until rendered.
    A missing directory is not a member. At the close of sprint `b-1` the glob
    resolves to `crates/sc-config`, `crates/sc-transport`, `crates/sc-command`,
    `crates/sc-runtime`, and `crates/sc-runtime-db-sqlite`. Sprint `b-3` adds
-   `crates/sc-cron` and does not edit `Cargo.toml`. The member set is then
-   the six crates in the table above.
+   `crates/sc-cron` and does not edit `Cargo.toml`. The member set is the
+   crates in the table above.
    `cargo metadata --no-deps --format-version 1` lists those packages and
    lists no package whose manifest path is under `template/`. Amended
    2026-10-25.
@@ -401,7 +402,7 @@ that plain `cargo generate` works without the driver, and therefore runs
 A workflow file under `.github/workflows/` (the crate CI workflow) MUST run
 `just lint` and `just test` at the repository root on every pull request.
 
-`just lint` with no profile runs the sc-lint 0.8.6 full profile through
+`just lint` with no profile runs the sc-lint full profile through
 `.sc-lint/bootstrap.py` and `sc-lint.toml`: `sc-lint lint sc-boundary` (the
 `boundary` lint), line-counts, `cargo fmt --all -- --check`,
 `cargo clippy --workspace --exclude sc-cron --all-targets -- -D warnings`, and
@@ -459,8 +460,7 @@ minimum checks and no longer sufficient proof. All tool-crate exclusions remain.
 This requirement is decided in this document; the sc-runtime design does not
 state it.
 
-1. For each workspace crate (`sc-config`, `sc-transport`, `sc-command`,
-   `sc-runtime`, and, from the 2026-10-25 amendment, `sc-runtime-db-sqlite` and `sc-cron`)
+1. For each workspace member in the table of [REQ-RUN-0001](requirements.md)
    the repository MUST contain a boundary manifest: one or more TOML files under `boundaries/<crate>/` at the
    repository root, in the format read by the `sc-lint-boundary` tool.
 2. The manifest format, as observed in the sc-lint repository, is TOML with
@@ -480,11 +480,12 @@ state it.
    | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
    |---|---|---|
    | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
+   | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
    | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
    | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
    | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for the injected canonical logger contract. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
 | `sc-runtime-db-sqlite` | none | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
-| `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` 0.1.1, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
+| `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
 | `sc-cron-commands` (Phase C target) | defaults-off `sc-command`; optional `sc-cron` under non-default scheduler feature | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, full observability/OTLP and production tool crates |
 
 Phase C also forbids sc-command→sc-cron-commands and
@@ -518,8 +519,8 @@ criterion 5 `cargo tree` checks. sc-lint 0.8.0 cannot fail a crates.io edge,
 so b-13's types-only rule is measured with direct-depth `cargo tree` checks
 for `sc-runtime` and `sc-cron`; each may print `sc-observability-types ` but
 must print no direct `sc-observability ` or `sc-observability-otlp ` line.
-`allowed_dependents` is empty for `sc-config`, `sc-runtime`,
-`sc-runtime-db-sqlite`, and `sc-cron`; it is `sc-runtime` for
+`allowed_dependents` is `sc-config-py` only for `sc-config`; it is empty for
+`sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, and `sc-cron`; it is `sc-runtime` for
 `sc-transport`, and temporarily runtime+cron for `sc-command` under ADR-RUN-0017. The edge `sc-runtime` -> `sc-config` is absent, so it is not an
 `allowed_dependents` entry and it is a `forbidden_edges` entry
 `sc-runtime -> sc-config`. The measurement is the sprint a-1 evidence record
@@ -529,6 +530,7 @@ for the other edges, and sprint a-5 for this absent edge.
    Each list is owned by that crate's own requirement, and the manifest's
    `allowed_dependencies` MUST equal the row above plus that list:
    [NFR-CFG-0002](sc-config/requirements.md) for `sc-config`,
+   [NFR-CFGPY-0001](sc-config-py/requirements.md) for `sc-config-py`,
    [NFR-TRN-0001](sc-transport/requirements.md) for `sc-transport`,
    [NFR-CMD-0001](sc-command/requirements.md) for `sc-command`,
    [NFR-RT-0003](sc-runtime/requirements.md) for `sc-runtime`,
@@ -569,12 +571,8 @@ built in parallel without touching each other.
 
 ### Success Criteria
 
-1. `boundaries/sc-config/`, `boundaries/sc-transport/`,
-   `boundaries/sc-command/`, `boundaries/sc-runtime/`,
-   `boundaries/sc-runtime-db-sqlite/`, and `boundaries/sc-cron/` each exist
-   and contain at least one `.toml` file. The six workspace members are
-   `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`,
-   `sc-runtime-db-sqlite`, and `sc-cron`.
+1. For each workspace member in the table of REQ-RUN-0001,
+   `boundaries/<crate>/` exists and contains at least one `.toml` file.
 2. Each manifest's `forbidden_edges` lists `"<owner> -> <target>"` strings
    only when `<target>` is a workspace member of that crate's lint tree at
    the sprint that creates the manifest (the inter-crate forbidden edges
@@ -585,8 +583,9 @@ built in parallel without touching each other.
    `forbidden_edges` on sc-lint 0.8.0; criterion 5 enforces those names with
    `cargo tree`. The obligation-3 table states the full policy. No manifest of
    `sc-config`, `sc-transport` or `sc-command` lists another workspace crate
-   under `allowed_dependencies`. `allowed_dependents` is empty for `sc-config`,
-   `sc-runtime`, `sc-runtime-db-sqlite`, and `sc-cron`, and is `sc-runtime`
+   under `allowed_dependencies`. `allowed_dependents` is `sc-config-py` only for
+   `sc-config`, is empty for `sc-config-py`, `sc-runtime`,
+   `sc-runtime-db-sqlite`, and `sc-cron`, and is `sc-runtime`
    only for `sc-transport` and `sc-command`. The absent `sc-runtime` →
    `sc-config` edge is not copied into
    `allowed_dependents`. Sprint a-1 recorded this split in
@@ -596,8 +595,7 @@ built in parallel without touching each other.
 4. Negative check: adding `sc-transport` as a dependency of `sc-command` in a
    scratch branch makes `just lint` exit non-zero with a boundary violation
    naming that edge.
-5. For each of the six workspace members `sc-config`, `sc-transport`,
-   `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, and `sc-cron`,
+5. For each crate with a row in the obligation 3 table,
    `cargo tree -p <crate> -e normal --prefix none` prints no line beginning
    with `<name> ` (the name followed by a space) for any `<name>` in that
    crate's "Forbidden edges" cell. For `sc-transport` and `sc-command` the
@@ -1363,7 +1361,7 @@ crate-wide ban on process spawning in
 `std::process::Command` and `tokio::process`) to the `Client` code, and
 amending [NFR-TRN-0001](sc-transport/requirements.md) if a dependency is
 added. A new library crate requires amending
-[REQ-RUN-0001](requirements.md) (exactly four workspace crates),
+[REQ-RUN-0001](requirements.md),
 [REQ-RUN-0005](requirements.md), [ADR-RUN-0002](architecture.md) and
 [ADR-RUN-0003](architecture.md), and the crate must itself satisfy
 [NFR-RUN-0001](requirements.md).  
@@ -1984,19 +1982,23 @@ use and the path CI tests cannot drift apart.
 
 ---
 
-## REQ-RUN-0307: sc-lint 0.8.6 consumer install
+## REQ-RUN-0307: sc-lint consumer install
 
 **Status:** Active  
 
 ### Requirement Statement
 
-Every SC repository exposes the same base `just` commands. sc-lint 0.8.6
-installs them. The placeholder `Justfile` and the prototype-handoff order are
+Every SC repository exposes the same base `just` commands. sc-lint installs
+them. The minimum sc-lint version is `0.8.9`, for this repository and for a
+generated project. This item is the only record that states that number;
+other records refer to it. The placeholder `Justfile` and the prototype-handoff order are
 retired.
 
 1. The install command is `sc-lint init --just`.
-2. The template commits `template/sc-lint.toml` with `minimum_version` 0.8.6
-   and `template/.sc-lint/bootstrap.py`. `sc-lint.toml` is the consumer pin.
+2. The template commits `template/sc-lint.toml`, whose `minimum_version` is
+   the minimum version above, and `template/.sc-lint/bootstrap.py`. The
+   `sc-lint.toml` at the repository root MUST set the same
+   `minimum_version`. `sc-lint.toml` is the consumer pin.
    The only additional invocation wiring is the three analyzer entries below.
 3. The public recipes are `setup`, `lint`, `test`, and `upgrade`.
 4. The consumer-owned recipe `db-prepare` regenerates the checked-in `sqlx`
@@ -2025,9 +2027,10 @@ remain after a later init.
 
 ### Success Criteria
 
-1. `template/sc-lint.toml` sets `minimum_version` to `0.8.6`, and
-   `template/.sc-lint/bootstrap.py` exists. `template/` contains no
-   placeholder `Justfile` that stands in for this install.
+1. `template/sc-lint.toml` and the root `sc-lint.toml` each set
+   `minimum_version` to `0.8.9`, and `template/.sc-lint/bootstrap.py`
+   exists. `template/` contains no placeholder `Justfile` that stands in
+   for this install.
 2. In a project generated from `wizard/fixtures/sqlite-mcp.json`,
    `just --list` shows `setup`, `lint`, `test`, `upgrade`, and `db-prepare`.
 3. In that project `just lint` and `just test` exit 0 with no edits.
@@ -2046,7 +2049,7 @@ remain after a later init.
    configuration-derived application crate/edge inventory (ADR-RUN-0005).
 
 
-Current invocation contract (sc-lint **0.8.6** for repository and consumer):
+Current invocation contract, for repository and consumer:
 
 ```toml
 [[tool.sc-lint.lint]]
@@ -2069,7 +2072,7 @@ After setup it is consumer-owned: later setup/upgrade and repeated
 `sc-lint init --just` must preserve policy edits, analyzer declarations, both
 profiles and `db-prepare`. Bootstrap execution receipts must identify all three
 exact analyzer commands and zero statuses; TOML inspection alone is insufficient.
-ADR-RUN-0005 records the active 0.8.6 contract. Native repeated initialization
+ADR-RUN-0005 records the active contract. Native repeated initialization
 must succeed while preserving customized consumer files. Historical Phase C
 evidence records the 0.8.4 exit-3 behavior and remains unchanged.
 
@@ -4201,8 +4204,8 @@ The `cargo-generate` template under `template/` MUST NOT contain:
   as snapshots of `openapi.json`, of the MCP `tools/list` result or of the
   clap command model.
 
-The template commits the sc-lint 0.8.6 consumer install:
-`template/sc-lint.toml` (`minimum_version` 0.8.6) and
+The template commits the sc-lint consumer install of
+[REQ-RUN-0307](requirements.md): `template/sc-lint.toml` and
 `template/.sc-lint/bootstrap.py`, installed with `sc-lint init --just`.
 Public recipes are `setup`, `lint`, `test`, and `upgrade`. The
 consumer-owned recipe `db-prepare` survives a later init. Those files and
@@ -4240,7 +4243,8 @@ rule changes from sc-lint and nothing in this repository changes.
    `rustfmt.toml`, `.rustfmt.toml`, `deny.toml`, copied maintainer manifests,
    any `*.just` file.
 2. `grep -rn "^\[lints\|^\[workspace.lints" template` prints nothing.
-3. `template/sc-lint.toml` sets `minimum_version` to `0.8.6`, and
+3. `template/sc-lint.toml` sets `minimum_version` to the version
+   [REQ-RUN-0307](requirements.md) states, and
    `template/.sc-lint/bootstrap.py` exists. `template/` contains no
    placeholder `Justfile`. Recipe names are checked by REQ-RUN-0307.
 4. `template/` contains no snapshot file of `openapi.json`, of MCP
@@ -4627,3 +4631,64 @@ identity checks cover normal/build, renamed and target-specific dependencies,
 production Rust imports, and Cargo normal/build transitive trees for supported
 production features. Dev-only fixtures remain permitted. The Monty registry
 and optional adapters are documented in [the generated example](sc-cron/monty-generated-example.md).
+
+<!-- run-gh3i draft: proposed records below -->
+
+## REQ-RUN-0333: Generated applications use the published storage adapters
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A generated application is the workspace that the template produces. The server engine is Postgres or MySQL. The cargo tree of a generated application is the output of `cargo tree --workspace -e normal --prefix none` in it. A round-trip test of a row type writes one row of that type through `Storage<T>` to a database whose tables the application's schema spec created, reads the row back and compares every column. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. A row type is a Rust type that implements `StorageRow`. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. `sc-cron` is the workspace crate that holds the cron scheduler. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. The scheduler is the component of `sc-cron` that runs schedules when they are due. Cron is the scheduler feature of a generated application. The no-database layout is the template choice that generates an application with no database. An application database is a database that a generated application opens for its own rows.
+
+**MUST statements:**
+
+- A generated application with SQLite MUST store its rows through `sc-runtime-db-sqlite`.
+- A generated application with a server engine MUST store that engine's rows through `sc-runtime-db-sqlx`.
+- A generated application MUST select its server engine with a cargo feature of `sc-runtime-db-sqlx`.
+- A generated daemon with cron MUST pass the storage of an application database to the cron scheduler.
+- A generated daemon with cron and SQLite MUST pass the storage of the SQLite database by default.
+- Generation MUST reject cron together with the no-database layout.
+- A generated application MUST ship one schema spec for its own tables.
+- A generated daemon MUST register every schema spec of its application before it accepts a request.
+- A generated daemon with cron MUST register the schema spec of `sc-cron` before it starts the cron scheduler.
+- A generated application MUST have one round-trip test for each of its row types.
+- A round-trip test MUST run on each engine that the application was generated for.
+
+**MUST NOT statements:**
+
+- The cargo tree of a generated application MUST NOT list `sqlx-sqlite`.
+- The cargo tree of a generated application MUST NOT list two versions of `libsqlite3-sys`.
+- A generated application MUST NOT call `sqlx::query!`.
+- A generated application MUST NOT call `sqlx::query_as!`.
+- A generated application MUST NOT contain a `.sqlx` directory.
+- A generated application MUST NOT contain a `migrations` directory.
+
+### Rationale
+
+One storage path per engine for application rows and cron rows (PRD-STO-2, PRD-CRON-3, PRD-CRON-4). An application with SQLite links one SQLite client library. The owner ruled on 2026-12-02 that compile-time-checked `query!` is given up, because the SQL is generated, and that a round-trip test per row type is added; schemas follow ADR-RUN-0024.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The generation test for each database layout builds and its cargo tree passes both MUST NOT checks.
+- [ ] The generation test with cron and the `none` layout fails with the cron-needs-a-database error.
+- [ ] A generated daemon test writes a schedule and reads it from the application's SQLite file.
+- [ ] The generation test for each database layout runs the generated round-trip tests, and they pass.
+- [ ] `rg 'query!|query_as!'` over a generated application prints nothing, and it has no `.sqlx` and no `migrations` directory.
+- [ ] A generated daemon test starts on an empty database and reads the stored version of the application's schema owner and of `sc-cron`.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0024
+- ADR-RUN-0301
+- ADR-RUN-0305

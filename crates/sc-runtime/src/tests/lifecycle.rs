@@ -1,8 +1,9 @@
+#![cfg(test)]
 //! Application cleanup retains singleton and successful store ownership.
 
 use super::*;
 
-const WAIT: Duration = Duration::from_secs(5);
+use crate::constants::HANG_GUARD;
 
 async fn cleanup_blocks_restart(startup_error: bool) {
     let dir = tempfile::tempdir().expect("root");
@@ -34,28 +35,33 @@ async fn cleanup_blocks_restart(startup_error: bool) {
                 }
             })
             .routes(|_| OpenApiRouter::new())
-            .with_control(RunControl::detached(Some(ready), Some(stopping)))
-            .run_with_cleanup(move || async move {
-                if !startup_error {
-                    assert!(
-                        store_lifetime.upgrade().is_some(),
-                        "stores survive through cleanup"
-                    );
-                }
-                let worker = worker_rx.await.expect("started worker");
-                draining.send(()).expect("drain notice");
-                worker.await.expect("worker joined");
-            })
+            .with_control(RunControl::detached(Some(stopping)))
+            .run_with_cleanup_and_bound(
+                move |ep| {
+                    let _ = ready.send(ep);
+                },
+                move || async move {
+                    if !startup_error {
+                        assert!(
+                            store_lifetime.upgrade().is_some(),
+                            "stores survive through cleanup"
+                        );
+                    }
+                    let worker = worker_rx.await.expect("started worker");
+                    draining.send(()).expect("drain notice");
+                    worker.await.expect("worker joined");
+                },
+            )
             .await
     });
     if !startup_error {
-        tokio::time::timeout(WAIT, serving)
+        tokio::time::timeout(HANG_GUARD, serving)
             .await
             .expect("ready bound")
             .expect("serving");
         stop.send(()).expect("stop");
     }
-    tokio::time::timeout(WAIT, drained)
+    tokio::time::timeout(HANG_GUARD, drained)
         .await
         .expect("drain bound")
         .expect("draining");
@@ -67,18 +73,18 @@ async fn cleanup_blocks_restart(startup_error: bool) {
             Ok(())
         })
         .routes(|()| OpenApiRouter::new())
-        .with_control(RunControl::detached(None, None))
+        .with_control(RunControl::detached(None))
         .run();
-    let result = tokio::time::timeout(WAIT, second)
+    let result = tokio::time::timeout(HANG_GUARD, second)
         .await
         .expect("contender bound");
-    assert!(matches!(result, Err(RuntimeError::LockHeld { .. })));
+    assert!(matches!(result, Err(ref error) if error.kind() == crate::RuntimeErrorKind::LockHeld));
     assert!(
         !opened.load(Ordering::SeqCst),
         "replacement cannot start its worker while old worker drains"
     );
     release.send(()).expect("release drain");
-    let result = tokio::time::timeout(WAIT, task)
+    let result = tokio::time::timeout(HANG_GUARD, task)
         .await
         .expect("join bound")
         .expect("join");
@@ -88,7 +94,7 @@ async fn cleanup_blocks_restart(startup_error: bool) {
     Daemon::builder(&app(), &config)
         .stores(|| async { Ok(()) })
         .routes(|()| OpenApiRouter::new())
-        .with_control(RunControl::detached(None, Some(stopping)))
+        .with_control(RunControl::detached(Some(stopping)))
         .run()
         .await
         .expect("replacement starts after old worker join");
@@ -116,7 +122,7 @@ async fn early_error_drops_unused_startup_sender_before_cleanup() {
             Ok(())
         })
         .routes(|()| OpenApiRouter::new())
-        .with_control(RunControl::detached(None, None))
+        .with_control(RunControl::detached(None))
         .run_with_cleanup(move || async move {
             assert!(
                 receiver.await.is_err(),
@@ -124,7 +130,7 @@ async fn early_error_drops_unused_startup_sender_before_cleanup() {
             );
         });
     assert!(
-        tokio::time::timeout(WAIT, run)
+        tokio::time::timeout(HANG_GUARD, run)
             .await
             .expect("cleanup cannot deadlock")
             .is_err()
