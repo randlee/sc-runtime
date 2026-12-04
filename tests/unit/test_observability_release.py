@@ -392,6 +392,7 @@ class ReleaseGuardTests(unittest.TestCase):
                 "observability-registry-only",
                 "release-contract-sources",
                 "benchmark-pass",
+                "release-plan-dry-run",
             ],
         )
         self.assertEqual(
