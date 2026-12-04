@@ -46,6 +46,10 @@ A unique index of Postgres or MySQL does not treat two null values as equal, so 
 - [ ] The test `concurrent_null_key_writes_are_serialized` of `tests/postgres.rs` and `tests/mysql.rs` holds two writers of the same null key after their delete and before their insert with a lock that the test controls, releases them, and asserts one stored row.
 - [ ] The test `killed_null_writer_rolls_back_delete` of `tests/postgres.rs` and `tests/mysql.rs` ends the session of a writer that is held after its delete and asserts a typed error and the earlier row.
 - [ ] The test `failed_null_key_write_preserves_prior_row_when_error_is_swallowed` of `tests/mysql.rs` makes the insert of a null-key write fail inside a caller's transaction, lets the producer return success, and asserts the earlier row.
+- [ ] The test `rejected_write_does_not_leave_a_committed_row` of `tests/mysql.rs` writes a row whose stored value differs from the value sent, asserts the typed error of the write and asserts that a later read finds no such row.
+- [ ] The test `swallowed_verification_failure_does_not_commit_the_write` of `tests/mysql.rs` makes the same write fail inside a caller's transaction, lets the producer return `Ok` and asserts that the committed transaction did not store the row.
+- [ ] The test `cancelling_standalone_write_releases_its_transaction` of `tests/mysql.rs` drops a standalone write that is held by the server and asserts that the row is absent and that the next write on the pool succeeds.
+- [ ] The test `standalone_write_keeps_verification_on_the_transaction_connection` of `src/mysql.rs` asserts that the standalone MySQL write begins a transaction, runs the write and its verification read on that transaction's connection, and commits after them. No test drives a second session between the write and the read.
 - [ ] A unit test per engine asserts the whole SQL text of a write and of an insert of a row whose key holds no null value.
 
 ### Related Documents
