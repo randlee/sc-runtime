@@ -19,12 +19,40 @@ pub(crate) enum WriteOp {
         row: RowType,
         values: Vec<StorageValue>,
     },
+    #[cfg(feature = "async")]
+    Insert {
+        row: RowType,
+        values: Vec<StorageValue>,
+    },
     Delete {
         row: RowType,
         key: Vec<StorageValue>,
     },
 }
 impl WriteOp {
+    #[cfg(feature = "async")]
+    pub(crate) fn from_description(
+        row: sc_storage::RowDescription,
+        values: Vec<StorageValue>,
+        insert: bool,
+    ) -> Self {
+        let row = RowType::from_description(row);
+        if insert {
+            Self::Insert { row, values }
+        } else {
+            Self::Write { row, values }
+        }
+    }
+    #[cfg(feature = "async")]
+    pub(crate) fn delete_description(
+        row: sc_storage::RowDescription,
+        key: Vec<StorageValue>,
+    ) -> Self {
+        Self::Delete {
+            row: RowType::from_description(row),
+            key,
+        }
+    }
     pub(crate) fn write<T: StorageRow>(value: &T) -> Result<Self, StorageError> {
         let row = RowType::of::<T>()?;
         let values = value.encode()?;
@@ -42,12 +70,19 @@ impl WriteOp {
         })
     }
     pub(crate) fn stored(&self, changed: u64) -> bool {
-        !matches!(self, Self::Write { .. }) || changed == 1
+        match self {
+            Self::Write { .. } => changed == 1,
+            #[cfg(feature = "async")]
+            Self::Insert { .. } => changed == 1,
+            _ => true,
+        }
     }
     pub(crate) fn execute(&self, connection: &Connection) -> Result<u64, SqliteWriterError> {
         let (sql, params) = match self {
             #[cfg(any(test, feature = "blocking"))]
             Self::Raw { sql, params } => return crate::batch::execute_sql(connection, sql, params),
+            #[cfg(feature = "async")]
+            Self::Insert { row, values } => return insert(connection, row, values),
             Self::Write { row, values } => {
                 let key_values = || {
                     row.keys.iter().map(|name| {
@@ -104,6 +139,13 @@ pub(crate) enum ReadOutput {
     Count(u64),
 }
 impl ReadOp {
+    #[cfg(feature = "async")]
+    pub(crate) fn from_description(row: sc_storage::RowDescription, kind: ReadKind) -> Self {
+        Self {
+            row: RowType::from_description(row),
+            kind,
+        }
+    }
     pub(crate) fn new<T: StorageRow>(kind: ReadKind) -> Result<Self, StorageError> {
         let row = RowType::of::<T>()?;
         match &kind {
@@ -177,6 +219,50 @@ impl ReadOp {
             .map(ReadOutput::Rows)
             .map_err(SqliteWriterError::sqlite)
     }
+}
+#[cfg(feature = "async")]
+fn key_values<'a>(
+    row: &'a RowType,
+    values: &'a [StorageValue],
+) -> impl Iterator<Item = Result<&'a StorageValue, SqliteWriterError>> {
+    row.keys.iter().map(|name| {
+        row.columns
+            .iter()
+            .position(|column| column == name)
+            .and_then(|index| values.get(index))
+            .ok_or_else(|| {
+                SqliteWriterError::sqlite(rusqlite::Error::InvalidParameterName(
+                    "missing key column".into(),
+                ))
+            })
+    })
+}
+#[cfg(feature = "async")]
+fn insert(
+    connection: &Connection,
+    row: &RowType,
+    values: &[StorageValue],
+) -> Result<u64, SqliteWriterError> {
+    let sql = row.statements();
+    let has_null = key_values(row, values).try_fold(false, |has_null, value| {
+        value.map(|value| has_null || matches!(value, StorageValue::Null))
+    })?;
+    if has_null {
+        let key = key_values(row, values).collect::<Result<Vec<_>, _>>()?;
+        let exists = connection
+            .prepare_cached(&sql.key)
+            .and_then(|mut statement| {
+                statement.exists(params_from_iter(key.into_iter().map(BoundValue)))
+            })
+            .map_err(SqliteWriterError::sqlite)?;
+        if exists {
+            return Err(SqliteWriterError::sqlite(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CONSTRAINT_PRIMARYKEY),
+                Some("full storage key already exists".into()),
+            )));
+        }
+    }
+    crate::batch::execute_sql(connection, &sql.insert, values.iter().map(BoundValue))
 }
 fn filter_sql(filter: &Filter) -> Result<String, SqliteWriterError> {
     let mut parts = Vec::new();

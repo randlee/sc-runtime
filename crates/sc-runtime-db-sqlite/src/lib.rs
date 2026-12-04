@@ -5,6 +5,8 @@ mod core;
 mod options;
 mod reader_pool;
 mod reply;
+#[cfg(feature = "async")]
+mod transaction;
 mod writer;
 
 #[cfg(feature = "async")]

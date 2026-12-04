@@ -1,5 +1,6 @@
 //! Futures submit to owned native workers; no native SQLite runs on the caller.
 mod submit;
+mod transaction;
 use crate::{
     SqliteOpenOptions,
     core::{Core, storage_error},
