@@ -200,6 +200,8 @@ One commit acknowledges every write that arrived together, and no caller sees su
 - [ ] The test `batch_collection_leaves_write_received_after_deadline_for_next_transaction` of `src/writer/mod.rs` asserts a batch of 1 and one request still in the channel.
 - [ ] The test `scalar_and_composite_round_trips_are_durable_and_isolate_full_keys` of `src/async_impl/tests.rs` counts the written row through a second SQLite connection after `write` returns.
 - [ ] The test `acknowledged_write_is_visible_to_a_later_transaction` of `src/async_impl/transaction/tests.rs` reads an acknowledged row inside a later transaction.
+- [ ] The test `engine_rollback_fails_the_entire_collected_batch_and_leaves_writer_usable` of `src/writer/tests/rollback.rs` runs a batch of three writes on a table with `ON CONFLICT ROLLBACK`, asserts the same constraint error for all three, counts no stored row, and stores a row in the next batch.
+- [ ] The test `statement_abort_preserves_other_collected_batch_members` of `src/writer/tests/rollback.rs` runs the same batch on a table with `ON CONFLICT ABORT` and reads the first and third rows.
 - [ ] `just adr-run-0011` (`scripts/adr_run_0011_grep.py`) exits 0.
 
 ### Related Documents
