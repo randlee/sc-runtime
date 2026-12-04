@@ -9,6 +9,42 @@ use crate::{
 };
 use std::num::NonZeroU32;
 
+struct NullLabel;
+impl crate::StorageRow for NullLabel {
+    const TABLE: &'static str = "conformance_items";
+    const COLUMNS: &'static [&'static str] = &["id", "label", "score", "ratio"];
+    const KEY_COLUMNS: &'static [&'static str] = &["id"];
+    fn encode(&self) -> Result<Vec<V>, StorageError> {
+        Ok(vec![V::Integer(1), V::Null, V::Null, V::Real(0.0)])
+    }
+    fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+        match values.as_slice() {
+            [V::Integer(1), V::Null, V::Null, V::Real(value)] if *value == 0.0 => Ok(Self),
+            _ => Err(producer_error()),
+        }
+    }
+}
+
+/// A database NOT NULL refusal is a sourced constraint error.
+///
+/// # Errors
+/// Returns unexpected adapter failures.
+pub async fn transaction_rejects_null_required_column<S: AtomicStorage>(
+    storage: &S,
+) -> Result<(), StorageError> {
+    let spec = TransactionSpec::new("null required column", Mode::ReadWrite);
+    let error = storage
+        .transaction(&spec, |tx| {
+            Box::pin(async move { tx.write(&NullLabel).await })
+        })
+        .await
+        .expect_err("NOT NULL must reject the row");
+    assert_eq!(error.kind(), StorageErrorKind::Constraint);
+    assert!(!error.retryable());
+    assert!(std::error::Error::source(&error).is_some());
+    Ok(())
+}
+
 fn pair() -> Pair {
     Pair {
         tenant: "tenant".into(),

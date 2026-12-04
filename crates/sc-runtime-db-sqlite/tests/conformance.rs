@@ -93,6 +93,7 @@ mod async_suite {
         transaction_read_where_honors_large_limit,
         transaction_commits_two_row_types,
         transaction_rolls_back_producer_error,
+        transaction_rejects_null_required_column,
         transaction_handle_crud_and_queries,
         read_only_transaction_refuses_mutations,
         transaction_value_error_and_borrowed_producer,
