@@ -190,6 +190,14 @@ name = "sc-storage-both"
 command = ["cargo", "test", "-p", "sc-storage", "--features", "async,blocking"]
 
 [[tool.sc-lint.test]]
+name = "sc-storage-conformance"
+command = ["cargo", "test", "-p", "sc-storage", "--features", "conformance"]
+
+[[tool.sc-lint.test]]
+name = "sc-storage-blocking-conformance"
+command = ["cargo", "test", "-p", "sc-storage", "--no-default-features", "--features", "blocking,conformance"]
+
+[[tool.sc-lint.test]]
 name = "sc-runtime-db-sqlite-blocking"
 command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--no-default-features", "--features", "blocking"]
 
