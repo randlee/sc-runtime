@@ -1,6 +1,14 @@
 record   = "REQ-DBSQ-0007"
 language = "rust"
 files    = ["crates/sc-runtime-db-sqlite/src/async_impl/submit.rs"]
+# Matches an async function that takes a WriteOp, awaits a reserve() on the channel, then awaits the receiver of its oneshot channel. No function name is pinned.
 query    = '''
-(function_item (function_modifiers) @mod name: (identifier) @name (#match? @mod "async") (#eq? @name "write"))
+(function_item
+  (function_modifiers) @mod
+  parameters: (parameters (parameter type: (type_identifier) @op))
+  body: (block
+    (let_declaration pattern: (tuple_pattern (identifier) (identifier) @rx) value: (call_expression function: (scoped_identifier path: (identifier) @once name: (identifier) @make)))
+    (let_declaration value: (try_expression (call_expression function: (field_expression value: (try_expression (await_expression (call_expression arguments: (arguments . (call_expression function: (field_expression field: (field_identifier) @admit))))))))))
+    (try_expression (call_expression function: (field_expression value: (try_expression (await_expression (call_expression arguments: (arguments . (identifier) @reply))))))))
+  (#match? @mod "async") (#eq? @op "WriteOp") (#eq? @once "oneshot") (#eq? @make "channel") (#eq? @admit "reserve") (#eq? @reply @rx))
 '''

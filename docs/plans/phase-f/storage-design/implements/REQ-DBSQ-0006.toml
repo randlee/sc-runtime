@@ -1,6 +1,10 @@
 record   = "REQ-DBSQ-0006"
 language = "rust"
 files    = ["crates/sc-runtime-db-sqlite/src/writer.rs"]
+# Matches a call of the bare name channel in a file that imports channel from tokio::sync::mpsc; an import from std::sync::mpsc does not match.
 query    = '''
-(call_expression function: (identifier) @f (#eq? @f "channel"))
+(source_file
+  (use_declaration argument: (scoped_use_list path: (scoped_identifier) @path list: (use_list (identifier) @imported)))
+  (impl_item body: (declaration_list (function_item body: (block (let_declaration value: (call_expression function: (identifier) @f))))))
+  (#eq? @path "tokio::sync::mpsc") (#eq? @imported "channel") (#eq? @f "channel"))
 '''
