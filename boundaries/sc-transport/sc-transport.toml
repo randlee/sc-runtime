@@ -33,6 +33,8 @@ forbidden_edges = [
   "sc-transport -> sc-runtime",
   "sc-transport -> sc-runtime-db-sqlite",
   "sc-transport -> sc-cron",
+  "sc-transport -> sc-storage",
+  "sc-transport -> sc-runtime-db-sqlx",
 ]
 
 [references]
