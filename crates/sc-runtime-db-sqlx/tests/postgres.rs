@@ -320,3 +320,139 @@ async fn not_null_violation_is_a_constraint() {
     })
     .await;
 }
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_POSTGRES_URL and a real PostgreSQL server"]
+async fn postgres_keyed_predicate_uses_btree_index() {
+    with_database_url(|_, url| async move {
+        let mut conn = bounded(PgConnection::connect(&url), "index probe connection")
+            .await
+            .expect("connect index probe");
+        bounded(
+            conn.execute(
+                "CREATE TABLE key_predicate_index_probe (
+                    id BIGINT PRIMARY KEY,
+                    payload TEXT NOT NULL
+                )",
+            ),
+            "index probe table creation",
+        )
+        .await
+        .expect("create indexed probe table");
+        bounded(
+            conn.execute("INSERT INTO key_predicate_index_probe VALUES (42, 'x')"),
+            "index probe rows",
+        )
+        .await
+        .expect("populate indexed probe table");
+
+        let mut tx = bounded(conn.begin(), "index probe transaction")
+            .await
+            .expect("begin index probe transaction");
+        bounded(
+            tx.execute("SET LOCAL enable_seqscan = off"),
+            "disable sequential scans locally",
+        )
+        .await
+        .expect("set local planner option");
+
+        let plan = bounded(
+            sqlx::query_scalar::<_, String>(
+                "EXPLAIN (COSTS OFF)
+                 SELECT payload FROM key_predicate_index_probe
+                 WHERE id = $1",
+            )
+            .bind(42_i64)
+            .fetch_all(&mut *tx),
+            "key predicate index plan",
+        )
+        .await
+        .expect("explain key predicate");
+        assert!(
+            plan.iter().any(|line| {
+                line.contains("Index Scan")
+                    || line.contains("Index Only Scan")
+                    || line.contains("Bitmap Index Scan")
+            }),
+            "expected the keyed predicate to use its primary-key btree index; plan: {plan:#?}"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_POSTGRES_URL and a real PostgreSQL server"]
+async fn nullable_key_reads_and_deletes_same_row() {
+    use sc_storage::{Storage, StorageError, StorageRow, StorageValue};
+
+    struct NullableKey(String);
+    impl StorageRow for NullableKey {
+        const TABLE: &'static str = "nullable_key_probe";
+        const COLUMNS: &'static [&'static str] = &["id", "payload"];
+        const KEY_COLUMNS: &'static [&'static str] = &["id"];
+
+        fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+            Ok(vec![StorageValue::Null, StorageValue::Text(self.0.clone())])
+        }
+
+        fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
+            match values.as_slice() {
+                [StorageValue::Null, StorageValue::Text(payload)] => Ok(Self(payload.clone())),
+                _ => Err(StorageError::new(
+                    sc_storage::StorageErrorKind::Other,
+                    "TEST.DECODE",
+                    "bad nullable key row",
+                    false,
+                    "inspect row",
+                )),
+            }
+        }
+    }
+
+    with_database_url(|db, url| async move {
+        let mut conn = bounded(
+            PgConnection::connect(&url),
+            "nullable key schema connection",
+        )
+        .await
+        .expect("connect nullable key schema");
+        bounded(
+            conn.execute("CREATE TABLE nullable_key_probe (id BIGINT, payload TEXT NOT NULL)"),
+            "nullable key schema creation",
+        )
+        .await
+        .expect("create nullable key table");
+        bounded(
+            conn.execute(
+                "CREATE UNIQUE INDEX nullable_key_probe_id_idx ON nullable_key_probe (id)",
+            ),
+            "nullable key index creation",
+        )
+        .await
+        .expect("create nullable key index");
+
+        db.write(&NullableKey("payload".into()))
+            .await
+            .expect("write row with NULL key");
+        assert_eq!(
+            Storage::<NullableKey>::read(&db, &[StorageValue::Null])
+                .await
+                .expect("read row with NULL key")
+                .expect("NULL keyed row exists")
+                .0,
+            "payload"
+        );
+        assert!(
+            Storage::<NullableKey>::delete(&db, &[StorageValue::Null])
+                .await
+                .expect("delete row with NULL key")
+        );
+        assert!(
+            Storage::<NullableKey>::read(&db, &[StorageValue::Null])
+                .await
+                .expect("read deleted NULL keyed row")
+                .is_none()
+        );
+    })
+    .await;
+}
