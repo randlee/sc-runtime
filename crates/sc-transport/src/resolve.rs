@@ -223,6 +223,23 @@ pub fn resolve_endpoint_from_env(
     resolve_endpoint(app, flag, environment.as_deref(), config)
 }
 
+/// Resolves an ordered endpoint list using the process environment.
+///
+/// Reads `SC_ENDPOINT` with `std::env::var_os` and forwards it to
+/// [`resolve_endpoints`]. Prefer the explicit form for parallel tests.
+///
+/// # Errors
+///
+/// Returns the same errors as [`resolve_endpoints`].
+pub fn resolve_endpoints_from_env(
+    app: &AppName,
+    flags: &[&OsStr],
+    config: &TransportConfig,
+) -> Result<Vec<Endpoint>, TransportError> {
+    let environment = std::env::var_os("SC_ENDPOINT");
+    resolve_endpoints(app, flags, environment.as_deref(), config)
+}
+
 fn platform_default(app: &AppName, config: &TransportConfig) -> Result<Endpoint, TransportError> {
     #[cfg(unix)]
     {

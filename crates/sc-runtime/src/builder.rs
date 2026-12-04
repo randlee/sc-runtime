@@ -479,8 +479,7 @@ fn resolve_endpoints(
         .iter()
         .map(std::ffi::OsString::as_os_str)
         .collect::<Vec<_>>();
-    let environment = std::env::var_os("SC_ENDPOINT");
-    sc_transport::resolve_endpoints(app, &flag_refs, environment.as_deref(), &transport)
+    sc_transport::resolve_endpoints_from_env(app, &flag_refs, &transport)
         .map_err(|err| RuntimeError::from_transport(TransportStep::Endpoint, err))
 }
 
