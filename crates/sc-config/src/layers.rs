@@ -82,15 +82,8 @@ impl Layer {
     }
 
     /// Records an applied variable name for deserialization errors.
-    ///
-    /// ```
-    /// use sc_config::{Layer, Source};
-    /// use serde_json::json;
-    /// let layer = Layer::new(Source::env("APP_PORT"), json!({"port": 42}))
-    ///     .applied_variable("APP_PORT".into());
-    /// ```
     #[must_use]
-    pub fn applied_variable(mut self, name: String) -> Self {
+    pub(crate) fn applied_variable(mut self, name: String) -> Self {
         self.variables.push(name);
         self
     }

@@ -76,24 +76,20 @@ fn empty_replacement_path_leaves_merge_behavior_unchanged() {
 }
 
 #[test]
-fn consumer_file_and_variable_are_reported_on_deserialization_failure() {
+fn consumer_file_is_reported_on_deserialization_failure() {
     let layer = Layer::new(
         Source::custom("keychain", "login"),
         json!({"port": "invalid"}),
     )
     .read_from("fixture.json".into())
-    .attribute(vec!["port".into()], Source::env("APP_PORT"))
-    .applied_variable("APP_PORT".into());
+    .attribute(vec!["port".into()], Source::env("APP_PORT"));
     let error = Layers::new()
         .push(keychain(layer))
         .load::<u64>()
         .unwrap_err();
     match error {
-        ConfigError::Deserialize {
-            files, variables, ..
-        } => {
+        ConfigError::Deserialize { files, .. } => {
             assert_eq!(files, [std::path::PathBuf::from("fixture.json")]);
-            assert_eq!(variables, ["APP_PORT"]);
         }
         other => panic!("unexpected error: {other}"),
     }
