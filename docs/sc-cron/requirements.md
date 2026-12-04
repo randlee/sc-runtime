@@ -245,7 +245,7 @@ command adapter is permitted by ADR-RUN-0019.
 
 *Amended 2026-12-02: [ADR-RUN-0023](../architecture.md) decision 5 removes the crate's own rusqlite store, so the words 'bundled' store, schema and SQLite below describe the store that decision removes. The owner decided on 2026-12-03 that the `ScheduleStore` trait is deleted and that the scheduler is `Scheduler<C, J>` over the concrete `CronStorage`; REQ-CRON-0022 (Proposed) supersedes the wording below on the `ScheduleStore` seam.*
 
-*Amended 2026-12-03: [ADR-RUN-0025](../architecture.md) (Proposed) has the stop domain read its grace and cleanup times from an injected clock, and production injects the real clock; the sentence on grace and cleanup deadlines below says so. **OPEN:** whether that injected clock is the clock the schedule reads is not decided.*
+*Amended 2026-12-03: [ADR-RUN-0025](../architecture.md) (Proposed) has the stop domain read its grace and cleanup times from an injected clock, and production injects the real clock; the sentence on grace and cleanup deadlines below says so. The architecture ruling of 2026-12-03 is that the stop domain's injected clock is the same `Clock` value the scheduler gets, passed as one argument (ADR-RUN-0025 decision 4).*
 
 The crate exposes the same nominal canonical logging receiver and supporting
 values through `sc_cron::observability`; no parallel trait is introduced.
