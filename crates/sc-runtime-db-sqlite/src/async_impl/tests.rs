@@ -238,7 +238,7 @@ async fn nullable_composite_keys_replace_and_delete_the_full_identity() {
         fn decode(values: Vec<V>) -> Result<Self, StorageError> {
             match <[V; 3]>::try_from(values) {
                 Ok([V::Null, V::Integer(n), V::Text(value)]) => Ok(Self { n, value }),
-                _ => Err(crate::writer::ops::invalid_value("nullable row")),
+                _ => Err(StorageError::invalid_value("nullable row")),
             }
         }
     }
