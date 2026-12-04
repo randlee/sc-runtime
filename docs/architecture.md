@@ -125,11 +125,11 @@ workspace-internal edges and the forbidden edges.
 
 | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
 |---|---|---|
-| `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
+| `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
 | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
-| `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
-| `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
-| `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for injected canonical events. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
+| `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
+| `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
+| `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for injected canonical events. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
 | `sc-storage` | none ([ADR-RUN-0023](architecture.md)) | every workspace crate, `rusqlite`, `sqlx` |
 | `sc-runtime-db-sqlite` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlx`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
 | `sc-runtime-db-sqlx` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlite`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. The `sqlx` SQLite driver is absent and is checked with `cargo tree` |
@@ -574,11 +574,11 @@ as its own selection.
 
    | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
    |---|---|---|
-   | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
+   | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
    | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
-   | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
-   | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
-   | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for injected canonical events. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
+   | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
+   | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
+   | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for injected canonical events. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
    | `sc-storage` | none ([ADR-RUN-0023](architecture.md)) | every workspace crate, `rusqlite`, `sqlx` |
    | `sc-runtime-db-sqlite` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlx`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
    | `sc-runtime-db-sqlx` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlite`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. The `sqlx` SQLite driver is absent and is checked with `cargo tree` |
@@ -1193,8 +1193,8 @@ requirements files, the architecture files and the sprint plans.
 
 Several things a framework might be expected to have are deliberately absent:
 a command registry, surface-snapshot tooling, a render engine, a logging
-facade. The SQLite write actor is `sc-runtime-db-sqlite`, added by
-[ADR-RUN-0012](architecture.md). Amended 2026-10-25. A reviewer may reject an
+facade. The SQLite adapter of the storage port is `sc-runtime-db-sqlite`
+([ADR-RUN-0023](architecture.md)). Amended 2026-10-25 and 2026-12-04. A reviewer may reject an
 addition solely because it fails point 1.
 
 ### Alternatives Considered
@@ -2656,7 +2656,8 @@ option excludes is absent from the rendered project) and of
 3. `yield_now` is legal. It is how the rusqlite writer fills its batch budget.
 4. Until [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) is in the pinned `sc-lint` and this repo's `minimum_version` requires that release, `just lint` greps `crates/` and `template/` for the calls in point 1. A match fails unless a `cfg` predicate that requires `test` guards it, the file is reached only by a `mod name;` under such a cfg, or the match line has a same-line allow comment. `#[cfg(test)]` and `#[cfg(all(test, feature = "test-util"))]` require `test`. A `mod name;` under either cfg exempts the included module file and the modules that file includes. A cfg that can hold with `test` unset does not exempt the match. The grep is removed when those rules replace it.
 5. The grep does not satisfy point 2. Review of a `std::sync::Mutex` guard held across `.await` is mandatory on every change that adds a lock or an `.await`. `arch-qa` performs that review.
-6. A local allow is legal only where a corner case must break the practice, and the reason is written on the allow. That case is usually test code. The production path, including the hot path, follows points 1 and 2. A profile-wide or file-wide exclusion is not that allow.
+6. A local allow is legal only where a corner case must break the practice, and the reason is written on the allow. That case is usually test code. The production path, including the hot path, follows points 1 and 2, with the one exception of point 7. A profile-wide or file-wide exclusion is not that allow.
+7. Exception, added 2026-12-04 by [ADR-RUN-0023](architecture.md) decision 2. The writer thread of `sc-runtime-db-sqlite` is an OS thread that the crate starts and that is not a worker of any Tokio runtime. It owns a current-thread Tokio runtime and calls `Runtime::block_on` on it to receive the requests of a batch (`crates/sc-runtime-db-sqlite/src/writer/batch.rs`). The owner instructed on 2026-12-03 that the SQLite adapter is a copy of the `atm-core` implementation, and that implementation receives its batch this way. Each of these calls carries the same-line allow of point 4 with this reason. No other production call of point 1 is permitted by this exception, and no Tokio worker thread calls `block_on`.
 
 ### Consequences
 
@@ -3349,7 +3350,7 @@ Release 0.4.0 has three storage paths. `sc-runtime-db-sqlite` is a blocking rusq
 
 8. Order of work. Decisions 1 to 5 are implemented on the wave that carries this record. Decisions 6 and 7 are implemented by the next wave (beads run-7y72.cron.8, run-7y72.cron.9, run-0m42.6 and run-7y72.tmpl.3); until that wave is frozen the code of `sc-cron` and of the template is the release 0.4.0 code, and the records named in decisions 6 and 7 lead the code.
 
-9. Edges. `sc-storage` has no workspace edge. `sc-runtime-db-sqlite` and `sc-runtime-db-sqlx` each have the one workspace edge `sc-storage` and no edge to each other. `sc-config`, `sc-transport`, `sc-command` and `sc-runtime` have no edge to `sc-storage` or to an adapter. The allowed and forbidden edge tables of this file carry these rows.
+9. Edges. `sc-storage` has no workspace edge. `sc-runtime-db-sqlite` and `sc-runtime-db-sqlx` each have the one workspace edge `sc-storage` and no edge to each other. `sc-config`, `sc-transport`, `sc-command` and `sc-runtime` have no edge to `sc-storage` or to an adapter. The allowed and forbidden edge tables of this file carry these rows; the boundary manifests under `boundaries/` MUST carry the same forbidden edges.
 
 10. Supersession. This record supersedes ADR-RUN-0012: there is a shared storage trait, and the public handle of `sc-runtime-db-sqlite` is no longer `SqliteWriter`. The sentences of ADR-RUN-0013 that give cron its own database file, of ADR-RUN-0301 that bind the generated stores to sqlx `query!` and migrations, and of ADR-RUN-0305 that build the adaptor from the store building blocks keep their text until the change that implements decisions 6 and 7 edits them; that change lists each edited sentence.
 

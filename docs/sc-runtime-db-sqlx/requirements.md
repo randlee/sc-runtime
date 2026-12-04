@@ -18,7 +18,8 @@ Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -
 
 - `sc-runtime-db-sqlx` MUST provide its Postgres adapter under the cargo feature `postgres`.
 - `sc-runtime-db-sqlx` MUST provide its MySQL adapter under the cargo feature `mysql`.
-- The code that the Postgres adapter and the MySQL adapter share MUST exist once in `sc-runtime-db-sqlx`.
+- The translation of a filter to SQL text MUST exist once in `sc-runtime-db-sqlx`.
+- The implementation of `Storage<T>` for the two adapters MUST exist once in `sc-runtime-db-sqlx`.
 - The Postgres adapter MUST build its SQL text in code that the MySQL adapter does not call.
 - The MySQL adapter MUST build its SQL text in code that the Postgres adapter does not call.
 
@@ -193,7 +194,7 @@ atm-core has no Postgres or MySQL measurement to match. The existing generated s
 
 **Acceptance Criteria:**
 
-- [ ] `just --justfile scripts/benchmark/justfile benchmark-gate storage` exits 0 on the controlled host.
+- [ ] A storage campaign of the benchmark harness under `scripts/benchmark` exits 0 on the controlled host. No storage campaign exists at 2026-12-04.
 - [ ] The committed campaign JSON records both p50 values per engine, the git SHA and the host label.
 
 ### Related Documents

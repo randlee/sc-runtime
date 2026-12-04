@@ -175,7 +175,7 @@ PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 pref
 - [ ] A unit test per adapter runs a transaction that writes two row types and succeeds, and reads both rows afterwards.
 - [ ] A unit test per adapter runs a transaction that inserts a row and reads it, each through the transaction handle.
 - [ ] A test on each server engine runs two producers: the first reads key A and key B and inserts A when B is absent, the second reads both and inserts B when A is absent; each producer signals after its reads and waits for the other's signal before its insert on its first run; the test reads exactly one of A and B after both end.
-- [ ] On SQLite the first producer signals after its reads and waits for a signal from the test; the second producer is started after that signal with a shortened deadline option and returns the kind `Timeout`; the test then releases the first producer and reads A and not B after it commits.
+- [ ] On SQLite the first producer signals after its reads and waits for a signal from the test; the second producer is started after that signal with a deadline that the test shortens and returns the kind `Timeout`; the test then releases the first producer and reads A and not B after it commits.
 - [ ] `crates/sc-storage/src/lib.rs` exports `TransactionSpec`, and the declaration of `TransactionSpec` is marked `#[non_exhaustive]`.
 - [ ] A unit test of `sc-storage` calls each of `write` and `insert` through a `Transaction` of the mode `ReadOnly` over a test `TransactionDriver` that counts its calls, and asserts for each the code `STO.READ_ONLY_TRANSACTION`, the kind `Other`, `retryable()` false and a count of zero.
 - [ ] A unit test per adapter calls each of `write` and `insert` through the handle of a read-only transaction and asserts the code `STO.READ_ONLY_TRANSACTION`.
@@ -276,7 +276,7 @@ Definitions: Sync-over-async is a blocking function that drives a future to comp
 
 ### Rationale
 
-The owner ruled on 2026-12-02 that the async and blocking code sit in separate folders, that a crate compiles with both features together, and that the layout copies reqwest: async by default, `blocking` as a module behind a feature of that name. sc-runtime is a Tokio application (PRD-ENG-1), so async is the default. The blocking contract keeps the existing blocking writer usable and is never sync-over-async (PRD-ENG-2). The blocking contract has no atomic unit of several row operations, and no adapter of this workspace implements the blocking contract.
+The owner ruled on 2026-12-02 that the async and blocking code sit in separate folders, that a crate compiles with both features together, and that the layout copies reqwest: async by default, `blocking` as a module behind a feature of that name. sc-runtime is a Tokio application (PRD-ENG-1), so async is the default. The blocking contract is never sync-over-async (PRD-ENG-2). The blocking contract has no atomic unit of several row operations, and no adapter of this workspace implements the blocking contract.
 
 ### Success Criteria
 

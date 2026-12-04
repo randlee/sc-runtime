@@ -20,10 +20,12 @@ Definitions: The manifest is the file `crates/sc-runtime-db-sqlite/Cargo.toml`. 
 - The manifest MUST declare `sc-storage` with its default features off.
 - The manifest MUST declare `rusqlite` with its default features off.
 - The manifest MUST enable the `bundled` feature of `rusqlite`.
+- The `[dependencies]` table of the manifest MUST name `sc-storage`, `rusqlite`, `tokio`, `tracing` and `sc-lint-attributes` and no other crate.
 
 **MUST NOT statements:**
 
 - The cargo tree MUST NOT list a crate whose name begins with `sqlx`.
+- The cargo tree MUST NOT list a crate whose name begins with `serde`.
 - The cargo tree MUST NOT list a crate whose name begins with `sc-observability`.
 - The cargo tree MUST NOT list `sc-config`.
 - The cargo tree MUST NOT list `sc-transport`.
@@ -170,22 +172,23 @@ Definitions: A write request is one `Storage<T>::write` call or one `Storage<T>:
 - The write channel MUST have a capacity of 256 requests.
 - The writer thread MUST add to a batch every write request that is queued when it starts to collect.
 - The writer thread MUST add to a batch a write request that arrives within the batch budget.
-- The writer thread MUST leave a write request that arrives after the batch budget for the next batch.
+- The writer thread MUST end the collection of a batch when the write channel is empty and the batch budget has passed.
 - The writer thread MUST run each batch in one `BEGIN IMMEDIATE` transaction.
 - The writer thread MUST run each member in a savepoint of its own.
 - The writer thread MUST reply to a member whose statement fails with that member's error.
 - The writer thread MUST send the reply of each member after the commit of the batch.
 - The writer thread MUST reply with the commit error to each member whose statement succeeded in a batch whose commit failed.
+- The writer thread MUST reply with an error to every member of a batch whose transaction SQLite rolled back.
 
 **MUST NOT statements:**
 
-- The writer thread MUST NOT discard the statement of a member because another member of the batch failed.
+- The writer thread MUST NOT discard the statement of a member because the statement of another member failed, when SQLite kept the transaction of the batch open.
 - The writer thread MUST NOT run a failed member again.
 - Production code of the crate MUST NOT make a banned call that lacks a same-line `allow:` comment.
 
 ### Rationale
 
-One commit acknowledges every write that arrived together, and no caller sees success before its row is durable. A savepoint per member keeps one caller's failure away from the others. The writer thread drives its own current-thread Tokio runtime with `block_on` on a thread that is not a Tokio worker; ADR-RUN-0011 point 6 permits a local allow with a written reason, and both calls in `src/writer/batch.rs` carry one.
+One commit acknowledges every write that arrived together, and no caller sees success before its row is durable. A savepoint per member keeps one caller's failure away from the others. The writer thread drives its own current-thread Tokio runtime with `block_on` on a thread that is not a Tokio worker; ADR-RUN-0011 point 7 permits exactly these calls, and both calls in `src/writer/batch.rs` carry the same-line allow. The writer checks the batch budget only when the write channel is empty, so requests that keep arriving join the batch that is being collected. A consumer table can make SQLite roll a transaction back by itself (`ON CONFLICT ROLLBACK`, a trigger with `RAISE(ROLLBACK)`); no member of that batch is stored, so every member is told so.
 
 ### Success Criteria
 
@@ -276,9 +279,9 @@ Definitions: A transaction call is one `AtomicStorage::transaction` call on a `S
 - A write request (REQ-DBSQ-0023) that arrives during a read-write transaction MUST commit after that transaction ends.
 - A transaction call MUST return its reply after the commit of its SQLite transaction.
 - A read-write transaction whose commit fails MUST return the `StorageError` with code `DBSQ.COMMIT`.
-- A row operation that fails MUST leave the earlier row operations of its transaction in place.
+- A row operation that fails MUST leave the earlier row operations of its transaction in place, when SQLite kept the transaction open.
 - A transaction that SQLite rolled back MUST answer each later row operation with the error that caused the rollback.
-- A transaction call whose future is dropped MUST roll back its row operations.
+- A transaction call whose future is dropped before the native side starts its commit MUST roll back its row operations.
 - A transaction call whose producer panics MUST roll back its row operations.
 - A transaction call that reaches its run deadline MUST drop the producer's future.
 - A transaction call that reaches its run deadline MUST return the `StorageError` with code `DBSQ.DEADLINE_EXCEEDED`.
@@ -347,7 +350,7 @@ Definitions: A read request is one call of `read`, `read_all`, `read_where` or `
 - The reader pool MUST interrupt a statement that is still running at the reader request deadline.
 - The reader pool MUST replace a quarantined reader worker after its statement returns.
 - A read request on an in-memory database MUST return the rows that committed write requests stored.
-- The drop of the last owner of a reader pool MUST wait for its reader workers to exit.
+- The drop of the last owner of a reader pool MUST wait up to 5 seconds for its reader workers to exit.
 
 **MUST NOT statements:**
 
@@ -457,7 +460,7 @@ Definitions: `StorageError` is the error type of `sc-storage`; it has a code, a 
 **MUST NOT statements:**
 
 - The code of a boundary error MUST NOT contain `atm`, `daemon`, `mailbox` or `message` in any letter case.
-- The display text of a boundary error MUST NOT contain `atm`, `daemon`, `mailbox` or `message` in any letter case.
+- The words that the crate writes into the display text of a boundary error MUST NOT contain `atm`, `daemon`, `mailbox` or `message` in any letter case. The text of a SQLite error that the crate appends is not the crate's words.
 - The recovery text of a boundary error MUST NOT contain `atm`, `daemon`, `mailbox` or `message` in any letter case.
 
 ### Rationale
