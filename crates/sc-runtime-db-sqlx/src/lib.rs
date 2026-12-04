@@ -1,9 +1,16 @@
 //! Pooled SQL storage adapters.
-#[cfg(feature = "postgres")]
+#[cfg(any(feature = "postgres", feature = "mysql"))]
 mod error;
-#[cfg(feature = "postgres")]
+#[cfg(any(feature = "postgres", feature = "mysql"))]
 mod pool;
 #[cfg(feature = "postgres")]
 mod postgres;
+#[cfg(any(feature = "postgres", feature = "mysql"))]
+mod shared;
 #[cfg(feature = "postgres")]
 pub use pool::{PostgresDatabase, PostgresOpenOptions};
+
+#[cfg(feature = "mysql")]
+mod mysql;
+#[cfg(feature = "mysql")]
+pub use pool::{MySqlDatabase, MySqlOpenOptions};
