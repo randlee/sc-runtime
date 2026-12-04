@@ -51,5 +51,5 @@ async fn python_hook_renders_with_sc_compose() {
     let worker = fixture.worker(idle_job()).await;
     fixture.step(3600).await;
     fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
 }

@@ -174,9 +174,8 @@ pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
         deadline,
     };
     let hook = crate::hook::request(&call, stamp);
-    // Project the injected clock's remaining row budget onto the host clock.
-    // In production the original deadline is the tighter bound; manual clocks
-    // must not extend a blocking child by the virtual time already advanced.
+    // Monty's interpreter enforces a real host-time backstop while a feed is
+    // running without suspension; scheduler and child deadlines use the clock.
     let deadlines = FeedDeadlines {
         host: deadline.min(Instant::now() + left),
         injected: deadline,
@@ -400,7 +399,7 @@ fn drive_progress(
                     phase,
                     hook,
                     hosts,
-                    deadline,
+                    deadlines,
                     logger,
                     environment,
                     correlation,
@@ -615,18 +614,19 @@ fn resume_host(
     phase: HookEvent,
     hook: &Value,
     hosts: &MontyHostRegistry,
-    deadline: Instant,
+    deadlines: &FeedDeadlines,
     logger: &sc_command::observability::SharedCanonicalLog,
     environment: &Arc<EnvironmentSnapshot>,
     correlation: &crate::worker::RunCorrelation,
 ) -> Result<ReplProgress, FeedDone> {
-    if Instant::now() >= deadline {
+    let deadline = deadlines.injected;
+    if deadlines.clock.monotonic_now() >= deadline || Instant::now() >= deadlines.host {
         return Err(timed_out());
     }
     let context = host_call(&call, phase, hook, deadline, Arc::clone(environment))
         .map_err(|why| denied(stage, why))?;
-    let result = hosts.invoke(&context, logger, environment, correlation);
-    if Instant::now() >= deadline {
+    let result = hosts.invoke(&context, logger, environment, correlation, &deadlines.clock);
+    if deadlines.clock.monotonic_now() >= deadline || Instant::now() >= deadlines.host {
         return Err(timed_out());
     }
     let value = match result {
@@ -658,7 +658,15 @@ fn resume_host(
         ExtFunctionResult::Return(crate::monty_host::json_to_monty(&value)),
         PrintWriter::Disabled,
     )
-    .map_err(|error| from_exception(error.error, stage, environment, deadline, Instant::now()))
+    .map_err(|error| {
+        from_exception(
+            error.error,
+            stage,
+            environment,
+            deadlines.host,
+            Instant::now(),
+        )
+    })
 }
 
 /// Preserve Monty's legacy ignored fields/reasons before shared validation.

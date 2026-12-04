@@ -20,6 +20,7 @@ struct State {
 
 pub(crate) struct Controller {
     state: Arc<Mutex<State>>,
+    clock: Arc<dyn crate::Clock>,
     pub(crate) changed: Arc<Notify>,
     tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
     status: watch::Sender<ShutdownStatus>,
@@ -42,8 +43,9 @@ impl std::fmt::Debug for Controller {
     }
 }
 impl Controller {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(clock: Arc<dyn crate::Clock>) -> Self {
         Self {
+            clock,
             state: Arc::new(Mutex::new(State {
                 budget: None,
                 cancelled: false,
@@ -75,6 +77,12 @@ impl Controller {
         self.state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+    pub(crate) fn now(&self) -> Instant {
+        self.clock.monotonic_now()
+    }
+    pub(crate) async fn sleep_until(&self, deadline: Instant) {
+        crate::clock::sleep_until_monotonic(self.clock.as_ref(), deadline).await;
     }
     pub(crate) fn bind_runtime(&self, runtime: tokio::runtime::Handle) {
         *self
@@ -139,7 +147,7 @@ impl Controller {
             if let Some(old) = state.budget {
                 state.cancelled = true;
                 state.budget = Some(ShutdownBudget {
-                    grace: old.grace.min(budget.grace).min(Instant::now()),
+                    grace: old.grace.min(budget.grace).min(self.now()),
                     cleanup: old.cleanup.min(budget.cleanup),
                 });
             } else {
@@ -165,7 +173,7 @@ impl Controller {
                     let Some(budget) = owner.budget() else {
                         return;
                     };
-                    let now = tokio::time::Instant::now().into_std();
+                    let now = owner.now();
                     owner.interrupt_if_expired_at(now);
                     let cutoff = if now < budget.grace {
                         budget.grace
@@ -177,7 +185,7 @@ impl Controller {
                     #[cfg(test)]
                     owner.timer_armed.notify_one();
                     tokio::select! {
-                        _ = tokio::time::timeout_at(cutoff.into(), std::future::pending::<()>()) => {},
+                        _ = crate::clock::sleep_until_monotonic(owner.clock.as_ref(), cutoff) => {},
                         _ = lifecycle.changed() => {}
                     }
                 }
@@ -186,7 +194,7 @@ impl Controller {
         Ok(())
     }
     fn interrupt_if_expired(&self) {
-        self.interrupt_if_expired_at(Instant::now());
+        self.interrupt_if_expired_at(self.now());
     }
     fn interrupt_if_expired_at(&self, now: Instant) {
         let handles = {
@@ -235,7 +243,7 @@ impl Controller {
         self.interrupt_if_expired_at(now);
     }
     pub(crate) fn cancel(self: &Arc<Self>) {
-        let now = Instant::now();
+        let now = self.now();
         let _ = self.stop(ShutdownBudget {
             grace: now,
             cleanup: now,
@@ -250,7 +258,7 @@ impl Controller {
         command: bool,
     ) -> Result<PhysicalGuard, CronError> {
         let mut state = self.lock();
-        if external.is_some_and(|deadline| Instant::now() >= deadline) {
+        if external.is_some_and(|deadline| self.now() >= deadline) {
             return Err(crate::error::deadline_exceeded());
         }
         if state.budget.is_some() && !cleanup {
@@ -262,7 +270,7 @@ impl Controller {
         if cleanup
             && state
                 .budget
-                .is_some_and(|budget| Instant::now() >= budget.cleanup)
+                .is_some_and(|budget| self.now() >= budget.cleanup)
         {
             return Err(crate::error::deadline_exceeded());
         }
@@ -287,6 +295,7 @@ impl Controller {
         }
         Ok(PhysicalGuard {
             state: Arc::clone(&self.state),
+            clock: Arc::clone(&self.clock),
             changed: Arc::clone(&self.changed),
             command,
             cleanup,
@@ -304,7 +313,7 @@ impl Controller {
         if cutoff
             .into_iter()
             .chain(external)
-            .any(|cutoff| Instant::now() >= cutoff)
+            .any(|cutoff| self.now() >= cutoff)
         {
             return false;
         }
@@ -333,7 +342,7 @@ impl Controller {
         }
     }
     pub(crate) fn note_ordinary_completion(&self) {
-        self.lock().ordinary_completed = Some(Instant::now());
+        self.lock().ordinary_completed = Some(self.now());
     }
     pub(crate) fn worker_finished(&self) {
         self.lock().worker_finished = true;
@@ -425,6 +434,7 @@ impl Controller {
 
 pub(crate) struct PhysicalGuard {
     state: Arc<Mutex<State>>,
+    clock: Arc<dyn crate::Clock>,
     changed: Arc<Notify>,
     command: bool,
     cleanup: bool,
@@ -438,9 +448,9 @@ impl Drop for PhysicalGuard {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             state.active -= 1;
             if self.cleanup {
-                state.cleanup_completed = Some(Instant::now());
+                state.cleanup_completed = Some(self.clock.monotonic_now());
             } else {
-                state.ordinary_completed = Some(Instant::now());
+                state.ordinary_completed = Some(self.clock.monotonic_now());
             }
             if self.command {
                 state.commands -= 1;
@@ -467,7 +477,7 @@ mod tests {
 
     #[test]
     fn full_command_intake_has_a_typed_capacity_refusal() {
-        let controller = Arc::new(Controller::new());
+        let controller = Arc::new(Controller::new(Arc::new(crate::SystemClock)));
         controller.configure(1).unwrap();
         let _owned = controller.register(false, None, true).unwrap();
         let error = controller.register(false, None, true).err().unwrap();
@@ -486,9 +496,12 @@ mod tests {
     }
 
     #[test]
-    fn stop_twice_clamps_grace_to_the_real_now() {
-        let controller = Arc::new(Controller::new());
-        let now = Instant::now();
+    fn stop_twice_clamps_grace_to_the_injected_now() {
+        let clock = Arc::new(crate::ManualClock::new(
+            chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+        ));
+        let controller = Arc::new(Controller::new(clock.clone()));
+        let now = crate::Clock::monotonic_now(clock.as_ref());
         let past = now - Duration::from_secs(1);
         controller
             .stop(ShutdownBudget::new(now, now).unwrap())
@@ -497,32 +510,32 @@ mod tests {
             .stop(ShutdownBudget::new(past, now).unwrap())
             .unwrap();
         let budget = controller.budget().unwrap();
-        assert!(budget.grace() <= Instant::now());
+        assert!(budget.grace() <= crate::Clock::monotonic_now(clock.as_ref()));
         assert_eq!(budget.grace(), past);
         controller.interrupt_if_expired_at(now);
         assert!(controller.cancelled(false));
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn stop_timer_publishes_expiry_on_the_runtime_clock() {
-        let controller = Arc::new(Controller::new());
+    #[tokio::test]
+    async fn stop_timer_publishes_expiry_on_the_injected_clock() {
+        let clock = Arc::new(crate::ManualClock::new(
+            chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+        ));
+        let controller = Arc::new(Controller::new(clock.clone()));
         controller.bind_runtime(tokio::runtime::Handle::current());
         let _owned = controller.register(false, None, false).unwrap();
         let mut status = controller.subscribe();
-        let now = tokio::time::Instant::now();
+        let now = crate::Clock::monotonic_now(clock.as_ref());
         controller
             .stop(
-                ShutdownBudget::new(
-                    (now + Duration::from_secs(10)).into_std(),
-                    (now + Duration::from_secs(20)).into_std(),
-                )
-                .unwrap(),
+                ShutdownBudget::new(now + Duration::from_secs(10), now + Duration::from_secs(20))
+                    .unwrap(),
             )
             .unwrap();
         let reached = tokio::time::timeout(crate::ManualClock::HANG_GUARD, async {
             controller.timer_armed.notified().await;
             assert_eq!(*status.borrow(), ShutdownStatus::Draining);
-            tokio::time::advance(Duration::from_secs(10)).await;
+            clock.advance(chrono::Duration::seconds(10));
             status
                 .wait_for(|state| *state == ShutdownStatus::DeadlineExceeded)
                 .await

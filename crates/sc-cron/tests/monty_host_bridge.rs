@@ -316,23 +316,35 @@ async fn cli_output_cap() {
 }
 #[tokio::test]
 async fn callback_deadline_checked_after_return() {
+    let mut fixture = Fixture::new();
+    let clock = fixture.clock.clone();
     let registry = MontyHostRegistry::new()
-        .register("late", |call: &MontyHostCall| {
-            let (_sender, receiver) = std::sync::mpsc::channel::<()>();
-            while Instant::now() < call.deadline {
-                assert!(
-                    receiver
-                        .recv_timeout(call.deadline.saturating_duration_since(Instant::now()))
-                        .is_err()
-                );
-            }
+        .register("late", move |_: &MontyHostCall| {
+            clock.advance(chrono::Duration::from_std(common::WAIT).expect("guard duration"));
             Ok(Value::Null)
         })
         .expect("late");
-    assert_eq!(
-        run(registry, "    late()", Duration::from_millis(100)).await,
-        RunOutcome::TimedOut
+    fixture.scheduler = fixture.scheduler.with_monty_hosts(registry);
+    fixture.start(
+        ScheduleSpec::with_hook(
+            "host-test",
+            "* * * * *",
+            common::WAIT,
+            json!({}),
+            HookTarget::monty(
+                "def cron_stop(hook): return {'action': 'continue'}\ndef cron_tick(hook): late()",
+            )
+            .expect("source"),
+        )
+        .expect("spec"),
     );
+    fixture.clock.advance(chrono::Duration::seconds(60));
+    let runs = tokio::time::timeout(common::WAIT, fixture.scheduler.run_due(idle_job()))
+        .await
+        .expect("bounded feed")
+        .expect("run due");
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].outcome, RunOutcome::TimedOut);
 }
 
 #[test]

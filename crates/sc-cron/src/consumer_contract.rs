@@ -35,7 +35,7 @@ impl StoreOperationContext {
         self.state.stopping() || self.parents.iter().any(|(state, _)| state.stopping())
     }
 
-    /// Checks live cancellation and the real monotonic deadline.
+    /// Checks live cancellation and the injected monotonic deadline.
     ///
     /// # Errors
     /// Returns a value-free cancellation or deadline error after revocation.
@@ -47,7 +47,7 @@ impl StoreOperationContext {
         }
         if self
             .deadline()
-            .is_some_and(|deadline| Instant::now() >= deadline)
+            .is_some_and(|deadline| self.state.now() >= deadline)
         {
             return Err(crate::error::deadline_exceeded());
         }
@@ -108,8 +108,10 @@ impl StoreOperationContext {
 #[cfg(feature = "test-utils")]
 #[must_use]
 pub fn operation_context_probe(deadline: Instant) -> StoreOperationContext {
-    StoreOperationContext::root(Arc::new(crate::operation::Controller::new()))
-        .with_deadline(deadline)
+    StoreOperationContext::root(Arc::new(crate::operation::Controller::new(Arc::new(
+        crate::SystemClock,
+    ))))
+    .with_deadline(deadline)
 }
 
 pub(crate) fn unavailable(reason: crate::error::StoreErrorReason) -> CronError {

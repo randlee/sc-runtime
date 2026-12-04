@@ -59,7 +59,7 @@ where
                 }
                 () = async {
                     if let Some(deadline) = shutdown_at {
-                        let _ = tokio::time::timeout_at(deadline, std::future::pending::<()>()).await;
+                        sleep_until_monotonic(clock.as_ref(), deadline.into_std()).await;
                     }
                 }, if shutdown_at.is_some() => {
                     siblings_aborted = true;

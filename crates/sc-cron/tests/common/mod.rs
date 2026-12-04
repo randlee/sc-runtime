@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sc_cron::{
-    CronError, Generation, HookTarget, Job, ManualClock, NewSchedule, RunOutcome, Schedule,
+    Clock, CronError, Generation, HookTarget, Job, ManualClock, NewSchedule, RunOutcome, Schedule,
     ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec, ScheduleStore, Scheduler, SeqJitter,
     SqliteScheduleStore, StopDecision, StoreError, StoreErrorKind, Timestamp, WorkerHandle,
 };
@@ -495,8 +495,11 @@ pub(crate) fn idle_job() -> Arc<dyn Job> {
     Arc::new(ScriptedJob::new())
 }
 
-pub(crate) async fn shutdown(handle: WorkerHandle) {
-    let stopped = handle.shutdown(tokio::time::Instant::now() + WAIT).await;
+pub(crate) async fn shutdown(handle: WorkerHandle, clock: &ManualClock) {
+    let deadline = clock.monotonic_now() + WAIT;
+    let stopped = tokio::time::timeout(WAIT, handle.shutdown(deadline.into()))
+        .await
+        .expect("worker shutdown did not complete");
     assert!(stopped, "worker stopped before the deadline");
 }
 

@@ -212,6 +212,7 @@ impl MontyHostRegistry {
         logger: &SharedCanonicalLog,
         environment: &crate::environment::EnvironmentSnapshot,
         correlation: &crate::worker::RunCorrelation,
+        clock: &Arc<dyn crate::Clock>,
     ) -> Result<Value, HostDispatchError> {
         match self.entries.get(&call.name) {
             None => Err(HostDispatchError::Undefined),
@@ -224,7 +225,7 @@ impl MontyHostRegistry {
                     config.program.as_path(),
                     config.cwd.as_deref(),
                     &args,
-                    call.deadline,
+                    (call.deadline, Arc::clone(clock)),
                     logger,
                     environment,
                     correlation,
@@ -495,6 +496,7 @@ mod tests {
                 &crate::noop_logger(),
                 &crate::environment::EnvironmentSnapshot::default(),
                 &None,
+                &(Arc::new(crate::SystemClock) as Arc<dyn crate::Clock>),
             )
             .unwrap_or_else(|_| panic!("registered host"));
         assert_eq!(value, call.args[0]);

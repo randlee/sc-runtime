@@ -143,7 +143,7 @@ async fn a_disabled_row_never_fires_and_resumes_when_enabled() {
     assert_eq!(job.runs(), 1);
     fixture.step(60).await;
     job.wait_runs(2).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
 }
 
 #[tokio::test]
@@ -162,7 +162,7 @@ async fn disabling_while_the_worker_runs_stops_the_next_tick() {
         .await
         .expect("disable");
     fixture.step(180).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(job.runs(), 1);
 }
 
@@ -185,7 +185,7 @@ async fn a_disable_made_elsewhere_stops_the_next_tick() {
     fixture.step(60).await;
     fixture.store.wait_next_refused(&schedule).await;
     fixture.step(120).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(job.runs(), 0);
     assert_eq!(job.stop_checks(), 0);
 }
@@ -207,7 +207,7 @@ async fn disabling_cancels_a_run_in_flight_and_records_nothing() {
         .expect("disable");
     // The run's deadline passes, but its task is gone: nothing is recorded.
     fixture.step(60).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     let row = fixture.row(&schedule);
     assert_eq!(row.last_outcome, None);
     assert!(row.is_active() && !row.enabled);
@@ -253,7 +253,7 @@ async fn enable_made_elsewhere_resumes(fixture: &Fixture, bound: Duration) {
     fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
     fixture.step(60).await;
     job.wait_runs(3).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
 }
 
 #[tokio::test]
@@ -290,7 +290,7 @@ async fn an_enable_made_elsewhere_resumes_a_row_the_stop_check_disabled() {
         .await;
     fixture.step(60).await;
     job.wait_runs(1).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(job.stop_checks(), 2);
 }
 
@@ -371,7 +371,7 @@ async fn set_enabled_many_async_stops_the_next_tick() {
         .await
         .expect("disable");
     fixture.step(180).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(job.runs(), 1);
     let replaced = fixture
         .scheduler

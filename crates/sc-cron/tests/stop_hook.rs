@@ -32,7 +32,7 @@ async fn stop_hook_continue() {
     fixture.step(60).await;
     job.wait_runs(1).await;
     fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     let row = fixture.row(&schedule);
     assert!(row.is_active() && row.enabled);
     assert_eq!(job.stop_checks(), 1);
@@ -79,7 +79,7 @@ async fn stop_hook_disable() {
         .await
         .expect("enable");
     job.wait_runs(1).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
 }
 
 #[tokio::test]
@@ -92,7 +92,7 @@ async fn stop_hook_delete() {
     fixture.step(60).await;
     fixture.store.wait_stopped(&schedule, "done").await;
     fixture.step(180).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
 
     let row = fixture.row(&schedule);
     assert!(!row.is_active());
@@ -126,7 +126,7 @@ async fn a_rust_stop_check_that_times_out_skips_the_run_and_keeps_the_row_active
     // The next tick asks again and, now answering, runs.
     fixture.step(40).await;
     job.wait_runs(1).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
 }
 
 #[cfg(unix)]
@@ -186,7 +186,7 @@ mod python {
         let worker = fixture.worker(common::idle_job()).await;
         fixture.step(60).await;
         fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
-        shutdown(worker).await;
+        shutdown(worker, &fixture.clock).await;
         assert_eq!(events(&stub), ["cron.stop", "cron.tick"]);
         let row = fixture.row(&schedule);
         assert!(row.is_active() && row.enabled);
@@ -202,7 +202,7 @@ mod python {
         fixture.step(60).await;
         fixture.store.wait_disabled(&schedule, "quiet").await;
         fixture.step(180).await;
-        shutdown(worker).await;
+        shutdown(worker, &fixture.clock).await;
 
         let row = fixture.row(&schedule);
         assert!(row.is_active() && !row.enabled);
@@ -221,7 +221,7 @@ mod python {
         fixture.step(60).await;
         fixture.store.wait_stopped(&schedule, "done").await;
         fixture.step(180).await;
-        shutdown(worker).await;
+        shutdown(worker, &fixture.clock).await;
 
         let row = fixture.row(&schedule);
         assert!(!row.is_active());
@@ -239,7 +239,7 @@ mod python {
         let worker = fixture.worker(common::idle_job()).await;
         fixture.step(60).await;
         failed_stop_check(&fixture, &schedule, "exit status: 2").await;
-        shutdown(worker).await;
+        shutdown(worker, &fixture.clock).await;
         // A non-zero exit is no decision, whatever it printed.
         let row = fixture.row(&schedule);
         assert!(row.is_active() && row.enabled);
@@ -261,7 +261,7 @@ mod python {
             let worker = fixture.worker(common::idle_job()).await;
             fixture.step(60).await;
             failed_stop_reply(&fixture, &schedule, needle).await;
-            shutdown(worker).await;
+            shutdown(worker, &fixture.clock).await;
             let row = fixture.row(&schedule);
             assert!(row.is_active() && row.enabled, "{reply:?}");
             assert_eq!(
@@ -288,7 +288,7 @@ mod python {
             .store
             .wait_recorded(&schedule, RunOutcome::TimedOut)
             .await;
-        shutdown(worker).await;
+        shutdown(worker, &fixture.clock).await;
         let row = fixture.row(&schedule);
         assert!(row.is_active() && row.enabled);
         assert_eq!(events(&stub), ["cron.stop"]);
@@ -328,7 +328,7 @@ async fn a_failed_disable_is_retried_and_the_schedule_keeps_firing() {
     assert!(fixture.row(&schedule).enabled);
     fixture.step(60).await;
     job.wait_runs(1).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(job.stop_checks(), 2);
     assert!(fixture.row(&schedule).enabled);
 }
@@ -349,7 +349,7 @@ async fn a_failed_delete_is_retried_and_the_schedule_keeps_firing() {
     assert!(fixture.row(&schedule).is_active());
     fixture.step(60).await;
     job.wait_runs(1).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(job.stop_checks(), 2);
     assert!(fixture.row(&schedule).is_active());
 }
@@ -386,7 +386,7 @@ async fn a_failed_stop_of_an_exhausted_schedule_never_runs_its_last_occurrence_a
     for _ in 0..4 {
         fixture.step(30).await;
     }
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(job.runs(), 1, "the last occurrence ran exactly once");
     assert!(!fixture.row(&schedule).is_active());
 }
@@ -421,7 +421,7 @@ async fn a_stop_of_an_exhausted_schedule_that_keeps_failing_backs_off_and_runs_i
         fixture.step(10).await;
     }
     fixture.store.wait_stopped(&schedule, EXHAUSTED).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(job.runs(), 1);
     assert!(!fixture.row(&schedule).is_active());
 }

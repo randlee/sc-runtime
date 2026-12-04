@@ -333,7 +333,7 @@ async fn feed_join_panic_emits_origin_then_one_recorded_terminal_and_drops_guard
     let (_, shutdown) = tokio::sync::oneshot::channel();
     let mut worker = Worker::new(WorkerParts {
         store: store.clone(),
-        clock,
+        clock: clock.clone(),
         job: Arc::new(Idle),
         policy: MissedTickPolicy::Coalesce,
         coord: coord.clone(),
@@ -341,7 +341,7 @@ async fn feed_join_panic_emits_origin_then_one_recorded_terminal_and_drops_guard
         shutdown,
         hosts: Arc::new(crate::MontyHostRegistry::new()),
         environment: Arc::new(crate::HookEnvironmentHost::new()),
-        controller: Arc::new(crate::operation::Controller::new()),
+        controller: Arc::new(crate::operation::Controller::new(clock)),
         cooperative: false,
     });
     worker.slots.push(Slot {

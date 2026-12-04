@@ -33,7 +33,7 @@ async fn a_monty_row_without_the_feature_records_hook_failed() {
                 if why.to_string().strip_prefix("failed: ").expect("failed detail").contains("HOOK_FAILED"))
         })
         .await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     let row = fixture.row(&schedule);
     assert!(
         matches!(row.last_outcome, Some(ref why @ RunOutcome::Failed { .. }) if why.to_string().strip_prefix("failed: ").expect("failed detail").contains("HOOK_FAILED")),

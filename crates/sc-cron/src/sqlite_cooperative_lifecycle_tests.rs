@@ -145,7 +145,9 @@ fn physical_permit_survives_shutdown_of_its_async_runtime() {
         .enable_all()
         .build()
         .unwrap();
-    let controller = Arc::new(crate::operation::Controller::new());
+    let controller = Arc::new(crate::operation::Controller::new(Arc::new(
+        crate::SystemClock,
+    )));
     let guard = controller.register(false, None, true).unwrap();
     let (entered, ready) = mpsc::channel();
     let (release, wait) = mpsc::channel();

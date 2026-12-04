@@ -344,7 +344,7 @@ async fn state_survives_ticks_of_the_same_generation() {
     fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
     fixture.step(60).await;
     wait_failed(&fixture, &schedule, "seen 2").await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
 }
 
 #[tokio::test]
@@ -354,7 +354,7 @@ async fn the_hook_object_matches_the_protocol() {
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
     fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
 }
 
 #[tokio::test]
@@ -379,7 +379,7 @@ async fn a_replace_during_stop_compiles_the_new_source_on_the_next_run() {
     handshake.release_stop();
     fixture.step(60).await;
     wait_failed(&fixture, &replaced, "new-source").await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(runs_containing(&fixture, &schedule, "old-tick"), 0);
 }
 
@@ -400,7 +400,7 @@ async fn an_external_delete_during_stop_skips_the_tick_and_writes_no_outcome() {
         .expect("stop");
     handshake.release_stop();
     wait_feeds_settled(&mut feeds).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     let row = fixture.row(&schedule);
     assert!(row.last_outcome.is_none(), "{:?}", row.last_outcome);
     assert!(!row.is_active());
@@ -424,7 +424,7 @@ async fn an_external_disable_during_stop_skips_the_tick() {
         .expect("disable");
     handshake.release_stop();
     wait_feeds_settled(&mut feeds).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     let row = fixture.row(&schedule);
     assert!(row.last_outcome.is_none(), "{:?}", row.last_outcome);
     assert!(!row.enabled);
@@ -601,7 +601,7 @@ async fn dropping_run_due_does_not_abort_the_feed_or_start_a_second_one() {
     assert!(running.await.expect_err("caller cancelled").is_cancelled());
     handshake.release_stop();
     wait_failed(&fixture, &schedule, "old-tick").await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(runs_containing(&fixture, &schedule, "old-tick"), 1);
 }
 
@@ -667,7 +667,7 @@ async fn a_disable_answer_skips_the_tick_and_drops_the_repl() {
                 >= 2
         })
         .await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(runs_containing(&fixture, &schedule, "tick"), 0);
     assert_eq!(runs_containing(&fixture, &schedule, "repl survived"), 0);
 }
@@ -685,7 +685,7 @@ async fn a_stop_answer_other_than_continue_disable_or_delete_fails_without_a_tic
         "unknown action; expected continue, disable or delete",
     )
     .await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(runs_containing(&fixture, &schedule, "nope"), 0);
     assert_eq!(runs_containing(&fixture, &schedule, "tick-ran"), 0);
 }
@@ -702,7 +702,7 @@ async fn a_feed_time_limit_drops_the_repl_so_the_next_tick_compiles_again() {
         .await;
     fixture.step(60).await;
     wait_run_count(&fixture, &schedule, Some("timed_out"), 2).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(runs_containing(&fixture, &schedule, "repl kept"), 0);
 }
 
@@ -715,7 +715,7 @@ async fn a_raising_hook_drops_the_repl_so_the_next_tick_compiles_again() {
     wait_failed(&fixture, &schedule, "boom").await;
     fixture.step(60).await;
     wait_run_count(&fixture, &schedule, Some("boom"), 2).await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
     assert_eq!(runs_containing(&fixture, &schedule, "repl kept"), 0);
 }
 
@@ -726,7 +726,7 @@ async fn source_that_does_not_compile_is_hook_failed() {
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
     wait_failed(&fixture, &schedule, "HOOK_FAILED").await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
 }
 
 #[tokio::test]
@@ -736,7 +736,7 @@ async fn source_missing_a_hook_function_is_hook_failed() {
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
     wait_failed(&fixture, &schedule, "HOOK_FAILED").await;
-    shutdown(worker).await;
+    shutdown(worker, &fixture.clock).await;
 }
 
 #[tokio::test]
@@ -746,9 +746,10 @@ async fn a_failing_feed_still_lets_shutdown_finish() {
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
     wait_failed(&fixture, &schedule, "boom").await;
-    let stopped = worker
-        .shutdown(tokio::time::Instant::now() + Duration::from_secs(2))
-        .await;
+    let deadline = fixture.clock.monotonic_now() + common::WAIT;
+    let stopped = tokio::time::timeout(common::WAIT, worker.shutdown(deadline.into()))
+        .await
+        .expect("shutdown did not complete");
     assert!(stopped);
 }
 

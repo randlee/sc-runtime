@@ -378,7 +378,7 @@ async fn native_worker_and_due_terminal_table_copies_consumer_prose_without_pars
                 let worker = fixture.worker(TestJob::returning(outcome.clone())).await;
                 fixture.advance(60).await;
                 wait_event(&log, "run.finished", 1).await;
-                common::shutdown(worker).await;
+                common::shutdown(worker, &fixture.clock).await;
                 assert_terminal(&only(&log, "run.finished"), &outcome);
                 assert_eq!(
                     only(&log, "run.launched").fields["schedule"],
@@ -430,7 +430,7 @@ async fn resolution_and_worker_panic_emit_fixed_origins_before_normalized_termin
         let worker = fixture.worker(job).await;
         fixture.advance(60).await;
         wait_event(&log, "run.finished", 1).await;
-        common::shutdown(worker).await;
+        common::shutdown(worker, &fixture.clock).await;
         let outcome = fixture.row(&row).last_outcome.unwrap();
         let parts = outcome.failure_parts().unwrap();
         let (action, code, recovery) = if panic {
@@ -532,7 +532,7 @@ async fn worker_write_failure_rows_keep_stop_disable_and_retry_behavior() {
         fixture.advance(60).await;
         wait_event(&log, action, 1).await;
         assert!(fixture.row(&row).is_active());
-        common::shutdown(worker).await;
+        common::shutdown(worker, &fixture.clock).await;
         only(&log, action);
         assert_envelope(&log);
     }
@@ -543,7 +543,7 @@ async fn worker_write_failure_rows_keep_stop_disable_and_retry_behavior() {
     let worker = fixture.worker(TestJob::returning(RunOutcome::Ok)).await;
     wait_event(&log, "schedule.reload_failed", 1).await;
     fixture.advance(1).await;
-    common::shutdown(worker).await;
+    common::shutdown(worker, &fixture.clock).await;
     only(&log, "schedule.reload_failed");
 }
 
@@ -559,7 +559,7 @@ async fn successful_worker_stop_disable_and_generation_fence_rows_are_exact() {
         let worker = fixture.worker(TestJob::stopping(decision)).await;
         fixture.advance(60).await;
         wait_event(&log, action, 1).await;
-        common::shutdown(worker).await;
+        common::shutdown(worker, &fixture.clock).await;
         assert_eq!(only(&log, action).outcome.unwrap().as_str(), "stopped");
         assert!(fixture.row(&row).last_outcome.is_some() || !fixture.row(&row).is_active());
         if action == "schedule.disabled" {
@@ -587,7 +587,7 @@ async fn successful_worker_stop_disable_and_generation_fence_rows_are_exact() {
         let worker = fixture.worker(job).await;
         fixture.advance(60).await;
         wait_event(&log, "run.fenced", 1).await;
-        common::shutdown(worker).await;
+        common::shutdown(worker, &fixture.clock).await;
         assert_eq!(
             only(&log, "run.fenced").diagnostic.unwrap().code.as_str(),
             "SCHEDULE_FENCED"
@@ -630,7 +630,7 @@ async fn skipped_missed_cancelled_and_timeout_rows_follow_manual_clock_decisions
         let worker = fixture.worker(TestJob::returning(RunOutcome::Ok)).await;
         fixture.advance(180).await;
         wait_event(&log, action, 1).await;
-        common::shutdown(worker).await;
+        common::shutdown(worker, &fixture.clock).await;
         only(&log, action);
     }
     let log = recorder();
@@ -652,7 +652,7 @@ async fn skipped_missed_cancelled_and_timeout_rows_follow_manual_clock_decisions
         .set_enabled(&row.spec.name, false)
         .unwrap();
     wait_event(&log, "schedule.cancelled", 1).await;
-    common::shutdown(worker).await;
+    common::shutdown(worker, &fixture.clock).await;
     only(&log, "schedule.cancelled");
     let log = recorder();
     let fixture = Fixture::new(log.clone());
@@ -665,7 +665,7 @@ async fn skipped_missed_cancelled_and_timeout_rows_follow_manual_clock_decisions
     let deadline = entered(&job).await;
     fixture.advance(20).await;
     wait_event(&log, "run.finished", 1).await;
-    common::shutdown(worker).await;
+    common::shutdown(worker, &fixture.clock).await;
     assert_eq!(deadline, fixture.clock.monotonic_now());
     assert_eq!(fixture.row(&row).last_outcome, Some(RunOutcome::TimedOut));
     assert_eq!(
@@ -766,7 +766,7 @@ async fn rejecting_every_event_preserves_due_results_and_worker_stop_retry_and_d
         fixture.advance(1).await;
         fixture.advance(59).await;
         fixture.store.inner.wait_stopped(&row, "done").await;
-        common::shutdown(worker).await;
+        common::shutdown(worker, &fixture.clock).await;
         let state = fixture.row(&row);
         snapshots.push((
             RunOutcome::Ok,
@@ -788,7 +788,7 @@ async fn rejecting_every_event_preserves_due_results_and_worker_stop_retry_and_d
             .inner
             .wait_recorded(&row, RunOutcome::TimedOut)
             .await;
-        common::shutdown(worker).await;
+        common::shutdown(worker, &fixture.clock).await;
         assert_eq!(deadline, fixture.clock.monotonic_now());
         let state = fixture.row(&row);
         snapshots.push((
@@ -864,7 +864,7 @@ async fn monty_outcome_table(only_timeout: bool) {
                             matches!(write, common::Write::Run { id, changed: true, .. } if *id == row.id)
                         }).await;
                     }
-                    common::shutdown(worker).await;
+                    common::shutdown(worker, &fixture.clock).await;
                 } else {
                     fixture.clock.advance(chrono::Duration::seconds(60));
                     let runs = fixture
@@ -1219,7 +1219,7 @@ async fn logical_occurrences_and_restarted_generations_have_distinct_correlation
                     fixture.advance(60).await;
                     wait_event(&log, "run.finished", occurrence + 1).await;
                     assert_eq!(events(&log, "run.finished").len(), occurrence + 1);
-                    common::shutdown(worker).await;
+                    common::shutdown(worker, &fixture.clock).await;
                 } else {
                     fixture.clock.advance(chrono::Duration::seconds(60));
                     assert_eq!(
