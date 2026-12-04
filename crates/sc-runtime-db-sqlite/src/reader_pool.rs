@@ -5,19 +5,16 @@
 //! Tokio callers only await bounded channels and oneshots: normal read fan-out
 //! never passes through a global blocking bridge.
 
-use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::{AtmError, ReadLaneError};
-use rusqlite::{Connection, InterruptHandle};
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
-
 use crate::shared_db::SharedDbTarget;
 use crate::shared_db_reader_lanes::open_read_connection_for_target;
+use crate::{AtmError, ReadLaneError};
+use rusqlite::{Connection, InterruptHandle};
 
 #[repr(usize)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,41 +42,6 @@ impl WorkerStatus {
     }
 }
 
-#[repr(usize)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum CheckpointStatus {
-    Unobserved = 0,
-    Failed = 1,
-    Succeeded = 2,
-}
-
-impl CheckpointStatus {
-    fn load(source: &AtomicUsize) -> Self {
-        match source.load(Ordering::Acquire) {
-            value if value == Self::Unobserved as usize => Self::Unobserved,
-            value if value == Self::Failed as usize => Self::Failed,
-            value if value == Self::Succeeded as usize => Self::Succeeded,
-            value => unreachable!("invalid reader checkpoint status {value}"),
-        }
-    }
-
-    fn from_result(succeeded: bool) -> Self {
-        if succeeded {
-            Self::Succeeded
-        } else {
-            Self::Failed
-        }
-    }
-
-    fn as_option(self) -> Option<bool> {
-        match self {
-            Self::Unobserved => None,
-            Self::Failed => Some(false),
-            Self::Succeeded => Some(true),
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct RequestId(usize);
 
@@ -103,128 +65,6 @@ impl RequestId {
     }
 }
 
-/// Snapshot of the per-lane counters. This is intentionally a value object so
-/// observability can sample it without holding a worker or SQLite connection.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct ReaderLaneMetricsSnapshot {
-    pub lane: &'static str,
-    pub queue_depth: usize,
-    pub saturated: u64,
-    pub in_flight: usize,
-    pub wait_nanos: u64,
-    pub execution_nanos: u64,
-    pub expired_in_queue: u64,
-    pub interrupted_while_active: u64,
-    pub quarantined: u64,
-    pub current_quarantined_workers: usize,
-    pub retired_replaced_workers: u64,
-    pub quarantine_exhausted_rejections: u64,
-    pub pool_size: usize,
-    pub last_checkpoint_succeeded: Option<bool>,
-    pub current_wal_frames: Option<u64>,
-}
-
-/// Backend-neutral value export for reader diagnostics. Lanes are keyed by
-/// name so a future lane can join without changing this public value shape.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct ReaderLanesMetricsSnapshot {
-    lanes: BTreeMap<&'static str, ReaderLaneMetricsSnapshot>,
-}
-
-impl ReaderLanesMetricsSnapshot {
-    pub(crate) fn from_lanes(lanes: impl IntoIterator<Item = ReaderLaneMetricsSnapshot>) -> Self {
-        Self {
-            lanes: lanes
-                .into_iter()
-                .map(|snapshot| (snapshot.lane, snapshot))
-                .collect(),
-        }
-    }
-
-    #[must_use]
-    pub fn lane(&self, name: &str) -> Option<&ReaderLaneMetricsSnapshot> {
-        self.lanes.get(name)
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = (&'static str, &ReaderLaneMetricsSnapshot)> {
-        self.lanes.iter().map(|(&name, snapshot)| (name, snapshot))
-    }
-}
-
-#[derive(Debug)]
-struct ReaderLaneMetrics {
-    lane: &'static str,
-    queue_depth: AtomicUsize,
-    saturated: AtomicU64,
-    in_flight: AtomicUsize,
-    wait_nanos: AtomicU64,
-    execution_nanos: AtomicU64,
-    expired_in_queue: AtomicU64,
-    interrupted_while_active: AtomicU64,
-    quarantined: AtomicU64,
-    current_quarantined_workers: AtomicUsize,
-    retired_replaced_workers: AtomicU64,
-    quarantine_exhausted_rejections: AtomicU64,
-    pool_size: AtomicUsize,
-    last_checkpoint_succeeded: AtomicUsize,
-    current_wal_frames: AtomicU64,
-}
-
-impl ReaderLaneMetrics {
-    fn new(lane: &'static str, pool_size: usize) -> Self {
-        Self {
-            lane,
-            queue_depth: AtomicUsize::new(0),
-            saturated: AtomicU64::new(0),
-            in_flight: AtomicUsize::new(0),
-            wait_nanos: AtomicU64::new(0),
-            execution_nanos: AtomicU64::new(0),
-            expired_in_queue: AtomicU64::new(0),
-            interrupted_while_active: AtomicU64::new(0),
-            quarantined: AtomicU64::new(0),
-            current_quarantined_workers: AtomicUsize::new(0),
-            retired_replaced_workers: AtomicU64::new(0),
-            quarantine_exhausted_rejections: AtomicU64::new(0),
-            pool_size: AtomicUsize::new(pool_size),
-            last_checkpoint_succeeded: AtomicUsize::new(CheckpointStatus::Unobserved as usize),
-            current_wal_frames: AtomicU64::new(0),
-        }
-    }
-
-    fn snapshot(&self) -> ReaderLaneMetricsSnapshot {
-        let checkpoint = CheckpointStatus::load(&self.last_checkpoint_succeeded);
-        ReaderLaneMetricsSnapshot {
-            lane: self.lane,
-            queue_depth: self.queue_depth.load(Ordering::Relaxed),
-            saturated: self.saturated.load(Ordering::Relaxed),
-            in_flight: self.in_flight.load(Ordering::Relaxed),
-            wait_nanos: self.wait_nanos.load(Ordering::Relaxed),
-            execution_nanos: self.execution_nanos.load(Ordering::Relaxed),
-            expired_in_queue: self.expired_in_queue.load(Ordering::Relaxed),
-            interrupted_while_active: self.interrupted_while_active.load(Ordering::Relaxed),
-            quarantined: self.quarantined.load(Ordering::Relaxed),
-            current_quarantined_workers: self.current_quarantined_workers.load(Ordering::Relaxed),
-            retired_replaced_workers: self.retired_replaced_workers.load(Ordering::Relaxed),
-            quarantine_exhausted_rejections: self
-                .quarantine_exhausted_rejections
-                .load(Ordering::Relaxed),
-            pool_size: self.pool_size.load(Ordering::Relaxed),
-            last_checkpoint_succeeded: checkpoint.as_option(),
-            current_wal_frames: checkpoint
-                .as_option()
-                .map(|_| self.current_wal_frames.load(Ordering::Relaxed)),
-        }
-    }
-
-    fn record_wal_health(&self, checkpoint_succeeded: bool, frames: u64) {
-        self.current_wal_frames.store(frames, Ordering::Relaxed);
-        self.last_checkpoint_succeeded.store(
-            CheckpointStatus::from_result(checkpoint_succeeded) as usize,
-            Ordering::Release,
-        );
-    }
-}
-
 #[derive(Clone)]
 pub(crate) struct ReaderPool {
     inner: Arc<PoolInner>,
@@ -243,9 +83,6 @@ pub(crate) struct ReaderPoolConfig {
     pub(crate) request_deadline: Duration,
     pub(crate) shutdown_join_deadline: Duration,
     pub(crate) max_quarantined: NonZeroUsize,
-    /// Tool-class reads reserve fewer slots than the full shared pool. Agent
-    /// reads deliberately do not consume this budget and may use all workers.
-    pub(crate) tool_class_max_in_flight: usize,
 }
 
 impl ReaderPoolConfig {
@@ -257,7 +94,6 @@ impl ReaderPoolConfig {
             request_deadline: Duration::from_secs(10),
             shutdown_join_deadline: Duration::from_secs(5),
             max_quarantined: NonZeroUsize::new(8).expect("non-zero shared read quarantine budget"),
-            tool_class_max_in_flight: 6,
         }
     }
 }
@@ -295,15 +131,11 @@ pub(crate) fn validate_connection_budget(
         .saturating_add(pool.pool_size.get())
         .saturating_add(pool.max_quarantined.get())
         .saturating_add(1); // analyst RO connection
-    if pool.max_quarantined > pool.pool_size
-        || pool.tool_class_max_in_flight >= pool.pool_size.get()
-        || worst_case > max_connections.get()
-    {
+    if pool.max_quarantined > pool.pool_size || worst_case > max_connections.get() {
         return Err(AtmError::validation(format!(
-            "SQLite shared reader connection budget is invalid: writer=1, read_pool={}, read_max_quarantined={}, tool_class_max_in_flight={}, analyst=1, total={worst_case}, max_connections={max_connections}",
+            "SQLite shared reader connection budget is invalid: writer=1, read_pool={}, read_max_quarantined={}, analyst=1, total={worst_case}, max_connections={max_connections}",
             pool.pool_size.get(),
             pool.max_quarantined.get(),
-            pool.tool_class_max_in_flight,
         )));
     }
     Ok(())
@@ -319,8 +151,6 @@ struct PoolInner {
     next_worker_index: AtomicUsize,
     next_worker_id: AtomicUsize,
     next_request: AtomicUsize,
-    tool_class_slots: Arc<Semaphore>,
-    metrics: Arc<ReaderLaneMetrics>,
     #[cfg(test)]
     lifecycle_events: Mutex<Option<tokio::sync::mpsc::UnboundedSender<WorkerLifecycleEvent>>>,
     #[cfg(test)]
@@ -368,9 +198,7 @@ struct WorkerReservation {
 
 struct Request {
     id: RequestId,
-    queued_at: Instant,
     deadline: Instant,
-    _tool_class_slot: Option<OwnedSemaphorePermit>,
     run: Box<ReaderJob>,
 }
 
@@ -403,11 +231,9 @@ impl ReaderPool {
         target: Arc<SharedDbTarget>,
         config: ReaderPoolConfig,
     ) -> Result<Self, AtmError> {
-        if config.max_quarantined > config.pool_size
-            || config.tool_class_max_in_flight >= config.pool_size.get()
-        {
+        if config.max_quarantined > config.pool_size {
             return Err(AtmError::validation(format!(
-                "SQLite {lane} reader pool requires max_quarantined <= pool_size and tool_class_max_in_flight < pool_size"
+                "SQLite {lane} reader pool requires max_quarantined <= pool_size"
             )));
         }
         let inner = Arc::new(PoolInner {
@@ -423,8 +249,6 @@ impl ReaderPool {
             next_worker_index: AtomicUsize::new(0),
             next_worker_id: AtomicUsize::new(config.pool_size.get()),
             next_request: AtomicUsize::new(0),
-            tool_class_slots: Arc::new(Semaphore::new(config.tool_class_max_in_flight)),
-            metrics: Arc::new(ReaderLaneMetrics::new(lane, config.pool_size.get())),
             #[cfg(test)]
             lifecycle_events: Mutex::new(None),
             #[cfg(test)]
@@ -444,19 +268,6 @@ impl ReaderPool {
         Ok(pool)
     }
 
-    pub(crate) fn metrics(&self) -> ReaderLaneMetricsSnapshot {
-        self.inner.metrics.snapshot()
-    }
-
-    /// The checkpoint owner records WAL health here; reader jobs never run a
-    /// checkpoint themselves because that would make an observability sample a
-    /// hidden writer-side operation.
-    pub(crate) fn record_wal_health(&self, checkpoint_succeeded: bool, frames: u64) {
-        self.inner
-            .metrics
-            .record_wal_health(checkpoint_succeeded, frames);
-    }
-
     pub(crate) async fn submit<T, F>(
         &self,
         deadline: Duration,
@@ -466,52 +277,14 @@ impl ReaderPool {
         T: Send + 'static,
         F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
     {
-        self.submit_with_class(deadline, None, operation).await
-    }
-
-    pub(crate) async fn submit_tool<T, F>(
-        &self,
-        deadline: Duration,
-        operation: F,
-    ) -> Result<T, ReadLaneError>
-    where
-        T: Send + 'static,
-        F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
-    {
-        let expires_at = deadline_at(deadline)?;
-        let remaining = expires_at.saturating_duration_since(Instant::now());
-        let permit = tokio::time::timeout(
-            remaining,
-            Arc::clone(&self.inner.tool_class_slots).acquire_owned(),
-        )
-        .await
-        .map_err(|_| deadline_expired("waiting for tool read capacity", deadline))?
-        .map_err(|_| ReadLaneError::Unavailable {
-            message: "tool read capacity closed".to_owned(),
-        })?;
-        self.submit_with_class_at(expires_at, deadline, Some(permit), operation)
+        self.submit_at(deadline_at(deadline)?, deadline, operation)
             .await
     }
 
-    async fn submit_with_class<T, F>(
-        &self,
-        deadline: Duration,
-        tool_class_slot: Option<OwnedSemaphorePermit>,
-        operation: F,
-    ) -> Result<T, ReadLaneError>
-    where
-        T: Send + 'static,
-        F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
-    {
-        self.submit_with_class_at(deadline_at(deadline)?, deadline, tool_class_slot, operation)
-            .await
-    }
-
-    async fn submit_with_class_at<T, F>(
+    async fn submit_at<T, F>(
         &self,
         expires_at: Instant,
         deadline: Duration,
-        tool_class_slot: Option<OwnedSemaphorePermit>,
         operation: F,
     ) -> Result<T, ReadLaneError>
     where
@@ -523,9 +296,7 @@ impl ReaderPool {
         let (reply, response) = tokio::sync::oneshot::channel();
         let request = Request {
             id: request_id,
-            queued_at: Instant::now(),
             deadline: expires_at,
-            _tool_class_slot: tool_class_slot,
             run: Box::new(move |connection, target, disposition| {
                 let result = match disposition {
                     RequestDisposition::Execute => operation(connection, target),
@@ -537,10 +308,6 @@ impl ReaderPool {
                 let _ = reply.send(result);
             }),
         };
-        self.inner
-            .metrics
-            .queue_depth
-            .fetch_add(1, Ordering::Relaxed);
         let remaining = expires_at.saturating_duration_since(Instant::now());
         match tokio::time::timeout(
             remaining,
@@ -549,21 +316,9 @@ impl ReaderPool {
         .await
         {
             Err(_) => {
-                self.inner
-                    .metrics
-                    .queue_depth
-                    .fetch_sub(1, Ordering::Relaxed);
-                self.inner
-                    .metrics
-                    .expired_in_queue
-                    .fetch_add(1, Ordering::Relaxed);
                 return Err(deadline_expired("waiting in queue", deadline));
             }
             Ok(Err(_)) => {
-                self.inner
-                    .metrics
-                    .queue_depth
-                    .fetch_sub(1, Ordering::Relaxed);
                 return Err(ReadLaneError::Unavailable {
                     message: "reader worker stopped".to_owned(),
                 });
@@ -580,135 +335,8 @@ impl ReaderPool {
         }
     }
 
-    pub(crate) fn submit_tool_blocking<T, F>(
-        &self,
-        deadline: Duration,
-        operation: F,
-    ) -> Result<T, ReadLaneError>
-    where
-        T: Send + 'static,
-        F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
-    {
-        let expires_at = deadline_at(deadline)?;
-        let permit = loop {
-            match Arc::clone(&self.inner.tool_class_slots).try_acquire_owned() {
-                Ok(permit) => break permit,
-                Err(tokio::sync::TryAcquireError::Closed) => {
-                    return Err(ReadLaneError::Unavailable {
-                        message: "tool read capacity closed".to_owned(),
-                    });
-                }
-                Err(tokio::sync::TryAcquireError::NoPermits) if Instant::now() >= expires_at => {
-                    return Err(deadline_expired("waiting for tool read capacity", deadline));
-                }
-                Err(tokio::sync::TryAcquireError::NoPermits) => {
-                    thread::park_timeout(Duration::from_millis(2));
-                }
-            }
-        };
-        self.submit_blocking_with_class_at(expires_at, deadline, Some(permit), operation)
-    }
-
-    /// Submits a synchronous compatibility read through the shared pool.
-    ///
-    /// Older sealed storage contracts are synchronous, but their pure reads
-    /// must still never borrow the serial writer connection. This path keeps
-    /// the same bounded queue and deadline behavior as async agent reads.
-    pub(crate) fn submit_blocking<T, F>(
-        &self,
-        deadline: Duration,
-        operation: F,
-    ) -> Result<T, ReadLaneError>
-    where
-        T: Send + 'static,
-        F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
-    {
-        self.submit_blocking_with_class_at(deadline_at(deadline)?, deadline, None, operation)
-    }
-
     pub(crate) fn request_deadline(&self) -> Duration {
         self.inner.config.request_deadline
-    }
-
-    fn submit_blocking_with_class_at<T, F>(
-        &self,
-        expires_at: Instant,
-        deadline: Duration,
-        tool_class_slot: Option<OwnedSemaphorePermit>,
-        operation: F,
-    ) -> Result<T, ReadLaneError>
-    where
-        T: Send + 'static,
-        F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
-    {
-        let reservation = self.reserve_worker()?;
-        let request_id = RequestId::next(&self.inner.next_request);
-        let (reply, response) = mpsc::sync_channel(1);
-        let request = Request {
-            id: request_id,
-            queued_at: Instant::now(),
-            deadline: expires_at,
-            _tool_class_slot: tool_class_slot,
-            run: Box::new(move |connection, target, disposition| {
-                let result = match disposition {
-                    RequestDisposition::Execute => operation(connection, target),
-                    RequestDisposition::ExpiredInQueue => {
-                        Err(deadline_expired("waiting in queue", deadline))
-                    }
-                    RequestDisposition::Rejected(error) => Err(error),
-                };
-                let _ = reply.send(result);
-            }),
-        };
-        self.enqueue_request(&reservation, request, expires_at, deadline)?;
-        response
-            .recv_timeout(expires_at.saturating_duration_since(Instant::now()))
-            .map_err(|error| match error {
-                mpsc::RecvTimeoutError::Timeout => {
-                    self.expire_waiting_request(reservation, request_id, deadline)
-                }
-                mpsc::RecvTimeoutError::Disconnected => ReadLaneError::Unavailable {
-                    message: "reader worker closed its reply channel".to_owned(),
-                },
-            })?
-    }
-
-    /// Pushes `request` onto the worker's bounded queue, retrying until the
-    /// deadline elapses or the queue accepts the request.
-    fn enqueue_request(
-        &self,
-        reservation: &WorkerReservation,
-        mut request: Request,
-        expires_at: Instant,
-        deadline: Duration,
-    ) -> Result<(), ReadLaneError> {
-        let metrics = &self.inner.metrics;
-        loop {
-            metrics.queue_depth.fetch_add(1, Ordering::Relaxed);
-            match reservation.sender.try_send(WorkerMessage::Request(request)) {
-                Ok(()) => return Ok(()),
-                Err(tokio::sync::mpsc::error::TrySendError::Full(WorkerMessage::Request(
-                    returned,
-                ))) => {
-                    metrics.queue_depth.fetch_sub(1, Ordering::Relaxed);
-                    if Instant::now() >= expires_at {
-                        metrics.expired_in_queue.fetch_add(1, Ordering::Relaxed);
-                        return Err(deadline_expired("waiting in queue", deadline));
-                    }
-                    request = returned;
-                    thread::park_timeout(Duration::from_millis(2));
-                }
-                Err(tokio::sync::mpsc::error::TrySendError::Full(WorkerMessage::Shutdown)) => {
-                    unreachable!("reader submissions never send a shutdown message")
-                }
-                Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {
-                    metrics.queue_depth.fetch_sub(1, Ordering::Relaxed);
-                    return Err(ReadLaneError::Unavailable {
-                        message: "reader worker stopped".to_owned(),
-                    });
-                }
-            }
-        }
     }
 
     fn reserve_worker(&self) -> Result<WorkerReservation, ReadLaneError> {
@@ -741,17 +369,9 @@ impl ReaderPool {
             && RequestId::is_active(&reservation.state.active_request, request_id)
         {
             reservation.interrupt.interrupt();
-            self.inner
-                .metrics
-                .interrupted_while_active
-                .fetch_add(1, Ordering::Relaxed);
             self.schedule_quarantine(reservation, request_id);
             deadline_expired("executing active query", deadline)
         } else {
-            self.inner
-                .metrics
-                .expired_in_queue
-                .fetch_add(1, Ordering::Relaxed);
             deadline_expired("waiting in queue", deadline)
         }
     }
@@ -806,7 +426,6 @@ impl PoolInner {
         });
         let weak = Arc::downgrade(self);
         let worker_state = Arc::clone(&state);
-        let worker_metrics = Arc::clone(&self.metrics);
         let worker_target = Arc::clone(&self.target);
         let lane = self.lane;
         #[cfg(test)]
@@ -819,7 +438,6 @@ impl PoolInner {
                     Arc::clone(&worker_target),
                     receiver,
                     worker_state,
-                    worker_metrics,
                 );
                 // The SQLite connection has to be dropped before a replacement
                 // exists; this is the quarantine lifecycle's hard resource cap.
@@ -857,10 +475,6 @@ impl PoolInner {
             .filter(|worker| WorkerStatus::load(&worker.state.status) == WorkerStatus::Quarantined)
             .count();
         if quarantined >= self.config.max_quarantined.get() {
-            self.metrics
-                .quarantine_exhausted_rejections
-                .fetch_add(1, Ordering::Relaxed);
-            self.metrics.saturated.fetch_add(1, Ordering::Relaxed);
             return Err(ReadLaneError::Saturated {
                 reason: "reader quarantine budget exhausted",
             });
@@ -886,7 +500,6 @@ impl PoolInner {
                 });
             }
         }
-        self.metrics.saturated.fetch_add(1, Ordering::Relaxed);
         Err(ReadLaneError::Saturated {
             reason: "all bounded reader queues are full",
         })
@@ -919,10 +532,6 @@ impl PoolInner {
         )
         .is_ok()
         {
-            self.metrics.quarantined.fetch_add(1, Ordering::Relaxed);
-            self.metrics
-                .current_quarantined_workers
-                .fetch_add(1, Ordering::Relaxed);
             #[cfg(test)]
             self.emit_lifecycle_event(WorkerLifecycleEvent::Quarantined);
         }
@@ -947,31 +556,20 @@ impl PoolInner {
         if !was_quarantined {
             return;
         }
-        self.metrics
-            .current_quarantined_workers
-            .fetch_sub(1, Ordering::Relaxed);
-        self.metrics
-            .retired_replaced_workers
-            .fetch_add(1, Ordering::Relaxed);
-        self.metrics.pool_size.fetch_sub(1, Ordering::Relaxed);
         if self.shutting_down.load(Ordering::Acquire) {
             return;
         }
         let replacement_id = self.next_worker_id.fetch_add(1, Ordering::Relaxed);
         if self.spawn_worker(replacement_id).is_err() {
-            // A failed respawn must not permanently ratchet the advertised
-            // capacity downward; the retired worker was already removed.
-            self.metrics.pool_size.fetch_add(1, Ordering::Relaxed);
             tracing::warn!(
                 worker_id,
                 replacement_id,
                 "reader worker replacement failed; capacity restored"
             );
-            return;
+        } else {
+            #[cfg(test)]
+            self.emit_lifecycle_event(WorkerLifecycleEvent::RetiredReplaced);
         }
-        self.metrics.pool_size.fetch_add(1, Ordering::Relaxed);
-        #[cfg(test)]
-        self.emit_lifecycle_event(WorkerLifecycleEvent::RetiredReplaced);
     }
 
     #[cfg(test)]
@@ -1087,24 +685,12 @@ fn run_worker(
     target: Arc<SharedDbTarget>,
     mut receiver: tokio::sync::mpsc::Receiver<WorkerMessage>,
     state: Arc<WorkerState>,
-    metrics: Arc<ReaderLaneMetrics>,
 ) -> bool {
     while let Some(message) = receiver.blocking_recv() {
         let WorkerMessage::Request(request) = message else {
             return false;
         };
         let now = Instant::now();
-        metrics
-            .queue_depth
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |depth| {
-                depth.checked_sub(1)
-            })
-            .ok();
-        metrics.wait_nanos.fetch_add(
-            u64::try_from(now.saturating_duration_since(request.queued_at).as_nanos())
-                .unwrap_or(u64::MAX),
-            Ordering::Relaxed,
-        );
         if WorkerStatus::load(&state.status) != WorkerStatus::Ready {
             (request.run)(
                 &connection,
@@ -1116,7 +702,6 @@ fn run_worker(
             continue;
         }
         if now >= request.deadline {
-            metrics.expired_in_queue.fetch_add(1, Ordering::Relaxed);
             (request.run)(
                 &connection,
                 target.as_ref(),
@@ -1126,14 +711,7 @@ fn run_worker(
         }
         request.id.activate(&state.active_request);
         state.active.store(true, Ordering::Release);
-        metrics.in_flight.fetch_add(1, Ordering::Relaxed);
-        let started = Instant::now();
         (request.run)(&connection, target.as_ref(), RequestDisposition::Execute);
-        metrics.execution_nanos.fetch_add(
-            u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
-            Ordering::Relaxed,
-        );
-        metrics.in_flight.fetch_sub(1, Ordering::Relaxed);
         state.active.store(false, Ordering::Release);
         RequestId::clear(&state.active_request);
         if WorkerStatus::load(&state.status) == WorkerStatus::Quarantined {
@@ -1146,8 +724,8 @@ fn run_worker(
 #[cfg(test)]
 mod tests {
     use super::{
-        DEFAULT_MAX_READER_CONNECTIONS, ReaderLaneMetrics, ReaderPool, ReaderPoolConfig,
-        WorkerLifecycleEvent, deadline_at, validate_connection_budget,
+        DEFAULT_MAX_READER_CONNECTIONS, ReaderPool, ReaderPoolConfig, WorkerLifecycleEvent,
+        deadline_at, validate_connection_budget,
     };
     use crate::shared_db::SharedDbTarget;
     use std::num::NonZeroUsize;
@@ -1185,7 +763,6 @@ mod tests {
             shutdown_join_deadline: Duration::from_secs(1),
             max_quarantined: NonZeroUsize::new(max_quarantined)
                 .expect("non-zero test quarantine budget"),
-            tool_class_max_in_flight: pool_size.saturating_sub(1),
         }
     }
 
@@ -1208,22 +785,6 @@ mod tests {
     }
 
     #[test]
-    fn synchronous_compatibility_reads_run_on_a_reader_worker() {
-        let pool = test_pool(test_config(1, 1, Duration::from_millis(20), 1));
-        let answer = pool
-            .submit_blocking(Duration::from_secs(1), |connection, _| {
-                connection
-                    .query_row("SELECT 1;", [], |row| row.get::<_, i64>(0))
-                    .map_err(|error| crate::ReadLaneError::Unavailable {
-                        message: error.to_string(),
-                    })
-            })
-            .expect("bounded compatibility read");
-        assert_eq!(answer, 1);
-        assert_eq!(pool.metrics().lane, "test");
-    }
-
-    #[test]
     fn dropping_the_last_reader_pool_handle_joins_all_workers() {
         let pool = test_pool(test_config(2, 2, Duration::from_millis(20), 2));
         let exited = pool.inner.worker_exit_count();
@@ -1235,8 +796,8 @@ mod tests {
         );
     }
 
-    #[test]
-    fn dropping_one_reader_pool_owner_keeps_workers_serving_until_the_last_owner_drops() {
+    #[tokio::test]
+    async fn dropping_one_reader_pool_owner_keeps_workers_serving_until_the_last_owner_drops() {
         let pool = test_pool(test_config(2, 2, Duration::from_millis(20), 2));
         let surviving_owner = pool.clone();
         let exited = pool.inner.worker_exit_count();
@@ -1249,9 +810,10 @@ mod tests {
         );
         assert_eq!(
             surviving_owner
-                .submit_blocking(Duration::from_secs(1), |_, _| {
+                .submit(Duration::from_secs(1), |_, _| {
                     Ok::<_, crate::ReadLaneError>("still-serving")
                 })
+                .await
                 .expect("remaining owner keeps reader workers available"),
             "still-serving"
         );
@@ -1294,19 +856,6 @@ mod tests {
     }
 
     #[test]
-    fn wal_metrics_distinguish_unobserved_from_zero_frame_checkpoint() {
-        let metrics = ReaderLaneMetrics::new("test", 1);
-        let unobserved = metrics.snapshot();
-        assert_eq!(unobserved.last_checkpoint_succeeded, None);
-        assert_eq!(unobserved.current_wal_frames, None);
-
-        metrics.record_wal_health(false, 0);
-        let observed = metrics.snapshot();
-        assert_eq!(observed.last_checkpoint_succeeded, Some(false));
-        assert_eq!(observed.current_wal_frames, Some(0));
-    }
-
-    #[test]
     fn connection_budget_fails_closed_and_names_each_contributor() {
         let error = validate_connection_budget(
             ReaderPoolConfig::shared_defaults(),
@@ -1315,7 +864,7 @@ mod tests {
         .expect_err("18 shared-read connections must not fit under a cap of 17");
         let message = error.message();
         assert!(message.contains("read_pool=8"));
-        assert!(message.contains("tool_class_max_in_flight=6"));
+        assert!(message.contains("read_max_quarantined=8"));
         assert!(message.contains("max_connections=17"));
     }
 
@@ -1365,57 +914,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn tool_reads_are_capped_below_shared_pool_capacity() {
-        let pool = Arc::new(test_pool(test_config(2, 2, Duration::from_millis(50), 2)));
-        let (release_tx, release_rx) = std::sync::mpsc::channel();
-        let (started_tx, started_rx) = tokio::sync::oneshot::channel();
-        let tool_task = {
-            let pool = Arc::clone(&pool);
-            tokio::spawn(async move {
-                pool.submit_tool(Duration::from_secs(1), move |_, _| {
-                    let _ = started_tx.send(());
-                    release_rx.recv().expect("test releases the tool read");
-                    Ok::<_, crate::ReadLaneError>(())
-                })
-                .await
-            })
-        };
-        started_rx.await.expect("tool read started");
-        tokio::time::pause();
-        let mut capped_task = Box::pin(pool.submit_tool(Duration::from_millis(10), |_, _| {
-            Ok::<_, crate::ReadLaneError>(())
-        }));
-        tokio::select! {
-            biased;
-            result = &mut capped_task => panic!("second tool read unexpectedly completed: {result:?}"),
-            _ = tokio::task::yield_now() => {}
-        }
-        tokio::task::yield_now().await;
-        tokio::time::advance(Duration::from_millis(10)).await;
-        let capped = capped_task
-            .await
-            .expect_err("second tool read must respect the sub-cap");
-        assert_eq!(
-            capped,
-            crate::ReadLaneError::DeadlineExpired {
-                stage: "waiting for tool read capacity",
-                budget_ms: 10,
-                elapsed_ms: 10,
-            }
-        );
-        tokio::time::resume();
-        release_tx
-            .send(())
-            .expect("first tool read waits for release");
-        tool_task.await.expect("tool join").expect("tool result");
-        pool.submit(Duration::from_millis(50), |_, _| {
-            Ok::<_, crate::ReadLaneError>("agent")
-        })
-        .await
-        .expect("agent traffic may use the second shared worker");
-    }
-
-    #[tokio::test]
     async fn bounded_queue_expires_and_rejects_saturation_without_serializing_reads() {
         let pool = Arc::new(test_pool(test_config(1, 1, Duration::from_millis(20), 1)));
         let (release_tx, release_rx) = std::sync::mpsc::channel();
@@ -1432,12 +930,11 @@ mod tests {
         });
         started_rx.await.expect("worker started");
         // Submit through the production path with a controlled, already-
-        // expired deadline. The client receives its waiting timeout while the
-        // request remains queued for the held worker to drain after release.
+        // expired deadline while the worker is held by the first request.
         let queue_deadline = Duration::from_millis(10);
         let expires_at = std::time::Instant::now() - Duration::from_secs(1);
         let queued = pool
-            .submit_with_class_at(expires_at, queue_deadline, None, |_, _| {
+            .submit_at(expires_at, queue_deadline, |_, _| {
                 Ok::<_, crate::ReadLaneError>(())
             })
             .await
@@ -1464,13 +961,18 @@ mod tests {
             .await
             .expect("join active")
             .expect("active request");
-        wait_for_metrics(&pool, |metrics| metrics.queue_depth == 0)
+        assert_eq!(
+            pool.submit(Duration::from_secs(1), |connection, _| {
+                connection
+                    .query_row("SELECT 1;", [], |row| row.get::<_, i64>(0))
+                    .map_err(|error| crate::ReadLaneError::Unavailable {
+                        message: error.to_string(),
+                    })
+            })
             .await
-            .expect("worker drains the expired queued request");
-        let metrics = pool.metrics();
-        assert!(metrics.expired_in_queue >= 1);
-        assert!(metrics.saturated >= 1);
-        assert_eq!(metrics.queue_depth, 0);
+            .expect("worker accepts a read after the held request drains"),
+            1
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -1518,9 +1020,14 @@ mod tests {
             .expect("nonresponsive worker enters quarantine after the interrupt grace")
             .expect("reader lifecycle event channel remains open");
         assert_eq!(quarantine_event, WorkerLifecycleEvent::Quarantined);
-        let quarantined = pool.metrics();
-        assert_eq!(quarantined.current_quarantined_workers, 1);
-        assert_eq!(quarantined.pool_size, 1, "no early replacement is allowed");
+        {
+            let workers = pool.inner.workers.lock().expect("reader pool lock");
+            assert_eq!(workers.active.len(), 1, "no early replacement is allowed");
+            assert_eq!(
+                super::WorkerStatus::load(&workers.active[0].state.status),
+                super::WorkerStatus::Quarantined
+            );
+        }
         let exhausted = pool
             .submit(Duration::from_millis(20), |_, _| {
                 Ok::<_, crate::ReadLaneError>(())
@@ -1541,10 +1048,15 @@ mod tests {
             .expect("returned worker must retire and be replaced after its connection drops")
             .expect("reader lifecycle event channel remains open");
         assert_eq!(replacement_event, WorkerLifecycleEvent::RetiredReplaced);
-        let replaced = pool.metrics();
-        assert_eq!(replaced.current_quarantined_workers, 0);
-        assert_eq!(replaced.retired_replaced_workers, 1);
-        assert_eq!(replaced.pool_size, 1);
+        {
+            let workers = pool.inner.workers.lock().expect("reader pool lock");
+            assert_eq!(workers.active.len(), 1, "replacement restores one worker");
+            assert_eq!(workers.retired.len(), 1, "quarantined worker was retired");
+            assert_eq!(
+                super::WorkerStatus::load(&workers.active[0].state.status),
+                super::WorkerStatus::Ready
+            );
+        }
         assert_eq!(
             pool.submit(Duration::from_secs(1), |_, _| {
                 Ok::<_, crate::ReadLaneError>("reclaimed")
@@ -1553,10 +1065,6 @@ mod tests {
             .expect("replacement serves a new request"),
             "reclaimed"
         );
-        let metrics = pool.metrics();
-        assert_eq!(metrics.quarantined, 1);
-        assert_eq!(metrics.interrupted_while_active, 1);
-        assert_eq!(metrics.quarantine_exhausted_rejections, 1);
         let pool = Arc::try_unwrap(pool).expect("completed task releases its pool owner");
         let surviving_owner = pool.clone();
         let exited = pool.inner.worker_exit_count();
@@ -1569,9 +1077,10 @@ mod tests {
         );
         assert_eq!(
             surviving_owner
-                .submit_blocking(Duration::from_secs(1), |_, _| {
+                .submit(Duration::from_secs(1), |_, _| {
                     Ok::<_, crate::ReadLaneError>("replacement-still-serving")
                 })
+                .await
                 .expect("replacement remains available until the final owner drops"),
             "replacement-still-serving"
         );
@@ -1669,15 +1178,6 @@ mod tests {
                 .expect("worker reports query termination"),
             "the worker must observe SQLite's interrupt, not merely abandon the query"
         );
-        wait_for_metrics(&pool, |metrics| {
-            metrics.interrupted_while_active == 1
-                && metrics.in_flight == 0
-                && metrics.queue_depth == 0
-                && metrics.current_quarantined_workers == 0
-                && metrics.pool_size == 1
-        })
-        .await
-        .expect("reader worker reclaim signal");
         assert_eq!(
             pool.submit(Duration::from_secs(5), |connection, _| {
                 connection
@@ -1690,45 +1190,5 @@ mod tests {
             .expect("interrupted worker remains reusable"),
             1
         );
-        let metrics = pool.metrics();
-        assert_eq!(metrics.interrupted_while_active, 1);
-        assert_eq!(metrics.current_quarantined_workers, 0);
-        assert_eq!(metrics.pool_size, 1);
-    }
-
-    #[tokio::test]
-    async fn metrics_snapshot_exposes_lane_deadline_and_wal_health_seams() {
-        let pool = test_pool(test_config(1, 1, Duration::from_millis(20), 1));
-        pool.record_wal_health(true, 7);
-        pool.submit(Duration::from_millis(100), |_, _| {
-            Ok::<_, crate::ReadLaneError>(())
-        })
-        .await
-        .expect("ordinary read");
-        wait_for_metrics(&pool, |metrics| metrics.in_flight == 0)
-            .await
-            .expect("worker reports completion after sending its result");
-        let metrics = pool.metrics();
-        assert_eq!(metrics.lane, "test");
-        assert_eq!(metrics.last_checkpoint_succeeded, Some(true));
-        assert_eq!(metrics.current_wal_frames, Some(7));
-        assert_eq!(metrics.pool_size, 1);
-        assert_eq!(metrics.in_flight, 0);
-    }
-
-    async fn wait_for_metrics(
-        pool: &ReaderPool,
-        predicate: impl Fn(&super::ReaderLaneMetricsSnapshot) -> bool,
-    ) -> Result<(), tokio::time::error::Elapsed> {
-        tokio::time::timeout(Duration::from_secs(30), async {
-            loop {
-                let metrics = pool.metrics();
-                if predicate(&metrics) {
-                    return;
-                }
-                tokio::task::yield_now().await;
-            }
-        })
-        .await
     }
 }

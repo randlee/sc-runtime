@@ -134,34 +134,6 @@ impl SqliteWriterError {
         }
     }
 
-    /// Copies a sqlite or commit failure so each caller in a batch holds the
-    /// same underlying rusqlite error.
-    pub(crate) fn share(&self) -> Self {
-        match self {
-            Self::Sqlite {
-                sqlite_code,
-                message,
-                source,
-            } => Self::Sqlite {
-                sqlite_code: *sqlite_code,
-                message: message.clone(),
-                source: Arc::clone(source),
-            },
-            Self::Commit {
-                sqlite_code,
-                message,
-                source,
-            } => Self::Commit {
-                sqlite_code: *sqlite_code,
-                message: message.clone(),
-                source: Arc::clone(source),
-            },
-            Self::Open { .. } | Self::ChannelClosed | Self::QueueFull | Self::DeadlineExceeded => {
-                unreachable!("only sqlite and commit failures are shared across a batch")
-            }
-        }
-    }
-
     pub(crate) fn open(error: impl Error + Send + Sync + 'static) -> Self {
         Self::Open {
             message: error.to_string(),

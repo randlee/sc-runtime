@@ -44,7 +44,7 @@ impl RowType {
     }
 }
 pub(crate) enum WriteOp {
-    #[cfg(any(test, feature = "blocking"))]
+    #[cfg(test)]
     Raw { sql: String, params: Vec<SqlValue> },
     Write {
         row: RowType,
@@ -102,7 +102,7 @@ impl WriteOp {
         let (sql, params) = match self {
             #[cfg(feature = "async")]
             Self::Insert { row, values } => return insert(connection, row, values),
-            #[cfg(any(test, feature = "blocking"))]
+            #[cfg(test)]
             Self::Raw { sql, params } => return crate::batch::execute_sql(connection, sql, params),
             Self::Write { row, values } => {
                 let key = row

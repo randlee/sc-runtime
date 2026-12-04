@@ -132,7 +132,7 @@ async fn caller_deadline_does_not_interrupt_a_recursive_writer_statement() {
             // callbacks at this cadence occur inside the recursive trigger.
             connection.progress_handler(1000, Some(move || {
                 waits.next().is_some_and(|wait| !wait())
-            }));
+            })).expect("install progress handler");
         });
         let row = scalar(1, Some("recursive"));
         let mut write = Box::pin(database.write(&row));
