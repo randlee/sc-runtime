@@ -545,3 +545,31 @@ A schedule can be switched off and on again without rewriting its row, so it kee
 
 - [ ] A test disables an active schedule, advances the clock past its next run time, and finds no run started.
 - [ ] A test calls `Scheduler::set_enabled` with a name that no active schedule has and asserts `CronError::NotFound`.
+
+## REQ-CRON-0015: Five-field expressions
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-03  
+**Last Updated:** 2026-12-03  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A five-field expression is a cron expression of five fields: minute, hour, day of month, month and day of week. Crontab day numbering is the numbering in which 0 and 7 are Sunday, 1 is Monday and 6 is Saturday. The day fields of a five-field expression are its day-of-month field and its day-of-week field. A day field is restricted when it is not `*`. `sc-cron` is the workspace crate that holds the cron scheduler.
+
+**MUST statements:**
+
+- `sc-cron` MUST read the day-of-week field of a five-field expression in crontab day numbering.
+- When both day fields of a five-field expression are restricted, `sc-cron` MUST match a day on which either field matches.
+
+### Rationale
+
+REQ-CRON-0002 lets a schedule use a normal crontab string. The six- and seven-field grammar of the `cron` library counts Sunday as 1, so a five-field expression read with that grammar would run a day late. Crontab matches a day when the day of month or the day of week matches if both are restricted, and an operator who writes a crontab string expects that meaning. Five-field expressions are read in UTC with second 0.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test parses `0 0 * * 0` and `0 0 * * 7` and finds that the next run of each from a Saturday is the following Sunday.
+- [ ] A test parses `0 0 13 * 5` and finds next runs on a Friday that is not the 13th and on a 13th that is not a Friday.
