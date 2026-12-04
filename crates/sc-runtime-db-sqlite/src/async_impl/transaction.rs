@@ -16,11 +16,11 @@ use sc_storage::{
 use std::{future::Future, num::NonZeroU32};
 use tokio::sync::{mpsc, oneshot};
 
-struct Driver {
+pub(super) struct Driver {
     sender: mpsc::Sender<Command>,
 }
 impl Driver {
-    async fn call<T>(
+    pub(super) async fn call<T>(
         &mut self,
         command: impl FnOnce(ReplySlot<T>) -> Command,
     ) -> Result<T, StorageError> {
@@ -189,19 +189,18 @@ impl AtomicStorage for SqliteDatabase {
     }
 }
 
-fn begin(
-    capacity: usize,
-) -> (
-    Begin,
-    oneshot::Receiver<Result<(), SqliteWriterError>>,
-    crate::reply::Waiting,
-    Driver,
-) {
+pub(super) type Ready = oneshot::Receiver<Result<Result<bool, StorageError>, SqliteWriterError>>;
+
+pub(super) fn begin(capacity: usize) -> (Begin, Ready, crate::reply::Waiting, Driver) {
     let (sender, receiver) = oneshot::channel();
     let (ready, waiting) = ReplySlot::channel(Sender::Async(sender));
     let (sender, commands) = mpsc::channel(capacity);
     (
-        Begin { commands, ready },
+        Begin {
+            commands,
+            ready,
+            schema: None,
+        },
         receiver,
         waiting,
         Driver { sender },
@@ -209,7 +208,7 @@ fn begin(
 }
 async fn producer_run<R, F>(
     mut driver: Driver,
-    ready: oneshot::Receiver<Result<(), SqliteWriterError>>,
+    ready: Ready,
     spec: &TransactionSpec,
     mut producer: F,
 ) -> Result<R, StorageError>
@@ -220,7 +219,7 @@ where
     ready
         .await
         .map_err(|_| storage_error(SqliteWriterError::ChannelClosed))?
-        .map_err(storage_error)?;
+        .map_err(storage_error)??;
     let result = {
         let mut handle = Transaction::new(&mut driver, spec.mode());
         producer(&mut handle).await
@@ -241,6 +240,20 @@ where
     E: Future<Output = ()>,
 {
     let (begin, ready, _waiting, driver) = begin(core.writer.options.channel_capacity);
+    submit_begin(core, begin, admission_expiry).await?;
+    submit::race(
+        producer_run(driver, ready, spec, producer),
+        reply_expiry(),
+        SqliteWriterError::DeadlineExceeded,
+    )
+    .await
+    .map_err(|e| transaction_error(e, spec.mode()))?
+}
+pub(super) async fn submit_begin(
+    core: &Core,
+    begin: Begin,
+    admission_expiry: impl Future<Output = ()>,
+) -> Result<(), StorageError> {
     let sender = core.writer.sender().map_err(storage_error)?;
     let permit = submit::race(
         sender.reserve(),
@@ -257,13 +270,7 @@ where
         #[cfg(test)]
         core.writer.queued.accept(&mut queued);
     }
-    submit::race(
-        producer_run(driver, ready, spec, producer),
-        reply_expiry(),
-        SqliteWriterError::DeadlineExceeded,
-    )
-    .await
-    .map_err(|e| transaction_error(e, spec.mode()))?
+    Ok(())
 }
 async fn read_transaction<R, F>(
     core: &Core,
