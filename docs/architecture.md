@@ -2886,7 +2886,7 @@ capturing host values.
    exact column ordering are not gates. A table whose columns the initial load
    cannot read is rejected without mutation with recreate guidance. A read that
    the storage adapter refuses because a stored value cannot be read as its
-   column's type fails as a whole (REQ-CRON-0019 in docs/sc-cron/requirements.md);
+   column's type fails as a whole (docs/sc-cron/requirements.md, section "Shared hook environment implementation (B17)");
    rows with readable but invalid values are skipped as before. There is no unreleased migration ladder to implement.
 8. Environment names and values are UTF-8 and NUL-free. ASCII case-fold name
    collisions are rejected on every platform. An allowlisted non-Unicode
