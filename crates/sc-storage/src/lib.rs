@@ -1,8 +1,7 @@
 //! Engine-neutral row storage, query values and checked row descriptions.
 //!
 //! Consumers define [`StorageRow`]; database adapters implement `Storage`.
-//! The default `async` feature exposes Send futures. The `blocking` feature
-//! exposes an independent synchronous contract under `blocking`.
+//! The default `async` feature exposes Send futures.
 
 mod error;
 mod query;
@@ -22,7 +21,5 @@ mod async_impl;
 pub use async_impl::Storage;
 #[cfg(feature = "async")]
 pub use async_impl::{AtomicStorage, Transaction, TransactionDriver, TransactionFuture};
-#[cfg(feature = "blocking")]
-pub mod blocking;
 #[cfg(feature = "conformance")]
 pub mod conformance;

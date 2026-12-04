@@ -218,7 +218,7 @@ async fn a_second_producer_times_out_while_the_first_keeps_its_transaction() {
         let mut second = Box::pin(writer_transaction(
             &db,
             &spec,
-            |_| Box::pin(async { Ok(()) }),
+            |tx| Box::pin(async move { tx.write(&scalar(2, Some("second"))).await }),
             std::future::pending(),
             || async {
                 expired.await.unwrap();
@@ -230,7 +230,12 @@ async fn a_second_producer_times_out_while_the_first_keeps_its_transaction() {
         pending(first.as_mut()).await;
         release.send(()).unwrap();
         first.await.unwrap();
-        db.write(&scalar(2, Some("after"))).await.unwrap();
+        assert_eq!(
+            db.read(&[StorageValue::Integer(1)]).await.unwrap(),
+            Some(scalar(1, Some("inside")))
+        );
+        let second_row: Option<Scalar> = db.read(&[StorageValue::Integer(2)]).await.unwrap();
+        assert_eq!(second_row, None);
     })
     .await;
 }

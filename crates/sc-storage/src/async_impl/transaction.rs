@@ -198,3 +198,111 @@ pub trait AtomicStorage: Send + Sync {
         R: Send,
         F: for<'a> FnMut(&'a mut Transaction<'_>) -> TransactionFuture<'a, R> + Send;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        future::Future,
+        sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        },
+        task::{Context, Poll, Waker},
+    };
+
+    struct Row;
+
+    impl StorageRow for Row {
+        const TABLE: &'static str = "rows";
+        const COLUMNS: &'static [&'static str] = &["id"];
+        const KEY_COLUMNS: &'static [&'static str] = &["id"];
+
+        fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+            Ok(vec![StorageValue::Integer(1)])
+        }
+
+        fn decode(_: Vec<StorageValue>) -> Result<Self, StorageError> {
+            Ok(Self)
+        }
+    }
+
+    #[derive(Default)]
+    struct CountingDriver {
+        writes: Arc<AtomicUsize>,
+        inserts: Arc<AtomicUsize>,
+    }
+
+    impl TransactionDriver for CountingDriver {
+        fn read<'a>(
+            &'a mut self,
+            _: RowDescription,
+            _: &'a [StorageValue],
+        ) -> TransactionFuture<'a, Option<Vec<StorageValue>>> {
+            unreachable!("read is not used by this test")
+        }
+
+        fn write<'a>(
+            &'a mut self,
+            _: RowDescription,
+            _: Vec<StorageValue>,
+        ) -> TransactionFuture<'a, ()> {
+            self.writes.fetch_add(1, Ordering::SeqCst);
+            Box::pin(std::future::ready(Ok(())))
+        }
+
+        fn insert<'a>(
+            &'a mut self,
+            _: RowDescription,
+            _: Vec<StorageValue>,
+        ) -> TransactionFuture<'a, ()> {
+            self.inserts.fetch_add(1, Ordering::SeqCst);
+            Box::pin(std::future::ready(Ok(())))
+        }
+
+        fn read_where<'a>(
+            &'a mut self,
+            _: RowDescription,
+            _: &'a Filter,
+            _: &'a Order,
+            _: NonZeroU32,
+        ) -> TransactionFuture<'a, Vec<Vec<StorageValue>>> {
+            unreachable!("read_where is not used by this test")
+        }
+
+        fn count<'a>(&'a mut self, _: RowDescription, _: &'a Filter) -> TransactionFuture<'a, u64> {
+            unreachable!("count is not used by this test")
+        }
+    }
+
+    #[test]
+    fn read_only_write_and_insert_refuse_before_calling_the_driver() {
+        let mut driver = CountingDriver::default();
+        let writes = driver.writes.clone();
+        let inserts = driver.inserts.clone();
+        let mut transaction = Transaction::new(&mut driver, TransactionMode::ReadOnly);
+        let waker = Waker::noop();
+        let mut context = Context::from_waker(waker);
+
+        let mut write = Box::pin(transaction.write(&Row));
+        let write_error = match Future::poll(write.as_mut(), &mut context) {
+            Poll::Ready(Err(error)) => error,
+            Poll::Ready(Ok(())) => panic!("read-only write unexpectedly succeeded"),
+            Poll::Pending => panic!("read-only write unexpectedly waited"),
+        };
+        assert_eq!(write_error.code(), "STO.READ_ONLY_TRANSACTION");
+        drop(write);
+
+        let mut insert = Box::pin(transaction.insert(&Row));
+        let insert_error = match Future::poll(insert.as_mut(), &mut context) {
+            Poll::Ready(Err(error)) => error,
+            Poll::Ready(Ok(())) => panic!("read-only insert unexpectedly succeeded"),
+            Poll::Pending => panic!("read-only insert unexpectedly waited"),
+        };
+        assert_eq!(insert_error.code(), "STO.READ_ONLY_TRANSACTION");
+        drop(insert);
+
+        assert_eq!(writes.load(Ordering::SeqCst), 0);
+        assert_eq!(inserts.load(Ordering::SeqCst), 0);
+    }
+}

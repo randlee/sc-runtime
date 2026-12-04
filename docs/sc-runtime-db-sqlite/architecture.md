@@ -21,7 +21,7 @@ Every item that another crate can name (`src/lib.rs`):
 | `SqliteObservabilityOutcome` | enum, `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq` | Variants `Failed`, `Timeout`. `as_str()` gives `"failed"` or `"timeout"`. |
 | `async_impl` | module, feature `async` | Holds `SqliteDatabase`, a re-export of `SharedDb` under a second name, and the two trait implementations. |
 
-Cargo features (`Cargo.toml`): `default = ["async"]`. `async` enables `sc-storage/async`, `tokio/time` and `tokio/macros`. `blocking` enables `sc-storage/blocking` and nothing else: no item of this crate is behind `blocking`.
+Cargo features (`Cargo.toml`): `default = ["async"]`. `async` enables `sc-storage/async`, `tokio/time` and `tokio/macros`.
 
 The constructors return the code `DBSQ.OPEN` on failure. They open native connections and start threads before they return.
 

@@ -12,5 +12,4 @@ description = "Engine-neutral row storage contracts with ordered composite keys.
 [features]
 default = ["async"]
 async = []
-blocking = []
 conformance = []
