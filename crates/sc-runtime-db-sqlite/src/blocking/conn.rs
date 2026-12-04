@@ -12,12 +12,16 @@ use crate::blocking::error::SqliteWriterError;
 /// after [`crate::blocking::SqliteWriter::transaction`] returns.
 pub struct WriterConn<'a> {
     connection: &'a rusqlite::Connection,
+    aborted: Option<SqliteWriterError>,
 }
 
 impl<'a> WriterConn<'a> {
     /// Builds a connection handle for the duration of one transaction body.
     pub(crate) fn new(connection: &'a rusqlite::Connection) -> Self {
-        Self { connection }
+        Self {
+            connection,
+            aborted: None,
+        }
     }
 
     /// Runs one statement on the writer connection.
@@ -29,7 +33,14 @@ impl<'a> WriterConn<'a> {
     ///
     /// Returns [`SqliteWriterError::Sqlite`] when rusqlite rejects the statement.
     pub fn execute(&mut self, sql: &str, params: &[SqlValue]) -> Result<u64, SqliteWriterError> {
-        crate::batch::execute_sql(self.connection, sql, params)
+        if let Some(error) = &self.aborted {
+            return Err(error.share());
+        }
+        let result = crate::batch::execute_sql(self.connection, sql, params);
+        if self.connection.is_autocommit() {
+            self.aborted = result.as_ref().err().map(SqliteWriterError::share);
+        }
+        result
     }
 }
 

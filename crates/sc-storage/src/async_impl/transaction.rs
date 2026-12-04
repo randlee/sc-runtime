@@ -69,10 +69,10 @@ impl<'t> Transaction<'t> {
     /// # Errors
     /// Returns the producer error or the first error that aborted the transaction.
     pub fn finish<R>(self, result: Result<R, StorageError>) -> Result<R, StorageError> {
-        result.and_then(|value| match self.aborted {
+        match self.aborted {
             Some(error) => Err(error),
-            None => Ok(value),
-        })
+            None => result,
+        }
     }
     fn remember<R>(&mut self, result: Result<R, StorageError>) -> Result<R, StorageError> {
         if let Err(error) = &result
@@ -91,6 +91,7 @@ impl<'t> Transaction<'t> {
         &mut self,
         key: &[StorageValue],
     ) -> Result<Option<T>, StorageError> {
+        self.check(false)?;
         validate_key::<T>(key)?;
         let result = self.driver.read(description::<T>(), key).await;
         self.remember(result)?.map(T::decode).transpose()
@@ -100,7 +101,7 @@ impl<'t> Transaction<'t> {
     /// # Errors
     /// Read-only refusal, invalid row/values, codec errors or driver failures.
     pub async fn write<T: StorageRow>(&mut self, row: &T) -> Result<(), StorageError> {
-        self.writable()?;
+        self.check(true)?;
         let result = self.driver.write(description::<T>(), encode(row)?).await;
         self.remember(result)
     }
@@ -109,7 +110,7 @@ impl<'t> Transaction<'t> {
     /// # Errors
     /// Read-only refusal, invalid row/values, codec errors or driver failures.
     pub async fn insert<T: StorageRow>(&mut self, row: &T) -> Result<(), StorageError> {
-        self.writable()?;
+        self.check(true)?;
         let result = self.driver.insert(description::<T>(), encode(row)?).await;
         self.remember(result)
     }
@@ -123,6 +124,7 @@ impl<'t> Transaction<'t> {
         order: &Order,
         limit: NonZeroU32,
     ) -> Result<Vec<T>, StorageError> {
+        self.check(false)?;
         filter.validate::<T>()?;
         order.validate::<T>()?;
         let result = self
@@ -136,12 +138,16 @@ impl<'t> Transaction<'t> {
     /// # Errors
     /// Invalid row/filter or driver failures.
     pub async fn count<T: StorageRow>(&mut self, filter: &Filter) -> Result<u64, StorageError> {
+        self.check(false)?;
         filter.validate::<T>()?;
         let result = self.driver.count(description::<T>(), filter).await;
         self.remember(result)
     }
-    fn writable(&self) -> Result<(), StorageError> {
-        if self.mode == TransactionMode::ReadOnly {
+    fn check(&self, write: bool) -> Result<(), StorageError> {
+        if let Some(error) = &self.aborted {
+            return Err(error.clone());
+        }
+        if write && self.mode == TransactionMode::ReadOnly {
             return Err(StorageError::new(
                 StorageErrorKind::Other,
                 "STO.READ_ONLY_TRANSACTION",

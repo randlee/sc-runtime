@@ -13,11 +13,16 @@ use sc_storage::{
     AtomicStorage, Filter, Order, RowDescription, StorageError, StorageErrorKind, StorageValue,
     Transaction, TransactionDriver, TransactionFuture, TransactionMode, TransactionSpec,
 };
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 use std::{future::Future, num::NonZeroU32};
 use tokio::sync::{mpsc, oneshot};
 
 pub(super) struct Driver {
     sender: mpsc::Sender<Command>,
+    aborted: Arc<AtomicBool>,
 }
 impl Driver {
     pub(super) async fn call<T>(
@@ -68,6 +73,9 @@ impl Driver {
     }
 }
 impl TransactionDriver for Driver {
+    fn transaction_aborted(&self, _: &StorageError) -> bool {
+        self.aborted.load(Ordering::Acquire)
+    }
     fn read<'a>(
         &'a mut self,
         row: RowDescription,
@@ -184,11 +192,16 @@ pub(super) fn begin(capacity: usize) -> (Begin, Ready, crate::reply::Waiting, Dr
     let (sender, receiver) = oneshot::channel();
     let (ready, waiting) = ReplySlot::channel(Sender::Async(sender));
     let (sender, commands) = mpsc::channel(capacity);
+    let aborted = Arc::new(AtomicBool::new(false));
     (
-        Begin { commands, ready },
+        Begin {
+            commands,
+            ready,
+            aborted: Arc::clone(&aborted),
+        },
         receiver,
         waiting,
-        Driver { sender },
+        Driver { sender, aborted },
     )
 }
 async fn producer_run<R, F>(
@@ -207,7 +220,8 @@ where
         .map_err(storage_error)??;
     let result = {
         let mut handle = Transaction::new(&mut driver, spec.mode());
-        producer(&mut handle).await
+        let result = producer(&mut handle).await;
+        handle.finish(result)
     };
     let finished = driver.finish(result.is_ok()).await;
     result.and_then(|value| finished.map(|()| value))
