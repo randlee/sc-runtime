@@ -178,19 +178,10 @@ impl TransactionDriver for Driver<'_> {
         key: &'a [StorageValue],
     ) -> TransactionFuture<'a, Option<Vec<StorageValue>>> {
         Box::pin(async move {
-            let mut b = QueryBuilder::new(format!(
-                "SELECT {} FROM {} WHERE ",
-                cols(row.columns),
-                quote(row.table)
-            ));
-            keys(&mut b, row, key)?;
-            let types = schema_types(self.connection, row).await?;
-            b.build()
-                .fetch_optional(&mut *self.connection)
-                .await
-                .map_err(map_error)?
-                .map(|value| decode(value, &types))
-                .transpose()
+            Ok(self
+                .read_with_types(row, key)
+                .await?
+                .map(|(values, _)| values))
         })
     }
     fn write<'a>(
@@ -300,6 +291,25 @@ impl TransactionDriver for Driver<'_> {
     }
 }
 impl Driver<'_> {
+    async fn read_with_types(
+        &mut self,
+        row: RowDescription,
+        key: &[StorageValue],
+    ) -> Result<Option<(Vec<StorageValue>, Vec<String>)>, StorageError> {
+        let mut b = QueryBuilder::new(format!(
+            "SELECT {} FROM {} WHERE ",
+            cols(row.columns),
+            quote(row.table)
+        ));
+        keys(&mut b, row, key)?;
+        let types = schema_types(self.connection, row).await?;
+        b.build()
+            .fetch_optional(&mut *self.connection)
+            .await
+            .map_err(map_error)?
+            .map(|value| decode(value, &types).map(|values| (values, types)))
+            .transpose()
+    }
     async fn read_all_rows(
         &mut self,
         row: RowDescription,
@@ -339,7 +349,23 @@ impl Driver<'_> {
                         .ok_or_else(|| invalid("missing key value"))
                 })
                 .collect::<Result<Vec<_>, _>>()?;
-            if self.read(row, &key).await?.as_deref() != Some(values) {
+            let matches =
+                self.read_with_types(row, &key)
+                    .await?
+                    .is_some_and(|(stored, types)| {
+                        stored.len() == values.len()
+                            && stored.iter().zip(values).zip(&types).all(
+                                |((actual, expected), ty)| match (actual, expected, ty.as_str()) {
+                                    (
+                                        StorageValue::Real(actual),
+                                        StorageValue::Real(expected),
+                                        "float",
+                                    ) => *actual == f64::from(*expected as f32),
+                                    _ => actual == expected,
+                                },
+                            )
+                    });
+            if !matches {
                 return Err(StorageError::new(
                     StorageErrorKind::Constraint,
                     "DBSX.CONSTRAINT",
