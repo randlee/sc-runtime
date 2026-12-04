@@ -156,12 +156,9 @@ where
                 );
                 tx.insert(&pair()).await?;
                 assert_eq!(tx.read::<Pair>(&pair_key()).await?, Some(pair()));
-                assert!(tx.delete::<Pair>(&pair_key()).await?);
-                assert!(!tx.delete::<Pair>(&pair_key()).await?);
-                assert_eq!(tx.read::<Pair>(&pair_key()).await?, None);
                 let filter = Filter::new(vec![])?;
                 assert_eq!(tx.count::<Item>(&filter).await?, 1);
-                assert_eq!(tx.count::<Pair>(&filter).await?, 0);
+                assert_eq!(tx.count::<Pair>(&filter).await?, 1);
                 assert_eq!(
                     tx.read_where::<Item>(&filter, &by("label", true)?, NonZeroU32::MIN)
                         .await?,
@@ -175,7 +172,7 @@ where
         Storage::<Item>::read(storage, &[V::Integer(1)]).await?,
         Some(item(1, "inside", Some(5)))
     );
-    assert!(Storage::<Pair>::read_all(storage).await?.is_empty());
+    assert_eq!(Storage::<Pair>::read_all(storage).await?, [pair()]);
     Ok(())
 }
 
@@ -187,7 +184,7 @@ fn assert_read_only<R>(result: Result<R, StorageError>) {
     );
 }
 
-/// REQ-STO-0003: read-only writes/inserts/deletes refuse while reads still work.
+/// REQ-STO-0003: read-only writes/inserts refuse while reads still work.
 /// # Errors
 /// Returns unexpected adapter/codec errors.
 pub async fn read_only_transaction_refuses_mutations<S>(storage: &S) -> Result<(), StorageError>
@@ -202,7 +199,6 @@ where
             Box::pin(async move {
                 assert_read_only(tx.write(&item(1, "changed", None)).await);
                 assert_read_only(tx.insert(&item(2, "new", None)).await);
-                assert_read_only(tx.delete::<Item>(&[V::Integer(1)]).await);
                 assert_eq!(
                     tx.read::<Item>(&[V::Integer(1)]).await?,
                     Some(item(1, "unchanged", None))

@@ -105,17 +105,6 @@ impl TransactionDriver for Driver {
             )
         })
     }
-    fn delete<'a>(
-        &'a mut self,
-        row: RowDescription,
-        key: &'a [StorageValue],
-    ) -> TransactionFuture<'a, bool> {
-        Box::pin(async move {
-            self.call(|reply| Command::Write(WriteOp::delete_description(row, key.to_vec()), reply))
-                .await
-                .map(|changed| changed > 0)
-        })
-    }
     fn read_where<'a>(
         &'a mut self,
         row: RowDescription,
@@ -196,11 +185,7 @@ pub(super) fn begin(capacity: usize) -> (Begin, Ready, crate::reply::Waiting, Dr
     let (ready, waiting) = ReplySlot::channel(Sender::Async(sender));
     let (sender, commands) = mpsc::channel(capacity);
     (
-        Begin {
-            commands,
-            ready,
-            schema: None,
-        },
+        Begin { commands, ready },
         receiver,
         waiting,
         Driver { sender },

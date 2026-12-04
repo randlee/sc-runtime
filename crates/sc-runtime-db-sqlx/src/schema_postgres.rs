@@ -1,8 +1,5 @@
-use crate::{error::map_error, pool::PostgresDatabase, postgres::Driver};
-use sc_storage::{
-    SchemaDriver, SchemaSpec, StorageEngine, StorageError, StorageErrorKind, Transaction,
-    TransactionMode, UpgradeStep,
-};
+use crate::{error::map_error, pool::PostgresDatabase};
+use sc_storage::{SchemaDriver, SchemaSpec, StorageEngine, StorageError, StorageErrorKind};
 use sqlx::{PgConnection, Row};
 use std::time::Duration;
 
@@ -103,35 +100,6 @@ impl SchemaDriver for PostgresDatabase {
             .execute(&mut *tx)
             .await
             .map_err(map_error)?;
-        tx.commit().await.map(|()| true).map_err(map_error)
-    }
-    async fn run_upgrade_step(
-        &self,
-        owner: &str,
-        step: &UpgradeStep,
-    ) -> Result<bool, StorageError> {
-        let mut tx = self.pool.begin().await.map_err(map_error)?;
-        locks(&mut tx, owner, self.schema_lock_wait).await?;
-        let current = version(&mut tx, owner).await?;
-        if current.as_deref() != Some(step.from_version()) {
-            return Ok(false);
-        }
-        let sql = step
-            .statements(StorageEngine::Postgres)
-            .ok_or_else(|| mismatch("missing PostgreSQL upgrade statements"))?;
-        statements(&mut tx, sql).await?;
-        if let Some(data) = step.data_step() {
-            let mut driver = Driver {
-                connection: &mut tx,
-            };
-            let mut handle = Transaction::new(&mut driver, TransactionMode::ReadWrite);
-            let result = data(&mut handle).await;
-            handle.finish(result)?;
-        }
-        let result = sqlx::query("UPDATE schema_versions SET schema_version = $1 WHERE owner = $2 AND schema_version = $3").bind(step.to_version()).bind(owner).bind(step.from_version()).execute(&mut *tx).await.map_err(map_error)?;
-        if result.rows_affected() != 1 {
-            return Err(mismatch("schema version compare-and-set failed"));
-        }
         tx.commit().await.map(|()| true).map_err(map_error)
     }
 }

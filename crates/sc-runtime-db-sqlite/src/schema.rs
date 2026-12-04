@@ -1,35 +1,21 @@
 //! Schema statements and version changes execute only on the writer connection.
 use crate::{SqliteWriterError, batch::Completion, core::storage_error, reply::ReplySlot};
 use rusqlite::{Connection, OptionalExtension, Transaction};
-use sc_storage::{SchemaSpec, StorageEngine, StorageError, StorageErrorKind, UpgradeStep};
+use sc_storage::{SchemaSpec, StorageEngine, StorageError, StorageErrorKind};
 
-pub(crate) enum Change {
-    Create(SchemaSpec),
-    Upgrade(String, UpgradeStep),
-}
+pub(crate) struct Change(pub(crate) SchemaSpec);
 impl Change {
     pub(crate) fn start(&self, connection: &Connection) -> Result<bool, StorageError> {
-        let statements = match self {
-            Self::Create(spec) => {
-                if version(connection, spec.owner())
-                    .map_err(schema_error)?
-                    .is_some()
-                {
-                    return Ok(false);
-                }
-                connection.execute(
-                    "CREATE TABLE IF NOT EXISTS schema_versions (owner TEXT PRIMARY KEY, version TEXT NOT NULL)", [],
-                ).map_err(|e| schema_error(SqliteWriterError::sqlite(e)))?;
-                spec.create_statements(StorageEngine::Sqlite)
-            }
-            Self::Upgrade(owner, step) => {
-                let stored = version(connection, owner).map_err(schema_error)?;
-                if stored.as_deref() != Some(step.from_version()) {
-                    return Ok(false);
-                }
-                step.statements(StorageEngine::Sqlite)
-            }
-        };
+        let spec = &self.0;
+        if version(connection, spec.owner())
+            .map_err(schema_error)?
+            .is_some()
+        {
+            return Ok(false);
+        }
+        connection.execute("CREATE TABLE IF NOT EXISTS schema_versions (owner TEXT PRIMARY KEY, version TEXT NOT NULL)", [])
+            .map_err(|e| schema_error(SqliteWriterError::sqlite(e)))?;
+        let statements = spec.create_statements(StorageEngine::Sqlite);
         let statements = statements.ok_or_else(|| mismatch("no SQLite statement list"))?;
         for statement in statements {
             connection
@@ -39,17 +25,12 @@ impl Change {
         Ok(true)
     }
     pub(crate) fn finish(&self, connection: &Connection) -> Result<(), StorageError> {
-        let changed = match self {
-            Self::Create(spec) => connection.execute(
+        let changed = connection
+            .execute(
                 "INSERT INTO schema_versions (owner, version) VALUES (?1, ?2)",
-                [spec.owner(), spec.target_version()],
-            ),
-            Self::Upgrade(owner, step) => connection.execute(
-                "UPDATE schema_versions SET version = ?1 WHERE owner = ?2 AND version = ?3",
-                [step.to_version(), owner.as_str(), step.from_version()],
-            ),
-        }
-        .map_err(|e| schema_error(SqliteWriterError::sqlite(e)))?;
+                [self.0.owner(), self.0.target_version()],
+            )
+            .map_err(|e| schema_error(SqliteWriterError::sqlite(e)))?;
         if changed != 1 {
             return Err(mismatch("schema version compare-and-set did not match"));
         }
