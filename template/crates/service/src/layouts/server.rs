@@ -15,30 +15,39 @@ impl Stores {
     }
 
     async fn check_connectivity(&self) -> Result<(), OpError> {
-        self.db.check_widget_storage().await.map_err(store_query)
+        let empty = sc_storage::Filter::new(Vec::new()).map_err(store_query)?;
+        sc_storage::Storage::<WidgetRow>::count(&self.db, &empty)
+            .await
+            .map_err(store_query)?;
+        Ok(())
     }
 
     async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
         let row = widget_row(name);
-        self.db.put_widget(&row).await.map_err(store_query)?;
+        sc_storage::Storage::<WidgetRow>::write(&self.db, &row)
+            .await
+            .map_err(store_query)?;
         text_row(row)
     }
 
     async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
-        self.db
-            .get_widget(id)
-            .await
-            .map_err(store_query)?
-            .map(text_row)
-            .transpose()
+        sc_storage::Storage::<WidgetRow>::read(
+            &self.db,
+            &[sc_storage::StorageValue::Text(id.to_owned())],
+        )
+        .await
+        .map_err(store_query)?
+        .map(text_row)
+        .transpose()
     }
 
-    async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
-        Ok(if self.db.delete_widget(id).await.map_err(store_query)? {
-            Remove::Gone
-        } else {
-            Remove::Missing
-        })
+    async fn remove_widget_row(&self, id: &str) -> Result<bool, OpError> {
+        sc_storage::Storage::<WidgetRow>::delete(
+            &self.db,
+            &[sc_storage::StorageValue::Text(id.to_owned())],
+        )
+        .await
+        .map_err(store_query)
     }
 }
 
@@ -104,14 +113,9 @@ mod tests {
         .await
         .expect("get through service");
         assert_eq!(loaded, created);
-        let deleted = delete_widget(
-            &stores,
-            api_types::DeleteWidget {
-                id: created.id.clone(),
-            },
-        )
-        .await
-        .expect("delete through service");
+        let deleted = delete_row(&stores, "widgets", created.id.as_str())
+            .await
+            .expect("delete through service");
         assert_eq!(deleted.id, created.id.as_str());
     }
 }

@@ -3,7 +3,9 @@ include!("store_map.rs");
 
 use std::{path::PathBuf, sync::Arc};
 
-use sc_runtime_db_sqlite::{SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent};
+use sc_runtime_db_sqlite::{
+    SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
+};
 
 #[derive(Debug)]
 struct StoreObserver;
@@ -24,36 +26,49 @@ impl Stores {
     /// Creates the application schema, then opens the SQLite storage adapter.
     pub async fn open(path: PathBuf) -> Result<Self, StoreOpenError> {
         store_sqlite::setup(&path).map_err(open_error)?;
-        let db = SharedDb::new(path, Arc::new(StoreObserver), SharedReadPoolConfig::default())
-            .map_err(open_error)?;
+        let db = SharedDb::new(
+            path,
+            Arc::new(StoreObserver),
+            SharedReadPoolConfig::default(),
+        )
+        .map_err(open_error)?;
         Ok(Self { db })
     }
 
     async fn check_connectivity(&self) -> Result<(), OpError> {
-        self.db.check_widget_storage().await.map_err(store_query)
+        let empty = sc_storage::Filter::new(Vec::new()).map_err(store_query)?;
+        sc_storage::Storage::<WidgetRow>::count(&self.db, &empty)
+            .await
+            .map_err(store_query)?;
+        Ok(())
     }
 
     async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
         let row = widget_row(name);
-        self.db.put_widget(&row).await.map_err(store_query)?;
+        sc_storage::Storage::<WidgetRow>::write(&self.db, &row)
+            .await
+            .map_err(store_query)?;
         text_row(row)
     }
 
     async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
-        self.db
-            .get_widget(id)
-            .await
-            .map_err(store_query)?
-            .map(text_row)
-            .transpose()
+        sc_storage::Storage::<WidgetRow>::read(
+            &self.db,
+            &[sc_storage::StorageValue::Text(id.to_owned())],
+        )
+        .await
+        .map_err(store_query)?
+        .map(text_row)
+        .transpose()
     }
 
-    async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
-        Ok(if self.db.delete_widget(id).await.map_err(store_query)? {
-            Remove::Gone
-        } else {
-            Remove::Missing
-        })
+    async fn remove_widget_row(&self, id: &str) -> Result<bool, OpError> {
+        sc_storage::Storage::<WidgetRow>::delete(
+            &self.db,
+            &[sc_storage::StorageValue::Text(id.to_owned())],
+        )
+        .await
+        .map_err(store_query)
     }
 }
 
@@ -80,11 +95,19 @@ mod tests {
         stores.db.write(&lower).await.expect("write lower");
         stores.db.write(&upper).await.expect("write upper");
         assert_eq!(
-            stores.db.read(&[StorageValue::Text("abc".to_owned())]).await.expect("read lower"),
+            stores
+                .db
+                .read(&[StorageValue::Text("abc".to_owned())])
+                .await
+                .expect("read lower"),
             Some(lower)
         );
         assert_eq!(
-            stores.db.read(&[StorageValue::Text("ABC".to_owned())]).await.expect("read upper"),
+            stores
+                .db
+                .read(&[StorageValue::Text("ABC".to_owned())])
+                .await
+                .expect("read upper"),
             Some(upper)
         );
     }

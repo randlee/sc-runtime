@@ -2,7 +2,7 @@
 //
 // Each layout file includes this one, then defines `Stores`.
 
-use api_types::{CreateWidget, DeleteWidget, DeletedRow, GetWidget, Widget, WidgetId, WidgetName};
+use api_types::{CreateWidget, DeletedRow, GetWidget, Widget, WidgetId, WidgetName};
 use sc_command::{ErrorKind, OpError};
 
 const NOT_FOUND: &str = "WIDGET.NOT_FOUND";
@@ -23,14 +23,6 @@ struct RowText {
     name: WidgetName,
 }
 
-/// What a layout did with one widget row.
-enum Remove {
-    /// The id is not stored.
-    Missing,
-    /// The layout removed the row.
-    Gone,
-}
-
 /// Failure opening the widget database.
 ///
 /// The daemon maps this into `sc_runtime::RuntimeError`. This crate does not
@@ -46,14 +38,6 @@ pub struct StoreOpenError {
     /// Store detail.
     pub detail: String,
 }
-
-impl std::fmt::Display for StoreOpenError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&api_types::agent_line(self.code, &self.cause, &self.recovery))
-    }
-}
-
-impl std::error::Error for StoreOpenError {}
 
 /// Checks that this process can reach its stores.
 ///
@@ -124,22 +108,14 @@ pub async fn delete_row(stores: &Stores, table: &str, id: &str) -> Result<Delete
     if WidgetId::parse(id).is_err() {
         return Err(missing_row());
     }
-    match stores.remove_widget_row(id).await? {
-        Remove::Missing => Err(missing_row()),
-        Remove::Gone => Ok(DeletedRow {
+    if stores.remove_widget_row(id).await? {
+        Ok(DeletedRow {
             table: table.to_owned(),
             id: id.to_owned(),
-        }),
+        })
+    } else {
+        Err(missing_row())
     }
-}
-
-/// Application command for the same delete as [`delete_row`] on `widgets`.
-///
-/// # Errors
-///
-/// Returns the same errors as [`delete_row`] for table `widgets`.
-pub async fn delete_widget(stores: &Stores, input: DeleteWidget) -> Result<DeletedRow, OpError> {
-    delete_row(stores, WIDGETS, input.id.as_str()).await
 }
 
 fn missing_row() -> OpError {

@@ -30,14 +30,9 @@ async fn round_trip(stores: &service::Stores) {
     .await
     .expect("read widget through daemon service");
     assert_eq!(loaded, created);
-    let deleted = service::delete_widget(
-        stores,
-        api_types::DeleteWidget {
-            id: created.id.clone(),
-        },
-    )
-    .await
-    .expect("delete widget through daemon service");
+    let deleted = service::delete_row(stores, "widgets", created.id.as_str())
+        .await
+        .expect("delete widget through daemon service");
     assert_eq!(deleted.id, created.id.as_str());
 }
 
@@ -66,27 +61,17 @@ async fn paired_delete_retries_after_sqlite_failure_without_requiring_remote_row
         .execute(&mut sqlite)
         .await
         .expect("install controlled SQLite delete failure");
-    let first_delete = service::delete_widget(
-        &stores,
-        api_types::DeleteWidget {
-            id: created.id.clone(),
-        },
-    )
-    .await
-    .expect_err("SQLite delete trigger must fail after MySQL delete");
+    let first_delete = service::delete_row(&stores, "widgets", created.id.as_str())
+        .await
+        .expect_err("SQLite delete trigger must fail after MySQL delete");
     assert_eq!(first_delete.code.as_str(), "DBSQ.SQLITE");
     sqlx::query("DROP TRIGGER reject_widget_delete")
         .execute(&mut sqlite)
         .await
         .expect("remove controlled SQLite delete failure");
-    let retry = service::delete_widget(
-        &stores,
-        api_types::DeleteWidget {
-            id: created.id.clone(),
-        },
-    )
-    .await
-    .expect("retry must delete SQLite even though MySQL no longer has the row");
+    let retry = service::delete_row(&stores, "widgets", created.id.as_str())
+        .await
+        .expect("retry must delete SQLite even though MySQL no longer has the row");
     assert_eq!(retry.id, created.id.as_str());
     let missing = service::get_widget(&stores, GetWidget { id: created.id })
         .await
@@ -129,14 +114,9 @@ async fn paired_delete_does_not_poll_sqlite_after_remote_failure() {
         .execute(&mut mysql)
         .await
         .expect("install controlled MySQL delete failure");
-    let failed = service::delete_widget(
-        &stores,
-        api_types::DeleteWidget {
-            id: created.id.clone(),
-        },
-    )
-    .await
-    .expect_err("MySQL delete trigger must fail");
+    let failed = service::delete_row(&stores, "widgets", created.id.as_str())
+        .await
+        .expect_err("MySQL delete trigger must fail");
     assert_eq!(failed.code.as_str(), "DBSX.DATABASE");
     let still_present = service::get_widget(
         &stores,
@@ -151,13 +131,8 @@ async fn paired_delete_does_not_poll_sqlite_after_remote_failure() {
         .execute(&mut mysql)
         .await
         .expect("remove controlled MySQL trigger");
-    let deleted = service::delete_widget(
-        &stores,
-        api_types::DeleteWidget {
-            id: created.id.clone(),
-        },
-    )
-    .await
-    .expect("delete succeeds after removing trigger");
+    let deleted = service::delete_row(&stores, "widgets", created.id.as_str())
+        .await
+        .expect("delete succeeds after removing trigger");
     assert_eq!(deleted.id, created.id.as_str());
 }

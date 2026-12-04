@@ -1,28 +1,5 @@
-use sc_storage::{Storage, StorageError, StorageErrorKind, StorageValue};
+use sc_storage::{StorageError, StorageErrorKind};
 use schema::{WidgetId as StoredWidgetId, WidgetRow};
-
-trait WidgetStorage: Send + Sync {
-    async fn put_widget(&self, row: &WidgetRow) -> Result<(), StorageError>;
-    async fn get_widget(&self, id: &str) -> Result<Option<WidgetRow>, StorageError>;
-    async fn delete_widget(&self, id: &str) -> Result<bool, StorageError>;
-    async fn check_widget_storage(&self) -> Result<(), StorageError>;
-}
-
-impl<T: Storage<WidgetRow>> WidgetStorage for T {
-    async fn put_widget(&self, row: &WidgetRow) -> Result<(), StorageError> {
-        Storage::<WidgetRow>::write(self, row).await
-    }
-    async fn get_widget(&self, id: &str) -> Result<Option<WidgetRow>, StorageError> {
-        Storage::<WidgetRow>::read(self, &[StorageValue::Text(id.to_owned())]).await
-    }
-    async fn delete_widget(&self, id: &str) -> Result<bool, StorageError> {
-        Storage::<WidgetRow>::delete(self, &[StorageValue::Text(id.to_owned())]).await
-    }
-    async fn check_widget_storage(&self) -> Result<(), StorageError> {
-        Storage::<WidgetRow>::count(self, &sc_storage::Filter::new(Vec::new())?).await?;
-        Ok(())
-    }
-}
 
 fn widget_row(name: &str) -> WidgetRow {
     WidgetRow {

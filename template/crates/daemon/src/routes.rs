@@ -90,7 +90,7 @@ async fn delete_widget_route(
     State(stores): State<Stores>,
     Json(body): Json<DeleteWidget>,
 ) -> Envelope<DeletedRow> {
-    Envelope::from(service::delete_widget(&stores, body).await)
+    Envelope::from(service::delete_row(&stores, "widgets", body.id.as_str()).await)
 }
 
 #[cfg(feature = "general-db")]

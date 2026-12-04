@@ -28,14 +28,9 @@ async fn round_trip(stores: &service::Stores) {
     .await
     .expect("read widget through daemon service");
     assert_eq!(loaded, created);
-    let deleted = service::delete_widget(
-        stores,
-        api_types::DeleteWidget {
-            id: created.id.clone(),
-        },
-    )
-    .await
-    .expect("delete widget through daemon service");
+    let deleted = service::delete_row(stores, "widgets", created.id.as_str())
+        .await
+        .expect("delete widget through daemon service");
     assert_eq!(deleted.id, created.id.as_str());
     let get_after_delete = service::get_widget(
         stores,
@@ -46,13 +41,8 @@ async fn round_trip(stores: &service::Stores) {
     .await
     .expect_err("a deleted widget must not be readable");
     assert_eq!(get_after_delete.code.as_str(), "WIDGET.NOT_FOUND");
-    let delete_missing = service::delete_widget(
-        stores,
-        api_types::DeleteWidget {
-            id: created.id.clone(),
-        },
-    )
-    .await
-    .expect_err("deleting a missing row must be rejected");
+    let delete_missing = service::delete_row(stores, "widgets", created.id.as_str())
+        .await
+        .expect_err("deleting a missing row must be rejected");
     assert_eq!(delete_missing.code.as_str(), "ROW.NOT_FOUND");
 }

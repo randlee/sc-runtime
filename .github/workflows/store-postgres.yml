@@ -2,6 +2,9 @@ name: Store Postgres
 
 on:
   pull_request:
+    # `branches` filters on the PR *base*. Any branch a stacked layer can sit
+    # on must be listed, or that layer's PR gets no CI at all. Copied from
+    # sc-compose/atm-core (Rand 2026-12-02 16:08), plus wave/* used here.
     branches:
       - develop
       - main
@@ -32,7 +35,7 @@ concurrency:
 
 jobs:
   live:
-    name: generated postgres application live tests
+    name: store-postgres live SQL
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
