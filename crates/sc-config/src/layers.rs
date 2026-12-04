@@ -38,24 +38,59 @@ impl Layer {
         }
     }
 
-    pub(crate) fn read_from(mut self, path: PathBuf) -> Self {
+    /// Records a file path for deserialization errors.
+    ///
+    /// ```
+    /// use sc_config::{Layer, Source};
+    /// use serde_json::json;
+    /// let layer = Layer::new(Source::custom("example", "config"), json!({}))
+    ///     .read_from("config.json".into());
+    /// ```
+    #[must_use]
+    pub fn read_from(mut self, path: PathBuf) -> Self {
         self.file = Some(path);
         self
     }
 
     /// Marks `path` so its value replaces the value below instead of merging into it.
-    pub(crate) fn replace_at(mut self, path: Vec<String>) -> Self {
+    /// An empty path does nothing.
+    ///
+    /// ```
+    /// use sc_config::{Layer, Source};
+    /// use serde_json::json;
+    /// let layer = Layer::new(Source::custom("example", "config"), json!({"db": {}}))
+    ///     .replace_at(vec!["db".into()]);
+    /// ```
+    #[must_use]
+    pub fn replace_at(mut self, path: Vec<String>) -> Self {
         self.replace.push(path);
         self
     }
 
     /// Attributes the leaves at and below `path` to `source`; the deepest path wins.
-    pub(crate) fn attribute(mut self, path: Vec<String>, source: Source) -> Self {
+    ///
+    /// ```
+    /// use sc_config::{Layer, Source};
+    /// use serde_json::json;
+    /// let layer = Layer::new(Source::custom("example", "config"), json!({"port": 42}))
+    ///     .attribute(vec!["port".into()], Source::env("APP_PORT"));
+    /// ```
+    #[must_use]
+    pub fn attribute(mut self, path: Vec<String>, source: Source) -> Self {
         self.attributes.push((path, source));
         self
     }
 
-    pub(crate) fn applied_variable(mut self, name: String) -> Self {
+    /// Records an applied variable name for deserialization errors.
+    ///
+    /// ```
+    /// use sc_config::{Layer, Source};
+    /// use serde_json::json;
+    /// let layer = Layer::new(Source::env("APP_PORT"), json!({"port": 42}))
+    ///     .applied_variable("APP_PORT".into());
+    /// ```
+    #[must_use]
+    pub fn applied_variable(mut self, name: String) -> Self {
         self.variables.push(name);
         self
     }
