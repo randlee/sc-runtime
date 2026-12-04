@@ -1,0 +1,75 @@
+{
+  "schema": "plan-anchoring/anchors/1",
+  "plan": "phase-g",
+  "intent_ref": "docs/plans/phase-g/intent.md",
+  "anchors": [
+    {
+      "id": "ANC-001",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "When a working implementation of a deliverable exists in atm-core, another repository or an earlier phase, the first commit of that deliverable MUST copy that implementation, changing only what is specific to the source's domain and what compilation requires.",
+      "quote": "I always say copy and only make changes that are proven to improve.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-03T23:02",
+      "context": "relayed by arch-ai to the phase-g lead after wave 1 grew production code 17,321 -> 21,742",
+      "summary": "Copy first",
+      "scope": "a bead adds or replaces storage, writer, reader-pool, scheduler-store or adapter code; a bead names atm-core or an earlier phase as its reference",
+      "deterministic_check": "diff each copied file against its source at the named revision; every differing line appears in the commit message's deviation table",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-04T07:23:12+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-002",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "A change to copied code MUST NOT land unless its bead records the proof that it improves the copy: a benchmark result, a fixed defect, or fewer production lines with the same behaviour.",
+      "quote": "Idk why we didn't start with exact copy of atm-core SQLite and only allow improvements",
+      "kind": "prohibition",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-03T23:00",
+      "context": "same conversation",
+      "summary": "Only proven improvements",
+      "scope": "a bead changes a file that was copied from a reference implementation",
+      "deterministic_check": "the bead's notes name the benchmark run, the failing-then-passing test, or the sc-lint production line counts before and after",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-04T07:23:12+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    }
+  ]
+}
