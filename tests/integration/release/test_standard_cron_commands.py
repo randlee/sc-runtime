@@ -181,7 +181,7 @@ where
 {
     let widget_path = root.join("widgets.db");
     let mut config = DaemonConfig::default();
-    config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
+    config.endpoint_flags = vec!["tcp:127.0.0.1:0".into()];
     let (tx, rx) = tokio::sync::oneshot::channel();
     let app = sc_transport::AppName::new(daemon::APP_NAME).unwrap();
     let fixture = DaemonFixture::start_with(

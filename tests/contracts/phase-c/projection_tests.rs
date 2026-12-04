@@ -69,7 +69,7 @@ fn verb(request: &CronRequest) -> &'static str {
 
 async fn fixture(executor: Arc<RecordingExecutor>) -> sc_runtime::testing::DaemonFixture {
     let mut config = sc_runtime::DaemonConfig::default();
-    config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
+    config.endpoint_flags = vec!["tcp:127.0.0.1:0".into()];
     let http: Arc<dyn CronExecutor> = executor.clone();
     let mcp: Arc<dyn CronExecutor> = executor;
     let app = sc_transport::AppName::new("cron-projection-probe").expect("name");
