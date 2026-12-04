@@ -1,7 +1,7 @@
 use crate::{
     error::map_error,
     pool::PostgresDatabase,
-    shared::{desc, driver_method, encode, invalid, storage_impl},
+    shared::{driver_method, storage_impl},
 };
 use sc_storage::{
     AtomicStorage, Filter, Order, RowDescription, Storage, StorageError, StorageErrorKind,
@@ -51,7 +51,7 @@ fn bind(b: &mut QueryBuilder<Postgres>, v: &StorageValue) -> Result<(), StorageE
         StorageValue::Blob(x) => {
             b.push_bind(x.clone());
         }
-        _ => return Err(invalid("unsupported storage value")),
+        _ => return Err(StorageError::invalid_value("unsupported storage value")),
     }
     Ok(())
 }
@@ -183,7 +183,7 @@ impl TransactionDriver for Driver<'_> {
                 .collect()
         })
     }
-    driver_method!(count, Postgres, quote, filter, invalid);
+    driver_method!(count, Postgres, quote, filter, StorageError::invalid_value);
 }
 impl Driver<'_> {
     crate::shared::nullable_write!(Postgres, quote, keys, false);

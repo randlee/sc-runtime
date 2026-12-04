@@ -121,9 +121,9 @@ async fn indexed_equality_plan(case_insensitive: bool) {
         let mut read = QueryBuilder::new(
             "SELECT payload FROM binary_index_probe FORCE INDEX (by_name) WHERE ",
         );
-        keys(&mut read, crate::shared::desc::<Indexed>(), &key).unwrap();
+        keys(&mut read, sc_storage::row_description::<Indexed>(), &key).unwrap();
         let mut delete = QueryBuilder::new("DELETE FROM binary_index_probe WHERE ");
-        keys(&mut delete, crate::shared::desc::<Indexed>(), &key).unwrap();
+        keys(&mut delete, sc_storage::row_description::<Indexed>(), &key).unwrap();
         let mut filtered =
             QueryBuilder::new("SELECT payload FROM binary_index_probe FORCE INDEX (by_name)");
         let condition =
