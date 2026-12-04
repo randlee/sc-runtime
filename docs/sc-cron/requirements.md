@@ -417,12 +417,12 @@ Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the 
 **Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-02  
+**Last Updated:** 2026-12-03  
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. The composition root is the crate that builds the application: the generated `daemon` crate or the embedding application. `sc-cron` is the workspace crate that holds the cron scheduler. The scheduler is the component of `sc-cron` that runs schedules when they are due. Cron is the scheduler feature of a generated application.
+Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. The composition root is the crate that builds the application: the generated `daemon` crate or the embedding application. `sc-cron` is the workspace crate that holds the cron scheduler. The scheduler is the component of `sc-cron` that runs schedules when they are due. Cron is the scheduler feature of a generated application.
 
 **MUST statements:**
 

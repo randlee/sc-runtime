@@ -114,7 +114,7 @@ Consumer tables stay out of the engines, so one engine serves every consumer and
 
 ### Requirement Statement
 
-Definitions: A producer is the caller's function that returns the future of one transaction run. A transaction handle is the value the adapter passes to the producer. A statement about what `transaction` does is verified by a unit test. `TransactionSpec` is the struct of `sc-storage` that a caller passes to `AtomicStorage::transaction`. A row type is a Rust type that implements `StorageRow`. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. `AtomicStorage` is the trait of `sc-storage` whose method `transaction` runs several row operations as one atomic unit. A row operation is one call of a row method of the transaction handle. A producer run is one call of the producer together with the future that the call returns. `R` is the type of the value that a successful producer run returns. `StorageError` is the error type of `sc-storage`; it has a code, a kind and `retryable()` (REQ-STO-0004). A column value is a value of the enum `StorageValue` (REQ-STO-0012). `Transaction` is the struct of `sc-storage` that is the transaction handle of every adapter. It privately holds a `&mut dyn TransactionDriver` and a `TransactionMode`, and an adapter builds it with `Transaction::new(driver, mode)`. `&mut Transaction` is an exclusive reference to a `Transaction`. The row methods of `Transaction` are six async functions, each generic over a row type `T` and with the error type `StorageError`: `read` takes a key as `&[StorageValue]` and gives `Option<T>`; `write` and `insert` take `&T` and give `()`; `delete` takes a key as `&[StorageValue]` and gives `bool`; `read_where` takes `&Filter`, `&Order` and a `NonZeroU32` limit and gives `Vec<T>`; `count` takes `&Filter` and gives `u64`. `TransactionDriver` is the trait of `sc-storage` for the adapter's side of one open transaction; it requires `Send`. It has seven methods: the six row-operation methods of the same names and `transaction_aborted`, which takes `&StorageError` and reports whether the database aborted the transaction. Each row-operation method takes `&mut self` and a `RowDescription`, takes an owned `Vec<StorageValue>` where the row method takes `&T`, gives `Vec<StorageValue>` where the row method gives `T`, and returns a `TransactionFuture`. `RowDescription` is the struct of `sc-storage` (`Clone`, `Copy`, `Debug`) that holds a row description (REQ-STO-0001) in three public fields: `table` of type `&'static str`, and `columns` and `key_columns` of type `&'static [&'static str]`. `TransactionFuture<'a, R>` is the alias of `sc-storage` for `Pin<Box<dyn Future<Output = Result<R, StorageError>> + Send + 'a>>`: a boxed `Send` future that may borrow for the lifetime `'a`. `for<'a> FnMut(&'a mut Transaction<'_>) -> Pin<Box<dyn Future<Output = Result<R, StorageError>> + Send + 'a>>` is the Rust bound of a function that can be called more than once, takes a `&mut Transaction`, and returns a `TransactionFuture<'a, R>`. `TransactionMode` is the enum of `sc-storage` (`Clone`, `Copy`, `Debug`, `PartialEq`, `Eq`) for the mode of a transaction: `ReadOnly` is the mode read-only and `ReadWrite` is the mode read-write. A read-only transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-only. `TransactionSpec` (`Clone`, `Debug`) is built with `TransactionSpec::new(name, mode)` from a name that converts into a `String`; `name()` gives the name as `&str` and `mode()` gives the `TransactionMode`. A retry is a further producer run that an adapter starts inside one `AtomicStorage::transaction` call. `STO.READ_ONLY_TRANSACTION` is a code of `StorageError`. A transaction commits when the adapter makes the row operations of its producer run permanent in the database. The stored rows are the rows that the database holds. Transactions run one at a time when each one starts after the one before it has committed. A `'static` producer is a producer whose type meets the Rust bound `'static`.
+Definitions: A producer is the caller's function that returns the future of one transaction run. A transaction handle is the value the adapter passes to the producer. A statement about what `transaction` does is verified by a unit test. `TransactionSpec` is the struct of `sc-storage` that a caller passes to `AtomicStorage::transaction`. A row type is a Rust type that implements `StorageRow`. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. `AtomicStorage` is the trait of `sc-storage` whose method `transaction` runs several row operations as one atomic unit. A row operation is one call of a row method of the transaction handle. A producer run is one call of the producer together with the future that the call returns. `R` is the type of the value that a successful producer run returns. `StorageError` is the error type of `sc-storage`; it has a code, a kind and `retryable()` (REQ-STO-0004). A column value is a value of the enum `StorageValue` (REQ-STO-0012). `Transaction` is the struct of `sc-storage` that is the transaction handle of every adapter. It privately holds a `&mut dyn TransactionDriver` and a `TransactionMode`, and an adapter builds it with `Transaction::new(driver, mode)`. `&mut Transaction` is an exclusive reference to a `Transaction`. The row methods of `Transaction` are five async functions, each generic over a row type `T` and with the error type `StorageError`: `read` takes a key as `&[StorageValue]` and gives `Option<T>`; `write` and `insert` take `&T` and give `()`; `read_where` takes `&Filter`, `&Order` and a `NonZeroU32` limit and gives `Vec<T>`; `count` takes `&Filter` and gives `u64`. `TransactionDriver` is the trait of `sc-storage` for the adapter's side of one open transaction; it requires `Send`. It has six methods: the five row-operation methods of the same names and `transaction_aborted`, which takes `&StorageError` and reports whether the database aborted the transaction. Each row-operation method takes `&mut self` and a `RowDescription`, takes an owned `Vec<StorageValue>` where the row method takes `&T`, gives `Vec<StorageValue>` where the row method gives `T`, and returns a `TransactionFuture`. `RowDescription` is the struct of `sc-storage` (`Clone`, `Copy`, `Debug`) that holds a row description (REQ-STO-0001) in three public fields: `table` of type `&'static str`, and `columns` and `key_columns` of type `&'static [&'static str]`. `TransactionFuture<'a, R>` is the alias of `sc-storage` for `Pin<Box<dyn Future<Output = Result<R, StorageError>> + Send + 'a>>`: a boxed `Send` future that may borrow for the lifetime `'a`. `for<'a> FnMut(&'a mut Transaction<'_>) -> Pin<Box<dyn Future<Output = Result<R, StorageError>> + Send + 'a>>` is the Rust bound of a function that can be called more than once, takes a `&mut Transaction`, and returns a `TransactionFuture<'a, R>`. `TransactionMode` is the enum of `sc-storage` (`Clone`, `Copy`, `Debug`, `PartialEq`, `Eq`) for the mode of a transaction: `ReadOnly` is the mode read-only and `ReadWrite` is the mode read-write. A read-only transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-only. `TransactionSpec` (`Clone`, `Debug`) is built with `TransactionSpec::new(name, mode)` from a name that converts into a `String`; `name()` gives the name as `&str` and `mode()` gives the `TransactionMode`. A retry is a further producer run that an adapter starts inside one `AtomicStorage::transaction` call. `STO.READ_ONLY_TRANSACTION` is a code of `StorageError`. A transaction commits when the adapter makes the row operations of its producer run permanent in the database. The stored rows are the rows that the database holds. Transactions run one at a time when each one starts after the one before it has committed. A `'static` producer is a producer whose type meets the Rust bound `'static`.
 
 **MUST statements:**
 
@@ -124,7 +124,6 @@ Definitions: A producer is the caller's function that returns the future of one 
 - The transaction handle MUST provide `read` for any row type.
 - The transaction handle MUST provide `write` for any row type.
 - The transaction handle MUST provide `insert` for any row type.
-- The transaction handle MUST provide `delete` for any row type.
 - An adapter MUST call the producer again to start each retry.
 - `TransactionSpec` MUST carry the name of the transaction.
 - `TransactionSpec` MUST carry the mode of the transaction, read-only or read-write.
@@ -146,7 +145,6 @@ Definitions: A producer is the caller's function that returns the future of one 
 - Every row method of `Transaction` MUST take `&mut self`.
 - A call of `write` through the handle of a read-only transaction MUST return the `StorageError` with code `STO.READ_ONLY_TRANSACTION`.
 - A call of `insert` through the handle of a read-only transaction MUST return the `StorageError` with code `STO.READ_ONLY_TRANSACTION`.
-- A call of `delete` through the handle of a read-only transaction MUST return the `StorageError` with code `STO.READ_ONLY_TRANSACTION`.
 - The kind of the `STO.READ_ONLY_TRANSACTION` error MUST be `Other`.
 - `retryable()` MUST be false on the `STO.READ_ONLY_TRANSACTION` error.
 - An adapter MUST start a retry only for a producer run or commit that returned the kind `Conflict`.
@@ -154,11 +152,12 @@ Definitions: A producer is the caller's function that returns the future of one 
 **MUST NOT statements:**
 
 - `AtomicStorage::transaction` MUST NOT require a `'static` producer.
+- The transaction handle MUST NOT provide `delete`.
 - `Transaction` MUST NOT call its `TransactionDriver` for a call that returns the code `STO.READ_ONLY_TRANSACTION`.
 
 ### Rationale
 
-PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 prefers a transaction future. A fresh future per retry and a non-exhaustive spec leave room for a transaction's own retry logic (PRD-STO-8). The owner approved the transaction handle's type and the bound on the producer on 2026-12-03, and this record holds them; a blocking form of `AtomicStorage` is not recorded (ADR-RUN-0023 decision 14). The first contract and SQLite work (run-0m42.1, run-0m42.2) does not meet this record; the typed-transaction work (run-0m42.7) does. The handle is one concrete struct because a stored producer, such as the data step of REQ-STO-0010, must name its handle type. Row typing and the read-only refusal live once in `Transaction`, and an adapter implements six operations on column values. The handle is lent by reference, so no row operation can follow the end of a producer run. A producer's future cannot borrow the caller's local variables; each run clones or shares its inputs. The producer's error type is `StorageError`, so a producer reports a refusal of its own domain as a successful value. `TransactionSpec` and `TransactionMode` are outside the async and blocking folders so that a later blocking form can use them; `TransactionMode` is not marked `#[non_exhaustive]`. Without the read-only rule a write in a read-only transaction would succeed on a `:memory:` SQLite database (REQ-DBSQ-0013).
+PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 prefers a transaction future. A fresh future per retry and a non-exhaustive spec leave room for a transaction's own retry logic (PRD-STO-8). The owner approved the transaction handle's type and the bound on the producer on 2026-12-03, and this record holds them; a blocking form of `AtomicStorage` is not recorded (ADR-RUN-0023 decision 14). The first contract and SQLite work (run-0m42.1, run-0m42.2) does not meet this record; the typed-transaction work (run-0m42.7) does. The handle is one concrete struct because a stored producer must name its handle type. Row typing and the read-only refusal live once in `Transaction`, and an adapter implements five operations on column values. Amended 2026-12-03 by owner ruling 2026-12-03 (bead run-7y72.w2.23): no 0.5.0 consumer; the transaction handle has no `delete`, and `Storage<T>::delete` of REQ-STO-0012 stays. The handle is lent by reference, so no row operation can follow the end of a producer run. A producer's future cannot borrow the caller's local variables; each run clones or shares its inputs. The producer's error type is `StorageError`, so a producer reports a refusal of its own domain as a successful value. `TransactionSpec` and `TransactionMode` are outside the async and blocking folders so that a later blocking form can use them; `TransactionMode` is not marked `#[non_exhaustive]`. Without the read-only rule a write in a read-only transaction would succeed on a `:memory:` SQLite database (REQ-DBSQ-0013).
 
 ### Success Criteria
 
@@ -166,12 +165,12 @@ PRD-STO-6 requires several row operations as one atomic unit, and PRD-STO-7 pref
 
 - [ ] A unit test per adapter runs a transaction that writes two row types and then fails, and reads neither row afterwards.
 - [ ] A unit test per adapter runs a transaction that writes two row types and succeeds, and reads both rows afterwards.
-- [ ] A unit test per adapter runs a transaction that inserts a row, reads it, deletes it and reads no row for its key, each through the transaction handle.
+- [ ] A unit test per adapter runs a transaction that inserts a row and reads it, each through the transaction handle.
 - [ ] A test on each server engine runs two producers: the first reads key A and key B and inserts A when B is absent, the second reads both and inserts B when A is absent; each producer signals after its reads and waits for the other's signal before its insert on its first run; the test reads exactly one of A and B after both end.
 - [ ] On SQLite the first producer signals after its reads and waits for a signal from the test; the second producer is started after that signal with a shortened deadline option and returns the kind `Timeout`; the test then releases the first producer and reads A and not B after it commits.
 - [ ] `crates/sc-storage/src/lib.rs` exports `TransactionSpec`, and the declaration of `TransactionSpec` is marked `#[non_exhaustive]`.
-- [ ] A unit test of `sc-storage` calls each of `write`, `insert` and `delete` through a `Transaction` of the mode `ReadOnly` over a test `TransactionDriver` that counts its calls, and asserts for each the code `STO.READ_ONLY_TRANSACTION`, the kind `Other`, `retryable()` false and a count of zero.
-- [ ] A unit test per adapter calls each of `write`, `insert` and `delete` through the handle of a read-only transaction and asserts the code `STO.READ_ONLY_TRANSACTION`.
+- [ ] A unit test of `sc-storage` calls each of `write` and `insert` through a `Transaction` of the mode `ReadOnly` over a test `TransactionDriver` that counts its calls, and asserts for each the code `STO.READ_ONLY_TRANSACTION`, the kind `Other`, `retryable()` false and a count of zero.
+- [ ] A unit test per adapter calls each of `write` and `insert` through the handle of a read-only transaction and asserts the code `STO.READ_ONLY_TRANSACTION`.
 - [ ] A unit test per adapter runs a transaction whose producer returns a value and asserts that `AtomicStorage::transaction` returns that value.
 - [ ] A unit test per adapter runs a transaction whose producer returns a `StorageError` of the kind `Other` and asserts that the producer ran once.
 - [ ] A test per adapter passes the future that `AtomicStorage::transaction` returns to a function that accepts only a `Send` value, and compiles.
@@ -235,12 +234,12 @@ A caller decides on the kind, the code and the retry flag without reading messag
 **Status:** Active  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-02  
+**Last Updated:** 2026-12-03  
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-Definitions: Sync-over-async is a blocking function that drives a future to completion with `block_on`. The async folder of a crate is its directory `src/async_impl/`. The blocking folder of a crate is its directory `src/blocking/`. An async function is a function that is declared `async fn` or that returns `impl Future`. An async item is a trait that has an async function, an implementation of such a trait, or an async function. A blocking item is `BlockingStorage<T>`, an implementation of it, the blocking `register_schema`, or the blocking schema driver trait. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A row type is a Rust type that implements `StorageRow`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
+Definitions: Sync-over-async is a blocking function that drives a future to completion with `block_on`. The async folder of a crate is its directory `src/async_impl/`. The blocking folder of a crate is its directory `src/blocking/`. An async function is a function that is declared `async fn` or that returns `impl Future`. An async item is a trait that has an async function, an implementation of such a trait, or an async function. A blocking item is `BlockingStorage<T>` or an implementation of it. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A row type is a Rust type that implements `StorageRow`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`.
 
 **MUST statements:**
 
@@ -394,7 +393,7 @@ The owner ruled on 2026-12-02 that every application and feature owns its schema
 
 ### Requirement Statement
 
-Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. A schema driver is the trait of `sc-storage` that an adapter implements to do the engine work of schema registration.  An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. The table lock is the one lock of a database that every schema driver takes before it creates the table `schema_versions`.
+Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. A schema driver is the trait of `sc-storage` that an adapter implements to do the engine work of schema registration.  An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. A text type is a column type of the engine that holds a character string: `TEXT` on SQLite and Postgres, and `TEXT` or `VARCHAR` on MySQL. The table lock is the one lock of a database that every schema driver takes before it creates the table `schema_versions`.
 
 **MUST statements:**
 
@@ -406,9 +405,9 @@ Definitions: A schema owner is a name that identifies one consumer's tables in a
 - The column `owner` MUST be the primary key of the table `schema_versions`.
 - A row of `schema_versions` MUST hold its stored version in the column `schema_version`.
 - The column `schema_version` of the table `schema_versions` MUST have a text type.
-- `schema_version` MUST return the stored version of the schema owner it is given.
-- `schema_version` MUST return no version for a schema owner that has no row.
-- `schema_version` MUST return no version when the database has no table `schema_versions`.
+- A schema driver MUST return the stored version of the schema owner it is given.
+- A schema driver MUST return no version for a schema owner that has no row.
+- A schema driver MUST return no version when the database has no table `schema_versions`.
 
 **MUST NOT statements:**
 
@@ -416,7 +415,7 @@ Definitions: A schema owner is a name that identifies one consumer's tables in a
 
 ### Rationale
 
-One row per owner is sc-agent's model (ADR-SAG-0023): each consumer versions its tables without knowing the others. atm-core keeps one version for the whole database, which ties every consumer's release to one number. The table is shared by every owner, so its creation needs a lock that is not an owner's. Amended 2026-12-03 by owner ruling 2026-12-03 (bead run-7y72.w2.23): no 0.5.0 consumer; atm-core has no upgrade graph. The acceptance test no longer upgrades an owner.
+One row per owner is sc-agent's model (ADR-SAG-0023): each consumer versions its tables without knowing the others. atm-core keeps one version for the whole database, which ties every consumer's release to one number. The table is shared by every owner, so its creation needs a lock that is not an owner's. Amended 2026-12-03 by owner ruling 2026-12-03 (bead run-7y72.w2.23): no 0.5.0 consumer; atm-core has no upgrade graph. The acceptance test no longer upgrades an owner. The function `schema_version` has no 0.5.0 caller and is removed; its statements are on the schema driver.
 
 ### Success Criteria
 
@@ -424,7 +423,7 @@ One row per owner is sc-agent's model (ADR-SAG-0023): each consumer versions its
 
 - [ ] A unit test per adapter registers two schema owners at different versions and reads both stored versions.
 - [ ] A test per adapter starts the registrations of two schema owners on an empty database, and asserts that both return success and that both stored versions are read.
-- [ ] A unit test per adapter calls `schema_version` on an empty database and receives no version.
+- [ ] A unit test per adapter asks the schema driver for the stored version of a schema owner on an empty database and receives no version.
 
 ### Related Documents
 
@@ -530,13 +529,12 @@ Amended 2026-12-03 by owner ruling 2026-12-03 (bead run-7y72.w2.23): no 0.5.0 co
 
 ### Requirement Statement
 
-Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. A schema driver is the trait of `sc-storage` that an adapter implements to do the engine work of schema registration.  `SchemaDriver` is the name of the schema driver trait. An async function is a function that is declared `async fn` or that returns `impl Future`. An async trait is a trait that has an async function. A schema creation is the run of the create statements of one schema spec together with the storing of its target version. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. `StorageEngine` is the enum of `sc-storage` that names one database engine.
+Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. A schema driver is the trait of `sc-storage` that an adapter implements to do the engine work of schema registration.  `SchemaDriver` is the schema driver trait, an async trait of `sc-storage`. An async function is a function that is declared `async fn` or that returns `impl Future`. An async trait is a trait that has an async function. A schema creation is the run of the create statements of one schema spec together with the storing of its target version. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. `StorageEngine` is the enum of `sc-storage` that names one database engine.
 
 **MUST statements:**
 
-- `sc-storage` MUST export the async trait `SchemaDriver` when the cargo feature `async` is enabled.
+- `sc-storage` MUST export `SchemaDriver` when the cargo feature `async` is enabled.
 - `register_schema` MUST take the schema driver of an adapter and a schema spec.
-- `schema_version` MUST take the schema driver of an adapter and a schema owner.
 - A schema driver MUST offer one method that returns its `StorageEngine`.
 - A schema driver MUST offer one method that reads the stored version of a schema owner.
 - A schema driver MUST offer one method that does one schema creation.
@@ -547,7 +545,7 @@ Definitions: A schema owner is a name that identifies one consumer's tables in a
 
 ### Rationale
 
-The engine work of a creation must be one operation, because its statements and its version must commit together where the engine allows. Amended 2026-12-03 by owner ruling 2026-12-03 (bead run-7y72.w2.23): no 0.5.0 consumer; atm-core has no upgrade graph. The method that runs an upgrade step and the blocking `SchemaDriver` are removed (REQ-STO-0009, REQ-STO-0010). Whether the functions take the driver through a generic or through a trait object is among the items that ADR-RUN-0023 decision 14 lists as not yet recorded, and this record is provisional until they are recorded.
+The engine work of a creation must be one operation, because its statements and its version must commit together where the engine allows. Amended 2026-12-03 by owner ruling 2026-12-03 (bead run-7y72.w2.23): no 0.5.0 consumer; atm-core has no upgrade graph. The method that runs an upgrade step and the blocking `SchemaDriver` are removed (REQ-STO-0009, REQ-STO-0010), and so is the function `schema_version`, which has no 0.5.0 caller. Whether the functions take the driver through a generic or through a trait object is among the items that ADR-RUN-0023 decision 14 lists as not yet recorded, and this record is provisional until they are recorded.
 
 ### Success Criteria
 
