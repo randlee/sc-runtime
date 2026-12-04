@@ -286,12 +286,27 @@ Plan checks, run by hand (the skill's checker isn't installed here):
 | C3 anchors | Candidates A to F only; none locked. |
 | C6 no two modules edit one path | **Four overlaps:** `scripts/benchmark/storage` (sqlite, sqlx); the `implements` pointer folder (cron, sqlite); `CHANGELOG.md` (cron, rt, rec); `Cargo.toml` and `Cargo.lock` (sqlx, tmpl, sqlite, sto). |
 | C7, C8 waves and parents | Waves 0, 1 and 2 and the post-mortem exist; every work bead is under its wave. Thirteen of them sit one level down, under a parallel-work parent bead (Rand, 15:08); the skill text for that shape is being written by hex-lead. |
-| C9, C10 briefs | Written for every work bead. Reviewed twice; the last fix pass is unreviewed. |
+| C9, C10 briefs | **Partly.** Written in the design field for the dev and review beads; reviewed twice, last fix pass unreviewed. The record beads have only a task description: my earlier "written for every work bead" was wrong. Wave 0 ran on one common brief plus each bead and its decision. |
 | C12, C13 edges | `bd dep cycles` reports none; `bd ready` lists the seven beads above. Review 2 found nine missing edges; all are added. |
 | C14 review beads | Waves 1 and 2 have both. No finding exists yet, so there is no `related` link to check. |
 | C15 stage and phase | Labels and `metadata.phase` are set; the phase file half fails with C1. |
 
 Not owned by any module: `crates/sc-cron-commands/README.md` line 31 and `tests/integration/release/test_standard_cron_commands.py` use `SqliteScheduleStore`, which the cron storage move removes. A planner reported them; I didn't re-read them. They need a module or a bead.
+
+### 3.6 Wave 0 results (3 Dec, branch `records/phase-g-w0`)
+
+One agent per bead, each in its own worktree, merged into the wave branch; I reviewed meaning and sent three back. Raptor on the merged branch: 536 diagnostics, the same as before the wave by rule and record (my run); 69 records import, 8 more than before.
+
+| Bead | Records | Jev (3 runs) | Left open |
+|---|---|---|---|
+| rec.1 | ADR-RUN-0205 new (Proposed); amended REQ-RUN-0205, REQ-TRN-0001 (option C), REQ-RT-0001, REQ-RT-0005, NFR-RT-0001 (`ServeLimits`); amended-by lines on ADR-RUN-0201, ADR-TRN-0002, ADR-RT-0001, -0004, -0005 | ADR-RUN-0205 passes. The five amended REQ/NFR records can't be judged: each already lacks a `Version` line, and no source gives a number. | No record names the error for `endpoint` and `endpoints` both set, a comma in a UDS path, or an unparseable duration. |
+| rec.5 | REQ-DBSX-0004 new (Proposed): `PostgresDatabase`, `PostgresDatabase::open`, `PostgresOpenOptions`, pool deadline | Passes | MySQL names (casing `MySql` or `Mysql`); the lock-wait option's name; the retry count option; `open`'s first parameter; error mapping names; whether a retry may wait. **The bead stays open.** |
+| rec.7 | REQ-CRON-0007, -0013, -0014, -0015, -0017, -0018 new (Proposed) | All pass with their committed definitions files. Without them REQ-CRON-0013 and -0018 fail (0.53, 0.54). | Two behaviours the code has but the crosswalk doesn't describe were left out (`set_enabled` changes only the flag; no change when a listed name isn't active). |
+| rec.8 | ADR-CFG-0004 item 2, REQ-CFG-0005 item 2 (four public builders), REQ-CFG-0007 criterion 4 | None can be judged: the ADR's file isn't indexed and Raptor finds no MUST statement in the two REQs. | |
+| rec.9 | REQ-STO-0002: the row-type MUST NOT leaves out items behind feature `conformance` | Passes (lowest median 0.62) after four older statements were reworded; I read the obligations as unchanged, and Rand hasn't confirmed that. | |
+| w0.1 | REQ-CFG-0010 item 5 and criterion 8 without `with_home_var` | Can't be judged: the record has no MUST line. | The CHANGELOG sentence is corrected with the code on phase-g, not here. |
+
+Not run: rec.2 (waits on dec.14 and dec.28), rec.6 (waits on run-gh3i), rec.4 (held: Rand reopened hot-path enforcement, Q30). Seven `.sc/judge-jev/<id>.definitions.ttl` files are new; the repo had none before.
 
 Also not owned: `tests/contracts/phase-c/projection_tests.rs` line 72 and the same release test at line 184 set `DaemonConfig.endpoint_flag`, which dual transport renames.
 
