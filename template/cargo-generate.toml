@@ -15,6 +15,10 @@ ignore = [
     # Consumers resolve their own selected application graph.
     "Cargo.lock",
     "config/cron.schema.json",
+    "crates/schema/membership.toml",
+    "crates/store-adaptor",
+    "crates/store-adaptor-sqlite-postgres",
+    "crates/store-adaptor-sqlite-mysql",
 ]
 
 [hooks]
@@ -66,12 +70,14 @@ ignore = [
     "crates/service/src/layouts/mysql.rs",
     "crates/service/src/layouts/sqlite-postgres.rs",
     "crates/service/src/layouts/sqlite-mysql.rs",
+    "crates/service/src/layouts/server.rs",
     "crates/daemon/src/open/sqlite.rs",
     "crates/daemon/src/open/postgres.rs",
     "crates/daemon/src/open/mysql.rs",
     "crates/daemon/src/open/sqlite-postgres.rs",
     "crates/daemon/src/open/sqlite-mysql.rs",
     "crates/cli/tests/open/sqlite.rs",
+    "crates/daemon/tests/application_storage.rs",
 ]
 
 [conditional.'db == "sqlite"']
@@ -86,6 +92,7 @@ ignore = [
     "crates/service/src/layouts/mysql.rs",
     "crates/service/src/layouts/sqlite-postgres.rs",
     "crates/service/src/layouts/sqlite-mysql.rs",
+    "crates/service/src/layouts/server.rs",
     "crates/daemon/src/open/none.rs",
     "crates/daemon/src/open/postgres.rs",
     "crates/daemon/src/open/mysql.rs",
@@ -153,6 +160,7 @@ ignore = [
     "crates/service/src/layouts/postgres.rs",
     "crates/service/src/layouts/mysql.rs",
     "crates/service/src/layouts/sqlite-mysql.rs",
+    "crates/service/src/layouts/server.rs",
     "crates/daemon/src/open/none.rs",
     "crates/daemon/src/open/sqlite.rs",
     "crates/daemon/src/open/postgres.rs",
@@ -175,6 +183,7 @@ ignore = [
     "crates/service/src/layouts/postgres.rs",
     "crates/service/src/layouts/mysql.rs",
     "crates/service/src/layouts/sqlite-postgres.rs",
+    "crates/service/src/layouts/server.rs",
     "crates/daemon/src/open/none.rs",
     "crates/daemon/src/open/sqlite.rs",
     "crates/daemon/src/open/postgres.rs",

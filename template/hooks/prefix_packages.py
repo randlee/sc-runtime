@@ -186,8 +186,7 @@ def prepare_adaptor(dest: Path, db: str) -> None:
         return
     crate = dest / "crates" / "store-adaptor"
     if not crate.is_dir():
-        print("prefix_packages: missing crates/store-adaptor", file=sys.stderr)
-        raise SystemExit(1)
+        return
     source = crate / manifest_name
     engine_src = crate / "src" / "engines" / f"{db}.rs"
     if not source.is_file() or not engine_src.is_file():

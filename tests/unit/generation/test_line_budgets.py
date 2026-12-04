@@ -22,10 +22,10 @@ BUDGETS = {
     "mysql": {"api-types": 156, "cli": 813, "daemon": 2145, "schema": 526,
               "service": 281, "store-mysql": 284},
     "sqlite-postgres": {"api-types": 156, "cli": 813, "daemon": 2151, "schema": 526,
-                        "service": 320, "store-adaptor": 206, "store-postgres": 226,
+                        "service": 320, "store-postgres": 226,
                         "store-sqlite": 219},
     "sqlite-mysql": {"api-types": 156, "cli": 813, "daemon": 2151, "schema": 526,
-                     "service": 320, "store-adaptor": 206, "store-mysql": 284,
+                     "service": 320, "store-mysql": 284,
                      "store-sqlite": 219},
 }
 

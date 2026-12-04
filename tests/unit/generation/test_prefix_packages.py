@@ -1,4 +1,4 @@
-"""Package prefix and the single rendered adaptor directory."""
+"""Package prefix hook behavior for generated crate names."""
 
 import importlib.util
 import sys
@@ -123,8 +123,8 @@ class PrefixPackageTests(unittest.TestCase):
                     self.assertIn('name = "store_adaptor"', manifest)
 
 
-class AdaptorSourceTests(unittest.TestCase):
-    def test_membership_decoder_is_one_file(self):
+class TemplateSourceTests(unittest.TestCase):
+    def test_generated_schema_does_not_retain_membership_support(self):
         functions = []
         shapes = []
         for path in (ROOT / "template").rglob("*.rs"):
@@ -133,25 +133,21 @@ class AdaptorSourceTests(unittest.TestCase):
                 functions.append(path)
             if "struct MembershipFile" in text:
                 shapes.append(path)
-        self.assertEqual(
-            functions,
-            [ROOT / "template/crates/schema/tests/common/membership_toml.rs"],
-        )
-        self.assertEqual(shapes, functions)
+        self.assertEqual(functions, [])
+        self.assertEqual(shapes, [])
+        self.assertFalse((ROOT / "template/crates/schema/membership.toml").exists())
+        self.assertFalse((ROOT / "template/crates/schema/src/membership.rs").exists())
 
-    def test_two_store_ignores_do_not_keep_an_adaptor_sidecar(self):
+    def test_generated_applications_ignore_legacy_adaptor_sources(self):
         import tomllib
 
         cargo = tomllib.loads(
             (ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8")
         )
-        for key in ('db == "sqlite-postgres"', 'db == "sqlite-mysql"'):
-            ignored = cargo["conditional"][key]["ignore"]
-            self.assertIn("crates/store-adaptor-sqlite-postgres", ignored)
-            self.assertIn("crates/store-adaptor-sqlite-mysql", ignored)
-            self.assertNotIn("crates/store-adaptor", ignored)
-            self.assertNotIn("crates/store-adaptor/src", ignored)
-            self.assertNotIn("crates/store-adaptor/Cargo.toml", ignored)
+        ignored = cargo["template"]["ignore"]
+        self.assertIn("crates/store-adaptor", ignored)
+        self.assertIn("crates/store-adaptor-sqlite-postgres", ignored)
+        self.assertIn("crates/store-adaptor-sqlite-mysql", ignored)
 
     def test_workspace_check_covers_every_db_value(self):
         import json
