@@ -599,8 +599,8 @@ are `client()`, `endpoint()`, `endpoint_str()`, `instance_root()`, and
 `tcp:<socket-addr>`), which `sc-transport` owns
 ([REQ-TRN-0001](../sc-transport/requirements.md)). The fixture does not format
 that string and does not invent an endpoint. On Windows the caller supplies
-`endpoint_flag`, `transport.endpoint`, or `transport.tcp_port` before
-`start`. The parallelism test runs two fixtures.
+`endpoint_flags`, `transport.endpoint`, `transport.endpoints`, or
+`transport.tcp_port` before `start`. The parallelism test runs two fixtures.
 
 ### Rationale
 
@@ -759,11 +759,12 @@ from. `sc-transport` (`crates/sc-transport`) exposes two public functions that
 a daemon and a CLI both use: an instance-root function, which returns the
 per-user directory for an application name or passes through an explicitly
 supplied path ([REQ-TRN-0002](../sc-transport/requirements.md)), and an
-endpoint resolver, which returns a Unix domain socket path or a TCP socket
-address by taking the first of: the `--endpoint` flag value, the `SC_ENDPOINT`
-environment variable, the configured endpoint, the platform default
+endpoint resolver, which returns a list of endpoints, each a Unix domain
+socket path or a TCP socket address, taken from the first of these sources that
+is present: the `--endpoint` flag values, the `SC_ENDPOINT` environment
+variable, the configured endpoints, the platform default
 ([REQ-TRN-0001](../sc-transport/requirements.md)). Their sketch names are
-`instance_root(app)` and `resolve_endpoint(...)`; the names are illustrative
+`instance_root(app)` and `resolve_endpoints(...)`; the names are illustrative
 until the contract sprint pins them.
 
 `<instance-root>` is the per-application, per-user directory resolved by
@@ -776,18 +777,20 @@ undecided ([REQ-TRN-0002](../sc-transport/requirements.md)).
 - `run()` MUST obtain the instance root only by calling the `sc-transport`
   instance-root function, passing the `app` name given to `Daemon::builder`
   and the explicit instance root if one was supplied.
-- `run()` MUST obtain the bind endpoint only by calling the `sc-transport`
+- `run()` MUST obtain the bind endpoints only by calling the `sc-transport`
   endpoint resolver, passing the same instance root it locks.
 - `sc-runtime` MUST NOT contain endpoint logic of its own: it MUST NOT compute
   a socket path, choose a default address or port, parse an endpoint string,
   or apply a precedence between sources.
-- The `--endpoint` flag value, the configured endpoint and the explicit
+- The `--endpoint` flag values, the configured endpoints and the explicit
   instance root MUST reach `run()` inside the `DaemonConfig` passed to
   `Daemon::builder`. The builder MUST NOT gain a method for them.
-  `endpoint_flag` carries the flag. `transport` embeds `TransportConfig`,
-  whose `endpoint` and `instance_root` carry the other two.
+  `endpoint_flags` carries the flag values. `transport` embeds
+  `TransportConfig`, whose `endpoint`, `endpoints` and `instance_root` carry
+  the other two.
 - `sc-runtime` MUST NOT parse the command line. The project's `main` parses
-  `--endpoint` and places the value in `DaemonConfig` before calling
+  `--endpoint`, which is repeatable, and places the values in `DaemonConfig`
+  before calling
   `Daemon::builder` (decided in this document; it follows from the builder
   taking only `app` and `&DaemonConfig`).
 - The daemon MUST honour `SC_ENDPOINT`, because a CLI started with the same
@@ -814,8 +817,9 @@ resolution (instance root, `--endpoint`, `SC_ENDPOINT`); it does not name the
 caller or the carrier.
 
 `DaemonConfig.transport` is `sc_transport::TransportConfig` (`endpoint`,
-`instance_root`, `tcp_port`). `DaemonConfig.endpoint_flag` is `Option<String>`.
-`run` calls `sc_transport::resolve_endpoint_from_env` and passes the flag.
+`endpoints`, `instance_root`, `tcp_port`). `DaemonConfig.endpoint_flags` is
+`Vec<String>`. `run` calls `sc_transport::resolve_endpoint_from_env` and passes
+the flags.
 That function reads `SC_ENDPOINT`. The name `SC_ENDPOINT` does not appear in
 `sc-runtime`. In-process parallel tests do not set the process environment.
 A child process may set `SC_ENDPOINT` when it exercises the resolver.
