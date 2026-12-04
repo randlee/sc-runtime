@@ -127,7 +127,7 @@ impl TransactionDriver for Driver {
             rows(
                 self.read(
                     row,
-                    ReadKind::Where(filter.clone(), order.clone(), limit.get().min(1000)),
+                    ReadKind::Where(filter.clone(), order.clone(), limit.get()),
                 )
                 .await?,
             )

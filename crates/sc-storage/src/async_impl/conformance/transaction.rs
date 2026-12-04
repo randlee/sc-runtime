@@ -204,3 +204,52 @@ pub async fn transaction_value_error_and_borrowed_producer<S: AtomicStorage>(
     assert_eq!(calls, 1);
     Ok(())
 }
+
+/// REQ-STO-0012: a transaction honors the same requested limit as a plain read.
+/// # Errors
+/// Returns unexpected adapter errors.
+pub async fn transaction_read_where_honors_large_limit<S>(storage: &S) -> Result<(), StorageError>
+where
+    S: AtomicStorage + Storage<Item>,
+{
+    const LIMIT: NonZeroU32 = NonZeroU32::MIN.saturating_add(1_002);
+    assert!(storage.read_all().await?.is_empty());
+    let written = storage
+        .transaction(
+            &TransactionSpec::new("conformance large limit", Mode::ReadWrite),
+            |tx| {
+                Box::pin(async move {
+                    for id in 1..=1_005 {
+                        tx.insert(&item(id, "row", None)).await?;
+                    }
+                    let rows = tx
+                        .read_where::<Item>(&Filter::new(vec![])?, &by("id", false)?, LIMIT)
+                        .await?;
+                    assert_eq!(rows.len(), LIMIT.get() as usize);
+                    assert_eq!(
+                        rows.iter().map(|row| row.id).collect::<Vec<_>>(),
+                        (1..=i64::from(LIMIT.get())).collect::<Vec<_>>()
+                    );
+                    Ok(rows)
+                })
+            },
+        )
+        .await?;
+    let plain = storage
+        .read_where(&Filter::new(vec![])?, &by("id", false)?, LIMIT)
+        .await?;
+    assert_eq!(written, plain);
+    let read = storage
+        .transaction(
+            &TransactionSpec::new("conformance large read-only limit", Mode::ReadOnly),
+            |tx| {
+                Box::pin(async move {
+                    tx.read_where::<Item>(&Filter::new(vec![])?, &by("id", false)?, LIMIT)
+                        .await
+                })
+            },
+        )
+        .await?;
+    assert_eq!(read, plain);
+    Ok(())
+}

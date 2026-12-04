@@ -98,6 +98,7 @@ cases!(
     count_each_filter,
     delete_true_then_false,
     unknown_column_is_refused,
+    transaction_read_where_honors_large_limit,
     transaction_commits_two_row_types,
     transaction_rolls_back_producer_error,
     transaction_handle_crud_and_queries,
