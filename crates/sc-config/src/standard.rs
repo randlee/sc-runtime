@@ -15,7 +15,7 @@
 //! system and user folders, `<product>.local.<ext>` is also read after
 //! `<product>.<ext>`, so a local file wins.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -165,8 +165,7 @@ impl StandardContext {
 /// ```
 pub struct StandardLayers {
     context: StandardContext,
-    filled: BTreeSet<Slot>,
-    values: BTreeMap<Slot, Value>,
+    slots: BTreeMap<Slot, Option<Value>>,
     env_prefixes: Vec<String>,
     aliases: Vec<(String, Vec<String>)>,
     accepts: BTreeMap<AppName, Vec<Vec<String>>>,
@@ -177,7 +176,7 @@ impl fmt::Debug for StandardLayers {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("StandardLayers")
-            .field("filled", &self.filled)
+            .field("filled", &self.slots.keys().collect::<Vec<_>>())
             .finish_non_exhaustive()
     }
 }
@@ -187,8 +186,7 @@ impl StandardLayers {
     pub fn new(context: StandardContext) -> Self {
         Self {
             context,
-            filled: BTreeSet::new(),
-            values: BTreeMap::new(),
+            slots: BTreeMap::new(),
             env_prefixes: Vec::new(),
             aliases: Vec::new(),
             accepts: BTreeMap::new(),
@@ -196,40 +194,39 @@ impl StandardLayers {
         }
     }
 
-    fn fill(mut self, slot: Slot) -> Self {
-        self.filled.insert(slot);
+    fn fill(mut self, slot: Slot, value: Option<Value>) -> Self {
+        self.slots.insert(slot, value);
         self
     }
 
     /// Fills the `Defaults` slot with `value`.
     #[must_use]
-    pub fn defaults(mut self, value: Value) -> Self {
-        self.values.insert(Slot::Defaults, value);
-        self.fill(Slot::Defaults)
+    pub fn defaults(self, value: Value) -> Self {
+        self.fill(Slot::Defaults, Some(value))
     }
 
     /// Fills the `System` slot.
     #[must_use]
     pub fn system(self) -> Self {
-        self.fill(Slot::System)
+        self.fill(Slot::System, None)
     }
 
     /// Fills the `User` slot.
     #[must_use]
     pub fn user(self) -> Self {
-        self.fill(Slot::User)
+        self.fill(Slot::User, None)
     }
 
     /// Fills the `Project` slot.
     #[must_use]
     pub fn project(self) -> Self {
-        self.fill(Slot::Project)
+        self.fill(Slot::Project, None)
     }
 
     /// Fills the `Local` slot.
     #[must_use]
     pub fn local(self) -> Self {
-        self.fill(Slot::Local)
+        self.fill(Slot::Local, None)
     }
 
     /// Fills the `Env` slot with one literal env prefix per product.
@@ -238,14 +235,13 @@ impl StandardLayers {
     #[must_use]
     pub fn env<P: Into<String>>(mut self, prefixes: impl IntoIterator<Item = P>) -> Self {
         self.env_prefixes = prefixes.into_iter().map(Into::into).collect();
-        self.fill(Slot::Env)
+        self.fill(Slot::Env, None)
     }
 
     /// Fills the `Flags` slot with `value`.
     #[must_use]
-    pub fn flags(mut self, value: Value) -> Self {
-        self.values.insert(Slot::Flags, value);
-        self.fill(Slot::Flags)
+    pub fn flags(self, value: Value) -> Self {
+        self.fill(Slot::Flags, Some(value))
     }
 
     /// Adds `source` directly above `slot`. Slots cannot be reordered.
@@ -278,7 +274,7 @@ impl StandardLayers {
     #[must_use]
     pub fn alias<'a>(mut self, variable: impl Into<String>, path: impl AsRef<[&'a str]>) -> Self {
         self.aliases.push((variable.into(), strs(path)));
-        self.fill(Slot::Env)
+        self.fill(Slot::Env, None)
     }
 
     /// Resolves the stack.
@@ -309,7 +305,7 @@ impl StandardLayers {
             if let Some(value) = self.value_for(slot) {
                 layers = layers.push(value);
             }
-            if slot == Slot::Env && self.filled.contains(&Slot::Env) {
+            if slot == Slot::Env && self.slots.contains_key(&Slot::Env) {
                 for env in self.env_sources() {
                     layers = layers.push(env);
                 }
@@ -331,7 +327,7 @@ impl StandardLayers {
             Slot::Flags => Source::flag("flags"),
             _ => return None,
         };
-        Some(ValueSource::new(source, self.values.get(&slot)?.clone()))
+        Some(ValueSource::new(source, self.slots.get(&slot)?.clone()?))
     }
 
     fn env_sources(&self) -> Vec<EnvSource> {
@@ -356,7 +352,7 @@ impl StandardLayers {
 
     /// The file stems of a slot: plain files, then local files.
     fn files(&self, slot: Slot) -> Vec<StemSource> {
-        if !self.filled.contains(&slot) {
+        if !self.slots.contains_key(&slot) {
             return Vec::new();
         }
         let context = &self.context;

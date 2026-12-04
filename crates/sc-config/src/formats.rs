@@ -6,11 +6,6 @@ use serde_json::Value;
 
 use crate::ConfigError;
 
-#[cfg(feature = "toml")]
-mod toml;
-#[cfg(feature = "yaml")]
-mod yaml;
-
 pub(crate) type Parser = fn(&Path, &[u8]) -> Result<Value, ConfigError>;
 
 struct Format {
@@ -32,18 +27,40 @@ macro_rules! row {
     };
 }
 
-// This is the only extension/feature/parser inventory. Unknown extensions use
-// the JSON parser directly, preserving historical JSON reads.
-const FORMATS: &[Format] = &[
-    Format {
-        extension: "json",
-        feature: "",
-        parser: Some(json),
-    },
-    row!("yaml", "yaml", yaml::parse),
-    row!("yml", "yaml", yaml::parse),
-    row!("toml", "toml", toml::parse),
-];
+// This is the only extension/feature/parser inventory: a format is named once,
+// by its feature, module and extensions. The invocation declares the format's
+// cfg-gated module, its rows and the shared text decoder, which is compiled only
+// when some listed feature is on. Unknown extensions use the JSON parser
+// directly, preserving historical JSON reads.
+macro_rules! formats {
+    ($($feature:literal => $module:ident: [$($extension:literal),+]);+ $(;)?) => {
+        $(
+            #[cfg(feature = $feature)]
+            mod $module;
+        )+
+
+        const FORMATS: &[Format] = &[
+            Format {
+                extension: "json",
+                feature: "",
+                parser: Some(json),
+            },
+            $($(row!($extension, $feature, $module::parse),)+)+
+        ];
+
+        #[cfg(any($(feature = $feature),+))]
+        fn text<'a>(path: &Path, bytes: &'a [u8]) -> Result<&'a str, ConfigError> {
+            let text = std::str::from_utf8(bytes)
+                .map_err(|error| failure(path, 0, 0, error.to_string()))?;
+            Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
+        }
+    };
+}
+
+formats! {
+    "yaml" => yaml: ["yaml", "yml"];
+    "toml" => toml: ["toml"];
+}
 
 pub(crate) fn parser(path: &Path) -> Result<Parser, ConfigError> {
     let extension = path.extension().and_then(|ext| ext.to_str()).unwrap_or("");
@@ -88,13 +105,6 @@ pub(crate) fn probe(folder: &Path, stem: &str) -> Result<Option<PathBuf>, Config
 fn json(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
     serde_json::from_slice(bytes)
         .map_err(|error| failure(path, error.line(), error.column(), error.to_string()))
-}
-
-#[cfg(any(feature = "yaml", feature = "toml"))]
-fn text<'a>(path: &Path, bytes: &'a [u8]) -> Result<&'a str, ConfigError> {
-    let text =
-        std::str::from_utf8(bytes).map_err(|error| failure(path, 0, 0, error.to_string()))?;
-    Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
 }
 
 fn failure(path: &Path, line: usize, column: usize, message: impl Into<String>) -> ConfigError {
