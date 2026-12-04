@@ -733,6 +733,8 @@ mod tests {
     use std::sync::{Arc, Barrier, mpsc};
     use std::time::Duration;
 
+    const FAILURE_GUARD: Duration = Duration::from_secs(1800);
+
     static NEXT_TEST_POOL_ID: AtomicUsize = AtomicUsize::new(1);
 
     fn test_pool(config: ReaderPoolConfig) -> ReaderPool {
@@ -759,8 +761,8 @@ mod tests {
             pool_size: NonZeroUsize::new(pool_size).expect("non-zero test pool size"),
             queue_depth: NonZeroUsize::new(queue_depth).expect("non-zero test queue depth"),
             interrupt_grace,
-            request_deadline: Duration::from_secs(10),
-            shutdown_join_deadline: Duration::from_secs(1),
+            request_deadline: FAILURE_GUARD,
+            shutdown_join_deadline: FAILURE_GUARD,
             max_quarantined: NonZeroUsize::new(max_quarantined)
                 .expect("non-zero test quarantine budget"),
         }
@@ -786,7 +788,7 @@ mod tests {
 
     #[test]
     fn dropping_the_last_reader_pool_handle_joins_all_workers() {
-        let pool = test_pool(test_config(2, 2, Duration::from_millis(20), 2));
+        let pool = test_pool(test_config(2, 2, FAILURE_GUARD, 2));
         let exited = pool.inner.worker_exit_count();
         drop(pool);
         assert_eq!(
@@ -798,7 +800,7 @@ mod tests {
 
     #[tokio::test]
     async fn dropping_one_reader_pool_owner_keeps_workers_serving_until_the_last_owner_drops() {
-        let pool = test_pool(test_config(2, 2, Duration::from_millis(20), 2));
+        let pool = test_pool(test_config(2, 2, FAILURE_GUARD, 2));
         let surviving_owner = pool.clone();
         let exited = pool.inner.worker_exit_count();
         drop(pool);
@@ -810,7 +812,7 @@ mod tests {
         );
         assert_eq!(
             surviving_owner
-                .submit(Duration::from_secs(1), |_, _| {
+                .submit(FAILURE_GUARD, |_, _| {
                     Ok::<_, crate::ReadLaneError>("still-serving")
                 })
                 .await
@@ -828,7 +830,7 @@ mod tests {
 
     #[test]
     fn concurrent_last_reader_pool_drops_trigger_exactly_one_shutdown() {
-        let pool = test_pool(test_config(2, 2, Duration::from_millis(20), 2));
+        let pool = test_pool(test_config(2, 2, FAILURE_GUARD, 2));
         let other_owner = pool.clone();
         let exited = pool.inner.worker_exit_count();
         let shutdowns = Arc::clone(&pool.inner);
@@ -880,89 +882,112 @@ mod tests {
         );
     }
 
+    fn assert_pending<F: std::future::Future>(mut future: std::pin::Pin<&mut F>) {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        assert!(future.as_mut().poll(&mut context).is_pending());
+    }
+
     #[tokio::test]
     async fn two_reader_workers_execute_independent_queries_in_parallel() {
-        let pool = test_pool(test_config(2, 2, Duration::from_millis(250), 2));
-        let (left_arrived_tx, left_arrived_rx) = mpsc::sync_channel(1);
-        let (right_arrived_tx, right_arrived_rx) = mpsc::sync_channel(1);
-        let (left, right) = tokio::join!(
-            pool.submit(Duration::from_secs(10), move |_, _| {
-                let _ = left_arrived_tx.send(());
-                Ok::<_, crate::ReadLaneError>((
-                    "left",
-                    right_arrived_rx
-                        .recv_timeout(Duration::from_secs(5))
-                        .is_ok(),
-                ))
-            }),
-            pool.submit(Duration::from_secs(10), move |_, _| {
-                let _ = right_arrived_tx.send(());
-                Ok::<_, crate::ReadLaneError>((
-                    "right",
-                    left_arrived_rx.recv_timeout(Duration::from_secs(5)).is_ok(),
-                ))
-            })
-        );
-        let (left_name, left_observed_right) = left.expect("left query");
-        let (right_name, right_observed_left) = right.expect("right query");
-        assert_eq!(left_name, "left");
-        assert_eq!(right_name, "right");
-        assert!(
-            left_observed_right && right_observed_left,
-            "two worker pool must keep both independent reads in flight simultaneously"
-        );
+        let pool = test_pool(test_config(2, 2, FAILURE_GUARD, 2));
+        let (entered, entries) = mpsc::channel();
+        let right_entered = entered.clone();
+        let (release_left, left_gate) = mpsc::channel();
+        let (release_right, right_gate) = mpsc::channel();
+        let mut left = Box::pin(pool.submit(FAILURE_GUARD, move |_, _| {
+            entered.send("left").unwrap();
+            left_gate
+                .recv_timeout(FAILURE_GUARD)
+                .expect("hang guard: left release");
+            Ok::<_, crate::ReadLaneError>("left")
+        }));
+        let mut right = Box::pin(pool.submit(FAILURE_GUARD, move |_, _| {
+            right_entered.send("right").unwrap();
+            right_gate
+                .recv_timeout(FAILURE_GUARD)
+                .expect("hang guard: right release");
+            Ok::<_, crate::ReadLaneError>("right")
+        }));
+        assert_pending(left.as_mut());
+        assert_pending(right.as_mut());
+        // Both native workers must enter while neither operation can return.
+        // Receive timeout is only a failure guard, never a boolean result.
+        let mut arrived = [
+            entries
+                .recv_timeout(FAILURE_GUARD)
+                .expect("hang guard: first worker entry"),
+            entries
+                .recv_timeout(FAILURE_GUARD)
+                .expect("hang guard: second worker entry"),
+        ];
+        arrived.sort();
+        assert_eq!(arrived, ["left", "right"]);
+        assert_pending(left.as_mut());
+        assert_pending(right.as_mut());
+        release_left.send(()).unwrap();
+        release_right.send(()).unwrap();
+        assert_eq!(left.await.expect("left query"), "left");
+        assert_eq!(right.await.expect("right query"), "right");
     }
 
     #[tokio::test]
     async fn bounded_queue_expires_and_rejects_saturation_without_serializing_reads() {
-        let pool = Arc::new(test_pool(test_config(1, 1, Duration::from_millis(20), 1)));
-        let (release_tx, release_rx) = std::sync::mpsc::channel();
-        let (started_tx, started_rx) = tokio::sync::oneshot::channel();
-        let active_pool = Arc::clone(&pool);
-        let active_task = tokio::spawn(async move {
-            active_pool
-                .submit(Duration::from_secs(30), move |_, _| {
-                    let _ = started_tx.send(());
-                    release_rx.recv().expect("test releases the active worker");
-                    Ok::<_, crate::ReadLaneError>(())
-                })
-                .await
-        });
-        started_rx.await.expect("worker started");
-        // Submit through the production path with a controlled, already-
-        // expired deadline while the worker is held by the first request.
-        let queue_deadline = Duration::from_millis(10);
+        let pool = test_pool(test_config(1, 1, FAILURE_GUARD, 1));
+        let (release_tx, release_rx) = mpsc::channel();
+        let (started_tx, started_rx) = mpsc::channel();
+        let mut active_task = Box::pin(pool.submit(FAILURE_GUARD, move |_, _| {
+            started_tx.send(()).unwrap();
+            release_rx
+                .recv_timeout(FAILURE_GUARD)
+                .expect("hang guard: active release");
+            Ok::<_, crate::ReadLaneError>(())
+        }));
+        assert_pending(active_task.as_mut());
+        started_rx
+            .recv_timeout(FAILURE_GUARD)
+            .expect("hang guard: worker entry");
+        let sender = pool.inner.workers.lock().unwrap().active[0].sender.clone();
+        // Native eligibility is explicitly expired, independent of scheduling.
         let expires_at = std::time::Instant::now() - Duration::from_secs(1);
         let queued = pool
-            .submit_at(expires_at, queue_deadline, |_, _| {
-                Ok::<_, crate::ReadLaneError>(())
-            })
+            .submit_at(
+                expires_at,
+                Duration::ZERO,
+                |_, _| -> Result<(), crate::ReadLaneError> {
+                    panic!("an already-expired queued operation must never execute")
+                },
+            )
             .await
             .expect_err("queued request must expire");
         assert_eq!(
             queued,
             crate::ReadLaneError::DeadlineExpired {
                 stage: "waiting in queue",
-                budget_ms: 10,
-                elapsed_ms: 10,
+                budget_ms: 0,
+                elapsed_ms: 0,
             }
         );
+        assert_eq!(
+            sender.capacity(),
+            0,
+            "expired job still occupies the held worker's queue"
+        );
         let saturated = pool
-            .submit(Duration::from_millis(20), |_, _| {
-                Ok::<_, crate::ReadLaneError>(())
-            })
+            .submit(FAILURE_GUARD, |_, _| Ok::<_, crate::ReadLaneError>(()))
             .await
             .expect_err("full pool plus queue must fail closed");
         assert!(matches!(saturated, crate::ReadLaneError::Saturated { .. }));
-        release_tx
-            .send(())
-            .expect("active worker waits for release");
-        active_task
+        release_tx.send(()).unwrap();
+        active_task.await.expect("active request");
+        // The active reply precedes the next dequeue. Reserve capacity to prove
+        // that the expired request has actually left the queue before reusing it.
+        let slot = tokio::time::timeout(FAILURE_GUARD, sender.reserve())
             .await
-            .expect("join active")
-            .expect("active request");
+            .expect("hang guard: expired queue slot drains")
+            .unwrap();
+        drop(slot);
         assert_eq!(
-            pool.submit(Duration::from_secs(1), |connection, _| {
+            pool.submit(FAILURE_GUARD, |connection, _| {
                 connection
                     .query_row("SELECT 1;", [], |row| row.get::<_, i64>(0))
                     .map_err(|error| crate::ReadLaneError::Unavailable {
@@ -970,7 +995,7 @@ mod tests {
                     })
             })
             .await
-            .expect("worker accepts a read after the held request drains"),
+            .expect("worker accepts a read after the expired request drains"),
             1
         );
     }
@@ -987,12 +1012,16 @@ mod tests {
             .expect("reader lifecycle event lock") = Some(lifecycle_tx);
         let (release_tx, release_rx) = std::sync::mpsc::channel();
         let (started_tx, started_rx) = std::sync::mpsc::sync_channel(1);
-        let mut active_task = Box::pin(pool.submit(Duration::from_millis(15), move |_, _| {
+        // Native eligibility uses std::Instant. It stays open under the hang
+        // guard; caller expiry is driven only by paused Tokio time after entry.
+        let mut active_task = Box::pin(pool.submit(FAILURE_GUARD, move |_, _| {
             let _ = started_tx.send(());
             // Deliberately ignores SQLite's interrupt handle: this is the
             // adversarial worker required by A3c. The test controls its return
             // explicitly so worker retirement is not ordered by a sleep.
-            release_rx.recv().expect("test releases the active worker");
+            release_rx
+                .recv_timeout(FAILURE_GUARD)
+                .expect("hang guard: active release");
             Ok::<_, crate::ReadLaneError>(())
         }));
         let waker = std::task::Waker::noop();
@@ -1001,21 +1030,23 @@ mod tests {
             std::future::Future::poll(active_task.as_mut(), &mut context),
             std::task::Poll::Pending
         ));
-        started_rx.recv().expect("worker started");
-        tokio::time::advance(Duration::from_millis(15)).await;
+        started_rx
+            .recv_timeout(FAILURE_GUARD)
+            .expect("hang guard: worker entry");
+        tokio::time::advance(FAILURE_GUARD).await;
         let timed_out = active_task.await.expect_err("deadline");
         tokio::time::resume();
         assert_eq!(
             timed_out,
             crate::ReadLaneError::DeadlineExpired {
                 stage: "executing active query",
-                budget_ms: 15,
-                elapsed_ms: 15,
+                budget_ms: FAILURE_GUARD.as_millis() as u64,
+                elapsed_ms: FAILURE_GUARD.as_millis() as u64,
             }
         );
         // Lifecycle notifications are the completion signal. The timeout is
         // only a generous hang detector and cannot determine normal ordering.
-        let quarantine_event = tokio::time::timeout(Duration::from_secs(30), lifecycle_rx.recv())
+        let quarantine_event = tokio::time::timeout(FAILURE_GUARD, lifecycle_rx.recv())
             .await
             .expect("nonresponsive worker enters quarantine after the interrupt grace")
             .expect("reader lifecycle event channel remains open");
@@ -1029,9 +1060,7 @@ mod tests {
             );
         }
         let exhausted = pool
-            .submit(Duration::from_millis(20), |_, _| {
-                Ok::<_, crate::ReadLaneError>(())
-            })
+            .submit(FAILURE_GUARD, |_, _| Ok::<_, crate::ReadLaneError>(()))
             .await
             .expect_err("quarantine exhaustion rejects new reads");
         assert!(matches!(
@@ -1043,7 +1072,7 @@ mod tests {
         release_tx
             .send(())
             .expect("active worker is waiting for the release signal");
-        let replacement_event = tokio::time::timeout(Duration::from_secs(30), lifecycle_rx.recv())
+        let replacement_event = tokio::time::timeout(FAILURE_GUARD, lifecycle_rx.recv())
             .await
             .expect("returned worker must retire and be replaced after its connection drops")
             .expect("reader lifecycle event channel remains open");
@@ -1058,7 +1087,7 @@ mod tests {
             );
         }
         assert_eq!(
-            pool.submit(Duration::from_secs(1), |_, _| {
+            pool.submit(FAILURE_GUARD, |_, _| {
                 Ok::<_, crate::ReadLaneError>("reclaimed")
             })
             .await
@@ -1077,7 +1106,7 @@ mod tests {
         );
         assert_eq!(
             surviving_owner
-                .submit(Duration::from_secs(1), |_, _| {
+                .submit(FAILURE_GUARD, |_, _| {
                     Ok::<_, crate::ReadLaneError>("replacement-still-serving")
                 })
                 .await
@@ -1095,10 +1124,12 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn active_sqlite_statement_is_interrupted_and_worker_capacity_is_reclaimed() {
-        let pool = test_pool(test_config(1, 1, Duration::from_millis(100), 1));
+        let pool = test_pool(test_config(1, 1, FAILURE_GUARD, 1));
         let (started_tx, started_rx) = std::sync::mpsc::sync_channel(1);
         let (interrupted_tx, interrupted_rx) = std::sync::mpsc::sync_channel(1);
-        let mut active_task = Box::pin(pool.submit(Duration::from_millis(500), move |connection, _| {
+        // Native eligibility uses std::Instant. It stays open under the hang
+        // guard; caller expiry is driven only by paused Tokio time after entry.
+        let mut active_task = Box::pin(pool.submit(FAILURE_GUARD, move |connection, _| {
             let mut statement = connection
                 .prepare(
                     "WITH RECURSIVE count(value) AS (
@@ -1111,11 +1142,12 @@ mod tests {
                 .map_err(|error| crate::ReadLaneError::Unavailable {
                     message: error.to_string(),
                 })?;
-            let mut rows = statement
-                .query([])
-                .map_err(|error| crate::ReadLaneError::Unavailable {
-                    message: error.to_string(),
-                })?;
+            let mut rows =
+                statement
+                    .query([])
+                    .map_err(|error| crate::ReadLaneError::Unavailable {
+                        message: error.to_string(),
+                    })?;
             match rows.next() {
                 Ok(Some(_)) => {}
                 Ok(None) => return Ok(()),
@@ -1157,9 +1189,9 @@ mod tests {
             std::task::Poll::Pending
         ));
         started_rx
-            .recv_timeout(Duration::from_secs(1))
+            .recv_timeout(FAILURE_GUARD)
             .expect("recursive statement yielded its first row before the deadline");
-        tokio::time::advance(Duration::from_millis(501)).await;
+        tokio::time::advance(FAILURE_GUARD).await;
         let timed_out = active_task
             .await
             .expect_err("active recursive statement must reach its deadline");
@@ -1168,18 +1200,18 @@ mod tests {
             timed_out,
             crate::ReadLaneError::DeadlineExpired {
                 stage: "executing active query",
-                budget_ms: 500,
-                elapsed_ms: 500,
+                budget_ms: FAILURE_GUARD.as_millis() as u64,
+                elapsed_ms: FAILURE_GUARD.as_millis() as u64,
             }
         );
         assert!(
             interrupted_rx
-                .recv_timeout(Duration::from_secs(1))
+                .recv_timeout(FAILURE_GUARD)
                 .expect("worker reports query termination"),
             "the worker must observe SQLite's interrupt, not merely abandon the query"
         );
         assert_eq!(
-            pool.submit(Duration::from_secs(5), |connection, _| {
+            pool.submit(FAILURE_GUARD, |connection, _| {
                 connection
                     .query_row("SELECT 1;", [], |row| row.get::<_, i64>(0))
                     .map_err(|error| crate::ReadLaneError::Unavailable {
