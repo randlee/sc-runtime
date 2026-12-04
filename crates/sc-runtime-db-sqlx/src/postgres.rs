@@ -64,8 +64,13 @@ fn keys(
         if i != 0 {
             b.push(" AND ");
         }
-        b.push(quote(name)).push(" IS NOT DISTINCT FROM ");
-        bind(b, value)?;
+        b.push(quote(name));
+        if matches!(value, StorageValue::Null) {
+            b.push(" IS NULL");
+        } else {
+            b.push(" = ");
+            bind(b, value)?;
+        }
     }
     Ok(())
 }
@@ -406,7 +411,7 @@ mod tests {
         assert_eq!(quote("a\"b"), "\"a\"\"b\"");
     }
     #[test]
-    fn null_values_use_bound_placeholders_in_writes_keys_and_filters() {
+    fn null_values_use_bound_placeholders_in_writes_and_filters() {
         use sc_storage::{Condition, FilterOperator};
         let row = RowDescription {
             table: "items",
@@ -418,7 +423,7 @@ mod tests {
         assert!(write.sql().as_str().contains("VALUES ($1, $2)"));
         let mut key = QueryBuilder::new("SELECT 1 WHERE ");
         keys(&mut key, row, &[StorageValue::Null]).unwrap();
-        assert!(key.sql().as_str().contains("$1"));
+        assert_eq!(key.sql().as_str(), "SELECT 1 WHERE \"id\" IS NULL");
         let f = Filter::new(vec![
             Condition::new::<sc_storage::conformance::Item>(
                 "score",
@@ -431,6 +436,25 @@ mod tests {
         let mut predicate = QueryBuilder::new("SELECT 1");
         filter(&mut predicate, &f).unwrap();
         assert!(predicate.sql().as_str().contains("$1"));
+    }
+    #[test]
+    fn keyed_predicate_bind_numbers_skip_null_values() {
+        let row = RowDescription {
+            table: "items",
+            columns: &["tenant", "id"],
+            key_columns: &["tenant", "id"],
+        };
+        let mut key = QueryBuilder::new("SELECT 1 WHERE ");
+        keys(
+            &mut key,
+            row,
+            &[StorageValue::Null, StorageValue::Integer(7)],
+        )
+        .unwrap();
+        assert_eq!(
+            key.sql().as_str(),
+            "SELECT 1 WHERE \"tenant\" IS NULL AND \"id\" = $1"
+        );
     }
     #[test]
     fn write_uses_postgres_placeholders_and_quoted_identifiers() {
