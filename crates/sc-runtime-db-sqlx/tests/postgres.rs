@@ -25,6 +25,13 @@ where
     F: FnOnce(PostgresDatabase, String) -> Fut,
     Fut: std::future::Future<Output = ()> + Send + 'static,
 {
+    with_database_options(PostgresOpenOptions::default(), test).await;
+}
+async fn with_database_options<F, Fut>(options: PostgresOpenOptions, test: F)
+where
+    F: FnOnce(PostgresDatabase, String) -> Fut,
+    Fut: std::future::Future<Output = ()> + Send + 'static,
+{
     let url = std::env::var("SC_SQLX_POSTGRES_URL")
         .expect("SC_SQLX_POSTGRES_URL is required for live PostgreSQL tests");
     let (prefix, _) = url.rsplit_once('/').expect("URL must include a database");
@@ -45,12 +52,9 @@ where
     .await
     .expect("create isolated database");
     let isolated = format!("{prefix}/{name}");
-    let db = bounded(
-        PostgresDatabase::open(&isolated, PostgresOpenOptions::default()),
-        "isolated pool",
-    )
-    .await
-    .expect("open isolated database");
+    let db = bounded(PostgresDatabase::open(&isolated, options), "isolated pool")
+        .await
+        .expect("open isolated database");
     let mut conn = bounded(PgConnection::connect(&isolated), "fixture connection")
         .await
         .expect("connect fixture");
@@ -182,6 +186,19 @@ async fn constraint_failure_is_typed() {
         conformance::constraint_failure_is_typed(&db, "DBSX.CONSTRAINT")
             .await
             .expect("constraint conformance");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_POSTGRES_URL and a real PostgreSQL server"]
+async fn invalid_storage_inputs_are_validated_before_pool_acquisition() {
+    let options = PostgresOpenOptions {
+        max_connections: 1,
+        ..Default::default()
+    };
+    with_database_options(options, |db, _url| async move {
+        common::invalid_calls_precede_pool_acquisition(db).await;
     })
     .await;
 }
