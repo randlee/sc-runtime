@@ -186,7 +186,7 @@ impl TransactionDriver for Driver<'_> {
     driver_method!(count, Postgres, quote, filter, invalid);
 }
 impl Driver<'_> {
-    crate::shared::nullable_write!(Postgres, quote, keys);
+    crate::shared::nullable_write!(Postgres, quote, keys, false);
     driver_method!(delete, Postgres, quote, keys);
 
     async fn read_all_rows(
@@ -256,7 +256,7 @@ fn write_query(
     Ok(b)
 }
 
-storage_impl!(PostgresDatabase);
+storage_impl!(PostgresDatabase, postgres);
 impl AtomicStorage for PostgresDatabase {
     async fn transaction<R, F>(
         &self,

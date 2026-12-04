@@ -213,7 +213,7 @@ impl TransactionDriver for Driver<'_> {
     driver_method!(count, MySql, quote, filter, invalid);
 }
 impl Driver<'_> {
-    crate::shared::nullable_write!(MySql, quote, keys);
+    crate::shared::nullable_write!(MySql, quote, keys, true);
     driver_method!(delete, MySql, quote, keys);
 
     async fn read_with_types(
@@ -334,7 +334,7 @@ fn write_query(
     Ok(b)
 }
 
-storage_impl!(MySqlDatabase);
+storage_impl!(MySqlDatabase, mysql);
 impl AtomicStorage for MySqlDatabase {
     async fn transaction<R, F>(
         &self,
@@ -429,6 +429,45 @@ mod tests {
         filter(&mut predicate, &f).unwrap();
         assert!(predicate.sql().as_str().contains("?"));
     }
+    #[test]
+    fn standalone_write_keeps_verification_on_the_transaction_connection() {
+        let shared = include_str!("shared.rs");
+        let arm = shared
+            .split("(mysql, $this:ident, $values:ident, $row_type:ty) => {{")
+            .nth(1)
+            .unwrap()
+            .split("(postgres, $this:ident")
+            .next()
+            .unwrap();
+        assert!(arm.contains("sqlx::Connection::begin(&mut *connection)"));
+        assert!(arm.contains("connection: &mut transaction"));
+        let call = arm
+            .find(".insert_values(desc::<$row_type>(), &$values, true)")
+            .unwrap();
+        let commit = arm.find("transaction.commit()").unwrap();
+        assert!(call < commit);
+        let mysql = include_str!("mysql.rs");
+        let write = mysql
+            .split("async fn insert_values(")
+            .nth(1)
+            .unwrap()
+            .split("fn write_query(")
+            .next()
+            .unwrap();
+        let upsert = write.find(".execute(&mut *self.connection)").unwrap();
+        let verify = write.find(".read_with_types(row, &key)").unwrap();
+        assert!(upsert < verify);
+        let read = mysql
+            .split("async fn read_with_types(")
+            .nth(1)
+            .unwrap()
+            .split("async fn read_all_rows(")
+            .next()
+            .unwrap();
+        assert!(read.contains("schema_types(self.connection, row)"));
+        assert!(read.contains(".fetch_optional(&mut *self.connection)"));
+    }
+
     #[test]
     fn write_uses_mysql_placeholders_and_quoted_identifiers() {
         let row = RowDescription {

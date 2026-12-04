@@ -125,7 +125,7 @@ pub(crate) fn filter<DB: sqlx::Database>(
 }
 
 macro_rules! nullable_write {
-    ($database:ty, $quote:path, $keys:path) => {
+    ($database:ty, $quote:path, $keys:path, $save_replace:literal) => {
         async fn write_or_insert(
             &mut self,
             row: RowDescription,
@@ -133,15 +133,19 @@ macro_rules! nullable_write {
             replace: bool,
         ) -> Result<(), StorageError> {
             let key = crate::shared::row_key(row, values);
-            if !key.clone().any(|value| matches!(value, StorageValue::Null)) {
+            let has_null = key.clone().any(|value| matches!(value, StorageValue::Null));
+            if !has_null && !($save_replace && replace) {
                 return self.insert_values(row, values, replace).await;
             }
-            let key: Vec<_> = key.cloned().collect();
             sqlx::raw_sql("SAVEPOINT sc_storage_null_key")
                 .execute(&mut *self.connection)
                 .await
                 .map_err(map_error)?;
             let result = async {
+                if !has_null {
+                    return self.insert_values(row, values, replace).await;
+                }
+                let key: Vec<_> = key.cloned().collect();
                 if replace {
                     self.delete(row, &key).await?;
                 } else {
@@ -224,8 +228,33 @@ macro_rules! driver_method {
 }
 pub(crate) use driver_method;
 
+macro_rules! standalone_write {
+    (mysql, $this:ident, $values:ident, $row_type:ty) => {{
+        let mut connection = $this.pool.acquire().await.map_err(map_error)?;
+        let mut transaction = sqlx::Connection::begin(&mut *connection)
+            .await
+            .map_err(map_error)?;
+        Driver {
+            connection: &mut transaction,
+        }
+        .insert_values(desc::<$row_type>(), &$values, true)
+        .await?;
+        transaction.commit().await.map_err(map_error)
+    }};
+    (postgres, $this:ident, $values:ident, $row_type:ty) => {{
+        let mut connection = $this.pool.acquire().await.map_err(map_error)?;
+        Driver {
+            connection: &mut connection,
+        }
+        .write(desc::<$row_type>(), $values)
+        .await
+    }};
+}
+
+pub(crate) use standalone_write;
+
 macro_rules! storage_impl {
-    ($database:ty) => {
+    ($database:ty, $engine:ident) => {
         impl<T: StorageRow> Storage<T> for $database {
             async fn read(&self, key: &[StorageValue]) -> Result<Option<T>, StorageError> {
                 validate_key::<T>(key)?;
@@ -274,12 +303,7 @@ macro_rules! storage_impl {
                         )
                         .await;
                 }
-                let mut connection = self.pool.acquire().await.map_err(map_error)?;
-                Driver {
-                    connection: &mut connection,
-                }
-                .write(desc::<T>(), values)
-                .await
+                crate::shared::standalone_write!($engine, self, values, T)
             }
             async fn read_where(
                 &self,
