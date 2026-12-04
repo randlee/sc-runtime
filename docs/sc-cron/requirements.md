@@ -514,3 +514,34 @@ The Python target and the Monty target read the same hook request, so one hook m
 
 - [ ] A test runs a Python hook that copies its standard input to a file and reads the hook request with the protocol `sc-cron.hook.v1`.
 - [ ] A test runs a Python hook that starts a child process and sleeps past its kill budget, and finds neither process alive after the kill budget ends.
+
+## REQ-CRON-0014: Enabled flag
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-03  
+**Last Updated:** 2026-12-03  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A schedule is one row of the `sc-cron` schedule table. An active schedule is a schedule whose ended time is not set. The enabled flag of a schedule is the `enabled` column of its row. A disabled schedule is an active schedule whose enabled flag is false. A schedule fires when `sc-cron` starts a run of it. `Scheduler::set_enabled` is the method of the `sc-cron` scheduler that sets the enabled flag of the active schedule of a given name. `CronError::NotFound` is the variant of the error enum of `sc-cron` with the code `NOT_FOUND`.
+
+**MUST statements:**
+
+- `Scheduler::set_enabled` MUST return `CronError::NotFound` when no active schedule has the given name.
+
+**MUST NOT statements:**
+
+- A disabled schedule MUST NOT fire.
+
+### Rationale
+
+A schedule can be switched off and on again without rewriting its row, so it keeps its generation, expression and payload while it is off. The store refuses the next-run write of a disabled schedule, which makes a worker that has not yet reloaded, for instance one in another process, reload before it launches. A worker reloads the active schedules at least once per reload poll, 30 seconds by default, so it learns of a change made by another process.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test disables an active schedule, advances the clock past its next run time, and finds no run started.
+- [ ] A test calls `Scheduler::set_enabled` with a name that no active schedule has and asserts `CronError::NotFound`.
