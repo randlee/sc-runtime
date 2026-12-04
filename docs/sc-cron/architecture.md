@@ -336,7 +336,7 @@ names/kinds/counts only; trusted raw HookOutput fields remain accessible.
 Exact replacement mitigates accidental disclosure and does not isolate hostile
 source. The complete first-release schema is version 1 with canonical
 `hook_environment` default `{"dotenv":[],"variables":{}}`; a schedule table whose columns the initial load
-cannot read is rejected without migrating/overwriting. A stored value whose storage class differs from its column's type makes the table one the load cannot read. A row whose stored values are read as their column types but are invalid is skipped as before.
+cannot read is rejected without migrating/overwriting. A read of the schedule table that the storage adapter refuses because a stored value cannot be read as the type its column has in the shipped CREATE TABLE text fails as a whole: at the initial load the table is rejected in the same way, and a later read returns the store error with that storage error as its source. A row whose stored values are read as their column types but are invalid is skipped as before.
 The library remains general purpose, with open application host registrations,
 no signing/approval gates, and no production dependency on sc-compose or ATM.
 
