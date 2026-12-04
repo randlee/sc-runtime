@@ -28,6 +28,7 @@ tracing = "0.1"
 sc-lint-attributes = "0.8.9"
 
 [dev-dependencies]
+rusqlite = { version = "0.43", default-features = false, features = ["functions"] }
 sc-storage = { version = "0.4.0", path = "../sc-storage", default-features = false, features = ["conformance"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "test-util"] }
 tempfile = "3"
