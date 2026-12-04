@@ -604,6 +604,21 @@ async fn writing_a_null_key_twice_replaces_the_row() {
 }
 
 #[tokio::test]
+#[ignore = "requires SC_SQLX_MYSQL_URL and a real MySQL server"]
+async fn composite_nullable_key_preserves_full_identity() {
+    with_database_url(MySqlOpenOptions::default(), |db, url| async move {
+        let mut conn = bounded(MySqlConnection::connect(&url), "composite nullable key fixture")
+            .await
+            .unwrap();
+        bounded(
+            conn.execute("CREATE TABLE nullable_composite_probe (nullable_id BIGINT, id BIGINT NOT NULL, payload TEXT NOT NULL, UNIQUE(nullable_id,id))"),
+            "composite nullable key table",
+        ).await.unwrap();
+        common::composite_nullable_key_preserves_full_identity(&db).await.unwrap();
+    }).await;
+}
+
+#[tokio::test]
 #[ignore = "requires a real mysql server"]
 async fn concurrent_null_key_writes_are_serialized() {
     with_database_url(MySqlOpenOptions::default(), |db, url| async move {

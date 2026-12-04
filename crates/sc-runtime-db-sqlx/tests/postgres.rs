@@ -511,6 +511,21 @@ async fn writing_a_null_key_twice_replaces_the_row() {
 }
 
 #[tokio::test]
+#[ignore = "requires SC_SQLX_POSTGRES_URL and a real PostgreSQL server"]
+async fn composite_nullable_key_preserves_full_identity() {
+    with_database_url(|db, url| async move {
+        let mut conn = bounded(PgConnection::connect(&url), "composite nullable key fixture")
+            .await
+            .unwrap();
+        bounded(
+            conn.execute("CREATE TABLE nullable_composite_probe (nullable_id BIGINT, id BIGINT NOT NULL, payload TEXT NOT NULL, UNIQUE(nullable_id,id))"),
+            "composite nullable key table",
+        ).await.unwrap();
+        common::composite_nullable_key_preserves_full_identity(&db).await.unwrap();
+    }).await;
+}
+
+#[tokio::test]
 #[ignore = "requires a real postgres server"]
 async fn concurrent_null_key_writes_are_serialized() {
     with_database_url(|db, url| async move {
