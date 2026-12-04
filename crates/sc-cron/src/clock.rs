@@ -36,6 +36,15 @@ pub trait Clock: Send + Sync {
 
     /// Waits until [`Clock::now`] is at or after `target`.
     async fn sleep_until(&self, target: DateTime<Utc>);
+
+    /// Waits for an elapsed span on this clock's monotonic timeline.
+    ///
+    /// The default approximates the span with a wall-clock target so existing
+    /// clock implementations retain their behavior. Clocks with an independent
+    /// monotonic timer should override this method.
+    async fn sleep_for_monotonic(&self, span: Duration) {
+        self.sleep_until(wall_after(self.now(), span)).await;
+    }
 }
 
 /// The real clock: `chrono::Utc::now`, `Instant::now` and tokio timers.
@@ -64,6 +73,10 @@ impl Clock for SystemClock {
             park_for(step).await;
         }
     }
+
+    async fn sleep_for_monotonic(&self, span: Duration) {
+        park_for(span).await;
+    }
 }
 
 /// Waits `step` on the tokio timer. A zero step returns at once.
@@ -85,7 +98,7 @@ pub(crate) async fn sleep_until_monotonic<C: Clock + ?Sized>(clock: &C, deadline
         if remaining.is_zero() {
             return;
         }
-        clock.sleep_until(wall_after(clock.now(), remaining)).await;
+        clock.sleep_for_monotonic(remaining).await;
     }
 }
 
@@ -272,6 +285,7 @@ mod manual {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     #[test]
     fn system_sleep_step_is_capped_at_the_slice() {
@@ -298,6 +312,47 @@ mod tests {
             now + chrono::Duration::seconds(1)
         );
         assert_eq!(wall_after(now, Duration::MAX), DateTime::<Utc>::MAX_UTC);
+    }
+
+    struct RoutingClock {
+        base: Instant,
+        waited_nanos: AtomicU64,
+    }
+
+    #[async_trait]
+    impl Clock for RoutingClock {
+        fn now(&self) -> DateTime<Utc> {
+            DateTime::<Utc>::UNIX_EPOCH
+        }
+
+        fn monotonic_now(&self) -> Instant {
+            self.base + Duration::from_nanos(self.waited_nanos.load(Ordering::SeqCst))
+        }
+
+        async fn sleep_until(&self, _target: DateTime<Utc>) {
+            panic!("monotonic timer must use sleep_for_monotonic");
+        }
+
+        async fn sleep_for_monotonic(&self, span: Duration) {
+            let nanos = u64::try_from(span.as_nanos()).expect("test span fits u64");
+            self.waited_nanos.fetch_add(nanos, Ordering::SeqCst);
+        }
+    }
+
+    #[tokio::test]
+    async fn monotonic_deadline_uses_the_clock_relative_wait() {
+        let clock = RoutingClock {
+            base: Instant::now(),
+            waited_nanos: AtomicU64::new(0),
+        };
+        let span = Duration::from_secs(5);
+
+        sleep_until_monotonic(&clock, clock.monotonic_now() + span).await;
+
+        assert_eq!(
+            clock.waited_nanos.load(Ordering::SeqCst),
+            span.as_nanos() as u64
+        );
     }
 
     #[cfg(feature = "test-utils")]
