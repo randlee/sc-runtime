@@ -245,6 +245,8 @@ command adapter is permitted by ADR-RUN-0019.
 
 *Amended 2026-12-02: [ADR-RUN-0023](../architecture.md) decision 5 removes the crate's own rusqlite store, so the words 'bundled' store, schema and SQLite below describe the store that decision removes. **OPEN:** whether the `ScheduleStore` seam stays beside `CronStorage` is not decided; it follows REQ-CRON-0022 (Proposed).*
 
+*Amended 2026-12-03: [ADR-RUN-0025](../architecture.md) (Proposed) has the stop domain read its grace and cleanup times from an injected clock, and production injects the real clock; the sentence on grace and cleanup deadlines below says so. **OPEN:** whether that injected clock is the clock the schedule reads is not decided.*
+
 The crate exposes the same nominal canonical logging receiver and supporting
 values through `sc_cron::observability`; no parallel trait is introduced.
 Existing constructors and legacy store implementations remain source compatible.
@@ -266,8 +268,8 @@ deadlines while blocked. No guard waits indefinitely before consulting context.
 
 Independent stop control closes admission, records only earlier deadlines and
 wakes/interrupts operations while an owning join runs. Grace and cleanup are
-absolute `std::time::Instant` deadlines in a real stop domain distinct from
-the schedule `Clock`. Equal deadlines are valid: T=0 cancels immediately and
+absolute `std::time::Instant` deadlines in a stop domain that reads its time
+from an injected clock; production injects the real clock. Equal deadlines are valid: T=0 cancels immediately and
 grants no cleanup-write budget. Physical joins may take time; no literal
 zero-duration or arbitrary native/custom-host preemption guarantee is made.
 All admitted worker and context-aware command tasks remain physically owned

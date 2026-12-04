@@ -3301,6 +3301,8 @@ without changing the bundled schema, existing Rust/Python/Monty targets or envir
 policy in ADR-RUN-0016. It preserves ADR-RUN-0017's temporary nominal command
 logging port rather than claiming upstream observability cleanup.
 
+Amended by: [ADR-RUN-0025](architecture.md) for the sentence on the shared real stop clock: the stop domain reads its grace and cleanup times from an injected clock, and production injects the real clock.
+
 Caller absolute G/K permits equality. T=0 cancels immediately with no hidden
 cleanup allowance or instantaneous-join promise. The shared real stop clock
 is independent of schedule ManualClock; test-only forced expiry proves
@@ -3815,3 +3817,73 @@ It does not give ordered migrations or data migration, which the owner asked for
 **Performance Impact:**
 
 None on the read and write paths. Registration runs once at start.
+
+---
+
+## ADR-RUN-0025: The stop domain reads grace and cleanup time from an injected clock
+
+**Status:** Proposed  
+**Version:** 1.0.0  
+**Decision Date:** 2026-12-03  
+Source: the owner's stop-clock decision of 2026-12-03: "include an injectable clock for testing, the real clock in production; the stop-clock work is in 0.5.0."  
+Amends: [ADR-RUN-0018](architecture.md) (the shared real stop clock)  
+
+### Context
+
+ADR-RUN-0018 and REQ-CRON-0020 give owned shutdown two absolute
+`std::time::Instant` deadlines, grace (G) and cleanup (K). The stop domain is
+the code that compares the current time with G and K. Today it reads the real
+clock, which is the host's monotonic time, `std::time::Instant::now`, and
+ADR-RUN-0018 states that this stop clock is independent of the schedule
+`ManualClock`. The problem is that a test cannot move stop time: the test of
+grace expiry on the cooperative SQLite path sets real deadlines of 25 ms and
+50 ms and waits for them, so its result depends on how fast the host runs.
+The forces are: a test of grace expiry must be able to advance time instead
+of waiting for it; production shutdown must still be bounded by real elapsed
+time; and the deadline contract of ADR-RUN-0018 (absolute G and K, equal
+deadlines valid, T=0 cancels immediately) must stay as it is.
+
+### Decision
+
+1. The stop domain reads the time for its grace and cleanup deadlines from an
+   injected clock. An injected clock is a clock that is passed to the stop
+   domain, in place of a clock the stop domain reads from the host itself.
+2. Production injects the real clock.
+3. A test injects a clock that the test controls.
+4. This change is part of release 0.5.0.
+5. Everything else in ADR-RUN-0018 is unchanged.
+
+### Rationale
+
+The owner decided it in the words quoted under Source. With stop time read
+from an injected clock, a test advances its clock past a deadline and checks
+the expiry without waiting. Production injects the real clock, so shutdown in
+production is bounded by real elapsed time as before.
+
+### Consequences
+
+The test of grace expiry is decided by advancing a clock, with no real wait
+and no real time budget. Production behaviour does not change. The costs are:
+the code that builds the stop domain must be given a clock, so its
+constructor changes and every caller of it changes with it; every place in
+the stop domain that reads `std::time::Instant::now` or waits on a Tokio
+timer must go through the injected clock, and one place left on the host
+clock makes a test under a controlled clock wait in real time; and a test
+that injects its own clock shows what happens at a deadline but does not
+measure real elapsed time. This ADR does not decide whether the injected
+clock of the stop domain is the clock the schedule reads.
+
+### Alternatives Considered
+
+- Keep the real stop clock of ADR-RUN-0018 and prove propagation with a
+  test-only forced expiry. Rejected because the test of grace expiry still
+  waits on real deadlines of 25 ms and 50 ms, and the owner decided for an
+  injectable clock.
+- Leave the stop-clock change out of release 0.5.0 and keep the real-clock
+  tests. Rejected because the owner kept those tests only until an injectable
+  clock exists, and decided on 2026-12-03 that the change is in 0.5.0.
+
+### Related Documents
+
+- [ADR-RUN-0018](architecture.md): amended by this ADR
+- [REQ-CRON-0020](sc-cron/requirements.md): the grace and cleanup deadlines
