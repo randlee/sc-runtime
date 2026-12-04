@@ -10,7 +10,7 @@ Sources I hold the plan to: the Hexide pattern, defaults and plan checks (hexide
 - **The main job of 0.5.0 is the atm SQLite writer** (Rand, 3 Dec): land the adapter, prove parity with atm-core on the benchmark gate, then pin the hot paths at once so the proven code stays low-churn. Everything else is ordered around that chain.
 - **That chain is longer than draft 1 said.** arch-ai ruled the order transaction handle → benchmark gate → pins (3 Dec 14:15), so the gate measures the writer that ships. The adapter work is wave 1; the gate and the pins are wave 2, after wave 1's review (3.5). It doesn't wait for sc-cron or for the size work.
 - **Three things block a clean start**, all in section 7: the storage records are on develop but the code is on phase-g; the corrected sitr pointers exist only in #243 (develop's still name files and a type that #249 doesn't have); and the approved cron design (v4, 2 Dec) conflicts with the cron storage record in #243.
-- **The bead graph is poured as briefs; wave 0 is dispatched** (3.5, 7.0): 9 module beads, 52 work beads in 3 waves (0 to 2), 2 open decisions (dec.14 stop clock, dec.28 commit hook). A wave is one review cycle (Rand, 3 Dec 15:03): dependent beads sit in the same wave and parallel work happens inside it. The longest chain is 12 beads and ends in the sc-cron pins. Wave 0 has seven record beads ready; rec.2 waits on the two open decisions and rec.6 on run-gh3i. Two review rounds ran; the fixes from the second were not reviewed again.
+- **The bead graph is poured as briefs; wave 0 is dispatched** (3.5, 7.0): 9 module beads, 52 work beads in 3 waves (0 to 2), no open decision (Rand closed dec.14 and dec.28 on 3 Dec 16:12). A wave is one review cycle (Rand, 3 Dec 15:03): dependent beads sit in the same wave and parallel work happens inside it. The longest chain is 12 beads and ends in the sc-cron pins. Wave 0: rec.1, rec.7, rec.8 and w0.1 are closed; rec.5 and rec.9 are merged but open; rec.2 is in work; rec.6 waits on run-gh3i; rec.4 is held (3.6). Two review rounds ran; the fixes from the second were not reviewed again.
 - **phase-d's storage design survived**: every storage anchor is carried by a record that is Proposed on develop and, with six exceptions, Active in #243. Retire the branch and close #135 (section 2).
 - **I can't show the size target is reachable.** sc-lint counts 17,321 production lines at the phase-g head against 16,203 on phase-f; the SQLite adapter is the whole +1,118. The removals I can name are about 1,360 lines of SQLite code in sc-cron, and the sqlx adapters add 420 to 680 (section 1).
 - **Two exit criteria have no measure yet:** cron dispatch latency and monty hook time have no NFR and no number.
@@ -303,10 +303,12 @@ One agent per bead, each in its own worktree, merged into the wave branch; I rev
 | rec.5 | REQ-DBSX-0004 new (Proposed): `PostgresDatabase`, `PostgresDatabase::open`, `PostgresOpenOptions`, pool deadline | Passes | MySQL names (casing `MySql` or `Mysql`); the lock-wait option's name; the retry count option; `open`'s first parameter; error mapping names; whether a retry may wait. **The bead stays open.** |
 | rec.7 | REQ-CRON-0007, -0013, -0014, -0015, -0017, -0018 new (Proposed) | All pass with their committed definitions files. Without them REQ-CRON-0013 and -0018 fail (0.53, 0.54). | Two behaviours the code has but the crosswalk doesn't describe were left out (`set_enabled` changes only the flag; no change when a listed name isn't active). |
 | rec.8 | ADR-CFG-0004 item 2, REQ-CFG-0005 item 2 (four public builders), REQ-CFG-0007 criterion 4 | None can be judged: the ADR's file isn't indexed and Raptor finds no MUST statement in the two REQs. | |
-| rec.9 | REQ-STO-0002: the row-type MUST NOT leaves out items behind feature `conformance` | Passes (lowest median 0.62) after four older statements were reworded; I read the obligations as unchanged, and Rand hasn't confirmed that. | |
+| rec.9 | REQ-STO-0002: the row-type MUST NOT leaves out items behind feature `conformance` | **Does not pass repeatably.** Four gates of three runs on the same text gave statement 8 ("An adapter crate MUST quote every table name that it places in SQL."), question term, medians 0.62, 0.58, 0.64, 0.58 against the 0.6 threshold. Jev's diagnostic names no term ("none" at 0.66 to 0.68). Four older statements were reworded; I read the obligations as unchanged, and Rand hasn't confirmed that. | No edit without a named term. **The bead stays open.** |
 | w0.1 | REQ-CFG-0010 item 5 and criterion 8 without `with_home_var` | Can't be judged: the record has no MUST line. | The CHANGELOG sentence is corrected with the code on phase-g, not here. |
 
-Not run: rec.2 (waits on dec.14 and dec.28), rec.6 (waits on run-gh3i), rec.4 (held: Rand reopened hot-path enforcement, Q30). Seven `.sc/judge-jev/<id>.definitions.ttl` files are new; the repo had none before.
+The lead's own 3-run gate at 340b31e: ADR-RUN-0205, REQ-DBSX-0004 and the six REQ-CRON records pass (lowest median 0.61, REQ-CRON-0013); REQ-STO-0002 fails as above. Raptor on the merged branch: 536 diagnostics, none added or removed.
+
+Not run: rec.2 (dispatched 16:20 after dec.14 closed; stop clock only), rec.6 (waits on run-gh3i), rec.4 (held: Rand reopened hot-path enforcement, Q30). Seven `.sc/judge-jev/<id>.definitions.ttl` files are new; the repo had none before.
 
 Also not owned: `tests/contracts/phase-c/projection_tests.rs` line 72 and the same release test at line 184 set `DaemonConfig.endpoint_flag`, which dual transport renames.
 
@@ -370,7 +372,13 @@ Split as arch-ai asked (3 Dec 13:51). List 1 is for Rand: scope, public names, r
 | Q4 (dec.4) cron and Monty threshold | Maintain performance: no slower than the wave-0 measurement. rec.3 writes the NFRs with cron.1's numbers. |
 | run-pxqb, REQ-TRN-0001 | Option C: reject non-UTF-8 Unix socket paths with `InvalidEndpoint`. |
 
-Rand asked for more context on dec.14 (stop clock) and dec.28 (commit hook); arch-ai is giving it.
+**Decided by Rand, 3 Dec 16:12 (relayed by arch-ai):**
+
+| Item | Decision |
+|---|---|
+| Q31 definitions | "I approve record definitions that only describe existing behaviour; obligation changes go to him." |
+| dec.14 stop clock | "include an injectable clock for testing, the real clock in production; the stop-clock work is in 0.5.0." rec.2 amends ADR-RUN-0018 and REQ-CRON-0020; run-g3ej implements it. |
+| dec.28 commit hook | Approved direction: "admission/stop becomes part of the write operation (an engine-neutral generation fence in the write transaction, as atm-core's cron fence does: SELECT generation, active), which signals cron, replacing SQLite's commit hook; the cron move's author writes the short design into the records." New bead `run-7y72.w1.6` holds that design; it blocks the cron storage move. |
 
 **The rest of the list, accepted (arch-ai, 3 Dec 16:00):** "Rand answered the six exceptions I listed and objected to none of the other 7.1 recommendations", so each recommendation is the decision. Closed on that basis, with the recommendation in the bead's close reason: dec.1, 3, 5, 6, 10, 11, 12, 16, 17, 20, 21, 22, 23, 25, 26, 29, 30, 32, 33. Q13 (close #135, retire the phase-d branches) and rec.1 (the multi-listener ADR amends three Active ADRs) stand the same way; I have not yet closed #135.
 
@@ -382,12 +390,7 @@ Points the accepted recommendations leave unstated: how a generic conformance fu
 
 ### 7.1 Still open: only Rand can answer
 
-| Item | Question | Why it is Rand's |
-|---|---|---|
-| dec.14 | Stop-clock decision for the remaining clock work | Amends Active ADR-RUN-0018 |
-| dec.28 | What replaces the commit-hook admission and interrupt under `CronStorage` | Amends Active ADR-RUN-0018 |
-
-Code beads that wait on these two stay blocked: rec.2, run-g3ej and the cron storage move, and everything behind the move.
+No decision bead is open. Open points raised by wave 0 are in 3.6.
 
 ### 7.2 List 2: ruled by arch-ai, 3 Dec 14:15
 
