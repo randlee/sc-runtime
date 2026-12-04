@@ -11,6 +11,8 @@ pub struct AtmError {
     message: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     cause: Option<String>,
+    #[serde(skip)]
+    kind: Option<sc_storage::StorageErrorKind>,
 }
 
 impl AtmError {
@@ -20,6 +22,7 @@ impl AtmError {
             code,
             message: crate::error_catalog::render(code, detail),
             cause: None,
+            kind: None,
         }
     }
 
@@ -46,16 +49,22 @@ impl AtmError {
         self
     }
 
-    pub fn daemon_unavailable(message: impl Into<String>) -> Self {
-        Self::new(AtmErrorCode::DaemonUnavailable, message)
+    pub(crate) fn with_kind(mut self, kind: Option<sc_storage::StorageErrorKind>) -> Self {
+        self.kind = kind;
+        self
     }
 
-    /// Builds an unavailable-daemon error while preserving its adapter-level cause.
-    pub fn daemon_unavailable_with_cause(
-        message: impl Into<String>,
-        cause: impl fmt::Display,
-    ) -> Self {
-        Self::daemon_unavailable(message).with_cause(cause)
+    pub(crate) fn kind(&self) -> sc_storage::StorageErrorKind {
+        self.kind.unwrap_or(match self.code {
+            AtmErrorCode::DaemonConnectionSaturated
+            | AtmErrorCode::MailboxLockFailed
+            | AtmErrorCode::MailboxLockTimeout => sc_storage::StorageErrorKind::Timeout,
+            _ => sc_storage::StorageErrorKind::Other,
+        })
+    }
+
+    pub fn daemon_unavailable(message: impl Into<String>) -> Self {
+        Self::new(AtmErrorCode::DaemonUnavailable, message)
     }
 
     pub fn validation(message: impl Into<String>) -> Self {
@@ -90,6 +99,50 @@ impl fmt::Display for AtmError {
 
 impl std::error::Error for AtmError {}
 
+pub(crate) fn sqlite_kind(error: &rusqlite::Error) -> Option<sc_storage::StorageErrorKind> {
+    use sc_storage::StorageErrorKind as K;
+    match error {
+        rusqlite::Error::SqliteFailure(error, _) => match error.code {
+            rusqlite::ffi::ErrorCode::DatabaseBusy | rusqlite::ffi::ErrorCode::DatabaseLocked => {
+                Some(K::Timeout)
+            }
+            rusqlite::ffi::ErrorCode::ConstraintViolation => Some(K::Constraint),
+            _ => None,
+        },
+        rusqlite::Error::Utf8Error(..)
+        | rusqlite::Error::InvalidColumnType(..)
+        | rusqlite::Error::FromSqlConversionFailure(..)
+        | rusqlite::Error::IntegralValueOutOfRange(..) => Some(K::SchemaMismatch),
+        _ => None,
+    }
+}
+
+pub(crate) fn writer_kind(
+    error: &crate::SqliteWriterError,
+) -> Option<sc_storage::StorageErrorKind> {
+    match error {
+        crate::SqliteWriterError::Sqlite { source, .. }
+        | crate::SqliteWriterError::Commit { source, .. } => sqlite_kind(source),
+        crate::SqliteWriterError::ChannelClosed => Some(sc_storage::StorageErrorKind::Closed),
+        crate::SqliteWriterError::QueueFull | crate::SqliteWriterError::DeadlineExceeded => {
+            Some(sc_storage::StorageErrorKind::Timeout)
+        }
+        _ => None,
+    }
+}
+
+pub(crate) fn storage_error(error: AtmError) -> sc_storage::StorageError {
+    let retryable = error.code() == AtmErrorCode::DaemonConnectionSaturated;
+    sc_storage::StorageError::new(
+        error.kind(),
+        error.code().as_str(),
+        error.message(),
+        retryable,
+        crate::error_catalog::guidance(error.code()),
+    )
+    .with_source(error)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{AtmError, AtmErrorCode};
@@ -106,8 +159,7 @@ mod tests {
 
     #[test]
     fn adapter_cause_is_preserved_without_changing_the_error_code() {
-        let error = AtmError::daemon_unavailable_with_cause(
-            "daemon connection failed",
+        let error = AtmError::daemon_unavailable("daemon connection failed").with_cause(
             std::io::Error::new(std::io::ErrorKind::ConnectionRefused, "connection refused"),
         );
 

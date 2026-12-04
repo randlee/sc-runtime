@@ -12,6 +12,7 @@ use super::{WriterMessage, WriterMessage::Submit};
 
 pub(super) fn writer_channel_closed_error() -> AtmError {
     AtmError::daemon_unavailable("sqlite writer submission channel closed")
+        .with_kind(Some(sc_storage::StorageErrorKind::Closed))
 }
 
 pub(super) fn writer_queue_timeout_error(deadline: Duration) -> AtmError {
@@ -19,6 +20,7 @@ pub(super) fn writer_queue_timeout_error(deadline: Duration) -> AtmError {
         "sqlite writer submission queue did not accept a write within {:?}",
         deadline
     ))
+    .with_kind(Some(sc_storage::StorageErrorKind::Timeout))
 }
 
 pub(super) fn writer_reply_timeout_error(deadline: Duration) -> AtmError {
@@ -26,14 +28,17 @@ pub(super) fn writer_reply_timeout_error(deadline: Duration) -> AtmError {
         "sqlite writer reply did not arrive within {:?}",
         deadline
     ))
+    .with_kind(Some(sc_storage::StorageErrorKind::Timeout))
 }
 
 pub(super) fn writer_reply_channel_closed_error() -> AtmError {
     AtmError::daemon_unavailable("sqlite writer reply channel closed")
+        .with_kind(Some(sc_storage::StorageErrorKind::Closed))
 }
 
 pub(super) fn writer_unavailable_reply_error() -> AtmError {
     AtmError::daemon_unavailable("sqlite writer is unavailable during shutdown")
+        .with_kind(Some(sc_storage::StorageErrorKind::Closed))
 }
 
 pub(super) fn drain_submit_replies(receiver: &mut tokio::sync::mpsc::Receiver<WriterMessage>) {
@@ -74,7 +79,33 @@ pub(super) fn checkpoint_writer_connection(
             "writer_shutdown_checkpoint",
             SqliteObservabilityOutcome::Failed,
             error.message().to_owned(),
-            Some(error.code()),
+            Some(error.kind()),
         ));
+    }
+}
+
+#[cfg(test)]
+mod classification_tests {
+    use super::*;
+    use sc_storage::StorageErrorKind as K;
+
+    #[test]
+    fn closed_and_expired_writer_paths_have_distinct_public_kinds() {
+        assert_eq!(
+            crate::error::storage_error(writer_channel_closed_error()).kind(),
+            K::Closed
+        );
+        assert_eq!(
+            crate::error::storage_error(writer_reply_channel_closed_error()).kind(),
+            K::Closed
+        );
+        assert_eq!(
+            crate::error::storage_error(writer_queue_timeout_error(Duration::ZERO)).kind(),
+            K::Timeout
+        );
+        assert_eq!(
+            crate::error::storage_error(writer_reply_timeout_error(Duration::ZERO)).kind(),
+            K::Timeout
+        );
     }
 }

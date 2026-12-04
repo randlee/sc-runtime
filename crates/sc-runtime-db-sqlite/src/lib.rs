@@ -13,8 +13,8 @@ mod shared_db_reader_lanes;
 mod shared_db_support;
 mod writer;
 pub(crate) use blocking::error::SqliteWriterError;
-pub use error::AtmError;
-pub use error_codes::{AtmErrorCode, UnknownAtmErrorCode};
+pub(crate) use error::AtmError;
+pub(crate) use error_codes::AtmErrorCode;
 pub use observability::{
     SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
 };
