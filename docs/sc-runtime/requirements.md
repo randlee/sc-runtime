@@ -52,7 +52,7 @@ typestate, [ADR-RT-0001](architecture.md)).
 | `.logger(handle)` | a `sc_command::observability::SharedCanonicalLog` (ADR-RUN-0017 initial bridge); optional in every builder state and replaces the fixed `sc-runtime` Noop | no |
 | `.run().await` | none; returns `Result<(), RuntimeError>` | yes |
 | `.run_with_cleanup(cleanup).await` | ready-state alternative terminal run with once-only asynchronous application cleanup | no |
-| `.run_with_cleanup_and_bound(on_bound, cleanup).await` | Phase C ready-state alternative terminal run; reports the actual owned bound Endpoint, then preserves the same cleanup sequence | no |
+| `.run_with_cleanup_and_bound(on_bound, cleanup).await` | Phase C ready-state alternative terminal run; `on_bound: FnOnce(&[Endpoint])` receives every bound Endpoint once, after every bind has succeeded ([ADR-RUN-0205](../architecture.md)), then preserves the same cleanup sequence | no |
 
 Choose exactly one ready-state terminal run method. These alternatives add no
 typestate, operation registry, library wrapper or new callback engine; all use
@@ -126,9 +126,10 @@ which deserialises with serde.
 5. Bind through `sc-transport` (built with its `server` feature) and serve
    the merged router until SIGINT or SIGTERM. For a UDS endpoint, `bind`
    acquires and retains the endpoint-scoped lock required by REQ-TRN-0004
-   before it inspects or replaces the socket. v0.1 binds exactly one listener.
+   before it inspects or replaces the socket. `run()` binds every resolved
+   endpoint, at least one ([ADR-RUN-0205](../architecture.md)).
    `TransportConfig` is `#[non_exhaustive]` and has no `additional_endpoints`
-   field. It is one `axum::Router`, served on that listener.
+   field. It is one `axum::Router`, served on every listener.
 
 `<instance-root>` is the per-application, per-user directory resolved by
 sc-transport, or an explicitly supplied path; its default location is
@@ -136,12 +137,14 @@ undecided ([REQ-TRN-0002](../sc-transport/requirements.md)). How `run()`
 obtains the instance root and the bind endpoint is
 [REQ-RT-0008](requirements.md).
 
-Endpoint text is resolved before the lock so an invalid endpoint does not
+Every endpoint is resolved before the lock so an invalid endpoint does not
 open stores or take the lock. Signal streams are registered before bind.
 `run()` MUST NOT call the stores closure before the lock is held.
 `run()` MUST NOT bind a listener before steps 1 to 4 have succeeded.
 If a step fails, `run()` MUST return an `Err(RuntimeError)` and MUST NOT
 execute any later step.
+If binding one endpoint fails, `run()` MUST drop every listener it already
+bound before it returns the error.
 The builder MUST NOT offer hooks, callbacks or configuration that insert work
 between steps or reorder them (decided in this document and recorded in
 [ADR-RT-0001](architecture.md); the design lists the five steps and says the
@@ -151,9 +154,10 @@ available on `NeedStores`, `NeedRoutes`, and `Ready`, adds no typestate, and
 does not add or reorder a `run()` step. The required transition remains
 `NeedStores` -> `NeedRoutes` -> `Ready`.
 
-v0.1 binds exactly one listener. `sc-transport` can bind either a Unix domain
-socket or a TCP address ([REQ-TRN-0003](../sc-transport/requirements.md)).
-`DaemonConfig` does not request a second listener.
+`sc-transport` can bind either a Unix domain socket or a TCP address
+([REQ-TRN-0003](../sc-transport/requirements.md)). With no endpoint set,
+`run()` binds one platform-default listener and adds no TCP listener of its
+own.
 
 `Daemon::builder(&sc_transport::AppName, &DaemonConfig)` returns a builder on
 which `run` is not implemented. `.stores` takes `FnOnce() -> Fut` where `Fut`
@@ -168,8 +172,20 @@ only after `stores` and `routes`. `NeedStores`, `NeedRoutes`, and `Ready` are
 
 `DaemonConfig` is `#[non_exhaustive]`. Field `transport` is
 `sc_transport::TransportConfig`, flattened by serde, and carries `endpoint`,
-`instance_root`, and `tcp_port`. Field `endpoint_flag` is `Option<String>`,
-the `--endpoint` text the project's `main` already parsed. `SC_ENDPOINT` is
+`endpoints`, `instance_root`, and `tcp_port`. Field `endpoint_flags` is
+`Vec<String>`, the repeatable `--endpoint` text the project's `main` already
+parsed ([ADR-RUN-0205](../architecture.md)). Field `limits` is
+`ServeLimits`, read from the `[daemon.limits]` keys `request_timeout`,
+`drain_timeout` and `body_limit_bytes`.
+
+`ServeLimits` is a public `#[non_exhaustive]` struct of `sc-runtime` with the
+fields `request_timeout: Duration`, `drain_timeout: Duration` and
+`body_limit_bytes: usize`. Its `Default` MUST be 30 s, 30 s and 2 MiB
+(2097152 bytes). `run()` MUST apply `limits.request_timeout` as the
+request-handler timeout. `run()` MUST apply `limits.body_limit_bytes` as the
+request body limit. The duration keys are strings such as `"30s"`: an
+integer followed by `s`, `ms` or `m`, parsed by code inside `sc-runtime`
+with no new dependency. `SC_ENDPOINT` is
 not a field. A project's CLI cannot name `DaemonConfig`, because the CLI does
 not depend on `sc-runtime`. It uses `TransportConfig` from `sc-transport`
 with default features. `DaemonConfig` embeds that type.
@@ -210,6 +226,12 @@ last so no request is accepted before it can be served.
 7. A test deserialises a `DaemonConfig` from a JSON document with
    `serde_json` (a dev-dependency) and passes it to `Daemon::builder`; it
    compiles, which shows `DaemonConfig: serde::Deserialize`.
+8. A test configures a UDS endpoint and a TCP endpoint whose port is already
+   in use, and asserts `run()` returns a bind error, the UDS path no longer
+   exists, and the instance-root lock can be taken again.
+9. A test configures a UDS endpoint and `tcp:127.0.0.1:0`, and asserts
+   `on_bound` is called once with both endpoints, the TCP one carrying its
+   real port and not 0.
 
 ---
 
@@ -429,9 +451,9 @@ On shutdown `run()` MUST:
 
 1. Stop accepting new connections.
 2. Let requests already in flight run to completion and send their responses.
-3. Stop serving on the listener while retaining its UDS endpoint ownership.
-4. Before returning, if the endpoint is a Unix domain socket, remove the
-   selected socket file while the listener still holds its endpoint lock,
+3. Stop serving on every listener while retaining its UDS endpoint ownership.
+4. Before returning, for every endpoint that is a Unix domain socket, remove
+   the selected socket file while the listener still holds its endpoint lock,
    then release that endpoint lock (decided in this document and
    ADR-TRN-0006). Do not delete the endpoint-lock file.
 5. When using `run_with_cleanup`, await application cleanup after listener
@@ -444,6 +466,11 @@ On shutdown `run()` MUST:
 `<instance-root>` is the per-application, per-user directory resolved by
 sc-transport, or an explicitly supplied path; its default location is
 undecided ([REQ-TRN-0002](../sc-transport/requirements.md)).
+
+One signal drains every listener under one drain deadline
+([ADR-RUN-0205](../architecture.md)). If one listener fails while serving,
+`run()` MUST shut down every listener. `run()` MUST then return that
+listener's error.
 
 Steps 1 to 5 happen in that order. Endpoint cleanup must precede release of
 endpoint ownership; the instance-root lock is released afterwards.
@@ -458,7 +485,9 @@ The same six-step sequence MUST run when shutdown is started by the
 crate-private trigger that `testing::DaemonFixture` uses to stop its own
 daemon ([REQ-RT-0006](requirements.md)). That trigger MUST NOT be public.
 
-The request-handler timeout and shutdown drain timeout are each 30 seconds.
+The request-handler timeout is `limits.request_timeout` and the shutdown drain
+timeout is `limits.drain_timeout` ([REQ-RT-0001](requirements.md)); each is
+30 seconds by default.
 When the handler deadline wins, the middleware returns the existing 503
 envelope with code `RUNTIME.REQUEST_TIMEOUT`. When shutdown's drain deadline
 wins first, it returns the existing 503 envelope with code
@@ -505,6 +534,9 @@ machine, never on a developer's host
    the 30-second drain gets the 503 `RUNTIME.DRAIN_TIMEOUT` envelope, after
    which endpoint and instance-lock cleanup complete and `run()` returns
    `Ok(())`.
+9. A coordinated test serves on a UDS endpoint and a TCP endpoint, blocks a
+   handler on each listener on a signal the test controls, starts shutdown,
+   and asserts both requests get the 503 `RUNTIME.DRAIN_TIMEOUT` envelope.
 
 ---
 
@@ -863,6 +895,7 @@ machine, never on a developer's host
 | Entry type whose only public function is the constructor that returns the builder | one | `Daemon` (`Daemon::builder`) |
 | Builder type with exactly seven public methods: three project closure setters, one optional all-phase logger setter, and three alternative ready-state terminal run methods | one | `DaemonBuilder` (`stores`, `routes`, `mcp`, `logger`, `run`, `run_with_cleanup`, `run_with_cleanup_and_bound`) |
 | Configuration struct implementing `serde::Deserialize` | one | `DaemonConfig` |
+| Serve-limits struct, `#[non_exhaustive]`, implementing `Default` | one | `ServeLimits` |
 | Error enum | one | `RuntimeError` |
 | Public module for tests, containing the fixture and router instrumentation helper, behind `test-util` | one | `testing` (`testing::DaemonFixture`, `testing::instrument_router`) |
 | Read-only original MCP request body accessor | one | `mcp_request_body(&axum::http::request::Parts) -> Option<&[u8]>` |
@@ -890,9 +923,9 @@ libraries, and would be code every project has to learn.
 1. `crates/sc-runtime/Cargo.toml` has no `proc-macro = true` and the crate
    source contains no `macro_rules!` exported with `#[macro_export]`.
 2. The `[public] facade` list of `boundaries/sc-runtime/sc-runtime.toml` is
-   `Daemon, DaemonBuilder, DaemonConfig, RuntimeError, mcp_request_body, testing`. It does not
+   `Daemon, DaemonBuilder, DaemonConfig, ServeLimits, RuntimeError, mcp_request_body, testing`. It does not
    list `AppName`. It contains exactly one entry type, one builder type, one
-   configuration struct, one error enum, the one read-only raw-body accessor and one test module, and nothing else.
+   configuration struct, one serve-limits struct, one error enum, the one read-only raw-body accessor and one test module, and nothing else.
    `just lint` (which runs `sc-lint lint sc-boundary`) is clean. A default
    build does not expose `testing`. With `test-util`, the module exposes
    `DaemonFixture` and `instrument_router`; the latter accepts and returns an

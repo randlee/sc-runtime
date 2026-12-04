@@ -90,6 +90,7 @@ cleanup is future work.
 **Status:** Active  
 **Version:** 1.0.0  
 Amended by: [ADR-RT-0005](#adr-rt-0005-await-application-cleanup-before-releasing-runtime-ownership) for the additive ready-state cleanup boundary.  
+Amended by: [ADR-RUN-0205](../architecture.md) for the one-listener text: step 5 binds every resolved endpoint, `on_bound` receives `&[Endpoint]`, and `DaemonConfig.endpoint_flags` is `Vec<String>`.  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, section "The crates" (sc-runtime is a bootstrap, not a framework layer); applies repo [ADR-RUN-0001](../architecture.md), [ADR-RUN-0201](../architecture.md)  
 
@@ -379,6 +380,7 @@ public test middleware helper, RMCP wrapper or command registry is introduced.
 **Status:** Active  
 **Version:** 1.0.0  
 **Decision Date:** 2026-09-19  
+Amended by: [ADR-RUN-0205](../architecture.md) for the single-endpoint text: `DaemonConfig.endpoint_flag` becomes `endpoint_flags`.  
 Source: sc-runtime design, 2026-09-19, section "The crates" (`DaemonFixture` starts a daemon on a tempdir instance root per test)  
 
 ### Context
@@ -482,6 +484,7 @@ retry/sleep workaround, new transport API or alternate lifecycle is introduced.
 **Version:** 1.0.0  
 **Decision Date:** 2026-10-30  
 Amends: ADR-RT-0001 and ADR-RT-0002  
+Amended by: [ADR-RUN-0205](../architecture.md) for the bound-endpoint callback: it receives every bound `Endpoint` once, after every bind has succeeded.  
 Source: B18 corrective lifecycle integration; preserves the existing startup contract and application-owned workers/logger.
 
 ### Context

@@ -1400,6 +1400,7 @@ inside `run`.
 **Decision Date:** 2026-09-19  
 **Source:** sc-runtime design, 2026-09-19: stated by the owner and carried unchanged from the earlier SC scaffold decisions. The non-zero exit in point 5 is decided in this document  
 **Carries:** SC scaffold ADR-014 (daemon always running)  
+Amended by: [ADR-RUN-0205](architecture.md) for the paragraph that binds exactly one listener: the daemon binds every resolved endpoint.  
 
 ### Context
 
@@ -1865,6 +1866,119 @@ process spawn that inherits the caller's environment.
 - [REQ-RT-0002](sc-runtime/requirements.md): the `daemon.lock` singleton
 - [NFR-RUN-0005](requirements.md): tests never use the developer's real instance root
 - [ADR-RUN-0201](architecture.md): amended by this ADR
+
+---
+
+## ADR-RUN-0205: The daemon serves one router on every resolved endpoint
+
+**Status:** Proposed  
+**Version:** 1.0.0  
+**Decision Date:** 2026-12-02  
+Source: the transport-dual design, approved by the owner on 2026-12-02; the owner accepted on 2026-12-03 that this ADR amends the one-listener decisions  
+Amends: [ADR-RUN-0201](architecture.md) (one listener), [ADR-TRN-0002](sc-transport/architecture.md) decisions 2, 7 and 10, [ADR-RT-0001](sc-runtime/architecture.md), [ADR-RT-0004](sc-runtime/architecture.md), [ADR-RT-0005](sc-runtime/architecture.md)  
+
+### Context
+
+A daemon built with `sc_runtime::Daemon::builder()` binds one endpoint and
+runs one `axum::serve`. ADR-RUN-0201, ADR-TRN-0002 decisions 2, 7 and 10,
+ADR-RT-0001, ADR-RT-0004 and ADR-RT-0005 each state that exactly one listener
+is bound, and ADR-TRN-0002 closes the dual-bind question. A project needs the
+same daemon reachable on a Unix domain socket by its local CLI and on TCP by a
+browser frontend at the same time. The forces are: the singleton lock must
+still guard the instance root whatever endpoints a daemon asks for; a partly
+bound daemon must not be left running; one shutdown signal must stop every
+listener; the CLI and the daemon must still resolve endpoints with one shared
+resolver; and an existing caller that passes one `--endpoint` must see no
+change in behaviour.
+
+### Decision
+
+1. `run()` resolves an ordered, non-empty list of endpoints and binds every
+   endpoint in that list. Each listener runs its own `axum::serve` over the
+   same `Router`. The listeners share one gate, one drain watch and one
+   `RequestMetrics`.
+2. Bind is all or nothing. If binding endpoint N fails, the listeners for
+   endpoints 0 to N-1 are dropped before the error is returned.
+3. Endpoint resolution completes before the lock is taken. The start-up order
+   of ADR-RT-0001 is unchanged: one `daemon.lock` per instance root is taken
+   before any bind and is released only after every listener and cleanup has
+   been dropped. A second daemon fails on the lock whatever endpoints it asks
+   for.
+4. Drain is fail-fast. One signal drains all listeners under one deadline.
+   If one listener fails while serving, all listeners shut down and that
+   error is returned. Every UDS path is unlinked before cleanup runs.
+5. `run_with_cleanup_and_bound` takes `FBound: FnOnce(&[Endpoint])`
+   (previously `FnOnce(Endpoint)`). `on_bound(&[Endpoint])` is called once,
+   after every bind has succeeded.
+6. `DaemonConfig.endpoint_flag: Option<String>` becomes
+   `DaemonConfig.endpoint_flags: Vec<String>`. `--endpoint` is repeatable.
+7. `TransportConfig` adds `#[serde(default)] pub endpoints: Vec<String>`.
+   Setting both `endpoint` and `endpoints` is an error. A single
+   `endpoint = "X"` is still accepted.
+8. `sc-transport` adds
+   `resolve_endpoints(app, flags: &[&OsStr], env, config) -> Result<Vec<Endpoint>, TransportError>`.
+   The precedence order is unchanged (flags, then env, then config, then the
+   platform default), and the first source that is present supplies the whole
+   list. A duplicate endpoint is the new error `TRANSPORT.DUPLICATE_ENDPOINT`.
+   `SC_ENDPOINT` accepts a comma-separated list, and a UDS path containing a
+   comma is rejected. `resolve_endpoint` stays as a wrapper that returns the
+   first endpoint of that list.
+9. With no endpoint set, the daemon runs one platform-default listener. It
+   never adds a TCP listener on its own.
+
+### Rationale
+
+All-or-nothing bind and fail-fast drain leave the daemon in one of two
+states: serving on every endpoint the configuration names, or stopped with
+its listeners dropped and its lock free to be taken again. Resolving every
+endpoint before the lock keeps the ADR-RT-0001 property that an invalid
+endpoint takes no lock and opens no store. Keeping `resolve_endpoint` and the
+single `endpoint` key means an existing one-endpoint caller changes nothing.
+
+### Consequences
+
+A project can serve its CLI on UDS and a frontend on TCP from one daemon,
+with one router, one lock and one shutdown. `--endpoint X` gives `[X]` and
+behaves exactly as before. Two public signatures break: `DaemonConfig`
+(`endpoint_flags`) and `run_with_cleanup_and_bound` (`&[Endpoint]`); every
+caller, including the template `main.rs` and the test support, changes in the
+same stack. A single failing listener now stops the whole daemon. A TCP
+listener has no authentication, so the documentation says to bind it to
+loopback. The single-endpoint resolver returns only the first endpoint, so a
+CLI that uses it reaches the daemon on the first configured endpoint.
+
+### Alternatives Considered
+
+- Keep one listener per daemon and run a second daemon for TCP. Rejected
+  because a second daemon on the same instance root fails on `daemon.lock`,
+  and a second instance root means a second database.
+- Bind each endpoint independently and keep serving on the ones that bound.
+  Rejected because a partly bound daemon is not the daemon the configuration
+  asked for, and a client of the failed endpoint cannot reach it.
+- Keep serving on the other listeners when one listener fails while serving.
+  Rejected because the daemon would keep running in a state the
+  configuration did not ask for; fail-fast returns the error to the caller.
+
+### Implementation
+
+Enforced by: the tests named in the transport-dual design:
+`resolve_endpoints_precedence_and_single_compat`,
+`resolve_endpoints_rejects_duplicates`, `serves_same_router_on_uds_and_tcp`,
+`on_bound_called_once_with_all_endpoints`,
+`second_bind_failure_releases_first`, `drain_spans_both_listeners`,
+`lock_contention_with_disjoint_endpoints` and `readiness_lines_per_endpoint`.
+
+### Related Documents
+
+- [ADR-RUN-0201](architecture.md): amended by this ADR
+- [ADR-TRN-0002](sc-transport/architecture.md): decisions 2, 7 and 10 amended by this ADR
+- [ADR-RT-0001](sc-runtime/architecture.md): amended by this ADR
+- [ADR-RT-0004](sc-runtime/architecture.md): amended by this ADR
+- [ADR-RT-0005](sc-runtime/architecture.md): amended by this ADR
+- [REQ-RUN-0205](requirements.md): one router served on every listener
+- [REQ-TRN-0001](sc-transport/requirements.md): endpoint resolution
+- [REQ-RT-0001](sc-runtime/requirements.md): the start-up order and bind
+- [REQ-RT-0005](sc-runtime/requirements.md): graceful shutdown
 
 ---
 
