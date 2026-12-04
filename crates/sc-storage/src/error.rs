@@ -10,18 +10,20 @@ pub enum StorageErrorKind {
     Constraint,
     /// An operation reached its deadline.
     Timeout,
+    /// The engine cannot accept work now, for example because it is full or read-only.
+    Unavailable,
     /// The storage owner has shut down.
     Closed,
     /// A transaction must be repeated after a serialization failure.
     Conflict,
-    /// A schema registration was refused.
+    /// The table does not match the row type, or a stored value cannot be read as the column's type.
     SchemaMismatch,
     /// A failure outside the other classifications.
     Other,
 }
 
 /// Typed storage failure, retaining the original engine source when present.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct StorageError {
     kind: StorageErrorKind,
     code: &'static str,

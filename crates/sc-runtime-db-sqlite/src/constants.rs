@@ -1,21 +1,4 @@
-//! SQLite writer constants.
-
-use std::time::Duration;
-
-/// Default capacity of the single Tokio writer channel.
-pub(crate) const CHANNEL_CAPACITY: usize = 256;
-
-/// Drain budget. The writer calls `yield_now` inside this window. It does not sleep.
-pub(crate) const BATCH_TIME_BUDGET: std::time::Duration = std::time::Duration::from_millis(1);
-
-/// Independent budget for admission and then the write reply.
-pub(crate) const WRITE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10);
-
-/// Total budget for plain-read admission and its reply.
-pub(crate) const READ_DEADLINE: Duration = Duration::from_secs(10);
-
-/// How long dropping the last handle waits for the writer thread.
-pub(crate) const SHUTDOWN_JOIN: std::time::Duration = std::time::Duration::from_secs(5);
+//! SQLite error vocabulary retained for the c4d15d0 generic operations.
 
 pub(crate) const CODE_OPEN: &str = "DBSQ.OPEN";
 
@@ -33,7 +16,7 @@ pub(crate) const RECOVERY_OPEN: &str =
     "Create the parent directory if it is missing, then open the database again.";
 
 pub(crate) const RECOVERY_CHANNEL_CLOSED: &str =
-    "Reopen the database with SqliteWriter::open. The writer thread has exited.";
+    "Reopen the database with SharedDb::new. The writer thread has exited.";
 
 pub(crate) const RECOVERY_QUEUE_FULL: &str = "Retry the call. The job was not accepted.";
 
@@ -44,9 +27,3 @@ pub(crate) const RECOVERY_SQLITE: &str =
 
 pub(crate) const RECOVERY_COMMIT: &str =
     "Read the SQLite code and the source error. The commit did not succeed.";
-
-/// Default native lock wait, configurable through SqliteOpenOptions.
-pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
-
-#[cfg(test)]
-pub(crate) const FAILURE_GUARD: Duration = Duration::from_secs(1800);

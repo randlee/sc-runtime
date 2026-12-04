@@ -65,6 +65,30 @@ jobs:
     timeout-minutes: 90
     needs: ci-scope
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: sc_sqlx_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: sc_sqlx_ci
+          MYSQL_ROOT_HOST: "%"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -psc_sqlx_ci --silent"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
     env:
       SC_RUNTIME_EPHEMERAL_CI: "1"
       # Keep debug assertions; omit large DWARF data from this ephemeral job.
@@ -181,6 +205,13 @@ jobs:
       - name: Test
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
         run: just test
+
+      - name: Test SQLx against PostgreSQL and MySQL
+        if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
+        env:
+          SC_SQLX_POSTGRES_URL: postgres://postgres:sc_sqlx_ci@127.0.0.1:5432/postgres
+          SC_SQLX_MYSQL_URL: mysql://root:sc_sqlx_ci@127.0.0.1:3306/mysql
+        run: cargo test -p sc-runtime-db-sqlx --all-features -- --ignored --test-threads=1
 
       - name: Report Linux runner disk after checks
         if: ${{ always() && needs.ci-scope.outputs.runtime == 'true' }}

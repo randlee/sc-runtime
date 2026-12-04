@@ -42,6 +42,8 @@ forbidden_edges = [
   "sc-runtime -> sc-config",
   "sc-runtime -> sc-runtime-db-sqlite",
   "sc-runtime -> sc-cron",
+  "sc-runtime -> sc-storage",
+  "sc-runtime -> sc-runtime-db-sqlx",
 ]
 
 [references]

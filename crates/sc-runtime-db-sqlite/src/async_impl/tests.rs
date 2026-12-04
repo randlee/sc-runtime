@@ -2,13 +2,12 @@
 use super::*;
 use crate::test_rows::{self, Composite, Scalar, scalar};
 use sc_storage::{Condition, FilterOperator as Op, Storage, StorageValue as V};
+mod pool_contract;
 
 #[tokio::test]
 async fn scalar_and_composite_round_trips_are_durable_and_isolate_full_keys() {
     let (_dir, path) = test_rows::file();
-    let db = SqliteDatabase::open(&path, test_rows::options())
-        .await
-        .unwrap();
+    let db = test_rows::open(&path).unwrap();
     let mut row = scalar(1, Some("quote's \"é"));
     db.write(&row).await.unwrap();
     assert_eq!(
@@ -87,9 +86,7 @@ fn condition(column: &str, op: Op, values: Vec<V>) -> Filter {
 #[tokio::test]
 async fn bounded_queries_cover_all_operators_and_null_semantics() {
     let (_dir, path) = test_rows::file();
-    let db = SqliteDatabase::open(path, test_rows::options())
-        .await
-        .unwrap();
+    let db = test_rows::open(path).unwrap();
     for id in 1..=7 {
         db.write(&scalar(id, if id == 1 { None } else { Some("equal") }))
             .await
@@ -164,9 +161,7 @@ async fn bounded_queries_cover_all_operators_and_null_semantics() {
 #[tokio::test]
 async fn text_uses_utf8_bytes_and_nulls_have_fixed_placement() {
     let (_dir, path) = test_rows::file();
-    let db = SqliteDatabase::open(path, test_rows::options())
-        .await
-        .unwrap();
+    let db = test_rows::open(path).unwrap();
     for (id, label) in [
         (1, Some("é")),
         (2, Some("a")),
@@ -207,9 +202,7 @@ async fn text_uses_utf8_bytes_and_nulls_have_fixed_placement() {
 #[tokio::test]
 async fn nan_and_wrong_key_are_rejected_before_submission() {
     let (_dir, path) = test_rows::file();
-    let db = SqliteDatabase::open(path, test_rows::options())
-        .await
-        .unwrap();
+    let db = test_rows::open(path).unwrap();
     let mut row = scalar(1, None);
     row.score = f64::NAN;
     let error = db.write(&row).await.unwrap_err();
@@ -223,142 +216,6 @@ async fn nan_and_wrong_key_are_rejected_before_submission() {
             .code(),
         "STO.KEY_MISMATCH"
     );
-}
-#[tokio::test]
-async fn memory_reads_use_the_writer_and_open_rejects_zero_readers() {
-    let db = SqliteDatabase::open(":memory:", test_rows::options())
-        .await
-        .unwrap();
-    assert!(db.core.readers.is_none());
-    let op = crate::writer::ops::WriteOp::Raw {
-        sql: "CREATE TABLE composite (n INTEGER,value TEXT,tenant TEXT,PRIMARY KEY(tenant,n))"
-            .into(),
-        params: vec![],
-    };
-    submit::write(&db.core.writer, op).await.unwrap();
-    let row = Composite {
-        tenant: "m".into(),
-        n: 1,
-        value: "memory".into(),
-    };
-    db.write(&row).await.unwrap();
-    assert_eq!(Storage::<Composite>::read_all(&db).await.unwrap(), [row]);
-    let options = SqliteOpenOptions {
-        reader_count: 0,
-        ..test_rows::options()
-    };
-    assert_eq!(
-        SqliteDatabase::open(":memory:", options)
-            .await
-            .err()
-            .unwrap()
-            .code(),
-        "DBSQ.OPEN"
-    );
-}
-#[tokio::test]
-async fn file_readers_are_read_only_apply_options_and_wait_for_a_free_worker() {
-    let (_dir, path) = test_rows::file();
-    let options = SqliteOpenOptions {
-        reader_count: 2,
-        busy_timeout: std::time::Duration::from_millis(123),
-        ..test_rows::options()
-    };
-    let db = SqliteDatabase::open(path, options.clone()).await.unwrap();
-    assert_eq!(db.options(), &options);
-    db.write(&scalar(1, Some("visible"))).await.unwrap();
-    let pool = db.core.readers.as_ref().unwrap();
-    let mut releases = vec![];
-    for _ in 0..2 {
-        let (release, released) = std::sync::mpsc::channel();
-        let (ready, started) = tokio::sync::oneshot::channel();
-        pool.sender()
-            .unwrap()
-            .send(crate::reader_pool::ReadWork::Hold(Box::new(
-                move |connection| {
-                    let foreign = connection
-                        .query_row("PRAGMA foreign_keys", [], |r| r.get::<_, i64>(0))
-                        .unwrap();
-                    let busy = connection
-                        .query_row("PRAGMA busy_timeout", [], |r| r.get::<_, i64>(0))
-                        .unwrap();
-                    let journal = connection
-                        .query_row("PRAGMA journal_mode", [], |r| r.get::<_, String>(0))
-                        .unwrap();
-                    assert_eq!((foreign, busy, journal), (1, 123, "wal".into()));
-                    assert!(
-                        connection
-                            .execute("CREATE TABLE forbidden(n INTEGER)", [])
-                            .is_err()
-                    );
-                    ready.send(()).unwrap();
-                    let _ = released.recv_timeout(crate::constants::FAILURE_GUARD);
-                },
-            )))
-            .await
-            .unwrap();
-        tokio::time::timeout(crate::constants::FAILURE_GUARD, started)
-            .await
-            .unwrap()
-            .unwrap();
-        releases.push(release);
-    }
-    let mut read = Box::pin(Storage::<Scalar>::read_all(&db));
-    std::future::poll_fn(|cx| {
-        assert!(std::future::Future::poll(read.as_mut(), cx).is_pending());
-        std::task::Poll::Ready(())
-    })
-    .await;
-    releases.pop().unwrap().send(()).unwrap();
-    assert_eq!(read.await.unwrap(), [scalar(1, Some("visible"))]);
-    drop(releases);
-    let finished = std::sync::Arc::clone(&db.core.writer.finished);
-    drop(db);
-    assert!(finished.load(std::sync::atomic::Ordering::SeqCst));
-}
-#[tokio::test]
-async fn typed_constraint_and_commit_errors_retain_native_sources() {
-    let (dir, path) = test_rows::file();
-    {
-        let connection = rusqlite::Connection::open(&path).unwrap();
-        connection.execute_batch("DROP TABLE composite; CREATE TABLE parent(id INTEGER PRIMARY KEY); CREATE TABLE composite(n INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED,value TEXT,tenant TEXT,PRIMARY KEY(tenant,n))").unwrap();
-    }
-    let db = SqliteDatabase::open(&path, test_rows::options())
-        .await
-        .unwrap();
-    let row = Composite {
-        tenant: "a".into(),
-        n: 1,
-        value: "child".into(),
-    };
-    let error = db.write(&row).await.unwrap_err();
-    assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
-    assert_eq!(error.code(), "DBSQ.COMMIT");
-    assert!(
-        std::error::Error::source(&error)
-            .unwrap()
-            .downcast_ref::<rusqlite::Error>()
-            .is_some()
-    );
-    assert!(
-        Storage::<Composite>::read_all(&db)
-            .await
-            .unwrap()
-            .is_empty()
-    );
-    submit::write(
-        &db.core.writer,
-        crate::writer::ops::WriteOp::Raw {
-            sql: "INSERT INTO parent VALUES(1)".into(),
-            params: vec![],
-        },
-    )
-    .await
-    .unwrap();
-    db.write(&row).await.unwrap();
-    assert_eq!(Storage::<Composite>::read_all(&db).await.unwrap(), [row]);
-    drop(db);
-    drop(dir);
 }
 #[tokio::test]
 async fn nullable_composite_keys_replace_and_delete_the_full_identity() {
@@ -390,9 +247,7 @@ async fn nullable_composite_keys_replace_and_delete_the_full_identity() {
         .unwrap()
         .execute_batch("CREATE TABLE nullable(k TEXT,n INTEGER,value TEXT,UNIQUE(k,n))")
         .unwrap();
-    let db = SqliteDatabase::open(path, test_rows::options())
-        .await
-        .unwrap();
+    let db = test_rows::open(path).unwrap();
     db.write(&Nullable {
         n: 1,
         value: "old".into(),
@@ -439,87 +294,22 @@ async fn nullable_composite_keys_replace_and_delete_the_full_identity() {
         }]
     );
 }
-#[cfg(feature = "blocking")]
-#[tokio::test]
-async fn async_and_blocking_views_return_the_same_rows_over_one_core() {
-    use sc_storage::blocking::BlockingStorage;
-    let (_dir, path) = test_rows::file();
-    let db = SqliteDatabase::open(path, test_rows::options())
-        .await
-        .unwrap();
-    for id in 1..=4 {
-        db.write(&scalar(id, Some("same"))).await.unwrap();
-    }
-    let blocking = crate::test_blocking(&db);
-    let observed = std::thread::spawn(move || {
-        let filter = Filter::new(vec![]).unwrap();
-        let order = Order::new::<Scalar>("label\" value", true).unwrap();
-        BlockingStorage::<Scalar>::read_where(
-            &blocking,
-            &filter,
-            &order,
-            NonZeroU32::new(3).unwrap(),
-        )
-        .unwrap()
-    })
-    .join()
-    .unwrap();
-    let filter = Filter::new(vec![]).unwrap();
-    let order = Order::new::<Scalar>("label\" value", true).unwrap();
-    assert_eq!(
-        Storage::<Scalar>::read_where(&db, &filter, &order, NonZeroU32::new(3).unwrap())
-            .await
-            .unwrap(),
-        observed
-    );
-    let first = db.writer();
-    let second = db.writer();
-    let (one, two) = std::thread::spawn(move || {
-        (
-            first
-                .transaction(|_| Ok(std::thread::current().id()))
-                .unwrap(),
-            second
-                .transaction(|_| Ok(std::thread::current().id()))
-                .unwrap(),
-        )
-    })
-    .join()
-    .unwrap();
-    assert_eq!(one, two);
-}
-
-#[tokio::test]
-async fn invalid_capacity_returns_an_open_error_without_starting_workers() {
-    for capacity in [0, usize::MAX] {
-        let options = SqliteOpenOptions {
-            channel_capacity: capacity,
-            ..test_rows::options()
-        };
-        let error = SqliteDatabase::open(":memory:", options)
-            .await
-            .err()
-            .unwrap();
-        assert_eq!(error.code(), "DBSQ.OPEN");
-        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Other);
-    }
-}
 #[tokio::test]
 async fn binary_conflict_identity_does_not_overwrite_a_nocase_key() {
     let (_dir, path) = test_rows::file();
     rusqlite::Connection::open(&path).unwrap().execute_batch("DROP TABLE composite; CREATE TABLE composite(n INTEGER,value TEXT,tenant TEXT COLLATE NOCASE,PRIMARY KEY(tenant,n)); INSERT INTO composite VALUES(1,'preserve','a'); CREATE TABLE audit(tenant TEXT); CREATE TRIGGER attempted BEFORE INSERT ON composite BEGIN INSERT INTO audit VALUES(new.tenant); END").unwrap();
-    let db = SqliteDatabase::open(&path, test_rows::options())
-        .await
-        .unwrap();
-    assert!(
-        db.write(&Composite {
+    let db = test_rows::open(&path).unwrap();
+    let error = db
+        .write(&Composite {
             tenant: "A".into(),
             n: 1,
-            value: "wrong identity".into()
+            value: "wrong identity".into(),
         })
         .await
-        .is_err()
-    );
+        .expect_err("a different binary key must not be stored");
+    assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+    assert_eq!(error.code(), "DBSQ.SQLITE");
+    assert!(!error.retryable());
     assert_eq!(
         Storage::<Composite>::read(&db, &[V::Text("a".into()), V::Integer(1)])
             .await
@@ -543,104 +333,122 @@ async fn binary_conflict_identity_does_not_overwrite_a_nocase_key() {
     );
 }
 #[tokio::test]
-async fn cancelled_open_factory_closes_native_workers_before_exiting() {
-    use std::sync::atomic::Ordering;
-    let (_dir, path) = test_rows::file();
-    let (entered, entry) = tokio::sync::oneshot::channel();
-    let (release, released) = std::sync::mpsc::channel();
-    let (exit, exited) = tokio::sync::oneshot::channel();
-    let mut call = Box::pin(SqliteDatabase::open_with(
-        move || {
-            let core = Core::open(&path, test_rows::options())?;
-            entered
-                .send(std::sync::Arc::clone(&core.writer.finished))
-                .unwrap();
-            let _ = released.recv_timeout(crate::constants::FAILURE_GUARD);
-            Ok(core)
-        },
-        || {},
-        move || {
-            let _ = exit.send(());
-        },
-    ));
-    std::future::poll_fn(|cx| {
-        assert!(std::future::Future::poll(call.as_mut(), cx).is_pending());
-        std::task::Poll::Ready(())
-    })
-    .await;
-    let finished = tokio::time::timeout(crate::constants::FAILURE_GUARD, entry)
-        .await
-        .unwrap()
-        .unwrap();
-    drop(call);
-    assert!(!finished.load(Ordering::SeqCst));
-    release.send(()).unwrap();
-    tokio::time::timeout(crate::constants::FAILURE_GUARD, exited)
-        .await
-        .unwrap()
-        .unwrap();
-    assert!(finished.load(Ordering::SeqCst));
+async fn shared_memory_reads_observe_committed_typed_writes() {
+    let db = SqliteDatabase::open_in_memory_with_observability(test_rows::observability()).unwrap();
+    let op = crate::writer::ops::WriteOp::Raw {
+        sql: "CREATE TABLE composite (n INTEGER,value TEXT,tenant TEXT,PRIMARY KEY(tenant,n))"
+            .into(),
+        params: vec![],
+    };
+    db.writer.submit_async(op).await.unwrap();
+    let row = Composite {
+        tenant: "m".into(),
+        n: 1,
+        value: "memory".into(),
+    };
+    db.write(&row).await.unwrap();
+    assert_eq!(Storage::<Composite>::read_all(&db).await.unwrap(), [row]);
 }
-#[tokio::test]
-async fn cancellation_after_factory_readiness_keeps_cleanup_on_the_factory() {
+
+#[tokio::test(flavor = "multi_thread")]
+async fn held_sqlite_write_lock_maps_to_timeout() {
+    use sc_storage::StorageErrorKind;
     let (_dir, path) = test_rows::file();
-    let caller = std::thread::current().id();
-    let (release, released) = std::sync::mpsc::channel();
-    let (closed, closure) = tokio::sync::oneshot::channel();
-    let (ready, readiness) = tokio::sync::oneshot::channel();
-    let (exit, exited) = tokio::sync::oneshot::channel();
-    let mut call = Box::pin(SqliteDatabase::open_with(
-        move || {
-            let mut core = Core::open(&path, test_rows::options())?;
-            Arc::get_mut(&mut core).unwrap().on_drop = Some(Box::new(move || {
-                let _ = closed.send(std::thread::current().id());
-            }));
-            released
-                .recv_timeout(crate::constants::FAILURE_GUARD)
-                .unwrap();
-            Ok(core)
-        },
-        move || {
-            let _ = ready.send(());
-        },
-        move || {
-            let _ = exit.send(());
-        },
-    ));
-    std::future::poll_fn(|cx| {
-        assert!(std::future::Future::poll(call.as_mut(), cx).is_pending());
-        std::task::Poll::Ready(())
+    let db = test_rows::open(&path).unwrap();
+    tokio::task::block_in_place(|| {
+        db.with_connection(|connection| {
+            connection.busy_timeout(std::time::Duration::ZERO).unwrap();
+            Ok(())
+        })
     })
-    .await;
-    release.send(()).unwrap();
-    tokio::time::timeout(crate::constants::FAILURE_GUARD, readiness)
+    .unwrap();
+    let locker = rusqlite::Connection::open(&path).unwrap();
+    locker.execute_batch("BEGIN IMMEDIATE").unwrap(); // completed acquisition is the handshake
+    let error = db.write(&scalar(123, Some("locked"))).await.unwrap_err();
+    assert_eq!(error.kind(), StorageErrorKind::Timeout);
+    locker.execute_batch("ROLLBACK").unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn read_only_writer_maps_public_write_to_unavailable() {
+    use sc_storage::StorageErrorKind;
+
+    let (_dir, path) = test_rows::file();
+    let db = test_rows::open(&path).unwrap();
+    tokio::task::block_in_place(|| {
+        db.with_connection(|connection| {
+            connection
+                .execute_batch("PRAGMA query_only=ON")
+                .map_err(|error| crate::AtmError::mailbox_write(error.to_string()))
+        })
+    })
+    .unwrap();
+
+    let error = db
+        .write(&scalar(123, Some("read-only")))
         .await
-        .unwrap()
-        .unwrap();
-    // Ready, but unclaimed: cancellation must leave native ownership here.
-    drop(call);
-    let owner = tokio::time::timeout(crate::constants::FAILURE_GUARD, closure)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_ne!(owner, caller);
-    tokio::time::timeout(crate::constants::FAILURE_GUARD, exited)
-        .await
-        .unwrap()
-        .unwrap();
+        .expect_err("query-only writer must reject the public write");
+    assert_eq!(error.kind(), StorageErrorKind::Unavailable);
 }
 
 #[tokio::test]
-async fn native_busy_timeout_overflow_is_a_typed_open_error() {
-    let error = SqliteDatabase::open(
-        ":memory:",
-        SqliteOpenOptions {
-            busy_timeout: std::time::Duration::MAX,
-            ..test_rows::options()
-        },
-    )
-    .await
-    .err()
+async fn unreadable_column_and_missing_table_are_schema_mismatch() {
+    use sc_storage::StorageErrorKind;
+    let (_dir, path) = test_rows::file();
+    let db = test_rows::open(&path).unwrap();
+    let external = rusqlite::Connection::open(&path).unwrap();
+    external
+        .execute_batch(
+            "INSERT INTO \"scalar\"\" rows\" VALUES (1, CAST(x'80' AS TEXT), 1.25, x'00')",
+        )
+        .unwrap();
+    let error = Storage::<Scalar>::read_all(&db).await.unwrap_err();
+    assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
+    external
+        .execute_batch("DROP TABLE \"scalar\"\" rows\"")
+        .unwrap();
+    let error = Storage::<Scalar>::read_all(&db).await.unwrap_err();
+    assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
+}
+
+#[tokio::test]
+async fn native_unique_constraint_maps_to_constraint() {
+    let (_dir, path) = test_rows::file();
+    let external = rusqlite::Connection::open(&path).unwrap();
+    external
+        .execute_batch(
+            "CREATE UNIQUE INDEX unique_label ON \"scalar\"\" rows\"(\"label\"\" value\")",
+        )
+        .unwrap();
+    let db = test_rows::open(&path).unwrap();
+    db.write(&scalar(1, Some("duplicate"))).await.unwrap();
+    let error = db.write(&scalar(2, Some("duplicate"))).await.unwrap_err();
+    assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+}
+
+#[tokio::test]
+async fn failed_begin_preserves_sqlite_kind_and_code() {
+    use sc_storage::{AtomicStorage, StorageErrorKind, TransactionMode, TransactionSpec};
+    let (_dir, path) = test_rows::file();
+    let db = test_rows::open(&path).unwrap();
+    db.with_connection(|connection| {
+        connection
+            .busy_timeout(std::time::Duration::ZERO)
+            .map_err(|error| crate::AtmError::mailbox_write(error.to_string()))
+    })
     .unwrap();
-    assert_eq!(error.code(), "DBSQ.OPEN");
+    let locker = rusqlite::Connection::open(&path).unwrap();
+    locker.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let error = db
+        .transaction(
+            &TransactionSpec::new("held begin", TransactionMode::ReadWrite),
+            |_| Box::pin(async { Ok::<(), sc_storage::StorageError>(()) }),
+        )
+        .await
+        .expect_err("the held native lock must prevent BEGIN");
+    assert_eq!(error.kind(), StorageErrorKind::Timeout);
+    assert_eq!(error.code(), "DBSQ.SQLITE");
+    assert!(!error.retryable());
+    assert!(std::error::Error::source(&error).is_some());
+    locker.execute_batch("ROLLBACK").unwrap();
 }

@@ -4,6 +4,7 @@ use sc_storage::{
     StorageValue as V, key_values, validate_key, validate_row_type,
 };
 use std::error::Error;
+#[cfg(feature = "async")]
 use std::num::NonZeroU32;
 
 #[derive(Debug, PartialEq)]
@@ -315,22 +316,6 @@ pub fn async_consumer<S: sc_storage::Storage<Record>>(
     require_send(store.delete(key));
 }
 
-#[cfg(feature = "blocking")]
-pub fn blocking_consumer<S: sc_storage::blocking::BlockingStorage<Record>>(
-    store: &S,
-    row: &Record,
-    key: &[V],
-    filter: &Filter,
-    order: &Order,
-) -> Result<(), StorageError> {
-    let _: Option<Record> = store.read(key)?;
-    let _: Vec<Record> = store.read_all()?;
-    let _: () = store.write(row)?;
-    let _: Vec<Record> = store.read_where(filter, order, NonZeroU32::MIN)?;
-    let _: u64 = store.count(filter)?;
-    let _: bool = store.delete(key)?;
-    Ok(())
-}
 #[test]
 fn shared_engine_source_exposes_the_original_error_directly() {
     let original = std::sync::Arc::new(std::io::Error::other("shared engine failure"));

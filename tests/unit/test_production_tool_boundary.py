@@ -20,11 +20,16 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import adr_run_0011_grep as module_context
 from tests.integration.generation.owned_process import run as run_owned
 
-RELEASE = ("sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime", "sc-cron", "sc-cron-commands")
-FEATURES = {"sc-storage": (None, "blocking", "async,blocking"), "sc-config": (None,), "sc-transport": (None, "server"),
+RELEASE = (
+    "sc-storage", "sc-config", "sc-transport", "sc-command", "sc-runtime",
+    "sc-cron", "sc-cron-commands", "sc-runtime-db-sqlx", "sc-runtime-db-sqlite",
+)
+FEATURES = {"sc-storage": (None,), "sc-config": (None,), "sc-transport": (None, "server"),
             "sc-command": (None, "server"), "sc-runtime": (None,),
             "sc-cron": (None, "monty"),
-            "sc-cron-commands": (None, "schema", "scheduler", "schema,scheduler", "monty", "schema,monty")}
+            "sc-cron-commands": (None, "schema", "scheduler", "schema,scheduler", "monty", "schema,monty"),
+            "sc-runtime-db-sqlx": (None, "mysql", "postgres", "mysql,postgres"),
+            "sc-runtime-db-sqlite": (None,)}
 
 
 def tool_package(name):
@@ -372,6 +377,6 @@ if __name__ == "__main__":
         if errors:
             print("\n".join(errors), file=sys.stderr)
             raise SystemExit(1)
-        print("production tool boundary: PASS (all six release crates)")
+        print(f"production tool boundary: PASS (all {len(RELEASE)} release crates)")
     else:
         unittest.main()
