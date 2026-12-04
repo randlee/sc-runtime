@@ -7,8 +7,8 @@ use crate::{
     writer::ops::{ReadKind, ReadOp, ReadOutput, WriteOp, count, written},
 };
 use sc_storage::{
-    AtomicStorage, Filter, Order, RowDescription, StorageError, StorageErrorKind, StorageValue,
-    Transaction, TransactionDriver, TransactionFuture, TransactionMode, TransactionSpec,
+    AtomicStorage, Filter, Order, RowDescription, StorageError, StorageValue, Transaction,
+    TransactionDriver, TransactionFuture, TransactionMode, TransactionSpec,
 };
 use std::{
     future::Future,
@@ -224,7 +224,7 @@ where
     race(
         producer_run(driver, ready, spec, producer),
         reply_expiry(),
-        deadline(spec.mode()),
+        || native_error(SqliteWriterError::DeadlineExceeded),
     )
     .await?
 }
@@ -239,11 +239,9 @@ pub(super) async fn submit_begin(
         .as_ref()
         .map_err(|e| native_error(SqliteWriterError::open(Arc::clone(e))))?;
     let sender = bridge.sender.as_ref().ok_or_else(closed)?;
-    race(
-        sender.send(begin),
-        admission_expiry,
-        native_error(SqliteWriterError::QueueFull),
-    )
+    race(sender.send(begin), admission_expiry, || {
+        native_error(SqliteWriterError::QueueFull)
+    })
     .await?
     .map_err(|_| closed())
 }
@@ -280,21 +278,10 @@ where
             produced
         }
     };
-    race(run, expiry, deadline(spec.mode())).await?
-}
-fn deadline(mode: TransactionMode) -> StorageError {
-    let error = native_error(SqliteWriterError::DeadlineExceeded);
-    if mode == TransactionMode::ReadWrite {
-        StorageError::new(
-            StorageErrorKind::Timeout,
-            error.code(),
-            error.to_string(),
-            false,
-            error.recovery(),
-        )
-    } else {
-        error
-    }
+    race(run, expiry, || {
+        native_error(SqliteWriterError::DeadlineExceeded)
+    })
+    .await?
 }
 async fn expires(budget: std::time::Duration) {
     let _ = tokio::time::timeout(budget, std::future::pending::<()>()).await;
@@ -302,9 +289,9 @@ async fn expires(budget: std::time::Duration) {
 async fn race<T>(
     future: impl Future<Output = T>,
     expiry: impl Future<Output = ()>,
-    error: StorageError,
+    error: impl FnOnce() -> StorageError,
 ) -> Result<T, StorageError> {
-    tokio::select! { biased; value=future=>Ok(value),()=expiry=>Err(error), }
+    tokio::select! { biased; value=future=>Ok(value),()=expiry=>Err(error()), }
 }
 #[cfg(test)]
 mod tests;

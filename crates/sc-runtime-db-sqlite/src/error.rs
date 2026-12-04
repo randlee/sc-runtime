@@ -140,6 +140,10 @@ pub(crate) fn writer_kind(
     }
 }
 
+pub(crate) fn retryable(code: &str) -> bool {
+    code == crate::constants::CODE_QUEUE_FULL
+}
+
 pub(crate) fn storage_error(
     error: AtmError,
     known_phase: Option<&'static str>,
@@ -187,8 +191,7 @@ pub(crate) fn storage_error(
         Some(cause) => format!("{symptom}: {cause}"),
         None => symptom.to_owned(),
     };
-    let retryable = error.code() == AtmErrorCode::DaemonConnectionSaturated;
-    sc_storage::StorageError::new(error.kind(), code, detail, retryable, recovery)
+    sc_storage::StorageError::new(error.kind(), code, detail, retryable(code), recovery)
         .with_source(error)
 }
 
@@ -224,7 +227,6 @@ mod tests {
                     let internal = AtmError::new(internal_code, "ATM daemon mailbox message")
                         .with_kind(carried);
                     let kind = internal.kind();
-                    let retryable = internal_code == DaemonConnectionSaturated;
                     let expected_code = phase.unwrap_or(match (internal_code, kind) {
                         (DaemonUnavailable, K::Closed) => "DBSQ.CHANNEL_CLOSED",
                         (DaemonUnavailable, K::Timeout) => "DBSQ.DEADLINE_EXCEEDED",
@@ -234,7 +236,7 @@ mod tests {
                     assert_eq!(public.code(), expected_code);
                     assert!(public.code().starts_with("DBSQ."));
                     assert_eq!(public.kind(), kind);
-                    assert_eq!(public.retryable(), retryable);
+                    assert_eq!(public.retryable(), public.code() == "DBSQ.QUEUE_FULL");
                     for field in [
                         public.code().to_owned(),
                         public.to_string(),

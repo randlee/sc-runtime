@@ -1,7 +1,7 @@
 #![cfg(test)]
 use super::*;
 use crate::test_rows::{self, Scalar, scalar};
-use sc_storage::{Storage, TransactionMode as Mode};
+use sc_storage::{Storage, StorageErrorKind, TransactionMode as Mode};
 use std::{
     pin::Pin,
     sync::{
@@ -59,6 +59,28 @@ async fn bounded<T>(future: impl Future<Output = T>) -> T {
     tokio::time::timeout(FAILURE_GUARD, future)
         .await
         .expect("failure-only hang guard")
+}
+
+#[tokio::test]
+async fn successful_race_does_not_construct_an_error() {
+    let value = race(std::future::ready(7), std::future::pending(), || {
+        panic!("the success path must not invoke the error factory")
+    })
+    .await
+    .unwrap();
+    assert_eq!(value, 7);
+}
+
+#[test]
+fn native_retryability_follows_the_public_code() {
+    for native in [
+        SqliteWriterError::QueueFull,
+        SqliteWriterError::DeadlineExceeded,
+        SqliteWriterError::ChannelClosed,
+    ] {
+        let error = native_error(native);
+        assert_eq!(error.retryable(), error.code() == "DBSQ.QUEUE_FULL");
+    }
 }
 async fn entered<F: Future>(call: Pin<&mut F>, entry: oneshot::Receiver<()>) {
     tokio::select! {
@@ -338,7 +360,10 @@ async fn read_only_deadline_drops_its_producer_and_releases_its_worker() {
             }));
             entered(call.as_mut(), entry).await;
             expire.send(()).unwrap();
-            assert_eq!(call.await.unwrap_err().kind(), StorageErrorKind::Timeout);
+            let error = call.await.unwrap_err();
+            assert_eq!(error.kind(), StorageErrorKind::Timeout);
+            assert_eq!(error.code(), "DBSQ.DEADLINE_EXCEEDED");
+            assert!(!error.retryable());
             assert!(dropped.load(Ordering::SeqCst));
             db.write(&scalar(2, Some("after"))).await.unwrap();
             assert_eq!(
