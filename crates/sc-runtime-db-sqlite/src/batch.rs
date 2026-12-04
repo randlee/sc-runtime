@@ -179,9 +179,6 @@ fn collect_batch(
 ) -> Option<Job> {
     let started = Instant::now();
     loop {
-        if started.elapsed() >= budget {
-            return None;
-        }
         match jobs.try_recv() {
             Ok(job @ Job::Execute(_)) => {
                 #[cfg(test)]
