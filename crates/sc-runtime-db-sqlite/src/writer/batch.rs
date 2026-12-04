@@ -144,13 +144,22 @@ pub(crate) fn process_batch(
 
     let mut replies: Vec<(ReplyTx, Result<WriteOpResult, AtmError>)> =
         Vec::with_capacity(batch_len);
-    for queued in batch {
-        replies.push(process_queued_write(
-            target,
-            &mut transaction,
-            cache,
-            queued,
-        ));
+    let mut batch = batch.into_iter();
+    while let Some(queued) = batch.next() {
+        let (reply, result) = process_queued_write(target, &mut transaction, cache, queued);
+        if let Err(error) = &result
+            && transaction.is_autocommit()
+        {
+            for (reply, _) in replies {
+                reply.send(Err(copy_error(target, error)));
+            }
+            reply.send(Err(copy_error(target, error)));
+            for queued in batch {
+                queued.reply.send(Err(copy_error(target, error)));
+            }
+            return;
+        }
+        replies.push((reply, result));
     }
 
     let commit_error = transaction.commit().err().map(|error| {
