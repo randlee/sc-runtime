@@ -230,7 +230,7 @@ Definitions: Sync-over-async is a blocking function that drives a future to comp
 
 ### Rationale
 
-The owner ruled on 2026-12-02 that the async and blocking code sit in separate folders, that a crate compiles with both features together, and that the layout copies reqwest: async by default, `blocking` as a module behind a feature of that name. sc-runtime is a Tokio application (PRD-ENG-1), so async is the default. The blocking contract keeps the existing blocking writer usable and is never sync-over-async (PRD-ENG-2).
+The owner ruled on 2026-12-02 that the async and blocking code sit in separate folders, that a crate compiles with both features together, and that the layout copies reqwest: async by default, `blocking` as a module behind a feature of that name. sc-runtime is a Tokio application (PRD-ENG-1), so async is the default. The blocking contract keeps the existing blocking writer usable and is never sync-over-async (PRD-ENG-2). The blocking contract has no atomic unit of several row operations; a blocking consumer of the SQLite adapter gets one from `SqliteWriter::transaction` (REQ-DBSQ-0014), which is outside this contract.
 
 ### Success Criteria
 
