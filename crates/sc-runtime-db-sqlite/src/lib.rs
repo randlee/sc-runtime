@@ -1,41 +1,23 @@
-//! Typed SQLite storage: one writer and read-only file workers.
+//! SQLite substrate copied from atm-core at 08db61f4.
 mod batch;
-mod constants;
-mod core;
-mod options;
-mod reader_pool;
-mod reply;
-mod writer;
-
-#[cfg(feature = "async")]
-pub mod async_impl;
-#[cfg(feature = "blocking")]
-pub mod blocking;
-#[cfg(not(feature = "blocking"))]
 mod blocking;
-
-#[cfg(all(test, feature = "blocking"))]
-use blocking::SqliteWriter;
-#[cfg(any(test, feature = "blocking"))]
-pub(crate) use blocking::WriterConn;
-pub(crate) use blocking::{SqlValue, SqliteWriterError};
-pub(crate) use constants::{BATCH_TIME_BUDGET, CHANNEL_CAPACITY, SHUTDOWN_JOIN, WRITE_DEADLINE};
-pub use options::SqliteOpenOptions;
-#[cfg(all(test, feature = "blocking"))]
-mod tests;
-
-#[cfg(all(feature = "async", feature = "blocking"))]
-impl async_impl::SqliteDatabase {
-    /// Raw requests share this database's existing writer actor.
-    pub fn writer(&self) -> blocking::SqliteWriter {
-        blocking::SqliteWriter::from_shared(std::sync::Arc::clone(&self.core.writer))
-    }
-}
-#[cfg(test)]
-mod test_rows;
-#[cfg(all(test, feature = "async", feature = "blocking"))]
-fn test_blocking(database: &async_impl::SqliteDatabase) -> blocking::SqliteDatabase {
-    blocking::SqliteDatabase {
-        core: std::sync::Arc::clone(&database.core),
-    }
-}
+mod constants;
+mod error;
+mod error_catalog;
+mod error_codes;
+mod observability;
+mod read_lane_error;
+mod reader_pool;
+mod shared_db;
+mod shared_db_reader_lanes;
+mod shared_db_support;
+mod writer;
+pub use error::AtmError;
+pub use error_codes::{AtmErrorCode, UnknownAtmErrorCode};
+pub use read_lane_error::ReadLaneError;
+pub use observability::{SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome};
+pub use reader_pool::{ReaderLaneMetricsSnapshot, ReaderLanesMetricsSnapshot};
+pub(crate) use blocking::error::SqliteWriterError;
+pub(crate) use rusqlite::types::Value as SqlValue;
+const SQLITE_WRITER_REPLY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+const SERVER_REQUEST_BUDGET: std::time::Duration = std::time::Duration::from_secs(3);
