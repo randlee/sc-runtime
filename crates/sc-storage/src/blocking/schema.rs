@@ -13,16 +13,16 @@ pub trait SchemaDriver: Send + Sync {
     /// # Errors
     /// Returns typed engine failures.
     fn stored_version(&self, owner: &str) -> Result<Option<String>, StorageError>;
-    /// Creates the schema and stores its target version atomically.
+    /// Creates and stores the target atomically; false means the owner already exists.
     ///
     /// # Errors
     /// Returns typed engine or lock failures.
-    fn create_schema(&self, spec: &SchemaSpec) -> Result<(), StorageError>;
-    /// Runs one step and compare-and-sets its end version atomically.
+    fn create_schema(&self, spec: &SchemaSpec) -> Result<bool, StorageError>;
+    /// Runs and stores a step atomically; false means its start version no longer matches.
     ///
     /// # Errors
     /// Returns typed engine or lock failures.
-    fn run_upgrade_step(&self, owner: &str, step: &UpgradeStep) -> Result<(), StorageError>;
+    fn run_upgrade_step(&self, owner: &str, step: &UpgradeStep) -> Result<bool, StorageError>;
 }
 
 /// Creates an owner or runs its complete, validated upgrade path.
@@ -30,26 +30,42 @@ pub trait SchemaDriver: Send + Sync {
 /// # Errors
 /// Returns `SchemaMismatch` for an unsupported path, or the driver's failure.
 pub fn register_schema<D: SchemaDriver>(driver: &D, spec: &SchemaSpec) -> Result<(), StorageError> {
-    let version = driver.stored_version(spec.owner())?;
-    let plan = registration(spec, version.as_deref(), driver.engine())?;
-    #[cfg(feature = "async")]
-    if plan
-        .as_ref()
-        .is_some_and(|steps| steps.iter().any(|step| step.data_step().is_some()))
-    {
-        return Err(crate::schema_path::schema_mismatch(
-            "blocking registration cannot run a data step",
-        ));
-    }
-    match plan {
-        None => driver.create_schema(spec),
-        Some(steps) => {
-            for step in steps {
-                driver.run_upgrade_step(spec.owner(), step)?;
-            }
-            Ok(())
+    let mut version = driver.stored_version(spec.owner())?;
+    for _ in 0..=spec.upgrade_steps().len() {
+        let plan = registration(spec, version.as_deref(), driver.engine())?;
+        #[cfg(feature = "async")]
+        if plan
+            .as_ref()
+            .is_some_and(|steps| steps.iter().any(|step| step.data_step().is_some()))
+        {
+            return Err(crate::schema_path::schema_mismatch(
+                "blocking registration cannot run a data step",
+            ));
         }
+        match plan {
+            None => {
+                if driver.create_schema(spec)? {
+                    return Ok(());
+                }
+            }
+            Some(steps) => {
+                let mut completed = true;
+                for step in steps {
+                    if !driver.run_upgrade_step(spec.owner(), step)? {
+                        completed = false;
+                        break;
+                    }
+                }
+                if completed {
+                    return Ok(());
+                }
+            }
+        }
+        version = driver.stored_version(spec.owner())?;
     }
+    Err(crate::schema_path::schema_mismatch(
+        "schema registration did not converge within the upgrade path",
+    ))
 }
 
 /// Reads an owner's version without creating a table.

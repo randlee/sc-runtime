@@ -16,17 +16,17 @@ pub trait SchemaDriver: Send + Sync {
         &self,
         owner: &str,
     ) -> impl Future<Output = Result<Option<String>, StorageError>> + Send;
-    /// Creates a schema and stores its target version in one operation.
+    /// Creates and stores the target version; false means an owner row already exists.
     fn create_schema(
         &self,
         spec: &SchemaSpec,
-    ) -> impl Future<Output = Result<(), StorageError>> + Send;
-    /// Runs statements and data migration, then compare-and-sets the version.
+    ) -> impl Future<Output = Result<bool, StorageError>> + Send;
+    /// Runs and stores one step; false means the locked version differs from its start.
     fn run_upgrade_step(
         &self,
         owner: &str,
         step: &UpgradeStep,
-    ) -> impl Future<Output = Result<(), StorageError>> + Send;
+    ) -> impl Future<Output = Result<bool, StorageError>> + Send;
 }
 
 /// Creates an owner or runs its complete, validated upgrade path.
@@ -37,16 +37,33 @@ pub async fn register_schema<D: SchemaDriver>(
     driver: &D,
     spec: &SchemaSpec,
 ) -> Result<(), StorageError> {
-    let version = driver.stored_version(spec.owner()).await?;
-    match registration(spec, version.as_deref(), driver.engine())? {
-        None => driver.create_schema(spec).await,
-        Some(steps) => {
-            for step in steps {
-                driver.run_upgrade_step(spec.owner(), step).await?;
+    let mut version = driver.stored_version(spec.owner()).await?;
+    for _ in 0..=spec.upgrade_steps().len() {
+        let plan = registration(spec, version.as_deref(), driver.engine())?;
+        match plan {
+            None => {
+                if driver.create_schema(spec).await? {
+                    return Ok(());
+                }
             }
-            Ok(())
+            Some(steps) => {
+                let mut completed = true;
+                for step in steps {
+                    if !driver.run_upgrade_step(spec.owner(), step).await? {
+                        completed = false;
+                        break;
+                    }
+                }
+                if completed {
+                    return Ok(());
+                }
+            }
         }
+        version = driver.stored_version(spec.owner()).await?;
     }
+    Err(crate::schema_path::schema_mismatch(
+        "schema registration did not converge within the upgrade path",
+    ))
 }
 
 /// Reads an owner's stored version without creating any tables.

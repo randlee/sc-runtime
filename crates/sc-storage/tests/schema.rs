@@ -11,6 +11,8 @@ struct State {
     calls: Vec<String>,
     fail_read: bool,
     fail_step: bool,
+    refuse_step: bool,
+    race_to: Option<String>,
 }
 #[derive(Default)]
 struct Driver(Mutex<State>);
@@ -23,15 +25,19 @@ impl Driver {
         }
         Ok(state.version.clone())
     }
-    fn create(&self, spec: &SchemaSpec) -> Result<(), StorageError> {
+    fn create(&self, spec: &SchemaSpec) -> Result<bool, StorageError> {
         let mut state = self.0.lock().unwrap();
         state
             .calls
             .push(format!("create:{}:{}", spec.owner(), spec.target_version()));
+        if let Some(version) = state.race_to.take() {
+            state.version = Some(version);
+            return Ok(false);
+        }
         state.version = Some(spec.target_version().into());
-        Ok(())
+        Ok(true)
     }
-    fn step(&self, owner: &str, step: &UpgradeStep) -> Result<(), StorageError> {
+    fn step(&self, owner: &str, step: &UpgradeStep) -> Result<bool, StorageError> {
         let mut state = self.0.lock().unwrap();
         state.calls.push(format!(
             "step:{owner}:{}:{}",
@@ -41,9 +47,16 @@ impl Driver {
         if state.fail_step {
             return Err(failure());
         }
+        if state.refuse_step {
+            return Ok(false);
+        }
+        if let Some(version) = state.race_to.take() {
+            state.version = Some(version);
+            return Ok(false);
+        }
         assert_eq!(state.version.as_deref(), Some(step.from_version()));
         state.version = Some(step.to_version().into());
-        Ok(())
+        Ok(true)
     }
     fn at(version: Option<&str>) -> Self {
         Self(Mutex::new(State {
@@ -75,10 +88,14 @@ impl sc_storage::SchemaDriver for Driver {
     async fn stored_version(&self, owner: &str) -> Result<Option<String>, StorageError> {
         self.read(owner)
     }
-    async fn create_schema(&self, spec: &SchemaSpec) -> Result<(), StorageError> {
+    async fn create_schema(&self, spec: &SchemaSpec) -> Result<bool, StorageError> {
         self.create(spec)
     }
-    async fn run_upgrade_step(&self, owner: &str, step: &UpgradeStep) -> Result<(), StorageError> {
+    async fn run_upgrade_step(
+        &self,
+        owner: &str,
+        step: &UpgradeStep,
+    ) -> Result<bool, StorageError> {
         self.step(owner, step)
     }
 }
@@ -90,10 +107,10 @@ impl sc_storage::blocking::SchemaDriver for Driver {
     fn stored_version(&self, owner: &str) -> Result<Option<String>, StorageError> {
         self.read(owner)
     }
-    fn create_schema(&self, spec: &SchemaSpec) -> Result<(), StorageError> {
+    fn create_schema(&self, spec: &SchemaSpec) -> Result<bool, StorageError> {
         self.create(spec)
     }
-    fn run_upgrade_step(&self, owner: &str, step: &UpgradeStep) -> Result<(), StorageError> {
+    fn run_upgrade_step(&self, owner: &str, step: &UpgradeStep) -> Result<bool, StorageError> {
         self.step(owner, step)
     }
 }
@@ -287,4 +304,53 @@ fn blocking_refuses_a_later_data_step_before_any_upgrade() {
     assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
     assert_eq!(driver.calls(), ["read:jobs"]);
     assert_eq!(driver.version().as_deref(), Some("one"));
+}
+
+#[test]
+fn replans_after_refused_creation_and_rejects_a_raced_unknown_version() {
+    each(|api| {
+        let driver = Driver::default();
+        driver.0.lock().unwrap().race_to = Some("two".into());
+        api.register(&driver, &path()).unwrap();
+        assert_eq!(
+            driver.calls(),
+            [
+                "read:jobs",
+                "create:jobs:four",
+                "read:jobs",
+                "step:jobs:two:three",
+                "step:jobs:three:four"
+            ]
+        );
+        let driver = Driver::at(Some("one"));
+        driver.0.lock().unwrap().race_to = Some("unrelated".into());
+        assert_eq!(
+            api.register(&driver, &path()).unwrap_err().kind(),
+            StorageErrorKind::SchemaMismatch
+        );
+        assert_eq!(
+            driver.calls(),
+            ["read:jobs", "step:jobs:one:two", "read:jobs"]
+        );
+    });
+}
+#[test]
+fn continuously_refused_work_stops_after_steps_plus_one_attempts() {
+    each(|api| {
+        let driver = Driver::at(Some("one"));
+        driver.0.lock().unwrap().refuse_step = true;
+        assert_eq!(
+            api.register(&driver, &path()).unwrap_err().kind(),
+            StorageErrorKind::SchemaMismatch
+        );
+        assert_eq!(
+            driver
+                .calls()
+                .iter()
+                .filter(|call| call.starts_with("step:"))
+                .count(),
+            path().upgrade_steps().len() + 1
+        );
+        assert_eq!(driver.version().as_deref(), Some("one"));
+    });
 }
