@@ -9,6 +9,14 @@ a minor bump may break the API). All published crates share one version:
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
+## [0.5.0] - Unreleased
+
+### Breaking
+
+- **sc-runtime:** `DaemonBuilder::run_with_cleanup_and_bound` now calls its
+  bound callback once with the full ordered slice of endpoints. Consumer
+  callbacks must accept `&[Endpoint]` and handle every configured listener.
+
 ## [0.4.0] - Unreleased
 
 ### Breaking

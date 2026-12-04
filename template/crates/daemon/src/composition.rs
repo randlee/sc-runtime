@@ -198,8 +198,10 @@ fn readiness_line(endpoint: &sc_transport::Endpoint) -> String {
     }
 }
 
-fn report_bound(endpoint: sc_transport::Endpoint) {
-    println!("{}", readiness_line(&endpoint));
+fn report_bound(endpoints: &[sc_transport::Endpoint]) {
+    for endpoint in endpoints {
+        println!("{}", readiness_line(endpoint));
+    }
     let _ = std::io::stdout().flush();
 }
 
