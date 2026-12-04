@@ -95,7 +95,7 @@
   "python_packages": [
     {
       "artifact": "sc-config-wheel",
-      "package": "sc-config",
+      "package": "sc-config-py",
       "manifest": "crates/sc-config-py/pyproject.toml",
       "module": "sc_config",
       "publish": "pypi"
@@ -103,7 +103,7 @@
   ],
   "python_distributions": [
     {
-      "name": "sc-config",
+      "name": "sc-config-py",
       "source": "crates/sc-config-py",
       "cargo_manifest": "crates/sc-config-py/Cargo.toml",
       "module_path": "crates/sc-config-py",
