@@ -221,3 +221,66 @@ async fn read_write_transaction_uses_serializable_isolation() {
     })
     .await;
 }
+
+#[tokio::test]
+#[ignore = "requires SC_SQLX_POSTGRES_URL and a real PostgreSQL server"]
+async fn swallowed_serialization_error_preserves_conflict_on_next_operation() {
+    use sc_storage::conformance::Item;
+    use sc_storage::{
+        AtomicStorage, Storage, StorageErrorKind, StorageValue, TransactionMode, TransactionSpec,
+    };
+    use std::sync::Arc;
+
+    with_database_url(|_db, url| async move {
+        let db = PostgresDatabase::open(
+            &url,
+            PostgresOpenOptions {
+                serialization_retries: 0,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let original = Item {
+            id: 1,
+            label: "before".into(),
+            score: None,
+            ratio: 0.0,
+        };
+        db.write(&original).await.unwrap();
+        let url: Arc<str> = url.into();
+        let spec = TransactionSpec::new("swallowed-serialization", TransactionMode::ReadWrite);
+        let result = db
+            .transaction(&spec, |tx| {
+                let url = Arc::clone(&url);
+                Box::pin(async move {
+                    tx.read::<Item>(&[StorageValue::Integer(1)]).await?.unwrap();
+                    let mut external = PgConnection::connect(&url).await.unwrap();
+                    external
+                        .execute("UPDATE conformance_items SET label = 'external' WHERE id = 1")
+                        .await
+                        .unwrap();
+                    external.close().await.unwrap();
+                    let next = Item {
+                        id: 1,
+                        label: "victim".into(),
+                        score: None,
+                        ratio: 0.0,
+                    };
+                    let first = tx.write(&next).await.unwrap_err();
+                    assert_eq!(first.kind(), StorageErrorKind::Conflict);
+                    tx.read::<Item>(&[StorageValue::Integer(1)]).await?;
+                    Ok(())
+                })
+            })
+            .await;
+        let error = result.unwrap_err();
+        assert_eq!(error.kind(), StorageErrorKind::Conflict);
+        let source =
+            std::error::Error::source(&error).and_then(|e| e.downcast_ref::<sqlx::Error>());
+        assert!(
+            matches!(source, Some(sqlx::Error::Database(e)) if e.code().as_deref() == Some("40001"))
+        );
+    })
+    .await;
+}

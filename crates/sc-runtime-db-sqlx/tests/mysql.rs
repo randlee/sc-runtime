@@ -174,7 +174,11 @@ async fn swallowed_deadlock_does_not_report_a_commit() {
                         tx.write(&row(first, label)).await?;
                         tx.write(&row(marker, label)).await?;
                         barrier.wait().await;
-                        let _ignored = tx.write(&row(second, label)).await;
+                        let attempted = tx.write(&row(second, label)).await;
+                        if attempted.is_err() {
+                            let after = tx.write(&row(marker + 100, label)).await;
+                            assert_eq!(after.unwrap_err().kind(), StorageErrorKind::Conflict, "post-deadlock write must return the original conflict");
+                        }
                         Ok(())
                     })
                 }).await
@@ -187,6 +191,9 @@ async fn swallowed_deadlock_does_not_report_a_commit() {
             other => panic!("expected one deadlock victim, got {other:?}"),
         };
         assert_eq!(victim.kind(), StorageErrorKind::Conflict);
+        for id in [110, 120] {
+            assert_eq!(Storage::<Item>::read(&db, &[StorageValue::Integer(id)]).await.expect("read post-deadlock marker"), None);
+        }
         let source = std::error::Error::source(&victim).and_then(|e| e.downcast_ref::<sqlx::Error>());
         assert!(matches!(source, Some(sqlx::Error::Database(e)) if e.try_downcast_ref::<sqlx::mysql::MySqlDatabaseError>().is_some_and(|e| e.number() == 1213)));
         for (id, expected) in [(10, if winner == "left" { "left" } else { "before" }), (20, if winner == "right" { "right" } else { "before" })] {
