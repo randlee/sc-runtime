@@ -2297,25 +2297,31 @@ This applies to the `cli` and `daemon` crates of a project rendered from
 `template/`. The "endpoint" is where the daemon listens: a Unix domain socket
 path or a TCP address. The `sc-transport` crate exposes one endpoint resolver
 ([REQ-TRN-0001](sc-transport/requirements.md)) that picks the first of these
-sources that supplies a value:
+sources that supplies a value and takes the whole list of endpoints from that
+source:
 
 | Order | Source |
 |---|---|
-| 1 | the value of the `--endpoint` command-line option |
-| 2 | the value of the `SC_ENDPOINT` environment variable |
-| 3 | the endpoint in the project's configuration |
+| 1 | the values of the `--endpoint` command-line option, one per occurrence |
+| 2 | the value of the `SC_ENDPOINT` environment variable, a comma-separated list |
+| 3 | the endpoints in the project's configuration: the `endpoints` list or a single `endpoint` |
 | 4 | the platform default: on macOS and Linux the socket `<instance-root>/daemon.sock`; on Windows TCP on `127.0.0.1` with the port from configuration |
 
 `<instance-root>` is the per-application, per-user directory resolved by
 sc-transport, or an explicitly supplied path; its default location is
-undecided ([REQ-TRN-0002](sc-transport/requirements.md)).
+undecided ([REQ-TRN-0002](sc-transport/requirements.md)). A configuration
+that sets both `endpoint` and `endpoints` is an error. A `SC_ENDPOINT` value
+that contains a Unix domain socket path with a comma is rejected. With no
+source set, the platform default is one listener.
 
 1. The generated `cli` binary and the generated `daemon` binary MUST each
-   accept a global command-line option `--endpoint <value>`. "Global" means
-   it is accepted with every subcommand of that binary.
+   accept a global command-line option `--endpoint <value>` that may be given
+   more than once. "Global" means it is accepted with every subcommand of that
+   binary.
 2. Each binary MUST obtain its endpoint only from the `sc-transport`
-   resolver. It MUST give the resolver the `--endpoint` value (or "absent"),
-   the `SC_ENDPOINT` value, and the endpoint from its loaded configuration,
+   resolver. It MUST give the resolver the `--endpoint` values (an empty list
+   when absent), the `SC_ENDPOINT` value, and the endpoints from its loaded
+   configuration,
    so that the resolver applies the order above. The resolver accepts the
    `SC_ENDPOINT` value as an explicit input; a convenience form of the
    resolver that reads it with `std::env::var_os` may be used instead.
@@ -2324,8 +2330,8 @@ undecided ([REQ-TRN-0002](sc-transport/requirements.md)).
    apply its own precedence between the sources.
 4. `cli` passes the resolved endpoint to the `sc-transport` client.
 5. `daemon` does not bind a listener itself. It MUST place the `--endpoint`
-   value into the `DaemonConfig` value it passes to
-   `sc_runtime::Daemon::builder(...)`, together with the configured endpoint
+   values into the `DaemonConfig` value it passes to
+   `sc_runtime::Daemon::builder(...)`, together with the configured endpoints
    and any explicit instance root. `run()` then resolves the bind endpoint
    through the same `sc-transport` resolver
    ([REQ-RT-0008](sc-runtime/requirements.md)).
@@ -2340,15 +2346,16 @@ its CLI sketch, but does not oblige the template to implement them.
 
 The `DaemonConfig` fields that carry these values are decided.
 `transport` is flattened `sc_transport::TransportConfig` and holds the
-configured `endpoint`, `instance_root`, and `tcp_port`. `endpoint_flag` is
-`Option<String>` for the `--endpoint` text the project's `main` already
-parsed ([REQ-RT-0001](sc-runtime/requirements.md),
+configured `endpoint` or `endpoints`, `instance_root`, and `tcp_port`.
+`endpoint_flags` is `Vec<String>` for the `--endpoint` texts the project's
+`main` already parsed ([REQ-RT-0001](sc-runtime/requirements.md),
 [ADR-RT-0001](sc-runtime/architecture.md)).
 
 The `sc-transport` configuration type of obligation 6 is `TransportConfig`.
 The resolver is
-`resolve_endpoint(&AppName, flag: Option<&OsStr>, environment: Option<&OsStr>, &TransportConfig)`
-and `resolve_endpoint_from_env`, which reads only
+`resolve_endpoints(&AppName, flags: &[&OsStr], environment: Option<&OsStr>, &TransportConfig)`,
+which returns `Result<Vec<Endpoint>, TransportError>`, with `resolve_endpoint`
+as a wrapper that returns the first endpoint, and `resolve_endpoint_from_env`, which reads only
 `std::env::var_os("SC_ENDPOINT")`. Endpoint text is `uds:<path>` and
 `tcp:<socket-addr>` ([REQ-TRN-0001](sc-transport/requirements.md)).
 
