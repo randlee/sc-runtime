@@ -1,8 +1,7 @@
 pub(crate) use crate::shared_db_reader_lanes::SharedDb;
-use crate::writer::{WriteOp, WriteOpResult};
 use crate::{AtmError, ReadLaneError};
 use rusqlite::OpenFlags;
-use rusqlite::{Connection, Error as RusqliteError, TransactionBehavior};
+use rusqlite::{Connection, TransactionBehavior};
 use std::path::PathBuf;
 #[cfg(test)]
 use std::sync::Arc;
@@ -66,54 +65,6 @@ pub(crate) fn opened_connection_count(target: &SharedDbTarget) -> usize {
 }
 
 impl SharedDb {
-    /// Runs one pure synchronous compatibility read on the shared read pool.
-    /// The fixed 10-second pool deadline is intentional for this legacy sync-compat surface;
-    /// Tokio request-level deadlines are enforced by the HTTP runtime adapters.
-    ///
-    /// The `MessageStore` and catalog ports predate their Tokio counterparts,
-    /// so callers remain synchronous. They still enter a defensively opened,
-    /// bounded reader worker rather than the one serial writer connection.
-    pub(crate) fn read<T>(
-        &self,
-        operation: impl FnOnce(&Connection) -> Result<T, AtmError> + Send + 'static,
-    ) -> Result<T, AtmError>
-    where
-        T: Send + 'static,
-    {
-        self.read_with_deadline(self.read_pool.request_deadline(), operation)
-    }
-
-    /// Runs the daemon-startup snapshot read on a dedicated read-only
-    /// connection rather than queueing behind live reader-pool work.
-    ///
-    /// Startup happens before the daemon admits requests, so this preserves
-    /// the bounded shared pool for request traffic while making the snapshot
-    /// independent of reader-worker scheduling.
-    pub(crate) fn read_startup<T>(
-        &self,
-        operation: impl FnOnce(&Connection) -> Result<T, AtmError>,
-    ) -> Result<T, AtmError> {
-        let connection =
-            crate::shared_db_reader_lanes::open_read_connection_for_target(self.target.as_ref())?;
-        operation(&connection)
-    }
-
-    /// Runs one pure synchronous read with the caller's bounded deadline.
-    pub(crate) fn read_with_deadline<T>(
-        &self,
-        deadline: std::time::Duration,
-        operation: impl FnOnce(&Connection) -> Result<T, AtmError> + Send + 'static,
-    ) -> Result<T, AtmError>
-    where
-        T: Send + 'static,
-    {
-        self.read_pool
-            .submit_blocking(deadline, move |connection, _target| {
-                Ok(operation(connection))
-            })
-            .map_err(AtmError::from)?
-    }
-
     /// Awaits one pure read on the shared reader pool with the caller's
     /// deadline. Tokio request paths use this instead of wrapping the
     /// synchronous compatibility surface in `spawn_blocking`.
@@ -133,28 +84,12 @@ impl SharedDb {
             .map_err(AtmError::from)
     }
 
-    /// Runs a pure inspection read under the shared pool's tool-class cap.
-    /// Its fixed pool deadline is likewise intentional for the synchronous compatibility port.
-    pub(crate) fn read_tool<T>(
-        &self,
-        operation: impl FnOnce(&Connection) -> Result<T, AtmError> + Send + 'static,
-    ) -> Result<T, AtmError>
-    where
-        T: Send + 'static,
-    {
-        self.read_pool
-            .submit_tool_blocking(
-                self.read_pool.request_deadline(),
-                move |connection, _target| Ok(operation(connection)),
-            )
-            .map_err(AtmError::from)?
-    }
-
     /// Call only from backend-owned blocking code paths.
     ///
     /// Accepted risk: this is enforced as a crate-internal contract rather
     /// than a runtime assert because `SharedDb` is only called from owned
     /// blocking code paths inside `atm-storage-rusqlite`.
+    #[cfg(test)]
     pub(crate) fn with_connection<T>(
         &self,
         operation: impl FnOnce(&mut Connection) -> Result<T, AtmError>,
@@ -196,14 +131,6 @@ impl SharedDb {
             })?;
             Ok(value)
         })
-    }
-
-    pub(crate) fn submit_writer_op(&self, operation: WriteOp) -> Result<WriteOpResult, AtmError> {
-        self.writer.submit(operation)
-    }
-
-    pub(crate) fn error(&self, message: impl Into<String>, source: RusqliteError) -> AtmError {
-        sqlite_error(self.target.as_ref(), message, source)
     }
 
     pub(crate) fn target_path(&self) -> Option<&PathBuf> {
@@ -337,21 +264,23 @@ mod tests {
         db.with_connection(|connection| {
             connection
                 .query_row("SELECT 1", [], |row| row.get(0))
-                .map_err(|error| sqlite_error(db.target(), "failed to count probe rows", error))
+                .map_err(|error| {
+                    sqlite_error(db.target.as_ref(), "failed to count probe rows", error)
+                })
         })
     }
 
     #[test]
     fn serial_writer_queue_reuses_its_one_connection_for_blocking_borrows() {
         let db = SharedDb::open_in_memory_for_test().expect("in-memory sqlite boundary");
-        reset_opened_connection_count(db.target());
+        reset_opened_connection_count(db.target.as_ref());
 
         for _ in 0..SERIAL_WRITER_BORROWS {
             count_probe_rows(&db).expect("serialized writer read succeeds");
         }
 
         assert_eq!(
-            opened_connection_count(db.target()),
+            opened_connection_count(db.target.as_ref()),
             0,
             "the serial writer queue owns the already-open writer connection"
         );
@@ -362,7 +291,7 @@ mod tests {
         let db = SharedDb::open_in_memory_for_test().expect("in-memory sqlite boundary");
         // The writer queue is assembled before the test counter is reset.
         count_probe_rows(&db).expect("control-path read succeeds");
-        reset_opened_connection_count(db.target());
+        reset_opened_connection_count(db.target.as_ref());
 
         let barrier = Arc::new(std::sync::Barrier::new(SERIAL_WRITER_BORROWS));
         std::thread::scope(|scope| {
@@ -375,14 +304,14 @@ mod tests {
                 });
             }
         });
-        assert_eq!(opened_connection_count(db.target()), 0);
+        assert_eq!(opened_connection_count(db.target.as_ref()), 0);
 
-        reset_opened_connection_count(db.target());
+        reset_opened_connection_count(db.target.as_ref());
         for _ in 0..SERIAL_WRITER_BORROWS {
             count_probe_rows(&db).expect("serialized writer read succeeds");
         }
         assert_eq!(
-            opened_connection_count(db.target()),
+            opened_connection_count(db.target.as_ref()),
             0,
             "the serial writer queue remains the sole blocking connection"
         );
@@ -391,7 +320,7 @@ mod tests {
     #[test]
     fn failed_serial_writer_borrow_keeps_the_queue_available() {
         let db = SharedDb::open_in_memory_for_test().expect("in-memory sqlite boundary");
-        reset_opened_connection_count(db.target());
+        reset_opened_connection_count(db.target.as_ref());
 
         let failure = db
             .with_connection(|_| Err::<(), _>(AtmError::mailbox_write("probe failure")))
@@ -400,7 +329,7 @@ mod tests {
         count_probe_rows(&db).expect("control-path read succeeds");
 
         assert_eq!(
-            opened_connection_count(db.target()),
+            opened_connection_count(db.target.as_ref()),
             0,
             "a returned operation error does not create a competing writer connection"
         );

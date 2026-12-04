@@ -27,14 +27,9 @@ pub struct SharedDb {
     pub(crate) writer: Arc<SqliteWriter>,
     pub(crate) writer_queue: Arc<SerialWriterQueue>,
     pub(crate) read_pool: ReaderPool,
-    pub(crate) observability: Arc<dyn SqliteObservability>,
 }
 
 impl SharedDb {
-    pub(crate) fn target(&self) -> &SharedDbTarget {
-        self.target.as_ref()
-    }
-
     #[cfg(test)]
     pub(crate) fn open_in_memory_for_test() -> Result<Self, AtmError> {
         Self::open_in_memory_with_reader_lanes(
@@ -62,14 +57,6 @@ impl SharedDb {
             ),
         });
         Self::assemble(target, observability, reader_lanes)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn open_with_observability(
-        path: impl AsRef<Path>,
-        observability: Arc<dyn SqliteObservability>,
-    ) -> Result<Self, AtmError> {
-        Self::new_inner(path, observability, SharedReadPoolConfig::default())
     }
 
     pub fn new(
@@ -126,7 +113,6 @@ impl SharedDb {
             writer,
             writer_queue,
             read_pool,
-            observability,
         })
     }
 }
