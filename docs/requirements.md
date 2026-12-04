@@ -72,7 +72,7 @@ each waits until a project asks for it.
 | SQL Server | never; sqlx has no driver |
 | SQLite batched write actor inside template `store-sqlite` | forbidden; that crate stays the sqlx two-pool store ([ADR-RUN-0301](architecture.md) points 1–7) |
 | Library rusqlite writer `sc-runtime-db-sqlite` | phase `b`; not a portable query layer and not a template dependency ([ADR-RUN-0012](architecture.md)) |
-| `sc-cron` | phase `b`; SQLite-backed cron ported from beads-cache ([ADR-RUN-0013](architecture.md)) |
+| `sc-cron` | phase `b`; cron stored through `Storage<CronRow>` ported from beads-cache ([ADR-RUN-0013](architecture.md)) |
 | `tracing` bridge into `sc-observability` | undecided |
 | Bearer token for TCP; Origin and Host checks on `/mcp` | ideas only; relevant only on TCP |
 | Surface snapshots and adapter-drift tooling | owned by sc-lint |
@@ -108,7 +108,7 @@ The workspace members MUST be exactly these crates. Amended 2026-10-25 ([ADR-RUN
 | `crates/sc-command` | `sc-command` | response envelope, `OpError`, REST and MCP conversions |
 | `crates/sc-runtime` | `sc-runtime` | daemon assembly: `Daemon::builder()`, `daemon.lock`, `DaemonFixture` |
 | `crates/sc-runtime-db-sqlite` | `sc-runtime-db-sqlite` | rusqlite write actor; one connection, one thread |
-| `crates/sc-cron` | `sc-cron` | SQLite-backed cron; the app registers the job |
+| `crates/sc-cron` | `sc-cron` | cron stored through `Storage<CronRow>`; the app registers the job |
 | `crates/sc-cron-commands` (Phase C target) | `sc-cron-commands` | optional standard cron DTOs and scheduler adapter; ADR-RUN-0019 |
 | `crates/sc-config-py` | `sc-config-py` | Python binding of `sc-config`, shipped only as the `sc-config` wheel; [REQ-CFGPY-0001](sc-config-py/requirements.md) |
 
@@ -485,7 +485,7 @@ state it.
    | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
    | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for the injected canonical logger contract. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
 | `sc-runtime-db-sqlite` | none | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
-| `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
+| `sc-cron` | MUST: registry `sc-observability-types`; `sc-storage` for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
 | `sc-cron-commands` (Phase C target) | defaults-off `sc-command`; optional `sc-cron` under non-default scheduler feature | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, full observability/OTLP and production tool crates |
 
 Phase C also forbids sc-command→sc-cron-commands and
