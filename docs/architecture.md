@@ -3890,3 +3890,62 @@ measure real elapsed time.
 
 - [ADR-RUN-0018](architecture.md): amended by this ADR
 - [REQ-CRON-0020](sc-cron/requirements.md): the grace and cleanup deadlines
+
+## ADR-RUN-0026: One public Spawner port in sc-cron with an async and a sync entry point
+
+**Status:** Proposed  
+**Version:** 1.0.0  
+**Decision Date:** 2026-12-03  
+Source: the owner's decision of 2026-12-03 15:42 on the shape of the sc-cron Spawner port (decision bead run-7y72.dec.26): one public trait `Spawner`, held by `Scheduler` beside the `Clock`, with the default `SystemSpawner`.  
+
+### Context
+
+`sc-cron` starts child processes and reads the host's working directory and executable lookup directly, in the code of the Python hook, the Monty host adapters and the process supervisor. A test of those paths cannot replace the real child process, because no port stands between the code and the host. The owner ruled on 2026-12-01 that a new port is new public API. A public port needs a record first, and this ADR is that record.
+
+Definitions used in this ADR:
+
+- `Spawner` is the trait of `sc-cron` through which `sc-cron` starts a child process and reads the host's working directory and executable lookup.
+- `Scheduler` is the component of `sc-cron` that runs schedules when they are due.
+- `Clock` is the clock trait of `sc-cron`. `Scheduler` already holds one `Clock`.
+- `SystemSpawner` is the `Spawner` that starts real child processes on the host.
+- A consumer is an application that embeds `sc-cron`.
+- `ChildSpec` is the `sc-cron` value that describes what to run: a program, its arguments, its working directory, its input and its environment.
+- `Captured` is the `sc-cron` value that a run returns: the child's status and its output, or, when the run's `expiry` completed first, the output read so far with no status.
+- `cap` is the number of bytes that a run keeps from each output pipe.
+- `expiry` is the value that a run waits on to learn that its time is up; when it completes before the child ends, the run kills the child's whole process group or job and reaps it.
+- The Monty blocking driver is the child driver in `monty_compose` that the Monty host adapters share and that runs on the blocking feed thread.
+- A site is a call in `sc-cron` that starts a child process, resolves a program to a path, reads the working directory, or starts the reap timer, and that `Spawner` takes over.
+
+[ADR-RUN-0013](architecture.md) decision 4 is Active. It says that the Monty host adapters share the Monty blocking driver and do not call the async `process::supervise` from the blocking feed thread, and that they do not introduce a `block_on` bridge. A single async method therefore cannot serve the Monty blocking driver. The forces are: a consumer must be able to supply its own `Spawner`; a test must be able to replace real child processes; and the rule of ADR-RUN-0013 decision 4 must stay true.
+
+### Decision
+
+1. `sc-cron` has one public trait `Spawner`.
+2. `Spawner` is public because a consumer supplies it.
+3. `Scheduler` holds one `Spawner` beside its `Clock`.
+4. The `Spawner` that `Scheduler` holds by default is `SystemSpawner`.
+5. `Spawner` has an async method `run(&self, spec: &ChildSpec, cap: usize, expiry) -> io::Result<Captured>`.
+6. `Spawner` has a method `cwd(&self) -> io::Result<PathBuf>`.
+7. `Spawner` has a method `resolve(&self, program: &Path) -> io::Result<PathBuf>`.
+8. `Spawner` has a synchronous entry point for the Monty blocking driver.
+9. Each of these sites goes through `Spawner`: the working-directory read, the two program resolutions and the call of `supervise_inner` in `hook.rs`; the four host-call sites in `monty_host.rs`; the two sites in `monty_compose.rs`; and the three spawn sites and the reap timer in `process.rs`.
+
+### Rationale
+
+The owner accepted the list of decision 5 through decision 7 and the default of decision 4 on 2026-12-03. A consumer supplies a `Spawner` of its own, so the trait is public. A test that supplies a `Spawner` replaces real child processes. ADR-RUN-0013 decision 4 keeps the Monty blocking driver off the async `process::supervise`, so `Spawner` has a synchronous entry point as well as `run`.
+
+### Consequences
+
+A consumer or a test can replace every site with one value. The first cost is that a public trait is public API: a change to its methods is a change to the API of `sc-cron`. The second cost is that every site now depends on `Spawner`, so the sites must change with it. The third cost is that `Spawner` has two entry points, async and synchronous, and a `Spawner` of a consumer must supply both. The decision leaves the name and the signature of the synchronous entry point, and the type of `expiry`, open; they are set by the owner before the code is written.
+
+### Alternatives Considered
+
+- One trait with the single async `run`, `cwd` and `resolve`, as in the planner's first recommendation. Rejected because ADR-RUN-0013 decision 4 forbids calling the async `process::supervise` from the Monty blocking feed thread, so the Monty blocking driver cannot use it.
+- Leave the Monty blocking driver outside the port. Rejected because the owner's decision requires this ADR to state a synchronous and an asynchronous entry point.
+- A crate-private trait. Rejected because a consumer supplies the `Spawner`, and a consumer cannot name a crate-private trait.
+
+### Related Documents
+
+- [ADR-RUN-0013](architecture.md): decision 4 binds the Monty blocking driver
+- [ADR-RUN-0025](architecture.md): names the `Clock` trait of `sc-cron`
+- [REQ-CRON-0018](sc-cron/requirements.md): the public child-process supervisor
