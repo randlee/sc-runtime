@@ -2,7 +2,7 @@
 
 pyr, 5 Dec 2026. Wave 2 (items 1, 2, 4a) is in flight and not re-cut. This file is the only statement of the contract and of each bead; `plan-d1-d5.md` keeps measured history only.
 
-**Base:** wave 2's frozen head (`run-2ma1` at `8fe1c94` plus the dead-code deletion and run-4v9v). **Counter:** `sc-lint lint line-counts` prod. **Records:** `d66ea3f` plus ADR-RUN-0023 v0.2.0 (`2fad161`). Figures say *measured* (sc-lint on a named tree), *diffstat* (git, not sc-lint) or *estimate* (with its basis).
+**Base:** wave 2's frozen head `8bb1e25` (`run-2ma1` at `8fe1c94`, the dead-code deletion `a681535`, run-4v9v, and the #282 merge of integrate/phase-g `8608d43`, which brings phase-f-4's `StorageError` with the `Arc` source and `with_shared_source`). **Counter:** `sc-lint lint line-counts` prod. **Records:** `d66ea3f` plus ADR-RUN-0023 v0.2.0 (`2fad161`). Figures say *measured* (sc-lint on a named tree), *diffstat* (git, not sc-lint) or *estimate* (with its basis).
 
 ## Gates before wave 3 dispatch
 
@@ -54,7 +54,7 @@ Every wave ends with quality-mgr and `hexide-bd-reviewer --aggressive` on the fr
 
 **Delete:** `read_where`, `count`, `delete` from develop's `BlockingStorage<T>` (`read_where` moves to `BlockingStorageQuery<T>`).
 
-**Sources:** `3494e17` as it is; `e65dde6`; `eec2d8d` (`error.rs` only: without it `3494e17`'s `#[derive(Clone)]` on `StorageError` fails E0277, measured). Trial on the wave-2 tree: picks clean, `cargo check --all-features` passes.
+**Sources:** `3494e17` as it is; `e65dde6`. `eec2d8d`'s `error.rs` (needed by `3494e17`'s `#[derive(Clone)]`, else E0277, measured) is already on the base through the #282 merge, byte-identical (git diff), so it is not picked. Trial on the wave-2 tree: picks clean, `cargo check --all-features` passes.
 
 **Signatures:**
 
@@ -89,7 +89,7 @@ pub trait BlockingAtomicStorage: Send + Sync {
     fn transaction<R, F>(&self, spec: TransactionSpec, producer: F) -> Result<R, StorageError>
     where F: FnMut(&mut BlockingTransaction<'_>) -> Result<R, StorageError>;
 }
-impl StorageError { pub fn with_shared_source(self, source: Arc<dyn Error + Send + Sync>) -> Self; }  // eec2d8d, picked onto the wave-2 base; integrate/phase-g carries the same error.rs from phase-f-4 (#249), so the pick lands there with no conflict
+impl StorageError { pub fn with_shared_source(self, source: Arc<dyn Error + Send + Sync>) -> Self; }  // eec2d8d, already on the base 8bb1e25 (#282 merge); this bead adds nothing here
 
 // feature conformance: the doubles and suites other crates test against
 pub mod conformance {
@@ -104,7 +104,7 @@ pub mod conformance {
 
 **Acceptance (boundary:sc-storage):** builds with default features, `--features blocking`, `--no-default-features --features blocking`, `--all-features`; sc-lint boundary validation clean; both suites pass against both doubles and cover commit on Ok, rollback on Err, rerun after `fail_next_commit_with_conflict` (REQ-STO-0003), a write rejected in read-only mode, `insert` failing on an existing key, `hold_commit` parking a commit until `release()` on both doubles (`BlockingMemoryStorage::hold_commit` is the twin), `read_where` filter, order and limit in a transaction and outside one (REQ-STO-0012, ADR-RUN-0023 d8), typed errors (REQ-STO-0004).
 
-**Lines:** about +315: async +195 measured (trial sc-storage 358 to 905, of which 352 conformance), error +6 measured, blocking about +115, estimate (the async transaction file is 152 measured; the twin has no future plumbing).
+**Lines:** about +310: async +195 measured (trial sc-storage 358 to 905, of which 352 conformance), error +0 (on the base), blocking about +115, estimate (the async transaction file is 152 measured; the twin has no future plumbing).
 
 ## g-sqlite-errors (wave 3)
 
