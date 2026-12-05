@@ -1,8 +1,9 @@
 # hexide-testing
 
-Deterministic test tools from Hexide's deterministic-tests guideline
-(`docs/guidelines/deterministic-tests.md` in the hexide repository). Shared by
-sc-runtime's crates and by consumers; use it only as a dev-dependency.
+Test tools for patterns the Hexide architecture documents (the hexide
+repository's `docs/`). It holds only what a Hexide document endorses; the first
+is the deterministic-tests guideline (`docs/guidelines/deterministic-tests.md`).
+Shared by sc-runtime's crates and by consumers; use it only as a dev-dependency.
 
 - `HANG_GUARD`: the one hang-guard constant (1800 s). It ends a hung test and is
   never a pass/fail decision on a slow host.
