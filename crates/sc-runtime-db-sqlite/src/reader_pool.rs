@@ -171,10 +171,11 @@ struct Worker {
 
 struct WorkerRegistry {
     active: Vec<Worker>,
-    retired: Vec<thread::JoinHandle<()>>,
+    retired: Vec<(thread::JoinHandle<()>, Arc<WorkerState>)>,
 }
 
 struct WorkerState {
+    completed: AtomicBool,
     quarantined: AtomicBool,
     active_request: Mutex<Option<RequestId>>,
     #[cfg(test)]
@@ -532,6 +533,7 @@ impl PoolInner {
         let interrupt = Arc::new(connection.get_interrupt_handle());
         let (sender, receiver) = tokio::sync::mpsc::channel(self.queue_per_worker);
         let state = Arc::new(WorkerState {
+            completed: AtomicBool::new(false),
             quarantined: AtomicBool::new(false),
             active_request: Mutex::new(None),
             #[cfg(test)]
@@ -553,7 +555,6 @@ impl PoolInner {
         let lane = self.lane;
         #[cfg(test)]
         let worker_exit_count = Arc::clone(&self.worker_exit_count);
-        #[cfg(test)]
         let exit_state = Arc::clone(&worker_state);
         let handle = thread::Builder::new()
             .name(format!("atm-sqlite-{lane}-reader-{id}"))
@@ -571,6 +572,8 @@ impl PoolInner {
                 if retired && let Some(pool) = Weak::upgrade(&weak) {
                     pool.retire_and_replace(id);
                 }
+                // No SQLite work or registry updates follow this completion witness.
+                exit_state.completed.store(true, Ordering::Release);
                 #[cfg(test)]
                 exit_state.record_exit(&worker_exit_count);
             })
@@ -708,7 +711,7 @@ impl PoolInner {
     }
 
     fn retire_and_replace(self: &Arc<Self>, worker_id: usize) {
-        let was_quarantined = {
+        let (was_quarantined, completed) = {
             let mut workers = self
                 .workers
                 .lock()
@@ -722,9 +725,21 @@ impl PoolInner {
             };
             let worker = workers.active.remove(position);
             let was_quarantined = worker.state.quarantined.load(Ordering::Acquire);
-            workers.retired.push(worker.handle);
-            was_quarantined
+            workers.retired.push((worker.handle, worker.state));
+            let completed: Vec<_> = workers
+                .retired
+                .extract_if(.., |(_, state)| state.completed.load(Ordering::Acquire))
+                .map(|(handle, _)| handle)
+                .collect();
+            (was_quarantined, completed)
         };
+        // The completion witness excludes SQLite work and registry acquisition.
+        // Join outside the registry lock; unsignalled handles remain for shutdown.
+        for handle in completed {
+            if handle.join().is_err() {
+                tracing::warn!(lane = self.lane, "retired SQLite reader panicked");
+            }
+        }
         if !was_quarantined {
             return;
         }
@@ -784,7 +799,10 @@ impl PoolInner {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             (
                 std::mem::take(&mut workers.active),
-                std::mem::take(&mut workers.retired),
+                std::mem::take(&mut workers.retired)
+                    .into_iter()
+                    .map(|(handle, _)| handle)
+                    .collect::<Vec<_>>(),
             )
         };
         for worker in &active {
@@ -1448,6 +1466,105 @@ mod tests {
             .await
             .is_pending()
         );
+    }
+
+    async fn hold_quarantined_reader(
+        pool: &ReaderPool,
+    ) -> (
+        std::pin::Pin<
+            Box<impl std::future::Future<Output = Result<(), crate::ReadLaneError>> + '_>,
+        >,
+        mpsc::Sender<()>,
+        mpsc::Receiver<()>,
+    ) {
+        let reservation = pool.reserve_worker().expect("active reader");
+        let (exit_tx, exit_rx) = mpsc::channel();
+        *reservation.state.exited.lock().expect("exit signal") = Some(exit_tx);
+        let (started_tx, started_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let mut request = Box::pin(pool.submit(HANG_GUARD, move |_, _| {
+            started_tx.send(()).expect("test observes held reader");
+            signal(&release_rx, "quarantined reader release hung");
+            Ok(())
+        }));
+        poll_pending(request.as_mut()).await;
+        signal(&started_rx, "reader did not start");
+        let request_id = reservation.state.active_request.lock().unwrap().unwrap();
+        pool.inner
+            .quarantine_if_still_active(reservation.id, request_id);
+        assert!(reservation.state.quarantined.load(Ordering::Acquire));
+        (request, release_tx, exit_rx)
+    }
+
+    #[tokio::test]
+    async fn repeated_replacements_reclaim_completed_retired_handles() {
+        let pool = test_pool(test_config(1, 1, Duration::ZERO, 1));
+        require_worker_completion(&pool);
+        let inner = Arc::clone(&pool.inner);
+        const REPLACEMENTS: usize = 12;
+        for cycle in 0..REPLACEMENTS {
+            let (request, release, exit) = hold_quarantined_reader(&pool).await;
+            release.send(()).expect("reader is held");
+            async_signal(request).await.expect("held read succeeds");
+            signal(&exit, "retired reader exit hung");
+            let workers = inner.workers.lock().unwrap();
+            assert_eq!(workers.active.len(), 1, "cycle {cycle}");
+            assert!(
+                workers.retired.len() <= 1,
+                "cycle {cycle}: completed handles accumulate"
+            );
+        }
+        drop(pool);
+        assert_eq!(
+            inner.worker_exit_count.load(Ordering::Acquire),
+            REPLACEMENTS + 1
+        );
+        let workers = inner.workers.lock().unwrap();
+        assert!(workers.active.is_empty());
+        assert!(workers.retired.is_empty());
+    }
+
+    #[tokio::test]
+    async fn shutdown_joins_a_quarantined_reader_before_it_can_replace_itself() {
+        let pool = test_pool(test_config(1, 1, Duration::ZERO, 1));
+        let inner = Arc::clone(&pool.inner);
+        let (request, release, exit) = hold_quarantined_reader(&pool).await;
+        let (joining_tx, joining_rx) = mpsc::channel();
+        // The installed waiter observes shutdown after the registry has been
+        // drained, while the real reader still holds its request's release gate.
+        *inner.join_waiter.lock().unwrap() = Some(join_held_reader);
+        let shutdown_inner = Arc::clone(&inner);
+        // JoinWaiter is a function pointer; move its signal to the shutdown
+        // thread explicitly rather than relying on another test's thread state.
+        let shutdown = std::thread::spawn(move || {
+            HELD_JOIN_SIGNAL.with(|slot| *slot.borrow_mut() = Some(joining_tx));
+            shutdown_inner.shutdown_and_join();
+        });
+        signal(
+            &joining_rx,
+            "shutdown did not take ownership of reader handle",
+        );
+        assert!(inner.workers.lock().unwrap().active.is_empty());
+        release
+            .send(())
+            .expect("reader is still held during shutdown");
+        async_signal(request)
+            .await
+            .expect("admitted read completes");
+        signal(&exit, "shutdown reader exit hung");
+        shutdown.join().expect("shutdown panicked");
+        assert_eq!(inner.worker_exit_count.load(Ordering::Acquire), 1);
+        assert!(inner.workers.lock().unwrap().retired.is_empty());
+        drop(pool);
+    }
+
+    thread_local! {
+        static HELD_JOIN_SIGNAL: std::cell::RefCell<Option<mpsc::Sender<()>>> = const { std::cell::RefCell::new(None) };
+    }
+
+    fn join_held_reader(handle: std::thread::JoinHandle<()>) {
+        HELD_JOIN_SIGNAL.with(|slot| slot.borrow_mut().take().unwrap().send(()).unwrap());
+        handle.join().expect("held reader panicked");
     }
 
     #[tokio::test(start_paused = true)]

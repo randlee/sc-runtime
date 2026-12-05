@@ -132,6 +132,15 @@ Reader-operation errors pass through unchanged inside the lane result, avoiding 
 
 ### Wave 3 review differences
 
+Run-2 `.139.5` corrects retained reader handles also present in atm-core
+`08db61f4`: each reader publishes a completion flag after its final registry
+update. Replacement removes signalled retired handles under the registry lock
+and joins them after releasing it; unsignalled handles remain owned for shutdown.
+This approved REQ-DBSQ-0023 / ADR-RUN-0023 divergence prevents completed native
+thread handles accumulating across repeated replacements on one open pool.
+Tests wait for explicit exit signals over twelve replacements, and hold a
+quarantined reader while shutdown takes its handle before retirement.
+
 | Files / bead | Difference from the copy | Reason |
 | --- | --- | --- |
 | Removed `blocking/error.rs`, `batch.rs`, `writer/ops.rs`, `error.rs` (.77) | Remove the intermediate native error wrapper. Native errors become `StorageError` directly, with their original source. | One typed error path without duplicate vocabulary or rendering. Mapping assertions and cases are retained. |
