@@ -41,27 +41,6 @@ impl Drop for HangGuard {
         }
     }
 }
-pub(crate) mod common {
-    pub(crate) mod memory {
-        use std::future::Future;
-
-        pub(crate) fn wait<T: Send>(future: impl Future<Output = T> + Send) -> T {
-            let _hang_guard = super::super::HangGuard::new("memory::wait");
-            std::thread::scope(|scope| {
-                scope
-                    .spawn(move || {
-                        tokio::runtime::Builder::new_current_thread()
-                            .enable_all()
-                            .build()
-                            .unwrap()
-                            .block_on(future)
-                    })
-                    .join()
-                    .unwrap()
-            })
-        }
-    }
-}
 use sc_storage::{
     AtomicStorage, Storage, StorageError, StorageErrorKind, StorageValue, TransactionMode,
     TransactionSpec,

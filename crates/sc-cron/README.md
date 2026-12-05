@@ -191,10 +191,11 @@ the same live cancellation state.
 # async fn run(&self, _: &serde_json::Value, _: Instant) -> RunOutcome { RunOutcome::Ok }
 # async fn should_stop(&self, _: &serde_json::Value) -> StopDecision { StopDecision::Continue }
 # }
-let scheduler = Scheduler::open(
-    adapter, ScheduleLimits::default(),
+let store = Arc::new(CronStorage::new(adapter, ScheduleLimits::default()));
+let scheduler = Scheduler::new(
+    store,
     Arc::new(SystemClock), Arc::new(SystemJitter),
-)?.with_command_capacity(64)?;
+).with_command_capacity(64)?;
 let worker = scheduler.spawn_worker_cooperative(Arc::new(ApplicationJob))?;
 let stop = worker.stop_control();
 let context = stop.operation_context();
@@ -238,12 +239,10 @@ zero budget admits no new commit or cleanup. Stop time uses real `Instant`,
 independent of the scheduling clock. Status subscriptions publish expiry without
 waiting for the join owner.
 
-The built-in SQLite provider propagates the scope through connection acquisition,
-busy/progress callbacks, row decoding, and every write. Its final commit-hook
-admission serializes briefly with stop; the controller lock is released before
-native COMMIT continues. Known hooks and calling-thread scope are restored on
-safe paths. Uncertain persistence quarantines the connection; any reconciliation
-must be separately authorized, using a separate live scope/connection. No expired
+The storage adapter checks the live scope before operations and at final write
+admission. Admission serializes briefly with stop; the controller lock is released
+before the backing store commits. Uncertain persistence quarantines the cron store;
+any reconciliation must be separately authorized using a separate live scope. No expired
 operation performs a readback or automatically replays a mutation.
 
 `StoreError::transaction_outcome()` distinguishes admission from physical
