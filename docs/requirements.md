@@ -448,7 +448,9 @@ test. Routing CI through the same recipes means a green local `just lint` and
 ## REQ-RUN-0005: Boundary manifests for every crate
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
+**Created:** 2026-09-19  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
@@ -478,6 +480,8 @@ state it.
    [ADR-RUN-0003](architecture.md) and the crate graph in
    `docs/architecture.md` mirror it:
 
+   Table 1: Workspace dependencies and forbidden edges.
+
    | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
    |---|---|---|
    | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
@@ -485,10 +489,10 @@ state it.
    | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
    | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
    | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for the injected canonical logger contract. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
-| `sc-runtime-db-sqlite` | MUST: `sc-storage` | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
-| `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017); `sc-storage` | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
-| `sc-storage` | MUST: none. Its dependents are `sc-runtime-db-sqlite` and `sc-cron` | `sc-config`, `sc-config-py`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`, `sc-cron-commands`, `sc-runtime-db-sqlite` |
-| `sc-cron-commands` (Phase C target) | defaults-off `sc-command`; optional `sc-cron` under non-default scheduler feature | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, full observability/OTLP and production tool crates |
+   | `sc-runtime-db-sqlite` | MUST: `sc-storage` | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
+   | `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017); `sc-storage` | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
+   | `sc-storage` | MUST: none. Its dependents are `sc-runtime-db-sqlite` and `sc-cron` | `sc-config`, `sc-config-py`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`, `sc-cron-commands`, `sc-runtime-db-sqlite` |
+   | `sc-cron-commands` (Phase C target) | defaults-off `sc-command`; optional `sc-cron` under non-default scheduler feature | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, full observability/OTLP and production tool crates |
 
 Phase C also forbids sc-command→sc-cron-commands and
 sc-runtime→sc-cron-commands. The adapter is an allowed dependent of command
@@ -557,6 +561,55 @@ The manifest file name is `boundaries/<crate>/<crate>.toml`.
 The edge `sc-runtime -> sc-config` is absent. `sc-runtime` does not depend on
 `sc-config` and does not load configuration. `boundaries/sc-runtime/sc-runtime.toml`
 lists `sc-runtime -> sc-config` under `forbidden_edges`.
+
+Manifest format: one or more TOML files under `boundaries/<crate>/` at the repository root, in the format read by `sc-lint-boundary`.
+
+ATM crates: packages `agent-team-mail`, `agent-team-mail-core`, and `atm-*`.
+
+Permissions: Under ADR-RUN-0017, `sc-cron` may temporarily depend on `sc-command` at the shared workspace version, defaults off and no features. `sc-observability-types` is an allowed dependency of `sc-command`, `sc-runtime`, and `sc-cron`. The `sc-cron-commands` adapter may depend on defaults-off `sc-command`; it may depend on `sc-cron` only with the non-default scheduler feature enabled.
+
+**MUST statements:**
+
+- `sc-cron` MUST depend on `sc-storage`.
+- `sc-runtime-db-sqlite` MUST depend on `sc-storage`.
+- The normal/build dependency closures of `sc-config`, `sc-transport`, `sc-command`, `sc-runtime` and `sc-cron` MUST exclude `sc-observability` and `sc-observability-otlp` by resolved package identity, including renamed and transitive dependencies.
+- For each workspace member in the table of [REQ-RUN-0001](requirements.md), the repository MUST contain a boundary manifest in the Manifest format.
+- Each manifest MUST record the crate's public facade (the items it exports) in `[public] facade`.
+- Each manifest MUST record its allowed dependents in `[dependencies]`.
+- Each manifest MUST record its allowed dependencies in `[dependencies]`.
+- Each manifest MUST record its forbidden edges in `[dependencies]`.
+- The manifests MUST encode exactly Table 1.
+- Every production release crate (`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, and `sc-cron`) MUST exclude sc-compose and ATM crate dependencies across all supported production feature combinations and normal/build dependency edges.
+- Every production release crate (`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, and `sc-cron`) MUST exclude sc-compose and ATM Rust imports across all supported production feature combinations.
+- Each manifest's `allowed_dependencies` MUST equal its row in Table 1 plus its third-party list from its own requirement.
+- The `just lint` recipe in the root `Justfile` MUST run `sc-lint lint sc-boundary` against these manifests.
+- `just lint` MUST fail when a manifest is violated.
+- The Phase C boundary manifests MUST forbid the `sc-command` -> `sc-cron-commands` edge.
+- The Phase C boundary manifests MUST forbid the `sc-runtime` -> `sc-cron-commands` edge.
+- The Phase C boundary manifests MUST list the `sc-cron-commands` adapter as an allowed dependent of `sc-command`.
+- With the scheduler feature enabled, the Phase C boundary manifests MUST list the `sc-cron-commands` adapter as an allowed dependent of `sc-cron`.
+- Test fixtures MUST exercise the tool package and Rust import names listed above and their renamed equivalents.
+- Each manifest's `forbidden_edges` MUST list only workspace-member targets in that lint tree.
+- The `cargo tree` checks in success criterion 5 MUST check non-workspace forbidden packages, including `sqlx`.
+- The `sc-config` manifest's `allowed_dependents` MUST list only `sc-config-py`.
+- The `sc-transport` manifest's `allowed_dependents` MUST list exactly `sc-runtime`.
+- The `sc-command` manifest's `allowed_dependents` MUST temporarily list `sc-runtime` and `sc-cron` under ADR-RUN-0017, subject to the Phase C adapter permission above.
+- The `sc-storage` manifest's `allowed_dependents` MUST list exactly `sc-runtime-db-sqlite` and `sc-cron`.
+- The `sc-config-py` manifest's `allowed_dependents` MUST be empty.
+- The `sc-runtime` manifest's `allowed_dependents` MUST be empty.
+- The `sc-runtime-db-sqlite` manifest's `allowed_dependents` MUST be empty.
+- The `sc-cron` manifest's `allowed_dependents` MUST be empty.
+- The `sc-runtime` manifest's `forbidden_edges` MUST include `sc-runtime -> sc-config`.
+
+**MUST NOT statements:**
+
+- Every workspace library crate MUST NOT depend on the full `sc-observability` runtime.
+- Renaming a dependency MUST NOT bypass the production tool-crate exclusion.
+- `sc-storage` MUST NOT depend on `sc-cron`.
+- `sc-storage` MUST NOT depend on `sc-runtime-db-sqlite`.
+- `sc-runtime` MUST NOT depend on `sc-config`.
+- `sc-runtime` MUST NOT load configuration.
+
 
 ### Rationale
 
@@ -2083,55 +2136,94 @@ evidence records the 0.8.4 exit-3 behavior and remains unchanged.
 ## REQ-RUN-0308: Generated `store-sqlite` crate
 
 **Status:** Active  
+**Version:** 0.2.0  
+**Created:** 2026-09-19  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
 `crates/store-sqlite` in a project rendered from `template/` is template
 code that the project owns. The `sc-runtime` crate constructs nothing in it.
+The server-engine layouts are Postgres and MySQL. `store-postgres` and
+`store-mysql` are the other engine crates. Amended 2026-10-25.
+
 Amended for phase G: for SQLite layouts the generated store uses
 `sc-runtime-db-sqlite`'s `SharedDb` through `sc-storage` traits instead of
-`sqlx` pools, `sqlx::migrate!` and `query!`; the Driver, Pools, Migrations,
-Queries, Database URL variable, Offline data and Public API rows below and
-Success Criteria 1-6 apply to the server-engine stores (Postgres, MySQL)
+`sqlx` pools, `sqlx::migrate!` and `query!`; the requirements for Driver,
+Pools, Migrations, Queries, Database URL variable, Offline data, Public API
+and Success Criteria 1-6 apply to the server-engine stores (Postgres, MySQL)
 only, and the two-pool sentence below is replaced by `SharedDb`. For SQLite
 layouts the store creates its tables through `SharedDb::apply_schema`.
-It MUST have these properties:
 
-| Aspect | Requirement |
-|---|---|
-| Driver | depends on `sqlx` 0.9 with the `sqlite` feature. Only a `store-*` crate has a direct `sqlx` dependency. Amended 2026-10-25: `store-postgres` and `store-mysql` are the other engine crates |
-| Pools | two `sqlx` SQLite pools on the same database file: a read pool of N connections, and a write pool of exactly 1 connection; all writes go through the write pool |
-| Journal mode | WAL (write-ahead logging) is turned on when the pools are opened |
-| Migrations | SQL files in `crates/store-sqlite/migrations/`, embedded in the binary with `sqlx::migrate!` and run when the store is opened |
-| Queries | written with `sqlx`'s compile-time-checked macros (`query!`, `query_as!`) |
-| Database URL variable | `crates/store-sqlite/sqlx.toml` names `SQLITE_DATABASE_URL` as the variable the `sqlx` macros read, so a second store crate with a different variable can build in the same workspace later |
-| Offline data | `crates/store-sqlite/.sqlx/` is produced by `just db-prepare`. It is checked in to git in this repository as `template/crates/store-sqlite/.sqlx/` and rendered into every generated project, which checks it in with its first commit |
-| Public API | Server-engine stores only: `open(cfg) -> Result<Store>`, which opens both pools and runs the migrations, plus typed async query functions (for the example: insert a widget, fetch a widget) |
-| Callers | A two-store layout: the adaptor depends on each `store-*` crate whose rows it moves, and `service` depends on the adaptor. A one-store layout has no adaptor, and `service` depends on that store. `daemon` and `cli` do not depend on a store crate. REST handlers, MCP tools, and the CLI never call a store crate. Amended 2026-10-25 |
-
-The crate MUST NOT contain a write actor, a queue or any other custom
-concurrency code; the two-pool arrangement is the whole mechanism.
-
-**OPEN:** the value of N (the read pool size) and whether it is configurable
-are not stated.
-
-`open` takes `OpenConfig { url: String }` and returns `StoreError` with
-`StoreCode` (`Connection`, `Query`, `Migration`, `NotFound`, `Conflict`,
-`Unavailable`) and `message`. `StoreCode` is `non_exhaustive`. `Unavailable`
-is retryable. `StoreCode::remediation` returns the recovery text.
-`StoreError` implements `Display` and `std::error::Error`. `Display` includes
-the code. The engine copies the driver error into `message`, and
-`Error::source` stays empty. SQLite reads a file path from `url`. Postgres
-and MySQL read a database URL. Crates other than the schema crate construct
-the config with `OpenConfig::new`. The adaptor calls `read_rows` and
-`write_rows` on `EngineStore`. Those calls reject more than 10_000 rows or a
-payload over 1 MiB. `RowRecord.payload` is UTF-8 JSON whose keys are column
-names. Amended 2026-10-26.
-How the application chooses that path (a config key, or a default under
-`<instance-root>`) is not stated. `<instance-root>` is the per-application,
-per-user directory resolved by sc-transport, or an explicitly supplied path;
-its default location is undecided
+Open question: The value of N (the read pool size) and whether it is configurable are not
+stated. How the application chooses the path (a config key, or a default
+under `<instance-root>`) is not stated. `<instance-root>` is the
+per-application, per-user directory resolved by sc-transport, or an explicitly
+supplied path; its default location is undecided
 ([REQ-TRN-0002](sc-transport/requirements.md)).
+
+**MUST statements:**
+
+- For SQLite layouts, the generated store MUST use `sc-runtime-db-sqlite`'s
+  `SharedDb` through `sc-storage` traits instead of `sqlx` pools,
+  `sqlx::migrate!` and `query!`.
+- For SQLite layouts, the store MUST create its tables through
+  `SharedDb::apply_schema`.
+- For server-engine stores only, the driver MUST depend on `sqlx` 0.9 with
+  the `sqlite` feature. Amended 2026-10-25.
+- For server-engine stores only, the pools MUST be two `sqlx` SQLite pools
+  on the same database file: a read pool of N connections, and a write pool
+  of exactly 1 connection; all writes go through the write pool.
+- WAL (write-ahead logging) MUST be turned on when the pools are opened.
+- For server-engine stores only, migrations MUST be SQL files in
+  `crates/store-sqlite/migrations/`, embedded in the binary with
+  `sqlx::migrate!` and run when the store is opened.
+- For server-engine stores only, queries MUST be written with `sqlx`'s
+  compile-time-checked macros (`query!`, `query_as!`).
+- For server-engine stores only, `crates/store-sqlite/sqlx.toml` MUST name
+  `SQLITE_DATABASE_URL` as the variable the `sqlx` macros read, so a second
+  store crate with a different variable can build in the same workspace later.
+- For server-engine stores only, `crates/store-sqlite/.sqlx/` MUST be produced
+  by `just db-prepare`. It is checked in to git in this repository as
+  `template/crates/store-sqlite/.sqlx/` and rendered into every generated
+  project, which checks it in with its first commit.
+- For server-engine stores only, the public API MUST include
+  `open(cfg) -> Result<Store>`, which opens both pools and runs the migrations,
+  plus typed async query functions (for the example: insert a widget, fetch a
+  widget).
+- In a two-store layout, the adaptor MUST depend on each `store-*` crate whose
+  rows it moves. Amended 2026-10-25.
+- In a two-store layout, `service` MUST depend on the adaptor. Amended 2026-10-25.
+- In a one-store layout, `service` MUST depend on that store. Amended 2026-10-25.
+- `open` MUST take `OpenConfig { url: String }` and return `StoreError` with
+  `StoreCode` (`Connection`, `Query`, `Migration`, `NotFound`, `Conflict`,
+  `Unavailable`) and `message`. Amended 2026-10-26.
+- `StoreCode` MUST be `non_exhaustive`. Amended 2026-10-26.
+- `Unavailable` MUST be retryable. Amended 2026-10-26.
+- `StoreCode::remediation` MUST return the recovery text. Amended 2026-10-26.
+- `StoreError` MUST implement `Display` and `std::error::Error`. Amended 2026-10-26.
+- `Display` MUST include the code. Amended 2026-10-26.
+- The engine MUST copy the driver error into `message`. Amended 2026-10-26.
+- `Error::source` MUST stay empty. Amended 2026-10-26.
+- SQLite MUST read a file path from `url`. Amended 2026-10-26.
+- Postgres and MySQL MUST read a database URL. Amended 2026-10-26.
+- Crates other than the schema crate MUST construct the config with
+  `OpenConfig::new`. Amended 2026-10-26.
+- The adaptor MUST call `read_rows` and `write_rows` on `EngineStore`. Amended 2026-10-26.
+- Those calls MUST reject more than 10_000 rows or a payload over 1 MiB. Amended 2026-10-26.
+- `RowRecord.payload` MUST be UTF-8 JSON whose keys are column names.
+  Amended 2026-10-26.
+
+**MUST NOT statements:**
+
+- In server-engine layouts, a generated crate other than a `store-*` crate
+  MUST NOT have a direct `sqlx` dependency. Amended 2026-10-25.
+- A one-store layout MUST NOT have an adaptor. Amended 2026-10-25.
+- `daemon` and `cli` MUST NOT depend on a store crate. Amended 2026-10-25.
+- REST handlers, MCP tools, and the CLI MUST NOT call a store crate.
+  Amended 2026-10-25.
+- The crate MUST NOT contain a write actor, a queue or any other custom
+  concurrency code; the two-pool arrangement is the whole mechanism.
 
 ### Rationale
 
@@ -3982,16 +4074,41 @@ projection edges, never shared CLI defaults.
 
 ## NFR-RUN-0002: Async end to end
 
-**2026-10-31 clarification:** ADR-RUN-0017 permits only application-adapter
-try_log admission, which has no capacity wait/sink I/O but takes internal locks.
-This is not a wait-free guarantee; all other request-path rules below apply.
-
 **Status:** Active  
+**Version:** 0.2.0  
+**Created:** 2026-09-19  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-Every step on the path of a request through a daemon built with these crates
-MUST be asynchronous on the Tokio runtime:
+**MUST statements:**
+
+- Every step on the path of a request through a daemon built with these crates MUST be asynchronous on the Tokio runtime.
+- The REST handler in `crates/daemon/src/routes.rs` MUST be an `async fn`.
+- The MCP tool in `crates/daemon/src/mcp.rs` MUST be an `async fn`.
+- The service function in `crates/service` MUST be an `async fn`.
+- The store query function in `crates/store-sqlite`, `crates/store-postgres` MUST be an `async fn`.
+- A server-engine (Postgres, MySQL) store MUST await an `sqlx::Pool`.
+- A SQLite store MUST await `SharedDb`.
+- The code of `sc-runtime` and `sc-transport` that runs between accepting a connection and writing its response, and the client `sc_transport::Client`, MUST be asynchronous on the Tokio runtime.
+- The request methods of `sc_transport::Client` MUST be `async fn`.
+
+**MUST NOT statements:**
+
+- Code on a request path MUST NOT block a Tokio runtime thread, except the try_log admission the 2026-10-31 clarification permits (Implementation Notes).
+- Code on a request path MUST NOT call `block_on`.
+- Code on a request path MUST NOT call `std::thread::sleep`.
+- Code on a request path MUST NOT call blocking `std::fs` I/O.
+- Code on a request path MUST NOT call blocking `std::net` I/O.
+- Code on a request path MUST NOT call `reqwest::blocking`.
+
+### Implementation Notes
+
+2026-10-31 clarification: ADR-RUN-0017 permits only application-adapter
+try_log admission, which has no capacity wait/sink I/O but takes internal locks.
+This is not a wait-free guarantee; all other request-path rules in this requirement apply.
+
+Reference table:
 
 | Step | Where it lives in a generated project | Obligation |
 |---|---|---|
@@ -4000,10 +4117,7 @@ MUST be asynchronous on the Tokio runtime:
 | service function | `crates/service` | MUST be an `async fn` |
 | store query function | `crates/store-sqlite`, `crates/store-postgres` | MUST be an `async fn`; a server-engine (Postgres, MySQL) store awaits an `sqlx::Pool`, and a SQLite store awaits `SharedDb` |
 
-Code on a request path MUST NOT block a Tokio runtime thread. It MUST NOT
-call `block_on`, `std::thread::sleep`, blocking `std::fs` or `std::net` I/O,
-or `reqwest::blocking`. The sc-runtime design states only that handler,
-service function and sqlx pool are async; this list of prohibited calls is
+The sc-runtime design states only that handler, service function and sqlx pool are async; this list of prohibited calls is
 decided in this document; it is not stated by the sc-runtime design.
 
 The same rule holds for the request path inside the library crates: the code

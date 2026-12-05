@@ -1872,16 +1872,21 @@ process spawn that inherits the caller's environment.
 
 ## ADR-RUN-0301: One store crate per database backend
 
-This record is superseded in part by [ADR-RUN-0023](architecture.md): for SQLite layouts the generated store uses `sc-runtime-db-sqlite`'s `SharedDb` through `sc-storage` traits instead of sqlx pools, `sqlx::migrate!` and `query!`, so point 1's `store-sqlite` column and the SQLite part of point 3 are replaced. The `store-postgres` and `store-mysql` statements are unchanged. All other statements stay in force.
-
 **Status:** Active  
+**Version:** 0.2.0  
+**Created:** 2026-09-19  
+**Owner:** sc-runtime maintainers  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: one code path to SQL and the SQLite-plus-Postgres pairing stated by the owner; one crate per backend is a design recommendation forced by sqlx 0.9  
 
 ### Context
 
+This record is superseded in part by [ADR-RUN-0023](architecture.md): for SQLite layouts the generated store uses `sc-runtime-db-sqlite`'s `SharedDb` through `sc-storage` traits instead of sqlx pools, `sqlx::migrate!` and `query!`, so point 1's `store-sqlite` column and the SQLite part of point 3 are replaced. The `store-postgres` and `store-mysql` statements are unchanged. All other statements stay in force.
+
+Source: sc-runtime design, 2026-09-19: one code path to SQL and the SQLite-plus-Postgres pairing stated by the owner; one crate per backend is a design recommendation forced by sqlx 0.9  
+
 SC projects commonly pair SQLite (fast local traffic) with Postgres (a shared
-aggregate across hosts), with different schemas and roles. sqlx's `query!`
+aggregate across hosts), with different schemas and roles. The problem is how
+to keep checked queries for both databases in one workspace. sqlx's `query!`
 macros check each query at compile time against a live or cached schema for
 one database, and sqlx 0.9 requires a separate crate per database to keep
 checked queries. Its `sqlx.toml` lets each crate name its own database URL
@@ -1944,9 +1949,16 @@ variable, so two such crates can build in one workspace.
    in that requirement. SQL Server is out of scope because sqlx has no driver
    for it. Amended 2026-10-25.
 
-**OPEN:** the value of N for the SQLite read pool is undecided.
+Open: the value of N for the SQLite read pool is undecided.
+
+### Rationale
+
+sqlx checked queries are per database, and the two stores have different schemas and roles.
 
 ### Consequences
+
+Postgres and MySQL keep separate store crates.
+Each server-engine (Postgres, MySQL) store crate carries its own migrations and offline query data.
 
 Both backends can build in one workspace. Each service function uses
 whichever store it needs. The SQLite default (many readers, one write
@@ -1967,7 +1979,7 @@ measures write contention; it is not part of v0.1.
 
 ### Implementation
 
-**Enforced by:** the generated workspace's dependency edges, inspected with
+Enforced by: the generated workspace's dependency edges, inspected with
 `cargo metadata` per fixture ([REQ-RUN-0301](requirements.md)): only `store-*` crates depend
 on sqlx; a two-store layout's adaptor depends on the `store-*` crates whose
 rows it moves and `service` depends on the adaptor; a one-store layout has no
@@ -2675,13 +2687,15 @@ Sprint `b-2` keeps the grep until sc-lint#640 lands, then deletes it and raises 
 
 ## ADR-RUN-0012: Rusqlite writer is its own crate; template stores stay sqlx
 
-This record is superseded in part by [ADR-RUN-0023](architecture.md): these statements no longer hold. Point 1: "It depends on no other workspace crate." is replaced: `sc-runtime-db-sqlite` depends on `sc-storage`. Point 1: "Template `store-sqlite` does not depend on it." is replaced: template SQLite stores use `sc-runtime-db-sqlite`'s `SharedDb`. Points 1, 3, 5 and 7: the public `SqliteWriter` handle, the `SqliteWriterError` enum and the `open(path)`-only surface are replaced: the public surface is `SharedDb` and its storage traits, and its errors are `StorageError`. All other statements stay in force.
-
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
+**Created:** 2026-10-25  
+**Owner:** sc-runtime maintainers  
 **Decision Date:** 2026-10-25  
 
 ### Context
+
+This record is superseded in part by [ADR-RUN-0023](architecture.md): these statements no longer hold. Point 1: "It depends on no other workspace crate." is replaced: `sc-runtime-db-sqlite` depends on `sc-storage`. Point 1: "Template `store-sqlite` does not depend on it." is replaced: template SQLite stores use `sc-runtime-db-sqlite`'s `SharedDb`. Points 1, 3, 5 and 7: the public `SqliteWriter` handle, the `SqliteWriterError` enum and the `open(path)`-only surface are replaced: the public surface is `SharedDb` and its storage traits, and its errors are `StorageError`. All other statements stay in force.
 
 Source: Owner, 2026-10-25. Copy the atm-core writer machine into a library crate. Do not put it behind a SQL trait shared with sqlx. Amends the "rejected for v0.1" alternative in [ADR-RUN-0301](architecture.md) for this crate only, and the absent-write-actor sentence in [ADR-RUN-0008](architecture.md). Points 1–7 of ADR-RUN-0301 stay in force for generated stores.
 
@@ -2715,13 +2729,17 @@ Sprint `b-1` lands the crate, its boundary manifest, and the rewritten crate doc
 
 ## ADR-RUN-0013: sc-cron is the SQLite cron crate
 
-This record is superseded in part by [ADR-RUN-0023](architecture.md): these statements no longer hold. Point 1: `sc-cron` depends on `sc-storage`, so "It depends on no other workspace crate" is replaced. Point 3: the schedule table is in the application's database, not its own database file; `sc-cron` writes through `sc-storage`, not its own writer handle; and the application creates the table with `sc_cron::SQLITE_SCHEMA`, so "The crate creates that table" is replaced. All other statements stay in force.
-
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
+**Created:** 2026-10-25  
+**Owner:** sc-runtime maintainers  
 **Decision Date:** 2026-10-25  
 
 ### Context
+
+This record is superseded in part by [ADR-RUN-0023](architecture.md): these statements no longer hold. Point 1: `sc-cron` depends on `sc-storage`, so "It depends on no other workspace crate" is replaced. Point 3: the schedule table is in the application's database, not its own database file; `sc-cron` writes through `sc-storage`, not its own writer handle; and the application creates the table with `sc_cron::SQLITE_SCHEMA`, so "The crate creates that table" is replaced. All other statements stay in force.
+
+The problem is that the existing scheduler rejects normal five-field crontab strings. It depends on no beads-cache or ATM type.
 
 Amended: 2026-10-29. Point 3 records the pre-release schema baseline; point 4 and the consequences define the b-16 extensible host interface and b-17 hook environment; approved ANC-027 through ANC-042 govern this amendment.
 
@@ -2755,7 +2773,17 @@ beads-cache already contains `sc-cron`, extracted from atm-core's `atm-cron`, an
 
 ### Consequences
 
+The scheduler can be reused as an optional crate without beads-cache or ATM types. In-process handlers retain cooperative resource limits and are not an isolation boundary for hostile code.
+
 Sprint b-3 ports the scheduler, b-9 adds Monty, and b-10 proves production host suspension/resume. Those development artifacts do not freeze the final product API. Sprint b-16 implements the application-owned registry and the sc_compose_run/atm_run CLI adapters, removes the mandatory render_template surface, and enforces the production tool-crate exclusion in REQ-RUN-0005. Sprint b-17 supplies one Python/Monty/CLI environment snapshot and the first released schema baseline. No released API or database requires a compatibility alias or a migration ladder for development cuts. Schedule limits remain embedder-supplied under ADR-RUN-0014; sc-cron starts no timer inside a consumer adaptor, owns no consumer API, and ships no HTTP/MCP/CLI surface. In-process handler resource limits are cooperative; spawned CLI children retain bounded process supervision.
+
+### Alternatives Considered
+
+#### Alternative 1: Keep the existing five-field parser behavior
+
+**Description:** Keep the existing expression parser that refuses five-field strings.
+
+**Why Rejected:** Normal crontab strings use five fields.
 
 ### Related Documents
 
@@ -3184,6 +3212,19 @@ no signing/approval gates, and no production dependency on sc-compose or ATM.
 
 ## ADR-RUN-0018: Cooperative cron operation and owned shutdown contract
 
+**Status:** Approved  
+**Version:** 0.2.0  
+**Created:** 2026-11-02  
+**Last Updated:** 2026-12-05  
+**Owner:** sc-runtime maintainers  
+**Decision Date:** 2026-11-02  
+
+### Context
+
+The problem is that an unbounded command intake can accumulate a wait queue, while cancellation can leave physical operations unfinished. This decision addresses finite capacity, truthful completion, and compatibility with custom stores that do not implement cooperative operation.
+
+### Decision
+
 This record is superseded in part by [ADR-RUN-0023](architecture.md): statements about `SqliteScheduleStore`'s cooperative cancellation apply to any `AsyncStore` whose `cooperative()` is true (`CronStorage`, `BlockingCronStorage`). All other statements stay in force.
 
 Phase C's default command intake completes this same pre-submission admission
@@ -3196,7 +3237,7 @@ checklist section 7 motivate this operational bound. Existing row-limit and
 scheduled-job concurrency decisions are unchanged; custom operation/executor
 providers retain responsibility for their explicitly documented overload policy.
 
-**Status:** Approved Phase C target; implementation planned. REQ-CRON-0020/0021
+Approved Phase C target; implementation planned. REQ-CRON-0020/0021
 and [the Phase C contract](plans/phase-c/compatibility-contract.md) specify the
 public receiver facade, legacy-safe store admission, directly mutable real
 monotonic budgets, tracked public CRUD/query, restricted generation-fenced
@@ -3232,6 +3273,43 @@ the actual admission race and persisted state after join, c-4 proves packaged
 behavior. This changes the prior strict physical-cutoff interpretation by the
 explicit human decision, not a finding waiver or implementation PASS.
 
+### Rationale
+
+NFR-RUN-0002 and the service-hardening checklist section 7 motivate the operational bound.
+
+### Consequences
+
+**Positive:**
+
+- Command intake is bounded and admission refusal is immediate.
+- A caller can distinguish a confirmed committed-late outcome, an explicit rollback, and an indeterminate result.
+
+**Negative:**
+
+- Permits remain occupied until physical completion even when a waiter cancels.
+- Providers that do not support cooperative operation cannot enter cooperative mode and remain on the documented legacy path.
+
+### Alternatives Considered
+
+#### Alternative 1: Unbounded wait queue
+
+**Description:**
+
+Allow public command intake to wait in an unbounded queue.
+
+**Why Rejected:**
+
+The command intake contract requires finite per-Scheduler capacity and immediate typed refusal.
+
+#### Alternative 2: Drop the waiter on expiry
+
+**Description:**
+
+Treat dropping a waiter or emitting early status as bounded completion.
+
+**Why Rejected:**
+
+An overrun is not successful bounded completion when physical work still remains owned.
 
 ## ADR-RUN-0019: Optional standard cron command adapter and generated wiring
 
