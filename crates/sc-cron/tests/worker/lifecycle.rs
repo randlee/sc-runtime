@@ -218,22 +218,27 @@ async fn shutdown_deadline_aborts_a_hung_run_and_records_nothing() {
     let open = fixture.store.gate_next_list();
     fixture.start(fixture.spec("second"));
     fixture.store.wait_listing(listed + 1).await;
-    tokio::time::pause();
-    let span = Duration::from_secs(5);
-    let mut shutdown = Box::pin(worker.shutdown(tokio::time::Instant::now() + span));
+    // Declared expired cutoff: no elapsed-time or host-speed assertion.
+    // The real blocking reload remains held until the waiter reports it.
+    let cutoff = tokio::time::Instant::now() - Duration::from_secs(1);
+    let mut shutdown = Box::pin(worker.shutdown(cutoff));
     std::future::poll_fn(|context| {
         assert!(shutdown.as_mut().poll(context).is_pending());
         std::task::Poll::Ready(())
     })
     .await;
-    // Cross the cutoff; merely landing on it can precede the timer wheel tick.
-    tokio::time::advance(span + Duration::from_secs(1)).await;
-    tokio::select! {
-        seen = timeout_seen.wait_for(|seen| *seen) => { seen.expect("waiter crossed cutoff"); }
-        result = &mut shutdown => panic!("shutdown returned before held reload: {result}"),
-    }
+    tokio::time::timeout(WAIT, async {
+        tokio::select! {
+            seen = timeout_seen.wait_for(|seen| *seen) => { seen.expect("waiter crossed cutoff"); }
+            result = &mut shutdown => panic!("shutdown returned before held reload: {result}"),
+        }
+    })
+    .await
+    .expect("waiter cutoff witness hung while reload held");
     open.send(()).expect("release reload after waiter cutoff");
-    let stopped = shutdown.await;
+    let stopped = tokio::time::timeout(WAIT, shutdown)
+        .await
+        .expect("physical worker join hung");
     assert!(!stopped, "the hung run outlives the shutdown deadline");
     fixture.job.wait_dropped(1).await;
     assert_eq!(fixture.row(&schedule).last_outcome, None);

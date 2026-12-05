@@ -985,7 +985,7 @@ async fn a_new_schedule_starts_at_the_first_generation() {
 mod lifecycle;
 
 #[cfg(feature = "monty")]
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() {
     use sc_cron::{HookTarget, MontyHostCall, MontyHostRegistry};
     use sc_observability_types::ServiceName;
@@ -1059,14 +1059,14 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
     job.wait_entered(1).await;
     wait_on(&hold.entered, "held Monty stop", |entered| *entered).await;
 
-    let span = Duration::from_secs(5);
-    let mut shutdown = std::pin::pin!(worker.shutdown(tokio::time::Instant::now() + span));
+    // A real host thread is held: keep the real clock and supply a past cutoff.
+    let cutoff = tokio::time::Instant::now() - Duration::from_secs(1);
+    let mut shutdown = std::pin::pin!(worker.shutdown(cutoff));
     poll_fn(|context| {
         assert!(shutdown.as_mut().poll(context).is_pending());
         Poll::Ready(())
     })
     .await;
-    tokio::time::advance(span + Duration::from_secs(1)).await;
     store.wait_recorded(&rust, RunOutcome::TimedOut).await;
     assert_eq!(
         store.get(rust.id).unwrap().unwrap().last_outcome,
@@ -1075,10 +1075,14 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
     assert!(store.get(monty.id).unwrap().unwrap().last_outcome.is_none());
     job.wait_dropped(1).await;
     // Poll the outer waiter through its cutoff while the host is still held.
-    tokio::select! {
-        seen = timeout_seen.wait_for(|seen| *seen) => { seen.expect("waiter cutoff witness"); }
-        result = &mut shutdown => panic!("shutdown returned before held host: {result}"),
-    }
+    tokio::time::timeout(WAIT, async {
+        tokio::select! {
+            seen = timeout_seen.wait_for(|seen| *seen) => { seen.expect("waiter cutoff witness"); }
+            result = &mut shutdown => panic!("shutdown returned before held host: {result}"),
+        }
+    })
+    .await
+    .expect("waiter cutoff witness hung while host held");
     hold.release();
     assert!(!tokio::time::timeout(WAIT, shutdown).await.unwrap());
     let timeouts: Vec<_> = recorder
