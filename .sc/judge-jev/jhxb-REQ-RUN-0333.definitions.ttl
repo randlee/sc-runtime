@@ -1,0 +1,22 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+
+<urn:judge-jev:definition:jhxb-REQ-RUN-0333-0> a jj:Definition ; jj:term "generated application" ; jj:text "The workspace that the template produces." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb-REQ-RUN-0333-0> .
+<urn:judge-jev:attachment:jhxb-REQ-RUN-0333-0> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0333> .
+
+<urn:judge-jev:definition:jhxb-REQ-RUN-0333-1> a jj:Definition ; jj:term "storage traits" ; jj:text "The traits of sc-storage through which adapters read and write application rows." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb-REQ-RUN-0333-1> .
+<urn:judge-jev:attachment:jhxb-REQ-RUN-0333-1> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0333> .
+
+<urn:judge-jev:definition:jhxb-REQ-RUN-0333-2> a jj:Definition ; jj:term "table management function" ; jj:text "The one function of a generated application's scaffolding that runs the create statements and the update statements of every table of that application." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb-REQ-RUN-0333-2> .
+<urn:judge-jev:attachment:jhxb-REQ-RUN-0333-2> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0333> .
+
+<urn:judge-jev:definition:jhxb-REQ-RUN-0333-3> a jj:Definition ; jj:term "cron option" ; jj:text "The scheduler feature of a generated application." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb-REQ-RUN-0333-3> .
+<urn:judge-jev:attachment:jhxb-REQ-RUN-0333-3> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0333> .
+
+<urn:judge-jev:definition:jhxb-REQ-RUN-0333-4> a jj:Definition ; jj:term "application database" ; jj:text "A database that a generated application opens for its own rows." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb-REQ-RUN-0333-4> .
+<urn:judge-jev:attachment:jhxb-REQ-RUN-0333-4> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0333> .
+
+<urn:judge-jev:definition:jhxb-REQ-RUN-0333-5> a jj:Definition ; jj:term "cron scheduler" ; jj:text "The component of sc-cron that runs schedules when they are due." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb-REQ-RUN-0333-5> .
+<urn:judge-jev:attachment:jhxb-REQ-RUN-0333-5> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0333> .
+
+<urn:judge-jev:definition:jhxb-REQ-RUN-0333-table-statement> a jj:Definition ; jj:term "table statement" ; jj:text "A statement that creates a table or changes a table's definition." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb-REQ-RUN-0333-table-statement> .
+<urn:judge-jev:attachment:jhxb-REQ-RUN-0333-table-statement> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0333> .
