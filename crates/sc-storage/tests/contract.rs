@@ -317,7 +317,7 @@ pub fn async_query_consumer<S: sc_storage::StorageQuery<Record>>(
 }
 
 #[cfg(feature = "blocking")]
-pub fn blocking_consumer<S: sc_storage::blocking::BlockingStorage<Record>>(
+pub fn blocking_consumer<S: sc_storage::blocking::BlockingStorageQuery<Record>>(
     store: &S,
     row: &Record,
     key: &[V],
