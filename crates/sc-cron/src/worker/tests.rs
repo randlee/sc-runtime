@@ -145,3 +145,152 @@ async fn expiry_rechecks_time_after_joining_each_run() {
         );
     }
 }
+
+struct OverflowClock {
+    monotonic: Instant,
+    wall: DateTime<Utc>,
+}
+#[async_trait::async_trait]
+impl Clock for OverflowClock {
+    fn now(&self) -> DateTime<Utc> {
+        self.wall
+    }
+    fn monotonic_now(&self) -> Instant {
+        self.monotonic
+    }
+    async fn sleep_until(&self, _: DateTime<Utc>) {
+        std::future::pending::<()>().await
+    }
+}
+fn overflow_clock() -> Arc<OverflowClock> {
+    let base = Instant::now();
+    let (mut low, mut high) = (0_u64, u64::MAX);
+    while low < high {
+        let middle = low + (high - low) / 2 + 1;
+        if base
+            .checked_add(std::time::Duration::from_secs(middle))
+            .is_some()
+        {
+            low = middle;
+        } else {
+            high = middle - 1;
+        }
+    }
+    let monotonic = base
+        .checked_add(std::time::Duration::from_secs(low))
+        .unwrap();
+    assert!(
+        monotonic
+            .checked_add(std::time::Duration::from_secs(10))
+            .is_none()
+    );
+    Arc::new(OverflowClock {
+        monotonic,
+        wall: "2026-12-05T00:00:00Z".parse().unwrap(),
+    })
+}
+
+#[tokio::test]
+async fn overflowing_deadline_records_hook_failure_for_worker_and_due_run() {
+    let clock = overflow_clock();
+    let at = Timestamp::from_datetime(clock.wall);
+    let store = Arc::new(crate::CronStorage::new(
+        crate::test_adapter::TestAdapter::default(),
+        crate::ScheduleLimits::default(),
+    ));
+    for (name, hook) in [
+        ("rust-overflow", HookTarget::Rust),
+        ("monty-overflow", HookTarget::monty("pass").unwrap()),
+    ] {
+        let row = store
+            .create(
+                &crate::NewSchedule {
+                    spec: crate::ScheduleSpec::with_hook(
+                        name,
+                        "* * * * *",
+                        std::time::Duration::from_secs(10),
+                        serde_json::json!({}),
+                        hook,
+                    )
+                    .unwrap(),
+                    jitter: std::time::Duration::ZERO,
+                    next_run_at: at,
+                },
+                at,
+            )
+            .await
+            .unwrap();
+        let (_shutdown, receiver) = oneshot::channel();
+        let mut worker = Worker::new(WorkerParts {
+            store: store.clone(),
+            clock: Arc::clone(&clock),
+            job: Arc::new(ExpiryJob),
+            policy: MissedTickPolicy::Coalesce,
+            coord: Arc::new(RunCoord::new()),
+            environment: Arc::new(crate::HookEnvironmentHost::new()),
+            #[cfg(feature = "monty")]
+            hosts: Arc::new(crate::MontyHostRegistry::new()),
+            controller: Arc::new(crate::operation::Controller::new()),
+            cooperative: false,
+            shutdown: receiver,
+            reload_poll: std::time::Duration::from_secs(30),
+        });
+        worker.slots.push(Slot {
+            schedule: row.clone(),
+            next: Some(clock.wall),
+            run: None,
+            queued: Queued::None,
+            last_skipped: None,
+        });
+        worker.launch(0, None).await;
+        let saved = store.get(row.id).await.unwrap().unwrap();
+        let outcome = saved.last_outcome.unwrap().to_string();
+        assert!(
+            outcome.contains("HOOK_FAILED") && outcome.contains("deadline overflows the clock"),
+            "{outcome}"
+        );
+        assert!(worker.slots[0].run.is_none());
+        store
+            .stop(row.id, row.generation, at, "test complete")
+            .await
+            .unwrap();
+    }
+    let row = store
+        .create(
+            &crate::NewSchedule {
+                spec: crate::ScheduleSpec::new(
+                    "due-overflow",
+                    "* * * * *",
+                    std::time::Duration::from_secs(10),
+                    serde_json::json!({}),
+                )
+                .unwrap(),
+                jitter: std::time::Duration::ZERO,
+                next_run_at: at,
+            },
+            at,
+        )
+        .await
+        .unwrap();
+    let scheduler =
+        crate::Scheduler::new(store.clone(), clock, Arc::new(crate::SeqJitter::default()));
+    let due = scheduler.run_due(Arc::new(ExpiryJob)).await.unwrap();
+    assert_eq!(due.len(), 1);
+    assert!(
+        due[0]
+            .outcome
+            .to_string()
+            .contains("deadline overflows the clock")
+    );
+    assert!(
+        store
+            .get(row.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .last_outcome
+            .unwrap()
+            .to_string()
+            .contains("HOOK_FAILED")
+    );
+}
