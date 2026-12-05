@@ -2,7 +2,7 @@
 use sc_storage::{StorageError, StorageRow, StorageValue};
 
 /// Persisted schedule fields, in their storage representation.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct CronRow {
     /// Stored `id` column.
     pub id: i64,
@@ -40,6 +40,15 @@ pub struct CronRow {
     pub hook_source: String,
     /// Stored `hook_environment` column.
     pub hook_environment: String,
+}
+
+impl std::fmt::Debug for CronRow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CronRow")
+            .field("id", &self.id)
+            .field("generation", &self.generation)
+            .finish_non_exhaustive()
+    }
 }
 
 impl StorageRow for CronRow {
@@ -187,5 +196,21 @@ mod tests {
         assert_eq!(encoded.len(), CronRow::COLUMNS.len());
         assert_eq!(CronRow::decode(encoded).expect("decode"), row);
         assert!(CronRow::decode(vec![StorageValue::Integer(1)]).is_err());
+        let mut sensitive = row;
+        sensitive.payload = "PAYLOAD_CANARY".into();
+        sensitive.hook_source = "SOURCE_CANARY".into();
+        sensitive.hook_environment =
+            r#"{"variables":{"KEY":{"set":"VALUE_CANARY"},"REF":{"reference":"LOCATOR_CANARY"}}}"#
+                .into();
+        let debug = format!("{sensitive:?}");
+        assert!(debug.contains("id: 1") && debug.contains("generation: 2"));
+        for secret in [
+            "PAYLOAD_CANARY",
+            "SOURCE_CANARY",
+            "VALUE_CANARY",
+            "LOCATOR_CANARY",
+        ] {
+            assert!(!debug.contains(secret), "{debug}");
+        }
     }
 }
