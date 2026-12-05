@@ -3221,7 +3221,7 @@ no signing/approval gates, and no production dependency on sc-compose or ATM.
 
 ### Context
 
-The problem is that an unbounded command intake can accumulate a wait queue, while cancellation can leave physical operations unfinished. The scheduler needs finite capacity, truthful completion, and compatibility with custom stores that do not implement cooperative operation.
+The problem is that an unbounded command intake can accumulate a wait queue, while cancellation can leave physical operations unfinished. This decision addresses finite capacity, truthful completion, and compatibility with custom stores that do not implement cooperative operation.
 
 ### Decision
 
