@@ -2661,7 +2661,7 @@ option excludes is absent from the rendered project) and of
 
 ### Rationale
 
-Amended for the SQLite implementation at revision `6b79030` under approved Phase G D1–D3 ([intent](plans/phase-g/intent.md)). The native writer owns the SQLite connection and drives only its receive and batch-collection futures. The native transaction bridge receives typed commands through blocking channels; the async transaction producer stays on the caller’s task. The bridge does not drive futures with `block_on`.
+Amended for the SQLite implementation at revision `6b79030` under approved Phase G D1–D3 ([intent](plans/phase-g/intent.md)). The writer queue protects the single writable SQLite connection; the native writer drives its receive and batch-collection futures. The native transaction bridge receives typed commands through blocking channels; the async transaction producer stays on the caller’s task. The bridge does not drive futures with `block_on`.
 
 Owner, 2026-10-25. These crates run on macOS, Linux, and Windows, and some sit on a high-rate write path. The rusqlite writer drains with `yield_now` inside a 1 ms budget. [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) asks `sc-lint-runtime` for the rules. sc-lint 0.8.0 does not have them.
 
