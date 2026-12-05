@@ -267,15 +267,16 @@ fn fixed_origin_rows_use_exact_taxonomy_and_best_effort_envelope() {
     }
 }
 
-#[test]
-fn python_resolved_target_carries_the_same_arc_through_run_target() {
+#[tokio::test]
+async fn python_resolved_target_carries_the_same_arc_through_run_target() {
     let recorder = Arc::new(RecordingCanonicalLog::new(
         ServiceName::new("python").unwrap(),
     ));
     let logger: SharedCanonicalLog = recorder;
-    let store = Arc::new(
-        crate::SqliteScheduleStore::open_in_memory(crate::ScheduleLimits::default()).unwrap(),
-    );
+    let store = Arc::new(crate::CronStorage::new(
+        crate::test_adapter::TestAdapter::default(),
+        crate::ScheduleLimits::default(),
+    ));
     let clock = Arc::new(crate::SystemClock);
     let scheduler = crate::Scheduler::new_with_logger(
         store,
@@ -292,7 +293,7 @@ fn python_resolved_target_carries_the_same_arc_through_run_target() {
     .unwrap();
     let root = tempfile::tempdir().expect("hook root");
     spec.hook = crate::HookTarget::python(root.path().join("b15-hook.py")).unwrap();
-    let row = scheduler.start(spec).unwrap();
+    let row = scheduler.start_async(spec).await.unwrap();
     let job: Arc<dyn crate::Job> = Arc::new(Idle);
     let before = Arc::strong_count(&logger);
     let target = resolve(&job, &row, &logger, None).unwrap();
@@ -308,9 +309,10 @@ async fn feed_join_panic_emits_origin_then_one_recorded_terminal_and_drops_guard
     let recorder = Arc::new(RecordingCanonicalLog::new(
         ServiceName::new("feed").unwrap(),
     ));
-    let store = Arc::new(
-        crate::SqliteScheduleStore::open_in_memory(crate::ScheduleLimits::default()).unwrap(),
-    );
+    let store = Arc::new(crate::CronStorage::new(
+        crate::test_adapter::TestAdapter::default(),
+        crate::ScheduleLimits::default(),
+    ));
     let clock = Arc::new(crate::SystemClock);
     let scheduler = crate::Scheduler::new_with_logger(
         store.clone(),
@@ -319,7 +321,7 @@ async fn feed_join_panic_emits_origin_then_one_recorded_terminal_and_drops_guard
         recorder.clone(),
     );
     let row = scheduler
-        .start(
+        .start_async(
             crate::ScheduleSpec::new(
                 "feed-panic",
                 "* * * * *",
@@ -328,6 +330,7 @@ async fn feed_join_panic_emits_origin_then_one_recorded_terminal_and_drops_guard
             )
             .unwrap(),
         )
+        .await
         .unwrap();
     let coord = Arc::new(RunCoord::with_logger(recorder.clone()));
     let (_, shutdown) = tokio::sync::oneshot::channel();
@@ -382,7 +385,13 @@ async fn feed_join_panic_emits_origin_then_one_recorded_terminal_and_drops_guard
         events[1].diagnostic.as_ref().unwrap().code.as_str(),
         "JOB_FAILED"
     );
-    let persisted = store.get(row.id).unwrap().unwrap().last_outcome.unwrap();
+    let persisted = store
+        .get(row.id)
+        .await
+        .unwrap()
+        .unwrap()
+        .last_outcome
+        .unwrap();
     assert_eq!(
         persisted.failure_parts().unwrap().code,
         Some("FEED_JOIN_FAILED")
@@ -403,17 +412,18 @@ impl crate::Job for Idle {
     }
 }
 
-#[test]
-fn failed_terminal_rows_keep_exact_legacy_detail_bytes_and_fixed_origin() {
+#[tokio::test]
+async fn failed_terminal_rows_keep_exact_legacy_detail_bytes_and_fixed_origin() {
     let clock = Arc::new(crate::ManualClock::new(
         chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
     ));
-    let store = Arc::new(
-        crate::SqliteScheduleStore::open_in_memory(crate::ScheduleLimits::default()).unwrap(),
-    );
+    let store = Arc::new(crate::CronStorage::new(
+        crate::test_adapter::TestAdapter::default(),
+        crate::ScheduleLimits::default(),
+    ));
     let scheduler = crate::Scheduler::new(store, clock, Arc::new(crate::SeqJitter::default()));
     let row = scheduler
-        .start(
+        .start_async(
             crate::ScheduleSpec::new(
                 "bytes",
                 "* * * * *",
@@ -422,6 +432,7 @@ fn failed_terminal_rows_keep_exact_legacy_detail_bytes_and_fixed_origin() {
             )
             .unwrap(),
         )
+        .await
         .unwrap();
     for (outcome, expected) in [
         (

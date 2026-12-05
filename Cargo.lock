@@ -2127,6 +2127,7 @@ dependencies = [
  "sc-command",
  "sc-cron",
  "sc-observability-types",
+ "sc-storage",
  "serde",
  "serde_json",
  "tempfile",

@@ -452,7 +452,9 @@ async fn every_store_path_observes_shortening_while_waiting_on_real_connection_m
     }
     for operation in 0..12 {
         let scheduler = make_scheduler(2);
-        let row = scheduler.start(spec("existing")).unwrap();
+        let row =
+            crate::test_adapter::common::memory::wait(scheduler.start_async(spec("existing")))
+                .unwrap();
         let store = Arc::clone(scheduler.store());
         let (release, holder) = hold(Arc::clone(&store));
         let _holder = HeldConnection(Some(release.clone()), Some(holder));
@@ -665,7 +667,8 @@ async fn generation_fenced_terminal_cleanup_has_independent_admission_while_comm
         .with_command_capacity(1)
         .unwrap(),
     );
-    let row = scheduler.start(spec("cleanup")).unwrap();
+    let row =
+        crate::test_adapter::common::memory::wait(scheduler.start_async(spec("cleanup"))).unwrap();
     let job = Arc::new(GateJob {
         entered: tokio::sync::Notify::new(),
         release: tokio::sync::Notify::new(),
@@ -773,7 +776,9 @@ async fn uncertain_worker_end_is_reported_once_without_automatic_mutation_replay
         Arc::new(crate::SeqJitter::default()),
         logger,
     );
-    let row = scheduler.start(spec("uncertain-end")).unwrap();
+    let row =
+        crate::test_adapter::common::memory::wait(scheduler.start_async(spec("uncertain-end")))
+            .unwrap();
     let worker = scheduler
         .spawn_worker_cooperative(Arc::new(DeleteJob(Arc::clone(&store))))
         .unwrap();

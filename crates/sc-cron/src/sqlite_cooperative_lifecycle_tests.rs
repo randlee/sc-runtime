@@ -16,24 +16,28 @@ async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
     let guard = controller.register(false, None, true).unwrap();
     let operation = tokio::spawn(async move {
         controller
-            .run(guard, move || {
-                scope::set_commit_gate(move |after| {
-                    if after {
-                        let _ = entered.send(());
-                        let _ = wait.recv();
-                    }
-                });
-                store.with_operation_context(&context, |store| {
-                    let now = Timestamp::from_datetime(chrono::Utc::now());
-                    store.create(
-                        &NewSchedule {
-                            spec: spec("held-native"),
-                            jitter: Duration::ZERO,
-                            next_run_at: now,
-                        },
-                        now,
-                    )
+            .run(guard, async move {
+                tokio::task::spawn_blocking(move || {
+                    scope::set_commit_gate(move |after| {
+                        if after {
+                            let _ = entered.send(());
+                            let _ = wait.recv();
+                        }
+                    });
+                    store.with_operation_context(&context, |store| {
+                        let now = Timestamp::from_datetime(chrono::Utc::now());
+                        store.create(
+                            &NewSchedule {
+                                spec: spec("held-native"),
+                                jitter: Duration::ZERO,
+                                next_run_at: now,
+                            },
+                            now,
+                        )
+                    })
                 })
+                .await
+                .expect("blocking SQLite operation")
             })
             .await
     });
@@ -149,15 +153,10 @@ fn physical_permit_survives_shutdown_of_its_async_runtime() {
     let guard = controller.register(false, None, true).unwrap();
     let (entered, ready) = mpsc::channel();
     let (release, wait) = mpsc::channel();
-    let cloned = Arc::clone(&controller);
-    let _owner = runtime.spawn(async move {
-        cloned
-            .run(guard, move || {
-                entered.send(()).unwrap();
-                let _ = wait.recv();
-                Ok(())
-            })
-            .await
+    let _owner = runtime.spawn_blocking(move || {
+        let _guard = guard;
+        entered.send(()).unwrap();
+        let _ = wait.recv();
     });
     ready.recv().unwrap();
     runtime.shutdown_background();

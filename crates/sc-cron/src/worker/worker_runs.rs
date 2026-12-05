@@ -18,9 +18,8 @@ use tokio::task::JoinError;
 use super::*;
 use crate::clock::sleep_until_monotonic;
 
-impl<S, C> Worker<S, C>
+impl<C> Worker<C>
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
 {
     /// Joins every in-flight run at once.
@@ -54,12 +53,12 @@ where
                 (index, finished, guard) = finished(&mut self.slots) => {
                     self.on_finished(index, finished, guard).await;
                 }
-                () = sleep_until_monotonic(clock.as_ref(), nearest.unwrap_or(Instant::now())), if nearest.is_some() => {
+                () = sleep_until_monotonic(clock.as_ref(), nearest.unwrap_or_else(|| clock.monotonic_now())), if nearest.is_some() => {
                     self.abort_abortable(Some(self.clock.monotonic_now())).await;
                 }
                 () = async {
                     if let Some(deadline) = shutdown_at {
-                        let _ = tokio::time::timeout_at(deadline, std::future::pending::<()>()).await;
+                        sleep_until_monotonic(clock.as_ref(), deadline.into_std()).await;
                     }
                 }, if shutdown_at.is_some() => {
                     siblings_aborted = true;

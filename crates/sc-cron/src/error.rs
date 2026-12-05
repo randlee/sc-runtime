@@ -237,7 +237,6 @@ pub(crate) enum StoreErrorReason {
     WorkerRuntimeUnavailable,
     CompletionOwnerRequired,
     CallbackFailed,
-    StoreOwnerFailed,
 }
 
 impl StoreErrorReason {
@@ -252,7 +251,6 @@ impl StoreErrorReason {
             Self::WorkerRuntimeUnavailable => "worker_runtime_unavailable",
             Self::CompletionOwnerRequired => "operation_completion_owner_required",
             Self::CallbackFailed => "operation_callback_failed",
-            Self::StoreOwnerFailed => "store_owner_failed",
         }
     }
 
@@ -277,7 +275,7 @@ impl StoreErrorReason {
             Self::CompletionOwnerRequired => {
                 "stop and physically join application-owned work before acknowledging completion; framework workers require their WorkerHandle join"
             }
-            Self::CallbackFailed | Self::StoreOwnerFailed => StoreErrorKind::Unavailable.recovery(),
+            Self::CallbackFailed => StoreErrorKind::Unavailable.recovery(),
         }
     }
 }
