@@ -105,7 +105,12 @@ async fn lock_precedes_stores_then_routes_and_mcp() {
     });
     let _endpoint = tokio::time::timeout(crate::constants::HANG_GUARD, ready_rx)
         .await
-        .expect("daemon readiness hang guard")
+        .unwrap_or_else(|_| {
+            panic!(
+                "daemon readiness hang guard; order={:?}",
+                order.lock().expect("order")
+            )
+        })
         .expect("daemon ready");
     let seen = order.lock().expect("order").clone();
     assert_eq!(seen.first().copied(), Some("stores"));
@@ -115,7 +120,7 @@ async fn lock_precedes_stores_then_routes_and_mcp() {
     let _ = stop_tx.send(());
     tokio::time::timeout(crate::constants::HANG_GUARD, task)
         .await
-        .expect("daemon shutdown hang guard")
+        .unwrap_or_else(|_| panic!("daemon shutdown hang guard; order={seen:?}"))
         .expect("join")
         .expect("run");
 }

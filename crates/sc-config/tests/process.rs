@@ -1,10 +1,13 @@
 #[path = "support/mod.rs"]
 mod support;
 
+use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
 use serde_json::json;
 use support::{TempDir, write_file};
+
+const CHILD_HANG_GUARD: std::time::Duration = std::time::Duration::from_secs(1800);
 
 #[test]
 fn child_entry() {
@@ -54,12 +57,52 @@ fn helper(current_dir: &std::path::Path) -> Command {
         .current_dir(current_dir)
         .args(["--exact", "child_entry", "--nocapture", "--test-threads=1"])
         .env("SC_CONFIG_TEST_CHILD", "1");
-    for name in ["PATH", "SYSTEMROOT", "SystemRoot", "WINDIR"] {
+    #[cfg(windows)]
+    for name in ["SYSTEMROOT", "SystemRoot", "WINDIR"] {
         if let Some(value) = std::env::var_os(name) {
             command.env(name, value);
         }
     }
     command
+}
+
+async fn child_output(command: &mut Command) -> std::process::Output {
+    let mut child = command
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("spawn child");
+    let mut stdout = child.stdout.take().expect("child stdout");
+    let mut stderr = child.stderr.take().expect("child stderr");
+    let mut captured_stdout = Vec::new();
+    let mut captured_stderr = Vec::new();
+    let outcome = tokio::time::timeout(CHILD_HANG_GUARD, async {
+        let (status, stdout_result, stderr_result) = tokio::join!(
+            child.wait(),
+            stdout.read_to_end(&mut captured_stdout),
+            stderr.read_to_end(&mut captured_stderr)
+        );
+        stdout_result.expect("read child stdout");
+        stderr_result.expect("read child stderr");
+        status.expect("wait for child")
+    })
+    .await;
+    let status = match outcome {
+        Ok(status) => status,
+        Err(_) => {
+            let kill = child.start_kill();
+            panic!(
+                "child hang guard; kill={kill:?}; stdout={:?}; stderr={:?}",
+                String::from_utf8_lossy(&captured_stdout),
+                String::from_utf8_lossy(&captured_stderr)
+            );
+        }
+    };
+    std::process::Output {
+        status,
+        stdout: captured_stdout,
+        stderr: captured_stderr,
+    }
 }
 
 #[tokio::test]
@@ -68,16 +111,12 @@ async fn load_reads_the_child_directory_and_environment() {
     let config = dir.path().join("config");
     std::fs::create_dir(&config).unwrap();
     write_file(&config, "default.json", r#"{"a":0}"#);
-    let output = tokio::time::timeout(
-        std::time::Duration::from_secs(1800),
+    let output = child_output(
         helper(dir.path())
             .env("MY_APP__A", "1")
-            .env("SC_CONFIG_TEST_MODE", "load")
-            .output(),
+            .env("SC_CONFIG_TEST_MODE", "load"),
     )
-    .await
-    .expect("child process hang guard")
-    .unwrap();
+    .await;
     assert!(
         output.status.success(),
         "{}",
@@ -92,17 +131,13 @@ async fn loader_ignores_the_process_environment() {
     let dir = TempDir::new();
     let config = TempDir::new();
     write_file(config.path(), "default.json", r#"{"a":0}"#);
-    let output = tokio::time::timeout(
-        std::time::Duration::from_secs(1800),
+    let output = child_output(
         helper(dir.path())
             .env("MY_APP__A", "1")
             .env("SC_CONFIG_TEST_MODE", "loader")
-            .env("SC_CONFIG_TEST_DIR", config.path())
-            .output(),
+            .env("SC_CONFIG_TEST_DIR", config.path()),
     )
-    .await
-    .expect("child process hang guard")
-    .unwrap();
+    .await;
     assert!(
         output.status.success(),
         "{}",
