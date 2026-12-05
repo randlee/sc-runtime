@@ -190,15 +190,22 @@ mod tests {
 
     #[cfg(feature = "cron")]
     fn assert_no_cron_worker_events(root: &Path) {
-        let log = root.join("logs").join(format!("{}.log.jsonl", daemon::APP_NAME));
+        let log = root
+            .join("logs")
+            .join(format!("{}.log.jsonl", daemon::APP_NAME));
         let lines = match std::fs::read_to_string(log) {
             Ok(lines) => lines,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
             Err(error) => panic!("flushed log: {error}"),
         };
         for line in lines.lines() {
-            let event: sc_observability_types::LogEvent = serde_json::from_str(line).expect("event");
-            assert_ne!(event.target.as_str(), "cron.worker", "cron worker must not start after rejected capacity");
+            let event: sc_observability_types::LogEvent =
+                serde_json::from_str(line).expect("event");
+            assert_ne!(
+                event.target.as_str(),
+                "cron.worker",
+                "cron worker must not start after rejected capacity"
+            );
         }
     }
 
