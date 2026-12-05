@@ -428,14 +428,23 @@ impl Drop for ReapTimer {
 }
 
 fn start_reap_timer(bound: tokio::sync::oneshot::Sender<()>) -> io::Result<ReapTimer> {
+    start_reap_timer_with(bound, |cancelled| {
+        matches!(
+            cancelled.recv_timeout(REAP_AFTER_KILL),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+        )
+    })
+}
+
+fn start_reap_timer_with(
+    bound: tokio::sync::oneshot::Sender<()>,
+    wait: impl FnOnce(std::sync::mpsc::Receiver<()>) -> bool + Send + 'static,
+) -> io::Result<ReapTimer> {
     let (cancel, cancelled) = std::sync::mpsc::channel::<()>();
     let thread = std::thread::Builder::new()
         .name("sc-cron-reap-bound".to_owned())
         .spawn(move || {
-            if matches!(
-                cancelled.recv_timeout(REAP_AFTER_KILL),
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
-            ) {
+            if wait(cancelled) {
                 let _ = bound.send(());
             }
         })?;
@@ -462,15 +471,13 @@ async fn reap_killed_with_timer<T>(
     // Fail closed immediately when no real-time bound can be established.
     // The caller drops Tree on this error, retrying group cleanup. Do not
     // report child.reap_timeout: no reap deadline has actually elapsed.
-    let timer = start_timer(bound).map_err(|error| {
+    let _timer = start_timer(bound).map_err(|error| {
         io::Error::new(error.kind(), format!("reap timer could not start: {error}"))
     })?;
-    let result = await_reap(tree, logger, correlation, async {
+    await_reap(tree, logger, correlation, async {
         let _ = bounded.await;
     })
-    .await;
-    drop(timer);
-    result
+    .await
 }
 
 async fn await_reap(
@@ -652,15 +659,44 @@ mod tests {
         .map_err(|error| crate::CronError::HookFailed(error.to_string()))
     }
 
+    fn drop_timer_guarded(timer: ReapTimer) {
+        let (done, finished) = std::sync::mpsc::sync_channel(1);
+        std::thread::spawn(move || {
+            drop(timer);
+            let _ = done.send(());
+        });
+        finished
+            .recv_timeout(crate::ManualClock::HANG_GUARD)
+            .expect("timer join hung");
+    }
+
     #[test]
     fn cancelled_reap_timer_is_joined_without_waiting_for_its_bound() {
         let (bound, mut observed) = tokio::sync::oneshot::channel();
-        let timer = start_reap_timer(bound).unwrap();
-        drop(timer);
+        let timer = start_reap_timer_with(bound, |cancelled| cancelled.recv().is_ok()).unwrap();
+        drop_timer_guarded(timer);
         assert!(matches!(
             observed.try_recv(),
             Err(tokio::sync::oneshot::error::TryRecvError::Closed)
         ));
+    }
+
+    #[test]
+    fn reap_timer_fires_only_when_expiry_is_driven() {
+        let (bound, mut observed) = tokio::sync::oneshot::channel();
+        let (expire, expiry) = std::sync::mpsc::channel();
+        let timer = start_reap_timer_with(bound, move |_| {
+            expiry.recv().unwrap();
+            true
+        })
+        .unwrap();
+        assert!(matches!(
+            observed.try_recv(),
+            Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+        ));
+        expire.send(()).unwrap();
+        drop_timer_guarded(timer);
+        assert_eq!(observed.try_recv(), Ok(()));
     }
 
     #[cfg(unix)]
@@ -692,14 +728,36 @@ mod tests {
                 Box::pin(async { Ok(ExitStatus::from_raw(0)) })
             }
         }
-        let mut tree = Tree {
-            child: Box::new(Reaped),
-            reaped: false,
-        };
-        reap_killed_with_timer(&mut tree, &crate::noop_logger(), None, start_reap_timer)
-            .await
-            .unwrap();
-        assert!(tree.reaped);
+        let worker = tokio::task::spawn_blocking(|| {
+            let mut tree = Tree {
+                child: Box::new(Reaped),
+                reaped: false,
+            };
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            runtime
+                .block_on(reap_killed_with_timer(
+                    &mut tree,
+                    &crate::noop_logger(),
+                    None,
+                    |bound| {
+                        start_reap_timer_with(bound, |cancelled| {
+                            let _ = cancelled.recv();
+                            false
+                        })
+                    },
+                ))
+                .unwrap();
+            tree.reaped
+        });
+        assert!(
+            tokio::time::timeout(crate::ManualClock::HANG_GUARD, worker)
+                .await
+                .unwrap()
+                .unwrap()
+        );
     }
 
     /// Returns whether an unreapable fake child was reaped after an immediate bound.
