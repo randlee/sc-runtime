@@ -41,4 +41,3 @@ pub struct DaemonConfig {
     #[serde(default)]
     pub endpoint_flag: Option<String>,
 }
-
