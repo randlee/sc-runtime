@@ -154,50 +154,76 @@ async fn reused_query_values_are_checked_against_the_requested_row_type() {
 
 #[tokio::test]
 async fn restored_count_matches_filter_rows_and_delete_reports_presence() {
-    use test_rows::native_result;
     let (_dir, path) = test_rows::file();
     let db = test_rows::open(path).unwrap();
-    db.read_pool.freeze_clock();
     for id in 1..=3 {
-        native_result(db.write(&scalar(id, Some("counted"))))
-            .await
-            .unwrap();
+        db.write(&scalar(id, Some("counted"))).await.unwrap();
     }
     let filter = condition("id", Op::Ge, vec![V::Integer(2)]);
     let order = Order::new::<Scalar>("id", false).unwrap();
-    let rows = native_result(StorageQuery::<Scalar>::read_where(
-        &db,
-        &filter,
-        &order,
-        NonZeroU32::new(10).unwrap(),
-    ))
-    .await
-    .unwrap();
+    let rows =
+        StorageQuery::<Scalar>::read_where(&db, &filter, &order, NonZeroU32::new(10).unwrap())
+            .await
+            .unwrap();
     assert_eq!(rows.iter().map(|row| row.id).collect::<Vec<_>>(), [2, 3]);
-    let count = native_result(StorageQuery::<Scalar>::count(&db, &filter))
-        .await
-        .unwrap();
+    let count = StorageQuery::<Scalar>::count(&db, &filter).await.unwrap();
     assert_eq!(count, rows.len() as u64);
     assert!(
-        native_result(StorageQuery::<Scalar>::delete(&db, &[V::Integer(2)]))
+        StorageQuery::<Scalar>::delete(&db, &[V::Integer(2)])
             .await
             .unwrap()
     );
     assert!(
-        !native_result(StorageQuery::<Scalar>::delete(&db, &[V::Integer(2)]))
+        !StorageQuery::<Scalar>::delete(&db, &[V::Integer(2)])
             .await
             .unwrap()
     );
     assert_eq!(
-        native_result(StorageQuery::<Scalar>::count(&db, &filter))
-            .await
-            .unwrap(),
+        StorageQuery::<Scalar>::count(&db, &filter).await.unwrap(),
         1
     );
     assert!(
-        native_result(Storage::<Scalar>::read(&db, &[V::Integer(1)]))
+        Storage::<Scalar>::read(&db, &[V::Integer(1)])
             .await
             .unwrap()
             .is_some()
+    );
+}
+
+#[tokio::test]
+async fn native_constraint_retains_its_source_through_the_writer_reply() {
+    use std::error::Error;
+    let (_dir, path) = test_rows::file();
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute_batch("CREATE TRIGGER deny_negative BEFORE INSERT ON composite WHEN NEW.n < 0 BEGIN SELECT RAISE(ABORT, 'negative refused'); END;")
+        .unwrap();
+    let db = test_rows::open(path).unwrap();
+    let error = db
+        .write(&Composite {
+            tenant: "t".into(),
+            n: -1,
+            value: "denied".into(),
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+    assert!(!error.retryable());
+    let native = error
+        .source()
+        .unwrap()
+        .downcast_ref::<rusqlite::Error>()
+        .unwrap();
+    match native {
+        rusqlite::Error::SqliteFailure(code, _) => {
+            assert_eq!(code.extended_code, rusqlite::ffi::SQLITE_CONSTRAINT_TRIGGER)
+        }
+        _ => panic!("native trigger refusal must survive the public reply: {native:?}"),
+    }
+    assert!(
+        Storage::<Composite>::read_all(&db)
+            .await
+            .unwrap()
+            .is_empty()
     );
 }

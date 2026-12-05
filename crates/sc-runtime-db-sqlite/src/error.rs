@@ -12,7 +12,7 @@ pub(crate) fn failure(kind: K, code: &'static str, message: impl Into<String>) -
             "Retry after capacity becomes available; this operation was not accepted."
         }
         CODE_DEADLINE_EXCEEDED => {
-            "Check the database before retrying a write whose result is unknown."
+            "An accepted write may still commit after this deadline. Inspect the database to determine its outcome; do not retry automatically."
         }
         _ => "Inspect the source error and correct the SQLite operation before retrying.",
     };

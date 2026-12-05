@@ -32,6 +32,7 @@ tracing = "0.1"
 sc-lint-attributes = "0.8.9"
 
 [dev-dependencies]
+hexide-testing = { version = "0.1.0", path = "../hexide-testing", features = ["tokio"] }
 sc-runtime-db-sqlite = { version = "0.4.0", path = ".", default-features = false, features = ["test-util"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "test-util"] }
 tempfile = "3"

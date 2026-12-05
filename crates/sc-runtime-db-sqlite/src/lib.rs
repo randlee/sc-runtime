@@ -1,4 +1,5 @@
 //! SQLite substrate copied from atm-core at 08db61f4.
+#![cfg(any(feature = "async", feature = "blocking"))]
 mod batch;
 mod constants;
 mod error;

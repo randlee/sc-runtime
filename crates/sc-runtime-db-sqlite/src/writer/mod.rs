@@ -39,9 +39,9 @@ const WRITER_SHUTDOWN_JOIN_DEADLINE: Duration = Duration::from_secs(5);
 #[cfg(feature = "test-util")]
 use crate::test_util::HANG_GUARD as WRITER_SHUTDOWN_JOIN_DEADLINE;
 
-/// The sole mutable SQLite connection. Both typed writer operations and the
-/// remaining blocking control-path boundary borrow this queue, so SQLite
-/// mutations cannot race on independent writer connections.
+/// The queue protects the one writable SQLite connection. The writer thread
+/// executes admitted messages under this lock, so queued mutations cannot
+/// race on independent writer connections.
 pub(crate) struct SerialWriterQueue {
     connection: Mutex<SqliteConnection>,
 }
@@ -587,6 +587,52 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn admitted_write_timeout_does_not_cancel_a_later_native_commit() {
+        let _guard = HangGuard::new();
+        let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
+        let writer = SqliteWriter {
+            sender: Some(sender),
+            worker: None,
+            observability: Arc::new(NullSqliteObservability),
+            write_op_deadline: Duration::from_secs(1),
+            shutdown_join_deadline: WRITER_SHUTDOWN_JOIN_DEADLINE,
+        };
+        let mut pending = Box::pin(writer.submit_async(WriteOp::Raw {
+            sql: "INSERT INTO timed_out VALUES(1)".into(),
+            params: vec![],
+        }));
+        poll_pending(pending.as_mut()).await;
+        tokio::time::advance(Duration::from_secs(1)).await;
+        let error = pending.await.unwrap_err();
+        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Timeout);
+        assert_eq!(error.code(), crate::constants::CODE_DEADLINE_EXCEEDED);
+        assert!(!error.retryable());
+        assert!(error.recovery().contains("may still commit"));
+        assert!(error.recovery().contains("do not retry automatically"));
+        let queued = first_queued_write(&mut receiver);
+        // Clock control covered only a held channel reply. The retained work
+        // now runs through the real native batch path on the real clock.
+        tokio::time::resume();
+        let target = SharedDbTarget::InMemory {
+            uri: "file:late-native-commit?mode=memory&cache=shared".into(),
+        };
+        let queue = SerialWriterQueue::open(&target).unwrap();
+        queue.with_connection(|connection| {
+            connection
+                .execute_batch("CREATE TABLE timed_out(id)")
+                .unwrap();
+            batch::process_batch(&target, connection, vec![queued]);
+            assert_eq!(
+                connection
+                    .query_row("SELECT count(*) FROM timed_out", [], |row| row
+                        .get::<_, i64>(0))
+                    .unwrap(),
+                1
+            );
+        });
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn unadmitted_write_is_retryable_queue_full() {
         let _guard = HangGuard::new();
         let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
@@ -668,18 +714,22 @@ mod tests {
     #[cfg(feature = "test-util")]
     #[test]
     fn non_deadline_tests_use_one_hang_guard_config() {
-        let db =
+        let (_dir, path) = crate::test_rows::file();
+        for db in [
             crate::SharedDb::open_in_memory_with_observability(Arc::new(NullSqliteObservability))
-                .unwrap();
-        assert_eq!(
-            db.read_pool.request_deadline(),
-            crate::test_util::HANG_GUARD
-        );
-        assert_eq!(db.writer.write_op_deadline, crate::test_util::HANG_GUARD);
-        assert_eq!(
-            db.writer.shutdown_join_deadline,
-            crate::test_util::HANG_GUARD
-        );
+                .unwrap(),
+            crate::test_rows::open(path).unwrap(),
+        ] {
+            assert_eq!(
+                db.read_pool.request_deadline(),
+                crate::test_util::HANG_GUARD
+            );
+            assert_eq!(db.writer.write_op_deadline, crate::test_util::HANG_GUARD);
+            assert_eq!(
+                db.writer.shutdown_join_deadline,
+                crate::test_util::HANG_GUARD
+            );
+        }
         assert_eq!(
             crate::SharedReadPoolConfig::default().pool.request_deadline,
             Duration::from_secs(10),
