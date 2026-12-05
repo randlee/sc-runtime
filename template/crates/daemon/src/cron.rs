@@ -132,7 +132,7 @@ pub fn open(
     hook_environment: sc_cron::HookEnvironmentHost,
     #[cfg(feature = "monty")] monty_hosts: sc_cron::MontyHostRegistry,
 ) -> Result<sc_cron::Scheduler<sc_cron::CronStorage, sc_cron::SystemClock, sc_cron::SystemJitter>, sc_cron::CronError> {
-    service::apply_sqlite_schema(&database, &[sc_cron::SQLITE_SCHEMA]).map_err(|error| {
+    database.apply_schema(sc_cron::SQLITE_SCHEMA).map_err(|error| {
         sc_cron::CronError::Store(sc_cron::StoreError::new(
             sc_cron::StoreErrorKind::Other, "failed to apply cron schema",
         ).with_source(error))
