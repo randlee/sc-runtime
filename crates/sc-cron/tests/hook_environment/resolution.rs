@@ -202,6 +202,45 @@ async fn canonical_symlinks_cannot_escape_file_or_root_policy() {
     );
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn unrelated_dangling_allowlist_entries_do_not_deny_an_authorized_file() {
+    let root = tempfile::tempdir().unwrap();
+    let allowed = root.path().join("allowed.env");
+    std::fs::write(&allowed, "A=one\n").unwrap();
+    let dangling = root.path().join("dangling.env");
+    std::os::unix::fs::symlink(root.path().join("missing.env"), &dangling).unwrap();
+    for host in [
+        HookEnvironmentHost::new()
+            .allow_dotenv_file(&dangling)
+            .unwrap()
+            .allow_dotenv_file(&allowed)
+            .unwrap(),
+        HookEnvironmentHost::new()
+            .allow_dotenv_root(&dangling)
+            .unwrap()
+            .allow_dotenv_root(root.path())
+            .unwrap(),
+    ] {
+        assert_eq!(
+            run_policy(
+                HookEnvironment::new().dotenv(&allowed, true).unwrap(),
+                host.clone()
+            )
+            .await,
+            RunOutcome::Ok
+        );
+        assert_code(
+            &run_policy(
+                HookEnvironment::new().dotenv(&dangling, false).unwrap(),
+                host,
+            )
+            .await,
+            "ENV_FILE_DENIED",
+        );
+    }
+}
+
 #[tokio::test]
 async fn dotenv_never_evaluates_and_rejects_malformed_duplicate_or_oversize_data() {
     let root = tempfile::tempdir().expect("root");

@@ -140,19 +140,15 @@ pub(super) fn read(
         }
     };
     let canonical = expected(source.path())?;
-    let files = allowed_files
+    let file_allowed = allowed_files
         .iter()
-        .map(|p| expected(p))
-        .collect::<Result<Vec<_>, _>>()?;
-    let roots = allowed_roots
+        .filter_map(|path| expected(path).ok())
+        .any(|path| path == canonical);
+    let root_allowed = allowed_roots
         .iter()
-        .map(|p| expected(p))
-        .collect::<Result<Vec<_>, _>>()?;
-    if !files.iter().any(|p| p == &canonical)
-        && !roots
-            .iter()
-            .any(|p| canonical != *p && canonical.starts_with(p))
-    {
+        .filter_map(|path| expected(path).ok())
+        .any(|path| canonical != path && canonical.starts_with(path));
+    if !file_allowed && !root_allowed {
         return Err(EnvironmentFailure::FileDenied);
     }
     // Authorization precedes absence classification. Reject special targets
