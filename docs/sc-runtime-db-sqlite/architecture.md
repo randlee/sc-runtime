@@ -270,3 +270,11 @@ that retains the full key returns before INSERT and rolls back its savepoint,
 preventing duplicate logical NULL keys and retained trigger side effects.
 File-backed async/blocking regressions preserve the original row and empty
 audit, check typed refusal, and retain ordinary nullable-key replacement.
+
+### Nullable insert refusal provenance (.172.43)
+
+An existing nullable full key is an adapter-owned Constraint refusal, without
+an invented native primary-key error. Genuine native SELECT and INSERT errors
+still retain their original SQLite sources. File-backed async/blocking tests
+check the source-free refusal and unchanged original row, then real CHECK and
+missing-table failures through the same atomic insert path.

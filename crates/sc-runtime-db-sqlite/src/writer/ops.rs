@@ -447,10 +447,13 @@ fn insert(
             .and_then(|mut statement| statement.exists(params_from_iter(key)))
             .map_err(writer_error)?;
         if exists {
-            return Err(writer_error(rusqlite::Error::SqliteFailure(
-                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CONSTRAINT_PRIMARYKEY),
-                Some("full storage key already exists".into()),
-            )));
+            return Err(StorageError::new(
+                StorageErrorKind::Constraint,
+                crate::constants::CODE_SQLITE,
+                "full storage key already exists",
+                false,
+                "Use write to replace the existing row, or choose another full key.",
+            ));
         }
     }
     crate::batch::execute_sql(

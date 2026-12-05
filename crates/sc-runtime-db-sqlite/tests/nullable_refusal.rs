@@ -119,3 +119,83 @@ fn blocking_refused_nullable_replacement_keeps_one_row_and_rolls_back_trigger() 
     rows.sort_by_key(|r: &Nullable| r.n);
     assert_eq!(rows, [row(1, "old"), row(2, "new")]);
 }
+
+fn assert_adapter_owned(error: StorageError) {
+    assert_eq!(error.kind(), StorageErrorKind::Constraint);
+    assert_eq!(error.code(), "DBSQ.SQLITE");
+    assert!(!error.retryable());
+    assert!(
+        std::error::Error::source(&error).is_none(),
+        "a successful nullable-key lookup did not produce a native SQLite failure"
+    );
+}
+fn native_source(error: &StorageError) -> &rusqlite::Error {
+    std::error::Error::source(error)
+        .expect("actual native failure source")
+        .downcast_ref::<rusqlite::Error>()
+        .expect("original rusqlite error")
+}
+#[cfg(feature = "async")]
+async fn insert(db: &SharedDb, value: Nullable) -> Result<(), StorageError> {
+    let spec = sc_storage::TransactionSpec::new(
+        "nullable provenance",
+        sc_storage::TransactionMode::ReadWrite,
+    );
+    sc_storage::AtomicStorage::transaction(db, &spec, |tx| {
+        let value = value.clone();
+        Box::pin(async move { tx.insert(&value).await })
+    })
+    .await
+}
+#[cfg(feature = "async")]
+#[tokio::test]
+async fn nullable_insert_refusal_is_adapter_owned_and_native_failures_retain_sources() {
+    use sc_storage::Storage;
+    let _guard = hexide_testing::HangGuard::new();
+    let (_directory, db, _path) = fixture();
+    db.write(&row(1, "old")).await.unwrap();
+    assert_adapter_owned(insert(&db, row(1, "duplicate")).await.unwrap_err());
+    assert_eq!(
+        <SharedDb as Storage<Nullable>>::read_all(&db)
+            .await
+            .unwrap(),
+        [row(1, "old")]
+    );
+    let check = insert(&db, row(-1, "native check")).await.unwrap_err();
+    assert_eq!(
+        native_source(&check).sqlite_error().unwrap().extended_code,
+        rusqlite::ffi::SQLITE_CONSTRAINT_CHECK
+    );
+    db.apply_schema("DROP TABLE nullable_keys").unwrap();
+    let select = insert(&db, row(3, "native select")).await.unwrap_err();
+    assert!(native_source(&select).to_string().contains("no such table"));
+}
+#[cfg(feature = "blocking")]
+fn blocking_insert(db: &SharedDb, value: &Nullable) -> Result<(), StorageError> {
+    let spec = sc_storage::TransactionSpec::new(
+        "nullable provenance",
+        sc_storage::TransactionMode::ReadWrite,
+    );
+    sc_storage::blocking::BlockingAtomicStorage::transaction(db, spec, |tx| tx.insert(value))
+}
+#[cfg(feature = "blocking")]
+#[test]
+fn blocking_nullable_insert_refusal_is_adapter_owned_and_native_failures_retain_sources() {
+    use sc_storage::blocking::BlockingStorage;
+    let _guard = hexide_testing::HangGuard::new();
+    let (_directory, db, _path) = fixture();
+    db.write(&row(1, "old")).unwrap();
+    assert_adapter_owned(blocking_insert(&db, &row(1, "duplicate")).unwrap_err());
+    assert_eq!(
+        <SharedDb as BlockingStorage<Nullable>>::read_all(&db).unwrap(),
+        [row(1, "old")]
+    );
+    let check = blocking_insert(&db, &row(-1, "native check")).unwrap_err();
+    assert_eq!(
+        native_source(&check).sqlite_error().unwrap().extended_code,
+        rusqlite::ffi::SQLITE_CONSTRAINT_CHECK
+    );
+    db.apply_schema("DROP TABLE nullable_keys").unwrap();
+    let select = blocking_insert(&db, &row(3, "native select")).unwrap_err();
+    assert!(native_source(&select).to_string().contains("no such table"));
+}
