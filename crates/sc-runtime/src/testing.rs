@@ -193,24 +193,7 @@ impl Running {
         let Some(thread) = self.thread.take() else {
             return Ok(());
         };
-        match join_async(thread).await {
-            Ok(result) => result,
-            Err(fault) => Err(fault.into_error()),
-        }
-    }
-}
-
-#[derive(Debug, PartialEq, Eq)]
-enum JoinFault {
-    Panicked,
-}
-
-impl JoinFault {
-    fn into_error(self) -> RuntimeError {
-        let cause = match self {
-            Self::Panicked => "daemon thread panicked".to_owned(),
-        };
-        RuntimeError::serve_failed(cause)
+        join_async(thread).await
     }
 }
 
@@ -229,11 +212,13 @@ impl JoinGuard {
     }
 
     /// Joins the thread without detaching it.
-    fn join(mut self) -> Result<Result<(), RuntimeError>, JoinFault> {
+    fn join(mut self) -> Result<(), RuntimeError> {
         let Some(thread) = self.thread.take() else {
-            return Ok(Ok(()));
+            return Ok(());
         };
-        thread.join().map_err(|_| JoinFault::Panicked)
+        thread
+            .join()
+            .map_err(|_| RuntimeError::serve_failed("daemon thread panicked"))?
     }
 }
 
@@ -247,12 +232,12 @@ impl Drop for JoinGuard {
 
 async fn join_async(
     guard: JoinGuard,
-) -> Result<Result<(), RuntimeError>, JoinFault> {
+) -> Result<(), RuntimeError> {
     // Construct before queuing: cancellation of a queued blocking task must
     // drop the owner, which physically joins rather than detaching its thread.
     match tokio::task::spawn_blocking(move || guard.join()).await {
         Ok(result) => result,
-        Err(_) => Err(JoinFault::Panicked),
+        Err(_) => Err(RuntimeError::serve_failed("daemon thread panicked")),
     }
 }
 
@@ -386,7 +371,7 @@ fn exited_early(result: Result<Result<(), RuntimeError>, tokio::task::JoinError>
 
 #[cfg(test)]
 mod join_tests {
-    use super::{JoinFault, JoinGuard, RuntimeError};
+    use super::{JoinGuard, RuntimeError};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -400,24 +385,23 @@ mod join_tests {
             observed.store(true, Ordering::SeqCst);
             Err(error)
         });
-        assert_eq!(JoinGuard::new(thread).join(), Ok(Err(expected)));
+        assert_eq!(JoinGuard::new(thread).join(), Err(expected));
         assert!(finished.load(Ordering::SeqCst));
     }
 
     #[test]
     fn join_returns_the_thread_result() {
         let thread = std::thread::spawn(|| Ok(()));
-        assert_eq!(JoinGuard::new(thread).join(), Ok(Ok(())));
+        assert_eq!(JoinGuard::new(thread).join(), Ok(()));
     }
 
     #[test]
-    fn a_panicked_thread_is_a_join_fault() {
+    fn a_panicked_thread_becomes_a_runtime_error() {
         let thread = std::thread::spawn(|| -> Result<(), RuntimeError> {
             panic!("daemon thread failed");
         });
-        assert!(matches!(
-            JoinGuard::new(thread).join(),
-            Err(JoinFault::Panicked)
-        ));
+        let error = JoinGuard::new(thread).join().expect_err("thread panicked");
+        assert_eq!(error.code(), crate::constants::CODE_SERVE_FAILED);
+        assert_eq!(error.cause(), Some("daemon thread panicked"));
     }
 }
