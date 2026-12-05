@@ -21,6 +21,8 @@ INTERNAL = {
     "sc-runtime",
     "sc-cron",
     "sc-cron-commands",
+    "sc-runtime-db-sqlite",
+    "sc-storage",
 }
 
 

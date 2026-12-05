@@ -83,6 +83,10 @@ class GeneratedLineBudgets(unittest.TestCase):
             for db, budgets in BUDGETS.items():
                 for mcp in (False, True):
                     for cron, commands in ((False, False), (True, False), (True, True)):
+                        # Cron is rejected for the no-database layout before a
+                        # destination is created; test that contract separately.
+                        if db == "none" and cron:
+                            continue
                         with self.subTest(
                             db=db, mcp=mcp, cron=cron, cron_commands=commands
                         ):
