@@ -1,9 +1,6 @@
 //! Native console child, invoked only by the isolated Windows CI driver.
 #![cfg(windows)]
 
-#[path = "../src/test_guard.rs"]
-mod hang_guard;
-
 use std::io::Write;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -19,7 +16,7 @@ use utoipa_axum::router::OpenApiRouter;
 const CHILD: &str = "SC_RUNTIME_CONSOLE_CHILD";
 const CONTROL: &str = "SC_RUNTIME_CONSOLE_CONTROL";
 // Failure-only guard; the controller release is the causal completion signal.
-const WAIT: Duration = hang_guard::HANG_GUARD;
+const WAIT: Duration = hexide_testing::HANG_GUARD;
 
 async fn exchange(event: &str) {
     let mut stream =

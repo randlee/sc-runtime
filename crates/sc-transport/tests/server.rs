@@ -1,5 +1,4 @@
-#[path = "common/hang_guard.rs"]
-mod hang_guard;
+use hexide_testing::HANG_GUARD;
 
 use axum::routing::get;
 use axum::{Json, Router};
@@ -19,18 +18,13 @@ fn health_router() -> Router {
 }
 
 async fn assert_health(endpoint: &Endpoint) {
-    tokio::time::timeout(hang_guard::HANG_GUARD, assert_health_inner(endpoint))
+    tokio::time::timeout(HANG_GUARD, assert_health_inner(endpoint))
         .await
         .unwrap_or_else(|_| panic!("health hang guard; endpoint={endpoint:?}"));
 }
 
 async fn assert_health_inner(endpoint: &Endpoint) {
-    let client = Client::new_with_test_timeouts(
-        endpoint.clone(),
-        hang_guard::HANG_GUARD,
-        hang_guard::HANG_GUARD,
-    )
-    .unwrap();
+    let client = Client::new_with_test_timeouts(endpoint.clone(), HANG_GUARD, HANG_GUARD).unwrap();
     let body: Health = client.get("/health").await.unwrap();
     assert!(body.ok);
 

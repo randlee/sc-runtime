@@ -1,12 +1,11 @@
 mod common;
-#[path = "common/hang_guard.rs"]
-mod hang_guard;
+use hexide_testing::HANG_GUARD;
 
 use sc_transport::{Client, Endpoint, TransportError};
 use serde::{Deserialize, Serialize};
 
 fn guarded_client(endpoint: Endpoint) -> Result<Client, TransportError> {
-    Client::new_with_test_timeouts(endpoint, hang_guard::HANG_GUARD, hang_guard::HANG_GUARD)
+    Client::new_with_test_timeouts(endpoint, HANG_GUARD, HANG_GUARD)
 }
 
 #[test]
@@ -42,7 +41,7 @@ async fn header_names_are_validated_and_valid_headers_are_sent() {
     assert!(matches!(error, TransportError::Request { .. }));
     assert_eq!(error.code(), "TRANSPORT.REQUEST");
 
-    tokio::time::timeout(hang_guard::HANG_GUARD, async {
+    tokio::time::timeout(HANG_GUARD, async {
         let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
             .await
             .unwrap();
@@ -208,7 +207,7 @@ async fn hung_route_times_out() {
         std::future::pending::<()>().await;
     });
     let client = Client::new(Endpoint::Tcp(addr)).expect("production client");
-    let result = tokio::time::timeout(hang_guard::HANG_GUARD, client.get::<Named>("/hang"))
+    let result = tokio::time::timeout(HANG_GUARD, client.get::<Named>("/hang"))
         .await
         .unwrap_or_else(|_| {
             panic!(

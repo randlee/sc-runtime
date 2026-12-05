@@ -1,10 +1,9 @@
 //! Executable guard for the default and server dependency graphs.
 
+use hexide_testing::HANG_GUARD;
 use std::collections::BTreeSet;
 use std::io::{Read, Seek};
 use std::process::Stdio;
-#[path = "common/hang_guard.rs"]
-mod hang_guard;
 use tokio::process::Command;
 
 const FORBIDDEN: &[&str] = &[
@@ -85,7 +84,7 @@ async fn cargo_tree(extra: &[&str]) -> String {
         .kill_on_drop(true)
         .stdout(Stdio::from(stdout.try_clone().expect("clone stdout")))
         .stderr(Stdio::from(stderr.try_clone().expect("clone stderr")));
-    let result = tokio::time::timeout(hang_guard::HANG_GUARD, command.status()).await;
+    let result = tokio::time::timeout(HANG_GUARD, command.status()).await;
     let read_captured = |file: &mut std::fs::File| {
         file.rewind().expect("rewind cargo tree output");
         let mut bytes = Vec::new();

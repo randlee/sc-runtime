@@ -969,7 +969,7 @@ mod tests {
 
     // Failure-only guard, matching the repository's native-I/O test guard.
     // Expiry panics; it never decides a normal lifecycle assertion.
-    const HANG_GUARD: Duration = Duration::from_secs(1800);
+    use hexide_testing::HANG_GUARD;
 
     fn signal<T>(receiver: &mpsc::Receiver<T>, message: &str) -> T {
         receiver
