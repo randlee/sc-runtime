@@ -6,6 +6,16 @@
 //! never passes through a global blocking bridge.
 
 include!("copied/reader_pool.rs");
+#[cfg(any(feature = "async", test))]
+mod native_async_submit {
+    use super::*;
+    include!("copied/reader_async_submit.rs");
+}
+#[cfg(feature = "blocking")]
+mod native_blocking_submit {
+    use super::*;
+    include!("copied/reader_blocking_submit.rs");
+}
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 use std::sync::atomic::AtomicU64;
@@ -202,6 +212,7 @@ struct RequestTransitionGate {
 
 struct Request {
     id: RequestId,
+    _tool_class_slot: Option<tokio::sync::OwnedSemaphorePermit>,
     queued_at: Instant,
     #[cfg(test)]
     now: Option<Instant>,
@@ -211,22 +222,11 @@ struct Request {
 
 impl ReaderPool {
     #[cfg(feature = "blocking")]
-    pub(crate) fn submit_blocking<T, F>(
-        &self,
-        deadline: Duration,
-        operation: F,
-    ) -> Result<T, ReadLaneError>
-    where
-        T: Send + 'static,
-        F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
-    {
-        self.submit_blocking_at(self.scoped_deadline(deadline)?, deadline, operation)
-    }
-    #[cfg(feature = "blocking")]
-    fn submit_blocking_at<T, F>(
+    fn submit_blocking_with_class_at<T, F>(
         &self,
         expires_at: Instant,
         deadline: Duration,
+        tool_class_slot: Option<tokio::sync::OwnedSemaphorePermit>,
         operation: F,
     ) -> Result<T, ReadLaneError>
     where
@@ -238,6 +238,7 @@ impl ReaderPool {
         let (reply, response) = mpsc::sync_channel(1);
         let request = Request {
             id: request_id,
+            _tool_class_slot: tool_class_slot,
             queued_at: Instant::now(),
             #[cfg(test)]
             now: *self
@@ -325,6 +326,13 @@ impl ReaderPool {
         config: ReaderPoolConfig,
         watchdog: QuarantineWatchdog,
     ) -> Result<Self, StorageError> {
+        if config.max_quarantined > config.pool_size
+            || config.tool_class_max_in_flight >= config.pool_size.get()
+        {
+            return Err(crate::error::invalid(format!(
+                "SQLite {lane} reader pool requires max_quarantined <= pool_size and tool_class_max_in_flight < pool_size"
+            )));
+        }
         let inner = Arc::new(PoolInner {
             lane,
             target,
@@ -360,6 +368,7 @@ impl ReaderPool {
         Ok(pool)
     }
 
+    #[cfg(any(feature = "async", test))]
     fn scoped_deadline(&self, budget: Duration) -> Result<Instant, ReadLaneError> {
         #[cfg(test)]
         if let Some(now) = *self.inner.now.lock().expect("test clock") {
@@ -384,24 +393,11 @@ impl ReaderPool {
     }
 
     #[cfg(any(feature = "async", test))]
-    pub(crate) async fn submit<T, F>(
-        &self,
-        deadline: Duration,
-        operation: F,
-    ) -> Result<T, ReadLaneError>
-    where
-        T: Send + 'static,
-        F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
-    {
-        self.submit_at(self.scoped_deadline(deadline)?, deadline, operation)
-            .await
-    }
-
-    #[cfg(any(feature = "async", test))]
-    async fn submit_at<T, F>(
+    async fn submit_with_class_at<T, F>(
         &self,
         expires_at: Instant,
         deadline: Duration,
+        tool_class_slot: Option<tokio::sync::OwnedSemaphorePermit>,
         operation: F,
     ) -> Result<T, ReadLaneError>
     where
@@ -413,6 +409,7 @@ impl ReaderPool {
         let (reply, response) = tokio::sync::oneshot::channel();
         let request = Request {
             id: request_id,
+            _tool_class_slot: tool_class_slot,
             queued_at: Instant::now(),
             #[cfg(test)]
             now: *self
@@ -475,6 +472,39 @@ impl ReaderPool {
         }
     }
 
+    #[cfg(any(feature = "async", test))]
+    async fn submit_with_class<T, F>(
+        &self,
+        deadline: Duration,
+        tool_class_slot: Option<tokio::sync::OwnedSemaphorePermit>,
+        operation: F,
+    ) -> Result<T, ReadLaneError>
+    where
+        T: Send + 'static,
+        F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
+    {
+        self.submit_with_class_at(
+            self.scoped_deadline(deadline)?,
+            deadline,
+            tool_class_slot,
+            operation,
+        )
+        .await
+    }
+    #[cfg(test)]
+    async fn submit_at<T, F>(
+        &self,
+        expires_at: Instant,
+        deadline: Duration,
+        operation: F,
+    ) -> Result<T, ReadLaneError>
+    where
+        T: Send + 'static,
+        F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
+    {
+        self.submit_with_class_at(expires_at, deadline, None, operation)
+            .await
+    }
     fn schedule_quarantine(&self, reservation: WorkerReservation, request_id: RequestId) {
         let grace = self.inner.config.interrupt_grace;
         let pool = Arc::clone(&self.inner);
@@ -1058,6 +1088,40 @@ mod tests {
             max_quarantined: NonZeroUsize::new(max_quarantined)
                 .expect("non-zero test quarantine budget"),
         }
+    }
+
+    #[cfg(feature = "blocking")]
+    #[test]
+    fn enqueue_after_join_reports_closed_owner() {
+        let pool = test_pool(test_config(1, 1, Duration::ZERO, 1));
+        let reservation = pool.reserve_worker().unwrap();
+        pool.inner.shutdown_and_join();
+        let invoked = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let observed = Arc::clone(&invoked);
+        let request = super::Request {
+            id: super::RequestId::next(&pool.inner.next_request),
+            _tool_class_slot: None,
+            queued_at: std::time::Instant::now(),
+            now: None,
+            deadline: std::time::Instant::now() + HANG_GUARD,
+            run: Box::new(move |_, _, _| {
+                observed.store(true, Ordering::Release);
+            }),
+        };
+        let error = pool
+            .enqueue_request(
+                &reservation,
+                request,
+                std::time::Instant::now() + HANG_GUARD,
+                HANG_GUARD,
+            )
+            .unwrap_err();
+        assert!(matches!(&error, super::ReadLaneError::Closed { .. }));
+        assert_eq!(
+            sc_storage::StorageError::from(error).kind(),
+            sc_storage::StorageErrorKind::Closed
+        );
+        assert!(!invoked.load(Ordering::Acquire));
     }
 
     #[tokio::test]

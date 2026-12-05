@@ -2,6 +2,23 @@
 use crate::constants::*;
 use sc_storage::{StorageError, StorageErrorKind as K};
 
+// Copied observability code asks for a message view. The storage boundary
+// formats the neutral error while retaining its code, recovery and source.
+pub(crate) trait UpstreamMessage {
+    fn message(&self) -> FormattedMessage<'_>;
+}
+pub(crate) struct FormattedMessage<'a>(&'a StorageError);
+impl FormattedMessage<'_> {
+    pub(crate) fn to_owned(&self) -> String {
+        self.0.to_string()
+    }
+}
+impl UpstreamMessage for StorageError {
+    fn message(&self) -> FormattedMessage<'_> {
+        FormattedMessage(self)
+    }
+}
+
 // The copied native budget validator uses its upstream constructor spelling;
 // the storage boundary owns the corresponding backend-neutral error policy.
 pub(crate) trait UpstreamValidation {

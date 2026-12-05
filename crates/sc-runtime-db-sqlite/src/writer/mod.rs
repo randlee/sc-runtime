@@ -2,6 +2,7 @@ include!("../copied/writer_mod.rs");
 pub(crate) mod ops;
 mod shutdown_support;
 
+use crate::error::UpstreamMessage;
 use crate::observability::{
     SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
 };
@@ -84,21 +85,6 @@ impl ReplyTx {
             }
         }
     }
-}
-
-fn fail_submit(
-    observability: &dyn SqliteObservability,
-    stage: &'static str,
-    outcome: SqliteObservabilityOutcome,
-    error: StorageError,
-) -> StorageError {
-    observability.emit_or_warn(SqliteObservabilityEvent::new(
-        stage,
-        outcome,
-        error.to_string(),
-        Some(error.code()),
-    ));
-    error
 }
 
 pub(crate) struct SqliteWriter {

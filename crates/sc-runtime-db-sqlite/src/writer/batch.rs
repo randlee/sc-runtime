@@ -164,21 +164,6 @@ fn finalize_committed_reply(
     }
 }
 
-fn send_batch_transaction_open_error(
-    target: &SharedDbTarget,
-    batch: Vec<QueuedWrite>,
-    error: rusqlite::Error,
-) {
-    let error = sqlite_error(
-        target,
-        "failed to open sqlite writer batch transaction",
-        error,
-    );
-    for queued in batch {
-        queued.reply.send(Err(error.clone()));
-    }
-}
-
 pub(crate) fn process_queued_write(
     target: &SharedDbTarget,
     transaction: &mut rusqlite::Transaction<'_>,

@@ -17,6 +17,8 @@ struct Manifest {
     files: Vec<Selection>,
     #[serde(default)]
     defect_fixes: Vec<DefectFix>,
+    #[serde(default)]
+    omissions: Vec<Omission>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -24,6 +26,44 @@ struct Selection {
     upstream: String,
     target: String,
     items: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Omission {
+    upstream: String,
+    items: Vec<String>,
+    reason: String,
+}
+
+fn check_omissions(repository: &str, manifest: &Manifest) -> Result<(), Box<dyn Error>> {
+    let selected: BTreeSet<_> = manifest
+        .files
+        .iter()
+        .flat_map(|file| {
+            file.items
+                .iter()
+                .map(|item| (file.upstream.as_str(), item.as_str()))
+        })
+        .collect();
+    let mut omitted = BTreeSet::new();
+    for omission in &manifest.omissions {
+        if omission.reason.trim().is_empty() || omission.items.is_empty() {
+            return Err("an omission needs explicit items and its approved reason".into());
+        }
+        let originals = upstream_items(repository, &manifest.revision, &omission.upstream)?;
+        for item in &omission.items {
+            let key = (omission.upstream.as_str(), item.as_str());
+            if !originals.contains_key(item) || selected.contains(&key) || !omitted.insert(key) {
+                return Err(format!(
+                    "missing, selected or duplicate omission: {}:{item}",
+                    omission.upstream
+                )
+                .into());
+            }
+        }
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -163,6 +203,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     {
         return Err("selection must use the approved upstream revision and contain files".into());
     }
+    check_omissions(&args[0], &manifest)?;
     let copied_root = Path::new("crates/sc-runtime-db-sqlite/src/copied");
     let actual_files: BTreeSet<_> = fs::read_dir(copied_root)?
         .map(|entry| entry.map(|entry| entry.path()))

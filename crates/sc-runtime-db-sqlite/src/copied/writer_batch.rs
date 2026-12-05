@@ -42,3 +42,23 @@ pub(crate) async fn collect_batch(
         }
     }
 }
+
+fn copy_error(target: &SharedDbTarget, error: &StorageError) -> StorageError {
+    let _ = target;
+    error.clone()
+}
+
+fn send_batch_transaction_open_error(
+    target: &SharedDbTarget,
+    batch: Vec<QueuedWrite>,
+    error: rusqlite::Error,
+) {
+    let error = sqlite_error(
+        target,
+        "failed to open sqlite writer batch transaction",
+        error,
+    );
+    for queued in batch {
+        queued.reply.send(Err(copy_error(target, &error)));
+    }
+}

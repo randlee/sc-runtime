@@ -103,3 +103,18 @@ pub(crate) struct SerialWriterQueue {
 const WRITE_OP_DEADLINE: Duration = atm_storage::SQLITE_WRITER_REPLY_TIMEOUT;
 
 const WRITER_SHUTDOWN_JOIN_DEADLINE: Duration = Duration::from_secs(5);
+
+fn fail_submit(
+    observability: &dyn SqliteObservability,
+    stage: &'static str,
+    outcome: SqliteObservabilityOutcome,
+    error: StorageError,
+) -> StorageError {
+    observability.emit_or_warn(SqliteObservabilityEvent::new(
+        stage,
+        outcome,
+        error.message().to_owned(),
+        Some(error.code()),
+    ));
+    error
+}
