@@ -39,7 +39,7 @@ pub(super) fn writer_unavailable_reply_error() -> AtmError {
 pub(super) fn drain_submit_replies(receiver: &mut tokio::sync::mpsc::Receiver<WriterMessage>) {
     loop {
         match receiver.try_recv() {
-            Ok(Submit { reply, .. }) => reply.send(Err(writer_unavailable_reply_error())),
+            Ok(Submit(queued)) => queued.reply.send(Err(writer_unavailable_reply_error())),
             Ok(WriterMessage::Shutdown) => continue,
             Err(
                 tokio::sync::mpsc::error::TryRecvError::Empty

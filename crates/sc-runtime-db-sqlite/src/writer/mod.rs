@@ -105,11 +105,7 @@ impl WriteTiming {
 }
 
 pub(crate) enum WriterMessage {
-    Submit {
-        op: Box<WriteOp>,
-        reply: ReplyTx,
-        timing: Arc<WriteTiming>,
-    },
+    Submit(QueuedWrite),
     Shutdown,
 }
 
@@ -246,11 +242,11 @@ impl SqliteWriter {
         })?;
         let (reply_tx, reply_rx) = tokio::sync::oneshot::channel();
         let timing = WriteTiming::new();
-        let message = WriterMessage::Submit {
+        let message = WriterMessage::Submit(QueuedWrite {
             timing: Arc::clone(&timing),
             op: Box::new(op),
             reply: ReplyTx::Async(reply_tx),
-        };
+        });
         tokio::time::timeout(self.write_op_deadline, sender.send(message))
             .await
             .map_err(|_| {
@@ -507,24 +503,23 @@ mod tests {
 
     fn queued_write() -> WriterMessage {
         let (reply, _receiver) = tokio::sync::oneshot::channel();
-        WriterMessage::Submit {
+        WriterMessage::Submit(QueuedWrite {
             op: Box::new(WriteOp::Raw {
                 sql: "SELECT 1".to_owned(),
                 params: Vec::new(),
             }),
             timing: WriteTiming::new(),
             reply: ReplyTx::Async(reply),
-        }
+        })
     }
 
     fn first_queued_write(
         receiver: &mut tokio::sync::mpsc::Receiver<WriterMessage>,
     ) -> QueuedWrite {
-        let WriterMessage::Submit { op, reply, timing } = receiver.try_recv().expect("first write")
-        else {
+        let WriterMessage::Submit(queued) = receiver.try_recv().expect("first write") else {
             panic!("test queue contains only submit messages");
         };
-        QueuedWrite { op, reply, timing }
+        queued
     }
 
     async fn poll_pending<F: std::future::Future>(mut future: std::pin::Pin<&mut F>) {
@@ -621,10 +616,7 @@ mod tests {
 
         assert_eq!(batch.len(), 1);
         assert!(!shutting_down);
-        assert!(matches!(
-            receiver.try_recv(),
-            Ok(WriterMessage::Submit { .. })
-        ));
+        assert!(matches!(receiver.try_recv(), Ok(WriterMessage::Submit(_))));
     }
 
     #[tokio::test(start_paused = true)]

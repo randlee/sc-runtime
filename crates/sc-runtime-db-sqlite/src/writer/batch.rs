@@ -18,42 +18,32 @@ pub(crate) fn writer_loop(
         )) else {
             break;
         };
-        match work {
-            WriterWork::Primary(first) => {
-                let mut batch = vec![first];
-                runtime /* allow: dedicated writer OS thread drives its own current-thread runtime, not a Tokio worker; copied from atm-core 08db61f4 (owner 3 Dec) */ .block_on(collect_batch(
+        let mut batch = vec![work];
+        runtime /* allow: dedicated writer OS thread drives its own current-thread runtime, not a Tokio worker; copied from atm-core 08db61f4 (owner 3 Dec) */ .block_on(collect_batch(
                     &mut receiver,
                     &mut batch,
                     &mut shutting_down,
                     batch_time_budget,
                 ));
-                for item in &batch {
-                    item.timing.start();
-                }
-                serial_queue.with_connection(|connection| {
-                    process_batch(&target, connection, batch);
-                });
-            }
+        for item in &batch {
+            item.timing.start();
         }
+        serial_queue.with_connection(|connection| {
+            process_batch(&target, connection, batch);
+        });
     }
     serial_queue.with_connection(|connection| {
         checkpoint_writer_connection(target.as_ref(), connection, observability.as_ref());
     });
 }
 
-pub(crate) enum WriterWork {
-    Primary(QueuedWrite),
-}
-
 pub(crate) async fn receive_next_work(
     receiver: &mut tokio::sync::mpsc::Receiver<WriterMessage>,
     shutting_down: bool,
-) -> Option<WriterWork> {
+) -> Option<QueuedWrite> {
     if shutting_down {
         match receiver.try_recv() {
-            Ok(WriterMessage::Submit { op, reply, timing }) => {
-                Some(WriterWork::Primary(QueuedWrite { op, reply, timing }))
-            }
+            Ok(WriterMessage::Submit(queued)) => Some(queued),
             Ok(WriterMessage::Shutdown) => {
                 drain_submit_replies(receiver);
                 None
@@ -65,18 +55,14 @@ pub(crate) async fn receive_next_work(
         }
     } else {
         match receiver.try_recv() {
-            Ok(WriterMessage::Submit { op, reply, timing }) => {
-                Some(WriterWork::Primary(QueuedWrite { op, reply, timing }))
-            }
+            Ok(WriterMessage::Submit(queued)) => Some(queued),
             Ok(WriterMessage::Shutdown) => {
                 drain_submit_replies(receiver);
                 None
             }
             Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => None,
             Err(tokio::sync::mpsc::error::TryRecvError::Empty) => match receiver.recv().await {
-                Some(WriterMessage::Submit { op, reply, timing }) => {
-                    Some(WriterWork::Primary(QueuedWrite { op, reply, timing }))
-                }
+                Some(WriterMessage::Submit(queued)) => Some(queued),
                 Some(WriterMessage::Shutdown) => {
                     drain_submit_replies(receiver);
                     None
@@ -100,8 +86,8 @@ pub(crate) async fn collect_batch(
     // window is not expanded by host scheduler granularity.
     loop {
         match receiver.try_recv() {
-            Ok(WriterMessage::Submit { op, reply, timing }) => {
-                batch.push(QueuedWrite { op, reply, timing });
+            Ok(WriterMessage::Submit(queued)) => {
+                batch.push(queued);
                 continue;
             }
             Ok(WriterMessage::Shutdown) => {
