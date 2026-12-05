@@ -555,25 +555,7 @@ pub enum RunOutcome {
 }
 
 impl RunOutcome {
-    /// The text stored in `last_outcome`. [`Display`] uses the same text.
-    #[must_use]
-    pub(crate) fn to_stored(&self) -> String {
-        match self {
-            Self::Ok => "ok".to_owned(),
-            Self::Refused(message) => format!("refused: {message}"),
-            Self::Failed {
-                code,
-                message,
-                recovery,
-            } => format!(
-                "failed: {}",
-                crate::run_failure::detail(*code, message, *recovery)
-            ),
-            Self::TimedOut => "timed_out".to_owned(),
-        }
-    }
-
-    /// Inverse of [`RunOutcome::to_stored`].
+    /// Inverse of the stored [`Display`] representation.
     #[must_use]
     pub(crate) fn from_stored(text: &str) -> Option<Self> {
         match text {
@@ -592,7 +574,20 @@ impl RunOutcome {
 
 impl fmt::Display for RunOutcome {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.to_stored())
+        match self {
+            Self::Ok => f.write_str("ok"),
+            Self::Refused(message) => write!(f, "refused: {message}"),
+            Self::Failed {
+                code,
+                message,
+                recovery,
+            } => write!(
+                f,
+                "failed: {}",
+                crate::run_failure::detail(*code, message, *recovery)
+            ),
+            Self::TimedOut => f.write_str("timed_out"),
+        }
     }
 }
 
