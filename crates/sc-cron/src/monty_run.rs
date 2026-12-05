@@ -357,6 +357,15 @@ fn feed_budget(budget: Duration) -> Duration {
     }
 }
 
+fn new_repl(budget: Duration) -> MontyRepl {
+    let limits = ResourceLimits::default().max_feed_duration(feed_budget(budget));
+    MontyRepl::new(
+        "sc-cron-hook",
+        ResourceTracker::new(limits),
+        CompileOptions::default(),
+    )
+}
+
 fn compile(
     source: &str,
     generation: Generation,
@@ -364,12 +373,7 @@ fn compile(
     deadlines: &FeedDeadlines,
     execution: &FeedEnv,
 ) -> Result<MontySession, FeedDone> {
-    let limits = ResourceLimits::default().max_feed_duration(budget);
-    let repl = MontyRepl::new(
-        "sc-cron-hook",
-        ResourceTracker::new(limits),
-        CompileOptions::default(),
-    );
+    let repl = new_repl(budget);
     let hook = serde_json::json!({});
     let progress = repl
         .feed_start(
@@ -712,6 +716,25 @@ fn timed_out() -> FeedDone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn native_interpreter_enforces_the_feed_budget() {
+        let run = tokio::task::spawn_blocking(|| {
+            new_repl(Duration::ZERO).feed_start(
+                "for i in range(1000000):\n    pass\n",
+                NamedValues::new(),
+                PrintWriter::Disabled,
+            )
+        });
+        let result = tokio::time::timeout(crate::ManualClock::HANG_GUARD, run)
+            .await
+            .expect("native interpreter hang guard")
+            .expect("interpreter task");
+        match result {
+            Err(error) => assert_eq!(error.error.exc_type(), ExcType::TimeoutError),
+            Ok(_) => panic!("the interpreter completed without enforcing its feed budget"),
+        }
+    }
 
     #[test]
     fn callback_cutoff_is_checked_after_one_dispatch() {
