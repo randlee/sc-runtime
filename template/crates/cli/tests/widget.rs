@@ -2,7 +2,7 @@
 
 use std::ffi::OsStr;
 
-use cli::{APP_NAME, Command};
+use cli::{APP_NAME, CliArgs, CliCommand, DaemonAction};
 use sc_runtime::DaemonConfig;
 use sc_runtime::testing::DaemonFixture;
 use sc_transport::{AppName, TransportConfig, resolve_endpoint};
@@ -83,7 +83,12 @@ async fn assert_report_only(endpoint: &str) {
         "absent".into(),
     ];
     let command = cli::parse(&args).expect("parse");
-    assert!(!matches!(command, Command::DaemonStart { .. }));
+    assert!(!matches!(
+        command.command,
+        CliCommand::Daemon {
+            action: DaemonAction::Start
+        }
+    ));
     let (code, text) = cli::execute(command).await;
     assert_eq!(code, std::process::ExitCode::from(1));
     let body: Value = serde_json::from_str(&text).expect("json");
@@ -96,7 +101,13 @@ async fn assert_report_only(endpoint: &str) {
     );
     assert!(matches!(
         cli::parse(&["daemon".into(), "start".into()]).expect("start"),
-        Command::DaemonStart { json: false }
+        CliArgs {
+            json: false,
+            command: CliCommand::Daemon {
+                action: DaemonAction::Start
+            },
+            ..
+        }
     ));
     let binary = cli::daemon_binary().expect("binary");
     assert!(
