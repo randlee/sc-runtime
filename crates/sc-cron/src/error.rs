@@ -294,7 +294,7 @@ impl StoreErrorReason {
                 "stop and physically join application-owned work before acknowledging completion; framework workers require their WorkerHandle join"
             }
             Self::StorageConflict => {
-                "inspect the source error's retryable flag and recovery guidance; reconcile admitted mutations before retrying"
+                "reconcile admitted mutations before retrying; retry only after confirming no change was committed"
             }
             #[cfg(feature = "blocking")]
             Self::CallbackFailed => StoreErrorKind::Unavailable.recovery(),

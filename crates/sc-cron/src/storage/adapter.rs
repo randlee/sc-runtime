@@ -513,7 +513,7 @@ mod mapping_tests {
         let CronError::Store(store) = error else {
             panic!("expected store error");
         };
-        assert!(store.recovery().contains("retryable flag"));
+        assert!(store.recovery().contains("reconcile admitted mutations"));
         let source = store
             .source()
             .unwrap()
