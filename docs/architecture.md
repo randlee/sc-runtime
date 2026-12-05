@@ -3359,9 +3359,9 @@ tool checks them.
 ## ADR-RUN-0023: One storage contract; SQLite writer and sqlx pool as adapters; cron as a consumer
 
 **Status:** Proposed  
-**Version:** 0.2.0  
+**Version:** 0.2.0
 **Created:** 2026-12-04  
-**Last Updated:** 2026-12-05  
+**Last Updated:** 2026-12-05
 **Owner:** pyr  
 **Decision Date:** 2026-12-04  
 
