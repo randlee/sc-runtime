@@ -1,4 +1,5 @@
 """Release verification consumes committed campaigns without network or builds."""
+
 import copy
 import importlib.util
 import json
@@ -11,7 +12,9 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
-SPEC = importlib.util.spec_from_file_location("evidence", ROOT / "scripts/benchmark/check_release_evidence.py")
+SPEC = importlib.util.spec_from_file_location(
+    "evidence", ROOT / "scripts/benchmark/check_release_evidence.py"
+)
 evidence = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(evidence)
 
@@ -21,10 +24,19 @@ class ReleaseEvidenceTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
-        shutil.copytree(ROOT / "scripts/benchmark", self.root / "scripts/benchmark", ignore=shutil.ignore_patterns("__pycache__"))
-        self.env = {"PATH": os.environ.get("PATH", os.defpath), "HOME": str(self.root),
-                    "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
-                    "GIT_CONFIG_SYSTEM": os.devnull, "GIT_TERMINAL_PROMPT": "0"}
+        shutil.copytree(
+            ROOT / "scripts/benchmark",
+            self.root / "scripts/benchmark",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+        self.env = {
+            "PATH": os.environ.get("PATH", os.defpath),
+            "HOME": str(self.root),
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_SYSTEM": os.devnull,
+            "GIT_TERMINAL_PROMPT": "0",
+        }
         if os.name == "nt":
             self.env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
         template = self.root / "empty-git-template"
@@ -38,19 +50,36 @@ class ReleaseEvidenceTests(unittest.TestCase):
         self.source = self.git("rev-parse", "HEAD").strip()
         self.report_dir = self.root / "site/reports/benchmark-monty"
         self.report_dir.mkdir(parents=True)
-        original = ROOT / "site/reports/benchmark-monty/20261028T230213Z-Mac.campaign.json"
+        original = (
+            ROOT / "site/reports/benchmark-monty/20261028T230213Z-Mac.campaign.json"
+        )
         self.payload = json.loads(original.read_text())
         # The stored campaign predates the toolchain bump; give it the required rustc.
         self.payload["rustc"] = self.payload["rustc"].replace(
-            self.payload["rustc"].split()[1], evidence.RUSTC_VERSION, 1)
-        self.payload.update(host="rand-m5", campaign_id="20261028T230213Z-rand-m5", git_sha=self.source,
-                            report_html="20261028T230213Z-rand-m5.html")
-        self.json_path = self.report_dir / (self.payload["campaign_id"] + ".campaign.json")
+            self.payload["rustc"].split()[1], evidence.RUSTC_VERSION, 1
+        )
+        self.payload.update(
+            host="rand-m5",
+            campaign_id="20261028T230213Z-rand-m5",
+            git_sha=self.source,
+            report_html="20261028T230213Z-rand-m5.html",
+        )
+        self.json_path = self.report_dir / (
+            self.payload["campaign_id"] + ".campaign.json"
+        )
         self.save()
         self.commit("evidence")
 
     def git(self, *args):
-        return subprocess.run(["git", *args], cwd=self.root, env=self.env, text=True, capture_output=True, check=True, timeout=30).stdout
+        return subprocess.run(
+            ["git", *args],
+            cwd=self.root,
+            env=self.env,
+            text=True,
+            capture_output=True,
+            check=True,
+            timeout=30,
+        ).stdout
 
     def verify(self):
         # The verifier itself starts git: run it in a child with the same declared
@@ -65,9 +94,15 @@ try:
 except module.EvidenceError as error:
     print(json.dumps({'error': str(error)}))
 """
-        result = subprocess.run([sys.executable, "-c", code, str(SPEC.origin), str(self.root)],
-                                cwd=self.root, env=self.env, text=True, capture_output=True,
-                                check=True, timeout=30)
+        result = subprocess.run(
+            [sys.executable, "-c", code, str(SPEC.origin), str(self.root)],
+            cwd=self.root,
+            env=self.env,
+            text=True,
+            capture_output=True,
+            check=True,
+            timeout=30,
+        )
         payload = json.loads(result.stdout)
         if "error" in payload:
             raise evidence.EvidenceError(payload["error"])
@@ -84,7 +119,8 @@ except module.EvidenceError as error:
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         (self.report_dir / self.payload["report_html"]).write_bytes(
-            module.render_campaign_html(self.payload).encode("utf-8"))
+            module.render_campaign_html(self.payload).encode("utf-8")
+        )
         try:
             module.write_index(self.report_dir)
         except module.CampaignError:
@@ -95,13 +131,25 @@ except module.EvidenceError as error:
             self.verify()
 
     def test_parent_git_configuration_cannot_change_fixture_or_verifier(self):
-        env = dict(self.env, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="commit.gpgSign",
-                   GIT_CONFIG_VALUE_0="true")
+        env = dict(
+            self.env,
+            GIT_CONFIG_COUNT="1",
+            GIT_CONFIG_KEY_0="commit.gpgSign",
+            GIT_CONFIG_VALUE_0="true",
+        )
         result = subprocess.run(
-            [sys.executable, "-m", "unittest",
-             "tests.unit.ci.test_benchmark_release_evidence.ReleaseEvidenceTests."
-             "test_metadata_only_malformed_and_contradictory_html_are_rejected"],
-            cwd=ROOT, env=env, text=True, capture_output=True, timeout=30,
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "tests.unit.ci.test_benchmark_release_evidence.ReleaseEvidenceTests."
+                "test_metadata_only_malformed_and_contradictory_html_are_rejected",
+            ],
+            cwd=ROOT,
+            env=env,
+            text=True,
+            capture_output=True,
+            timeout=30,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -113,20 +161,35 @@ except module.EvidenceError as error:
 
     def test_actual_producer_publish_verifier_preserves_legacy_bytes(self):
         from datetime import datetime, timezone
-        spec = importlib.util.spec_from_file_location("producer", self.root / "scripts/benchmark/monty/campaign.py")
+
+        spec = importlib.util.spec_from_file_location(
+            "producer", self.root / "scripts/benchmark/monty/campaign.py"
+        )
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         for name in ("20261028T230213Z-Mac.campaign.json", "20261028T230213Z-Mac.html"):
-            shutil.copyfile(ROOT / "site/reports/benchmark-monty" / name, self.report_dir / name)
-        historical = {p.name: p.read_bytes() for p in self.report_dir.iterdir() if p.name != "index.html"}
+            shutil.copyfile(
+                ROOT / "site/reports/benchmark-monty" / name, self.report_dir / name
+            )
+        historical = {
+            p.name: p.read_bytes()
+            for p in self.report_dir.iterdir()
+            if p.name != "index.html"
+        }
         harness = copy.deepcopy(self.payload)
         harness["schema"] = module.HARNESS_SCHEMA
         with tempfile.TemporaryDirectory() as directory:
             raw = Path(directory) / "raw.html"
             raw.write_text("<p>Campaign status: FAIL. All measurements failed.</p>")
-            produced = module.package_campaign(report_dir=self.report_dir, harness=harness,
-                html_path=raw, host="rand-m5", git_revision=self.source,
-                rustc_version=self.payload["rustc"], when=datetime(2026, 10, 29, 23, 2, 13, tzinfo=timezone.utc))
+            produced = module.package_campaign(
+                report_dir=self.report_dir,
+                harness=harness,
+                html_path=raw,
+                host="rand-m5",
+                git_revision=self.source,
+                rustc_version=self.payload["rustc"],
+                when=datetime(2026, 10, 29, 23, 2, 13, tzinfo=timezone.utc),
+            )
         report = self.report_dir / produced["report_html"]
         before = report.read_bytes()
         self.assertEqual(before, module.render_campaign_html(produced).encode("utf-8"))
@@ -142,8 +205,13 @@ except module.EvidenceError as error:
     def test_squash_history_with_identical_source_is_accepted(self):
         self.git("checkout", "--orphan", "squashed")
         self.commit("squash source and evidence")
-        unrelated = subprocess.run(["git", "merge-base", "--is-ancestor", self.source, "HEAD"],
-                                   cwd=self.root, env=self.env, check=False, timeout=30)
+        unrelated = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", self.source, "HEAD"],
+            cwd=self.root,
+            env=self.env,
+            check=False,
+            timeout=30,
+        )
         self.assertNotEqual(unrelated.returncode, 0)
         self.assertEqual(len(self.verify()), 1)
 
@@ -160,11 +228,16 @@ except module.EvidenceError as error:
                 self.assertEqual(len(self.verify()), 1)
 
     def test_unknown_source_and_bad_metadata_are_rejected(self):
-        for key, value, error in (("git_sha", "f" * 40, "git evidence check failed: fetch"),
-                                  ("host", "Mac", "wrong host"), ("cargo_profile", "debug", "wrong host"),
-                                  ("rustc", "rustc 1.95.0", "wrong host"), ("schema", "unknown", "schema must be"),
-                                  ("python_sc_compose", False, "wrong host"), ("utc", "tomorrow", "invalid campaign UTC"),
-                                  ("status", "PASS", "campaign is not complete")):
+        for key, value, error in (
+            ("git_sha", "f" * 40, "git evidence check failed: fetch"),
+            ("host", "Mac", "wrong host"),
+            ("cargo_profile", "debug", "wrong host"),
+            ("rustc", "rustc 1.95.0", "wrong host"),
+            ("schema", "unknown", "schema must be"),
+            ("python_sc_compose", False, "wrong host"),
+            ("utc", "tomorrow", "invalid campaign UTC"),
+            ("status", "PASS", "campaign is not complete"),
+        ):
             with self.subTest(key=key):
                 original = self.payload[key]
                 self.payload[key] = value
@@ -179,13 +252,31 @@ except module.EvidenceError as error:
         original = copy.deepcopy(self.payload)
         mutations = [
             (lambda p: p["cases"].pop(), "campaign must contain all five"),
-            (lambda p: p["cases"].append(p["cases"][0]), "campaign must contain all five"),
-            (lambda p: p["cases"][0].update(skipped=True), "case skipped or has invalid"),
-            (lambda p: p["cases"][0].update(ms_per_run=-1), "case skipped or has invalid"),
-            (lambda p: p["cases"][0].update(ms_per_run=float("nan")), "case skipped or has invalid"),
-            (lambda p: p["cases"][0].update(timed_iters=0), "case skipped or has invalid"),
+            (
+                lambda p: p["cases"].append(p["cases"][0]),
+                "campaign must contain all five",
+            ),
+            (
+                lambda p: p["cases"][0].update(skipped=True),
+                "case skipped or has invalid",
+            ),
+            (
+                lambda p: p["cases"][0].update(ms_per_run=-1),
+                "case skipped or has invalid",
+            ),
+            (
+                lambda p: p["cases"][0].update(ms_per_run=float("nan")),
+                "case skipped or has invalid",
+            ),
+            (
+                lambda p: p["cases"][0].update(timed_iters=0),
+                "case skipped or has invalid",
+            ),
             (lambda p: p["cases"][0].update(total_ms=1), "case totals do not match"),
-            (lambda p: p["cases"][0].update(status="FAIL"), "case status does not match"),
+            (
+                lambda p: p["cases"][0].update(status="FAIL"),
+                "case status does not match",
+            ),
             (lambda p: p.update(status="FAIL"), "campaign is not complete"),
             (lambda p: p.update(status="INCOMPLETE"), "campaign is not complete"),
         ]
@@ -218,26 +309,59 @@ except module.EvidenceError as error:
     def test_metadata_only_malformed_and_contradictory_html_are_rejected(self):
         path = self.report_dir / self.payload["report_html"]
         canonical = path.read_text()
-        metadata = " ".join(str(self.payload[key]) for key in ("campaign_id", "host", "git_sha", "rustc"))
+        metadata = " ".join(
+            str(self.payload[key])
+            for key in ("campaign_id", "host", "git_sha", "rustc")
+        )
         rss = self.payload["cases"][0]["subprocess_rss_bytes"] / 1048576
         expected = "HTML twin differs from complete canonical campaign rendering"
         mutations = [
             (metadata, expected),
-            (canonical.replace(f"{self.payload['cases'][0]['ms_per_run']:.6f} ms", "999999.000000 ms", 1), expected),
+            (
+                canonical.replace(
+                    f"{self.payload['cases'][0]['ms_per_run']:.6f} ms",
+                    "999999.000000 ms",
+                    1,
+                ),
+                expected,
+            ),
             (canonical.replace("</td>", "</div>", 1), expected),
             (canonical.replace("30 + 1 warmup", "3000 + 1 warmup", 1), expected),
             (canonical.replace(f"{rss:.2f} MiB", "99999 MiB", 1), expected),
-            (canonical.replace("<h2>Results</h2>", "<h2>Results</h2><p>Campaign status: FAIL. All measurements failed.</p>"), expected),
-            (canonical.replace("</body>", "<p>arbitrary visible text</p></body>"), expected),
-            (canonical.replace("</head>", "<style>body { display: none; }</style></head>"), expected),
-            (canonical.replace("</body>", "<script>alert('false result')</script></body>"), expected),
+            (
+                canonical.replace(
+                    "<h2>Results</h2>",
+                    "<h2>Results</h2><p>Campaign status: FAIL. All measurements failed.</p>",
+                ),
+                expected,
+            ),
+            (
+                canonical.replace("</body>", "<p>arbitrary visible text</p></body>"),
+                expected,
+            ),
+            (
+                canonical.replace(
+                    "</head>", "<style>body { display: none; }</style></head>"
+                ),
+                expected,
+            ),
+            (
+                canonical.replace(
+                    "</body>", "<script>alert('false result')</script></body>"
+                ),
+                expected,
+            ),
             (canonical[:-10], expected),
             (canonical + "\n", expected),
         ]
         for page, error in mutations:
             with self.subTest(error=error, page=page[:100]):
-                self.assertNotEqual(page, canonical, "mutation must change canonical HTML")
-                self.assertNotEqual(page, path.read_text(), "mutation must change the previous fixture")
+                self.assertNotEqual(
+                    page, canonical, "mutation must change canonical HTML"
+                )
+                self.assertNotEqual(
+                    page, path.read_text(), "mutation must change the previous fixture"
+                )
                 path.write_text(page)
                 self.commit("corrupt real canonical HTML")
                 self.rejects(error)
@@ -262,34 +386,59 @@ except module.EvidenceError as error:
         older = copy.deepcopy(self.payload)
         for kind in ("FAIL", "INCOMPLETE", "malformed"):
             self.payload = copy.deepcopy(older)
-            self.payload.update(campaign_id="20261029T230213Z-rand-m5", utc="2026-10-29T23:02:13Z",
-                                report_html="20261029T230213Z-rand-m5.html", status=kind)
-            self.json_path = self.report_dir / (self.payload["campaign_id"] + ".campaign.json")
+            self.payload.update(
+                campaign_id="20261029T230213Z-rand-m5",
+                utc="2026-10-29T23:02:13Z",
+                report_html="20261029T230213Z-rand-m5.html",
+                status=kind,
+            )
+            self.json_path = self.report_dir / (
+                self.payload["campaign_id"] + ".campaign.json"
+            )
             if kind == "FAIL":
-                self.payload["cases"][0].update(ms_per_run=101, total_ms=3030, status="FAIL")
+                self.payload["cases"][0].update(
+                    ms_per_run=101, total_ms=3030, status="FAIL"
+                )
             elif kind == "INCOMPLETE":
                 self.payload["cases"][0].update(skipped=True, status="SKIPPED")
             else:
                 self.payload["cases"].pop()
             self.save()
             self.commit("later applicable negative campaign")
-            self.rejects({"FAIL": "campaign is not complete", "INCOMPLETE": "case skipped or has invalid",
-                          "malformed": "campaign must contain all five"}[kind])
+            self.rejects(
+                {
+                    "FAIL": "campaign is not complete",
+                    "INCOMPLETE": "case skipped or has invalid",
+                    "malformed": "campaign must contain all five",
+                }[kind]
+            )
 
     def test_inapplicable_newer_failure_does_not_hide_current_source_evidence(self):
         original = copy.deepcopy(self.payload)
         (self.root / "source.rs").write_text("new source\n")
         self.commit("new source")
         self.source = self.git("rev-parse", "HEAD").strip()
-        self.payload.update(campaign_id="20261029T230213Z-rand-m5", utc="2026-10-29T23:02:13Z",
-                            report_html="20261029T230213Z-rand-m5.html", git_sha=self.source)
-        self.json_path = self.report_dir / (self.payload["campaign_id"] + ".campaign.json")
+        self.payload.update(
+            campaign_id="20261029T230213Z-rand-m5",
+            utc="2026-10-29T23:02:13Z",
+            report_html="20261029T230213Z-rand-m5.html",
+            git_sha=self.source,
+        )
+        self.json_path = self.report_dir / (
+            self.payload["campaign_id"] + ".campaign.json"
+        )
         self.save()
         self.commit("new source measured")
         self.payload = original
-        self.payload.update(campaign_id="20261030T230213Z-rand-m5", utc="2026-10-30T23:02:13Z",
-                            report_html="20261030T230213Z-rand-m5.html", status="FAIL")
-        self.json_path = self.report_dir / (self.payload["campaign_id"] + ".campaign.json")
+        self.payload.update(
+            campaign_id="20261030T230213Z-rand-m5",
+            utc="2026-10-30T23:02:13Z",
+            report_html="20261030T230213Z-rand-m5.html",
+            status="FAIL",
+        )
+        self.json_path = self.report_dir / (
+            self.payload["campaign_id"] + ".campaign.json"
+        )
         self.save()
         self.commit("historical old-source failure submitted later")
         self.assertIn(self.source, self.verify()[0])

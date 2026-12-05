@@ -1,0 +1,21 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:jhxb-sto0005/> .
+@prefix a: <urn:judge-jev:attachment:jhxb-sto0005/> .
+
+d:sc-storage a jj:Definition ; jj:term "`sc-storage`" ; jj:text "The Rust crate at crates/sc-storage, which defines the storage traits." ;
+    jj:source "crates/sc-storage/Cargo.toml" ; jj:attachedTo a:sc-storage .
+a:sc-storage a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0005> .
+
+
+d:cargo-feature a jj:Definition ; jj:term "cargo feature" ; jj:text "A named entry of the [features] table of a crate Cargo.toml." ;
+    jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:cargo-feature .
+a:cargo-feature a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0005> .
+
+
+d:blocking a jj:Definition ; jj:term "`blocking`" ; jj:text "The sc-storage cargo feature that enables its synchronous storage traits." ;
+    jj:source "crates/sc-storage/Cargo.toml" ; jj:attachedTo a:blocking .
+a:blocking a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0005> .
+
+d:blocking-traits a jj:Definition ; jj:term "blocking traits" ; jj:text "BlockingStorage<T>, BlockingStorageQuery<T> and BlockingAtomicStorage." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:blocking-traits .
+a:blocking-traits a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0005> .

@@ -30,7 +30,10 @@ GENERATE_TIMEOUT_SECONDS = HANG_GUARD
 
 
 def _ci_requires_real_pipeline() -> bool:
-    return os.environ.get("CI") == "true" or os.environ.get("SC_RUNTIME_EPHEMERAL_CI") == "1"
+    return (
+        os.environ.get("CI") == "true"
+        or os.environ.get("SC_RUNTIME_EPHEMERAL_CI") == "1"
+    )
 
 
 def write_script(directory: Path, name: str, body: str) -> None:
@@ -141,7 +144,9 @@ class OutputEquivalenceTests(unittest.TestCase):
                         "for REQ-RUN-0603 tree equivalence"
                     )
                 if os.name != "posix":
-                    self.skipTest("pipeline stubs require a POSIX shell; install sc-compose")
+                    self.skipTest(
+                        "pipeline stubs require a POSIX shell; install sc-compose"
+                    )
                 pipeline_stub = stub_pipeline_tools(root)
             else:
                 pipeline_stub = None
@@ -160,7 +165,9 @@ class OutputEquivalenceTests(unittest.TestCase):
             from_wizard = snapshot(wizard_dest)
             from_file = snapshot(file_dest)
             self.assertEqual(sorted(from_wizard), sorted(from_file))
-            changed = [rel for rel, data in from_wizard.items() if data != from_file[rel]]
+            changed = [
+                rel for rel, data in from_wizard.items() if data != from_file[rel]
+            ]
             self.assertEqual(changed, [])
 
     def test_different_var_files_produce_different_trees(self):
@@ -174,10 +181,16 @@ class OutputEquivalenceTests(unittest.TestCase):
             dest_a = root / "a"
             dest_b = root / "b"
             run_a = self.generate(
-                [str(dest_a), "--var-file", str(FIXTURE)], stub, root, pipeline_stub=None
+                [str(dest_a), "--var-file", str(FIXTURE)],
+                stub,
+                root,
+                pipeline_stub=None,
             )
             run_b = self.generate(
-                [str(dest_b), "--var-file", str(OTHER_FIXTURE)], stub, root, pipeline_stub=None
+                [str(dest_b), "--var-file", str(OTHER_FIXTURE)],
+                stub,
+                root,
+                pipeline_stub=None,
             )
             self.assertEqual(run_a.returncode, 0, run_a.stdout + run_a.stderr)
             self.assertEqual(run_b.returncode, 0, run_b.stdout + run_b.stderr)

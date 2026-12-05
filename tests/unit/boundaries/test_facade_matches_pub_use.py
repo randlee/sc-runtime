@@ -25,8 +25,10 @@ def tokens(source):
         end = _skip_token(source, index, sql=False)
         if end is not None:
             if source.startswith("/*", index):
-                if "/*" in source[index + 2:end]:
-                    raise ValueError("nested block comments require explicit parser support")
+                if "/*" in source[index + 2 : end]:
+                    raise ValueError(
+                        "nested block comments require explicit parser support"
+                    )
             elif not source.startswith("//", index):
                 result.append(source[index:end])
             index = end
@@ -48,7 +50,7 @@ def group(items, start):
     index = start + 1
     while index < len(items):
         if items[index] == closing:
-            return items[start + 1:index], index + 1
+            return items[start + 1 : index], index + 1
         if items[index] in pairs:
             _, index = group(items, index)
         else:
@@ -109,7 +111,9 @@ def declarations(source):
                 raise ValueError("unsupported crate-root attribute")
             attribute, index = group(items, opening)
             if attribute[0] == "macro_export":
-                raise ValueError("exported macros require explicit facade parser support")
+                raise ValueError(
+                    "exported macros require explicit facade parser support"
+                )
             (crate_attributes if inner else attributes).append(attribute)
             continue
         start = index
@@ -146,7 +150,17 @@ def declarations(source):
                     if statement[cursor].startswith('"'):
                         cursor += 1
                 kind = statement[cursor]
-                if kind not in {"fn", "mod", "struct", "enum", "union", "trait", "type", "const", "static"}:
+                if kind not in {
+                    "fn",
+                    "mod",
+                    "struct",
+                    "enum",
+                    "union",
+                    "trait",
+                    "type",
+                    "const",
+                    "static",
+                }:
                     raise ValueError(f"unsupported public root item: {statement[:5]}")
                 cursor += 1
                 if statement[cursor] == "mut":
@@ -159,7 +173,12 @@ def declarations(source):
 
 def predicate(items, features, platform):
     if len(items) == 1:
-        flags = {"test": False, "doc": False, "unix": platform != "windows", "windows": platform == "windows"}
+        flags = {
+            "test": False,
+            "doc": False,
+            "unix": platform != "windows",
+            "windows": platform == "windows",
+        }
         if items[0] not in flags:
             raise ValueError(f"unsupported cfg flag: {items[0]}")
         return flags[items[0]]
@@ -173,7 +192,9 @@ def predicate(items, features, platform):
             return value == platform
         raise ValueError(f"unsupported cfg key: {items[0]}")
     if len(items) > 2 and items[1] == "(" and items[-1] == ")":
-        values = [predicate(part, features, platform) for part in split_arguments(items[2:-1])]
+        values = [
+            predicate(part, features, platform) for part in split_arguments(items[2:-1])
+        ]
         if items[0] == "all":
             return all(values)
         if items[0] == "any":
@@ -202,16 +223,27 @@ def visible(attributes, features, platform):
 def exported_names(source, features=None, platform="linux"):
     exports = declarations(source)
     if features is not None:
-        return set().union(*(names for names, attrs in exports if visible(attrs, features, platform)))
+        return set().union(
+            *(names for names, attrs in exports if visible(attrs, features, platform))
+        )
     # Facade TOML has no feature field (REQ-RUN-0005 item5). Compare the
     # union over feature combinations, not just the default or all-features.
-    gates = sorted({json.loads(attr[i + 2]) for _, attrs in exports for attr in attrs
-                    for i in range(len(attr) - 2) if attr[i:i + 2] == ["feature", "="]})
+    gates = sorted(
+        {
+            json.loads(attr[i + 2])
+            for _, attrs in exports
+            for attr in attrs
+            for i in range(len(attr) - 2)
+            if attr[i : i + 2] == ["feature", "="]
+        }
+    )
     names = set()
     for choices in itertools.product((False, True), repeat=len(gates)):
         enabled = {name for name, choice in zip(gates, choices) if choice}
         for target in ("linux", "macos", "windows"):
-            names.update(*(item for item, attrs in exports if visible(attrs, enabled, target)))
+            names.update(
+                *(item for item, attrs in exports if visible(attrs, enabled, target))
+            )
     return names
 
 
@@ -219,7 +251,9 @@ def facade_names(manifest):
     value = manifest["public"]["facade"]
     if not isinstance(value, str):
         raise ValueError("[public].facade must be a comma-separated string")
-    names = [part.strip().rsplit("::", 1)[-1] for part in value.split(",") if part.strip()]
+    names = [
+        part.strip().rsplit("::", 1)[-1] for part in value.split(",") if part.strip()
+    ]
     if len(names) != len(set(names)):
         raise ValueError("duplicate facade names")
     return set(names)
@@ -228,10 +262,14 @@ def facade_names(manifest):
 def check_facade(source, manifest):
     exports, facade = exported_names(source), facade_names(manifest)
     if exports != facade:
-        raise AssertionError(f"facade mismatch: missing={sorted(exports - facade)}, extra={sorted(facade - exports)}")
+        raise AssertionError(
+            f"facade mismatch: missing={sorted(exports - facade)}, extra={sorted(facade - exports)}"
+        )
     roots = set(manifest.get("composition", {}).get("roots", []))
     if roots - exports:
-        raise AssertionError(f"composition roots are not exported: {sorted(roots - exports)}")
+        raise AssertionError(
+            f"composition roots are not exported: {sorted(roots - exports)}"
+        )
     forbidden = FORBIDDEN.get(manifest["owner_package"], set()) & facade
     if forbidden:
         raise AssertionError(f"forbidden facade exports: {sorted(forbidden)}")
@@ -247,7 +285,9 @@ class FacadeTests(unittest.TestCase):
                 continue
             package = manifest["owner_package"]
             cargo_dir = ROOT / "crates" / package
-            cargo = tomllib.loads((cargo_dir / "Cargo.toml").read_text(encoding="utf-8"))
+            cargo = tomllib.loads(
+                (cargo_dir / "Cargo.toml").read_text(encoding="utf-8")
+            )
             source = cargo_dir / cargo.get("lib", {}).get("path", "src/lib.rs")
             with self.subTest(manifest=path.relative_to(ROOT)):
                 check_facade(source.read_text(encoding="utf-8"), manifest)
@@ -257,11 +297,18 @@ class FacadeTests(unittest.TestCase):
 
 class ParserTests(unittest.TestCase):
     def manifest(self, *names, package="example", roots=()):
-        return {"owner_package": package, "public": {"facade": ", ".join(names)}, "composition": {"roots": list(roots)}}
+        return {
+            "owner_package": package,
+            "public": {"facade": ", ".join(names)},
+            "composition": {"roots": list(roots)},
+        }
 
     def test_extra_and_missing_names_fail(self):
         for facade in (self.manifest("Visible", "Extra"), self.manifest()):
-            with self.subTest(facade=facade), self.assertRaisesRegex(AssertionError, "facade mismatch"):
+            with (
+                self.subTest(facade=facade),
+                self.assertRaisesRegex(AssertionError, "facade mismatch"),
+            ):
                 check_facade("pub use values::Visible;", facade)
 
     def test_hidden_name_mismatch_fails_in_both_directions(self):
@@ -272,14 +319,16 @@ class ParserTests(unittest.TestCase):
             check_facade(hidden.replace("#[doc(hidden)]", ""), self.manifest())
 
     def test_hidden_attribute_is_attached_not_a_preceding_window(self):
-        source = '#[doc(hidden)] pub use inner::Hidden; pub use inner::Visible;'
+        source = "#[doc(hidden)] pub use inner::Hidden; pub use inner::Visible;"
         self.assertEqual(exported_names(source), {"Visible"})
         check_facade(source, self.manifest("Visible"))
 
     def test_multiline_nested_use_and_aliases(self):
         source = """pub use crate::{one::First, two::{Second as Renamed, Third}, one::{self}};
                     pub use rusqlite::types::Value as SqlValue;"""
-        self.assertEqual(exported_names(source), {"First", "Renamed", "Third", "one", "SqlValue"})
+        self.assertEqual(
+            exported_names(source), {"First", "Renamed", "Third", "one", "SqlValue"}
+        )
 
     def test_public_items_and_nested_private_scope(self):
         source = """pub struct Struct { pub field: u32 } pub enum Enum { A }
@@ -288,43 +337,74 @@ class ParserTests(unittest.TestCase):
             pub static mut STATE: usize = 0; pub const fn build() {}
             pub async fn work() {} pub mod module { pub struct Nested; }
             mod private { pub struct NotRoot; } pub(crate) struct Internal;"""
-        self.assertEqual(exported_names(source), {"Struct", "Enum", "Trait", "Union", "Alias", "LIMIT", "STATE", "build", "work", "module"})
+        self.assertEqual(
+            exported_names(source),
+            {
+                "Struct",
+                "Enum",
+                "Trait",
+                "Union",
+                "Alias",
+                "LIMIT",
+                "STATE",
+                "build",
+                "work",
+                "module",
+            },
+        )
 
     def test_comments_strings_and_function_bodies_do_not_export(self):
-        source = '''// pub use fake::Comment;
+        source = """// pub use fake::Comment;
             /* pub struct Comment; */
             const TEXT: &str = "pub use fake::String;";
             fn private() { let _ = r#"} pub struct Raw;"#; }
             /// doc(hidden) in a comment is not an attribute.
-            pub use inner::Visible;'''
+            pub use inner::Visible;"""
         self.assertEqual(exported_names(source), {"Visible"})
 
     def test_feature_gates_test_only_and_conditional_hidden(self):
-        source = '''pub use base::Always;
+        source = """pub use base::Always;
             #[cfg(feature = "server")] pub use server::Listener;
             #[cfg(not(feature = "server"))] pub use base::Fallback;
             #[cfg(all(feature = "server", not(feature = "extra")))] pub use server::Only;
             #[cfg(test)] pub use testing::Probe;
-            #[cfg_attr(feature = "extra", doc(hidden))] pub use base::Conditional;'''
-        self.assertEqual(exported_names(source, set()), {"Always", "Fallback", "Conditional"})
-        self.assertEqual(exported_names(source, {"server"}), {"Always", "Listener", "Only", "Conditional"})
-        self.assertEqual(exported_names(source, {"server", "extra"}), {"Always", "Listener"})
-        self.assertEqual(exported_names(source), {"Always", "Fallback", "Conditional", "Listener", "Only"})
+            #[cfg_attr(feature = "extra", doc(hidden))] pub use base::Conditional;"""
+        self.assertEqual(
+            exported_names(source, set()), {"Always", "Fallback", "Conditional"}
+        )
+        self.assertEqual(
+            exported_names(source, {"server"}),
+            {"Always", "Listener", "Only", "Conditional"},
+        )
+        self.assertEqual(
+            exported_names(source, {"server", "extra"}), {"Always", "Listener"}
+        )
+        self.assertEqual(
+            exported_names(source),
+            {"Always", "Fallback", "Conditional", "Listener", "Only"},
+        )
 
     def test_unsupported_syntax_fails_closed(self):
-        for source in ('#[cfg(made_up)] pub use inner::Visible;',
-                       '#[cfg(target_os = "freebsd")] pub use inner::BsdOnly;',
-                       '/* outer /* nested */ */\npub use inner::Visible;',
-                       '#[macro_export] macro_rules! Exported { () => {} }',
-                       'pub use inner::*;'):
+        for source in (
+            "#[cfg(made_up)] pub use inner::Visible;",
+            '#[cfg(target_os = "freebsd")] pub use inner::BsdOnly;',
+            "/* outer /* nested */ */\npub use inner::Visible;",
+            "#[macro_export] macro_rules! Exported { () => {} }",
+            "pub use inner::*;",
+        ):
             with self.subTest(source=source), self.assertRaises(ValueError):
                 exported_names(source)
 
     def test_missing_root_and_transport_exclusions_fail(self):
         with self.assertRaisesRegex(AssertionError, "composition roots"):
-            check_facade("pub use x::Visible;", self.manifest("Visible", roots=("Missing",)))
+            check_facade(
+                "pub use x::Visible;", self.manifest("Visible", roots=("Missing",))
+            )
         with self.assertRaisesRegex(AssertionError, "forbidden facade"):
-            check_facade("pub use x::ListenerAddr;", self.manifest("ListenerAddr", package="sc-transport"))
+            check_facade(
+                "pub use x::ListenerAddr;",
+                self.manifest("ListenerAddr", package="sc-transport"),
+            )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,23 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:jhxb-sto3/> .
+@prefix a: <urn:judge-jev:attachment:jhxb-sto3/> .
+
+d:atomic-storage-transaction a jj:Definition ; jj:term "`AtomicStorage::transaction`" ; jj:text "The method of the sc-storage trait AtomicStorage that runs several row operations as one atomic unit." ;
+ jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:atomic-storage-transaction .
+a:atomic-storage-transaction a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0003> .
+
+d:row-operation a jj:Definition ; jj:term "row operation" ; jj:text "One call of a method of the transaction handle passed to the producer." ;
+ jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:row-operation .
+a:row-operation a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0003> .
+
+d:producer-run a jj:Definition ; jj:term "producer run" ; jj:text "One call of the caller's producer function together with the future that call returns." ;
+ jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:producer-run .
+a:producer-run a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0003> .
+
+d:adapter a jj:Definition ; jj:term "adapter" ; jj:text "A type that implements Storage<T> and AtomicStorage for one database engine." ;
+ jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:adapter .
+a:adapter a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0003> .
+
+d:conflict a jj:Definition ; jj:term "conflict" ; jj:text "A StorageError of the kind Conflict returned by a producer run or the commit of a producer run." ;
+ jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:conflict .
+a:conflict a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0003> .

@@ -1,4 +1,5 @@
 """Deterministic key-path limits through the installed native wheel."""
+
 import unittest
 
 import sc_config
@@ -9,13 +10,17 @@ class KeyPathTests(unittest.TestCase):
         path = ["a"] * segments
         if mode == "alias":
             variable = "EXACT"
-            result = sc_config.load_standard("sc", [], environment={variable: "7"},
-                                            aliases={variable: path})
+            result = sc_config.load_standard(
+                "sc", [], environment={variable: "7"}, aliases={variable: path}
+            )
         else:
             variable = "SC_" + "__".join(["A"] * segments)
             kwargs = {"environment": {variable: "7"}, "env_prefixes": ["SC_"]}
-            result = (sc_config.load_files([], **kwargs) if mode == "files-prefix"
-                      else sc_config.load_standard("sc", [], **kwargs))
+            result = (
+                sc_config.load_files([], **kwargs)
+                if mode == "files-prefix"
+                else sc_config.load_standard("sc", [], **kwargs)
+            )
         return result, variable, path
 
     def test_64_segments_preserve_value_and_provenance(self):
@@ -39,8 +44,9 @@ class KeyPathTests(unittest.TestCase):
                 self.assertIn("64", result["error"]["message"])
 
     def test_absent_long_alias_is_not_applied(self):
-        result = sc_config.load_standard("sc", [], environment={},
-                                         aliases={"ABSENT": ["a"] * 50000})
+        result = sc_config.load_standard(
+            "sc", [], environment={}, aliases={"ABSENT": ["a"] * 50000}
+        )
         self.assertEqual(result["value"], {})
 
 

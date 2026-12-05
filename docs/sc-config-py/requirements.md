@@ -9,7 +9,7 @@
 ---
 
 Requirements for `crates/sc-config-py`, the PyO3 binding that ships
-`sc-config` to Python as the `sc-config` wheel (import name `sc_config`).
+`sc-config` to Python as the `sc-config-py` wheel (import name `sc_config`).
 The Rust behaviour it exposes is specified in
 [`../sc-config/requirements.md`](../sc-config/requirements.md). Entries follow
 the same templates and status rules as that document: only **Status: Active**
@@ -34,6 +34,7 @@ provenance and coded errors without PyYAML or a tool-specific loader
 ## REQ-CFGPY-0001: Every function returns a result value, as Rust returns `Result<T, ConfigError>`
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -116,6 +117,7 @@ environment where `import yaml` fails.
 ## REQ-CFGPY-0002: The error value is the Rust error's own code and text
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -153,6 +155,7 @@ keeps one source for them. A caller branches on `code`.
 ## NFR-CFGPY-0001: Wheel tags and platforms
 
 **Status:** Active  
+**Version:** 1.0.0  
 
 ### Requirement Statement
 
@@ -162,7 +165,7 @@ keeps one source for them. A caller branches on `code`.
    `manylinux_2_28_aarch64`, `macosx_11_0_x86_64`, `macosx_11_0_arm64`,
    `win_amd64`, `win_arm64`, plus an sdist.
 3. The wheel enables `sc-config`'s `yaml` and `toml` features.
-4. Asset names are `sc_config-<version>-cp311-abi3-<platform>.whl`,
+4. Asset names are `sc_config_py-<version>-cp311-abi3-<platform>.whl`,
    published with a `checksums.txt` of SHA-256 lines, so the
    checksum-verified install used by plan-anchor's
    `install_sc_decidr_ci.py` works unchanged apart from the names.

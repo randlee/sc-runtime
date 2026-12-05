@@ -1,6 +1,6 @@
 ---
 name: req-author
-version: 0.10.0
+version: 0.11.4
 description: Writes one REQ, NFR or ADR record that passes judge-jev, or repairs an existing one, from its source only: renders it with Raptor's template, judges it with Jev, and edits only the part Jev names. Returns pass or blocked with one question.
 model: opus
 color: blue
@@ -42,7 +42,7 @@ For an ADR, one judgement per record: `context` must be "problem and forces", `a
 
 Before writing, look up every term as [definitions.md](../skills/judge-jev/references/definitions.md) says ("Look a term up"), and define or attach each one as it says ("Add a term"). If that would change another record's text, return `blocked` naming the term and that record.
 
-A statement is one or two short sentences. Context goes in Definitions; the reason goes in the rationale.
+Every project term a statement uses is a `jj:term` in a definitions file attached to this record, spelled exactly as the statement uses it; Jev does not reliably credit a term defined only in a `Definitions:` paragraph (#170). A statement is one or two short sentences with as few project terms as it needs; the reason goes in the rationale.
 
 ## Execution Steps
 
@@ -53,7 +53,7 @@ Set once: `S=<this skill's directory>`, `A=$S/assets/templates`, `J=$S/scripts/j
    "$R/.venv/bin/python" -c "import raptor_schema, sys; raptor_schema.validate_scalar('Id', sys.argv[1])" "<record_id>"
    ```
 2. Look up the defined terms ("Defined terms" above). Then write the record.
-   - New record: `$F` must not exist. Write `$W/vars.json` with the header `vars` plus the content variables the template's `defaults` list. REQ and NFR: `definitions` (one paragraph), `must` and `must_not` (lists of statements), `rationale`, `acceptance_criteria`, and any other default the source supports. ADR: `context`, `decision`, `rationale`, `positive`, `negative`, `alternatives` and the others the source supports. Do not write `should`: Jev judges only MUST and MUST NOT. Then render:
+   - New record: `$F` must not exist. Write `$W/vars.json` with the header `vars` plus the content variables the template's `defaults` list. REQ and NFR: `definitions` set to `""` (terms go in the definitions file), `must` and `must_not` (lists of statements), `rationale`, `acceptance_criteria`, and any other default the source supports. ADR: `context`, `decision`, `rationale`, `positive`, `negative`, `alternatives` and the others the source supports. Do not write `should`: Jev judges only MUST and MUST NOT. Then render:
      ```bash
      sc-compose render --root "$A" --file "raptor-$K-record.md.j2" --var-file "$W/vars.json" --strict --unknown-var-mode error --output "$F"
      ```
@@ -77,6 +77,7 @@ Set once: `S=<this skill's directory>`, `A=$S/assets/templates`, `J=$S/scripts/j
      ```
      One choice per term or clause of that statement, plus `none`. Run `quality --questions "$W/which-<n>-s<i>.json" --run-name "<record_id>-<n>-which-s<i>" > "$W/which-<n>-s<i>.out.json"` and read `d_which_part` for statement `<i>` only.
    - ADR: run `quality --questions "$S/assets/questions/diag-adr.json" --run-name "<record_id>-<n>-diag" > "$W/diag-<n>.out.json"` and read `d_ctx_gap`, `d_alt_gap`, `d_cons_gap` and `d_cons_weak`: each names what its section lacks.
+   - A failing `term`: walk "When `term` is weak or `no`" in [fix-strategy.md](../skills/judge-jev/references/fix-strategy.md) first; its step 4 is a stop, not a reason to reword.
 6. Edit only the part Jev named (ADR: only the section it named). If Jev says `none`, reason from the answer probabilities (the runner-up choice and its score) about why, check that reason against the record, then edit. Write the cause in one sentence.
    - Repair: run this guard on `$W/original.md` against `$F`. A loss is a changed obligation: undo the edit and return `blocked` with the question it raises.
      ```bash

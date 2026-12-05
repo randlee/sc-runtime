@@ -65,7 +65,9 @@ def fail(message: str, failures: list[str]) -> None:
     failures.append(message)
 
 
-def render_qa_strict(variables: dict[str, object], failures: list[str]) -> ElementTree.Element | None:
+def render_qa_strict(
+    variables: dict[str, object], failures: list[str]
+) -> ElementTree.Element | None:
     executable = shutil.which("sc-compose")
     if executable is None:
         return None
@@ -92,7 +94,10 @@ def render_qa_strict(variables: dict[str, object], failures: list[str]) -> Eleme
             check=False,
         )
     if result.returncode != 0:
-        fail(f"qa-template.xml.j2: strict render failed: {result.stderr.strip()}", failures)
+        fail(
+            f"qa-template.xml.j2: strict render failed: {result.stderr.strip()}",
+            failures,
+        )
         return None
     envelope = json.loads(result.stdout)
     errors = [
@@ -125,7 +130,10 @@ def main() -> int:
         text = path.read_text()
         for required in ("  - branch", "  - commit", "  - worktree_path"):
             if required not in text:
-                fail(f"{relative}: missing required variable {required.strip()}", failures)
+                fail(
+                    f"{relative}: missing required variable {required.strip()}",
+                    failures,
+                )
         for field in ('"branch"', '"commit"', '"worktree_path"'):
             if field not in text:
                 fail(f"{relative}: missing rendered field {field}", failures)
@@ -138,7 +146,9 @@ def main() -> int:
         if '"findings_scope_locked"' not in (ROOT / relative).read_text():
             fail(f"{relative}: missing fix-round scope lock", failures)
 
-    qa_template = (ROOT / ".claude/skills/codex-orchestration/qa-template.xml.j2").read_text()
+    qa_template = (
+        ROOT / ".claude/skills/codex-orchestration/qa-template.xml.j2"
+    ).read_text()
     for fragment in (
         "  - commit",
         "<commit><![CDATA[{{ commit | string | cdata_escape }}]]></commit>",
@@ -147,9 +157,19 @@ def main() -> int:
     ):
         if fragment not in qa_template:
             fail(f"qa-template.xml.j2: missing {fragment}", failures)
-    for forbidden in ("{% autoescape false", "{% macro", "&lt;", "&gt;", "&amp;", "&quot;"):
+    for forbidden in (
+        "{% autoescape false",
+        "{% macro",
+        "&lt;",
+        "&gt;",
+        "&amp;",
+        "&quot;",
+    ):
         if forbidden in qa_template:
-            fail(f"qa-template.xml.j2: forbidden blanket/raw entity workaround {forbidden}", failures)
+            fail(
+                f"qa-template.xml.j2: forbidden blanket/raw entity workaround {forbidden}",
+                failures,
+            )
 
     adversarial = 'quoted "value" \\ path\nline <tag>& snowman ☃ ]]> twice ]]>'
     attribute_adversarial = adversarial.replace("\n", " ")
@@ -181,7 +201,10 @@ def main() -> int:
             ("triage-records", "triage_records"),
             ("references", "references"),
         ):
-            if json.loads(root.findtext(field, default="null")) != qa_variables[variable]:
+            if (
+                json.loads(root.findtext(field, default="null"))
+                != qa_variables[variable]
+            ):
                 fail(f"qa-template.xml.j2: {field} did not round-trip", failures)
 
     string_variables = {
@@ -233,7 +256,10 @@ def main() -> int:
         "never at a newer branch tip or moving worktree state",
     ):
         if fragment not in review_template:
-            fail(f"review-template.xml.j2: missing pinned-review invariant {fragment}", failures)
+            fail(
+                f"review-template.xml.j2: missing pinned-review invariant {fragment}",
+                failures,
+            )
 
     for relative, text in (
         (".claude/agents/quality-mgr.md", quality_manager),
@@ -242,14 +268,19 @@ def main() -> int:
     ):
         for forbidden in ("current branch/worktree", "current branch and worktree"):
             if forbidden in text:
-                fail(f"{relative}: moving-checkout evidence instruction {forbidden!r}", failures)
+                fail(
+                    f"{relative}: moving-checkout evidence instruction {forbidden!r}",
+                    failures,
+                )
 
     for fragment in (
         "`RBQA-*`, `RBP-*`, or `RSH-*`",
         "Every carried finding remains in the merge gate",
     ):
         if fragment not in qa_template:
-            fail(f"qa-template.xml.j2: missing fix-round invariant {fragment}", failures)
+            fail(
+                f"qa-template.xml.j2: missing fix-round invariant {fragment}", failures
+            )
 
     for relative in (
         ".claude/agents/quality-mgr.md",
@@ -259,7 +290,10 @@ def main() -> int:
         text = (ROOT / relative).read_text()
         for forbidden in ("unconditionally omit", "carry to the next phase backlog"):
             if forbidden in text:
-                fail(f"{relative}: contradictory fix-round policy {forbidden!r}", failures)
+                fail(
+                    f"{relative}: contradictory fix-round policy {forbidden!r}",
+                    failures,
+                )
 
     report_json_fields = {
         ".claude/skills/quality-management-gh/findings-report.md.j2": (
@@ -289,7 +323,10 @@ def main() -> int:
         for field in fields:
             fragment = f"{{{{ {field} | tojson }}}}"
             if fragment not in text:
-                fail(f"{relative}: machine-status string {field} must use tojson", failures)
+                fail(
+                    f"{relative}: machine-status string {field} must use tojson",
+                    failures,
+                )
         if "{{ blocking_ids_json | safe }}" not in text:
             fail(f"{relative}: blocking_ids_json must remain typed JSON", failures)
 
@@ -301,16 +338,33 @@ def main() -> int:
         '  notes: ""',
     ):
         if fragment not in schema_assignment:
-            fail(f"schema-reviewer-assignment.json.j2: invalid default {fragment}", failures)
+            fail(
+                f"schema-reviewer-assignment.json.j2: invalid default {fragment}",
+                failures,
+            )
 
     rust_best_practices_skill = (
         ROOT / ".claude/skills/rust-best-practices/SKILL.md"
     ).read_text()
-    for field in ('"branch"', '"commit"', '"carry_forward_findings"', '"findings_scope_locked"'):
+    for field in (
+        '"branch"',
+        '"commit"',
+        '"carry_forward_findings"',
+        '"findings_scope_locked"',
+    ):
         if field not in rust_best_practices_skill:
-            fail(f"rust-best-practices/SKILL.md: assignment example missing {field}", failures)
-    if "never dispatch it against implicit unstaged changes" not in rust_best_practices_skill:
-        fail("rust-best-practices/SKILL.md: unpinned rust-code-reviewer delegation", failures)
+            fail(
+                f"rust-best-practices/SKILL.md: assignment example missing {field}",
+                failures,
+            )
+    if (
+        "never dispatch it against implicit unstaged changes"
+        not in rust_best_practices_skill
+    ):
+        fail(
+            "rust-best-practices/SKILL.md: unpinned rust-code-reviewer delegation",
+            failures,
+        )
 
     rust_service_skill = (
         ROOT / ".claude/skills/rust-service-hardening/SKILL.md"
@@ -327,7 +381,10 @@ def main() -> int:
                 failures,
             )
     if "never dispatch it against implicit unstaged changes" not in rust_service_skill:
-        fail("rust-service-hardening/SKILL.md: unpinned rust-code-reviewer delegation", failures)
+        fail(
+            "rust-service-hardening/SKILL.md: unpinned rust-code-reviewer delegation",
+            failures,
+        )
 
     rust_code_reviewer = (ROOT / ".claude/agents/rust-code-reviewer.md").read_text()
     for fragment in (
@@ -336,7 +393,10 @@ def main() -> int:
         '"reviewed_commit"',
     ):
         if fragment not in rust_code_reviewer:
-            fail(f"rust-code-reviewer.md: missing pinned-review invariant {fragment}", failures)
+            fail(
+                f"rust-code-reviewer.md: missing pinned-review invariant {fragment}",
+                failures,
+            )
     if "review unstaged changes from `git diff`" in rust_code_reviewer:
         fail("rust-code-reviewer.md: moving-checkout default remains", failures)
 
@@ -344,9 +404,15 @@ def main() -> int:
         ROOT / ".claude/skills/quality-management-gh/SKILL.md"
     ).read_text()
     if "`commit` unchanged from the QA assignment" not in quality_management_skill:
-        fail("quality-management-gh/SKILL.md: report commit is not assignment-pinned", failures)
+        fail(
+            "quality-management-gh/SKILL.md: report commit is not assignment-pinned",
+            failures,
+        )
     if "`commit` from `git rev-parse`" in quality_management_skill:
-        fail("quality-management-gh/SKILL.md: report commit uses moving checkout", failures)
+        fail(
+            "quality-management-gh/SKILL.md: report commit uses moving checkout",
+            failures,
+        )
 
     for root in SHARED_ROOTS:
         for path in sorted((ROOT / root).rglob("*")):

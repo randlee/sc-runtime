@@ -156,15 +156,34 @@ def build_daemon() -> None:
 
     completed = subprocess.run(
         ["cargo", "metadata", "--format-version", "1", "--locked"],
-        check=False, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
     )
     if completed.returncode != 0:
         fail(completed.stderr.strip() or "cargo metadata failed")
     # CI may force ANSI colors on repeated nodes; this output is a data format.
     tree = subprocess.run(
-        ["cargo", "tree", "--color", "never", "-p", daemon_package(),
-         "-e", "normal", "--locked", "--prefix", "depth", "--format", "|{p}"],
-        check=False, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        [
+            "cargo",
+            "tree",
+            "--color",
+            "never",
+            "-p",
+            daemon_package(),
+            "-e",
+            "normal",
+            "--locked",
+            "--prefix",
+            "depth",
+            "--format",
+            "|{p}",
+        ],
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
     )
     if tree.returncode != 0:
         fail(tree.stderr.strip() or "cargo tree failed")
@@ -202,7 +221,9 @@ def store_directories(crates: Path) -> list[Path]:
     found = [
         path
         for path in crates.iterdir()
-        if path.is_dir() and path.name.startswith("store-") and (path / "sqlx.toml").is_file()
+        if path.is_dir()
+        and path.name.startswith("store-")
+        and (path / "sqlx.toml").is_file()
     ]
     return sorted(found, key=lambda path: path.name)
 

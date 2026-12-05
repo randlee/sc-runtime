@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def project_name_key() -> str:
-    spec = importlib.util.spec_from_file_location("new_project", ROOT / "scripts" / "new_project.py")
+    spec = importlib.util.spec_from_file_location(
+        "new_project", ROOT / "scripts" / "new_project.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.PROJECT_NAME_KEY
@@ -21,8 +23,12 @@ PROJECT_NAME_KEY = project_name_key()
 
 class KeySetTests(unittest.TestCase):
     def test_placeholder_keys_match_schema_except_project_name(self):
-        schema = json.loads((ROOT / "wizard" / "answers.schema.json").read_text(encoding="utf-8"))
-        cargo = tomllib.loads((ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8"))
+        schema = json.loads(
+            (ROOT / "wizard" / "answers.schema.json").read_text(encoding="utf-8")
+        )
+        cargo = tomllib.loads(
+            (ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8")
+        )
         schema_keys = set(schema["properties"]) - {PROJECT_NAME_KEY}
         placeholder_keys = set(cargo["placeholders"])
         self.assertEqual(schema_keys, placeholder_keys)

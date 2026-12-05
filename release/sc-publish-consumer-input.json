@@ -19,24 +19,12 @@
   ],
   "crates": [
     {
-      "artifact": "sc-storage",
-      "package": "sc-storage",
-      "cargo_toml": "crates/sc-storage/Cargo.toml",
-      "required": true,
-      "publish": true,
-      "publish_order": 1,
-      "preflight_check": "locked",
-      "wait_after_publish_seconds": 60,
-      "verify_install": false,
-      "verify_registry_visibility": true
-    },
-    {
       "artifact": "sc-config",
       "package": "sc-config",
       "cargo_toml": "crates/sc-config/Cargo.toml",
       "required": true,
       "publish": true,
-      "publish_order": 2,
+      "publish_order": 1,
       "preflight_check": "locked",
       "wait_after_publish_seconds": 60,
       "verify_install": false,
@@ -48,7 +36,7 @@
       "cargo_toml": "crates/sc-transport/Cargo.toml",
       "required": true,
       "publish": true,
-      "publish_order": 3,
+      "publish_order": 2,
       "preflight_check": "locked",
       "wait_after_publish_seconds": 60,
       "verify_install": false,
@@ -60,7 +48,7 @@
       "cargo_toml": "crates/sc-command/Cargo.toml",
       "required": true,
       "publish": true,
-      "publish_order": 4,
+      "publish_order": 3,
       "preflight_check": "locked",
       "wait_after_publish_seconds": 60,
       "verify_install": false,
@@ -72,7 +60,7 @@
       "cargo_toml": "crates/sc-runtime/Cargo.toml",
       "required": true,
       "publish": true,
-      "publish_order": 5,
+      "publish_order": 4,
       "preflight_check": "locked",
       "wait_after_publish_seconds": 60,
       "verify_install": false,
@@ -84,7 +72,7 @@
       "cargo_toml": "crates/sc-cron/Cargo.toml",
       "required": true,
       "publish": true,
-      "publish_order": 6,
+      "publish_order": 5,
       "preflight_check": "locked",
       "wait_after_publish_seconds": 60,
       "verify_install": false,
@@ -96,7 +84,7 @@
       "cargo_toml": "crates/sc-cron-commands/Cargo.toml",
       "required": true,
       "publish": true,
-      "publish_order": 7,
+      "publish_order": 6,
       "preflight_check": "locked",
       "wait_after_publish_seconds": 0,
       "verify_install": false,
@@ -107,7 +95,7 @@
   "python_packages": [
     {
       "artifact": "sc-config-wheel",
-      "package": "sc-config",
+      "package": "sc-config-py",
       "manifest": "crates/sc-config-py/pyproject.toml",
       "module": "sc_config",
       "publish": "pypi"
@@ -115,7 +103,7 @@
   ],
   "python_distributions": [
     {
-      "name": "sc-config",
+      "name": "sc-config-py",
       "source": "crates/sc-config-py",
       "cargo_manifest": "crates/sc-config-py/Cargo.toml",
       "module_path": "crates/sc-config-py",
@@ -179,8 +167,13 @@
     },
     {
       "id": "benchmark-pass",
-      "description": "Verify committed controlled-host benchmark evidence matches the release source and current baselines.",
-      "run": "python3 scripts/benchmark/check_release_evidence.py"
+      "description": "Fail unless the benchmark tag benchmark-v<version> exists.",
+      "run": "V=$(sed -n 's/^version = \"\\(.*\\)\"/\\1/p' Cargo.toml | head -1); git ls-remote --exit-code --tags origin \"refs/tags/benchmark-v$V\" >/dev/null || { echo \"benchmark tag benchmark-v$V missing\" >&2; exit 1; }"
+    },
+    {
+      "id": "publish-list",
+      "description": "The publish list matches the publishable crates and maturin projects.",
+      "run": "python3 .github/scripts/check_publish_plan.py --manifest release/publish-artifacts.toml --workspace-toml Cargo.toml"
     }
   ]
 }

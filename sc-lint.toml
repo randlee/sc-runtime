@@ -11,6 +11,10 @@ name = "production-tool-boundary"
 command = ["python3", "tests/unit/test_production_tool_boundary.py", "--check", "--tree"]
 
 [[tool.sc-lint.lint]]
+name = "ruff-format"
+command = ["python3", "-m", "ruff", "format", "--check", "."]
+
+[[tool.sc-lint.lint]]
 name = "observability-boundary"
 command = ["python3", "scripts/check_observability_dependencies.py"]
 

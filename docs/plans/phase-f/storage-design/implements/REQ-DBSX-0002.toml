@@ -1,0 +1,6 @@
+record   = "REQ-DBSX-0002"
+language = "rust"
+files    = ["crates/sc-runtime-db-sqlx/src/pool.rs"]
+query    = '''
+(type_identifier) @pool (#match? @pool "^(PgPool|MySqlPool)$")
+'''

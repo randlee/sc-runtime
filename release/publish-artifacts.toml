@@ -17,19 +17,11 @@ os = "ubuntu-latest"
 archive = "tar.gz"
 
 [[crates]]
-artifact = "sc-storage"
-package = "sc-storage"
-cargo_toml = "crates/sc-storage/Cargo.toml"
-publish = true
-publish_order = 1
-wait_after_publish_seconds = 60
-verify_registry_visibility = true
-[[crates]]
 artifact = "sc-config"
 package = "sc-config"
 cargo_toml = "crates/sc-config/Cargo.toml"
 publish = true
-publish_order = 2
+publish_order = 1
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
 [[crates]]
@@ -37,7 +29,7 @@ artifact = "sc-transport"
 package = "sc-transport"
 cargo_toml = "crates/sc-transport/Cargo.toml"
 publish = true
-publish_order = 3
+publish_order = 2
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
 [[crates]]
@@ -45,7 +37,7 @@ artifact = "sc-command"
 package = "sc-command"
 cargo_toml = "crates/sc-command/Cargo.toml"
 publish = true
-publish_order = 4
+publish_order = 3
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
 [[crates]]
@@ -53,7 +45,7 @@ artifact = "sc-runtime"
 package = "sc-runtime"
 cargo_toml = "crates/sc-runtime/Cargo.toml"
 publish = true
-publish_order = 5
+publish_order = 4
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
 [[crates]]
@@ -61,7 +53,7 @@ artifact = "sc-cron"
 package = "sc-cron"
 cargo_toml = "crates/sc-cron/Cargo.toml"
 publish = true
-publish_order = 6
+publish_order = 5
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
 [[crates]]
@@ -69,20 +61,20 @@ artifact = "sc-cron-commands"
 package = "sc-cron-commands"
 cargo_toml = "crates/sc-cron-commands/Cargo.toml"
 publish = true
-publish_order = 7
+publish_order = 6
 wait_after_publish_seconds = 0
 verify_registry_visibility = true
 
 
 [[python_packages]]
 artifact = "sc-config-wheel"
-package = "sc-config"
+package = "sc-config-py"
 manifest = "crates/sc-config-py/pyproject.toml"
 module = "sc_config"
 publish = "pypi"
 
 [[python_distributions]]
-name = "sc-config"
+name = "sc-config-py"
 source = "crates/sc-config-py"
 cargo_manifest = "crates/sc-config-py/Cargo.toml"
 module_path = "crates/sc-config-py"

@@ -1,0 +1,21 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:jhxb-sto12/> .
+@prefix a: <urn:judge-jev:attachment:jhxb-sto12/> .
+
+
+d:trait a jj:Definition ; jj:term "`StorageQuery<T>`" ; jj:text "The async extension trait of sc-storage over Storage<T>." ; jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:trait .
+a:trait a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0012> .
+
+d:read a jj:Definition ; jj:term "`StorageQuery<T>::read_where`" ; jj:text "The method of StorageQuery<T> that takes a filter, order and limit and returns stored rows of type T." ; jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:read .
+a:read a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0012> .
+
+
+
+d:filter a jj:Definition ; jj:term "filter" ; jj:text "A list of conditions on columns of the row type; a row matches when it meets every condition." ; jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:filter .
+a:filter a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0012> .
+
+d:order a jj:Definition ; jj:term "order" ; jj:text "One column of the row type and a direction, ascending or descending; rows follow the values in that column in that direction." ; jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:order .
+a:order a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0012> .
+
+d:limit a jj:Definition ; jj:term "limit" ; jj:text "The largest number of rows that one read_where call returns." ; jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:limit .
+a:limit a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0012> .

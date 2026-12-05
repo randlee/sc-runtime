@@ -1,0 +1,9 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+
+<urn:judge-jev:definition:jhxb-REQ-CRON-0020/bounds> a jj:Definition ;
+    jj:term "BlockingStorageQuery<CronRow> + BlockingAtomicStorage" ;
+    jj:text "The Rust trait bounds on the adapter parameter of BlockingCronStorage::new: blocking query operations on cron schedule rows and blocking atomic transactions." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ;
+    jj:attachedTo <urn:judge-jev:attachment:jhxb-REQ-CRON-0020/bounds> .
+<urn:judge-jev:attachment:jhxb-REQ-CRON-0020/bounds> a jj:Attachment ;
+    jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0020> .
