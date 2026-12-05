@@ -159,10 +159,7 @@ impl WriteOp {
                     values,
                 )
             }
-            Self::Delete { row, key } => (
-                format!("DELETE FROM {} WHERE {}", row.table(), row.predicate()),
-                key,
-            ),
+            Self::Delete { row, key } => return delete(connection, row, key),
         };
         crate::batch::execute_sql(
             connection,
@@ -384,6 +381,39 @@ pub(crate) fn execute(
     let changed = op.execute(connection)?;
     if !op.stored(changed) {
         written(changed)?;
+    }
+    Ok(changed)
+}
+
+fn delete(
+    connection: &Connection,
+    row: &RowType,
+    key: &[StorageValue],
+) -> Result<u64, StorageError> {
+    let params = native_values(key).map_err(writer_error)?;
+    let changed = crate::batch::execute_sql(
+        connection,
+        &format!("DELETE FROM {} WHERE {}", row.table(), row.predicate()),
+        &params,
+    )?;
+    if changed == 0 {
+        let remains = connection
+            .prepare_cached(&format!(
+                "SELECT 1 FROM {} WHERE {}",
+                row.table(),
+                row.predicate()
+            ))
+            .and_then(|mut statement| statement.exists(params_from_iter(params)))
+            .map_err(writer_error)?;
+        if remains {
+            return Err(StorageError::new(
+                StorageErrorKind::Constraint,
+                crate::constants::CODE_SQLITE,
+                "row was not deleted; its full key still exists",
+                false,
+                "Inspect DELETE triggers and table constraints that refused this operation.",
+            ));
+        }
     }
     Ok(changed)
 }

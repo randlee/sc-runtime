@@ -201,6 +201,17 @@ SQLite regressions cover rollback at each of three operation positions, both
 reply types, audit rollback, and successful reuse in the next batch. This is
 a defect correction under REQ-DBSQ-0023; write-rate impact is measured separately.
 
+## Refused delete correction (.161.24)
+
+The copied/restored delete path accepts zero SQLite changes as absence, but a
+`BEFORE DELETE` trigger can retain the row with `RAISE(IGNORE)` after writing
+an audit row. For a zero-change delete the native operation now checks the
+same full-key predicate inside its existing savepoint. A retained key returns
+a typed, non-retryable `Constraint` refusal; dropping the failed savepoint
+rolls back earlier trigger effects. A genuinely absent key still returns
+false and an ordinary deletion still returns true. File-backed public async
+and blocking regressions verify all three outcomes and the audit rollback.
+
 ## Dependencies
 
 With neither `async` nor `blocking`, the crate has no store API and compiles empty; the crate and its public-API integration tests share that feature gate.
