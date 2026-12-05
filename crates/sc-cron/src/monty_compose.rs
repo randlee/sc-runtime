@@ -55,7 +55,7 @@ pub(crate) fn run_cli(
     };
     run_spec(
         program,
-        &spec,
+        spec,
         deadline.clone(),
         async move { crate::clock::sleep_until_monotonic(deadline.clock.as_ref(), deadline.at).await },
         logger,
@@ -65,19 +65,20 @@ pub(crate) fn run_cli(
 
 fn run_spec(
     program: &Path,
-    spec: &ChildSpec<'_>,
+    spec: ChildSpec<'_>,
     deadline: ComposeDeadline,
     expiry: impl Future<Output = ()> + Send + 'static,
     logger: &SharedCanonicalLog,
     correlation: &crate::RunCorrelation,
 ) -> Result<ComposeRunResult, ComposeHostError> {
-    let (child_program, cwd, args, input, env) = (
-        spec.program.to_owned(),
-        spec.cwd.to_owned(),
-        spec.args.clone(),
-        spec.input.to_vec(),
-        spec.env.clone(),
-    );
+    let ChildSpec {
+        program: child_program,
+        cwd,
+        args,
+        input,
+        env,
+    } = spec;
+    let (child_program, cwd, input) = (child_program.to_owned(), cwd.to_owned(), input.to_vec());
     let (logger, correlation) = (logger.clone(), correlation.clone());
     let (send, receive) = tokio::sync::oneshot::channel();
     let task_deadline = deadline.clone();
@@ -248,7 +249,7 @@ mod tests {
                 };
                 run_spec(
                     &program,
-                    &spec,
+                    spec,
                     controlled_deadline(std::time::Duration::ZERO),
                     std::future::pending(),
                     &crate::noop_logger(),
