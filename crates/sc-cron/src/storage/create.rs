@@ -198,7 +198,7 @@ impl CronStorage {
         flags: &[(ScheduleName, bool)],
         context: Option<StoreOperationContext>,
     ) -> Result<Option<Schedule>, CronError> {
-        if flags.iter().any(|(name, _)| name == &schedule.spec.name) {
+        if store_core::replace_flags_include_schedule(&schedule.spec.name, flags) {
             return Err(CronError::InvalidSpec(
                 "flags include the replaced schedule".into(),
             ));

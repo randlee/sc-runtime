@@ -27,6 +27,13 @@ pub(crate) fn generation_is_current(row: &CronRow, generation: Generation) -> bo
     row.ended_at.is_none() && row.generation == i64::from(generation.get())
 }
 
+pub(crate) fn replace_flags_include_schedule(
+    schedule: &ScheduleName,
+    flags: &[(ScheduleName, bool)],
+) -> bool {
+    flags.iter().any(|(name, _)| name == schedule)
+}
+
 pub(crate) fn id_order(descending: bool) -> Result<Order, StorageError> {
     Order::new::<CronRow>("id", descending)
 }
