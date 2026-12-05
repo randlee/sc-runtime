@@ -249,3 +249,15 @@ Recovery advice distinguishes startup resource failures from path/configuration
 errors and explicitly treats a lost admitted-mutation reply as an unknown
 outcome. Reader-only failures receive read-specific advice; classifications,
 stable codes and retry flags are preserved.
+
+### Schema transaction cleanup (.172.7)
+
+`apply_schema` checks native autocommit before releasing the existing serial
+writer guard. A script that leaves a transaction open is rolled back: a failed
+script retains its original native error; an otherwise successful unclosed
+script returns a non-retryable typed refusal. Application-owned schema SQL and
+explicit completed transactions remain supported. File-backed async/blocking
+regressions drive `BEGIN`, partial DDL and failing DDL or an unmatched `BEGIN`,
+then inspect schema through a separate connection and prove a later migration
+and typed write/read work on the same handle. There is no new connection or
+implicit schema wrapper transaction.

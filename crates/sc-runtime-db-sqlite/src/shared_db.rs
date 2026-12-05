@@ -40,11 +40,25 @@ impl SharedDb {
     /// Applies application-owned schema statements on the serial writer connection.
     ///
     /// # Errors
-    /// Returns the original SQLite failure as a typed storage error.
+    /// Returns the original SQLite failure or refuses an unclosed transaction.
+    /// Any transaction left open by the batch is rolled back before releasing the writer guard.
     pub fn apply_schema(&self, sql: &str) -> Result<(), StorageError> {
-        self.writer_queue
-            .with_connection(|connection| connection.execute_batch(sql))
-            .map_err(crate::error::writer_error)
+        self.writer_queue.with_connection(|connection| {
+            let result = connection.execute_batch(sql);
+            if connection.is_autocommit() {
+                return result.map_err(crate::error::writer_error);
+            }
+            let rollback = connection.execute_batch("ROLLBACK");
+            result.map_err(crate::error::writer_error)?;
+            rollback.map_err(crate::error::writer_error)?;
+            Err(StorageError::new(
+                sc_storage::StorageErrorKind::Other,
+                crate::constants::CODE_SQLITE,
+                "schema batch left a transaction open; its changes were rolled back",
+                false,
+                "End each schema transaction with COMMIT or ROLLBACK before the batch returns.",
+            ))
+        })
     }
 
     #[cfg(feature = "async")]
