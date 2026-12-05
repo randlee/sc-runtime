@@ -154,16 +154,11 @@ pub(crate) fn process_batch(
         )
     });
     for (reply, result) in replies {
-        reply.send(finalize_committed_reply(
-            target,
-            result,
-            commit_error.as_ref(),
-        ));
+        reply.send(finalize_committed_reply(result, commit_error.as_ref()));
     }
 }
 
 fn finalize_committed_reply(
-    target: &SharedDbTarget,
     result: Result<WriteOpResult, AtmError>,
     commit_error: Option<&AtmError>,
 ) -> Result<WriteOpResult, AtmError> {
@@ -171,7 +166,7 @@ fn finalize_committed_reply(
         return result;
     };
     match result {
-        Ok(_) => Err(copy_error(target, error)),
+        Ok(_) => Err(error.clone()),
         Err(existing) => Err(existing),
     }
 }
@@ -187,7 +182,7 @@ fn send_batch_transaction_open_error(
         error,
     );
     for queued in batch {
-        queued.reply.send(Err(copy_error(target, &error)));
+        queued.reply.send(Err(error.clone()));
     }
 }
 
@@ -247,9 +242,4 @@ fn commit_savepoint(
         .commit()
         .map_err(|error| sqlite_error(target, "failed to commit sqlite writer savepoint", error))?;
     Ok(op_result)
-}
-
-fn copy_error(target: &SharedDbTarget, error: &AtmError) -> AtmError {
-    let _ = target;
-    error.clone()
 }
