@@ -56,6 +56,19 @@ pub(crate) fn writer_error(error: rusqlite::Error) -> StorageError {
     failure(sqlite_kind(&error), CODE_SQLITE, error.to_string()).with_source(error)
 }
 
+// Generated SQL is fixed; a generic prepare error indicates a schema mismatch.
+pub(crate) fn prepare_error(error: rusqlite::Error) -> StorageError {
+    let kind = if error
+        .sqlite_error()
+        .is_some_and(|native| native.extended_code & 0xff == rusqlite::ffi::SQLITE_ERROR)
+    {
+        K::SchemaMismatch
+    } else {
+        sqlite_kind(&error)
+    };
+    failure(kind, CODE_SQLITE, error.to_string()).with_source(error)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -77,6 +90,18 @@ mod tests {
                 .extended_code,
             native_code
         );
+    }
+
+    #[test]
+    fn runtime_sqlite_error_remains_other_with_original_source() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        let mut statement = connection
+            .prepare("SELECT abs(-9223372036854775808)")
+            .unwrap();
+        let native = statement
+            .query_row([], |row| row.get::<_, i64>(0))
+            .unwrap_err();
+        assert_native(writer_error(native), K::Other, rusqlite::ffi::SQLITE_ERROR);
     }
 
     #[test]
@@ -149,12 +174,10 @@ mod tests {
             crate::writer::ops::ReadKind::All,
         )
         .unwrap();
-        let error = writer_error(
-            operation
-                .execute(&connection)
-                .err()
-                .expect("invalid UTF-8 is refused"),
-        );
+        let error = operation
+            .execute(&connection)
+            .err()
+            .expect("invalid UTF-8 is refused");
         assert_eq!(error.kind(), K::SchemaMismatch);
         assert_eq!(error.code(), CODE_SQLITE);
         assert!(!error.retryable());

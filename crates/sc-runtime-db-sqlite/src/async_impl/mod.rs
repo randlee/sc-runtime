@@ -8,9 +8,7 @@ impl SharedDb {
     async fn read_op<T: StorageRow>(&self, kind: ReadKind) -> Result<ReadOutput, StorageError> {
         let operation = ReadOp::new::<T>(kind)?;
         self.read_with_deadline_async(self.read_pool.request_deadline(), move |connection| {
-            operation
-                .execute(connection)
-                .map_err(crate::error::writer_error)
+            operation.execute(connection)
         })
         .await
     }
