@@ -2,6 +2,44 @@
 use super::*;
 
 #[tokio::test]
+async fn producer_refusal_after_write_reports_confirmed_rollback() {
+    bounded(async {
+        let (_directory, db) = database(false).await;
+        let error = db
+            .transaction(
+                &TransactionSpec::new("refused write", Mode::ReadWrite),
+                |tx| {
+                    Box::pin(async move {
+                        tx.write(&scalar(1, Some("discarded"))).await?;
+                        Err::<(), _>(StorageError::new(
+                            StorageErrorKind::Other,
+                            "TEST.VETO",
+                            "refused",
+                            false,
+                            "inspect",
+                        ))
+                    })
+                },
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(error.kind(), StorageErrorKind::RolledBack);
+        let cause = std::error::Error::source(&error)
+            .unwrap()
+            .downcast_ref::<StorageError>()
+            .unwrap();
+        assert_eq!(cause.code(), "TEST.VETO");
+        assert!(Storage::<Scalar>::read_all(&db).await.unwrap().is_empty());
+        db.write(&scalar(2, None)).await.unwrap();
+        assert_eq!(
+            Storage::<Scalar>::read_all(&db).await.unwrap(),
+            [scalar(2, None)]
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn engine_rollback_refuses_later_writes_and_keeps_the_writer_usable() {
     bounded(async {
         let (_directory, db) = database(false).await;
@@ -16,7 +54,12 @@ async fn engine_rollback_refuses_later_writes_and_keeps_the_writer_usable() {
             assert_eq!(later.to_string(), first.to_string());
             Ok(())
         })).await.unwrap_err();
-        assert_eq!(error.kind(), StorageErrorKind::Constraint);
+        assert_eq!(error.kind(), StorageErrorKind::RolledBack);
+        let cause = std::error::Error::source(&error)
+            .unwrap()
+            .downcast_ref::<StorageError>()
+            .unwrap();
+        assert_eq!(cause.kind(), StorageErrorKind::Constraint);
         assert!(Storage::<Scalar>::read_all(&db).await.unwrap().is_empty());
         db.write(&scalar(3, None)).await.unwrap();
         assert_eq!(Storage::<Scalar>::read_all(&db).await.unwrap(), [scalar(3, None)]);
@@ -131,7 +174,12 @@ async fn read_rollback_refuses_later_rows_and_preserves_the_public_cause() {
             )
             .await
             .unwrap_err();
-        same_fault(&error, first_fault.lock().unwrap().as_ref().unwrap());
+        assert_eq!(error.kind(), StorageErrorKind::RolledBack);
+        let cause = std::error::Error::source(&error)
+            .unwrap()
+            .downcast_ref::<StorageError>()
+            .unwrap();
+        same_fault(cause, first_fault.lock().unwrap().as_ref().unwrap());
         assert!(Storage::<Scalar>::read_all(&db).await.unwrap().is_empty());
         db.write(&scalar(3, None)).await.unwrap();
         assert_eq!(

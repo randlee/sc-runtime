@@ -111,7 +111,9 @@ where
         .await;
     if aborts {
         assert_eq!(
-            result.err().map(|e| e.kind()),
+            result
+                .err()
+                .map(|e| crate::conformance::original_failure(&e).kind()),
             Some(StorageErrorKind::Constraint)
         );
         assert!(Storage::<Item>::read_all(storage).await?.is_empty());
@@ -197,7 +199,10 @@ where
 }
 
 fn assert_read_only<R>(result: Result<R, StorageError>) {
-    let error = result.err().map(|e| (e.code(), e.kind(), e.retryable()));
+    let error = result.err().map(|e| {
+        let original = crate::conformance::original_failure(&e);
+        (original.code(), original.kind(), original.retryable())
+    });
     assert_eq!(
         error,
         Some(("STO.READ_ONLY_TRANSACTION", StorageErrorKind::Other, false))

@@ -16,6 +16,7 @@ pub(crate) struct TestAdapter {
     gates: Arc<std::sync::Mutex<[Option<Gate>; 7]>>,
     pub(crate) stop_attempts: Arc<std::sync::atomic::AtomicUsize>,
     pub(crate) writes: Arc<std::sync::atomic::AtomicUsize>,
+    pub(crate) confirm_rollback: bool,
 }
 struct Gate {
     entered: tokio::sync::oneshot::Sender<()>,
@@ -232,7 +233,20 @@ impl AtomicStorage for TestAdapter {
         };
         let mut tx = Transaction::new(&mut driver, spec.mode());
         let result = producer(&mut tx).await;
-        let value = tx.finish(result)?;
+        let value = tx.finish(result).map_err(|cause| {
+            if self.confirm_rollback {
+                StorageError::new(
+                    StorageErrorKind::RolledBack,
+                    "TEST.ROLLBACK",
+                    "test adapter rolled back",
+                    false,
+                    "inspect cause",
+                )
+                .with_source(cause)
+            } else {
+                cause
+            }
+        })?;
         self.gate(1).await;
         if spec.mode() == TransactionMode::ReadWrite {
             *rows = driver.rows;

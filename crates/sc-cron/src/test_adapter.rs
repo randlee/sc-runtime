@@ -358,6 +358,51 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn confirmed_rollback_after_veto_keeps_the_store_usable() {
+        let _hang_guard = HangGuard::new("confirmed_rollback_after_veto_keeps_the_store_usable");
+        let mut adapter = TestAdapter::default();
+        adapter.confirm_rollback = true;
+        let store = crate::CronStorage::new(adapter.clone(), crate::ScheduleLimits::default());
+        let controller = Arc::new(crate::operation::Controller::new());
+        let context = crate::StoreOperationContext::root(Arc::clone(&controller));
+        let (held, release) = adapter.hold(3);
+        let writer = store.clone();
+        let operation = tokio::spawn(async move {
+            let at: crate::Timestamp = "2026-10-19T00:00:00Z".parse().unwrap();
+            writer
+                .create_scoped(
+                    &crate::NewSchedule {
+                        spec: crate::ScheduleSpec::new(
+                            "vetoed",
+                            "* * * * *",
+                            std::time::Duration::from_secs(1),
+                            serde_json::json!({}),
+                        )
+                        .unwrap(),
+                        jitter: std::time::Duration::ZERO,
+                        next_run_at: at,
+                    },
+                    at,
+                    Some(context),
+                )
+                .await
+        });
+        entered(held).await;
+        let now = std::time::Instant::now();
+        controller
+            .stop(crate::ShutdownBudget::new(now, now).unwrap())
+            .unwrap();
+        release.send(()).unwrap();
+        let crate::CronError::Store(error) = operation.await.unwrap().unwrap_err() else {
+            panic!("typed veto")
+        };
+        let outcome = error.transaction_outcome().unwrap();
+        assert_eq!(outcome.admission, crate::CommitAdmission::Vetoed);
+        assert_eq!(outcome.persistence, crate::PersistenceOutcome::RolledBack);
+        assert!(store.list_active().await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
     async fn commit_admission_stop_first_vetoes_and_admission_first_reports_committed_late() {
         let _hang_guard = HangGuard::new(
             "commit_admission_stop_first_vetoes_and_admission_first_reports_committed_late",

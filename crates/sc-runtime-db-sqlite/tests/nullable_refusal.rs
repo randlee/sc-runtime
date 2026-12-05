@@ -121,15 +121,25 @@ fn blocking_refused_nullable_replacement_keeps_one_row_and_rolls_back_trigger() 
 }
 
 fn assert_adapter_owned(error: StorageError) {
+    assert_eq!(error.kind(), StorageErrorKind::RolledBack);
+    let error = std::error::Error::source(&error)
+        .unwrap()
+        .downcast_ref::<StorageError>()
+        .unwrap();
     assert_eq!(error.kind(), StorageErrorKind::Constraint);
     assert_eq!(error.code(), "DBSQ.SQLITE");
     assert!(!error.retryable());
     assert!(
-        std::error::Error::source(&error).is_none(),
+        std::error::Error::source(error).is_none(),
         "a successful nullable-key lookup did not produce a native SQLite failure"
     );
 }
 fn native_source(error: &StorageError) -> &rusqlite::Error {
+    assert_eq!(error.kind(), StorageErrorKind::RolledBack);
+    let error = std::error::Error::source(error)
+        .unwrap()
+        .downcast_ref::<StorageError>()
+        .unwrap();
     std::error::Error::source(error)
         .expect("actual native failure source")
         .downcast_ref::<rusqlite::Error>()

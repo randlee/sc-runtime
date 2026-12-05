@@ -182,7 +182,19 @@ pub(crate) fn finish_result<T>(
     terminal: Result<Terminal, StorageError>,
 ) -> Result<T, StorageError> {
     match terminal {
-        Ok(_) => result,
+        Ok(_) => result.map_err(|cause| {
+            if cause.kind() == StorageErrorKind::Conflict {
+                return cause;
+            }
+            StorageError::new(
+                StorageErrorKind::RolledBack,
+                cause.code(),
+                cause.to_string(),
+                cause.retryable(),
+                cause.recovery(),
+            )
+            .with_source(cause)
+        }),
         Err(error) if result.is_err() => Err(StorageError::new(
             StorageErrorKind::Other,
             "DBSQ.ROLLBACK_UNCERTAIN",
@@ -203,6 +215,40 @@ pub(crate) fn retry(error: &StorageError, attempts: &mut usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn confirmed_rollback_retains_cause_and_conflict_retry() {
+        use std::error::Error;
+        for terminal in [Terminal::Finished, Terminal::EngineAborted] {
+            let cause = StorageError::new(
+                StorageErrorKind::Other,
+                "TEST.CAUSE",
+                "producer refusal",
+                false,
+                "inspect",
+            );
+            let error = finish_result::<()>(Err(cause), Ok(terminal)).unwrap_err();
+            assert_eq!(error.kind(), StorageErrorKind::RolledBack);
+            let cause = error
+                .source()
+                .unwrap()
+                .downcast_ref::<StorageError>()
+                .unwrap();
+            assert_eq!(cause.kind(), StorageErrorKind::Other);
+            assert_eq!(cause.code(), "TEST.CAUSE");
+            assert!(!retry(&error, &mut 0));
+        }
+        let conflict = StorageError::new(
+            StorageErrorKind::Conflict,
+            "TEST.CONFLICT",
+            "conflict",
+            true,
+            "retry",
+        );
+        let error = finish_result::<()>(Err(conflict), Ok(Terminal::Finished)).unwrap_err();
+        assert_eq!(error.kind(), StorageErrorKind::Conflict);
+        assert!(retry(&error, &mut 0));
+        assert!(!retry(&error, &mut 4));
+    }
     #[test]
     fn failed_rollback_overrides_producer_refusal_and_cannot_be_retried() {
         use std::error::Error;

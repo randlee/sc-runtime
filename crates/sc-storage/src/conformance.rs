@@ -15,6 +15,17 @@ pub use crate::async_impl::conformance::*;
 #[cfg(any(feature = "async", feature = "blocking"))]
 pub use memory::{CommitGate, MemoryStorage};
 
+#[cfg(any(feature = "async", feature = "blocking"))]
+pub(crate) fn original_failure(error: &crate::StorageError) -> &crate::StorageError {
+    if error.kind() == crate::StorageErrorKind::RolledBack {
+        std::error::Error::source(error)
+            .and_then(|source| source.downcast_ref::<crate::StorageError>())
+            .expect("rolled-back error retains its original storage failure")
+    } else {
+        error
+    }
+}
+
 #[cfg(feature = "blocking")]
 pub use crate::blocking::conformance::{BlockingMemoryStorage, run_blocking_suite};
 

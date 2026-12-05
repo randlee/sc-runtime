@@ -14,8 +14,11 @@ pub enum StorageErrorKind {
     Closed,
     /// No worker or owner can take the request now; inspect `retryable` before retrying.
     Unavailable,
-    /// A transaction must be repeated after a serialization failure.
+    /// A transaction must be repeated after a serialization failure; the
+    /// failed attempt has been rolled back.
     Conflict,
+    /// The transaction was rolled back; the source is the original failure.
+    RolledBack,
     /// A schema registration was refused.
     SchemaMismatch,
     /// A failure outside the other classifications.

@@ -19,6 +19,54 @@ fn blocking_suite_without_runtime() {
 }
 
 #[test]
+fn confirmed_producer_rollback_retains_the_failure_and_the_writer() {
+    use sc_storage::blocking::{BlockingAtomicStorage, BlockingStorage};
+    use sc_storage::conformance::Item;
+    use sc_storage::{StorageErrorKind, TransactionMode, TransactionSpec};
+
+    let _guard = hexide_testing::HangGuard::new();
+    let item = |id, label: &str, score| Item {
+        id,
+        label: label.into(),
+        score,
+        ratio: 0.5,
+    };
+    let db = SharedDb::open_in_memory_with_observability(Arc::new(Observer)).unwrap();
+    db.apply_schema("CREATE TABLE conformance_items(id INTEGER PRIMARY KEY, label TEXT NOT NULL, score INTEGER, ratio REAL NOT NULL)").unwrap();
+    let error = db
+        .transaction(
+            TransactionSpec::new("veto", TransactionMode::ReadWrite),
+            |tx| {
+                tx.write(&item(1, "discarded", None))?;
+                Err::<(), _>(StorageError::new(
+                    StorageErrorKind::Other,
+                    "TEST.VETO",
+                    "refused",
+                    false,
+                    "inspect",
+                ))
+            },
+        )
+        .unwrap_err();
+    assert_eq!(error.kind(), StorageErrorKind::RolledBack);
+    let cause = std::error::Error::source(&error)
+        .unwrap()
+        .downcast_ref::<StorageError>()
+        .unwrap();
+    assert_eq!(cause.code(), "TEST.VETO");
+    assert!(
+        <SharedDb as BlockingStorage<Item>>::read_all(&db)
+            .unwrap()
+            .is_empty()
+    );
+    db.write(&item(2, "next", None)).unwrap();
+    assert_eq!(
+        <SharedDb as BlockingStorage<Item>>::read_all(&db).unwrap(),
+        [item(2, "next", None)]
+    );
+}
+
+#[test]
 fn producer_conflict_retries_and_exhausts_the_same_five_attempt_cap() {
     let _guard = hexide_testing::HangGuard::new();
     use sc_storage::{StorageErrorKind, TransactionMode, TransactionSpec};

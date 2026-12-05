@@ -248,9 +248,9 @@ operation performs a readback or automatically replays a mutation.
 `StoreError::transaction_outcome()` distinguishes admission from physical
 persistence. An admitted commit can finish after G/K and still be `Committed`
 with `completed_after_cutoff = true`; it remains a deadline failure. In the
-storage adapter, a veto after a mutation is `Indeterminate` and quarantines the
-store even when the provider rolled it back, because rollback confirmation is
-not exposed at the adapter boundary. Missing evidence is never reported as
+storage adapter, a veto after a mutation is `RolledBack` when the provider
+reports a confirmed rollback or a transaction conflict. Without that evidence,
+the outcome is `Indeterminate` and the store is quarantined. Missing evidence is never reported as
 false, not-found, or “safe to retry.” The lost-result test injects missing result
 evidence; it does not reproduce a physical fsync failure. `join_owned` retains
 physical ownership even after a cutoff. Neither SQLite native commit/fsync nor

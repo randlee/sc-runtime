@@ -127,6 +127,7 @@ where
         },
     );
     let error = result.unwrap_err();
+    let error = crate::conformance::original_failure(&error);
     assert_eq!(error.kind(), StorageErrorKind::Other);
     assert_eq!(error.code(), "STO.READ_ONLY_TRANSACTION");
     assert!(storage.read_all()?.is_empty());

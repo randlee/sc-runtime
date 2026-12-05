@@ -177,6 +177,8 @@ async fn tracked<T>(incomplete: &mut bool, future: impl Future<Output = T>) -> T
 /// after commit. Adapters document a finite attempt cap and return the final
 /// `Conflict` when it is exhausted. Read-only handles reject writes and inserts
 /// before calling the driver. The producer and its inputs need not be `'static`.
+/// A provider that confirms rollback may return `RolledBack` with the original
+/// producer failure as its source; an exhausted conflict remains `Conflict`.
 pub trait AtomicStorage: Send + Sync {
     /// Runs a producer with a handle borrowed from one open transaction.
     ///
