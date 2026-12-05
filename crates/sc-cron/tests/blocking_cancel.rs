@@ -173,6 +173,40 @@ async fn provider_error_after_callback_commit_preserves_outcome() {
     assert_eq!(store.list_active().unwrap().len(), 1);
 }
 
+#[tokio::test]
+async fn callback_indeterminate_outcome_is_never_downgraded() {
+    for cancel in [false, true] {
+        let store =
+            BlockingCronStorage::new(BlockingMemoryStorage::new(), ScheduleLimits::default());
+        let control = WorkerStopControl::new().unwrap();
+        let context = control.operation_context();
+        let error = store
+            .with_operation_context(&context, |_| {
+                if cancel {
+                    control.cancel_now();
+                }
+                Err::<(), _>(
+                    sc_cron::StoreError::new(sc_cron::StoreErrorKind::Indeterminate, "injected")
+                        .with_transaction_outcome(sc_cron::TransactionOutcome {
+                            admission: CommitAdmission::Admitted,
+                            persistence: PersistenceOutcome::Indeterminate,
+                            completed_after_cutoff: false,
+                        })
+                        .into(),
+                )
+            })
+            .unwrap_err();
+        let CronError::Store(error) = error else {
+            panic!("expected typed store error")
+        };
+        assert_eq!(error.kind(), sc_cron::StoreErrorKind::Indeterminate);
+        let outcome = error.transaction_outcome().unwrap();
+        assert_eq!(outcome.admission, CommitAdmission::Admitted);
+        assert_eq!(outcome.persistence, PersistenceOutcome::Indeterminate);
+        assert_eq!(outcome.completed_after_cutoff, cancel);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn async_cancel_while_parked_reports_the_committed_row() {
     let memory = MemoryStorage::new();

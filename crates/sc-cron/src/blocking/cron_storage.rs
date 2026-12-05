@@ -27,6 +27,30 @@ use std::{
 
 type Value = Box<dyn Any + Send>;
 type Producer<'a> = dyn FnMut(&mut BlockingTransaction<'_>) -> Result<Value, StorageError> + 'a;
+
+fn merge_outcome(
+    mut aggregate: crate::TransactionOutcome,
+    error: &StoreError,
+) -> crate::TransactionOutcome {
+    use crate::PersistenceOutcome::{Committed, Indeterminate, NoMutationAttempted, RolledBack};
+    if let Some(observed) = error.transaction_outcome().copied() {
+        let rank = |value| match value {
+            NoMutationAttempted => 0,
+            RolledBack => 1,
+            Committed => 2,
+            Indeterminate => 3,
+        };
+        let late = aggregate.completed_after_cutoff || observed.completed_after_cutoff;
+        if rank(observed.persistence) > rank(aggregate.persistence) {
+            aggregate = observed;
+        }
+        aggregate.completed_after_cutoff = late;
+    }
+    if error.kind() == StoreErrorKind::Indeterminate {
+        aggregate.persistence = Indeterminate;
+    }
+    aggregate
+}
 trait Adapter: Send + Sync {
     fn transaction(
         &self,
@@ -325,7 +349,10 @@ impl ScheduleStore for BlockingCronStorage {
         let mut outcome = *outcome
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        outcome.completed_after_cutoff = context
+        if let Err(CronError::Store(error)) = &result {
+            outcome = merge_outcome(outcome, error);
+        }
+        outcome.completed_after_cutoff |= context
             .deadline()
             .is_some_and(|cutoff| std::time::Instant::now() >= cutoff);
         if context.cleanup {
@@ -354,6 +381,22 @@ impl ScheduleStore for BlockingCronStorage {
             }
             .with_transaction_outcome(outcome);
             return Err(match result {
+                Err(source) => error.with_source(source).into(),
+                Ok(_) => error.into(),
+            });
+        }
+        if outcome.persistence == crate::PersistenceOutcome::Indeterminate {
+            let error = StoreError::new(
+                StoreErrorKind::Indeterminate,
+                "operation_persistence_indeterminate",
+            )
+            .with_transaction_outcome(outcome);
+            return Err(match result {
+                Err(CronError::Store(previous))
+                    if previous.kind() == StoreErrorKind::Indeterminate =>
+                {
+                    previous.with_transaction_outcome(outcome).into()
+                }
                 Err(source) => error.with_source(source).into(),
                 Ok(_) => error.into(),
             });
