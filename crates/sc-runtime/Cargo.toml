@@ -14,7 +14,7 @@ readme = "README.md"
 default = []
 # In-process `testing::DaemonFixture` and its temporary-directory crate.
 # A production daemon build leaves this feature off.
-test-util = ["dep:tempfile"]
+test-util = ["dep:tempfile", "sc-transport/test-hooks"]
 
 [dependencies]
 sc-observability-types.workspace = true
