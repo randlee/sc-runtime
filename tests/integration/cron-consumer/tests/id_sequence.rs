@@ -1,7 +1,6 @@
 //! Persistence of schedule identity across deletion and database reopen.
 use sc_cron::{
-    CronRow, CronStorage, NewSchedule, SQLITE_SCHEMA, ScheduleLimits, ScheduleSpec, ScheduleStore,
-    SqliteScheduleStore, Timestamp,
+    CronRow, CronStorage, NewSchedule, SQLITE_SCHEMA, ScheduleLimits, ScheduleSpec, Timestamp,
 };
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
@@ -35,9 +34,6 @@ async fn deleted_highest_id_is_not_reused_after_sqlite_reopen() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("cron.db");
     let at: Timestamp = "2026-10-19T00:00:00Z".parse().unwrap();
-    let legacy = SqliteScheduleStore::open(&path, ScheduleLimits::default()).unwrap();
-    let first = legacy.create(&schedule("first", at), at).unwrap();
-    drop(legacy);
     rusqlite::Connection::open(&path)
         .unwrap()
         .execute_batch(SQLITE_SCHEMA)
@@ -46,6 +42,7 @@ async fn deleted_highest_id_is_not_reused_after_sqlite_reopen() {
         || SharedDb::new(&path, Arc::new(Observer), SharedReadPoolConfig::default()).unwrap();
     let db = open();
     let store = CronStorage::new(db.clone(), ScheduleLimits::default());
+    let first = store.create(&schedule("first", at), at).await.unwrap();
     let highest = store.create(&schedule("highest", at), at).await.unwrap();
     assert!(
         <SharedDb as StorageQuery<CronRow>>::delete(
