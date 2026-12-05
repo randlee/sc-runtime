@@ -2083,55 +2083,92 @@ evidence records the 0.8.4 exit-3 behavior and remains unchanged.
 ## REQ-RUN-0308: Generated `store-sqlite` crate
 
 **Status:** Active  
+**Version:** 0.2.0
 
 ### Requirement Statement
 
 `crates/store-sqlite` in a project rendered from `template/` is template
 code that the project owns. The `sc-runtime` crate constructs nothing in it.
+The server-engine layouts are Postgres and MySQL. `store-postgres` and
+`store-mysql` are the other engine crates. Amended 2026-10-25.
+
 Amended for phase G: for SQLite layouts the generated store uses
 `sc-runtime-db-sqlite`'s `SharedDb` through `sc-storage` traits instead of
-`sqlx` pools, `sqlx::migrate!` and `query!`; the Driver, Pools, Migrations,
-Queries, Database URL variable, Offline data and Public API rows below and
-Success Criteria 1-6 apply to the server-engine stores (Postgres, MySQL)
+`sqlx` pools, `sqlx::migrate!` and `query!`; the requirements for Driver,
+Pools, Migrations, Queries, Database URL variable, Offline data, Public API
+and Success Criteria 1-6 apply to the server-engine stores (Postgres, MySQL)
 only, and the two-pool sentence below is replaced by `SharedDb`. For SQLite
 layouts the store creates its tables through `SharedDb::apply_schema`.
-It MUST have these properties:
 
-| Aspect | Requirement |
-|---|---|
-| Driver | depends on `sqlx` 0.9 with the `sqlite` feature. Only a `store-*` crate has a direct `sqlx` dependency. Amended 2026-10-25: `store-postgres` and `store-mysql` are the other engine crates |
-| Pools | two `sqlx` SQLite pools on the same database file: a read pool of N connections, and a write pool of exactly 1 connection; all writes go through the write pool |
-| Journal mode | WAL (write-ahead logging) is turned on when the pools are opened |
-| Migrations | SQL files in `crates/store-sqlite/migrations/`, embedded in the binary with `sqlx::migrate!` and run when the store is opened |
-| Queries | written with `sqlx`'s compile-time-checked macros (`query!`, `query_as!`) |
-| Database URL variable | `crates/store-sqlite/sqlx.toml` names `SQLITE_DATABASE_URL` as the variable the `sqlx` macros read, so a second store crate with a different variable can build in the same workspace later |
-| Offline data | `crates/store-sqlite/.sqlx/` is produced by `just db-prepare`. It is checked in to git in this repository as `template/crates/store-sqlite/.sqlx/` and rendered into every generated project, which checks it in with its first commit |
-| Public API | Server-engine stores only: `open(cfg) -> Result<Store>`, which opens both pools and runs the migrations, plus typed async query functions (for the example: insert a widget, fetch a widget) |
-| Callers | A two-store layout: the adaptor depends on each `store-*` crate whose rows it moves, and `service` depends on the adaptor. A one-store layout has no adaptor, and `service` depends on that store. `daemon` and `cli` do not depend on a store crate. REST handlers, MCP tools, and the CLI never call a store crate. Amended 2026-10-25 |
-
-The crate MUST NOT contain a write actor, a queue or any other custom
-concurrency code; the two-pool arrangement is the whole mechanism.
-
-**OPEN:** the value of N (the read pool size) and whether it is configurable
-are not stated.
-
-`open` takes `OpenConfig { url: String }` and returns `StoreError` with
-`StoreCode` (`Connection`, `Query`, `Migration`, `NotFound`, `Conflict`,
-`Unavailable`) and `message`. `StoreCode` is `non_exhaustive`. `Unavailable`
-is retryable. `StoreCode::remediation` returns the recovery text.
-`StoreError` implements `Display` and `std::error::Error`. `Display` includes
-the code. The engine copies the driver error into `message`, and
-`Error::source` stays empty. SQLite reads a file path from `url`. Postgres
-and MySQL read a database URL. Crates other than the schema crate construct
-the config with `OpenConfig::new`. The adaptor calls `read_rows` and
-`write_rows` on `EngineStore`. Those calls reject more than 10_000 rows or a
-payload over 1 MiB. `RowRecord.payload` is UTF-8 JSON whose keys are column
-names. Amended 2026-10-26.
-How the application chooses that path (a config key, or a default under
-`<instance-root>`) is not stated. `<instance-root>` is the per-application,
-per-user directory resolved by sc-transport, or an explicitly supplied path;
-its default location is undecided
+The value of N (the read pool size) and whether it is configurable are not
+stated. How the application chooses the path (a config key, or a default
+under `<instance-root>`) is not stated. `<instance-root>` is the
+per-application, per-user directory resolved by sc-transport, or an explicitly
+supplied path; its default location is undecided
 ([REQ-TRN-0002](sc-transport/requirements.md)).
+
+**MUST statements:**
+
+- For SQLite layouts, the generated store MUST use `sc-runtime-db-sqlite`'s
+  `SharedDb` through `sc-storage` traits instead of `sqlx` pools,
+  `sqlx::migrate!` and `query!`.
+- For SQLite layouts, the store MUST create its tables through
+  `SharedDb::apply_schema`.
+- For server-engine stores only, the driver MUST depend on `sqlx` 0.9 with
+  the `sqlite` feature.
+- For server-engine stores only, the pools MUST be two `sqlx` SQLite pools
+  on the same database file: a read pool of N connections, and a write pool
+  of exactly 1 connection; all writes go through the write pool.
+- WAL (write-ahead logging) MUST be turned on when the pools are opened.
+- For server-engine stores only, migrations MUST be SQL files in
+  `crates/store-sqlite/migrations/`, embedded in the binary with
+  `sqlx::migrate!` and run when the store is opened.
+- For server-engine stores only, queries MUST be written with `sqlx`'s
+  compile-time-checked macros (`query!`, `query_as!`).
+- For server-engine stores only, `crates/store-sqlite/sqlx.toml` MUST name
+  `SQLITE_DATABASE_URL` as the variable the `sqlx` macros read, so a second
+  store crate with a different variable can build in the same workspace later.
+- For server-engine stores only, `crates/store-sqlite/.sqlx/` MUST be produced
+  by `just db-prepare`. It is checked in to git in this repository as
+  `template/crates/store-sqlite/.sqlx/` and rendered into every generated
+  project, which checks it in with its first commit.
+- For server-engine stores only, the public API MUST include
+  `open(cfg) -> Result<Store>`, which opens both pools and runs the migrations,
+  plus typed async query functions (for the example: insert a widget, fetch a
+  widget).
+- In a two-store layout, the adaptor MUST depend on each `store-*` crate whose
+  rows it moves.
+- In a two-store layout, `service` MUST depend on the adaptor.
+- In a one-store layout, `service` MUST depend on that store.
+- `open` MUST take `OpenConfig { url: String }` and return `StoreError` with
+  `StoreCode` (`Connection`, `Query`, `Migration`, `NotFound`, `Conflict`,
+  `Unavailable`) and `message`.
+- `StoreCode` MUST be `non_exhaustive`.
+- `Unavailable` MUST be retryable.
+- `StoreCode::remediation` MUST return the recovery text.
+- `StoreError` MUST implement `Display` and `std::error::Error`.
+- `Display` MUST include the code.
+- The engine MUST copy the driver error into `message`.
+- `Error::source` MUST stay empty.
+- SQLite MUST read a file path from `url`.
+- Postgres and MySQL MUST read a database URL.
+- Crates other than the schema crate MUST construct the config with
+  `OpenConfig::new`.
+- The adaptor MUST call `read_rows` and `write_rows` on `EngineStore`.
+- Those calls MUST reject more than 10_000 rows or a payload over 1 MiB.
+- `RowRecord.payload` MUST be UTF-8 JSON whose keys are column names.
+  Amended 2026-10-26.
+
+**MUST NOT statements:**
+
+- A generated crate other than a `store-*` crate MUST NOT have a direct
+  `sqlx` dependency.
+- A one-store layout MUST NOT have an adaptor.
+- `daemon` and `cli` MUST NOT depend on a store crate.
+- REST handlers, MCP tools, and the CLI MUST NOT call a store crate.
+  Amended 2026-10-25.
+- The crate MUST NOT contain a write actor, a queue or any other custom
+  concurrency code; the two-pool arrangement is the whole mechanism.
 
 ### Rationale
 
