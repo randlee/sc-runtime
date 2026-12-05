@@ -352,15 +352,10 @@ async fn feed_join_panic_emits_origin_then_one_recorded_terminal_and_drops_guard
         last_skipped: None,
     });
     let guard = MontyFeedGuard::enter(&coord);
-    let result = tokio::spawn(async {
+    let task: tokio::task::JoinHandle<crate::monty_run::FeedDone> = tokio::spawn(async {
         panic!("feed panic");
-        #[allow(unreachable_code)]
-        crate::monty_run::FeedDone {
-            session: None,
-            result: crate::monty_run::FeedResult::Continue,
-        }
-    })
-    .await;
+    });
+    let result = task.await;
     recorder.clear();
     assert!(
         worker
