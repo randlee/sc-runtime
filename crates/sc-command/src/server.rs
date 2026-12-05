@@ -8,7 +8,6 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rmcp::ErrorData;
 use rmcp::model::CallToolResult;
-use sc_observability_types::ErrorCode;
 use serde::Serialize;
 
 use crate::{Envelope, ErrorKind, OpError, SERIALIZATION_CODE};
@@ -123,16 +122,19 @@ fn json_response(status: StatusCode, body: Vec<u8>) -> Response {
 }
 
 fn failure_body(error: &serde_json::Error) -> Vec<u8> {
-    let envelope = Envelope::<()>::failure(serialization_error(error));
-    serde_json::to_vec(&envelope).unwrap_or_default()
+    serde_json::json!({
+        "version": crate::ENVELOPE_VERSION,
+        "ok": false,
+        "data": null,
+        "error": {
+            "kind": ErrorKind::Internal.to_string(),
+            "code": SERIALIZATION_CODE,
+            "message": "response envelope could not be serialized",
+            "details": {"cause": error.to_string()},
+            "suggested_action": SERIALIZATION_RECOVERY,
+        }
+    })
+    .to_string()
+    .into_bytes()
 }
 
-fn serialization_error(error: &serde_json::Error) -> OpError {
-    OpError::new(
-        ErrorKind::Internal,
-        ErrorCode::new_static(SERIALIZATION_CODE),
-        "response envelope could not be serialized",
-    )
-    .with_details(serde_json::json!({ "cause": error.to_string() }))
-    .with_suggestion(SERIALIZATION_RECOVERY)
-}
