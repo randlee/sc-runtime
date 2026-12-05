@@ -1,6 +1,5 @@
 pub(crate) mod ops;
 mod shutdown_support;
-mod stmt_cache;
 
 use crate::observability::{
     SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
