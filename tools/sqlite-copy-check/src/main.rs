@@ -29,6 +29,8 @@ struct Selection {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DefectFix {
+    #[serde(default)]
+    qualification_group: Option<String>,
     upstream: String,
     target: String,
     item: String,
@@ -234,8 +236,15 @@ fn run() -> Result<(), Box<dyn Error>> {
             return Err(format!("expected one declared regression test: {}", defect.test).into());
         }
         println!(
-            "PENDING {}: defect-fix {} proven by {} at {} (not ratified)",
-            defect.decision, defect.item, defect.test, defect.evidence_revision
+            "PENDING {}: defect-fix {} in {} qualified by {} at {} (not ratified)",
+            defect.decision,
+            defect.item,
+            defect
+                .qualification_group
+                .as_deref()
+                .unwrap_or("single-item swap"),
+            defect.test,
+            defect.evidence_revision
         );
         println!(
             "Qualification logs: {}, {}; remove when {}",

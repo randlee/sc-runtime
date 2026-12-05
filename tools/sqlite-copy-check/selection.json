@@ -164,6 +164,58 @@
       "upstream_log": "tools/sqlite-copy-check/qualification/shutdown-upstream.txt",
       "fixed_log": "tools/sqlite-copy-check/qualification/shutdown-fixed.txt",
       "remove_when": "upstream adopts poison recovery and the item can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request group (70 original items compiled together)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "struct:WorkerState",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "struct WorkerState { completed : AtomicBool , quarantined : AtomicBool , active_request : Mutex < Option < RequestId > > , # [cfg (test)] after_clear : Mutex < Option < RequestTransitionGate > > , # [cfg (test)] before_interrupt : Mutex < Option < RequestTransitionGate > > , # [cfg (test)] before_quarantine : Mutex < Option < RequestTransitionGate > > , # [cfg (test)] reclaimed : Mutex < Option < std :: sync :: mpsc :: Sender < RequestId > > > , # [cfg (test)] exited : Mutex < Option < mpsc :: Sender < () > > > , }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request group (70 original items compiled together)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "struct:Request",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "struct Request { id : RequestId , queued_at : Instant , # [cfg (test)] now : Option < Instant > , deadline : Instant , run : Box < ReaderJob > , }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request group (70 original items compiled together)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "struct:PoolInner",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "struct PoolInner { lane : & 'static str , target : Arc < SharedDbTarget > , config : ReaderPoolConfig , queue_per_worker : usize , workers : Mutex < OwnedWorkerRegistry > , shutting_down : AtomicBool , next_worker_index : AtomicUsize , next_worker_id : AtomicUsize , next_request : AtomicUsize , metrics : Arc < OwnedReaderLaneMetrics > , watchdog : QuarantineWatchdog , # [cfg (test)] join_waiter : Mutex < Option < JoinWaiter > > , # [cfg (test)] now : Mutex < Option < Instant > > , # [cfg (test)] lifecycle_events : Mutex < Option < tokio :: sync :: mpsc :: UnboundedSender < WorkerLifecycleEvent > > > , # [cfg (test)] worker_exit_count : Arc < AtomicUsize > , # [cfg (test)] shutdown_count : AtomicUsize , }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request group (70 original items compiled together)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "fn:run_worker",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "fn run_worker (connection : Connection , target : Arc < SharedDbTarget > , mut receiver : tokio :: sync :: mpsc :: Receiver < WorkerMessage > , state : Arc < WorkerState > , metrics : Arc < OwnedReaderLaneMetrics > ,) -> bool { while let Some (message) = receiver . blocking_recv () { let WorkerMessage :: Request (request) = message else { return false ; } ; # [cfg (test)] let now = request . now . unwrap_or_else (Instant :: now) ; # [cfg (not (test))] let now = Instant :: now () ; metrics . queue_depth . fetch_update (Ordering :: Relaxed , Ordering :: Relaxed , | depth | { depth . checked_sub (1) }) . ok () ; metrics . wait_nanos . fetch_add (u64 :: try_from (Instant :: now () . saturating_duration_since (request . queued_at) . as_nanos () ,) . unwrap_or (u64 :: MAX) , Ordering :: Relaxed ,) ; # [cfg (test)] metrics . changed . notify_one () ; let disposition = { let mut active = state . active_request . lock () . unwrap_or_else (std :: sync :: PoisonError :: into_inner) ; if state . quarantined . load (Ordering :: Acquire) { Some (RequestDisposition :: Rejected (ReadLaneError :: Saturated { reason : \"reader worker is quarantined\" , })) } else if now >= request . deadline { metrics . expired_in_queue . fetch_add (1 , Ordering :: Relaxed) ; Some (RequestDisposition :: ExpiredInQueue) } else { * active = Some (request . id) ; None } } ; if let Some (disposition) = disposition { (request . run) (& connection , target . as_ref () , disposition) ; continue ; } metrics . in_flight . fetch_add (1 , Ordering :: Relaxed) ; let started = Instant :: now () ; let retired = handle_active_request (& connection , target . as_ref () , request , & state) ; metrics . execution_nanos . fetch_add (u64 :: try_from (started . elapsed () . as_nanos ()) . unwrap_or (u64 :: MAX) , Ordering :: Relaxed ,) ; metrics . in_flight . fetch_sub (1 , Ordering :: Relaxed) ; if retired { return true ; } } false }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
     }
   ]
 }
