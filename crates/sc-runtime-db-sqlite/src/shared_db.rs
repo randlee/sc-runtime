@@ -19,7 +19,7 @@ const _: () = assert!(SQLITE_BUSY_TIMEOUT.as_nanos() < crate::SERVER_REQUEST_BUD
 // only to the one writer connection and bounds its page cache at 32 MiB.
 
 pub(crate) use crate::shared_db_support::{
-    SharedDbTarget, SqliteConnection, sqlite_error, sqlite_open_error,
+    SharedDbTarget, SqliteConnection, TargetLocation, sqlite_error, sqlite_open_error,
 };
 
 impl SharedDb {
@@ -63,9 +63,9 @@ impl SharedDb {
 
     #[cfg(feature = "async")]
     pub(crate) fn target_path(&self) -> Option<&std::path::PathBuf> {
-        match self.target.as_ref() {
-            SharedDbTarget::Path(path) => Some(path),
-            SharedDbTarget::InMemory { .. } => None,
+        match self.target.location() {
+            TargetLocation::File(path) => Some(path),
+            TargetLocation::Memory(_) => None,
         }
     }
 
@@ -129,7 +129,7 @@ fn enable_write_ahead_log(
     connection: &mut Connection,
     target: &SharedDbTarget,
 ) -> Result<(), StorageError> {
-    let enable_wal = !matches!(target, SharedDbTarget::InMemory { .. });
+    let enable_wal = !target.is_memory();
     if enable_wal {
         // `PRAGMA journal_mode = WAL` returns the selected mode. Use a query
         // rather than Rusqlite's execute-only pragma helper, which correctly
@@ -154,14 +154,14 @@ fn enable_write_ahead_log(
 pub(crate) fn open_connection_for_target(
     target: &SharedDbTarget,
 ) -> Result<Connection, StorageError> {
-    let mut connection = match target {
-        SharedDbTarget::Path(path) => {
+    let mut connection = match target.location() {
+        TargetLocation::File(path) => {
             // Accepted risk: sqlite connection open is a process-init boundary
             // operation and may block on the host filesystem before runtime
             // request handling starts.
             Connection::open(path).map_err(|error| sqlite_open_error(target, error))?
         }
-        SharedDbTarget::InMemory { uri } => Connection::open_with_flags(
+        TargetLocation::Memory(uri) => Connection::open_with_flags(
             uri,
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE,
         )
@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn sqlite_constraint_violations_keep_the_sqlite_cause() {
         let database = tempfile::NamedTempFile::new().expect("temporary database");
-        let target = SharedDbTarget::Path(database.path().to_path_buf());
+        let target = SharedDbTarget::file(database.path().to_path_buf());
         let writer = open_connection_for_target(&target).expect("writer connection");
         writer
             .execute_batch("CREATE TABLE probe (value TEXT NOT NULL);")
@@ -205,10 +205,8 @@ mod tests {
     fn every_connection_disables_double_quoted_strings() {
         let dir = tempfile::tempdir().unwrap();
         for target in [
-            SharedDbTarget::Path(dir.path().join("dqs.sqlite")),
-            SharedDbTarget::InMemory {
-                uri: "file:dqs-config-test?mode=memory&cache=shared".into(),
-            },
+            SharedDbTarget::file(dir.path().join("dqs.sqlite")),
+            SharedDbTarget::memory("file:dqs-config-test?mode=memory&cache=shared".into()),
         ] {
             let writer = open_writer_connection_for_target(&target).unwrap();
             let reader = open_read_connection_for_target(&target).unwrap();
@@ -234,7 +232,7 @@ mod tests {
     #[test]
     fn defensive_reader_connection_rejects_writes() {
         let database = tempfile::NamedTempFile::new().expect("temporary database");
-        let target = SharedDbTarget::Path(database.path().to_path_buf());
+        let target = SharedDbTarget::file(database.path().to_path_buf());
         let writer = open_connection_for_target(&target).expect("writer connection");
         writer
             .execute_batch("CREATE TABLE read_only_probe (value INTEGER);")

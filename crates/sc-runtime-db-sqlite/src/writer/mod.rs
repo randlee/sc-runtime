@@ -498,9 +498,9 @@ mod tests {
 
     #[test]
     fn writer_runtime_builder_failure_returns_typed_open_error() {
-        let target = Arc::new(SharedDbTarget::InMemory {
-            uri: "file:writer-runtime-build-failure?mode=memory&cache=shared".to_owned(),
-        });
+        let target = Arc::new(SharedDbTarget::memory(
+            "file:writer-runtime-build-failure?mode=memory&cache=shared".to_owned(),
+        ));
         let serial_queue =
             Arc::new(SerialWriterQueue::open(target.as_ref()).expect("writer queue"));
         let error = SqliteWriter::start_with_runtime_builder(
@@ -532,9 +532,9 @@ mod tests {
     #[tokio::test]
     async fn dropped_native_writer_returns_closed_through_remaining_sender() {
         let _guard = HangGuard::new();
-        let target = Arc::new(SharedDbTarget::InMemory {
-            uri: "file:closed-writer-error?mode=memory&cache=shared".into(),
-        });
+        let target = Arc::new(SharedDbTarget::memory(
+            "file:closed-writer-error?mode=memory&cache=shared".into(),
+        ));
         let queue = Arc::new(SerialWriterQueue::open(&target).unwrap());
         let writer =
             SqliteWriter::start_with_queue(target, Arc::new(NullSqliteObservability), queue)
@@ -588,9 +588,8 @@ mod tests {
         // Clock control covered only a held channel reply. The retained work
         // now runs through the real native batch path on the real clock.
         tokio::time::resume();
-        let target = SharedDbTarget::InMemory {
-            uri: "file:late-native-commit?mode=memory&cache=shared".into(),
-        };
+        let target =
+            SharedDbTarget::memory("file:late-native-commit?mode=memory&cache=shared".into());
         let queue = SerialWriterQueue::open(&target).unwrap();
         queue.with_connection(|connection| {
             connection
@@ -650,9 +649,7 @@ mod tests {
         let mut connection = rusqlite::Connection::open_in_memory().unwrap();
         connection.execute_batch("CREATE TABLE composite(n INTEGER,value TEXT,tenant TEXT COLLATE NOCASE,PRIMARY KEY(tenant,n)); INSERT INTO composite VALUES(1,'preserve','a'); CREATE TABLE audit(tenant TEXT); CREATE TRIGGER attempted BEFORE INSERT ON composite BEGIN INSERT INTO audit VALUES(new.tenant); END").unwrap();
         let mut transaction = connection.transaction().unwrap();
-        let target = SharedDbTarget::InMemory {
-            uri: "pre-commit-refusal".into(),
-        };
+        let target = SharedDbTarget::memory("pre-commit-refusal".into());
         let (reply, _receiver) = tokio::sync::oneshot::channel();
         let queued = QueuedWrite {
             op: Box::new(

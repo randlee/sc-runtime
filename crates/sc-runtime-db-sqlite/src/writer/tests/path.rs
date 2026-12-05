@@ -23,9 +23,7 @@ fn raw(sql: &str) -> WriteOp {
     }
 }
 fn target() -> SharedDbTarget {
-    SharedDbTarget::InMemory {
-        uri: "native-batch-proof".into(),
-    }
+    SharedDbTarget::memory("native-batch-proof".into())
 }
 #[test]
 fn batch_savepoints_rollback_only_the_failed_statement_and_its_trigger() {
@@ -87,7 +85,7 @@ fn panic_replies_are_typed_and_shutdown_drains_queued_work_and_joins() {
     use std::sync::atomic::{AtomicBool, Ordering};
     let _guard = HangGuard::new();
     let dir = tempfile::tempdir().unwrap();
-    let target = Arc::new(SharedDbTarget::Path(dir.path().join("shutdown.sqlite")));
+    let target = Arc::new(SharedDbTarget::file(dir.path().join("shutdown.sqlite")));
     let queue = Arc::new(SerialWriterQueue::open(&target).unwrap());
     queue
         .with_connection(|c| c.execute_batch("CREATE TABLE item(id INTEGER PRIMARY KEY)"))

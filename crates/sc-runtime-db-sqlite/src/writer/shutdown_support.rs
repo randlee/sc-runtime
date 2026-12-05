@@ -51,7 +51,7 @@ pub(super) fn checkpoint_writer_connection(
     observability: &dyn SqliteObservability,
 ) {
     #[cfg(test)]
-    if matches!(target, SharedDbTarget::InMemory { .. }) {
+    if target.is_memory() {
         return;
     }
 

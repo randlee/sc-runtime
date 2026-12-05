@@ -5,7 +5,9 @@
 
 use crate::observability::SqliteObservability;
 use crate::reader_pool::{ReaderPool, SharedReadPoolConfig};
-use crate::shared_db::{SharedDbTarget, configure_connection, sqlite_error, sqlite_open_error};
+use crate::shared_db::{
+    SharedDbTarget, TargetLocation, configure_connection, sqlite_error, sqlite_open_error,
+};
 use crate::writer::{SerialWriterQueue, SqliteWriter};
 use rusqlite::{Connection, OpenFlags};
 use sc_storage::StorageError;
@@ -40,12 +42,10 @@ impl SharedDb {
         observability: Arc<dyn SqliteObservability>,
         reader_lanes: SharedReadPoolConfig,
     ) -> Result<Self, StorageError> {
-        let target = Arc::new(SharedDbTarget::InMemory {
-            uri: format!(
-                "file:atm-storage-rusqlite-{}?mode=memory&cache=shared",
-                NEXT_IN_MEMORY_DB_ID.fetch_add(1, Ordering::Relaxed)
-            ),
-        });
+        let target = Arc::new(SharedDbTarget::memory(format!(
+            "file:atm-storage-rusqlite-{}?mode=memory&cache=shared",
+            NEXT_IN_MEMORY_DB_ID.fetch_add(1, Ordering::Relaxed)
+        )));
         Self::assemble(target, observability, reader_lanes)
     }
 
@@ -71,7 +71,7 @@ impl SharedDb {
             })?;
         }
         Self::assemble(
-            Arc::new(SharedDbTarget::Path(path)),
+            Arc::new(SharedDbTarget::file(path)),
             observability,
             reader_lanes,
         )
@@ -112,13 +112,13 @@ impl SharedDb {
 pub(crate) fn open_read_connection_for_target(
     target: &SharedDbTarget,
 ) -> Result<Connection, StorageError> {
-    let mut connection = match target {
-        SharedDbTarget::Path(path) => Connection::open_with_flags(
+    let mut connection = match target.location() {
+        TargetLocation::File(path) => Connection::open_with_flags(
             path,
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )
         .map_err(|error| sqlite_open_error(target, error))?,
-        SharedDbTarget::InMemory { uri } => Connection::open_with_flags(
+        TargetLocation::Memory(uri) => Connection::open_with_flags(
             uri,
             OpenFlags::SQLITE_OPEN_READ_WRITE
                 | OpenFlags::SQLITE_OPEN_CREATE

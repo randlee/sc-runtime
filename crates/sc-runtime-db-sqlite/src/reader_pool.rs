@@ -1027,12 +1027,10 @@ mod tests {
     fn test_pool(config: ReaderPoolConfig) -> ReaderPool {
         ReaderPool::start(
             "test",
-            Arc::new(SharedDbTarget::InMemory {
-                uri: format!(
-                    "file:reader-pool-test-{}?mode=memory&cache=shared",
-                    NEXT_TEST_POOL_ID.fetch_add(1, Ordering::Relaxed)
-                ),
-            }),
+            Arc::new(SharedDbTarget::memory(format!(
+                "file:reader-pool-test-{}?mode=memory&cache=shared",
+                NEXT_TEST_POOL_ID.fetch_add(1, Ordering::Relaxed)
+            ))),
             config,
         )
         .expect("reader pool")
@@ -1047,12 +1045,10 @@ mod tests {
         let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
         let pool = ReaderPool::start_with_watchdog(
             "test",
-            Arc::new(SharedDbTarget::InMemory {
-                uri: format!(
-                    "file:controlled-reader-{}?mode=memory&cache=shared",
-                    NEXT_TEST_POOL_ID.fetch_add(1, Ordering::Relaxed)
-                ),
-            }),
+            Arc::new(SharedDbTarget::memory(format!(
+                "file:controlled-reader-{}?mode=memory&cache=shared",
+                NEXT_TEST_POOL_ID.fetch_add(1, Ordering::Relaxed)
+            ))),
             config,
             Arc::new(move |_, check| {
                 assert!(sender.send(check).is_ok(), "test owns watchdog receiver");

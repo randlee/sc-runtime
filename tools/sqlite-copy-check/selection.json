@@ -90,6 +90,14 @@
         "method:SharedReadPoolConfig::validate",
         "fn:validate_connection_budget"
       ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db_support.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/native_target.rs",
+      "items": [
+        "enum:SharedDbTarget",
+        "method:SharedDbTarget::display"
+      ]
     }
   ]
 }
