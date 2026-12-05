@@ -8,11 +8,50 @@ use std::sync::{
 };
 use std::thread::{self, JoinHandle};
 
+// Bounds every native receive/join in a held write, including panic cleanup.
+// It only fails a hung test, reporting the actual commit boundary reached.
+struct HangGuard {
+    cancel: Option<mpsc::Sender<()>>,
+    worker: Option<JoinHandle<()>>,
+}
+impl HangGuard {
+    fn new(commits: Arc<AtomicUsize>) -> Self {
+        let (cancel, cancelled) = mpsc::channel();
+        let worker = thread::spawn(move || {
+            if matches!(
+                cancelled.recv_timeout(crate::ManualClock::HANG_GUARD),
+                Err(mpsc::RecvTimeoutError::Timeout)
+            ) {
+                eprintln!(
+                    "native atomic-write test hung; commits observed={}",
+                    commits.load(Ordering::SeqCst)
+                );
+                std::process::abort();
+            }
+        });
+        Self {
+            cancel: Some(cancel),
+            worker: Some(worker),
+        }
+    }
+}
+impl Drop for HangGuard {
+    fn drop(&mut self) {
+        if let Some(cancel) = self.cancel.take() {
+            let _ = cancel.send(());
+        }
+        if let Some(worker) = self.worker.take() {
+            worker.join().expect("hang guard joined");
+        }
+    }
+}
+
 struct HeldWrite<R> {
     entered: mpsc::Receiver<()>,
     release: Option<mpsc::Sender<()>>,
     worker: Option<JoinHandle<R>>,
     commits: Arc<AtomicUsize>,
+    _hang_guard: HangGuard,
 }
 impl<R> HeldWrite<R> {
     fn finish(mut self) -> R {
@@ -38,6 +77,7 @@ fn hold_commit<R: Send + 'static>(
     let (release, wait) = mpsc::channel();
     let commits = Arc::new(AtomicUsize::new(0));
     let count = commits.clone();
+    let hang_guard = HangGuard::new(commits.clone());
     store
         .connection
         .lock()
@@ -45,7 +85,8 @@ fn hold_commit<R: Send + 'static>(
         .commit_hook(Some(move || {
             if count.fetch_add(1, Ordering::SeqCst) == 0 {
                 arrived.send(()).unwrap();
-                wait.recv().expect("test releases commit");
+                wait.recv_timeout(crate::ManualClock::HANG_GUARD)
+                    .expect("test releases commit");
             }
             false
         }))
@@ -56,6 +97,7 @@ fn hold_commit<R: Send + 'static>(
         release: Some(release),
         worker: Some(worker),
         commits,
+        _hang_guard: hang_guard,
     }
 }
 fn snapshot(connection: &Connection) -> Vec<(String, bool, i64, String)> {
