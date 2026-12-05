@@ -17,26 +17,24 @@ use rusqlite::{Connection, InterruptHandle};
 use crate::shared_db::SharedDbTarget;
 use crate::shared_db_reader_lanes::open_read_connection_for_target;
 
-#[repr(usize)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum WorkerStatus {
-    Ready = 0,
-    Quarantined = 1,
+    Ready,
+    Quarantined,
 }
 
 impl WorkerStatus {
-    fn load(source: &AtomicUsize) -> Self {
+    fn load(source: &AtomicBool) -> Self {
         match source.load(Ordering::Acquire) {
-            value if value == Self::Ready as usize => Self::Ready,
-            value if value == Self::Quarantined as usize => Self::Quarantined,
-            value => unreachable!("invalid reader worker status {value}"),
+            false => Self::Ready,
+            true => Self::Quarantined,
         }
     }
 
-    fn compare_exchange(source: &AtomicUsize, current: Self, next: Self) -> Result<usize, usize> {
+    fn compare_exchange(source: &AtomicBool, current: Self, next: Self) -> Result<bool, bool> {
         source.compare_exchange(
-            current as usize,
-            next as usize,
+            current == Self::Quarantined,
+            next == Self::Quarantined,
             Ordering::AcqRel,
             Ordering::Acquire,
         )
@@ -117,19 +115,19 @@ pub(crate) struct ReaderPoolConfig {
 impl ReaderPoolConfig {
     pub(crate) const fn shared_defaults() -> Self {
         Self {
-            pool_size: NonZeroUsize::new(8).expect("non-zero shared read pool size"),
-            queue_depth: NonZeroUsize::new(32).expect("non-zero shared read queue depth"),
+            pool_size: NonZeroUsize::MIN.saturating_add(7),
+            queue_depth: NonZeroUsize::MIN.saturating_add(31),
             interrupt_grace: Duration::from_millis(250),
             request_deadline: Duration::from_secs(10),
             shutdown_join_deadline: Duration::from_secs(5),
-            max_quarantined: NonZeroUsize::new(8).expect("non-zero shared read quarantine budget"),
+            max_quarantined: NonZeroUsize::MIN.saturating_add(7),
             tool_class_max_in_flight: 6,
         }
     }
 }
 
 pub(crate) const DEFAULT_MAX_READER_CONNECTIONS: NonZeroUsize =
-    NonZeroUsize::new(32).expect("non-zero maximum reader connections");
+    NonZeroUsize::MIN.saturating_add(31);
 
 /// The one composition-owned shared-read-pool configuration surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -190,6 +188,9 @@ struct PoolInner {
     target: Arc<SharedDbTarget>,
     config: ReaderPoolConfig,
     queue_per_worker: usize,
+    // Registry updates use infallible moves or Vec operations (allocation
+    // failure aborts). No user SQL runs under this lock, so unwind recovery
+    // retains valid active/retired ownership.
     workers: Mutex<WorkerRegistry>,
     shutting_down: AtomicBool,
     next_worker_index: AtomicUsize,
@@ -232,7 +233,7 @@ struct WorkerRegistry {
 }
 
 struct WorkerState {
-    status: AtomicUsize,
+    status: AtomicBool,
     active_request: Mutex<Option<RequestId>>,
     #[cfg(test)]
     after_clear: Mutex<Option<RequestTransitionGate>>,
@@ -548,13 +549,20 @@ fn deadline_expired(stage: &'static str, budget: Duration) -> ReadLaneError {
 
 impl PoolInner {
     fn worker_count(&self) -> usize {
-        self.workers.lock().expect("reader pool lock").active.len()
+        self.workers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .active
+            .len()
     }
 
     fn spawn_worker(self: &Arc<Self>, id: usize) -> Result<(), AtmError> {
         // Hold the registry lock through registration so shutdown either sees
         // this worker's handle or prevents it from being created at all.
-        let mut workers = self.workers.lock().expect("reader pool lock");
+        let mut workers = self
+            .workers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if self.shutting_down.load(Ordering::Acquire) {
             return Err(AtmError::daemon_unavailable(format!(
                 "SQLite {} reader pool is shutting down",
@@ -565,7 +573,7 @@ impl PoolInner {
         let interrupt = Arc::new(connection.get_interrupt_handle());
         let (sender, receiver) = tokio::sync::mpsc::channel(self.queue_per_worker);
         let state = Arc::new(WorkerState {
-            status: AtomicUsize::new(WorkerStatus::Ready as usize),
+            status: AtomicBool::new(false),
             active_request: Mutex::new(None),
             #[cfg(test)]
             after_clear: Mutex::new(None),
@@ -622,7 +630,10 @@ impl PoolInner {
                 message: "reader pool is shutting down".to_owned(),
             });
         }
-        let workers = self.workers.lock().expect("reader pool lock");
+        let workers = self
+            .workers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let quarantined = workers
             .active
             .iter()
@@ -665,7 +676,10 @@ impl PoolInner {
     }
 
     fn quarantine_if_still_active(&self, worker_id: usize, request_id: RequestId) {
-        let workers = self.workers.lock().expect("reader pool lock");
+        let workers = self
+            .workers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(worker) = workers.active.iter().find(|worker| worker.id == worker_id) else {
             return;
         };
@@ -718,7 +732,10 @@ impl PoolInner {
 
     fn retire_and_replace(self: &Arc<Self>, worker_id: usize) {
         let was_quarantined = {
-            let mut workers = self.workers.lock().expect("reader pool lock");
+            let mut workers = self
+                .workers
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             let Some(position) = workers
                 .active
                 .iter()
@@ -781,7 +798,10 @@ impl PoolInner {
         #[cfg(test)]
         self.shutdown_count.fetch_add(1, Ordering::Relaxed);
         let (active, mut handles) = {
-            let mut workers = self.workers.lock().expect("reader pool lock");
+            let mut workers = self
+                .workers
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             (
                 std::mem::take(&mut workers.active),
                 std::mem::take(&mut workers.retired),
@@ -1091,6 +1111,26 @@ mod tests {
             2,
             "dropping the final owner must join every reader worker"
         );
+    }
+
+    #[test]
+    fn poisoned_registry_preserves_admission_and_joinable_worker_ownership() {
+        let pool = test_pool(test_config(2, 2, Duration::ZERO, 2));
+        let exited = pool.inner.worker_exit_count();
+        assert!(
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let _guard = pool.inner.workers.lock().expect("unpoisoned registry");
+                panic!("controlled registry holder panic");
+            }))
+            .is_err()
+        );
+        assert_eq!(pool.inner.worker_count(), 2);
+        drop(
+            pool.reserve_worker()
+                .expect("recover registry for admission"),
+        );
+        drop(pool);
+        assert_eq!(exited.load(Ordering::Acquire), 2);
     }
 
     #[test]
