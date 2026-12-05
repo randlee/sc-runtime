@@ -1,6 +1,10 @@
 //! Production JSONL composition proof without delivering process signals.
 
 #[cfg(feature = "cron")]
+#[path = "support/sqlite.rs"]
+mod sqlite;
+
+#[cfg(feature = "cron")]
 #[tokio::test]
 async fn production_http_and_cron_share_jsonl_and_release_handles() {
     use std::sync::Arc;
@@ -23,7 +27,7 @@ async fn production_http_and_cron_share_jsonl_and_release_handles() {
     let weak = Arc::downgrade(&shared);
     let config = cron::CronConfig::default();
     let scheduler = daemon::composition::CronServices::default()
-        .open_scheduler(&config, root.path(), Arc::clone(&shared))
+        .open_scheduler(&config, sqlite::open(&root.path().join("application.db")), Arc::clone(&shared))
         .expect("production scheduler composition");
     let worker = scheduler.spawn_worker(Arc::new(cron::ApplicationJob));
     let mut config = DaemonConfig::default();

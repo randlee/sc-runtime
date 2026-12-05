@@ -2,6 +2,9 @@
 if variable::get("cron_commands") && !variable::get("cron") {
     throw "cron_commands requires cron=true";
 }
+if variable::get("cron") && variable::get("db") != "sqlite" && variable::get("db") != "sqlite-postgres" && variable::get("db") != "sqlite-mysql" {
+    throw "cron is stored in the application's SQLite database";
+}
 // The template Cargo.toml excludes crates whose manifests are not valid
 // Cargo until this expansion finishes. Replace it with the expanded member
 // glob, prefix package names with the project name, then drop this hook so

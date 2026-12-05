@@ -155,7 +155,7 @@ mod tests {
         let root = tempfile::tempdir().expect("instance root");
         let mut values: serde_json::Value = serde_json::from_str(include_str!("../../../config/default.json")).expect("default config");
         values["instance_root"] = serde_json::json!(root.path());
-        values["cron"]["database_path"] = serde_json::json!("invalid-endpoint-cron.db");
+        values["database"] = serde_json::json!("invalid-endpoint-application.db");
         let mut config: daemon::AppConfig = serde_json::from_value(values).expect("config");
         config.daemon.endpoint_flag = Some("invalid-endpoint".to_owned());
         let observability = daemon::observability::Observability::init(
@@ -167,7 +167,7 @@ mod tests {
             std::time::Duration::from_secs(5), daemon::composition::run(&config, &app, &observability, daemon::composition::CronServices::default()),
         ).await.expect("no worker handle exists before the stores closure runs").expect_err("endpoint rejected");
         assert_eq!(error, "RUNTIME.ENDPOINT_FAILED the endpoint could not be resolved: TRANSPORT.INVALID_ENDPOINT: invalid-endpoint: endpoint must start with uds: or tcp: — Use uds:<path> or tcp:<socket-addr>.");
-        assert!(!root.path().join("invalid-endpoint-cron.db").exists(), "endpoint failure must not open cron");
+        assert!(!root.path().join("invalid-endpoint-application.db").exists(), "endpoint failure must not open cron");
         assert_eq!(weak.strong_count(), 1, "only owner retains logger handle");
         observability.shutdown().expect("consuming shutdown");
         assert!(weak.upgrade().is_none());
@@ -203,7 +203,7 @@ mod tests {
         let root = holder.instance_root();
         let mut values: serde_json::Value = serde_json::from_str(include_str!("../../../config/default.json")).expect("default config");
         values["instance_root"] = serde_json::json!(root);
-        values["cron"]["database_path"] = serde_json::json!("losing-invocation-cron.db");
+        values["database"] = serde_json::json!("losing-invocation-application.db");
         let mut config: daemon::AppConfig = serde_json::from_value(values).expect("config");
         config.daemon.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
         let observability = daemon::observability::Observability::init(
@@ -214,7 +214,7 @@ mod tests {
             std::time::Duration::from_secs(5), daemon::composition::run(&config, &app, &observability, daemon::composition::CronServices::default()),
         ).await.expect("lock contention and unused sender cleanup are bounded").expect_err("lock held");
         assert_eq!(error, "RUNTIME.LOCK_HELD a daemon already holds the instance lock — stop the other daemon for this instance root, or choose a different instance root");
-        assert!(!root.join("losing-invocation-cron.db").exists(), "losing invocation must not open its distinct cron database");
+        assert!(!root.join("losing-invocation-application.db").exists(), "losing invocation must not open its distinct cron database");
         assert_eq!(weak.strong_count(), 1, "unused startup logger was released");
         observability.shutdown().expect("logger shutdown");
         assert_no_cron_events(root);
@@ -230,7 +230,6 @@ mod tests {
         let root = tempfile::tempdir().expect("instance root");
         let mut values: serde_json::Value = serde_json::from_str(include_str!("../../../config/default.json")).expect("default config");
         values["instance_root"] = serde_json::json!(root.path());
-        values["cron"]["database_path"] = serde_json::json!("../outside.db");
         let mut config: daemon::AppConfig = serde_json::from_value(values).expect("config");
         config.daemon.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
         let observability = daemon::observability::Observability::init(
@@ -239,8 +238,8 @@ mod tests {
         let weak = std::sync::Arc::downgrade(&observability.logger());
         let app = sc_transport::AppName::new(daemon::APP_NAME).expect("app");
         let error = tokio::time::timeout(
-            std::time::Duration::from_secs(5), daemon::composition::run(&config, &app, &observability, daemon::composition::CronServices::default()),
-        ).await.expect("failed startup cleanup is bounded").expect_err("invalid cron path");
+            std::time::Duration::from_secs(5), daemon::composition::run(&config, &app, &observability, daemon::composition::CronServices::default().with_command_capacity(0)),
+        ).await.expect("failed startup cleanup is bounded").expect_err("invalid cron capacity");
         assert_eq!(error, "INVALID_SPEC invalid cron specification — correct the named field; if the detail names the schedule row limit, stop or delete a schedule to free a row, or raise ScheduleLimits at store open or in app config");
         assert_eq!(weak.strong_count(), 1, "failed cron open releases all injected handles");
         observability.shutdown().expect("logger shutdown");
