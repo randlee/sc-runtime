@@ -387,6 +387,10 @@ async fn feed_join_panic_emits_origin_then_one_recorded_terminal_and_drops_guard
         persisted.failure_parts().unwrap().code,
         Some("FEED_JOIN_FAILED")
     );
+    assert_eq!(
+        persisted.failure_parts().unwrap().message,
+        "monty feed task panicked"
+    );
 }
 struct Idle;
 #[async_trait::async_trait]

@@ -327,7 +327,7 @@ where
                         &schedule,
                         failed_outcome(
                             CODE_FEED_JOIN_FAILED,
-                            format!("monty feed task panicked: {message}"),
+                            message,
                             FEED_JOIN_RECOVERY,
                         ),
                         correlation.clone(),
