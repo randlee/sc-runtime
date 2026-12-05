@@ -3193,6 +3193,19 @@ no signing/approval gates, and no production dependency on sc-compose or ATM.
 
 ## ADR-RUN-0018: Cooperative cron operation and owned shutdown contract
 
+**Status:** Approved  
+**Version:** 0.2.0  
+**Created:** 2026-11-02  
+**Last Updated:** 2026-12-05  
+**Owner:** sc-runtime maintainers  
+**Decision Date:** 2026-11-02  
+
+### Context
+
+The problem is that an unbounded command intake can accumulate a wait queue, while cancellation can leave physical operations unfinished. The scheduler needs finite capacity, truthful completion, and compatibility with custom stores that do not implement cooperative operation.
+
+### Decision
+
 This record is superseded in part by [ADR-RUN-0023](architecture.md): statements about `SqliteScheduleStore`'s cooperative cancellation apply to any `AsyncStore` whose `cooperative()` is true (`CronStorage`, `BlockingCronStorage`). All other statements stay in force.
 
 Phase C's default command intake completes this same pre-submission admission
@@ -3205,7 +3218,7 @@ checklist section 7 motivate this operational bound. Existing row-limit and
 scheduled-job concurrency decisions are unchanged; custom operation/executor
 providers retain responsibility for their explicitly documented overload policy.
 
-**Status:** Approved Phase C target; implementation planned. REQ-CRON-0020/0021
+Approved Phase C target; implementation planned. REQ-CRON-0020/0021
 and [the Phase C contract](plans/phase-c/compatibility-contract.md) specify the
 public receiver facade, legacy-safe store admission, directly mutable real
 monotonic budgets, tracked public CRUD/query, restricted generation-fenced
@@ -3241,6 +3254,43 @@ the actual admission race and persisted state after join, c-4 proves packaged
 behavior. This changes the prior strict physical-cutoff interpretation by the
 explicit human decision, not a finding waiver or implementation PASS.
 
+### Rationale
+
+NFR-RUN-0002 and the service-hardening checklist section 7 motivate the operational bound.
+
+### Consequences
+
+**Positive:**
+
+- Command intake is bounded and admission refusal is immediate.
+- A caller can distinguish a confirmed committed-late outcome, an explicit rollback, and an indeterminate result.
+
+**Negative:**
+
+- Permits remain occupied until physical completion even when a waiter cancels.
+- Providers that do not support cooperative operation cannot enter cooperative mode and remain on the documented legacy path.
+
+### Alternatives Considered
+
+#### Alternative 1: Unbounded wait queue
+
+**Description:**
+
+Allow public command intake to wait in an unbounded queue.
+
+**Why Rejected:**
+
+The command intake contract requires finite per-Scheduler capacity and immediate typed refusal.
+
+#### Alternative 2: Drop the waiter on expiry
+
+**Description:**
+
+Treat dropping a waiter or emitting early status as bounded completion.
+
+**Why Rejected:**
+
+An overrun is not successful bounded completion when physical work still remains owned.
 
 ## ADR-RUN-0019: Optional standard cron command adapter and generated wiring
 
