@@ -1,6 +1,6 @@
 //! Atomic admission of new and restarted schedules.
 use super::CronRow;
-use super::adapter::{CronStorage, Value};
+use super::adapter::{CronStorage, Value, unbox};
 use crate::{
     CronError, NewSchedule, Schedule, ScheduleName, StoreError, StoreErrorKind,
     StoreOperationContext, Timestamp, store_core,
@@ -88,7 +88,7 @@ impl Attempt {
             .await?
             .pop();
         let active = store_core::row_is_active(existing.as_ref());
-        if store_core::name_conflicts(existing.as_ref(), matches!(self.mode, Mode::Create)) {
+        if active && matches!(self.mode, Mode::Create) {
             return Ok(Admission::Active);
         }
         if !active && let Some(limit) = self.max {
@@ -126,7 +126,7 @@ impl Attempt {
         Ok(Admission::Written(Box::new(row)))
     }
 }
-async fn load_flags(
+pub(super) async fn load_flags(
     tx: &mut Transaction<'_>,
     flags: &[(ScheduleName, bool)],
 ) -> Result<Option<Vec<CronRow>>, StorageError> {
@@ -267,12 +267,7 @@ impl CronStorage {
                 Box::pin(async move { input.run(tx).await.map(|result| Box::new(result) as Value) })
             })
             .await?;
-        admission_result(
-            *value
-                .downcast::<Admission>()
-                .map_err(|_| invalid_result())?,
-            &name,
-        )
+        admission_result(unbox(value)?, &name)
     }
 }
 fn admission_result(result: Admission, name: &ScheduleName) -> Result<Option<Schedule>, CronError> {

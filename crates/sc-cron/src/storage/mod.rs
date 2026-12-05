@@ -5,7 +5,7 @@ mod fence;
 mod flags;
 mod row;
 mod scan;
-mod schema;
+pub(crate) mod schema;
 
 pub use adapter::CronStorage;
 pub(crate) use fence::Change;

@@ -7,8 +7,40 @@ use crate::{
 use sc_storage::{Condition, Filter, FilterOperator, Order, StorageError, StorageValue};
 use std::num::{NonZeroU32, NonZeroUsize};
 
-pub(crate) fn name_conflicts(found: Option<&CronRow>, creating: bool) -> bool {
-    creating && row_is_active(found)
+pub(crate) fn warn_corrupt(
+    warned: &std::sync::Mutex<std::collections::HashSet<i64>>,
+    logger: impl FnOnce() -> sc_command::observability::SharedCanonicalLog,
+    id: Option<i64>,
+    name: Option<&str>,
+    error: &CronError,
+) {
+    if let Some(id) = id
+        && !warned
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(id)
+    {
+        return;
+    }
+    let logger = logger();
+    let mut fields = serde_json::Map::new();
+    fields.insert("error".into(), error.to_string().into());
+    if let Some(id) = id {
+        fields.insert("schedule_id".into(), id.into());
+    }
+    if let Some(name) = name {
+        fields.insert("schedule_name".into(), name.into());
+    }
+    let event = crate::component_event(
+        logger.service_name().clone(),
+        "cron.store",
+        "row.corrupt",
+        sc_observability_types::Level::Warn,
+        "failed",
+        Some("CORRUPT_SCHEDULE_ROW"),
+        fields,
+    );
+    crate::events::emit(&logger, event, None);
 }
 
 pub(crate) fn row_is_active(found: Option<&CronRow>) -> bool {
@@ -59,6 +91,18 @@ pub(crate) fn active_name_filter(name: &ScheduleName) -> Result<Filter, StorageE
         )?,
         Condition::is_null::<CronRow>("ended_at")?,
     ])
+}
+
+pub(crate) fn schedule_page(items: Vec<Schedule>, more: bool) -> crate::SchedulePage {
+    let next_after_id = if more {
+        items.last().map(|row| row.id)
+    } else {
+        None
+    };
+    crate::SchedulePage {
+        items,
+        next_after_id,
+    }
 }
 
 pub(crate) fn query_cursor(query: &ScheduleQuery) -> Result<i64, CronError> {

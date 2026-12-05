@@ -25,6 +25,7 @@ use crate::clock::sleep_until_monotonic;
 use crate::coord::NameInFlightGuard;
 #[cfg(feature = "monty")]
 use crate::coord::RunCoord;
+use crate::storage::Change;
 use crate::worker::{
     RunCorrelation, event_record, failed_outcome, join_failure_detail, launched_fields, resolve,
     run_correlation, run_target_with_environment,
@@ -86,32 +87,54 @@ async fn persist_report<C: Clock, J: JitterSource>(
         }
     };
     match report {
-        Report::Disable(reason) => {
-            crate::async_store::disable(&core.store, id, generation, at, &reason)
-                .await
-                .map(write)
-        }
+        Report::Disable(reason) => crate::async_store::change(
+            &core.store,
+            id,
+            generation,
+            Change::Disable(at, reason),
+            None,
+        )
+        .await
+        .map(write),
         Report::Delete(reason) => {
             core.signal_reload();
-            crate::async_store::stop(&core.store, id, generation, at, &reason)
+            crate::async_store::change(&core.store, id, generation, Change::Stop(at, reason), None)
                 .await
                 .map(write)
         }
         Report::Ran(outcome) => {
-            if !crate::async_store::record_run(&core.store, id, generation, at, &outcome).await? {
+            if !crate::async_store::change(
+                &core.store,
+                id,
+                generation,
+                Change::Record(at, outcome),
+                None,
+            )
+            .await?
+            {
                 return Ok(Finish::Fenced);
             }
             let follow_up = match next {
                 Some(next) => {
-                    crate::async_store::set_next(
+                    crate::async_store::change(
                         &core.store,
                         id,
                         generation,
-                        Timestamp::from_datetime(next),
+                        Change::Next(Timestamp::from_datetime(next)),
+                        None,
                     )
                     .await
                 }
-                None => crate::async_store::stop(&core.store, id, generation, at, EXHAUSTED).await,
+                None => {
+                    crate::async_store::change(
+                        &core.store,
+                        id,
+                        generation,
+                        Change::Stop(at, EXHAUSTED.into()),
+                        None,
+                    )
+                    .await
+                }
             };
             Ok(follow_up_finish(follow_up))
         }
@@ -195,7 +218,15 @@ where
     let (id, generation) = (row.id, row.generation);
     let at = Timestamp::from_datetime(scheduler.core.clock.now());
     let core = Arc::clone(&scheduler.core);
-    match crate::async_store::stop(&core.store, id, generation, at, EXHAUSTED).await {
+    match crate::async_store::change(
+        &core.store,
+        id,
+        generation,
+        Change::Stop(at, EXHAUSTED.into()),
+        None,
+    )
+    .await
+    {
         Ok(true) => {
             crate::worker::log(
                 &scheduler.coord.logger,
@@ -353,7 +384,7 @@ where
     let core = Arc::clone(&scheduler.core);
     let (id, generation) = (row.id, row.generation);
     let stamp = Timestamp::from_datetime(next_at);
-    match crate::async_store::set_next(&core.store, id, generation, stamp).await {
+    match crate::async_store::change(&core.store, id, generation, Change::Next(stamp), None).await {
         Ok(true) => true,
         Ok(false) => {
             crate::worker::log(

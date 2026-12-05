@@ -1,6 +1,6 @@
 //! Bounded schedule queries and corrupt-row reporting.
 use super::CronRow;
-use super::adapter::{CronStorage, Value, finish_read, storage_error};
+use super::adapter::{CronStorage, Value, finish_read, storage_error, unbox};
 use crate::{
     CronError, Schedule, SchedulePage, ScheduleQuery, StoreError, StoreErrorKind, store_core,
 };
@@ -41,9 +41,7 @@ impl CronStorage {
             })
             .await
             .map_err(storage_error)?;
-        let rows = *result.downcast::<Vec<ScanRow>>().map_err(|_| {
-            StoreError::new(StoreErrorKind::Other, "transaction result type mismatch")
-        })?;
+        let rows: Vec<ScanRow> = unbox(result)?;
         let mut schedules = Vec::new();
         for row in rows {
             let id = row.0.first().and_then(|value| match value {
@@ -63,45 +61,21 @@ impl CronStorage {
             let schedule = decoded.and_then(store_core::schedule_from_row);
             match schedule {
                 Ok(schedule) => schedules.push(schedule),
-                Err(error) => self.warn_corrupt(id, name.as_deref(), &error),
+                Err(error) => store_core::warn_corrupt(
+                    &self.warned,
+                    || {
+                        self.logger
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .clone()
+                    },
+                    id,
+                    name.as_deref(),
+                    &error,
+                ),
             }
         }
         Ok(schedules)
-    }
-
-    fn warn_corrupt(&self, id: Option<i64>, name: Option<&str>, error: &CronError) {
-        if let Some(id) = id {
-            let mut warned = self
-                .warned
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if !warned.insert(id) {
-                return;
-            }
-        }
-        let logger = self
-            .logger
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
-        let mut fields = serde_json::Map::new();
-        fields.insert("error".into(), error.to_string().into());
-        if let Some(id) = id {
-            fields.insert("schedule_id".into(), id.into());
-        }
-        if let Some(name) = name {
-            fields.insert("schedule_name".into(), name.into());
-        }
-        let event = crate::component_event(
-            logger.service_name().clone(),
-            "cron.store",
-            "row.corrupt",
-            sc_observability_types::Level::Warn,
-            "failed",
-            Some("CORRUPT_SCHEDULE_ROW"),
-            fields,
-        );
-        crate::events::emit(&logger, event, None);
     }
 
     /// Reads one bounded page in ascending ID order.
@@ -137,9 +111,7 @@ impl CronStorage {
             .await
             .map_err(storage_error);
         let result = finish_read(context, result)?;
-        let mut rows = *result.downcast::<Vec<CronRow>>().map_err(|_| {
-            StoreError::new(StoreErrorKind::Other, "transaction result type mismatch")
-        })?;
+        let mut rows: Vec<CronRow> = unbox(result)?;
         let more = rows.len() > query.limit as usize;
         if more {
             rows.pop();
@@ -148,15 +120,7 @@ impl CronStorage {
             .into_iter()
             .map(store_core::schedule_from_row)
             .collect::<Result<_, _>>()?;
-        let next_after_id = if more {
-            items.last().map(|row| row.id)
-        } else {
-            None
-        };
-        Ok(SchedulePage {
-            items,
-            next_after_id,
-        })
+        Ok(crate::store_core::schedule_page(items, more))
     }
 }
 
