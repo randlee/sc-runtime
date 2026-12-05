@@ -4076,8 +4076,8 @@ projection edges, never shared CLI defaults.
 
 **Status:** Active  
 **Version:** 0.2.0  
-**Created:** 2026-09-19
-**Owner:** sc-runtime maintainers
+**Created:** 2026-09-19  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
@@ -4095,7 +4095,7 @@ projection edges, never shared CLI defaults.
 
 **MUST NOT statements:**
 
-- Code on a request path MUST NOT block a Tokio runtime thread.
+- Code on a request path MUST NOT block a Tokio runtime thread, except the try_log admission the 2026-10-31 clarification permits (Implementation Notes).
 - Code on a request path MUST NOT call `block_on`.
 - Code on a request path MUST NOT call `std::thread::sleep`.
 - Code on a request path MUST NOT call blocking `std::fs` I/O.
