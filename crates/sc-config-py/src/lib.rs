@@ -45,26 +45,20 @@ fn environment(
 }
 
 fn outcome(load: impl FnOnce() -> Result<Resolved, ConfigError>) -> Value {
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        load().and_then(|resolved| {
-            let rows: Vec<_> = resolved
-                .rows()
-                .into_iter()
-                .map(|row| json!([row.path, row.source.kind.to_string(), row.source.name]))
-                .collect();
-            resolved
-                .deserialize::<Value>()
-                .map(|value| json!({"ok": true, "value": value, "provenance": rows}))
-        })
-    }));
+    let result = load().and_then(|resolved| {
+        let rows: Vec<_> = resolved
+            .rows()
+            .into_iter()
+            .map(|row| json!([row.path, row.source.kind.to_string(), row.source.name]))
+            .collect();
+        resolved
+            .deserialize::<Value>()
+            .map(|value| json!({"ok": true, "value": value, "provenance": rows}))
+    });
     match result {
-        Ok(Ok(value)) => value,
-        Ok(Err(error)) => json!({"ok": false, "error": {
+        Ok(value) => value,
+        Err(error) => json!({"ok": false, "error": {
             "code": error.code(), "message": error.to_string(), "recovery": error.recovery()
-        }}),
-        Err(_) => json!({"ok": false, "error": {
-            "code": "CFG.INTERNAL", "message": "configuration loading failed internally",
-            "recovery": "Report the failure to the application maintainer."
         }}),
     }
 }
@@ -172,19 +166,6 @@ fn load_files(
         layers.resolve()
     });
     finish(py, result)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn panic_is_a_redacted_internal_error() {
-        let result = outcome(|| panic!("private panic payload"));
-        assert_eq!(result["ok"], false);
-        assert_eq!(result["error"]["code"], "CFG.INTERNAL");
-        assert!(!result.to_string().contains("private panic payload"));
-    }
 }
 
 /// Initialize the two Python functions. Rust consumers use sc-config directly.
