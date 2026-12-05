@@ -260,9 +260,9 @@ impl ScheduleStore for BlockingCronStorage { /* every 0.4.0 method */ }
 
 **Requirements:** NFR-DBSQ-0001. **ADRs:** ADR-RUN-0015.
 
-**Owned paths:** `crates/sc-runtime-db-sqlite/examples/storage_probe.rs`, `crates/sc-runtime-db-sqlite/examples/workload/**`, `docs/benchmarks/phase-g/write-rate.md`.
+**Owned paths:** `crates/sc-runtime-db-sqlite/examples/storage_probe.rs`, `crates/sc-runtime-db-sqlite/examples/workload/**`, `docs/benchmarks/phase-g/write-rate.md`, the `[dev-dependencies]` table of `crates/sc-runtime-db-sqlite/Cargo.toml`, and `Cargo.lock` (dependency-list lines only).
 
-**Sources:** `22a9129`, `fdb3192` (their `Cargo.lock` hunk not taken; the examples need no new dependency).
+**Sources:** `22a9129`, `fdb3192` (the examples need `chrono` and `serde_json`: take `22a9129`'s dev-dependency edges exactly; both crates are already in `Cargo.lock` at 0.4.45 and 1.0.154, so no version in `Cargo.lock` changes and nothing is added to production).
 
 **Closure:** the bead closes on the wave-4-head campaign. The final-head campaign is a phase-close criterion run by run-lead with this bead's examples and report path, not a criterion of this bead.
 
