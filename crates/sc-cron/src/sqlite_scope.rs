@@ -193,10 +193,7 @@ impl Drop for Guard<'_> {
         }
     }
 }
-pub(super) fn lock<'a>(
-    connection: &'a Mutex<Connection>,
-    quarantined: &'a std::sync::atomic::AtomicBool,
-) -> Result<Guard<'a>, CronError> {
+fn ensure_live(quarantined: &std::sync::atomic::AtomicBool) -> Result<(), CronError> {
     if quarantined.load(std::sync::atomic::Ordering::Acquire) {
         return Err(StoreError::new(
             StoreErrorKind::Indeterminate,
@@ -204,17 +201,18 @@ pub(super) fn lock<'a>(
         )
         .into());
     }
+    Ok(())
+}
+pub(super) fn lock<'a>(
+    connection: &'a Mutex<Connection>,
+    quarantined: &'a std::sync::atomic::AtomicBool,
+) -> Result<Guard<'a>, CronError> {
+    ensure_live(quarantined)?;
     let scope = current();
     let connection = if scope.is_some() {
         loop {
             check()?;
-            if quarantined.load(std::sync::atomic::Ordering::Acquire) {
-                return Err(StoreError::new(
-                    StoreErrorKind::Indeterminate,
-                    "operation_connection_quarantined",
-                )
-                .into());
-            }
+            ensure_live(quarantined)?;
             match connection.try_lock() {
                 Ok(guard) => break guard,
                 Err(TryLockError::Poisoned(error)) => break error.into_inner(),
@@ -230,13 +228,7 @@ pub(super) fn lock<'a>(
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     };
-    if quarantined.load(std::sync::atomic::Ordering::Acquire) {
-        return Err(StoreError::new(
-            StoreErrorKind::Indeterminate,
-            "operation_connection_quarantined",
-        )
-        .into());
-    }
+    ensure_live(quarantined)?;
     let mut guard = Guard {
         connection,
         scope: scope.clone(),
