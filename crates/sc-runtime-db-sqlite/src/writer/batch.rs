@@ -128,8 +128,27 @@ pub(crate) fn process_batch(
 
     let mut replies: Vec<(ReplyTx, Result<WriteOpResult, StorageError>)> =
         Vec::with_capacity(batch_len);
-    for queued in batch {
-        replies.push(process_queued_write(target, &mut transaction, queued));
+    let mut pending = batch.into_iter();
+    while let Some(queued) = pending.next() {
+        let (reply, result) = process_queued_write(target, &mut transaction, queued);
+        let rollback = transaction.is_autocommit().then(|| {
+            result.as_ref().err().cloned().unwrap_or_else(|| {
+                crate::error::failure(
+                    sc_storage::StorageErrorKind::Other,
+                    crate::constants::CODE_SQLITE,
+                    "SQLite ended the outer writer transaction before commit",
+                )
+            })
+        });
+        replies.push((reply, result));
+        if let Some(cause) = rollback {
+            // SQLite already ended this transaction. Never create another
+            // savepoint on its stale wrapper: RELEASE could commit new work.
+            transaction.set_drop_behavior(rusqlite::DropBehavior::Ignore);
+            drop(transaction);
+            send_rolled_back_batch(replies, pending, cause);
+            return;
+        }
     }
 
     let commit_error = transaction.commit().err().map(|error| {
@@ -141,6 +160,25 @@ pub(crate) fn process_batch(
     });
     for (reply, result) in replies {
         reply.send(finalize_committed_reply(result, commit_error.as_ref()));
+    }
+}
+
+fn send_rolled_back_batch(
+    replies: Vec<(ReplyTx, Result<WriteOpResult, StorageError>)>,
+    pending: std::vec::IntoIter<QueuedWrite>,
+    cause: StorageError,
+) {
+    for (reply, result) in replies {
+        reply.send(finalize_committed_reply(result, Some(&cause)));
+    }
+    let unattempted = crate::error::failure(
+        sc_storage::StorageErrorKind::Other,
+        crate::constants::CODE_SQLITE,
+        "SQLite rolled back the writer batch; this operation was not attempted",
+    )
+    .with_source(cause);
+    for queued in pending {
+        queued.reply.send(Err(unattempted.clone()));
     }
 }
 

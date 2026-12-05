@@ -15,6 +15,11 @@ pub(crate) fn assert_join_not_hung(deadline: Duration) {
 }
 
 #[cfg(test)]
+pub(crate) fn observability() -> std::sync::Arc<dyn crate::SqliteObservability> {
+    std::sync::Arc::new(crate::observability::NullSqliteObservability)
+}
+
+#[cfg(test)]
 pub(crate) use guard::HangGuard;
 #[cfg(test)]
 mod guard {

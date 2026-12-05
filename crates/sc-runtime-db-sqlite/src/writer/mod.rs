@@ -488,7 +488,6 @@ pub(crate) use batch::writer_loop;
 
 #[cfg(test)]
 mod tests {
-    #[cfg(feature = "async")]
     mod path;
     use super::*;
     use crate::observability::NullSqliteObservability;

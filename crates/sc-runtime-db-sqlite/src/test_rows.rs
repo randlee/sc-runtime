@@ -92,7 +92,4 @@ pub(crate) fn open(path: impl AsRef<std::path::Path>) -> Result<crate::SharedDb,
     )
 }
 
-#[cfg(test)]
-pub(crate) fn observability() -> std::sync::Arc<dyn crate::SqliteObservability> {
-    std::sync::Arc::new(crate::observability::NullSqliteObservability)
-}
+pub(crate) use crate::test_util::observability;

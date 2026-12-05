@@ -81,6 +81,7 @@ fn failed_outer_commit_reaches_every_successful_batch_caller() {
         0
     );
 }
+#[cfg(feature = "async")]
 #[test]
 fn panic_replies_are_typed_and_shutdown_drains_queued_work_and_joins() {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -162,7 +163,7 @@ async fn admitted_write_reply_expiry_is_not_safe_to_retry() {
     let writer = SqliteWriter {
         sender: Some(sender),
         worker: None,
-        observability: crate::test_rows::observability(),
+        observability: crate::test_util::observability(),
         write_op_deadline: Duration::from_secs(1),
         shutdown_join_deadline: crate::test_util::HANG_GUARD,
     };
@@ -177,4 +178,111 @@ async fn admitted_write_reply_expiry_is_not_safe_to_retry() {
     assert_eq!(error.code(), crate::constants::CODE_DEADLINE_EXCEEDED);
     assert!(!error.retryable());
     drop(accepted);
+}
+
+enum BatchReply {
+    Async(tokio::sync::oneshot::Receiver<Result<u64, StorageError>>),
+    #[cfg(feature = "blocking")]
+    Sync(mpsc::Receiver<Result<u64, StorageError>>),
+}
+impl BatchReply {
+    fn result(self) -> Result<u64, StorageError> {
+        match self {
+            Self::Async(mut reply) => reply.try_recv().expect("batch answered before returning"),
+            #[cfg(feature = "blocking")]
+            Self::Sync(reply) => reply.try_recv().expect("batch answered before returning"),
+        }
+    }
+}
+fn queued_case(op: WriteOp, synchronous: bool) -> (QueuedWrite, BatchReply) {
+    #[cfg(feature = "blocking")]
+    if synchronous {
+        let (reply, received) = mpsc::sync_channel(1);
+        return (
+            QueuedWrite {
+                op: Box::new(op),
+                reply: ReplyTx::Sync(reply),
+                timing: WriteTiming::new(),
+            },
+            BatchReply::Sync(received),
+        );
+    }
+    #[cfg(not(feature = "blocking"))]
+    assert!(!synchronous);
+    let (queued, reply) = queued(op);
+    (queued, BatchReply::Async(reply))
+}
+fn trigger_rollback_case(synchronous: bool) {
+    let _guard = HangGuard::new();
+    for rollback_key in 1..=3 {
+        let mut connection = rusqlite::Connection::open_in_memory().unwrap();
+        connection.execute_batch(&format!(
+            "CREATE TABLE item(id INTEGER PRIMARY KEY); CREATE TABLE audit(id INTEGER); \
+             CREATE TRIGGER attempted BEFORE INSERT ON item BEGIN \
+             INSERT INTO audit VALUES(new.id); \
+             SELECT CASE WHEN new.id={rollback_key} THEN RAISE(ROLLBACK,'selected rollback') END; END;"
+        )).unwrap();
+        let (mut work, mut replies) = (Vec::new(), Vec::new());
+        for id in 1..=3 {
+            let (queued, reply) =
+                queued_case(raw(&format!("INSERT INTO item VALUES({id})")), synchronous);
+            work.push(queued);
+            replies.push(reply);
+        }
+        batch::process_batch(&target(), &mut connection, work);
+        for table in ["item", "audit"] {
+            assert_eq!(
+                connection
+                    .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r
+                        .get::<_, i64>(0))
+                    .unwrap(),
+                0,
+                "outer rollback at key {rollback_key} must not let a later savepoint commit {table}"
+            );
+        }
+        for (index, reply) in replies.into_iter().enumerate() {
+            let error = reply.result().unwrap_err();
+            assert!(!error.retryable());
+            assert_eq!(error.code(), crate::constants::CODE_SQLITE);
+            if index < rollback_key as usize {
+                assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+                let native = std::error::Error::source(&error)
+                    .unwrap()
+                    .downcast_ref::<rusqlite::Error>()
+                    .unwrap();
+                assert_eq!(
+                    native.sqlite_error().unwrap().extended_code,
+                    rusqlite::ffi::SQLITE_CONSTRAINT_TRIGGER
+                );
+            } else {
+                assert_eq!(error.kind(), sc_storage::StorageErrorKind::Other);
+                assert!(error.to_string().contains("not attempted"));
+                let cause = std::error::Error::source(&error)
+                    .unwrap()
+                    .downcast_ref::<StorageError>()
+                    .unwrap();
+                assert_eq!(cause.kind(), sc_storage::StorageErrorKind::Constraint);
+            }
+        }
+        assert!(connection.is_autocommit());
+        let (next, reply) = queued_case(raw("INSERT INTO item VALUES(4)"), synchronous);
+        batch::process_batch(&target(), &mut connection, vec![next]);
+        assert_eq!(reply.result().unwrap(), 1);
+        assert_eq!(
+            connection
+                .query_row("SELECT id FROM item", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            4
+        );
+        assert!(connection.is_autocommit());
+    }
+}
+#[test]
+fn trigger_rollback_stops_async_batch_before_later_writes() {
+    trigger_rollback_case(false);
+}
+#[cfg(feature = "blocking")]
+#[test]
+fn trigger_rollback_stops_sync_batch_before_later_writes() {
+    trigger_rollback_case(true);
 }

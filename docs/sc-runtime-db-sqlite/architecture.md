@@ -187,6 +187,20 @@ Wave-4 review fix `.101` removes `ReplySlot::is_closed`: standard blocking sende
 
 The conformance suites run against real `SharedDb` instances in async, both-feature and true blocking-only builds. The copied SQLx resolution fixture retains the native-library policy. Its cache-only graph change restores `hashlink 0.12.2` for the live `prepare_cached` insert caller, retaining other package versions. The `functions` dev feature supports the controlled `SQLITE_IOERR` read rollback tests; those tests do not claim a physical disk failure.
 
+## Native batch rollback correction (.161.4)
+
+The atm-core `08db61f4` batch loop can continue after a trigger's
+`RAISE(ROLLBACK)` ends its outer transaction. Later savepoints then become
+outermost and their release can durably commit writes whose replies report
+failure. After each queued operation the writer now checks native autocommit
+state. If the outer transaction ended, it discards the stale wrapper without
+another SQL command, fails earlier successes with the rollback cause, retains
+operation-specific errors, and explicitly fails remaining unattempted work.
+Normal batch order and commit-before-success replies are unchanged. Real
+SQLite regressions cover rollback at each of three operation positions, both
+reply types, audit rollback, and successful reuse in the next batch. This is
+a defect correction under REQ-DBSQ-0023; write-rate impact is measured separately.
+
 ## Dependencies
 
 With neither `async` nor `blocking`, the crate has no store API and compiles empty; the crate and its public-API integration tests share that feature gate.
