@@ -874,10 +874,7 @@ impl WorkerHandle {
                 Level::Error,
                 "timeout",
                 Some("WORKER_SHUTDOWN_TIMEOUT"),
-                serde_json::json!({"deadline_remaining_ms": 0, "worker_count": 1})
-                    .as_object()
-                    .cloned()
-                    .unwrap_or_default(),
+                serde_json::json!({"deadline_remaining_ms": 0, "worker_count": 1}),
             );
             crate::worker::emit(&self.logger, event, None);
             let _ = task.await;
@@ -892,10 +889,7 @@ impl WorkerHandle {
             "timeout",
             Some("SHUTDOWN_DEADLINE_EXCEEDED"),
             serde_json::json!({"deadline_remaining_ms": 0, "worker_count": 1,
-                "feed_count": self.feeds.load(Ordering::Acquire)})
-            .as_object()
-            .cloned()
-            .unwrap_or_default(),
+                "feed_count": self.feeds.load(Ordering::Acquire)}),
         );
         crate::worker::emit(&self.logger, event, None);
         let _ = task.await;
