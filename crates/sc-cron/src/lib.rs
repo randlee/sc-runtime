@@ -134,6 +134,9 @@ pub use environment::{
     EnvironmentReferenceError, EnvironmentReferenceRequest, EnvironmentReferenceResolver,
     HookEnvironmentHost,
 };
+#[cfg(feature = "blocking")]
+#[path = "blocking/cron_storage.rs"]
+mod blocking_cron_storage;
 mod expr;
 #[cfg(feature = "async")]
 mod hook;
@@ -210,6 +213,8 @@ pub const MAX_ENV_DOCUMENT_BYTES: usize = constants::MAX_ENV_DOCUMENT_BYTES;
 /// Maximum bytes read from one dotenv file.
 pub const MAX_ENV_FILE_BYTES: usize = constants::MAX_ENV_FILE_BYTES;
 
+#[cfg(feature = "blocking")]
+pub use blocking_cron_storage::BlockingCronStorage;
 #[cfg(feature = "async")]
 pub use consumer_contract::{CommitAdmission, PersistenceOutcome, TransactionOutcome};
 #[doc(inline)]

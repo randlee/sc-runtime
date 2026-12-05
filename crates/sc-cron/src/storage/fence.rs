@@ -13,6 +13,28 @@ pub(crate) enum Change {
     Disable(Timestamp, String),
 }
 
+pub(crate) fn apply_change(row: &mut CronRow, change: &Change) -> bool {
+    match change {
+        Change::Record(at, outcome) => {
+            row.last_run_at = Some(at.to_string());
+            row.last_outcome = Some(outcome.to_string());
+        }
+        Change::Next(_) if row.enabled == 0 => return false,
+        Change::Next(at) => row.next_run_at = Some(at.to_string()),
+        Change::Stop(at, reason) => {
+            row.ended_at = Some(at.to_string());
+            row.stop_reason = Some(reason.clone());
+            row.next_run_at = None;
+        }
+        Change::Disable(at, reason) => {
+            row.enabled = 0;
+            row.last_run_at = Some(at.to_string());
+            row.last_outcome = Some(RunOutcome::Refused(reason.clone()).to_string());
+        }
+    }
+    true
+}
+
 impl CronStorage {
     pub(crate) async fn change(
         &self,
@@ -43,25 +65,8 @@ impl CronStorage {
                         if !crate::store_core::generation_is_current(&row, generation) {
                             return Ok(Box::new(false) as Value);
                         }
-                        match change {
-                            Change::Record(at, outcome) => {
-                                row.last_run_at = Some(at.to_string());
-                                row.last_outcome = Some(outcome.to_string());
-                            }
-                            Change::Next(_) if row.enabled == 0 => {
-                                return Ok(Box::new(false) as Value);
-                            }
-                            Change::Next(at) => row.next_run_at = Some(at.to_string()),
-                            Change::Stop(at, reason) => {
-                                row.ended_at = Some(at.to_string());
-                                row.stop_reason = Some(reason);
-                                row.next_run_at = None;
-                            }
-                            Change::Disable(at, reason) => {
-                                row.enabled = 0;
-                                row.last_run_at = Some(at.to_string());
-                                row.last_outcome = Some(RunOutcome::Refused(reason).to_string());
-                            }
+                        if !apply_change(&mut row, &change) {
+                            return Ok(Box::new(false) as Value);
                         }
                         mutated.store(true, std::sync::atomic::Ordering::Release);
                         tx.write(&row).await?;
