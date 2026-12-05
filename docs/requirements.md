@@ -564,6 +564,8 @@ Manifest format: one or more TOML files under `boundaries/<crate>/` at the repos
 
 ATM crates: packages `agent-team-mail`, `agent-team-mail-core`, and `atm-*`.
 
+Permissions: Under ADR-RUN-0017, `sc-cron` may depend on `sc-command` at the shared workspace version, defaults off and no features. `sc-observability-types` is an allowed dependency of `sc-command`, `sc-runtime`, and `sc-cron`. `sc-cron` and `sc-runtime-db-sqlite` may depend on `sc-storage`. The `sc-cron-commands` adapter may depend on defaults-off `sc-command`; it may depend on `sc-cron` only with the non-default scheduler feature enabled.
+
 **MUST statements:**
 
 - The normal/build dependency closures of `sc-config`, `sc-transport`, `sc-command`, `sc-runtime` and `sc-cron` MUST exclude `sc-observability` and `sc-observability-otlp` by resolved package identity, including renamed and transitive dependencies.
@@ -578,6 +580,31 @@ ATM crates: packages `agent-team-mail`, `agent-team-mail-core`, and `atm-*`.
 - Each manifest's `allowed_dependencies` MUST equal its row in Table 1 plus its third-party list from its own requirement.
 - The `just lint` recipe in the root `Justfile` MUST run `sc-lint lint sc-boundary` against these manifests.
 - `just lint` MUST fail when a manifest is violated.
+- The Phase C boundary manifests MUST forbid the `sc-command` -> `sc-cron-commands` edge.
+- The Phase C boundary manifests MUST forbid the `sc-runtime` -> `sc-cron-commands` edge.
+- The Phase C boundary manifests MUST list the `sc-cron-commands` adapter as an allowed dependent of `sc-command`.
+- With the scheduler feature enabled, the Phase C boundary manifests MUST list the `sc-cron-commands` adapter as an allowed dependent of `sc-cron`.
+- Test fixtures MUST exercise the tool package and Rust import names listed above and their renamed equivalents.
+- Each manifest's `forbidden_edges` MUST list only workspace-member targets in that lint tree.
+- The `cargo tree` checks in success criterion 5 MUST check non-workspace forbidden packages, including `sqlx`.
+- The `sc-config` manifest's `allowed_dependents` MUST list only `sc-config-py`.
+- The `sc-transport` manifest's `allowed_dependents` MUST list `sc-runtime`.
+- Under ADR-RUN-0017, the `sc-command` manifest's `allowed_dependents` MUST list `sc-runtime` and `sc-cron`, subject to the Phase C adapter permission above.
+- The `sc-storage` manifest's `allowed_dependents` MUST list `sc-runtime-db-sqlite` and `sc-cron`.
+- The `sc-config-py` manifest's `allowed_dependents` MUST be empty.
+- The `sc-runtime` manifest's `allowed_dependents` MUST be empty.
+- The `sc-runtime-db-sqlite` manifest's `allowed_dependents` MUST be empty.
+- The `sc-cron` manifest's `allowed_dependents` MUST be empty, subject to the Phase C adapter permission above.
+- The `sc-runtime` manifest's `forbidden_edges` MUST include `sc-runtime -> sc-config`.
+
+**MUST NOT statements:**
+
+- Every workspace library crate MUST NOT depend on the full `sc-observability` runtime.
+- Renaming a dependency MUST NOT bypass the production tool-crate exclusion.
+- `sc-storage` MUST NOT depend on `sc-cron`.
+- `sc-storage` MUST NOT depend on `sc-runtime-db-sqlite`.
+- `sc-runtime` MUST NOT depend on `sc-config`.
+- `sc-runtime` MUST NOT load configuration.
 
 
 ### Rationale
