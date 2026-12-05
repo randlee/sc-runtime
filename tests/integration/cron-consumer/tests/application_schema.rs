@@ -104,18 +104,20 @@ async fn declared_cooperative_forwarder_retains_live_scope_after_admission() {
         return;
     }
     use cron_consumer_proof::CooperativeForwarder;
+    let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(CooperativeForwarder(
-        sc_cron::SqliteScheduleStore::open_in_memory(sc_cron::ScheduleLimits::default()).unwrap(),
+        cron_consumer_proof::open_store(&dir.path().join("cron.db")).unwrap(),
     ));
     let control = sc_cron::WorkerStopControl::new().unwrap();
     let context = control.operation_context();
     let (entered, wait_entered) = std::sync::mpsc::channel();
     let (release, wait_release) = std::sync::mpsc::channel();
+    let (finished, completed) = tokio::sync::oneshot::channel();
     // A direct scoped store call remains explicitly caller-owned; join it here.
     let physical = {
         let store = Arc::clone(&store);
         std::thread::spawn(move || {
-            store.with_operation_context(&context, |store| {
+            let result = store.with_operation_context(&context, |store| {
                 entered.send(()).unwrap();
                 let _ = wait_release.recv_timeout(Duration::from_secs(5));
                 let now = sc_cron::Timestamp::from_datetime(chrono::Utc::now());
@@ -127,20 +129,18 @@ async fn declared_cooperative_forwarder_retains_live_scope_after_admission() {
                     },
                     now,
                 )
-            })
+            });
+            let _ = finished.send(());
+            result
         })
     };
     let ready = wait_entered.recv_timeout(Duration::from_secs(5));
     control.cancel_now();
     let _ = release.send(());
-    let cutoff = std::time::Instant::now() + Duration::from_secs(5);
-    while !physical.is_finished() {
-        assert!(
-            std::time::Instant::now() < cutoff,
-            "physical custom-provider cleanup failed"
-        );
-        std::thread::park_timeout(Duration::from_millis(1));
-    }
+    tokio::time::timeout(sc_cron::ManualClock::HANG_GUARD, completed)
+        .await
+        .expect("physical cleanup guard")
+        .expect("physical completion");
     let result = physical.join().unwrap();
     ready.unwrap();
     assert!(result.is_err());

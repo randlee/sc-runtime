@@ -1,11 +1,35 @@
 //! Consumer-owned schema example: legacy lifecycle, public store/query/fencing APIs.
 use sc_cron::{
-    CronError, Generation, NewSchedule, RunOutcome, Schedule, ScheduleId, ScheduleLimits,
-    ScheduleName, SchedulePage, ScheduleQuery, ScheduleStore, SqliteScheduleStore, StoreError,
+    BlockingCronStorage, CronError, Generation, NewSchedule, RunOutcome, Schedule, ScheduleId,
+    ScheduleLimits, ScheduleName, SchedulePage, ScheduleQuery, ScheduleStore, StoreError,
     StoreErrorKind, Timestamp,
 };
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::Mutex;
+
+struct Observer;
+impl sc_runtime_db_sqlite::SqliteObservability for Observer {
+    fn emit(
+        &self,
+        _: sc_runtime_db_sqlite::SqliteObservabilityEvent,
+    ) -> Result<(), sc_storage::StorageError> {
+        Ok(())
+    }
+}
+
+/// Opens an application-owned SQLite database and its blocking cron adapter.
+pub fn open_store(path: &Path) -> Result<BlockingCronStorage, CronError> {
+    rusqlite::Connection::open(path)
+        .map_err(application_error)?
+        .execute_batch(sc_cron::SQLITE_SCHEMA)
+        .map_err(application_error)?;
+    let db = sc_runtime_db_sqlite::SharedDb::new(path, Arc::new(Observer), Default::default())
+        .map_err(|error| {
+            StoreError::new(StoreErrorKind::Other, "application_database_failed").with_source(error)
+        })?;
+    Ok(BlockingCronStorage::new(db, ScheduleLimits::default()))
+}
 
 /// Adds a durable application tenant field without extending core Schedule/DTOs.
 ///
@@ -13,7 +37,7 @@ use std::sync::Mutex;
 /// uses a second application-owned database and is not in the bundled store transaction.
 /// It does not advertise cooperative scope or cross-database atomicity.
 pub struct ApplicationStore {
-    schedules: SqliteScheduleStore,
+    schedules: BlockingCronStorage,
     application: Mutex<rusqlite::Connection>,
     tenant: String,
 }
@@ -29,7 +53,7 @@ impl ApplicationStore {
             )
             .map_err(application_error)?;
         Ok(Self {
-            schedules: SqliteScheduleStore::open(schedules, ScheduleLimits::default())?,
+            schedules: open_store(schedules)?,
             application: Mutex::new(application),
             tenant: tenant.to_owned(),
         })
@@ -134,7 +158,7 @@ impl ScheduleStore for ApplicationStore {
 }
 
 /// A cooperative forwarding provider with no additional unscoped persistence.
-pub struct CooperativeForwarder(pub SqliteScheduleStore);
+pub struct CooperativeForwarder(pub BlockingCronStorage);
 impl ScheduleStore for CooperativeForwarder {
     fn operation_support(&self) -> sc_cron::StoreOperationSupport {
         self.0.operation_support()
@@ -144,7 +168,8 @@ impl ScheduleStore for CooperativeForwarder {
         context: &sc_cron::StoreOperationContext,
         operation: impl FnOnce(&Self) -> Result<T, CronError>,
     ) -> Result<T, CronError> {
-        self.0.with_operation_context(context, |_| operation(self))
+        self.0
+            .with_operation_context(context, |scoped| operation(&Self(scoped.clone())))
     }
     fn query(&self, query: &ScheduleQuery) -> Result<SchedulePage, CronError> {
         self.0.query(query)
