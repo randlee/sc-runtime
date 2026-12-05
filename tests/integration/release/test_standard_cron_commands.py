@@ -1,14 +1,15 @@
 """Real selected release consumer: canonical generator, native root and actual UI calls."""
 
-import json
 import copy
+import json
 import os
 import shutil
 import sys
-from pathlib import Path
 import tempfile
 import tomllib
 import unittest
+from pathlib import Path
+
 import jsonschema
 
 from tests.integration.generation.generate_owned import cargo_generate
@@ -20,6 +21,52 @@ from tests.integration.release.test_published_runtime_ecosystem import (
 )
 
 ROOT = Path(__file__).resolve().parents[3]
+
+
+def consumer_schema_manifest(source, registry):
+    manifest = (source / "Cargo.toml").read_text()
+
+    def dependency_paths(table):
+        for name, value in table.items():
+            if name in ("dependencies", "dev-dependencies", "build-dependencies"):
+                for dependency in value.values():
+                    if isinstance(dependency, dict) and "path" in dependency:
+                        yield dependency["path"]
+            elif isinstance(value, dict):
+                yield from dependency_paths(value)
+
+    for path in set(dependency_paths(tomllib.loads(manifest))):
+        original = "path = " + json.dumps(path)
+        if original not in manifest:
+            raise ValueError(f"consumer dependency path has unexpected syntax: {path}")
+        replacement = (
+            f'version = "={WORKSPACE_VERSION}"'
+            if registry
+            else "path = " + json.dumps(str((source / path).resolve()))
+        )
+        manifest = manifest.replace(original, replacement)
+    return manifest
+
+
+def prepare_consumer_schema(app, registry):
+    # Execute C5's existing public application-schema example unchanged in this consumer.
+    source = ROOT / "tests/integration/cron-consumer"
+    proof = app / ".c4-consumer-schema-proof"
+    shutil.copytree(source / "src", proof / "src")
+    shutil.copytree(source / "tests", proof / "tests")
+    (proof / "Cargo.toml").write_text(consumer_schema_manifest(source, registry))
+    support = (
+        (source / "tests/support/mod.rs")
+        .read_text()
+        .replace(
+            "../../../../../crates/sc-cron/tests/hook_environment/owned_child.rs",
+            (ROOT / "crates/sc-cron/tests/hook_environment/owned_child.rs").as_posix(),
+        )
+    )
+    (proof / "tests/support/mod.rs").write_text(support)
+    return proof
+
+
 RUST_PROOF = r"""
 
 
@@ -853,6 +900,43 @@ async fn default_file_factory_opens_selected_root_without_scheduling_work() {
 
 
 class StandardCronCompositionTests(unittest.TestCase):
+    def test_relocated_consumer_schema_resolves_all_native_dependencies(self):
+        with tempfile.TemporaryDirectory(prefix="c4-schema-relocated-") as temporary:
+            proof = prepare_consumer_schema(Path(temporary), False)
+            metadata = run(
+                ["cargo", "metadata", "--no-deps", "--format-version", "1"],
+                cwd=proof,
+                env=tool_environment(),
+                timeout=HANG_GUARD,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(metadata.returncode, 0, metadata.stderr)
+            consumer = next(
+                package
+                for package in json.loads(metadata.stdout)["packages"]
+                if package["name"] == "cron-consumer-proof"
+            )
+            declared_tests = tomllib.loads((proof / "Cargo.toml").read_text()).get(
+                "test", []
+            )
+            targets = {target["name"] for target in consumer["targets"]}
+            self.assertLessEqual({target["name"] for target in declared_tests}, targets)
+            for target in consumer["targets"]:
+                self.assertTrue(Path(target["src_path"]).is_file(), target)
+            for name in ("sc-cron", "sc-runtime-db-sqlite", "sc-storage"):
+                edges = [
+                    dependency
+                    for dependency in consumer["dependencies"]
+                    if dependency["name"] == name
+                ]
+                self.assertTrue(edges, name)
+                for edge in edges:
+                    self.assertEqual(
+                        Path(edge["path"]).resolve(), ROOT / "crates" / name
+                    )
+
     def test_generated_selected_root_and_package_identity(self):
         with tempfile.TemporaryDirectory(prefix="c4-selected-") as temporary:
             temp = Path(temporary)
@@ -1036,32 +1120,7 @@ class StandardCronCompositionTests(unittest.TestCase):
             self.run_documented_consumer_schema(app, env, registry)
 
     def run_documented_consumer_schema(self, app, env, registry):
-        # Execute C5's existing public application-schema example unchanged in this consumer.
-        source = ROOT / "tests/integration/cron-consumer"
-        proof = app / ".c4-consumer-schema-proof"
-        (proof / "src").mkdir(parents=True)
-        (proof / "tests/support").mkdir(parents=True)
-        for relative in ("src/lib.rs", "tests/application_schema.rs"):
-            shutil.copyfile(source / relative, proof / relative)
-        manifest = (source / "Cargo.toml").read_text()
-        dependency = (
-            f'version = "={WORKSPACE_VERSION}"'
-            if registry
-            else "path = " + json.dumps(str(ROOT / "crates/sc-cron"))
-        )
-        manifest = manifest.replace('path = "../../../crates/sc-cron"', dependency)
-        (proof / "Cargo.toml").write_text(manifest)
-        support = (
-            (source / "tests/support/mod.rs")
-            .read_text()
-            .replace(
-                "../../../../../crates/sc-cron/tests/hook_environment/owned_child.rs",
-                (
-                    ROOT / "crates/sc-cron/tests/hook_environment/owned_child.rs"
-                ).as_posix(),
-            )
-        )
-        (proof / "tests/support/mod.rs").write_text(support)
+        proof = prepare_consumer_schema(app, registry)
         run(
             [
                 "cargo",
