@@ -1,12 +1,8 @@
 //! Bounded, non-evaluating dotenv parsing and canonical authorization.
 use std::io::Read;
 
-use super::resolve::EnvironmentFailure;
+use super::resolve::EnvironmentFailure::{self, FileInvalid};
 use super::*;
-
-fn file_invalid() -> EnvironmentFailure {
-    EnvironmentFailure::FileInvalid
-}
 
 fn horizontal(s: &str) -> &str {
     s.trim_matches([' ', '\t'])
@@ -31,28 +27,28 @@ fn value(text: &str) -> Result<String, EnvironmentFailure> {
                     Some('n') => '\n',
                     Some('r') => '\r',
                     Some('t') => '\t',
-                    _ => return Err(file_invalid()),
+                    _ => return Err(FileInvalid),
                 });
             } else {
                 out.push(c);
             }
         }
         if !closed {
-            return Err(file_invalid());
+            return Err(FileInvalid);
         }
         let rest = chars.as_str().trim_start_matches([' ', '\t']);
         if !rest.is_empty() && !rest.starts_with('#') {
-            return Err(file_invalid());
+            return Err(FileInvalid);
         }
     } else {
         let body = text.split_once('#').map_or(text, |(body, _)| body);
         if body.contains(['\'', '"']) {
-            return Err(file_invalid());
+            return Err(FileInvalid);
         }
         out.push_str(horizontal(body));
     }
     if shell_expansion(&out) || !text_valid(&out, MAX_ENV_VALUE_BYTES) {
-        return Err(file_invalid());
+        return Err(FileInvalid);
     }
     Ok(out)
 }
@@ -66,15 +62,15 @@ fn shell_expansion(value: &str) -> bool {
 }
 
 pub(super) fn parse(input: &[u8]) -> Result<BTreeMap<EnvName, String>, EnvironmentFailure> {
-    let text = std::str::from_utf8(input).map_err(|_| file_invalid())?;
+    let text = std::str::from_utf8(input).map_err(|_| FileInvalid)?;
     if input.len() > MAX_ENV_FILE_BYTES || text.contains('\0') {
-        return Err(file_invalid());
+        return Err(FileInvalid);
     }
     let mut entries = BTreeMap::new();
     for line in text.split('\n') {
         let line = line.strip_suffix('\r').unwrap_or(line);
         if line.contains('\r') {
-            return Err(file_invalid());
+            return Err(FileInvalid);
         }
         let mut line = horizontal(line);
         if line.is_empty() || line.starts_with('#') {
@@ -86,10 +82,10 @@ pub(super) fn parse(input: &[u8]) -> Result<BTreeMap<EnvName, String>, Environme
         {
             line = rest.trim_start_matches([' ', '\t']);
         }
-        let (name, raw) = line.split_once('=').ok_or_else(file_invalid)?;
-        let name = EnvName::new(horizontal(name)).map_err(|_| file_invalid())?;
+        let (name, raw) = line.split_once('=').ok_or(FileInvalid)?;
+        let name = EnvName::new(horizontal(name)).map_err(|_| FileInvalid)?;
         if entries.keys().any(|n: &EnvName| n.same_name(&name)) {
-            return Err(file_invalid());
+            return Err(FileInvalid);
         }
         entries.insert(name, value(raw)?);
         if entries.len() > MAX_ENV_ENTRIES {
@@ -158,7 +154,7 @@ pub(super) fn read(
     // model; the opened-handle checks below still guard the actual read.
     match std::fs::metadata(&canonical) {
         Ok(metadata) if metadata.is_file() => {}
-        Ok(_) => return Err(file_invalid()),
+        Ok(_) => return Err(FileInvalid),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return if source.required {
                 Err(EnvironmentFailure::FileMissing)
@@ -166,7 +162,7 @@ pub(super) fn read(
                 Ok(BTreeMap::new())
             };
         }
-        Err(_) => return Err(file_invalid()),
+        Err(_) => return Err(FileInvalid),
     }
     let mut file = match std::fs::File::open(&canonical) {
         Ok(file) => file,
@@ -177,19 +173,19 @@ pub(super) fn read(
                 Ok(BTreeMap::new())
             };
         }
-        Err(_) => return Err(file_invalid()),
+        Err(_) => return Err(FileInvalid),
     };
-    let metadata = file.metadata().map_err(|_| file_invalid())?;
+    let metadata = file.metadata().map_err(|_| FileInvalid)?;
     if !metadata.is_file() || metadata.len() > MAX_ENV_FILE_BYTES as u64 {
-        return Err(file_invalid());
+        return Err(FileInvalid);
     }
     let mut input = Vec::new();
     file.by_ref()
         .take(MAX_ENV_FILE_BYTES as u64 + 1)
         .read_to_end(&mut input)
-        .map_err(|_| file_invalid())?;
-    if input.len() > MAX_ENV_FILE_BYTES || !file.metadata().map_err(|_| file_invalid())?.is_file() {
-        return Err(file_invalid());
+        .map_err(|_| FileInvalid)?;
+    if input.len() > MAX_ENV_FILE_BYTES || !file.metadata().map_err(|_| FileInvalid)?.is_file() {
+        return Err(FileInvalid);
     }
     parse(&input)
 }
