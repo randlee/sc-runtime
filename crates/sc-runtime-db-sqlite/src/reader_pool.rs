@@ -244,6 +244,111 @@ impl std::fmt::Debug for ReaderPool {
 }
 
 impl ReaderPool {
+    #[cfg(feature = "blocking")]
+    pub(crate) fn submit_blocking<T, F>(
+        &self,
+        deadline: Duration,
+        operation: F,
+    ) -> Result<T, ReadLaneError>
+    where
+        T: Send + 'static,
+        F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
+    {
+        self.submit_blocking_at(deadline_at(self.now(), deadline)?, deadline, operation)
+    }
+    #[cfg(feature = "blocking")]
+    fn submit_blocking_at<T, F>(
+        &self,
+        expires_at: Instant,
+        deadline: Duration,
+        operation: F,
+    ) -> Result<T, ReadLaneError>
+    where
+        T: Send + 'static,
+        F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
+    {
+        let reservation = self.reserve_worker()?;
+        let request_id = RequestId::next(&self.inner.next_request);
+        let (reply, response) = mpsc::sync_channel(1);
+        let request = Request {
+            id: request_id,
+            #[cfg(test)]
+            now: *self
+                .inner
+                .now
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+            deadline: expires_at,
+            run: Box::new(move |connection, target, disposition| {
+                let result = match disposition {
+                    RequestDisposition::Execute => operation(connection, target),
+                    RequestDisposition::ExpiredInQueue => {
+                        Err(deadline_expired("waiting in queue", deadline))
+                    }
+                    RequestDisposition::Rejected(error) => Err(error),
+                };
+                let _ = reply.send(result);
+            }),
+        };
+        self.enqueue_request(&reservation, request, expires_at, deadline)?;
+        response
+            .recv_timeout(expires_at.saturating_duration_since(Instant::now()))
+            .map_err(|error| match error {
+                mpsc::RecvTimeoutError::Timeout => {
+                    self.expire_waiting_request(reservation, request_id, deadline)
+                }
+                mpsc::RecvTimeoutError::Disconnected => ReadLaneError::Closed {
+                    message: "reader worker closed its reply channel".to_owned(),
+                },
+            })?
+    }
+
+    /// Pushes `request` onto the worker's bounded queue, retrying until the
+    /// deadline elapses or the queue accepts the request.
+    #[cfg(feature = "blocking")]
+    fn enqueue_request(
+        &self,
+        reservation: &WorkerReservation,
+        mut request: Request,
+        expires_at: Instant,
+        deadline: Duration,
+    ) -> Result<(), ReadLaneError> {
+        #[cfg(test)]
+        let metrics = &self.inner.metrics;
+        loop {
+            #[cfg(test)]
+            metrics.queue_depth.fetch_add(1, Ordering::Relaxed);
+            match reservation.sender.try_send(WorkerMessage::Request(request)) {
+                Ok(()) => return Ok(()),
+                Err(tokio::sync::mpsc::error::TrySendError::Full(WorkerMessage::Request(
+                    returned,
+                ))) => {
+                    #[cfg(test)]
+                    metrics.queue_depth.fetch_sub(1, Ordering::Relaxed);
+                    if Instant::now() >= expires_at {
+                        #[cfg(test)]
+                        metrics.expired_in_queue.fetch_add(1, Ordering::Relaxed);
+                        return Err(deadline_expired("waiting in queue", deadline));
+                    }
+                    request = returned;
+                    thread::park_timeout(Duration::from_millis(2));
+                }
+                Err(tokio::sync::mpsc::error::TrySendError::Full(WorkerMessage::Shutdown)) => {
+                    return Err(ReadLaneError::Closed {
+                        message: "invalid reader message".to_owned(),
+                    });
+                }
+                Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {
+                    #[cfg(test)]
+                    metrics.queue_depth.fetch_sub(1, Ordering::Relaxed);
+                    return Err(ReadLaneError::Closed {
+                        message: "reader worker stopped".to_owned(),
+                    });
+                }
+            }
+        }
+    }
+
     pub(crate) fn start(
         lane: &'static str,
         target: Arc<SharedDbTarget>,
@@ -297,7 +402,7 @@ impl ReaderPool {
         Ok(pool)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "async"))]
     pub(crate) fn freeze_clock(&self) {
         *self.inner.now.lock().expect("test clock") = Some(Instant::now());
     }
@@ -315,6 +420,7 @@ impl ReaderPool {
         Instant::now()
     }
 
+    #[cfg(any(feature = "async", test))]
     pub(crate) async fn submit<T, F>(
         &self,
         deadline: Duration,
@@ -328,6 +434,7 @@ impl ReaderPool {
             .await
     }
 
+    #[cfg(any(feature = "async", test))]
     async fn submit_at<T, F>(
         &self,
         expires_at: Instant,

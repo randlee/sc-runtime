@@ -10,7 +10,13 @@ The public facade contains `SharedDb`, `SharedReadPoolConfig`,
 `SharedDb::open_in_memory_with_observability` opens a shared-memory database.
 With the default `async` feature, `SharedDb` implements `Storage<T>` for
 `read`, `read_all` and `write`, and `StorageQuery<T>` for `read_where`,
-`count` and `delete`. The implementation modules are private.
+`count` and `delete`, plus `AtomicStorage` for caller-driven atomic units.
+The `blocking` feature provides `BlockingStorage<T>`, `BlockingStorageQuery<T>`
+and `BlockingAtomicStorage` through native channels; callers need no runtime.
+Use a native caller thread for blocking transactions, never a writer thread or
+an async runtime worker. `SharedDb::apply_schema` applies application-owned SQL
+on the same serial writer connection; `IF NOT EXISTS` statements can be repeated.
+The implementation modules are private.
 
 Source provenance, dependencies and all approved differences from the copy are
 listed in [the architecture document](../../docs/sc-runtime-db-sqlite/architecture.md).
