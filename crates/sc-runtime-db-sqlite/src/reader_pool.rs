@@ -13,7 +13,6 @@ use std::time::{Duration, Instant};
 
 use crate::{AtmError, ReadLaneError};
 use rusqlite::{Connection, InterruptHandle};
-use tokio::sync::OwnedSemaphorePermit;
 
 use crate::shared_db::SharedDbTarget;
 use crate::shared_db_reader_lanes::open_read_connection_for_target;
@@ -264,7 +263,6 @@ struct Request {
     #[cfg(test)]
     now: Option<Instant>,
     deadline: Instant,
-    _tool_class_slot: Option<OwnedSemaphorePermit>,
     run: Box<ReaderJob>,
 }
 
@@ -371,28 +369,14 @@ impl ReaderPool {
         T: Send + 'static,
         F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
     {
-        self.submit_with_class(deadline, None, operation).await
-    }
-
-    async fn submit_with_class<T, F>(
-        &self,
-        deadline: Duration,
-        tool_class_slot: Option<OwnedSemaphorePermit>,
-        operation: F,
-    ) -> Result<T, ReadLaneError>
-    where
-        T: Send + 'static,
-        F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
-    {
-        self.submit_with_class_at(deadline_at(deadline)?, deadline, tool_class_slot, operation)
+        self.submit_at(deadline_at(deadline)?, deadline, operation)
             .await
     }
 
-    async fn submit_with_class_at<T, F>(
+    async fn submit_at<T, F>(
         &self,
         expires_at: Instant,
         deadline: Duration,
-        tool_class_slot: Option<OwnedSemaphorePermit>,
         operation: F,
     ) -> Result<T, ReadLaneError>
     where
@@ -412,7 +396,6 @@ impl ReaderPool {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner),
             deadline: expires_at,
-            _tool_class_slot: tool_class_slot,
             run: Box::new(move |connection, target, disposition| {
                 let result = match disposition {
                     RequestDisposition::Execute => operation(connection, target),
@@ -1220,7 +1203,7 @@ mod tests {
         let queue_deadline = Duration::from_millis(10);
         let expires_at = std::time::Instant::now() - Duration::from_secs(1);
         let queued = pool
-            .submit_with_class_at(expires_at, queue_deadline, None, |_, _| {
+            .submit_at(expires_at, queue_deadline, |_, _| {
                 Ok::<_, crate::ReadLaneError>(())
             })
             .await
@@ -1272,10 +1255,9 @@ mod tests {
             .expect("test signal") = Some(reclaimed_tx);
         let (release_tx, release_rx) = std::sync::mpsc::channel();
         tokio::time::pause();
-        let mut read = Box::pin(pool.submit_with_class_at(
+        let mut read = Box::pin(pool.submit_at(
             pool.now() + Duration::from_secs(1),
             Duration::from_secs(1),
-            None,
             move |connection, target| {
                 release_rx.recv().expect("test releases native read");
                 operation(connection, target)
@@ -1316,10 +1298,9 @@ mod tests {
         let active_pool = Arc::clone(&pool);
         let mut active_task = Box::pin(async move {
             active_pool
-                .submit_with_class_at(
+                .submit_at(
                     active_pool.now() + Duration::from_secs(30),
                     Duration::from_millis(15),
-                    None,
                     move |_, _| {
                         let _ = started_tx.send(());
                         // Deliberately ignores SQLite's interrupt handle: this is
@@ -1447,10 +1428,9 @@ mod tests {
         let (started_tx, started_rx) = std::sync::mpsc::sync_channel(1);
         let (release_tx, release_rx) = std::sync::mpsc::channel();
         let (interrupted_tx, interrupted_rx) = std::sync::mpsc::sync_channel(1);
-        let mut query = Box::pin(pool.submit_with_class_at(
+        let mut query = Box::pin(pool.submit_at(
             pool.now() + Duration::from_secs(30),
             Duration::from_millis(500),
-            None,
             move |connection, _| {
                 // Prepare before installing the hook: SQLite may invoke a
                 // progress callback during preparation, before a VM is active.
@@ -1595,10 +1575,9 @@ mod tests {
         let (reclaimed_tx, reclaimed_rx) = std::sync::mpsc::channel();
         *state.reclaimed.lock().expect("reclamation signal") = Some(reclaimed_tx);
         tokio::time::pause();
-        let mut next = Box::pin(pool.submit_with_class_at(
+        let mut next = Box::pin(pool.submit_at(
             pool.now() + Duration::from_secs(1),
             Duration::from_secs(1),
-            None,
             |connection, _| {
                 connection
                     .query_row("SELECT 2", [], |row| row.get::<_, i64>(0))
@@ -1670,10 +1649,9 @@ mod tests {
         let (release_tx, release_rx) = std::sync::mpsc::channel();
         let (sql_complete_tx, sql_complete_rx) = std::sync::mpsc::channel();
         tokio::time::pause();
-        let mut first = Box::pin(pool.submit_with_class_at(
+        let mut first = Box::pin(pool.submit_at(
             pool.now() + Duration::from_secs(1),
             Duration::from_secs(1),
-            None,
             move |connection, _| {
                 started_tx.send(()).expect("test observes execution");
                 release_rx.recv().expect("test releases first request");
