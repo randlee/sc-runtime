@@ -59,13 +59,6 @@ impl StorageError {
         self
     }
 
-    /// Retains an engine error shared by several callers without another wrapper.
-    #[must_use]
-    pub fn with_shared_source(mut self, source: Arc<dyn Error + Send + Sync>) -> Self {
-        self.source = Some(source);
-        self
-    }
-
     /// Engine-neutral error kind.
     #[must_use]
     pub const fn kind(&self) -> StorageErrorKind {
