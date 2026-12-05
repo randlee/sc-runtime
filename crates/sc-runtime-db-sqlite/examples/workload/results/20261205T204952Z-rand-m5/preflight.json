@@ -1,0 +1,33 @@
+{
+  "host": "rand-m5",
+  "account": "atmbench",
+  "utc": "2026-12-05T20:49:52.083585+00:00",
+  "load": "12:49  up 17:08, 3 users, load averages: 7.31 8.11 11.39",
+  "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: aarch64-apple-darwin\nrelease: 1.98.1\nLLVM version: 22.1.8\n",
+  "commits": {
+    "backend": "6b790307cfa12463cd5cc90dec459e0d1719fd84",
+    "probe": "296c2bf3fa6c871b62532d4e9f712dd4f2340f36",
+    "reference": "08db61f4f4e5057b1f6b77301a9a6766b2224a1d"
+  },
+  "features": {
+    "sc-runtime-db-sqlite": [
+      "async"
+    ],
+    "sc-storage": [
+      "async"
+    ]
+  },
+  "files": {
+    "/Users/atmbench/atm-evidence/phase-g2-writer-6b79030/runtime-probe": "30098b16bdbab9021d3d2bd9720a16caea561223ad45510465369b31c0250e44",
+    "/Users/atmbench/atm-evidence/phase-g2-writer-6b79030/reference-probe": "6c98846450ce09dbe0c00d3d572fc7e8870216d5684cd822861e2407e7c716c9",
+    "/Users/atmbench/atm-evidence/phase-g2-writer-6b79030/runtime-harness/Cargo.toml": "a8f7e6358c6f85411f9ee68a6d801fdef14a8c725dabf288f98a591a0ba7196b",
+    "/Users/atmbench/atm-evidence/phase-g2-writer-6b79030/runtime-harness/Cargo.lock": "4483e5c2125586e2ff2028271d467d6dbaf0c444f3acc35be0b176703971cf18",
+    "/Users/atmbench/atm-evidence/phase-g2-writer-6b79030/reference-harness/Cargo.toml": "b8572b18245ca70ce4ae396c73e37c0aba1f9e6a3a01617242cb8b852058e60a",
+    "/Users/atmbench/atm-evidence/phase-g2-writer-6b79030/reference-harness/Cargo.lock": "705ec844326a311df3582d3f73ebd56e49ce9e68465bcef13dfc2c978e651937",
+    "/Users/atmbench/atm-evidence/phase-g2-writer-6b79030/reference-harness/storage_probe.rs": "216b77182c07af2e52a9e37eb3528bd02861cae96f703b3093bd6aaf1af39eae",
+    "/Users/atmbench/github/sc-phase-g2-54-measured/crates/sc-runtime-db-sqlite/examples/workload/campaign.py": "33ad301095a97e2dd2703b95f18ed46e41bcf9a162acd32a7ac579fc19a9ae99",
+    "/Users/atmbench/github/sc-phase-g2-54-measured/crates/sc-runtime-db-sqlite/examples/workload/mod.rs": "2a6f44bc14d65a928ab286c6187c63a7d5199271f7fd477b1e59a15769eb95b1",
+    "/Users/atmbench/github/sc-phase-g2-54-measured/crates/sc-runtime-db-sqlite/examples/storage_probe.rs": "70fbf5fbae7a0039dadb00e95babdfa25d7bc7702b958a77269288147e57af1a"
+  },
+  "reference_binary": "Reused immutable binary from prior controlled .54 campaign, exact SHA-256 retained; same source, manifest and lock."
+}

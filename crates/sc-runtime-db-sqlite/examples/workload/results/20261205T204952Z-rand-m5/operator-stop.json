@@ -1,0 +1,12 @@
+{
+  "utc": "2026-12-05T21:02:27.606819+00:00",
+  "instruction": "run-lead01M9406ZPW6HYGYHCTCPF44W40: arch-ai stop; provisional partial evidence; remeasure on final wave6",
+  "runner_pid": 73696,
+  "terminated_children": [
+    [
+      14423,
+      "/Users/atmbench/atm-evidence/phase-g2-writer-6b79030/runtime-probe transaction 8"
+    ]
+  ],
+  "status": "INCOMPLETE"
+}
