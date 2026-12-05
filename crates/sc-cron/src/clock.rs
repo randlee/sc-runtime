@@ -61,17 +61,9 @@ impl Clock for SystemClock {
             if step.is_zero() {
                 return;
             }
-            park_for(step).await;
+            tokio::time::sleep(step).await;
         }
     }
-}
-
-/// Waits `step` on the tokio timer. A zero step returns at once.
-pub(crate) async fn park_for(step: Duration) {
-    if step.is_zero() {
-        return;
-    }
-    let _ = tokio::time::timeout(step, std::future::pending::<()>()).await;
 }
 
 /// Sleeps on `clock` until its monotonic time reaches `deadline`.
