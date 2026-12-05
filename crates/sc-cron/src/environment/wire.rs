@@ -18,12 +18,9 @@ enum WireOperation {
     Reference(String),
     Clear(bool),
 }
+#[derive(Serialize)]
+#[serde(transparent)]
 struct Variables(BTreeMap<String, WireOperation>);
-impl Serialize for Variables {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.serialize(serializer)
-    }
-}
 impl<'de> Deserialize<'de> for Variables {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         struct Unique;
