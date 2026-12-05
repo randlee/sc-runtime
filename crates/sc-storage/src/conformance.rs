@@ -12,7 +12,7 @@ use crate::{StorageError, StorageRow, StorageValue as V};
 #[cfg(feature = "async")]
 pub use crate::async_impl::conformance::*;
 
-#[cfg(feature = "async")]
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub use memory::{CommitGate, MemoryStorage};
 
 #[cfg(feature = "blocking")]
@@ -229,14 +229,17 @@ pub(crate) mod fixtures {
     }
 }
 
-#[cfg(feature = "async")]
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) mod memory {
     use super::StorageError;
+    #[cfg(feature = "async")]
     use crate::{
-        AtomicStorage, Condition, Filter, FilterOperator as Op, Order, RowDescription, Storage,
-        StorageErrorKind, StorageQuery, StorageRow, StorageValue as V, Transaction,
-        TransactionDriver, TransactionFuture, TransactionSpec, key_values, validate_key,
-        validate_row_type,
+        AtomicStorage, Storage, StorageQuery, Transaction, TransactionDriver, TransactionFuture,
+        TransactionSpec, validate_key,
+    };
+    use crate::{
+        Condition, Filter, FilterOperator as Op, Order, RowDescription, StorageErrorKind,
+        StorageRow, StorageValue as V, key_values, validate_row_type,
     };
     use std::{
         cmp::Ordering,
@@ -341,6 +344,7 @@ pub(crate) mod memory {
         }
     }
 
+    #[cfg(feature = "async")]
     impl<T: StorageRow> Storage<T> for MemoryStorage {
         async fn read(&self, key: &[V]) -> Result<Option<T>, StorageError> {
             validate_key::<T>(key)?;
@@ -368,6 +372,7 @@ pub(crate) mod memory {
         }
     }
 
+    #[cfg(feature = "async")]
     impl<T: StorageRow> StorageQuery<T> for MemoryStorage {
         async fn read_where(
             &self,
@@ -405,6 +410,7 @@ pub(crate) mod memory {
         }
     }
 
+    #[cfg(feature = "async")]
     impl AtomicStorage for MemoryStorage {
         async fn transaction<R, F>(
             &self,
@@ -455,10 +461,12 @@ pub(crate) mod memory {
         }
     }
 
+    #[cfg(feature = "async")]
     struct MemoryDriver<'a> {
         rows: &'a mut Vec<StoredRow>,
     }
 
+    #[cfg(feature = "async")]
     impl TransactionDriver for MemoryDriver<'_> {
         fn transaction_aborted(&self, error: &StorageError) -> bool {
             error.kind() == StorageErrorKind::Conflict
@@ -734,7 +742,7 @@ pub(crate) mod memory {
         )
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "async"))]
     mod tests {
         use super::*;
         use std::{
