@@ -939,46 +939,59 @@ fn run_worker(
             (request.run)(&connection, target.as_ref(), disposition);
             continue;
         }
-        metrics.in_flight.fetch_add(1, Ordering::Relaxed);
-        let started = Instant::now();
-        (request.run)(&connection, target.as_ref(), RequestDisposition::Execute);
-        metrics.execution_nanos.fetch_add(
-            u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
-            Ordering::Relaxed,
-        );
-        metrics.in_flight.fetch_sub(1, Ordering::Relaxed);
-        let retired = {
-            let mut active = state
-                .active_request
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            *active = None;
-            WorkerStatus::load(&state.status) == WorkerStatus::Quarantined
-        };
-        #[cfg(test)]
-        if let Some(sender) = state
-            .reclaimed
-            .lock()
-            .expect("reclamation signal lock")
-            .as_ref()
-        {
-            let _ = sender.send(request.id);
-        }
-        if retired {
+        if handle_active_request(&connection, target.as_ref(), request, &state, &metrics) {
             return true;
         }
-        #[cfg(test)]
-        if let Some(gate) = state
-            .after_clear
+    }
+    false
+}
+
+fn handle_active_request(
+    connection: &Connection,
+    target: &SharedDbTarget,
+    request: Request,
+    state: &WorkerState,
+    metrics: &ReaderLaneMetrics,
+) -> bool {
+    metrics.in_flight.fetch_add(1, Ordering::Relaxed);
+    let started = Instant::now();
+    (request.run)(connection, target, RequestDisposition::Execute);
+    metrics.execution_nanos.fetch_add(
+        u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+        Ordering::Relaxed,
+    );
+    metrics.in_flight.fetch_sub(1, Ordering::Relaxed);
+    let retired = {
+        let mut active = state
+            .active_request
             .lock()
-            .expect("test transition gate")
-            .take()
-        {
-            gate.arrived
-                .send(())
-                .expect("test observes cleared request");
-            gate.release.recv().expect("test releases next activation");
-        }
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *active = None;
+        WorkerStatus::load(&state.status) == WorkerStatus::Quarantined
+    };
+    #[cfg(test)]
+    if let Some(sender) = state
+        .reclaimed
+        .lock()
+        .expect("reclamation signal lock")
+        .as_ref()
+    {
+        let _ = sender.send(request.id);
+    }
+    if retired {
+        return true;
+    }
+    #[cfg(test)]
+    if let Some(gate) = state
+        .after_clear
+        .lock()
+        .expect("test transition gate")
+        .take()
+    {
+        gate.arrived
+            .send(())
+            .expect("test observes cleared request");
+        gate.release.recv().expect("test releases next activation");
     }
     false
 }
