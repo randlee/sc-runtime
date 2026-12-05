@@ -181,6 +181,13 @@ pub(crate) async fn change(
     let request = match change {
         crate::storage::Change::Record(at, outcome) => Request::Record(id, generation, at, outcome),
         crate::storage::Change::Next(at) => Request::Next(id, generation, at),
+        crate::storage::Change::RestoreNext(..) => {
+            return Err(crate::StoreError::new(
+                crate::StoreErrorKind::Indeterminate,
+                "conditional_restore_unsupported",
+            )
+            .into());
+        }
         crate::storage::Change::Stop(at, reason) => Request::Stop(id, generation, at, reason),
         crate::storage::Change::Disable(at, reason) => Request::Disable(id, generation, at, reason),
     };

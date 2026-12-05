@@ -9,6 +9,7 @@ use crate::{CronError, Generation, RunOutcome, ScheduleId, StoreOperationContext
 pub(crate) enum Change {
     Record(Timestamp, RunOutcome),
     Next(Timestamp),
+    RestoreNext(Timestamp, Timestamp),
     Stop(Timestamp, String),
     Disable(Timestamp, String),
 }
@@ -21,6 +22,13 @@ pub(crate) fn apply_change(row: &mut CronRow, change: &Change) -> bool {
         }
         Change::Next(_) if row.enabled == 0 => return false,
         Change::Next(at) => row.next_run_at = Some(at.to_string()),
+        Change::RestoreNext(expected, previous) => {
+            if row.enabled == 0 || row.next_run_at.as_deref() != Some(expected.to_string().as_str())
+            {
+                return false;
+            }
+            row.next_run_at = Some(previous.to_string());
+        }
         Change::Stop(at, reason) => {
             row.ended_at = Some(at.to_string());
             row.stop_reason = Some(reason.clone());

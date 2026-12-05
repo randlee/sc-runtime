@@ -55,6 +55,7 @@ pub enum MissedTickPolicy {
 /// move it onto the blocking pool.
 struct Core<C, J> {
     store: Arc<dyn crate::async_store::AsyncStore>,
+    restore_store: Option<Arc<crate::CronStorage>>,
     clock: Arc<C>,
     jitter: Arc<J>,
     reload: watch::Sender<u64>,
@@ -316,6 +317,7 @@ where
     fn build(
         store: Arc<S>,
         erased: Arc<dyn crate::async_store::AsyncStore>,
+        restore_store: Option<Arc<crate::CronStorage>>,
         clock: Arc<C>,
         jitter: Arc<J>,
         logger: SharedCanonicalLog,
@@ -335,6 +337,7 @@ where
             store,
             core: Arc::new(Core {
                 store: erased,
+                restore_store,
                 clock: Arc::clone(&clock),
                 jitter,
                 reload: watch::channel(0).0,
@@ -749,8 +752,9 @@ where
     ///
     /// # Errors
     ///
-    /// The store's errors on the first read; later store failures are logged
-    /// and do not stop the other runs.
+    /// Returns the initial read failure, or an indeterminate error if a
+    /// refused launch's persisted cursor cannot be safely restored. Other
+    /// store failures are logged and do not stop the other runs.
     pub async fn run_due(&self, job: Arc<dyn Job>) -> Result<Vec<DueRun>, CronError> {
         self.core.controller.mark_started();
         run_due::drive(self, job).await
@@ -774,7 +778,9 @@ impl<S: crate::async_store::AsyncStore + 'static, C: Clock + 'static, J: JitterS
         logger: SharedCanonicalLog,
     ) -> Self {
         let erased: Arc<dyn crate::async_store::AsyncStore> = store.clone();
-        Self::build(store, erased, clock, jitter, logger)
+        let concrete: Arc<dyn std::any::Any + Send + Sync> = store.clone();
+        let restore_store = concrete.downcast::<crate::CronStorage>().ok();
+        Self::build(store, erased, restore_store, clock, jitter, logger)
     }
 }
 #[cfg(feature = "blocking")]

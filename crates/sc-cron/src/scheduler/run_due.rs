@@ -288,8 +288,13 @@ where
     let now = scheduler.core.clock.now();
     let mut runs = Vec::new();
     for row in rows {
-        if let Some(launched) = launch_row(scheduler, &job, row, now).await {
-            runs.push(launched);
+        match launch_row(scheduler, &job, row, now).await {
+            Ok(Some(launched)) => runs.push(launched),
+            Ok(None) => {}
+            Err(error) => {
+                collect_runs(scheduler, runs).await;
+                return Err(error);
+            }
         }
     }
     Ok(collect_runs(scheduler, runs).await)
@@ -300,19 +305,19 @@ async fn launch_row<S, C, J>(
     job: &Arc<dyn Job>,
     row: Schedule,
     now: DateTime<Utc>,
-) -> Option<Launched>
+) -> Result<Option<Launched>, CronError>
 where
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
     if !row.enabled || row.next_run_at.is_none_or(|at| at.as_datetime() > now) {
-        return None;
+        return Ok(None);
     }
     if consumed_last_occurrence(&row) {
         if !last_outcome_refused(&row) {
             end_recorded_final(scheduler, &row).await;
         }
-        return None;
+        return Ok(None);
     }
     let source = match &row.spec.hook {
         HookTarget::Monty { source } => Some(source.clone()),
@@ -320,24 +325,23 @@ where
     };
     let monty = source.is_some();
     let name_guard = if monty {
-        Some(NameInFlightGuard::try_insert(
-            &scheduler.coord.names,
-            &row.spec.name,
-        )?)
+        let Some(guard) = NameInFlightGuard::try_insert(&scheduler.coord.names, &row.spec.name)
+        else {
+            return Ok(None);
+        };
+        Some(guard)
     } else {
         None
     };
     let correlation = run_correlation(&row, row.next_run_at.map(|at| at.as_datetime()));
     let next = row.spec.expr.next_run(row.jitter, now);
-    if !store_next_before_launch(scheduler, &row, next).await
-        || !scheduler.core.controller.admit_launch()
-    {
-        return None;
+    if !advance_for_launch(scheduler, &row, next).await? {
+        return Ok(None);
     }
     let monotonic = scheduler.core.clock.monotonic_now();
     let Some(deadline) = row.deadline(monotonic) else {
         drop(name_guard);
-        return Some(overflowed_due(row, next, correlation));
+        return Ok(Some(overflowed_due(row, next, correlation)));
     };
     let clock = Arc::clone(&scheduler.core.clock);
     crate::worker::log(
@@ -349,7 +353,7 @@ where
     );
     #[cfg(feature = "monty")]
     if let Some(source) = source {
-        return Some(spawn_monty_due(
+        return Ok(Some(spawn_monty_due(
             scheduler,
             (row, source),
             next,
@@ -357,10 +361,10 @@ where
             clock,
             name_guard,
             correlation,
-        ));
+        )));
     }
     drop(name_guard);
-    Some(spawn_abortable_due(
+    Ok(Some(spawn_abortable_due(
         job,
         row,
         next,
@@ -368,7 +372,69 @@ where
         clock,
         Arc::clone(&scheduler.coord.logger),
         (Arc::clone(&scheduler.environment), correlation),
-    ))
+    )))
+}
+
+async fn advance_for_launch<S, C: Clock + 'static, J: JitterSource + 'static>(
+    scheduler: &Scheduler<S, C, J>,
+    row: &Schedule,
+    next: Option<DateTime<Utc>>,
+) -> Result<bool, CronError> {
+    let (allowed, written) = store_next_before_launch(scheduler, row, next).await;
+    if !scheduler.core.controller.admit_launch() {
+        if written && let (Some(expected), Some(previous)) = (next, row.next_run_at) {
+            restore_refused_next(
+                &scheduler.core,
+                row,
+                Timestamp::from_datetime(expected),
+                previous,
+            )
+            .await?;
+        }
+        return Ok(false);
+    }
+    Ok(allowed)
+}
+
+async fn restore_refused_next<C: Clock, J: JitterSource>(
+    core: &Core<C, J>,
+    row: &Schedule,
+    expected: Timestamp,
+    previous: Timestamp,
+) -> Result<(), CronError> {
+    let store = core.restore_store.clone().ok_or_else(|| {
+        crate::StoreError::new(
+            crate::StoreErrorKind::Indeterminate,
+            "conditional_restore_unsupported",
+        )
+    })?;
+    let (id, generation) = (row.id, row.generation);
+    crate::async_store::scoped_call(
+        Arc::clone(&core.store),
+        Arc::clone(&core.controller),
+        true,
+        true,
+        move |_, context| async move {
+            store
+                .change(
+                    id,
+                    generation,
+                    Change::RestoreNext(expected, previous),
+                    context,
+                )
+                .await
+        },
+    )
+    .await
+    .map(|_| ())
+    .map_err(|error| {
+        crate::StoreError::new(
+            crate::StoreErrorKind::Indeterminate,
+            "conditional_restore_failed",
+        )
+        .with_source(error)
+        .into()
+    })
 }
 
 fn overflowed_due(
@@ -384,19 +450,19 @@ async fn store_next_before_launch<S, C, J>(
     scheduler: &Scheduler<S, C, J>,
     row: &Schedule,
     next: Option<DateTime<Utc>>,
-) -> bool
+) -> (bool, bool)
 where
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
     let Some(next_at) = next else {
-        return true;
+        return (true, false);
     };
     let core = Arc::clone(&scheduler.core);
     let (id, generation) = (row.id, row.generation);
     let stamp = Timestamp::from_datetime(next_at);
     match due_change(&core, id, generation, Change::Next(stamp)).await {
-        Ok(true) => true,
+        Ok(true) => (true, true),
         Ok(false) => {
             crate::worker::log(
                 &scheduler.coord.logger,
@@ -405,7 +471,7 @@ where
                 serde_json::json!({"operation": "set_next"}),
                 None,
             );
-            false
+            (false, false)
         }
         Err(error) => {
             crate::worker::log(
@@ -415,10 +481,12 @@ where
                 serde_json::json!({"error": error.to_string()}),
                 None,
             );
-            !crate::async_store::persistence_requires_reconciliation(
+            let allowed = !crate::async_store::persistence_requires_reconciliation(
                 core.store.cooperative(),
                 &error,
-            )
+            );
+            let written = matches!(&error, CronError::Store(error) if error.transaction_outcome().is_some_and(|outcome| outcome.persistence == crate::PersistenceOutcome::Committed));
+            (allowed, written)
         }
     }
 }
@@ -957,7 +1025,7 @@ mod scoped_store_tests {
     use crate::{
         AsyncStore, CronStorage, ManualClock, NewSchedule, ScheduleLimits, ScheduleSpec, SeqJitter,
     };
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     fn schedule() -> NewSchedule {
         let now: Timestamp = "2026-12-05T00:00:00Z".parse().unwrap();
@@ -1083,6 +1151,178 @@ mod scoped_store_tests {
         inner: Arc<CronStorage>,
         entered: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
         release: std::sync::Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
+    }
+
+    struct HeldNext {
+        inner: sc_storage::conformance::MemoryStorage,
+        fail: Arc<AtomicBool>,
+        entered: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+        release: std::sync::Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
+    }
+    impl sc_storage::Storage<crate::CronRow> for HeldNext {
+        async fn read(
+            &self,
+            key: &[sc_storage::StorageValue],
+        ) -> Result<Option<crate::CronRow>, sc_storage::StorageError> {
+            sc_storage::Storage::read(&self.inner, key).await
+        }
+        async fn read_all(&self) -> Result<Vec<crate::CronRow>, sc_storage::StorageError> {
+            sc_storage::Storage::read_all(&self.inner).await
+        }
+        async fn write(&self, row: &crate::CronRow) -> Result<(), sc_storage::StorageError> {
+            sc_storage::Storage::write(&self.inner, row).await
+        }
+    }
+    impl sc_storage::AtomicStorage for HeldNext {
+        async fn transaction<R, F>(
+            &self,
+            spec: &sc_storage::TransactionSpec,
+            producer: F,
+        ) -> Result<R, sc_storage::StorageError>
+        where
+            R: Send,
+            F: for<'a> FnMut(
+                    &'a mut sc_storage::Transaction<'_>,
+                ) -> sc_storage::TransactionFuture<'a, R>
+                + Send,
+        {
+            if spec.name() == "cron fenced update" && self.fail.load(Ordering::SeqCst) {
+                return Err(sc_storage::StorageError::new(
+                    sc_storage::StorageErrorKind::Unavailable,
+                    "TEST.RESTORE",
+                    "restore refused",
+                    false,
+                    "reconcile",
+                ));
+            }
+            let result = sc_storage::AtomicStorage::transaction(&self.inner, spec, producer).await;
+            if spec.name() == "cron fenced update" {
+                let entered = self.entered.lock().unwrap().take();
+                let release = self.release.lock().unwrap().take();
+                if let (Some(entered), Some(release)) = (entered, release) {
+                    entered.send(()).unwrap();
+                    let _ = release.await;
+                }
+            }
+            result
+        }
+    }
+
+    #[tokio::test]
+    async fn stop_after_next_commit_preserves_unlaunched_occurrence() {
+        for mode in 0..3 {
+            let (_, _, clock) = fixture();
+            let scheduled = schedule();
+            let (entered, observed) = tokio::sync::oneshot::channel();
+            let (release, held) = tokio::sync::oneshot::channel();
+            let fail = Arc::new(AtomicBool::new(false));
+            let store = Arc::new(CronStorage::new(
+                HeldNext {
+                    inner: sc_storage::conformance::MemoryStorage::new(),
+                    fail: Arc::clone(&fail),
+                    entered: std::sync::Mutex::new(Some(entered)),
+                    release: std::sync::Mutex::new(Some(held)),
+                },
+                ScheduleLimits::default(),
+            ));
+            let row = store
+                .create(&scheduled, scheduled.next_run_at)
+                .await
+                .unwrap();
+            let original = row.next_run_at;
+            let scheduler = Arc::new(Scheduler::new(
+                Arc::clone(&store),
+                clock,
+                Arc::new(SeqJitter::default()),
+            ));
+            let calls = Arc::new(AtomicUsize::new(0));
+            let task = tokio::spawn({
+                let scheduler = Arc::clone(&scheduler);
+                let job = Arc::new(CountJob(Arc::clone(&calls)));
+                async move { scheduler.run_due(job).await }
+            });
+            tokio::time::timeout(ManualClock::HANG_GUARD, observed)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_ne!(
+                store.get(row.id).await.unwrap().unwrap().next_run_at,
+                original
+            );
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3600);
+            scheduler
+                .core
+                .controller
+                .stop(crate::ShutdownBudget::new(deadline, deadline).unwrap())
+                .unwrap();
+            let updated: Timestamp = "2026-12-05T00:05:00Z".parse().unwrap();
+            if mode == 1 {
+                assert!(
+                    store
+                        .set_next(row.id, row.generation, updated)
+                        .await
+                        .unwrap()
+                );
+            }
+            if mode == 2 {
+                fail.store(true, Ordering::SeqCst);
+            }
+            release.send(()).unwrap();
+            let result = tokio::time::timeout(ManualClock::HANG_GUARD, task)
+                .await
+                .unwrap()
+                .unwrap();
+            if mode == 2 {
+                assert!(
+                    matches!(result, Err(CronError::Store(error)) if error.kind() == crate::StoreErrorKind::Indeterminate)
+                );
+            } else {
+                assert!(result.unwrap().is_empty());
+            }
+            assert_eq!(calls.load(Ordering::SeqCst), 0);
+            assert_eq!(
+                store.get(row.id).await.unwrap().unwrap().next_run_at,
+                if mode == 1 {
+                    Some(updated)
+                } else if mode == 2 {
+                    Some("2026-12-05T00:01:00Z".parse().unwrap())
+                } else {
+                    original
+                }
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn nonrestorable_store_reports_indeterminate() {
+        let (_, store, clock) = fixture();
+        let scheduled = schedule();
+        let row = store
+            .create(&scheduled, scheduled.next_run_at)
+            .await
+            .unwrap();
+        let (entered, _) = tokio::sync::oneshot::channel();
+        let (_, release) = tokio::sync::oneshot::channel();
+        let scheduler = Scheduler::new(
+            Arc::new(HeldList {
+                inner: store,
+                entered: std::sync::Mutex::new(Some(entered)),
+                release: std::sync::Mutex::new(Some(release)),
+            }),
+            clock,
+            Arc::new(SeqJitter::default()),
+        );
+        let error = restore_refused_next(
+            &scheduler.core,
+            &row,
+            scheduled.next_run_at,
+            scheduled.next_run_at,
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            matches!(error, CronError::Store(error) if error.kind() == crate::StoreErrorKind::Indeterminate)
+        );
     }
     impl AsyncStore for HeldList {
         fn cooperative(&self) -> bool {
