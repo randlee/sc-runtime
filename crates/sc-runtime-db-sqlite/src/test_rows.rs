@@ -84,7 +84,7 @@ pub(crate) fn scalar(id: i64, label: Option<&str>) -> Scalar {
     }
 }
 
-pub(crate) fn open(path: impl AsRef<std::path::Path>) -> Result<crate::SharedDb, crate::AtmError> {
+pub(crate) fn open(path: impl AsRef<std::path::Path>) -> Result<crate::SharedDb, StorageError> {
     crate::SharedDb::new(
         path,
         observability(),

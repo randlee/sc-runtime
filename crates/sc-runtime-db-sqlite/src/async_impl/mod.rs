@@ -1,7 +1,7 @@
 //! The generic asynchronous storage port over the copied SQLite machinery.
 use crate::writer::ops::{ReadKind, ReadOp, ReadOutput, WriteOp, decode};
-use crate::{AtmError, AtmErrorCode, SharedDb};
-use sc_storage::{Filter, Order, StorageError, StorageErrorKind, StorageRow, StorageValue};
+use crate::{AtmError, SharedDb};
+use sc_storage::{Filter, Order, StorageError, StorageRow, StorageValue};
 use std::num::NonZeroU32;
 
 impl SharedDb {
@@ -13,26 +13,8 @@ impl SharedDb {
                 .map_err(|error| AtmError::mailbox_read(error.to_string()).with_cause(error))
         })
         .await
-        .map_err(storage_error)
+        .map_err(Into::into)
     }
-}
-
-fn storage_error(error: AtmError) -> StorageError {
-    let (kind, retryable) = match error.code() {
-        AtmErrorCode::DaemonConnectionSaturated => (StorageErrorKind::Timeout, true),
-        AtmErrorCode::MailboxLockFailed | AtmErrorCode::MailboxLockTimeout => {
-            (StorageErrorKind::Timeout, false)
-        }
-        _ => (StorageErrorKind::Other, false),
-    };
-    StorageError::new(
-        kind,
-        error.code().as_str(),
-        error.message(),
-        retryable,
-        crate::error_catalog::guidance(error.code()),
-    )
-    .with_source(error)
 }
 
 impl<T: StorageRow> sc_storage::Storage<T> for SharedDb {
@@ -46,7 +28,7 @@ impl<T: StorageRow> sc_storage::Storage<T> for SharedDb {
         self.writer
             .submit_async(WriteOp::write(row)?)
             .await
-            .map_err(storage_error)
+            .map_err(Into::into)
             .and_then(crate::writer::ops::written)
     }
 }
