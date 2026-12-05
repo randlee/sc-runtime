@@ -112,16 +112,10 @@ where
                     self.clock.monotonic_now()
                 }
             });
-            let due = self.slots.get(index).is_some_and(|slot| {
-                slot.run
-                    .as_ref()
-                    .is_some_and(|run| !run.is_monty() && cutoff.is_none_or(|c| run.deadline <= c))
-            });
-            if !due {
-                index += 1;
-                continue;
-            }
-            let Some(run) = self.slots[index].run.take() else {
+            let Some(run) = self.slots[index]
+                .run
+                .take_if(|run| !run.is_monty() && cutoff.is_none_or(|c| run.deadline <= c))
+            else {
                 index += 1;
                 continue;
             };
