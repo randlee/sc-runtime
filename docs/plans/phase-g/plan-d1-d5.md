@@ -1,5 +1,7 @@
 # Phase-g plan: SQLite storage, sc-cron on it, generated apps (D1 to D5)
 
+
+**Items 3-9 are superseded by `waves-3-5.md`** for contract, signatures, paths and acceptance; their text below is measured history only.
 pyr, 4 Dec 2026, bead run-m9jg. For arch-ai's review and Rand's approval. It follows the records on this branch and the approved intent (`intent.md`). No code is written until Rand approves it. Postgres/MySQL (D6) and removals (D7) follow separately.
 
 **Counter:** sc-lint `prod` (tests excluded). **Baseline:** `origin/develop` `238e76c`, 16,203 lines.
@@ -35,7 +37,7 @@ Every commit below was cherry-picked in a detached scratch worktree on `integrat
 1. Sync and async are separate traits, each behind a cargo feature, each in its own folder. sc-cron supports both. Nothing published is dropped without a replacement. sqlx gets no blocking form (it is an async library; a blocking form would wrap async code).
 2. The application creates and updates tables from one management point; the scaffolding stubs and documents it.
 3. Filtered read, count and delete are in, as an extension over the base.
-   **Open conflict (5 Dec 22:07):** run-jhxb's record cut (pyr ruling under the 27-statement cap) keeps only `read_where` in REQ-STO-0012 and removes `count` and `delete`, because no D1-D5 production caller uses them (sc-cron at `921ccdc` calls only `read_where`). That contradicts this decision. arch-ai has asked Rand which stands. Items 4b and 4c (run-jt55, run-qi3a) are on hold, not closed, until he answers.
+   **Open conflict (5 Dec 22:07):** run-jhxb's record cut (pyr ruling under the 27-statement cap) keeps only `read_where` in REQ-STO-0012 and removes `count` and `delete`, because no D1-D5 code calls `StorageQuery::count` or `StorageQuery::delete`. (Correction 5 Dec: sc-cron does call `Transaction::count` and `Transaction::insert` at `921ccdc`, `storage/create.rs:102,127`; those stay in the contract, see `waves-3-5.md`. My earlier statement that cron calls only `read_where` was wrong.). That contradicts this decision. arch-ai has asked Rand which stands. Items 4b and 4c (run-jt55, run-qi3a) are on hold, not closed, until he answers.
 4. A generated app's only storage is the new storage. Generation produces a core with 0, 1 or 2 databases (REQ-RUN-0326); cron lands beside the app on that storage.
 5. sc-cron is an independent crate layered on sc-runtime.
 
@@ -167,38 +169,6 @@ impl<T: StorageRow> StorageQuery<T> for SharedDb { /* methods from 07cdd62 */ }
 
 **Signatures** (`sc-storage`):
 
-```rust
-#[non_exhaustive] pub struct TransactionSpec { /* name */ }
-impl TransactionSpec { pub fn new(name: impl Into<String>) -> Self; pub fn name(&self) -> &str; }
-
-pub type TransactionFuture<'a, R> = Pin<Box<dyn Future<Output = Result<R, StorageError>> + Send + 'a>>;
-
-pub trait AtomicStorage: Send + Sync {
-    fn transaction<R, F>(&self, spec: TransactionSpec, producer: F)
-        -> impl Future<Output = Result<R, StorageError>> + Send
-    where R: Send, F: for<'a> FnMut(&'a mut Transaction<'_>) -> TransactionFuture<'a, R> + Send;
-}
-
-pub struct Transaction<'t> { /* driver: &'t mut dyn TransactionDriver */ }
-impl Transaction<'_> {
-    pub async fn read<T: StorageRow>(&mut self, key: &[StorageValue]) -> Result<Option<T>, StorageError>;
-    pub async fn write<T: StorageRow>(&mut self, row: &T) -> Result<(), StorageError>;
-    pub async fn read_where<T: StorageRow>(&mut self, filter: &Filter, order: &Order, limit: NonZeroU32) -> Result<Vec<T>, StorageError>;
-    pub async fn count<T: StorageRow>(&mut self, filter: &Filter) -> Result<u64, StorageError>;
-    pub async fn delete<T: StorageRow>(&mut self, key: &[StorageValue]) -> Result<bool, StorageError>;
-}
-
-pub trait TransactionDriver: Send {          // what an adapter implements; as in 3494e17 less insert, plus delete
-    fn read<'a>(&'a mut self, row: RowDescription, key: &'a [StorageValue]) -> TransactionFuture<'a, Option<Vec<StorageValue>>>;
-    fn write<'a>(&'a mut self, row: RowDescription, values: Vec<StorageValue>) -> TransactionFuture<'a, ()>;
-    fn read_where<'a>(&'a mut self, row: RowDescription, filter: &'a Filter, order: &'a Order, limit: NonZeroU32) -> TransactionFuture<'a, Vec<Vec<StorageValue>>>;
-    fn count<'a>(&'a mut self, row: RowDescription, filter: &'a Filter) -> TransactionFuture<'a, u64>;
-    fn delete<'a>(&'a mut self, row: RowDescription, key: &'a [StorageValue]) -> TransactionFuture<'a, bool>;
-}
-pub struct RowDescription { pub table: &'static str, pub columns: &'static [&'static str], pub key_columns: &'static [&'static str] }
-
-impl AtomicStorage for SharedDb { /* 8c12261 */ }
-```
 
 ## Item 6 (run-qtgj): sc-cron async store on the storage traits
 
@@ -209,40 +179,9 @@ impl AtomicStorage for SharedDb { /* 8c12261 */ }
 **Adapt:**
 - Move `src/storage/` to `src/async_impl/` and put it behind the feature `async`.
 - `CronStorage` calls `read_where` and `count` on the base trait; change the bounds to `StorageQuery<CronRow>`.
-- Add the trait below and implement it for `CronStorage`; the scheduler worker takes `AsyncScheduleStore`.
-- `schema.rs` already ships `SQLITE_SCHEMA`, `POSTGRES_SCHEMA`, `MYSQL_SCHEMA` as text; sc-cron runs none of them.
 
 **Items** (from `921ccdc` unless marked new):
 
-```rust
-pub struct CronRow { /* one field per column of sc_cron_schedule */ }
-impl StorageRow for CronRow { /* table "sc_cron_schedule", key ["id"] */ }
-
-pub const SQLITE_SCHEMA: &str;  pub const POSTGRES_SCHEMA: &str;  pub const MYSQL_SCHEMA: &str;
-
-pub struct CronStorage;
-impl CronStorage {
-    pub fn new<A>(adapter: A, limits: ScheduleLimits) -> Self
-    where A: StorageQuery<CronRow> + AtomicStorage + Send + Sync + 'static;   // bound adapted
-}
-
-// new: the async twin of the published ScheduleStore
-pub trait AsyncScheduleStore: Send + Sync {
-    fn limits(&self) -> ScheduleLimits;
-    async fn create(&self, schedule: &NewSchedule, created_at: Timestamp) -> Result<Schedule, CronError>;
-    async fn get(&self, id: ScheduleId) -> Result<Option<Schedule>, CronError>;
-    async fn list_active(&self) -> Result<Vec<Schedule>, CronError>;
-    async fn query(&self, query: &ScheduleQuery) -> Result<SchedulePage, CronError>;
-    async fn record_run(&self, id: ScheduleId, generation: Generation, at: Timestamp, outcome: &RunOutcome) -> Result<bool, CronError>;
-    async fn set_next(&self, id: ScheduleId, generation: Generation, next_run_at: Timestamp) -> Result<bool, CronError>;
-    async fn stop(&self, id: ScheduleId, generation: Generation, at: Timestamp, reason: &str) -> Result<bool, CronError>;
-    async fn disable(&self, id: ScheduleId, generation: Generation, at: Timestamp, reason: &str) -> Result<bool, CronError>;
-    async fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<bool, CronError>;
-    async fn set_enabled_many(&self, flags: &[(ScheduleName, bool)]) -> Result<bool, CronError>;
-    async fn replace_and_set_enabled(&self, schedule: &NewSchedule, enabled: bool, created_at: Timestamp, flags: &[(ScheduleName, bool)]) -> Result<Option<Schedule>, CronError>;
-}
-impl AsyncScheduleStore for CronStorage { /* the methods exist as inherent async fns in 921ccdc */ }
-```
 
 `Scheduler::open` and `Scheduler::open_with_logger` take the store in place of a file path. `SqliteScheduleStore` is removed.
 
@@ -254,14 +193,6 @@ impl AsyncScheduleStore for CronStorage { /* the methods exist as inherent async
 
 **New:**
 
-```rust
-pub struct BlockingCronStorage;
-impl BlockingCronStorage {
-    pub fn new<A>(adapter: A, limits: ScheduleLimits) -> Self
-    where A: BlockingStorageQuery<CronRow> + BlockingAtomicStorage + Send + Sync + 'static;
-}
-impl ScheduleStore for BlockingCronStorage { /* every method of the published trait */ }
-```
 
 The scheduler's worker keeps its 0.4.0 path for `ScheduleStore` (store calls on tokio's blocking pool) under `blocking`.
 
@@ -279,23 +210,6 @@ The scheduler's worker keeps its 0.4.0 path for `ScheduleStore` (store calls on 
 
 **New** (`sc-storage/src/blocking/`):
 
-```rust
-pub trait BlockingStorage<T: StorageRow>: Send + Sync {
-    fn read(&self, key: &[StorageValue]) -> Result<Option<T>, StorageError>;
-    fn read_all(&self) -> Result<Vec<T>, StorageError>;
-    fn write(&self, row: &T) -> Result<(), StorageError>;
-}
-pub trait BlockingStorageQuery<T: StorageRow>: BlockingStorage<T> {
-    fn read_where(&self, filter: &Filter, order: &Order, limit: NonZeroU32) -> Result<Vec<T>, StorageError>;
-    fn count(&self, filter: &Filter) -> Result<u64, StorageError>;
-    fn delete(&self, key: &[StorageValue]) -> Result<bool, StorageError>;
-}
-pub trait BlockingAtomicStorage: Send + Sync {
-    fn transaction<R, F>(&self, spec: TransactionSpec, producer: F) -> Result<R, StorageError>
-    where F: FnMut(&mut BlockingTransaction<'_>) -> Result<R, StorageError>;
-}
-pub struct BlockingTransaction<'t> { /* read, write, read_where, count, delete: the twins of Transaction's methods */ }
-```
 
 **SQLite** (`sc-runtime-db-sqlite/src/blocking/`, feature `blocking`): `impl BlockingStorage<T>`, `BlockingStorageQuery<T>` and `BlockingAtomicStorage for SharedDb`, on the copy's own blocking calls: `Writer::submit` for a write or delete, `SharedDb::read_with_deadline` for a read, `SharedDb::with_transaction` for the atomic unit. The row operations (`WriteOp`, `ReadOp`, `filter_sql`) are shared with the async folder.
 
@@ -307,14 +221,6 @@ pub struct BlockingTransaction<'t> { /* read, write, read_where, count, delete: 
 
 **New in the scaffolding:**
 
-```rust
-/// The one place this application creates and updates its tables.
-pub async fn manage_tables(db: &AppDatabase) -> Result<(), StorageError> {
-    // 1. this application's create statements
-    // 2. with the cron option: sc_cron::SQLITE_SCHEMA (or the engine's)
-    // 3. update statements for later releases, in order
-}
-```
 
 The README of the generated app names this function. The SQLite path names `sc-runtime-db-sqlite`; the server path names `sc-runtime-db-sqlx` by feature; the daemon passes its database to cron; generation rejects cron with no database; one round-trip test per row type.
 

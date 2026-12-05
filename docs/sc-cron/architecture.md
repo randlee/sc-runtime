@@ -23,17 +23,15 @@ A six-field string is seconds first: `second minute hour day-of-month month day-
 
 ## Configuration table
 
-One table, created by the crate. Columns cover the schedule name, the cron string, the timeout, a JSON payload, and the hook target. The rest of the database belongs to the consumer. The connection is not `SqliteWriter`.
+One table. The crate does not create it; the application creates it with `sc_cron::SQLITE_SCHEMA`. Columns cover the schedule name, the cron string, the timeout, a JSON payload, and the hook target. The rest of the database belongs to the consumer.
 
 The first published schema is `SCHEMA_VERSION = 1`. Its table contains the
 required usable columns, defaults, constraints, and indexes, including
 canonical `hook_environment` JSON with empty default
-`{"dotenv":[],"variables":{}}`. Validation checks the version and structural
-requirements needed to read/write schedules, not exact SQL serialization or
-column order. There is no migration ladder or backwards-compatibility promise
-for unreleased development files. An incompatible development database is
-rejected with recreate guidance without modifying it; future compatibility
-starts with the released schema.
+`{"dotenv":[],"variables":{}}`. There is no migration ladder or backwards-compatibility promise
+for unreleased development files. The store does not check its table: the
+application creates it with `SQLITE_SCHEMA`, and a missing or mismatched table
+surfaces as the typed `StorageError` of the first operation.
 
 The number of schedule rows is not capped unless the embedder passes [`ScheduleLimits`](../../crates/sc-cron/src/limits.rs) ([ADR-RUN-0014](../architecture.md)). `max_schedule_rows: None` is the library default and means unlimited. The count is every row that has not ended, enabled and disabled together. Replacing a name that is already counted does not change the count. Ending a row (`Scheduler::stop`, including a stop-check delete) frees a slot in that same store transaction. A new name over the limit is `CronError::InvalidSpec`; the detail names the limit and the current count. There is no new `CronError` variant. Lowering the limit does not delete rows. Each row's name, expression, timeout, module path, source, and payload are capped in the crate. sc-cron does not depend on sc-config. The ceiling is the `ScheduleLimits` that process passed when it opened the store. It is not written into the schedule database. Every writer on one schedule database must open with identical `ScheduleLimits`. A writer opened with a different ceiling, including unlimited, does not enforce another writer's cap.
 
@@ -340,8 +338,9 @@ longest first, before caps and fixed diagnostic/recovery assembly. Debug exposes
 names/kinds/counts only; trusted raw HookOutput fields remain accessible.
 Exact replacement mitigates accidental disclosure and does not isolate hostile
 source. The complete first-release SQLite schema is version 1 with canonical
-`hook_environment` default `{"dotenv":[],"variables":{}}`; semantic schema checks
-reject incompatible unreleased development tables without migrating/overwriting.
+`hook_environment` default `{"dotenv":[],"variables":{}}`. The application creates
+the table with `SQLITE_SCHEMA`; a missing or mismatched table surfaces as the
+typed `StorageError` of the first operation.
 The library remains general purpose, with open application host registrations,
 no signing/approval gates, and no production dependency on sc-compose or ATM.
 
