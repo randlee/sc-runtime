@@ -325,7 +325,7 @@ pub(crate) async fn supervise_with_correlation(
     cap: usize,
     expiry: impl Future<Output = ()>,
     logger: sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
+    correlation: crate::RunCorrelation,
     retry_interrupted: bool,
 ) -> Result<(Captured, Option<io::Error>), crate::CronError> {
     let result: io::Result<(Captured, Option<io::Error>)> = async {
@@ -433,7 +433,7 @@ fn start_reap_timer(bound: tokio::sync::oneshot::Sender<()>) -> io::Result<()> {
 async fn reap_killed_with_timer(
     tree: &mut Tree,
     logger: &sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
+    correlation: crate::RunCorrelation,
     start_timer: impl FnOnce(tokio::sync::oneshot::Sender<()>) -> io::Result<()>,
 ) -> io::Result<()> {
     try_kill(tree, logger, correlation.clone());
@@ -454,7 +454,7 @@ async fn reap_killed_with_timer(
 async fn await_reap(
     tree: &mut Tree,
     logger: &sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
+    correlation: crate::RunCorrelation,
     bounded: impl Future<Output = ()>,
 ) {
     tokio::select! {
@@ -466,7 +466,7 @@ async fn await_reap(
             if let Some(pid) = tree.child.id() { fields.insert("pid".into(), pid.into()); }
             let event = crate::component_event(logger.service_name().clone(), "cron.process", "child.reap_timeout",
                 sc_observability_types::Level::Warn, "timeout", Some("CHILD_REAP_TIMEOUT"), fields);
-            crate::worker::emit(logger, event, correlation.as_ref());
+            crate::events::emit(logger, event, correlation.as_ref());
         }
     }
 }
@@ -474,7 +474,7 @@ async fn await_reap(
 fn try_kill(
     tree: &mut Tree,
     logger: &sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
+    correlation: crate::RunCorrelation,
 ) {
     if let Err(error) = tree.child.start_kill() {
         kill_failed(logger, correlation, tree.child.id(), &error);
@@ -483,7 +483,7 @@ fn try_kill(
 
 fn kill_failed(
     logger: &sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
+    correlation: crate::RunCorrelation,
     pid: Option<u32>,
     error: &io::Error,
 ) {
@@ -501,7 +501,7 @@ fn kill_failed(
         Some("CHILD_KILL_FAILED"),
         fields,
     );
-    crate::worker::emit(logger, event, correlation.as_ref());
+    crate::events::emit(logger, event, correlation.as_ref());
 }
 
 /// Writes `input` to the child and closes its stdin.
@@ -588,7 +588,7 @@ mod tests {
     /// Returns whether an unreapable fake child was reaped after an immediate bound.
     async fn failed_kill_and_reap(
         logger: sc_command::observability::SharedCanonicalLog,
-        correlation: crate::worker::RunCorrelation,
+        correlation: crate::RunCorrelation,
     ) -> bool {
         let mut tree = Tree {
             child: Box::new(Unreapable),

@@ -52,16 +52,16 @@ use crate::coord::{MontyFeedGuard, RunCoord};
 use crate::hook::{ResolvedTarget, Step, stop_step, tick_outcome};
 use crate::{
     Clock, CronError, HookCall, HookEvent, HookTarget, Job, MissedTickPolicy, PythonHook,
-    RunOutcome, Schedule, ScheduleStore, StopDecision, Timestamp,
+    RunOutcome, Schedule, StopDecision, Timestamp,
 };
 
 mod event_rows;
 mod store_calls;
 mod worker_runs;
 
-pub(crate) use event_rows::{emit, event_row, log, recording_event};
-pub(crate) use worker_runs::{Event, EventRow, event_record, failed_outcome, terminal_event};
+pub(crate) use event_rows::{emit, log, recording_event};
 use worker_runs::{cancel_slot_run, finished, panic_message};
+pub(crate) use worker_runs::{event_record, failed_outcome, terminal_event};
 
 impl Schedule {
     pub(crate) fn deadline(&self, now: Instant) -> Instant {
@@ -85,20 +85,7 @@ pub(crate) fn join_failure_detail(
     }
 }
 
-pub(crate) type RunCorrelation = Option<sc_observability_types::CorrelationId>;
-
-/// Logical occurrence identity within this scheduler/store domain.
-pub(crate) fn run_correlation(schedule: &Schedule, due: Option<DateTime<Utc>>) -> RunCorrelation {
-    let due = due?;
-    sc_observability_types::CorrelationId::new(format!(
-        "cron-s{}-g{}-t{}-n{}",
-        schedule.id,
-        schedule.generation,
-        due.timestamp(),
-        due.timestamp_subsec_nanos()
-    ))
-    .ok()
-}
+pub(crate) use crate::correlation::{RunCorrelation, run_correlation};
 
 /// What a run task reports back to the worker.
 #[derive(Debug)]
@@ -200,8 +187,8 @@ impl ReloadRetry {
     }
 }
 
-pub(crate) struct WorkerParts<S, C> {
-    pub(crate) store: Arc<S>,
+pub(crate) struct WorkerParts<C> {
+    pub(crate) store: Arc<dyn crate::async_store::AsyncStore>,
     pub(crate) clock: Arc<C>,
     pub(crate) job: Arc<dyn Job>,
     pub(crate) policy: MissedTickPolicy,
@@ -215,8 +202,8 @@ pub(crate) struct WorkerParts<S, C> {
     pub(crate) shutdown: oneshot::Receiver<Option<tokio::time::Instant>>,
 }
 
-pub(crate) struct Worker<S, C> {
-    store: Arc<S>,
+pub(crate) struct Worker<C> {
+    store: Arc<dyn crate::async_store::AsyncStore>,
     clock: Arc<C>,
     job: Arc<dyn Job>,
     policy: MissedTickPolicy,
@@ -358,12 +345,11 @@ pub(crate) async fn run_target<C: Clock + ?Sized>(
     .await
 }
 
-impl<S, C> Worker<S, C>
+impl<C> Worker<C>
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
 {
-    pub(crate) fn new(parts: WorkerParts<S, C>) -> Self {
+    pub(crate) fn new(parts: WorkerParts<C>) -> Self {
         Self {
             store: parts.store,
             clock: parts.clock,
@@ -550,7 +536,12 @@ where
         // The interval counts from before the query: a write made after the
         // rows were read is then at most one interval from the next reload.
         let started = self.clock.now();
-        match self.store_call(ScheduleStore::list_active).await {
+        match self
+            .store_call(|store, context| async move {
+                crate::async_store::list_active_scoped(&store, context.as_ref()).await
+            })
+            .await
+        {
             Ok(rows) => {
                 self.retry.succeeded();
                 self.poll_due = started.checked_add_signed(self.reload_poll);
@@ -891,7 +882,16 @@ where
         let at = self.now_stamp();
         let recorded = outcome.clone();
         let result = self
-            .store_call(move |store| store.record_run(id, generation, at, &outcome))
+            .store_call(move |store, context| async move {
+                crate::async_store::change(
+                    &store,
+                    id,
+                    generation,
+                    crate::storage::Change::Record(at, outcome),
+                    context,
+                )
+                .await
+            })
             .await;
         let fenced = matches!(result, Ok(false));
         emit(
@@ -920,7 +920,16 @@ where
         let (id, generation) = (schedule.id, schedule.generation);
         let next = Timestamp::from_datetime(next);
         match self
-            .store_call(move |store| store.set_next(id, generation, next))
+            .store_call(move |store, context| async move {
+                crate::async_store::change(
+                    &store,
+                    id,
+                    generation,
+                    crate::storage::Change::Next(next),
+                    context,
+                )
+                .await
+            })
             .await
         {
             Ok(true) => true,
@@ -955,7 +964,16 @@ where
         let at = self.now_stamp();
         let owned = reason.to_owned();
         match self
-            .store_call(move |store| store.stop(id, generation, at, &owned))
+            .store_call(move |store, context| async move {
+                crate::async_store::change(
+                    &store,
+                    id,
+                    generation,
+                    crate::storage::Change::Stop(at, owned),
+                    context,
+                )
+                .await
+            })
             .await
         {
             Ok(true) => {
@@ -989,7 +1007,16 @@ where
         let at = self.now_stamp();
         let owned = reason.to_owned();
         match self
-            .store_call(move |store| store.disable(id, generation, at, &owned))
+            .store_call(move |store, context| async move {
+                crate::async_store::change(
+                    &store,
+                    id,
+                    generation,
+                    crate::storage::Change::Disable(at, owned),
+                    context,
+                )
+                .await
+            })
             .await
         {
             Ok(true) => {
@@ -1006,7 +1033,7 @@ where
                     schedule,
                     &RunOutcome::Refused(reason.to_owned()),
                 );
-                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
+                crate::events::emit(&self.coord.logger, event, correlation.as_ref());
                 self.write_answered();
             }
             Ok(false) => self.fenced(schedule, "disable", correlation.clone()),

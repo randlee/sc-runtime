@@ -11,7 +11,7 @@ default = []
 monty = ["sc-cron/monty"]
 
 [dependencies]
-sc-cron = { path = "../../../crates/sc-cron", default-features = false }
+sc-cron = { path = "../../../crates/sc-cron", default-features = false, features = ["async", "blocking"] }
 # Application persistence utility, pinned to the qualified provider family.
 rusqlite = { version = "0.43", default-features = false, features = ["bundled", "hooks"] }
 

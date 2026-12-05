@@ -24,7 +24,7 @@ pub(crate) fn run_cli(
     deadline: Instant,
     logger: &SharedCanonicalLog,
     environment: &crate::environment::EnvironmentSnapshot,
-    correlation: &crate::worker::RunCorrelation,
+    correlation: &crate::RunCorrelation,
 ) -> Result<ComposeRunResult, ComposeHostError> {
     if Instant::now() >= deadline {
         return Err(ComposeHostError::TimedOut);
@@ -64,7 +64,7 @@ fn run_spec(
     deadline: Instant,
     expiry: impl Future<Output = ()> + Send + 'static,
     logger: &SharedCanonicalLog,
-    correlation: &crate::worker::RunCorrelation,
+    correlation: &crate::RunCorrelation,
 ) -> Result<ComposeRunResult, ComposeHostError> {
     let (child_program, cwd, args, input, env) = (
         spec.program.to_owned(),

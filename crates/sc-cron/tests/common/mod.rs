@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Shared support for the enabled-flag, stop-hook and Python-hook tests.
 //!
 //! Time is a `ManualClock`, so a test moves time and never waits on it. A

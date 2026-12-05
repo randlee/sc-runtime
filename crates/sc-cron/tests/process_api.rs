@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! The exported child-process supervisor (REQ-CRON-0018) through the public
 //! API: a grandchild killed at expiry and on drop, and the environment
 //! allowlist. The children are shell scripts, so these run on Unix; the

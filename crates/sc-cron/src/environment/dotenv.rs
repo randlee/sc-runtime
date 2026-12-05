@@ -1,4 +1,5 @@
 //! Bounded, non-evaluating dotenv parsing and canonical authorization.
+#[cfg(feature = "async")]
 use std::io::Read;
 
 use super::resolve::EnvironmentFailure::{self, FileInvalid};
@@ -94,6 +95,7 @@ pub(super) fn parse(input: &[u8]) -> Result<BTreeMap<EnvName, String>, Environme
 }
 
 /// Canonicalizes the nearest existing ancestor, retaining a missing suffix.
+#[cfg(feature = "async")]
 fn expected(path: &Path) -> Result<PathBuf, EnvironmentFailure> {
     let mut ancestor = path;
     let mut suffix = Vec::new();
@@ -124,6 +126,7 @@ fn expected(path: &Path) -> Result<PathBuf, EnvironmentFailure> {
     }
 }
 
+#[cfg(feature = "async")]
 pub(super) fn read(
     source: &DotenvSource,
     allowed_files: &BTreeSet<PathBuf>,
