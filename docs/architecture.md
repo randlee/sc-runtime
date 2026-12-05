@@ -3395,3 +3395,51 @@ Implement the SQLite adapter on the sqlx SQLite driver.
 **Why Rejected:**
 
 The PRD brings in the atm-core writer for SQLite (PRD-STO-3, PRD-STO-4).
+
+## ADR-RUN-0024: sc-runtime 0.5.0 public API: traits and crate boundaries
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-05  
+**Last Updated:** 2026-12-05  
+**Owner:** pyr  
+**Decision Date:** pending Rand  
+
+### Context
+
+Rand, 5 Dec 13:52 to 13:56: "define an API and build to it"; "ADR defining traits and boundaries; nothing else really matters". Public items with no caller and no record add cost (arch-ai ruling 13:55).
+
+**Problem Statement:**
+
+The 0.5.0 crates export items that no consumer calls and that no record names, and nothing stops the export list from growing.
+
+### Decision
+
+1. The public API of each crate is exactly the traits and boundary types listed in this decision. Every other item is `pub(crate)` or private.
+2. A public item is listed only when one of these needs it: an intent item D1 to D5 (`docs/plans/phase-g/intent.md`), a record, sc-agent's use of `sc-config`, or code of another sc-runtime crate or of the generated template.
+3. Any added, removed or changed public item requires Rand's approval as a new version of this decision.
+4. CI compares each crate's `cargo public-api` output with the approved snapshot `docs/api/<crate>.txt` and fails on any difference.
+
+**Boundaries.** One sentence each; signatures are the approved snapshot lines.
+
+| Crate | What it is | Public traits | Boundary types | Allowed sc-* dependencies | Gate |
+|---|---|---|---|---|---|
+| `sc-storage` | Typed row operations sent to a storage engine. | `StorageRow`, `Storage<T>`, `StorageQuery<T>`, `AtomicStorage`, `TransactionDriver`; feature `blocking`: `BlockingStorage<T>`, `BlockingStorageQuery<T>`, `BlockingAtomicStorage`, `BlockingTransactionDriver` | `StorageError`, `StorageValue`, `Filter`, `Order`, `RowDescription`, `Transaction`, `TransactionFuture`, `TransactionSpec`, `BlockingTransaction` | none | feature `conformance` is test code |
+| `sc-runtime-db-sqlite` | `Storage<T>` ops sent over atm-core's channel to the single-threaded SQLite writer. | `SqliteObservability` | `SharedDb`, `SharedReadPoolConfig`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome` | `sc-storage` | NFR-DBSQ-0001: at least 46,000 writes/s, zero errors (D5) |
+| `sc-cron` | Scheduler over `Storage<CronRow>`, with no connection of its own. | `AsyncStore`, `ScheduleStore`, `CronOperations`, `Clock`, `Job` | `CronStorage`, `BlockingCronStorage` (feature `blocking`), `CronRow`, `Scheduler`, `CronError` and the types in these signatures | `sc-storage`, `sc-command` | D4 |
+| `sc-config` | Layered configuration resolved to JSON with provenance. | `LayerSource` | sc-agent's imports: `AppName`, `ConfigError`, `FileSource`, `Layers`, `Resolved`, `Slot`, `Source`, `SourceKind`, `StandardContext`, `StandardLayers`, `ValueSource` | none | sc-agent build |
+| `sc-command` | One envelope and error for REST, MCP and CLI. | `IntoMcp`, `observability::CanonicalLog` | `Envelope`, `OpError` | none | — |
+| `sc-runtime`, `sc-transport`, `sc-cron-commands` | Daemon, transport and cron command adapter used by the generated app. | as called by template code | as called by template code | `sc-runtime`: `sc-transport`, `sc-command`; `sc-cron-commands`: `sc-command`, `sc-cron` | — |
+
+**SQLite surface.** The copied files of `sc-runtime-db-sqlite` are atm-core `08db61f4`'s files after the one mechanical `Atm` to `Storage` identifier rename; the `sc-storage` trait implementations and all other glue are in separate files; CI fails when a copied file differs from the renamed atm-core file.
+
+### Consequences
+
+**Positive:**
+
+- The API cannot grow without Rand's approval.
+
+**Negative:**
+
+- Each removed item is a breaking change in 0.5.0 and is listed in the release notes.
+
