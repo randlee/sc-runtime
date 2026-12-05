@@ -240,7 +240,6 @@ pub(crate) mod memory {
     };
     use std::{
         cmp::Ordering,
-        future::Future,
         num::NonZeroU32,
         sync::{
             Arc, Condvar, Mutex,
@@ -407,53 +406,51 @@ pub(crate) mod memory {
     }
 
     impl AtomicStorage for MemoryStorage {
-        fn transaction<R, F>(
+        async fn transaction<R, F>(
             &self,
             spec: &TransactionSpec,
             mut producer: F,
-        ) -> impl Future<Output = Result<R, StorageError>> + Send
+        ) -> Result<R, StorageError>
         where
             R: Send,
             F: for<'a> FnMut(&'a mut Transaction<'_>) -> TransactionFuture<'a, R> + Send,
         {
-            async move {
-                let mut attempts = 0;
-                loop {
-                    let mut working = self.db.rows.lock().map_err(|_| poisoned())?.clone();
-                    let (result, aborted) = {
-                        let mut driver = MemoryDriver { rows: &mut working };
-                        let result = {
-                            let mut tx = Transaction::new(&mut driver, spec.mode());
-                            let produced = producer(&mut tx).await;
-                            tx.finish(produced)
-                        };
-                        let aborted = result
-                            .as_ref()
-                            .err()
-                            .is_some_and(|error| driver.transaction_aborted(error));
-                        (result, aborted)
+            let mut attempts = 0;
+            loop {
+                let mut working = self.db.rows.lock().map_err(|_| poisoned())?.clone();
+                let (result, aborted) = {
+                    let mut driver = MemoryDriver { rows: &mut working };
+                    let result = {
+                        let mut tx = Transaction::new(&mut driver, spec.mode());
+                        let produced = producer(&mut tx).await;
+                        tx.finish(produced)
                     };
-                    let value = match result {
-                        Ok(value) => value,
-                        Err(error) if aborted => {
-                            attempts += 1;
-                            if attempts < 5 {
-                                continue;
-                            }
-                            return Err(error);
-                        }
-                        Err(error) => return Err(error),
-                    };
-                    if self.consume_conflict() {
+                    let aborted = result
+                        .as_ref()
+                        .err()
+                        .is_some_and(|error| driver.transaction_aborted(error));
+                    (result, aborted)
+                };
+                let value = match result {
+                    Ok(value) => value,
+                    Err(error) if aborted => {
                         attempts += 1;
                         if attempts < 5 {
                             continue;
                         }
-                        return Err(conflict());
+                        return Err(error);
                     }
-                    self.commit_snapshot(working)?;
-                    return Ok(value);
+                    Err(error) => return Err(error),
+                };
+                if self.consume_conflict() {
+                    attempts += 1;
+                    if attempts < 5 {
+                        continue;
+                    }
+                    return Err(conflict());
                 }
+                self.commit_snapshot(working)?;
+                return Ok(value);
             }
         }
     }
@@ -741,7 +738,6 @@ pub(crate) mod memory {
     mod tests {
         use super::*;
         use std::{
-            future::Future,
             pin::Pin,
             sync::Arc,
             task::{Context, Poll, Wake, Waker},
