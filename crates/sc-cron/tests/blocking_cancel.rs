@@ -151,6 +151,28 @@ async fn cancellation_after_read_only_callback_does_not_claim_a_commit() {
     assert!(outcome.completed_after_cutoff);
 }
 
+#[tokio::test]
+async fn provider_error_after_callback_commit_preserves_outcome() {
+    let store = BlockingCronStorage::new(BlockingMemoryStorage::new(), ScheduleLimits::default());
+    let control = WorkerStopControl::new().unwrap();
+    let context = control.operation_context();
+    let error = store
+        .with_operation_context(&context, |scoped| {
+            scoped.create(&schedule(), timestamp())?;
+            Err::<(), _>(
+                sc_cron::StoreError::new(sc_cron::StoreErrorKind::Other, "provider failed").into(),
+            )
+        })
+        .unwrap_err();
+    let CronError::Store(error) = error else {
+        panic!("expected typed store error")
+    };
+    let outcome = error.transaction_outcome().unwrap();
+    assert_eq!(outcome.admission, CommitAdmission::Admitted);
+    assert_eq!(outcome.persistence, PersistenceOutcome::Committed);
+    assert_eq!(store.list_active().unwrap().len(), 1);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn async_cancel_while_parked_reports_the_committed_row() {
     let memory = MemoryStorage::new();

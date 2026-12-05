@@ -358,7 +358,10 @@ impl ScheduleStore for BlockingCronStorage {
                 Ok(_) => error.into(),
             });
         }
-        result
+        match result {
+            Err(CronError::Store(error)) => Err(error.with_transaction_outcome(outcome).into()),
+            other => other,
+        }
     }
     fn limits(&self) -> ScheduleLimits {
         self.limits
