@@ -1872,16 +1872,19 @@ process spawn that inherits the caller's environment.
 
 ## ADR-RUN-0301: One store crate per database backend
 
-This record is superseded in part by [ADR-RUN-0023](architecture.md): for SQLite layouts the generated store uses `sc-runtime-db-sqlite`'s `SharedDb` through `sc-storage` traits instead of sqlx pools, `sqlx::migrate!` and `query!`, so point 1's `store-sqlite` column and the SQLite part of point 3 are replaced. The `store-postgres` and `store-mysql` statements are unchanged. All other statements stay in force.
-
 **Status:** Active  
+**Version:** 0.2.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: one code path to SQL and the SQLite-plus-Postgres pairing stated by the owner; one crate per backend is a design recommendation forced by sqlx 0.9  
 
 ### Context
 
+This record is superseded in part by [ADR-RUN-0023](architecture.md): for SQLite layouts the generated store uses `sc-runtime-db-sqlite`'s `SharedDb` through `sc-storage` traits instead of sqlx pools, `sqlx::migrate!` and `query!`, so point 1's `store-sqlite` column and the SQLite part of point 3 are replaced. The `store-postgres` and `store-mysql` statements are unchanged. All other statements stay in force.
+
+Source: sc-runtime design, 2026-09-19: one code path to SQL and the SQLite-plus-Postgres pairing stated by the owner; one crate per backend is a design recommendation forced by sqlx 0.9  
+
 SC projects commonly pair SQLite (fast local traffic) with Postgres (a shared
-aggregate across hosts), with different schemas and roles. sqlx's `query!`
+aggregate across hosts), with different schemas and roles. The problem is how
+to keep checked queries for both databases in one workspace. sqlx's `query!`
 macros check each query at compile time against a live or cached schema for
 one database, and sqlx 0.9 requires a separate crate per database to keep
 checked queries. Its `sqlx.toml` lets each crate name its own database URL
@@ -1944,9 +1947,15 @@ variable, so two such crates can build in one workspace.
    in that requirement. SQL Server is out of scope because sqlx has no driver
    for it. Amended 2026-10-25.
 
-**OPEN:** the value of N for the SQLite read pool is undecided.
+Open: the value of N for the SQLite read pool is undecided.
+
+### Rationale
+
+sqlx checked queries are per database, and the two stores have different schemas and roles.
 
 ### Consequences
+
+Maintainers must keep separate store crates and offline query data for Postgres and MySQL.
 
 Both backends can build in one workspace. Each service function uses
 whichever store it needs. The SQLite default (many readers, one write
@@ -1967,7 +1976,7 @@ measures write contention; it is not part of v0.1.
 
 ### Implementation
 
-**Enforced by:** the generated workspace's dependency edges, inspected with
+Enforced by: the generated workspace's dependency edges, inspected with
 `cargo metadata` per fixture ([REQ-RUN-0301](requirements.md)): only `store-*` crates depend
 on sqlx; a two-store layout's adaptor depends on the `store-*` crates whose
 rows it moves and `service` depends on the adaptor; a one-store layout has no
