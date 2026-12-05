@@ -81,6 +81,45 @@ fn new_schedule(name: &str) -> NewSchedule {
 }
 
 #[tokio::test]
+async fn invalid_public_hook_never_commits_or_consumes_an_id() {
+    let mut invalid = new_schedule("invalid");
+    invalid.spec.hook = sc_cron::HookTarget::Python {
+        module: std::path::PathBuf::new(),
+    };
+    let async_store = CronStorage::new(MemoryStorage::new(), ScheduleLimits::default());
+    assert!(matches!(
+        async_store.create(&invalid, at()).await,
+        Err(CronError::InvalidSpec(_))
+    ));
+    assert!(async_store.list_active().await.unwrap().is_empty());
+    assert_eq!(
+        async_store
+            .create(&new_schedule("valid"), at())
+            .await
+            .unwrap()
+            .id
+            .get(),
+        1
+    );
+
+    let blocking_store =
+        BlockingCronStorage::new(BlockingMemoryStorage::new(), ScheduleLimits::default());
+    assert!(matches!(
+        blocking_store.create(&invalid, at()),
+        Err(CronError::InvalidSpec(_))
+    ));
+    assert!(blocking_store.list_active().unwrap().is_empty());
+    assert_eq!(
+        blocking_store
+            .create(&new_schedule("valid"), at())
+            .unwrap()
+            .id
+            .get(),
+        1
+    );
+}
+
+#[tokio::test]
 async fn deleted_highest_id_is_not_reused_after_reopen() {
     let memory = MemoryStorage::new();
     let store = CronStorage::new(memory.clone(), ScheduleLimits::default());

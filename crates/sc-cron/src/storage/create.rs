@@ -35,7 +35,7 @@ pub(crate) fn new_row(
 ) -> Result<CronRow, CronError> {
     schedule.spec.validate_environment()?;
     let (kind, module, source) = schedule.spec.hook.stored();
-    Ok(CronRow {
+    let row = CronRow {
         id: 0,
         generation: 1,
         name: schedule.spec.name.as_str().to_owned(),
@@ -59,7 +59,10 @@ pub(crate) fn new_row(
         hook_module: module.into(),
         hook_source: source.into(),
         hook_environment: schedule.spec.environment.encode()?,
-    })
+    };
+    store_core::schedule_from_row(row.clone())
+        .map_err(|_| CronError::InvalidSpec("schedule cannot be represented in storage".into()))?;
+    Ok(row)
 }
 
 // The two storage ports perform the same atomic admission sequence; only
