@@ -285,12 +285,9 @@ impl HookTarget {
             "rust" => Err("rust hook has module or source text".to_owned()),
             "python" if module.is_empty() => Err("python hook has an empty module".to_owned()),
             "python" if !source.is_empty() => Err("python hook has source text".to_owned()),
-            "python" if module.len() > MAX_MODULE_LEN => {
-                Err(format!("module path is longer than {MAX_MODULE_LEN} bytes"))
+            "python" => {
+                Self::python(module).map_err(|_| "python hook has an invalid module".to_owned())
             }
-            "python" => Ok(Self::Python {
-                module: PathBuf::from(module),
-            }),
             "monty" if !module.is_empty() => Err("monty hook has a module path".to_owned()),
             "monty" => {
                 check_monty_source_len(source)?;

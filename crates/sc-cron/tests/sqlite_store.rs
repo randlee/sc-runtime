@@ -123,6 +123,23 @@ fn a_monty_row_round_trips_and_the_table_rejects_invalid_hook_kinds() {
     assert!(HookTarget::monty("x".repeat(MAX_HOOK_SOURCE_BYTES + 1)).is_err());
 }
 
+#[test]
+fn stored_python_modules_use_the_same_validation_as_new_targets() {
+    let h = Harness::new();
+    let row = h
+        .store
+        .create(&new_schedule("bad-module"), stamp(3))
+        .unwrap();
+    for module in ["-bad.py", "bad\0.py"] {
+        assert!(HookTarget::python(module).is_err());
+        h.sql().execute(
+            "UPDATE sc_cron_schedule SET hook_kind = 'python', hook_module = ?1, hook_source = '' WHERE id = ?2",
+            rusqlite::params![module, i64::try_from(row.id.get()).unwrap()],
+        ).unwrap();
+        assert_eq!(store_kind(h.store.get(row.id)), StoreErrorKind::Corrupt);
+    }
+}
+
 fn store_kind(result: Result<impl std::fmt::Debug, CronError>) -> StoreErrorKind {
     match result {
         Err(CronError::Store(error)) => error.kind(),
