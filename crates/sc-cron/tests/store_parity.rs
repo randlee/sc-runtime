@@ -119,6 +119,37 @@ async fn invalid_public_hook_never_commits_or_consumes_an_id() {
     );
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn non_utf8_public_hook_is_refused_before_create_or_replace() {
+    use std::os::unix::ffi::OsStringExt;
+    let store = CronStorage::new(MemoryStorage::new(), ScheduleLimits::default());
+    let mut invalid = new_schedule("invalid");
+    invalid.spec.hook = sc_cron::HookTarget::Python {
+        module: std::ffi::OsString::from_vec(vec![0xff]).into(),
+    };
+    assert!(matches!(
+        store.create(&invalid, at()).await,
+        Err(CronError::InvalidSpec(_))
+    ));
+    assert!(matches!(
+        store
+            .replace_and_set_enabled(&invalid, true, at(), &[])
+            .await,
+        Err(CronError::InvalidSpec(_))
+    ));
+    assert!(store.list_active().await.unwrap().is_empty());
+    assert_eq!(
+        store
+            .create(&new_schedule("valid"), at())
+            .await
+            .unwrap()
+            .id
+            .get(),
+        1
+    );
+}
+
 #[tokio::test]
 async fn deleted_highest_id_is_not_reused_after_reopen() {
     let memory = MemoryStorage::new();
