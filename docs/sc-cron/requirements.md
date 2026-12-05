@@ -266,8 +266,10 @@ longest first, before caps and fixed diagnostic/recovery assembly. Debug exposes
 names/kinds/counts only; trusted raw HookOutput fields remain accessible.
 Exact replacement mitigates accidental disclosure and does not isolate hostile
 source. The complete first-release SQLite schema is version 1 with canonical
-`hook_environment` default `{"dotenv":[],"variables":{}}`; semantic schema checks
-reject incompatible unreleased development tables without migrating/overwriting.
+`hook_environment` default `{"dotenv":[],"variables":{}}`. The store no longer
+checks its table at open: a missing or mismatched table surfaces as the typed
+`StorageError` of the first operation. The application creates the table with
+`SQLITE_SCHEMA`.
 The library remains general purpose, with open application host registrations,
 no signing/approval gates, and no production dependency on sc-compose or ATM.
 

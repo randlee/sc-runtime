@@ -1872,6 +1872,8 @@ process spawn that inherits the caller's environment.
 
 ## ADR-RUN-0301: One store crate per database backend
 
+This record is superseded in part by [ADR-RUN-0023](architecture.md): for SQLite layouts the generated store uses `sc-runtime-db-sqlite`'s `SharedDb` through `sc-storage` traits instead of sqlx pools, `sqlx::migrate!` and `query!`, so point 1's `store-sqlite` column and the SQLite part of point 3 are replaced. The `store-postgres` and `store-mysql` statements are unchanged. All other statements stay in force.
+
 **Status:** Active  
 **Decision Date:** 2026-09-19  
 **Source:** sc-runtime design, 2026-09-19: one code path to SQL and the SQLite-plus-Postgres pairing stated by the owner; one crate per backend is a design recommendation forced by sqlx 0.9  
@@ -2673,11 +2675,15 @@ Sprint `b-2` keeps the grep until sc-lint#640 lands, then deletes it and raises 
 
 ## ADR-RUN-0012: Rusqlite writer is its own crate; template stores stay sqlx
 
+This record is superseded in part by [ADR-RUN-0023](architecture.md): these statements no longer hold. Point 1: "It depends on no other workspace crate." is replaced: `sc-runtime-db-sqlite` depends on `sc-storage`. Point 1: "Template `store-sqlite` does not depend on it." is replaced: template SQLite stores use `sc-runtime-db-sqlite`'s `SharedDb`. Points 1, 3, 5 and 7: the public `SqliteWriter` handle, the `SqliteWriterError` enum and the `open(path)`-only surface are replaced: the public surface is `SharedDb` and its storage traits, and its errors are `StorageError`. All other statements stay in force.
+
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-10-25  
-**Source:** Owner, 2026-10-25. Copy the atm-core writer machine into a library crate. Do not put it behind a SQL trait shared with sqlx. Amends the "rejected for v0.1" alternative in [ADR-RUN-0301](architecture.md) for this crate only, and the absent-write-actor sentence in [ADR-RUN-0008](architecture.md). Points 1–7 of ADR-RUN-0301 stay in force for generated stores.
 
 ### Context
+
+Source: Owner, 2026-10-25. Copy the atm-core writer machine into a library crate. Do not put it behind a SQL trait shared with sqlx. Amends the "rejected for v0.1" alternative in [ADR-RUN-0301](architecture.md) for this crate only, and the absent-write-actor sentence in [ADR-RUN-0008](architecture.md). Points 1–7 of ADR-RUN-0301 stay in force for generated stores.
 
 [ADR-RUN-0301](architecture.md) binds `template/crates/store-sqlite` to sqlx 0.9, typed `query!` functions, a read pool plus one write connection, and no write actor. A `StorageBackend` whose `execute` and `query` run the same SQL on rusqlite and on Postgres is the portable query layer that ADR rejects.
 
@@ -2693,6 +2699,10 @@ The measured atm-core path is a different mechanism: one rusqlite connection on 
 6. The facade does not gain a `.db()` method and does not inspect the writer. A project that wants the actor depends on this crate itself. A second database is a second `SqliteWriter` the project constructs.
 7. `SqliteWriter::open` takes a path and nothing else. The channel capacity, batch budget, write deadline, and shutdown join are the constants in the crate architecture. A production caller does not pass options.
 
+### Rationale
+
+The measured atm-core path (one rusqlite connection on one thread, a bounded channel, `BEGIN IMMEDIATE`, and a reply only after commit) is a different mechanism from the sqlx store, and a `StorageBackend` that runs the same SQL on rusqlite and on Postgres is the portable query layer that [ADR-RUN-0301](architecture.md) rejects. Copying the writer into its own crate keeps the measured design and leaves the template sqlx store unchanged.
+
 ### Consequences
 
 Sprint `b-1` lands the crate, its boundary manifest, and the rewritten crate doc. The template sqlx store is unchanged. This sprint does not add a Postgres store. `store-postgres` is sprint `b-5`. `store-mysql` is sprint `b-6`. Amended 2026-10-25.
@@ -2705,12 +2715,17 @@ Sprint `b-1` lands the crate, its boundary manifest, and the rewritten crate doc
 
 ## ADR-RUN-0013: sc-cron is the SQLite cron crate
 
+This record is superseded in part by [ADR-RUN-0023](architecture.md): these statements no longer hold. Point 1: `sc-cron` depends on `sc-storage`, so "It depends on no other workspace crate" is replaced. Point 3: the schedule table is in the application's database, not its own database file; `sc-cron` writes through `sc-storage`, not its own writer handle; and the application creates the table with `sc_cron::SQLITE_SCHEMA`, so "The crate creates that table" is replaced. All other statements stay in force.
+
 **Status:** Active  
+**Version:** 1.0.0  
 **Decision Date:** 2026-10-25  
-**Amended:** 2026-10-29. Point 3 records the pre-release schema baseline; point 4 and the consequences define the b-16 extensible host interface and b-17 hook environment; approved ANC-027 through ANC-042 govern this amendment.
-**Source:** Owner, 2026-10-25. Port beads-cache `crates/sc-cron` as an optional drop-in. Configuration is one SQLite table. Schedules are cron strings. The hook is Rust or a Python module, as atm-core does with `atm-cron`. A richer scheduling API is the consumer's.
 
 ### Context
+
+Amended: 2026-10-29. Point 3 records the pre-release schema baseline; point 4 and the consequences define the b-16 extensible host interface and b-17 hook environment; approved ANC-027 through ANC-042 govern this amendment.
+
+Source: Owner, 2026-10-25. Port beads-cache `crates/sc-cron` as an optional drop-in. Configuration is one SQLite table. Schedules are cron strings. The hook is Rust or a Python module, as atm-core does with `atm-cron`. A richer scheduling API is the consumer's.
 
 beads-cache `develop` already contains `sc-cron`, extracted from atm-core's `atm-cron` (beads-cache ADR-BDC-0006). It is a tokio scheduler with a rusqlite schedule store, generation fencing, and a generic JSON payload. It depends on no beads-cache or ATM type. That ADR says the crate moves to sc-runtime unchanged once this team accepts it.
 
@@ -2733,6 +2748,10 @@ The expression parser on that branch refuses a five-field string. A normal cront
 5. A cache-sync adaptor lives in the consumer repo. It exposes the sync methods. A schedule row points at one of those methods, in Rust or in Python. `sc-cron` only fires the row. The consumer may wrap start, stop, and list in a richer HTTP, MCP, or CLI API. This crate does not ship that API.
 6. `CronError` is the crate's one error enum. Its variants are `BadExpression`, `InvalidSpec`, `AlreadyActive`, `NotFound`, `HookFailed`, `Store`, and `Fenced`, with codes `BAD_EXPRESSION`, `INVALID_SPEC`, `ALREADY_ACTIVE`, `NOT_FOUND`, `HOOK_FAILED`, `STORE_FAILED`, and `FENCED`. `BadExpression`'s recovery text names the five-field form.
 7. beads-cache remains a SQLite-only consumer. Its scheduled hook syncs through beads to Dolt. Postgres and the copy or host-plus-aggregate adaptors are other consumers' hooks, not part of this crate. After this crate is published, beads-cache depends on it from crates.io instead of carrying its own copy. That dependency change is beads-cache's work.
+
+### Rationale
+
+beads-cache already contains `sc-cron`, extracted from atm-core's `atm-cron`, and it depends on no beads-cache or ATM type, so it moves to sc-runtime as an optional drop-in. Five-field cron strings are the normal crontab form, and atm-core already runs a cron hook as a Python module or a Rust function. A richer scheduling API is the consumer's.
 
 ### Consequences
 
@@ -3165,6 +3184,8 @@ no signing/approval gates, and no production dependency on sc-compose or ATM.
 
 ## ADR-RUN-0018: Cooperative cron operation and owned shutdown contract
 
+This record is superseded in part by [ADR-RUN-0023](architecture.md): statements about `SqliteScheduleStore`'s cooperative cancellation apply to any `AsyncStore` whose `cooperative()` is true (`CronStorage`, `BlockingCronStorage`). All other statements stay in force.
+
 Phase C's default command intake completes this same pre-submission admission
 contract with finite per-Scheduler capacity (default64, validated finite
 pre-start override), immediate typed refusal rather than an unbounded wait
@@ -3321,7 +3342,7 @@ tool checks them.
 ## ADR-RUN-0023: One storage contract; SQLite writer and sqlx pool as adapters; cron as a consumer
 
 **Status:** Proposed  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Created:** 2026-12-04  
 **Last Updated:** 2026-12-04  
 **Owner:** pyr  
@@ -3343,6 +3364,13 @@ A consumer cannot change engine without changing its code, and cron rows cannot 
 4. Sync and async are separate traits, each behind its own cargo feature, and the sqlx adapter has no sync form.
 5. The application creates and updates its tables from one management point.
 6. `sc-cron` is a consumer of `Storage<T>` and opens no database of its own.
+7. The atomic unit is `AtomicStorage` (async) and `BlockingAtomicStorage` (blocking): each runs a producer closure in one transaction, commits on `Ok`, rolls back on `Err`, and runs the producer again when the adapter reports a conflict.
+8. The producer works through a transaction handle whose operations are `read`, `write`, `insert` (which fails on an existing key), `read_where` and `count`.
+9. A transaction starts in a read-only or read-write mode, and a write in a read-only transaction is rejected.
+10. A failed statement is rolled back on its own and the producer receives its error; the SQLite adapter runs each statement in its own savepoint.
+11. The SQLite adapter runs the async producer on one bridge thread inside `SharedDb::with_transaction`. The read pool's request deadline bounds a read-only producer. The writer's admission and reply expiry (the copied ten-second writer constant) bounds a read-write producer. A producer past its bound ends with `DBSQ.DEADLINE_EXCEEDED`.
+12. `sc-cron` makes `AsyncStore`, `Request`, `Reply` and `Value` public, and under the `blocking` feature gives every `ScheduleStore` an `AsyncStore` implementation through one blanket impl.
+13. A blocking producer runs on the caller's thread while holding the SQLite adapter's serial writer connection; the adapter sets no deadline on it, and the caller bounds it.
 
 ### Rationale
 
