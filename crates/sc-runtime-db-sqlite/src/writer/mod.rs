@@ -159,31 +159,13 @@ impl SqliteWriter {
         observability: Arc<dyn SqliteObservability>,
         serial_queue: Arc<SerialWriterQueue>,
     ) -> Result<Self, AtmError> {
-        Self::start_with_settings(
+        Self::start_with_runtime_builder(
             target,
             observability,
             serial_queue,
             CHANNEL_CAPACITY,
             WRITE_OP_DEADLINE,
             WRITER_SHUTDOWN_JOIN_DEADLINE,
-        )
-    }
-
-    fn start_with_settings(
-        target: Arc<SharedDbTarget>,
-        observability: Arc<dyn SqliteObservability>,
-        serial_queue: Arc<SerialWriterQueue>,
-        channel_capacity: usize,
-        write_op_deadline: Duration,
-        shutdown_join_deadline: Duration,
-    ) -> Result<Self, AtmError> {
-        Self::start_with_runtime_builder(
-            target,
-            observability,
-            serial_queue,
-            channel_capacity,
-            write_op_deadline,
-            shutdown_join_deadline,
             || {
                 tokio::runtime::Builder::new_current_thread()
                     .enable_time()
