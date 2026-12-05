@@ -1184,9 +1184,7 @@ mod tests {
             held.blocking_recv().expect("test releases read");
             connection
                 .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
-                .map_err(|error| {
-                    crate::error::writer_error(crate::SqliteWriterError::sqlite(error))
-                })
+                .map_err(crate::error::writer_error)
         }));
         poll_pending(read.as_mut()).await;
         signal(&started_rx, "read did not reach its hold gate");

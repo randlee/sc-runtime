@@ -1,5 +1,5 @@
 //! Typed operations: statement text is constructed only on a native worker.
-use crate::{SqlValue, SqliteWriterError};
+use crate::SqlValue;
 use rusqlite::{Connection, params_from_iter};
 use sc_storage::{
     Filter, FilterOperator, Order, StorageError, StorageErrorKind, StorageRow, StorageValue,
@@ -67,7 +67,7 @@ impl WriteOp {
     pub(crate) fn stored(&self, changed: u64) -> bool {
         !matches!(self, Self::Write { .. }) || changed == 1
     }
-    pub(crate) fn execute(&self, connection: &Connection) -> Result<u64, SqliteWriterError> {
+    pub(crate) fn execute(&self, connection: &Connection) -> Result<u64, rusqlite::Error> {
         let (sql, params) = match self {
             #[cfg(test)]
             Self::Raw { sql, params } => return crate::batch::execute_sql(connection, sql, params),
@@ -82,9 +82,7 @@ impl WriteOp {
                             .and_then(|i| values.get(i))
                             .cloned()
                             .ok_or_else(|| {
-                                SqliteWriterError::sqlite(rusqlite::Error::InvalidParameterName(
-                                    "missing key column".into(),
-                                ))
+                                rusqlite::Error::InvalidParameterName("missing key column".into())
                             })
                     })
                     .collect::<Result<Vec<_>, _>>()?;
@@ -163,7 +161,7 @@ impl ReadOp {
         }
         Ok(Self { row, kind })
     }
-    pub(crate) fn execute(&self, connection: &Connection) -> Result<ReadOutput, SqliteWriterError> {
+    pub(crate) fn execute(&self, connection: &Connection) -> Result<ReadOutput, rusqlite::Error> {
         let (suffix, values) = match &self.kind {
             ReadKind::Key(key) => (format!(" WHERE {}", self.row.predicate()), key.clone()),
             ReadKind::All => (String::new(), vec![]),
@@ -202,25 +200,18 @@ impl ReadOp {
                             .map_err(|_| rusqlite::Error::IntegralValueOutOfRange(0, count))
                     })
                 })
-                .map(ReadOutput::Count)
-                .map_err(SqliteWriterError::sqlite);
+                .map(ReadOutput::Count);
         }
-        let mut statement = connection
-            .prepare(&sql)
-            .map_err(SqliteWriterError::sqlite)?;
-        let rows = statement
-            .query_map(params_from_iter(&values), |row| {
-                (0..self.row.columns.len())
-                    .map(|i| row.get::<_, SqlValue>(i).map(storage_value))
-                    .collect()
-            })
-            .map_err(SqliteWriterError::sqlite)?;
-        rows.collect::<Result<Vec<_>, _>>()
-            .map(ReadOutput::Rows)
-            .map_err(SqliteWriterError::sqlite)
+        let mut statement = connection.prepare(&sql)?;
+        let rows = statement.query_map(params_from_iter(&values), |row| {
+            (0..self.row.columns.len())
+                .map(|i| row.get::<_, SqlValue>(i).map(storage_value))
+                .collect()
+        })?;
+        rows.collect::<Result<Vec<_>, _>>().map(ReadOutput::Rows)
     }
 }
-fn filter_sql(filter: &Filter) -> Result<(String, Vec<StorageValue>), SqliteWriterError> {
+fn filter_sql(filter: &Filter) -> Result<(String, Vec<StorageValue>), rusqlite::Error> {
     let mut parts = Vec::new();
     let mut values = Vec::new();
     for condition in filter.conditions() {
@@ -241,10 +232,8 @@ fn filter_sql(filter: &Filter) -> Result<(String, Vec<StorageValue>), SqliteWrit
                     FilterOperator::Gt => ">",
                     FilterOperator::Ge => ">=",
                     _ => {
-                        return Err(SqliteWriterError::sqlite(
-                            rusqlite::Error::InvalidParameterName(
-                                "unsupported storage operator".into(),
-                            ),
+                        return Err(rusqlite::Error::InvalidParameterName(
+                            "unsupported storage operator".into(),
                         ));
                     }
                 };
@@ -273,7 +262,7 @@ fn names(columns: &[&str]) -> String {
         .collect::<Vec<_>>()
         .join(",")
 }
-fn native_values(values: &[StorageValue]) -> Result<Vec<SqlValue>, SqliteWriterError> {
+fn native_values(values: &[StorageValue]) -> Result<Vec<SqlValue>, rusqlite::Error> {
     values
         .iter()
         .map(|value| {
@@ -284,11 +273,9 @@ fn native_values(values: &[StorageValue]) -> Result<Vec<SqlValue>, SqliteWriterE
                 StorageValue::Text(v) => SqlValue::Text(v.clone()),
                 StorageValue::Blob(v) => SqlValue::Blob(v.clone()),
                 _ => {
-                    return Err(SqliteWriterError::sqlite(
-                        rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::other(
-                            "unsupported storage value",
-                        ))),
-                    ));
+                    return Err(rusqlite::Error::ToSqlConversionFailure(Box::new(
+                        std::io::Error::other("unsupported storage value"),
+                    )));
                 }
             })
         })
