@@ -20,8 +20,8 @@ use chrono::{DateTime, Utc};
 /// runs out against it, so a wall-clock jump never cuts a run short, and a
 /// [`Job`](crate::Job) compares its deadline with it rather than with
 /// `Instant::now`, so it behaves the same under a manual clock.
-/// `sleep_until` returns once `now` reaches `target` and is the only place
-/// the scheduler waits on time.
+/// `sleep_until` waits on wall time; `sleep_until_monotonic` waits on the
+/// run-deadline timeline.
 ///
 /// An open extension point, not sealed: adding a required method is a breaking change.
 #[async_trait]
@@ -36,6 +36,22 @@ pub trait Clock: Send + Sync {
 
     /// Waits until [`Clock::now`] is at or after `target`.
     async fn sleep_until(&self, target: DateTime<Utc>);
+
+    /// Waits for a deadline on this clock's monotonic timeline.
+    ///
+    /// The default preserves compatibility with external clocks by translating
+    /// the remaining interval to wall time. Built-in clocks override it with
+    /// a monotonic wake source, so wall-clock steps cannot postpone a deadline.
+    #[cfg(feature = "async")]
+    async fn sleep_until_monotonic(&self, deadline: Instant) {
+        loop {
+            let remaining = deadline.saturating_duration_since(self.monotonic_now());
+            if remaining.is_zero() {
+                return;
+            }
+            self.sleep_until(wall_after(self.now(), remaining)).await;
+        }
+    }
 }
 
 /// The real clock: `chrono::Utc::now`, `Instant::now` and tokio timers.
@@ -64,22 +80,18 @@ impl Clock for SystemClock {
             let _ = tokio::time::timeout(step, std::future::pending::<()>()).await;
         }
     }
+    #[cfg(feature = "async")]
+    async fn sleep_until_monotonic(&self, deadline: Instant) {
+        let _ = tokio::time::timeout_at(deadline.into(), std::future::pending::<()>()).await;
+    }
 }
 
 /// Sleeps on `clock` until its monotonic time reaches `deadline`.
 ///
-/// The wait goes through [`Clock::sleep_until`], targeting the wall time at
-/// which the remaining monotonic span will have passed, and re-checks the
-/// monotonic clock after each wake.
+/// Delegates to the clock's monotonic wait implementation.
 #[cfg(feature = "async")]
 pub(crate) async fn sleep_until_monotonic<C: Clock + ?Sized>(clock: &C, deadline: Instant) {
-    loop {
-        let remaining = deadline.saturating_duration_since(clock.monotonic_now());
-        if remaining.is_zero() {
-            return;
-        }
-        clock.sleep_until(wall_after(clock.now(), remaining)).await;
-    }
+    clock.sleep_until_monotonic(deadline).await;
 }
 
 /// `now + span`, saturating at the latest representable time.
@@ -128,6 +140,7 @@ mod manual {
         // and the clock is shared across tasks, so the offset needs interior
         // mutability; an atomic is enough because it only ever grows.
         offset_nanos: AtomicU64,
+        monotonic_changed: watch::Sender<u64>,
     }
 
     impl ManualClock {
@@ -146,6 +159,7 @@ mod manual {
                 .0,
                 base: Instant::now(),
                 offset_nanos: AtomicU64::new(0),
+                monotonic_changed: watch::channel(0).0,
             }
         }
 
@@ -155,7 +169,7 @@ mod manual {
             self.now.send_modify(|now| *now += step);
         }
 
-        #[cfg(all(test, feature = "monty"))]
+        #[cfg(test)]
         pub(crate) fn advance_monotonic_for_test(&self, step: chrono::Duration) {
             self.advance_monotonic(step);
         }
@@ -179,6 +193,8 @@ mod manual {
                 .to_std()
                 .map_or(0, |step| u64::try_from(step.as_nanos()).unwrap_or(u64::MAX));
             self.offset_nanos.fetch_add(nanos, Ordering::SeqCst);
+            self.monotonic_changed
+                .send_modify(|generation| *generation = generation.wrapping_add(1));
         }
 
         /// Returns how many times a sleeper has blocked so far.
@@ -265,6 +281,24 @@ mod manual {
                 }
             }
         }
+        #[cfg(feature = "async")]
+        async fn sleep_until_monotonic(&self, deadline: Instant) {
+            let mut receiver = self.monotonic_changed.subscribe();
+            loop {
+                receiver.borrow_and_update();
+                if self.monotonic_now() >= deadline {
+                    return;
+                }
+                let observed = self.now();
+                self.parks.send_modify(|park| {
+                    park.count += 1;
+                    park.observed = observed;
+                });
+                if receiver.changed().await.is_err() {
+                    std::future::pending::<()>().await;
+                }
+            }
+        }
     }
 }
 
@@ -297,6 +331,26 @@ mod tests {
             now + chrono::Duration::seconds(1)
         );
         assert_eq!(wall_after(now, Duration::MAX), DateTime::<Utc>::MAX_UTC);
+    }
+
+    #[cfg(feature = "test-utils")]
+    #[tokio::test]
+    async fn monotonic_deadline_survives_backward_wall_step() {
+        let clock = std::sync::Arc::new(ManualClock::new("2026-10-19T00:00:00Z".parse().unwrap()));
+        let initial_wall = clock.now();
+        let deadline = clock.monotonic_now() + Duration::from_secs(5);
+        let task_clock = std::sync::Arc::clone(&clock);
+        let wait =
+            tokio::spawn(async move { sleep_until_monotonic(task_clock.as_ref(), deadline).await });
+        clock.wait_parks_above(0).await;
+        clock.jump_wall(initial_wall - chrono::Duration::minutes(1));
+        clock.advance_monotonic_for_test(chrono::Duration::seconds(5));
+        tokio::time::timeout(ManualClock::HANG_GUARD, wait)
+            .await
+            .expect("monotonic wake guard")
+            .unwrap();
+        assert!(clock.now() < initial_wall + chrono::Duration::seconds(5));
+        assert_eq!(clock.monotonic_now(), deadline);
     }
 
     #[cfg(feature = "test-utils")]
