@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use sc_command::observability::{RecordingCanonicalLog, RejectingCanonicalLog, SharedCanonicalLog};
 use sc_cron::{
-    PythonHook, ScheduleLimits, ScheduleSpec, Scheduler, SeqJitter, SqliteScheduleStore,
-    SystemClock, SystemJitter,
+    CronStorage, PythonHook, ScheduleLimits, ScheduleSpec, Scheduler, SeqJitter, SystemClock,
+    SystemJitter,
 };
 use sc_observability_types::ServiceName;
 
@@ -51,26 +51,30 @@ fn generic_providers_and_shared_coord_keep_original_identity() {
 }
 
 #[test]
-fn built_in_open_installs_same_handle_once_and_legacy_defaults_stay_fixed() {
-    let root = tempfile::tempdir().unwrap();
+fn supplied_store_and_jitter_share_the_handle_and_defaults_stay_fixed() {
     let recorder = Arc::new(RecordingCanonicalLog::new(
         ServiceName::new("builtins").unwrap(),
     ));
     let logger: SharedCanonicalLog = recorder.clone();
-    let scheduler = Scheduler::open_with_logger(
-        root.path().join("cron.db"),
-        ScheduleLimits::default(),
+    let scheduler = Scheduler::new_with_logger(
+        Arc::new(CronStorage::new(
+            sc_storage::conformance::MemoryStorage::new(),
+            ScheduleLimits::default(),
+        )),
         Arc::new(SystemClock),
+        Arc::new(SystemJitter::with_logger(Arc::clone(&logger))),
         Arc::clone(&logger),
-    )
-    .unwrap();
+    );
     // recorder + caller + store + jitter + RunCoord all share the same allocation.
     assert_eq!(Arc::strong_count(&logger), 5);
     assert_eq!(recorder.events().len(), 1);
     assert!(format!("{:?}", scheduler.store()).contains("builtins"));
     drop(scheduler);
     assert_eq!(Arc::strong_count(&logger), 2);
-    let store = SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).unwrap();
+    let store = CronStorage::new(
+        sc_storage::conformance::MemoryStorage::new(),
+        ScheduleLimits::default(),
+    );
     assert!(format!("{store:?}").contains("sc-cron"));
     assert!(format!("{SystemJitter:?}").contains("sc-cron"));
     let legacy = Scheduler::new(
@@ -87,7 +91,7 @@ fn rejection_is_best_effort_for_scheduler_and_python_constructor() {
         ServiceName::new("reject").unwrap(),
     ));
     let scheduler = Scheduler::new_with_logger(
-        Arc::new(SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).unwrap()),
+        Arc::new(common::RecordingStore::new()),
         Arc::new(SystemClock),
         Arc::new(SystemJitter),
         reject.clone(),

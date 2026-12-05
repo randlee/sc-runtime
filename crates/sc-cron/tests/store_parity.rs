@@ -12,7 +12,7 @@ use sc_cron::{
     Timestamp,
 };
 #[cfg(feature = "blocking")]
-use sc_cron::{BlockingCronStorage, ScheduleStore, SqliteScheduleStore};
+use sc_cron::{BlockingCronStorage, ScheduleStore};
 use sc_storage::blocking::conformance::BlockingMemoryStorage;
 use sc_storage::conformance::MemoryStorage;
 use sc_storage::{
@@ -184,24 +184,6 @@ async fn deleted_highest_id_is_not_reused_after_reopen() {
     let reopened = BlockingCronStorage::new(memory, ScheduleLimits::default());
     let next = reopened.create(&new_schedule("next"), at()).unwrap();
     assert!(next.id > highest.id && highest.id > first.id);
-
-    let temp = tempfile::tempdir().unwrap();
-    let path = temp.path().join("legacy.db");
-    let legacy = SqliteScheduleStore::open(&path, ScheduleLimits::default()).unwrap();
-    let first = legacy.create(&new_schedule("first"), at()).unwrap();
-    let highest = legacy.create(&new_schedule("highest"), at()).unwrap();
-    drop(legacy);
-    let connection = rusqlite::Connection::open(&path).unwrap();
-    connection
-        .execute(
-            "DELETE FROM sc_cron_schedule WHERE id = ?1",
-            [highest.id.get() as i64],
-        )
-        .unwrap();
-    drop(connection);
-    let reopened = SqliteScheduleStore::open(&path, ScheduleLimits::default()).unwrap();
-    let next = reopened.create(&new_schedule("next"), at()).unwrap();
-    assert!(next.id > highest.id && highest.id > first.id);
 }
 
 async fn assert_self_flag_is_rejected<S: AsyncStore + 'static>(
@@ -219,15 +201,11 @@ async fn assert_self_flag_is_rejected<S: AsyncStore + 'static>(
 #[derive(Clone, Copy)]
 enum StoreKind {
     CronStorage,
-    #[cfg(feature = "blocking")]
-    LegacySqlite,
     Blocking,
 }
 
 enum StoreUnderTest {
     CronStorage(Arc<CronStorage>, MemoryStorage),
-    #[cfg(feature = "blocking")]
-    LegacySqlite(Arc<SqliteScheduleStore>),
     Blocking(Arc<BlockingCronStorage>),
 }
 
@@ -242,10 +220,6 @@ impl StoreUnderTest {
                 let memory = MemoryStorage::new();
                 Self::CronStorage(Arc::new(CronStorage::new(memory.clone(), limits)), memory)
             }
-            #[cfg(feature = "blocking")]
-            StoreKind::LegacySqlite => Self::LegacySqlite(Arc::new(
-                SqliteScheduleStore::open_in_memory(limits).unwrap(),
-            )),
         }
     }
 
@@ -253,8 +227,6 @@ impl StoreUnderTest {
         let schedule = new_schedule(name);
         match self {
             Self::CronStorage(store, _) => store.create(&schedule, at()).await,
-            #[cfg(feature = "blocking")]
-            Self::LegacySqlite(store) => store.create(&schedule, at()),
             Self::Blocking(store) => store.create(&schedule, at()),
         }
     }
@@ -262,8 +234,6 @@ impl StoreUnderTest {
     async fn get(&self, id: sc_cron::ScheduleId) -> Result<Option<sc_cron::Schedule>, CronError> {
         match self {
             Self::CronStorage(store, _) => store.get(id).await,
-            #[cfg(feature = "blocking")]
-            Self::LegacySqlite(store) => store.get(id),
             Self::Blocking(store) => store.get(id),
         }
     }
@@ -276,8 +246,6 @@ impl StoreUnderTest {
     ) -> Result<bool, CronError> {
         match self {
             Self::CronStorage(store, _) => store.stop(id, generation, at(), reason).await,
-            #[cfg(feature = "blocking")]
-            Self::LegacySqlite(store) => store.stop(id, generation, at(), reason),
             Self::Blocking(store) => store.stop(id, generation, at(), reason),
         }
     }
@@ -285,8 +253,6 @@ impl StoreUnderTest {
     async fn query(&self, query: &ScheduleQuery) -> Result<sc_cron::SchedulePage, CronError> {
         match self {
             Self::CronStorage(store, _) => store.query(query).await,
-            #[cfg(feature = "blocking")]
-            Self::LegacySqlite(store) => store.query(query),
             Self::Blocking(store) => store.query(query),
         }
     }
@@ -294,8 +260,6 @@ impl StoreUnderTest {
     async fn set_enabled(&self, name: &sc_cron::ScheduleName) -> Result<bool, CronError> {
         match self {
             Self::CronStorage(store, _) => store.set_enabled(name, false).await,
-            #[cfg(feature = "blocking")]
-            Self::LegacySqlite(store) => store.set_enabled(name, false),
             Self::Blocking(store) => store.set_enabled(name, false),
         }
     }
@@ -308,8 +272,6 @@ impl StoreUnderTest {
                     .replace_and_set_enabled(&schedule, true, at(), &[])
                     .await
             }
-            #[cfg(feature = "blocking")]
-            Self::LegacySqlite(store) => store.replace_and_set_enabled(&schedule, true, at(), &[]),
             Self::Blocking(store) => store.replace_and_set_enabled(&schedule, true, at(), &[]),
         }
     }
@@ -325,8 +287,6 @@ impl StoreUnderTest {
                     .record_run(id, generation, at(), &RunOutcome::Ok)
                     .await
             }
-            #[cfg(feature = "blocking")]
-            Self::LegacySqlite(store) => store.record_run(id, generation, at(), &RunOutcome::Ok),
             Self::Blocking(store) => store.record_run(id, generation, at(), &RunOutcome::Ok),
         }
     }
@@ -341,18 +301,6 @@ impl StoreUnderTest {
                 );
                 let before = assert_self_flag_is_rejected(&scheduler).await;
                 let after = store.get(before.id).await.unwrap().unwrap();
-                assert_eq!(after, before);
-                assert_eq!(after.generation, before.generation);
-            }
-            #[cfg(feature = "blocking")]
-            Self::LegacySqlite(store) => {
-                let scheduler = Scheduler::new(
-                    Arc::clone(store),
-                    Arc::new(ManualClock::new(at().as_datetime())),
-                    Arc::new(SeqJitter::default()),
-                );
-                let before = assert_self_flag_is_rejected(&scheduler).await;
-                let after = store.get(before.id).unwrap().unwrap();
                 assert_eq!(after, before);
                 assert_eq!(after.generation, before.generation);
             }
@@ -536,11 +484,7 @@ async fn assert_pre_write_timeout_keeps_store_usable() {
 
 #[tokio::test]
 async fn both_stores_run_the_same_behavioral_scenario_table() {
-    let mut kinds = vec![StoreKind::CronStorage];
-    #[cfg(feature = "blocking")]
-    kinds.push(StoreKind::LegacySqlite);
-    kinds.push(StoreKind::Blocking);
-    for kind in kinds {
+    for kind in [StoreKind::CronStorage, StoreKind::Blocking] {
         run_scenario_table(kind).await;
     }
 }

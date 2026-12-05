@@ -24,6 +24,13 @@ async fn corrupt_sqlite_row_is_reported_and_skipped_without_hiding_good_rows() {
         .unwrap()
         .execute_batch(SQLITE_SCHEMA)
         .unwrap();
+    let schema = rusqlite::Connection::open(&path).unwrap();
+    let default: String = schema.query_row(
+        "SELECT dflt_value FROM pragma_table_info('sc_cron_schedule') WHERE name='hook_environment'",
+        [], |row| row.get(0),
+    ).unwrap();
+    assert_eq!(default, "'{\"dotenv\":[],\"variables\":{}}'");
+    drop(schema);
     let db = SharedDb::new(&path, Arc::new(Observer), SharedReadPoolConfig::default()).unwrap();
     let store = CronStorage::new(db, ScheduleLimits::default());
     let at: Timestamp = "2026-10-19T00:00:00Z".parse().unwrap();
@@ -62,6 +69,11 @@ async fn corrupt_sqlite_row_is_reported_and_skipped_without_hiding_good_rows() {
     assert!(
         matches!(store.get(bad).await, Err(CronError::Store(error)) if error.kind() == StoreErrorKind::Corrupt)
     );
+    let rows = store.list_active().await.unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].spec.name.as_str(), "good");
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    connection.execute_batch("PRAGMA ignore_check_constraints=ON; UPDATE sc_cron_schedule SET payload='{}', timeout_ms='bad' WHERE name='bad'").unwrap();
     let rows = store.list_active().await.unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].spec.name.as_str(), "good");
