@@ -114,7 +114,7 @@ pub struct OpenConfig {
 /// Filesystem path or database URL for one engine.
 ///
 /// SQLite, Postgres, and MySQL do not share one string shape.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StoreTarget {
     /// Filesystem path. Not a database URL.
@@ -123,6 +123,22 @@ pub enum StoreTarget {
     PostgresUrl(String),
     /// `mysql://` database URL.
     MysqlUrl(String),
+}
+
+impl std::fmt::Debug for StoreTarget {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SqlitePath(path) => formatter.debug_tuple("SqlitePath").field(path).finish(),
+            Self::PostgresUrl(url) => formatter
+                .debug_tuple("PostgresUrl")
+                .field(&redact_url_credentials(url))
+                .finish(),
+            Self::MysqlUrl(url) => formatter
+                .debug_tuple("MysqlUrl")
+                .field(&redact_url_credentials(url))
+                .finish(),
+        }
+    }
 }
 
 impl OpenConfig {
@@ -155,12 +171,14 @@ impl OpenConfig {
         }
     }
 
-    /// Path or URL text, for logs and messages.
+    /// Path or URL text for diagnostics, with URL passwords redacted.
     #[must_use]
     pub fn target_text(&self) -> String {
         match &self.target {
             StoreTarget::SqlitePath(path) => path.display().to_string(),
-            StoreTarget::PostgresUrl(url) | StoreTarget::MysqlUrl(url) => url.clone(),
+            StoreTarget::PostgresUrl(url) | StoreTarget::MysqlUrl(url) => {
+                redact_url_credentials(url)
+            }
         }
     }
 }
@@ -645,5 +663,25 @@ mod widget_record_tests {
             )
         );
         assert!(widget_record(vec![b'x'; limit]).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod target_debug_tests {
+    use super::{OpenConfig, StoreTarget};
+
+    #[test]
+    fn target_debug_and_diagnostic_text_redact_passwords_but_keep_raw_config() {
+        let password = "target-password-canary";
+        let url = format!("postgres://operator:{password}@db.example/widgets");
+        let config = OpenConfig::postgres(url.clone());
+
+        let debug = format!("{config:?}");
+        let diagnostic = config.target_text();
+        assert!(!debug.contains(password), "{debug}");
+        assert!(!diagnostic.contains(password), "{diagnostic}");
+        assert!(debug.contains("operator:***@"), "{debug}");
+        assert!(diagnostic.contains("operator:***@"), "{diagnostic}");
+        assert!(matches!(&config.target, StoreTarget::PostgresUrl(raw) if raw == &url));
     }
 }
