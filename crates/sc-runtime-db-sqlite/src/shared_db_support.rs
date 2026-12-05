@@ -1,5 +1,5 @@
-use crate::error::AtmError;
 use rusqlite::{Connection, Error as RusqliteError};
+use sc_storage::StorageError;
 use std::path::PathBuf;
 
 pub(crate) type SqliteConnection = Connection;
@@ -19,11 +19,12 @@ impl SharedDbTarget {
     }
 }
 
-pub(crate) fn sqlite_open_error(target: &SharedDbTarget, source: RusqliteError) -> AtmError {
-    sqlite_error(
+pub(crate) fn sqlite_open_error(target: &SharedDbTarget, source: RusqliteError) -> StorageError {
+    sqlite_phase_error(
         target,
-        format!("failed to open sqlite database {}", target.display()),
+        "failed to open sqlite database",
         source,
+        crate::constants::CODE_OPEN,
     )
 }
 
@@ -31,37 +32,20 @@ pub(crate) fn sqlite_error(
     target: &SharedDbTarget,
     message: impl Into<String>,
     source: RusqliteError,
-) -> AtmError {
-    let message = message.into();
-    let error =
-        match &source {
-            RusqliteError::SqliteFailure(error, _) => match error.code {
-                rusqlite::ffi::ErrorCode::ConstraintViolation => AtmError::validation(message),
-                rusqlite::ffi::ErrorCode::DatabaseBusy
-                | rusqlite::ffi::ErrorCode::DatabaseLocked => match target {
-                    SharedDbTarget::Path(path) => AtmError::mailbox_lock_timeout(path),
-                    SharedDbTarget::InMemory { .. } => AtmError::mailbox_lock(format!(
-                        "timed out waiting for sqlite database lock on {}",
-                        target.display()
-                    )),
-                },
-                rusqlite::ffi::ErrorCode::OperationInterrupted => match target {
-                    SharedDbTarget::Path(path) => AtmError::mailbox_lock_timeout(path),
-                    SharedDbTarget::InMemory { .. } => AtmError::mailbox_lock(
-                        "sqlite query exceeded its caller-provided execution budget",
-                    ),
-                },
-                rusqlite::ffi::ErrorCode::CannotOpen | rusqlite::ffi::ErrorCode::ReadOnly => {
-                    AtmError::mailbox_write(message)
-                }
-                rusqlite::ffi::ErrorCode::DatabaseCorrupt
-                | rusqlite::ffi::ErrorCode::NotADatabase => AtmError::mailbox_read(message),
-                rusqlite::ffi::ErrorCode::SystemIoFailure | rusqlite::ffi::ErrorCode::DiskFull => {
-                    AtmError::mailbox_write(message)
-                }
-                _ => AtmError::mailbox_write(message),
-            },
-            _ => AtmError::mailbox_write(message),
-        };
-    error.with_cause(source)
+) -> StorageError {
+    sqlite_phase_error(target, message, source, crate::constants::CODE_SQLITE)
+}
+
+pub(crate) fn sqlite_phase_error(
+    target: &SharedDbTarget,
+    message: impl Into<String>,
+    source: RusqliteError,
+    code: &'static str,
+) -> StorageError {
+    crate::error::failure(
+        crate::error::sqlite_kind(&source),
+        code,
+        format!("{} ({}): {source}", message.into(), target.display()),
+    )
+    .with_source(source)
 }

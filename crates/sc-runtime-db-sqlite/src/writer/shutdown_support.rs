@@ -2,38 +2,40 @@
 
 use std::time::Duration;
 
-use crate::AtmError;
 use crate::observability::{
     SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
 };
 use crate::shared_db::{SharedDbTarget, SqliteConnection, sqlite_error};
+use sc_storage::StorageError;
 
 use super::{WriterMessage, WriterMessage::Submit};
 
-pub(super) fn writer_channel_closed_error() -> AtmError {
-    AtmError::daemon_unavailable("sqlite writer submission channel closed")
+pub(super) fn writer_channel_closed_error() -> StorageError {
+    crate::error::failure(
+        sc_storage::StorageErrorKind::Closed,
+        crate::constants::CODE_CHANNEL_CLOSED,
+        "SQLite writer submission channel closed",
+    )
 }
-
-pub(super) fn writer_queue_timeout_error(deadline: Duration) -> AtmError {
-    AtmError::daemon_unavailable(format!(
-        "sqlite writer submission queue did not accept a write within {:?}",
-        deadline
-    ))
+pub(super) fn writer_queue_timeout_error(deadline: Duration) -> StorageError {
+    crate::error::failure(
+        sc_storage::StorageErrorKind::Timeout,
+        crate::constants::CODE_QUEUE_FULL,
+        format!("SQLite submission capacity did not become available within {deadline:?}"),
+    )
 }
-
-pub(super) fn writer_reply_timeout_error(deadline: Duration) -> AtmError {
-    AtmError::daemon_unavailable(format!(
-        "sqlite writer reply did not arrive within {:?}",
-        deadline
-    ))
+pub(super) fn writer_reply_timeout_error(deadline: Duration) -> StorageError {
+    crate::error::failure(
+        sc_storage::StorageErrorKind::Timeout,
+        crate::constants::CODE_DEADLINE_EXCEEDED,
+        format!("SQLite writer reply did not arrive within {deadline:?}"),
+    )
 }
-
-pub(super) fn writer_reply_channel_closed_error() -> AtmError {
-    AtmError::daemon_unavailable("sqlite writer reply channel closed")
+pub(super) fn writer_reply_channel_closed_error() -> StorageError {
+    writer_channel_closed_error()
 }
-
-pub(super) fn writer_unavailable_reply_error() -> AtmError {
-    AtmError::daemon_unavailable("sqlite writer is unavailable during shutdown")
+pub(super) fn writer_unavailable_reply_error() -> StorageError {
+    writer_channel_closed_error()
 }
 
 pub(super) fn drain_submit_replies(receiver: &mut tokio::sync::mpsc::Receiver<WriterMessage>) {
@@ -73,7 +75,7 @@ pub(super) fn checkpoint_writer_connection(
         observability.emit_or_warn(SqliteObservabilityEvent::new(
             "writer_shutdown_checkpoint",
             SqliteObservabilityOutcome::Failed,
-            error.message().to_owned(),
+            error.to_string(),
             Some(error.code()),
         ));
     }

@@ -3,7 +3,6 @@
 //! This is deliberately separate from `shared_db`: the durable writer surface
 //! must not grow with reader-lane composition details.
 
-use crate::AtmError;
 use crate::observability::SqliteObservability;
 use crate::reader_pool::{ReaderPool, SharedReadPoolConfig};
 use crate::shared_db::{SharedDbTarget, configure_connection, sqlite_error, sqlite_open_error};
@@ -28,13 +27,12 @@ impl SharedDb {
         observability: Arc<dyn SqliteObservability>,
     ) -> Result<Self, StorageError> {
         Self::open_in_memory_with_reader_lanes(observability, SharedReadPoolConfig::default())
-            .map_err(Into::into)
     }
 
     pub(crate) fn open_in_memory_with_reader_lanes(
         observability: Arc<dyn SqliteObservability>,
         reader_lanes: SharedReadPoolConfig,
-    ) -> Result<Self, AtmError> {
+    ) -> Result<Self, StorageError> {
         reader_lanes.validate()?;
         let target = Arc::new(SharedDbTarget::InMemory {
             uri: format!(
@@ -54,10 +52,11 @@ impl SharedDb {
         let path = path.as_ref().to_path_buf();
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|error| {
-                AtmError::mailbox_write(format!(
+                crate::error::invalid(format!(
                     "failed to create sqlite parent directory {}: {error}",
                     parent.display()
                 ))
+                .with_source(error)
             })?;
         }
         Self::assemble(
@@ -65,14 +64,13 @@ impl SharedDb {
             observability,
             reader_lanes,
         )
-        .map_err(Into::into)
     }
 
     fn assemble(
         target: Arc<SharedDbTarget>,
         observability: Arc<dyn SqliteObservability>,
         reader_lanes: SharedReadPoolConfig,
-    ) -> Result<Self, AtmError> {
+    ) -> Result<Self, StorageError> {
         let writer_queue = Arc::new(SerialWriterQueue::open(target.as_ref())?);
         let writer = Arc::new(SqliteWriter::start_with_queue(
             Arc::clone(&target),
@@ -97,7 +95,7 @@ impl SharedDb {
 /// configured defensively for the bounded reader lanes.
 pub(crate) fn open_read_connection_for_target(
     target: &SharedDbTarget,
-) -> Result<Connection, AtmError> {
+) -> Result<Connection, StorageError> {
     let mut connection = match target {
         SharedDbTarget::Path(path) => Connection::open_with_flags(
             path,

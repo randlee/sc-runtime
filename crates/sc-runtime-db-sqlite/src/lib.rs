@@ -3,8 +3,6 @@ mod batch;
 mod blocking;
 mod constants;
 mod error;
-mod error_catalog;
-mod error_codes;
 mod observability;
 mod read_lane_error;
 mod reader_pool;
@@ -13,8 +11,6 @@ mod shared_db_reader_lanes;
 mod shared_db_support;
 mod writer;
 pub(crate) use blocking::error::SqliteWriterError;
-pub(crate) use error::AtmError;
-pub(crate) use error_codes::AtmErrorCode;
 pub use observability::{
     SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
 };

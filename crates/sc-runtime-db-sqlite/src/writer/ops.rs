@@ -42,6 +42,10 @@ pub(crate) enum WriteOp {
         row: RowType,
         values: Vec<StorageValue>,
     },
+    Delete {
+        row: RowType,
+        key: Vec<StorageValue>,
+    },
 }
 impl WriteOp {
     pub(crate) fn write<T: StorageRow>(value: &T) -> Result<Self, StorageError> {
@@ -52,6 +56,13 @@ impl WriteOp {
         }
         values.iter().try_for_each(StorageValue::validate)?;
         Ok(Self::Write { row, values })
+    }
+    pub(crate) fn delete<T: StorageRow>(key: &[StorageValue]) -> Result<Self, StorageError> {
+        validate_key::<T>(key)?;
+        Ok(Self::Delete {
+            row: RowType::of::<T>()?,
+            key: key.to_vec(),
+        })
     }
     pub(crate) fn stored(&self, changed: u64) -> bool {
         !matches!(self, Self::Write { .. }) || changed == 1
@@ -116,6 +127,10 @@ impl WriteOp {
                     values,
                 )
             }
+            Self::Delete { row, key } => (
+                format!("DELETE FROM {} WHERE {}", row.table(), row.predicate()),
+                key,
+            ),
         };
         crate::batch::execute_sql(connection, &sql, &native_values(params)?)
     }
@@ -124,6 +139,7 @@ pub(crate) enum ReadKind {
     Key(Vec<StorageValue>),
     All,
     Where(Filter, Order, u32),
+    Count(Filter),
 }
 pub(crate) struct ReadOp {
     row: RowType,
@@ -131,6 +147,7 @@ pub(crate) struct ReadOp {
 }
 pub(crate) enum ReadOutput {
     Rows(Vec<Vec<StorageValue>>),
+    Count(u64),
 }
 impl ReadOp {
     pub(crate) fn new<T: StorageRow>(kind: ReadKind) -> Result<Self, StorageError> {
@@ -141,6 +158,7 @@ impl ReadOp {
                 filter.validate::<T>()?;
                 order.validate::<T>()?;
             }
+            ReadKind::Count(filter) => filter.validate::<T>()?,
             ReadKind::All => {}
         }
         Ok(Self { row, kind })
@@ -167,13 +185,26 @@ impl ReadOp {
                     values,
                 )
             }
+            ReadKind::Count(filter) => filter_sql(filter)?,
         };
-        let sql = format!(
-            "SELECT {} FROM {}{suffix}",
-            self.row.columns(),
-            self.row.table()
-        );
+        let columns = if matches!(self.kind, ReadKind::Count(_)) {
+            "COUNT(*)".to_owned()
+        } else {
+            self.row.columns()
+        };
+        let sql = format!("SELECT {columns} FROM {}{suffix}", self.row.table());
         let values = native_values(&values)?;
+        if matches!(self.kind, ReadKind::Count(_)) {
+            return connection
+                .query_row(&sql, params_from_iter(&values), |r| {
+                    r.get::<_, i64>(0).and_then(|count| {
+                        u64::try_from(count)
+                            .map_err(|_| rusqlite::Error::IntegralValueOutOfRange(0, count))
+                    })
+                })
+                .map(ReadOutput::Count)
+                .map_err(SqliteWriterError::sqlite);
+        }
         let mut statement = connection
             .prepare(&sql)
             .map_err(SqliteWriterError::sqlite)?;
@@ -282,9 +313,18 @@ pub(crate) fn invalid_value(message: &str) -> StorageError {
     )
 }
 pub(crate) fn decode<T: StorageRow>(output: ReadOutput) -> Result<Vec<T>, StorageError> {
-    let ReadOutput::Rows(rows) = output;
-    rows.into_iter().map(T::decode).collect()
+    match output {
+        ReadOutput::Rows(rows) => rows.into_iter().map(T::decode).collect(),
+        ReadOutput::Count(_) => Err(invalid_value("expected rows")),
+    }
 }
+pub(crate) fn count(output: ReadOutput) -> Result<u64, StorageError> {
+    match output {
+        ReadOutput::Count(count) => Ok(count),
+        ReadOutput::Rows(_) => Err(invalid_value("expected count")),
+    }
+}
+
 pub(crate) fn written(changed: u64) -> Result<(), StorageError> {
     if changed == 1 {
         Ok(())
@@ -303,12 +343,10 @@ pub(crate) type WriteOpResult = u64;
 pub(crate) fn execute(
     op: &WriteOp,
     connection: &Connection,
-) -> Result<WriteOpResult, crate::AtmError> {
-    let changed = op
-        .execute(connection)
-        .map_err(|error| crate::AtmError::mailbox_write(error.to_string()).with_cause(error))?;
+) -> Result<WriteOpResult, StorageError> {
+    let changed = op.execute(connection).map_err(crate::error::writer_error)?;
     if !op.stored(changed) {
-        written(changed).map_err(|error| crate::AtmError::validation(error.to_string()))?;
+        written(changed)?;
     }
     Ok(changed)
 }

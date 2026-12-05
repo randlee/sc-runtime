@@ -1,143 +1,178 @@
-use std::fmt;
+//! Classification copied from 2f3e118/49b09f4 and policy from fb0924c/f0cff44.
+use crate::constants::*;
+use sc_storage::{StorageError, StorageErrorKind as K};
 
-use serde::{Deserialize, Serialize};
-
-pub use crate::error_codes::AtmErrorCode;
-
-/// ATM's sole serializable error contract.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct AtmError {
-    code: AtmErrorCode,
-    message: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    cause: Option<String>,
-}
-
-impl AtmError {
-    /// Constructs the canonical error shape through the centralized catalog.
-    pub fn new(code: AtmErrorCode, detail: impl Into<String>) -> Self {
-        Self {
-            code,
-            message: crate::error_catalog::render(code, detail),
-            cause: None,
+pub(crate) fn failure(kind: K, code: &'static str, message: impl Into<String>) -> StorageError {
+    let recovery = match code {
+        CODE_OPEN => "Check the database path and access permissions, then open it again.",
+        CODE_CHANNEL_CLOSED => {
+            "Reopen the database with SharedDb::new before submitting another operation."
         }
-    }
-
-    #[must_use]
-    pub const fn code(&self) -> AtmErrorCode {
-        self.code
-    }
-
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
-    }
-
-    /// Returns the machine-preserved lower-level cause, when an adapter has one.
-    #[must_use]
-    pub fn cause(&self) -> Option<&str> {
-        self.cause.as_deref()
-    }
-
-    /// Attaches a lower-level adapter cause without changing the stable code or message.
-    #[must_use]
-    pub fn with_cause(mut self, cause: impl fmt::Display) -> Self {
-        self.cause = Some(cause.to_string());
-        self
-    }
-
-    pub fn daemon_unavailable(message: impl Into<String>) -> Self {
-        Self::new(AtmErrorCode::DaemonUnavailable, message)
-    }
-
-    /// Builds an unavailable-daemon error while preserving its adapter-level cause.
-    pub fn daemon_unavailable_with_cause(
-        message: impl Into<String>,
-        cause: impl fmt::Display,
-    ) -> Self {
-        Self::daemon_unavailable(message).with_cause(cause)
-    }
-
-    pub fn validation(message: impl Into<String>) -> Self {
-        Self::new(AtmErrorCode::MessageValidationFailed, message)
-    }
-
-    pub fn mailbox_read(message: impl Into<String>) -> Self {
-        Self::new(AtmErrorCode::MailboxReadFailed, message)
-    }
-
-    pub fn mailbox_lock(message: impl Into<String>) -> Self {
-        Self::new(AtmErrorCode::MailboxLockFailed, message)
-    }
-
-    pub fn mailbox_lock_timeout(path: &std::path::Path) -> Self {
-        Self::new(
-            AtmErrorCode::MailboxLockTimeout,
-            format!("timed out waiting for mailbox lock on {}", path.display()),
-        )
-    }
-
-    pub fn mailbox_write(message: impl Into<String>) -> Self {
-        Self::new(AtmErrorCode::MailboxWriteFailed, message)
-    }
+        CODE_QUEUE_FULL => {
+            "Retry after capacity becomes available; this operation was not accepted."
+        }
+        CODE_DEADLINE_EXCEEDED => {
+            "Check the database before retrying a write whose result is unknown."
+        }
+        _ => "Inspect the source error and correct the SQLite operation before retrying.",
+    };
+    StorageError::new(kind, code, message, code == CODE_QUEUE_FULL, recovery)
 }
 
-impl fmt::Display for AtmError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
-    }
+pub(crate) fn invalid(message: impl Into<String>) -> StorageError {
+    failure(K::Other, CODE_OPEN, message)
+}
+pub(crate) fn unavailable(message: impl Into<String>) -> StorageError {
+    failure(K::Unavailable, CODE_SQLITE, message)
 }
 
-impl std::error::Error for AtmError {}
-
-impl From<AtmError> for sc_storage::StorageError {
-    fn from(error: AtmError) -> Self {
-        use sc_storage::{StorageError, StorageErrorKind};
-        let (kind, retryable) = match error.code() {
-            AtmErrorCode::DaemonConnectionSaturated => (StorageErrorKind::Timeout, true),
-            AtmErrorCode::MailboxLockFailed | AtmErrorCode::MailboxLockTimeout => {
-                (StorageErrorKind::Timeout, false)
+pub(crate) fn sqlite_kind(error: &rusqlite::Error) -> K {
+    match error {
+        rusqlite::Error::SqliteFailure(error, _)
+            if error.extended_code == rusqlite::ffi::SQLITE_BUSY_SNAPSHOT =>
+        {
+            K::Conflict
+        }
+        rusqlite::Error::SqliteFailure(error, _) => match error.code {
+            rusqlite::ffi::ErrorCode::DatabaseBusy | rusqlite::ffi::ErrorCode::DatabaseLocked => {
+                K::Timeout
             }
-            _ => (StorageErrorKind::Other, false),
-        };
-        StorageError::new(
-            kind,
-            error.code().as_str(),
-            error.message(),
-            retryable,
-            crate::error_catalog::guidance(error.code()),
-        )
-        .with_source(error)
+            rusqlite::ffi::ErrorCode::DiskFull | rusqlite::ffi::ErrorCode::ReadOnly => {
+                K::Unavailable
+            }
+            rusqlite::ffi::ErrorCode::ConstraintViolation => K::Constraint,
+            rusqlite::ffi::ErrorCode::SchemaChanged => K::SchemaMismatch,
+            _ => K::Other,
+        },
+        rusqlite::Error::Utf8Error(..)
+        | rusqlite::Error::InvalidColumnType(..)
+        | rusqlite::Error::FromSqlConversionFailure(..)
+        | rusqlite::Error::IntegralValueOutOfRange(..) => K::SchemaMismatch,
+        _ => K::Other,
     }
+}
+
+pub(crate) fn writer_error(error: crate::SqliteWriterError) -> StorageError {
+    let crate::SqliteWriterError::Sqlite { source, .. } = error;
+    failure(sqlite_kind(&source), CODE_SQLITE, source.to_string()).with_shared_source(source)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{AtmError, AtmErrorCode};
+    use super::*;
+    use std::error::Error;
 
-    #[test]
-    fn serializes_only_the_error_contract() {
-        let error = AtmError::new(AtmErrorCode::DaemonUnavailable, "daemon unavailable");
-
+    fn assert_native(error: StorageError, kind: K, native_code: i32) {
+        assert_eq!(error.kind(), kind);
+        assert_eq!(error.code(), CODE_SQLITE);
+        assert!(!error.retryable());
+        let source = error
+            .source()
+            .expect("original engine source")
+            .downcast_ref::<rusqlite::Error>()
+            .expect("native SQLite error");
         assert_eq!(
-            serde_json::to_string(&error).expect("serialize error"),
-            r#"{"code":"ATM_DAEMON_UNAVAILABLE","message":"daemon unavailable\n  Recovery: Ensure atm-daemon binary is installed, then restore the single local daemon to a healthy serving state and retry."}"#
+            source
+                .sqlite_error()
+                .expect("native error code")
+                .extended_code,
+            native_code
         );
     }
 
     #[test]
-    fn adapter_cause_is_preserved_without_changing_the_error_code() {
-        let error = AtmError::daemon_unavailable_with_cause(
-            "daemon connection failed",
-            std::io::Error::new(std::io::ErrorKind::ConnectionRefused, "connection refused"),
+    fn locked_native_database_is_timeout_with_original_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("busy.sqlite");
+        let owner = rusqlite::Connection::open(&path).unwrap();
+        owner
+            .execute_batch("CREATE TABLE item(id); BEGIN IMMEDIATE")
+            .unwrap();
+        let peer = rusqlite::Connection::open(&path).unwrap();
+        peer.busy_timeout(std::time::Duration::ZERO).unwrap();
+        let error = peer.execute("INSERT INTO item VALUES(1)", []).unwrap_err();
+        assert_native(
+            writer_error(crate::SqliteWriterError::sqlite(error)),
+            K::Timeout,
+            rusqlite::ffi::SQLITE_BUSY,
         );
+        owner.execute_batch("ROLLBACK").unwrap();
+    }
 
-        assert_eq!(error.code(), AtmErrorCode::DaemonUnavailable);
-        assert_eq!(error.cause(), Some("connection refused"));
+    #[test]
+    fn stale_wal_snapshot_is_conflict_with_original_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("snapshot.sqlite");
+        let stale = rusqlite::Connection::open(&path).unwrap();
+        stale.pragma_update(None, "journal_mode", "WAL").unwrap();
+        stale.busy_timeout(std::time::Duration::ZERO).unwrap();
+        stale
+            .execute_batch("CREATE TABLE item(id); BEGIN DEFERRED")
+            .unwrap();
+        stale
+            .query_row("SELECT COUNT(*) FROM item", [], |row| row.get::<_, i64>(0))
+            .unwrap();
+        let writer = rusqlite::Connection::open(&path).unwrap();
+        writer.execute("INSERT INTO item VALUES(1)", []).unwrap();
+        let error = stale.execute("INSERT INTO item VALUES(2)", []).unwrap_err();
+        assert_native(
+            writer_error(crate::SqliteWriterError::sqlite(error)),
+            K::Conflict,
+            rusqlite::ffi::SQLITE_BUSY_SNAPSHOT,
+        );
+        stale.execute_batch("ROLLBACK").unwrap();
+    }
+
+    #[test]
+    fn full_read_only_locked_and_schema_codes_preserve_native_classification() {
+        // Controlled native error inputs cover engine states that need filesystem fault injection to reproduce.
+        for (code, expected) in [
+            (rusqlite::ffi::SQLITE_FULL, K::Unavailable),
+            (rusqlite::ffi::SQLITE_READONLY, K::Unavailable),
+            (rusqlite::ffi::SQLITE_LOCKED, K::Timeout),
+            (rusqlite::ffi::SQLITE_SCHEMA, K::SchemaMismatch),
+        ] {
+            let source = rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(code),
+                Some("controlled native condition".into()),
+            );
+            assert_native(
+                writer_error(crate::SqliteWriterError::sqlite(source)),
+                expected,
+                code,
+            );
+        }
+    }
+
+    #[cfg(feature = "async")]
+    #[test]
+    fn malformed_native_text_is_schema_mismatch_with_original_source() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        connection.execute_batch(crate::test_rows::SCHEMA).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO \"scalar\"\" rows\" VALUES(1, CAST(x'80' AS TEXT), 1.25, x'00')",
+            )
+            .unwrap();
+        let operation = crate::writer::ops::ReadOp::new::<crate::test_rows::Scalar>(
+            crate::writer::ops::ReadKind::All,
+        )
+        .unwrap();
+        let error = writer_error(
+            operation
+                .execute(&connection)
+                .err()
+                .expect("invalid UTF-8 is refused"),
+        );
+        assert_eq!(error.kind(), K::SchemaMismatch);
+        assert_eq!(error.code(), CODE_SQLITE);
+        assert!(!error.retryable());
         assert!(
-            serde_json::to_string(&error)
-                .expect("serialize error")
-                .contains(r#""cause":"connection refused""#)
+            error
+                .source()
+                .unwrap()
+                .downcast_ref::<rusqlite::Error>()
+                .is_some()
         );
     }
 }

@@ -7,9 +7,9 @@ use crate::observability::{
 use crate::shared_db::{
     SharedDbTarget, SqliteConnection, open_writer_connection_for_target, sqlite_error,
 };
-use crate::{AtmError, AtmErrorCode};
 pub(crate) use ops::{WriteOp, WriteOpResult};
 use rusqlite::TransactionBehavior;
+use sc_storage::StorageError;
 use shutdown_support::{
     checkpoint_writer_connection, drain_submit_replies, writer_channel_closed_error,
     writer_queue_timeout_error, writer_reply_channel_closed_error, writer_reply_timeout_error,
@@ -43,7 +43,7 @@ pub(crate) struct SerialWriterQueue {
 }
 
 impl SerialWriterQueue {
-    pub(crate) fn open(target: &SharedDbTarget) -> Result<Self, AtmError> {
+    pub(crate) fn open(target: &SharedDbTarget) -> Result<Self, StorageError> {
         let connection = open_writer_connection_for_target(target)?;
         Ok(Self {
             connection: Mutex::new(connection),
@@ -63,11 +63,11 @@ impl SerialWriterQueue {
 }
 
 pub(crate) enum ReplyTx {
-    Async(tokio::sync::oneshot::Sender<Result<WriteOpResult, AtmError>>),
+    Async(tokio::sync::oneshot::Sender<Result<WriteOpResult, StorageError>>),
 }
 
 impl ReplyTx {
-    fn send(self, result: Result<WriteOpResult, AtmError>) {
+    fn send(self, result: Result<WriteOpResult, StorageError>) {
         match self {
             Self::Async(sender) => {
                 let _ = sender.send(result);
@@ -117,12 +117,12 @@ fn fail_submit(
     observability: &dyn SqliteObservability,
     stage: &'static str,
     outcome: SqliteObservabilityOutcome,
-    error: AtmError,
-) -> AtmError {
+    error: StorageError,
+) -> StorageError {
     observability.emit_or_warn(SqliteObservabilityEvent::new(
         stage,
         outcome,
-        error.message().to_owned(),
+        error.to_string(),
         Some(error.code()),
     ));
     error
@@ -158,7 +158,7 @@ impl SqliteWriter {
         target: Arc<SharedDbTarget>,
         observability: Arc<dyn SqliteObservability>,
         serial_queue: Arc<SerialWriterQueue>,
-    ) -> Result<Self, AtmError> {
+    ) -> Result<Self, StorageError> {
         Self::start_with_settings(
             target,
             observability,
@@ -176,7 +176,7 @@ impl SqliteWriter {
         channel_capacity: usize,
         write_op_deadline: Duration,
         shutdown_join_deadline: Duration,
-    ) -> Result<Self, AtmError> {
+    ) -> Result<Self, StorageError> {
         Self::start_with_runtime_builder(
             target,
             observability,
@@ -200,19 +200,22 @@ impl SqliteWriter {
         write_op_deadline: Duration,
         shutdown_join_deadline: Duration,
         build_runtime: BuildRuntime,
-    ) -> Result<Self, AtmError>
+    ) -> Result<Self, StorageError>
     where
         BuildRuntime: FnOnce() -> std::io::Result<tokio::runtime::Runtime>,
     {
         let (sender, receiver) = tokio::sync::mpsc::channel(channel_capacity);
         let worker_runtime = build_runtime().map_err(|error| {
-            let error = AtmError::daemon_unavailable(format!(
-                "failed to initialize sqlite writer timer: {error}"
-            ));
+            let error = crate::error::failure(
+                sc_storage::StorageErrorKind::Unavailable,
+                crate::constants::CODE_OPEN,
+                format!("failed to initialize sqlite writer timer: {error}"),
+            )
+            .with_source(error);
             observability.emit_or_warn(SqliteObservabilityEvent::new(
                 "writer_start",
                 SqliteObservabilityOutcome::Failed,
-                error.message().to_owned(),
+                error.to_string(),
                 Some(error.code()),
             ));
             error
@@ -231,13 +234,16 @@ impl SqliteWriter {
                 )
             })
             .map_err(|error| {
-                let error = AtmError::daemon_unavailable(format!(
-                    "failed to start sqlite writer thread: {error}"
-                ));
+                let error = crate::error::failure(
+                    sc_storage::StorageErrorKind::Unavailable,
+                    crate::constants::CODE_OPEN,
+                    format!("failed to start sqlite writer thread: {error}"),
+                )
+                .with_source(error);
                 observability.emit_or_warn(SqliteObservabilityEvent::new(
                     "writer_start",
                     SqliteObservabilityOutcome::Failed,
-                    error.message().to_owned(),
+                    error.to_string(),
                     Some(error.code()),
                 ));
                 error
@@ -253,7 +259,7 @@ impl SqliteWriter {
 
     /// Enqueues one operation without blocking the Tokio executor, then awaits
     /// the reply from the single synchronous SQLite writer thread.
-    pub(crate) async fn submit_async(&self, op: WriteOp) -> Result<WriteOpResult, AtmError> {
+    pub(crate) async fn submit_async(&self, op: WriteOp) -> Result<WriteOpResult, StorageError> {
         let sender = self.sender.as_ref().ok_or_else(|| {
             fail_submit(
                 self.observability.as_ref(),
@@ -304,13 +310,13 @@ impl SqliteWriter {
         &self,
         timing: &WriteTiming,
         sender: &tokio::sync::mpsc::Sender<WriterMessage>,
-    ) -> AtmError {
+    ) -> StorageError {
         let error = writer_reply_timeout_error(self.write_op_deadline);
         let (queue_wait_ms, run_time_ms) = timing.snapshot();
         let mut event = SqliteObservabilityEvent::new(
             "writer_reply",
             SqliteObservabilityOutcome::Timeout,
-            error.message().to_owned(),
+            error.to_string(),
             Some(error.code()),
         );
         event.queue_wait_ms = Some(queue_wait_ms);
@@ -340,7 +346,7 @@ impl Drop for SqliteWriter {
                             "writer_shutdown_signal",
                             SqliteObservabilityOutcome::Failed,
                             detail,
-                            Some(AtmErrorCode::DaemonUnavailable),
+                            Some(crate::constants::CODE_CHANNEL_CLOSED),
                         ));
                 }
             }
@@ -374,7 +380,7 @@ impl SqliteWriter {
                 "writer_shutdown_join",
                 SqliteObservabilityOutcome::Failed,
                 detail,
-                Some(AtmErrorCode::DaemonUnavailable),
+                Some(crate::constants::CODE_CHANNEL_CLOSED),
             ));
     }
 
@@ -393,7 +399,7 @@ impl SqliteWriter {
                 "writer_shutdown_join",
                 SqliteObservabilityOutcome::Timeout,
                 detail,
-                Some(AtmErrorCode::DaemonUnavailable),
+                Some(crate::constants::CODE_CHANNEL_CLOSED),
             ));
     }
 }
@@ -511,7 +517,7 @@ mod tests {
     fn fail_submit_emits_the_error_once_and_returns_it_unchanged() {
         let observability = RecordingObservability::default();
         let error = writer_reply_timeout_error(Duration::from_secs(1));
-        let message = error.message().to_owned();
+        let message = error.to_string();
         let code = error.code();
 
         let returned = fail_submit(
@@ -521,7 +527,7 @@ mod tests {
             error,
         );
 
-        assert_eq!(returned.message(), message);
+        assert_eq!(returned.to_string(), message);
         assert_eq!(returned.code(), code);
         let events = observability.0.lock().expect("observability events lock");
         assert_eq!(events.len(), 1);
@@ -532,7 +538,7 @@ mod tests {
     }
 
     #[test]
-    fn writer_runtime_builder_failure_returns_daemon_unavailable() {
+    fn writer_runtime_builder_failure_returns_typed_open_error() {
         let target = Arc::new(SharedDbTarget::InMemory {
             uri: "file:writer-runtime-build-failure?mode=memory&cache=shared".to_owned(),
         });
@@ -549,11 +555,87 @@ mod tests {
         )
         .expect_err("injected writer runtime failure must be surfaced");
 
-        assert_eq!(error.code(), AtmErrorCode::DaemonUnavailable);
+        assert_eq!(error.code(), crate::constants::CODE_OPEN);
+        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Unavailable);
+        assert!(!error.retryable());
         assert!(
-            error.message().contains(
+            std::error::Error::source(&error)
+                .unwrap()
+                .is::<std::io::Error>()
+        );
+        assert!(
+            error.to_string().contains(
                 "failed to initialize sqlite writer timer: injected runtime build failure"
             )
+        );
+    }
+
+    #[tokio::test]
+    async fn dropped_native_writer_returns_closed_through_remaining_sender() {
+        let _guard = HangGuard::new();
+        let target = Arc::new(SharedDbTarget::InMemory {
+            uri: "file:closed-writer-error?mode=memory&cache=shared".into(),
+        });
+        let queue = Arc::new(SerialWriterQueue::open(&target).unwrap());
+        let writer =
+            SqliteWriter::start_with_queue(target, Arc::new(NullSqliteObservability), queue)
+                .unwrap();
+        let sender = writer.sender.as_ref().unwrap().clone();
+        drop(writer);
+        sender.closed().await;
+        let writer = SqliteWriter {
+            sender: Some(sender),
+            worker: None,
+            observability: Arc::new(NullSqliteObservability),
+            write_op_deadline: WRITE_OP_DEADLINE,
+            shutdown_join_deadline: WRITER_SHUTDOWN_JOIN_DEADLINE,
+        };
+        let error = writer
+            .submit_async(WriteOp::Raw {
+                sql: "SELECT 1".into(),
+                params: vec![],
+            })
+            .await
+            .unwrap_err();
+        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Closed);
+        assert_eq!(error.code(), crate::constants::CODE_CHANNEL_CLOSED);
+        assert!(!error.retryable());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn unadmitted_write_is_retryable_queue_full() {
+        let _guard = HangGuard::new();
+        let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
+        sender
+            .try_send(queued_write())
+            .expect("fill queue before submission");
+        let writer = SqliteWriter {
+            sender: Some(sender),
+            worker: None,
+            observability: Arc::new(NullSqliteObservability),
+            write_op_deadline: Duration::from_secs(1),
+            shutdown_join_deadline: WRITER_SHUTDOWN_JOIN_DEADLINE,
+        };
+        let mut pending = Box::pin(writer.submit_async(WriteOp::Raw {
+            sql: "SELECT 2".into(),
+            params: vec![],
+        }));
+        poll_pending(pending.as_mut()).await;
+        tokio::time::advance(Duration::from_secs(1)).await;
+        let error = pending.await.unwrap_err();
+        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Timeout);
+        assert_eq!(error.code(), crate::constants::CODE_QUEUE_FULL);
+        assert!(error.retryable());
+        assert!(matches!(
+            receiver.try_recv(),
+            Ok(WriterMessage::Submit { .. })
+        ));
+        assert!(
+            matches!(
+                receiver.try_recv(),
+                Err(tokio::sync::mpsc::error::TryRecvError::Empty)
+            ),
+            "rejected write never entered the channel"
         );
     }
 
