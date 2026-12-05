@@ -54,7 +54,7 @@ Every commit below was cherry-picked in a detached scratch worktree on `integrat
 | 6b | run-c17v | sc-cron bundled blocking store on the blocking traits | about +930 | estimate; nothing measured |
 | 7 | run-twly | Write-rate proof | 0 production | test code |
 | 8 | run-6yee | Blocking traits and blocking SQLite | about +230 | estimate |
-| 9 | run-y80p | Generated apps on the new storage, table management stub | unknown | first task measures |
+| 9 | run-y80p | Generated apps on the new storage, table management stub | 0 counted | measured: sc-lint counts no template file |
 | | | **Total without item 9** | **about +4,390 to +4,900** | 20,590 to 21,100 lines; conformance suite not counted. The spread is item 5 (250 to 720) and item 3 (100 to 146) |
 
 **Correction to the earlier draft.** I estimated sc-cron at about −1,000 on the assumption that a new store fits in 300 lines. The store that was actually built on the cron wave measures 1,222 lines, so moving sc-cron costs +199 (measured), not −1,000. The earlier figure had no evidence behind it.
@@ -301,7 +301,7 @@ pub struct BlockingTransaction<'t> { /* read, write, read_where, count, delete: 
 
 ## Item 9 (run-y80p): generated apps
 
-**Record:** REQ-RUN-0333 (layouts: REQ-RUN-0326). **Lines:** delta unknown; baseline counted. Template files are production lines: `sc-lint.toml` `[line_counts] paths` includes `template/**/*.rs`. What the template holds today (pyr, 5 Dec, on `d66ea3f`, non-blank non-comment lines before `#[cfg(test)]`, `tests/` excluded; an estimate because `sc-lint lint line-counts` failed to start, `ModuleNotFoundError: sc_lint`): all template Rust about 4,814; the storage, layout, open and cron files about 2,546, of which the three store crates are 798 (`store-sqlite` 223, `store-postgres` 255, `store-mysql` 320), `schema` 535, `store-adaptor` 238, `daemon/src/cron.rs` 184, layouts 567, opens 213. Item 9 replaces the store crates and their adaptor with the new storage, so its delta lies between about -1,000 (store crates and adaptor removed, call sites unchanged) and an increase; no figure is given until the template's new storage calls are written down as signatures.
+**Record:** REQ-RUN-0333 (layouts: REQ-RUN-0326). **Lines:** 0 counted production lines, measured. `sc-lint.toml` lists `template/**/*.rs` under `[line_counts] paths`, but `sc-lint lint line-counts` (0.8.9, run on `d66ea3f`) reports 0 template files: every figure in this plan excludes the template, and item 9 adds nothing to the counted total whatever its size. For scale only (not counted; pyr's own count of non-blank, non-comment lines before `#[cfg(test)]`, `tests/` excluded): template Rust about 4,814; the storage, layout, open and cron files about 2,546, of which the three store crates are 798 (`store-sqlite` 223, `store-postgres` 255, `store-mysql` 320). Whether the template should count is Rand's call, not this plan's.
 
 **Take:** nothing identified.
 
