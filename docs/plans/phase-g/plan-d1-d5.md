@@ -1,5 +1,7 @@
 # Phase-g plan: SQLite storage, sc-cron on it, generated apps (D1 to D5)
 
+
+**Items 3-9 are superseded by `waves-3-5.md`** for contract, signatures, paths and acceptance; their text below is measured history only.
 pyr, 4 Dec 2026, bead run-m9jg. For arch-ai's review and Rand's approval. It follows the records on this branch and the approved intent (`intent.md`). No code is written until Rand approves it. Postgres/MySQL (D6) and removals (D7) follow separately.
 
 **Counter:** sc-lint `prod` (tests excluded). **Baseline:** `origin/develop` `238e76c`, 16,203 lines.
@@ -122,8 +124,6 @@ impl<T: StorageRow> Storage<T> for SharedDb { /* 07cdd62 */ }
 
 ## Item 3 (run-8zxd): typed storage errors on SQLite
 
-**Superseded (5 Dec, hardening round 2):** the contract, signatures, owned paths and acceptance for this item are in `waves-3-5.md`. What stays here is measured history; where it disagrees with `waves-3-5.md`, `waves-3-5.md` wins.
-
 **Records:** REQ-STO-0004, REQ-DBSQ-0028 (REQ-DBSQ-0024 retired at `d66ea3f`). **Lines:** +100 to +146, measured across the commits below.
 
 **Take:** `2f3e118` (classify failures at the boundary), `fb0924c` (translate copied errors into the SQLite contract), `49b09f4` (unavailable), `96f8985` (constraint violations), `f0cff44` (admission and statement failures).
@@ -159,8 +159,6 @@ impl<T: StorageRow> StorageQuery<T> for SharedDb { /* methods from 07cdd62 */ }
 
 ## Item 5 (run-eqhr): atomic unit, async
 
-**Superseded (5 Dec, hardening round 2):** the contract, signatures, owned paths and acceptance for this item are in `waves-3-5.md`. What stays here is measured history; where it disagrees with `waves-3-5.md`, `waves-3-5.md` wins.
-
 **Records:** REQ-STO-0003, REQ-DBSQ-0022 (REQ-DBSQ-0025 retired at `d66ea3f`). **Lines:** +706 as built (sc-storage 182, SQLite 524), measured; about +250 for the trimmed form, estimate.
 
 **Take:** `3494e17` (the contract in `sc-storage`: `async_impl/transaction.rs`, `transaction.rs`), `8c12261` (SQLite: `async_impl/transaction.rs`, `transaction.rs`, `transaction/bridge.rs`, `reply.rs`), `5eba89a` (keep the abort cause after a read rolls back), `e65dde6` (roll back when a write future is dropped).
@@ -171,11 +169,8 @@ impl<T: StorageRow> StorageQuery<T> for SharedDb { /* methods from 07cdd62 */ }
 
 **Signatures** (`sc-storage`):
 
-(signatures removed: see `waves-3-5.md`)
 
 ## Item 6 (run-qtgj): sc-cron async store on the storage traits
-
-**Superseded (5 Dec, hardening round 2):** the contract, signatures, owned paths and acceptance for this item are in `waves-3-5.md`. What stays here is measured history; where it disagrees with `waves-3-5.md`, `waves-3-5.md` wins.
 
 **Records:** REQ-CRON-0001, -0004, -0020, -0021, NFR-CRON-0001. **Lines:** about +260: +199 measured at `921ccdc` (sc-cron 9,826 against 9,627: the three SQLite files leave, −1,295; `storage/` arrives, +1,222; `worker.rs` +40), plus about +60 for the new trait, estimate.
 
@@ -187,13 +182,10 @@ impl<T: StorageRow> StorageQuery<T> for SharedDb { /* methods from 07cdd62 */ }
 
 **Items** (from `921ccdc` unless marked new):
 
-(signatures removed: see `waves-3-5.md`)
 
 `Scheduler::open` and `Scheduler::open_with_logger` take the store in place of a file path. `SqliteScheduleStore` is removed.
 
 ## Item 6b (run-c17v): sc-cron blocking store
-
-**Superseded (5 Dec, hardening round 2):** the contract, signatures, owned paths and acceptance for this item are in `waves-3-5.md`. What stays here is measured history; where it disagrees with `waves-3-5.md`, `waves-3-5.md` wins.
 
 **Record:** REQ-CRON-0020. **Lines:** about +930, estimate: the async store is 1,222; the row type (212) and the create statements (78) are shared, the rest is written again without `async`.
 
@@ -201,13 +193,10 @@ impl<T: StorageRow> StorageQuery<T> for SharedDb { /* methods from 07cdd62 */ }
 
 **New:**
 
-(signatures removed: see `waves-3-5.md`)
 
 The scheduler's worker keeps its 0.4.0 path for `ScheduleStore` (store calls on tokio's blocking pool) under `blocking`.
 
 ## Item 7 (run-twly): write-rate proof
-
-**Superseded (5 Dec, hardening round 2):** the contract, signatures, owned paths and acceptance for this item are in `waves-3-5.md`. What stays here is measured history; where it disagrees with `waves-3-5.md`, `waves-3-5.md` wins.
 
 **Record:** NFR-DBSQ-0001. **Lines:** 0 production.
 
@@ -215,21 +204,16 @@ The scheduler's worker keeps its 0.4.0 path for `ScheduleStore` (store calls on 
 
 ## Item 8 (run-6yee): blocking traits and blocking SQLite
 
-**Superseded (5 Dec, hardening round 2):** the contract, signatures, owned paths and acceptance for this item are in `waves-3-5.md`. What stays here is measured history; where it disagrees with `waves-3-5.md`, `waves-3-5.md` wins.
-
 **Records:** REQ-STO-0005, REQ-DBSQ-0022 (REQ-STO-0007 retired at `d66ea3f`). **Lines:** about +230, estimate: `sc-storage` blocking folder about +90; SQLite blocking folder about +140 (storage and query about +60, the async twin measured 57; atomic about +80).
 
 **Take:** nothing. `BlockingStorage<T>` exists on develop (`sc-storage/src/blocking/mod.rs`, 15 lines) with six methods; three move to the query trait.
 
 **New** (`sc-storage/src/blocking/`):
 
-(signatures removed: see `waves-3-5.md`)
 
 **SQLite** (`sc-runtime-db-sqlite/src/blocking/`, feature `blocking`): `impl BlockingStorage<T>`, `BlockingStorageQuery<T>` and `BlockingAtomicStorage for SharedDb`, on the copy's own blocking calls: `Writer::submit` for a write or delete, `SharedDb::read_with_deadline` for a read, `SharedDb::with_transaction` for the atomic unit. The row operations (`WriteOp`, `ReadOp`, `filter_sql`) are shared with the async folder.
 
 ## Item 9 (run-y80p): generated apps
-
-**Superseded (5 Dec, hardening round 2):** the contract, signatures, owned paths and acceptance for this item are in `waves-3-5.md`. What stays here is measured history; where it disagrees with `waves-3-5.md`, `waves-3-5.md` wins.
 
 **Record:** REQ-RUN-0333 (layouts: REQ-RUN-0326). **Lines:** 0 counted production lines, measured. `sc-lint.toml` lists `template/**/*.rs` under `[line_counts] paths`, but `sc-lint lint line-counts` (0.8.9, run on `d66ea3f`) reports 0 template files: every figure in this plan excludes the template, and item 9 adds nothing to the counted total whatever its size. For scale only (not counted; pyr's own count of non-blank, non-comment lines before `#[cfg(test)]`, `tests/` excluded): template Rust about 4,814; the storage, layout, open and cron files about 2,546, of which the three store crates are 798 (`store-sqlite` 223, `store-postgres` 255, `store-mysql` 320). Whether the template should count is Rand's call, not this plan's.
 
@@ -237,7 +221,6 @@ The scheduler's worker keeps its 0.4.0 path for `ScheduleStore` (store calls on 
 
 **New in the scaffolding:**
 
-(signatures removed: see `waves-3-5.md`)
 
 The README of the generated app names this function. The SQLite path names `sc-runtime-db-sqlite`; the server path names `sc-runtime-db-sqlx` by feature; the daemon passes its database to cron; generation rejects cron with no database; one round-trip test per row type.
 
