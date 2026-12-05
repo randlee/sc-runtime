@@ -2639,7 +2639,10 @@ option excludes is absent from the rendered project) and of
 
 **Status:** Active  
 **Decision Date:** 2026-10-25  
-**Source:** Owner, 2026-10-25. These crates run on macOS, Linux, and Windows, and some sit on a high-rate write path. The rusqlite writer drains with `yield_now` inside a 1 ms budget. [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) asks `sc-lint-runtime` for the rules. sc-lint 0.8.0 does not have them.
+**Version:** 1.0.0
+**Created:** 2026-10-25
+**Last Updated:** 2026-12-05
+**Owner:** Owner
 
 ### Context
 
@@ -2649,16 +2652,22 @@ option excludes is absent from the rendered project) and of
 
 ### Decision
 
-1. Production code under `crates/` and `template/` MUST NOT call `std::thread::sleep`, `std::thread::sleep_until`, `tokio::time::sleep`, `tokio::time::sleep_until`, `Runtime::block_on`, `Handle::block_on`, or `futures::executor::block_on`.
+1. Production code under `crates/` and `template/` MUST NOT call `std::thread::sleep`, `std::thread::sleep_until`, `tokio::time::sleep`, `tokio::time::sleep_until`, `Runtime::block_on`, `Handle::block_on`, or `futures::executor::block_on`. The sole production `block_on` allowance is the SQLite writer’s calls to its own current-thread `Runtime::block_on` on the dedicated native writer thread, to receive queued work and collect a batch. This allowance does not permit blocking a Tokio worker or an async request path.
 2. Production code MUST NOT hold a `std::sync::Mutex` guard across `.await`.
 3. `yield_now` is legal. It is how the rusqlite writer fills its batch budget.
 4. Until [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) is in the pinned `sc-lint` and this repo's `minimum_version` requires that release, `just lint` greps `crates/` and `template/` for the calls in point 1. A match fails unless a `cfg` predicate that requires `test` guards it, the file is reached only by a `mod name;` under such a cfg, or the match line has a same-line allow comment. `#[cfg(test)]` and `#[cfg(all(test, feature = "test-util"))]` require `test`. A `mod name;` under either cfg exempts the included module file and the modules that file includes. A cfg that can hold with `test` unset does not exempt the match. The grep is removed when those rules replace it.
 5. The grep does not satisfy point 2. Review of a `std::sync::Mutex` guard held across `.await` is mandatory on every change that adds a lock or an `.await`. `arch-qa` performs that review.
-6. A local allow is legal only where a corner case must break the practice, and the reason is written on the allow. That case is usually test code. The production path, including the hot path, follows points 1 and 2. A profile-wide or file-wide exclusion is not that allow.
+6. A local allow is legal only where a corner case must break the practice, and the reason is written on the allow. That case is usually test code. The production path, including the hot path, follows points 1 and 2, including only the dedicated writer allowance stated in point 1. A profile-wide or file-wide exclusion is not that allow.
+
+### Rationale
+
+Amended for the SQLite implementation at revision `6b79030` under approved Phase G D1–D3 ([intent](plans/phase-g/intent.md)). The writer queue protects the single writable SQLite connection; the native writer drives its receive and batch-collection futures. The native transaction bridge receives typed commands through blocking channels; the async transaction producer stays on the caller’s task. The bridge does not drive futures with `block_on`.
+
+Owner, 2026-10-25. These crates run on macOS, Linux, and Windows, and some sit on a high-rate write path. The rusqlite writer drains with `yield_now` inside a 1 ms budget. [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) asks `sc-lint-runtime` for the rules. sc-lint 0.8.0 does not have them.
 
 ### Consequences
 
-Sprint `b-2` keeps the grep until sc-lint#640 lands, then deletes it and raises `minimum_version`. Point 2 is in force now, reviewed by `arch-qa`, and becomes a `sc-lint-runtime` failure when that issue ships.
+Sprint `b-2` keeps the grep until sc-lint#640 lands, then deletes it and raises `minimum_version`. Point 2 is in force now, reviewed by `arch-qa`, and becomes a `sc-lint-runtime` failure when that issue ships. These restrictions protect Tokio worker availability and keep timer delays from stretching the writer’s 1 ms coalesce window. The interim cost is maintaining the grep and its exemptions, plus manual lock-lifetime review on every change that adds a lock or an `.await`, because the grep cannot detect a guard held across `.await`.
 
 ### Alternatives Considered
 
@@ -2673,34 +2682,63 @@ Sprint `b-2` keeps the grep until sc-lint#640 lands, then deletes it and raises 
 
 ## ADR-RUN-0012: Rusqlite writer is its own crate; template stores stay sqlx
 
-**Status:** Active  
-**Decision Date:** 2026-10-25  
-**Source:** Owner, 2026-10-25. Copy the atm-core writer machine into a library crate. Do not put it behind a SQL trait shared with sqlx. Amends the "rejected for v0.1" alternative in [ADR-RUN-0301](architecture.md) for this crate only, and the absent-write-actor sentence in [ADR-RUN-0008](architecture.md). Points 1–7 of ADR-RUN-0301 stay in force for generated stores.
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-10-25
+**Last Updated:** 2026-12-05
+**Owner:** Owner
+**Decision Date:** 2026-10-25
+
+Source: Owner, 2026-10-25: copy the atm-core writer into a library crate. This amends the "rejected for v0.1" alternative in ADR-RUN-0301 for this crate only and the absent-write-actor sentence in ADR-RUN-0008. Amended 2026-12-05 under approved Phase G D1–D3 to describe the delivered SQLite boundary.
 
 ### Context
 
-[ADR-RUN-0301](architecture.md) binds `template/crates/store-sqlite` to sqlx 0.9, typed `query!` functions, a read pool plus one write connection, and no write actor. A `StorageBackend` whose `execute` and `query` run the same SQL on rusqlite and on Postgres is the portable query layer that ADR rejects.
+The problem is how to reuse atm-core's SQLite writer for typed row storage and atomic multi-row updates while retaining generated stores' checked SQL policy. Callers need to submit writes without owning the write connection, interleaving atomic transactions, or receiving successful replies before commit. Asynchronous and blocking callers need shared row contracts without a portable raw SQL execution interface.
 
-The measured atm-core path is a different mechanism: one rusqlite connection on one thread, a bounded channel, a 1 ms `yield_now` drain, `BEGIN IMMEDIATE`, one savepoint for a contiguous run of batchable executes, and a reply only after commit. Callers that need a second database construct a second writer. `sc-runtime` does not open either one.
+ADR-RUN-0301 binds `template/crates/store-sqlite` to sqlx 0.9, checked typed `query!` calls, a read pool plus one write connection, and no write actor. It rejects a portable `StorageBackend` that executes the same raw SQL through rusqlite and Postgres. The copied writer is a separate mechanism, constrained by that generated-store policy and the D1–D3 scope.
 
 ### Decision
 
-1. `sc-runtime-db-sqlite` is a workspace crate. Its public handle is `SqliteWriter`. It depends on no other workspace crate. `sc-runtime`, `sc-config`, `sc-transport`, and `sc-command` do not depend on it. Template `store-sqlite` does not depend on it.
-2. There is no `StorageBackend`, no `sc-runtime-db`, no `sc-runtime-db-sqlx`, and no `sc-runtime-db-fsqlite` in this phase. Documents under `docs/sc-runtime-db/`, `docs/sc-runtime-db-sqlx/`, and `docs/sc-runtime-db-fsqlite/` are withdrawn. `docs/sc-runtime-db-sqlite/` is rewritten by sprint `b-1` to this contract.
-3. `SqliteWriter::execute` enqueues. The writer thread is the only rusqlite caller. Contiguous executes share one savepoint inside one `BEGIN IMMEDIATE` transaction. Each caller is answered only after that transaction commits. A `transaction` closure runs alone on that thread and is not folded into another caller's batch.
-4. `yield_now` is the drain. `sleep`, `sleep_until`, and `block_on` are not. A `std::sync::Mutex` guard is not held across `.await` ([ADR-RUN-0011](architecture.md)).
-5. `SqliteWriterError` is the crate's one error enum. It is not `Box<dyn Error>` and not an observability `ErrorCode`.
-6. The facade does not gain a `.db()` method and does not inspect the writer. A project that wants the actor depends on this crate itself. A second database is a second `SqliteWriter` the project constructs.
-7. `SqliteWriter::open` takes a path and nothing else. The channel capacity, batch budget, write deadline, and shutdown join are the constants in the crate architecture. A production caller does not pass options.
+1. `sc-runtime-db-sqlite` is a workspace crate whose public handle is `SharedDb`. It depends on `sc-storage` for shared typed row, storage, query, and atomic contracts. The facade does not gain a `.db()` method or inspect the writer. Applications depend on the SQLite crate directly and construct another `SharedDb` for another database.
+2. The default `async` feature implements `Storage<T>`, `StorageQuery<T>`, and `AtomicStorage`. The separate `blocking` feature implements `BlockingStorage<T>`, `BlockingStorageQuery<T>`, and `BlockingAtomicStorage`. Both ports use the shared `StorageRow`, `StorageValue`, `Filter`, `Order`, and `TransactionSpec` contracts and the same internal typed read and write statements. These are row-operation contracts, not a public raw SQL `execute` or `query` interface. Consumer-owned schema SQL remains available through `SharedDb::apply_schema` on the serialized writer connection.
+3. One native writer thread processes queued typed writes through a bounded queue. A separate reader pool uses read-only connections on native reader threads. The writer drains batches with `yield_now` within a 1 ms budget, without `sleep` or `sleep_until`. Each batch uses `BEGIN IMMEDIATE`, one savepoint per queued typed write, and successful replies only after commit. Read-write atomic transaction commands run apart from other callers' batches and commit or roll back as one unit; asynchronous read-only atomic transactions use the reader pool.
+4. The native writer thread owns a dedicated current-thread Tokio runtime. Its `runtime.block_on` drives queue reception and batch collection on that thread, not a Tokio worker. A `std::sync::Mutex` guard is not held across `.await` (ADR-RUN-0011).
+5. The public error contract is `sc-storage`'s `StorageError` struct, rather than a public `SqliteWriterError`, `Box<dyn Error>`, or observability `ErrorCode`.
+6. File-backed construction is `SharedDb::new(path, observability, reader_lanes)`: the latter arguments are `Arc<dyn SqliteObservability>` and `SharedReadPoolConfig`. In-memory construction is `SharedDb::open_in_memory_with_observability(observability)`. `SharedReadPoolConfig` exposes `Default` with private fields. Writer channel capacity, batch budget, write deadline, and shutdown join settings remain internal constants.
+7. ADR-RUN-0301 points 1–7 continue to govern generated stores, including checked typed sqlx queries. The delivered SQLite traits do not establish an implemented SQLx adapter or the previously proposed portable raw SQL `StorageBackend`. This amendment establishes no implementations named `sc-runtime-db`, `sc-runtime-db-sqlx`, or `sc-runtime-db-fsqlite`. The earlier `docs/sc-runtime-db/`, `docs/sc-runtime-db-sqlx/`, and `docs/sc-runtime-db-fsqlite/` documents were withdrawn; `docs/sc-runtime-db-sqlite/` was assigned to sprint `b-1` for rewriting to the writer contract.
+
+### Rationale
+
+- Reusing the copied writer provides serialized writes and commit acknowledgements while typed row contracts serve both caller ports.
+- A row-operation interface does not require rusqlite and Postgres to execute identical raw SQL, so it preserves the distinction from the portable query layer rejected by ADR-RUN-0301.
+
+### Alternatives Considered
+
+#### Alternative 1: Retain the v0.1 omission of the writer library
+
+**Description:** Keep the writer library rejected as in the original ADR-RUN-0301 alternative, leaving generated stores with their sqlx connection model and no write actor.
+
+**Why Rejected:** The owner's 2026-10-25 decision explicitly selects reuse of the atm-core writer library for callers needing its serialized write mechanism. This is a limited amendment; generated stores retain their checked sqlx policy.
+
+#### Alternative 2: Portable raw SQL storage layer
+
+**Description:** Put the rusqlite writer behind a `StorageBackend` whose `execute` and `query` run the same SQL on rusqlite and Postgres.
+
+**Why Rejected:** ADR-RUN-0301 rejects that portable query layer in favor of checked typed sqlx queries for generated stores. The delivered shared row contracts do not make raw SQL the shared interface.
 
 ### Consequences
 
-Sprint `b-1` lands the crate, its boundary manifest, and the rewritten crate doc. The template sqlx store is unchanged. This sprint does not add a Postgres store. `store-postgres` is sprint `b-5`. `store-mysql` is sprint `b-6`. Amended 2026-10-25.
+- Callers share typed row operations across asynchronous and blocking access, with explicit atomic transaction boundaries. A successful write reply indicates that its transaction committed.
+- Queued typed writes share one bounded queue and one writer thread, creating a serialization point. The library also owns native reader threads and separate read-only connections.
+- Consumers express data operations through typed contracts and retain schema ownership through `apply_schema`. They cannot externally tune writer constants or individual read-pool configuration fields.
+- The project maintains the rusqlite writer library alongside generated stores using checked sqlx queries. Shared row traits alone supply no SQLx adapter.
+
+The historical delivery assignments were sprint `b-1` for the writer crate, boundary manifest, and rewritten crate doc; `b-5` for `store-postgres`; and `b-6` for `store-mysql`. This D1–D3 amendment adds no scheduling commitment.
 
 ### Related Documents
 
 - [ADR-RUN-0301](architecture.md) points 1–7.
-- [ADR-RUN-0011](architecture.md).
+- [ADR-RUN-0008](architecture.md), [ADR-RUN-0011](architecture.md).
 - [REQ-RUN-0001](requirements.md), [REQ-RUN-0005](requirements.md), [REQ-RUN-0308](requirements.md).
 
 ## ADR-RUN-0013: sc-cron is the SQLite cron crate
@@ -3321,26 +3359,26 @@ tool checks them.
 ## ADR-RUN-0023: One storage contract; SQLite writer and sqlx pool as adapters; cron as a consumer
 
 **Status:** Proposed  
-**Version:** 0.1.0  
+**Version:** 0.2.0
 **Created:** 2026-12-04  
-**Last Updated:** 2026-12-04  
+**Last Updated:** 2026-12-05
 **Owner:** pyr  
 **Decision Date:** 2026-12-04  
 
 ### Context
 
-Storage today takes three paths: a blocking SQLite writer, a separate SQLite store and database file inside sc-cron, and generated sqlx stores per engine. The PRD asks for one contract over SQLite, Postgres and MySQL (PRD-STO-1, PRD-STO-2); the atm-core SQLite writer is already measured (PRD-STO-3, PRD-STO-4); sqlx is an async library; and cron must run in the application database with no connection of its own (PRD-CRON-2 to PRD-CRON-4).
+Before Phase G, storage took three paths: a blocking SQLite writer, a separate SQLite store and database file inside sc-cron, and generated sqlx stores per engine. The PRD asks for one contract over SQLite, Postgres and MySQL (PRD-STO-1, PRD-STO-2); the atm-core SQLite writer is already measured (PRD-STO-3, PRD-STO-4); sqlx is an async library; and cron must run in the application database with no connection of its own (PRD-CRON-2 to PRD-CRON-4).
 
 **Problem Statement:**
 
-A consumer cannot change engine without changing its code, and cron rows cannot share the application database.
+The separate storage paths prevent a consumer from changing engine without changing its storage code and prevent cron rows from sharing the application database.
 
 ### Decision
 
-1. `sc-storage` holds one storage contract, `Storage<T>`, which reads and writes `T`.
-2. `sc-runtime-db-sqlite` is the SQLite adapter and is a copy of the atm-core writer.
-3. `sc-runtime-db-sqlx` is the Postgres and MySQL adapter and uses sqlx.
-4. Sync and async are separate traits, each behind its own cargo feature, and the sqlx adapter has no sync form.
+1. `sc-storage` holds one generic base storage contract, `Storage<T>`, limited to reading and writing `T`. Query operations and atomic multi-row units have separate extension contracts.
+2. `sc-runtime-db-sqlite` is the SQLite adapter, adapted from the copied atm-core writer. Its public `SharedDb` implements the storage contracts over a serial writer and a reader pool.
+3. The approved Postgres and MySQL adapter is `sc-runtime-db-sqlx`, using sqlx behind the same storage contracts. This is the separate D6 delivery; the crate is not implemented in the D1–D3 code described here.
+4. Async and blocking are separate traits, behind the separate `async` and `blocking` Cargo features. The approved sqlx adapter has no blocking form.
 5. The application creates and updates its tables from one management point.
 6. `sc-cron` is a consumer of `Storage<T>` and opens no database of its own.
 
@@ -3395,3 +3433,7 @@ Implement the SQLite adapter on the sqlx SQLite driver.
 **Why Rejected:**
 
 The PRD brings in the atm-core writer for SQLite (PRD-STO-3, PRD-STO-4).
+
+### Implementation
+
+As built at `6b79030`, `sc-storage` exports `Storage<T>`, `StorageQuery<T>` and `AtomicStorage` with shared transaction handles and adapter drivers; its blocking module exposes the corresponding blocking contracts. The SQLite `SharedDb` implements both feature sets. Applications define their row types and apply their own schema through `SharedDb::apply_schema`; sc-cron consumes these contracts for its rows in the application database. These are the approved D1–D3 foundation; the Postgres/MySQL direction remains D6.
