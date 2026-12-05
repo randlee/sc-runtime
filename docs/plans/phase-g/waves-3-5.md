@@ -152,6 +152,8 @@ pub mod conformance {
 
 **Lines:** about +910, estimate: async about +620 (derived from measured counts: the trial with items 1, 2, 5 and the two clean error commits counts sqlite 3,817; less the trial's wave-2 3,064 and g-sqlite-errors' 164 leaves 589; conflicting hunks about +30); blocking about +125 (storage and query about +60, the async twin is 57 measured; the driver about +65, plumbing only over the shared statement layer); restores about +150 (the listed items' lines at `b98c850`, counted when the wave-2 deletion lands); `apply_schema` about +15. Above +1,050 it comes back to pyr.
 
+- The copied `reader_pool.rs` test helper `wait_for_metrics` (a `yield_now` poll under a 30 s timeout, `a681535` line 1388) is replaced: the reader worker signals a test-only `tokio::sync::Notify` when it updates the counters, the tests await that signal and then assert; no poll and no timeout remain in those tests (folds run-e0mn.56).
+
 **Does not close:** cron on SQLite (g-apps).
 
 ## g-cron (wave 4)
