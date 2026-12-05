@@ -248,7 +248,7 @@ pub async fn transaction_retries_conflict<S: AtomicStorage>(
     storage: &S,
 ) -> Result<(), StorageError> {
     let mut calls = 0;
-    let result = storage
+    storage
         .transaction(
             &TransactionSpec::new("conformance conflict", Mode::ReadOnly),
             |_| {
@@ -269,7 +269,6 @@ pub async fn transaction_retries_conflict<S: AtomicStorage>(
             },
         )
         .await?;
-    assert_eq!(result, ());
     assert_eq!(calls, 2);
     Ok(())
 }

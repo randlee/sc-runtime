@@ -170,7 +170,7 @@ pub fn transaction_retries_conflict<S: BlockingAtomicStorage>(
     storage: &S,
 ) -> Result<(), StorageError> {
     let mut calls = 0;
-    let result = storage.transaction(
+    storage.transaction(
         TransactionSpec::new("blocking conformance conflict", TransactionMode::ReadOnly),
         |_| {
             calls += 1;
@@ -187,7 +187,6 @@ pub fn transaction_retries_conflict<S: BlockingAtomicStorage>(
             }
         },
     )?;
-    assert_eq!(result, ());
     assert_eq!(calls, 2);
     Ok(())
 }
