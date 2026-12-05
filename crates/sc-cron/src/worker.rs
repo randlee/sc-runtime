@@ -63,9 +63,13 @@ use worker_runs::{cancel_slot_run, finished, panic_message};
 pub(crate) use worker_runs::{event_record, failed_outcome, terminal_event};
 
 impl Schedule {
-    pub(crate) fn deadline(&self, now: Instant) -> Instant {
-        now.checked_add(self.spec.timeout.get()).unwrap_or(now)
+    pub(crate) fn deadline(&self, now: Instant) -> Option<Instant> {
+        now.checked_add(self.spec.timeout.get())
     }
+}
+
+pub(crate) fn deadline_overflow() -> RunOutcome {
+    CronError::HookFailed("deadline overflows the clock".into()).recorded()
 }
 
 pub(crate) fn launched_fields(deadline: Instant, now: Instant) -> serde_json::Value {
@@ -706,7 +710,8 @@ where
                 index += 1;
                 continue;
             }
-            self.launch_selected(index, missed, run_correlation(&schedule, Some(due)));
+            self.launch_selected(index, missed, run_correlation(&schedule, Some(due)))
+                .await;
             let Some(slot) = self.slots.get(index) else {
                 return;
             };
@@ -719,7 +724,7 @@ where
         }
     }
 
-    fn launch_selected(&mut self, index: usize, missed: bool, correlation: RunCorrelation) {
+    async fn launch_selected(&mut self, index: usize, missed: bool, correlation: RunCorrelation) {
         let Some(slot) = self.slots.get(index) else {
             return;
         };
@@ -749,11 +754,11 @@ where
                     None,
                 );
             }
-            self.launch(index, correlation);
+            self.launch(index, correlation).await;
         }
     }
 
-    fn launch(&mut self, index: usize, correlation: RunCorrelation) {
+    async fn launch(&mut self, index: usize, correlation: RunCorrelation) {
         if !self.controller.admit_launch() {
             return;
         }
@@ -762,14 +767,20 @@ where
             self.slots.get(index).map(|slot| &slot.schedule.spec.hook),
             Some(HookTarget::Monty { .. })
         ) {
-            self.launch_monty(index, correlation);
+            self.launch_monty(index, correlation).await;
             return;
         }
         let monotonic = self.clock.monotonic_now();
         let Some(slot) = self.slots.get_mut(index) else {
             return;
         };
-        let deadline = slot.schedule.deadline(monotonic);
+        let Some(deadline) = slot.schedule.deadline(monotonic) else {
+            let schedule = slot.schedule.clone();
+            self.controller.note_ordinary_completion();
+            self.record(&schedule, deadline_overflow(), correlation)
+                .await;
+            return;
+        };
         let handle = match resolve(
             &self.job,
             &slot.schedule,

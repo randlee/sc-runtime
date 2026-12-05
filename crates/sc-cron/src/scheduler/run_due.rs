@@ -333,7 +333,10 @@ where
         return None;
     }
     let monotonic = scheduler.core.clock.monotonic_now();
-    let deadline = row.deadline(monotonic);
+    let Some(deadline) = row.deadline(monotonic) else {
+        drop(name_guard);
+        return Some(overflowed_due(row, next, correlation));
+    };
     let clock = Arc::clone(&scheduler.core.clock);
     crate::worker::log(
         &scheduler.coord.logger,
@@ -364,6 +367,15 @@ where
         Arc::clone(&scheduler.coord.logger),
         (Arc::clone(&scheduler.environment), correlation),
     ))
+}
+
+fn overflowed_due(
+    row: Schedule,
+    next: Option<DateTime<Utc>>,
+    correlation: RunCorrelation,
+) -> Launched {
+    let handle = tokio::spawn(async { Report::Ran(crate::worker::deadline_overflow()) });
+    (row, next, DueTask::Abortable(handle), correlation)
 }
 
 async fn store_next_before_launch<S, C, J>(

@@ -19,6 +19,38 @@ use tokio::task::JoinError;
 use super::*;
 use crate::clock::sleep_until_monotonic;
 
+#[cfg(feature = "monty")]
+fn reused_environment(
+    phase: crate::HookEvent,
+    session: Option<&crate::monty_run::MontySession>,
+) -> Option<Arc<crate::environment::EnvironmentSnapshot>> {
+    if phase == crate::HookEvent::Tick {
+        session.map(|s| Arc::clone(&s.environment))
+    } else {
+        None
+    }
+}
+
+#[cfg(feature = "monty")]
+async fn feed_environment<C: Clock>(
+    snapshot: Option<Arc<crate::environment::EnvironmentSnapshot>>,
+    host: &crate::HookEnvironmentHost,
+    clock: &C,
+    schedule: &Schedule,
+    deadline: Instant,
+) -> Result<Arc<crate::environment::EnvironmentSnapshot>, crate::monty_run::FeedDone> {
+    match snapshot {
+        Some(environment) => Ok(environment),
+        None => host
+            .snapshot(clock, schedule, deadline)
+            .await
+            .map_err(|outcome| crate::monty_run::FeedDone {
+                session: None,
+                result: crate::monty_run::FeedResult::Outcome(outcome),
+            }),
+    }
+}
+
 impl<C> Worker<C>
 where
     C: Clock + 'static,
@@ -155,18 +187,19 @@ where
     }
 
     #[cfg(feature = "monty")]
-    pub(super) fn launch_monty(&mut self, index: usize, correlation: RunCorrelation) {
+    pub(super) async fn launch_monty(&mut self, index: usize, correlation: RunCorrelation) {
         let name = self
             .slots
             .get(index)
             .map(|slot| slot.schedule.spec.name.clone());
         let session = name.as_ref().and_then(|name| self.coord.take_repl(name));
         let guard = MontyFeedGuard::enter(&self.coord);
-        self.spawn_feed(index, crate::HookEvent::Stop, session, guard, correlation);
+        self.spawn_feed(index, crate::HookEvent::Stop, session, guard, correlation)
+            .await;
     }
 
     #[cfg(feature = "monty")]
-    fn spawn_feed(
+    async fn spawn_feed(
         &mut self,
         index: usize,
         phase: crate::HookEvent,
@@ -186,34 +219,34 @@ where
         let clock = Arc::clone(&self.clock);
         let monotonic = self.clock.monotonic_now();
         let deadline = if phase == crate::HookEvent::Tick {
-            session.as_ref().map_or(monotonic, |s| s.deadline)
+            Some(session.as_ref().map_or(monotonic, |s| s.deadline))
         } else {
             schedule.deadline(monotonic)
         };
-        let snapshot = if phase == crate::HookEvent::Tick {
-            session.as_ref().map(|s| Arc::clone(&s.environment))
-        } else {
-            None
+        let Some(deadline) = deadline else {
+            drop(guard);
+            self.controller.note_ordinary_completion();
+            self.record(&schedule, super::deadline_overflow(), correlation)
+                .await;
+            return;
         };
+        let snapshot = reused_environment(phase, session.as_ref());
         let environment_host = Arc::clone(&self.environment);
         let hosts = Arc::clone(&self.hosts);
         let logger = Arc::clone(&self.coord.logger);
         let feed_correlation = correlation.clone();
         let handle = tokio::spawn(async move {
-            let environment = match snapshot {
-                Some(environment) => environment,
-                None => match environment_host
-                    .snapshot(clock.as_ref(), &schedule, deadline)
-                    .await
-                {
-                    Ok(environment) => environment,
-                    Err(outcome) => {
-                        return crate::monty_run::FeedDone {
-                            session: None,
-                            result: crate::monty_run::FeedResult::Outcome(outcome),
-                        };
-                    }
-                },
+            let environment = match feed_environment(
+                snapshot,
+                &environment_host,
+                clock.as_ref(),
+                &schedule,
+                deadline,
+            )
+            .await
+            {
+                Ok(environment) => environment,
+                Err(done) => return done,
             };
             crate::monty_run::drive_feed(
                 clock,
@@ -386,7 +419,8 @@ where
                     done.session,
                     tick_guard,
                     correlation.clone(),
-                );
+                )
+                .await;
             }
             FeedResult::Outcome(outcome) => {
                 let keep = matches!(outcome, RunOutcome::Ok) && !interrupt;
