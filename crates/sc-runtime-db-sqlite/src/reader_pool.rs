@@ -48,22 +48,8 @@ impl WorkerStatus {
 struct RequestId(usize);
 
 impl RequestId {
-    const NONE: usize = usize::MAX;
-
     fn next(source: &AtomicUsize) -> Self {
         Self(source.fetch_add(1, Ordering::Relaxed))
-    }
-
-    fn is_active(source: &AtomicUsize, expected: Self) -> bool {
-        source.load(Ordering::Acquire) == expected.0
-    }
-
-    fn activate(self, source: &AtomicUsize) {
-        source.store(self.0, Ordering::Release);
-    }
-
-    fn clear(source: &AtomicUsize) {
-        source.store(Self::NONE, Ordering::Release);
     }
 }
 
@@ -248,10 +234,21 @@ struct WorkerRegistry {
 
 struct WorkerState {
     status: AtomicUsize,
-    active: AtomicBool,
-    active_request: AtomicUsize,
+    active_request: Mutex<Option<RequestId>>,
+    #[cfg(test)]
+    after_clear: Mutex<Option<RequestTransitionGate>>,
+    #[cfg(test)]
+    before_interrupt: Mutex<Option<RequestTransitionGate>>,
+    #[cfg(test)]
+    before_quarantine: Mutex<Option<RequestTransitionGate>>,
     #[cfg(test)]
     reclaimed: Mutex<Option<std::sync::mpsc::Sender<RequestId>>>,
+}
+
+#[cfg(test)]
+struct RequestTransitionGate {
+    arrived: std::sync::mpsc::Sender<()>,
+    release: std::sync::mpsc::Receiver<()>,
 }
 
 struct WorkerReservation {
@@ -484,10 +481,7 @@ impl ReaderPool {
         (self.inner.watchdog)(
             grace,
             Box::new(move || {
-                if !pool.shutting_down.load(Ordering::Acquire)
-                    && reservation.state.active.load(Ordering::Acquire)
-                    && RequestId::is_active(&reservation.state.active_request, request_id)
-                {
+                if !pool.shutting_down.load(Ordering::Acquire) {
                     pool.quarantine_if_still_active(reservation.id, request_id);
                 }
             }),
@@ -500,10 +494,35 @@ impl ReaderPool {
         request_id: RequestId,
         deadline: Duration,
     ) -> ReadLaneError {
-        if reservation.state.active.load(Ordering::Acquire)
-            && RequestId::is_active(&reservation.state.active_request, request_id)
-        {
-            reservation.interrupt.interrupt();
+        let interrupted = {
+            let active = reservation
+                .state
+                .active_request
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if *active == Some(request_id) {
+                // The same lock protects worker activation and clearing, so
+                // this interrupt cannot cross into another request.
+                #[cfg(test)]
+                if let Some(gate) = reservation
+                    .state
+                    .before_interrupt
+                    .lock()
+                    .expect("test interrupt gate")
+                    .take()
+                {
+                    gate.arrived
+                        .send(())
+                        .expect("test observes checked request");
+                    gate.release.recv().expect("test releases interruption");
+                }
+                reservation.interrupt.interrupt();
+                true
+            } else {
+                false
+            }
+        };
+        if interrupted {
             self.inner
                 .metrics
                 .interrupted_while_active
@@ -564,8 +583,13 @@ impl PoolInner {
         let (sender, receiver) = tokio::sync::mpsc::channel(self.queue_per_worker);
         let state = Arc::new(WorkerState {
             status: AtomicUsize::new(WorkerStatus::Ready as usize),
-            active: AtomicBool::new(false),
-            active_request: AtomicUsize::new(RequestId::NONE),
+            active_request: Mutex::new(None),
+            #[cfg(test)]
+            after_clear: Mutex::new(None),
+            #[cfg(test)]
+            before_interrupt: Mutex::new(None),
+            #[cfg(test)]
+            before_quarantine: Mutex::new(None),
             #[cfg(test)]
             reclaimed: Mutex::new(None),
         });
@@ -662,9 +686,12 @@ impl PoolInner {
         let Some(worker) = workers.active.iter().find(|worker| worker.id == worker_id) else {
             return;
         };
-        if !worker.state.active.load(Ordering::Acquire)
-            || !RequestId::is_active(&worker.state.active_request, request_id)
-        {
+        let active = worker
+            .state
+            .active_request
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *active != Some(request_id) {
             return;
         }
         let existing = workers
@@ -676,6 +703,19 @@ impl PoolInner {
             .count();
         if existing >= self.config.max_quarantined.get() {
             return;
+        }
+        #[cfg(test)]
+        if let Some(gate) = worker
+            .state
+            .before_quarantine
+            .lock()
+            .expect("test quarantine gate")
+            .take()
+        {
+            gate.arrived
+                .send(())
+                .expect("test observes checked request");
+            gate.release.recv().expect("test releases quarantine");
         }
         if WorkerStatus::compare_exchange(
             &worker.state.status,
@@ -875,27 +915,27 @@ fn run_worker(
                 .unwrap_or(u64::MAX),
             Ordering::Relaxed,
         );
-        if WorkerStatus::load(&state.status) != WorkerStatus::Ready {
-            (request.run)(
-                &connection,
-                target.as_ref(),
-                RequestDisposition::Rejected(ReadLaneError::Saturated {
+        let disposition = {
+            let mut active = state
+                .active_request
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if WorkerStatus::load(&state.status) != WorkerStatus::Ready {
+                Some(RequestDisposition::Rejected(ReadLaneError::Saturated {
                     reason: "reader worker is quarantined",
-                }),
-            );
+                }))
+            } else if now >= request.deadline {
+                metrics.expired_in_queue.fetch_add(1, Ordering::Relaxed);
+                Some(RequestDisposition::ExpiredInQueue)
+            } else {
+                *active = Some(request.id);
+                None
+            }
+        };
+        if let Some(disposition) = disposition {
+            (request.run)(&connection, target.as_ref(), disposition);
             continue;
         }
-        if now >= request.deadline {
-            metrics.expired_in_queue.fetch_add(1, Ordering::Relaxed);
-            (request.run)(
-                &connection,
-                target.as_ref(),
-                RequestDisposition::ExpiredInQueue,
-            );
-            continue;
-        }
-        request.id.activate(&state.active_request);
-        state.active.store(true, Ordering::Release);
         metrics.in_flight.fetch_add(1, Ordering::Relaxed);
         let started = Instant::now();
         (request.run)(&connection, target.as_ref(), RequestDisposition::Execute);
@@ -904,8 +944,14 @@ fn run_worker(
             Ordering::Relaxed,
         );
         metrics.in_flight.fetch_sub(1, Ordering::Relaxed);
-        state.active.store(false, Ordering::Release);
-        RequestId::clear(&state.active_request);
+        let retired = {
+            let mut active = state
+                .active_request
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            *active = None;
+            WorkerStatus::load(&state.status) == WorkerStatus::Quarantined
+        };
         #[cfg(test)]
         if let Some(sender) = state
             .reclaimed
@@ -915,8 +961,20 @@ fn run_worker(
         {
             let _ = sender.send(request.id);
         }
-        if WorkerStatus::load(&state.status) == WorkerStatus::Quarantined {
+        if retired {
             return true;
+        }
+        #[cfg(test)]
+        if let Some(gate) = state
+            .after_clear
+            .lock()
+            .expect("test transition gate")
+            .take()
+        {
+            gate.arrived
+                .send(())
+                .expect("test observes cleared request");
+            gate.release.recv().expect("test releases next activation");
         }
     }
     false
@@ -1507,6 +1565,212 @@ mod tests {
             0
         );
         assert_eq!(metrics.pool_size.load(Ordering::Relaxed), 1);
+    }
+
+    #[tokio::test]
+    async fn stale_expiry_and_quarantine_cannot_cross_request_turnover() {
+        let (pool, mut watchdogs) = controlled_pool(test_config(1, 2, Duration::ZERO, 1));
+        let stale = pool.reserve_worker().expect("worker reservation");
+        let state = Arc::clone(&stale.state);
+        let worker_id = stale.id;
+        let old_id = super::RequestId(pool.inner.next_request.load(Ordering::Relaxed));
+        let (arrived_tx, arrived_rx) = std::sync::mpsc::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel();
+        *state.after_clear.lock().expect("transition gate") = Some(super::RequestTransitionGate {
+            arrived: arrived_tx,
+            release: release_rx,
+        });
+        assert_eq!(
+            signaled_read(&pool, |connection, _| {
+                connection
+                    .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
+                    .map_err(|error| crate::ReadLaneError::Unavailable {
+                        message: error.to_string(),
+                    })
+            })
+            .await
+            .expect("first request"),
+            1
+        );
+        arrived_rx.recv().expect("worker cleared old request");
+        let (reclaimed_tx, reclaimed_rx) = std::sync::mpsc::channel();
+        *state.reclaimed.lock().expect("reclamation signal") = Some(reclaimed_tx);
+        tokio::time::pause();
+        let mut next = Box::pin(pool.submit_with_class_at(
+            pool.now() + Duration::from_secs(1),
+            Duration::from_secs(1),
+            None,
+            |connection, _| {
+                connection
+                    .query_row("SELECT 2", [], |row| row.get::<_, i64>(0))
+                    .map_err(|error| crate::ReadLaneError::Unavailable {
+                        message: error.to_string(),
+                    })
+            },
+        ));
+        poll_pending(next.as_mut()).await;
+        let outcome = pool.expire_waiting_request(stale, old_id, Duration::ZERO);
+        assert!(matches!(
+            outcome,
+            crate::ReadLaneError::DeadlineExpired {
+                stage: "waiting in queue",
+                ..
+            }
+        ));
+        pool.inner.quarantine_if_still_active(worker_id, old_id);
+        assert_eq!(
+            super::WorkerStatus::load(&state.status),
+            super::WorkerStatus::Ready
+        );
+        assert!(
+            watchdogs.try_recv().is_err(),
+            "stale expiry did not schedule quarantine"
+        );
+        release_tx
+            .send(())
+            .expect("worker waits before next activation");
+        reclaimed_rx.recv().expect("next real request reclaimed");
+        assert_eq!(next.await.expect("next request is uninterrupted"), 2);
+        tokio::time::resume();
+        assert_eq!(
+            pool.inner
+                .metrics
+                .interrupted_while_active
+                .load(Ordering::Relaxed),
+            0
+        );
+        assert_eq!(pool.inner.metrics.quarantined.load(Ordering::Relaxed), 0);
+    }
+
+    async fn checked_action_fences_turnover(quarantine: bool) {
+        let (pool, mut watchdogs) = controlled_pool(test_config(1, 2, Duration::ZERO, 1));
+        let pool = Arc::new(pool);
+        let reservation = pool.reserve_worker().expect("native worker");
+        let state = Arc::clone(&reservation.state);
+        let id = super::RequestId(pool.inner.next_request.load(Ordering::Relaxed));
+        let (events_tx, mut events_rx) = tokio::sync::mpsc::unbounded_channel();
+        *pool
+            .inner
+            .lifecycle_events
+            .lock()
+            .expect("lifecycle observer") = Some(events_tx);
+        let (reclaimed_tx, reclaimed_rx) = std::sync::mpsc::channel();
+        *state.reclaimed.lock().expect("reclamation observer") = Some(reclaimed_tx);
+        let (checked_tx, checked_rx) = std::sync::mpsc::channel();
+        let (proceed_tx, proceed_rx) = std::sync::mpsc::channel();
+        let gate = Some(super::RequestTransitionGate {
+            arrived: checked_tx,
+            release: proceed_rx,
+        });
+        if quarantine {
+            *state.before_quarantine.lock().expect("quarantine gate") = gate;
+        } else {
+            *state.before_interrupt.lock().expect("interrupt gate") = gate;
+        }
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel();
+        tokio::time::pause();
+        let mut first = Box::pin(pool.submit_with_class_at(
+            pool.now() + Duration::from_secs(1),
+            Duration::from_secs(1),
+            None,
+            move |connection, _| {
+                started_tx.send(()).expect("test observes execution");
+                release_rx.recv().expect("test releases first request");
+                connection
+                    .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
+                    .map_err(|error| crate::ReadLaneError::Unavailable {
+                        message: error.to_string(),
+                    })
+            },
+        ));
+        poll_pending(first.as_mut()).await;
+        started_rx.recv().expect("first request active");
+        let checked = if quarantine {
+            let outcome = pool.expire_waiting_request(reservation, id, Duration::ZERO);
+            assert!(matches!(
+                outcome,
+                crate::ReadLaneError::DeadlineExpired {
+                    stage: "executing active query",
+                    ..
+                }
+            ));
+            let check = watchdogs.recv().await.expect("watchdog action");
+            std::thread::spawn(check)
+        } else {
+            let expirer = Arc::clone(&pool);
+            std::thread::spawn(move || {
+                let outcome = expirer.expire_waiting_request(reservation, id, Duration::ZERO);
+                assert!(matches!(
+                    outcome,
+                    crate::ReadLaneError::DeadlineExpired {
+                        stage: "executing active query",
+                        ..
+                    }
+                ));
+            })
+        };
+        checked_rx.recv().expect("handler checked the live request");
+        assert!(
+            matches!(
+                state.active_request.try_lock(),
+                Err(std::sync::TryLockError::WouldBlock)
+            ),
+            "request turnover remains fenced through the checked action"
+        );
+        release_tx
+            .send(())
+            .expect("first request waits for release");
+        proceed_tx.send(()).expect("checked action waits for test");
+        checked.join().expect("checked handler");
+        reclaimed_rx.recv().expect("first request reclaimed");
+        assert_eq!(first.await.expect("first native read"), 1);
+        tokio::time::resume();
+        if quarantine {
+            assert_eq!(
+                events_rx.recv().await.expect("quarantine event"),
+                WorkerLifecycleEvent::Quarantined
+            );
+            assert_eq!(
+                events_rx.recv().await.expect("replacement event"),
+                WorkerLifecycleEvent::RetiredReplaced
+            );
+        } else {
+            watchdogs.recv().await.expect("delayed watchdog")();
+        }
+        assert_eq!(
+            signaled_read(&pool, |connection, _| {
+                connection
+                    .query_row("SELECT 2", [], |row| row.get::<_, i64>(0))
+                    .map_err(|error| crate::ReadLaneError::Unavailable {
+                        message: error.to_string(),
+                    })
+            })
+            .await
+            .expect("next native request is uninterrupted"),
+            2
+        );
+        assert_eq!(
+            pool.inner.metrics.quarantined.load(Ordering::Relaxed),
+            u64::from(quarantine)
+        );
+        assert_eq!(
+            pool.inner
+                .metrics
+                .current_quarantined_workers
+                .load(Ordering::Relaxed),
+            0
+        );
+    }
+
+    #[tokio::test]
+    async fn checked_interrupt_is_atomic_with_request_turnover() {
+        checked_action_fences_turnover(false).await;
+    }
+
+    #[tokio::test]
+    async fn checked_quarantine_is_atomic_with_request_reclamation() {
+        checked_action_fences_turnover(true).await;
     }
 
     async fn wait_for_metrics(
