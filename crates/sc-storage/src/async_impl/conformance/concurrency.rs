@@ -66,14 +66,18 @@ pub fn assert_constraint_failure(error: &StorageError, code: &str) {
 }
 
 /// REQ-STO-0004: an operation waits until the adapter's controlled expiry.
-/// `expire` advances the injected clock after the operation first suspends.
-pub async fn deadline_failure_is_typed<F, T, E>(
+/// `expire` advances the injected clock after the adapter's parked signal resolves.
+pub async fn deadline_failure_is_typed<F, T, P, H, E>(
     operation: F,
+    parked: P,
+    hang_guard: H,
     expire: E,
     code: &str,
     retryable: bool,
 ) where
     F: Future<Output = Result<T, StorageError>>,
+    P: Future<Output = ()>,
+    H: Future<Output = ()>,
     E: Future<Output = ()>,
 {
     let mut operation = std::pin::pin!(operation);
@@ -83,6 +87,23 @@ pub async fn deadline_failure_is_typed<F, T, E>(
             "operation must wait behind the held resource"
         );
         Poll::Ready(())
+    })
+    .await;
+    let mut parked = std::pin::pin!(parked);
+    let mut hang_guard = std::pin::pin!(hang_guard);
+    poll_fn(|cx| {
+        if parked.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(());
+        }
+        assert!(
+            hang_guard.as_mut().poll(cx).is_pending(),
+            "hang guard fired before operation reached the parked signal"
+        );
+        assert!(
+            operation.as_mut().poll(cx).is_pending(),
+            "operation completed before reaching the parked signal"
+        );
+        Poll::Pending
     })
     .await;
     expire.await;
@@ -244,7 +265,7 @@ pub async fn serialized_transaction_times_out_behind_first<S, T, A, R, I, L>(
     release: L,
 ) -> Result<(), StorageError>
 where
-    S: AtomicStorage,
+    S: AtomicStorage + Storage<Item>,
     T: AtomicStorage + Storage<Item>,
     A: FnOnce() + Send + 'static,
     R: Future<Output = ()> + Send + 'static,
@@ -286,7 +307,7 @@ where
     let (result, ()) = both(first, control).await;
     result?;
     assert_eq!(
-        shortened_storage.read_all().await?,
+        Storage::<Item>::read_all(first_storage).await?,
         [item(1, "first", None)]
     );
     Ok(())
