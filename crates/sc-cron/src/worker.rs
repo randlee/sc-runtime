@@ -36,7 +36,6 @@
 
 use crate::constants as events;
 use crate::constants::EXHAUSTED;
-use crate::constants::MIN_RELOAD_POLL;
 use crate::constants::RELOAD_RETRY_MAX_SECS;
 use crate::constants::RELOAD_RETRY_MAX_SHIFT;
 
@@ -369,7 +368,7 @@ where
             retry: ReloadRetry::default(),
             write_retry: ReloadRetry::default(),
             pending_ends: Vec::new(),
-            reload_poll: chrono::Duration::from_std(parts.reload_poll.max(MIN_RELOAD_POLL))
+            reload_poll: chrono::Duration::from_std(parts.reload_poll)
                 .unwrap_or(chrono::Duration::MAX),
             poll_due: None,
         }
