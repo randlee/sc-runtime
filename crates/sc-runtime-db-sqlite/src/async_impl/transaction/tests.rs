@@ -13,6 +13,7 @@ use std::{
 const FAILURE_GUARD: std::time::Duration = std::time::Duration::from_secs(1800);
 mod edges;
 mod rollback;
+mod terminal;
 
 type Producer = Box<dyn for<'a> FnMut(&'a mut Transaction<'_>) -> TransactionFuture<'a, ()> + Send>;
 struct Held {

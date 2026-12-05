@@ -26,14 +26,6 @@ impl<T> ReplySlot<T> {
             accepted,
         )
     }
-    pub(crate) fn is_closed(&self) -> bool {
-        match &self.sender {
-            #[cfg(feature = "async")]
-            Sender::Async(sender) => sender.is_closed(),
-            #[cfg(feature = "blocking")]
-            Sender::Blocking(_) => false,
-        }
-    }
     pub(crate) fn accept(&self) {
         self.accepted.store(true, Ordering::Release);
     }

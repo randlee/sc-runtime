@@ -177,17 +177,25 @@ async fn producer_run<R, F>(
     ready: Ready,
     spec: &TransactionSpec,
     mut producer: F,
+    expiry: impl Future<Output = ()>,
 ) -> Result<R, StorageError>
 where
     R: Send,
     F: for<'a> FnMut(&'a mut Transaction<'_>) -> TransactionFuture<'a, R> + Send,
 {
-    ready.await.map_err(|_| closed())???;
-    let result = {
-        let mut handle = Transaction::new(&mut driver, spec.mode());
-        let result = producer(&mut handle).await;
-        handle.finish(result)
-    };
+    let result = race(
+        async {
+            ready.await.map_err(|_| closed())???;
+            let mut handle = Transaction::new(&mut driver, spec.mode());
+            let result = producer(&mut handle).await;
+            handle.finish(result)
+        },
+        expiry,
+        deadline(spec.mode()),
+    )
+    .await?;
+    // Once the producer finishes, await the true terminal outcome. A deadline
+    // must never replace a successful COMMIT reply with a timeout.
     let finished = driver.finish(result.is_ok()).await;
     result.and_then(|value| finished.map(|()| value))
 }
@@ -205,12 +213,7 @@ where
 {
     let (begin, ready, _waiting, driver) = begin(crate::writer::CHANNEL_CAPACITY);
     submit_begin(db, begin, admission_expiry).await?;
-    race(
-        producer_run(driver, ready, spec, producer),
-        reply_expiry(),
-        deadline(spec.mode()),
-    )
-    .await?
+    producer_run(driver, ready, spec, producer, reply_expiry()).await
 }
 pub(super) async fn submit_begin(
     db: &SharedDb,
@@ -240,30 +243,20 @@ where
     R: Send,
     F: for<'a> FnMut(&'a mut Transaction<'_>) -> TransactionFuture<'a, R> + Send,
 {
-    let run = async {
-        if db.target_path().is_none() {
-            writer_transaction(
-                db,
-                spec,
-                producer,
-                std::future::pending(),
-                std::future::pending::<()>,
-            )
-            .await
-        } else {
-            let (begin, ready, _waiting, driver) = begin(crate::writer::CHANNEL_CAPACITY);
-            let reader =
-                db.read_with_deadline_async(db.read_pool.request_deadline(), move |connection| {
-                    crate::transaction::read_only(connection, begin);
-                    Ok(())
-                });
-            let produce = producer_run(driver, ready, spec, producer);
-            let (read, produced) = tokio::join!(reader, produce);
-            read?;
-            produced
-        }
-    };
-    race(run, expiry, deadline(spec.mode())).await?
+    if db.target_path().is_none() {
+        writer_transaction(db, spec, producer, std::future::pending(), || expiry).await
+    } else {
+        let (begin, ready, _waiting, driver) = begin(crate::writer::CHANNEL_CAPACITY);
+        let reader =
+            db.read_with_deadline_async(db.read_pool.request_deadline(), move |connection| {
+                crate::transaction::read_only(connection, begin);
+                Ok(())
+            });
+        let produce = producer_run(driver, ready, spec, producer, expiry);
+        let (read, produced) = tokio::join!(reader, produce);
+        read?;
+        produced
+    }
 }
 fn deadline(_: TransactionMode) -> StorageError {
     crate::error::failure(
