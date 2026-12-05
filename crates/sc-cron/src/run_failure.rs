@@ -68,32 +68,40 @@ pub(crate) fn detail(code: Option<&str>, message: &str, recovery: Option<&str>) 
 }
 
 #[cfg(feature = "async")]
-pub(crate) const ENV_FAILURES: [(&str, &str); 6] = [
-    (
+pub(crate) mod environment {
+    pub(crate) const PROCESS_INVALID: (&str, &str) = (
         "ENV_PROCESS_INVALID",
         "Restart the daemon with a bounded UTF-8 value or remove the name from the allowlist.",
-    ),
-    (
+    );
+    pub(crate) const FILE_INVALID: (&str, &str) = (
         "ENV_FILE_INVALID",
         "Fix the bounded data-file syntax. Shell expansion is not supported.",
-    ),
-    (
+    );
+    pub(crate) const FILE_MISSING: (&str, &str) = (
         "ENV_FILE_MISSING",
         "Restore the absolute file or mark the source optional.",
-    ),
-    (
+    );
+    pub(crate) const FILE_DENIED: (&str, &str) = (
         "ENV_FILE_DENIED",
         "Authorize the canonical file/root or remove the schedule source.",
-    ),
-    (
+    );
+    pub(crate) const REFERENCE: (&str, &str) = (
         "ENV_REFERENCE",
         "Configure the daemon resolver and restore the referenced value.",
-    ),
-    (
+    );
+    pub(crate) const SNAPSHOT_LIMIT: (&str, &str) = (
         "ENV_SNAPSHOT_LIMIT",
         "Remove variables or reduce values before retrying.",
-    ),
-];
+    );
+    pub(crate) const ALL: [(&str, &str); 6] = [
+        PROCESS_INVALID,
+        FILE_INVALID,
+        FILE_MISSING,
+        FILE_DENIED,
+        REFERENCE,
+        SNAPSHOT_LIMIT,
+    ];
+}
 
 // These spellings remain readable even if the current build disables Monty.
 #[cfg(feature = "async")]
@@ -154,12 +162,12 @@ pub(crate) fn from_stored(text: &str) -> RunOutcome {
         let code = STORED_CODES
             .iter()
             .copied()
-            .chain(ENV_FAILURES.iter().map(|(code, _)| *code))
+            .chain(environment::ALL.iter().map(|(code, _)| *code))
             .find(|known| *known == code)?;
         let recovery = STORED_RECOVERIES
             .iter()
             .copied()
-            .chain(ENV_FAILURES.iter().map(|(_, recovery)| *recovery))
+            .chain(environment::ALL.iter().map(|(_, recovery)| *recovery))
             .filter(|recovery| {
                 message
                     .strip_suffix(recovery)

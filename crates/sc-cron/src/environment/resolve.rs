@@ -24,16 +24,16 @@ pub(super) enum EnvironmentFailure {
 #[cfg(feature = "async")]
 impl EnvironmentFailure {
     fn outcome(self) -> RunOutcome {
-        let index = match self {
+        use crate::run_failure::environment as failure;
+        let (code, recovery) = match self {
             Self::TimedOut => return RunOutcome::TimedOut,
-            Self::ProcessInvalid => 0,
-            Self::FileInvalid => 1,
-            Self::FileMissing => 2,
-            Self::FileDenied => 3,
-            Self::Reference => 4,
-            Self::SnapshotLimit => 5,
+            Self::ProcessInvalid => failure::PROCESS_INVALID,
+            Self::FileInvalid => failure::FILE_INVALID,
+            Self::FileMissing => failure::FILE_MISSING,
+            Self::FileDenied => failure::FILE_DENIED,
+            Self::Reference => failure::REFERENCE,
+            Self::SnapshotLimit => failure::SNAPSHOT_LIMIT,
         };
-        let (code, recovery) = crate::run_failure::ENV_FAILURES[index];
         RunOutcome::Failed {
             code: Some(code),
             message: "hook environment could not be resolved".into(),
