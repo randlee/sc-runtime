@@ -88,9 +88,6 @@ pub(super) fn parse(input: &[u8]) -> Result<BTreeMap<EnvName, String>, Environme
             return Err(FileInvalid);
         }
         entries.insert(name, value(raw)?);
-        if entries.len() > MAX_ENV_ENTRIES {
-            return Err(EnvironmentFailure::SnapshotLimit);
-        }
         super::resolve::check_block(entries.iter().map(|(n, v)| (n.as_str(), v.as_str())))?;
     }
     Ok(entries)

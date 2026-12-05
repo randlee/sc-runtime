@@ -207,7 +207,6 @@ impl HookEnvironmentHost {
                 )?;
             }
         }
-        snapshot.check_limit()?;
         Ok(snapshot)
     }
 
@@ -234,7 +233,6 @@ impl HookEnvironmentHost {
             for (name, value) in entries {
                 snapshot.insert(&name, value, EnvironmentFailure::FileInvalid)?;
             }
-            snapshot.check_limit()?;
         }
         Ok(())
     }
@@ -265,7 +263,7 @@ impl HookEnvironmentHost {
                 }
             }
         }
-        snapshot.check_limit()
+        Ok(())
     }
 
     async fn reference_value<C: Clock + ?Sized>(
