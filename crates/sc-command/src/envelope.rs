@@ -237,12 +237,37 @@ impl<T: utoipa::ToSchema> utoipa::__dev::ComposeSchema for Envelope<T> {
     fn compose(
         _: Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>,
     ) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
-        serde_json::from_value(Value::Object(envelope_schema(
-            serde_json::to_value(T::schema()).expect("payload schema serializes"),
-            serde_json::to_value(<OpError as utoipa::PartialSchema>::schema())
-                .expect("operation error schema serializes"),
-        )))
-        .expect("envelope schema is valid OpenAPI")
+        use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, OneOfBuilder, Type};
+        let object = || {
+            ENVELOPE_KEYS
+                .into_iter()
+                .fold(
+                    ObjectBuilder::new()
+                        .schema_type(Type::Object)
+                        .additional_properties(Some(AdditionalProperties::FreeForm(false))),
+                    |builder, key| builder.required(key),
+                )
+                .property("version", <String as utoipa::PartialSchema>::schema())
+        };
+        let success = object()
+            .property(
+                "ok",
+                ObjectBuilder::new()
+                    .schema_type(Type::Boolean)
+                    .enum_values(Some([true])),
+            )
+            .property("data", T::schema())
+            .property("error", ObjectBuilder::new().schema_type(Type::Null));
+        let failure = object()
+            .property(
+                "ok",
+                ObjectBuilder::new()
+                    .schema_type(Type::Boolean)
+                    .enum_values(Some([false])),
+            )
+            .property("data", ObjectBuilder::new().schema_type(Type::Null))
+            .property("error", <OpError as utoipa::PartialSchema>::schema());
+        OneOfBuilder::new().item(success).item(failure).into()
     }
 }
 
