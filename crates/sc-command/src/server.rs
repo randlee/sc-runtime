@@ -137,4 +137,3 @@ fn failure_body(error: &serde_json::Error) -> Vec<u8> {
     .to_string()
     .into_bytes()
 }
-
