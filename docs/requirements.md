@@ -478,6 +478,8 @@ state it.
    [ADR-RUN-0003](architecture.md) and the crate graph in
    `docs/architecture.md` mirror it:
 
+   Table 1: Workspace dependencies and forbidden edges.
+
    | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
    |---|---|---|
    | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
@@ -485,10 +487,10 @@ state it.
    | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
    | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
    | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for the injected canonical logger contract. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
-| `sc-runtime-db-sqlite` | MUST: `sc-storage` | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
-| `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017); `sc-storage` | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
-| `sc-storage` | MUST: none. Its dependents are `sc-runtime-db-sqlite` and `sc-cron` | `sc-config`, `sc-config-py`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`, `sc-cron-commands`, `sc-runtime-db-sqlite` |
-| `sc-cron-commands` (Phase C target) | defaults-off `sc-command`; optional `sc-cron` under non-default scheduler feature | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, full observability/OTLP and production tool crates |
+   | `sc-runtime-db-sqlite` | MUST: `sc-storage` | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
+   | `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017); `sc-storage` | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
+   | `sc-storage` | MUST: none. Its dependents are `sc-runtime-db-sqlite` and `sc-cron` | `sc-config`, `sc-config-py`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`, `sc-cron-commands`, `sc-runtime-db-sqlite` |
+   | `sc-cron-commands` (Phase C target) | defaults-off `sc-command`; optional `sc-cron` under non-default scheduler feature | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, full observability/OTLP and production tool crates |
 
 Phase C also forbids sc-command→sc-cron-commands and
 sc-runtime→sc-cron-commands. The adapter is an allowed dependent of command
@@ -557,6 +559,26 @@ The manifest file name is `boundaries/<crate>/<crate>.toml`.
 The edge `sc-runtime -> sc-config` is absent. `sc-runtime` does not depend on
 `sc-config` and does not load configuration. `boundaries/sc-runtime/sc-runtime.toml`
 lists `sc-runtime -> sc-config` under `forbidden_edges`.
+
+Manifest format: one or more TOML files under `boundaries/<crate>/` at the repository root, in the format read by `sc-lint-boundary`.
+
+ATM crates: packages `agent-team-mail`, `agent-team-mail-core`, and `atm-*`.
+
+**MUST statements:**
+
+- The normal/build dependency closures of `sc-config`, `sc-transport`, `sc-command`, `sc-runtime` and `sc-cron` MUST exclude `sc-observability` and `sc-observability-otlp` by resolved package identity, including renamed and transitive dependencies.
+- For each workspace member in the table of [REQ-RUN-0001](requirements.md), the repository MUST contain a boundary manifest in the Manifest format.
+- Each manifest MUST record the crate's public facade (the items it exports) in `[public] facade`.
+- Each manifest MUST record its allowed dependents in `[dependencies]`.
+- Each manifest MUST record its allowed dependencies in `[dependencies]`.
+- Each manifest MUST record its forbidden edges in `[dependencies]`.
+- The manifests MUST encode exactly Table 1.
+- Every production release crate (`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, and `sc-cron`) MUST exclude sc-compose and ATM crate dependencies across all supported production feature combinations and normal/build dependency edges.
+- Every production release crate (`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, and `sc-cron`) MUST exclude sc-compose and ATM Rust imports across all supported production feature combinations.
+- Each manifest's `allowed_dependencies` MUST equal its row in Table 1 plus its third-party list from its own requirement.
+- The `just lint` recipe in the root `Justfile` MUST run `sc-lint lint sc-boundary` against these manifests.
+- `just lint` MUST fail when a manifest is violated.
+
 
 ### Rationale
 
