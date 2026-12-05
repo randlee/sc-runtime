@@ -139,12 +139,6 @@ impl InFlight {
             false
         }
     }
-
-    fn abort_if_cooperative(&mut self) {
-        if let Some(RunHandle::Abortable(handle)) = self.handle.as_ref() {
-            handle.abort();
-        }
-    }
 }
 
 /// A fallback for unwinding or dropping the worker future. Normal removal and

@@ -474,12 +474,14 @@ pub(super) async fn cancel_slot_run(slot: &mut Slot) {
 
 /// Aborts a cooperative run and reads `TimedOut` from that cancellation.
 pub(super) async fn await_aborted(mut run: InFlight) -> Result<Report, JoinError> {
-    run.abort_if_cooperative();
     match run.handle.take() {
-        Some(RunHandle::Abortable(mut handle)) => match (&mut handle).await {
-            Err(error) if error.is_cancelled() => Ok(Report::Ran(RunOutcome::TimedOut)),
-            other => other,
-        },
+        Some(RunHandle::Abortable(mut handle)) => {
+            handle.abort();
+            match (&mut handle).await {
+                Err(error) if error.is_cancelled() => Ok(Report::Ran(RunOutcome::TimedOut)),
+                other => other,
+            }
+        }
         _ => Ok(Report::Ran(RunOutcome::TimedOut)),
     }
 }
