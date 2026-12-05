@@ -261,3 +261,12 @@ regressions drive `BEGIN`, partial DDL and failing DDL or an unmatched `BEGIN`,
 then inspect schema through a separate connection and prove a later migration
 and typed write/read work on the same handle. There is no new connection or
 implicit schema wrapper transaction.
+
+### Nullable replacement refusal (.172.20)
+
+The preparatory DELETE for a nullable-key replacement now calls the same native
+delete helper as the public delete operation. A zero-change trigger refusal
+that retains the full key returns before INSERT and rolls back its savepoint,
+preventing duplicate logical NULL keys and retained trigger side effects.
+File-backed async/blocking regressions preserve the original row and empty
+audit, check typed refusal, and retain ordinary nullable-key replacement.

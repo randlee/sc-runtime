@@ -123,11 +123,7 @@ impl WriteOp {
                 // SQLite unique constraints do not conflict on NULL. Keep the
                 // storage key's replacement semantics in that case as well.
                 if key.iter().any(|v| matches!(v, StorageValue::Null)) {
-                    crate::batch::execute_sql(
-                        connection,
-                        &format!("DELETE FROM {} WHERE {}", row.table(), row.predicate()),
-                        &native_values(&key).map_err(writer_error)?,
-                    )?;
+                    delete(connection, row, &key)?;
                 }
                 let binds = vec!["?"; row.columns.len()].join(",");
                 let updates = row
