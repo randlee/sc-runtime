@@ -261,12 +261,7 @@ impl LayerSource for EnvSource {
             Source::env(self.prefix.clone().unwrap_or_default()),
             overlay,
         );
-        for (path, origin) in applied {
-            layer = layer
-                .replace_at(path.clone())
-                .applied_variable(origin.name.clone())
-                .attribute(path, origin);
-        }
+        layer.attributes = applied;
         Ok(Some(layer))
     }
 }

@@ -20,9 +20,7 @@ pub struct Layer {
     pub(crate) value: Value,
     /// The real path of the file this layer was read from, if any.
     file: Option<PathBuf>,
-    replace: Vec<Vec<String>>,
-    attributes: Vec<(Vec<String>, Source)>,
-    variables: Vec<String>,
+    pub(crate) attributes: Vec<(Vec<String>, Source)>,
 }
 
 impl Layer {
@@ -32,31 +30,12 @@ impl Layer {
             source,
             value,
             file: None,
-            replace: Vec::new(),
             attributes: Vec::new(),
-            variables: Vec::new(),
         }
     }
 
     pub(crate) fn read_from(mut self, path: PathBuf) -> Self {
         self.file = Some(path);
-        self
-    }
-
-    /// Marks `path` so its value replaces the value below instead of merging into it.
-    pub(crate) fn replace_at(mut self, path: Vec<String>) -> Self {
-        self.replace.push(path);
-        self
-    }
-
-    /// Attributes the leaves at and below `path` to `source`.
-    pub(crate) fn attribute(mut self, path: Vec<String>, source: Source) -> Self {
-        self.attributes.push((path, source));
-        self
-    }
-
-    pub(crate) fn applied_variable(mut self, name: String) -> Self {
-        self.variables.push(name);
         self
     }
 
@@ -184,8 +163,8 @@ impl Layers {
             if let Some(path) = &layer.file {
                 files.push(path.clone());
             }
-            variables.extend(layer.variables.iter().cloned());
-            for path in &layer.replace {
+            for (path, origin) in &layer.attributes {
+                variables.push(origin.name.clone());
                 remove_path(&mut value, path);
                 provenance.remove_under(path);
             }
