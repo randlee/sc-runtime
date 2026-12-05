@@ -98,7 +98,7 @@ impl Drop for Bridge {
                 let _ = sender.send(result);
             });
         if let Ok(helper) = helper {
-            match finished.recv_timeout(crate::writer::WRITER_SHUTDOWN_JOIN_DEADLINE) {
+            match finished.recv_timeout(crate::writer::default_shutdown_join_deadline()) {
                 Ok(Ok(())) => {
                     let _ = helper.join();
                 }

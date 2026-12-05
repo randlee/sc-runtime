@@ -383,6 +383,7 @@ impl ReaderPool {
         }
         deadline_at(budget)
     }
+    #[cfg(any(feature = "async", test))]
     fn now(&self) -> Instant {
         #[cfg(test)]
         if let Some(now) = *self
@@ -864,68 +865,28 @@ impl PoolInner {
             }
         }
         handles.extend(active.into_iter().map(|worker| worker.handle));
-        self.join_workers(handles);
+        self.join_workers_owned(handles);
     }
 
-    fn join_workers(&self, handles: Vec<thread::JoinHandle<()>>) {
-        let deadline = Instant::now()
-            .checked_add(self.config.shutdown_join_deadline)
-            .unwrap_or_else(Instant::now);
-        for handle in handles {
-            if handle.thread().id() == thread::current().id() {
-                tracing::warn!(
-                    lane = self.lane,
-                    "SQLite reader shutdown skipped a self-join; detaching worker handle"
-                );
-                continue;
-            }
-            #[cfg(test)]
-            if let Some(waiter) = *self.join_waiter.lock().expect("test join waiter") {
-                waiter(handle);
-                continue;
-            }
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                tracing::warn!(
-                    lane = self.lane,
-                    timeout_ms = self.config.shutdown_join_deadline.as_millis(),
-                    "SQLite reader shutdown exceeded the bounded join deadline; detaching worker handle"
-                );
-                continue;
-            }
-            let (result_tx, result_rx) = mpsc::sync_channel(1);
-            let join_helper = thread::spawn(move || {
-                let _ = result_tx.send(handle.join());
-            });
-            match result_rx.recv_timeout(remaining) {
-                Ok(Ok(())) => {
-                    let _ = join_helper.join();
-                }
-                Ok(Err(_)) => {
-                    let _ = join_helper.join();
-                    tracing::warn!(
-                        lane = self.lane,
-                        "SQLite reader worker panicked while shutting down"
-                    );
-                }
-                Err(mpsc::RecvTimeoutError::Timeout) => {
-                    drop(join_helper);
-                    #[cfg(feature = "test-util")]
-                    crate::test_util::assert_join_not_hung(self.config.shutdown_join_deadline);
-                    tracing::warn!(
-                        lane = self.lane,
-                        timeout_ms = self.config.shutdown_join_deadline.as_millis(),
-                        "SQLite reader shutdown exceeded the bounded join deadline; detaching join helper"
-                    );
-                }
-                Err(mpsc::RecvTimeoutError::Disconnected) => {
-                    let _ = join_helper.join();
-                    tracing::warn!(
-                        lane = self.lane,
-                        "SQLite reader join helper disconnected before reporting its worker result"
-                    );
+    fn join_workers_owned(&self, handles: Vec<thread::JoinHandle<()>>) {
+        #[cfg(feature = "test-util")]
+        let started = Instant::now();
+        #[cfg(test)]
+        if let Some(waiter) = *self.join_waiter.lock().expect("test join waiter") {
+            for handle in handles {
+                if handle.thread().id() == thread::current().id() {
+                    self.join_workers(vec![handle]);
+                } else {
+                    waiter(handle);
                 }
             }
+            return;
+        }
+        self.join_workers(handles);
+        // Failure-only test backstop stays outside the copied join algorithm.
+        #[cfg(feature = "test-util")]
+        if started.elapsed() >= self.config.shutdown_join_deadline {
+            crate::test_util::assert_join_not_hung(self.config.shutdown_join_deadline);
         }
     }
 }

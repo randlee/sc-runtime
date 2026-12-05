@@ -90,3 +90,16 @@ pub(crate) enum WriterMessage {
     },
     Shutdown,
 }
+
+/// The sole mutable SQLite connection. Both typed writer operations and the
+/// remaining blocking control-path boundary borrow this queue, so SQLite
+/// mutations cannot race on independent writer connections.
+pub(crate) struct SerialWriterQueue {
+    connection: Mutex<SqliteConnection>,
+    #[cfg(test)]
+    contention_signal: Mutex<Option<std::sync::mpsc::Sender<()>>>,
+}
+
+const WRITE_OP_DEADLINE: Duration = atm_storage::SQLITE_WRITER_REPLY_TIMEOUT;
+
+const WRITER_SHUTDOWN_JOIN_DEADLINE: Duration = Duration::from_secs(5);

@@ -6,7 +6,7 @@
 use crate::observability::SqliteObservability;
 use crate::reader_pool::{ReaderPool, SharedReadPoolConfig};
 use crate::shared_db::{
-    SharedDbTarget, TargetLocation, configure_connection, sqlite_error, sqlite_open_error,
+    SharedDbTarget, TargetLocation, configure_storage_connection, sqlite_error, sqlite_open_error,
 };
 use crate::writer::{SerialWriterQueue, SqliteWriter};
 use rusqlite::{Connection, OpenFlags};
@@ -126,7 +126,7 @@ pub(crate) fn open_read_connection_for_target(
         )
         .map_err(|error| sqlite_open_error(target, error))?,
     };
-    configure_connection(&mut connection, target)?;
+    configure_storage_connection(&mut connection, target)?;
     connection
         .execute_batch("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF; PRAGMA defensive=ON;")
         .map_err(|error| {

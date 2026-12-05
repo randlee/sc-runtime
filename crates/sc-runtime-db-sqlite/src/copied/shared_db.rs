@@ -20,3 +20,29 @@ impl std::fmt::Debug for SharedDb {
             .finish()
     }
 }
+
+const SQLITE_BUSY_TIMEOUT: std::time::Duration =
+    atm_storage::request_budget::SERVER_REQUEST_BUDGET.saturating_sub(BUSY_TIMEOUT_MARGIN);
+const _: () = assert!(
+    SQLITE_BUSY_TIMEOUT.as_nanos() < atm_storage::request_budget::SERVER_REQUEST_BUDGET.as_nanos()
+);
+
+pub(crate) fn configure_connection(
+    connection: &mut Connection,
+    target: &SharedDbTarget,
+) -> Result<(), StorageError> {
+    // Bound SQLite lock waits so contention returns an actionable ATM timeout
+    // instead of hanging an adapter thread indefinitely. This is derived
+    // from the neutral `atm_storage::request_budget::SERVER_REQUEST_BUDGET` so a
+    // writer-lock wait can never by itself consume the entire per-request
+    // budget the Tokio/Axum server enforces around this call; a busy
+    // timeout at or above that budget would mean a lock wait could never
+    // succeed inside it.
+    connection
+        .busy_timeout(SQLITE_BUSY_TIMEOUT)
+        .map_err(|error| sqlite_error(target, "failed to configure sqlite busy timeout", error))?;
+    connection
+        .pragma_update(None, "foreign_keys", "ON")
+        .map_err(|error| sqlite_error(target, "failed to enable sqlite foreign keys", error))?;
+    Ok(())
+}

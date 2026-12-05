@@ -9,9 +9,11 @@ use sc_storage::StorageError;
 // server's request budget for the transaction body, received-message hook,
 // and response encoding after a writer-lock wait.
 
-const SQLITE_BUSY_TIMEOUT: std::time::Duration =
-    crate::SERVER_REQUEST_BUDGET.saturating_sub(BUSY_TIMEOUT_MARGIN);
-const _: () = assert!(SQLITE_BUSY_TIMEOUT.as_nanos() < crate::SERVER_REQUEST_BUDGET.as_nanos());
+mod atm_storage {
+    pub(super) mod request_budget {
+        pub(crate) const SERVER_REQUEST_BUDGET: std::time::Duration = crate::SERVER_REQUEST_BUDGET;
+    }
+}
 
 // Search projection writes touch several B-trees and FTS segments inside the
 // sole durable writer transaction.  The SQLite default is only 2 MiB, which
@@ -90,17 +92,10 @@ impl SharedDb {
     }
 }
 
-pub(crate) fn configure_connection(
+pub(crate) fn configure_storage_connection(
     connection: &mut Connection,
     target: &SharedDbTarget,
 ) -> Result<(), StorageError> {
-    // Bound SQLite lock waits so contention returns an actionable ATM timeout
-    // instead of hanging an adapter thread indefinitely. This is derived
-    // from the neutral `crate::SERVER_REQUEST_BUDGET` so a
-    // writer-lock wait can never by itself consume the entire per-request
-    // budget the Tokio/Axum server enforces around this call; a busy
-    // timeout at or above that budget would mean a lock wait could never
-    // succeed inside it.
     for option in [
         rusqlite::config::DbConfig::SQLITE_DBCONFIG_DQS_DML,
         rusqlite::config::DbConfig::SQLITE_DBCONFIG_DQS_DDL,
@@ -113,13 +108,7 @@ pub(crate) fn configure_connection(
             )
         })?;
     }
-    connection
-        .busy_timeout(SQLITE_BUSY_TIMEOUT)
-        .map_err(|error| sqlite_error(target, "failed to configure sqlite busy timeout", error))?;
-    connection
-        .pragma_update(None, "foreign_keys", "ON")
-        .map_err(|error| sqlite_error(target, "failed to enable sqlite foreign keys", error))?;
-    Ok(())
+    configure_connection(connection, target)
 }
 
 /// WAL is durable database state, not per-connection request setup. Configure
@@ -167,7 +156,7 @@ pub(crate) fn open_connection_for_target(
         )
         .map_err(|error| sqlite_open_error(target, error))?,
     };
-    configure_connection(&mut connection, target)?;
+    configure_storage_connection(&mut connection, target)?;
     Ok(connection)
 }
 

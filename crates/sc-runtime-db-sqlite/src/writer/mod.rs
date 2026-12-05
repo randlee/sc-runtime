@@ -23,30 +23,34 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-// A full native caller queue is retried within its admission deadline.
-#[cfg(feature = "blocking")]
-const SUBMIT_RETRY_INTERVAL: Duration = Duration::from_millis(5);
 // Coalesce immediately following admissions under the sole writer's private
 // budget, then acknowledge the burst after its native commit.
 
 // Bound one write request long enough for a short lock wait + flush cycle while
 // still surfacing wedged durable-state work as an actionable timeout.
-const WRITE_OP_DEADLINE: Duration = crate::SQLITE_WRITER_REPLY_TIMEOUT;
-// Keep shutdown bounded if the writer thread stalls after a queue drain or
-// filesystem delay; callers can restart cleanly after this deadline expires.
-#[cfg(not(feature = "test-util"))]
-pub(crate) const WRITER_SHUTDOWN_JOIN_DEADLINE: Duration = Duration::from_secs(5);
 
-#[cfg(feature = "test-util")]
-pub(crate) use crate::test_util::HANG_GUARD as WRITER_SHUTDOWN_JOIN_DEADLINE;
-
-/// The queue protects the one writable SQLite connection. The writer thread
-/// executes admitted messages under this lock, so queued mutations cannot
-/// race on independent writer connections.
-pub(crate) struct SerialWriterQueue {
-    connection: Mutex<SqliteConnection>,
-    #[cfg(test)]
-    contention_signal: Mutex<Option<std::sync::mpsc::Sender<()>>>,
+// Host constants and feature selection are boundary glue; copied budgets stay unchanged.
+mod atm_storage {
+    pub(super) const SQLITE_WRITER_REPLY_TIMEOUT: std::time::Duration =
+        crate::SQLITE_WRITER_REPLY_TIMEOUT;
+}
+#[cfg(feature = "blocking")]
+mod blocking_ingress {
+    use super::Duration;
+    include!("../copied/blocking_timing.rs");
+    pub(super) fn retry_interval() -> Duration {
+        SUBMIT_RETRY_INTERVAL
+    }
+}
+pub(crate) fn default_shutdown_join_deadline() -> Duration {
+    #[cfg(feature = "test-util")]
+    {
+        crate::test_util::HANG_GUARD.max(WRITER_SHUTDOWN_JOIN_DEADLINE)
+    }
+    #[cfg(not(feature = "test-util"))]
+    {
+        WRITER_SHUTDOWN_JOIN_DEADLINE
+    }
 }
 
 impl SerialWriterQueue {
@@ -148,7 +152,7 @@ impl SqliteWriter {
                         ));
                     }
                     message = returned;
-                    thread::park_timeout(SUBMIT_RETRY_INTERVAL);
+                    thread::park_timeout(blocking_ingress::retry_interval());
                 }
                 Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {
                     return Err(fail_submit(
@@ -184,7 +188,7 @@ impl SqliteWriter {
             serial_queue,
             CHANNEL_CAPACITY,
             WRITE_OP_DEADLINE,
-            WRITER_SHUTDOWN_JOIN_DEADLINE,
+            default_shutdown_join_deadline(),
             || {
                 tokio::runtime::Builder::new_current_thread()
                     .enable_time()
@@ -509,7 +513,7 @@ mod tests {
             serial_queue,
             CHANNEL_CAPACITY,
             WRITE_OP_DEADLINE,
-            WRITER_SHUTDOWN_JOIN_DEADLINE,
+            default_shutdown_join_deadline(),
             || Err(std::io::Error::other("injected runtime build failure")),
         )
         .expect_err("injected writer runtime failure must be surfaced");
@@ -547,7 +551,7 @@ mod tests {
             worker: None,
             observability: Arc::new(NullSqliteObservability),
             write_op_deadline: WRITE_OP_DEADLINE,
-            shutdown_join_deadline: WRITER_SHUTDOWN_JOIN_DEADLINE,
+            shutdown_join_deadline: default_shutdown_join_deadline(),
         };
         let error = writer
             .submit_async(WriteOp::Raw {
@@ -570,7 +574,7 @@ mod tests {
             worker: None,
             observability: Arc::new(NullSqliteObservability),
             write_op_deadline: Duration::from_secs(1),
-            shutdown_join_deadline: WRITER_SHUTDOWN_JOIN_DEADLINE,
+            shutdown_join_deadline: default_shutdown_join_deadline(),
         };
         let mut pending = Box::pin(writer.submit_async(WriteOp::Raw {
             sql: "INSERT INTO timed_out VALUES(1)".into(),
@@ -618,7 +622,7 @@ mod tests {
             worker: None,
             observability: Arc::new(NullSqliteObservability),
             write_op_deadline: Duration::from_secs(1),
-            shutdown_join_deadline: WRITER_SHUTDOWN_JOIN_DEADLINE,
+            shutdown_join_deadline: default_shutdown_join_deadline(),
         };
         let mut pending = Box::pin(writer.submit_async(WriteOp::Raw {
             sql: "SELECT 2".into(),

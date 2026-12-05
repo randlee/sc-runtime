@@ -26,7 +26,8 @@
         "fn:deadline_at",
         "struct:ReaderPoolConfig",
         "method:ReaderPoolConfig::shared_defaults",
-        "struct:WorkerRegistry"
+        "struct:WorkerRegistry",
+        "method:PoolInner::join_workers"
       ]
     },
     {
@@ -36,7 +37,10 @@
         "const:BUSY_TIMEOUT_MARGIN",
         "const:WRITER_CACHE_KIB",
         "fn:open_writer_connection_for_target",
-        "method:std :: fmt :: Debug for SharedDb::fmt"
+        "method:std :: fmt :: Debug for SharedDb::fmt",
+        "const:SQLITE_BUSY_TIMEOUT",
+        "const:_",
+        "fn:configure_connection"
       ]
     },
     {
@@ -60,7 +64,10 @@
         "method:WriteTiming::start",
         "struct:QueuedWrite",
         "struct:WriteTiming",
-        "enum:WriterMessage"
+        "enum:WriterMessage",
+        "struct:SerialWriterQueue",
+        "const:WRITE_OP_DEADLINE",
+        "const:WRITER_SHUTDOWN_JOIN_DEADLINE"
       ]
     },
     {
@@ -98,6 +105,13 @@
       "items": [
         "enum:SharedDbTarget",
         "method:SharedDbTarget::display"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/writer/mod.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/blocking_timing.rs",
+      "items": [
+        "const:SUBMIT_RETRY_INTERVAL"
       ]
     }
   ],
