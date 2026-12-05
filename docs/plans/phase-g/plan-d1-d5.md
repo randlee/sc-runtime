@@ -8,6 +8,22 @@ pyr, 4 Dec 2026, bead run-m9jg. For arch-ai's review and Rand's approval. It fol
 
 **Cherry-pick sources.** All commits below are on `origin`. The branches are `wave/phase-g-w3r` (head `c2948be`, storage and SQLite) and `wave/phase-g-w1r-cron9` (head `921ccdc`, sc-cron). "Take" means cherry-pick; "adapt" lists what must change after the pick; "leave" lists what the records no longer ask for.
 
+## Trial pick (pyr, 4 Dec)
+
+Every commit below was cherry-picked in a detached scratch worktree on `integrate/phase-g` (`c4d15d0`), in this order, the only order tried: `4aee24a`, `3494e17`, `b98c850`, `07cdd62`, `2f3e118`, `8c12261`, `96f8985`, `49b09f4`, `fb0924c`, `f0cff44`, `5eba89a`, `e65dde6`, `752438a`, `f84215e`, `8cb9421`, `921ccdc`, `22a9129`, `fdb3192`. Nothing was pushed, built or tested.
+
+| Result | Commits |
+|---|---|
+| Clean | `4aee24a`, `3494e17`, `b98c850`, `07cdd62`, `2f3e118`, `8c12261`, `49b09f4`, `5eba89a`, `f84215e`, `8cb9421`, `fdb3192` |
+| Hunk conflicts, resolved to the picked side | `f0cff44` (three source files, two record files), `752438a` (one boundary manifest), `921ccdc` (CI workflow, one boundary manifest), `22a9129` (`Cargo.lock`) |
+| Needs paths dropped or a file taken | `96f8985` and `e65dde6` (files of `sc-runtime-db-sqlx`, which is not on the base: D6), `fb0924c` (one test file absent on the base) |
+
+**Measured on the tree with the 15 applied commits:** 20,255 lines (develop 16,203, so +4,052): `sc-runtime-db-sqlite` 3,851, `sc-storage` 905, `sc-cron` 9,826. `fb0924c` (+182 raw, mostly `error.rs`) is not in that figure.
+
+**Base branch.** `integrate/phase-g` is 79 commits behind develop and 6 ahead: it already holds the phase-f-4 SQLite adapter (`eec2d8d` to `8f5c96b`), 1,664 lines in `sc-runtime-db-sqlite` against develop's 552. The copy (`4aee24a`) deletes those files. Develop must be merged into `integrate/phase-g` before the first item.
+
+**Counted as production but test code.** The tool counts the conformance suite in `sc-storage` (behind the feature `conformance`) as production: 352 lines after item 5, and about as many again for the blocking form in item 8. Rand ruled that test code is not counted. Row for Rand: (a) leave the tool as is and carry about 700 lines of test suite in the production figure; (b) exclude the `conformance` folders in the tool's configuration, 0 product lines.
+
 ## Decisions this plan rests on (Rand, 4 Dec)
 
 1. Sync and async are separate traits, each behind a cargo feature, each in its own folder. sc-cron supports both. Nothing published is dropped without a replacement. sqlx gets no blocking form (it is an async library; a blocking form would wrap async code).
@@ -26,13 +42,13 @@ pyr, 4 Dec 2026, bead run-m9jg. For arch-ai's review and Rand's approval. It fol
 | 4a | run-4v9v | `StorageQuery<T>::read_where` | about +95 | estimate |
 | 4b | run-jt55 | `StorageQuery<T>::count` | about +30 | estimate |
 | 4c | run-qi3a | `StorageQuery<T>::delete` | about +40 | estimate |
-| 5 | run-eqhr | Atomic unit (async) | +250 to +706 | 706 measured as built; 250 estimate for the trimmed form |
-| 6 | run-qtgj | sc-cron async store on the storage traits | about +260 | +199 measured, +60 estimate for the trait |
-| 6b | run-c17v | sc-cron blocking store on the blocking traits | about +930 | estimate |
+| 5 | run-eqhr | Atomic unit (async) | +250 to +720 | 720 measured as picked (plus 352 of conformance suite the tool counts); 250 estimate for the trimmed form |
+| 6 | run-qtgj | sc-cron async store on the storage traits | +199, or +260 | +199 measured; +60 estimate only if a new public async trait is written |
+| 6b | run-c17v | sc-cron bundled blocking store | 0 or about +930 | decision row; nothing measured |
 | 7 | run-twly | Write-rate proof | 0 production | test code |
 | 8 | run-6yee | Blocking traits and blocking SQLite | about +230 | estimate |
 | 9 | run-y80p | Generated apps on the new storage, table management stub | unknown | first task measures |
-| | | **Total without item 9** | **about +4,450 to +4,950** | 20,650 to 21,150 lines |
+| | | **Total without item 9** | **about +3,460 to +4,990** | 19,660 to 21,190 lines by the plan; 20,255 measured with 15 of 18 commits applied and no trimming, no blocking, no item 4 moves |
 
 **Correction to the earlier draft.** I estimated sc-cron at about −1,000 on the assumption that a new store fits in 300 lines. The store that was actually built on the cron wave measures 1,222 lines, so moving sc-cron costs +199 (measured), not −1,000. The earlier figure had no evidence behind it.
 
@@ -46,7 +62,9 @@ pyr, 4 Dec 2026, bead run-m9jg. For arch-ai's review and Rand's approval. It fol
 | b. Keep the 0.4.0 `SqliteScheduleStore` under `blocking` unchanged | 0 added, 1,295 stay | A bundled sync store that still opens its own connection and links rusqlite, against D4 |
 | c. Ship the sync `ScheduleStore` trait only; a sync consumer supplies its own store | 0 | The sync trait and the scheduler over it; no bundled sync store. beads-cache already has its own sync store (230 lines). |
 
-Option a is in the plan because you said nothing should be broken. Option c saves about 930 lines.
+**Finding since the first draft.** At `921ccdc` the published sync trait `ScheduleStore` still works for a consumer's own sync store at no added lines: a private trait `AsyncStore` in `src/async_store.rs` has `impl<S: ScheduleStore + 'static> AsyncStore for S` beside `impl AsyncStore for CronStorage`. What 0.4.0 has and item 6 removes is only the bundled sync store. So option c breaks nobody who brings a store, and breaks a consumer that used `SqliteScheduleStore` directly. Option c saves about 930 lines; I recommend it unless a consumer of the bundled sync store is named.
+
+**Row for Rand: item 6, public async trait.** (a) Make the picked `AsyncStore` public as it is (`fn execute(self: Arc<Self>, request: Request, context: Option<StoreOperationContext>) -> Reply`, one `Request` variant per operation), 0 lines, and REQ-CRON-0020 names it. (b) Write `AsyncScheduleStore` with one `async fn` per `ScheduleStore` method, about +60. I recommend (a): copy, and change only what is proven to improve.
 
 ---
 
