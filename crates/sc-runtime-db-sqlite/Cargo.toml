@@ -32,6 +32,8 @@ tracing = "0.1"
 sc-lint-attributes = "0.8.9"
 
 [dev-dependencies]
+chrono = ">=0.4"
+serde_json = ">=1"
 sc-storage = { version = "0.4.0", path = "../sc-storage", default-features = false, features = ["conformance", "blocking"] }
 rusqlite = { version = "0.43", default-features = false, features = ["functions"] }
 sc-runtime-db-sqlite = { version = "0.4.0", path = ".", default-features = false, features = ["test-util"] }
@@ -45,3 +47,7 @@ required-features = ["async"]
 [[test]]
 name = "blocking_conformance"
 required-features = ["blocking"]
+
+[[example]]
+name = "storage_probe"
+required-features = ["async"]
