@@ -167,17 +167,20 @@ mod manual {
         pub fn advance(&self, step: chrono::Duration) {
             self.advance_monotonic(step);
             self.now.send_modify(|now| *now += step);
+            self.notify_monotonic();
         }
 
         #[cfg(test)]
         pub(crate) fn advance_monotonic_for_test(&self, step: chrono::Duration) {
             self.advance_monotonic(step);
+            self.notify_monotonic();
         }
 
         /// Sets the wall clock; monotonic time moves only if `time` is later.
         pub fn set(&self, time: DateTime<Utc>) {
             self.advance_monotonic(time - self.now());
             self.now.send_replace(time);
+            self.notify_monotonic();
         }
 
         /// Steps the wall clock to `time` without moving monotonic time.
@@ -193,6 +196,9 @@ mod manual {
                 .to_std()
                 .map_or(0, |step| u64::try_from(step.as_nanos()).unwrap_or(u64::MAX));
             self.offset_nanos.fetch_add(nanos, Ordering::SeqCst);
+        }
+
+        fn notify_monotonic(&self) {
             self.monotonic_changed
                 .send_modify(|generation| *generation = generation.wrapping_add(1));
         }
