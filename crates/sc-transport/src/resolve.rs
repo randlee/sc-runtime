@@ -35,33 +35,17 @@ use crate::error::TransportError;
 /// ```
 pub fn instance_root(app: &AppName) -> Result<PathBuf, TransportError> {
     let base = user_base()?;
-    instance_root_from_base(app, Some(&base))
+    Ok(instance_root_from_base(app, &base))
 }
 
-/// Builds `<base>/<app>`, or fails when `base` is absent.
+/// Builds `<base>/<app>`.
 ///
 /// `instance_root` obtains `base` from the operating system and calls this
 /// function. The directory is not created. The function stays crate-private
 /// so tests can supply a base without publishing a second resolver.
 ///
-/// # Errors
-///
-/// Returns [`TransportError::InstanceRootUnavailable`] when `base` is `None`.
-pub(crate) fn instance_root_from_base(
-    app: &AppName,
-    base: Option<&Path>,
-) -> Result<PathBuf, TransportError> {
-    let Some(base) = base else {
-        return Err(TransportError::instance_root(
-            "per-user base directory is absent",
-        ));
-    };
-    if base.as_os_str().is_empty() {
-        return Err(TransportError::instance_root(
-            "per-user base directory is empty",
-        ));
-    }
-    Ok(base.join(app.as_str()))
+pub(crate) fn instance_root_from_base(app: &AppName, base: &Path) -> PathBuf {
+    base.join(app.as_str())
 }
 
 /// Resolves one endpoint from the first source that supplies a value.
@@ -205,21 +189,11 @@ mod tests {
         let one = tempfile::tempdir().unwrap();
         let two = tempfile::tempdir().unwrap();
         let name = AppName::new("app-a").unwrap();
-        let first = instance_root_from_base(&name, Some(one.path())).unwrap();
-        let second = instance_root_from_base(&name, Some(two.path())).unwrap();
+        let first = instance_root_from_base(&name, one.path());
+        let second = instance_root_from_base(&name, two.path());
         assert_ne!(first, second);
         assert!(first.starts_with(one.path()));
         assert!(second.starts_with(two.path()));
-    }
-
-    #[test]
-    fn absent_base_is_an_error() {
-        let err = instance_root_from_base(&AppName::new("app-a").unwrap(), None).unwrap_err();
-        assert!(matches!(
-            err,
-            TransportError::InstanceRootUnavailable { .. }
-        ));
-        assert_eq!(err.code(), "TRANSPORT.INSTANCE_ROOT_UNAVAILABLE");
     }
 
     #[test]
