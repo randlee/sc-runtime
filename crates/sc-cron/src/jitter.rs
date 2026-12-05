@@ -65,14 +65,7 @@ impl SystemJitter {
     }
 
     fn unavailable(&self, error: &getrandom::Error) {
-        let default;
-        let logger = match &self.logger {
-            Some(logger) => logger,
-            None => {
-                default = crate::noop_logger();
-                &default
-            }
-        };
+        let logger = self.logger.clone().unwrap_or_else(crate::noop_logger);
         let event = crate::component_event(
             logger.service_name().clone(),
             "cron.jitter",
@@ -85,11 +78,9 @@ impl SystemJitter {
                 .cloned()
                 .unwrap_or_default(),
         );
-        crate::worker::emit(logger, event, None);
+        crate::worker::emit(&logger, event, None);
     }
-}
 
-impl SystemJitter {
     fn sample(
         &self,
         max: Duration,
