@@ -81,6 +81,8 @@ struct ReaderLaneMetrics {
     retired_replaced_workers: AtomicU64,
     quarantine_exhausted_rejections: AtomicU64,
     pool_size: AtomicUsize,
+    #[cfg(test)]
+    changed: tokio::sync::Notify,
 }
 
 impl ReaderLaneMetrics {
@@ -98,6 +100,8 @@ impl ReaderLaneMetrics {
             retired_replaced_workers: AtomicU64::new(0),
             quarantine_exhausted_rejections: AtomicU64::new(0),
             pool_size: AtomicUsize::new(pool_size),
+            #[cfg(test)]
+            changed: tokio::sync::Notify::new(),
         }
     }
 }
@@ -186,6 +190,16 @@ pub(crate) fn validate_connection_budget(
     Ok(())
 }
 
+type QuarantineCheck = Box<dyn FnOnce() + Send>;
+type QuarantineWatchdog = Arc<dyn Fn(Duration, QuarantineCheck) + Send + Sync>;
+
+fn spawn_quarantine_watchdog(grace: Duration, check: QuarantineCheck) {
+    thread::spawn(move || {
+        thread::park_timeout(grace);
+        check();
+    });
+}
+
 struct PoolInner {
     lane: &'static str,
     target: Arc<SharedDbTarget>,
@@ -197,6 +211,9 @@ struct PoolInner {
     next_worker_id: AtomicUsize,
     next_request: AtomicUsize,
     metrics: Arc<ReaderLaneMetrics>,
+    watchdog: QuarantineWatchdog,
+    #[cfg(test)]
+    now: Mutex<Option<Instant>>,
     #[cfg(test)]
     lifecycle_events: Mutex<Option<tokio::sync::mpsc::UnboundedSender<WorkerLifecycleEvent>>>,
     #[cfg(test)]
@@ -233,6 +250,8 @@ struct WorkerState {
     status: AtomicUsize,
     active: AtomicBool,
     active_request: AtomicUsize,
+    #[cfg(test)]
+    reclaimed: Mutex<Option<std::sync::mpsc::Sender<RequestId>>>,
 }
 
 struct WorkerReservation {
@@ -245,6 +264,8 @@ struct WorkerReservation {
 struct Request {
     id: RequestId,
     queued_at: Instant,
+    #[cfg(test)]
+    now: Option<Instant>,
     deadline: Instant,
     _tool_class_slot: Option<OwnedSemaphorePermit>,
     run: Box<ReaderJob>,
@@ -279,6 +300,15 @@ impl ReaderPool {
         target: Arc<SharedDbTarget>,
         config: ReaderPoolConfig,
     ) -> Result<Self, AtmError> {
+        Self::start_with_watchdog(lane, target, config, Arc::new(spawn_quarantine_watchdog))
+    }
+
+    fn start_with_watchdog(
+        lane: &'static str,
+        target: Arc<SharedDbTarget>,
+        config: ReaderPoolConfig,
+        watchdog: QuarantineWatchdog,
+    ) -> Result<Self, AtmError> {
         if config.max_quarantined > config.pool_size
             || config.tool_class_max_in_flight >= config.pool_size.get()
         {
@@ -300,6 +330,9 @@ impl ReaderPool {
             next_worker_id: AtomicUsize::new(config.pool_size.get()),
             next_request: AtomicUsize::new(0),
             metrics: Arc::new(ReaderLaneMetrics::new(config.pool_size.get())),
+            watchdog,
+            #[cfg(test)]
+            now: Mutex::new(None),
             #[cfg(test)]
             lifecycle_events: Mutex::new(None),
             #[cfg(test)]
@@ -317,6 +350,19 @@ impl ReaderPool {
             pool.inner.spawn_worker(worker_id)?;
         }
         Ok(pool)
+    }
+
+    fn now(&self) -> Instant {
+        #[cfg(test)]
+        if let Some(now) = *self
+            .inner
+            .now
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        {
+            return now;
+        }
+        Instant::now()
     }
 
     pub(crate) async fn submit<T, F>(
@@ -361,7 +407,13 @@ impl ReaderPool {
         let (reply, response) = tokio::sync::oneshot::channel();
         let request = Request {
             id: request_id,
-            queued_at: Instant::now(),
+            queued_at: self.now(),
+            #[cfg(test)]
+            now: *self
+                .inner
+                .now
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
             deadline: expires_at,
             _tool_class_slot: tool_class_slot,
             run: Box::new(move |connection, target, disposition| {
@@ -379,7 +431,7 @@ impl ReaderPool {
             .metrics
             .queue_depth
             .fetch_add(1, Ordering::Relaxed);
-        let remaining = expires_at.saturating_duration_since(Instant::now());
+        let remaining = expires_at.saturating_duration_since(self.now());
         match tokio::time::timeout(
             remaining,
             reservation.sender.send(WorkerMessage::Request(request)),
@@ -408,7 +460,7 @@ impl ReaderPool {
             }
             Ok(Ok(())) => {}
         }
-        let remaining = expires_at.saturating_duration_since(Instant::now());
+        let remaining = expires_at.saturating_duration_since(self.now());
         match tokio::time::timeout(remaining, response).await {
             Err(_) => Err(self.expire_waiting_request(reservation, request_id, deadline)),
             Ok(Err(_)) => Err(ReadLaneError::Unavailable {
@@ -429,17 +481,17 @@ impl ReaderPool {
     fn schedule_quarantine(&self, reservation: WorkerReservation, request_id: RequestId) {
         let grace = self.inner.config.interrupt_grace;
         let pool = Arc::clone(&self.inner);
-        thread::spawn(move || {
-            // A watchdog is exceptional cleanup, not a Tokio request task.
-            // Park gives the thread no runnable work during its grace delay.
-            thread::park_timeout(grace);
-            if !pool.shutting_down.load(Ordering::Acquire)
-                && reservation.state.active.load(Ordering::Acquire)
-                && RequestId::is_active(&reservation.state.active_request, request_id)
-            {
-                pool.quarantine_if_still_active(reservation.id, request_id);
-            }
-        });
+        (self.inner.watchdog)(
+            grace,
+            Box::new(move || {
+                if !pool.shutting_down.load(Ordering::Acquire)
+                    && reservation.state.active.load(Ordering::Acquire)
+                    && RequestId::is_active(&reservation.state.active_request, request_id)
+                {
+                    pool.quarantine_if_still_active(reservation.id, request_id);
+                }
+            }),
+        );
     }
 
     fn expire_waiting_request(
@@ -514,6 +566,8 @@ impl PoolInner {
             status: AtomicUsize::new(WorkerStatus::Ready as usize),
             active: AtomicBool::new(false),
             active_request: AtomicUsize::new(RequestId::NONE),
+            #[cfg(test)]
+            reclaimed: Mutex::new(None),
         });
         let weak = Arc::downgrade(self);
         let worker_state = Arc::clone(&state);
@@ -804,6 +858,9 @@ fn run_worker(
         let WorkerMessage::Request(request) = message else {
             return false;
         };
+        #[cfg(test)]
+        let now = request.now.unwrap_or_else(Instant::now);
+        #[cfg(not(test))]
         let now = Instant::now();
         metrics
             .queue_depth
@@ -811,6 +868,8 @@ fn run_worker(
                 depth.checked_sub(1)
             })
             .ok();
+        #[cfg(test)]
+        metrics.changed.notify_one();
         metrics.wait_nanos.fetch_add(
             u64::try_from(now.saturating_duration_since(request.queued_at).as_nanos())
                 .unwrap_or(u64::MAX),
@@ -847,6 +906,15 @@ fn run_worker(
         metrics.in_flight.fetch_sub(1, Ordering::Relaxed);
         state.active.store(false, Ordering::Release);
         RequestId::clear(&state.active_request);
+        #[cfg(test)]
+        if let Some(sender) = state
+            .reclaimed
+            .lock()
+            .expect("reclamation signal lock")
+            .as_ref()
+        {
+            let _ = sender.send(request.id);
+        }
         if WorkerStatus::load(&state.status) == WorkerStatus::Quarantined {
             return true;
         }
@@ -880,6 +948,31 @@ mod tests {
             config,
         )
         .expect("reader pool")
+    }
+
+    fn controlled_pool(
+        config: ReaderPoolConfig,
+    ) -> (
+        ReaderPool,
+        tokio::sync::mpsc::UnboundedReceiver<super::QuarantineCheck>,
+    ) {
+        let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
+        let pool = ReaderPool::start_with_watchdog(
+            "test",
+            Arc::new(SharedDbTarget::InMemory {
+                uri: format!(
+                    "file:controlled-reader-{}?mode=memory&cache=shared",
+                    NEXT_TEST_POOL_ID.fetch_add(1, Ordering::Relaxed)
+                ),
+            }),
+            config,
+            Arc::new(move |_, check| {
+                assert!(sender.send(check).is_ok(), "test owns watchdog receiver");
+            }),
+        )
+        .expect("controlled reader pool");
+        *pool.inner.now.lock().expect("test clock") = Some(std::time::Instant::now());
+        (pool, receiver)
     }
 
     fn test_config(
@@ -1099,12 +1192,43 @@ mod tests {
         wait_for_metrics(&pool, |metrics| {
             metrics.queue_depth.load(Ordering::Relaxed) == 0
         })
-        .await
-        .expect("worker drains the expired queued request");
+        .await;
         let metrics = &pool.inner.metrics;
         assert!(metrics.expired_in_queue.load(Ordering::Relaxed) >= 1);
         assert!(metrics.saturated.load(Ordering::Relaxed) >= 1);
         assert_eq!(metrics.queue_depth.load(Ordering::Relaxed), 0);
+    }
+
+    async fn signaled_read<T, F>(pool: &ReaderPool, operation: F) -> Result<T, crate::ReadLaneError>
+    where
+        T: Send + 'static,
+        F: FnOnce(&rusqlite::Connection, &SharedDbTarget) -> Result<T, crate::ReadLaneError>
+            + Send
+            + 'static,
+    {
+        let (reclaimed_tx, reclaimed_rx) = std::sync::mpsc::channel();
+        *pool.inner.workers.lock().expect("test worker").active[0]
+            .state
+            .reclaimed
+            .lock()
+            .expect("test signal") = Some(reclaimed_tx);
+        let (release_tx, release_rx) = std::sync::mpsc::channel();
+        tokio::time::pause();
+        let mut read = Box::pin(pool.submit_with_class_at(
+            pool.now() + Duration::from_secs(1),
+            Duration::from_secs(1),
+            None,
+            move |connection, target| {
+                release_rx.recv().expect("test releases native read");
+                operation(connection, target)
+            },
+        ));
+        poll_pending(read.as_mut()).await;
+        release_tx.send(()).expect("native read is waiting");
+        reclaimed_rx.recv().expect("native request reclaimed");
+        let result = read.await;
+        tokio::time::resume();
+        result
     }
 
     async fn poll_pending<F: std::future::Future>(mut future: std::pin::Pin<&mut F>) {
@@ -1119,7 +1243,9 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn nonresponsive_worker_is_quarantined_then_replaced_only_after_returning() {
-        let pool = Arc::new(test_pool(test_config(1, 1, Duration::from_millis(20), 1)));
+        let (pool, mut watchdogs) =
+            controlled_pool(test_config(1, 1, Duration::from_millis(20), 1));
+        let pool = Arc::new(pool);
         let (lifecycle_tx, mut lifecycle_rx) =
             tokio::sync::mpsc::unbounded_channel::<WorkerLifecycleEvent>();
         *pool
@@ -1133,7 +1259,7 @@ mod tests {
         let mut active_task = Box::pin(async move {
             active_pool
                 .submit_with_class_at(
-                    std::time::Instant::now() + Duration::from_secs(30),
+                    active_pool.now() + Duration::from_secs(30),
                     Duration::from_millis(15),
                     None,
                     move |_, _| {
@@ -1149,9 +1275,7 @@ mod tests {
                 .await
         });
         poll_pending(active_task.as_mut()).await;
-        started_rx
-            .recv_timeout(Duration::from_secs(30))
-            .expect("worker started");
+        started_rx.recv().expect("worker started");
         tokio::time::advance(Duration::from_secs(30)).await;
         let timed_out = active_task.await.expect_err("deadline");
         tokio::time::resume();
@@ -1163,11 +1287,13 @@ mod tests {
                 elapsed_ms: 15,
             }
         );
+        let check = watchdogs.recv().await.expect("quarantine check scheduled");
+        check();
         // Lifecycle notifications are the completion signal. The timeout is
         // only a generous hang detector and cannot determine normal ordering.
-        let quarantine_event = tokio::time::timeout(Duration::from_secs(30), lifecycle_rx.recv())
+        let quarantine_event = lifecycle_rx
+            .recv()
             .await
-            .expect("nonresponsive worker enters quarantine after the interrupt grace")
             .expect("reader lifecycle event channel remains open");
         assert_eq!(quarantine_event, WorkerLifecycleEvent::Quarantined);
         let quarantined = &pool.inner.metrics;
@@ -1197,9 +1323,9 @@ mod tests {
         release_tx
             .send(())
             .expect("active worker is waiting for the release signal");
-        let replacement_event = tokio::time::timeout(Duration::from_secs(30), lifecycle_rx.recv())
+        let replacement_event = lifecycle_rx
+            .recv()
             .await
-            .expect("returned worker must retire and be replaced after its connection drops")
             .expect("reader lifecycle event channel remains open");
         assert_eq!(replacement_event, WorkerLifecycleEvent::RetiredReplaced);
         let replaced = &pool.inner.metrics;
@@ -1210,11 +1336,9 @@ mod tests {
         assert_eq!(replaced.retired_replaced_workers.load(Ordering::Relaxed), 1);
         assert_eq!(replaced.pool_size.load(Ordering::Relaxed), 1);
         assert_eq!(
-            pool.submit(Duration::from_secs(1), |_, _| {
-                Ok::<_, crate::ReadLaneError>("reclaimed")
-            })
-            .await
-            .expect("replacement serves a new request"),
+            signaled_read(&pool, |_, _| { Ok::<_, crate::ReadLaneError>("reclaimed") })
+                .await
+                .expect("replacement serves a new request"),
             "reclaimed"
         );
         let metrics = &pool.inner.metrics;
@@ -1237,12 +1361,11 @@ mod tests {
             "a remaining owner must keep the replacement reader alive"
         );
         assert_eq!(
-            surviving_owner
-                .submit(Duration::from_secs(1), |_, _| {
-                    Ok::<_, crate::ReadLaneError>("replacement-still-serving")
-                })
-                .await
-                .expect("replacement remains available until the final owner drops"),
+            signaled_read(&surviving_owner, |_, _| {
+                Ok::<_, crate::ReadLaneError>("replacement-still-serving")
+            })
+            .await
+            .expect("replacement remains available until the final owner drops"),
             "replacement-still-serving"
         );
         drop(surviving_owner);
@@ -1256,12 +1379,19 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn active_sqlite_statement_is_interrupted_and_worker_capacity_is_reclaimed() {
-        let pool = test_pool(test_config(1, 1, Duration::from_millis(100), 1));
+        let (pool, mut watchdogs) =
+            controlled_pool(test_config(1, 1, Duration::from_millis(100), 1));
+        let (reclaimed_tx, reclaimed_rx) = std::sync::mpsc::channel();
+        *pool.inner.workers.lock().expect("reader registry").active[0]
+            .state
+            .reclaimed
+            .lock()
+            .expect("reclamation signal") = Some(reclaimed_tx);
         let (started_tx, started_rx) = std::sync::mpsc::sync_channel(1);
         let (release_tx, release_rx) = std::sync::mpsc::channel();
         let (interrupted_tx, interrupted_rx) = std::sync::mpsc::sync_channel(1);
         let mut query = Box::pin(pool.submit_with_class_at(
-            std::time::Instant::now() + Duration::from_secs(30),
+            pool.now() + Duration::from_secs(30),
             Duration::from_millis(500),
             None,
             move |connection, _| {
@@ -1330,9 +1460,7 @@ mod tests {
             },
         ));
         poll_pending(query.as_mut()).await;
-        started_rx
-            .recv_timeout(Duration::from_secs(30))
-            .expect("statement is executing");
+        started_rx.recv().expect("statement is executing");
         tokio::time::advance(Duration::from_secs(30)).await;
         let timed_out = query
             .await
@@ -1351,21 +1479,17 @@ mod tests {
         );
         assert!(
             interrupted_rx
-                .recv_timeout(Duration::from_secs(1))
+                .recv()
                 .expect("worker reports query termination"),
             "the worker must observe SQLite's interrupt, not merely abandon the query"
         );
-        wait_for_metrics(&pool, |metrics| {
-            metrics.interrupted_while_active.load(Ordering::Relaxed) == 1
-                && metrics.in_flight.load(Ordering::Relaxed) == 0
-                && metrics.queue_depth.load(Ordering::Relaxed) == 0
-                && metrics.current_quarantined_workers.load(Ordering::Relaxed) == 0
-                && metrics.pool_size.load(Ordering::Relaxed) == 1
-        })
-        .await
-        .expect("reader worker reclaim signal");
+        reclaimed_rx
+            .recv()
+            .expect("reader reclaimed the interrupted request");
+        let check = watchdogs.recv().await.expect("quarantine check scheduled");
+        check();
         assert_eq!(
-            pool.submit(Duration::from_secs(5), |connection, _| {
+            signaled_read(&pool, |connection, _| {
                 connection
                     .query_row("SELECT 1;", [], |row| row.get::<_, i64>(0))
                     .map_err(|error| crate::ReadLaneError::Unavailable {
@@ -1388,16 +1512,13 @@ mod tests {
     async fn wait_for_metrics(
         pool: &ReaderPool,
         predicate: impl Fn(&super::ReaderLaneMetrics) -> bool,
-    ) -> Result<(), tokio::time::error::Elapsed> {
-        tokio::time::timeout(Duration::from_secs(30), async {
-            loop {
-                let metrics = &pool.inner.metrics;
-                if predicate(metrics) {
-                    return;
-                }
-                tokio::task::yield_now().await;
+    ) {
+        loop {
+            let changed = pool.inner.metrics.changed.notified();
+            if predicate(&pool.inner.metrics) {
+                return;
             }
-        })
-        .await
+            changed.await;
+        }
     }
 }
