@@ -487,6 +487,14 @@ pub(crate) enum Step {
     Delete(String),
 }
 
+fn hook_start_failed() -> RunOutcome {
+    RunOutcome::Failed {
+        code: Some(crate::constants::CODE_HOOK_FAILED),
+        message: "Python hook could not start".into(),
+        recovery: Some(crate::constants::HOOK_START_RECOVERY),
+    }
+}
+
 /// Runs the `cron.stop` hook and reads its reply (REQ-CRON-0005).
 ///
 /// A hook that cannot be started, exits non-zero, prints a reply that is not
@@ -505,11 +513,7 @@ pub(crate) async fn stop_step<C: Clock + ?Sized>(
             Ok(StopDecision::Delete(reason)) => Step::Delete(environment.redact(&reason)),
             Err(outcome) => Step::Skip(outcome),
         },
-        Err(_) => Step::Skip(RunOutcome::Failed {
-            code: Some(crate::constants::CODE_HOOK_FAILED),
-            message: "stop check: Python hook could not start".into(),
-            recovery: Some(crate::constants::HOOK_START_RECOVERY),
-        }),
+        Err(_) => Step::Skip(hook_start_failed().with_stop_check()),
     }
 }
 
@@ -539,11 +543,7 @@ pub(crate) async fn tick_outcome<C: Clock + ?Sized>(
 ) -> RunOutcome {
     match hook.invoke(clock, call).await {
         Ok(output) => output.run_outcome_redacted(environment),
-        Err(_) => RunOutcome::Failed {
-            code: Some(crate::constants::CODE_HOOK_FAILED),
-            message: "Python hook could not start".into(),
-            recovery: Some(crate::constants::HOOK_START_RECOVERY),
-        },
+        Err(_) => hook_start_failed(),
     }
 }
 
