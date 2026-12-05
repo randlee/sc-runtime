@@ -2133,6 +2133,8 @@ evidence records the 0.8.4 exit-3 behavior and remains unchanged.
 
 **Status:** Active  
 **Version:** 0.2.0
+**Created:** 2026-09-19
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -2149,7 +2151,7 @@ and Success Criteria 1-6 apply to the server-engine stores (Postgres, MySQL)
 only, and the two-pool sentence below is replaced by `SharedDb`. For SQLite
 layouts the store creates its tables through `SharedDb::apply_schema`.
 
-The value of N (the read pool size) and whether it is configurable are not
+Open question: The value of N (the read pool size) and whether it is configurable are not
 stated. How the application chooses the path (a config key, or a default
 under `<instance-root>`) is not stated. `<instance-root>` is the
 per-application, per-user directory resolved by sc-transport, or an explicitly
@@ -2191,27 +2193,27 @@ supplied path; its default location is undecided
 - In a one-store layout, `service` MUST depend on that store.
 - `open` MUST take `OpenConfig { url: String }` and return `StoreError` with
   `StoreCode` (`Connection`, `Query`, `Migration`, `NotFound`, `Conflict`,
-  `Unavailable`) and `message`.
-- `StoreCode` MUST be `non_exhaustive`.
-- `Unavailable` MUST be retryable.
-- `StoreCode::remediation` MUST return the recovery text.
-- `StoreError` MUST implement `Display` and `std::error::Error`.
-- `Display` MUST include the code.
-- The engine MUST copy the driver error into `message`.
-- `Error::source` MUST stay empty.
-- SQLite MUST read a file path from `url`.
-- Postgres and MySQL MUST read a database URL.
+  `Unavailable`) and `message`. Amended 2026-10-26.
+- `StoreCode` MUST be `non_exhaustive`. Amended 2026-10-26.
+- `Unavailable` MUST be retryable. Amended 2026-10-26.
+- `StoreCode::remediation` MUST return the recovery text. Amended 2026-10-26.
+- `StoreError` MUST implement `Display` and `std::error::Error`. Amended 2026-10-26.
+- `Display` MUST include the code. Amended 2026-10-26.
+- The engine MUST copy the driver error into `message`. Amended 2026-10-26.
+- `Error::source` MUST stay empty. Amended 2026-10-26.
+- SQLite MUST read a file path from `url`. Amended 2026-10-26.
+- Postgres and MySQL MUST read a database URL. Amended 2026-10-26.
 - Crates other than the schema crate MUST construct the config with
-  `OpenConfig::new`.
-- The adaptor MUST call `read_rows` and `write_rows` on `EngineStore`.
-- Those calls MUST reject more than 10_000 rows or a payload over 1 MiB.
+  `OpenConfig::new`. Amended 2026-10-26.
+- The adaptor MUST call `read_rows` and `write_rows` on `EngineStore`. Amended 2026-10-26.
+- Those calls MUST reject more than 10_000 rows or a payload over 1 MiB. Amended 2026-10-26.
 - `RowRecord.payload` MUST be UTF-8 JSON whose keys are column names.
   Amended 2026-10-26.
 
 **MUST NOT statements:**
 
-- A generated crate other than a `store-*` crate MUST NOT have a direct
-  `sqlx` dependency.
+- In server-engine layouts, a generated crate other than a `store-*` crate
+  MUST NOT have a direct `sqlx` dependency.
 - A one-store layout MUST NOT have an adaptor.
 - `daemon` and `cli` MUST NOT depend on a store crate.
 - REST handlers, MCP tools, and the CLI MUST NOT call a store crate.
