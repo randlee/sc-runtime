@@ -94,21 +94,21 @@ def cargo_dependency_check(
     optional: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     """Run the real checker and Cargo metadata on a two-crate local workspace."""
-    members = ["sc-cron"] if excluded else ["sc-cron", "sc-storage"]
+    members = ["consumer-lib"] if excluded else ["consumer-lib", "local-dep"]
     write(root / "Cargo.toml", '[workspace]\nresolver = "2"\n'
-          f'members = {json.dumps(members)}\n' + ('exclude = ["sc-storage"]\n' if excluded else ""))
-    alias = "storage_alias" if renamed else "sc-storage"
-    dependency = f'{alias} = {{ package = "sc-storage", path = "../sc-storage", version = "0.1.0"'
+          f'members = {json.dumps(members)}\n' + ('exclude = ["local-dep"]\n' if excluded else ""))
+    alias = "storage_alias" if renamed else "local-dep"
+    dependency = f'{alias} = {{ package = "local-dep", path = "../local-dep", version = "0.1.0"'
     dependency += ", optional = true" if optional else ""
-    write(root / "sc-cron/Cargo.toml",
-          '[package]\nname = "sc-cron"\nversion = "0.1.0"\nedition = "2021"\n'
+    write(root / "consumer-lib/Cargo.toml",
+          '[package]\nname = "consumer-lib"\nversion = "0.1.0"\nedition = "2021"\n'
           f'[{table}]\n{dependency} }}\n')
-    write(root / "sc-storage/Cargo.toml",
-          '[package]\nname = "sc-storage"\nversion = "0.1.0"\nedition = "2021"\n'
+    write(root / "local-dep/Cargo.toml",
+          '[package]\nname = "local-dep"\nversion = "0.1.0"\nedition = "2021"\n'
           f'publish = {str(publish_storage).lower()}\n')
-    for name in ["sc-cron", "sc-storage"]:
+    for name in ["consumer-lib", "local-dep"]:
         write(root / name / "src/lib.rs", "")
-    listed = ["sc-cron", "sc-storage"] if listed_storage else ["sc-cron"]
+    listed = ["consumer-lib", "local-dep"] if listed_storage else ["consumer-lib"]
     manifest = root / "release/publish-artifacts.toml"
     write(manifest, "".join(
         f'[[crates]]\nartifact = "{name}"\npackage = "{name}"\ncargo_toml = "{name}/Cargo.toml"\n'
@@ -123,24 +123,24 @@ def cargo_dependency_check(
     )
 
 
-def test_real_cargo_rejects_cron_normal_dependency_on_private_storage(tmp_path: Path) -> None:
+def test_real_cargo_rejects_normal_dependency_on_private_library(tmp_path: Path) -> None:
     result = cargo_dependency_check(tmp_path)
     assert result.returncode != 0
-    assert "dependency is not publishable: sc-cron -> sc-storage" in result.stderr
-    assert "dependency missing from the publish list: sc-cron -> sc-storage" in result.stderr
+    assert "dependency is not publishable: consumer-lib -> local-dep" in result.stderr
+    assert "dependency missing from the publish list: consumer-lib -> local-dep" in result.stderr
 
 
 def test_listing_private_storage_does_not_make_the_normal_dependency_publishable(tmp_path: Path) -> None:
     result = cargo_dependency_check(tmp_path, listed_storage=True)
     assert result.returncode != 0
-    assert "dependency is not publishable: sc-cron -> sc-storage" in result.stderr
+    assert "dependency is not publishable: consumer-lib -> local-dep" in result.stderr
     assert "dependency missing from the publish list" not in result.stderr
 
 
 def test_real_cargo_rejects_unlisted_dependency_outside_workspace(tmp_path: Path) -> None:
     result = cargo_dependency_check(tmp_path, publish_storage=True, excluded=True)
     assert result.returncode != 0
-    assert "dependency missing from the publish list: sc-cron -> sc-storage" in result.stderr
+    assert "dependency missing from the publish list: consumer-lib -> local-dep" in result.stderr
     assert "publishable crate missing from the publish list" not in result.stderr
 
 
@@ -157,8 +157,8 @@ def test_private_dev_dependency_is_exempt(tmp_path: Path) -> None:
 def test_real_cargo_rejects_private_build_dependency(tmp_path: Path) -> None:
     result = cargo_dependency_check(tmp_path, table="build-dependencies")
     assert result.returncode != 0
-    assert "dependency is not publishable: sc-cron -> sc-storage" in result.stderr
-    assert "dependency missing from the publish list: sc-cron -> sc-storage" in result.stderr
+    assert "dependency is not publishable: consumer-lib -> local-dep" in result.stderr
+    assert "dependency missing from the publish list: consumer-lib -> local-dep" in result.stderr
 
 
 def test_optional_renamed_target_specific_normal_dependency_is_checked(tmp_path: Path) -> None:
@@ -166,7 +166,7 @@ def test_optional_renamed_target_specific_normal_dependency_is_checked(tmp_path:
         tmp_path, table="target.'cfg(windows)'.dependencies", renamed=True, optional=True,
     )
     assert result.returncode != 0
-    assert "dependency is not publishable: sc-cron -> sc-storage" in result.stderr
+    assert "dependency is not publishable: consumer-lib -> local-dep" in result.stderr
 
 
 def test_registry_normal_dependencies_do_not_need_local_release_entries(tmp_path: Path) -> None:
