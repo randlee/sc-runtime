@@ -63,6 +63,19 @@ impl fmt::Debug for EnvironmentSnapshot {
     }
 }
 impl EnvironmentSnapshot {
+    #[cfg(test)]
+    pub(crate) fn with_test_value(name: &str, value: &str) -> Self {
+        let mut snapshot = Self::default();
+        snapshot
+            .insert(
+                &EnvName::new(name).unwrap(),
+                value.into(),
+                EnvironmentFailure::SnapshotLimit,
+            )
+            .unwrap();
+        snapshot
+    }
+
     fn check_limit(&self) -> Result<(), EnvironmentFailure> {
         check_block(self.entries.iter().map(|(n, v)| (n.as_str(), v.as_str())))
     }
