@@ -153,7 +153,7 @@ mod manual {
             self.now.send_modify(|now| *now += step);
         }
 
-        #[cfg(test)]
+        #[cfg(all(test, feature = "monty"))]
         pub(crate) fn advance_monotonic_for_test(&self, step: chrono::Duration) {
             self.advance_monotonic(step);
         }
