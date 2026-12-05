@@ -64,3 +64,16 @@ mod storage {
         Ok(())
     }
 }
+
+#[test]
+fn file_constructor_enables_wal() -> Result<(), StorageError> {
+    let dir = tempfile::tempdir().expect("temporary database directory");
+    let path = dir.path().join("wal.sqlite");
+    let _db = SharedDb::new(&path, Arc::new(Observer), SharedReadPoolConfig::default())?;
+    let connection = rusqlite::Connection::open(path).expect("inspect database");
+    let mode: String = connection
+        .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+        .expect("journal mode");
+    assert_eq!(mode, "wal");
+    Ok(())
+}
