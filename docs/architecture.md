@@ -1958,6 +1958,7 @@ sqlx checked queries are per database, and the two stores have different schemas
 ### Consequences
 
 Postgres and MySQL keep separate store crates.
+Each server-engine (Postgres, MySQL) store crate carries its own migrations and offline query data, so a schema change is made once per store crate.
 
 Both backends can build in one workspace. Each service function uses
 whichever store it needs. The SQLite default (many readers, one write
