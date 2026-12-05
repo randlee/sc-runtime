@@ -161,6 +161,11 @@ mod manual {
             self.now.send_modify(|now| *now += step);
         }
 
+        #[cfg(test)]
+        pub(crate) fn advance_monotonic_for_test(&self, step: chrono::Duration) {
+            self.advance_monotonic(step);
+        }
+
         /// Sets the wall clock; monotonic time moves only if `time` is later.
         pub fn set(&self, time: DateTime<Utc>) {
             self.advance_monotonic(time - self.now());
