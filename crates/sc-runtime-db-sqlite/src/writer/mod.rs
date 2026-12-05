@@ -12,7 +12,7 @@ use rusqlite::TransactionBehavior;
 use sc_storage::StorageError;
 use shutdown_support::{
     checkpoint_writer_connection, drain_submit_replies, writer_channel_closed_error,
-    writer_queue_timeout_error, writer_reply_channel_closed_error, writer_reply_timeout_error,
+    writer_queue_timeout_error, writer_reply_timeout_error,
 };
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -279,7 +279,7 @@ impl SqliteWriter {
                     self.observability.as_ref(),
                     "writer_reply",
                     SqliteObservabilityOutcome::Failed,
-                    writer_reply_channel_closed_error(),
+                    writer_channel_closed_error(),
                 )
             })?
     }

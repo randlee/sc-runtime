@@ -31,17 +31,11 @@ pub(super) fn writer_reply_timeout_error(deadline: Duration) -> StorageError {
         format!("SQLite writer reply did not arrive within {deadline:?}"),
     )
 }
-pub(super) fn writer_reply_channel_closed_error() -> StorageError {
-    writer_channel_closed_error()
-}
-pub(super) fn writer_unavailable_reply_error() -> StorageError {
-    writer_channel_closed_error()
-}
 
 pub(super) fn drain_submit_replies(receiver: &mut tokio::sync::mpsc::Receiver<WriterMessage>) {
     loop {
         match receiver.try_recv() {
-            Ok(Submit(queued)) => queued.reply.send(Err(writer_unavailable_reply_error())),
+            Ok(Submit(queued)) => queued.reply.send(Err(writer_channel_closed_error())),
             Ok(WriterMessage::Shutdown) => continue,
             Err(
                 tokio::sync::mpsc::error::TryRecvError::Empty
