@@ -358,6 +358,15 @@ where
                     .await;
                 }
                 self.forget_repl(index);
+                if !self.stop_requested()
+                    && self
+                        .slots
+                        .get(index)
+                        .is_some_and(|slot| matches!(slot.queued, Queued::None))
+                    && let Some(schedule) = self.slots.get(index).map(|slot| slot.schedule.clone())
+                {
+                    self.finish_exhausted(index, &schedule, correlation).await;
+                }
                 drop(guard);
                 None
             }
@@ -430,7 +439,12 @@ where
                 .await;
             }
             FeedResult::Outcome(outcome) => {
-                let keep = matches!(outcome, RunOutcome::Ok) && !interrupt;
+                let exhausted = !interrupt
+                    && self
+                        .slots
+                        .get(index)
+                        .is_some_and(|slot| slot.next.is_none());
+                let keep = matches!(outcome, RunOutcome::Ok) && !interrupt && !exhausted;
                 self.record(&schedule, outcome, correlation.clone()).await;
                 if keep {
                     if let Some(session) = done.session {
@@ -439,6 +453,9 @@ where
                 } else {
                     drop(self.coord.take_repl(&schedule.spec.name));
                     drop(done.session);
+                }
+                if exhausted {
+                    self.finish_exhausted(index, &schedule, correlation).await;
                 }
                 drop(guard);
                 if interrupt {

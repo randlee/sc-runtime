@@ -870,13 +870,22 @@ where
                 );
             }
         }
+        self.finish_exhausted(index, &schedule, correlation).await
+    }
+
+    async fn finish_exhausted(
+        &mut self,
+        index: usize,
+        schedule: &Schedule,
+        correlation: RunCorrelation,
+    ) -> bool {
         if self
             .slots
             .get(index)
             .is_some_and(|slot| slot.next.is_none())
         {
             self.slots.remove(index);
-            self.end_exhausted(&schedule, correlation).await;
+            self.end_exhausted(schedule, correlation).await;
             return true;
         }
         false
