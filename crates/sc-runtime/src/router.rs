@@ -249,7 +249,7 @@ pub(crate) fn with_runtime_routes(
                     .merge(router.clone())
             } else {
                 axum::Router::new()
-                    .route_service(path, axum::Router::new())
+                    .route_service(path, axum::routing::any(|| async {}))
                     .merge(router.clone())
             }
         }))
