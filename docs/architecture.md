@@ -2684,13 +2684,13 @@ Sprint `b-2` keeps the grep until sc-lint#640 lands, then deletes it and raises 
 
 ## ADR-RUN-0012: Rusqlite writer is its own crate; template stores stay sqlx
 
-This record is superseded in part by [ADR-RUN-0023](architecture.md): these statements no longer hold. Point 1: "It depends on no other workspace crate." is replaced: `sc-runtime-db-sqlite` depends on `sc-storage`. Point 1: "Template `store-sqlite` does not depend on it." is replaced: template SQLite stores use `sc-runtime-db-sqlite`'s `SharedDb`. Points 1, 3, 5 and 7: the public `SqliteWriter` handle, the `SqliteWriterError` enum and the `open(path)`-only surface are replaced: the public surface is `SharedDb` and its storage traits, and its errors are `StorageError`. All other statements stay in force.
-
 **Status:** Active  
 **Version:** 1.0.0  
 **Decision Date:** 2026-10-25  
 
 ### Context
+
+This record is superseded in part by [ADR-RUN-0023](architecture.md): these statements no longer hold. Point 1: "It depends on no other workspace crate." is replaced: `sc-runtime-db-sqlite` depends on `sc-storage`. Point 1: "Template `store-sqlite` does not depend on it." is replaced: template SQLite stores use `sc-runtime-db-sqlite`'s `SharedDb`. Points 1, 3, 5 and 7: the public `SqliteWriter` handle, the `SqliteWriterError` enum and the `open(path)`-only surface are replaced: the public surface is `SharedDb` and its storage traits, and its errors are `StorageError`. All other statements stay in force.
 
 Source: Owner, 2026-10-25. Copy the atm-core writer machine into a library crate. Do not put it behind a SQL trait shared with sqlx. Amends the "rejected for v0.1" alternative in [ADR-RUN-0301](architecture.md) for this crate only, and the absent-write-actor sentence in [ADR-RUN-0008](architecture.md). Points 1–7 of ADR-RUN-0301 stay in force for generated stores.
 
