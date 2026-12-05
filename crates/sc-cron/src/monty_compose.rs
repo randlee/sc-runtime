@@ -3,13 +3,46 @@
 //! The blocking feed waits on a oneshot result from an asynchronous supervisor
 //! task, which owns pipe I/O and group/job cleanup under the row deadline.
 
-use crate::monty_compose_common::ComposeHostError;
 use crate::process::{ChildSpec, supervise_with_correlation};
 use sc_command::observability::SharedCanonicalLog;
-use std::io;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
+use std::{fmt, io};
+
+/// Adapter failures never borrow diagnostic codes from application errors.
+#[derive(Debug)]
+pub(crate) enum ComposeHostError {
+    Spawn { program: String, source: io::Error },
+    Output { program: String, source: io::Error },
+    TimedOut,
+}
+
+impl ComposeHostError {
+    pub(crate) const fn code(&self) -> &'static str {
+        match self {
+            Self::Spawn { .. } => crate::constants::CODE_HOST_SPAWN,
+            Self::Output { .. } => crate::constants::CODE_HOST_OUTPUT,
+            Self::TimedOut => crate::constants::CODE_HOST_TIMEOUT,
+        }
+    }
+    pub(crate) const fn recovery(&self) -> &'static str {
+        match self {
+            Self::Spawn { .. } => crate::constants::HOST_SPAWN_RECOVERY,
+            Self::Output { .. } => crate::constants::HOST_OUTPUT_RECOVERY,
+            Self::TimedOut => crate::constants::HOST_TIMEOUT_RECOVERY,
+        }
+    }
+}
+impl fmt::Display for ComposeHostError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Spawn { program, source } => write!(f, "cannot spawn {program}: {source}"),
+            Self::Output { program, source } => write!(f, "cannot capture {program}: {source}"),
+            Self::TimedOut => f.write_str("CLI row deadline expired"),
+        }
+    }
+}
 
 #[derive(Clone)]
 pub(crate) struct ComposeDeadline {

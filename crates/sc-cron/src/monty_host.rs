@@ -13,7 +13,7 @@ use monty_types::{MontyObject, ObjectRef};
 use sc_command::observability::SharedCanonicalLog;
 use serde_json::{Map, Number, Value};
 
-use crate::monty_compose_common::ComposeHostError;
+use crate::monty_compose::ComposeHostError;
 use crate::{CronError, HookEvent, ScheduleName};
 
 /// A validated, non-reserved Monty host-function identifier.

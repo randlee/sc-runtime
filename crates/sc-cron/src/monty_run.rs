@@ -27,7 +27,7 @@ use monty_types::{
 };
 use serde_json::Value;
 
-use crate::monty_compose_common::ComposeHostError;
+use crate::monty_compose::ComposeHostError;
 use crate::monty_host::{HostDispatchError, MontyHostCall, MontyHostRegistry};
 use crate::{CronError, Generation, HookEvent, RunOutcome, StopDecision};
 
