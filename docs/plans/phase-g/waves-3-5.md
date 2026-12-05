@@ -118,7 +118,7 @@ pub mod conformance {
 
 **Cargo.toml:** no change (`blocking = ["sc-storage/blocking"]` is already present at `8fe1c94`).
 
-**Acceptance (boundary:sc-runtime-db-sqlite):** every public fn returns `StorageError` (REQ-DBSQ-0028); `tests/errors.rs`, through the public facade only, asserts kind, code and `retryable()` for open failure (a path in a missing directory), SQLite failure (a statement on a missing table), unavailable (a `SharedDb` after `close()`) and deadline (a 1 ms request deadline against a read held open by the test) (REQ-STO-0004); an observer implemented in `tests/` compiles against the facade; sc-lint boundary validation clean; tests and clippy per the dead-code rule.
+**Acceptance (boundary:sc-runtime-db-sqlite):** every public fn returns `StorageError` (REQ-DBSQ-0028); `tests/errors.rs`, through the public facade only, asserts kind, code and `retryable()` for open failure (the database path is an existing directory: `SharedDb::new` creates missing parents, so a missing directory does not fail; the writer queue's open of a directory does) and SQLite failure (a statement on a missing table); in-crate `#[cfg(test)]` tests assert unavailable (the writer thread stopped through the crate-private shutdown path) and deadline (a `SharedReadPoolConfig` built in-crate, a read held by a `oneshot` the test owns, Tokio clock paused after the read signals it holds, then `advance` past the deadline), with no wall-clock bound (REQ-STO-0004); an observer implemented in `tests/` compiles against the facade; sc-lint boundary validation clean; tests and clippy per the dead-code rule.
 
 **Lines:** about +165: +64 measured (`2f3e118`, `49b09f4`); the `fb0924c`/`f0cff44` share about +100, measured on the old base (item 3). The first task remeasures and publishes this bead's and g-sqlite's figures.
 
@@ -198,7 +198,7 @@ This bead creates `src/blocking/cron_storage.rs` empty, declared under `blocking
 
 ## g-apps (wave 5)
 
-**Requirements:** REQ-RUN-0301, -0302, -0307, -0308 (as amended), NFR-RUN-0002 (as amended), -0313 to -0324, -0326, -0331, -0333 (SQLite and cron statements), REQ-CRON-0001, -0004, -0020, -0021, REQ-STO-0003. **ADRs:** ADR-RUN-0023, -0019.
+**Requirements:** REQ-RUN-0301, -0302, -0307, -0308 (as amended), REQ-RUN-0313 to -0324, -0326, -0331, -0333, NFR-RUN-0002 (as amended) (SQLite and cron statements), REQ-CRON-0001, -0004, -0020, -0021, REQ-STO-0003. **ADRs:** ADR-RUN-0023, -0019.
 
 **Owned paths:** `template/**`, `tests/unit/generation/**`, `scripts/new_project.py`.
 
@@ -224,7 +224,7 @@ impl BlockingCronStorage { pub fn new<A>(adapter: A, limits: ScheduleLimits) -> 
 impl ScheduleStore for BlockingCronStorage { /* every 0.4.0 method */ }
 ```
 
-**Acceptance (boundary:sc-cron):** `tests/store_parity.rs` runs its table against `BlockingCronStorage` on `BlockingMemoryStorage` with results identical to `CronStorage`'s; `tests/blocking_cancel.rs` runs the ADR-RUN-0018 cooperative-cancel cases against `BlockingCronStorage` on `BlockingMemoryStorage::hold_commit` (admission point: before commit; a cancel while parked rolls back and leaves the schedule unchanged; a cancel after release finds it committed), with `wait_parked()` ordering every step; sc-lint boundary validation clean; `cargo test --workspace` passes; clippy per the dead-code rule.
+**Acceptance (boundary:sc-cron):** `tests/store_parity.rs` runs its table against `BlockingCronStorage` on `BlockingMemoryStorage` with results identical to `CronStorage`'s; `tests/blocking_cancel.rs` runs the ADR-RUN-0018 cooperative-cancel cases against `BlockingCronStorage` on `BlockingMemoryStorage::hold_commit` (admission point: before commit; a cancel while parked rolls back and leaves the schedule unchanged; a cancel after release finds it committed: the test joins the blocking operation's thread after `release()` and only then cancels), with `wait_parked()` ordering every step before release; sc-lint boundary validation clean; `cargo test --workspace` passes; clippy per the dead-code rule.
 
 **Lines:** about +300, estimate: a third of the 921 sc-lint prod lines of `storage/` adapter, create, fence, flags and scan at `921ccdc`. Above +400 it comes back to pyr.
 
