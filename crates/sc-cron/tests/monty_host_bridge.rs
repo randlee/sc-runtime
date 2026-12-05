@@ -9,7 +9,7 @@ use sc_cron::{
 };
 use serde_json::{Value, json};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 async fn run(registry: MontyHostRegistry, tick: &str, timeout: Duration) -> RunOutcome {
     let mut fixture = Fixture::new();
@@ -63,11 +63,18 @@ async fn timeout_exception_prose_does_not_claim_the_row_deadline() {
 
 #[tokio::test]
 async fn custom_host_without_cli() {
-    let host = |call: &MontyHostCall| {
+    let deadline = Arc::new(std::sync::Mutex::new(None));
+    let seen_deadline = Arc::clone(&deadline);
+    let host = move |call: &MontyHostCall| {
         assert_eq!(call.name.as_str(), "jev_call");
         assert_eq!(call.schedule.as_str(), "host-test");
         assert_eq!(call.phase, HookEvent::Tick);
-        assert!(call.deadline > Instant::now());
+        let mut seen = seen_deadline.lock().expect("deadline lock");
+        if let Some(previous) = *seen {
+            assert_eq!(call.deadline, previous);
+        } else {
+            *seen = Some(call.deadline);
+        }
         assert_eq!(call.args, [json!({"x": [1, true, null]})]);
         assert_eq!(call.kwargs.get("label"), Some(&json!("ok")));
         Ok(json!({"answer": 42}))
@@ -314,27 +321,6 @@ async fn cli_output_cap() {
         );
     }
 }
-#[tokio::test]
-async fn callback_deadline_checked_after_return() {
-    let registry = MontyHostRegistry::new()
-        .register("late", |call: &MontyHostCall| {
-            let (_sender, receiver) = std::sync::mpsc::channel::<()>();
-            while Instant::now() < call.deadline {
-                assert!(
-                    receiver
-                        .recv_timeout(call.deadline.saturating_duration_since(Instant::now()))
-                        .is_err()
-                );
-            }
-            Ok(Value::Null)
-        })
-        .expect("late");
-    assert_eq!(
-        run(registry, "    late()", Duration::from_millis(100)).await,
-        RunOutcome::TimedOut
-    );
-}
-
 #[test]
 fn registry_order_is_irrelevant_and_handler_trait_is_object_safe() {
     let _: Arc<dyn sc_cron::MontyHostHandler> = Arc::new(|_: &MontyHostCall| Ok(Value::Null));

@@ -594,6 +594,23 @@ fn host_call(
     })
 }
 
+fn dispatch_before_deadline<T>(
+    deadline: Instant,
+    dispatch: impl FnOnce(Instant) -> Result<T, FeedDone>,
+    #[cfg(test)] mut now: impl FnMut() -> Instant,
+) -> Result<T, FeedDone> {
+    #[cfg(not(test))]
+    let now = Instant::now;
+    if now() >= deadline {
+        return Err(timed_out());
+    }
+    let result = dispatch(deadline)?;
+    if now() >= deadline {
+        return Err(timed_out());
+    }
+    Ok(result)
+}
+
 #[allow(
     clippy::too_many_arguments,
     reason = "dispatch retains row, interpreter and logger context"
@@ -609,15 +626,17 @@ fn resume_host(
     environment: &Arc<EnvironmentSnapshot>,
     correlation: &crate::worker::RunCorrelation,
 ) -> Result<ReplProgress, FeedDone> {
-    if Instant::now() >= deadline {
-        return Err(timed_out());
-    }
-    let context = host_call(&call, phase, hook, deadline, Arc::clone(environment))
-        .map_err(|why| denied(stage, why))?;
-    let result = hosts.invoke(&context, logger, environment, correlation);
-    if Instant::now() >= deadline {
-        return Err(timed_out());
-    }
+    let (context, result) = dispatch_before_deadline(
+        deadline,
+        |deadline| {
+            let context = host_call(&call, phase, hook, deadline, Arc::clone(environment))
+                .map_err(|why| denied(stage, why))?;
+            let result = hosts.invoke(&context, logger, environment, correlation);
+            Ok((context, result))
+        },
+        #[cfg(test)]
+        Instant::now,
+    )?;
     let value = match result {
         Ok(value) => value,
         Err(HostDispatchError::Undefined) => {
@@ -771,6 +790,51 @@ fn timed_out() -> FeedDone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn callback_cutoff_is_checked_after_one_dispatch() {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        let mut samples = [deadline - Duration::from_secs(1), deadline].into_iter();
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let observed = Arc::clone(&calls);
+        let registry = MontyHostRegistry::new()
+            .register("late", move |call: &MontyHostCall| {
+                assert_eq!(call.deadline, deadline);
+                observed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Ok(Value::Null)
+            })
+            .expect("host registration");
+        let environment = Arc::new(EnvironmentSnapshot::default());
+        let result = dispatch_before_deadline(
+            deadline,
+            |forwarded| {
+                let context = MontyHostCall {
+                    name: crate::MontyHostName::new("late").expect("name"),
+                    args: Vec::new(),
+                    kwargs: serde_json::Map::new(),
+                    schedule: crate::ScheduleName::new("host").expect("schedule"),
+                    phase: HookEvent::Tick,
+                    deadline: forwarded,
+                    environment: Arc::clone(&environment),
+                };
+                assert!(
+                    registry
+                        .invoke(&context, &crate::noop_logger(), &environment, &None)
+                        .is_ok()
+                );
+                Ok(())
+            },
+            || samples.next().expect("two clock samples"),
+        );
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert!(matches!(
+            result,
+            Err(FeedDone {
+                result: FeedResult::Outcome(RunOutcome::TimedOut),
+                ..
+            })
+        ));
+    }
 
     #[test]
     fn feed_timeout_requires_the_exception_type_and_our_expired_deadline() {
