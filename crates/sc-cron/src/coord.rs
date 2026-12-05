@@ -10,6 +10,7 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+#[cfg(test)]
 use tokio::sync::watch;
 
 use crate::ScheduleName;
@@ -20,10 +21,13 @@ pub(crate) struct RunCoord {
     /// Monty joins whose feed has not yet finished its outcome write.
     pub feeds: Arc<AtomicUsize>,
     /// Serializes the atomic update with [`Self::feed_level`] so a waiter cannot observe a stale count.
+    #[cfg(test)]
     feed_lock: Mutex<()>,
     /// Outstanding feed count after each enter or drop. Tests wait on this.
+    #[cfg(test)]
     feed_level: watch::Sender<usize>,
     /// Times a shutdown deadline elapsed while a Monty feed was still in flight.
+    #[cfg(test)]
     shutdown_deadlines: watch::Sender<u64>,
     /// Schedule names whose `run_due` feed has not finished `finish_due`.
     pub names: Arc<Mutex<HashSet<ScheduleName>>>,
@@ -42,8 +46,11 @@ impl RunCoord {
         Self {
             logger,
             feeds: Arc::new(AtomicUsize::new(0)),
+            #[cfg(test)]
             feed_lock: Mutex::new(()),
+            #[cfg(test)]
             feed_level: watch::channel(0).0,
+            #[cfg(test)]
             shutdown_deadlines: watch::channel(0).0,
             names: Arc::new(Mutex::new(HashSet::new())),
             #[cfg(feature = "monty")]
@@ -87,11 +94,13 @@ impl RunCoord {
     }
 
     /// Records that a shutdown deadline elapsed while a Monty feed was in flight.
+    #[cfg(test)]
     pub(crate) fn note_shutdown_deadline(&self) {
         self.shutdown_deadlines
             .send_modify(|seen| *seen = seen.wrapping_add(1));
     }
 
+    #[cfg(test)]
     fn lock_feeds(&self) -> std::sync::MutexGuard<'_, ()> {
         self.feed_lock
             .lock()
@@ -108,9 +117,11 @@ impl MontyFeedGuard {
     #[cfg_attr(not(any(test, feature = "monty")), allow(dead_code))]
     pub(crate) fn enter(coord: &Arc<RunCoord>) -> Self {
         {
+            #[cfg(test)]
             let _lock = coord.lock_feeds();
-            let count = coord.feeds.fetch_add(1, Ordering::AcqRel) + 1;
-            coord.feed_level.send_replace(count);
+            let _previous = coord.feeds.fetch_add(1, Ordering::AcqRel);
+            #[cfg(test)]
+            coord.feed_level.send_replace(_previous + 1);
         }
         Self {
             coord: Arc::clone(coord),
@@ -120,11 +131,13 @@ impl MontyFeedGuard {
 
 impl Drop for MontyFeedGuard {
     fn drop(&mut self) {
+        #[cfg(test)]
         let _lock = self.coord.lock_feeds();
-        let previous = self.coord.feeds.fetch_sub(1, Ordering::AcqRel);
+        let _previous = self.coord.feeds.fetch_sub(1, Ordering::AcqRel);
+        #[cfg(test)]
         self.coord
             .feed_level
-            .send_replace(previous.saturating_sub(1));
+            .send_replace(_previous.saturating_sub(1));
     }
 }
 

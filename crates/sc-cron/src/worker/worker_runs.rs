@@ -64,6 +64,7 @@ where
                 }, if shutdown_at.is_some() => {
                     siblings_aborted = true;
                     if monty_busy {
+                        #[cfg(test)]
                         self.coord.note_shutdown_deadline();
                         self.abort_abortable(None).await;
                     } else {
@@ -324,11 +325,7 @@ where
                     );
                     self.record(
                         &schedule,
-                        failed_outcome(
-                            CODE_FEED_JOIN_FAILED,
-                            format!("monty feed task panicked: {message}"),
-                            FEED_JOIN_RECOVERY,
-                        ),
+                        failed_outcome(CODE_FEED_JOIN_FAILED, message, FEED_JOIN_RECOVERY),
                         correlation.clone(),
                     )
                     .await;

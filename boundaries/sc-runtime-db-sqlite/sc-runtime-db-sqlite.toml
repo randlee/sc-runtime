@@ -4,8 +4,8 @@ owner_crate_path = "sc_runtime_db_sqlite"
 name = "sc-runtime-db-sqlite"
 
 [public]
-facade = "async_impl, blocking, SqliteOpenOptions"
-notes = "Typed storage uses one writer and read-only file workers. Raw items are exported from blocking. sc-storage and Tokio edges implement records PR #243; sqlx remains absent."
+facade = "SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome"
+notes = "SQLite substrate copied from atm-core 08db61f4; the public facade is the shared database handle, reader configuration and observability seam."
 
 [implementation]
 type = "library"
@@ -18,7 +18,7 @@ roots = []
 
 [dependencies]
 allowed_dependents = []
-allowed_dependencies = ["rusqlite", "sc-storage", "tokio"]
+allowed_dependencies = ["rusqlite", "sc-storage", "tokio", "tracing", "sc-lint-attributes", "serde"]
 # No workspace crate, sqlx, or sc-observability-types. sc-cron is a workspace member; the forbidden edge below keeps this crate off it.
 forbidden_edges = [
   "sc-runtime-db-sqlite -> sc-config",
