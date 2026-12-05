@@ -3359,26 +3359,26 @@ tool checks them.
 ## ADR-RUN-0023: One storage contract; SQLite writer and sqlx pool as adapters; cron as a consumer
 
 **Status:** Proposed  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Created:** 2026-12-04  
-**Last Updated:** 2026-12-04  
+**Last Updated:** 2026-12-05  
 **Owner:** pyr  
 **Decision Date:** 2026-12-04  
 
 ### Context
 
-Storage today takes three paths: a blocking SQLite writer, a separate SQLite store and database file inside sc-cron, and generated sqlx stores per engine. The PRD asks for one contract over SQLite, Postgres and MySQL (PRD-STO-1, PRD-STO-2); the atm-core SQLite writer is already measured (PRD-STO-3, PRD-STO-4); sqlx is an async library; and cron must run in the application database with no connection of its own (PRD-CRON-2 to PRD-CRON-4).
+Before Phase G, storage took three paths: a blocking SQLite writer, a separate SQLite store and database file inside sc-cron, and generated sqlx stores per engine. The PRD asks for one contract over SQLite, Postgres and MySQL (PRD-STO-1, PRD-STO-2); the atm-core SQLite writer is already measured (PRD-STO-3, PRD-STO-4); sqlx is an async library; and cron must run in the application database with no connection of its own (PRD-CRON-2 to PRD-CRON-4).
 
 **Problem Statement:**
 
-A consumer cannot change engine without changing its code, and cron rows cannot share the application database.
+The separate storage paths prevent a consumer from changing engine without changing its storage code and prevent cron rows from sharing the application database.
 
 ### Decision
 
-1. `sc-storage` holds one storage contract, `Storage<T>`, which reads and writes `T`.
-2. `sc-runtime-db-sqlite` is the SQLite adapter and is a copy of the atm-core writer.
-3. `sc-runtime-db-sqlx` is the Postgres and MySQL adapter and uses sqlx.
-4. Sync and async are separate traits, each behind its own cargo feature, and the sqlx adapter has no sync form.
+1. `sc-storage` holds one generic base storage contract, `Storage<T>`, limited to reading and writing `T`. Query operations and atomic multi-row units have separate extension contracts.
+2. `sc-runtime-db-sqlite` is the SQLite adapter, adapted from the copied atm-core writer. Its public `SharedDb` implements the storage contracts over a serial writer and a reader pool.
+3. The approved Postgres and MySQL adapter is `sc-runtime-db-sqlx`, using sqlx behind the same storage contracts. This is the separate D6 delivery; the crate is not implemented in the D1–D3 code described here.
+4. Async and blocking are separate traits, behind the separate `async` and `blocking` Cargo features. The approved sqlx adapter has no blocking form.
 5. The application creates and updates its tables from one management point.
 6. `sc-cron` is a consumer of `Storage<T>` and opens no database of its own.
 
@@ -3433,3 +3433,7 @@ Implement the SQLite adapter on the sqlx SQLite driver.
 **Why Rejected:**
 
 The PRD brings in the atm-core writer for SQLite (PRD-STO-3, PRD-STO-4).
+
+### Implementation
+
+As built at `6b79030`, `sc-storage` exports `Storage<T>`, `StorageQuery<T>` and `AtomicStorage` with shared transaction handles and adapter drivers; its blocking module exposes the corresponding blocking contracts. The SQLite `SharedDb` implements both feature sets. Applications define their row types and apply their own schema through `SharedDb::apply_schema`; sc-cron consumes these contracts for its rows in the application database. These are the approved D1–D3 foundation; the Postgres/MySQL direction remains D6.
