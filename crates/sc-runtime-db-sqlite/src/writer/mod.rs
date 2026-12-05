@@ -614,6 +614,51 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "async")]
+    #[test]
+    fn process_queued_write_refuses_before_savepoint_commit() {
+        let mut connection = rusqlite::Connection::open_in_memory().unwrap();
+        connection.execute_batch("CREATE TABLE composite(n INTEGER,value TEXT,tenant TEXT COLLATE NOCASE,PRIMARY KEY(tenant,n)); INSERT INTO composite VALUES(1,'preserve','a'); CREATE TABLE audit(tenant TEXT); CREATE TRIGGER attempted BEFORE INSERT ON composite BEGIN INSERT INTO audit VALUES(new.tenant); END").unwrap();
+        let mut transaction = connection.transaction().unwrap();
+        let target = SharedDbTarget::InMemory {
+            uri: "pre-commit-refusal".into(),
+        };
+        let (reply, _receiver) = tokio::sync::oneshot::channel();
+        let queued = QueuedWrite {
+            op: Box::new(
+                WriteOp::write(&crate::test_rows::Composite {
+                    tenant: "A".into(),
+                    n: 1,
+                    value: "refused".into(),
+                })
+                .unwrap(),
+            ),
+            reply: ReplyTx::Async(reply),
+            timing: WriteTiming::new(),
+        };
+        let (_reply, result) = batch::process_queued_write(&target, &mut transaction, queued);
+        let error = result.unwrap_err();
+        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+        assert_eq!(error.code(), crate::constants::CODE_SQLITE);
+        assert!(!error.retryable());
+        // The earlier ops::execute -> written check failed and the savepoint
+        // was rolled back before an outer commit or any public reply mapper.
+        assert_eq!(
+            transaction
+                .query_row("SELECT COUNT(*) FROM audit", [], |row| row.get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        transaction.commit().unwrap();
+        assert_eq!(
+            connection
+                .query_row("SELECT value FROM composite", [], |row| row
+                    .get::<_, String>(0))
+                .unwrap(),
+            "preserve"
+        );
+    }
+
     fn queued_write() -> WriterMessage {
         let (reply, _receiver) = tokio::sync::oneshot::channel();
         WriterMessage::Submit(QueuedWrite {
