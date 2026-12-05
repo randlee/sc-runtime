@@ -3,6 +3,7 @@
 import json
 import copy
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -834,7 +835,80 @@ async fn default_file_factory_opens_selected_root_without_scheduling_work() {
 """
 
 
+def copied_consumer_manifest(source: Path, registry: bool) -> str:
+    manifest = (source / "Cargo.toml").read_text()
+
+    def paths(table):
+        for key, value in table.items():
+            if key in {"dependencies", "dev-dependencies", "build-dependencies"}:
+                for dependency in value.values():
+                    if isinstance(dependency, dict) and "path" in dependency:
+                        yield dependency["path"]
+            elif isinstance(value, dict):
+                yield from paths(value)
+
+    for path in set(paths(tomllib.loads(manifest))):
+        replacement = (
+            f'version = "={WORKSPACE_VERSION}"'
+            if registry
+            else "path = " + json.dumps(str((source / path).resolve()))
+        )
+        manifest, count = re.subn(
+            r"\bpath\s*=\s*" + re.escape(json.dumps(path)),
+            lambda _: replacement,
+            manifest,
+        )
+        if not count:
+            raise AssertionError(f"dependency path was not rewritten: {path}")
+    return manifest
+
+
 class StandardCronCompositionTests(unittest.TestCase):
+    def test_copied_schema_manifest_resolves_every_local_dependency(self):
+        source = ROOT / "tests/integration/cron-consumer"
+        with tempfile.TemporaryDirectory(prefix="c4-schema-manifest-") as temporary:
+            proof = Path(temporary)
+            shutil.copytree(source / "src", proof / "src")
+            (proof / "Cargo.toml").write_text(copied_consumer_manifest(source, False))
+            result = run(
+                [
+                    "cargo",
+                    "metadata",
+                    "--no-deps",
+                    "--format-version",
+                    "1",
+                    "--manifest-path",
+                    str(proof / "Cargo.toml"),
+                ],
+                cwd=proof,
+                env=tool_environment(),
+                timeout=HANG_GUARD,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            package = next(
+                p
+                for p in json.loads(result.stdout)["packages"]
+                if p["name"] == "cron-consumer-proof"
+            )
+            dependencies = {
+                d["name"]: Path(d["path"])
+                for d in package["dependencies"]
+                if d.get("path")
+            }
+            self.assertEqual(
+                set(dependencies), {"sc-cron", "sc-storage", "sc-runtime-db-sqlite"}
+            )
+            for name, path in dependencies.items():
+                self.assertEqual(path, ROOT / "crates" / name)
+                self.assertTrue((path / "Cargo.toml").is_file())
+            published = tomllib.loads(copied_consumer_manifest(source, True))
+            for table in ("dependencies", "dev-dependencies", "build-dependencies"):
+                for dependency in published.get(table, {}).values():
+                    if isinstance(dependency, dict):
+                        self.assertNotIn("path", dependency)
+
     def test_generated_selected_root_and_package_identity(self):
         with tempfile.TemporaryDirectory(prefix="c4-selected-") as temporary:
             temp = Path(temporary)
@@ -1013,13 +1087,7 @@ class StandardCronCompositionTests(unittest.TestCase):
         (proof / "tests/support").mkdir(parents=True)
         for relative in ("src/lib.rs", "tests/application_schema.rs"):
             shutil.copyfile(source / relative, proof / relative)
-        manifest = (source / "Cargo.toml").read_text()
-        dependency = (
-            f'version = "={WORKSPACE_VERSION}"'
-            if registry
-            else "path = " + json.dumps(str(ROOT / "crates/sc-cron"))
-        )
-        manifest = manifest.replace('path = "../../../crates/sc-cron"', dependency)
+        manifest = copied_consumer_manifest(source, registry)
         (proof / "Cargo.toml").write_text(manifest)
         support = (
             (source / "tests/support/mod.rs")
