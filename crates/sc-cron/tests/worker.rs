@@ -26,9 +26,9 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sc_cron::{
-    Clock, CronError, Generation, Job, ManualClock, MissedTickPolicy, NewSchedule, RunOutcome,
-    RunTimeout, Schedule, ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec, ScheduleStore,
-    Scheduler, SeqJitter, SqliteScheduleStore, StopDecision, Timestamp, WorkerHandle,
+    BlockingCronStorage, Clock, CronError, Generation, Job, ManualClock, MissedTickPolicy,
+    NewSchedule, RunOutcome, RunTimeout, Schedule, ScheduleId, ScheduleLimits, ScheduleName,
+    ScheduleSpec, ScheduleStore, Scheduler, SeqJitter, StopDecision, Timestamp, WorkerHandle,
 };
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -197,7 +197,7 @@ enum Write {
 
 /// A store that logs every write after it completes, for tests to wait on.
 struct RecordingStore {
-    inner: SqliteScheduleStore,
+    inner: BlockingCronStorage,
     writes: watch::Sender<Vec<Write>>,
     /// When set, the next `list_active` signals `listing` and blocks until
     /// the test sends on the paired sender: a reload held mid-flight.
@@ -207,12 +207,13 @@ struct RecordingStore {
 
 impl RecordingStore {
     fn new() -> Self {
-        Self::from_inner(
-            SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store"),
-        )
+        Self::from_inner(BlockingCronStorage::new(
+            sc_storage::blocking::conformance::BlockingMemoryStorage::new(),
+            ScheduleLimits::default(),
+        ))
     }
 
-    fn from_inner(inner: SqliteScheduleStore) -> Self {
+    fn from_inner(inner: BlockingCronStorage) -> Self {
         Self {
             inner,
             writes: watch::Sender::new(Vec::new()),

@@ -36,19 +36,16 @@ impl CanonicalLog for TimeoutSignalLog {
 
 #[tokio::test]
 async fn shutdown_timeout_joins_active_store_before_releasing_real_logger() {
-    let root = tempfile::tempdir().expect("root");
     let (timed_out, mut timeout_seen) = watch::channel(false);
     let log = Arc::new(TimeoutSignalLog {
         recording: RecordingCanonicalLog::new(ServiceName::new("lifecycle").expect("service")),
         timed_out,
     });
     let lifetime = Arc::downgrade(&log);
-    let inner = SqliteScheduleStore::open_with_logger(
-        root.path().join("cron.db"),
+    let inner = BlockingCronStorage::new(
+        sc_storage::blocking::conformance::BlockingMemoryStorage::new(),
         ScheduleLimits::default(),
-        log.clone(),
-    )
-    .expect("real store");
+    );
     let store = Arc::new(RecordingStore::from_inner(inner));
     let clock = Arc::new(ManualClock::new(at("2026-10-19T00:00:00Z")));
     let scheduler = Scheduler::new_with_logger(
@@ -81,7 +78,7 @@ async fn shutdown_timeout_joins_active_store_before_releasing_real_logger() {
     }
     assert!(
         lifetime.upgrade().is_some(),
-        "real SQLite store still owns injected logger while gated"
+        "worker still owns injected logger while its store is gated"
     );
     open.send(()).expect("open gate");
     assert!(
