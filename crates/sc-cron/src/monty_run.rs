@@ -160,9 +160,8 @@ pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
     } = launch;
     let left = deadline.saturating_duration_since(clock.monotonic_now());
     let stamp = crate::Timestamp::from_datetime(crate::clock::wall_after(clock.now(), left));
-    let event = phase;
     let call = crate::HookCall {
-        event,
+        event: phase,
         schedule: &name,
         payload: &payload,
         timeout,
@@ -257,7 +256,7 @@ fn execute_feed_with_logger(
         hosts,
         deadlines,
         &logger,
-        (&environment, &correlation),
+        &correlation,
     )
 }
 
@@ -312,9 +311,8 @@ fn resume_started_feed(
     hosts: &MontyHostRegistry,
     deadlines: &FeedDeadlines,
     logger: &sc_command::observability::SharedCanonicalLog,
-    context: (&EnvironmentSnapshot, &crate::worker::RunCorrelation),
+    correlation: &crate::worker::RunCorrelation,
 ) -> FeedDone {
-    let (environment, correlation) = context;
     let stage = FeedStage::from_phase(phase);
     let MontySession {
         repl,
@@ -332,7 +330,7 @@ fn resume_started_feed(
             return from_exception(
                 error.error,
                 stage,
-                environment,
+                &snapshot,
                 deadlines.host,
                 Instant::now(),
             );
@@ -412,7 +410,6 @@ fn resume_os(
     deadline: Instant,
     environment: &EnvironmentSnapshot,
 ) -> Result<ReplProgress, FeedDone> {
-    let _ = deadline;
     let result = match &call.function_call {
         monty_types::OsFunctionCall::Getenv(args) => Some(ExtFunctionResult::Return(
             environment.get(&args.key).map_or_else(
