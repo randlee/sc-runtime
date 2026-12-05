@@ -7,6 +7,26 @@ use sc_cron::{
 use sc_storage::{blocking::conformance::BlockingMemoryStorage, conformance::MemoryStorage};
 use std::{sync::Arc, time::Duration};
 
+struct ReleaseGate(sc_storage::conformance::CommitGate);
+
+impl Drop for ReleaseGate {
+    fn drop(&mut self) {
+        self.0.release();
+    }
+}
+
+#[test]
+fn dropping_gate_releases_parked_writer() {
+    let _guard = hexide_testing::HangGuard::new();
+    let memory = BlockingMemoryStorage::new();
+    let store = BlockingCronStorage::new(memory.clone(), ScheduleLimits::default());
+    let gate = ReleaseGate(memory.hold_commit());
+    let worker = std::thread::spawn(move || store.create(&schedule(), timestamp()));
+    gate.0.wait_parked();
+    drop(gate);
+    worker.join().unwrap().unwrap();
+}
+
 fn schedule() -> NewSchedule {
     NewSchedule {
         spec: ScheduleSpec::new(
@@ -34,6 +54,7 @@ fn assert_committed(error: CronError) {
 
 #[tokio::test]
 async fn blocking_cancel_while_parked_reports_the_committed_row() {
+    let _guard = hexide_testing::HangGuard::new();
     let memory = BlockingMemoryStorage::new();
     let store = Arc::new(BlockingCronStorage::new(
         memory.clone(),
@@ -41,20 +62,21 @@ async fn blocking_cancel_while_parked_reports_the_committed_row() {
     ));
     let control = WorkerStopControl::new().unwrap();
     let context = control.operation_context();
-    let gate = memory.hold_commit();
+    let gate = ReleaseGate(memory.hold_commit());
     let writer = Arc::clone(&store);
     let thread = std::thread::spawn(move || {
         writer.with_operation_context(&context, |store| store.create(&schedule(), timestamp()))
     });
-    gate.wait_parked();
+    gate.0.wait_parked();
     control.cancel_now();
-    gate.release();
+    gate.0.release();
     assert_committed(thread.join().unwrap().unwrap_err());
     assert_eq!(store.list_active().unwrap().len(), 1);
 }
 
 #[tokio::test]
 async fn blocking_cancel_after_join_does_not_undo_commit() {
+    let _guard = hexide_testing::HangGuard::new();
     let memory = BlockingMemoryStorage::new();
     let store = Arc::new(BlockingCronStorage::new(
         memory.clone(),
@@ -62,13 +84,13 @@ async fn blocking_cancel_after_join_does_not_undo_commit() {
     ));
     let control = WorkerStopControl::new().unwrap();
     let context = control.operation_context();
-    let gate = memory.hold_commit();
+    let gate = ReleaseGate(memory.hold_commit());
     let writer = Arc::clone(&store);
     let thread = std::thread::spawn(move || {
         writer.with_operation_context(&context, |store| store.create(&schedule(), timestamp()))
     });
-    gate.wait_parked();
-    gate.release();
+    gate.0.wait_parked();
+    gate.0.release();
     let created = thread.join().unwrap().unwrap();
     control.cancel_now();
     assert_eq!(store.get(created.id).unwrap(), Some(created));
@@ -76,11 +98,12 @@ async fn blocking_cancel_after_join_does_not_undo_commit() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn async_cancel_while_parked_reports_the_committed_row() {
+    let _guard = hexide_testing::HangGuard::new();
     let memory = MemoryStorage::new();
     let store = Arc::new(CronStorage::new(memory.clone(), ScheduleLimits::default()));
     let control = WorkerStopControl::new().unwrap();
     let context = control.operation_context();
-    let gate = memory.hold_commit();
+    let gate = ReleaseGate(memory.hold_commit());
     let writer = Arc::clone(&store);
     let task = tokio::spawn(async move {
         writer
@@ -90,9 +113,9 @@ async fn async_cancel_while_parked_reports_the_committed_row() {
             )
             .await
     });
-    gate.wait_parked();
+    gate.0.wait_parked();
     control.cancel_now();
-    gate.release();
+    gate.0.release();
     match task.await.unwrap() {
         Err(error) => assert_committed(error),
         Ok(_) => panic!("expected cancellation"),

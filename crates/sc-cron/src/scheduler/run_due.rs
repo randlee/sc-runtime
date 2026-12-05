@@ -975,12 +975,18 @@ mod scoped_store_tests {
         let scheduler = Scheduler::new(Arc::clone(&store), clock, Arc::new(SeqJitter::default()));
         let core = Arc::clone(&scheduler.core);
         let controller = Arc::clone(&core.controller);
-        let gate = memory.hold_commit();
+        struct ReleaseGate(sc_storage::conformance::CommitGate);
+        impl Drop for ReleaseGate {
+            fn drop(&mut self) {
+                self.0.release();
+            }
+        }
+        let gate = ReleaseGate(memory.hold_commit());
         let next: Timestamp = "2026-12-05T00:01:00Z".parse().unwrap();
         let task = tokio::spawn(async move {
             due_change(&core, row.id, row.generation, Change::Next(next)).await
         });
-        gate.wait_parked();
+        gate.0.wait_parked();
         assert!(
             controller.has_active_work(),
             "parked physical write remains registered"
@@ -990,7 +996,7 @@ mod scoped_store_tests {
             controller.has_active_work(),
             "shutdown must retain physical ownership"
         );
-        gate.release();
+        gate.0.release();
         let error = tokio::time::timeout(ManualClock::HANG_GUARD, task)
             .await
             .unwrap()
@@ -1003,7 +1009,9 @@ mod scoped_store_tests {
             error.transaction_outcome().unwrap().persistence,
             crate::PersistenceOutcome::Committed
         );
-        controller.join().await;
+        tokio::time::timeout(ManualClock::HANG_GUARD, controller.join())
+            .await
+            .expect("controller join hung");
         assert!(!controller.has_active_work());
         assert_eq!(
             store.list_active().await.unwrap()[0].next_run_at,
