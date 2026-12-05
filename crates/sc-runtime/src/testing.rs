@@ -140,7 +140,7 @@ where
         }
     };
     let thread = std::thread::spawn(move || {
-        drive_on_thread(builder, shutdown_rx, serving_tx, cleanup, runtime)
+        runtime.block_on(run_until_stopped(builder, shutdown_rx, serving_tx, cleanup)) // allow: NFR-RUN-0002 fixture thread
     });
     let mut owner = Running {
         shutdown: Some(shutdown_tx),
@@ -251,24 +251,6 @@ enum ProbeFailure {
     StillRunning(RuntimeError),
     /// `serve` was polled to completion while waiting for `/health`.
     ServeFinished(RuntimeError),
-}
-
-fn drive_on_thread<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(
-    builder: DaemonBuilder<Ready, S, FStores, FRoutes>,
-    shutdown_rx: oneshot::Receiver<()>,
-    serving_tx: oneshot::Sender<Serving>,
-    cleanup: FCleanup,
-    runtime: tokio::runtime::Runtime,
-) -> Result<(), RuntimeError>
-where
-    S: Clone + Send + Sync + 'static,
-    FStores: FnOnce() -> Fut + Send + 'static,
-    Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
-    FRoutes: FnOnce(S) -> OpenApiRouter + Send + 'static,
-    FCleanup: FnOnce() -> Cleanup + Send + 'static,
-    Cleanup: Future<Output = ()> + Send + 'static,
-{
-    runtime.block_on(run_until_stopped(builder, shutdown_rx, serving_tx, cleanup)) // allow: NFR-RUN-0002 fixture thread
 }
 
 async fn run_until_stopped<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(
