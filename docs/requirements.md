@@ -2091,9 +2091,10 @@ code that the project owns. The `sc-runtime` crate constructs nothing in it.
 Amended for phase G: for SQLite layouts the generated store uses
 `sc-runtime-db-sqlite`'s `SharedDb` through `sc-storage` traits instead of
 `sqlx` pools, `sqlx::migrate!` and `query!`; the Driver, Pools, Migrations,
-Queries, Database URL variable and Offline data rows below apply to the
-server-engine stores (Postgres, MySQL) only, and the two-pool sentence below
-is replaced by `SharedDb`.
+Queries, Database URL variable, Offline data and Public API rows below and
+Success Criteria 1-6 apply to the server-engine stores (Postgres, MySQL)
+only, and the two-pool sentence below is replaced by `SharedDb`. For SQLite
+layouts the store creates its tables through `SharedDb::apply_schema`.
 It MUST have these properties:
 
 | Aspect | Requirement |
@@ -2105,7 +2106,7 @@ It MUST have these properties:
 | Queries | written with `sqlx`'s compile-time-checked macros (`query!`, `query_as!`) |
 | Database URL variable | `crates/store-sqlite/sqlx.toml` names `SQLITE_DATABASE_URL` as the variable the `sqlx` macros read, so a second store crate with a different variable can build in the same workspace later |
 | Offline data | `crates/store-sqlite/.sqlx/` is produced by `just db-prepare`. It is checked in to git in this repository as `template/crates/store-sqlite/.sqlx/` and rendered into every generated project, which checks it in with its first commit |
-| Public API | `open(cfg) -> Result<Store>`, which opens both pools and runs the migrations, plus typed async query functions (for the example: insert a widget, fetch a widget) |
+| Public API | Server-engine stores only: `open(cfg) -> Result<Store>`, which opens both pools and runs the migrations, plus typed async query functions (for the example: insert a widget, fetch a widget) |
 | Callers | A two-store layout: the adaptor depends on each `store-*` crate whose rows it moves, and `service` depends on the adaptor. A one-store layout has no adaptor, and `service` depends on that store. `daemon` and `cli` do not depend on a store crate. REST handlers, MCP tools, and the CLI never call a store crate. Amended 2026-10-25 |
 
 The crate MUST NOT contain a write actor, a queue or any other custom
@@ -2145,6 +2146,10 @@ beside this crate later. Offline data in git lets the project build in CI
 and on a fresh clone without a database.
 
 ### Success Criteria
+
+Criteria 1-6 apply to the server-engine (Postgres, MySQL) store layouts only.
+For SQLite layouts the store uses `SharedDb` through `sc-storage` traits and
+creates its tables through `SharedDb::apply_schema`.
 
 1. In a generated project, with `SQLITE_DATABASE_URL` unset,
    `SQLX_OFFLINE=true cargo build -p <project>-store-sqlite` exits 0.
@@ -3993,7 +3998,7 @@ MUST be asynchronous on the Tokio runtime:
 | REST handler | `crates/daemon/src/routes.rs` | MUST be an `async fn` |
 | MCP tool | `crates/daemon/src/mcp.rs` | MUST be an `async fn` |
 | service function | `crates/service` | MUST be an `async fn` |
-| store query function | `crates/store-sqlite`, `crates/store-postgres` | MUST be an `async fn` that awaits an `sqlx::Pool` |
+| store query function | `crates/store-sqlite`, `crates/store-postgres` | MUST be an `async fn`; a server-engine (Postgres, MySQL) store awaits an `sqlx::Pool`, and a SQLite store awaits `SharedDb` |
 
 Code on a request path MUST NOT block a Tokio runtime thread. It MUST NOT
 call `block_on`, `std::thread::sleep`, blocking `std::fs` or `std::net` I/O,
