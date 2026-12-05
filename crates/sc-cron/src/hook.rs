@@ -425,6 +425,11 @@ impl HookOutput {
         match &self.status {
             HookStatus::TimedOut => RunOutcome::TimedOut,
             HookStatus::Exited(status) if status.success() => RunOutcome::Ok,
+            HookStatus::Exited(status) if self.stderr_truncated => RunOutcome::Failed {
+                code: None,
+                message: format!("hook exited with {status}"),
+                recovery: None,
+            },
             HookStatus::Exited(status) => {
                 let redacted = environment.redact(&self.stderr);
                 let shown = stderr_in_message(&redacted);

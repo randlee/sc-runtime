@@ -541,3 +541,35 @@ async fn monty_unknown_stop_actions_are_value_free_in_records_and_terminal_event
         }
     }
 }
+
+#[tokio::test]
+async fn truncated_python_stderr_never_exposes_partial_snapshot_values() {
+    let root = tempfile::tempdir().unwrap();
+    let script = python_file(
+        root.path(),
+        r#"import os,sys
+if sys.argv[1] == 'cron.stop':
+    print('{"action":"continue"}')
+else:
+    sys.stderr.write(os.environ['SECRET'] * 5)
+    sys.exit(7)
+"#,
+    );
+    let secret = "PRIVATE_PREFIX_".repeat(1000);
+    assert!(secret.len() * 5 > MAX_HOOK_OUTPUT_BYTES);
+    let fixture = common::Fixture::new();
+    fixture.start(spec(
+        "redaction-boundary",
+        HookTarget::python(script).unwrap(),
+        HookEnvironment::new().set("SECRET", &secret).unwrap(),
+    ));
+    let outcome = due(&fixture).await;
+    let RunOutcome::Failed { message, .. } = outcome else {
+        panic!("expected failing hook")
+    };
+    assert!(message.contains("hook exited with"));
+    assert!(
+        !message.contains("PRIVATE_PREFIX_"),
+        "partial snapshot value leaked: {message}"
+    );
+}
