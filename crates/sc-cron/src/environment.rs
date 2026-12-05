@@ -449,21 +449,4 @@ impl HookEnvironmentHost {
         self.resolver = Some(resolver);
         self
     }
-    /// Allowed names in configured spelling.
-    pub fn process_names(&self) -> impl ExactSizeIterator<Item = &EnvName> {
-        self.process.iter()
-    }
-    /// Configured exact-file authorizations.
-    pub fn dotenv_files(&self) -> impl ExactSizeIterator<Item = &Path> {
-        self.files.iter().map(PathBuf::as_path)
-    }
-    /// Configured directory-root authorizations.
-    pub fn dotenv_roots(&self) -> impl ExactSizeIterator<Item = &Path> {
-        self.roots.iter().map(PathBuf::as_path)
-    }
-    /// Whether an application resolver is attached.
-    #[must_use]
-    pub fn has_reference_resolver(&self) -> bool {
-        self.resolver.is_some()
-    }
 }

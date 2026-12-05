@@ -43,18 +43,6 @@ fn public_model_replacement_borrowed_accessors_and_exact_canonical_form() {
         EnvOperationRef::Set("deliberate-plaintext")
     );
     assert!(!debug.contains("opaque-locator") && !debug.contains("deliberate-plaintext"));
-    let host = HookEnvironmentHost::new()
-        .allow_process(["A"])
-        .expect("allow")
-        .allow_process(["A"])
-        .expect("idempotent");
-    assert_eq!(host.process_names().count(), 1);
-    assert!(!host.has_reference_resolver());
-    let resolver: Arc<dyn EnvironmentReferenceResolver> = Arc::new(RecordingResolver::default());
-    assert!(
-        host.with_reference_resolver(resolver)
-            .has_reference_resolver()
-    );
 }
 
 #[test]
