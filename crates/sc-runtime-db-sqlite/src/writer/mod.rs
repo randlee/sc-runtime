@@ -19,7 +19,7 @@ use shutdown_support::{
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -35,15 +35,12 @@ const WRITE_OP_DEADLINE: Duration = crate::SQLITE_WRITER_REPLY_TIMEOUT;
 // Keep shutdown bounded if the writer thread stalls after a queue drain or
 // filesystem delay; callers can restart cleanly after this deadline expires.
 const WRITER_SHUTDOWN_JOIN_DEADLINE: Duration = Duration::from_secs(5);
-const SUBMIT_RETRY_INTERVAL: Duration = Duration::from_millis(5);
 
 /// The sole mutable SQLite connection. Both typed writer operations and the
 /// remaining blocking control-path boundary borrow this queue, so SQLite
 /// mutations cannot race on independent writer connections.
 pub(crate) struct SerialWriterQueue {
     connection: Mutex<SqliteConnection>,
-    #[cfg(test)]
-    contention_signal: Mutex<Option<std::sync::mpsc::Sender<()>>>,
 }
 
 impl SerialWriterQueue {
@@ -51,37 +48,13 @@ impl SerialWriterQueue {
         let connection = open_writer_connection_for_target(target)?;
         Ok(Self {
             connection: Mutex::new(connection),
-            #[cfg(test)]
-            contention_signal: Mutex::new(None),
         })
-    }
-
-    #[cfg(test)]
-    pub(crate) fn signal_next_contention(&self, signal: std::sync::mpsc::Sender<()>) {
-        *self.contention_signal.lock().expect("contention hook") = Some(signal);
     }
 
     pub(crate) fn with_connection<T>(
         &self,
         operation: impl FnOnce(&mut SqliteConnection) -> T,
     ) -> T {
-        #[cfg(test)]
-        if let Some(signal) = self
-            .contention_signal
-            .lock()
-            .expect("contention hook")
-            .take()
-        {
-            match self.connection.try_lock() {
-                Ok(mut connection) => return operation(&mut connection),
-                Err(std::sync::TryLockError::WouldBlock) => {
-                    signal.send(()).expect("signal queued writer");
-                }
-                Err(std::sync::TryLockError::Poisoned(error)) => {
-                    return operation(&mut error.into_inner());
-                }
-            }
-        }
         let mut connection = self
             .connection
             .lock()
@@ -91,16 +64,12 @@ impl SerialWriterQueue {
 }
 
 pub(crate) enum ReplyTx {
-    Sync(SyncSender<Result<WriteOpResult, AtmError>>),
     Async(tokio::sync::oneshot::Sender<Result<WriteOpResult, AtmError>>),
 }
 
 impl ReplyTx {
     fn send(self, result: Result<WriteOpResult, AtmError>) {
         match self {
-            Self::Sync(sender) => {
-                let _ = sender.send(result);
-            }
             Self::Async(sender) => {
                 let _ = sender.send(result);
             }
@@ -281,61 +250,6 @@ impl SqliteWriter {
             write_op_deadline,
             shutdown_join_deadline,
         })
-    }
-
-    pub(crate) fn submit(&self, op: WriteOp) -> Result<WriteOpResult, AtmError> {
-        let sender = self.sender.as_ref().ok_or_else(|| {
-            fail_submit(
-                self.observability.as_ref(),
-                "writer_submit",
-                SqliteObservabilityOutcome::Failed,
-                writer_channel_closed_error(),
-            )
-        })?;
-        let (reply_tx, reply_rx) = mpsc::sync_channel(1);
-        let deadline = Instant::now() + self.write_op_deadline;
-        let timing = WriteTiming::new();
-        let mut message = WriterMessage::Submit {
-            timing: Arc::clone(&timing),
-            op: Box::new(op),
-            reply: ReplyTx::Sync(reply_tx),
-        };
-        loop {
-            match sender.try_send(message) {
-                Ok(()) => break,
-                Err(tokio::sync::mpsc::error::TrySendError::Full(returned)) => {
-                    if Instant::now() >= deadline {
-                        return Err(fail_submit(
-                            self.observability.as_ref(),
-                            "writer_submit",
-                            SqliteObservabilityOutcome::Timeout,
-                            writer_queue_timeout_error(self.write_op_deadline),
-                        ));
-                    }
-                    message = returned;
-                    thread::park_timeout(SUBMIT_RETRY_INTERVAL);
-                }
-                Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {
-                    return Err(fail_submit(
-                        self.observability.as_ref(),
-                        "writer_submit",
-                        SqliteObservabilityOutcome::Failed,
-                        writer_channel_closed_error(),
-                    ));
-                }
-            }
-        }
-        reply_rx
-            .recv_timeout(self.write_op_deadline)
-            .map_err(|error| match error {
-                RecvTimeoutError::Timeout => self.writer_reply_timeout(&timing, sender),
-                RecvTimeoutError::Disconnected => fail_submit(
-                    self.observability.as_ref(),
-                    "writer_reply",
-                    SqliteObservabilityOutcome::Failed,
-                    writer_reply_channel_closed_error(),
-                ),
-            })?
     }
 
     /// Enqueues one operation without blocking the Tokio executor, then awaits
@@ -523,8 +437,8 @@ mod tests {
             .expect("rows")
     }
 
-    #[test]
-    fn open_and_execute_round_trip() {
+    #[tokio::test]
+    async fn open_and_execute_round_trip() {
         let dir = tempfile::TempDir::new().expect("temp dir");
         let db = crate::shared_db::SharedDb::new(
             dir.path().join("db.sqlite"),
@@ -534,19 +448,21 @@ mod tests {
         .expect("open writer");
         let writer = &db.writer;
         writer
-            .submit(WriteOp::Raw {
+            .submit_async(WriteOp::Raw {
                 sql: "CREATE TABLE item (id INTEGER PRIMARY KEY, name TEXT NOT NULL)".to_owned(),
                 params: Vec::new(),
             })
+            .await
             .expect("create");
         let inserted = writer
-            .submit(WriteOp::Raw {
+            .submit_async(WriteOp::Raw {
                 sql: "INSERT INTO item (id, name) VALUES (?1, ?2)".to_owned(),
                 params: vec![
                     crate::SqlValue::Integer(1),
                     crate::SqlValue::Text("hello".to_owned()),
                 ],
             })
+            .await
             .expect("insert");
         assert_eq!(inserted, 1);
         assert_eq!(
@@ -609,14 +525,14 @@ mod tests {
     }
 
     fn queued_write() -> WriterMessage {
-        let (reply, _receiver) = mpsc::sync_channel(1);
+        let (reply, _receiver) = tokio::sync::oneshot::channel();
         WriterMessage::Submit {
             op: Box::new(WriteOp::Raw {
                 sql: "SELECT 1".to_owned(),
                 params: Vec::new(),
             }),
             timing: WriteTiming::new(),
-            reply: ReplyTx::Sync(reply),
+            reply: ReplyTx::Async(reply),
         }
     }
 
