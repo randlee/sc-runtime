@@ -51,7 +51,7 @@ impl Controller {
                 budget: None,
                 cancelled: false,
                 started: false,
-                capacity: 64,
+                capacity: crate::constants::DEFAULT_COMMAND_CAPACITY,
                 commands: 0,
                 active: 0,
                 interrupts: Vec::new(),
@@ -89,10 +89,11 @@ impl Controller {
     }
     pub(crate) fn configure(&self, capacity: u32) -> Result<(), CronError> {
         let mut state = self.lock();
-        if !(1..=65536).contains(&capacity) || state.started {
-            return Err(CronError::InvalidSpec(
-                "command capacity must be 1..=65536 and configured before first operation".into(),
-            ));
+        if !(1..=crate::constants::MAX_COMMAND_CAPACITY).contains(&capacity) || state.started {
+            return Err(CronError::InvalidSpec(format!(
+                "command capacity must be 1..={} and configured before first operation",
+                crate::constants::MAX_COMMAND_CAPACITY
+            )));
         }
         state.capacity = capacity;
         Ok(())

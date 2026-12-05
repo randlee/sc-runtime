@@ -555,3 +555,6 @@ pub(crate) const LEGACY_REPLY_RECOVERY: &str = "Fix hook source.";
 pub(crate) const LEGACY_COMPOSE_RECOVERY: &str = "Install `sc-compose` on PATH.";
 
 pub(crate) const DEFAULT_EVENT_RECOVERY: &str = "Resolve the job or store failure and retry.";
+
+pub(crate) const DEFAULT_COMMAND_CAPACITY: u32 = 64;
+pub(crate) const MAX_COMMAND_CAPACITY: u32 = 65536;
