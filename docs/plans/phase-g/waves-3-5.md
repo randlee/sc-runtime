@@ -10,6 +10,7 @@ pyr, 5 Dec 2026. Wave 2 (items 1, 2, 4a) is in flight and not re-cut. This file 
    - ADR-RUN-0023 v0.2.0 (`2fad161`, decisions 7-12) plus decision 13: a blocking producer runs on the caller's thread holding the serial writer connection, with no deadline; the caller bounds it (stated non-guarantee).
    - ADR-RUN-0012 and ADR-RUN-0013 marked superseded in part by ADR-RUN-0023: sc-cron stores through `sc-storage` on the application's database instead of its own SQLite file and its own writer.
    - REQ-RUN-0005's dependency table gains `sc-runtime-db-sqlite -> sc-storage` and `sc-cron -> sc-storage`.
+   - Done on `records/phase-g-minimal` at `e878b8b`: ADR-RUN-0023 (decisions 7-13) passes judge-jev. ADR-RUN-0012, ADR-RUN-0013 and REQ-RUN-0005 carry the edits and now import cleanly, but do not pass judge-jev: they lack Alternatives and Consequences sections (the ADRs) and separate MUST statements (the REQ), defects older than this phase. They are not claimed as passing; their rewrite is a records-cleanup bead outside phase-g.
 2. **Rand: run-qi3a** (`StorageQuery::delete`). REQ-RUN-0331 requires the generated apps to delete a row, so the hold now has a caller. Rand releases it or amends REQ-RUN-0331 before wave 5 dispatch; waves 3 and 4 do not wait for it.
 
 ## Boundary map
