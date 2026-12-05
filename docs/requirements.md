@@ -4019,16 +4019,39 @@ projection edges, never shared CLI defaults.
 
 ## NFR-RUN-0002: Async end to end
 
-**2026-10-31 clarification:** ADR-RUN-0017 permits only application-adapter
-try_log admission, which has no capacity wait/sink I/O but takes internal locks.
-This is not a wait-free guarantee; all other request-path rules below apply.
-
 **Status:** Active  
+**Version:** 0.2.0  
 
 ### Requirement Statement
 
-Every step on the path of a request through a daemon built with these crates
-MUST be asynchronous on the Tokio runtime:
+**MUST statements:**
+
+- Every step on the path of a request through a daemon built with the `sc-runtime` project crates MUST be asynchronous on the Tokio runtime.
+- The REST handler in `crates/daemon/src/routes.rs` MUST be an `async fn`.
+- The MCP tool in `crates/daemon/src/mcp.rs` MUST be an `async fn`.
+- The service function in `crates/service` MUST be an `async fn`.
+- The store query function in `crates/store-sqlite`, `crates/store-postgres` MUST be an `async fn`.
+- A server-engine (Postgres, MySQL) store MUST await an `sqlx::Pool`.
+- A SQLite store MUST await `SharedDb`.
+- The code of `sc-runtime` and `sc-transport` that runs between accepting a connection and writing its response, and the client `sc_transport::Client`, MUST be asynchronous on the Tokio runtime.
+- The request methods of `sc_transport::Client` MUST be `async fn`.
+
+**MUST NOT statements:**
+
+- Code on a request path MUST NOT block a Tokio runtime thread.
+- Code on a request path MUST NOT call `block_on`.
+- Code on a request path MUST NOT call `std::thread::sleep`.
+- Code on a request path MUST NOT call blocking `std::fs` I/O.
+- Code on a request path MUST NOT call blocking `std::net` I/O.
+- Code on a request path MUST NOT call `reqwest::blocking`.
+
+### Implementation Notes
+
+2026-10-31 clarification: ADR-RUN-0017 permits only application-adapter
+try_log admission, which has no capacity wait/sink I/O but takes internal locks.
+This is not a wait-free guarantee; all other request-path rules below apply.
+
+Reference table:
 
 | Step | Where it lives in a generated project | Obligation |
 |---|---|---|
@@ -4037,10 +4060,7 @@ MUST be asynchronous on the Tokio runtime:
 | service function | `crates/service` | MUST be an `async fn` |
 | store query function | `crates/store-sqlite`, `crates/store-postgres` | MUST be an `async fn`; a server-engine (Postgres, MySQL) store awaits an `sqlx::Pool`, and a SQLite store awaits `SharedDb` |
 
-Code on a request path MUST NOT block a Tokio runtime thread. It MUST NOT
-call `block_on`, `std::thread::sleep`, blocking `std::fs` or `std::net` I/O,
-or `reqwest::blocking`. The sc-runtime design states only that handler,
-service function and sqlx pool are async; this list of prohibited calls is
+The sc-runtime design states only that handler, service function and sqlx pool are async; this list of prohibited calls is
 decided in this document; it is not stated by the sc-runtime design.
 
 The same rule holds for the request path inside the library crates: the code
