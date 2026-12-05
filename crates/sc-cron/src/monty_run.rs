@@ -687,47 +687,24 @@ fn finish_phase(
     environment: Arc<EnvironmentSnapshot>,
     deadline: Instant,
 ) -> FeedDone {
-    match phase {
+    let result = match phase {
         HookEvent::Stop => match parse_stop(value) {
-            Ok(StopDecision::Continue) => kept(
-                repl,
-                generation,
-                FeedResult::Continue,
-                environment,
-                deadline,
-            ),
-            Ok(StopDecision::Disable(reason)) => kept(
-                repl,
-                generation,
-                FeedResult::Disable(environment.redact(&reason)),
-                environment,
-                deadline,
-            ),
-            Ok(StopDecision::Delete(reason)) => kept(
-                repl,
-                generation,
-                FeedResult::Delete(environment.redact(&reason)),
-                environment,
-                deadline,
-            ),
+            Ok(StopDecision::Continue) => FeedResult::Continue,
+            Ok(StopDecision::Disable(reason)) => FeedResult::Disable(environment.redact(&reason)),
+            Ok(StopDecision::Delete(reason)) => FeedResult::Delete(environment.redact(&reason)),
             Err(why) => {
                 drop(repl);
                 let why = environment.redact(&why.to_string());
-                failed(
+                return failed(
                     CODE_HOST_REPLY,
                     format!("stop check: {why}"),
                     Some(STOP_REPLY_RECOVERY),
-                )
+                );
             }
         },
-        HookEvent::Tick => kept(
-            repl,
-            generation,
-            FeedResult::Outcome(RunOutcome::Ok),
-            environment,
-            deadline,
-        ),
-    }
+        HookEvent::Tick => FeedResult::Outcome(RunOutcome::Ok),
+    };
+    kept(repl, generation, result, environment, deadline)
 }
 
 fn kept(
