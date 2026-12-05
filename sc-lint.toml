@@ -115,6 +115,11 @@ paths = ["crates/*/src/**/*.rs", "template/**/*.rs"]
 "crates/sc-runtime/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-runtime-db-sqlite/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-transport/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-storage/src/conformance.rs" = "test-only: compiled only through dev-dependency feature conformance"
+"crates/sc-storage/src/async_impl/conformance.rs" = "test-only: compiled only through dev-dependency feature conformance"
+"crates/sc-storage/src/async_impl/conformance/concurrency.rs" = "test-only: compiled only through dev-dependency feature conformance"
+"crates/sc-storage/src/async_impl/conformance/transaction.rs" = "test-only: compiled only through dev-dependency feature conformance"
+"crates/sc-storage/src/blocking/conformance.rs" = "test-only: compiled only through dev-dependency feature conformance"
 
 # Shared package-identity boundary check and negative fixtures for both libraries.
 [[tool.sc-lint.test]]
