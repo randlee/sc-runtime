@@ -295,9 +295,10 @@ command adapter is permitted by ADR-RUN-0019.
 
 **MUST statements:**
 
-- With the cargo feature `async` enabled, sc-cron MUST export the trait `AsyncScheduleStore`.
+- With the cargo feature `async` enabled, sc-cron MUST export the trait `AsyncStore`.
 - With the cargo feature `blocking` enabled, sc-cron MUST export the trait `ScheduleStore`.
-- `CronStorage` MUST implement `AsyncScheduleStore`.
+- `CronStorage` MUST implement `AsyncStore`.
+- With the cargo feature `blocking` enabled, `BlockingCronStorage` MUST implement `ScheduleStore`.
 
 
 ### Rationale
@@ -323,9 +324,9 @@ Cron rows live in the application's database through the storage traits, so sc-c
 
 **MUST statements:**
 
-- `AsyncScheduleStore::query` MUST return no more rows than the schedule query's `limit`.
-- `AsyncScheduleStore::query` MUST return rows in ascending schedule id order.
-- `AsyncScheduleStore::query` MUST return only rows that the schedule query selects.
+- `AsyncStore::query` MUST return no more rows than the schedule query's `limit`.
+- `AsyncStore::query` MUST return rows in ascending schedule id order.
+- `AsyncStore::query` MUST return only rows that the schedule query selects.
 
 ### Rationale
 

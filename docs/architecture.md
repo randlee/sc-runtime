@@ -3316,3 +3316,82 @@ tool checks them.
 - [ADR-RUN-0003](architecture.md), [ADR-RUN-0006](architecture.md),
   [ADR-RUN-0014](architecture.md).
 - [REQ-RUN-0005](requirements.md).
+
+
+## ADR-RUN-0023: One storage contract; SQLite writer and sqlx pool as adapters; cron as a consumer
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
+**Decision Date:** 2026-12-04  
+
+### Context
+
+Storage today takes three paths: a blocking SQLite writer, a separate SQLite store and database file inside sc-cron, and generated sqlx stores per engine. The PRD asks for one contract over SQLite, Postgres and MySQL (PRD-STO-1, PRD-STO-2); the atm-core SQLite writer is already measured (PRD-STO-3, PRD-STO-4); sqlx is an async library; and cron must run in the application database with no connection of its own (PRD-CRON-2 to PRD-CRON-4).
+
+**Problem Statement:**
+
+A consumer cannot change engine without changing its code, and cron rows cannot share the application database.
+
+### Decision
+
+1. `sc-storage` holds one storage contract, `Storage<T>`, which reads and writes `T`.
+2. `sc-runtime-db-sqlite` is the SQLite adapter and is a copy of the atm-core writer.
+3. `sc-runtime-db-sqlx` is the Postgres and MySQL adapter and uses sqlx.
+4. Sync and async are separate traits, each behind its own cargo feature, and the sqlx adapter has no sync form.
+5. The application creates and updates its tables from one management point.
+6. `sc-cron` is a consumer of `Storage<T>` and opens no database of its own.
+
+### Rationale
+
+One contract lets a consumer change engine without changing its code and lets cron share the application's database. Copying atm-core reuses a measured SQLite design, and sqlx already serves Postgres and MySQL.
+
+### Consequences
+
+**Positive:**
+
+- Cron rows live in the application's database.
+
+**Negative:**
+
+- A consumer of `sc-cron` must also choose an adapter.
+
+### Alternatives Considered
+
+#### Alternative 1: Keep three storage paths
+
+**Description:**
+
+Leave the SQLite writer, the cron store and the sqlx stores as they are.
+
+**Pros:**
+
+- No migration.
+
+**Cons:**
+
+- Cron keeps a separate database.
+
+**Why Rejected:**
+
+It meets neither the single contract nor the shared application database.
+
+#### Alternative 2: sqlx for SQLite as well
+
+**Description:**
+
+Implement the SQLite adapter on the sqlx SQLite driver.
+
+**Pros:**
+
+- One client library for three engines.
+
+**Cons:**
+
+- Gives up the measured atm-core writer.
+
+**Why Rejected:**
+
+The PRD brings in the atm-core writer for SQLite (PRD-STO-3, PRD-STO-4).
