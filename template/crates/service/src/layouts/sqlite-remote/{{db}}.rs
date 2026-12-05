@@ -4,6 +4,7 @@ include!("../store_map.rs");
 use std::path::PathBuf;
 
 use schema::WidgetRow;
+pub use store_adaptor::apply_sqlite_schema;
 
 /// SQLite plus {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }}. Service depends on the adaptor, not on the store crates.
 ///
@@ -17,6 +18,11 @@ pub struct Stores {
 }
 
 impl Stores {
+    /// Shares the application's SQLite database with its scheduler.
+    pub fn sqlite_database(&self) -> sc_runtime_db_sqlite::SharedDb {
+        self.sqlite.database()
+    }
+
     /// Opens SQLite at `sqlite` and {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} at `remote`.
     ///
     /// `sqlite` is a filesystem path. `remote` is a {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} URL. Each value

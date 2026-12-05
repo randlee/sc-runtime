@@ -4,6 +4,7 @@ include!("../store_map.rs");
 use std::path::PathBuf;
 
 use schema::WidgetRow;
+pub use store_sqlite::apply_schema as apply_sqlite_schema;
 
 /// SQLite-only stores. There is no adaptor.
 #[derive(Debug, Clone)]
@@ -12,6 +13,11 @@ pub struct Stores {
 }
 
 impl Stores {
+    /// Shares the application's SQLite database with its scheduler.
+    pub fn sqlite_database(&self) -> sc_runtime_db_sqlite::SharedDb {
+        self.sqlite.database()
+    }
+
     /// Opens the SQLite file at `path`.
     ///
     /// Constructs `OpenConfig { url }` for this store. `url` is that filesystem
