@@ -1,6 +1,5 @@
 //! SQLite substrate copied from atm-core at 08db61f4.
 mod batch;
-mod blocking;
 mod constants;
 mod error;
 mod observability;
@@ -10,7 +9,6 @@ mod shared_db;
 mod shared_db_reader_lanes;
 mod shared_db_support;
 mod writer;
-pub(crate) use blocking::error::SqliteWriterError;
 pub use observability::{
     SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
 };

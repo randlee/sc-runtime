@@ -52,9 +52,8 @@ pub(crate) fn sqlite_kind(error: &rusqlite::Error) -> K {
     }
 }
 
-pub(crate) fn writer_error(error: crate::SqliteWriterError) -> StorageError {
-    let crate::SqliteWriterError::Sqlite { source, .. } = error;
-    failure(sqlite_kind(&source), CODE_SQLITE, source.to_string()).with_shared_source(source)
+pub(crate) fn writer_error(error: rusqlite::Error) -> StorageError {
+    failure(sqlite_kind(&error), CODE_SQLITE, error.to_string()).with_source(error)
 }
 
 #[cfg(test)]
@@ -91,11 +90,7 @@ mod tests {
         let peer = rusqlite::Connection::open(&path).unwrap();
         peer.busy_timeout(std::time::Duration::ZERO).unwrap();
         let error = peer.execute("INSERT INTO item VALUES(1)", []).unwrap_err();
-        assert_native(
-            writer_error(crate::SqliteWriterError::sqlite(error)),
-            K::Timeout,
-            rusqlite::ffi::SQLITE_BUSY,
-        );
+        assert_native(writer_error(error), K::Timeout, rusqlite::ffi::SQLITE_BUSY);
         owner.execute_batch("ROLLBACK").unwrap();
     }
 
@@ -116,7 +111,7 @@ mod tests {
         writer.execute("INSERT INTO item VALUES(1)", []).unwrap();
         let error = stale.execute("INSERT INTO item VALUES(2)", []).unwrap_err();
         assert_native(
-            writer_error(crate::SqliteWriterError::sqlite(error)),
+            writer_error(error),
             K::Conflict,
             rusqlite::ffi::SQLITE_BUSY_SNAPSHOT,
         );
@@ -136,11 +131,7 @@ mod tests {
                 rusqlite::ffi::Error::new(code),
                 Some("controlled native condition".into()),
             );
-            assert_native(
-                writer_error(crate::SqliteWriterError::sqlite(source)),
-                expected,
-                code,
-            );
+            assert_native(writer_error(source), expected, code);
         }
     }
 
