@@ -91,7 +91,7 @@ where
                 }
                 () = async {
                     if let Some(deadline) = shutdown_at {
-                        tokio::time::sleep_until(deadline).await;
+                        let _ = tokio::time::timeout_at(deadline, std::future::pending::<()>()).await;
                     }
                 }, if shutdown_at.is_some() => {
                     siblings_aborted = true;
