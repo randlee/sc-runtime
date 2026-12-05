@@ -363,6 +363,18 @@
       "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
       "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
       "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:ReaderPool::enqueue_request",
+      "test": "reader_pool::tests::enqueue_after_join_reports_closed_owner",
+      "evidence_revision": "869993d",
+      "fixed_item": "impl ReaderPool {\n    /// Pushes `request` onto the worker's bounded queue, retrying until the\n    /// deadline elapses or the queue accepts the request.\n    #[cfg(feature = \"blocking\")]\n    fn enqueue_request(\n        &self,\n        reservation: &WorkerReservation,\n        mut request: Request,\n        expires_at: Instant,\n        deadline: Duration,\n    ) -> Result<(), ReadLaneError> {\n        let metrics = &self.inner.metrics;\n        loop {\n            metrics.queue_depth.fetch_add(1, Ordering::Relaxed);\n            match reservation.sender.try_send(WorkerMessage::Request(request)) {\n                Ok(()) => return Ok(()),\n                Err(tokio::sync::mpsc::error::TrySendError::Full(WorkerMessage::Request(\n                    returned,\n                ))) => {\n                    metrics.queue_depth.fetch_sub(1, Ordering::Relaxed);\n                    if Instant::now() >= expires_at {\n                        metrics.expired_in_queue.fetch_add(1, Ordering::Relaxed);\n                        return Err(deadline_expired(\"waiting in queue\", deadline));\n                    }\n                    request = returned;\n                    thread::park_timeout(Duration::from_millis(2));\n                }\n                Err(tokio::sync::mpsc::error::TrySendError::Full(WorkerMessage::Shutdown)) => {\n                    return Err(ReadLaneError::Closed {\n                        message: \"invalid reader message\".to_owned(),\n                    });\n                }\n                Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {\n                    metrics.queue_depth.fetch_sub(1, Ordering::Relaxed);\n                    return Err(ReadLaneError::Closed {\n                        message: \"reader worker stopped\".to_owned(),\n                    });\n                }\n            }\n        }\n    }\n}",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/enqueue-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/enqueue-fixed.txt",
+      "remove_when": "upstream distinguishes the joined/closed owner from a transient unavailable reader"
     }
   ],
   "omissions": [
