@@ -16,7 +16,13 @@ pub(crate) fn failure(kind: K, code: &'static str, message: impl Into<String>) -
         }
         _ => "Inspect the source error and correct the SQLite operation before retrying.",
     };
-    StorageError::new(kind, code, message, code == CODE_QUEUE_FULL, recovery)
+    StorageError::new(
+        kind,
+        code,
+        message,
+        code == CODE_QUEUE_FULL || kind == K::Conflict,
+        recovery,
+    )
 }
 
 pub(crate) fn invalid(message: impl Into<String>) -> StorageError {
@@ -77,7 +83,7 @@ mod tests {
     fn assert_native(error: StorageError, kind: K, native_code: i32) {
         assert_eq!(error.kind(), kind);
         assert_eq!(error.code(), CODE_SQLITE);
-        assert!(!error.retryable());
+        assert_eq!(error.retryable(), kind == K::Conflict);
         let source = error
             .source()
             .expect("original engine source")
@@ -135,11 +141,9 @@ mod tests {
         let writer = rusqlite::Connection::open(&path).unwrap();
         writer.execute("INSERT INTO item VALUES(1)", []).unwrap();
         let error = stale.execute("INSERT INTO item VALUES(2)", []).unwrap_err();
-        assert_native(
-            writer_error(error),
-            K::Conflict,
-            rusqlite::ffi::SQLITE_BUSY_SNAPSHOT,
-        );
+        let error = writer_error(error);
+        assert!(error.retryable());
+        assert_native(error, K::Conflict, rusqlite::ffi::SQLITE_BUSY_SNAPSHOT);
         stale.execute_batch("ROLLBACK").unwrap();
     }
 
