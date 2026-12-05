@@ -18,30 +18,6 @@ use crate::shared_db::SharedDbTarget;
 use crate::shared_db_reader_lanes::open_read_connection_for_target;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum WorkerStatus {
-    Ready,
-    Quarantined,
-}
-
-impl WorkerStatus {
-    fn load(source: &AtomicBool) -> Self {
-        match source.load(Ordering::Acquire) {
-            false => Self::Ready,
-            true => Self::Quarantined,
-        }
-    }
-
-    fn compare_exchange(source: &AtomicBool, current: Self, next: Self) -> Result<bool, bool> {
-        source.compare_exchange(
-            current == Self::Quarantined,
-            next == Self::Quarantined,
-            Ordering::AcqRel,
-            Ordering::Acquire,
-        )
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct RequestId(usize);
 
 impl RequestId {
@@ -201,7 +177,7 @@ struct WorkerRegistry {
 }
 
 struct WorkerState {
-    status: AtomicBool,
+    quarantined: AtomicBool,
     active_request: Mutex<Option<RequestId>>,
     #[cfg(test)]
     after_clear: Mutex<Option<RequestTransitionGate>>,
@@ -538,7 +514,7 @@ impl PoolInner {
         let interrupt = Arc::new(connection.get_interrupt_handle());
         let (sender, receiver) = tokio::sync::mpsc::channel(self.queue_per_worker);
         let state = Arc::new(WorkerState {
-            status: AtomicBool::new(false),
+            quarantined: AtomicBool::new(false),
             active_request: Mutex::new(None),
             #[cfg(test)]
             after_clear: Mutex::new(None),
@@ -613,7 +589,7 @@ impl PoolInner {
         let quarantined = workers
             .active
             .iter()
-            .filter(|worker| WorkerStatus::load(&worker.state.status) == WorkerStatus::Quarantined)
+            .filter(|worker| worker.state.quarantined.load(Ordering::Acquire))
             .count();
         if quarantined >= self.config.max_quarantined.get() {
             self.metrics
@@ -638,7 +614,7 @@ impl PoolInner {
             .skip(start % count)
             .take(count)
         {
-            if WorkerStatus::load(&worker.state.status) == WorkerStatus::Ready
+            if !worker.state.quarantined.load(Ordering::Acquire)
                 && !worker.sender.is_closed()
                 && worker.sender.capacity() > 0
             {
@@ -675,9 +651,7 @@ impl PoolInner {
         let existing = workers
             .active
             .iter()
-            .filter(|candidate| {
-                WorkerStatus::load(&candidate.state.status) == WorkerStatus::Quarantined
-            })
+            .filter(|candidate| candidate.state.quarantined.load(Ordering::Acquire))
             .count();
         if existing >= self.config.max_quarantined.get() {
             return;
@@ -695,12 +669,11 @@ impl PoolInner {
                 .expect("test observes checked request");
             gate.release.recv().expect("test releases quarantine");
         }
-        if WorkerStatus::compare_exchange(
-            &worker.state.status,
-            WorkerStatus::Ready,
-            WorkerStatus::Quarantined,
-        )
-        .is_ok()
+        if worker
+            .state
+            .quarantined
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
         {
             self.metrics.quarantined.fetch_add(1, Ordering::Relaxed);
             self.metrics
@@ -725,8 +698,7 @@ impl PoolInner {
                 return;
             };
             let worker = workers.active.remove(position);
-            let was_quarantined =
-                WorkerStatus::load(&worker.state.status) == WorkerStatus::Quarantined;
+            let was_quarantined = worker.state.quarantined.load(Ordering::Acquire);
             workers.retired.push(worker.handle);
             was_quarantined
         };
@@ -909,7 +881,7 @@ fn run_worker(
                 .active_request
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if WorkerStatus::load(&state.status) != WorkerStatus::Ready {
+            if state.quarantined.load(Ordering::Acquire) {
                 Some(RequestDisposition::Rejected(ReadLaneError::Saturated {
                     reason: "reader worker is quarantined",
                 }))
@@ -953,7 +925,7 @@ fn handle_active_request(
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *active = None;
-        WorkerStatus::load(&state.status) == WorkerStatus::Quarantined
+        state.quarantined.load(Ordering::Acquire)
     };
     #[cfg(test)]
     if let Some(sender) = state
@@ -1715,10 +1687,7 @@ mod tests {
             }
         ));
         pool.inner.quarantine_if_still_active(worker_id, old_id);
-        assert_eq!(
-            super::WorkerStatus::load(&state.status),
-            super::WorkerStatus::Ready
-        );
+        assert!(!state.quarantined.load(Ordering::Acquire));
         assert!(
             watchdogs.try_recv().is_err(),
             "stale expiry did not schedule quarantine"
