@@ -42,7 +42,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::clock::wall_after;
-use crate::process::{Capped, ChildEnv, ChildSpec, TempCwd, supervise_inner};
+use crate::process::{Capped, ChildEnv, ChildSpec, TempCwd, supervise_with_correlation};
 use crate::{Clock, CronError, Job, RunOutcome, RunTimeout, ScheduleName, StopDecision, Timestamp};
 
 /// The start of `stderr` copied into a stored failure message.
@@ -292,14 +292,16 @@ impl PythonHook {
             input: input.as_bytes(),
             env: self.env.clone(),
         };
-        let captured = supervise_inner(
+        let captured = supervise_with_correlation(
             &spec,
             MAX_HOOK_OUTPUT_BYTES,
             expiry,
             Arc::clone(&self.logger),
             self.correlation.clone(),
+            false,
         )
         .await
+        .map(|(captured, _)| captured)
         .map_err(|error| {
             CronError::HookFailed(format!(
                 "{} {} {}: {error}",

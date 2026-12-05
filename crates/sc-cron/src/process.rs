@@ -313,17 +313,7 @@ pub async fn supervise_with_logger<F: Future<Output = ()>>(
     expiry: F,
     logger: sc_command::observability::SharedCanonicalLog,
 ) -> Result<Captured, crate::CronError> {
-    supervise_inner(spec, cap, expiry, logger, None).await
-}
-
-pub(crate) async fn supervise_inner(
-    spec: &ChildSpec<'_>,
-    cap: usize,
-    expiry: impl Future<Output = ()>,
-    logger: sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
-) -> Result<Captured, crate::CronError> {
-    supervise_with_correlation(spec, cap, expiry, logger, correlation, false)
+    supervise_with_correlation(spec, cap, expiry, logger, None, false)
         .await
         .map(|(captured, _output_error)| captured)
 }
@@ -396,7 +386,7 @@ pub(crate) async fn supervise_with_correlation(
             try_kill(&mut tree, &logger, correlation.clone());
             (Some(status), output_error)
         } else {
-            reap_killed(&mut tree, &logger, correlation).await?;
+            reap_killed_with_timer(&mut tree, &logger, correlation, start_reap_timer).await?;
             (None, None)
         };
         Ok((
@@ -412,20 +402,6 @@ pub(crate) async fn supervise_with_correlation(
     result.map_err(|error| crate::CronError::HookFailed(error.to_string()))
 }
 
-/// After a kill at expiry, reap the group for at most [`REAP_AFTER_KILL`].
-///
-/// The bound is a thread timer, not tokio's: a paused or manual tokio clock
-/// must not cut the reap short. A group that is not reaped in time is logged
-/// and left; drop kills it again. Timer-start failure returns immediately with
-/// an error instead of entering an unbounded wait; drop retries the kill.
-async fn reap_killed(
-    tree: &mut Tree,
-    logger: &sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
-) -> io::Result<()> {
-    reap_killed_with_timer(tree, logger, correlation, start_reap_timer).await
-}
-
 fn start_reap_timer(bound: tokio::sync::oneshot::Sender<()>) -> io::Result<()> {
     std::thread::Builder::new()
         .name("sc-cron-reap-bound".to_owned())
@@ -436,6 +412,12 @@ fn start_reap_timer(bound: tokio::sync::oneshot::Sender<()>) -> io::Result<()> {
         .map(|_| ())
 }
 
+/// After a kill at expiry, reap the group for at most [`REAP_AFTER_KILL`].
+///
+/// The bound is a thread timer, not tokio's: a paused or manual tokio clock
+/// must not cut the reap short. A group that is not reaped in time is logged
+/// and left; drop kills it again. Timer-start failure returns immediately with
+/// an error instead of entering an unbounded wait; drop retries the kill.
 async fn reap_killed_with_timer(
     tree: &mut Tree,
     logger: &sc_command::observability::SharedCanonicalLog,
