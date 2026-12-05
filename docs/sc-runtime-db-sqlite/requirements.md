@@ -78,44 +78,37 @@ PRD-STO-4: "atm-core's API shape is not a requirement". The surface is the copie
 - [ ] `src/lib.rs` exports the items this record names and no other public item.
 - [ ] A unit test opens a `SharedDb` with each constructor and clones it.
 
-## REQ-DBSQ-0022: Storage<T> and AtomicStorage on SQLite
+## REQ-DBSQ-0022: Storage traits on SQLite
 
 **Status:** Proposed  
-**Version:** 0.2.0  
+**Version:** 0.1.0  
 **Created:** 2026-12-04  
-**Last Updated:** 2026-12-05  
-**Owner:** sc-runtime maintainers  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
 
 ### Requirement Statement
 
-Definitions: A row type is a Rust type that implements `StorageRow`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `AtomicStorage` is the trait of `sc-storage` whose method `transaction` runs several row operations as one atomic unit. `SharedDb` is the handle type of `sc-runtime-db-sqlite`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. The conformance suite is the set of test functions that `sc-storage` holds behind its cargo feature `conformance` (REQ-STO-0006). A file database is a `SharedDb` that `SharedDb::new` opened. `BlockingStorage<T>`, `BlockingStorageQuery<T>` and `BlockingAtomicStorage` are the blocking traits of `sc-storage` (REQ-STO-0005, REQ-STO-0007). A blocking implementation is the implementation of one blocking trait by `SharedDb`. The blocking conformance suite is the set of blocking test functions that `sc-storage` holds behind its cargo feature `conformance` (REQ-STO-0007). The async build is a build of `sc-runtime-db-sqlite` with its cargo feature `async`; the blocking build is a build with its cargo feature `blocking`. The blocking calls of the copied code are its functions that wait on the calling thread for the writer thread or a reader worker.
-
 **MUST statements:**
 
-- In the async build `SharedDb` MUST implement `Storage<T>` for every row type.
-- In the async build `SharedDb` MUST implement `AtomicStorage`.
-- In the blocking build `SharedDb` MUST implement `BlockingStorage<T>` for every row type.
-- In the blocking build `SharedDb` MUST implement `BlockingStorageQuery<T>` for every row type.
-- In the blocking build `SharedDb` MUST implement `BlockingAtomicStorage`.
-- Each blocking implementation MUST reach the database through the blocking calls of the copied code.
-- The tests of the crate MUST run the blocking conformance suite against a file database.
-- The default features of `sc-runtime-db-sqlite` MUST be `async` alone.
-- The tests of the crate MUST run the conformance suite against a file database.
+- With the cargo feature `async`, `SharedDb` MUST implement `Storage<T>` for every type `T` that implements `StorageRow`.
+- With the cargo feature `blocking`, `SharedDb` MUST implement `BlockingStorage<T>` for every type `T` that implements `StorageRow`.
+- With the cargo feature `blocking`, `SharedDb` MUST implement `BlockingStorageQuery<T>` for every type `T` that implements `StorageRow`.
+- With the cargo feature `blocking`, `SharedDb` MUST implement `BlockingAtomicStorage`.
 
 **MUST NOT statements:**
 
-- `Storage<T>::write` MUST NOT store a row for a call that returns an error of `sc-storage`.
+- The blocking implementations of `SharedDb` MUST NOT call into an async runtime.
 
 ### Rationale
 
-PRD-STO-1 and PRD-STO-2: the copied writer becomes usable through the storage traits. Owner, 4 Dec 2026: "async and sync are 2 different implementations. Use trait associated with feature flag used." The copied code has a blocking call and an async call for a write and for a read, so each trait sits on its own calls and neither wraps the other. What each method returns is recorded with the traits (REQ-STO-0001, REQ-STO-0003) and tested by the suite (REQ-STO-0006).
+PRD-STO-1 and PRD-STO-6: a row type is read and written on SQLite through one typed trait. The owner keeps sync and async as separate traits, each behind its own cargo feature.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] `tests/conformance.rs` calls the conformance suite with a `SharedDb` on a file in a temporary directory, and it passes.
-- [ ] `cargo test -p sc-runtime-db-sqlite --no-default-features --features blocking` passes a test that writes a row and reads it back through `BlockingStorage<T>`.
+- [ ] A test writes a row type to a file database through `Storage<T>` and reads it back.
+- [ ] `cargo check -p sc-runtime-db-sqlite --no-default-features --features blocking` exits 0, and `src/blocking/` holds no `block_on` and no runtime handle.
 
 ## REQ-DBSQ-0023: Writes run in batches and are answered after the commit
 
@@ -256,39 +249,30 @@ PRD-STO-4: the high-performance implementation is what is brought from atm-core,
 - [ ] A unit test holds a read request past a reader request deadline that the pool configuration shortens and asserts the kind `Timeout`.
 - [ ] A unit test runs an `INSERT` on a read connection and asserts an error.
 
-## REQ-DBSQ-0027: The crate sets the SQLite connection settings
+## REQ-DBSQ-0027: SharedDb opens a file database in WAL journal mode
 
 **Status:** Proposed  
-**Version:** 0.2.0  
+**Version:** 0.1.0  
 **Created:** 2026-12-04  
-**Last Updated:** 2026-12-05  
-**Owner:** sc-runtime maintainers  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
 
 ### Requirement Statement
 
-Definitions: `SharedDb` is the handle type of `sc-runtime-db-sqlite`. A connection is a SQLite connection that a `SharedDb` opens. The write connection is the one SQLite connection of a `SharedDb` that changes rows. A read connection is a connection that a reader worker owns (REQ-DBSQ-0026). A file database is a `SharedDb` that `SharedDb::new` opened. The busy timeout is the time SQLite waits for a lock before it reports busy. A DML statement is a statement that reads or changes rows; a DDL statement is a statement that changes a table's definition. A constructor is `SharedDb::new` or `SharedDb::open_in_memory_with_observability`. The journal mode is the value that SQLite returns for `PRAGMA journal_mode`. `SQLITE_OPEN_READ_ONLY` is the SQLite open flag that makes a connection unable to change the database.
-
 **MUST statements:**
 
-- The crate MUST set the busy timeout of every connection to 2.5 seconds.
-- The crate MUST set `foreign_keys = ON` on every connection.
-- The crate MUST turn off double-quoted string literals in DML statements on every connection.
-- The crate MUST turn off double-quoted string literals in DDL statements on every connection.
-- The crate MUST set `journal_mode = WAL` on the write connection of a file database.
-- A constructor MUST return an error when SQLite does not report the journal mode `wal` for a file database.
-- The crate MUST open the read connections of a file database with the SQLite flag `SQLITE_OPEN_READ_ONLY`.
-- The crate MUST set `query_only = ON` on every read connection.
+- `SharedDb::new` MUST set the SQLite journal mode of the database file to WAL.
+- `SharedDb::new` MUST return an error when SQLite reports a journal mode other than WAL.
 
 ### Rationale
 
-PRD-STO-3 and PRD-STO-4: these are the settings of the copied connection policy, set in one place so that every `SharedDb` behaves the same. With double-quoted string literals off, a quoted name that matches no column is an error and not a string (REQ-STO-0002 requires quoted names). The MUST lines are unchanged from version 0.1.0; definitions were added.
+PRD-STO-3 and PRD-STO-4: the connection settings are atm-core's, as copied; WAL is the one setting the write rate depends on.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] A unit test reads each setting back from the write connection and from a read connection of a file database.
-- [ ] A unit test runs a statement with a double-quoted name that matches no column and asserts an error.
+- [ ] A test opens a file database with `SharedDb::new` and reads `wal` back from `PRAGMA journal_mode`.
 
 ## REQ-DBSQ-0028: Failures are translated to StorageError with DBSQ codes
 

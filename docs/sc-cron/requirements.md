@@ -2,28 +2,34 @@
 
 **Status:** Active as of 2026-10-28. The contract is [architecture.md](architecture.md), [ADR-RUN-0013](../architecture.md), and [ADR-RUN-0016](../architecture.md). Sprints `b-3` through `b-17` implement these items.
 
-## REQ-CRON-0001: Workspace member
+## REQ-CRON-0001: sc-cron is a workspace member layered on sc-runtime
 
-`crates/sc-cron` is a workspace member, ported from beads-cache
-`crates/sc-cron` at `develop`. For the initial release ADR-RUN-0017 permits
-only a temporary normal `sc-command` dependency at the shared workspace
-version with
-`default-features = false` and no features for the canonical port. Canonical
-event values remain direct registry `sc-observability-types` imports.
-`sc-runtime` does not name it. The generated daemon may name it only as the
-optional `cron` dependency selected by the embedding application; default
-generated builds do not link it. Here "name" means a Cargo or other manifest
-dependency. Documented wiring may reference the crate in comments and schema
-descriptions.
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
 
-The injection API is packaged at workspace version `0.1.1`, with cron the
-fifth public library. Registry types use compatible `1.5.0`, unified to exact
-1.5.0 by command's temporary pin. Normal cron enables neither command/server
-nor command/test-util; test doubles use dev-dependencies only. The current
-local facade is removed during implementation before initial publication.
-Capability-proven upstream cleanup removes cron -> command, leaving
-`sc-storage` as the only sibling dependency (PRD-CRON-2). Isolated default/Monty consumers must prove no
-axum/rmcp/server leakage; workspace feature unification is not that proof.
+### Requirement Statement
+
+**MUST statements:**
+
+- The workspace manifest MUST list `sc-cron` in its `members` array.
+
+**MUST NOT statements:**
+
+- The `Cargo.toml` of the `sc-runtime` crate MUST NOT list `sc-cron` as a dependency.
+
+### Rationale
+
+sc-cron is an independent crate layered on sc-runtime (phase-g plan decision 5), so sc-runtime builds without it.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The workspace manifest lists `sc-cron` in its `members` array.
+- [ ] The `sc-runtime` crate's `Cargo.toml` has no `sc-cron` dependency entry.
 
 ## REQ-CRON-0002: Normal crontab strings
 
@@ -41,9 +47,34 @@ MVP accepts application-supplied Monty source without signatures, a separate scr
 
 The stop/tick ordering, generation fencing, retained REPL, interpreter-checkpoint VM limits, and joined shutdown behavior remain as specified by ADR-RUN-0013. Host calls use the production `drive_feed` resume loop; the cfg(test) helper is not a separate production path.
 
-## REQ-CRON-0004: One configuration table
+## REQ-CRON-0004: Schedule table created by the application
 
-sc-cron stores one schedule table through `Storage<CronRow>` (PRD-CRON-2) in a database that the application supplies (PRD-CRON-3); sc-cron opens no database. sc-cron ships the create statement of that table as text, and for a later release that changes the table it ships the update statements as text. The application that owns the database runs them from its one place that creates and updates tables; sc-cron runs neither. A test writes a row through `Storage<CronRow>`. The table is the configuration. The release-v1 row includes canonical `hook_environment` text with exact empty default `{"dotenv":[],"variables":{}}`; it does not add a second environment or secret table. The crate does not migrate the consumer's other tables. An embedder-supplied row limit counts enabled and disabled rows, and a new name over that limit is `CronError::InvalidSpec`. Every writer that opens one schedule table must pass identical `ScheduleLimits`. The limit is not stored in the table; a writer opened with a different limit, including unlimited, does not enforce another writer's cap.
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- sc-cron MUST export the create statement of the `sc_cron_schedule` table as a public string constant.
+
+**MUST NOT statements:**
+
+- sc-cron MUST NOT execute any statement that changes the database schema.
+
+### Rationale
+
+The application creates and updates its tables from one management point, so sc-cron supplies the text and the application runs it (PRD-CRON-2, PRD-CRON-3).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The sc-cron crate exposes the `sc_cron_schedule` create statement as text constants `SQLITE_SCHEMA`, `POSTGRES_SCHEMA` and `MYSQL_SCHEMA`.
+- [ ] No sc-cron code path executes a statement that changes the database schema.
 
 ## REQ-CRON-0005: One error enum
 
@@ -94,20 +125,6 @@ With feature `monty`, a feed may record `RunOutcome::Failed` or `RunOutcome::Tim
 | Monty feed-time-limit while the VM is executing (not during the host suspend) |  | `TimedOut` | Interpreter checkpoints govern VM execution; host handlers use the row deadline. |
 
 Host-deadline paths record bare `RunOutcome::TimedOut` with no code token in the stored outcome.
-
-### Store error kind of a storage failure
-
-The bundled store sees a storage failure only as a `sc_storage::StorageError`. It reports it as `CronError::Store` with the storage error as the source and with this kind:
-
-| `StorageErrorKind` | `StoreErrorKind` |
-|---|---|
-| `Timeout` | `Busy` |
-| `Closed` | `Unavailable` |
-| `Unavailable` | `Unavailable` |
-| `SchemaMismatch` | `SchemaMismatch` |
-| `Constraint`, `Conflict`, `Other` and any kind added later | `Other` |
-
-`StoreErrorKind::Corrupt` is for a stored row whose values are not a valid schedule. A damaged database file is reported as `Other`, because the storage traits have no kind for it.
 
 ## REQ-CRON-0019: Explicit Python and Monty hook environment
 
@@ -160,12 +177,29 @@ formatting omits their contents. This exact-value replacement mitigates
 accidental propagation; trusted hooks can transform or exfiltrate values and
 remain outside an untrusted-code boundary.
 
-## NFR-CRON-0001: Allowed third-party dependencies
+## NFR-CRON-0001: sc-cron links no database client
 
-This item owns the third-party crates `sc-cron` may depend on. The `allowed_dependencies` list is the normal dependencies: `async-trait`, `chrono`, `cron`, `getrandom`, `process-wrap`, `sc-observability-types`, `serde`, `serde_json`, `tempfile`, `tokio`, and `tracing`. `sc-lint-boundary` accepts only workspace package names, so `monty` and `monty-types` are not entries in that list. Feature `monty` stays optional and is enforced by the `sc-cron-tree-default` and `sc-cron-tree-monty` cargo-tree gates in `sc-lint.toml`: the default tree has no `monty` edge, and `--features monty` links `monty` and `monty-types` only. `monty-pool`, `monty-fs`, and `monty-runtime` are not allowed. Only the temporary defaults-off command contract edge in ADR-RUN-0017
-and `sc-storage` are allowed; no other workspace crate is allowed. [REQ-RUN-0005](../requirements.md) point 4 points here.
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
 
-The tool-crate exclusion in REQ-RUN-0005 applies to sc-cron: sc-compose and ATM crates are forbidden in production dependencies/imports; test and benchmark references are permitted. CLI process invocation does not create a crate dependency.
+### Requirement Statement
+
+**MUST NOT statements:**
+
+- The normal dependency tree of `sc-cron` MUST NOT contain a database client crate.
+
+### Rationale
+
+Cron keeps its rows in the application's database through the storage traits and opens no database of its own (PRD-CRON-2, PRD-CRON-3).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo tree -p sc-cron -e normal` lists no database client crate.
 
 ## NFR-CRON-0002: Environment isolation and redaction
 
@@ -236,9 +270,9 @@ writes. Runtime details and reasons redact distinct nonempty snapshot values,
 longest first, before caps and fixed diagnostic/recovery assembly. Debug exposes
 names/kinds/counts only; trusted raw HookOutput fields remain accessible.
 Exact replacement mitigates accidental disclosure and does not isolate hostile
-source. The complete first-release schema is version 1 with canonical
-`hook_environment` default `{"dotenv":[],"variables":{}}`; a schedule table whose columns the initial load
-cannot read is rejected without migrating/overwriting.
+source. The complete first-release SQLite schema is version 1 with canonical
+`hook_environment` default `{"dotenv":[],"variables":{}}`; semantic schema checks
+reject incompatible unreleased development tables without migrating/overwriting.
 The library remains general purpose, with open application host registrations,
 no signing/approval gates, and no production dependency on sc-compose or ATM.
 
@@ -249,91 +283,56 @@ do not claim current implementation or alter Phase B provenance. The existing
 core remains free of product HTTP/MCP/CLI APIs. A separate optional standard
 command adapter is permitted by ADR-RUN-0019.
 
-## REQ-CRON-0020: Public receiver and cooperative owned shutdown
+## REQ-CRON-0020: Schedule store on the storage traits, sync and async per feature
 
-The crate exposes the same nominal canonical logging receiver and supporting
-values through `sc_cron::observability`; no parallel trait is introduced.
-Existing constructors remain source compatible, with two exceptions for release 0.5.0 (PRD-CRON-2, PRD-CRON-3, PRD-ENG-1).
-`Scheduler::open` and `Scheduler::open_with_logger` take the storage handle the consumer supplies in place of a file path, and `SqliteScheduleStore` with its constructors is removed; sc-cron opens no database file and links no database client.
-sc-cron has one store trait per cargo feature (owner, 4 Dec 2026: sync and async are separate traits, feature flagged; cron supports both; nothing is broken). The cargo feature `blocking` exports `ScheduleStore`, the trait published in release 0.4.0, with its methods unchanged; its code is in `src/blocking/`. The cargo feature `async` exports `AsyncScheduleStore`, which has the same methods as `async fn`; its code is in `src/async_impl/`. The default feature is `async`. Each feature has one bundled store: under `blocking` it implements `ScheduleStore` over `BlockingStorage<CronRow>`, `BlockingStorageQuery<CronRow>` and `BlockingAtomicStorage`; under `async` it implements `AsyncScheduleStore` over `Storage<CronRow>`, `StorageQuery<CronRow>` and `AtomicStorage`. Neither folder names an item of the other, and the blocking folder calls no `block_on` (PRD-ENG-2). A `Scheduler` is built over the store trait of the enabled feature; a consumer's own store implements that trait.
-The open ScheduleStore and generic Scheduler seam permits application-owned
-columns/tables through custom stores; bundled-schema preservation does not
-forbid consumer schemas or add product fields to Schedule/command DTOs.
-Cooperative custom providers must truthfully declare support and forward the
-live operation scope, fencing/query semantics and outcome/ownership contract
-using their own mechanisms. Legacy/custom integrations may use
-the existing caller-owned path with explicitly documented guarantees. The cron
-README and isolated external consumer prove one custom field and the chosen
-cooperative-or-legacy lifecycle through public scheduling/query/end APIs.
-An opt-in cooperative mode rejects unsupported stores before starting work.
-It installs one shared operation context before initial load, queue submission,
-lock acquisition, reload, decode and all persistence/retry/end paths. Context
-checks and custom-provider interruption observe directly mutable
-deadlines while blocked. The bundled store checks context before it submits a transaction and as the producer's last step; it cannot interrupt a statement inside the storage adapter, whose deadline bounds it. No guard waits indefinitely before consulting context.
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
 
-Independent stop control closes admission, records only earlier deadlines and
-wakes operations while an owning join runs. Grace and cleanup are
-absolute `std::time::Instant` deadlines in a real stop domain distinct from
-the schedule `Clock`. Equal deadlines are valid: T=0 cancels immediately and
-grants no cleanup-write budget. Physical joins may take time; no literal
-zero-duration or arbitrary native/custom-host preemption guarantee is made.
-All admitted worker and context-aware command tasks remain physically owned
-until completion even if their async waiter is cancelled. Destruction of the async runtime is the one exception: it ends an in-flight store operation, a statement already submitted to the storage adapter may still complete, and a caller that still awaits the operation receives `StoreErrorKind::Indeterminate`. The human-approved
-commit admission/outcome contract forbids new ordinary commit admission at/after
-G and cleanup commit admission at/after K; it does not promise universal physical
-commit/fsync completion by those cutoffs. For the bundled store, each mutating store operation is one `AtomicStorage` transaction whose producer reads the row, checks that operation's existing guard and writes; loads and queries are reads. Its last step briefly
-serializes with live stop state/class/generation/real time, releases the
-controller mutex before it returns, returns the existing refusal when stop came first so that nothing commits, and records stop-first/admission-first. A stop that arrives after that last step does not veto the commit: the row persists and the outcome is typed committed-late. An adapter error that the producer did not itself return is typed indeterminate.
-Second stop remains independently callable while the commit path is blocked.
-Explicit and implicit writes share the fence. Confirmed committed-late,
-confirmed rollback, no-mutation and indeterminate outcomes are typed distinctly;
-expiry/Drop cannot imply rollback or not-persisted. No replay of uncertain
-mutations or expired-context readback. Bounded separately authorized readback
-may reconcile observed state without claiming exactly-once identity. After an
-indeterminate result the store remains owned/quarantined. No effects occur after actual physical release. Cleanup expiry
-and actual persisted result are reported honestly after join; no bool false
-stands for unknown, no instantaneous T=0 join or universal 2T guarantee.
-Legacy direct calls remain
-caller-owned. Preserve bundled schema, generation fencing, stop-before-tick, existing
-Rust/Python/Monty hooks and REQ-CRON-0019 environment policy.
+### Requirement Statement
 
-## REQ-CRON-0021: Tracked public operations and bounded schedule query
+**MUST statements:**
 
-The standard Scheduler path has finite shared intake for public context-aware
-start/end/query roots: default64, validated pre-start capacity 1..=65536,
-immediate fixed typed unavailable refusal before registered/queued work when
-full. One permit remains owned through actual physical completion even when
-its async waiter is dropped (runtime destruction: REQ-CRON-0020). Stop/deadline/cancellation admission is atomic;
-no hidden capacity-wait queue or automatic replay. Worker dispatch and restricted
-internal cleanup retain separate existing ownership and cannot serve as a
-public-command bypass. This completes REQ-CRON-0020's admission promise under
-NFR-RUN-0002 and ADR-RUN-0018; it does not alter embedder row limits or impose
-this mechanism on custom CronOperations/CronExecutor policy. The Phase C
-contract defines exact configuration, reason mapping and causal proof owners.
+- With the cargo feature `async` enabled, sc-cron MUST export the trait `AsyncScheduleStore`.
+- With the cargo feature `blocking` enabled, sc-cron MUST export the trait `ScheduleStore`.
+- `CronStorage` MUST implement `AsyncScheduleStore`.
 
-The scheduler provides async context-aware start, generation-fenced stop and
-query operations using the same tracked admission and cancellation protocol.
-They are required by standard command execution; transport timeout cannot detach
-a blocking mutation. A bounded query supports active/ended/all selection,
-optional name, ascending stable id continuation and a positive capped limit.
-It reads the existing table; `list_active` alone cannot satisfy this contract.
-A legacy store's new capability defaults to a fixed unsupported error. End by
-name resolves a specific id/generation and cannot end a replacement generation.
-The public object-safe native CronOperations port returns boxed Result futures
-for start/end/query with StoreOperationContext; it carries no adapter DTOs.
-Scheduler's real implementation belongs to c-5. with_deadline derives a child
-sharing stop/admission state and the earliest deadline; no independent registry.
-No new job kind, job registry, second database or arbitrary hard-delete command
-is implied. Ordinary registration continues through REQ-CRON-0003 APIs.
 
-### C1 application-owned control construction
+### Rationale
 
-The ordinary-feature `WorkerStopControl::new()` factory creates a live
-operation scope inside its owning Tokio runtime, without a Scheduler,
-framework worker or test-utils. Applications implementing CronOperations own
-intake, physical work and joins. After requesting stop and physically joining
-that work, `finish_application_shutdown()` acknowledges completion and
-revokes existing and newly obtained scopes even when G was in the future.
-The runtime must remain alive for independent status notifications. A checked
-ShutdownBudget has private fields and read-only grace()/cleanup() accessors;
-K cannot precede G. Existing framework workers retain WorkerHandle-owned joins.
+Cron rows live in the application's database through the storage traits, so sc-cron opens no database of its own (PRD-CRON-2, PRD-CRON-3). Sync and async consumers are both served, each by its own feature-gated trait, so nothing published in 0.4.0 is dropped.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo build -p sc-cron --no-default-features --features async` and `--features blocking` each succeed.
+- [ ] The cron consumer suite passes over `CronStorage` on a SQLite file database through sc-runtime-db-sqlite.
+
+## REQ-CRON-0021: Bounded schedule query on the async schedule store
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `AsyncScheduleStore::query` MUST return no more rows than the schedule query's `limit`.
+- `AsyncScheduleStore::query` MUST return rows in ascending schedule id order.
+- `AsyncScheduleStore::query` MUST return only rows that the schedule query selects.
+
+### Rationale
+
+A caller reads the cron schedule table one bounded page at a time through the store it supplies, so no single call reads every row.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test of `CronStorage` on a SQLite database pages through more rows than `limit` and receives each matching row once, in ascending schedule id order.

@@ -745,7 +745,7 @@ target-specific dependency table, with any feature set:
 | `sc-config` | library crate of this workspace |
 | `sc-command` | library crate of this workspace |
 | `sc-runtime` | library crate of this workspace |
-| `sc-runtime-db-sqlite` | SQLite adapter of `sc-storage` |
+| `sc-runtime-db-sqlite` | rusqlite write actor |
 | `sc-cron` | SQLite-backed cron |
 | `sc-observability` | the SC logging and telemetry crate |
 | `sc-observability-otlp` | its OpenTelemetry export crate |

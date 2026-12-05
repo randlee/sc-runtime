@@ -1,0 +1,137 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+# REQ-STO-0002
+d:req-sto-0002-row-type a jj:Definition ; jj:term "row type" ; jj:text "A Rust type that implements `StorageRow`." ;
+    jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:req-sto-0002-row-type-sto2 .
+a:req-sto-0002-row-type-sto2 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0002> .
+
+d:req-sto-0002-storagerow a jj:Definition ; jj:term "`StorageRow`" ; jj:text "The trait of `sc-storage` through which a row type states its table, columns and key columns, and encodes and decodes its values." ;
+    jj:source "crates/sc-storage/src/row.rs" ; jj:attachedTo a:req-sto-0002-storagerow-sto2 .
+a:req-sto-0002-storagerow-sto2 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0002> .
+
+d:req-sto-0002-row-description a jj:Definition ; jj:term "row description" ; jj:text "What a row type states through `StorageRow`: its table, its columns and its key columns." ;
+    jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:req-sto-0002-row-description-sto2 .
+a:req-sto-0002-row-description-sto2 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0002> .
+
+d:req-sto-0002-column-values a jj:Definition ; jj:term "column values" ; jj:text "Values of the enum `StorageValue` of `sc-storage`, one per column of the row type, in its column order." ;
+    jj:source "crates/sc-storage/src/row.rs" ; jj:attachedTo a:req-sto-0002-column-values-sto2 .
+a:req-sto-0002-column-values-sto2 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0002> .
+
+# REQ-DBSQ-0022
+d:req-dbsq-0022-shareddb a jj:Definition ; jj:term "`SharedDb`" ; jj:text "The database handle type of the crate `sc-runtime-db-sqlite`." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-dbsq-0022-shareddb-dbsq22 .
+a:req-dbsq-0022-shareddb-dbsq22 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:req-dbsq-0022-storage-t a jj:Definition ; jj:term "`Storage<T>`" ; jj:text "The async trait of `sc-storage` that reads and writes rows of type `T`." ;
+    jj:source "crates/sc-storage/src/async_impl/mod.rs" ; jj:attachedTo a:req-dbsq-0022-storage-t-dbsq22 .
+a:req-dbsq-0022-storage-t-dbsq22 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:req-dbsq-0022-blocking-storage-t a jj:Definition ; jj:term "`BlockingStorage<T>`" ; jj:text "The blocking trait of `sc-storage` that reads and writes rows of type `T`." ;
+    jj:source "crates/sc-storage/src/blocking/mod.rs" ; jj:attachedTo a:req-dbsq-0022-blocking-storage-t-dbsq22 .
+a:req-dbsq-0022-blocking-storage-t-dbsq22 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:req-dbsq-0022-blocking-storage-query-t a jj:Definition ; jj:term "`BlockingStorageQuery<T>`" ; jj:text "The blocking trait of `sc-storage` that filters, counts and deletes rows of type `T`." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-dbsq-0022-blocking-storage-query-t-dbsq22 .
+a:req-dbsq-0022-blocking-storage-query-t-dbsq22 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:req-dbsq-0022-blocking-atomic-storage a jj:Definition ; jj:term "`BlockingAtomicStorage`" ; jj:text "The blocking trait of `sc-storage` that runs several row operations as one atomic unit." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-dbsq-0022-blocking-atomic-storage-dbsq22 .
+a:req-dbsq-0022-blocking-atomic-storage-dbsq22 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:req-dbsq-0022-blocking-implementations-shareddb a jj:Definition ; jj:term "blocking implementations of `SharedDb`" ; jj:text "The implementations by `SharedDb` of `BlockingStorage<T>`, `BlockingStorageQuery<T>` and `BlockingAtomicStorage`." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-dbsq-0022-blocking-implementations-shareddb-dbsq22 .
+a:req-dbsq-0022-blocking-implementations-shareddb-dbsq22 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+d:req-dbsq-0022-async-runtime a jj:Definition ; jj:term "async runtime" ; jj:text "The Tokio executor that polls futures, entered through `block_on` or a runtime handle." ;
+    jj:source "crates/sc-runtime-db-sqlite/Cargo.toml" ; jj:attachedTo a:req-dbsq-0022-async-runtime-dbsq22 .
+a:req-dbsq-0022-async-runtime-dbsq22 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:req-dbsq-0022-storagerow a jj:Definition ; jj:term "`StorageRow`" ; jj:text "The trait of `sc-storage` that a Rust type implements to be stored as one row of a table." ;
+    jj:source "crates/sc-storage/src/row.rs" ; jj:attachedTo a:req-dbsq-0022-storagerow-dbsq22 .
+a:req-dbsq-0022-storagerow-dbsq22 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+# REQ-DBSQ-0027
+d:req-dbsq-0027-shareddb-new a jj:Definition ; jj:term "SharedDb::new" ;
+    jj:text "The constructor of the sc-runtime-db-sqlite handle type SharedDb that opens a SQLite database stored in a file at a given path." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-dbsq-0027-shareddb-new-1 .
+a:req-dbsq-0027-shareddb-new-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0027> .
+
+d:req-dbsq-0027-wal a jj:Definition ; jj:term "WAL" ;
+    jj:text "Write-ahead logging: the SQLite journal mode that PRAGMA journal_mode reports as wal." ;
+    jj:source "crates/sc-runtime-db-sqlite/src/shared_db.rs" ; jj:attachedTo a:req-dbsq-0027-wal-1 .
+a:req-dbsq-0027-wal-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0027> .
+
+# REQ-CRON-0001
+d:req-cron-0001-sc-cron a jj:Definition ; jj:term "sc-cron" ; jj:text "The Rust crate at crates/sc-cron in this repository: the cron scheduler." ;
+    jj:source "crates/sc-cron/Cargo.toml" ; jj:attachedTo a:req-cron-0001-sc-cron-1 .
+a:req-cron-0001-sc-cron-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0001> .
+
+d:req-cron-0001-sc-runtime a jj:Definition ; jj:term "sc-runtime" ; jj:text "The Rust crate at crates/sc-runtime in this repository: daemon assembly (singleton lock, one router, graceful shutdown)." ;
+    jj:source "crates/sc-runtime/Cargo.toml" ; jj:attachedTo a:req-cron-0001-sc-runtime-1 .
+a:req-cron-0001-sc-runtime-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0001> .
+
+d:req-cron-0001-workspace-manifest a jj:Definition ; jj:term "workspace manifest" ; jj:text "The Cargo.toml at the repository root, whose [workspace] members array lists the crates of the Cargo workspace." ;
+    jj:source "Cargo.toml" ; jj:attachedTo a:req-cron-0001-workspace-manifest-1 .
+a:req-cron-0001-workspace-manifest-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0001> .
+
+# REQ-CRON-0004
+d:req-cron-0004-sc-cron a jj:Definition ; jj:term "sc-cron" ; jj:text "The sc-cron Rust crate, the cron scheduler library of this repository." ;
+    jj:source "crates/sc-cron/Cargo.toml" ; jj:attachedTo a:req-cron-0004-sc-cron-1 .
+a:req-cron-0004-sc-cron-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0004> .
+
+d:req-cron-0004-sc-cron-schedule-table a jj:Definition ; jj:term "`sc_cron_schedule` table" ; jj:text "The one database table in which sc-cron stores its schedule rows." ;
+    jj:source "crates/sc-cron/src/storage/schema.rs" ; jj:attachedTo a:req-cron-0004-sc-cron-schedule-table-1 .
+a:req-cron-0004-sc-cron-schedule-table-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0004> .
+
+# REQ-CRON-0020
+d:req-cron-0020-sc-cron a jj:Definition ; jj:term "sc-cron" ; jj:text "The Rust crate of this repository that schedules recurring jobs; it keeps its schedule rows through a store." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0020-sc-cron-1 .
+a:req-cron-0020-sc-cron-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0020> .
+
+d:req-cron-0020-cargo-feature a jj:Definition ; jj:term "cargo feature" ; jj:text "A named flag in a crate's Cargo.toml `[features]` table that turns compilation of code on or off; sc-cron has the features `async` (default) and `blocking`." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0020-cargo-feature-1 .
+a:req-cron-0020-cargo-feature-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0020> .
+
+d:req-cron-0020-ScheduleStore a jj:Definition ; jj:term "ScheduleStore" ; jj:text "The public synchronous Rust trait, published by sc-cron in release 0.4.0, whose methods create, read, query and update cron schedules." ;
+    jj:source "crates/sc-cron/src/store.rs" ; jj:attachedTo a:req-cron-0020-ScheduleStore-1 .
+a:req-cron-0020-ScheduleStore-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0020> .
+
+d:req-cron-0020-AsyncScheduleStore a jj:Definition ; jj:term "AsyncScheduleStore" ; jj:text "The public Rust trait of sc-cron with the same methods as ScheduleStore, each as an async fn." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0020-AsyncScheduleStore-1 .
+a:req-cron-0020-AsyncScheduleStore-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0020> .
+
+d:req-cron-0020-CronStorage a jj:Definition ; jj:term "CronStorage" ; jj:text "The store struct bundled in sc-cron that keeps schedule rows in the application's database through an adapter implementing the sc-storage traits StorageQuery<CronRow> and AtomicStorage." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0020-CronStorage-1 .
+a:req-cron-0020-CronStorage-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0020> .
+
+d:req-cron-0020-database-client-crate a jj:Definition ; jj:term "database client crate" ; jj:text "A Rust crate that opens connections to a database engine and runs statements on it, such as rusqlite, sqlx or a PostgreSQL or MySQL driver." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0020-database-client-crate-1 .
+a:req-cron-0020-database-client-crate-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0020> .
+
+# REQ-CRON-0021
+d:req-cron-0021-async-schedule-store a jj:Definition ; jj:term "AsyncScheduleStore" ;
+    jj:text "The sc-cron trait a schedule store implements so the scheduler reads and writes cron schedule rows asynchronously; `CronStorage` implements it." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0021-async-schedule-store-1 .
+a:req-cron-0021-async-schedule-store-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0021> .
+
+d:req-cron-0021-schedule-query a jj:Definition ; jj:term "schedule query" ;
+    jj:text "The `ScheduleQuery` value passed to `AsyncScheduleStore::query`. It selects the rows that are in its `selection` (active, ended or all), have its `name` when one is given, and have a schedule id greater than its `after_id` when one is given; its `limit` is the most rows one call returns." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0021-schedule-query-1 .
+a:req-cron-0021-schedule-query-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0021> .
+
+d:req-cron-0021-schedule-id a jj:Definition ; jj:term "schedule id" ;
+    jj:text "The integer key (`id` column) of a row in the `sc_cron_schedule` table." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0021-schedule-id-1 .
+a:req-cron-0021-schedule-id-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0021> .
+
+# NFR-CRON-0001
+d:nfr-cron-0001-database-client-crate a jj:Definition ; jj:term "database client crate" ;
+    jj:text "A crate that opens or drives a connection to a database engine, such as `rusqlite`, `libsqlite3-sys`, `sqlx`, `sc-runtime-db-sqlite` or `sc-runtime-db-sqlx`." ;
+    jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:nfr-cron-0001-database-client-crate-1 .
+a:nfr-cron-0001-database-client-crate-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CRON-0001> .
+
+d:nfr-cron-0001-normal-dependency-tree a jj:Definition ; jj:term "normal dependency tree" ;
+    jj:text "The crates `cargo tree -e normal` lists for a package: its non-dev, non-build dependencies, direct and transitive, with default features." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:nfr-cron-0001-normal-dependency-tree-1 .
+a:nfr-cron-0001-normal-dependency-tree-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CRON-0001> .
