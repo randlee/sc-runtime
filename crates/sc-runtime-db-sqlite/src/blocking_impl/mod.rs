@@ -128,7 +128,7 @@ impl BlockingAtomicStorage for SharedDb {
                     handle.finish(result)
                 };
                 let finished = driver.finish_blocking(result.is_ok());
-                result.and_then(|value| finished.map(|()| value))
+                crate::transaction::finish_result(result, finished)
             })();
             match result {
                 Err(error) if crate::transaction::retry(&error, &mut attempts) => continue,

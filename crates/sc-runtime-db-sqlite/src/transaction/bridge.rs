@@ -148,17 +148,22 @@ impl Driver {
         }
         result?
     }
-    pub(crate) fn finish_blocking(&mut self, commit: bool) -> Result<(), StorageError> {
+    pub(crate) fn finish_blocking(
+        &mut self,
+        commit: bool,
+    ) -> Result<super::Terminal, StorageError> {
+        if commit {
+            let (sender, receiver) = std_mpsc::sync_channel(1);
+            let (reply, _waiting) = ReplySlot::channel(Sender::Blocking(sender));
+            send(&self.sender, Command::Commit(reply))?;
+            return receiver
+                .recv()
+                .map_err(|_| closed())?
+                .map(|()| super::Terminal::Finished);
+        }
         let (sender, receiver) = std_mpsc::sync_channel(1);
         let (reply, _waiting) = ReplySlot::channel(Sender::Blocking(sender));
-        send(
-            &self.sender,
-            if commit {
-                Command::Commit(reply)
-            } else {
-                Command::Rollback(reply)
-            },
-        )?;
+        send(&self.sender, Command::Rollback(reply))?;
         // An admitted terminal operation owns its outcome until SQLite replies.
         receiver.recv().map_err(|_| closed())?
     }

@@ -438,11 +438,18 @@ mod tests {
                     assert_eq!(observer.list_active().await.unwrap().len(), 1);
                 } else {
                     assert_eq!(outcome.admission, crate::CommitAdmission::Vetoed);
-                    assert_eq!(outcome.persistence, crate::PersistenceOutcome::RolledBack);
+                    assert_eq!(
+                        outcome.persistence,
+                        crate::PersistenceOutcome::Indeterminate
+                    );
                     assert!(observer.list_active().await.unwrap().is_empty());
+                    assert!(
+                        store.list_active().await.is_err(),
+                        "unconfirmed rollback quarantines the store"
+                    );
                 }
                 let at = crate::Timestamp::from_datetime(chrono::Utc::now());
-                store
+                observer
                     .create(
                         &crate::NewSchedule {
                             spec: crate::ScheduleSpec::new(
@@ -531,7 +538,7 @@ mod tests {
                     if after_admission {
                         crate::PersistenceOutcome::Committed
                     } else {
-                        crate::PersistenceOutcome::RolledBack
+                        crate::PersistenceOutcome::Indeterminate
                     }
                 );
                 let actual = observer.get(row.id).await.unwrap().unwrap();

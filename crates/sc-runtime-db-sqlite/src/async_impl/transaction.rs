@@ -55,15 +55,14 @@ impl Driver {
         self.call(|reply| Command::Read(ReadOp::from_description(row, kind), reply))
             .await
     }
-    async fn finish(&mut self, commit: bool) -> Result<(), StorageError> {
-        self.call(|reply| {
-            if commit {
-                Command::Commit(reply)
-            } else {
-                Command::Rollback(reply)
-            }
-        })
-        .await
+    async fn finish(&mut self, commit: bool) -> Result<crate::transaction::Terminal, StorageError> {
+        if commit {
+            self.call(Command::Commit)
+                .await
+                .map(|()| crate::transaction::Terminal::Finished)
+        } else {
+            self.call(Command::Rollback).await
+        }
     }
 }
 impl TransactionDriver for Driver {
@@ -196,8 +195,8 @@ where
     .await?;
     // Once the producer finishes, await the true terminal outcome. A deadline
     // must never replace a successful COMMIT reply with a timeout.
-    let finished = driver.finish(result.is_ok()).await;
-    result.and_then(|value| finished.map(|()| value))
+    let terminal = driver.finish(result.is_ok()).await;
+    crate::transaction::finish_result(result, terminal)
 }
 async fn writer_transaction<R, F, E>(
     db: &SharedDb,

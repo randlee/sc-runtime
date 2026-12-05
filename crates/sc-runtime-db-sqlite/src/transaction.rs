@@ -48,19 +48,28 @@ impl Driver {
         self.aborted.load(Ordering::Acquire)
     }
 }
+#[derive(Debug)]
+pub(crate) enum Terminal {
+    Finished,
+    EngineAborted,
+}
 pub(crate) enum Command {
     Read(ReadOp, ReplySlot<ReadOutput>),
     Write(WriteOp, ReplySlot<u64>),
     Commit(ReplySlot<()>),
-    Rollback(ReplySlot<()>),
+    Rollback(ReplySlot<Terminal>),
 }
 impl Command {
     fn fail(self, error: &StorageError) -> Option<Completion> {
         match self {
             Self::Read(_, reply) => reply.send(Err(error.clone())),
             Self::Write(_, reply) => reply.send(Err(error.clone())),
-            Self::Commit(reply) | Self::Rollback(reply) => {
+            Self::Commit(reply) => {
                 return Some(reply.completion(Err(error.clone())));
+            }
+            Self::Rollback(reply) => {
+                // The actor already observed SQLite's auto-rollback.
+                return Some(Box::new(move |_| reply.send(Ok(Terminal::EngineAborted))));
             }
         }
         None
@@ -69,7 +78,8 @@ impl Command {
         match self {
             Self::Read(_, reply) => reply.accept(),
             Self::Write(_, reply) => reply.accept(),
-            Self::Commit(reply) | Self::Rollback(reply) => reply.accept(),
+            Self::Commit(reply) => reply.accept(),
+            Self::Rollback(reply) => reply.accept(),
         }
     }
 }
@@ -122,7 +132,7 @@ pub(crate) fn serve(transaction: &mut Transaction<'_>, begin: Begin) -> Option<C
                     .rollback()
                     .and_then(|()| savepoint.commit())
                     .map_err(sqlite);
-                return Some(reply.completion(result));
+                return Some(reply.completion(result.map(|()| Terminal::Finished)));
             }
         }
     }
@@ -166,6 +176,25 @@ pub(crate) fn closed() -> StorageError {
     )
 }
 
+/// A failed terminal rollback is not a retryable producer conflict.
+pub(crate) fn finish_result<T>(
+    result: Result<T, StorageError>,
+    terminal: Result<Terminal, StorageError>,
+) -> Result<T, StorageError> {
+    match terminal {
+        Ok(_) => result,
+        Err(error) if result.is_err() => Err(StorageError::new(
+            StorageErrorKind::Other,
+            "DBSQ.ROLLBACK_UNCERTAIN",
+            "transaction rollback did not complete",
+            false,
+            "Reconcile the transaction before retrying.",
+        )
+        .with_source(error)),
+        Err(error) => Err(error),
+    }
+}
+
 pub(crate) fn retry(error: &StorageError, attempts: &mut usize) -> bool {
     *attempts += 1;
     error.kind() == StorageErrorKind::Conflict && *attempts < 5
@@ -174,6 +203,25 @@ pub(crate) fn retry(error: &StorageError, attempts: &mut usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn failed_rollback_overrides_producer_refusal_and_cannot_be_retried() {
+        use std::error::Error;
+        let failure = |kind, code| StorageError::new(kind, code, code, false, "inspect");
+        let result: Result<(), _> = finish_result(
+            Err(failure(StorageErrorKind::Other, "TEST.REFUSED")),
+            Err(failure(StorageErrorKind::Conflict, "TEST.ROLLBACK")),
+        );
+        let error = result.unwrap_err();
+        assert_eq!(error.code(), "DBSQ.ROLLBACK_UNCERTAIN");
+        assert!(
+            error
+                .source()
+                .unwrap()
+                .to_string()
+                .contains("TEST.ROLLBACK")
+        );
+        assert!(!retry(&error, &mut 0));
+    }
     #[test]
     fn writer_ops_execute_rejects_unstored_row_before_transaction_statement_commit() {
         let mut connection = rusqlite::Connection::open_in_memory().unwrap();

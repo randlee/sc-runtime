@@ -146,35 +146,48 @@ impl sc_storage::blocking::BlockingAtomicStorage for BeforeProducer {
             &mut sc_storage::blocking::BlockingTransaction<'_>,
         ) -> Result<R, sc_storage::StorageError>,
     {
-        sc_storage::blocking::BlockingAtomicStorage::transaction(&self.memory, spec, |tx| {
-            self.entered.send(()).unwrap();
-            self.release
-                .lock()
-                .unwrap()
-                .recv_timeout(sc_cron::ManualClock::HANG_GUARD)
-                .unwrap();
-            producer(tx)
+        let result =
+            sc_storage::blocking::BlockingAtomicStorage::transaction(&self.memory, spec, |tx| {
+                self.entered.send(()).unwrap();
+                self.release
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(sc_cron::ManualClock::HANG_GUARD)
+                    .unwrap();
+                producer(tx)
+            });
+        // Fault injection: the provider loses its terminal rollback reply.
+        result.map_err(|_| {
+            sc_storage::StorageError::new(
+                sc_storage::StorageErrorKind::Unavailable,
+                "TEST.ROLLBACK_FAILED",
+                "rollback reply lost",
+                false,
+                "reconcile",
+            )
         })
     }
 }
 
 #[tokio::test]
-async fn blocking_cancel_before_admission_rolls_back_the_transaction() {
+async fn blocking_cancel_before_admission_does_not_claim_unconfirmed_rollback() {
     let memory = BlockingMemoryStorage::new();
     let (entered, parked) = std::sync::mpsc::channel();
     let (release, released) = std::sync::mpsc::channel();
-    let store = BlockingCronStorage::new(
+    let store = Arc::new(BlockingCronStorage::new(
         BeforeProducer {
             memory: memory.clone(),
             entered,
             release: std::sync::Mutex::new(released),
         },
         ScheduleLimits::default(),
-    );
+    ));
     let control = WorkerStopControl::new().unwrap();
     let context = control.operation_context();
+    let worker_store = Arc::clone(&store);
     let thread = std::thread::spawn(move || {
-        store.with_operation_context(&context, |store| store.create(&schedule(), timestamp()))
+        worker_store
+            .with_operation_context(&context, |store| store.create(&schedule(), timestamp()))
     });
     parked
         .recv_timeout(sc_cron::ManualClock::HANG_GUARD)
@@ -186,7 +199,16 @@ async fn blocking_cancel_before_admission_rolls_back_the_transaction() {
     };
     let outcome = error.transaction_outcome().unwrap();
     assert_eq!(outcome.admission, CommitAdmission::Vetoed);
-    assert_eq!(outcome.persistence, PersistenceOutcome::RolledBack);
+    assert_eq!(outcome.persistence, PersistenceOutcome::Indeterminate);
+    assert!(
+        std::error::Error::source(&error)
+            .unwrap()
+            .to_string()
+            .contains("TEST.ROLLBACK_FAILED")
+    );
+    assert!(
+        matches!(store.list_active(), Err(CronError::Store(error)) if error.kind() == sc_cron::StoreErrorKind::Indeterminate)
+    );
     let rows: Vec<sc_cron::CronRow> =
         sc_storage::blocking::BlockingStorage::read_all(&memory).unwrap();
     assert!(rows.is_empty());
