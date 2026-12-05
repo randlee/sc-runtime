@@ -35,6 +35,7 @@ Every commit below was cherry-picked in a detached scratch worktree on `integrat
 1. Sync and async are separate traits, each behind a cargo feature, each in its own folder. sc-cron supports both. Nothing published is dropped without a replacement. sqlx gets no blocking form (it is an async library; a blocking form would wrap async code).
 2. The application creates and updates tables from one management point; the scaffolding stubs and documents it.
 3. Filtered read, count and delete are in, as an extension over the base.
+   **Open conflict (5 Dec 22:07):** run-jhxb's record cut (pyr ruling under the 27-statement cap) keeps only `read_where` in REQ-STO-0012 and removes `count` and `delete`, because no D1-D5 production caller uses them (sc-cron at `921ccdc` calls only `read_where`). That contradicts this decision. arch-ai has asked Rand which stands. Items 4b and 4c (run-jt55, run-qi3a) are on hold, not closed, until he answers.
 4. A generated app's only storage is the new storage. Generation produces a core with 0, 1 or 2 databases (REQ-RUN-0326); cron lands beside the app on that storage.
 5. sc-cron is an independent crate layered on sc-runtime.
 
@@ -121,7 +122,7 @@ impl<T: StorageRow> Storage<T> for SharedDb { /* 07cdd62 */ }
 
 ## Item 3 (run-8zxd): typed storage errors on SQLite
 
-**Records:** REQ-STO-0004, REQ-DBSQ-0024, -0028. **Lines:** +100 to +146, measured across the commits below.
+**Records:** REQ-STO-0004, REQ-DBSQ-0028 (REQ-DBSQ-0024 retired at `d66ea3f`). **Lines:** +100 to +146, measured across the commits below.
 
 **Take:** `2f3e118` (classify failures at the boundary), `fb0924c` (translate copied errors into the SQLite contract), `49b09f4` (unavailable), `96f8985` (constraint violations), `f0cff44` (admission and statement failures).
 
@@ -131,7 +132,7 @@ impl<T: StorageRow> Storage<T> for SharedDb { /* 07cdd62 */ }
 
 ## Items 4a, 4b, 4c (run-4v9v, run-jt55, run-qi3a): filtered read, count, delete
 
-**Record:** REQ-STO-0012. **Lines:** about +95, +30, +40, estimates. Part of 4a and 4b may already be inside item 2's +93.
+**Record:** REQ-STO-0012 (at `d66ea3f` it holds `read_where` only; 4b and 4c on hold, see decision 3). **Lines:** about +95, +30, +40, estimates. Part of 4a and 4b may already be inside item 2's +93.
 
 **Take:** nothing new to pick; the code is in `07cdd62` (item 2) and on develop (`sc-storage/src/query.rs`, 139 lines: `Filter`, `Condition`, `Order`, `FilterOperator`, unchanged).
 
@@ -156,7 +157,7 @@ impl<T: StorageRow> StorageQuery<T> for SharedDb { /* methods from 07cdd62 */ }
 
 ## Item 5 (run-eqhr): atomic unit, async
 
-**Records:** REQ-STO-0003, REQ-DBSQ-0025. **Lines:** +706 as built (sc-storage 182, SQLite 524), measured; about +250 for the trimmed form, estimate.
+**Records:** REQ-STO-0003, REQ-DBSQ-0022 (REQ-DBSQ-0025 retired at `d66ea3f`). **Lines:** +706 as built (sc-storage 182, SQLite 524), measured; about +250 for the trimmed form, estimate.
 
 **Take:** `3494e17` (the contract in `sc-storage`: `async_impl/transaction.rs`, `transaction.rs`), `8c12261` (SQLite: `async_impl/transaction.rs`, `transaction.rs`, `transaction/bridge.rs`, `reply.rs`), `5eba89a` (keep the abort cause after a read rolls back), `e65dde6` (roll back when a write future is dropped).
 
@@ -272,7 +273,7 @@ The scheduler's worker keeps its 0.4.0 path for `ScheduleStore` (store calls on 
 
 ## Item 8 (run-6yee): blocking traits and blocking SQLite
 
-**Records:** REQ-STO-0005, REQ-STO-0007, REQ-DBSQ-0022. **Lines:** about +230, estimate: `sc-storage` blocking folder about +90; SQLite blocking folder about +140 (storage and query about +60, the async twin measured 57; atomic about +80).
+**Records:** REQ-STO-0005, REQ-DBSQ-0022 (REQ-STO-0007 retired at `d66ea3f`). **Lines:** about +230, estimate: `sc-storage` blocking folder about +90; SQLite blocking folder about +140 (storage and query about +60, the async twin measured 57; atomic about +80).
 
 **Take:** nothing. `BlockingStorage<T>` exists on develop (`sc-storage/src/blocking/mod.rs`, 15 lines) with six methods; three move to the query trait.
 
@@ -300,7 +301,7 @@ pub struct BlockingTransaction<'t> { /* read, write, read_where, count, delete: 
 
 ## Item 9 (run-y80p): generated apps
 
-**Record:** REQ-RUN-0333 (layouts: REQ-RUN-0326). **Lines:** unknown. The first task counts what the template holds today and whether template files count as production lines.
+**Record:** REQ-RUN-0333 (layouts: REQ-RUN-0326). **Lines:** delta unknown; baseline counted. Template files are production lines: `sc-lint.toml` `[line_counts] paths` includes `template/**/*.rs`. What the template holds today (pyr, 5 Dec, on `d66ea3f`, non-blank non-comment lines before `#[cfg(test)]`, `tests/` excluded; an estimate because `sc-lint lint line-counts` failed to start, `ModuleNotFoundError: sc_lint`): all template Rust about 4,814; the storage, layout, open and cron files about 2,546, of which the three store crates are 798 (`store-sqlite` 223, `store-postgres` 255, `store-mysql` 320), `schema` 535, `store-adaptor` 238, `daemon/src/cron.rs` 184, layouts 567, opens 213. Item 9 replaces the store crates and their adaptor with the new storage, so its delta lies between about -1,000 (store crates and adaptor removed, call sites unchanged) and an increase; no figure is given until the template's new storage calls are written down as signatures.
 
 **Take:** nothing identified.
 

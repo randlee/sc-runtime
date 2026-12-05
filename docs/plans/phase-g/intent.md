@@ -38,8 +38,9 @@ The phase also shrinks the code base. Every line added must be approved in the p
 Each item below needs Rand to open it before any work starts.
 - **PRD section 9 items:** database synchronization, the exact `Storage<T>` method set beyond read and write, how `T` maps to a table beyond what D2 needs, migration ownership, and the transaction future's analyzer.
 - **No changes to:** the command pattern, Monty, sc-config, transports or the daemon.
-- **Generated apps (template) on the new adapters,** for the PRD section 5 layouts: needs Rand's yes or no.
 - **No new records** beyond what D1 to D8 need. A QA or review finding that assumes a requirement "should" exist is not a reason to add one.
+
+**Generated apps (template) on the new adapters** are in: Rand's decision 4 (4 Dec, in `plan-d1-d5.md`) makes the new storage a generated app's only storage. Item 9, run-y80p.
 
 ## How the phase runs
 
