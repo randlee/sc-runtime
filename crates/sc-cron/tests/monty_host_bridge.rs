@@ -48,7 +48,7 @@ fn code(outcome: &RunOutcome, expected: &str) {
         other => panic!("expected {expected}, got {other:?}"),
     }
 }
-const BUDGET: Duration = Duration::from_secs(10);
+const BUDGET: Duration = common::FAILURE_GUARD;
 
 #[tokio::test]
 async fn timeout_exception_prose_does_not_claim_the_row_deadline() {

@@ -925,10 +925,9 @@ async fn registered_host_handshake_preserves_release_before_entry() {
     let fixture = handshake.fixture();
     fixture.start(hold_stop_spec("released", &handshake, common::WAIT));
     fixture.clock.advance(chrono::Duration::seconds(60));
-    let runs = fixture
-        .scheduler
-        .run_due(idle_job())
+    let runs = tokio::time::timeout(common::FAILURE_GUARD, fixture.scheduler.run_due(idle_job()))
         .await
+        .expect("run due hang guard")
         .expect("run due");
     handshake.wait_entered().await;
     assert_eq!(runs.len(), 1);
