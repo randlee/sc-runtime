@@ -69,6 +69,8 @@ impl SharedDb {
         observability: Arc<dyn SqliteObservability>,
         reader_lanes: SharedReadPoolConfig,
     ) -> Result<Self, StorageError> {
+        #[cfg(feature = "test-util")]
+        let reader_lanes = crate::test_config::readers(reader_lanes);
         let writer_queue = Arc::new(SerialWriterQueue::open(target.as_ref())?);
         let writer = Arc::new(SqliteWriter::start_with_queue(
             Arc::clone(&target),

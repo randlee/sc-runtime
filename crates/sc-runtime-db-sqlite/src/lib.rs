@@ -8,6 +8,8 @@ mod reader_pool;
 mod shared_db;
 mod shared_db_reader_lanes;
 mod shared_db_support;
+#[cfg(any(test, feature = "test-util"))]
+mod test_config;
 mod writer;
 pub use observability::{
     SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
@@ -16,7 +18,10 @@ pub(crate) use read_lane_error::ReadLaneError;
 pub use reader_pool::SharedReadPoolConfig;
 pub(crate) use rusqlite::types::Value as SqlValue;
 pub use shared_db_reader_lanes::SharedDb;
+#[cfg(not(feature = "test-util"))]
 const SQLITE_WRITER_REPLY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+#[cfg(feature = "test-util")]
+const SQLITE_WRITER_REPLY_TIMEOUT: std::time::Duration = test_config::HANG_GUARD;
 const SERVER_REQUEST_BUDGET: std::time::Duration = std::time::Duration::from_secs(3);
 
 #[cfg(feature = "async")]
