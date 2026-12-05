@@ -10,7 +10,6 @@ pub(crate) fn writer_loop(
     runtime: tokio::runtime::Runtime,
     batch_time_budget: Duration,
 ) {
-    let mut cache = stmt_cache::WriterStatementCache;
     let mut shutting_down = false;
     loop {
         let Some(work) = runtime /* allow: dedicated writer OS thread drives its own current-thread runtime, not a Tokio worker; copied from atm-core 08db61f4 (owner 3 Dec) */ .block_on(receive_next_work(
@@ -32,7 +31,7 @@ pub(crate) fn writer_loop(
                     item.timing.start();
                 }
                 serial_queue.with_connection(|connection| {
-                    process_batch(&target, connection, &mut cache, batch);
+                    process_batch(&target, connection, batch);
                 });
             }
         }
@@ -129,7 +128,6 @@ pub(crate) async fn collect_batch(
 pub(crate) fn process_batch(
     target: &SharedDbTarget,
     connection: &mut SqliteConnection,
-    cache: &mut stmt_cache::WriterStatementCache,
     batch: Vec<QueuedWrite>,
 ) {
     let batch_len = batch.len();
@@ -145,12 +143,7 @@ pub(crate) fn process_batch(
     let mut replies: Vec<(ReplyTx, Result<WriteOpResult, AtmError>)> =
         Vec::with_capacity(batch_len);
     for queued in batch {
-        replies.push(process_queued_write(
-            target,
-            &mut transaction,
-            cache,
-            queued,
-        ));
+        replies.push(process_queued_write(target, &mut transaction, queued));
     }
 
     let commit_error = transaction.commit().err().map(|error| {
@@ -201,7 +194,6 @@ fn send_batch_transaction_open_error(
 pub(crate) fn process_queued_write(
     target: &SharedDbTarget,
     transaction: &mut rusqlite::Transaction<'_>,
-    cache: &mut stmt_cache::WriterStatementCache,
     queued: QueuedWrite,
 ) -> (ReplyTx, Result<WriteOpResult, AtmError>) {
     let savepoint = match transaction.savepoint() {
@@ -219,7 +211,7 @@ pub(crate) fn process_queued_write(
     };
 
     let result = catch_unwind(AssertUnwindSafe(|| {
-        ops::execute(&queued.op, &savepoint, cache, target)
+        ops::execute(&queued.op, &savepoint, target)
     }));
     let reply = queued.reply;
     let result = finalize_queued_write(target, savepoint, result);
