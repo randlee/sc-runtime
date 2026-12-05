@@ -3325,6 +3325,7 @@ tool checks them.
 **Created:** 2026-12-04  
 **Last Updated:** 2026-12-04  
 **Owner:** pyr  
+**Decision Date:** 2026-12-05  
 **Decision Date:** 2026-12-04  
 
 ### Context
@@ -3403,7 +3404,7 @@ The PRD brings in the atm-core writer for SQLite (PRD-STO-3, PRD-STO-4).
 **Created:** 2026-12-05  
 **Last Updated:** 2026-12-05  
 **Owner:** pyr  
-**Decision Date:** pending Rand  
+**Decision Date:** 2026-12-05  
 
 ### Context
 
@@ -3433,6 +3434,10 @@ The 0.5.0 crates export items that no consumer calls and that no record names, a
 
 **SQLite surface.** The copied files of `sc-runtime-db-sqlite` are atm-core `08db61f4`'s files after the one mechanical `Atm` to `Storage` identifier rename; the `sc-storage` trait implementations and all other glue are in separate files; CI fails when a copied file differs from the renamed atm-core file.
 
+### Rationale
+
+Public items with no caller and no record add cost (arch-ai ruling 13:55), so each public item must trace to a named need.
+
 ### Consequences
 
 **Positive:**
@@ -3443,3 +3448,6 @@ The 0.5.0 crates export items that no consumer calls and that no record names, a
 
 - Each removed item is a breaking change in 0.5.0 and is listed in the release notes.
 
+### Alternatives Considered
+
+- Keep the current 0.5.0 exports with no snapshot gate: rejected, because it keeps public items with no caller and no record and lets the export list grow unchecked.
