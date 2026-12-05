@@ -64,6 +64,7 @@ where
                 }, if shutdown_at.is_some() => {
                     siblings_aborted = true;
                     if monty_busy {
+                        #[cfg(test)]
                         self.coord.note_shutdown_deadline();
                         self.abort_abortable(None).await;
                     } else {
