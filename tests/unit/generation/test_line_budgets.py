@@ -1,6 +1,7 @@
 """Enforce production-line budgets on the generated workspace layouts."""
 
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -63,6 +65,29 @@ BUDGETS = {
 
 
 class GeneratedLineBudgets(unittest.TestCase):
+    def assert_cron_generation_refused(self, driver, base, db, mcp, commands):
+        answers = {
+            "project_name": "widget-app",
+            "db": db,
+            "mcp": mcp,
+            "licence": "MIT",
+            "cron": True,
+            "cron_commands": commands,
+        }
+        values = driver.write_values(answers)
+        destination = base / f"rejected-{db}-{int(mcp)}-{int(commands)}"
+        output = io.StringIO()
+        try:
+            with redirect_stdout(output), redirect_stderr(output):
+                with self.assertRaises(SystemExit) as failure:
+                    driver.cargo_generate(
+                        ROOT, destination, answers["project_name"], values
+                    )
+        finally:
+            values.unlink()
+        self.assertEqual(failure.exception.code, 1)
+        self.assertIn("GEN.STEP_FAILED step is cargo-generate —", output.getvalue())
+
     def test_production_lines_per_crate(self):
         binary = shutil.which("sc-lint")
         self.assertIsNotNone(binary, "sc-lint is required on PATH; run just setup")
@@ -98,6 +123,15 @@ class GeneratedLineBudgets(unittest.TestCase):
                                 "cron": cron,
                                 "cron_commands": commands,
                             }
+                            # The template stores cron in its application
+                            # SQLite database. Remote-only and no-database
+                            # layouts refuse cron through the typed generator
+                            # boundary; verify every supported argument shape.
+                            if cron and not db.startswith("sqlite"):
+                                self.assert_cron_generation_refused(
+                                    driver, base, db, mcp, commands
+                                )
+                                continue
                             values = driver.write_values(answers)
                             dest = base / f"{db}-{int(mcp)}-{int(cron)}-{int(commands)}"
                             try:
