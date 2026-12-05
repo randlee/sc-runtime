@@ -1,0 +1,4 @@
+   Compiling sc-storage v0.4.0 (/Users/atmbench/github/sc-phase-g2-54-measured/crates/sc-storage)
+   Compiling sc-runtime-db-sqlite v0.4.0 (/Users/atmbench/github/sc-phase-g2-54-measured/crates/sc-runtime-db-sqlite)
+   Compiling phase-g-runtime-probe v0.0.0 (/Users/atmbench/atm-evidence/phase-g2-54/runtime-harness)
+    Finished `release` profile [optimized] target(s) in 2.42s

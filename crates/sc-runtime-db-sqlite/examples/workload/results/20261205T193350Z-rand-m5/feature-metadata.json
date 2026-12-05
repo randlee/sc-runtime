@@ -1,0 +1,374 @@
+{
+  "runtime": [
+    {
+      "id": "path+file:///Users/atmbench/github/sc-phase-g2-54-measured/crates/sc-runtime-db-sqlite#0.4.0",
+      "dependencies": [
+        "registry+https://github.com/rust-lang/crates.io-index#rusqlite@0.43.0",
+        "registry+https://github.com/rust-lang/crates.io-index#sc-lint-attributes@0.8.9",
+        "path+file:///Users/atmbench/github/sc-phase-g2-54-measured/crates/sc-storage#0.4.0",
+        "registry+https://github.com/rust-lang/crates.io-index#tokio@1.54.1",
+        "registry+https://github.com/rust-lang/crates.io-index#tracing@0.1.44"
+      ],
+      "deps": [
+        {
+          "name": "rusqlite",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#rusqlite@0.43.0",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "sc_lint_attributes",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#sc-lint-attributes@0.8.9",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "sc_storage",
+          "pkg": "path+file:///Users/atmbench/github/sc-phase-g2-54-measured/crates/sc-storage#0.4.0",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "tokio",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.54.1",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "tracing",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#tracing@0.1.44",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        }
+      ],
+      "features": [
+        "async"
+      ]
+    },
+    {
+      "id": "path+file:///Users/atmbench/github/sc-phase-g2-54-measured/crates/sc-storage#0.4.0",
+      "dependencies": [],
+      "deps": [],
+      "features": [
+        "async"
+      ]
+    }
+  ],
+  "reference": [
+    {
+      "id": "path+file:///Users/atmbench/github/sc-phase-g2-54-reference/crates/atm-storage#1.6.5",
+      "dependencies": [
+        "registry+https://github.com/rust-lang/crates.io-index#async-trait@0.1.92",
+        "path+file:///Users/atmbench/github/sc-phase-g2-54-reference/crates/atm-error#1.6.5",
+        "registry+https://github.com/rust-lang/crates.io-index#base64@0.22.1",
+        "registry+https://github.com/rust-lang/crates.io-index#chrono@0.4.45",
+        "registry+https://github.com/rust-lang/crates.io-index#getrandom@0.3.4",
+        "registry+https://github.com/rust-lang/crates.io-index#rustls@0.23.46",
+        "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.229",
+        "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.154",
+        "registry+https://github.com/rust-lang/crates.io-index#sha2@0.10.9",
+        "registry+https://github.com/rust-lang/crates.io-index#toml@0.8.23",
+        "registry+https://github.com/rust-lang/crates.io-index#ulid@1.2.1",
+        "registry+https://github.com/rust-lang/crates.io-index#x509-parser@0.16.0",
+        "registry+https://github.com/rust-lang/crates.io-index#zeroize@1.9.1"
+      ],
+      "deps": [
+        {
+          "name": "async_trait",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#async-trait@0.1.92",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "atm_error",
+          "pkg": "path+file:///Users/atmbench/github/sc-phase-g2-54-reference/crates/atm-error#1.6.5",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "base64",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#base64@0.22.1",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "chrono",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#chrono@0.4.45",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "getrandom",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#getrandom@0.3.4",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "rustls",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#rustls@0.23.46",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "serde",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.229",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "serde_json",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.154",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "sha2",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#sha2@0.10.9",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "toml",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#toml@0.8.23",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "ulid",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#ulid@1.2.1",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "x509_parser",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#x509-parser@0.16.0",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "zeroize",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#zeroize@1.9.1",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        }
+      ],
+      "features": []
+    },
+    {
+      "id": "path+file:///Users/atmbench/github/sc-phase-g2-54-reference/crates/atm-storage-rusqlite#1.6.5",
+      "dependencies": [
+        "registry+https://github.com/rust-lang/crates.io-index#async-trait@0.1.92",
+        "path+file:///Users/atmbench/github/sc-phase-g2-54-reference/crates/atm-storage#1.6.5",
+        "registry+https://github.com/rust-lang/crates.io-index#base64@0.22.1",
+        "registry+https://github.com/rust-lang/crates.io-index#chrono@0.4.45",
+        "registry+https://github.com/rust-lang/crates.io-index#ring@0.17.14",
+        "registry+https://github.com/rust-lang/crates.io-index#rusqlite@0.41.1",
+        "registry+https://github.com/rust-lang/crates.io-index#sc-lint-attributes@0.8.9",
+        "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.229",
+        "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.154",
+        "registry+https://github.com/rust-lang/crates.io-index#sha2@0.10.9",
+        "registry+https://github.com/rust-lang/crates.io-index#tokio@1.54.1",
+        "registry+https://github.com/rust-lang/crates.io-index#tracing@0.1.44"
+      ],
+      "deps": [
+        {
+          "name": "async_trait",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#async-trait@0.1.92",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "atm_storage",
+          "pkg": "path+file:///Users/atmbench/github/sc-phase-g2-54-reference/crates/atm-storage#1.6.5",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "base64",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#base64@0.22.1",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "chrono",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#chrono@0.4.45",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "ring",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#ring@0.17.14",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "rusqlite",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#rusqlite@0.41.1",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": "cfg(not(target_os = \"windows\"))"
+            },
+            {
+              "kind": null,
+              "target": "cfg(target_os = \"windows\")"
+            }
+          ]
+        },
+        {
+          "name": "sc_lint_attributes",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#sc-lint-attributes@0.8.9",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "serde",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.229",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "serde_json",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.154",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "sha2",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#sha2@0.10.9",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "tokio",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.54.1",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        },
+        {
+          "name": "tracing",
+          "pkg": "registry+https://github.com/rust-lang/crates.io-index#tracing@0.1.44",
+          "dep_kinds": [
+            {
+              "kind": null,
+              "target": null
+            }
+          ]
+        }
+      ],
+      "features": []
+    }
+  ]
+}

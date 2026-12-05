@@ -1,0 +1,16 @@
+{
+  "host": "rand-m5",
+  "account": "atmbench",
+  "utc": "2026-12-05T19:33:50.923333+00:00",
+  "load": "11:33  up 15:52, 3 users, load averages: 11.49 13.54 18.13",
+  "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: aarch64-apple-darwin\nrelease: 1.98.1\nLLVM version: 22.1.8\n",
+  "files": {
+    "/Users/atmbench/atm-evidence/phase-g2-54/runtime-probe": "14a7f0180ecbefb0f9366de6c5b991c76e00859cfb27aba5f2b4bcd1f2d30a61",
+    "/Users/atmbench/atm-evidence/phase-g2-54/reference-probe": "6c98846450ce09dbe0c00d3d572fc7e8870216d5684cd822861e2407e7c716c9",
+    "/Users/atmbench/atm-evidence/phase-g2-54/runtime-harness/Cargo.toml": "db6dd45ac09a009b96816b7ccc028d9bcba5f5f147f4bebfa3903400a7621c07",
+    "/Users/atmbench/atm-evidence/phase-g2-54/reference-harness/Cargo.toml": "b8572b18245ca70ce4ae396c73e37c0aba1f9e6a3a01617242cb8b852058e60a",
+    "/Users/atmbench/atm-evidence/phase-g2-54/runtime-harness/Cargo.lock": "4483e5c2125586e2ff2028271d467d6dbaf0c444f3acc35be0b176703971cf18",
+    "/Users/atmbench/atm-evidence/phase-g2-54/reference-harness/Cargo.lock": "705ec844326a311df3582d3f73ebd56e49ce9e68465bcef13dfc2c978e651937",
+    "/Users/atmbench/atm-evidence/phase-g2-54/reference-harness/storage_probe.rs": "216b77182c07af2e52a9e37eb3528bd02861cae96f703b3093bd6aaf1af39eae"
+  }
+}
