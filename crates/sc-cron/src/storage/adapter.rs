@@ -95,17 +95,7 @@ impl CronStorage {
         mutated: Arc<std::sync::atomic::AtomicBool>,
         producer: &mut Producer<'_>,
     ) -> Result<Value, CronError> {
-        if let Err(error) = self.check_ready(context.as_ref()) {
-            if let Some(context) = context.as_ref().filter(|context| context.cleanup) {
-                context.state.record_cleanup(crate::TransactionOutcome {
-                    completed_after_cutoff: context
-                        .deadline()
-                        .is_some_and(|cutoff| std::time::Instant::now() >= cutoff),
-                    ..crate::TransactionOutcome::NOT_ATTEMPTED
-                });
-            }
-            return Err(error);
-        }
+        check_mutation_ready(&self.quarantined, context.as_ref())?;
         let refused = Arc::new(std::sync::Mutex::new(None::<CronError>));
         let admitted = Arc::new(AtomicBool::new(false));
         let mut pending = QuarantineOnDrop(Some(&self.quarantined), &mutated);
@@ -159,120 +149,143 @@ impl CronStorage {
         } else {
             crate::CommitAdmission::NotAttempted
         };
-        self.finish_mutation(result, refusal, context, changed, late, admission)
-    }
-
-    fn finish_mutation(
-        &self,
-        result: Result<Value, StorageError>,
-        refusal: Option<CronError>,
-        context: Option<crate::StoreOperationContext>,
-        changed: bool,
-        late: bool,
-        admission: crate::CommitAdmission,
-    ) -> Result<Value, CronError> {
-        let outcome = crate::TransactionOutcome {
+        finish_mutation(
+            &self.quarantined,
+            result,
+            refusal,
+            context,
+            changed,
+            late,
             admission,
-            persistence: match changed {
-                true => crate::PersistenceOutcome::Committed,
-                false => crate::PersistenceOutcome::NoMutationAttempted,
-            },
-            completed_after_cutoff: late,
-        };
-        match result {
-            Ok(value) => self.finish_success(value, context, outcome),
-            Err(error) => {
-                let error = self.finish_error(error, refusal, outcome);
-                let recorded = match &error {
-                    CronError::Store(error) => {
-                        error.transaction_outcome().copied().unwrap_or(outcome)
-                    }
-                    _ => outcome,
-                };
-                if let Some(context) = context.as_ref().filter(|context| context.cleanup) {
-                    context.state.record_cleanup(recorded);
-                }
-                Err(error)
-            }
-        }
-    }
-
-    fn finish_success(
-        &self,
-        value: Value,
-        context: Option<crate::StoreOperationContext>,
-        outcome: crate::TransactionOutcome,
-    ) -> Result<Value, CronError> {
-        if let Some(context) = context.as_ref().filter(|context| context.cleanup) {
-            context.state.record_cleanup(outcome);
-        }
-        if let Some(context) = context
-            && let Err(error) = context.check()
-        {
-            return Err(with_outcome(
-                if outcome.persistence == crate::PersistenceOutcome::Committed
-                    && outcome.completed_after_cutoff
-                {
-                    crate::error::deadline_exceeded()
-                } else {
-                    error
-                },
-                outcome,
-            ));
-        }
-        Ok(value)
-    }
-
-    fn finish_error(
-        &self,
-        error: StorageError,
-        refusal: Option<CronError>,
-        outcome: crate::TransactionOutcome,
-    ) -> CronError {
-        if let Some(refusal) = refusal {
-            let persistence = match outcome.persistence {
-                crate::PersistenceOutcome::Committed => crate::PersistenceOutcome::RolledBack,
-                _ => crate::PersistenceOutcome::NoMutationAttempted,
-            };
-            return with_outcome(
-                refusal,
-                crate::TransactionOutcome {
-                    admission: crate::CommitAdmission::Vetoed,
-                    persistence,
-                    ..outcome
-                },
-            );
-        }
-        if outcome.persistence == crate::PersistenceOutcome::NoMutationAttempted {
-            return storage_error(error);
-        }
-        self.quarantined.store(true, Ordering::Release);
-        StoreError::new(
-            StoreErrorKind::Indeterminate,
-            "operation_persistence_indeterminate",
         )
-        .with_source(error)
-        .with_transaction_outcome(crate::TransactionOutcome {
-            persistence: crate::PersistenceOutcome::Indeterminate,
-            ..outcome
-        })
-        .into()
     }
+}
 
-    pub(super) fn check_ready(
-        &self,
-        context: Option<&crate::StoreOperationContext>,
-    ) -> Result<(), CronError> {
-        if self.quarantined.load(std::sync::atomic::Ordering::Acquire) {
-            return Err(StoreError::new(
-                StoreErrorKind::Indeterminate,
-                "operation_store_quarantined",
-            )
-            .into());
+pub(crate) fn finish_mutation(
+    quarantined: &AtomicBool,
+    result: Result<Value, StorageError>,
+    refusal: Option<CronError>,
+    context: Option<crate::StoreOperationContext>,
+    changed: bool,
+    late: bool,
+    admission: crate::CommitAdmission,
+) -> Result<Value, CronError> {
+    let outcome = crate::TransactionOutcome {
+        admission,
+        persistence: match changed {
+            true => crate::PersistenceOutcome::Committed,
+            false => crate::PersistenceOutcome::NoMutationAttempted,
+        },
+        completed_after_cutoff: late,
+    };
+    match result {
+        Ok(value) => finish_success(value, context, outcome),
+        Err(error) => {
+            let error = finish_error(quarantined, error, refusal, outcome);
+            let recorded = match &error {
+                CronError::Store(error) => error.transaction_outcome().copied().unwrap_or(outcome),
+                _ => outcome,
+            };
+            if let Some(context) = context.as_ref().filter(|context| context.cleanup) {
+                context.state.record_cleanup(recorded);
+            }
+            Err(error)
         }
-        context.map_or(Ok(()), crate::StoreOperationContext::check)
     }
+}
 
+pub(crate) fn check_mutation_ready(
+    quarantined: &AtomicBool,
+    context: Option<&crate::StoreOperationContext>,
+) -> Result<(), CronError> {
+    if let Err(error) = check_ready(quarantined, context) {
+        if let Some(context) = context.filter(|context| context.cleanup) {
+            context.state.record_cleanup(crate::TransactionOutcome {
+                completed_after_cutoff: context
+                    .deadline()
+                    .is_some_and(|cutoff| std::time::Instant::now() >= cutoff),
+                ..crate::TransactionOutcome::NOT_ATTEMPTED
+            });
+        }
+        return Err(error);
+    }
+    Ok(())
+}
+
+pub(crate) fn check_ready(
+    quarantined: &AtomicBool,
+    context: Option<&crate::StoreOperationContext>,
+) -> Result<(), CronError> {
+    if quarantined.load(Ordering::Acquire) {
+        return Err(
+            StoreError::new(StoreErrorKind::Indeterminate, "operation_store_quarantined").into(),
+        );
+    }
+    context.map_or(Ok(()), crate::StoreOperationContext::check)
+}
+
+fn finish_success(
+    value: Value,
+    context: Option<crate::StoreOperationContext>,
+    outcome: crate::TransactionOutcome,
+) -> Result<Value, CronError> {
+    if let Some(context) = context.as_ref().filter(|context| context.cleanup) {
+        context.state.record_cleanup(outcome);
+    }
+    if let Some(context) = context
+        && let Err(error) = context.check()
+    {
+        return Err(with_outcome(
+            if outcome.persistence == crate::PersistenceOutcome::Committed
+                && outcome.completed_after_cutoff
+            {
+                crate::error::deadline_exceeded()
+            } else {
+                error
+            },
+            outcome,
+        ));
+    }
+    Ok(value)
+}
+
+fn finish_error(
+    quarantined: &AtomicBool,
+    error: StorageError,
+    refusal: Option<CronError>,
+    outcome: crate::TransactionOutcome,
+) -> CronError {
+    if let Some(refusal) = refusal {
+        let persistence = match outcome.persistence {
+            crate::PersistenceOutcome::Committed => crate::PersistenceOutcome::RolledBack,
+            _ => crate::PersistenceOutcome::NoMutationAttempted,
+        };
+        return with_outcome(
+            refusal,
+            crate::TransactionOutcome {
+                admission: crate::CommitAdmission::Vetoed,
+                persistence,
+                ..outcome
+            },
+        );
+    }
+    if outcome.persistence == crate::PersistenceOutcome::NoMutationAttempted {
+        return storage_error(error);
+    }
+    quarantined.store(true, Ordering::Release);
+    StoreError::new(
+        StoreErrorKind::Indeterminate,
+        "operation_persistence_indeterminate",
+    )
+    .with_source(error)
+    .with_transaction_outcome(crate::TransactionOutcome {
+        persistence: crate::PersistenceOutcome::Indeterminate,
+        ..outcome
+    })
+    .into()
+}
+
+impl CronStorage {
     /// Reads a schedule by its stable id.
     ///
     /// # Errors
@@ -286,7 +299,7 @@ impl CronStorage {
         id: ScheduleId,
         context: Option<&crate::StoreOperationContext>,
     ) -> Result<Option<Schedule>, CronError> {
-        self.check_ready(context)?;
+        check_ready(&self.quarantined, context)?;
         let Ok(id) = i64::try_from(id.get()) else {
             return Ok(None);
         };
@@ -308,13 +321,13 @@ impl CronStorage {
     }
 }
 
-pub(super) fn unbox<T: Send + 'static>(value: Value) -> Result<T, CronError> {
+pub(crate) fn unbox<T: Send + 'static>(value: Value) -> Result<T, CronError> {
     value.downcast::<T>().map(|value| *value).map_err(|_| {
         StoreError::new(StoreErrorKind::Other, "transaction result type mismatch").into()
     })
 }
 
-pub(super) fn finish_read<T>(
+pub(crate) fn finish_read<T>(
     context: Option<&crate::StoreOperationContext>,
     result: Result<T, CronError>,
 ) -> Result<T, CronError> {
@@ -328,7 +341,7 @@ pub(super) fn finish_read<T>(
     }
 }
 
-pub(super) fn storage_error(error: StorageError) -> CronError {
+pub(crate) fn storage_error(error: StorageError) -> CronError {
     let kind = match error.kind() {
         sc_storage::StorageErrorKind::Timeout => StoreErrorKind::Busy,
         sc_storage::StorageErrorKind::Closed | sc_storage::StorageErrorKind::Unavailable => {
@@ -373,7 +386,8 @@ mod mapping_tests {
             )
         };
         let finish = || {
-            store.finish_mutation(
+            finish_mutation(
+                &store.quarantined,
                 Err(failure()),
                 None,
                 Some(context.clone()),

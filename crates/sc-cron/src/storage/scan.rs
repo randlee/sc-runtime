@@ -20,7 +20,7 @@ impl CronStorage {
         &self,
         context: Option<&crate::StoreOperationContext>,
     ) -> Result<Vec<Schedule>, CronError> {
-        self.check_ready(context)?;
+        super::adapter::check_ready(&self.quarantined, context)?;
         let result = self.list_active_inner().await;
         finish_read(context, result)
     }
@@ -42,40 +42,12 @@ impl CronStorage {
             .await
             .map_err(storage_error)?;
         let rows: Vec<ScanRow> = unbox(result)?;
-        let mut schedules = Vec::new();
-        for row in rows {
-            let id = row.0.first().and_then(|value| match value {
-                StorageValue::Integer(id) => Some(*id),
-                _ => None,
-            });
-            let name = row.0.get(2).and_then(|value| match value {
-                StorageValue::Text(name) => Some(name.clone()),
-                _ => None,
-            });
-            let decoded = CronRow::decode(row.0).map_err(|error| {
-                CronError::from(
-                    StoreError::new(StoreErrorKind::Corrupt, "corrupt schedule row")
-                        .with_source(error),
-                )
-            });
-            let schedule = decoded.and_then(store_core::schedule_from_row);
-            match schedule {
-                Ok(schedule) => schedules.push(schedule),
-                Err(error) => store_core::warn_corrupt(
-                    &self.warned,
-                    || {
-                        self.logger
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner)
-                            .clone()
-                    },
-                    id,
-                    name.as_deref(),
-                    &error,
-                ),
-            }
-        }
-        Ok(schedules)
+        Ok(decode_rows(rows, &self.warned, || {
+            self.logger
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone()
+        }))
     }
 
     /// Reads one bounded page in ascending ID order.
@@ -91,7 +63,7 @@ impl CronStorage {
         query: &ScheduleQuery,
         context: Option<&crate::StoreOperationContext>,
     ) -> Result<SchedulePage, CronError> {
-        self.check_ready(context)?;
+        super::adapter::check_ready(&self.quarantined, context)?;
         let limit = store_core::query_limit(query)?;
         let after = store_core::query_cursor(query)?;
         let filter = store_core::query_filter(query, after).map_err(storage_error)?;
@@ -111,21 +83,56 @@ impl CronStorage {
             .await
             .map_err(storage_error);
         let result = finish_read(context, result)?;
-        let mut rows: Vec<CronRow> = unbox(result)?;
-        let more = rows.len() > query.limit as usize;
-        if more {
-            rows.pop();
-        }
-        let items: Vec<_> = rows
-            .into_iter()
-            .map(store_core::schedule_from_row)
-            .collect::<Result<_, _>>()?;
-        Ok(crate::store_core::schedule_page(items, more))
+        page(unbox(result)?, query)
     }
 }
 
+pub(crate) fn page(
+    mut rows: Vec<CronRow>,
+    query: &ScheduleQuery,
+) -> Result<SchedulePage, CronError> {
+    let more = rows.len() > query.limit as usize;
+    if more {
+        rows.pop();
+    }
+    let items = rows
+        .into_iter()
+        .map(store_core::schedule_from_row)
+        .collect::<Result<_, _>>()?;
+    Ok(store_core::schedule_page(items, more))
+}
+
+pub(crate) fn decode_rows(
+    rows: Vec<ScanRow>,
+    warned: &std::sync::Mutex<std::collections::HashSet<i64>>,
+    logger: impl Fn() -> sc_command::observability::SharedCanonicalLog,
+) -> Vec<Schedule> {
+    let mut schedules = Vec::new();
+    for row in rows {
+        let id = row.0.first().and_then(|value| match value {
+            StorageValue::Integer(id) => Some(*id),
+            _ => None,
+        });
+        let name = row.0.get(2).and_then(|value| match value {
+            StorageValue::Text(name) => Some(name.clone()),
+            _ => None,
+        });
+        let decoded = CronRow::decode(row.0).map_err(|error| {
+            CronError::from(
+                StoreError::new(StoreErrorKind::Corrupt, "corrupt schedule row").with_source(error),
+            )
+        });
+        let schedule = decoded.and_then(store_core::schedule_from_row);
+        match schedule {
+            Ok(schedule) => schedules.push(schedule),
+            Err(error) => store_core::warn_corrupt(warned, &logger, id, name.as_deref(), &error),
+        }
+    }
+    schedules
+}
+
 /// Defers typed decoding until after the scan, so one malformed row is isolated.
-struct ScanRow(Vec<StorageValue>);
+pub(crate) struct ScanRow(Vec<StorageValue>);
 
 impl StorageRow for ScanRow {
     const TABLE: &'static str = CronRow::TABLE;
