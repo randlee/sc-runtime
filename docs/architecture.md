@@ -1874,6 +1874,8 @@ process spawn that inherits the caller's environment.
 
 **Status:** Active  
 **Version:** 0.2.0  
+**Created:** 2026-09-19  
+**Owner:** sc-runtime maintainers  
 **Decision Date:** 2026-09-19  
 
 ### Context
@@ -1955,7 +1957,7 @@ sqlx checked queries are per database, and the two stores have different schemas
 
 ### Consequences
 
-Maintainers must keep separate store crates and offline query data for Postgres and MySQL.
+Postgres and MySQL keep separate store crates.
 
 Both backends can build in one workspace. Each service function uses
 whichever store it needs. The SQLite default (many readers, one write
