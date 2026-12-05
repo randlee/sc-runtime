@@ -30,6 +30,8 @@ the copied native-library resolution fixture also remain unchanged.
 The typed adapter and its file/shared-memory row fixtures come from `07cdd62`.
 Its base read/write tests retain scalar, composite, nullable-key, invalid-value
 and refused-write coverage. Delete cases and count assertions are not ported
-while those operations are on hold; bounded-query cases belong to item 4a.
+while those operations are on hold. Item 4a restores the source's bounded-query
+and text/null-order cases through `StorageQuery<T>` and checks rejection of
+query values reused for a row type that lacks their columns.
 The same source commit fixes refused writes before savepoint completion in
 `writer/ops.rs`, preventing a rejected write from committing trigger effects.
