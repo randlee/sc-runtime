@@ -94,11 +94,15 @@ impl StorageError { pub fn with_shared_source(self, source: Arc<dyn Error + Send
 
 **Sources:** `2f3e118`, `49b09f4` (pick clean on the wave-2 tree, `cargo check --all-features` passes, measured). From `8c12261`, only its `writer/ops.rs` (`WriteOp::Insert`, `fn insert`), `writer/mod.rs` and `shared_db.rs` (`with_transaction` takes `&mut Transaction`, 6 lines) hunks. The `error.rs`, `writer/**`, `constants.rs`, `async_impl/mod.rs` and `async_impl/tests.rs` hunks of `fb0924c` and `f0cff44`; their `transaction/bridge.rs`, `tests/conformance.rs` and `docs/` hunks go to g-sqlite-async. **First task:** apply this hunk split on the wave-2 tree and record its measured lines in the bead; above +250 it comes back to pyr.
 
+**Restore rule (wave 2 ruling, 5 Dec):** wave 2 deletes every copied item with no caller (clippy `dead_code` at `8fe1c94`, listed in `run-2ma1-clippy-8fe1c94.txt`). A wave-3 or wave-4 bead that calls one restores it from `b98c850` as copied, inside its own owned paths, in the commit that adds the caller. Expected: writer `submit`, `Sync`, `SUBMIT_RETRY_INTERVAL`, `blocking/error.rs` variants and `with_transaction` support (g-sqlite-errors or g-sqlite-blocking); `WriteOp`/`ReadOp` `Count` and `count` (g-sqlite-errors, for transaction `count`). `Delete` and the reader metrics stay deleted.
+
+**Observer errors:** the observer `emit` returns the unexported `AtmError` at `8fe1c94`; it returns `StorageError` after this bead, so an observer can be implemented outside the crate.
+
 **New code:** `pub(crate) fn native_error(error: SqliteWriterError) -> StorageError` in ungated `error.rs`, classifying by `SqliteWriterError` variant and rusqlite's error code, never by message text. g-sqlite-async's pick of `8c12261` drops its own copy and calls this one.
 
 **Cargo.toml:** feature `blocking = ["sc-storage/blocking"]`.
 
-**Acceptance (boundary:sc-runtime-db-sqlite):** every public fn returns `StorageError` (REQ-DBSQ-0028); `tests/errors.rs` asserts kind, code and `retryable()` for open failure, SQLite failure, unavailable, constraint violation and deadline (REQ-STO-0004); `WriteOp::Insert` on an existing key returns the constraint error; sc-lint boundary validation clean; crate tests and clippy `-D warnings` green, `CARGO_BUILD_JOBS=4`.
+**Acceptance (boundary:sc-runtime-db-sqlite):** every public fn returns `StorageError` (REQ-DBSQ-0028); `tests/errors.rs` asserts kind, code and `retryable()` for open failure, SQLite failure, unavailable, constraint violation and deadline (REQ-STO-0004); `WriteOp::Insert` on an existing key returns the constraint error; a test observer outside the crate implements `emit` returning `StorageError`; clippy `-D warnings` shows no `dead_code`; sc-lint boundary validation clean; crate tests and clippy `-D warnings` green, `CARGO_BUILD_JOBS=4`.
 
 **Lines:** about +265: +64 measured (`2f3e118`, `49b09f4`); `8c12261`'s ops hunk +94 (its diffstat); the rest about +100, measured on the old base (item 3). The first task remeasures.
 
