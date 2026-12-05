@@ -9,9 +9,9 @@ Port source: beads-cache `integrate/phase-b` commit `d5fbed94f6c3b7fa9e5a5627879
 **2026-10-31 planned initial-release amendment:** [ADR-RUN-0017](../architecture.md#adr-run-0017-initial-release-observability-shim)
 permits exactly cron -> command 0.1.1 with defaults off/no features for the
 neutral canonical port. Published types 1.5.0 supply values. No server/runtime
-link is allowed, and capability-proven upstream cleanup leaves `sc-storage` as the only sibling dependency (PRD-CRON-2).
+link is allowed, and capability-proven upstream cleanup restores no sibling edge.
 
-An optional general-purpose scheduler for application-defined jobs. The consumer adds one table to its database. A row is a cron string plus a hook. The crate fires that hook. A richer start/stop API is something the consumer may build on top.
+An optional general-purpose scheduler for application-defined jobs. The consumer adds one SQLite table. A row is a cron string plus a hook. The crate fires that hook. A richer start/stop API is something the consumer may build on top.
 
 ## Schedule strings
 
@@ -23,17 +23,19 @@ A six-field string is seconds first: `second minute hour day-of-month month day-
 
 ## Configuration table
 
-One table, created by the consumer from the CREATE TABLE text the crate ships. Columns cover the schedule name, the cron string, the timeout, a JSON payload, and the hook target. The rest of the database belongs to the consumer. The crate holds no connection; it reaches the table through `Storage<CronRow>` and `AtomicStorage`.
+One table, created by the crate. Columns cover the schedule name, the cron string, the timeout, a JSON payload, and the hook target. The rest of the database belongs to the consumer. The connection is not `SqliteWriter`.
 
 The first published schema is `SCHEMA_VERSION = 1`. Its table contains the
 required usable columns, defaults, constraints, and indexes, including
 canonical `hook_environment` JSON with empty default
-`{"dotenv":[],"variables":{}}`. The consumer runs the version 1 CREATE TABLE text; the crate executes no schema statement. The scheduler's initial load is the validation: a table whose columns that read cannot decode is rejected with recreate guidance (busy, unavailable or timeout errors are reported as what they are), and because the load only reads, nothing is modified. `SCHEMA_VERSION` names the shipped text and is not compared with the database. There is no migration ladder or backwards-compatibility promise
-for unreleased development files. An incompatible development table is
+`{"dotenv":[],"variables":{}}`. Validation checks the version and structural
+requirements needed to read/write schedules, not exact SQL serialization or
+column order. There is no migration ladder or backwards-compatibility promise
+for unreleased development files. An incompatible development database is
 rejected with recreate guidance without modifying it; future compatibility
 starts with the released schema.
 
-The number of schedule rows is not capped unless the embedder passes [`ScheduleLimits`](../../crates/sc-cron/src/limits.rs) ([ADR-RUN-0014](../architecture.md)). `max_schedule_rows: None` is the library default and means unlimited. The count is every row that has not ended, enabled and disabled together. Replacing a name that is already counted does not change the count. Ending a row (`Scheduler::stop`, including a stop-check delete) frees a slot in that same store transaction. A new name over the limit is `CronError::InvalidSpec`; the detail names the limit and the current count. There is no new `CronError` variant. Lowering the limit does not delete rows. Each row's name, expression, timeout, module path, source, and payload are capped in the crate. sc-cron does not depend on sc-config. The ceiling is the `ScheduleLimits` that process passed when it opened the store. It is not written into the schedule table. Every writer on one schedule table must open with identical `ScheduleLimits`. A writer opened with a different ceiling, including unlimited, does not enforce another writer's cap.
+The number of schedule rows is not capped unless the embedder passes [`ScheduleLimits`](../../crates/sc-cron/src/limits.rs) ([ADR-RUN-0014](../architecture.md)). `max_schedule_rows: None` is the library default and means unlimited. The count is every row that has not ended, enabled and disabled together. Replacing a name that is already counted does not change the count. Ending a row (`Scheduler::stop`, including a stop-check delete) frees a slot in that same store transaction. A new name over the limit is `CronError::InvalidSpec`; the detail names the limit and the current count. There is no new `CronError` variant. Lowering the limit does not delete rows. Each row's name, expression, timeout, module path, source, and payload are capped in the crate. sc-cron does not depend on sc-config. The ceiling is the `ScheduleLimits` that process passed when it opened the store. It is not written into the schedule database. Every writer on one schedule database must open with identical `ScheduleLimits`. A writer opened with a different ceiling, including unlimited, does not enforce another writer's cap.
 
 Generated applications ship sc-config key `cron.max_schedule_rows` (integer or JSON null, default `10` when the key is absent, `0` or `null` means unlimited) in `template/config/default.json`. [`template/config/cron.schema.json`](../../template/config/cron.schema.json) checks that object and allows every other key in the file, so the real default document validates. cargo-generate `exclude` copies a file without Liquid rendering and does not omit it. The cron schema is on `[template] ignore`, so a generated project does not contain it and does not contain `answers.schema.json`. The daemon reads the key into `cron::CronConfig` on every layout. No layout opens `Scheduler` yet. The layout that does maps the value and opens the scheduler:
 
@@ -41,7 +43,7 @@ Generated applications ship sc-config key `cron.max_schedule_rows` (integer or J
 let limits = sc_cron::ScheduleLimits::with_max_schedule_rows(
     config.cron.row_limit(),
 );
-let scheduler = sc_cron::Scheduler::open(storage, limits, clock, jitter)?
+let scheduler = sc_cron::Scheduler::open(cron_db, limits, clock, jitter)?
     .with_monty_hosts(host_registry);
 ```
 
@@ -89,7 +91,7 @@ resolved before stop and reused for tick in this order:
 3. schedule `Set`, `Reference`, or `Clear` operations.
 
 Set and a resolved reference replace an earlier value; clear removes it.
-Explicit set values are canonical plaintext configuration. Values read
+Explicit set values are canonical plaintext SQLite configuration. Values read
 from the daemon, file, or resolver are not persisted. Reference requests carry
 schedule name, variable name, opaque reference, and the row deadline so the
 application can authorize per-schedule access. Provider errors are fieldless,
@@ -178,7 +180,7 @@ pub trait Job: Send + Sync {
 
 pub struct CronExpr;
 
-pub struct Scheduler<S, C: Clock, J: JitterSource>;
+pub struct Scheduler<S: ScheduleStore, C: Clock, J: JitterSource>;
 
 pub enum RunOutcome {
     Ok,
@@ -205,20 +207,23 @@ pub enum StopDecision {
 The framework charter leaves consumer schemas and stores application-owned.
 Phase C preserves the bundled schema while proving a custom-store example with
 an extra application field. REQ-CRON-0020 separates supported cooperative
-providers from the existing caller-owned legacy path. The cron README documents the advertised mode and its
+providers from the existing caller-owned legacy path; SQLite hooks are specific
+to the bundled provider. The cron README documents the advertised mode and its
 scope forwarding, generation/query and lifecycle responsibilities. No arbitrary
 application fields or portable query framework enter the shared core DTOs.
 
 ```rust
-pub struct Scheduler<S, C: Clock, J: JitterSource>;
+pub struct Scheduler<S: ScheduleStore, C: Clock, J: JitterSource>;
 ```
 
-`S` is the bundled store or any `ScheduleStore`. The bundled store reaches the table through `Storage<CronRow>` and `AtomicStorage`; it is asynchronous and is not a `ScheduleStore`, because a synchronous trait cannot call the asynchronous port without blocking on it. A `ScheduleStore` is synchronous and the scheduler runs its calls on the blocking pool. `ScheduleStore::limits` defaults to `ScheduleLimits::default()` (unlimited). The bundled store returns the ceiling it was opened with. The crosswalk retains this seam with the copy (REQ-CRON-0009). The public module `process` and `PythonHook` also stay public. They are the retained REQ-CRON-0018 supervisor port (`ChildSpec`, `supervise`, and the related supervisor types). That surface is not an sc-runtime HTTP route, MCP tool, or product API.
+`SqliteScheduleStore` is the production store. `ScheduleStore::limits` defaults to `ScheduleLimits::default()` (unlimited). That store returns the ceiling it was opened with. The crosswalk retains this seam with the copy (REQ-CRON-0009). The public module `process` and `PythonHook` also stay public. They are the retained REQ-CRON-0018 supervisor port (`ChildSpec`, `supervise`, and the related supervisor types). That surface is not an sc-runtime HTTP route, MCP tool, or product API.
 
 `Scheduler::new_with_logger(store, clock, jitter, logger)` retains the supplied
 generic components and installs scheduler/worker/hook logging. Supplied store
 and jitter implementations own their internal logging. Legacy `new` delegates
-with the fixed Noop. The store is constructed from a storage handle the consumer supplies, with or without a logger. The generic constructor emits
+with the fixed Noop. `open_with_logger(path, limits, clock, logger)` constructs
+the logger-aware SQLite store and `SystemJitter`, then delegates generic
+construction with the same handle. The generic constructor emits
 `cron.scheduler/logger.attached` once; the convenience path does not duplicate
 it. No logging wrapper, new component trait, or post-construction setter is
 required.
@@ -228,10 +233,10 @@ and `process::supervise_with_logger` (returning `CronError`). Legacy hook and
 component constructors install a fixed `sc-cron` Noop; both supervisor entry
 points return `CronError` with their existing argument lists. `RunCoord` owns the shared Arc used by
 `share()`, workers and Monty feeds. `new_with_logger` preserves caller-owned
-store, clock and jitter; the storage-handle/SystemJitter construction path shares one Arc
+store, clock and jitter; the SQLite/SystemJitter open helper shares one Arc
 across all built-ins and emits `cron.scheduler/logger.attached` exactly once.
 No library path flushes or shuts down the full runtime. Component rejection
-preserves zero jitter, skipping of rows with invalid values, process capture, Monty outcomes
+preserves zero jitter, corrupt-row skipping, process capture, Monty outcomes
 and shutdown decisions. The five component rows and both shutdown rows are
 verified by `observability_components`; b-16 owns the future child-kill row.
 
@@ -252,7 +257,7 @@ The crate-root exports are listed in `crates/sc-cron/src/lib.rs` and
 `ScheduleId`, `ScheduleLimits`, `ScheduleName`, `SchedulePage`, `ScheduleQuery`,
 `ScheduleSelection`, `ScheduleSpec`, `ScheduleStore`, `Scheduler`,
 `SCHEMA_VERSION`, `ShutdownBudget`, `ShutdownReport`, `ShutdownStatus`,
-the bundled schedule store, `StopDecision`, `StoreError`, `StoreErrorKind`,
+`SqliteScheduleStore`, `StopDecision`, `StoreError`, `StoreErrorKind`,
 `StoreOperationContext`, `StoreOperationSupport`, `SystemClock`, `SystemJitter`,
 `Timestamp`, `TransactionOutcome`, `WorkerHandle`, and `WorkerStopControl`,
 plus the public modules `consumer_contract`, `observability`, and `process`.
@@ -270,7 +275,7 @@ A cache-sync adaptor in the consumer repo exposes the sync methods. The schedule
 
 ## Error
 
-`CronError` is `#[non_exhaustive]` and implements `Display` and `std::error::Error`. Variants: `BadExpression(String)`, `InvalidSpec(String)`, `AlreadyActive(ScheduleName)`, `NotFound(ScheduleName)`, `HookFailed(String)`, `Store(StoreError)`, `Fenced { id, generation }`. Codes: `BAD_EXPRESSION`, `INVALID_SPEC`, `ALREADY_ACTIVE`, `NOT_FOUND`, `HOOK_FAILED`, `STORE_FAILED`, `FENCED`. `StoreError` is this crate's error for the schedule table. It is not the schema crate's `StoreError`. It wraps the storage adapter's error through `Error::source` and uses the code `STORE_FAILED`. The `BadExpression` recovery text tells the caller to use a five-field string, a six-field seconds-first string, or `@hourly` through `@yearly`.
+`CronError` is `#[non_exhaustive]` and implements `Display` and `std::error::Error`. Variants: `BadExpression(String)`, `InvalidSpec(String)`, `AlreadyActive(ScheduleName)`, `NotFound(ScheduleName)`, `HookFailed(String)`, `Store(StoreError)`, `Fenced { id, generation }`. Codes: `BAD_EXPRESSION`, `INVALID_SPEC`, `ALREADY_ACTIVE`, `NOT_FOUND`, `HOOK_FAILED`, `STORE_FAILED`, `FENCED`. `StoreError` is this crate's error for the schedule table. It is not the schema crate's `StoreError`. It wraps `rusqlite::Error` through `Error::source` and uses the code `STORE_FAILED`. The `BadExpression` recovery text tells the caller to use a five-field string, a six-field seconds-first string, or `@hourly` through `@yearly`.
 
 `WorkerHandle::shutdown(deadline)` signals stop, then joins the worker to
 physical completion even after the deadline. It returns `false` when that
@@ -281,8 +286,8 @@ an outcome for those cancellations. With Monty outstanding, those siblings
 retain their `TimedOut` outcomes and the feed is joined when it returns.
 Removed/replaced cooperative slots are also cancelled and joined. The worker
 itself is never aborted by shutdown, so its awaited blocking store call cannot
-be detached while retaining a logger Arc. Database lock waits belong to the
-storage adapter; custom stores/native work must cooperate. The deadline is not a
+be detached while retaining a logger Arc. SQLite lock waits use the existing
+busy timeout; custom stores/native work must cooperate. The deadline is not a
 promise of forced thread preemption. Callers must await shutdown to completion,
 drop their scheduler/store handles, then consume logger shutdown. Dropping the
 handle or shutdown future cannot await those joins. Blocking dotenv reads
@@ -290,7 +295,7 @@ capture only immutable file/root authorization sets, not the full environment
 host or its application resolver, so an abandoned read cannot retain injected
 logger handles through that resolver.
 
-`Scheduler::open` is the production path. The store is constructed from a storage handle the consumer supplies, together with a `ScheduleLimits`; `Scheduler::open` returns `CronError::InvalidSpec` when that value does not match the opened store's `limits()`. The comparison is the store this call constructed, not another writer's ceiling. The ceiling is not written into the table. `Scheduler::new` reads the store's limits and does not take a second copy. `Scheduler::limits` reads the same store value, and the store enforces it when a new name is inserted.
+`Scheduler::open` is the production path. It takes the path of the schedule database and a `ScheduleLimits`, opens the store with that value, and returns `CronError::InvalidSpec` when that value does not match the opened store's `limits()`. The comparison is the store this call opened, not another writer's ceiling. The ceiling is not written into the file. `Scheduler::new` reads `ScheduleStore::limits` and does not take a second copy. `Scheduler::limits` reads the same store value, and the store enforces it when a new name is inserted. That file is not the application's `store-sqlite` file.
 
 ## What this crate is not
 
@@ -334,9 +339,9 @@ writes. Runtime details and reasons redact distinct nonempty snapshot values,
 longest first, before caps and fixed diagnostic/recovery assembly. Debug exposes
 names/kinds/counts only; trusted raw HookOutput fields remain accessible.
 Exact replacement mitigates accidental disclosure and does not isolate hostile
-source. The complete first-release schema is version 1 with canonical
-`hook_environment` default `{"dotenv":[],"variables":{}}`; a schedule table whose columns the initial load
-cannot read is rejected without migrating/overwriting. A read of the schedule table that the storage adapter refuses because a stored value cannot be read as the type its column has in the shipped CREATE TABLE text fails as a whole: at the initial load the table is rejected in the same way, and a later read returns the store error with that storage error as its source. A row whose stored values are read as their column types but are invalid is skipped as before.
+source. The complete first-release SQLite schema is version 1 with canonical
+`hook_environment` default `{"dotenv":[],"variables":{}}`; semantic schema checks
+reject incompatible unreleased development tables without migrating/overwriting.
 The library remains general purpose, with open application host registrations,
 no signing/approval gates, and no production dependency on sc-compose or ATM.
 
@@ -345,28 +350,33 @@ no signing/approval gates, and no production dependency on sc-compose or ATM.
 ADR-RUN-0018 adds cooperative owned operation/shutdown and bounded query;
 ADR-RUN-0019 permits a separate optional command adapter while preserving this
 core's no-product-API boundary. The exact planned callable and budget contract
-is [compatibility-contract.md](../plans/phase-c/compatibility-contract.md); its `commit_hook` and connection-hook clauses are superseded by REQ-CRON-0020 as amended.
+is [compatibility-contract.md](../plans/phase-c/compatibility-contract.md).
 REQ-CRON-0020/0021 preserve the existing schema, three hook targets,
 environment policy and generation fencing. No new port or job registry is
 required. These are target contracts, not claims of current implementation.
 
 C-1 establishes native CronOperations boxed-future signatures, real child
 operation context and non-default test-utils context probe. C-5 implements
-the port for Scheduler; no adapter DTO/Envelope enters core. C-1's rusqlite
-bundled+hooks baseline is superseded: sc-cron holds no rusqlite or hook dependency
-(REQ-CRON-0020 as amended). C-5 has no shared manifest ownership.
-The approved admission/outcome decision adds a final producer-side check for
-ordinary G and cleanup K. A short controller-state decision is the producer's last step;
-never hold that lock during storage/native I/O. An admitted commit may physically
+the port for Scheduler; no adapter DTO/Envelope enters core. C-1 also enables
+rusqlite 0.39 bundled+hooks and lock baseline, then c-3 retains those features
+while migrating ecosystem versions. C-5 has no shared manifest ownership.
+Known-baseline RAII/TLS busy callback, capturing progress callback and independent
+interrupt handle follow the source-supported strategy in the Phase C contract.
+
+The approved admission/outcome decision adds a final commit_hook fence for
+ordinary G and cleanup K. A short controller-state decision precedes COMMIT;
+never hold that lock during SQLite/native I/O. An admitted commit may physically
 finish late and keeps owned joins. Typed persistence outcomes distinguish
 confirmed late commit, rollback and indeterminate; no blind replay or false
 not-persisted report. G/K is not a universal fsync/physical-2T guarantee.
-Actual state after physical join and no-effects-after-release are required; REQ-CRON-0020 states the one exception, destruction of the async runtime under the bundled store.
+Actual state after physical join and no-effects-after-release are required.
 
 Phase C contract amendment (2026-11-04): the temporary nominal logging
 contract edge is defaults-off `sc-command 0.2.0`, before `sc-cron 0.2.0`
 publication, preserving no-server behavior and deferred upstream logging
-cleanup. Initial 0.1.1 release observations remain historical.
+cleanup. Initial 0.1.1 release observations remain historical. Rusqlite remains
+0.39.x with bundled+hooks; provider callback/interrupt details are frozen in
+[the compatibility contract](../plans/phase-c/compatibility-contract.md).
 
 ### Application-owned context control (C1 QA1 correction)
 

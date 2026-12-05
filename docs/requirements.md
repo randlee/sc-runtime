@@ -2861,15 +2861,15 @@ free of cron/server implementation under NFR-RUN-0001.
 
 ## REQ-RUN-0333: Generated applications use the published storage adapters
 
-**Status:** Active  
+**Status:** Proposed  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-04  
+**Last Updated:** 2026-12-05  
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-Definitions: A generated application is the workspace that the template produces. The server engine is Postgres or MySQL. The cargo tree of a generated application is the output of `cargo tree --workspace -e normal --prefix none` in it. A round-trip test of a row type writes one row of that type through `Storage<T>` to a database whose tables the application's create statements created, reads the row back and compares every column. A create statement is an SQL statement that creates one table or one index of the application. A row type is a Rust type that implements `StorageRow`. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. `sc-cron` is the workspace crate that holds the cron scheduler. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. The scheduler is the component of `sc-cron` that runs schedules when they are due. Cron is the scheduler feature of a generated application. The no-database layout is the template choice that generates an application with no database. An application database is a database that a generated application opens for its own rows.
+Definitions: A generated application is the workspace that the template produces. The server engine is Postgres or MySQL. The cargo tree of a generated application is the output of `cargo tree --workspace -e normal --prefix none` in it. A round-trip test of a row type writes one row of that type through `Storage<T>` to a database that holds the table of that row type, reads the row back and compares every column. A row type is a Rust type that implements `StorageRow`. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. `sc-cron` is the workspace crate that holds the cron scheduler. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. The scheduler is the component of `sc-cron` that runs schedules when they are due. Cron is the scheduler feature of a generated application. The no-database layout is the template choice that generates an application with no database. An application database is a database that a generated application opens for its own rows.
 
 **MUST statements:**
 
@@ -2879,10 +2879,6 @@ Definitions: A generated application is the workspace that the template produces
 - A generated daemon with cron MUST pass the storage of an application database to the cron scheduler.
 - A generated daemon with cron and SQLite MUST pass the storage of the SQLite database by default.
 - Generation MUST reject cron together with the no-database layout.
-- A generated application MUST ship the create statements of its own tables for each engine that it was generated for.
-- A create statement of a generated application MUST be safe to run again.
-- A generated daemon MUST run the create statements of its application before it accepts a request.
-- A generated daemon with cron MUST make the schedule table of `sc-cron` exist in the application database before it starts the cron scheduler.
 - A generated application MUST have one round-trip test for each of its row types.
 - A round-trip test MUST run on each engine that the application was generated for.
 
@@ -2892,15 +2888,11 @@ Definitions: A generated application is the workspace that the template produces
 - The cargo tree of a generated application MUST NOT list two versions of `libsqlite3-sys`.
 - A generated application MUST NOT call `sqlx::query!`.
 - A generated application MUST NOT call `sqlx::query_as!`.
-- A generated application MUST NOT contain a `.sqlx` directory.
-- A generated application MUST NOT contain a `migrations` directory.
 - A generated daemon with cron MUST NOT open a database file of its own for the cron scheduler.
-- A generated daemon MUST NOT accept a configuration that sets `cron.database_path`.
-- A generated daemon MUST NOT import the schedules of an earlier `cron.db` file.
 
 ### Rationale
 
-One storage path per engine for application rows and cron rows (PRD-STO-2, PRD-CRON-3, PRD-CRON-4). An application with SQLite links one SQLite client library. The owner ruled on 2026-12-02 that compile-time-checked `query!` is given up, because the SQL is generated, and that a round-trip test per row type is added. Reconciled on 2026-12-04 to the port that the restarted wave copied (bead run-7y72.5): the port and its adapters create no table and store no schema version (REQ-STO-0002 in `docs/sc-storage/requirements.md`), so each owner ships its own create statements and the daemon runs them at start; the schema-spec statements of the first text of this record are withdrawn. Which create statements `sc-cron` ships for each engine is recorded with `sc-cron` (bead run-7y72.cron.9). The lead decided on 2026-12-04 (bead run-7y72.tmpl.3) that the scheduler has no database file of its own from release 0.5.0, that the configuration key for that file is refused with a typed error and not ignored, and that an earlier `cron.db` is not imported. The set of engines is closed for release 0.5.0 at SQLite, Postgres and MySQL, and a further engine is added by amending this record and REQ-STO-0006.
+One storage path per engine for application rows and cron rows (PRD-STO-2, PRD-CRON-3, PRD-CRON-4: "Cron would require a database, so 'none' isn't really an option."). An application with SQLite links one SQLite client library. The owner ruled on 2026-12-02 that compile-time-checked `query!` is given up, because the SQL is built at run time from the row type, and that a round-trip test per row type is added. Who creates an application's tables is open (PRD section 9) and is not recorded here. Decision: ADR-RUN-0023, ADR-RUN-0301, ADR-RUN-0305.
 
 ### Success Criteria
 
@@ -2910,18 +2902,8 @@ One storage path per engine for application rows and cron rows (PRD-STO-2, PRD-C
 - [ ] The generation test with cron and the `none` layout fails with the cron-needs-a-database error.
 - [ ] A generated daemon test writes a schedule and reads it from the application's SQLite file.
 - [ ] The generation test for each database layout runs the generated round-trip tests, and they pass.
-- [ ] `rg 'query!|query_as!'` over a generated application prints nothing, and it has no `.sqlx` and no `migrations` directory.
-- [ ] A generated daemon test starts on an empty database, stops, starts again on the same database, and reads one application row and one schedule that it wrote before the stop.
-- [ ] A generated daemon test sets `cron.database_path` and asserts that the daemon refuses to start with a typed configuration error that names the key.
+- [ ] `rg 'query!|query_as!'` over a generated application prints nothing.
 - [ ] A generated daemon with cron and SQLite creates no file but the application's database files in its data directory.
-
-### Related Documents
-
-**Architecture Decisions:**
-
-- ADR-RUN-0023
-- ADR-RUN-0301
-- ADR-RUN-0305
 
 ## REQ-RUN-0401: Options contract `wizard/answers.schema.json`
 

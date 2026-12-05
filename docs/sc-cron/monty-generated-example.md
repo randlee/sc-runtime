@@ -75,7 +75,8 @@ package is required. Setup and later recipes never edit Rust. The command-owned
 neutral contract and temporary cron-command edge are removed by capability-proven
 upstream cleanup in [issue 97](https://github.com/randlee/sc-runtime/issues/97).
 
-The generated `main` constructs the scheduler from the application's storage handle (sc-cron owns no database file; PRD-CRON-3), starts the worker, then joins it after runtime drain
+The generated `main` opens `cron.database_path` (default `cron.db`) relative
+to the instance root, starts the worker, then joins it after runtime drain
 before dropping the scheduler and consuming the logger owner. Absolute and parent-traversal database paths are rejected before any database
 is opened; configured paths remain below the instance root. `ApplicationJob` refuses Rust jobs
 until the application provides its own implementation; stored Python/Monty
@@ -147,7 +148,7 @@ All other suspended OS operations remain `HOST_OS` denied. Windows snapshots
 uppercase names and perform case-insensitive getenv lookup; stored spelling is
 preserved and ASCII case collisions are rejected everywhere.
 
-Set values are deliberate plaintext configuration. Process/file/resolved
+Set values are deliberate plaintext SQLite configuration. Process/file/resolved
 reference values are never copied into registry data. Runtime details and stop
 reasons replace distinct nonempty snapshot values with `[REDACTED_ENV]`, longest
 first, before detail caps and fixed diagnostic codes/recovery are assembled.

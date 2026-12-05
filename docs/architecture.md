@@ -3324,8 +3324,8 @@ tool checks them.
 
 ## ADR-RUN-0023: One storage contract; a SQLite adapter and a sqlx adapter; cron and generated applications as consumers
 
-**Status:** Active  
-**Decision Date:** 2026-12-02; rewritten 2026-12-04 for the restarted wave  
+**Status:** Proposed  
+**Decision Date:** 2026-12-02; rewritten 2026-12-04; shortened 2026-12-05 to the PRD-traced set (bead run-m9jg)  
 **Supersedes:** [ADR-RUN-0012](architecture.md)  
 **Source:** Owner, 2026-12-02: one storage port with a SQLite adapter and a Postgres and MySQL adapter, and cron as a consumer of the port. Owner, 2026-12-03: "It takes longer to remove code than add code properly to begin with. Idk why we didn't start with exact copy of atm-core SQLite and only allow improvements" and "I always say copy and only make changes that are proven to improve." The first text of this record (branch `records/phase-g-w0`) described an implementation that was discarded on 2026-12-03; this text describes the implementation that replaced it.
 
@@ -3341,15 +3341,15 @@ Release 0.4.0 has three storage paths. `sc-runtime-db-sqlite` is a blocking rusq
 
 3. `sc-runtime-db-sqlx` is the Postgres and MySQL adapter of the port. Each engine is a cargo feature. It uses a sqlx connection pool, does not enable the sqlx SQLite driver, and runs its transactions at the serializable isolation level with a bounded number of retries on a serialization conflict. Its records are in [sc-runtime-db-sqlx/requirements.md](sc-runtime-db-sqlx/requirements.md).
 
-4. Both adapters implement the same `Storage<T>` and `AtomicStorage`, and both run the conformance suite of `sc-storage` (REQ-STO-0006). A consumer's row types stay with the consumer.
+4. Both adapters implement the same `Storage<T>` and `AtomicStorage`, and both run the conformance suite of `sc-storage` (REQ-STO-0006). A consumer's row types stay with the consumer. Design, not requirement: the transaction handle is one struct, `Transaction`, that holds the adapter's side of an open transaction behind a trait object of `sc-storage`, so that row typing is written once and each adapter implements the row operations on column values.
 
-5. The port and the adapters create no table, alter no table and store no schema version (REQ-STO-0002). Each consumer ships and runs its own create statements. The schema-registration design of the first text (a schema spec, a schema driver and stored schema versions, proposed as ADR-RUN-0024) is not adopted: the copied port does not contain it and no consumer of release 0.5.0 needs it. The number ADR-RUN-0024 is not used.
+5. Who creates and changes a consumer's tables is open (PRD section 9: "how `T` maps to a table, who owns migrations"). No record binds it. The copied SQLite code creates no table. The schema-registration design of the first text (proposed as ADR-RUN-0024) is not adopted; the number ADR-RUN-0024 is not used.
 
-6. `sc-cron` becomes a consumer of the port: it defines its row type and its store over `Storage<T>` and `AtomicStorage`, depends on `sc-storage` and on neither adapter, and receives its storage from the composition root. Its own rusqlite store and its own database file are removed. The cron store records are REQ-CRON-0020 and REQ-CRON-0021 in [sc-cron/requirements.md](sc-cron/requirements.md).
+6. `sc-cron` becomes a consumer of the port: it defines its row type, and its bundled store implements `ScheduleStore`, whose methods become async, over `Storage<T>` and `AtomicStorage`. It depends on `sc-storage` and on neither adapter, and receives its storage from the composition root. Its own rusqlite store and its own database file are removed. The cron store records are REQ-CRON-0004, REQ-CRON-0020 and REQ-CRON-0021 in [sc-cron/requirements.md](sc-cron/requirements.md).
 
 7. Generated applications store their rows through the two adapters, and a generated daemon with cron gives the scheduler the storage of an application database (REQ-RUN-0333). The owner ruled on 2026-12-02 that compile-time-checked `query!` is given up, because the SQL of the port is built at run time from the row type.
 
-8. Order of work. Decisions 1 to 5 are implemented on the wave that carries this record. Decisions 6 and 7 are implemented by the next wave (beads run-7y72.cron.8, run-7y72.cron.9, run-0m42.6 and run-7y72.tmpl.3); until that wave is frozen the code of `sc-cron` and of the template is the release 0.4.0 code, and the records named in decisions 6 and 7 lead the code.
+8. Order of work is in the phase plan (`docs/plans/phase-g/`), not in this record. Until the plan is approved and run, the code of every crate is the release 0.4.0 code and the records named here lead the code.
 
 9. Edges. `sc-storage` has no workspace edge. `sc-runtime-db-sqlite` and `sc-runtime-db-sqlx` each have the one workspace edge `sc-storage` and no edge to each other. `sc-config`, `sc-transport`, `sc-command` and `sc-runtime` have no edge to `sc-storage` or to an adapter. The allowed and forbidden edge tables of this file carry these rows; the boundary manifests under `boundaries/` MUST carry the same forbidden edges.
 
@@ -3357,19 +3357,18 @@ Release 0.4.0 has three storage paths. `sc-runtime-db-sqlite` is a blocking rusq
 
 ### Rationale
 
-One port lets the application and cron share a database and an atomic unit on any of the three engines. The SQLite internals are copied from code that is already measured, which is the owner's instruction and the reason the first implementation was discarded. Postgres and MySQL run concurrent writers in the server, so a pool with serializable transactions is the direct design there. A port that creates no tables keeps the copied code unchanged and leaves each consumer's schema with the consumer.
+One port lets the application and cron share a database and an atomic unit on any of the three engines. The SQLite internals are copied from code that is already measured, which is the owner's instruction and the reason the first implementation was discarded. Postgres and MySQL run concurrent writers in the server, so a pool with serializable transactions is the direct design there. 
 
 ### Consequences
 
 - An application with SQLite links one SQLite client library once decision 7 is implemented.
 - A consumer of `sc-cron` must also choose an adapter once decision 6 is implemented.
 - Two crates, `sc-storage` and `sc-runtime-db-sqlx`, are added to the workspace.
-- A consumer that needs a schema version or a migration writes it itself; the port offers no help.
 - The performance of the adapters is not recorded here: the owner paused benchmark work on 2026-12-03 until release 0.4.0 is published, and the measurements are owed after it.
 
 ### Related Documents
 
-- [REQ-STO-0001](sc-storage/requirements.md) to [REQ-STO-0006](sc-storage/requirements.md) and [REQ-STO-0012](sc-storage/requirements.md).
-- [REQ-DBSX-0001](sc-runtime-db-sqlx/requirements.md), [REQ-DBSX-0002](sc-runtime-db-sqlx/requirements.md), [REQ-DBSX-0004](sc-runtime-db-sqlx/requirements.md), [REQ-DBSX-0005](sc-runtime-db-sqlx/requirements.md), [NFR-DBSX-0001](sc-runtime-db-sqlx/requirements.md).
+- [REQ-STO-0001](sc-storage/requirements.md) to [REQ-STO-0006](sc-storage/requirements.md).
+- [REQ-DBSX-0001](sc-runtime-db-sqlx/requirements.md), [REQ-DBSX-0002](sc-runtime-db-sqlx/requirements.md).
 - [REQ-RUN-0333](requirements.md).
 - [ADR-RUN-0011](architecture.md), [ADR-RUN-0013](architecture.md), [ADR-RUN-0022](architecture.md), [ADR-RUN-0301](architecture.md), [ADR-RUN-0305](architecture.md).

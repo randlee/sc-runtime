@@ -113,12 +113,12 @@ when cron is enabled. Applications own construction, configuration, and
 shutdown of the concrete logger; neither library imports application config
 or requires the full observability runtime.
 
-The cron contract also exposes logger-aware construction of its store from the consumer's storage handle and
+The cron contract also exposes `SqliteScheduleStore::open_with_logger` and
 `supervise_with_logger` and propagates the handle through compose, host, and
 run internals. Generic `Scheduler::new_with_logger(store, clock, jitter, handle)`
 preserves application-supplied components and installs the handle in
 `RunCoord` and worker/hook paths; those components own their internal logging.
-`Scheduler::open_with_logger` constructs its logger-aware store and
+`Scheduler::open_with_logger` constructs its logger-aware SQLite store and
 `SystemJitter` and delegates generic construction, sharing one Arc throughout.
 The generic constructor emits `logger.attached` once; the helper does not
 duplicate it. There is no public wrapper jitter or post-construction setter.

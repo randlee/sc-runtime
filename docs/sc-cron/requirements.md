@@ -43,7 +43,7 @@ The stop/tick ordering, generation fencing, retained REPL, interpreter-checkpoin
 
 ## REQ-CRON-0004: One configuration table
 
-sc-cron ships the CREATE TABLE text for one schedule table as data the consumer runs. A test writes a row through `Storage<CronRow>`. The table is the configuration. The release-v1 row includes canonical `hook_environment` text with exact empty default `{"dotenv":[],"variables":{}}`; it does not add a second environment or secret table. The crate does not migrate the consumer's other tables. An embedder-supplied row limit counts enabled and disabled rows, and a new name over that limit is `CronError::InvalidSpec`. Every writer that opens one schedule table must pass identical `ScheduleLimits`. The limit is not stored in the table; a writer opened with a different limit, including unlimited, does not enforce another writer's cap.
+sc-cron stores one schedule table through `Storage<CronRow>` (PRD-CRON-2) in a database that the application supplies (PRD-CRON-3); sc-cron opens no database. sc-cron ships the create statement of that table as text, and the application that owns the database runs it. A test writes a row through `Storage<CronRow>`. The table is the configuration. The release-v1 row includes canonical `hook_environment` text with exact empty default `{"dotenv":[],"variables":{}}`; it does not add a second environment or secret table. The crate does not migrate the consumer's other tables. An embedder-supplied row limit counts enabled and disabled rows, and a new name over that limit is `CronError::InvalidSpec`. Every writer that opens one schedule table must pass identical `ScheduleLimits`. The limit is not stored in the table; a writer opened with a different limit, including unlimited, does not enforce another writer's cap.
 
 ## REQ-CRON-0005: One error enum
 
@@ -95,7 +95,7 @@ With feature `monty`, a feed may record `RunOutcome::Failed` or `RunOutcome::Tim
 
 Host-deadline paths record bare `RunOutcome::TimedOut` with no code token in the stored outcome.
 
-### Store error kind of a storage failure (bundled store over `sc-storage`)
+### Store error kind of a storage failure
 
 The bundled store sees a storage failure only as a `sc_storage::StorageError`. It reports it as `CronError::Store` with the storage error as the source and with this kind:
 
@@ -107,11 +107,7 @@ The bundled store sees a storage failure only as a `sc_storage::StorageError`. I
 | `SchemaMismatch` | `SchemaMismatch` |
 | `Constraint`, `Conflict`, `Other` and any kind added later | `Other` |
 
-A failed read-write transaction is reported as REQ-CRON-0020 states (`Indeterminate` when the result is not known); the table gives the kind of a failed read whose operation context is still live. A read whose operation context was cancelled or passed its deadline is reported as REQ-CRON-0020 states.
-
-`StoreErrorKind::Corrupt` is for a stored row whose values are not a valid schedule. A damaged database file is not `Corrupt`: the port has no kind for it, so the bundled store reports `Other` with the storage error as the source. Before the store moved to `sc-storage`, the crate read the SQLite result itself and reported a damaged file (`SQLITE_CORRUPT`, `SQLITE_NOTADB`) as `Corrupt`; that changed with the move, and the log reason `operation_store_corrupt` is no longer produced for a damaged file.
-
-A read that fails on a damaged database file returns no schedule. At the first load the worker holds no schedule; at a later reload it keeps the schedules it holds. Both emit `schedule.reload_failed`.
+`StoreErrorKind::Corrupt` is for a stored row whose values are not a valid schedule. A damaged database file is reported as `Other`, because the storage traits have no kind for it.
 
 ## REQ-CRON-0019: Explicit Python and Monty hook environment
 
@@ -242,7 +238,7 @@ names/kinds/counts only; trusted raw HookOutput fields remain accessible.
 Exact replacement mitigates accidental disclosure and does not isolate hostile
 source. The complete first-release schema is version 1 with canonical
 `hook_environment` default `{"dotenv":[],"variables":{}}`; a schedule table whose columns the initial load
-cannot read is rejected without migrating/overwriting. A read of the schedule table that the storage adapter refuses because a stored value cannot be read as the type its column has in the shipped CREATE TABLE text fails as a whole: at the initial load the table is rejected in the same way, and a later read returns the store error with that storage error as its source. A row whose stored values are read as their column types but are invalid is skipped as before.
+cannot read is rejected without migrating/overwriting.
 The library remains general purpose, with open application host registrations,
 no signing/approval gates, and no production dependency on sc-compose or ATM.
 
@@ -257,9 +253,9 @@ command adapter is permitted by ADR-RUN-0019.
 
 The crate exposes the same nominal canonical logging receiver and supporting
 values through `sc_cron::observability`; no parallel trait is introduced.
-Existing constructors and legacy store implementations remain source compatible, with one exception:
-`Scheduler::open` and `Scheduler::open_with_logger` take the storage handle the consumer supplies in place of a file path, and `SqliteScheduleStore` with its constructors is removed; sc-cron opens no database file.
-The bundled store is asynchronous over `sc-storage` and is not a `ScheduleStore`; a `Scheduler` is built over either the bundled store or any `ScheduleStore`.
+Existing constructors remain source compatible, with two exceptions for release 0.5.0 (PRD-CRON-2, PRD-CRON-3, PRD-ENG-1).
+`Scheduler::open` and `Scheduler::open_with_logger` take the storage handle the consumer supplies in place of a file path, and `SqliteScheduleStore` with its constructors is removed; sc-cron opens no database file and links no database client.
+The methods of `ScheduleStore` are async. The bundled store implements `ScheduleStore` over `Storage<CronRow>` and `AtomicStorage`, and a `Scheduler` is built over any `ScheduleStore`: there is one store seam.
 The open ScheduleStore and generic Scheduler seam permits application-owned
 columns/tables through custom stores; bundled-schema preservation does not
 forbid consumer schemas or add product fields to Schedule/command DTOs.
@@ -273,7 +269,7 @@ An opt-in cooperative mode rejects unsupported stores before starting work.
 It installs one shared operation context before initial load, queue submission,
 lock acquisition, reload, decode and all persistence/retry/end paths. Context
 checks and custom-provider interruption observe directly mutable
-deadlines while blocked; for the bundled store that sc-cron ships over sc-storage, context checks run before a transaction is submitted and as the producer's last step. No guard waits indefinitely before consulting context.
+deadlines while blocked. The bundled store checks context before it submits a transaction and as the producer's last step; it cannot interrupt a statement inside the storage adapter, whose deadline bounds it. No guard waits indefinitely before consulting context.
 
 Independent stop control closes admission, records only earlier deadlines and
 wakes operations while an owning join runs. Grace and cleanup are
@@ -282,21 +278,21 @@ the schedule `Clock`. Equal deadlines are valid: T=0 cancels immediately and
 grants no cleanup-write budget. Physical joins may take time; no literal
 zero-duration or arbitrary native/custom-host preemption guarantee is made.
 All admitted worker and context-aware command tasks remain physically owned
-until completion even if their async waiter is cancelled; destruction of the async runtime is the one exception and is stated below. A call into a synchronous `ScheduleStore` holds its permit inside the blocking call, which outlives destruction of the async runtime. An operation of the bundled store runs in a task sc-cron owns and holds its permit until the storage call resolves. Destruction of the async runtime while a bundled-store operation is in flight ends that task and releases its permit. The operation's producer runs no further, so sc-cron submits no further statement and admits no commit for it; a statement or commit sc-cron had already submitted to the storage adapter may still complete. A caller that still awaits the operation receives `StoreErrorKind::Indeterminate`, and the existing rule for an indeterminate result applies to the store. The human-approved
+until completion even if their async waiter is cancelled. Destruction of the async runtime is the one exception: it ends an in-flight store operation, a statement already submitted to the storage adapter may still complete, and a caller that still awaits the operation receives `StoreErrorKind::Indeterminate`. The human-approved
 commit admission/outcome contract forbids new ordinary commit admission at/after
 G and cleanup commit admission at/after K; it does not promise universal physical
-commit/fsync completion by those cutoffs. For the bundled store that sc-cron ships over sc-storage, each mutating store operation is one `AtomicStorage` transaction whose producer reads the row, checks that operation's existing guard and writes; loads and queries are reads. Its last step briefly
+commit/fsync completion by those cutoffs. For the bundled store, each mutating store operation is one `AtomicStorage` transaction whose producer reads the row, checks that operation's existing guard and writes; loads and queries are reads. Its last step briefly
 serializes with live stop state/class/generation/real time, releases the
-controller mutex before it returns, returns the existing refusal when stop came first so that nothing commits, and records stop-first/admission-first.
+controller mutex before it returns, returns the existing refusal when stop came first so that nothing commits, and records stop-first/admission-first. A stop that arrives after that last step does not veto the commit: the row persists and the outcome is typed committed-late. An adapter error that the producer did not itself return is typed indeterminate.
 Second stop remains independently callable while the commit path is blocked.
 Explicit and implicit writes share the fence. Confirmed committed-late,
 confirmed rollback, no-mutation and indeterminate outcomes are typed distinctly;
 expiry/Drop cannot imply rollback or not-persisted. No replay of uncertain
 mutations or expired-context readback. Bounded separately authorized readback
-may reconcile observed state without claiming exactly-once identity. After an indeterminate result the store remains owned/quarantined. No effects occur after actual physical release; the one exception is the already-submitted statement or commit of a bundled-store operation in flight when the async runtime is destroyed. Cleanup expiry
+may reconcile observed state without claiming exactly-once identity. After an
+indeterminate result the store remains owned/quarantined. No effects occur after actual physical release. Cleanup expiry
 and actual persisted result are reported honestly after join; no bool false
 stands for unknown, no instantaneous T=0 join or universal 2T guarantee.
-For the bundled store that sc-cron ships over sc-storage: a stop that arrives after the producer's last check does not veto the commit; the row persists and the outcome is typed committed-late. sc-cron cannot interrupt a queue wait or a statement inside the adapter; the adapter's deadline bounds it. Confirmed rollback or no-mutation is reported only when sc-cron refused before submitting, or its own producer returned the refusal or an error; any other adapter error on a read-write transaction is typed indeterminate. Quarantine covers sc-cron's store, not the application's connection. The port re-runs the producer on a Conflict; a conflict is a rolled-back attempt, not an uncertain mutation, so this is not replay, and the final stop check runs again on each run.
 Legacy direct calls remain
 caller-owned. Preserve bundled schema, generation fencing, stop-before-tick, existing
 Rust/Python/Monty hooks and REQ-CRON-0019 environment policy.
