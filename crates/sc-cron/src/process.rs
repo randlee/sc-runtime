@@ -393,9 +393,7 @@ pub(crate) async fn supervise_with_correlation(
             // The leader is gone and the pipes are closed, but a member of its
             // group or job may be left, having let go of the pipes: end it, so
             // nothing outlives the run. An empty group is fine (nothing to kill).
-            if let Err(error) = tree.child.start_kill() {
-                kill_failed(&logger, correlation.clone(), tree.child.id(), &error);
-            }
+            try_kill(&mut tree, &logger, correlation.clone());
             (Some(status), output_error)
         } else {
             reap_killed(&mut tree, &logger, correlation).await?;
