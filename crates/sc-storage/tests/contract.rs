@@ -299,20 +299,21 @@ fn errors_retain_machine_fields_and_original_source() {
 // build. No fake database or ready-success implementation is needed to prove
 // method visibility, owned row decoding, result types and Send futures.
 #[cfg(feature = "async")]
-pub fn async_consumer<S: sc_storage::Storage<Record>>(
-    store: &S,
-    row: &Record,
-    key: &[V],
-    filter: &Filter,
-    order: &Order,
-) {
+pub fn async_consumer<S: sc_storage::Storage<Record>>(store: &S, row: &Record, key: &[V]) {
     fn require_send(_: impl Send) {}
     require_send(store.read(key));
     require_send(store.read_all());
     require_send(store.write(row));
+}
+
+#[cfg(feature = "async")]
+pub fn async_query_consumer<S: sc_storage::StorageQuery<Record>>(
+    store: &S,
+    filter: &Filter,
+    order: &Order,
+) {
+    fn require_send(_: impl Send) {}
     require_send(store.read_where(filter, order, NonZeroU32::MIN));
-    require_send(store.count(filter));
-    require_send(store.delete(key));
 }
 
 #[cfg(feature = "blocking")]

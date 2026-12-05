@@ -24,3 +24,8 @@ pub(crate) use rusqlite::types::Value as SqlValue;
 pub use shared_db_reader_lanes::SharedDb;
 const SQLITE_WRITER_REPLY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 const SERVER_REQUEST_BUDGET: std::time::Duration = std::time::Duration::from_secs(3);
+
+#[cfg(feature = "async")]
+mod async_impl;
+#[cfg(all(test, feature = "async"))]
+mod test_rows;

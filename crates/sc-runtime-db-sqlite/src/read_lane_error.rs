@@ -4,7 +4,7 @@ use crate::{AtmError, AtmErrorCode};
 
 /// Explicit resource-management outcomes from a bounded reader lane.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ReadLaneError {
+pub(crate) enum ReadLaneError {
     Saturated {
         reason: &'static str,
     },

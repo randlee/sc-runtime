@@ -17,6 +17,6 @@ pub use value::StorageValue;
 #[cfg(feature = "async")]
 mod async_impl;
 #[cfg(feature = "async")]
-pub use async_impl::Storage;
+pub use async_impl::{Storage, StorageQuery};
 #[cfg(feature = "blocking")]
 pub mod blocking;

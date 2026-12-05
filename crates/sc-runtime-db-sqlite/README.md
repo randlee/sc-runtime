@@ -8,7 +8,9 @@ The public facade contains `SharedDb`, `SharedReadPoolConfig`,
 
 `SharedDb::new` opens a file database with one writer and a bounded reader pool.
 `SharedDb::open_in_memory_with_observability` opens a shared-memory database.
-Typed storage operations are added by the subsequent adapter item.
+With the default `async` feature, `SharedDb` implements `Storage<T>` for
+`read`, `read_all` and `write`, and `StorageQuery<T>` for `read_where`.
+Count and delete remain on hold. The implementation modules are private.
 
 Differences from the atm-core source (REQ-DBSQ-0023):
 
@@ -24,3 +26,10 @@ Differences from the atm-core source (REQ-DBSQ-0023):
 
 Other implementation files remain identical to `b98c850`; `Cargo.toml` and
 the copied native-library resolution fixture also remain unchanged.
+
+The typed adapter and its file/shared-memory row fixtures come from `07cdd62`.
+Its base read/write tests retain scalar, composite, nullable-key, invalid-value
+and refused-write coverage. Delete cases and count assertions are not ported
+while those operations are on hold; bounded-query cases belong to item 4a.
+The same source commit fixes refused writes before savepoint completion in
+`writer/ops.rs`, preventing a rejected write from committing trigger effects.
