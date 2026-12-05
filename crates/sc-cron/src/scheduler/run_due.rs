@@ -283,14 +283,8 @@ where
         _ => None,
     };
     let monty = source.is_some();
-    if monty && scheduler.coord.name_in_flight(&row.spec.name) {
-        return None;
-    }
     let name_guard = if monty {
-        match NameInFlightGuard::try_insert(&scheduler.coord.names, &row.spec.name) {
-            Some(guard) => Some(guard),
-            None => return None,
-        }
+        Some(NameInFlightGuard::try_insert(&scheduler.coord.names, &row.spec.name)?)
     } else {
         None
     };
