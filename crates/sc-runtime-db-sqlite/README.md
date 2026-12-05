@@ -1,62 +1,26 @@
 # sc-runtime-db-sqlite
 
-An unpublished MIT-licensed SQLite adapter for the `sc-storage` row contract.
-The default `async` feature exports `async_impl::SqliteDatabase`; `blocking`
-exports a native blocking database and the raw writer. Both features compile
-together and share the same writer machinery.
+SQLite substrate copied from atm-core `08db61f4f4e5057b1f6b77301a9a6766b2224a1d`.
+The imported tree is sc-runtime commit `4aee24a`, formatted by `b98c850`.
+The public facade contains `SharedDb`, `SharedReadPoolConfig`,
+`SqliteObservability`, `SqliteObservabilityEvent` and
+`SqliteObservabilityOutcome`.
 
-Implement `StorageRow` for a consumer's row type, then open a database with
-`SqliteDatabase::open(path, SqliteOpenOptions::default())`. The async handle
-implements `Storage<T>` and the blocking handle implements `BlockingStorage<T>`:
-read, read_all, write, read_where, count and delete. Table and column names are
-quoted; values are bound. Composite keys retain their declared order. Schema
-creation and a typed transaction handle are separate work.
+`SharedDb::new` opens a file database with one writer and a bounded reader pool.
+`SharedDb::open_in_memory_with_observability` opens a shared-memory database.
+Typed storage operations are added by the subsequent adapter item.
 
-One owned thread opens and owns the write connection. Typed writes, deletes
-and raw requests enter its bounded Tokio channel. Single-row writes share a
-savepoint within `BEGIN IMMEDIATE`; a failed group rolls back and replays
-members separately. A raw transaction closure runs alone in its own batch.
-Success replies follow the outer commit.
+Differences from the atm-core source (REQ-DBSQ-0023):
 
-File databases use read-only worker connections for plain reads. `:memory:`
-reads use the writer's connection, with no independent empty databases.
-Connections enable foreign keys and apply the configured busy timeout; file
-writers enable WAL. Options configure channel capacity (256), drain budget
-(1 ms), write deadline (10 s per admission/reply phase), total read deadline
-(10 s), readers (8), and busy timeout (5 s). A reader count or channel capacity of zero is an open error.
+| Files | Difference | Reason |
+| --- | --- | --- |
+| Imported tree at `4aee24a` | ATM message/task/schema handlers and domain fixtures were removed; generic row operations and local error/observability paths replace ATM-specific dependencies. | Keep this crate independent of ATM's application schema. The source-to-copy changes are enumerated in that commit's deviation table. |
+| Copied files at `b98c850` | Rustfmt only. | Workspace formatting. |
+| `src/lib.rs` | Export only the five facade items; retain internal error aliases privately. | Approved public surface. |
+| `src/shared_db_reader_lanes.rs`, `src/reader_pool.rs` | Make the shared handle, reader configuration and constructors public, using the visibility changes from `07cdd62`. | Allow another crate to open the copied database. |
+| `src/shared_db.rs`, `src/shared_db_reader_lanes.rs`, `src/shared_db_support.rs` | Remove test gates from the existing shared-memory constructor's supporting paths, as in `07cdd62`. | Make the public in-memory constructor available outside tests; connection behavior is unchanged. |
+| `src/reader_pool.rs` | Factor tool admission through an explicit deadline input. Hold test workers with release channels, advance a paused deadline after the worker-start handshake, and hold a small SQLite query through its progress callback before interruption. | Replace tool-capacity, quarantine and interruption tests that depended on sleeps, worker-start races or CPU duration. SQLite's C progress callback is used only in the test because the safe setter requires a mutable connection, whereas reader operations receive a shared reference. |
+| `src/writer/mod.rs` tests | Poll pinned batch-collection futures to `Pending` before clock advances or input changes. | Remove reliance on task scheduling after `yield_now`. Writer production behavior is unchanged. |
 
-With `features = ["blocking"]`, raw SQL remains available:
-
-```rust
-use sc_runtime_db_sqlite::blocking::{SqlValue, SqliteWriter, SqliteWriterError};
-
-fn main() -> Result<(), SqliteWriterError> {
-    let writer = SqliteWriter::open(":memory:")?;
-    writer.execute("CREATE TABLE note (id INTEGER PRIMARY KEY, body TEXT)", &[])?;
-    let inserted = writer.execute(
-        "INSERT INTO note (body) VALUES (?1)",
-        &[SqlValue::Text("hello".to_owned())],
-    )?;
-    assert_eq!(inserted, 1);
-    Ok(())
-}
-```
-
-Take `SqliteDatabase::writer()` to mix raw and typed writes on one actor.
-`SqliteWriter::open` creates a separate actor for raw-only callers. Clones of
-either handle share ownership; dropping the last writer handle retains the
-existing five-second bounded completion wait and detaches on timeout. Reader
-workers are joined on shutdown. Avoid dropping the last owner on a runtime
-worker while native work is in flight.
-
-Blocking admission retries with waits of at most 5 ms. Admission expiry means
-`QueueFull` (typed: retryable `Timeout` / `DBSQ.QUEUE_FULL`); no work was accepted.
-After admission, a fresh write budget bounds the reply. `DeadlineExceeded`
-means the write may have committed. Check before retrying a non-idempotent raw
-write. `ChannelClosed` means the writer has exited. Async submissions and reads
-await native workers without `spawn_blocking` or a worker Tokio runtime.
-
-`execute` and `WriterConn::execute` reject row-returning statements. A raw
-transaction body must use only its supplied `WriterConn`: calling back into
-its own writer waits for that body to finish. The writer thread is named
-`sqlite-writer:<file name>`.
+Other implementation files remain identical to `b98c850`; `Cargo.toml` and
+the copied native-library resolution fixture also remain unchanged.
