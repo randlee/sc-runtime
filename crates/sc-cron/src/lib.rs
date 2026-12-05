@@ -157,8 +157,6 @@ pub mod process;
 mod run_failure;
 #[cfg(feature = "async")]
 mod scheduler;
-#[cfg(feature = "blocking")]
-mod sqlite;
 #[cfg(feature = "async")]
 mod storage;
 #[cfg(feature = "async")]
@@ -244,8 +242,6 @@ pub use run_failure::RunFailureParts;
 #[doc(inline)]
 #[cfg(feature = "async")]
 pub use scheduler::{DueRun, MissedTickPolicy, Scheduler, WorkerHandle, WorkerStopControl};
-#[cfg(feature = "blocking")]
-pub use sqlite::SqliteScheduleStore;
 #[cfg(feature = "async")]
 pub use storage::{CronRow, CronStorage, SQLITE_SCHEMA};
 #[cfg(feature = "async")]

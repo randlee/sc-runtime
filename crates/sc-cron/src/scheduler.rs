@@ -18,8 +18,6 @@ use chrono::{DateTime, Utc};
 use tokio::sync::{oneshot, watch};
 use tokio::task::JoinHandle;
 
-#[cfg(feature = "blocking")]
-use crate::SqliteScheduleStore;
 use crate::constants::{DEFAULT_RELOAD_POLL, EXHAUSTED, MIN_RELOAD_POLL};
 use crate::coord::RunCoord;
 use crate::limits::{ScheduleLimits, encode_payload};
@@ -773,43 +771,6 @@ impl<S: crate::async_store::AsyncStore + 'static, C: Clock + 'static, J: JitterS
         Self::build(store, erased, restore_store, clock, jitter, logger)
     }
 }
-#[cfg(feature = "blocking")]
-impl<C: Clock + 'static, J: JitterSource + 'static> Scheduler<SqliteScheduleStore, C, J> {
-    /// Opens the legacy schedule database at `path` and builds a scheduler.
-    pub fn open(
-        path: impl AsRef<std::path::Path>,
-        limits: ScheduleLimits,
-        clock: Arc<C>,
-        jitter: Arc<J>,
-    ) -> Result<Self, CronError> {
-        Ok(Self::new(
-            Arc::new(SqliteScheduleStore::open(path, limits)?),
-            clock,
-            jitter,
-        ))
-    }
-}
-
-#[cfg(feature = "blocking")]
-impl<C: Clock + 'static> Scheduler<SqliteScheduleStore, C, crate::SystemJitter> {
-    /// Opens built-in SQLite components sharing one canonical logger.
-    pub fn open_with_logger(
-        path: impl AsRef<std::path::Path>,
-        limits: ScheduleLimits,
-        clock: Arc<C>,
-        logger: SharedCanonicalLog,
-    ) -> Result<Self, CronError> {
-        let store = SqliteScheduleStore::open_with_logger(path, limits, Arc::clone(&logger))?;
-        let jitter = crate::SystemJitter::with_logger(Arc::clone(&logger));
-        Ok(Self::new_with_logger(
-            Arc::new(store),
-            clock,
-            Arc::new(jitter),
-            logger,
-        ))
-    }
-}
-
 impl<S, C: Clock, J: JitterSource> std::fmt::Debug for Scheduler<S, C, J> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut dbg = f.debug_struct("Scheduler");

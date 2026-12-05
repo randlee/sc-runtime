@@ -242,14 +242,12 @@ pub(crate) enum StoreErrorReason {
     Stopping,
     ContextUnsupported,
     QueryUnsupported,
-    #[cfg(feature = "blocking")]
-    ContextNested,
     WorkerAlreadyRunning,
     WorkerRuntimeUnavailable,
     CompletionOwnerRequired,
     StorageConflict,
     #[cfg(feature = "blocking")]
-    CallbackFailed,
+    ContextNested,
 }
 
 #[cfg(feature = "async")]
@@ -260,14 +258,12 @@ impl StoreErrorReason {
             Self::Stopping => "operation_stopping",
             Self::ContextUnsupported => "operation_context_unsupported",
             Self::QueryUnsupported => "schedule_query_unsupported",
-            #[cfg(feature = "blocking")]
-            Self::ContextNested => "operation_context_nested",
             Self::WorkerAlreadyRunning => "worker_already_running",
             Self::WorkerRuntimeUnavailable => "worker_runtime_unavailable",
             Self::CompletionOwnerRequired => "operation_completion_owner_required",
             Self::StorageConflict => "storage_conflict",
             #[cfg(feature = "blocking")]
-            Self::CallbackFailed => "operation_callback_failed",
+            Self::ContextNested => "operation_context_nested",
         }
     }
 
@@ -279,10 +275,6 @@ impl StoreErrorReason {
             }
             Self::ContextUnsupported | Self::QueryUnsupported => {
                 "use the caller-owned legacy path or a provider implementing the cooperative contract"
-            }
-            #[cfg(feature = "blocking")]
-            Self::ContextNested => {
-                "end the current store scope before entering another scope on this thread"
             }
             Self::WorkerAlreadyRunning => {
                 "reuse the active worker control or physically join it before starting another worker"
@@ -297,7 +289,7 @@ impl StoreErrorReason {
                 "reconcile admitted mutations before retrying; retry only after confirming no change was committed"
             }
             #[cfg(feature = "blocking")]
-            Self::CallbackFailed => StoreErrorKind::Unavailable.recovery(),
+            Self::ContextNested => "end the current store scope before entering another scope on this thread",
         }
     }
 }
