@@ -85,7 +85,7 @@ pub(super) fn parse(input: &[u8]) -> Result<BTreeMap<EnvName, String>, Environme
         }
         let (name, raw) = line.split_once('=').ok_or(FileInvalid)?;
         let name = EnvName::new(horizontal(name)).map_err(|_| FileInvalid)?;
-        if entries.keys().any(|n: &EnvName| n.same_name(&name)) {
+        if super::collides(entries.keys(), &name, false) {
             return Err(FileInvalid);
         }
         entries.insert(name, value(raw)?);

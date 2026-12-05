@@ -52,6 +52,14 @@ pub(crate) fn is_identifier(text: &str) -> bool {
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EnvName(String);
+fn collides<'a>(
+    mut names: impl Iterator<Item = &'a EnvName>,
+    name: &EnvName,
+    allow_exact: bool,
+) -> bool {
+    names.any(|current| (!allow_exact || current != name) && current.same_name(name))
+}
+
 impl EnvName {
     /// Validates a name without including rejected input in errors.
     ///
@@ -277,11 +285,7 @@ impl HookEnvironment {
     }
     fn insert(mut self, name: &str, operation: Operation) -> Result<Self, CronError> {
         let name = EnvName::new(name)?;
-        if self
-            .variables
-            .keys()
-            .any(|n| n != &name && n.same_name(&name))
-        {
+        if collides(self.variables.keys(), &name, true) {
             return Err(invalid());
         }
         self.variables.insert(name, operation);
@@ -436,11 +440,7 @@ impl HookEnvironmentHost {
     ) -> Result<Self, CronError> {
         for name in names {
             let name = EnvName::new(name)?;
-            if self
-                .process
-                .iter()
-                .any(|n| n != &name && n.same_name(&name))
-            {
+            if collides(self.process.iter(), &name, true) {
                 return Err(invalid());
             }
             self.process.insert(name);
