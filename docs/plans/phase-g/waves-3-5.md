@@ -93,7 +93,10 @@ pub trait BlockingAtomicStorage: Send + Sync {
     fn transaction<R, F>(&self, spec: TransactionSpec, producer: F) -> Result<R, StorageError>
     where F: FnMut(&mut BlockingTransaction<'_>) -> Result<R, StorageError>;
 }
-impl StorageError { pub fn with_shared_source(self, source: Arc<dyn Error + Send + Sync>) -> Self; }  // eec2d8d, already on the base 8bb1e25 (#282 merge); this bead adds nothing here
+impl StorageError { pub fn with_shared_source(self, source: Arc<dyn Error + Send + Sync>) -> Self; }  // eec2d8d, already on the base 8bb1e25 (#282 merge)
+// first commit of this bead, so g-sqlite-errors can build on it (pyr ruling, wave 3):
+#[derive(Clone)] pub struct StorageError;          // clones share the Arc source; for errors reported to several waiters
+pub enum StorageErrorKind { /* existing */, Unavailable } // already #[non_exhaustive], so additive; no worker or owner can take the request now, retry may succeed (Closed stays for shut down)
 
 // feature conformance: the doubles and suites other crates test against
 pub mod conformance {
