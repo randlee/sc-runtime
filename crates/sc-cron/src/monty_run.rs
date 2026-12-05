@@ -302,7 +302,7 @@ fn drive_progress(
                         "application host calls are denied during initialization",
                     ));
                 }
-                resume_host(call, stage, phase, hook, deadline, execution)?
+                resume_host(call, stage, phase, hook, deadlines, execution)?
             }
             ReplProgress::OsCall(call) => resume_os(call, stage, deadline, &execution.environment)?,
             ReplProgress::NameLookup(lookup) => {
@@ -530,9 +530,10 @@ fn resume_host(
     stage: FeedStage,
     phase: HookEvent,
     hook: &Value,
-    deadline: Instant,
+    deadlines: &FeedDeadlines,
     execution: &FeedEnv,
 ) -> Result<ReplProgress, FeedDone> {
+    let deadline = deadlines.host;
     let (context, result) = dispatch_before_deadline(
         deadline,
         |deadline| {
@@ -549,6 +550,10 @@ fn resume_host(
                 &execution.logger,
                 &execution.environment,
                 &execution.correlation,
+                crate::monty_compose::ComposeDeadline {
+                    clock: Arc::clone(&deadlines.clock),
+                    at: deadlines.injected,
+                },
             );
             Ok((context, result))
         },
@@ -786,7 +791,16 @@ mod tests {
                 };
                 assert!(
                     registry
-                        .invoke(&context, &crate::noop_logger(), &environment, &None)
+                        .invoke(
+                            &context,
+                            &crate::noop_logger(),
+                            &environment,
+                            &None,
+                            crate::monty_compose::ComposeDeadline {
+                                clock: Arc::new(crate::SystemClock),
+                                at: deadline
+                            }
+                        )
                         .is_ok()
                 );
                 Ok(())
