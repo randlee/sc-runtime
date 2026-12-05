@@ -54,9 +54,42 @@ impl Client {
     /// Returns [`TransportError::Request`] when the reqwest client cannot be
     /// built, or on a non-Unix target when `endpoint` is a UDS path.
     pub fn new(endpoint: Endpoint) -> Result<Self, TransportError> {
+        Self::with_timeouts(endpoint, CONNECT_TIMEOUT, REQUEST_TIMEOUT)
+    }
+
+    /// Builds a client with caller-supplied failure guards for integration tests.
+    ///
+    /// # Errors
+    /// Returns the same construction errors as [`Self::new`].
+    #[cfg(feature = "test-hooks")]
+    pub fn new_with_test_timeouts(
+        endpoint: Endpoint,
+        connect: std::time::Duration,
+        request: std::time::Duration,
+    ) -> Result<Self, TransportError> {
+        Self::with_timeouts(endpoint, connect, request)
+    }
+
+    /// Exercises request-timeout classification with controlled input.
+    #[cfg(feature = "test-hooks")]
+    #[must_use]
+    pub fn classify_test_request_timeout(endpoint: Endpoint) -> TransportError {
+        classify_parts(
+            &endpoint,
+            true,
+            false,
+            "controlled request timeout".to_owned(),
+        )
+    }
+
+    fn with_timeouts(
+        endpoint: Endpoint,
+        connect: std::time::Duration,
+        request: std::time::Duration,
+    ) -> Result<Self, TransportError> {
         let builder = reqwest::Client::builder()
-            .connect_timeout(CONNECT_TIMEOUT)
-            .timeout(REQUEST_TIMEOUT);
+            .connect_timeout(connect)
+            .timeout(request);
         let (builder, base) = match &endpoint {
             Endpoint::Tcp(addr) => (builder, format!("http://{addr}")),
             Endpoint::Uds(path) => {
@@ -187,13 +220,19 @@ fn body_preview(bytes: &[u8]) -> String {
 }
 
 fn classify(endpoint: &Endpoint, err: reqwest::Error) -> TransportError {
-    if err.is_timeout() {
-        return TransportError::timed_out(endpoint.clone(), err.to_string());
+    let timeout = err.is_timeout();
+    let down = !timeout && is_daemon_down(&err);
+    classify_parts(endpoint, timeout, down, err.to_string())
+}
+
+fn classify_parts(endpoint: &Endpoint, timeout: bool, down: bool, cause: String) -> TransportError {
+    if timeout {
+        TransportError::timed_out(endpoint.clone(), cause)
+    } else if down {
+        TransportError::daemon_not_running(endpoint.clone(), cause)
+    } else {
+        TransportError::request(endpoint.clone(), cause)
     }
-    if is_daemon_down(&err) {
-        return TransportError::daemon_not_running(endpoint.clone(), err.to_string());
-    }
-    TransportError::request(endpoint.clone(), err.to_string())
 }
 
 fn is_daemon_down(err: &reqwest::Error) -> bool {

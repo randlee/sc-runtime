@@ -5,6 +5,18 @@ mod hang_guard;
 use sc_transport::{Client, Endpoint, TransportError};
 use serde::{Deserialize, Serialize};
 
+fn guarded_client(endpoint: Endpoint) -> Result<Client, TransportError> {
+    Client::new_with_test_timeouts(endpoint, hang_guard::HANG_GUARD, hang_guard::HANG_GUARD)
+}
+
+#[test]
+fn controlled_request_timeout_has_timeout_class() {
+    let endpoint = Endpoint::Tcp(([127, 0, 0, 1], 9).into());
+    let error = Client::classify_test_request_timeout(endpoint);
+    assert!(matches!(error, TransportError::TimedOut { .. }));
+    assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Named {
     name: String,
@@ -16,14 +28,14 @@ async fn header_names_are_validated_and_valid_headers_are_sent() {
 
     let endpoint = Endpoint::Tcp(([127, 0, 0, 1], 0).into());
     for name in ["", "bad name", "bad\nname"] {
-        let error = Client::new(endpoint.clone())
+        let error = guarded_client(endpoint.clone())
             .unwrap()
             .with_header(name, "value")
             .expect_err("invalid header name");
         assert!(matches!(error, TransportError::Request { .. }));
         assert_eq!(error.code(), "TRANSPORT.REQUEST");
     }
-    let error = Client::new(endpoint)
+    let error = guarded_client(endpoint)
         .unwrap()
         .with_header("x-valid", "bad\nvalue")
         .expect_err("invalid header value");
@@ -50,7 +62,7 @@ async fn header_names_are_validated_and_valid_headers_are_sent() {
                 .unwrap();
             String::from_utf8(request).unwrap()
         });
-        let client = Client::new(Endpoint::Tcp(address))
+        let client = guarded_client(Endpoint::Tcp(address))
             .unwrap()
             .with_header("X-Request-Id", "test-123")
             .unwrap();
@@ -101,7 +113,7 @@ async fn uds_endpoint(name: &str) -> (tempfile::TempDir, Endpoint, tokio::net::U
 async fn post_and_get_over_uds() {
     let (_dir, endpoint, listener) = uds_endpoint("daemon.sock").await;
     let server = common::spawn_unix(listener);
-    let client = Client::new(endpoint).unwrap();
+    let client = guarded_client(endpoint).unwrap();
     let echoed: Named = client
         .post(
             "/echo",
@@ -124,7 +136,7 @@ async fn post_and_get_over_tcp() {
         .unwrap();
     let addr = listener.local_addr().unwrap();
     let server = common::spawn_tcp(listener);
-    let client = Client::new(Endpoint::Tcp(addr)).unwrap();
+    let client = guarded_client(Endpoint::Tcp(addr)).unwrap();
     let echoed: Named = client
         .post(
             "/echo",
@@ -147,7 +159,7 @@ async fn undecodable_body_is_not_daemon_not_running() {
         .unwrap();
     let addr = listener.local_addr().unwrap();
     let server = common::spawn_tcp(listener);
-    let client = Client::new(Endpoint::Tcp(addr)).unwrap();
+    let client = guarded_client(Endpoint::Tcp(addr)).unwrap();
     let err = client.get::<Named>("/bad").await.expect_err("not json");
     match err {
         TransportError::ResponseDecode {
@@ -172,48 +184,44 @@ async fn non_success_status_still_deserializes() {
         .unwrap();
     let addr = listener.local_addr().unwrap();
     let server = common::spawn_tcp(listener);
-    let client = Client::new(Endpoint::Tcp(addr)).unwrap();
+    let client = guarded_client(Endpoint::Tcp(addr)).unwrap();
     let body: Named = client.get("/missing").await.unwrap();
     assert_eq!(body.name, "missing");
     server.abort();
 }
 
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn hung_route_times_out() {
-    use tokio::io::AsyncReadExt;
-
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
         .await
-        .unwrap();
-    let addr = listener.local_addr().unwrap();
-    // Keep Tokio's paused clock from auto-advancing while network I/O is pending.
-    let (clock_started_tx, clock_started_rx) = tokio::sync::oneshot::channel();
-    let (clock_release_tx, clock_release_rx) = std::sync::mpsc::channel();
-    let clock_guard = tokio::task::spawn_blocking(move || {
-        let _ = clock_started_tx.send(());
-        let _ = clock_release_rx.recv();
-    });
-    clock_started_rx.await.expect("clock guard started");
-    let (entered_tx, entered_rx) = tokio::sync::oneshot::channel();
+        .expect("bind listener");
+    let addr = listener.local_addr().expect("listener address");
+    let entered = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let observed = std::sync::Arc::clone(&entered);
     let server = tokio::spawn(async move {
-        let (mut stream, _) = listener.accept().await.unwrap();
+        use tokio::io::AsyncReadExt;
+        let (mut stream, _) = listener.accept().await.expect("accept request");
         let mut request = [0_u8; 1024];
-        let size = stream.read(&mut request).await.unwrap();
-        assert!(size > 0, "client sent a request");
-        entered_tx.send(()).unwrap();
+        if stream.read(&mut request).await.expect("read request") > 0 {
+            observed.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
         std::future::pending::<()>().await;
     });
-    let client = Client::new(Endpoint::Tcp(addr)).unwrap();
-    let request = tokio::spawn(async move { client.get::<Named>("/hang").await });
-    entered_rx.await.expect("server received request");
-    tokio::time::advance(std::time::Duration::from_secs(2)).await;
-    clock_release_tx.send(()).expect("release clock guard");
-    clock_guard.await.expect("clock guard completed");
-    let err = request.await.unwrap().expect_err("hang");
-    assert!(matches!(err, TransportError::TimedOut { .. }), "{err:?}");
-    assert!(!matches!(err, TransportError::DaemonNotRunning { .. }));
-    assert!(!matches!(err, TransportError::ResponseDecode { .. }));
-    assert_eq!(err.code(), "TRANSPORT.TIMED_OUT");
+    let client = Client::new(Endpoint::Tcp(addr)).expect("production client");
+    let result = tokio::time::timeout(hang_guard::HANG_GUARD, client.get::<Named>("/hang"))
+        .await
+        .unwrap_or_else(|_| {
+            panic!(
+                "request hang guard; server_received={}",
+                entered.load(std::sync::atomic::Ordering::SeqCst)
+            )
+        });
+    let error = result.expect_err("hung route");
+    assert!(
+        matches!(error, TransportError::TimedOut { .. }),
+        "{error:?}"
+    );
+    assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
     server.abort();
 }
 
@@ -222,10 +230,10 @@ async fn hung_route_times_out() {
 async fn missing_socket_is_daemon_not_running() {
     let dir = tempfile::tempdir().unwrap();
     let endpoint = Endpoint::Uds(dir.path().join("missing.sock"));
-    let client = Client::new(endpoint.clone()).unwrap();
+    let client = guarded_client(endpoint.clone()).unwrap();
     let err = client.get::<Named>("/doc").await.expect_err("missing");
     assert_down(&err, &endpoint);
-    let again = Client::new(endpoint.clone()).unwrap();
+    let again = guarded_client(endpoint.clone()).unwrap();
     let second = again.get::<Named>("/doc").await.expect_err("missing again");
     assert_down(&second, &endpoint);
 }
@@ -238,7 +246,7 @@ async fn stale_socket_is_daemon_not_running() {
     let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
     drop(listener);
     let endpoint = Endpoint::Uds(path);
-    let client = Client::new(endpoint.clone()).unwrap();
+    let client = guarded_client(endpoint.clone()).unwrap();
     let err = client.get::<Named>("/doc").await.expect_err("stale");
     assert_down(&err, &endpoint);
 }
@@ -250,7 +258,7 @@ async fn directory_path_is_a_connect_failure() {
     let path = dir.path().join("not-socket");
     std::fs::create_dir(&path).unwrap();
     let endpoint = Endpoint::Uds(path);
-    let client = Client::new(endpoint).unwrap();
+    let client = guarded_client(endpoint).unwrap();
     let err = client.get::<Named>("/doc").await.expect_err("directory");
     assert!(
         matches!(
@@ -280,7 +288,7 @@ async fn body_read_reset_is_not_response_decode() {
         drop(stream);
     });
     let endpoint = Endpoint::Tcp(addr);
-    let client = Client::new(endpoint).unwrap();
+    let client = guarded_client(endpoint).unwrap();
     let err = client.get::<Named>("/doc").await.expect_err("reset");
     assert!(
         !matches!(err, TransportError::ResponseDecode { .. }),

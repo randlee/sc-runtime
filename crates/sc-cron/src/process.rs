@@ -352,7 +352,9 @@ pub(crate) async fn supervise_with_correlation(
         #[cfg(windows)]
         command.wrap(JobObject);
         let mut tree = Tree {
-            child: command.spawn()?,
+            child: command
+                .spawn()
+                .map_err(|error| stage_error("spawn", error))?,
             reaped: false,
         };
         let stdin = tree.child.stdin().take();
@@ -378,7 +380,7 @@ pub(crate) async fn supervise_with_correlation(
             }
         };
         let (status, output_error) = if let Some((status, output_error)) = finished {
-            let status = status?;
+            let status = status.map_err(|error| stage_error("wait", error))?;
             tree.reaped = true;
             // The leader is gone and the pipes are closed, but a member of its
             // group or job may be left, having let go of the pipes: end it, so
@@ -386,7 +388,9 @@ pub(crate) async fn supervise_with_correlation(
             try_kill(&mut tree, &logger, correlation.clone());
             (Some(status), output_error)
         } else {
-            reap_killed_with_timer(&mut tree, &logger, correlation, start_reap_timer).await?;
+            reap_killed_with_timer(&mut tree, &logger, correlation, start_reap_timer)
+                .await
+                .map_err(|error| stage_error("reap", error))?;
             (None, None)
         };
         Ok((
@@ -400,6 +404,10 @@ pub(crate) async fn supervise_with_correlation(
     }
     .await;
     result.map_err(|error| crate::CronError::HookFailed(error.to_string()))
+}
+
+fn stage_error(stage: &str, error: io::Error) -> io::Error {
+    io::Error::new(error.kind(), format!("{stage}: {error}"))
 }
 
 fn start_reap_timer(bound: tokio::sync::oneshot::Sender<()>) -> io::Result<()> {
@@ -764,11 +772,38 @@ mod tests {
         use std::io::Read;
         use std::os::unix::fs::PermissionsExt;
         use std::path::PathBuf;
-        use std::process::Command;
         use std::sync::mpsc;
-        use std::time::Duration;
+        use tokio::process::Command;
 
         use super::*;
+
+        fn child_env() -> ChildEnv {
+            ChildEnv::Only {
+                keep: vec![],
+                set: vec![("PATH".into(), "/usr/bin:/bin".into())],
+            }
+        }
+
+        #[tokio::test]
+        async fn spawn_failure_names_the_supervisor_stage() {
+            let root = tempfile::tempdir().expect("root");
+            let missing = root.path().join("missing-program");
+            let spec = ChildSpec {
+                program: &missing,
+                args: vec![],
+                cwd: root.path(),
+                input: b"",
+                env: child_env(),
+            };
+            let error = tokio::time::timeout(
+                crate::ManualClock::HANG_GUARD,
+                supervise(&spec, 64, std::future::pending()),
+            )
+            .await
+            .expect("spawn hang guard")
+            .expect_err("missing program");
+            assert!(error.to_string().contains("spawn:"), "{error}");
+        }
 
         struct Tree {
             dir: tempfile::TempDir,
@@ -776,14 +811,24 @@ mod tests {
         }
 
         impl Tree {
-            fn new() -> Self {
+            async fn new() -> Self {
                 let dir = tempfile::tempdir().expect("tempdir");
                 let script = dir.path().join("tree.sh");
                 fs::write(&script, TREE).expect("script");
                 fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).expect("chmod");
                 for pipe in ["ready", "life"] {
-                    let made = Command::new("mkfifo").arg(dir.path().join(pipe)).status();
-                    assert!(made.expect("mkfifo").success());
+                    let made = tokio::time::timeout(
+                        crate::ManualClock::HANG_GUARD,
+                        Command::new("/usr/bin/mkfifo")
+                            .kill_on_drop(true)
+                            .env_clear()
+                            .arg(dir.path().join(pipe))
+                            .output(),
+                    )
+                    .await
+                    .unwrap_or_else(|_| panic!("mkfifo hang guard; pipe={pipe}"))
+                    .expect("mkfifo");
+                    assert!(made.status.success(), "mkfifo {pipe}: {made:?}");
                 }
                 Self { dir, script }
             }
@@ -796,7 +841,7 @@ mod tests {
                     args: vec![self.script.clone().into(), self.dir.path().into()],
                     cwd: self.dir.path(),
                     input: b"",
-                    env: ChildEnv::Inherit,
+                    env: child_env(),
                 }
             }
 
@@ -817,16 +862,21 @@ mod tests {
         }
 
         async fn wait(receiver: mpsc::Receiver<()>, what: &str) {
-            let heard =
-                tokio::task::spawn_blocking(move || receiver.recv_timeout(Duration::from_secs(10)))
-                    .await
-                    .expect("join");
-            assert!(heard.is_ok(), "timed out waiting for {what}");
+            let heard = tokio::time::timeout(
+                crate::ManualClock::HANG_GUARD,
+                tokio::task::spawn_blocking(move || {
+                    receiver.recv_timeout(crate::ManualClock::HANG_GUARD)
+                }),
+            )
+            .await
+            .unwrap_or_else(|_| panic!("hang guard joining pipe reader for {what}"))
+            .expect("join");
+            assert!(heard.is_ok(), "hang guard waiting for {what}: {heard:?}");
         }
 
         #[tokio::test]
         async fn expiry_kills_the_child_and_everything_it_started() {
-            let tree = Tree::new();
+            let tree = Tree::new().await;
             let (ready, life) = (tree.read("ready"), tree.read("life"));
             let (expire, expired) = tokio::sync::oneshot::channel::<()>();
             let spec = tree.spec();
@@ -838,7 +888,11 @@ mod tests {
                 expire.send(()).expect("supervisor is waiting");
                 wait(life, "the whole tree to die").await;
             };
-            let (captured, ()) = tokio::join!(run, drive);
+            let (captured, ()) = tokio::time::timeout(crate::ManualClock::HANG_GUARD, async {
+                tokio::join!(run, drive)
+            })
+            .await
+            .expect("tree supervision hang guard");
             assert!(
                 captured.expect("supervise").status.is_none(),
                 "killed, no status"
@@ -847,7 +901,7 @@ mod tests {
 
         #[tokio::test]
         async fn dropping_the_supervisor_kills_the_child_and_everything_it_started() {
-            let tree = Tree::new();
+            let tree = Tree::new().await;
             let (ready, life) = (tree.read("ready"), tree.read("life"));
             let spec = tree.spec();
             let run = supervise(&spec, 1024, std::future::pending());
@@ -866,7 +920,7 @@ mod tests {
         /// ends the run with its status.
         #[tokio::test]
         async fn a_member_left_behind_by_an_exited_child_is_killed_with_the_group() {
-            let tree = Tree::new();
+            let tree = Tree::new().await;
             let (ready, life) = (tree.read("ready"), tree.read("life"));
             let script = tree.dir.path().join("leaves.sh");
             fs::write(
@@ -880,7 +934,7 @@ mod tests {
                 args: vec![script.into(), tree.dir.path().into()],
                 cwd: tree.dir.path(),
                 input: b"",
-                env: ChildEnv::Inherit,
+                env: child_env(),
             };
             let (expire, expired) = tokio::sync::oneshot::channel::<()>();
             let run = supervise(&spec, 1024, async {
@@ -891,7 +945,11 @@ mod tests {
                 expire.send(()).expect("supervisor is waiting");
                 wait(life, "the member to die with the group").await;
             };
-            let (captured, ()) = tokio::join!(run, drive);
+            let (captured, ()) = tokio::time::timeout(crate::ManualClock::HANG_GUARD, async {
+                tokio::join!(run, drive)
+            })
+            .await
+            .expect("background member supervision hang guard");
             assert!(
                 captured.expect("supervise").status.is_none(),
                 "killed at expiry"
@@ -901,11 +959,15 @@ mod tests {
                 args: vec!["-c".into(), "exit 0".into()],
                 cwd: tree.dir.path(),
                 input: b"",
-                env: ChildEnv::Inherit,
+                env: child_env(),
             };
-            let done = supervise(&alone, 64, std::future::pending())
-                .await
-                .expect("supervise");
+            let done = tokio::time::timeout(
+                crate::ManualClock::HANG_GUARD,
+                supervise(&alone, 64, std::future::pending()),
+            )
+            .await
+            .expect("child exit hang guard")
+            .expect("supervise");
             assert_eq!(done.status.and_then(|s| s.code()), Some(0));
         }
 
@@ -918,7 +980,7 @@ mod tests {
         /// member sleeps on and the test times out.
         #[tokio::test]
         async fn a_member_that_let_go_of_the_pipes_is_killed_when_the_child_exits() {
-            let tree = Tree::new();
+            let tree = Tree::new().await;
             let life = tree.read("life");
             let script = tree.dir.path().join("detached.sh");
             fs::write(
@@ -932,11 +994,15 @@ mod tests {
                 args: vec![script.into(), tree.dir.path().into()],
                 cwd: tree.dir.path(),
                 input: b"",
-                env: ChildEnv::Inherit,
+                env: child_env(),
             };
-            let captured = supervise(&spec, 1024, std::future::pending())
-                .await
-                .expect("supervise");
+            let captured = tokio::time::timeout(
+                crate::ManualClock::HANG_GUARD,
+                supervise(&spec, 1024, std::future::pending()),
+            )
+            .await
+            .expect("detached child hang guard")
+            .expect("supervise");
             assert_eq!(captured.status.and_then(|s| s.code()), Some(0));
             wait(life, "the detached member to die with the group").await;
         }
@@ -949,11 +1015,15 @@ mod tests {
                 args: vec!["-c".into(), "cat; echo out; echo err >&2; exit 7".into()],
                 cwd: dir.path(),
                 input: b"in\n",
-                env: ChildEnv::Inherit,
+                env: child_env(),
             };
-            let captured = supervise(&spec, 1024, std::future::pending())
-                .await
-                .expect("supervise");
+            let captured = tokio::time::timeout(
+                crate::ManualClock::HANG_GUARD,
+                supervise(&spec, 1024, std::future::pending()),
+            )
+            .await
+            .expect("child output hang guard")
+            .expect("supervise");
             assert_eq!(captured.status.and_then(|status| status.code()), Some(7));
             assert_eq!(captured.stdout.bytes, b"in\nout\n");
             assert_eq!(captured.stderr.bytes, b"err\n");
