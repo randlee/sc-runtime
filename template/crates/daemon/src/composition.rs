@@ -89,13 +89,13 @@ impl CronServices {
     ///
     /// # Errors
     /// Returns typed policy, database-path validation, or scheduler-open failures.
-    pub fn open_scheduler(self, config: &crate::cron::CronConfig, instance_root: &std::path::Path, logger: sc_command::observability::SharedCanonicalLog)
-        -> Result<sc_cron::Scheduler<sc_cron::SqliteScheduleStore, sc_cron::SystemClock, sc_cron::SystemJitter>, sc_cron::CronError> {
+    pub fn open_scheduler(self, config: &crate::cron::CronConfig, database: sc_runtime_db_sqlite::SharedDb, logger: sc_command::observability::SharedCanonicalLog)
+        -> Result<sc_cron::Scheduler<sc_cron::CronStorage, sc_cron::SystemClock, sc_cron::SystemJitter>, sc_cron::CronError> {
         let mut hook_environment = config.hook_environment_host()?;
         if let Some(resolver) = self.resolver {
             hook_environment = hook_environment.with_reference_resolver(resolver);
         }
-        let scheduler = crate::cron::open(config, instance_root, logger, hook_environment,
+        let scheduler = crate::cron::open(config, database, logger, hook_environment,
             #[cfg(feature = "monty")] self.hosts,
         )?;
         match self.capacity {
@@ -118,9 +118,6 @@ pub async fn run(
     let targets = crate::store_targets(config, transport_name)
         .map_err(|error| crate::agent_error::transport_error(&error))?;
     #[cfg(feature = "cron")]
-    let instance_root = crate::instance_root(config, transport_name)
-        .map_err(|error| crate::agent_error::transport_error(&error))?;
-    #[cfg(feature = "cron")]
     let cron_config = config.cron.clone();
     #[cfg(feature = "cron")]
     let cron_logger = observability.logger();
@@ -135,7 +132,7 @@ pub async fn run(
             #[cfg(feature = "cron")]
             {
                 // Endpoint validation and daemon.lock precede every database open.
-                let runtime = match cron_services.start(&cron_config, &instance_root, cron_logger) {
+                let runtime = match cron_services.start(&cron_config, stores.sqlite_database(), cron_logger) {
                     Ok(runtime) => runtime,
                     Err(error) => {
                         let failure = sc_runtime::RuntimeError::stores_failed(
@@ -262,7 +259,7 @@ fn report_cron_failure(logger: &sc_command::observability::SharedCanonicalLog, e
 /// Call shutdown after closing intake; dropping this handle is not a physical join.
 #[cfg(feature = "cron")]
 pub struct CronRuntime<
-    S: sc_cron::ScheduleStore = sc_cron::SqliteScheduleStore,
+    S: sc_cron::AsyncStore = sc_cron::CronStorage,
     C: sc_cron::Clock = sc_cron::SystemClock,
     J: sc_cron::JitterSource = sc_cron::SystemJitter,
 > {
@@ -288,7 +285,7 @@ impl CronServices {
     ///
     /// # Errors
     /// Returns configuration, open, capacity or cooperative worker startup errors.
-    pub fn start(mut self, config: &crate::cron::CronConfig, instance_root: &std::path::Path,
+    pub fn start(mut self, config: &crate::cron::CronConfig, database: sc_runtime_db_sqlite::SharedDb,
                  logger: sc_command::observability::SharedCanonicalLog) -> Result<CronRuntime, sc_cron::CronError> {
         let opening = Self {
             resolver: self.resolver.take(),
@@ -296,7 +293,7 @@ impl CronServices {
             hosts: std::mem::take(&mut self.hosts),
             ..Self::default()
         };
-        let scheduler = opening.open_scheduler(config, instance_root, logger)?;
+        let scheduler = opening.open_scheduler(config, database, logger)?;
         self.start_with_scheduler(scheduler)
     }
 
@@ -308,7 +305,7 @@ impl CronServices {
     /// Returns invalid capacity or unsupported/cooperative worker startup errors.
     pub fn start_with_scheduler<S, C, J>(mut self, scheduler: sc_cron::Scheduler<S, C, J>)
         -> Result<CronRuntime<S, C, J>, sc_cron::CronError>
-    where S: sc_cron::ScheduleStore + 'static, C: sc_cron::Clock + 'static,
+    where S: sc_cron::AsyncStore + 'static, C: sc_cron::Clock + 'static,
           J: sc_cron::JitterSource + 'static,
     {
         let job = self.job.take().unwrap_or_else(|| {
@@ -337,7 +334,7 @@ impl CronServices {
 
 #[cfg(feature = "cron")]
 impl<S, C, J> CronRuntime<S, C, J>
-where S: sc_cron::ScheduleStore + 'static, C: sc_cron::Clock + 'static,
+where S: sc_cron::AsyncStore + 'static, C: sc_cron::Clock + 'static,
       J: sc_cron::JitterSource + 'static,
 {
     /// Shares the native scheduler for application extensions. Scoped command calls

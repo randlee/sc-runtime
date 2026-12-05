@@ -25,12 +25,7 @@ async fn report_only_keeps_an_injected_daemon_down_report() {
         "absent".into(),
     ];
     let command = parse(&args).expect("parse");
-    assert!(!matches!(
-        command.command,
-        CliCommand::Daemon {
-            action: DaemonAction::Start
-        }
-    ));
+    assert!(!matches!(command, Command::DaemonStart { .. }));
     let called = std::cell::Cell::new(false);
     let (code, text) = execute_inner(command, async |flag, path, body, json| {
         called.set(true);
@@ -62,13 +57,7 @@ async fn report_only_keeps_an_injected_daemon_down_report() {
     assert_eq!(body["error"]["details"]["cause"], "controlled refusal");
     assert!(matches!(
         parse(&["daemon".into(), "start".into()]).expect("start"),
-        CliArgs {
-            json: false,
-            command: CliCommand::Daemon {
-                action: DaemonAction::Start
-            },
-            ..
-        }
+        Command::DaemonStart { json: false }
     ));
     let binary = daemon_binary().expect("binary");
     assert!(

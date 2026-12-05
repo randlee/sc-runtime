@@ -1,4 +1,4 @@
-include!("layouts/{{ db | replace: "postgres", "remote" | replace: "mysql", "remote" }}/{{db}}.rs");
+include!("layouts/{{db}}.rs");
 
 {% if db != "none" %}
 pub use schema::redact_url_credentials;
