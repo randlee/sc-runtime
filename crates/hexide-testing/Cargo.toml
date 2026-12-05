@@ -8,7 +8,7 @@ homepage.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Deterministic test tools from Hexide's deterministic-tests guideline: one hang guard, virtual time, guarded waits, declared child environments."
+description = "Test tools for patterns the Hexide architecture documents, starting with its deterministic-tests guideline: one hang guard, virtual time, guarded waits, declared child environments."
 keywords = ["testing", "deterministic", "flaky", "hexide"]
 categories = ["development-tools::testing"]
 # Flipped at the first publish (owner's call); then the crate moves to the hexide repository.

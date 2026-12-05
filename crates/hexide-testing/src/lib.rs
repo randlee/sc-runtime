@@ -1,5 +1,7 @@
-//! Deterministic test tools, from Hexide's deterministic-tests guideline
-//! (`docs/guidelines/deterministic-tests.md` in the hexide repository).
+//! Test tools for patterns the Hexide architecture documents. Each item
+//! implements a pattern a Hexide document endorses; the first set comes from the
+//! deterministic-tests guideline (`docs/guidelines/deterministic-tests.md` in the
+//! hexide repository).
 //!
 //! A test's result depends only on the code under test and the inputs the test
 //! declares. This crate holds the pieces every such test needs: the one hang
