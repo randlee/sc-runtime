@@ -234,11 +234,14 @@ impl std::error::Error for ConfigError {
 }
 
 fn join_list(items: impl IntoIterator<Item = impl fmt::Display>) -> String {
-    items
-        .into_iter()
-        .map(|item| item.to_string())
-        .collect::<Vec<_>>()
-        .join(", ")
+    let mut rendered = String::new();
+    for (index, item) in items.into_iter().enumerate() {
+        if index > 0 {
+            rendered.push_str(", ");
+        }
+        rendered.push_str(&item.to_string());
+    }
+    rendered
 }
 
 #[cfg(test)]
