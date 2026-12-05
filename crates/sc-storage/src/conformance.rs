@@ -235,7 +235,7 @@ pub(crate) mod memory {
     #[cfg(feature = "async")]
     use crate::{
         AtomicStorage, Storage, StorageQuery, Transaction, TransactionDriver, TransactionFuture,
-        TransactionSpec, validate_key,
+        TransactionMode, TransactionSpec, validate_key,
     };
     use crate::{
         Condition, Filter, FilterOperator as Op, Order, RowDescription, StorageErrorKind,
@@ -246,7 +246,7 @@ pub(crate) mod memory {
         num::NonZeroU32,
         sync::{
             Arc, Condvar, Mutex,
-            atomic::{AtomicUsize, Ordering as AtomicOrdering},
+            atomic::{AtomicU64, AtomicUsize, Ordering as AtomicOrdering},
         },
     };
 
@@ -261,6 +261,7 @@ pub(crate) mod memory {
     #[derive(Default)]
     pub(crate) struct Database {
         pub(crate) rows: Mutex<Vec<StoredRow>>,
+        revision: AtomicU64,
         forced_conflicts: AtomicUsize,
         next_gate: Mutex<Option<CommitGate>>,
     }
@@ -295,11 +296,31 @@ pub(crate) mod memory {
             consume(&self.db.forced_conflicts)
         }
 
-        pub(crate) fn commit_snapshot(&self, rows: Vec<StoredRow>) -> Result<(), StorageError> {
-            if let Some(gate) = self.db.next_gate.lock().map_err(|_| poisoned())?.take() {
+        pub(crate) fn snapshot(&self) -> Result<(Vec<StoredRow>, u64), StorageError> {
+            let rows = self.db.rows.lock().map_err(|_| poisoned())?;
+            let revision = self.db.revision.load(AtomicOrdering::SeqCst);
+            Ok((rows.clone(), revision))
+        }
+
+        pub(crate) fn mark_changed(&self) {
+            self.db.revision.fetch_add(1, AtomicOrdering::SeqCst);
+        }
+
+        pub(crate) fn commit_snapshot(
+            &self,
+            expected_revision: u64,
+            rows: Vec<StoredRow>,
+        ) -> Result<(), StorageError> {
+            let gate = self.db.next_gate.lock().map_err(|_| poisoned())?.take();
+            if let Some(gate) = gate {
                 gate.park();
             }
-            *self.db.rows.lock().map_err(|_| poisoned())? = rows;
+            let mut current = self.db.rows.lock().map_err(|_| poisoned())?;
+            if self.db.revision.load(AtomicOrdering::SeqCst) != expected_revision {
+                return Err(conflict());
+            }
+            *current = rows;
+            self.mark_changed();
             Ok(())
         }
     }
@@ -368,6 +389,7 @@ pub(crate) mod memory {
             let stored = stored_row::<T>(value)?;
             let mut rows = self.db.rows.lock().map_err(|_| poisoned())?;
             upsert(&mut rows, stored);
+            self.mark_changed();
             Ok(())
         }
     }
@@ -403,6 +425,7 @@ pub(crate) mod memory {
                 .position(|row| row.table == T::TABLE && row_key(row) == key)
             {
                 rows.remove(index);
+                self.mark_changed();
                 Ok(true)
             } else {
                 Ok(false)
@@ -423,7 +446,7 @@ pub(crate) mod memory {
         {
             let mut attempts = 0;
             loop {
-                let mut working = self.db.rows.lock().map_err(|_| poisoned())?.clone();
+                let (mut working, revision) = self.snapshot()?;
                 let (result, aborted) = {
                     let mut driver = MemoryDriver { rows: &mut working };
                     let result = {
@@ -448,6 +471,9 @@ pub(crate) mod memory {
                     }
                     Err(error) => return Err(error),
                 };
+                if spec.mode() == TransactionMode::ReadOnly {
+                    return Ok(value);
+                }
                 if self.consume_conflict() {
                     attempts += 1;
                     if attempts < 5 {
@@ -455,8 +481,17 @@ pub(crate) mod memory {
                     }
                     return Err(conflict());
                 }
-                self.commit_snapshot(working)?;
-                return Ok(value);
+                match self.commit_snapshot(revision, working) {
+                    Ok(()) => return Ok(value),
+                    Err(error) if error.kind() == StorageErrorKind::Conflict => {
+                        attempts += 1;
+                        if attempts < 5 {
+                            continue;
+                        }
+                        return Err(error);
+                    }
+                    Err(error) => return Err(error),
+                }
             }
         }
     }
@@ -543,6 +578,7 @@ pub(crate) mod memory {
         }
     }
 
+    #[cfg(feature = "blocking")]
     pub(crate) fn poison_error() -> StorageError {
         poisoned()
     }
@@ -806,6 +842,90 @@ pub(crate) mod memory {
                     .unwrap()
                     .len(),
                 1
+            );
+        }
+
+        #[test]
+        fn async_conflicting_commit_retries_without_erasing_other_writer() {
+            use crate::conformance::{Item, fixtures::item};
+            use crate::{AtomicStorage, Storage, TransactionMode, TransactionSpec};
+            use std::sync::atomic::Ordering;
+
+            let storage = MemoryStorage::new();
+            let gate = storage.hold_commit();
+            let attempts = Arc::new(AtomicUsize::new(0));
+            let worker_attempts = Arc::clone(&attempts);
+            let worker_storage = storage.clone();
+            let worker = thread::spawn(move || {
+                block_on(worker_storage.transaction(
+                    &TransactionSpec::new("parked writer", TransactionMode::ReadWrite),
+                    move |tx| {
+                        worker_attempts.fetch_add(1, Ordering::SeqCst);
+                        let row = item(1, "parked", None);
+                        Box::pin(async move { tx.write(&row).await })
+                    },
+                ))
+            });
+            gate.wait_parked();
+            block_on(storage.transaction(
+                &TransactionSpec::new("intervening writer", TransactionMode::ReadWrite),
+                |tx| {
+                    let row = item(2, "intervening", None);
+                    Box::pin(async move { tx.write(&row).await })
+                },
+            ))
+            .unwrap();
+            gate.release();
+            worker.join().unwrap().unwrap();
+
+            let ids: Vec<_> = block_on(Storage::<Item>::read_all(&storage))
+                .unwrap()
+                .into_iter()
+                .map(|row| row.id)
+                .collect();
+            assert_eq!(ids, [2, 1]);
+            assert_eq!(attempts.load(Ordering::SeqCst), 2);
+        }
+
+        #[test]
+        fn async_read_only_transaction_does_not_replace_concurrent_write() {
+            use crate::conformance::{Item, fixtures::item};
+            use crate::{AtomicStorage, Storage, TransactionMode, TransactionSpec};
+            use std::sync::mpsc;
+
+            let storage = MemoryStorage::new();
+            let (started_tx, started_rx) = mpsc::sync_channel(0);
+            let (release_tx, release_rx) = mpsc::sync_channel(0);
+            let mut release_rx = Some(release_rx);
+            let worker_storage = storage.clone();
+            let worker = thread::spawn(move || {
+                block_on(worker_storage.transaction(
+                    &TransactionSpec::new("read-only observer", TransactionMode::ReadOnly),
+                    move |_| {
+                        started_tx.send(()).unwrap();
+                        let release_rx = release_rx.take().unwrap();
+                        Box::pin(async move {
+                            release_rx.recv().unwrap();
+                            Ok(())
+                        })
+                    },
+                ))
+            });
+            started_rx.recv().unwrap();
+            block_on(Storage::<Item>::write(
+                &storage,
+                &item(2, "intervening", None),
+            ))
+            .unwrap();
+            release_tx.send(()).unwrap();
+            worker.join().unwrap().unwrap();
+            assert_eq!(
+                block_on(Storage::<Item>::read_all(&storage))
+                    .unwrap()
+                    .into_iter()
+                    .map(|row| row.id)
+                    .collect::<Vec<_>>(),
+                [2]
             );
         }
     }
