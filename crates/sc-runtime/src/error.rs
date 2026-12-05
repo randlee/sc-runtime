@@ -149,6 +149,17 @@ impl RuntimeError {
         failure
     }
 
+    pub(crate) fn instance_failed_at(
+        operation: &str,
+        path: &std::path::Path,
+        cause: std::io::Error,
+    ) -> Self {
+        let detail = format!("{operation} {}: {cause}", path.display());
+        let mut failure = Self::instance_failed(cause);
+        failure.cause = Some(detail);
+        failure
+    }
+
     /// Maps a transport failure onto the assembly step that produced it.
     pub(crate) fn from_transport(step: TransportStep, err: TransportError) -> Self {
         let remediation = err.recovery().to_owned();

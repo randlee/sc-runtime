@@ -35,6 +35,7 @@ pub struct DaemonFixture {
     client: Client,
     endpoint: Endpoint,
     instance_root: PathBuf,
+    // Fields drop in order: stop and join before the temporary root is removed.
     running: Running,
     _temp: tempfile::TempDir,
 }
@@ -181,6 +182,7 @@ where
 
 /// Owns shutdown and thread joining during startup and fixture use.
 struct Running {
+    // Dropping the sender requests shutdown before the join guard blocks.
     shutdown: Option<oneshot::Sender<()>>,
     thread: Option<JoinGuard>,
 }
@@ -233,8 +235,16 @@ async fn join_async(guard: JoinGuard) -> Result<(), RuntimeError> {
     // drop the owner, which physically joins rather than detaching its thread.
     match tokio::task::spawn_blocking(move || guard.join()).await {
         Ok(result) => result,
-        Err(_) => Err(RuntimeError::serve_failed("daemon thread panicked")),
+        Err(error) => Err(join_error(error)),
     }
+}
+
+fn join_error(error: tokio::task::JoinError) -> RuntimeError {
+    RuntimeError::serve_failed(if error.is_panic() {
+        "daemon thread panicked"
+    } else {
+        "daemon join task cancelled"
+    })
 }
 
 async fn run_until_stopped<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(
@@ -290,9 +300,17 @@ fn exited_early(result: Result<Result<(), RuntimeError>, tokio::task::JoinError>
 
 #[cfg(test)]
 mod join_tests {
-    use super::{JoinGuard, RuntimeError};
+    use super::{JoinGuard, RuntimeError, join_error};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[tokio::test]
+    async fn cancelled_join_task_is_not_reported_as_a_panic() {
+        let task = tokio::spawn(std::future::pending::<()>());
+        task.abort();
+        let error = join_error(task.await.expect_err("task was cancelled"));
+        assert_eq!(error.cause(), Some("daemon join task cancelled"));
+    }
 
     #[test]
     fn join_preserves_the_actual_thread_error_after_physical_completion() {

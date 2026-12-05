@@ -1,7 +1,7 @@
 #[path = "support/mod.rs"]
 mod support;
 
-use std::process::Command;
+use tokio::process::Command;
 
 use serde_json::json;
 use support::{TempDir, write_file};
@@ -49,6 +49,7 @@ fn child_value(output: &[u8]) -> serde_json::Value {
 fn helper(current_dir: &std::path::Path) -> Command {
     let mut command = Command::new(std::env::current_exe().unwrap());
     command
+        .kill_on_drop(true)
         .env_clear()
         .current_dir(current_dir)
         .args(["--exact", "child_entry", "--nocapture", "--test-threads=1"])
@@ -61,17 +62,22 @@ fn helper(current_dir: &std::path::Path) -> Command {
     command
 }
 
-#[test]
-fn load_reads_the_child_directory_and_environment() {
+#[tokio::test]
+async fn load_reads_the_child_directory_and_environment() {
     let dir = TempDir::new();
     let config = dir.path().join("config");
     std::fs::create_dir(&config).unwrap();
     write_file(&config, "default.json", r#"{"a":0}"#);
-    let output = helper(dir.path())
-        .env("MY_APP__A", "1")
-        .env("SC_CONFIG_TEST_MODE", "load")
-        .output()
-        .unwrap();
+    let output = tokio::time::timeout(
+        std::time::Duration::from_secs(1800),
+        helper(dir.path())
+            .env("MY_APP__A", "1")
+            .env("SC_CONFIG_TEST_MODE", "load")
+            .output(),
+    )
+    .await
+    .expect("child process hang guard")
+    .unwrap();
     assert!(
         output.status.success(),
         "{}",
@@ -81,17 +87,22 @@ fn load_reads_the_child_directory_and_environment() {
     assert_eq!(value, json!({"a": 1}));
 }
 
-#[test]
-fn loader_ignores_the_process_environment() {
+#[tokio::test]
+async fn loader_ignores_the_process_environment() {
     let dir = TempDir::new();
     let config = TempDir::new();
     write_file(config.path(), "default.json", r#"{"a":0}"#);
-    let output = helper(dir.path())
-        .env("MY_APP__A", "1")
-        .env("SC_CONFIG_TEST_MODE", "loader")
-        .env("SC_CONFIG_TEST_DIR", config.path())
-        .output()
-        .unwrap();
+    let output = tokio::time::timeout(
+        std::time::Duration::from_secs(1800),
+        helper(dir.path())
+            .env("MY_APP__A", "1")
+            .env("SC_CONFIG_TEST_MODE", "loader")
+            .env("SC_CONFIG_TEST_DIR", config.path())
+            .output(),
+    )
+    .await
+    .expect("child process hang guard")
+    .unwrap();
     assert!(
         output.status.success(),
         "{}",
