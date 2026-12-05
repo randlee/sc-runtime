@@ -281,9 +281,7 @@ impl HookTarget {
         match kind {
             "rust" if module.is_empty() && source.is_empty() => Ok(Self::Rust),
             "rust" => Err("rust hook has module or source text".to_owned()),
-            "python" if module.is_empty() => {
-                Err("python hook has an empty module".to_owned())
-            }
+            "python" if module.is_empty() => Err("python hook has an empty module".to_owned()),
             "python" if !source.is_empty() => Err("python hook has source text".to_owned()),
             "python" if module.len() > MAX_MODULE_LEN => {
                 Err(format!("module path is longer than {MAX_MODULE_LEN} bytes"))
