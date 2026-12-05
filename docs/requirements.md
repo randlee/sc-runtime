@@ -4387,13 +4387,21 @@ comments and spacing are never a reason to split a file or to strip comments.
 
 ## NFR-RUN-0009: Library errors are values
 
-**2026-10-31 bounded amendment:** ADR-RUN-0017 explicitly permits the fixed
+**2026-10-31 bounded amendment.** ADR-RUN-0017 explicitly permits the fixed
 Noop fallback literal invariant under exact types 1.5.0 and the foreign
 CanonicalLog::emit EventError signature. It also defines application-only
 try_log unwind containment and its abort/hook limits. This is the only named
 exception to the otherwise absolute banned-construct rule below.
 
-**Status:** Active  
+**2026-12-05 phase-g amendment.** For `sc-runtime-db-sqlite`,
+[REQ-DBSQ-0028](sc-runtime-db-sqlite/requirements.md) and
+[ADR-RUN-0023](architecture.md) replace the crate-owned `SqliteWriterError`
+with `sc_storage::StorageError` at the public storage boundary. This is the
+SQLite exception to the error enum ownership rule below; it does not change
+the panic rule or the error contracts of the other crates.
+
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -4409,60 +4417,80 @@ The sc-runtime design states the rule ("discriminated union; no panics") for
 `sc-runtime`, the rule of one error enum per crate, the ban on opaque error
 types, and the list of banned constructs below are decided in this document.
 
-**Panic rule.** No public function or method may panic because of the input a
-caller passes or because of the state of the environment. Environment state
-includes a missing or unreadable file, malformed JSON, an unset or malformed
-environment variable, an endpoint nobody is listening on, a lock already held
-by another process, and a failed bind.
+**MUST NOT statements:**
 
-Code reachable from a public function MUST NOT use any of: `unwrap`,
-`expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, panicking `[]`
-indexing. There is no exception for a use that carries a comment saying why
-it cannot fail. Test code is exempt.
+- **Panic rule.** No public function or method may panic because of the input a
+  caller passes or because of the state of the environment. Environment state
+  includes a missing or unreadable file, malformed JSON, an unset or malformed
+  environment variable, an endpoint nobody is listening on, a lock already held
+  by another process, and a failed bind.
 
-**Error rule.** Every public operation that can fail with an error the crate
-itself originates MUST return `Result<T, E>`, where `E` is a typed error enum
-owned by that crate, with one enum per crate:
+**MUST NOT statements:**
 
-| Crate | Error enum |
-|---|---|
-| `sc-config` | `ConfigError` |
-| `sc-transport` | `TransportError` |
-| `sc-runtime` | `RuntimeError` |
-| `sc-runtime-db-sqlite` | `SqliteWriterError` |
-| `sc-cron` | `CronError` |
-| `sc-command` | undecided; see the OPEN below |
+- Code reachable from a public function MUST NOT use any of: `unwrap`,
+  `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, panicking `[]`
+  indexing. There is no exception for a use that carries a comment saying why
+  it cannot fail. Test code is exempt.
 
-A public API MUST NOT return an opaque error type such as `anyhow::Error` or
-`Box<dyn std::error::Error>`.
+**MUST statements:**
 
-Recorded exception: a signature dictated by a third-party trait or macro
-contract keeps the types that contract requires. There are two.
-`sc_command::IntoMcp::into_mcp` returns
-`Result<CallToolResult, McpError>`, where `McpError` is `rmcp`'s error type,
-because an `rmcp` `#[tool]` function must return that type. The
-`axum::response::IntoResponse` implementation for `Envelope<T>` is
-infallible, because `into_response` returns a `Response`, not a `Result`.
-Neither is an error the crate itself originates.
+- **Error rule.** For each crate in the table below other than
+  `sc-runtime-db-sqlite`, every public function or method that can fail with
+  an error the crate itself originates MUST return `Result<T, E>`, where
+  `E` is an error enum owned by that crate. The `sc-command` choice remains
+  open as recorded below.
+- Each crate in the table other than `sc-runtime-db-sqlite` MUST have one
+  error enum; the `sc-command` choice remains open as recorded below.
+- Every public storage function or method of `sc-runtime-db-sqlite` that can
+  fail with an error the crate itself originates MUST return
+  `Result<T, sc_storage::StorageError>`, as required by
+  [REQ-DBSQ-0028](sc-runtime-db-sqlite/requirements.md) and
+  [ADR-RUN-0023](architecture.md). `StorageError` is the error type owned by
+  `sc-storage`.
 
-**Errors returned by a service function.** When a service function returns an
-error and that error crosses a process boundary (daemon to CLI, daemon to MCP
-client), it MUST be an `OpError` from `sc-command` inside the response
-envelope, carrying a stable `code` and the other keys defined by
-[REQ-CMD-0002](sc-command/requirements.md). The criteria for this paragraph
-are those of [REQ-RUN-0203](requirements.md) (REST, MCP and CLI `--json`
-return the same envelope); they are not repeated here.
+  | Crate | Error type |
+  |---|---|
+  | `sc-config` | `ConfigError` |
+  | `sc-transport` | `TransportError` |
+  | `sc-runtime` | `RuntimeError` |
+  | `sc-runtime-db-sqlite` | `sc_storage::StorageError` |
+  | `sc-cron` | `CronError` |
+  | `sc-command` | undecided; see the OPEN below |
 
-**OPEN:** whether `sc-command` needs an error enum of its own is not decided.
-Its one fallible public function known so far is `into_mcp`, which is covered
-by the exception above.  
-**OPEN:** whether a response the framework produces before any service
-function runs is an envelope is not decided
-([REQ-RUN-0203](requirements.md) owns the question). Such responses are: an
-`axum` response for an unknown route, an `axum` rejection of a body that
-fails to deserialise, and an `rmcp` protocol error, which reaches the MCP
-client as `Err(McpError)`. Nothing in this item asserts that they are
-`OpError` values.
+**MUST NOT statements:**
+
+- A public API MUST NOT return an opaque error type such as `anyhow::Error` or
+  `Box<dyn std::error::Error>`.
+
+  Recorded exception: a signature dictated by a third-party trait or macro
+  contract keeps the types that contract requires. There are two.
+  `sc_command::IntoMcp::into_mcp` returns
+  `Result<CallToolResult, McpError>`, where `McpError` is `rmcp`'s error type,
+  because an `rmcp` `#[tool]` function must return that type. The
+  `axum::response::IntoResponse` implementation for `Envelope<T>` is
+  infallible, because `into_response` returns a `Response`, not a `Result`.
+  Neither is an error the crate itself originates.
+
+**MUST statements:**
+
+- **Errors returned by a service function.** When a service function returns an
+  error and that error crosses a process boundary (daemon to CLI, daemon to MCP
+  client), it MUST be an `OpError` from `sc-command` inside the response
+  envelope, carrying a stable `code` and the other keys defined by
+  [REQ-CMD-0002](sc-command/requirements.md). The criteria for this paragraph
+  are those of [REQ-RUN-0203](requirements.md) (REST, MCP and CLI `--json`
+  return the same envelope); they are not repeated here.
+
+  **OPEN.** whether `sc-command` needs an error enum of its own is not decided.
+  Its one fallible public function known so far is `into_mcp`, which is covered
+  by the exception above.
+  **OPEN.** whether a response the framework produces before any service
+  function runs is an envelope is not decided
+  ([REQ-RUN-0203](requirements.md) owns the question). Such responses are: an
+  `axum` response for an unknown route, an `axum` rejection of a body that
+  fails to deserialise, and an `rmcp` protocol error, which reaches the MCP
+  client as `Err(McpError)`. Nothing in this item asserts that they are
+  `OpError` values.
 
 ### Rationale
 
