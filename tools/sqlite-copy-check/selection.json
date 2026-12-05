@@ -127,6 +127,18 @@
       "upstream_log": "tools/sqlite-copy-check/qualification/worker-count-upstream.txt",
       "fixed_log": "tools/sqlite-copy-check/qualification/worker-count-fixed.txt",
       "remove_when": "upstream adopts poison recovery and the item can be copied unchanged"
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:PoolInner::shutdown_and_join",
+      "test": "reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership",
+      "evidence_revision": "04b0317",
+      "fixed_item": "impl PoolInner {\n    fn shutdown_and_join(&self) {\n        if self.shutting_down.swap(true, Ordering::AcqRel) {\n            return;\n        }\n        #[cfg(test)]\n        self.shutdown_count.fetch_add(1, Ordering::Relaxed);\n        let (active, mut handles) = {\n            let mut workers = self\n                .workers\n                .lock()\n                .unwrap_or_else(std::sync::PoisonError::into_inner);\n            (std::mem::take(&mut workers.active), workers.take_retired())\n        };\n        for worker in &active {\n            worker.interrupt.interrupt();\n            match worker.sender.try_send(WorkerMessage::Shutdown) {\n                Ok(()) | Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {}\n                Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => {\n                    tracing::warn!(\n                        lane = self.lane,\n                        worker_id = worker.id,\n                        \"SQLite reader shutdown signal skipped because the bounded queue was full; relying on channel disconnect after queued work drains\"\n                    );\n                }\n            }\n        }\n        handles.extend(active.into_iter().map(|worker| worker.handle));\n        self.join_workers_owned(handles);\n    }\n}",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/shutdown-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/shutdown-fixed.txt",
+      "remove_when": "upstream adopts poison recovery and the item can be copied unchanged"
     }
   ]
 }

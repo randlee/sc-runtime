@@ -1,0 +1,52 @@
+Evidence revision: 04b0317
+Change: replace only PoolInner::shutdown_and_join with exact atm-core 08db61f4 item.
+Command: cargo test -p sc-runtime-db-sqlite --all-features --lib reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership -- --exact
+Exit: 101
+
+   Compiling sc-runtime-db-sqlite v0.4.0 (/Users/randlee/github/sc-runtime-g2-verbatim-183/crates/sc-runtime-db-sqlite)
+warning: method `take_retired` is never used
+   --> crates/sc-runtime-db-sqlite/src/reader_pool.rs:175:8
+    |
+141 | impl OwnedWorkerRegistry {
+    | ------------------------ method in this implementation
+...
+175 |     fn take_retired(&mut self) -> Vec<thread::JoinHandle<()>> {
+    |        ^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `join_workers_owned` is never used
+   --> crates/sc-runtime-db-sqlite/src/reader_pool.rs:871:8
+    |
+576 | impl PoolInner {
+    | -------------- method in this implementation
+...
+871 |     fn join_workers_owned(&self, handles: Vec<thread::JoinHandle<()>>) {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: `sc-runtime-db-sqlite` (lib) generated 2 warnings
+warning: `sc-runtime-db-sqlite` (lib test) generated 2 warnings (2 duplicates)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.80s
+     Running unittests src/lib.rs (/Users/randlee/github/sc-runtime-w4/target/debug/deps/sc_runtime_db_sqlite-f13a0088de887ece)
+
+running 1 test
+test reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership ... FAILED
+
+failures:
+
+---- reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership stdout ----
+
+thread 'reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership' (24850744) panicked at crates/sc-runtime-db-sqlite/src/reader_pool.rs:1254:17:
+controlled registry holder panic
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership' (24850744) panicked at crates/sc-runtime-db-sqlite/src/reader_pool.rs:848:51:
+reader pool lock: PoisonError { .. }
+
+
+failures:
+    reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 89 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sc-runtime-db-sqlite --lib`
