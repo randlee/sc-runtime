@@ -57,11 +57,7 @@ where
                 () = sleep_until_monotonic(clock.as_ref(), nearest.unwrap_or_else(|| clock.monotonic_now())), if nearest.is_some() => {
                     self.abort_abortable(Some(self.clock.monotonic_now())).await;
                 }
-                () = async {
-                    if let Some(deadline) = shutdown_at {
-                        let _ = tokio::time::timeout_at(deadline, std::future::pending::<()>()).await;
-                    }
-                }, if shutdown_at.is_some() => {
+                () = tokio::time::sleep_until(shutdown_at.unwrap_or_else(tokio::time::Instant::now)), if shutdown_at.is_some() => {
                     siblings_aborted = true;
                     if monty_busy {
                         #[cfg(test)]
