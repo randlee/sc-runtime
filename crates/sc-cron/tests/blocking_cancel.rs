@@ -104,6 +104,53 @@ async fn blocking_cancel_after_join_does_not_undo_commit() {
     assert_eq!(store.get(created.id).unwrap(), Some(created));
 }
 
+#[tokio::test]
+async fn cutoff_after_callback_commit_reports_known_committed() {
+    let memory = BlockingMemoryStorage::new();
+    let store = BlockingCronStorage::new(memory, ScheduleLimits::default());
+    let control = WorkerStopControl::new().unwrap();
+    let context = control.operation_context();
+    let error = store
+        .with_operation_context(&context, |scoped| {
+            scoped.create(&schedule(), timestamp())?;
+            let cutoff = std::time::Instant::now();
+            control.request_stop(sc_cron::ShutdownBudget::new(cutoff, cutoff).unwrap())?;
+            Ok(())
+        })
+        .unwrap_err();
+    let CronError::Store(error) = error else {
+        panic!("expected typed store error")
+    };
+    assert_eq!(error.kind(), sc_cron::StoreErrorKind::DeadlineExceeded);
+    let outcome = error.transaction_outcome().unwrap();
+    assert_eq!(outcome.admission, CommitAdmission::Admitted);
+    assert_eq!(outcome.persistence, PersistenceOutcome::Committed);
+    assert!(outcome.completed_after_cutoff);
+    assert_eq!(store.list_active().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn cancellation_after_read_only_callback_does_not_claim_a_commit() {
+    let store = BlockingCronStorage::new(BlockingMemoryStorage::new(), ScheduleLimits::default());
+    let control = WorkerStopControl::new().unwrap();
+    let context = control.operation_context();
+    let error = store
+        .with_operation_context(&context, |scoped| {
+            assert!(scoped.list_active()?.is_empty());
+            control.cancel_now();
+            Ok(())
+        })
+        .unwrap_err();
+    let CronError::Store(error) = error else {
+        panic!("expected typed store error")
+    };
+    assert_eq!(error.kind(), sc_cron::StoreErrorKind::Cancelled);
+    let outcome = error.transaction_outcome().unwrap();
+    assert_eq!(outcome.admission, CommitAdmission::NotAttempted);
+    assert_eq!(outcome.persistence, PersistenceOutcome::NoMutationAttempted);
+    assert!(outcome.completed_after_cutoff);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn async_cancel_while_parked_reports_the_committed_row() {
     let memory = MemoryStorage::new();
