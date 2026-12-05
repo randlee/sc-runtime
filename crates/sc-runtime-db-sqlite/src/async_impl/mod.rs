@@ -27,7 +27,7 @@ impl<T: StorageRow> sc_storage::Storage<T> for SharedDb {
         self.writer
             .submit_async(WriteOp::write(row)?)
             .await
-            .and_then(crate::writer::ops::written)
+            .map(|_| ())
     }
 }
 
