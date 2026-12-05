@@ -119,17 +119,8 @@ impl Controller {
         self.status.subscribe()
     }
     pub(crate) fn status(&self, status: ShutdownStatus) {
-        fn rank(status: ShutdownStatus) -> u8 {
-            match status {
-                ShutdownStatus::Running => 0,
-                ShutdownStatus::Draining => 1,
-                ShutdownStatus::CleaningUp => 2,
-                ShutdownStatus::DeadlineExceeded => 3,
-                ShutdownStatus::Joined => 4,
-            }
-        }
         self.status.send_if_modified(|current| {
-            if rank(status) > rank(*current) {
+            if status > *current {
                 *current = status;
                 true
             } else {
