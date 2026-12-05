@@ -173,24 +173,27 @@ impl HoldHandshake {
             .register("hold_stop", move |_: &sc_cron::MontyHostCall| {
                 state.entered.notify_one();
                 let released = state.released.lock().unwrap();
-                drop(
-                    state
-                        .ready
-                        .wait_while(released, |released| !*released)
-                        .unwrap(),
-                );
+                let (released, _) = state
+                    .ready
+                    .wait_timeout_while(released, common::WAIT, |released| !*released)
+                    .unwrap();
+                assert!(*released, "held callback hang guard: release not signalled");
+                drop(released);
                 result.clone()
             })
             .expect("host registry")
             .register("expire", move |_: &sc_cron::MontyHostCall| {
                 expiration_state.expiration_entered.notify_one();
                 let released = expiration_state.expiration_released.lock().unwrap();
-                drop(
-                    expiration_state
-                        .expiration_ready
-                        .wait_while(released, |released| !*released)
-                        .unwrap(),
+                let (released, _) = expiration_state
+                    .expiration_ready
+                    .wait_timeout_while(released, common::WAIT, |released| !*released)
+                    .unwrap();
+                assert!(
+                    *released,
+                    "expiration callback hang guard: release not signalled"
                 );
+                drop(released);
                 expiration_state
                     .expirations
                     .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -497,7 +500,9 @@ async fn shutdown_during_continue_leaves_the_outcome_unchanged() {
     .await;
     assert!(first.is_pending(), "held host keeps shutdown pending");
     handshake.release_stop();
-    let stopped = shutdown.await;
+    let stopped = tokio::time::timeout(common::WAIT, shutdown)
+        .await
+        .expect("shutdown completion hang guard");
     assert!(stopped, "the hold finished before the deadline");
     let row = fixture.row(&schedule);
     assert!(row.last_outcome.is_none(), "{:?}", row.last_outcome);
@@ -897,10 +902,9 @@ async fn monty_stop_projection_preserves_legacy_ignored_values() {
         );
         fixture.start(spec("reason", &source, common::WAIT));
         fixture.clock.advance(chrono::Duration::seconds(60));
-        let runs = fixture
-            .scheduler
-            .run_due(idle_job())
+        let runs = tokio::time::timeout(common::WAIT, fixture.scheduler.run_due(idle_job()))
             .await
+            .expect("run due hang guard")
             .expect("run due");
         assert_eq!(runs.len(), 1);
         if valid {
