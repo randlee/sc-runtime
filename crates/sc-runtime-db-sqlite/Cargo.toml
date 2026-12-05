@@ -15,6 +15,8 @@ publish = false
 default = ["async"]
 async = ["sc-storage/async", "tokio/time", "tokio/macros"]
 blocking = ["sc-storage/blocking"]
+# Enabled solely by this package's dev self-edge, never a normal dependency.
+test-util = []
 
 [dependencies]
 sc-storage = { version = "0.4.0", path = "../sc-storage", default-features = false }
@@ -28,9 +30,8 @@ rusqlite = { version = "0.43", default-features = false, features = ["bundled", 
 
 tracing = "0.1"
 sc-lint-attributes = "0.8.9"
-serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
-serde_json = "1"
+sc-runtime-db-sqlite = { version = "0.4.0", path = ".", default-features = false, features = ["test-util"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "test-util"] }
 tempfile = "3"

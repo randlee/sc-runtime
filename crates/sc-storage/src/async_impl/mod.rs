@@ -3,6 +3,12 @@ use std::num::NonZeroU32;
 
 use crate::{Filter, Order, StorageError, StorageRow, StorageValue};
 
+mod transaction;
+pub use transaction::{AtomicStorage, Transaction, TransactionDriver, TransactionFuture};
+
+#[cfg(feature = "conformance")]
+pub(crate) mod conformance;
+
 /// Generic asynchronous storage port. Adapters validate metadata and inputs,
 /// bind values, replace only the full key, and return success after commit.
 /// Query operations live on StorageQuery; no method accepts SQL text.
@@ -28,4 +34,11 @@ pub trait StorageQuery<T: StorageRow>: Storage<T> {
         order: &Order,
         limit: NonZeroU32,
     ) -> impl Future<Output = Result<Vec<T>, StorageError>> + Send;
+    /// Counts rows meeting the filter. Invalid filters/engine failures are errors.
+    fn count(&self, filter: &Filter) -> impl Future<Output = Result<u64, StorageError>> + Send;
+    /// Deletes a full key, returning whether it existed. Invalid keys/engine failures are errors.
+    fn delete(
+        &self,
+        key: &[StorageValue],
+    ) -> impl Future<Output = Result<bool, StorageError>> + Send;
 }

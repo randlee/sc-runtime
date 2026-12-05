@@ -151,3 +151,53 @@ async fn reused_query_values_are_checked_against_the_requested_row_type() {
         .unwrap_err();
     assert_eq!(error.code(), "STO.UNKNOWN_COLUMN");
 }
+
+#[tokio::test]
+async fn restored_count_matches_filter_rows_and_delete_reports_presence() {
+    use test_rows::native_result;
+    let (_dir, path) = test_rows::file();
+    let db = test_rows::open(path).unwrap();
+    db.read_pool.freeze_clock();
+    for id in 1..=3 {
+        native_result(db.write(&scalar(id, Some("counted"))))
+            .await
+            .unwrap();
+    }
+    let filter = condition("id", Op::Ge, vec![V::Integer(2)]);
+    let order = Order::new::<Scalar>("id", false).unwrap();
+    let rows = native_result(StorageQuery::<Scalar>::read_where(
+        &db,
+        &filter,
+        &order,
+        NonZeroU32::new(10).unwrap(),
+    ))
+    .await
+    .unwrap();
+    assert_eq!(rows.iter().map(|row| row.id).collect::<Vec<_>>(), [2, 3]);
+    let count = native_result(StorageQuery::<Scalar>::count(&db, &filter))
+        .await
+        .unwrap();
+    assert_eq!(count, rows.len() as u64);
+    assert!(
+        native_result(StorageQuery::<Scalar>::delete(&db, &[V::Integer(2)]))
+            .await
+            .unwrap()
+    );
+    assert!(
+        !native_result(StorageQuery::<Scalar>::delete(&db, &[V::Integer(2)]))
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        native_result(StorageQuery::<Scalar>::count(&db, &filter))
+            .await
+            .unwrap(),
+        1
+    );
+    assert!(
+        native_result(Storage::<Scalar>::read(&db, &[V::Integer(1)]))
+            .await
+            .unwrap()
+            .is_some()
+    );
+}

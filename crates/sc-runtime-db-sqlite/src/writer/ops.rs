@@ -1,5 +1,8 @@
 //! Typed operations: statement text is constructed only on a native worker.
-use crate::{SqlValue, SqliteWriterError};
+use crate::{
+    SqlValue,
+    error::{prepare_error, writer_error},
+};
 use rusqlite::{Connection, params_from_iter};
 use sc_storage::{
     Filter, FilterOperator, Order, StorageError, StorageErrorKind, StorageRow, StorageValue,
@@ -42,6 +45,10 @@ pub(crate) enum WriteOp {
         row: RowType,
         values: Vec<StorageValue>,
     },
+    Delete {
+        row: RowType,
+        key: Vec<StorageValue>,
+    },
 }
 impl WriteOp {
     pub(crate) fn write<T: StorageRow>(value: &T) -> Result<Self, StorageError> {
@@ -53,10 +60,17 @@ impl WriteOp {
         values.iter().try_for_each(StorageValue::validate)?;
         Ok(Self::Write { row, values })
     }
+    pub(crate) fn delete<T: StorageRow>(key: &[StorageValue]) -> Result<Self, StorageError> {
+        validate_key::<T>(key)?;
+        Ok(Self::Delete {
+            row: RowType::of::<T>()?,
+            key: key.to_vec(),
+        })
+    }
     pub(crate) fn stored(&self, changed: u64) -> bool {
         !matches!(self, Self::Write { .. }) || changed == 1
     }
-    pub(crate) fn execute(&self, connection: &Connection) -> Result<u64, SqliteWriterError> {
+    pub(crate) fn execute(&self, connection: &Connection) -> Result<u64, StorageError> {
         let (sql, params) = match self {
             #[cfg(test)]
             Self::Raw { sql, params } => return crate::batch::execute_sql(connection, sql, params),
@@ -71,19 +85,18 @@ impl WriteOp {
                             .and_then(|i| values.get(i))
                             .cloned()
                             .ok_or_else(|| {
-                                SqliteWriterError::sqlite(rusqlite::Error::InvalidParameterName(
-                                    "missing key column".into(),
-                                ))
+                                rusqlite::Error::InvalidParameterName("missing key column".into())
                             })
                     })
-                    .collect::<Result<Vec<_>, _>>()?;
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(writer_error)?;
                 // SQLite unique constraints do not conflict on NULL. Keep the
                 // storage key's replacement semantics in that case as well.
                 if key.iter().any(|v| matches!(v, StorageValue::Null)) {
                     crate::batch::execute_sql(
                         connection,
                         &format!("DELETE FROM {} WHERE {}", row.table(), row.predicate()),
-                        &native_values(&key)?,
+                        &native_values(&key).map_err(writer_error)?,
                     )?;
                 }
                 let binds = vec!["?"; row.columns.len()].join(",");
@@ -116,14 +129,23 @@ impl WriteOp {
                     values,
                 )
             }
+            Self::Delete { row, key } => (
+                format!("DELETE FROM {} WHERE {}", row.table(), row.predicate()),
+                key,
+            ),
         };
-        crate::batch::execute_sql(connection, &sql, &native_values(params)?)
+        crate::batch::execute_sql(
+            connection,
+            &sql,
+            &native_values(params).map_err(writer_error)?,
+        )
     }
 }
 pub(crate) enum ReadKind {
     Key(Vec<StorageValue>),
     All,
     Where(Filter, Order, u32),
+    Count(Filter),
 }
 pub(crate) struct ReadOp {
     row: RowType,
@@ -131,6 +153,7 @@ pub(crate) struct ReadOp {
 }
 pub(crate) enum ReadOutput {
     Rows(Vec<Vec<StorageValue>>),
+    Count(u64),
 }
 impl ReadOp {
     pub(crate) fn new<T: StorageRow>(kind: ReadKind) -> Result<Self, StorageError> {
@@ -141,16 +164,17 @@ impl ReadOp {
                 filter.validate::<T>()?;
                 order.validate::<T>()?;
             }
+            ReadKind::Count(filter) => filter.validate::<T>()?,
             ReadKind::All => {}
         }
         Ok(Self { row, kind })
     }
-    pub(crate) fn execute(&self, connection: &Connection) -> Result<ReadOutput, SqliteWriterError> {
+    pub(crate) fn execute(&self, connection: &Connection) -> Result<ReadOutput, StorageError> {
         let (suffix, values) = match &self.kind {
             ReadKind::Key(key) => (format!(" WHERE {}", self.row.predicate()), key.clone()),
             ReadKind::All => (String::new(), vec![]),
             ReadKind::Where(filter, order, limit) => {
-                let (clause, values) = filter_sql(filter)?;
+                let (clause, values) = filter_sql(filter).map_err(writer_error)?;
                 let direction = if order.is_descending() { "DESC" } else { "ASC" };
                 let ties = self
                     .row
@@ -167,29 +191,40 @@ impl ReadOp {
                     values,
                 )
             }
+            ReadKind::Count(filter) => filter_sql(filter).map_err(writer_error)?,
         };
-        let sql = format!(
-            "SELECT {} FROM {}{suffix}",
-            self.row.columns(),
-            self.row.table()
-        );
-        let values = native_values(&values)?;
-        let mut statement = connection
-            .prepare(&sql)
-            .map_err(SqliteWriterError::sqlite)?;
+        let columns = if matches!(self.kind, ReadKind::Count(_)) {
+            "COUNT(*)".to_owned()
+        } else {
+            self.row.columns()
+        };
+        let sql = format!("SELECT {columns} FROM {}{suffix}", self.row.table());
+        let values = native_values(&values).map_err(writer_error)?;
+        let mut statement = connection.prepare(&sql).map_err(prepare_error)?;
+        if matches!(self.kind, ReadKind::Count(_)) {
+            return statement
+                .query_row(params_from_iter(&values), |r| {
+                    r.get::<_, i64>(0).and_then(|count| {
+                        u64::try_from(count)
+                            .map_err(|_| rusqlite::Error::IntegralValueOutOfRange(0, count))
+                    })
+                })
+                .map(ReadOutput::Count)
+                .map_err(writer_error);
+        }
         let rows = statement
             .query_map(params_from_iter(&values), |row| {
                 (0..self.row.columns.len())
                     .map(|i| row.get::<_, SqlValue>(i).map(storage_value))
                     .collect()
             })
-            .map_err(SqliteWriterError::sqlite)?;
+            .map_err(writer_error)?;
         rows.collect::<Result<Vec<_>, _>>()
             .map(ReadOutput::Rows)
-            .map_err(SqliteWriterError::sqlite)
+            .map_err(writer_error)
     }
 }
-fn filter_sql(filter: &Filter) -> Result<(String, Vec<StorageValue>), SqliteWriterError> {
+fn filter_sql(filter: &Filter) -> Result<(String, Vec<StorageValue>), rusqlite::Error> {
     let mut parts = Vec::new();
     let mut values = Vec::new();
     for condition in filter.conditions() {
@@ -210,10 +245,8 @@ fn filter_sql(filter: &Filter) -> Result<(String, Vec<StorageValue>), SqliteWrit
                     FilterOperator::Gt => ">",
                     FilterOperator::Ge => ">=",
                     _ => {
-                        return Err(SqliteWriterError::sqlite(
-                            rusqlite::Error::InvalidParameterName(
-                                "unsupported storage operator".into(),
-                            ),
+                        return Err(rusqlite::Error::InvalidParameterName(
+                            "unsupported storage operator".into(),
                         ));
                     }
                 };
@@ -242,7 +275,7 @@ fn names(columns: &[&str]) -> String {
         .collect::<Vec<_>>()
         .join(",")
 }
-fn native_values(values: &[StorageValue]) -> Result<Vec<SqlValue>, SqliteWriterError> {
+fn native_values(values: &[StorageValue]) -> Result<Vec<SqlValue>, rusqlite::Error> {
     values
         .iter()
         .map(|value| {
@@ -253,11 +286,9 @@ fn native_values(values: &[StorageValue]) -> Result<Vec<SqlValue>, SqliteWriterE
                 StorageValue::Text(v) => SqlValue::Text(v.clone()),
                 StorageValue::Blob(v) => SqlValue::Blob(v.clone()),
                 _ => {
-                    return Err(SqliteWriterError::sqlite(
-                        rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::other(
-                            "unsupported storage value",
-                        ))),
-                    ));
+                    return Err(rusqlite::Error::ToSqlConversionFailure(Box::new(
+                        std::io::Error::other("unsupported storage value"),
+                    )));
                 }
             })
         })
@@ -282,9 +313,18 @@ pub(crate) fn invalid_value(message: &str) -> StorageError {
     )
 }
 pub(crate) fn decode<T: StorageRow>(output: ReadOutput) -> Result<Vec<T>, StorageError> {
-    let ReadOutput::Rows(rows) = output;
-    rows.into_iter().map(T::decode).collect()
+    match output {
+        ReadOutput::Rows(rows) => rows.into_iter().map(T::decode).collect(),
+        ReadOutput::Count(_) => Err(invalid_value("expected rows")),
+    }
 }
+pub(crate) fn count(output: ReadOutput) -> Result<u64, StorageError> {
+    match output {
+        ReadOutput::Count(count) => Ok(count),
+        ReadOutput::Rows(_) => Err(invalid_value("expected count")),
+    }
+}
+
 pub(crate) fn written(changed: u64) -> Result<(), StorageError> {
     if changed == 1 {
         Ok(())
@@ -303,13 +343,10 @@ pub(crate) type WriteOpResult = u64;
 pub(crate) fn execute(
     op: &WriteOp,
     connection: &Connection,
-    _target: &crate::shared_db::SharedDbTarget,
-) -> Result<WriteOpResult, crate::AtmError> {
-    let changed = op
-        .execute(connection)
-        .map_err(|error| crate::AtmError::mailbox_write(error.to_string()).with_cause(error))?;
+) -> Result<WriteOpResult, StorageError> {
+    let changed = op.execute(connection)?;
     if !op.stored(changed) {
-        written(changed).map_err(|error| crate::AtmError::validation(error.to_string()))?;
+        written(changed)?;
     }
     Ok(changed)
 }

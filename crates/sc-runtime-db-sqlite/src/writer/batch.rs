@@ -140,7 +140,7 @@ pub(crate) fn process_batch(
         }
     };
 
-    let mut replies: Vec<(ReplyTx, Result<WriteOpResult, AtmError>)> =
+    let mut replies: Vec<(ReplyTx, Result<WriteOpResult, StorageError>)> =
         Vec::with_capacity(batch_len);
     for queued in batch {
         replies.push(process_queued_write(target, &mut transaction, queued));
@@ -159,9 +159,9 @@ pub(crate) fn process_batch(
 }
 
 fn finalize_committed_reply(
-    result: Result<WriteOpResult, AtmError>,
-    commit_error: Option<&AtmError>,
-) -> Result<WriteOpResult, AtmError> {
+    result: Result<WriteOpResult, StorageError>,
+    commit_error: Option<&StorageError>,
+) -> Result<WriteOpResult, StorageError> {
     let Some(error) = commit_error else {
         return result;
     };
@@ -190,7 +190,7 @@ pub(crate) fn process_queued_write(
     target: &SharedDbTarget,
     transaction: &mut rusqlite::Transaction<'_>,
     queued: QueuedWrite,
-) -> (ReplyTx, Result<WriteOpResult, AtmError>) {
+) -> (ReplyTx, Result<WriteOpResult, StorageError>) {
     let savepoint = match transaction.savepoint() {
         Ok(savepoint) => savepoint,
         Err(error) => {
@@ -205,9 +205,7 @@ pub(crate) fn process_queued_write(
         }
     };
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        ops::execute(&queued.op, &savepoint, target)
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| ops::execute(&queued.op, &savepoint)));
     let reply = queued.reply;
     let result = finalize_queued_write(target, savepoint, result);
     (reply, result)
@@ -216,8 +214,8 @@ pub(crate) fn process_queued_write(
 fn finalize_queued_write(
     target: &SharedDbTarget,
     savepoint: rusqlite::Savepoint<'_>,
-    result: std::thread::Result<Result<WriteOpResult, AtmError>>,
-) -> Result<WriteOpResult, AtmError> {
+    result: std::thread::Result<Result<WriteOpResult, StorageError>>,
+) -> Result<WriteOpResult, StorageError> {
     match result {
         Ok(Ok(op_result)) => commit_savepoint(target, savepoint, op_result),
         Ok(Err(error)) => {
@@ -226,7 +224,7 @@ fn finalize_queued_write(
         }
         Err(_) => {
             drop(savepoint);
-            Err(AtmError::daemon_unavailable(
+            Err(crate::error::unavailable(
                 "sqlite writer operation panicked",
             ))
         }
@@ -237,7 +235,7 @@ fn commit_savepoint(
     target: &SharedDbTarget,
     savepoint: rusqlite::Savepoint<'_>,
     op_result: WriteOpResult,
-) -> Result<WriteOpResult, AtmError> {
+) -> Result<WriteOpResult, StorageError> {
     savepoint
         .commit()
         .map_err(|error| sqlite_error(target, "failed to commit sqlite writer savepoint", error))?;
