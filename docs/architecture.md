@@ -3321,7 +3321,7 @@ tool checks them.
 ## ADR-RUN-0023: One storage contract; SQLite writer and sqlx pool as adapters; cron as a consumer
 
 **Status:** Proposed  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Created:** 2026-12-04  
 **Last Updated:** 2026-12-04  
 **Owner:** pyr  
@@ -3343,6 +3343,12 @@ A consumer cannot change engine without changing its code, and cron rows cannot 
 4. Sync and async are separate traits, each behind its own cargo feature, and the sqlx adapter has no sync form.
 5. The application creates and updates its tables from one management point.
 6. `sc-cron` is a consumer of `Storage<T>` and opens no database of its own.
+7. The atomic unit is `AtomicStorage` (async) and `BlockingAtomicStorage` (blocking): each runs a producer closure in one transaction, commits on `Ok`, rolls back on `Err`, and runs the producer again when the adapter reports a conflict.
+8. The producer works through a transaction handle whose operations are `read`, `write`, `insert` (which fails on an existing key), `read_where` and `count`.
+9. A transaction starts in a read-only or read-write mode, and a write in a read-only transaction is rejected.
+10. A failed statement is rolled back on its own and the producer receives its error; the SQLite adapter runs each statement in its own savepoint.
+11. The SQLite adapter runs the async producer on one bridge thread inside `SharedDb::with_transaction`; the read pool's request deadline bounds the producer, and a producer past it ends with `DBSQ.DEADLINE_EXCEEDED`.
+12. `sc-cron` makes `AsyncStore`, `Request`, `Reply` and `Value` public, and under the `blocking` feature gives every `ScheduleStore` an `AsyncStore` implementation through one blanket impl.
 
 ### Rationale
 
