@@ -107,9 +107,6 @@ pub(crate) struct ReaderPoolConfig {
     pub(crate) request_deadline: Duration,
     pub(crate) shutdown_join_deadline: Duration,
     pub(crate) max_quarantined: NonZeroUsize,
-    /// Tool-class reads reserve fewer slots than the full shared pool. Agent
-    /// reads deliberately do not consume this budget and may use all workers.
-    pub(crate) tool_class_max_in_flight: usize,
 }
 
 impl ReaderPoolConfig {
@@ -121,56 +118,22 @@ impl ReaderPoolConfig {
             request_deadline: Duration::from_secs(10),
             shutdown_join_deadline: Duration::from_secs(5),
             max_quarantined: NonZeroUsize::MIN.saturating_add(7),
-            tool_class_max_in_flight: 6,
         }
     }
 }
-
-pub(crate) const DEFAULT_MAX_READER_CONNECTIONS: NonZeroUsize =
-    NonZeroUsize::MIN.saturating_add(31);
 
 /// The one composition-owned shared-read-pool configuration surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SharedReadPoolConfig {
     pub(crate) pool: ReaderPoolConfig,
-    pub(crate) max_connections: NonZeroUsize,
 }
 
 impl Default for SharedReadPoolConfig {
     fn default() -> Self {
         Self {
             pool: ReaderPoolConfig::shared_defaults(),
-            max_connections: DEFAULT_MAX_READER_CONNECTIONS,
         }
     }
-}
-
-impl SharedReadPoolConfig {
-    pub(crate) fn validate(self) -> Result<(), AtmError> {
-        validate_connection_budget(self.pool, self.max_connections)
-    }
-}
-
-pub(crate) fn validate_connection_budget(
-    pool: ReaderPoolConfig,
-    max_connections: NonZeroUsize,
-) -> Result<(), AtmError> {
-    let worst_case = 1usize
-        .saturating_add(pool.pool_size.get())
-        .saturating_add(pool.max_quarantined.get())
-        .saturating_add(1); // analyst RO connection
-    if pool.max_quarantined > pool.pool_size
-        || pool.tool_class_max_in_flight >= pool.pool_size.get()
-        || worst_case > max_connections.get()
-    {
-        return Err(AtmError::validation(format!(
-            "SQLite shared reader connection budget is invalid: writer=1, read_pool={}, read_max_quarantined={}, tool_class_max_in_flight={}, analyst=1, total={worst_case}, max_connections={max_connections}",
-            pool.pool_size.get(),
-            pool.max_quarantined.get(),
-            pool.tool_class_max_in_flight,
-        )));
-    }
-    Ok(())
 }
 
 type QuarantineCheck = Box<dyn FnOnce() + Send>;
@@ -312,13 +275,6 @@ impl ReaderPool {
         config: ReaderPoolConfig,
         watchdog: QuarantineWatchdog,
     ) -> Result<Self, AtmError> {
-        if config.max_quarantined > config.pool_size
-            || config.tool_class_max_in_flight >= config.pool_size.get()
-        {
-            return Err(AtmError::validation(format!(
-                "SQLite {lane} reader pool requires max_quarantined <= pool_size and tool_class_max_in_flight < pool_size"
-            )));
-        }
         let inner = Arc::new(PoolInner {
             lane,
             target,
@@ -1028,10 +984,7 @@ fn handle_active_request(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        DEFAULT_MAX_READER_CONNECTIONS, ReaderPool, ReaderPoolConfig, WorkerLifecycleEvent,
-        deadline_at, validate_connection_budget,
-    };
+    use super::{ReaderPool, ReaderPoolConfig, WorkerLifecycleEvent, deadline_at};
     use crate::shared_db::SharedDbTarget;
     use std::num::NonZeroUsize;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1121,17 +1074,7 @@ mod tests {
             shutdown_join_deadline: Duration::from_secs(1),
             max_quarantined: NonZeroUsize::new(max_quarantined)
                 .expect("non-zero test quarantine budget"),
-            tool_class_max_in_flight: pool_size.saturating_sub(1),
         }
-    }
-
-    #[test]
-    fn documented_default_connection_budget_is_within_the_cap() {
-        validate_connection_budget(
-            ReaderPoolConfig::shared_defaults(),
-            DEFAULT_MAX_READER_CONNECTIONS,
-        )
-        .expect("1 writer + 8 shared reads + 8 quarantined + 1 analyst = 18");
     }
 
     #[test]
@@ -1277,19 +1220,6 @@ mod tests {
         signal(&exit_rx, "detached worker exit hung");
         assert_eq!(exited.load(Ordering::Acquire), 1);
         tokio::time::resume();
-    }
-
-    #[test]
-    fn connection_budget_fails_closed_and_names_each_contributor() {
-        let error = validate_connection_budget(
-            ReaderPoolConfig::shared_defaults(),
-            NonZeroUsize::new(17).expect("non-zero maximum connections"),
-        )
-        .expect_err("18 shared-read connections must not fit under a cap of 17");
-        let message = error.message();
-        assert!(message.contains("read_pool=8"));
-        assert!(message.contains("tool_class_max_in_flight=6"));
-        assert!(message.contains("max_connections=17"));
     }
 
     #[test]

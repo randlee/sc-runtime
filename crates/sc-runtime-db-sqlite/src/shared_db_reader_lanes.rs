@@ -35,7 +35,6 @@ impl SharedDb {
         observability: Arc<dyn SqliteObservability>,
         reader_lanes: SharedReadPoolConfig,
     ) -> Result<Self, AtmError> {
-        reader_lanes.validate()?;
         let target = Arc::new(SharedDbTarget::InMemory {
             uri: format!(
                 "file:atm-storage-rusqlite-{}?mode=memory&cache=shared",
@@ -50,7 +49,6 @@ impl SharedDb {
         observability: Arc<dyn SqliteObservability>,
         reader_lanes: SharedReadPoolConfig,
     ) -> Result<Self, StorageError> {
-        reader_lanes.validate()?;
         let path = path.as_ref().to_path_buf();
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|error| {
