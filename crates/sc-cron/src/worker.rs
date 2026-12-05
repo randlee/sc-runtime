@@ -267,50 +267,38 @@ pub(crate) fn resolve(
     logger: &sc_command::observability::SharedCanonicalLog,
     correlation: RunCorrelation,
 ) -> Result<ResolvedTarget, RunOutcome> {
-    match &schedule.spec.hook {
-        HookTarget::Rust => Ok(ResolvedTarget::Rust(Arc::clone(job))),
+    let (target, error) = match &schedule.spec.hook {
+        HookTarget::Rust => return Ok(ResolvedTarget::Rust(Arc::clone(job))),
         HookTarget::Python { module } => {
             match PythonHook::new_with_logger(module, Arc::clone(logger)) {
-                Ok(hook) => Ok(ResolvedTarget::Python(
-                    hook.with_correlation(correlation.clone()),
-                )),
-                Err(error) => {
-                    let detail =
-                        crate::run_failure::detail(Some(error.code()), &error.to_string(), None);
-                    crate::worker::log(
-                        logger,
-                        events::TARGET_RESOLVE_FAILED,
-                        Some(schedule),
-                        serde_json::json!({"target": module.display().to_string(), "error": detail}),
-                        correlation.as_ref(),
-                    );
-                    Err(failed_outcome(
-                        events::CODE_TARGET_RESOLVE,
-                        detail,
-                        events::TARGET_RESOLVE_RECOVERY,
-                    ))
+                Ok(hook) => {
+                    return Ok(ResolvedTarget::Python(
+                        hook.with_correlation(correlation.clone()),
+                    ));
                 }
+                Err(error) => (module.display().to_string(), error),
             }
         }
-        HookTarget::Monty { .. } => {
-            let error = CronError::HookFailed(
+        HookTarget::Monty { .. } => (
+            "monty".to_owned(),
+            CronError::HookFailed(
                 "Monty hooks require sc-cron's optional `monty` feature".to_owned(),
-            );
-            let detail = crate::run_failure::detail(Some(error.code()), &error.to_string(), None);
-            crate::worker::log(
-                logger,
-                events::TARGET_RESOLVE_FAILED,
-                Some(schedule),
-                serde_json::json!({"target": "monty", "error": detail}),
-                correlation.as_ref(),
-            );
-            Err(failed_outcome(
-                events::CODE_TARGET_RESOLVE,
-                detail,
-                events::TARGET_RESOLVE_RECOVERY,
-            ))
-        }
-    }
+            ),
+        ),
+    };
+    let detail = crate::run_failure::detail(Some(error.code()), &error.to_string(), None);
+    crate::worker::log(
+        logger,
+        events::TARGET_RESOLVE_FAILED,
+        Some(schedule),
+        serde_json::json!({"target": target, "error": detail}),
+        correlation.as_ref(),
+    );
+    Err(failed_outcome(
+        events::CODE_TARGET_RESOLVE,
+        detail,
+        events::TARGET_RESOLVE_RECOVERY,
+    ))
 }
 
 /// One run of `target` for `schedule`: the stop check, then the run, under
