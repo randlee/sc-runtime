@@ -78,7 +78,38 @@ PRD-STO-4: "atm-core's API shape is not a requirement". The surface is the copie
 - [ ] `src/lib.rs` exports the items this record names and no other public item.
 - [ ] A unit test opens a `SharedDb` with each constructor and clones it.
 
-<!-- REQ-DBSQ-0022: recreated by req-author (Rand 4 Dec) -->
+## REQ-DBSQ-0022: Storage traits on SQLite
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- With the cargo feature `async`, `SharedDb` MUST implement `Storage<T>` for every type `T` that implements `StorageRow`.
+- With the cargo feature `blocking`, `SharedDb` MUST implement `BlockingStorage<T>` for every type `T` that implements `StorageRow`.
+- With the cargo feature `blocking`, `SharedDb` MUST implement `BlockingStorageQuery<T>` for every type `T` that implements `StorageRow`.
+- With the cargo feature `blocking`, `SharedDb` MUST implement `BlockingAtomicStorage`.
+
+**MUST NOT statements:**
+
+- The blocking implementations of `SharedDb` MUST NOT call into an async runtime.
+
+### Rationale
+
+PRD-STO-1 and PRD-STO-6: a row type is read and written on SQLite through one typed trait. The owner keeps sync and async as separate traits, each behind its own cargo feature.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test writes a row type to a file database through `Storage<T>` and reads it back.
+- [ ] `cargo check -p sc-runtime-db-sqlite --no-default-features --features blocking` exits 0, and `src/blocking/` holds no `block_on` and no runtime handle.
+
 ## REQ-DBSQ-0023: Writes run in batches and are answered after the commit
 
 **Status:** Proposed  
@@ -218,7 +249,31 @@ PRD-STO-4: the high-performance implementation is what is brought from atm-core,
 - [ ] A unit test holds a read request past a reader request deadline that the pool configuration shortens and asserts the kind `Timeout`.
 - [ ] A unit test runs an `INSERT` on a read connection and asserts an error.
 
-<!-- REQ-DBSQ-0027: recreated by req-author (Rand 4 Dec) -->
+## REQ-DBSQ-0027: SharedDb opens a file database in WAL journal mode
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `SharedDb::new` MUST set the SQLite journal mode of the database file to WAL.
+- `SharedDb::new` MUST return an error when SQLite reports a journal mode other than WAL.
+
+### Rationale
+
+PRD-STO-3 and PRD-STO-4: the connection settings are atm-core's, as copied; WAL is the one setting the write rate depends on.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test opens a file database with `SharedDb::new` and reads `wal` back from `PRAGMA journal_mode`.
+
 ## REQ-DBSQ-0028: Failures are translated to StorageError with DBSQ codes
 
 **Status:** Proposed  

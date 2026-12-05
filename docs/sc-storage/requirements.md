@@ -43,7 +43,32 @@ PRD-STO-1: "`Storage<T>` would allow reading or writing T to a database." PRD-EN
 - [ ] A unit test passes a key of one value for a row type with two key columns and asserts the `STO.KEY_MISMATCH` error.
 - [ ] A unit test defines a row type whose key column is not among its columns and asserts the `STO.INVALID_ROW_TYPE` error.
 
-<!-- REQ-STO-0002: recreated by req-author (Rand 4 Dec) -->
+## REQ-STO-0002: A row type describes its own table
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- A row type MUST state its row description through `StorageRow`.
+- A row type MUST encode itself to column values through `StorageRow`.
+- A row type MUST decode itself from column values through `StorageRow`.
+
+### Rationale
+
+`Storage<T>` (PRD-STO-1) cannot read or write a row without its table, key and columns, and the same row type must serve every engine (PRD-STO-2).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `sc-storage` exports `StorageRow` with the table, columns, key columns, encode and decode items.
+
 ## REQ-STO-0003: Several row operations run as one atomic transaction
 
 **Status:** Proposed  

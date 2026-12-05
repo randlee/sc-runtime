@@ -2,7 +2,35 @@
 
 **Status:** Active as of 2026-10-28. The contract is [architecture.md](architecture.md), [ADR-RUN-0013](../architecture.md), and [ADR-RUN-0016](../architecture.md). Sprints `b-3` through `b-17` implement these items.
 
-<!-- REQ-CRON-0001: recreated by req-author (Rand 4 Dec) -->
+## REQ-CRON-0001: sc-cron is a workspace member layered on sc-runtime
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The workspace manifest MUST list `sc-cron` in its `members` array.
+
+**MUST NOT statements:**
+
+- The `Cargo.toml` of the `sc-runtime` crate MUST NOT list `sc-cron` as a dependency.
+
+### Rationale
+
+sc-cron is an independent crate layered on sc-runtime (phase-g plan decision 5), so sc-runtime builds without it.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The workspace manifest lists `sc-cron` in its `members` array.
+- [ ] The `sc-runtime` crate's `Cargo.toml` has no `sc-cron` dependency entry.
+
 ## REQ-CRON-0002: Normal crontab strings
 
 A schedule uses a normal crontab string of five fields: minute, hour, day of month, month, and day of week. `*/5 * * * *` means every fifth minute.
@@ -19,7 +47,35 @@ MVP accepts application-supplied Monty source without signatures, a separate scr
 
 The stop/tick ordering, generation fencing, retained REPL, interpreter-checkpoint VM limits, and joined shutdown behavior remain as specified by ADR-RUN-0013. Host calls use the production `drive_feed` resume loop; the cfg(test) helper is not a separate production path.
 
-<!-- REQ-CRON-0004: recreated by req-author (Rand 4 Dec) -->
+## REQ-CRON-0004: Schedule table created by the application
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- sc-cron MUST export the create statement of the `sc_cron_schedule` table as a public string constant.
+
+**MUST NOT statements:**
+
+- sc-cron MUST NOT execute any statement that changes the database schema.
+
+### Rationale
+
+The application creates and updates its tables from one management point, so sc-cron supplies the text and the application runs it (PRD-CRON-2, PRD-CRON-3).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The sc-cron crate exposes the `sc_cron_schedule` create statement as text constants `SQLITE_SCHEMA`, `POSTGRES_SCHEMA` and `MYSQL_SCHEMA`.
+- [ ] No sc-cron code path executes a statement that changes the database schema.
+
 ## REQ-CRON-0005: One error enum
 
 Phase C planned amendment: cooperative operation failures remain CronError::Store
@@ -121,8 +177,105 @@ formatting omits their contents. This exact-value replacement mitigates
 accidental propagation; trusted hooks can transform or exfiltrate values and
 remain outside an untrusted-code boundary.
 
-<!-- NFR-CRON-0001: recreated by req-author (Rand 4 Dec) -->
-<!-- NFR-CRON-0002: recreated by req-author (Rand 4 Dec) -->
+## NFR-CRON-0001: sc-cron links no database client
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
+
+### Requirement Statement
+
+**MUST NOT statements:**
+
+- The normal dependency tree of `sc-cron` MUST NOT contain a database client crate.
+
+### Rationale
+
+Cron keeps its rows in the application's database through the storage traits and opens no database of its own (PRD-CRON-2, PRD-CRON-3).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo tree -p sc-cron -e normal` lists no database client crate.
+
+## NFR-CRON-0002: Environment isolation and redaction
+
+Environment names use `[A-Za-z_][A-Za-z0-9_]*`. Construction, persistence,
+row decode, and execution enforce 256 bytes per name, 16 `.env` sources, 128 entries, 16 KiB per stored/resolved
+value, 4 KiB per reference locator/path, a 32,000-byte encoded final block, a
+256 KiB canonical document, and a 1 MiB dotenv file. Names,
+paths, values, and references are UTF-8 and NUL-free; ASCII case-fold name
+collisions are rejected on every platform. An allowlisted non-Unicode daemon
+value fails as `ENV_PROCESS_INVALID`. `.env` files are bounded UTF-8 data
+files: no interpolation, command substitution, duplicate names, or NUL.
+Canonical path authorization follows symlinks before checking an exact
+file/root policy; authorization precedes missing classification. Lookup and
+enumeration preserve spelling on Unix; Windows runtime keys are uppercased for
+both Python and Monty and lookup is case-insensitive, while stored config keeps
+the original spelling. Python, sc-compose, and ATM executables are resolved before
+child `PATH` is cleared: basenames use daemon launch `PATH`/Windows `PATHEXT`,
+absolute paths are retained, and relative paths with components use the
+daemon current directory captured when hook/host configuration is built.
+
+Set values, resolved values, file contents, and reference strings are never
+copied from those sources into configuration `Debug`, scheduled errors,
+recovery text, `RunOutcome`, tracing, canonical events, or persisted stop
+reasons. Stable metadata that happens to equal a short value is not rewritten.
+`ChildEnv`, `ChildSpec`, and `PythonHook` use value-free custom `Debug` just
+like the environment model. Direct `HookOutput` field access is the sole
+trusted raw-output exception. Tests make Python,
+Monty, both CLI adapter, and resolver paths echo canaries and prove redaction, positive
+delivery, and absence of a non-allowlisted daemon secret. Resolution performs
+file I/O off the async hot path, holds no store connection or synchronous lock
+across await, and calls no `std::env::set_var` or `std::env::remove_var`.
+
+The implemented registry builder uses `register(name, handler)`,
+`with_sc_compose(ScComposeHostConfig)`, and `with_atm(AtmHostConfig)`, each
+returning `Result<MontyHostRegistry, CronError>`. The generated development
+example and custom closure setup are in [monty-generated-example.md](monty-generated-example.md).
+The b-16 child environment is explicitly empty; the resolved-snapshot text
+above is the b-17 successor contract.
+
+
+### Shared hook environment implementation (B17)
+
+`sc-cron::HookEnvironment` is the validated, canonical schedule policy;
+`HookEnvironmentHost` is separately injected daemon authorization. Names use
+portable ASCII identifiers and reject ASCII case collisions. Administrator
+process-name, exact dotenv-file, and dotenv-root allowlists default empty.
+Absolute normalized file paths are authorized after canonicalization, including
+nearest-existing-ancestor resolution for missing suffixes. Bounded regular-file
+reads run on the blocking pool. The dotenv parser never evaluates shell or
+reads ambient values. Application-owned `EnvironmentReferenceResolver` receives
+schedule, variable, opaque locator, and row deadline; missing, denied, unavailable
+and invalid provider results use fixed value-free `ENV_REFERENCE` diagnostics.
+
+One occurrence resolves daemon → ordered files → Set/Reference/Clear into an
+immutable snapshot before stop, then reuses it for tick, Monty initialization,
+and both opt-in CLI adapters. Python starts with `ChildEnv::Only`; direct trusted
+callers can explicitly choose Inherit. Monty permits only environment OS reads,
+including top-level reads, and denies registered application host calls during
+initialization. Retained module globals initialize once per generation;
+function-time getenv uses the current occurrence. Executables resolve before
+child PATH clearing, independently of configured child working directories.
+Windows snapshot names are uppercase and getenv lookup ignores case. Rust jobs
+retain their application process environment and reject nonempty schedule policy.
+
+Explicit Set values and opaque reference metadata are intentional plaintext
+configuration. Resolved process/file/reference values never persist in registry
+writes. Runtime details and reasons redact distinct nonempty snapshot values,
+longest first, before caps and fixed diagnostic/recovery assembly. Debug exposes
+names/kinds/counts only; trusted raw HookOutput fields remain accessible.
+Exact replacement mitigates accidental disclosure and does not isolate hostile
+source. The complete first-release SQLite schema is version 1 with canonical
+`hook_environment` default `{"dotenv":[],"variables":{}}`; semantic schema checks
+reject incompatible unreleased development tables without migrating/overwriting.
+The library remains general purpose, with open application host registrations,
+no signing/approval gates, and no production dependency on sc-compose or ATM.
+
 ## Phase C approved target contract (planned, not implemented)
 
 The following additive requirements describe the approved next release; they
@@ -130,5 +283,56 @@ do not claim current implementation or alter Phase B provenance. The existing
 core remains free of product HTTP/MCP/CLI APIs. A separate optional standard
 command adapter is permitted by ADR-RUN-0019.
 
-<!-- REQ-CRON-0020: recreated by req-author (Rand 4 Dec) -->
-<!-- REQ-CRON-0021: recreated by req-author (Rand 4 Dec) -->
+## REQ-CRON-0020: Schedule store on the storage traits, sync and async per feature
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- With the cargo feature `async` enabled, sc-cron MUST export the trait `AsyncScheduleStore`.
+- With the cargo feature `blocking` enabled, sc-cron MUST export the trait `ScheduleStore`.
+- `CronStorage` MUST implement `AsyncScheduleStore`.
+
+
+### Rationale
+
+Cron rows live in the application's database through the storage traits, so sc-cron opens no database of its own (PRD-CRON-2, PRD-CRON-3). Sync and async consumers are both served, each by its own feature-gated trait, so nothing published in 0.4.0 is dropped.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo build -p sc-cron --no-default-features --features async` and `--features blocking` each succeed.
+- [ ] The cron consumer suite passes over `CronStorage` on a SQLite file database through sc-runtime-db-sqlite.
+
+## REQ-CRON-0021: Bounded schedule query on the async schedule store
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `AsyncScheduleStore::query` MUST return no more rows than the schedule query's `limit`.
+- `AsyncScheduleStore::query` MUST return rows in ascending schedule id order.
+- `AsyncScheduleStore::query` MUST return only rows that the schedule query selects.
+
+### Rationale
+
+A caller reads the cron schedule table one bounded page at a time through the store it supplies, so no single call reads every row.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test of `CronStorage` on a SQLite database pages through more rows than `limit` and receives each matching row once, in ascending schedule id order.
