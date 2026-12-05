@@ -61,19 +61,19 @@ def crate_differences(manifest: dict, workspace_toml: Path) -> list[str]:
     for path in sorted(planned.keys() & publishable.keys()):
         package = packages[path]
         # Registry dependencies have their own publication lifecycle. Local
-        # normal dependencies must be publishable and in this release plan,
+        # non-dev dependencies must be publishable and in this release plan,
         # including optional/target-specific edges and renamed dependencies.
         dependencies = {
             (Path(dependency["path"]) / "Cargo.toml").resolve(): dependency["name"]
             for dependency in package.get("dependencies", [])
-            if dependency.get("path") and dependency.get("kind") in (None, "normal")
+            if dependency.get("path") and dependency.get("kind") != "dev"
         }
         for target, name in sorted(dependencies.items()):
             edge = f"{package['name']} -> {name}"
             if target in packages and packages[target]["publish"] == []:
-                differences.append(f"normal dependency is not publishable: {edge}")
+                differences.append(f"dependency is not publishable: {edge}")
             if target not in planned:
-                differences.append(f"normal dependency missing from the publish list: {edge}")
+                differences.append(f"dependency missing from the publish list: {edge}")
     return differences
 
 

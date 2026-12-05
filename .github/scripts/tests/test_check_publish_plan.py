@@ -126,21 +126,21 @@ def cargo_dependency_check(
 def test_real_cargo_rejects_cron_normal_dependency_on_private_storage(tmp_path: Path) -> None:
     result = cargo_dependency_check(tmp_path)
     assert result.returncode != 0
-    assert "normal dependency is not publishable: sc-cron -> sc-storage" in result.stderr
-    assert "normal dependency missing from the publish list: sc-cron -> sc-storage" in result.stderr
+    assert "dependency is not publishable: sc-cron -> sc-storage" in result.stderr
+    assert "dependency missing from the publish list: sc-cron -> sc-storage" in result.stderr
 
 
 def test_listing_private_storage_does_not_make_the_normal_dependency_publishable(tmp_path: Path) -> None:
     result = cargo_dependency_check(tmp_path, listed_storage=True)
     assert result.returncode != 0
-    assert "normal dependency is not publishable: sc-cron -> sc-storage" in result.stderr
-    assert "normal dependency missing from the publish list" not in result.stderr
+    assert "dependency is not publishable: sc-cron -> sc-storage" in result.stderr
+    assert "dependency missing from the publish list" not in result.stderr
 
 
 def test_real_cargo_rejects_unlisted_dependency_outside_workspace(tmp_path: Path) -> None:
     result = cargo_dependency_check(tmp_path, publish_storage=True, excluded=True)
     assert result.returncode != 0
-    assert "normal dependency missing from the publish list: sc-cron -> sc-storage" in result.stderr
+    assert "dependency missing from the publish list: sc-cron -> sc-storage" in result.stderr
     assert "publishable crate missing from the publish list" not in result.stderr
 
 
@@ -149,10 +149,16 @@ def test_real_cargo_accepts_listed_publishable_normal_dependency(tmp_path: Path)
     assert result.returncode == 0, result.stderr
 
 
-def test_private_dev_and_build_dependencies_are_not_normal_edges(tmp_path: Path) -> None:
-    for table in ["dev-dependencies", "build-dependencies"]:
-        result = cargo_dependency_check(tmp_path / table, table=table)
-        assert result.returncode == 0, result.stderr
+def test_private_dev_dependency_is_exempt(tmp_path: Path) -> None:
+    result = cargo_dependency_check(tmp_path, table="dev-dependencies")
+    assert result.returncode == 0, result.stderr
+
+
+def test_real_cargo_rejects_private_build_dependency(tmp_path: Path) -> None:
+    result = cargo_dependency_check(tmp_path, table="build-dependencies")
+    assert result.returncode != 0
+    assert "dependency is not publishable: sc-cron -> sc-storage" in result.stderr
+    assert "dependency missing from the publish list: sc-cron -> sc-storage" in result.stderr
 
 
 def test_optional_renamed_target_specific_normal_dependency_is_checked(tmp_path: Path) -> None:
@@ -160,7 +166,7 @@ def test_optional_renamed_target_specific_normal_dependency_is_checked(tmp_path:
         tmp_path, table="target.'cfg(windows)'.dependencies", renamed=True, optional=True,
     )
     assert result.returncode != 0
-    assert "normal dependency is not publishable: sc-cron -> sc-storage" in result.stderr
+    assert "dependency is not publishable: sc-cron -> sc-storage" in result.stderr
 
 
 def test_registry_normal_dependencies_do_not_need_local_release_entries(tmp_path: Path) -> None:
