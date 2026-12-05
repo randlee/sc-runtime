@@ -139,6 +139,66 @@
    "source_repo": "randlee/hexide-bd",
    "source": "8647953d6a4e2be874bf77571f298d9d9a10acab:plugins/hexide-bd/skills/hexide-bd-planning/references/start-and-transition.md",
    "sha256": "8e15a56dd7e9f462e8deb04a0c8f9536ad0f35c113a8c74f1e3f678a66edf0ff"
+  },
+  {
+   "path": ".codex/agents/hexide-bd-architect.md",
+   "source_repo": "randlee/hexide-bd",
+   "source": "da8af6559a11b9504e89a35b41d8eae26bd5c68b:plugins/hexide-bd/agents/hexide-bd-architect.md",
+   "sha256": "d70a2e54e2b43f30a755781938506caa3f6f04a857c4a1a0df3369ff7f670b8d"
+  },
+  {
+   "path": ".codex/agents/hexide-bd-dev.md",
+   "source_repo": "randlee/hexide-bd",
+   "source": "da8af6559a11b9504e89a35b41d8eae26bd5c68b:plugins/hexide-bd/agents/hexide-bd-dev.md",
+   "sha256": "0d969803bb64aeb35765f37b7dbb548c593a3462e777085a934f8c0c1b78c718"
+  },
+  {
+   "path": ".codex/agents/hexide-bd-planner.md",
+   "source_repo": "randlee/hexide-bd",
+   "source": "da8af6559a11b9504e89a35b41d8eae26bd5c68b:plugins/hexide-bd/agents/hexide-bd-planner.md",
+   "sha256": "0fb1ee172aa71eec8a2689f31db08d241aebf11c19a58699062d36cc22c7e98d"
+  },
+  {
+   "path": ".codex/agents/hexide-bd-reviewer.md",
+   "source_repo": "randlee/hexide-bd",
+   "source": "da8af6559a11b9504e89a35b41d8eae26bd5c68b:plugins/hexide-bd/agents/hexide-bd-reviewer.md",
+   "sha256": "a235358fd1caa1bbc13a2b91f3b74ab81d8284cab6d46c643af0ac3156be7480"
+  },
+  {
+   "path": ".codex/agents/hexide-bd-simplify.md",
+   "source_repo": "randlee/hexide-bd",
+   "source": "da8af6559a11b9504e89a35b41d8eae26bd5c68b:plugins/hexide-bd/agents/hexide-bd-simplify.md",
+   "sha256": "022be15221fb6d4081b9bbd041310f2296f139e2ff5541663b491e5a8ba2e4d2"
+  },
+  {
+   "path": ".cursor/agents/hexide-bd-architect.md",
+   "source_repo": "randlee/hexide-bd",
+   "source": "da8af6559a11b9504e89a35b41d8eae26bd5c68b:plugins/hexide-bd/agents/hexide-bd-architect.md",
+   "sha256": "d70a2e54e2b43f30a755781938506caa3f6f04a857c4a1a0df3369ff7f670b8d"
+  },
+  {
+   "path": ".cursor/agents/hexide-bd-dev.md",
+   "source_repo": "randlee/hexide-bd",
+   "source": "da8af6559a11b9504e89a35b41d8eae26bd5c68b:plugins/hexide-bd/agents/hexide-bd-dev.md",
+   "sha256": "0d969803bb64aeb35765f37b7dbb548c593a3462e777085a934f8c0c1b78c718"
+  },
+  {
+   "path": ".cursor/agents/hexide-bd-planner.md",
+   "source_repo": "randlee/hexide-bd",
+   "source": "da8af6559a11b9504e89a35b41d8eae26bd5c68b:plugins/hexide-bd/agents/hexide-bd-planner.md",
+   "sha256": "0fb1ee172aa71eec8a2689f31db08d241aebf11c19a58699062d36cc22c7e98d"
+  },
+  {
+   "path": ".cursor/agents/hexide-bd-reviewer.md",
+   "source_repo": "randlee/hexide-bd",
+   "source": "da8af6559a11b9504e89a35b41d8eae26bd5c68b:plugins/hexide-bd/agents/hexide-bd-reviewer.md",
+   "sha256": "a235358fd1caa1bbc13a2b91f3b74ab81d8284cab6d46c643af0ac3156be7480"
+  },
+  {
+   "path": ".cursor/agents/hexide-bd-simplify.md",
+   "source_repo": "randlee/hexide-bd",
+   "source": "da8af6559a11b9504e89a35b41d8eae26bd5c68b:plugins/hexide-bd/agents/hexide-bd-simplify.md",
+   "sha256": "022be15221fb6d4081b9bbd041310f2296f139e2ff5541663b491e5a8ba2e4d2"
   }
  ]
 }
