@@ -138,11 +138,7 @@ impl WorkerHandle {
             cleanup_exceeded: budget
                 .is_some_and(|b| cleanup_completed.is_some_and(|at| at >= b.cleanup))
                 || cleanup_outcome.is_some_and(|outcome| outcome.completed_after_cutoff),
-            cleanup: cleanup_outcome.unwrap_or(crate::TransactionOutcome {
-                admission: crate::CommitAdmission::NotAttempted,
-                persistence: crate::PersistenceOutcome::NoMutationAttempted,
-                completed_after_cutoff: false,
-            }),
+            cleanup: cleanup_outcome.unwrap_or(crate::TransactionOutcome::NOT_ATTEMPTED),
         })
     }
 }

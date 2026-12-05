@@ -452,11 +452,7 @@ impl Drop for PhysicalGuard {
 
 fn refusal(kind: crate::StoreErrorKind, reason: crate::error::StoreErrorReason) -> CronError {
     crate::StoreError::for_reason(kind, reason)
-        .with_transaction_outcome(crate::TransactionOutcome {
-            admission: crate::CommitAdmission::NotAttempted,
-            persistence: crate::PersistenceOutcome::NoMutationAttempted,
-            completed_after_cutoff: false,
-        })
+        .with_transaction_outcome(crate::TransactionOutcome::NOT_ATTEMPTED)
         .into()
 }
 

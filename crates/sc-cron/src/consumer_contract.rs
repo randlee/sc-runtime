@@ -114,11 +114,7 @@ pub fn operation_context_probe(deadline: Instant) -> StoreOperationContext {
 
 pub(crate) fn unavailable(reason: crate::error::StoreErrorReason) -> CronError {
     StoreError::for_reason(StoreErrorKind::Unavailable, reason)
-        .with_transaction_outcome(TransactionOutcome {
-            admission: CommitAdmission::NotAttempted,
-            persistence: PersistenceOutcome::NoMutationAttempted,
-            completed_after_cutoff: false,
-        })
+        .with_transaction_outcome(TransactionOutcome::NOT_ATTEMPTED)
         .into()
 }
 
@@ -210,6 +206,14 @@ pub struct TransactionOutcome {
     pub persistence: PersistenceOutcome,
     /// Physical completion occurred after its applicable cutoff.
     pub completed_after_cutoff: bool,
+}
+
+impl TransactionOutcome {
+    pub(crate) const NOT_ATTEMPTED: Self = Self {
+        admission: CommitAdmission::NotAttempted,
+        persistence: PersistenceOutcome::NoMutationAttempted,
+        completed_after_cutoff: false,
+    };
 }
 
 /// Completed worker shutdown and terminal cleanup observations.
