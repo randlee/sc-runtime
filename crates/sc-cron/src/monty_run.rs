@@ -719,21 +719,38 @@ mod tests {
 
     #[tokio::test]
     async fn native_interpreter_enforces_the_feed_budget() {
-        let run = tokio::task::spawn_blocking(|| {
-            new_repl(Duration::ZERO).feed_start(
-                "for i in range(1000000):\n    pass\n",
+        const CHILD: &str = "SC_CRON_VM_BUDGET_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            let result = new_repl(Duration::ZERO).feed_start(
+                "while True:\n    pass\n",
                 NamedValues::new(),
                 PrintWriter::Disabled,
-            )
-        });
-        let result = tokio::time::timeout(crate::ManualClock::HANG_GUARD, run)
+            );
+            match result {
+                Err(error) => assert_eq!(error.error.exc_type(), ExcType::TimeoutError),
+                Ok(_) => panic!("interpreter completed without enforcing its feed budget"),
+            }
+            return;
+        }
+        let mut child = tokio::process::Command::new(std::env::current_exe().unwrap());
+        child
+            .args([
+                "--exact",
+                "monty_run::tests::native_interpreter_enforces_the_feed_budget",
+                "--nocapture",
+            ])
+            .env_clear()
+            .env(CHILD, "1")
+            .kill_on_drop(true);
+        let output = tokio::time::timeout(crate::ManualClock::HANG_GUARD, child.output())
             .await
             .expect("native interpreter hang guard")
-            .expect("interpreter task");
-        match result {
-            Err(error) => assert_eq!(error.error.exc_type(), ExcType::TimeoutError),
-            Ok(_) => panic!("the interpreter completed without enforcing its feed budget"),
-        }
+            .expect("interpreter child");
+        assert!(
+            output.status.success(),
+            "interpreter child failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
     }
 
     #[test]
