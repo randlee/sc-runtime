@@ -166,10 +166,11 @@ pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
     // Project the injected clock's remaining row budget onto the host clock.
     // In production the original deadline is the tighter bound; manual clocks
     // must not extend a blocking child by the virtual time already advanced.
-    let deadlines = FeedDeadlines {
+    let deadlines = FeedScope {
         host: deadline.min(Instant::now() + left),
         injected: deadline,
         clock,
+        schedule: name,
     };
     match tokio::task::spawn_blocking(move || {
         let (mut session, call_budget) =
@@ -200,10 +201,11 @@ pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
     }
 }
 
-struct FeedDeadlines {
+struct FeedScope {
     host: Instant,
     injected: Instant,
     clock: Arc<dyn crate::Clock>,
+    schedule: crate::ScheduleName,
 }
 
 /// Keeps a repl only when its generation matches, otherwise compiles `source`.
@@ -212,7 +214,7 @@ fn open_session(
     source: &str,
     generation: Generation,
     budget: Duration,
-    deadlines: &FeedDeadlines,
+    deadlines: &FeedScope,
     execution: &FeedEnv,
 ) -> Result<(MontySession, Duration), FeedDone> {
     if session
@@ -246,7 +248,7 @@ fn resume_started_feed(
     session: MontySession,
     phase: HookEvent,
     hook: &Value,
-    deadlines: &FeedDeadlines,
+    deadlines: &FeedScope,
     execution: &FeedEnv,
 ) -> FeedDone {
     let stage = FeedStage::from_phase(phase);
@@ -272,7 +274,7 @@ fn resume_started_feed(
             );
         }
     };
-    match drive_progress(progress, stage, phase, hook, deadlines, execution) {
+    match drive_progress(progress, stage, phase, deadlines, execution) {
         Ok((repl, value)) => finish_phase(phase, generation, repl, &value, snapshot, deadline),
         Err(done) => done,
     }
@@ -282,8 +284,7 @@ fn drive_progress(
     mut progress: ReplProgress,
     stage: FeedStage,
     phase: HookEvent,
-    hook: &Value,
-    deadlines: &FeedDeadlines,
+    deadlines: &FeedScope,
     execution: &FeedEnv,
 ) -> Result<(MontyRepl, MontyObject), FeedDone> {
     let deadline = deadlines.host;
@@ -302,7 +303,7 @@ fn drive_progress(
                         "application host calls are denied during initialization",
                     ));
                 }
-                resume_host(call, stage, phase, hook, deadlines, execution)?
+                resume_host(call, stage, phase, deadlines, execution)?
             }
             ReplProgress::OsCall(call) => resume_os(call, stage, deadline, &execution.environment)?,
             ReplProgress::NameLookup(lookup) => {
@@ -370,7 +371,7 @@ fn compile(
     source: &str,
     generation: Generation,
     budget: Duration,
-    deadlines: &FeedDeadlines,
+    deadlines: &FeedScope,
     execution: &FeedEnv,
 ) -> Result<MontySession, FeedDone> {
     let repl = new_repl(budget);
@@ -394,7 +395,6 @@ fn compile(
         progress,
         FeedStage::Compile,
         HookEvent::Stop,
-        &hook,
         deadlines,
         execution,
     )?;
@@ -471,7 +471,7 @@ fn snippet_inputs(hook: &Value, hosts: &MontyHostRegistry) -> NamedValues {
 fn host_call(
     call: &monty::ReplFunctionCall,
     phase: HookEvent,
-    hook: &Value,
+    schedule: &crate::ScheduleName,
     deadline: Instant,
     environment: Arc<EnvironmentSnapshot>,
 ) -> Result<MontyHostCall, &'static str> {
@@ -490,18 +490,12 @@ fn host_call(
                 .map_err(|_| "host keyword argument is not JSON; integers must be between -9223372036854775808 and 18446744073709551615")?,
         );
     }
-    let schedule = crate::ScheduleName::new(
-        hook.get("schedule")
-            .and_then(Value::as_str)
-            .unwrap_or("monty-hook"),
-    )
-    .map_err(|_| "invalid schedule context")?;
     Ok(MontyHostCall {
         name: crate::MontyHostName::new(call.function_name.clone())
             .map_err(|_| "invalid host name")?,
         args,
         kwargs,
-        schedule,
+        schedule: schedule.clone(),
         phase,
         deadline,
         environment,
@@ -529,8 +523,7 @@ fn resume_host(
     call: monty::ReplFunctionCall,
     stage: FeedStage,
     phase: HookEvent,
-    hook: &Value,
-    deadlines: &FeedDeadlines,
+    deadlines: &FeedScope,
     execution: &FeedEnv,
 ) -> Result<ReplProgress, FeedDone> {
     let deadline = deadlines.host;
@@ -540,7 +533,7 @@ fn resume_host(
             let context = host_call(
                 &call,
                 phase,
-                hook,
+                &deadlines.schedule,
                 deadline,
                 Arc::clone(&execution.environment),
             )
