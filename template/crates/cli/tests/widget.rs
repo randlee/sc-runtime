@@ -1,6 +1,7 @@
 //! REST and CLI proof. MCP coverage lives in `widget_mcp.rs` when that option is on.
 
 use std::ffi::OsStr;
+use std::future::Future;
 
 use cli::{APP_NAME, CliArgs, CliCommand, DaemonAction};
 use sc_runtime::DaemonConfig;
@@ -8,8 +9,12 @@ use sc_runtime::testing::DaemonFixture;
 use sc_transport::{AppName, TransportConfig, resolve_endpoint};
 use serde_json::{Value, json};
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn create_and_get_match_across_rest_and_cli() {
+    with_clock_held(create_and_get_match_across_rest_and_cli_inner()).await;
+}
+
+async fn create_and_get_match_across_rest_and_cli_inner() {
     let fixture = start().await;
     let endpoint = fixture.endpoint_str();
     let app = AppName::new(APP_NAME).expect("app");
@@ -118,8 +123,12 @@ async fn assert_report_only(endpoint: &str) {
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn cli_keeps_unknown_envelope_content() {
+    with_clock_held(cli_keeps_unknown_envelope_content_inner()).await;
+}
+
+async fn cli_keeps_unknown_envelope_content_inner() {
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
         .await
         .expect("bind");
@@ -159,6 +168,30 @@ async fn cli_keeps_unknown_envelope_content() {
     .await;
     assert_eq!(printed, body);
     server.abort();
+}
+
+async fn with_clock_held<T>(work: impl Future<Output = T>) -> T {
+    let (started_tx, started_rx) = tokio::sync::oneshot::channel();
+    let (release_tx, release_rx) = std::sync::mpsc::channel();
+    let (expired_tx, mut expired_rx) = tokio::sync::oneshot::channel();
+    let guard = tokio::task::spawn_blocking(move || {
+        let _ = started_tx.send(());
+        if matches!(
+            release_rx.recv_timeout(sc_cron::ManualClock::HANG_GUARD),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+        ) {
+            let _ = expired_tx.send(());
+        }
+    });
+    started_rx.await.expect("clock guard started");
+
+    let result = tokio::select! {
+        value = work => Ok(value),
+        _ = &mut expired_rx => Err(()),
+    };
+    let _ = release_tx.send(());
+    guard.await.expect("clock guard completed");
+    result.expect("widget CLI test exceeded HANG_GUARD")
 }
 
 async fn start() -> DaemonFixture {

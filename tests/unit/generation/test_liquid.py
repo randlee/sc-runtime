@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from tests.integration.generation.generate_owned import cargo_generate
+from tests.integration.generation.owned_process import HANG_GUARD
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -40,7 +41,11 @@ class LiquidTests(unittest.TestCase):
                 bodies.append(text.strip())
         self.assertEqual(
             bodies,
-            [".mcp(crate::mcp::runtime_service)", "pub mod mcp;"],
+            [
+                ".mcp(crate::mcp::runtime_service)",
+                "pub mod mcp;",
+                "pub use schema::redact_url_credentials;",
+            ],
         )
 
     def test_whole_file_differences_are_ignored(self):
@@ -72,7 +77,9 @@ class LiquidTests(unittest.TestCase):
                 'cron_commands=false\nlicence="MIT"\n'
             )
             app = root / "app"
-            cargo_generate(ROOT, app, "no-db-store-source-probe", values)
+            cargo_generate(
+                ROOT, app, "no-db-store-source-probe", values, timeout=HANG_GUARD
+            )
             self.assertFalse((app / "crates/store-sqlx-common.rs").exists())
 
 

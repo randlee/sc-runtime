@@ -5,6 +5,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from tests.integration.generation.owned_process import HANG_GUARD
+
 ROOT = Path(__file__).resolve().parents[3]
 PROTECTED_FEATURES = {
     "sc-storage": {
@@ -107,6 +109,7 @@ def resolved_workspace_metadata(manifest):
         check=True,
         capture_output=True,
         text=True,
+        timeout=HANG_GUARD,
     )
     return json.loads(result.stdout)
 
