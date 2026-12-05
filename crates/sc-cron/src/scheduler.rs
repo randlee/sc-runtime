@@ -866,30 +866,31 @@ impl WorkerHandle {
             self.controller.join().await;
             return true;
         }
-        if self.feeds.load(Ordering::Acquire) == 0 {
-            let event = crate::component_event(
-                self.logger.service_name().clone(),
-                "cron.scheduler",
-                "shutdown.worker_timeout",
-                Level::Error,
-                "timeout",
-                Some("WORKER_SHUTDOWN_TIMEOUT"),
-                serde_json::json!({"deadline_remaining_ms": 0, "worker_count": 1}),
-            );
-            crate::worker::emit(&self.logger, event, None);
-            let _ = task.await;
-            self.controller.join().await;
-            return false;
+        let feed_count = self.feeds.load(Ordering::Acquire);
+        let no_feeds = feed_count == 0;
+        let action = if no_feeds {
+            "shutdown.worker_timeout"
+        } else {
+            "shutdown.deadline_exceeded"
+        };
+        let level = if no_feeds { Level::Error } else { Level::Warn };
+        let code = if no_feeds {
+            "WORKER_SHUTDOWN_TIMEOUT"
+        } else {
+            "SHUTDOWN_DEADLINE_EXCEEDED"
+        };
+        let mut fields = serde_json::json!({"deadline_remaining_ms": 0, "worker_count": 1});
+        if feed_count != 0 {
+            fields["feed_count"] = serde_json::json!(feed_count);
         }
         let event = crate::component_event(
             self.logger.service_name().clone(),
             "cron.scheduler",
-            "shutdown.deadline_exceeded",
-            Level::Warn,
+            action,
+            level,
             "timeout",
-            Some("SHUTDOWN_DEADLINE_EXCEEDED"),
-            serde_json::json!({"deadline_remaining_ms": 0, "worker_count": 1,
-                "feed_count": self.feeds.load(Ordering::Acquire)}),
+            Some(code),
+            fields,
         );
         crate::worker::emit(&self.logger, event, None);
         let _ = task.await;
@@ -1007,6 +1008,11 @@ mod shutdown_observability_tests {
             row(&events[0], "cron.scheduler", action, level, "timeout", code);
             assert_eq!(events[0].fields["deadline_remaining_ms"], 0);
             assert_eq!(events[0].fields["worker_count"], 1);
+            if feeds == 0 {
+                assert!(!events[0].fields.contains_key("feed_count"));
+            } else {
+                assert_eq!(events[0].fields["feed_count"], feeds);
+            }
             let rejecting = Arc::new(RejectingCanonicalLog::new(
                 ServiceName::new("reject").unwrap(),
             ));
