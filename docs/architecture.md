@@ -2639,7 +2639,10 @@ option excludes is absent from the rendered project) and of
 
 **Status:** Active  
 **Decision Date:** 2026-10-25  
-**Source:** Owner, 2026-10-25. These crates run on macOS, Linux, and Windows, and some sit on a high-rate write path. The rusqlite writer drains with `yield_now` inside a 1 ms budget. [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) asks `sc-lint-runtime` for the rules. sc-lint 0.8.0 does not have them.
+**Version:** 1.0.0
+**Created:** 2026-10-25
+**Last Updated:** 2026-12-05
+**Owner:** Owner
 
 ### Context
 
@@ -2649,16 +2652,22 @@ option excludes is absent from the rendered project) and of
 
 ### Decision
 
-1. Production code under `crates/` and `template/` MUST NOT call `std::thread::sleep`, `std::thread::sleep_until`, `tokio::time::sleep`, `tokio::time::sleep_until`, `Runtime::block_on`, `Handle::block_on`, or `futures::executor::block_on`.
+1. Production code under `crates/` and `template/` MUST NOT call `std::thread::sleep`, `std::thread::sleep_until`, `tokio::time::sleep`, `tokio::time::sleep_until`, `Runtime::block_on`, `Handle::block_on`, or `futures::executor::block_on`. The sole production `block_on` allowance is the SQLite writer’s calls to its own current-thread `Runtime::block_on` on the dedicated native writer thread, to receive queued work and collect a batch. This allowance does not permit blocking a Tokio worker or an async request path.
 2. Production code MUST NOT hold a `std::sync::Mutex` guard across `.await`.
 3. `yield_now` is legal. It is how the rusqlite writer fills its batch budget.
 4. Until [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) is in the pinned `sc-lint` and this repo's `minimum_version` requires that release, `just lint` greps `crates/` and `template/` for the calls in point 1. A match fails unless a `cfg` predicate that requires `test` guards it, the file is reached only by a `mod name;` under such a cfg, or the match line has a same-line allow comment. `#[cfg(test)]` and `#[cfg(all(test, feature = "test-util"))]` require `test`. A `mod name;` under either cfg exempts the included module file and the modules that file includes. A cfg that can hold with `test` unset does not exempt the match. The grep is removed when those rules replace it.
 5. The grep does not satisfy point 2. Review of a `std::sync::Mutex` guard held across `.await` is mandatory on every change that adds a lock or an `.await`. `arch-qa` performs that review.
-6. A local allow is legal only where a corner case must break the practice, and the reason is written on the allow. That case is usually test code. The production path, including the hot path, follows points 1 and 2. A profile-wide or file-wide exclusion is not that allow.
+6. A local allow is legal only where a corner case must break the practice, and the reason is written on the allow. That case is usually test code. The production path, including the hot path, follows points 1 and 2, including only the dedicated writer allowance stated in point 1. A profile-wide or file-wide exclusion is not that allow.
+
+### Rationale
+
+Amended for the SQLite implementation at revision `6b79030` under approved Phase G D1–D3 ([intent](plans/phase-g/intent.md)). The native writer owns the SQLite connection and drives only its receive and batch-collection futures. The native transaction bridge receives typed commands through blocking channels; the async transaction producer stays on the caller’s task. The bridge does not drive futures with `block_on`.
+
+Owner, 2026-10-25. These crates run on macOS, Linux, and Windows, and some sit on a high-rate write path. The rusqlite writer drains with `yield_now` inside a 1 ms budget. [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) asks `sc-lint-runtime` for the rules. sc-lint 0.8.0 does not have them.
 
 ### Consequences
 
-Sprint `b-2` keeps the grep until sc-lint#640 lands, then deletes it and raises `minimum_version`. Point 2 is in force now, reviewed by `arch-qa`, and becomes a `sc-lint-runtime` failure when that issue ships.
+Sprint `b-2` keeps the grep until sc-lint#640 lands, then deletes it and raises `minimum_version`. Point 2 is in force now, reviewed by `arch-qa`, and becomes a `sc-lint-runtime` failure when that issue ships. These restrictions protect Tokio worker availability and keep timer delays from stretching the writer’s 1 ms coalesce window. The interim cost is maintaining the grep and its exemptions, plus manual lock-lifetime review on every change that adds a lock or an `.await`, because the grep cannot detect a guard held across `.await`.
 
 ### Alternatives Considered
 
