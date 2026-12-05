@@ -79,9 +79,6 @@ pub(crate) fn serve(transaction: &mut Transaction<'_>, begin: Begin) -> Option<C
         ready,
         aborted,
     } = begin;
-    if ready.is_closed() {
-        return None;
-    }
     let mut savepoint = match transaction.savepoint() {
         Ok(savepoint) => savepoint,
         Err(error) => {
@@ -101,29 +98,22 @@ pub(crate) fn serve(transaction: &mut Transaction<'_>, begin: Begin) -> Option<C
         }
         match command {
             Command::Read(op, reply) => {
-                if !reply.is_closed() {
-                    let result = read(&mut savepoint, &op);
-                    if savepoint.is_autocommit() {
-                        abort_error = result.as_ref().err().cloned();
-                        aborted.store(true, Ordering::Release);
-                    }
-                    reply.send(result);
+                let result = read(&mut savepoint, &op);
+                if savepoint.is_autocommit() {
+                    abort_error = result.as_ref().err().cloned();
+                    aborted.store(true, Ordering::Release);
                 }
+                reply.send(result);
             }
             Command::Write(op, reply) => {
-                if !reply.is_closed() {
-                    let result = execute(&mut savepoint, &op);
-                    if savepoint.is_autocommit() {
-                        abort_error = result.as_ref().err().cloned();
-                        aborted.store(true, Ordering::Release);
-                    }
-                    reply.send(result);
+                let result = execute(&mut savepoint, &op);
+                if savepoint.is_autocommit() {
+                    abort_error = result.as_ref().err().cloned();
+                    aborted.store(true, Ordering::Release);
                 }
+                reply.send(result);
             }
             Command::Commit(reply) => {
-                if reply.is_closed() {
-                    return None;
-                }
                 let result = savepoint.commit().map_err(commit);
                 return Some(reply.completion(result));
             }

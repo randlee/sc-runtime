@@ -4,6 +4,9 @@ use sc_storage::{StorageError, StorageErrorKind as K};
 
 pub(crate) fn failure(kind: K, code: &'static str, message: impl Into<String>) -> StorageError {
     let recovery = match code {
+        "DBSQ.BLOCKING_CONTEXT" => {
+            "Run the blocking transaction on a separate native caller thread, outside the SQLite writer and transaction bridge threads."
+        }
         CODE_OPEN => "Check the database path and access permissions, then open it again.",
         CODE_CHANNEL_CLOSED => {
             "Reopen the database with SharedDb::new before submitting another operation."
@@ -133,6 +136,36 @@ mod tests {
         );
         assert_native(
             prepare_error(error),
+            K::SchemaMismatch,
+            rusqlite::ffi::SQLITE_SCHEMA,
+        );
+    }
+
+    #[test]
+    fn executing_schema_error_keeps_native_source() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        // Fault injection executes SQLite's result-code path; this is not a
+        // claim that normal schema edits defeat SQLite's automatic reprepare.
+        connection
+            .create_scalar_function(
+                "schema_failure",
+                0,
+                rusqlite::functions::FunctionFlags::SQLITE_UTF8,
+                |_| -> rusqlite::Result<i64> {
+                    Err(rusqlite::Error::SqliteFailure(
+                        rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_SCHEMA),
+                        // A message makes rusqlite call sqlite3_result_error,
+                        // which replaces the result code with SQLITE_ERROR.
+                        None,
+                    ))
+                },
+            )
+            .unwrap();
+        let error = connection
+            .query_row("SELECT schema_failure()", [], |row| row.get::<_, i64>(0))
+            .unwrap_err();
+        assert_native(
+            writer_error(error),
             K::SchemaMismatch,
             rusqlite::ffi::SQLITE_SCHEMA,
         );
