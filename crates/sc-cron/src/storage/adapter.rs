@@ -1,6 +1,9 @@
 //! Private object-safe boundary over the generic transaction port.
 use std::any::Any;
-use std::sync::{Arc, atomic::Ordering};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use super::CronRow;
 use crate::{CronError, Schedule, ScheduleId, ScheduleLimits, StoreError, StoreErrorKind};
@@ -20,10 +23,10 @@ pub(super) trait Adapter: Send + Sync {
     ) -> TransactionFuture<'a, Value>;
 }
 struct Backend<A>(A);
-struct QuarantineOnDrop<'a>(Option<&'a std::sync::atomic::AtomicBool>);
+struct QuarantineOnDrop<'a>(Option<&'a AtomicBool>, &'a AtomicBool);
 impl Drop for QuarantineOnDrop<'_> {
     fn drop(&mut self) {
-        if let Some(flag) = self.0 {
+        if let Some(flag) = self.0.filter(|_| self.1.load(Ordering::Acquire)) {
             flag.store(true, std::sync::atomic::Ordering::Release);
         }
     }
@@ -92,11 +95,10 @@ impl CronStorage {
         mutated: Arc<std::sync::atomic::AtomicBool>,
         producer: &mut Producer<'_>,
     ) -> Result<Value, CronError> {
-        use std::sync::atomic::AtomicBool;
         self.check_ready(context.as_ref())?;
         let refused = Arc::new(std::sync::Mutex::new(None::<CronError>));
         let admitted = Arc::new(AtomicBool::new(false));
-        let mut pending = QuarantineOnDrop(Some(&self.quarantined));
+        let mut pending = QuarantineOnDrop(Some(&self.quarantined), &mutated);
         let result = self
             .adapter
             .transaction(spec, &mut |tx| {
@@ -210,19 +212,23 @@ impl CronStorage {
                         },
                     ));
                 }
-                self.quarantined.store(true, Ordering::Release);
-                let outcome = crate::TransactionOutcome {
-                    admission,
-                    persistence: crate::PersistenceOutcome::Indeterminate,
-                    completed_after_cutoff: late,
-                };
-                Err(StoreError::new(
-                    StoreErrorKind::Indeterminate,
-                    "operation_persistence_indeterminate",
-                )
-                .with_source(error)
-                .with_transaction_outcome(outcome)
-                .into())
+                Err(if changed {
+                    self.quarantined.store(true, Ordering::Release);
+                    let outcome = crate::TransactionOutcome {
+                        admission,
+                        persistence: crate::PersistenceOutcome::Indeterminate,
+                        completed_after_cutoff: late,
+                    };
+                    StoreError::new(
+                        StoreErrorKind::Indeterminate,
+                        "operation_persistence_indeterminate",
+                    )
+                    .with_source(error)
+                    .with_transaction_outcome(outcome)
+                    .into()
+                } else {
+                    storage_error(error)
+                })
             }
         }
     }

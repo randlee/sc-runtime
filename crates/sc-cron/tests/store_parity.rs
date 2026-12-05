@@ -3,6 +3,7 @@
 //! The scenario table is the shared behavior contract for each CronStore.
 use std::num::NonZeroUsize;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use sc_cron::{
@@ -13,7 +14,52 @@ use sc_cron::{
 #[cfg(feature = "blocking")]
 use sc_cron::{ScheduleStore, SqliteScheduleStore};
 use sc_storage::conformance::MemoryStorage;
-use sc_storage::{AtomicStorage, StorageError, StorageErrorKind, TransactionMode, TransactionSpec};
+use sc_storage::{
+    AtomicStorage, Storage, StorageError, StorageErrorKind, StorageValue, Transaction,
+    TransactionFuture, TransactionMode, TransactionSpec,
+};
+
+struct FailBeforeBegin {
+    inner: MemoryStorage,
+    fail: AtomicBool,
+}
+
+impl Storage<CronRow> for FailBeforeBegin {
+    async fn read(&self, key: &[StorageValue]) -> Result<Option<CronRow>, StorageError> {
+        self.inner.read(key).await
+    }
+
+    async fn read_all(&self) -> Result<Vec<CronRow>, StorageError> {
+        self.inner.read_all().await
+    }
+
+    async fn write(&self, row: &CronRow) -> Result<(), StorageError> {
+        self.inner.write(row).await
+    }
+}
+
+impl AtomicStorage for FailBeforeBegin {
+    async fn transaction<R, F>(
+        &self,
+        spec: &TransactionSpec,
+        producer: F,
+    ) -> Result<R, StorageError>
+    where
+        R: Send,
+        F: for<'a> FnMut(&'a mut Transaction<'_>) -> TransactionFuture<'a, R> + Send,
+    {
+        if self.fail.swap(false, Ordering::SeqCst) {
+            return Err(StorageError::new(
+                StorageErrorKind::Timeout,
+                "TEST.BEGIN_TIMEOUT",
+                "injected transaction begin timeout",
+                true,
+                "retry the operation",
+            ));
+        }
+        self.inner.transaction(spec, producer).await
+    }
+}
 
 fn at() -> Timestamp {
     "2026-10-19T00:00:00Z".parse().expect("timestamp")
@@ -187,6 +233,7 @@ async fn run_scenario_table(kind: StoreKind) {
         "replace an active row and advance its generation",
         "reject self-flag replacement without changing the row",
         "fence stale generations",
+        "keep CronStorage usable after a pre-write timeout",
         "roll back a failed producer through CronStorage",
         "reject an oversized row through CronStorage",
     ];
@@ -279,6 +326,11 @@ async fn run_scenario_table(kind: StoreKind) {
                         .unwrap()
                 );
             }
+            "keep CronStorage usable after a pre-write timeout" => {
+                if matches!(kind, StoreKind::CronStorage) {
+                    assert_pre_write_timeout_keeps_store_usable().await;
+                }
+            }
             "toggle enabled state without ending the schedule" => {
                 let row = first.as_ref().expect("first row");
                 assert!(store.set_enabled(&row.spec.name).await.unwrap());
@@ -309,6 +361,28 @@ async fn run_scenario_table(kind: StoreKind) {
             _ => unreachable!("scenario table entry"),
         }
     }
+}
+
+async fn assert_pre_write_timeout_keeps_store_usable() {
+    let adapter = FailBeforeBegin {
+        inner: MemoryStorage::new(),
+        fail: AtomicBool::new(true),
+    };
+    let store = CronStorage::new(adapter, ScheduleLimits::default());
+    let failure = store
+        .create(&new_schedule("begin-timeout"), at())
+        .await
+        .expect_err("injected pre-write begin timeout");
+    assert!(
+        matches!(failure, CronError::Store(ref error) if error.kind() == sc_cron::StoreErrorKind::Busy),
+        "preserve the adapter's typed timeout instead of reporting indeterminate: {failure:?}"
+    );
+
+    let created = store
+        .create(&new_schedule("after-timeout"), at())
+        .await
+        .expect("store remains usable after a pre-write timeout");
+    assert_eq!(created.id.get(), 1);
 }
 
 #[tokio::test]
