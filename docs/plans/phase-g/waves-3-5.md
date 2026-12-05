@@ -11,8 +11,9 @@ pyr, 5 Dec 2026. Wave 2 (items 1, 2, 4a) is in flight and not re-cut. This file 
    - ADR-RUN-0012 and ADR-RUN-0013 marked superseded in part by ADR-RUN-0023: sc-cron stores through `sc-storage` on the application's database instead of its own SQLite file and its own writer.
    - REQ-RUN-0005's dependency table gains `sc-runtime-db-sqlite -> sc-storage` and `sc-cron -> sc-storage`.
    - Done on `records/phase-g-minimal` at `e878b8b`: ADR-RUN-0023 (decisions 7-13) passes judge-jev. ADR-RUN-0012, ADR-RUN-0013 and REQ-RUN-0005 carry the edits and now import cleanly, but do not pass judge-jev: they lack Alternatives and Consequences sections (the ADRs) and separate MUST statements (the REQ), defects older than this phase. They are not claimed as passing; their rewrite is a records-cleanup bead outside phase-g.
-2. **Rand: run-qi3a** (`StorageQuery::delete`). REQ-RUN-0331 requires the generated apps to delete a row, so the hold now has a caller. Rand releases it or amends REQ-RUN-0331 before wave 4 dispatch (g-sqlite takes `delete` only if released); wave 3 does not wait for it.
-3. **Rand: critical path 4.** The store's removal (g-cron-retire) must follow its last user (the template), which adds wave 6. Asked via arch-ai, 5 Dec; recorded here when answered.
+2. **run-qi3a (`delete`) and run-jt55 (`count`): RELEASED** (Rand decision 3, 4 Dec: 'Filtered read, count and delete are in'; relayed by arch-ai 5 Dec 00:06). The contract carries both from wave 3; g-sqlite implements them.
+3. **Critical path 4: APPROVED** (arch-ai 5 Dec 00:06 under Rand 00:04: D4 is done only when sc-cron's old SQLite store code is deleted, so wave 6 stays).
+4. **Records cleanup:** run-qneg (runt) rewrites the older records in parallel with wave 3; wave 3 code does not wait. If they do not pass judge-jev by morning, the waiver goes to Rand then.
 
 ## Boundary map
 
@@ -42,7 +43,7 @@ Every wave ends with quality-mgr and `hexide-bd-reviewer --aggressive` on the fr
 
 **One owner per file per wave.** Wave 3: `crates/sc-storage/**`, `boundaries/sc-storage/**`, `sc-lint.toml` to g-storage-contract; `crates/sc-runtime-db-sqlite/**` (except `examples/`), `boundaries/sc-runtime-db-sqlite/**`, `Cargo.lock` to g-sqlite-errors. Wave 4: `crates/sc-runtime-db-sqlite/**` (except `examples/`) and `boundaries/sc-runtime-db-sqlite/**` to g-sqlite; `crates/sc-cron/**`, `boundaries/sc-cron/**`, `Cargo.lock` to g-cron. Wave 5: `template/**`, `tests/unit/generation/**`, `scripts/new_project.py` to g-apps; `crates/sc-cron/src/blocking/cron_storage.rs`, `crates/sc-cron/src/lib.rs`, `crates/sc-cron/tests/store_parity.rs`, `crates/sc-cron/tests/blocking_cancel.rs`, `boundaries/sc-cron/**` to g-cron-blocking; examples to g-write-rate. (g-apps needs no root lock: the template is its own workspace.) Wave 6: g-cron-retire.
 
-**Dead code** (wave 2 ruling): no bead adds `allow(dead_code)` or `expect(dead_code)`. Clippy `-D warnings` runs with default features, `--features blocking` and `--all-features`, all targets. A bead that calls a copied item deleted in wave 2 restores it from `b98c850`, as copied, in the commit that adds the caller; all such restores are in g-sqlite (wave 4). `WriteOp::Delete` and the reader metrics stay deleted unless run-qi3a is released.
+**Dead code** (wave 2 ruling): no bead adds `allow(dead_code)` or `expect(dead_code)`. Clippy `-D warnings` runs with default features, `--features blocking` and `--all-features`, all targets; from g-sqlite (wave 4) on, also `-p sc-runtime-db-sqlite --no-default-features --features blocking` (the blocking-only build, 36 dead-code errors at `8bb1e25`; QA #282). A bead that calls a copied item deleted in wave 2 restores it from `b98c850`, as copied, in the commit that adds the caller; all such restores are in g-sqlite (wave 4). `WriteOp::Delete` and the reader metrics stay deleted unless run-qi3a is released.
 
 ## g-storage-contract (wave 3)
 
@@ -52,7 +53,7 @@ Every wave ends with quality-mgr and `hexide-bd-reviewer --aggressive` on the fr
 
 **Manifest `boundaries/sc-storage/sc-storage.toml`:** facade adds the items in Signatures and `conformance`; `allowed_dependents` adds `sc-cron`; `allowed_test_double_paths` adds `crates/sc-storage/src/conformance.rs`, `crates/sc-storage/src/async_impl/conformance/**`, `crates/sc-storage/src/blocking/conformance/**`.
 
-**Delete:** `read_where`, `count`, `delete` from develop's `BlockingStorage<T>` (`read_where` moves to `BlockingStorageQuery<T>`).
+**Move:** `read_where`, `count`, `delete` from develop's `BlockingStorage<T>` to `BlockingStorageQuery<T>`, signatures unchanged.
 
 **Sources:** `3494e17` as it is; `e65dde6`. `eec2d8d`'s `error.rs` (needed by `3494e17`'s `#[derive(Clone)]`, else E0277, measured) is already on the base through the #282 merge, byte-identical (git diff), so it is not picked. Trial on the wave-2 tree: picks clean, `cargo check --all-features` passes.
 
@@ -81,7 +82,10 @@ pub trait AtomicStorage: Send + Sync { /* transaction(spec, producer), as 3494e1
 pub trait BlockingStorage<T: StorageRow>: Send + Sync { /* read, read_all, write */ }
 pub trait BlockingStorageQuery<T: StorageRow>: BlockingStorage<T> {
     fn read_where(&self, filter: &Filter, order: &Order, limit: NonZeroU32) -> Result<Vec<T>, StorageError>;
+    fn count(&self, filter: &Filter) -> Result<u64, StorageError>;
+    fn delete(&self, key: &[StorageValue]) -> Result<bool, StorageError>;
 }
+// async StorageQuery<T> gains the same two as futures: count(&self, filter) -> u64, delete(&self, key) -> bool (run-jt55, run-qi3a)
 pub trait BlockingTransactionDriver { /* transaction_aborted and the five operations, returning Result directly */ }
 pub struct BlockingTransaction<'t>;  // new(&'t mut dyn BlockingTransactionDriver, mode), finish; the five operations
 pub trait BlockingAtomicStorage: Send + Sync {
@@ -100,9 +104,9 @@ pub mod conformance {
 }
 ```
 
-**New test code:** the blocking suite and `BlockingMemoryStorage`, twins of `3494e17`'s (352 measured), about 300, estimate. Under `[line_counts.exclusions]` in `sc-lint.toml` (Rand's ruling 3): `crates/sc-storage/src/conformance.rs`, `crates/sc-storage/src/async_impl/conformance.rs`, `crates/sc-storage/src/async_impl/conformance/**`, `crates/sc-storage/src/blocking/conformance.rs`, `crates/sc-storage/src/blocking/conformance/**`.
+**New test code:** the blocking suite and `BlockingMemoryStorage`, twins of `3494e17`'s (352 measured), about 300, estimate. Under `[line_counts.exclusions]` in `sc-lint.toml` (Rand's ruling 3): `crates/sc-storage/src/conformance.rs`, `crates/sc-storage/src/async_impl/conformance.rs`, `crates/sc-storage/src/blocking/conformance.rs`, and the exact path of every file this bead adds under `async_impl/conformance/` or `blocking/conformance/`. sc-lint 0.8.9 `[line_counts.exclusions]` matches exact paths only (verified by runl; a `/**` glob matches nothing), so each new file is listed by name, and acceptance includes a line-count run showing every conformance file excluded.
 
-**Acceptance (boundary:sc-storage):** builds with default features, `--features blocking`, `--no-default-features --features blocking`, `--all-features`; sc-lint boundary validation clean; both suites pass against both doubles and cover commit on Ok, rollback on Err, rerun after `fail_next_commit_with_conflict` (REQ-STO-0003), a write rejected in read-only mode, `insert` failing on an existing key, `hold_commit` parking a commit until `release()` on both doubles (`BlockingMemoryStorage::hold_commit` is the twin), `read_where` filter, order and limit in a transaction and outside one (REQ-STO-0012, ADR-RUN-0023 d8), typed errors (REQ-STO-0004).
+**Acceptance (boundary:sc-storage):** builds with default features, `--features blocking`, `--no-default-features --features blocking`, `--all-features`; sc-lint boundary validation clean; both suites pass against both doubles and cover commit on Ok, rollback on Err, rerun after `fail_next_commit_with_conflict` (REQ-STO-0003), a write rejected in read-only mode, `insert` failing on an existing key, `count` matching `read_where`'s filter, `delete` returning true then false for the same key (async and blocking), `hold_commit` parking a commit until `release()` on both doubles (`BlockingMemoryStorage::hold_commit` is the twin), `read_where` filter, order and limit in a transaction and outside one (REQ-STO-0012, ADR-RUN-0023 d8), typed errors (REQ-STO-0004).
 
 **Lines:** about +310: async +195 measured (trial sc-storage 358 to 905, of which 352 conformance), error +0 (on the base), blocking about +115, estimate (the async transaction file is 152 measured; the twin has no future plumbing).
 
@@ -114,7 +118,7 @@ pub mod conformance {
 
 **Sources:** `2f3e118`, `49b09f4` (pick clean on the wave-2 trial tree, `cargo check --all-features` passes, measured); the `error.rs`, `writer/**`, `constants.rs`, `async_impl/mod.rs` and `async_impl/tests.rs` hunks of `fb0924c` and `f0cff44`. Nothing from `8c12261`: each of its items arrives with its caller in g-sqlite. **First task:** apply this split on the wave-2 head and record measured lines in the bead; above +200 it comes back to pyr.
 
-**Change:** the observer `emit` returns `StorageError` instead of the unexported `AtmError`. The REQ-DBSQ-0023 difference list in `README.md` records the typed errors.
+**Change:** wave 2 already made the constructors and observer `emit` return `StorageError` through one coarse mapping (QA #282 B1, run-e0mn.62); this bead replaces that mapping with the typed classification, deletes `AtmError` and its codes, and drops the `serde` dependency with its last use (boundary toml and the architecture.md dependency paragraph updated). The REQ-DBSQ-0023 difference list in `docs/sc-runtime-db-sqlite/architecture.md` records the typed errors.
 
 **Cargo.toml:** no change (`blocking = ["sc-storage/blocking"]` is already present at `8fe1c94`).
 
@@ -132,7 +136,7 @@ pub mod conformance {
 
 **Cargo.toml:** dev-dependency `sc-storage` with features `conformance` and `blocking`; `[[test]]` entries `conformance` (`required-features = ["async"]`) and `blocking_conformance` (`required-features = ["blocking"]`), added with their files.
 
-**If run-qi3a is released** (decided before wave 4 by gate 2; a release after wave 3 reopens g-storage-contract for `StorageQuery::delete` and its conformance case before g-sqlite is dispatched): `WriteOp::Delete` restored from `b98c850`, `StorageQuery::delete` implemented for `SharedDb`, and the contract's delete conformance case passes.
+**count and delete (released):** `WriteOp::Delete`, `ReadKind::Count` and the count decoder restored from `b98c850` with their callers; `StorageQuery::count`/`delete` and the blocking twins implemented for `SharedDb`; the contract's count and delete conformance cases pass async and blocking.
 
 **One statement layer:** the per-statement SQL (read, write, insert, read_where, count, each in its savepoint) is one set of synchronous `pub(crate)` functions over `&mut rusqlite::Transaction`, taken from `8c12261`'s `transaction.rs`; the async driver and the blocking driver both call it. Neither driver writes SQL.
 
@@ -143,6 +147,7 @@ pub mod conformance {
 **Producer bound** (ADR-RUN-0023 decision 11 as amended): read-only transactions: the read pool's `request_deadline` (default 10 s, `SharedReadPoolConfig`). Read-write transactions: `submit_begin`'s admission expiry and the writer reply expiry (`8c12261` `async_impl/transaction.rs:222-229`, read on that commit), the copied ten-second writer constant. Either ends with `DBSQ.DEADLINE_EXCEEDED` and rolls back.
 
 **Acceptance (boundary:sc-runtime-db-sqlite):**
+- `cargo clippy -p sc-runtime-db-sqlite --no-default-features --features blocking --all-targets -D warnings` passes: every item is gated to the features whose code calls it (the 36 errors at `8bb1e25`).
 - `sc_storage::conformance::run_async_suite` and `run_blocking_suite` pass against `SharedDb`; the blocking suite runs from plain `#[test]` functions with no runtime entered, built with `--features blocking` and with `--no-default-features --features blocking` (REQ-DBSQ-0022: the caller needs no async runtime); `rg 'tokio|block_on|Handle::' src/blocking_impl` is empty.
 - A statement that fails inside a transaction is rolled back alone and the producer receives its error; the producer then commits the rest (ADR-RUN-0023 d10), async and blocking.
 - Deadline test, in `src/async_impl/transaction/tests.rs`: a read-write producer signals a `oneshot` once it is running (the test calls `tokio::time::pause()` only after receiving that signal, so no timer can auto-advance while begin waits on the writer thread) and then awaits a channel that is never sent; the test awaits that signal, then `advance`s past the writer reply expiry, asserts `DBSQ.DEADLINE_EXCEEDED`, awaits the bridge's rollback-complete signal, calls `tokio::time::resume()`, then writes and asserts the write commits. Each step awaits the previous one's result, so no ordering between threads is assumed.
@@ -152,7 +157,7 @@ pub mod conformance {
 
 **Lines:** about +910, estimate: async about +620 (derived from measured counts: the trial with items 1, 2, 5 and the two clean error commits counts sqlite 3,817; less the trial's wave-2 3,064 and g-sqlite-errors' 164 leaves 589; conflicting hunks about +30); blocking about +125 (storage and query about +60, the async twin is 57 measured; the driver about +65, plumbing only over the shared statement layer); restores about +150 (the listed items' lines at `b98c850`, counted when the wave-2 deletion lands); `apply_schema` about +15. Above +1,050 it comes back to pyr.
 
-- The copied `reader_pool.rs` test helper `wait_for_metrics` (a `yield_now` poll under a 30 s timeout, `a681535` line 1388) is replaced: the reader worker signals a test-only `tokio::sync::Notify` when it updates the counters, the tests await that signal and then assert; no poll and no timeout remain in those tests (folds run-e0mn.56).
+- Write-path tests lost with the phase-f-4 adapter (QA #282 B4), on the rewritten path: `process_batch` savepoint isolation (one failed op rolls back alone, the rest commit), a commit failure reaches every caller in the batch, a panicking op closes its callers with a typed error, submit deadline expiry, shutdown drains queued work and joins the thread. All driven by controlled inputs (gates the test owns, paused clock), no wall-clock bound.
 
 **Does not close:** cron on SQLite (g-apps).
 
@@ -264,7 +269,7 @@ impl ScheduleStore for BlockingCronStorage { /* every 0.4.0 method */ }
 
 ## Not in waves 3-6
 
-`StorageQuery::count` (run-jt55): no caller. D6 (sqlx), D7 (removals including `060f0f8`).
+D6 (sqlx), D7 (removals including `060f0f8`).
 
 ## Total (counted production lines against develop)
 
