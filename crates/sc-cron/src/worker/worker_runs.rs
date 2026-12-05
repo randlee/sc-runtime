@@ -536,7 +536,7 @@ pub(crate) fn event_record(
         event.0,
         schedule,
         fields,
-        "Resolve the job or store failure and retry.",
+        crate::constants::DEFAULT_EVENT_RECOVERY,
     )
 }
 
@@ -579,7 +579,7 @@ pub(crate) fn terminal_event(
         (target, action, level, Some(label), code),
         Some(schedule),
         fields,
-        "Resolve the job or store failure and retry.",
+        crate::constants::DEFAULT_EVENT_RECOVERY,
     )
 }
 

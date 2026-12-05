@@ -553,3 +553,5 @@ pub(crate) const LEGACY_REPLY_RECOVERY: &str = "Fix hook source.";
 
 #[cfg(feature = "async")]
 pub(crate) const LEGACY_COMPOSE_RECOVERY: &str = "Install `sc-compose` on PATH.";
+
+pub(crate) const DEFAULT_EVENT_RECOVERY: &str = "Resolve the job or store failure and retry.";
