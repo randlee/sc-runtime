@@ -210,7 +210,6 @@ impl MontyHostRegistry {
         &self,
         call: &MontyHostCall,
         logger: &SharedCanonicalLog,
-        environment: &crate::environment::EnvironmentSnapshot,
         correlation: &crate::RunCorrelation,
         deadline: crate::monty_compose::ComposeDeadline,
     ) -> Result<Value, HostDispatchError> {
@@ -227,7 +226,7 @@ impl MontyHostRegistry {
                     &args,
                     deadline,
                     logger,
-                    environment,
+                    &call.environment,
                     correlation,
                 )
                 .map_err(HostDispatchError::Child)?;
@@ -494,7 +493,6 @@ mod tests {
             .invoke(
                 &call,
                 &crate::noop_logger(),
-                &crate::environment::EnvironmentSnapshot::default(),
                 &None,
                 crate::monty_compose::ComposeDeadline {
                     clock: Arc::new(crate::SystemClock),

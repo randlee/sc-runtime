@@ -548,7 +548,6 @@ fn resume_host(
             let result = execution.hosts.invoke(
                 &context,
                 &execution.logger,
-                &execution.environment,
                 &execution.correlation,
                 crate::monty_compose::ComposeDeadline {
                     clock: Arc::clone(&deadlines.clock),
@@ -794,7 +793,6 @@ mod tests {
                         .invoke(
                             &context,
                             &crate::noop_logger(),
-                            &environment,
                             &None,
                             crate::monty_compose::ComposeDeadline {
                                 clock: Arc::new(crate::SystemClock),
