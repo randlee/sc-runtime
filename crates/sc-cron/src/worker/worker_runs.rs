@@ -393,7 +393,10 @@ where
         };
         let schedule = slot.schedule.clone();
         let queued = slot.queued.clone();
-        let interrupt = self.stopping || !matches!(queued, Queued::None);
+        let interrupt = self.stopping
+            || !matches!(queued, Queued::None)
+            || (matches!(&done.result, FeedResult::Continue)
+                && (self.stop_requested() || !self.controller.admit_launch()));
         match done.result {
             FeedResult::Disable(reason) => {
                 drop(done.session);
