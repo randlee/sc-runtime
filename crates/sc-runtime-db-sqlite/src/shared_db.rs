@@ -1,7 +1,7 @@
 pub(crate) use crate::shared_db_reader_lanes::SharedDb;
-use crate::{AtmError, ReadLaneError};
 use rusqlite::Connection;
 use rusqlite::OpenFlags;
+use sc_storage::StorageError;
 
 // Keep this SQLite-specific timeout beside its backend implementation rather
 // than in the backend-neutral storage contract. Reserve time within the
@@ -29,25 +29,17 @@ impl SharedDb {
     pub(crate) async fn read_with_deadline_async<T>(
         &self,
         deadline: std::time::Duration,
-        operation: impl FnOnce(&Connection) -> Result<T, AtmError> + Send + 'static,
-    ) -> Result<T, AtmError>
+        operation: impl FnOnce(&Connection) -> Result<T, StorageError> + Send + 'static,
+    ) -> Result<T, StorageError>
     where
         T: Send + 'static,
     {
         self.read_pool
             .submit(deadline, move |connection, _target| {
-                operation(connection).map_err(read_lane_storage_error)
+                Ok(operation(connection))
             })
             .await
-            .map_err(AtmError::from)
-    }
-}
-
-fn read_lane_storage_error(error: AtmError) -> ReadLaneError {
-    ReadLaneError::Storage {
-        code: error.code(),
-        message: error.message().to_owned(),
-        cause: error.cause().map(str::to_owned),
+            .map_err(StorageError::from)?
     }
 }
 
@@ -62,7 +54,7 @@ impl std::fmt::Debug for SharedDb {
 pub(crate) fn configure_connection(
     connection: &mut Connection,
     target: &SharedDbTarget,
-) -> Result<(), AtmError> {
+) -> Result<(), StorageError> {
     // Bound SQLite lock waits so contention returns an actionable ATM timeout
     // instead of hanging an adapter thread indefinitely. This is derived
     // from the neutral `crate::SERVER_REQUEST_BUDGET` so a
@@ -85,7 +77,7 @@ pub(crate) fn configure_connection(
 fn enable_write_ahead_log(
     connection: &mut Connection,
     target: &SharedDbTarget,
-) -> Result<(), AtmError> {
+) -> Result<(), StorageError> {
     let enable_wal = !matches!(target, SharedDbTarget::InMemory { .. });
     if enable_wal {
         // `PRAGMA journal_mode = WAL` returns the selected mode. Use a query
@@ -99,7 +91,7 @@ fn enable_write_ahead_log(
                 sqlite_error(target, "failed to enable sqlite wal journal mode", error)
             })?;
         if !journal_mode.eq_ignore_ascii_case("wal") {
-            return Err(AtmError::mailbox_write(format!(
+            return Err(crate::error::invalid(format!(
                 "SQLite declined WAL journal mode for {} (reported {journal_mode:?})",
                 target.display()
             )));
@@ -108,7 +100,9 @@ fn enable_write_ahead_log(
     Ok(())
 }
 
-pub(crate) fn open_connection_for_target(target: &SharedDbTarget) -> Result<Connection, AtmError> {
+pub(crate) fn open_connection_for_target(
+    target: &SharedDbTarget,
+) -> Result<Connection, StorageError> {
     let mut connection = match target {
         SharedDbTarget::Path(path) => {
             // Accepted risk: sqlite connection open is a process-init boundary
@@ -130,7 +124,7 @@ pub(crate) fn open_connection_for_target(target: &SharedDbTarget) -> Result<Conn
 /// configured defensively for the bounded reader lanes.
 pub(crate) fn open_writer_connection_for_target(
     target: &SharedDbTarget,
-) -> Result<Connection, AtmError> {
+) -> Result<Connection, StorageError> {
     let mut connection = open_connection_for_target(target)?;
     enable_write_ahead_log(&mut connection, target)?;
     connection
@@ -142,7 +136,6 @@ pub(crate) fn open_writer_connection_for_target(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::AtmErrorCode;
     use crate::shared_db_reader_lanes::open_read_connection_for_target;
 
     #[test]
@@ -157,11 +150,15 @@ mod tests {
             .execute("INSERT INTO probe (value) VALUES (NULL)", [])
             .expect_err("NOT NULL constraint must fail");
         let error = sqlite_error(&target, "failed to persist probe", failure);
-        assert_eq!(error.code(), AtmErrorCode::MessageValidationFailed);
-        assert!(error.message().starts_with("failed to persist probe"));
+        assert_eq!(error.code(), crate::constants::CODE_SQLITE);
+        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+        assert!(!error.retryable());
+        assert!(error.to_string().contains("failed to persist probe"));
         assert_eq!(
-            error.cause(),
-            Some("NOT NULL constraint failed: probe.value"),
+            std::error::Error::source(&error)
+                .expect("native SQLite source")
+                .to_string(),
+            "NOT NULL constraint failed: probe.value",
             "the raw SQLite failure must survive as the machine-preserved cause"
         );
     }

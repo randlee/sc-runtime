@@ -13,8 +13,9 @@ use std::sync::{Arc, Mutex, Weak, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::{AtmError, ReadLaneError};
+use crate::ReadLaneError;
 use rusqlite::{Connection, InterruptHandle};
+use sc_storage::StorageError;
 
 use crate::shared_db::SharedDbTarget;
 use crate::shared_db_reader_lanes::open_read_connection_for_target;
@@ -237,7 +238,7 @@ impl ReaderPool {
         lane: &'static str,
         target: Arc<SharedDbTarget>,
         config: ReaderPoolConfig,
-    ) -> Result<Self, AtmError> {
+    ) -> Result<Self, StorageError> {
         Self::start_with_watchdog(lane, target, config, Arc::new(spawn_quarantine_watchdog))
     }
 
@@ -246,7 +247,7 @@ impl ReaderPool {
         target: Arc<SharedDbTarget>,
         config: ReaderPoolConfig,
         watchdog: QuarantineWatchdog,
-    ) -> Result<Self, AtmError> {
+    ) -> Result<Self, StorageError> {
         let inner = Arc::new(PoolInner {
             lane,
             target,
@@ -286,6 +287,11 @@ impl ReaderPool {
         Ok(pool)
     }
 
+    #[cfg(test)]
+    pub(crate) fn freeze_clock(&self) {
+        *self.inner.now.lock().expect("test clock") = Some(Instant::now());
+    }
+
     fn now(&self) -> Instant {
         #[cfg(test)]
         if let Some(now) = *self
@@ -308,7 +314,7 @@ impl ReaderPool {
         T: Send + 'static,
         F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
     {
-        self.submit_at(deadline_at(deadline)?, deadline, operation)
+        self.submit_at(deadline_at(self.now(), deadline)?, deadline, operation)
             .await
     }
 
@@ -376,7 +382,7 @@ impl ReaderPool {
                     .metrics
                     .queue_depth
                     .fetch_sub(1, Ordering::Relaxed);
-                return Err(ReadLaneError::Unavailable {
+                return Err(ReadLaneError::Closed {
                     message: "reader worker stopped".to_owned(),
                 });
             }
@@ -385,7 +391,7 @@ impl ReaderPool {
         let remaining = expires_at.saturating_duration_since(self.now());
         match tokio::time::timeout(remaining, response).await {
             Err(_) => Err(self.expire_waiting_request(reservation, request_id, deadline)),
-            Ok(Err(_)) => Err(ReadLaneError::Unavailable {
+            Ok(Err(_)) => Err(ReadLaneError::Closed {
                 message: "reader worker closed its reply channel".to_owned(),
             }),
             Ok(Ok(result)) => result,
@@ -472,9 +478,8 @@ impl Drop for PoolShutdownGuard {
     }
 }
 
-fn deadline_at(deadline: Duration) -> Result<Instant, ReadLaneError> {
-    Instant::now()
-        .checked_add(deadline)
+fn deadline_at(now: Instant, deadline: Duration) -> Result<Instant, ReadLaneError> {
+    now.checked_add(deadline)
         .ok_or_else(|| deadline_expired("computing reader deadline", deadline))
 }
 
@@ -499,7 +504,7 @@ impl PoolInner {
             .len()
     }
 
-    fn spawn_worker(self: &Arc<Self>, id: usize) -> Result<(), AtmError> {
+    fn spawn_worker(self: &Arc<Self>, id: usize) -> Result<(), StorageError> {
         // Hold the registry lock through registration so shutdown either sees
         // this worker's handle or prevents it from being created at all.
         let mut workers = self
@@ -507,10 +512,11 @@ impl PoolInner {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if self.shutting_down.load(Ordering::Acquire) {
-            return Err(AtmError::daemon_unavailable(format!(
-                "SQLite {} reader pool is shutting down",
-                self.lane
-            )));
+            return Err(crate::error::failure(
+                sc_storage::StorageErrorKind::Closed,
+                crate::constants::CODE_CHANNEL_CLOSED,
+                format!("SQLite {} reader pool is shutting down", self.lane),
+            ));
         }
         let connection = open_read_connection_for_target(self.target.as_ref())?;
         let interrupt = Arc::new(connection.get_interrupt_handle());
@@ -566,9 +572,12 @@ impl PoolInner {
                 }
             })
             .map_err(|error| {
-                AtmError::daemon_unavailable(format!(
-                    "failed to start SQLite {lane} reader worker {id}: {error}"
-                ))
+                crate::error::failure(
+                    sc_storage::StorageErrorKind::Unavailable,
+                    crate::constants::CODE_OPEN,
+                    format!("failed to start SQLite {lane} reader worker {id}: {error}"),
+                )
+                .with_source(error)
             })?;
         workers.active.push(Worker {
             id,
@@ -582,7 +591,7 @@ impl PoolInner {
 
     fn reserve_worker(&self) -> Result<WorkerReservation, ReadLaneError> {
         if self.shutting_down.load(Ordering::Acquire) {
-            return Err(ReadLaneError::Unavailable {
+            return Err(ReadLaneError::Closed {
                 message: "reader pool is shutting down".to_owned(),
             });
         }
@@ -1053,6 +1062,69 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn held_shared_read_deadline_is_a_typed_timeout() {
+        use sc_storage::StorageErrorKind;
+        let config = crate::SharedReadPoolConfig {
+            pool: super::ReaderPoolConfig {
+                request_deadline: Duration::from_millis(10),
+                ..test_config(1, 1, Duration::ZERO, 1)
+            },
+        };
+        let mut db = crate::SharedDb::open_in_memory_with_reader_lanes(
+            Arc::new(crate::observability::NullSqliteObservability),
+            config,
+        )
+        .unwrap();
+        let (watchdog_tx, _watchdogs) = tokio::sync::mpsc::unbounded_channel();
+        db.read_pool = ReaderPool::start_with_watchdog(
+            "typed-deadline",
+            Arc::clone(&db.target),
+            config.pool,
+            Arc::new(move |_, check| {
+                assert!(watchdog_tx.send(check).is_ok());
+            }),
+        )
+        .unwrap();
+        *db.read_pool.inner.now.lock().unwrap() = Some(std::time::Instant::now());
+        require_worker_completion(&db.read_pool);
+        let (reclaimed_tx, reclaimed_rx) = mpsc::channel();
+        *db.read_pool.inner.workers.lock().unwrap().active[0]
+            .state
+            .reclaimed
+            .lock()
+            .unwrap() = Some(reclaimed_tx);
+        let (started_tx, started_rx) = mpsc::channel();
+        let (release, held) = tokio::sync::oneshot::channel();
+        let deadline = config.pool.request_deadline;
+        let mut read = Box::pin(db.read_with_deadline_async(deadline, move |connection| {
+            started_tx.send(()).unwrap();
+            held.blocking_recv().expect("test releases read");
+            connection
+                .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
+                .map_err(|error| {
+                    crate::error::writer_error(crate::SqliteWriterError::sqlite(error))
+                })
+        }));
+        poll_pending(read.as_mut()).await;
+        signal(&started_rx, "read did not reach its hold gate");
+        // No intervening future poll: the operation is held before clock control and expiry.
+        tokio::time::pause();
+        tokio::time::advance(deadline).await;
+        let error = read.await.unwrap_err();
+        assert_eq!(error.kind(), StorageErrorKind::Timeout);
+        assert_eq!(error.code(), crate::constants::CODE_DEADLINE_EXCEEDED);
+        assert!(!error.retryable());
+        assert!(
+            std::error::Error::source(&error)
+                .unwrap()
+                .is::<crate::ReadLaneError>()
+        );
+        tokio::time::resume();
+        release.send(()).unwrap();
+        signal(&reclaimed_rx, "held read did not reclaim");
+    }
+
     #[test]
     fn shared_reader_default_deadline_is_config_owned() {
         let expected = Duration::from_secs(10);
@@ -1201,7 +1273,7 @@ mod tests {
     #[test]
     fn unrepresentable_reader_deadline_fails_closed() {
         assert_eq!(
-            deadline_at(Duration::MAX),
+            deadline_at(std::time::Instant::now(), Duration::MAX),
             Err(crate::ReadLaneError::DeadlineExpired {
                 stage: "computing reader deadline",
                 budget_ms: u64::MAX,
