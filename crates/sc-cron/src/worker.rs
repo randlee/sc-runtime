@@ -577,6 +577,11 @@ where
             }) {
                 let mut slot = previous.swap_remove(index);
                 if schedule.enabled {
+                    if slot.run.as_ref().is_some_and(InFlight::is_monty)
+                        && !matches!(slot.queued, Queued::None)
+                    {
+                        slot.queued = Queued::Replace(Box::new(schedule));
+                    }
                     self.slots.push(slot);
                     continue;
                 } else if slot.run.as_ref().is_some_and(InFlight::is_monty) {
@@ -617,9 +622,7 @@ where
         }
         for mut slot in previous {
             if slot.run.as_ref().is_some_and(InFlight::is_monty) {
-                if matches!(slot.queued, Queued::None) {
-                    slot.queued = Queued::Delete;
-                }
+                slot.queued = Queued::Delete;
                 self.slots.push(slot);
                 continue;
             } else if slot.run.is_some() {
