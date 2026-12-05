@@ -900,30 +900,30 @@ impl WorkerHandle {
             self.controller.join().await;
             return true;
         }
-        if self.feeds.load(Ordering::Acquire) == 0 {
-            let event = crate::component_event(
-                self.logger.service_name().clone(),
-                "cron.scheduler",
+        let feed_count = self.feeds.load(Ordering::Acquire);
+        let (action, level, code, fields) = if feed_count == 0 {
+            (
                 "shutdown.worker_timeout",
                 Level::Error,
-                "timeout",
-                Some("WORKER_SHUTDOWN_TIMEOUT"),
+                "WORKER_SHUTDOWN_TIMEOUT",
                 serde_json::json!({"deadline_remaining_ms": 0, "worker_count": 1}),
-            );
-            crate::events::emit(&self.logger, event, None);
-            let _ = task.await;
-            self.controller.join().await;
-            return false;
-        }
+            )
+        } else {
+            (
+                "shutdown.deadline_exceeded",
+                Level::Warn,
+                "SHUTDOWN_DEADLINE_EXCEEDED",
+                serde_json::json!({"deadline_remaining_ms": 0, "worker_count": 1, "feed_count": feed_count}),
+            )
+        };
         let event = crate::component_event(
             self.logger.service_name().clone(),
             "cron.scheduler",
-            "shutdown.deadline_exceeded",
-            Level::Warn,
+            action,
+            level,
             "timeout",
-            Some("SHUTDOWN_DEADLINE_EXCEEDED"),
-            serde_json::json!({"deadline_remaining_ms": 0, "worker_count": 1,
-                "feed_count": self.feeds.load(Ordering::Acquire)}),
+            Some(code),
+            fields,
         );
         crate::events::emit(&self.logger, event, None);
         let _ = task.await;
