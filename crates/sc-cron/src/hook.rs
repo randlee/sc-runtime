@@ -418,15 +418,14 @@ impl HookOutput {
             }
             .with_stop_check());
         }
-        parse_reply(self)
-            .map_err(|why| {
-                let why = environment.redact(&why);
-                RunOutcome::Failed {
-                    code: Some(CODE_HOST_REPLY),
-                    message: format!("stop check: {why}"),
-                    recovery: Some(STOP_REPLY_RECOVERY),
-                }
-            })
+        parse_reply(self).map_err(|why| {
+            let why = environment.redact(&why);
+            RunOutcome::Failed {
+                code: Some(CODE_HOST_REPLY),
+                message: format!("stop check: {why}"),
+                recovery: Some(STOP_REPLY_RECOVERY),
+            }
+        })
     }
 
     /// The outcome of this output of a `cron.tick` hook (REQ-CRON-0013, REQ-CRON-0018).

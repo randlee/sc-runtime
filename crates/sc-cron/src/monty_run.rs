@@ -143,12 +143,13 @@ pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
     launch: FeedLaunch,
 ) -> FeedDone {
     let FeedLaunch {
-        execution: FeedEnv {
-            hosts,
-            environment,
-            logger,
-            correlation,
-        },
+        execution:
+            FeedEnv {
+                hosts,
+                environment,
+                logger,
+                correlation,
+            },
         session,
         source,
         phase,

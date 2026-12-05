@@ -703,10 +703,7 @@ fn row_count_reached(count: i64, limit: NonZeroUsize) -> bool {
 
 /// Sets each listed active schedule's flag on `connection`; `false` as
 /// soon as a name has no active schedule (the caller then rolls back).
-fn set_flags(
-    connection: &Connection,
-    flags: &[(ScheduleName, bool)],
-) -> Result<bool, CronError> {
+fn set_flags(connection: &Connection, flags: &[(ScheduleName, bool)]) -> Result<bool, CronError> {
     for (name, enabled) in flags {
         scope::attempted()?;
         let changed = connection

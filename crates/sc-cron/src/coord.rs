@@ -122,7 +122,9 @@ impl Drop for MontyFeedGuard {
     fn drop(&mut self) {
         let _lock = self.coord.lock_feeds();
         let previous = self.coord.feeds.fetch_sub(1, Ordering::AcqRel);
-        self.coord.feed_level.send_replace(previous.saturating_sub(1));
+        self.coord
+            .feed_level
+            .send_replace(previous.saturating_sub(1));
     }
 }
 
