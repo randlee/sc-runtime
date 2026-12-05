@@ -55,7 +55,7 @@ where
                     self.on_finished(index, finished, guard).await;
                 }
                 () = sleep_until_monotonic(clock.as_ref(), nearest.unwrap_or(Instant::now())), if nearest.is_some() => {
-                    self.abort_abortable(Some(self.clock.monotonic_now()), "run deadline passed").await;
+                    self.abort_abortable(Some(self.clock.monotonic_now())).await;
                 }
                 () = async {
                     if let Some(deadline) = shutdown_at {
@@ -65,7 +65,7 @@ where
                     siblings_aborted = true;
                     if monty_busy {
                         self.coord.note_shutdown_deadline();
-                        self.abort_abortable(None, "shutdown deadline passed while a Monty feed is in flight").await;
+                        self.abort_abortable(None).await;
                     } else {
                         self.discard_abortable().await;
                     }
@@ -96,7 +96,7 @@ where
             .min()
     }
 
-    pub(super) async fn abort_abortable(&mut self, cutoff: Option<Instant>, detail: &'static str) {
+    pub(super) async fn abort_abortable(&mut self, cutoff: Option<Instant>) {
         let mut index = 0;
         while index < self.slots.len() {
             if !self.stopping && self.stop_requested() {
@@ -129,7 +129,7 @@ where
                 &self.coord.logger,
                 events::RUN_TIMED_OUT,
                 Some(&self.slots[index].schedule),
-                detail_fields(events::RUN_TIMED_OUT, detail),
+                serde_json::json!({"deadline_remaining_ms": 0}),
                 correlation.as_ref(),
             );
             let result = await_aborted(run).await;
@@ -343,7 +343,7 @@ where
                         &self.coord.logger,
                         events::SCHEDULE_CANCELLED,
                         Some(&slot.schedule),
-                        detail_fields(events::SCHEDULE_CANCELLED, &error.to_string()),
+                        serde_json::json!({"reason": &error.to_string()}),
                         correlation.as_ref(),
                     );
                 }

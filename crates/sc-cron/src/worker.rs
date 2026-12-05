@@ -600,7 +600,7 @@ where
                         &self.coord.logger,
                         events::SCHEDULE_CANCELLED,
                         Some(&slot.schedule),
-                        detail_fields(events::SCHEDULE_CANCELLED, "schedule disabled"),
+                        serde_json::json!({"reason": "schedule disabled"}),
                         slot.run.as_ref().and_then(|run| run.correlation.as_ref()),
                     );
                 }
@@ -639,10 +639,7 @@ where
                     &self.coord.logger,
                     events::SCHEDULE_CANCELLED,
                     Some(&slot.schedule),
-                    detail_fields(
-                        events::SCHEDULE_CANCELLED,
-                        "schedule ended, disabled or restarted",
-                    ),
+                    serde_json::json!({"reason": "schedule ended, disabled or restarted"}),
                     slot.run.as_ref().and_then(|run| run.correlation.as_ref()),
                 );
             }
@@ -685,8 +682,7 @@ where
 
     /// Times out every run past its monotonic deadline; the run records `TimedOut`.
     async fn expire(&mut self) {
-        self.abort_abortable(Some(self.clock.monotonic_now()), "run deadline passed")
-            .await;
+        self.abort_abortable(Some(self.clock.monotonic_now())).await;
     }
 
     /// Launches every due slot, per the missed-tick policy.
@@ -708,10 +704,7 @@ where
                         &self.coord.logger,
                         events::RUN_SKIPPED_IN_FLIGHT,
                         Some(&slot.schedule),
-                        detail_fields(
-                            events::RUN_SKIPPED_IN_FLIGHT,
-                            "run_due still holds this name",
-                        ),
+                        serde_json::json!({"reason": "run_due still holds this name"}),
                         None,
                     );
                 }
@@ -756,10 +749,7 @@ where
                 &self.coord.logger,
                 events::RUN_SKIPPED_IN_FLIGHT,
                 Some(&slot.schedule),
-                detail_fields(
-                    events::RUN_SKIPPED_IN_FLIGHT,
-                    "previous run still in flight",
-                ),
+                serde_json::json!({"reason": "previous run still in flight"}),
                 None,
             );
         } else if missed && self.policy == MissedTickPolicy::Skip {
@@ -767,7 +757,7 @@ where
                 &self.coord.logger,
                 events::RUN_MISSED_SKIPPED,
                 Some(&slot.schedule),
-                detail_fields(events::RUN_MISSED_SKIPPED, "missed occurrences dropped"),
+                serde_json::json!({}),
                 None,
             );
         } else {
@@ -776,7 +766,7 @@ where
                     &self.coord.logger,
                     events::RUN_MISSED_REPLAYED,
                     Some(&slot.schedule),
-                    detail_fields(events::RUN_MISSED_REPLAYED, "missed occurrences run once"),
+                    serde_json::json!({}),
                     None,
                 );
             }
@@ -885,7 +875,7 @@ where
                     &self.coord.logger,
                     events::SCHEDULE_CANCELLED,
                     Some(&schedule),
-                    detail_fields(events::SCHEDULE_CANCELLED, &error.to_string()),
+                    serde_json::json!({"reason": &error.to_string()}),
                     correlation.as_ref(),
                 );
             }
@@ -984,7 +974,7 @@ where
                     &self.coord.logger,
                     events::SCHEDULE_STOPPED,
                     Some(schedule),
-                    detail_fields(events::SCHEDULE_STOPPED, reason),
+                    serde_json::json!({"reason": reason}),
                     correlation.as_ref(),
                 );
             }
@@ -1018,7 +1008,7 @@ where
                     &self.coord.logger,
                     events::SCHEDULE_DISABLED,
                     Some(schedule),
-                    detail_fields(events::SCHEDULE_DISABLED, reason),
+                    serde_json::json!({"reason": reason}),
                     correlation.as_ref(),
                 );
                 let event = terminal_event(
@@ -1056,16 +1046,6 @@ where
             correlation.as_ref(),
         );
         self.reload_wanted = true;
-    }
-}
-
-fn detail_fields(event: Event, detail: &str) -> serde_json::Value {
-    match event {
-        events::RUN_TIMED_OUT => serde_json::json!({"deadline_remaining_ms": 0}),
-        events::RUN_MISSED_SKIPPED | events::RUN_MISSED_REPLAYED => {
-            serde_json::json!({})
-        }
-        _ => serde_json::json!({"reason": detail}),
     }
 }
 
