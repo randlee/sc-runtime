@@ -358,15 +358,7 @@ where
                     .await;
                 }
                 self.forget_repl(index);
-                if !self.stop_requested()
-                    && self
-                        .slots
-                        .get(index)
-                        .is_some_and(|slot| matches!(slot.queued, Queued::None))
-                    && let Some(schedule) = self.slots.get(index).map(|slot| slot.schedule.clone())
-                {
-                    self.finish_exhausted(index, &schedule, correlation).await;
-                }
+                self.finish_failed_feed(index, correlation).await;
                 drop(guard);
                 None
             }
@@ -380,9 +372,23 @@ where
                         correlation.as_ref(),
                     );
                 }
+                self.finish_failed_feed(index, correlation).await;
                 drop(guard);
                 None
             }
+        }
+    }
+
+    #[cfg(feature = "monty")]
+    async fn finish_failed_feed(&mut self, index: usize, correlation: RunCorrelation) {
+        if !self.stop_requested()
+            && self
+                .slots
+                .get(index)
+                .is_some_and(|slot| matches!(slot.queued, Queued::None))
+            && let Some(schedule) = self.slots.get(index).map(|slot| slot.schedule.clone())
+        {
+            self.finish_exhausted(index, &schedule, correlation).await;
         }
     }
 

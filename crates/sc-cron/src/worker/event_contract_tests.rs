@@ -394,6 +394,44 @@ async fn feed_join_panic_emits_origin_then_one_recorded_terminal_and_drops_guard
         persisted.failure_parts().unwrap().message,
         "monty feed task panicked"
     );
+    let cancelled_row = scheduler
+        .start_async(
+            crate::ScheduleSpec::new(
+                "feed-cancelled",
+                "* * * * *",
+                std::time::Duration::from_secs(1),
+                serde_json::json!({}),
+            )
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    worker.slots.push(Slot {
+        schedule: cancelled_row.clone(),
+        next: None,
+        run: None,
+        queued: Queued::None,
+        last_skipped: None,
+    });
+    let guard = MontyFeedGuard::enter(&coord);
+    let cancelled = tokio::spawn(std::future::pending::<crate::monty_run::FeedDone>());
+    cancelled.abort();
+    assert!(
+        worker
+            .monty_feed_from_join(0, cancelled.await, Some(guard), None)
+            .await
+            .is_none()
+    );
+    assert!(
+        !store
+            .get(cancelled_row.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .is_active()
+    );
+    assert!(worker.slots.is_empty());
+    assert_eq!(coord.feeds.load(std::sync::atomic::Ordering::Acquire), 0);
 }
 struct Idle;
 #[async_trait::async_trait]
