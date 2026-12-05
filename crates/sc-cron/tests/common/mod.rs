@@ -527,15 +527,15 @@ mod stub {
     /// `<event>.exit`, where `<event>` is `stop` or `tick`:
     ///
     /// - mode `hang`: signal `ready` (a named pipe, if the test made one)
-    ///   and sleep for an hour;
+    ///   and wait until terminated;
     /// - mode `fork`: open the named pipe `life` for writing on fd 3 and start
-    ///   a background process that inherits it, signals `ready` and sleeps. The
+    ///   a background process that inherits it, signals `ready` and waits. The
     ///   signal comes last and nothing forks after it, so every process of the
     ///   hook exists when the test hears it, and `life` reaches end of file
     ///   exactly when all of them are dead;
     /// - mode `flood`: write 200000 bytes to stdout and to stderr;
     /// - otherwise print `<event>.out` and exit with `<event>.exit` (default 0).
-    const SCRIPT: &str = r#"import json, os, sys, time, pathlib
+    const SCRIPT: &str = r#"import json, os, sys, threading, pathlib
 root = pathlib.Path(@PATH@)
 n = 1
 while (root / "calls" / str(n)).is_dir():
@@ -570,7 +570,7 @@ mode_path = root / f"{event}.mode"
 mode = mode_path.read_text().strip() if mode_path.exists() else ""
 if mode == "hang":
     signal()
-    time.sleep(3600)
+    threading.Event().wait()
     raise SystemExit(0)
 if mode == "fork":
     life = open(root / "life", "w")
@@ -578,7 +578,7 @@ if mode == "fork":
     pid = os.fork()
     if pid == 0:
         signal()
-        time.sleep(3600)
+        threading.Event().wait()
         os._exit(0)
     os.waitpid(pid, 0)
     raise SystemExit(0)
