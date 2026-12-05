@@ -9,6 +9,7 @@ use crate::reader_pool::{ReaderPool, SharedReadPoolConfig};
 use crate::shared_db::{SharedDbTarget, configure_connection, sqlite_error, sqlite_open_error};
 use crate::writer::{SerialWriterQueue, SqliteWriter};
 use rusqlite::{Connection, OpenFlags};
+use sc_storage::StorageError;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -25,8 +26,9 @@ pub struct SharedDb {
 impl SharedDb {
     pub fn open_in_memory_with_observability(
         observability: Arc<dyn SqliteObservability>,
-    ) -> Result<Self, AtmError> {
+    ) -> Result<Self, StorageError> {
         Self::open_in_memory_with_reader_lanes(observability, SharedReadPoolConfig::default())
+            .map_err(Into::into)
     }
 
     pub(crate) fn open_in_memory_with_reader_lanes(
@@ -47,7 +49,7 @@ impl SharedDb {
         path: impl AsRef<Path>,
         observability: Arc<dyn SqliteObservability>,
         reader_lanes: SharedReadPoolConfig,
-    ) -> Result<Self, AtmError> {
+    ) -> Result<Self, StorageError> {
         reader_lanes.validate()?;
         let path = path.as_ref().to_path_buf();
         if let Some(parent) = path.parent() {
@@ -63,6 +65,7 @@ impl SharedDb {
             observability,
             reader_lanes,
         )
+        .map_err(Into::into)
     }
 
     fn assemble(
