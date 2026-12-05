@@ -66,3 +66,6 @@ impl<T: StorageRow> sc_storage::StorageQuery<T> for SharedDb {
 }
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod query_tests;
