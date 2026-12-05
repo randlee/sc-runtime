@@ -2685,7 +2685,9 @@ Sprint `b-2` keeps the grep until sc-lint#640 lands, then deletes it and raises 
 ## ADR-RUN-0012: Rusqlite writer is its own crate; template stores stay sqlx
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
+**Created:** 2026-10-25  
+**Owner:** sc-runtime maintainers  
 **Decision Date:** 2026-10-25  
 
 ### Context
