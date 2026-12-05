@@ -17,6 +17,7 @@ pub(super) fn output(command: &mut Command, guard: Duration) -> Output {
 fn output_with_input(command: &Command, guard: Duration, input: &[u8]) -> Output {
     let program = command.get_program().to_os_string();
     let args: Vec<_> = command.get_args().map(OsString::from).collect();
+    let exact_test = args.iter().any(|arg| arg == "--exact");
     let cwd = command.get_current_dir().map_or_else(
         || std::env::current_dir().expect("test current directory"),
         std::path::Path::to_path_buf,
@@ -87,6 +88,14 @@ fn output_with_input(command: &Command, guard: Duration, input: &[u8]) -> Output
             !captured.stdout.truncated && !captured.stderr.truncated,
             "test child output exceeded capture limit"
         );
+        if exact_test {
+            let stdout = String::from_utf8_lossy(&captured.stdout.bytes);
+            assert!(
+                stdout.lines().any(|line| line == "running 1 test"),
+                "exact child selection did not run one test; stdout: {stdout}; stderr: {}",
+                String::from_utf8_lossy(&captured.stderr.bytes)
+            );
+        }
         Output {
             status,
             stdout: captured.stdout.bytes,
@@ -123,6 +132,16 @@ fn env_key(key: &OsStr) -> OsString {
 mod tests {
     use super::*;
     use std::io::Read;
+
+    #[test]
+    fn exact_child_selection_rejects_zero_matching_tests() {
+        let failure = std::panic::catch_unwind(|| {
+            let mut command = Command::new(std::env::current_exe().unwrap());
+            command.args(["--exact", "no_such_test_in_this_binary"]);
+            output(&mut command, FAILURE_GUARD)
+        });
+        assert!(failure.is_err(), "a zero-test child must not pass");
+    }
 
     #[test]
     fn supervisor_preserves_input_and_environment_override() {
