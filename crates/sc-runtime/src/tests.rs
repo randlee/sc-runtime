@@ -220,6 +220,10 @@ async fn file_instance_root_is_not_lock_held() {
         .expect_err("file root");
     assert!(err.kind() == crate::RuntimeErrorKind::InstanceFailed);
     assert_ne!(err.kind(), crate::RuntimeErrorKind::LockHeld);
+    let source = std::error::Error::source(&err).expect("instance I/O source");
+    let io = source.downcast_ref::<std::io::Error>().expect("OS error");
+    assert!(io.raw_os_error().is_some());
+    assert_eq!(err.cause(), Some(io.to_string().as_str()));
     assert!(!*called.lock().expect("flag"));
 }
 

@@ -137,14 +137,16 @@ impl RuntimeError {
         )
     }
 
-    pub(crate) fn instance_failed(cause: impl Into<String>) -> Self {
-        Self::new(
+    pub(crate) fn instance_failed(cause: std::io::Error) -> Self {
+        let mut failure = Self::new(
             RuntimeErrorKind::InstanceFailed,
             CODE_INSTANCE_FAILED,
             INSTANCE_FAILED_MESSAGE,
             "pass a directory the process can create as TransportConfig::instance_root",
-            Some(cause.into()),
-        )
+            Some(cause.to_string()),
+        );
+        failure.io = Some(IoCause(std::sync::Arc::new(cause)));
+        failure
     }
 
     /// Maps a transport failure onto the assembly step that produced it.

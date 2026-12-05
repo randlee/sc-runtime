@@ -64,7 +64,7 @@ impl DaemonFixture {
             Err(error) => {
                 drop(builder);
                 cleanup().await;
-                return Err(RuntimeError::instance_failed(error.to_string()));
+                return Err(RuntimeError::instance_failed(error));
             }
         };
         let builder = builder.with_instance_root(temp.path().to_path_buf());
