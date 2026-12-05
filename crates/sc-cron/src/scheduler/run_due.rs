@@ -530,8 +530,12 @@ where
                     done.push(recorded);
                     continue;
                 }
-                Err(_) => {
-                    let detail = "monty due task panicked or was cancelled";
+                Err(error) => {
+                    let detail = if error.is_cancelled() {
+                        "monty due task was cancelled"
+                    } else {
+                        "monty due task panicked"
+                    };
                     crate::worker::log(
                         &scheduler.coord.logger,
                         events::DUE_JOIN_FAILED,
@@ -849,6 +853,10 @@ mod tests {
                 runs[0].outcome.failure_parts().unwrap().code,
                 Some("DUE_JOIN_FAILED")
             );
+            assert_eq!(
+                runs[0].outcome.failure_parts().unwrap().message,
+                "monty due task panicked"
+            );
             let events = log.events();
             assert_eq!(
                 events
@@ -874,6 +882,17 @@ mod tests {
                     .unwrap()
                     .last_outcome,
                 Some(runs[0].outcome.clone())
+            );
+            let cancelled = tokio::spawn(std::future::pending::<super::DueRun>());
+            cancelled.abort();
+            let cancelled = super::collect_runs(
+                &scheduler,
+                vec![(row, None, super::DueTask::Monty(cancelled), None)],
+            )
+            .await;
+            assert_eq!(
+                cancelled[0].outcome.failure_parts().unwrap().message,
+                "monty due task was cancelled"
             );
         }
     }
