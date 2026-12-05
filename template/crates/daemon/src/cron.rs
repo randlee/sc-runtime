@@ -67,10 +67,10 @@ pub struct CronEnvironmentConfig {
     #[serde(default)]
     pub allow_process: Vec<String>,
     /// Individually authorized absolute dotenv files.
-    #[serde(default, deserialize_with = "absolute_paths")]
+    #[serde(default)]
     pub allow_dotenv_files: Vec<std::path::PathBuf>,
     /// Absolute dotenv directory roots, authorizing their descendants.
-    #[serde(default, deserialize_with = "absolute_paths")]
+    #[serde(default)]
     pub allow_dotenv_roots: Vec<std::path::PathBuf>,
 }
 impl std::fmt::Debug for CronEnvironmentConfig {
@@ -82,30 +82,6 @@ impl std::fmt::Debug for CronEnvironmentConfig {
             .finish()
     }
 }
-fn absolute_paths<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Vec<std::path::PathBuf>, D::Error> {
-    let paths = Vec::<String>::deserialize(deserializer)?;
-    paths
-        .into_iter()
-        .map(|text| {
-            let path = std::path::PathBuf::from(&text);
-            if !path.is_absolute()
-                || text.contains('\0')
-                || text.len() > 4096
-                || path
-                    .components()
-                    .any(|c| c == std::path::Component::ParentDir)
-            {
-                return Err(serde::de::Error::custom(
-                    "dotenv authorization requires an absolute normalized path",
-                ));
-            }
-            Ok(path)
-        })
-        .collect()
-}
-
 #[cfg(feature = "cron")]
 impl CronConfig {
     /// Builds typed policy while keeping application reference resolution separate.
@@ -471,7 +447,7 @@ mod environment_tests {
     }
 
     #[test]
-    fn exact_file_and_root_policy_remain_separate_and_paths_are_absolute() {
+    fn exact_file_and_root_policy_remain_separate_and_invalid_paths_are_rejected() {
         let root = std::env::temp_dir();
         let file = root.join("agent.env");
         let config: CronConfig = serde_json::from_value(serde_json::json!({"environment": {"allow_process": ["JEV_API_KEY"], "allow_dotenv_files": [file], "allow_dotenv_roots": [root]}})).expect("config");
@@ -484,11 +460,15 @@ mod environment_tests {
             host.dotenv_roots().collect::<Vec<_>>(),
             vec![root.as_path()]
         );
-        assert!(
-            serde_json::from_value::<CronConfig>(
-                serde_json::json!({"environment": {"allow_dotenv_files": ["relative.env"]}})
-            )
-            .is_err()
-        );
+        let relative_file: CronConfig = serde_json::from_value(
+            serde_json::json!({"environment": {"allow_dotenv_files": ["relative.env"]}}),
+        )
+        .expect("deserialize config");
+        assert!(relative_file.hook_environment_host().is_err());
+        let relative_root: CronConfig = serde_json::from_value(
+            serde_json::json!({"environment": {"allow_dotenv_roots": ["relative.env"]}}),
+        )
+        .expect("deserialize config");
+        assert!(relative_root.hook_environment_host().is_err());
     }
 }
