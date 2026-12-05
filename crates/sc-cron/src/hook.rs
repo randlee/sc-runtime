@@ -179,13 +179,10 @@ impl PythonHook {
             })?;
             cwd.join(module)
         };
+        let python = if cfg!(windows) { "python" } else { "python3" };
         Ok(Self {
-            program: crate::process::resolve_program(Path::new(if cfg!(windows) {
-                "python"
-            } else {
-                "python3"
-            }))
-            .unwrap_or_else(|_| PathBuf::from(if cfg!(windows) { "python" } else { "python3" })),
+            program: crate::process::resolve_program(Path::new(python))
+                .unwrap_or_else(|_| PathBuf::from(python)),
             logger,
             correlation: None,
             module,
