@@ -147,4 +147,3 @@ impl StorageRow for ScanRow {
         Ok(Self(values))
     }
 }
-
