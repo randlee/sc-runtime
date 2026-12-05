@@ -343,11 +343,7 @@ async fn drain_handler(
 ) -> Response {
     let drain_deadline = tokio::time::Instant::now() + drain;
     let request_first = request_deadline <= drain_deadline;
-    let bound = if request_first {
-        request_deadline
-    } else {
-        drain_deadline
-    };
+    let bound = request_deadline.min(drain_deadline);
     #[cfg(test)]
     let bound = if let Some(mut control) = test {
         control.entered.notify_one();
@@ -363,7 +359,11 @@ async fn drain_handler(
     match tokio::time::timeout_at(bound, handler).await {
         Ok(response) => response,
         Err(_elapsed) if request_first => request_timeout_response(),
-        Err(_elapsed) => drain_timeout_response(),
+        Err(_elapsed) => deadline_response(
+            CODE_DRAIN_TIMEOUT,
+            DRAIN_TIMEOUT_BODY,
+            DRAIN_TIMEOUT_RECOVERY,
+        ),
     }
 }
 
@@ -372,14 +372,6 @@ fn request_timeout_response() -> Response {
         CODE_REQUEST_TIMEOUT,
         REQUEST_TIMEOUT_BODY,
         REQUEST_TIMEOUT_RECOVERY,
-    )
-}
-
-fn drain_timeout_response() -> Response {
-    deadline_response(
-        CODE_DRAIN_TIMEOUT,
-        DRAIN_TIMEOUT_BODY,
-        DRAIN_TIMEOUT_RECOVERY,
     )
 }
 
