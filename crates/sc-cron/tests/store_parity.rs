@@ -15,8 +15,8 @@ use sc_cron::{
 use sc_cron::{ScheduleStore, SqliteScheduleStore};
 use sc_storage::conformance::MemoryStorage;
 use sc_storage::{
-    AtomicStorage, Storage, StorageError, StorageErrorKind, StorageValue, Transaction,
-    TransactionFuture, TransactionMode, TransactionSpec,
+    AtomicStorage, Storage, StorageError, StorageErrorKind, StorageQuery, StorageValue,
+    Transaction, TransactionFuture, TransactionMode, TransactionSpec,
 };
 
 struct FailBeforeBegin {
@@ -77,6 +77,44 @@ fn new_schedule(name: &str) -> NewSchedule {
         jitter: Duration::ZERO,
         next_run_at: at(),
     }
+}
+
+#[tokio::test]
+async fn deleted_highest_id_is_not_reused_after_reopen() {
+    let memory = MemoryStorage::new();
+    let store = CronStorage::new(memory.clone(), ScheduleLimits::default());
+    let first = store.create(&new_schedule("first"), at()).await.unwrap();
+    let highest = store.create(&new_schedule("highest"), at()).await.unwrap();
+    assert!(
+        <MemoryStorage as StorageQuery<CronRow>>::delete(
+            &memory,
+            &[StorageValue::Integer(highest.id.get() as i64)]
+        )
+        .await
+        .unwrap()
+    );
+    drop(store);
+    let reopened = CronStorage::new(memory, ScheduleLimits::default());
+    let next = reopened.create(&new_schedule("next"), at()).await.unwrap();
+    assert!(next.id > highest.id && highest.id > first.id);
+
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("legacy.db");
+    let legacy = SqliteScheduleStore::open(&path, ScheduleLimits::default()).unwrap();
+    let first = legacy.create(&new_schedule("first"), at()).unwrap();
+    let highest = legacy.create(&new_schedule("highest"), at()).unwrap();
+    drop(legacy);
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    connection
+        .execute(
+            "DELETE FROM sc_cron_schedule WHERE id = ?1",
+            [highest.id.get() as i64],
+        )
+        .unwrap();
+    drop(connection);
+    let reopened = SqliteScheduleStore::open(&path, ScheduleLimits::default()).unwrap();
+    let next = reopened.create(&new_schedule("next"), at()).unwrap();
+    assert!(next.id > highest.id && highest.id > first.id);
 }
 
 async fn assert_self_flag_is_rejected<S: AsyncStore + 'static>(

@@ -329,7 +329,7 @@ mod tests {
         let store = crate::CronStorage::new(adapter.clone(), crate::ScheduleLimits::default());
         let observer = crate::CronStorage::new(adapter.clone(), crate::ScheduleLimits::default());
         let controller = Arc::new(crate::operation::Controller::new());
-        let context = crate::StoreOperationContext::root(controller);
+        let context = crate::StoreOperationContext::root(controller.clone()).terminal();
         let (committed, release) = adapter.hold(2);
         let writer = store.clone();
         let task = tokio::spawn(async move {
@@ -366,6 +366,10 @@ mod tests {
         assert_eq!(
             error.transaction_outcome().unwrap().persistence,
             crate::PersistenceOutcome::Indeterminate
+        );
+        assert_eq!(
+            controller.cleanup_outcome(),
+            error.transaction_outcome().copied()
         );
         assert!(
             store.list_active().await.is_err(),
@@ -424,6 +428,9 @@ mod tests {
                     panic!("typed transaction failure")
                 };
                 let outcome = error.transaction_outcome().unwrap();
+                if cleanup {
+                    assert_eq!(controller.cleanup_outcome(), Some(*outcome));
+                }
                 assert!(outcome.completed_after_cutoff);
                 if after_admission {
                     assert_eq!(outcome.admission, crate::CommitAdmission::Admitted);

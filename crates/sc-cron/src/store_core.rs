@@ -19,10 +19,6 @@ pub(crate) fn row_limit_reached(count: u64, limit: NonZeroUsize) -> bool {
     u128::from(count) >= limit.get() as u128
 }
 
-pub(crate) fn next_id(highest: Option<i64>) -> Option<i64> {
-    highest.unwrap_or(0).checked_add(1)
-}
-
 pub(crate) fn generation_is_current(row: &CronRow, generation: Generation) -> bool {
     row.ended_at.is_none() && row.generation == i64::from(generation.get())
 }

@@ -5,7 +5,9 @@ use crate::{
     CronError, NewSchedule, Schedule, ScheduleName, StoreError, StoreErrorKind,
     StoreOperationContext, Timestamp, store_core,
 };
-use sc_storage::{Filter, StorageError, Transaction, TransactionMode, TransactionSpec};
+use sc_storage::{
+    Filter, StorageError, StorageRow, StorageValue, Transaction, TransactionMode, TransactionSpec,
+};
 use std::num::{NonZeroU32, NonZeroUsize};
 use std::sync::{
     Arc,
@@ -115,6 +117,7 @@ impl Attempt {
             row.id = id;
 
             self.mutated.store(true, Ordering::Release);
+            tx.write(&Sequence { last_id: id }).await?;
             tx.insert(&row).await?;
         }
         for row in flag_rows {
@@ -144,6 +147,10 @@ async fn load_flags(
     Ok(Some(rows))
 }
 async fn read_next_id(tx: &mut Transaction<'_>) -> Result<Option<i64>, StorageError> {
+    let sequence = tx
+        .read::<Sequence>(&[StorageValue::Integer(1)])
+        .await?
+        .map(|row| row.last_id);
     let all = Filter::new(vec![])?;
     let reverse = store_core::id_order(true)?;
     let greatest = tx
@@ -151,7 +158,36 @@ async fn read_next_id(tx: &mut Transaction<'_>) -> Result<Option<i64>, StorageEr
         .await?
         .pop()
         .map(|old| old.id);
-    Ok(store_core::next_id(greatest))
+    Ok(greatest.max(sequence).unwrap_or(0).checked_add(1))
+}
+
+struct Sequence {
+    last_id: i64,
+}
+impl StorageRow for Sequence {
+    const TABLE: &'static str = "sc_cron_sequence";
+    const COLUMNS: &'static [&'static str] = &["id", "last_id"];
+    const KEY_COLUMNS: &'static [&'static str] = &["id"];
+    fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+        Ok(vec![
+            StorageValue::Integer(1),
+            StorageValue::Integer(self.last_id),
+        ])
+    }
+    fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
+        match values.as_slice() {
+            [StorageValue::Integer(1), StorageValue::Integer(last_id)] if *last_id >= 0 => {
+                Ok(Self { last_id: *last_id })
+            }
+            _ => Err(StorageError::new(
+                sc_storage::StorageErrorKind::SchemaMismatch,
+                "CRON.SEQUENCE",
+                "invalid schedule sequence",
+                false,
+                "Repair the schedule sequence.",
+            )),
+        }
+    }
 }
 
 impl CronStorage {
