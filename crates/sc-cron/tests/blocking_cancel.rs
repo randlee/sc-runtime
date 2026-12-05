@@ -228,7 +228,7 @@ async fn blocking_cancel_before_admission_does_not_claim_unconfirmed_rollback() 
         .unwrap();
     control.cancel_now();
     release.send(()).unwrap();
-    let CronError::Store(error) = thread.join().unwrap().unwrap_err() else {
+    let CronError::Store(error) = join_guarded(thread).unwrap_err() else {
         panic!("typed cancellation")
     };
     let outcome = error.transaction_outcome().unwrap();
