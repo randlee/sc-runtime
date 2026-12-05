@@ -655,8 +655,13 @@ impl PoolInner {
             });
         }
         let start = self.next_worker_index.fetch_add(1, Ordering::Relaxed);
-        for offset in 0..count {
-            let worker = &workers.active[(start + offset) % count];
+        for worker in workers
+            .active
+            .iter()
+            .cycle()
+            .skip(start % count)
+            .take(count)
+        {
             if WorkerStatus::load(&worker.state.status) == WorkerStatus::Ready
                 && !worker.sender.is_closed()
                 && worker.sender.capacity() > 0
