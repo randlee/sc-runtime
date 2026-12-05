@@ -425,14 +425,13 @@ impl utoipa::PartialSchema for OpError {
     fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
         use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, SchemaType, Type};
 
-        ObjectBuilder::new()
+        let mut schema = ObjectBuilder::new()
             .schema_type(Type::Object)
-            .additional_properties(Some(AdditionalProperties::FreeForm(false)))
-            .required("kind")
-            .required("code")
-            .required("message")
-            .required("details")
-            .required("suggested_action")
+            .additional_properties(Some(AdditionalProperties::FreeForm(false)));
+        for key in OP_ERROR_KEYS {
+            schema = schema.required(key);
+        }
+        schema
             .property("kind", ErrorKind::schema())
             .property("code", ObjectBuilder::new().schema_type(Type::String))
             .property("message", ObjectBuilder::new().schema_type(Type::String))

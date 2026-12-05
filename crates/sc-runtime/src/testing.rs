@@ -158,14 +158,15 @@ where
         (Some((gate.bound, gate.release)), Some(gate.probe))
     });
     let thread = std::thread::spawn(move || {
-        runtime.block_on(run_until_stopped(
+        let future = run_until_stopped(
             builder,
             shutdown_rx,
             serving_tx,
             cleanup,
             #[cfg(test)]
             bound_gate,
-        )) // allow: NFR-RUN-0002 fixture thread
+        );
+        runtime.block_on(future) // allow: NFR-RUN-0002 fixture thread
     });
     let mut owner = Running {
         shutdown: Some(shutdown_tx),

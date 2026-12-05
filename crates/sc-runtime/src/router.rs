@@ -254,10 +254,9 @@ pub(crate) fn with_runtime_routes(
                     .route_service(path, axum::routing::any(|| async {}))
                     .merge(router.clone())
             }
-        }))
-        .is_err();
-        if conflicts {
-            return Err(RuntimeError::route_conflict(path));
+        }));
+        if let Err(payload) = conflicts {
+            return Err(route_conflict_or_resume(path, payload));
         }
     }
     let api = Arc::new(api);
@@ -273,7 +272,24 @@ pub(crate) fn with_runtime_routes(
         .route(HEALTH, get(health))
         .route(METRICS, get(metrics));
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| reserved.merge(router)))
-        .map_err(|_| RuntimeError::route_conflict(HEALTH))
+        .map_err(|payload| route_conflict_or_resume(HEALTH, payload))
+}
+
+fn route_conflict_or_resume(path: &str, payload: Box<dyn std::any::Any + Send>) -> RuntimeError {
+    let message = payload
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| payload.downcast_ref::<&str>().copied());
+    if message.is_some_and(|message| {
+        message.starts_with("Overlapping method route.")
+            || (message.starts_with("Invalid route ")
+                && message
+                    .contains("Insertion failed due to conflict with previously registered route:"))
+    }) {
+        RuntimeError::route_conflict(path)
+    } else {
+        std::panic::resume_unwind(payload)
+    }
 }
 
 /// Applies a handler timeout and a shutdown drain bound to the assembled router.
@@ -491,6 +507,32 @@ mod tests {
     fn health_descendant_is_allowed() {
         let router = OpenApiRouter::new().route("/health/x", get(|| async { "ok" }));
         assert!(with_runtime_routes(router, false).is_ok());
+    }
+
+    #[test]
+    fn only_known_route_conflicts_are_converted() {
+        for message in [
+            "Overlapping method route. Handler already exists",
+            "Invalid route /x: Insertion failed due to conflict with previously registered route: /y",
+        ] {
+            let error = route_conflict_or_resume(HEALTH, Box::new(message));
+            assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT");
+            assert_eq!(error.cause(), Some(HEALTH));
+        }
+        let panic = std::panic::catch_unwind(|| route_conflict_or_resume(HEALTH, Box::new(42_u32)))
+            .unwrap_err();
+        assert_eq!(panic.downcast_ref::<u32>(), Some(&42));
+        let panic = std::panic::catch_unwind(|| {
+            route_conflict_or_resume(
+                HEALTH,
+                Box::new(String::from("Invalid route: unrelated failure")),
+            )
+        })
+        .unwrap_err();
+        assert_eq!(
+            panic.downcast_ref::<String>().map(String::as_str),
+            Some("Invalid route: unrelated failure")
+        );
     }
 
     #[test]
