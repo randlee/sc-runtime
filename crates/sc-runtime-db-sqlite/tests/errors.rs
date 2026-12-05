@@ -31,7 +31,7 @@ fn opening_an_existing_directory_has_a_typed_open_error() {
 #[cfg(feature = "async")]
 mod operations {
     use super::*;
-    use sc_storage::{Storage, StorageRow, StorageValue};
+    use sc_storage::{Filter, Storage, StorageQuery, StorageRow, StorageValue};
     use std::future::Future;
     use std::task::{Context, Poll, Wake, Waker};
 
@@ -91,9 +91,26 @@ mod operations {
         )
         .unwrap();
         let error = native_result(db.write(&Probe(1))).await.unwrap_err();
-        assert_eq!(error.kind(), StorageErrorKind::Other);
+        assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
         assert_eq!(error.code(), "DBSQ.SQLITE");
         assert!(!error.retryable());
+        for error in [
+            native_result(<SharedDb as Storage<Probe>>::read_all(&db))
+                .await
+                .err()
+                .unwrap(),
+            native_result(<SharedDb as StorageQuery<Probe>>::count(
+                &db,
+                &Filter::new(vec![]).unwrap(),
+            ))
+            .await
+            .unwrap_err(),
+        ] {
+            assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
+            assert_eq!(error.code(), "DBSQ.SQLITE");
+            assert!(!error.retryable());
+            assert!(error.source().unwrap().is::<rusqlite::Error>());
+        }
         let native = error
             .source()
             .unwrap()
