@@ -72,6 +72,90 @@ use std::sync::Arc;
 mod tests {
     use super::*;
 
+    struct HeldJob {
+        entered: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+        dropped: Arc<std::sync::atomic::AtomicBool>,
+    }
+    struct RunDrop(Arc<std::sync::atomic::AtomicBool>);
+    impl Drop for RunDrop {
+        fn drop(&mut self) {
+            self.0.store(true, std::sync::atomic::Ordering::Release);
+        }
+    }
+    #[async_trait::async_trait]
+    impl crate::Job for HeldJob {
+        async fn run(&self, _: &serde_json::Value, _: std::time::Instant) -> crate::RunOutcome {
+            let _drop = RunDrop(Arc::clone(&self.dropped));
+            self.entered
+                .lock()
+                .unwrap()
+                .take()
+                .unwrap()
+                .send(())
+                .unwrap();
+            std::future::pending().await
+        }
+        async fn should_stop(&self, _: &serde_json::Value) -> crate::StopDecision {
+            crate::StopDecision::Continue
+        }
+    }
+
+    #[tokio::test]
+    async fn shutdown_cutoff_joins_a_run_without_advancing_the_schedule_clock() {
+        let _hang_guard =
+            HangGuard::new("shutdown_cutoff_joins_a_run_without_advancing_the_schedule_clock");
+        let adapter = TestAdapter::default();
+        let mut initial = row();
+        let at: crate::Timestamp = initial.created_at.parse().unwrap();
+        initial.next_run_at = Some(initial.created_at.clone());
+        initial.timeout_ms = 86_400_000;
+        initial.hook_environment = crate::HookEnvironment::new().encode().unwrap();
+        crate::store_core::schedule_from_row(initial.clone()).unwrap();
+        adapter
+            .rows
+            .lock()
+            .await
+            .push(sc_storage::StorageRow::encode(&initial).unwrap());
+        let clock = Arc::new(crate::ManualClock::new(at.as_datetime()));
+        let wall = crate::Clock::now(clock.as_ref());
+        let monotonic = crate::Clock::monotonic_now(clock.as_ref());
+        let scheduler = crate::Scheduler::new(
+            Arc::new(crate::CronStorage::new(
+                adapter,
+                crate::ScheduleLimits::default(),
+            )),
+            Arc::clone(&clock),
+            Arc::new(crate::SeqJitter::default()),
+        );
+        let (entry, started) = tokio::sync::oneshot::channel();
+        let dropped = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let worker = scheduler
+            .spawn_worker_cooperative(Arc::new(HeldJob {
+                entered: std::sync::Mutex::new(Some(entry)),
+                dropped: Arc::clone(&dropped),
+            }))
+            .unwrap();
+        entered(started).await;
+        tokio::time::pause();
+        let now = tokio::time::Instant::now();
+        worker
+            .stop_control()
+            .request_stop(
+                crate::ShutdownBudget::new(
+                    (now + std::time::Duration::from_secs(10)).into_std(),
+                    (now + std::time::Duration::from_secs(20)).into_std(),
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        tokio::time::advance(std::time::Duration::from_secs(10)).await;
+        worker.join_owned().await.unwrap();
+        assert!(dropped.load(std::sync::atomic::Ordering::Acquire));
+        assert_eq!(crate::Clock::now(clock.as_ref()), wall);
+        assert_eq!(crate::Clock::monotonic_now(clock.as_ref()), monotonic);
+        tokio::time::resume();
+    }
+
     struct Noop;
     #[async_trait::async_trait]
     impl crate::Job for Noop {
