@@ -2,11 +2,8 @@
 use sc_storage::{StorageValue, TransactionMode, TransactionSpec};
 
 use super::CronRow;
-use super::adapter::{CronStorage, Value};
-use crate::{
-    CronError, Generation, RunOutcome, ScheduleId, StoreError, StoreErrorKind,
-    StoreOperationContext, Timestamp,
-};
+use super::adapter::{CronStorage, Value, unbox};
+use crate::{CronError, Generation, RunOutcome, ScheduleId, StoreOperationContext, Timestamp};
 
 #[derive(Clone)]
 pub(crate) enum Change {
@@ -15,22 +12,9 @@ pub(crate) enum Change {
     Stop(Timestamp, String),
     Disable(Timestamp, String),
 }
-enum Outcome {
-    Applied(bool),
-}
 
 impl CronStorage {
     pub(crate) async fn change(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        change: Change,
-        context: Option<StoreOperationContext>,
-    ) -> Result<bool, CronError> {
-        self.change_inner(id, generation, change, context).await
-    }
-
-    async fn change_inner(
         &self,
         id: ScheduleId,
         generation: Generation,
@@ -54,10 +38,10 @@ impl CronStorage {
                         let Some(mut row) =
                             tx.read::<CronRow>(&[StorageValue::Integer(id)]).await?
                         else {
-                            return Ok(Box::new(Outcome::Applied(false)) as Value);
+                            return Ok(Box::new(false) as Value);
                         };
                         if !crate::store_core::generation_is_current(&row, generation) {
-                            return Ok(Box::new(Outcome::Applied(false)) as Value);
+                            return Ok(Box::new(false) as Value);
                         }
                         match change {
                             Change::Record(at, outcome) => {
@@ -65,7 +49,7 @@ impl CronStorage {
                                 row.last_outcome = Some(outcome.to_string());
                             }
                             Change::Next(_) if row.enabled == 0 => {
-                                return Ok(Box::new(Outcome::Applied(false)) as Value);
+                                return Ok(Box::new(false) as Value);
                             }
                             Change::Next(at) => row.next_run_at = Some(at.to_string()),
                             Change::Stop(at, reason) => {
@@ -81,16 +65,12 @@ impl CronStorage {
                         }
                         mutated.store(true, std::sync::atomic::Ordering::Release);
                         tx.write(&row).await?;
-                        Ok(Box::new(Outcome::Applied(true)) as Value)
+                        Ok(Box::new(true) as Value)
                     })
                 },
             )
             .await?;
-        match *value.downcast::<Outcome>().map_err(|_| {
-            StoreError::new(StoreErrorKind::Other, "transaction result type mismatch")
-        })? {
-            Outcome::Applied(applied) => Ok(applied),
-        }
+        unbox(value)
     }
 
     /// Ends the named active generation.

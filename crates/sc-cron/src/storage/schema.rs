@@ -8,8 +8,9 @@ const _: () = assert!(MAX_NAME_LEN == 128 && MAX_EXPR_LEN == 256);
 const _: () = assert!(MAX_PAYLOAD_BYTES == 65536 && MAX_HOOK_SOURCE_BYTES == 65536);
 const _: () = assert!(MAX_ENV_DOCUMENT_BYTES == 262144);
 
-/// SQLite first-release schema; the application executes this SQL.
-pub const SQLITE_SCHEMA: &str = r#"CREATE TABLE IF NOT EXISTS sc_cron_schedule (
+// Shared schedule table used by both SQLite stores.
+macro_rules! schedule_schema {
+    () => { r#"CREATE TABLE IF NOT EXISTS sc_cron_schedule (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     generation   INTEGER NOT NULL CHECK (generation BETWEEN 1 AND 4294967295),
     name         TEXT    NOT NULL UNIQUE
@@ -35,7 +36,15 @@ pub const SQLITE_SCHEMA: &str = r#"CREATE TABLE IF NOT EXISTS sc_cron_schedule (
     CHECK ((ended_at IS NULL) = (next_run_at IS NOT NULL)),
     CHECK ((ended_at IS NULL) = (stop_reason IS NULL))
 );
-CREATE TABLE IF NOT EXISTS sc_cron_sequence (
+"# };
+}
+#[cfg(feature = "blocking")]
+pub(crate) const SCHEDULE_SCHEMA: &str = schedule_schema!();
+/// SQLite first-release schema; the application executes this SQL.
+pub const SQLITE_SCHEMA: &str = concat!(
+    schedule_schema!(),
+    r#"CREATE TABLE IF NOT EXISTS sc_cron_sequence (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     last_id INTEGER NOT NULL CHECK (last_id >= 0)
-);"#;
+);"#
+);

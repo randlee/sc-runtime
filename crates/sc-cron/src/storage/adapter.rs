@@ -303,14 +303,15 @@ impl CronStorage {
             .await
             .map_err(storage_error);
         let value = finish_read(context, result)?;
-        let row = value
-            .downcast::<Option<CronRow>>()
-            .map(|value| *value)
-            .map_err(|_| {
-                StoreError::new(StoreErrorKind::Other, "transaction result type mismatch")
-            })?;
+        let row: Option<CronRow> = unbox(value)?;
         row.map(crate::store_core::schedule_from_row).transpose()
     }
+}
+
+pub(super) fn unbox<T: Send + 'static>(value: Value) -> Result<T, CronError> {
+    value.downcast::<T>().map(|value| *value).map_err(|_| {
+        StoreError::new(StoreErrorKind::Other, "transaction result type mismatch").into()
+    })
 }
 
 pub(super) fn finish_read<T>(
