@@ -94,7 +94,7 @@ impl ParseError {
     }
 }
 
-#[derive(Parser, Debug)]
+#[derive(Parser)]
 #[command(name = APP_NAME)]
 pub struct CliArgs {
     /// Endpoint override (`uds:<path>` or `tcp:<socket-addr>`).
@@ -107,6 +107,25 @@ pub struct CliArgs {
 
     #[command(subcommand)]
     pub command: CliCommand,
+}
+
+impl fmt::Debug for CliArgs {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.command {
+            #[cfg(feature = "cron-commands")]
+            CliCommand::Cron { .. } => formatter
+                .debug_struct("CliArgs")
+                .field("json", &self.json)
+                .field("command", &self.command)
+                .finish_non_exhaustive(),
+            _ => formatter
+                .debug_struct("CliArgs")
+                .field("endpoint", &self.endpoint)
+                .field("json", &self.json)
+                .field("command", &self.command)
+                .finish(),
+        }
+    }
 }
 
 #[derive(Subcommand, Debug)]
