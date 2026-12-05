@@ -65,11 +65,6 @@ sc-storage = { version = "0.4.0", path = "../sc-storage", default-features = fal
 # the file would reference `HookTarget::monty` and link the interpreter.
 # `cargo test -p sc-cron --features monty --test monty_host_bridge` builds it.
 [[test]]
-name = "two_process"
-harness = false
-required-features = ["blocking"]
-
-[[test]]
 name = "monty_host_bridge"
 required-features = ["monty"]
 

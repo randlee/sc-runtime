@@ -10,14 +10,18 @@ publish = false
 default = []
 monty = ["sc-cron/monty"]
 
+[[test]]
+name = "two_process"
+harness = false
+
 [dependencies]
 sc-cron = { path = "../../../crates/sc-cron", default-features = false, features = ["async", "blocking"] }
+sc-runtime-db-sqlite = { path = "../../../crates/sc-runtime-db-sqlite", features = ["async", "blocking"] }
+sc-storage = { path = "../../../crates/sc-storage", features = ["async", "blocking"] }
 # Application persistence utility, pinned to the qualified provider family.
 rusqlite = { version = "0.43", default-features = false, features = ["bundled", "hooks"] }
 
 [dev-dependencies]
-sc-runtime-db-sqlite = { path = "../../../crates/sc-runtime-db-sqlite", features = ["async"] }
-sc-storage = { path = "../../../crates/sc-storage", features = ["async"] }
 sc-cron = { path = "../../../crates/sc-cron", default-features = false, features = ["test-utils"] }
 async-trait = "0.1"
 chrono = "0.4"
