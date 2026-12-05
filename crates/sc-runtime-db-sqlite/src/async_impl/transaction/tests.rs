@@ -79,6 +79,7 @@ async fn database(memory: bool) -> (tempfile::TempDir, SharedDb) {
     let (dir, path) = test_rows::file();
     let mut config = crate::SharedReadPoolConfig::default();
     config.pool.pool_size = std::num::NonZeroUsize::new(1).unwrap();
+    config.pool.tool_class_max_in_flight = 0;
     config.pool.max_quarantined = config.pool.pool_size;
     let db = if memory {
         SharedDb::open_in_memory_with_reader_lanes(test_rows::observability(), config).unwrap()

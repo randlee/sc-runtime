@@ -2,6 +2,17 @@
 use crate::constants::*;
 use sc_storage::{StorageError, StorageErrorKind as K};
 
+// The copied native budget validator uses its upstream constructor spelling;
+// the storage boundary owns the corresponding backend-neutral error policy.
+pub(crate) trait UpstreamValidation {
+    fn validation(message: impl Into<String>) -> Self;
+}
+impl UpstreamValidation for StorageError {
+    fn validation(message: impl Into<String>) -> Self {
+        invalid(message)
+    }
+}
+
 pub(crate) fn failure(kind: K, code: &'static str, message: impl Into<String>) -> StorageError {
     let recovery = match (kind, code) {
         (_, "DBSQ.BLOCKING_CONTEXT") => {

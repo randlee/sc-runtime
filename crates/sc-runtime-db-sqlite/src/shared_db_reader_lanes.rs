@@ -84,6 +84,7 @@ impl SharedDb {
     ) -> Result<Self, StorageError> {
         #[cfg(feature = "test-util")]
         let reader_lanes = crate::test_util::readers(reader_lanes);
+        reader_lanes.validate()?;
         let writer_queue = Arc::new(SerialWriterQueue::open(target.as_ref())?);
         let writer = Arc::new(SqliteWriter::start_with_queue(
             Arc::clone(&target),

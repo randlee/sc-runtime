@@ -54,41 +54,31 @@ impl ReaderLaneMetrics {
     }
 }
 
-/// Bounded knobs for the one shared SQLite read pool.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct ReaderPoolConfig {
-    pub(crate) pool_size: NonZeroUsize,
-    pub(crate) queue_depth: NonZeroUsize,
-    pub(crate) interrupt_grace: Duration,
-    pub(crate) request_deadline: Duration,
-    pub(crate) shutdown_join_deadline: Duration,
-    pub(crate) max_quarantined: NonZeroUsize,
-}
-
-impl ReaderPoolConfig {
-    pub(crate) const fn shared_defaults() -> Self {
-        Self {
-            pool_size: NonZeroUsize::MIN.saturating_add(7),
-            queue_depth: NonZeroUsize::MIN.saturating_add(31),
-            interrupt_grace: Duration::from_millis(250),
-            request_deadline: Duration::from_secs(10),
-            shutdown_join_deadline: Duration::from_secs(5),
-            max_quarantined: NonZeroUsize::MIN.saturating_add(7),
-        }
-    }
-}
-
 /// The one composition-owned shared-read-pool configuration surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SharedReadPoolConfig {
     pub(crate) pool: ReaderPoolConfig,
 }
 
+mod native_config {
+    use super::*;
+    use crate::error::UpstreamValidation;
+    include!("copied/reader_config.rs");
+}
 impl Default for SharedReadPoolConfig {
     fn default() -> Self {
         Self {
-            pool: ReaderPoolConfig::shared_defaults(),
+            pool: native_config::SharedReadPoolConfig::default().pool,
         }
+    }
+}
+impl SharedReadPoolConfig {
+    pub(crate) fn validate(self) -> Result<(), StorageError> {
+        native_config::SharedReadPoolConfig {
+            pool: self.pool,
+            ..Default::default()
+        }
+        .validate()
     }
 }
 
@@ -1080,6 +1070,7 @@ mod tests {
         max_quarantined: usize,
     ) -> ReaderPoolConfig {
         ReaderPoolConfig {
+            tool_class_max_in_flight: 0,
             pool_size: NonZeroUsize::new(pool_size).expect("non-zero test pool size"),
             queue_depth: NonZeroUsize::new(queue_depth).expect("non-zero test queue depth"),
             interrupt_grace,
@@ -1172,6 +1163,38 @@ mod tests {
         tokio::time::resume();
         release.send(()).unwrap();
         signal(&reclaimed_rx, "held read did not reclaim");
+    }
+
+    #[test]
+    fn connection_budget_fails_closed_and_names_each_contributor() {
+        let error = super::native_config::validate_connection_budget(
+            ReaderPoolConfig::shared_defaults(),
+            NonZeroUsize::new(17).unwrap(),
+        )
+        .expect_err("18 shared-read connections must not fit under a cap of 17");
+        let message = error.to_string();
+        assert!(message.contains("read_pool=8"));
+        assert!(message.contains("tool_class_max_in_flight=6"));
+        assert!(message.contains("max_connections=17"));
+    }
+
+    #[test]
+    fn invalid_native_budget_is_refused_before_the_writer_opens() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("budget.sqlite");
+        let mut config = crate::SharedReadPoolConfig::default();
+        config.pool.max_quarantined = config.pool.pool_size.saturating_add(1);
+        let error = crate::SharedDb::new(
+            &path,
+            Arc::new(crate::observability::NullSqliteObservability),
+            config,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("connection budget is invalid"));
+        assert!(
+            !path.exists(),
+            "invalid config must not start the native writer"
+        );
     }
 
     #[test]

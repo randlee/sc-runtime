@@ -106,3 +106,31 @@ fn deadline_at(deadline: Duration) -> Result<Instant, ReadLaneError> {
         .checked_add(deadline)
         .ok_or_else(|| deadline_expired("computing reader deadline", deadline))
 }
+
+/// Bounded knobs for the one shared SQLite read pool.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ReaderPoolConfig {
+    pub(crate) pool_size: NonZeroUsize,
+    pub(crate) queue_depth: NonZeroUsize,
+    pub(crate) interrupt_grace: Duration,
+    pub(crate) request_deadline: Duration,
+    pub(crate) shutdown_join_deadline: Duration,
+    pub(crate) max_quarantined: NonZeroUsize,
+    /// Tool-class reads reserve fewer slots than the full shared pool. Agent
+    /// reads deliberately do not consume this budget and may use all workers.
+    pub(crate) tool_class_max_in_flight: usize,
+}
+
+impl ReaderPoolConfig {
+    pub(crate) const fn shared_defaults() -> Self {
+        Self {
+            pool_size: NonZeroUsize::new(8).expect("non-zero shared read pool size"),
+            queue_depth: NonZeroUsize::new(32).expect("non-zero shared read queue depth"),
+            interrupt_grace: Duration::from_millis(250),
+            request_deadline: Duration::from_secs(10),
+            shutdown_join_deadline: Duration::from_secs(5),
+            max_quarantined: NonZeroUsize::new(8).expect("non-zero shared read quarantine budget"),
+            tool_class_max_in_flight: 6,
+        }
+    }
+}

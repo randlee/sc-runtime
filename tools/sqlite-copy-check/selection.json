@@ -23,7 +23,9 @@
         "struct:Worker",
         "struct:WorkerReservation",
         "type:ReaderJob",
-        "fn:deadline_at"
+        "fn:deadline_at",
+        "struct:ReaderPoolConfig",
+        "method:ReaderPoolConfig::shared_defaults"
       ]
     },
     {
@@ -76,6 +78,17 @@
         "method:SqliteObservability for NullSqliteObservability::emit",
         "method:SqliteObservabilityOutcome::as_str",
         "struct:NullSqliteObservability"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/reader_config.rs",
+      "items": [
+        "const:DEFAULT_MAX_READER_CONNECTIONS",
+        "struct:SharedReadPoolConfig",
+        "method:Default for SharedReadPoolConfig::default",
+        "method:SharedReadPoolConfig::validate",
+        "fn:validate_connection_budget"
       ]
     }
   ]
