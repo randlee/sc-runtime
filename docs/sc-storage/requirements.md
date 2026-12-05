@@ -1,6 +1,6 @@
 # sc-storage Requirements
 
-**Status:** Proposed on 2026-12-05 for the phase-g reset (bead run-m9jg): the minimal set that traces to the PRD. Decision: ADR-RUN-0023 in `docs/architecture.md`. Record numbers REQ-STO-0007 to REQ-STO-0012 are not used.
+**Status:** Proposed on 2026-12-05 for the phase-g reset (bead run-m9jg): the minimal set that traces to the PRD. Decision: ADR-RUN-0023 in `docs/architecture.md`. Record numbers REQ-STO-0007 to REQ-STO-0011 are not used.
 
 ## REQ-STO-0001: Storage<T> reads and writes rows
 
@@ -241,3 +241,60 @@ PRD-STO-2: "I want sqlite/postgres/sql to be interchangeable behind traits". One
 - [ ] The conformance suite passes with SQLite, with PostgreSQL and with MySQL.
 - [ ] `rg conformance crates/sc-runtime-db-sqlite/tests crates/sc-runtime-db-sqlx/tests` prints a call of the suite in each crate.
 - [ ] The cargo tree of `sc-storage` contains none of the three names.
+
+## REQ-STO-0012: An extension trait for a filtered read, a count and a delete by key
+
+**Status:** Proposed  
+**Version:** 0.2.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-05  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A row type is a Rust type that implements `StorageRow`. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. `#[non_exhaustive]` is the Rust attribute that lets a later release add a variant or a field without breaking a caller. `StorageQuery<T>` is the async extension trait of `sc-storage` over `Storage<T>`; its methods are `read_where`, `count` and `delete`. A key is the ordered list of the values of a row's key columns. A column value is a value of the enum `StorageValue` (REQ-STO-0002). A filter operator is one of `Eq`, `Lt`, `Le`, `Gt`, `Ge`, `In`, `IsNull` and `IsNotNull`. A condition is one column of the row type, one filter operator and one column value; for `In` it holds a list of column values in place of the one, and for `IsNull` and `IsNotNull` it holds no column value. A filter is a list of conditions. A row meets a filter when it meets every condition of the filter. An empty filter is a filter that has no condition. A null condition is a condition whose column value is null. An empty-list condition is a condition with the operator `In` and a list of no column values. An order is one column of the row type and a direction, ascending or descending. The order column is that column. A limit is the largest number of rows that one `read_where` call returns. The arguments of a `read_where` call are one filter, one order and one limit. Rows are sorted by an order when their values in the order column follow the direction of the order. A tie is a group of returned rows whose values in the order column are equal. Ascending key order is the order of keys compared column by column, the first key column first. A null row of a condition or of an order is a row whose value in the column of that condition or order is null. The transaction handle is the `Transaction` that an adapter passes to the producer (REQ-STO-0003). The `STO.UNKNOWN_COLUMN` error is the `StorageError` with the code `STO.UNKNOWN_COLUMN`, the kind `Other` and `retryable()` false. An unknown column is a column that the row type does not list. The byte order of two text column values is the order of their UTF-8 bytes.
+
+**MUST statements:**
+
+- `sc-storage` MUST export the trait `StorageQuery<T>`.
+- Every type that implements `StorageQuery<T>` MUST implement `Storage<T>`.
+- Each adapter MUST implement `StorageQuery<T>` for every row type.
+- `StorageQuery<T>::read_where` MUST return only rows that meet its filter.
+- `StorageQuery<T>::read_where` MUST return rows that are sorted by its order.
+- `StorageQuery<T>::read_where` MUST return the rows of a tie in ascending key order.
+- `StorageQuery<T>::read_where` MUST return no more rows than its limit.
+- `StorageQuery<T>::count` MUST return the number of stored rows of type `T` that meet its filter.
+- `StorageQuery<T>::delete` MUST remove the stored row of type `T` that has the given key.
+- `StorageQuery<T>::delete` MUST return whether it removed a row.
+- `sc-storage` MUST define the enum `FilterOperator` with one variant for each filter operator.
+- `FilterOperator` MUST be marked `#[non_exhaustive]`.
+- Every row MUST meet an empty filter.
+- A condition with the operator `IsNull` MUST be met by every null row of that condition.
+- A condition with the operator `IsNotNull` MUST be met by every row that is not a null row of that condition.
+- A call whose filter names an unknown column MUST return the `STO.UNKNOWN_COLUMN` error.
+- A call whose order names an unknown column MUST return the `STO.UNKNOWN_COLUMN` error.
+- An adapter MUST compare two text column values by their byte order.
+- An adapter MUST sort text column values by their byte order.
+- In an ascending order, every null row of the order MUST come before every other row.
+- In a descending order, every null row of the order MUST come after every other row.
+- The transaction handle MUST provide `read_where` for any row type.
+- The transaction handle MUST provide `count` for any row type.
+- The transaction handle MUST provide `delete` for any row type.
+
+**MUST NOT statements:**
+
+- A null row of a condition with the operator `IsNotNull` MUST NOT meet that condition.
+- A row that is not a null row of a condition with the operator `IsNull` MUST NOT meet that condition.
+- A row MUST NOT meet a null condition.
+- A row MUST NOT meet an empty-list condition.
+
+### Rationale
+
+Owner, 4 Dec 2026, on the base having no delete, filter or count: "Add to plan". PRD-STO-1 keeps the base to reading and writing `T`, and PRD-STO-5 puts more in an extension over the base, so these three methods are a second trait and not methods of `Storage<T>`. Named consumers: sc-cron lists its active schedules, pages them and looks one up by name; an application removes a row. Version 0.1.0 also capped a filter at 1,000 values, rejected a real value that is not a number and fixed the limit's Rust type; those are left to the implementer. The filter is a list of conditions that all hold; there is no `or`, no join and no partial update.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The conformance suite holds a test for each MUST statement of this record and passes on each adapter.
+- [ ] A unit test asserts the code, the kind and `retryable()` of the `STO.UNKNOWN_COLUMN` error.
