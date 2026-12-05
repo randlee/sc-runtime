@@ -17,6 +17,71 @@ CHECK = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CHECK)
 
 
+class TestingManifestTests(unittest.TestCase):
+    def manifest(self):
+        return {
+            "package": {"name": "sc-storage"},
+            "dev-dependencies": {"hexide-testing": {"path": "../hexide-testing"}},
+        }
+
+    def test_current_excluded_manifests_have_only_the_approved_exception(self):
+        import tomllib
+
+        config = tomllib.loads((CHECK.ROOT / "sc-lint.toml").read_text())
+        excluded = config["tool"]["sc-lint"]["analyzers"]["boundary"][
+            "exclude_paths_by_rule"
+        ]["SCB-MANIFEST-002"]
+        version = tomllib.loads((CHECK.ROOT / "Cargo.toml").read_text())["workspace"][
+            "package"
+        ]["version"]
+        for path in excluded:
+            if path != "crates/sc-cron/Cargo.toml":
+                with self.subTest(path=path):
+                    CHECK.check_testing_manifest(
+                        tomllib.loads((CHECK.ROOT / path).read_text()), version
+                    )
+
+    def test_exclusion_does_not_allow_another_unversioned_or_misaligned_path(self):
+        for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
+            for version in (None, "0.3.0"):
+                manifest = self.manifest()
+                edge = {"path": "../sc-config"}
+                if version is not None:
+                    edge["version"] = version
+                manifest.setdefault(kind, {})["sc-config"] = edge
+                with (
+                    self.subTest(kind=kind, version=version),
+                    self.assertRaises(ValueError),
+                ):
+                    CHECK.check_testing_manifest(manifest, "0.4.0")
+
+    def test_helper_cannot_be_aliased_normal_or_target_specific(self):
+        for edge in (
+            {"package": "hexide-testing", "version": "0.4.0"},
+            {"path": "../hexide-testing", "version": "0.4.0"},
+        ):
+            for target in (False, True):
+                manifest = self.manifest()
+                table = (
+                    manifest.setdefault("target", {}).setdefault("cfg(unix)", {})
+                    if target
+                    else manifest
+                )
+                table["dependencies"] = {"alias": edge}
+                with (
+                    self.subTest(edge=edge, target=target),
+                    self.assertRaises(ValueError),
+                ):
+                    CHECK.check_testing_manifest(manifest, "0.4.0")
+
+    def test_helper_dev_edge_cannot_gain_version_or_features(self):
+        for addition in ({"version": "0.1.0"}, {"features": ["tokio"]}):
+            manifest = self.manifest()
+            manifest["dev-dependencies"]["hexide-testing"].update(addition)
+            with self.subTest(addition=addition), self.assertRaises(ValueError):
+                CHECK.check_testing_manifest(manifest, "0.4.0")
+
+
 def graph(owner, package, transitive=False, kind=None):
     def edge(package_id):
         return {

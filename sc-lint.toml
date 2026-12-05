@@ -93,7 +93,8 @@ full = ["boundary", "production-tool-boundary", "observability-boundary", "line-
     "crates/sc-cron/Cargo.toml",
     # X3: hexide-testing is publish=false and only a dev-dependency; Cargo
     # removes these local-only test edges when packaging publishable crates.
-    # This also covers sc-storage's newly authorized .165 consumer.
+    # scripts/check_observability_dependencies.py checks the exact helper dev
+    # entry and every other path version in each excluded manifest.
     # Approved by the arch-ai ruling 5 Dec 2026 12:48 (phase-g2 runbook,
     # rulings 12:48), tracked by run-e0mn.166.
     "crates/sc-config/Cargo.toml",
@@ -161,6 +162,10 @@ command = ["cargo", "test", "-p", "sc-config", "--all-features"]
 
 [[tool.sc-lint.test]]
 name = "sc-transport-default"
+command = ["cargo", "test", "-p", "sc-transport"]
+
+[[tool.sc-lint.test]]
+name = "sc-transport-test-hooks"
 command = ["cargo", "test", "-p", "sc-transport", "--features", "test-hooks"]
 
 [[tool.sc-lint.test]]
@@ -173,6 +178,10 @@ command = ["cargo", "test", "-p", "sc-runtime"]
 
 [[tool.sc-lint.test]]
 name = "sc-transport-server"
+command = ["cargo", "test", "-p", "sc-transport", "--features", "server"]
+
+[[tool.sc-lint.test]]
+name = "sc-transport-server-test-hooks"
 command = ["cargo", "test", "-p", "sc-transport", "--features", "server,test-hooks"]
 
 [[tool.sc-lint.test]]

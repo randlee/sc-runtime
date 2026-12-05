@@ -77,9 +77,7 @@ impl Client {
         connect: std::time::Duration,
         request: std::time::Duration,
     ) -> Result<Self, TransportError> {
-        let builder = reqwest::Client::builder()
-            .connect_timeout(connect)
-            .timeout(request);
+        let builder = reqwest::Client::builder().connect_timeout(connect);
         let (builder, base) = match &endpoint {
             Endpoint::Tcp(addr) => (builder, format!("http://{addr}")),
             Endpoint::Uds(path) => {
