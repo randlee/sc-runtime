@@ -1066,7 +1066,7 @@ mod tests {
 
     #[tokio::test]
     async fn dropping_one_reader_pool_owner_keeps_workers_serving_until_the_last_owner_drops() {
-        let pool = test_pool(test_config(2, 2, Duration::from_millis(20), 2));
+        let (pool, _) = controlled_pool(test_config(2, 2, Duration::from_millis(20), 2));
         let surviving_owner = pool.clone();
         let exited = pool.inner.worker_exit_count();
         drop(pool);
@@ -1077,12 +1077,11 @@ mod tests {
             "dropping one owner must not begin worker shutdown"
         );
         assert_eq!(
-            surviving_owner
-                .submit(Duration::from_secs(1), |_, _| {
-                    Ok::<_, crate::ReadLaneError>("still-serving")
-                })
-                .await
-                .expect("remaining owner keeps reader workers available"),
+            signaled_read(&surviving_owner, |_, _| {
+                Ok::<_, crate::ReadLaneError>("still-serving")
+            })
+            .await
+            .expect("remaining owner keeps reader workers available"),
             "still-serving"
         );
 
@@ -1150,58 +1149,91 @@ mod tests {
 
     #[tokio::test]
     async fn two_reader_workers_execute_independent_queries_in_parallel() {
-        let pool = test_pool(test_config(2, 2, Duration::from_millis(250), 2));
-        let (left_arrived_tx, left_arrived_rx) = mpsc::sync_channel(1);
-        let (right_arrived_tx, right_arrived_rx) = mpsc::sync_channel(1);
-        let (left, right) = tokio::join!(
-            pool.submit(Duration::from_secs(10), move |_, _| {
-                let _ = left_arrived_tx.send(());
-                Ok::<_, crate::ReadLaneError>((
-                    "left",
+        let (pool, _) = controlled_pool(test_config(2, 2, Duration::ZERO, 2));
+        let (reclaimed_tx, reclaimed_rx) = std::sync::mpsc::channel();
+        for worker in &pool.inner.workers.lock().expect("workers").active {
+            *worker.state.reclaimed.lock().expect("reclamation signal") =
+                Some(reclaimed_tx.clone());
+        }
+        let (left_arrived_tx, left_arrived_rx) = mpsc::channel();
+        let (right_arrived_tx, right_arrived_rx) = mpsc::channel();
+        let (left_release_tx, left_release_rx) = mpsc::channel();
+        let (right_release_tx, right_release_rx) = mpsc::channel();
+        tokio::time::pause();
+        let expires = pool.now() + Duration::from_secs(1);
+        let mut left =
+            Box::pin(
+                pool.submit_at(expires, Duration::from_secs(1), move |connection, _| {
+                    left_arrived_tx.send(()).expect("right observes left");
                     right_arrived_rx
-                        .recv_timeout(Duration::from_secs(5))
-                        .is_ok(),
-                ))
-            }),
-            pool.submit(Duration::from_secs(10), move |_, _| {
-                let _ = right_arrived_tx.send(());
-                Ok::<_, crate::ReadLaneError>((
-                    "right",
-                    left_arrived_rx.recv_timeout(Duration::from_secs(5)).is_ok(),
-                ))
-            })
-        );
-        let (left_name, left_observed_right) = left.expect("left query");
-        let (right_name, right_observed_left) = right.expect("right query");
-        assert_eq!(left_name, "left");
-        assert_eq!(right_name, "right");
-        assert!(
-            left_observed_right && right_observed_left,
-            "two worker pool must keep both independent reads in flight simultaneously"
-        );
+                        .recv()
+                        .expect("right executes concurrently");
+                    left_release_rx.recv().expect("test releases left SQL");
+                    Ok::<_, crate::ReadLaneError>(
+                        connection
+                            .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
+                            .expect("left SQL"),
+                    )
+                }),
+            );
+        let mut right =
+            Box::pin(
+                pool.submit_at(expires, Duration::from_secs(1), move |connection, _| {
+                    right_arrived_tx.send(()).expect("left observes right");
+                    left_arrived_rx.recv().expect("left executes concurrently");
+                    right_release_rx.recv().expect("test releases right SQL");
+                    Ok::<_, crate::ReadLaneError>(
+                        connection
+                            .query_row("SELECT 2", [], |row| row.get::<_, i64>(0))
+                            .expect("right SQL"),
+                    )
+                }),
+            );
+        poll_pending(left.as_mut()).await;
+        poll_pending(right.as_mut()).await;
+        left_release_tx.send(()).expect("left is held");
+        right_release_tx.send(()).expect("right is held");
+        reclaimed_rx.recv().expect("first query reclaimed");
+        reclaimed_rx.recv().expect("second query reclaimed");
+        assert_eq!(left.await.expect("left query"), 1);
+        assert_eq!(right.await.expect("right query"), 2);
+        tokio::time::resume();
     }
 
     #[tokio::test]
     async fn bounded_queue_expires_and_rejects_saturation_without_serializing_reads() {
-        let pool = Arc::new(test_pool(test_config(1, 1, Duration::from_millis(20), 1)));
+        let (pool, _) = controlled_pool(test_config(1, 1, Duration::ZERO, 1));
+        let pool = Arc::new(pool);
+        let (reclaimed_tx, reclaimed_rx) = std::sync::mpsc::channel();
+        *pool.inner.workers.lock().expect("worker").active[0]
+            .state
+            .reclaimed
+            .lock()
+            .expect("reclamation signal") = Some(reclaimed_tx);
+        tokio::time::pause();
         let (release_tx, release_rx) = std::sync::mpsc::channel();
-        let (started_tx, started_rx) = tokio::sync::oneshot::channel();
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
         let active_pool = Arc::clone(&pool);
-        let active_task = tokio::spawn(async move {
+        let mut active_task = Box::pin(async move {
             active_pool
-                .submit(Duration::from_secs(30), move |_, _| {
-                    let _ = started_tx.send(());
-                    release_rx.recv().expect("test releases the active worker");
-                    Ok::<_, crate::ReadLaneError>(())
-                })
+                .submit_at(
+                    active_pool.now() + Duration::from_secs(30),
+                    Duration::from_secs(30),
+                    move |_, _| {
+                        let _ = started_tx.send(());
+                        release_rx.recv().expect("test releases the active worker");
+                        Ok::<_, crate::ReadLaneError>(())
+                    },
+                )
                 .await
         });
-        started_rx.await.expect("worker started");
+        poll_pending(active_task.as_mut()).await;
+        started_rx.recv().expect("worker started");
         // Submit through the production path with a controlled, already-
         // expired deadline. The client receives its waiting timeout while the
         // request remains queued for the held worker to drain after release.
         let queue_deadline = Duration::from_millis(10);
-        let expires_at = std::time::Instant::now() - Duration::from_secs(1);
+        let expires_at = pool.now() - Duration::from_secs(1);
         let queued = pool
             .submit_at(expires_at, queue_deadline, |_, _| {
                 Ok::<_, crate::ReadLaneError>(())
@@ -1226,10 +1258,8 @@ mod tests {
         release_tx
             .send(())
             .expect("active worker waits for release");
-        active_task
-            .await
-            .expect("join active")
-            .expect("active request");
+        reclaimed_rx.recv().expect("active request reclaimed");
+        active_task.await.expect("active request");
         wait_for_metrics(&pool, |metrics| {
             metrics.queue_depth.load(Ordering::Relaxed) == 0
         })
@@ -1238,6 +1268,7 @@ mod tests {
         assert!(metrics.expired_in_queue.load(Ordering::Relaxed) >= 1);
         assert!(metrics.saturated.load(Ordering::Relaxed) >= 1);
         assert_eq!(metrics.queue_depth.load(Ordering::Relaxed), 0);
+        tokio::time::resume();
     }
 
     async fn signaled_read<T, F>(pool: &ReaderPool, operation: F) -> Result<T, crate::ReadLaneError>
