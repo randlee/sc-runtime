@@ -4,12 +4,8 @@
 //! must not grow with reader-lane composition details.
 
 use crate::AtmError;
-#[cfg(test)]
-use crate::observability::NullSqliteObservability;
 use crate::observability::SqliteObservability;
 use crate::reader_pool::{ReaderPool, SharedReadPoolConfig};
-#[cfg(test)]
-use crate::shared_db::record_opened_connection;
 use crate::shared_db::{SharedDbTarget, configure_connection, sqlite_error, sqlite_open_error};
 use crate::writer::{SerialWriterQueue, SqliteWriter};
 use rusqlite::{Connection, OpenFlags};
@@ -23,21 +19,10 @@ static NEXT_IN_MEMORY_DB_ID: AtomicU64 = AtomicU64::new(1);
 pub struct SharedDb {
     pub(crate) target: Arc<SharedDbTarget>,
     pub(crate) writer: Arc<SqliteWriter>,
-    pub(crate) writer_queue: Arc<SerialWriterQueue>,
     pub(crate) read_pool: ReaderPool,
-    pub(crate) observability: Arc<dyn SqliteObservability>,
 }
 
 impl SharedDb {
-    pub(crate) fn target(&self) -> &SharedDbTarget {
-        self.target.as_ref()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn open_in_memory_for_test() -> Result<Self, AtmError> {
-        Self::open_in_memory_with_observability(Arc::new(NullSqliteObservability))
-    }
-
     pub fn open_in_memory_with_observability(
         observability: Arc<dyn SqliteObservability>,
     ) -> Result<Self, AtmError> {
@@ -56,14 +41,6 @@ impl SharedDb {
             ),
         });
         Self::assemble(target, observability, reader_lanes)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn open_with_observability(
-        path: impl AsRef<Path>,
-        observability: Arc<dyn SqliteObservability>,
-    ) -> Result<Self, AtmError> {
-        Self::new(path, observability, SharedReadPoolConfig::default())
     }
 
     pub fn new(
@@ -108,9 +85,7 @@ impl SharedDb {
         Ok(Self {
             target,
             writer,
-            writer_queue,
             read_pool,
-            observability,
         })
     }
 }
@@ -144,7 +119,5 @@ pub(crate) fn open_read_connection_for_target(
                 error,
             )
         })?;
-    #[cfg(test)]
-    record_opened_connection(target);
     Ok(connection)
 }
