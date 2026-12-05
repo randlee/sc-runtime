@@ -63,7 +63,10 @@ mod operations {
         const COLUMNS: &'static [&'static str] = &["id", "missing"];
         const KEY_COLUMNS: &'static [&'static str] = &["id"];
         fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
-            unreachable!("read-only test row")
+            Ok(vec![
+                StorageValue::Integer(1),
+                StorageValue::Text("refused".into()),
+            ])
         }
         fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
             panic!("missing column must fail before decoding: {values:?}")
@@ -76,13 +79,22 @@ mod operations {
         assert!(error.source().unwrap().is::<rusqlite::Error>());
     }
     #[tokio::test]
-    async fn missing_column_is_refused_by_every_read_port() {
+    async fn missing_column_is_refused_by_read_and_write_ports() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("columns.sqlite");
         let connection = rusqlite::Connection::open(&path).unwrap();
         connection.execute_batch("CREATE TABLE present_table(id INTEGER PRIMARY KEY); INSERT INTO present_table VALUES(1)").unwrap();
         drop(connection);
         let db = SharedDb::new(&path, Arc::new(Observer), SharedReadPoolConfig::default()).unwrap();
+        let error = native_result(db.write(&MissingColumn)).await.unwrap_err();
+        assert!(
+            error
+                .source()
+                .unwrap()
+                .to_string()
+                .contains(" has no column named ")
+        );
+        assert_native(error, StorageErrorKind::SchemaMismatch);
         let filter = Filter::new(vec![
             Condition::is_not_null::<MissingColumn>("missing").unwrap(),
         ])

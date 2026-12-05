@@ -67,12 +67,18 @@ pub(crate) fn prepare_error(error: rusqlite::Error) -> StorageError {
     let kind = match &error {
         rusqlite::Error::SqlInputError { error, msg, .. }
         | rusqlite::Error::SqliteFailure(error, Some(msg))
-            if error.extended_code & 0xff == rusqlite::ffi::SQLITE_ERROR
-                && (msg.starts_with("no such table") || msg.starts_with("no such column")) =>
+            if error.extended_code & 0xff == rusqlite::ffi::SQLITE_ERROR =>
         {
-            K::SchemaMismatch
+            if msg.starts_with("no such table")
+                || msg.starts_with("no such column")
+                || msg.contains(" has no column named ")
+            {
+                K::SchemaMismatch
+            } else {
+                K::Other
+            }
         }
-        _ => K::Other,
+        _ => sqlite_kind(&error),
     };
     failure(kind, CODE_SQLITE, error.to_string()).with_source(error)
 }
@@ -97,6 +103,34 @@ mod tests {
                 .expect("native error code")
                 .extended_code,
             native_code
+        );
+    }
+
+    #[test]
+    fn busy_at_prepare_keeps_timeout_and_native_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("prepare-busy.sqlite");
+        let owner = rusqlite::Connection::open(&path).unwrap();
+        owner.execute_batch("CREATE TABLE item(id)").unwrap();
+        let peer = rusqlite::Connection::open(&path).unwrap();
+        peer.busy_timeout(std::time::Duration::ZERO).unwrap();
+        owner.execute_batch("BEGIN EXCLUSIVE").unwrap();
+        let error = peer.prepare("SELECT id FROM item").unwrap_err();
+        assert_native(prepare_error(error), K::Timeout, rusqlite::ffi::SQLITE_BUSY);
+        owner.execute_batch("ROLLBACK").unwrap();
+    }
+
+    #[test]
+    fn native_schema_code_at_prepare_keeps_schema_mismatch() {
+        // SQLite normally recompiles schema changes; this controlled native code proves the fallback policy.
+        let error = rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_SCHEMA),
+            Some("controlled schema change".into()),
+        );
+        assert_native(
+            prepare_error(error),
+            K::SchemaMismatch,
+            rusqlite::ffi::SQLITE_SCHEMA,
         );
     }
 
