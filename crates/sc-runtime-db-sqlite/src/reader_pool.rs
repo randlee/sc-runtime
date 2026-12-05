@@ -1347,8 +1347,7 @@ mod tests {
         );
         let check = watchdogs.recv().await.expect("quarantine check scheduled");
         check();
-        // Lifecycle notifications are the completion signal. The timeout is
-        // only a generous hang detector and cannot determine normal ordering.
+        // Lifecycle notifications are the completion signal.
         let quarantine_event = lifecycle_rx
             .recv()
             .await
@@ -1669,6 +1668,7 @@ mod tests {
         }
         let (started_tx, started_rx) = std::sync::mpsc::channel();
         let (release_tx, release_rx) = std::sync::mpsc::channel();
+        let (sql_complete_tx, sql_complete_rx) = std::sync::mpsc::channel();
         tokio::time::pause();
         let mut first = Box::pin(pool.submit_with_class_at(
             pool.now() + Duration::from_secs(1),
@@ -1677,11 +1677,15 @@ mod tests {
             move |connection, _| {
                 started_tx.send(()).expect("test observes execution");
                 release_rx.recv().expect("test releases first request");
-                connection
+                let result = connection
                     .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
                     .map_err(|error| crate::ReadLaneError::Unavailable {
                         message: error.to_string(),
-                    })
+                    });
+                sql_complete_tx
+                    .send(())
+                    .expect("test observes completed SQL");
+                result
             },
         ));
         poll_pending(first.as_mut()).await;
@@ -1721,6 +1725,9 @@ mod tests {
         release_tx
             .send(())
             .expect("first request waits for release");
+        // The old request finishes its SQL before interruption. Its worker
+        // cannot clear the request ID until the checked action releases the lock.
+        sql_complete_rx.recv().expect("first SQL completed");
         proceed_tx.send(()).expect("checked action waits for test");
         checked.join().expect("checked handler");
         reclaimed_rx.recv().expect("first request reclaimed");
