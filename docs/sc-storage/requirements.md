@@ -43,49 +43,7 @@ PRD-STO-1: "`Storage<T>` would allow reading or writing T to a database." PRD-EN
 - [ ] A unit test passes a key of one value for a row type with two key columns and asserts the `STO.KEY_MISMATCH` error.
 - [ ] A unit test defines a row type whose key column is not among its columns and asserts the `STO.INVALID_ROW_TYPE` error.
 
-## REQ-STO-0002: A row type describes its own table
-
-**Status:** Proposed  
-**Version:** 0.2.0  
-**Created:** 2026-12-02  
-**Last Updated:** 2026-12-05  
-**Owner:** sc-runtime maintainers  
-
-### Requirement Statement
-
-Definitions: A row type is a Rust type that implements `StorageRow`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. An adapter crate is `sc-runtime-db-sqlite` or `sc-runtime-db-sqlx`. A column value is a value of the enum `StorageValue`. The value variants are five: null, an `i64` integer, an `f64` real, a `String` text and a `Vec<u8>` blob. `#[non_exhaustive]` is the Rust attribute that lets a later release add a variant or a field without breaking a caller. A name is quoted when it is written between the engine's identifier quote characters with every quote character inside it doubled.
-
-**MUST statements:**
-
-- A row type MUST name its table through `StorageRow`.
-- A row type MUST name its key columns through `StorageRow`.
-- A row type MUST name the order of its key columns through `StorageRow`.
-- A row type MUST list its columns through `StorageRow`.
-- A row type MUST encode itself to column values through `StorageRow`.
-- A row type MUST decode itself from column values through `StorageRow`.
-- `sc-storage` MUST define the enum `StorageValue`.
-- `StorageValue` MUST have one variant for each value variant.
-- `StorageValue` MUST be marked `#[non_exhaustive]`.
-- An adapter crate MUST quote every table name that it places in SQL.
-- An adapter crate MUST quote every column name that it places in SQL.
-- An adapter crate MUST pass every column value as a parameter of the SQL statement.
-
-**MUST NOT statements:**
-
-- A method of `Storage<T>` MUST NOT take SQL text as an argument.
-
-### Rationale
-
-`Storage<T>` (PRD-STO-1) cannot read or write a row without knowing the row's table, key and columns, and one row description must serve every engine (PRD-STO-2). The PRD (section 9) leaves open how `T` maps to a table and who owns migrations; this record states only what the trait needs to work and says nothing about creating or changing a table.
-
-### Success Criteria
-
-**Acceptance Criteria:**
-
-- [ ] `crates/sc-storage/src/lib.rs` exports `StorageRow` with the table, key columns, columns, encode and decode items, and `StorageValue`.
-- [ ] A unit test per adapter stores a row whose text value contains a quote character and reads the same value back.
-- [ ] A unit test per adapter stores a row of a row type whose table name contains a quote character and reads it back.
-
+<!-- REQ-STO-0002: recreated by req-author (Rand 4 Dec) -->
 ## REQ-STO-0003: Several row operations run as one atomic transaction
 
 **Status:** Proposed  

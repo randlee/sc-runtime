@@ -2,29 +2,7 @@
 
 **Status:** Active as of 2026-10-28. The contract is [architecture.md](architecture.md), [ADR-RUN-0013](../architecture.md), and [ADR-RUN-0016](../architecture.md). Sprints `b-3` through `b-17` implement these items.
 
-## REQ-CRON-0001: Workspace member
-
-`crates/sc-cron` is a workspace member, ported from beads-cache
-`crates/sc-cron` at `develop`. For the initial release ADR-RUN-0017 permits
-only a temporary normal `sc-command` dependency at the shared workspace
-version with
-`default-features = false` and no features for the canonical port. Canonical
-event values remain direct registry `sc-observability-types` imports.
-`sc-runtime` does not name it. The generated daemon may name it only as the
-optional `cron` dependency selected by the embedding application; default
-generated builds do not link it. Here "name" means a Cargo or other manifest
-dependency. Documented wiring may reference the crate in comments and schema
-descriptions.
-
-The injection API is packaged at workspace version `0.1.1`, with cron the
-fifth public library. Registry types use compatible `1.5.0`, unified to exact
-1.5.0 by command's temporary pin. Normal cron enables neither command/server
-nor command/test-util; test doubles use dev-dependencies only. The current
-local facade is removed during implementation before initial publication.
-Capability-proven upstream cleanup removes cron -> command, leaving
-`sc-storage` as the only sibling dependency (PRD-CRON-2). Isolated default/Monty consumers must prove no
-axum/rmcp/server leakage; workspace feature unification is not that proof.
-
+<!-- REQ-CRON-0001: recreated by req-author (Rand 4 Dec) -->
 ## REQ-CRON-0002: Normal crontab strings
 
 A schedule uses a normal crontab string of five fields: minute, hour, day of month, month, and day of week. `*/5 * * * *` means every fifth minute.
@@ -41,74 +19,8 @@ MVP accepts application-supplied Monty source without signatures, a separate scr
 
 The stop/tick ordering, generation fencing, retained REPL, interpreter-checkpoint VM limits, and joined shutdown behavior remain as specified by ADR-RUN-0013. Host calls use the production `drive_feed` resume loop; the cfg(test) helper is not a separate production path.
 
-## REQ-CRON-0004: One configuration table
-
-sc-cron stores one schedule table through `Storage<CronRow>` (PRD-CRON-2) in a database that the application supplies (PRD-CRON-3); sc-cron opens no database. sc-cron ships the create statement of that table as text, and for a later release that changes the table it ships the update statements as text. The application that owns the database runs them from its one place that creates and updates tables; sc-cron runs neither. A test writes a row through `Storage<CronRow>`. The table is the configuration. The release-v1 row includes canonical `hook_environment` text with exact empty default `{"dotenv":[],"variables":{}}`; it does not add a second environment or secret table. The crate does not migrate the consumer's other tables. An embedder-supplied row limit counts enabled and disabled rows, and a new name over that limit is `CronError::InvalidSpec`. Every writer that opens one schedule table must pass identical `ScheduleLimits`. The limit is not stored in the table; a writer opened with a different limit, including unlimited, does not enforce another writer's cap.
-
-## REQ-CRON-0005: One error enum
-
-Phase C planned amendment: cooperative operation failures remain CronError::Store
-with non-exhaustive StoreErrorKind additions CapacityExhausted, Cancelled, DeadlineExceeded and
-Indeterminate, and optional typed TransactionOutcome accessor. No second error
-enum/channel or raw SQL/provider prose is added. DeadlineExceeded may carry
-confirmed committed-late evidence and must not trigger automatic retry;
-Indeterminate never asserts rollback/not-persisted. Existing legacy variants,
-stable top-level codes and row outcomes remain unchanged. REQ-CRON-0020 and
-ADR-RUN-0018 govern the exact admission/persistence report policy.
-
-Fallible library entry points return `CronError`, including both
-`process::supervise` and `process::supervise_with_logger`, which return
-`Result<Captured, CronError>`. The variants are `BadExpression`, `InvalidSpec`, `AlreadyActive`, `NotFound`, `HookFailed`, `Store`, and `Fenced`, with codes `BAD_EXPRESSION`, `INVALID_SPEC`, `ALREADY_ACTIVE`, `NOT_FOUND`, `HOOK_FAILED`, `STORE_FAILED`, and `FENCED`.
-
-Application-implemented callback protocols retain their documented results.
-`EnvironmentReferenceResolver::resolve` returns the value-free
-`EnvironmentReferenceError::{Denied, Unavailable}` protocol; sc-cron maps
-those failures or a missing reference to fixed `ENV_REFERENCE` outcomes.
-Provider prose is never a second public library error channel.
-
-With feature `monty`, a feed may record `RunOutcome::Failed` or `RunOutcome::TimedOut` instead of returning `CronError`. The `Failed { code, message, recovery }` variant carries an optional static code, owned message and optional static recovery. [`RunOutcome::failure_parts`](../../crates/sc-cron/src/run_failure.rs) returns a borrowed [`RunFailureParts`](../../crates/sc-cron/src/run_failure.rs) view without parsing; its message omits a phase prefix. Display and stored text retain `CODE: message; recovery`. A leading `stop check: ` is a phase prefix before the code only for `HOST_REPLY` and `HOOK_FAILED`; every other code precedes the complete message. Storage decodes known static codes and exact fixed recovery suffixes; unknown historical codes and any decoded layout that would change bytes remain opaque message text, with no code or recovery field. Dynamic recovery text remains in the message. Stored bytes round-trip unchanged; arbitrary application code/recovery fields may decode as opaque text rather than retaining typed identity. Host-adapter errors remain internal and do not add a public CronError variant. The inventory matches [architecture.md](architecture.md):
-
-| Condition | Code | `RunOutcome` | Operator recovery |
-|---|---|---|---|
-| Bridge argument conversion or supplied CLI adapter shape rejected before execution | `HOST_DENIED` | `Failed` | Fix the call's JSON conversion or the supplied adapter's documented argument shape. |
-| Custom application handler returns an error, including `InvalidSpec` | `HOST_CALL_FAILED` | `Failed` | Fix the application handler; configured environment values are redacted from the recorded detail. |
-| CLI executable missing or not runnable | `HOST_SPAWN` | `Failed` | Fix the configured executable path or install the external CLI. |
-| CLI output is invalid UTF-8 or exceeds the per-stream cap | `HOST_OUTPUT` | `Failed` | Return bounded UTF-8 stdout and stderr. |
-| CLI exits nonzero | — | Script receives result | Inspect `exit_code` and bounded `stderr`; the adapter does not turn an application CLI result into an automatic hook failure. |
-| Undefined name | `HOST_UNDEFINED` | `Failed` | Fix hook source; that name is not defined. |
-| Monty `OsCall` other than `Getenv` or `GetEnviron` | `HOST_OS` | `Failed` — detail names the operation | Use the configured host registry and Getenv/GetEnviron; other OS operations remain denied. |
-| Allowlisted daemon variable is not Unicode or exceeds the value cap | `ENV_PROCESS_INVALID` | `Failed` — value-free detail | Restart the daemon with a bounded UTF-8 value or remove the name from the allowlist. |
-| `.env` path outside daemon policy | `ENV_FILE_DENIED` | `Failed` — value-free detail | Authorize the canonical file/root or remove the schedule source. |
-| Required `.env` file missing | `ENV_FILE_MISSING` | `Failed` — value-free detail | Restore the absolute file or mark the source optional. |
-| `.env` file invalid | `ENV_FILE_INVALID` | `Failed` — value-free detail | Fix the bounded data-file syntax. Shell expansion is not supported. |
-| Reference missing or resolver failed | `ENV_REFERENCE` | `Failed` — value-free detail | Configure the daemon resolver and restore the referenced value. |
-| Resolved entry-count or encoded-block limit exceeded | `ENV_SNAPSHOT_LIMIT` | `Failed` — value-free detail | Remove variables or reduce values before retrying. |
-| Monty raises during the feed | `HOST_RAISED` | `Failed` | The detail is the exception message. |
-| `cron_stop` return value is not a valid stop reply | `HOST_REPLY` | `Failed` — detail is `stop check: HOST_REPLY:` then the parse error | Fix hook source; return an object with string `"action"` (`continue`, `disable`, or `delete`) and a non-empty `"reason"` when disabling or deleting. |
-| Monty feed task join failed (cancelled blocking-pool task) | `FEED_TASK_FAILED` | `Failed` | Retry the run; if it persists, inspect blocking-pool capacity and hook source. |
-| Monty feed task panicked (worker join) | `FEED_JOIN_FAILED` | `Failed` | Fix the panic in the hook or host and retry the schedule. |
-| Monty due task panicked or was cancelled | `DUE_JOIN_FAILED` | `Failed` | Retry the schedule; if it persists, inspect the Monty due task and hook source. |
-| Monty due path used for a non-Monty hook | `MONTY_RESOLVE` | `Failed` | Run this row on its Rust or Python target, or set `HookTarget::Monty`. |
-| `cron_tick` returned a stop action (disable/delete) | `MONTY_TICK` | `Failed` | Return normally from `cron_tick`; disable and delete belong in `cron_stop`. |
-| After the CLI returns, host `Instant` exceeds the row budget |  | `TimedOut`, session dropped | Reduce CLI work or raise the row deadline; the VM clock was paused during the host call. |
-| Monty feed-time-limit while the VM is executing (not during the host suspend) |  | `TimedOut` | Interpreter checkpoints govern VM execution; host handlers use the row deadline. |
-
-Host-deadline paths record bare `RunOutcome::TimedOut` with no code token in the stored outcome.
-
-### Store error kind of a storage failure
-
-The bundled store sees a storage failure only as a `sc_storage::StorageError`. It reports it as `CronError::Store` with the storage error as the source and with this kind:
-
-| `StorageErrorKind` | `StoreErrorKind` |
-|---|---|
-| `Timeout` | `Busy` |
-| `Closed` | `Unavailable` |
-| `Unavailable` | `Unavailable` |
-| `SchemaMismatch` | `SchemaMismatch` |
-| `Constraint`, `Conflict`, `Other` and any kind added later | `Other` |
-
-`StoreErrorKind::Corrupt` is for a stored row whose values are not a valid schedule. A damaged database file is reported as `Other`, because the storage traits have no kind for it.
-
+<!-- REQ-CRON-0004: recreated by req-author (Rand 4 Dec) -->
+<!-- REQ-CRON-0005: recreated by req-author (Rand 4 Dec) -->
 ## REQ-CRON-0019: Explicit Python and Monty hook environment
 
 Python and Monty schedule rows share one `HookEnvironment`; existing
@@ -160,88 +72,8 @@ formatting omits their contents. This exact-value replacement mitigates
 accidental propagation; trusted hooks can transform or exfiltrate values and
 remain outside an untrusted-code boundary.
 
-## NFR-CRON-0001: Allowed third-party dependencies
-
-This item owns the third-party crates `sc-cron` may depend on. The `allowed_dependencies` list is the normal dependencies: `async-trait`, `chrono`, `cron`, `getrandom`, `process-wrap`, `sc-observability-types`, `serde`, `serde_json`, `tempfile`, `tokio`, and `tracing`. `sc-lint-boundary` accepts only workspace package names, so `monty` and `monty-types` are not entries in that list. Feature `monty` stays optional and is enforced by the `sc-cron-tree-default` and `sc-cron-tree-monty` cargo-tree gates in `sc-lint.toml`: the default tree has no `monty` edge, and `--features monty` links `monty` and `monty-types` only. `monty-pool`, `monty-fs`, and `monty-runtime` are not allowed. Only the temporary defaults-off command contract edge in ADR-RUN-0017
-and `sc-storage` are allowed; no other workspace crate is allowed. [REQ-RUN-0005](../requirements.md) point 4 points here.
-
-The tool-crate exclusion in REQ-RUN-0005 applies to sc-cron: sc-compose and ATM crates are forbidden in production dependencies/imports; test and benchmark references are permitted. CLI process invocation does not create a crate dependency.
-
-## NFR-CRON-0002: Environment isolation and redaction
-
-Environment names use `[A-Za-z_][A-Za-z0-9_]*`. Construction, persistence,
-row decode, and execution enforce 256 bytes per name, 16 `.env` sources, 128 entries, 16 KiB per stored/resolved
-value, 4 KiB per reference locator/path, a 32,000-byte encoded final block, a
-256 KiB canonical document, and a 1 MiB dotenv file. Names,
-paths, values, and references are UTF-8 and NUL-free; ASCII case-fold name
-collisions are rejected on every platform. An allowlisted non-Unicode daemon
-value fails as `ENV_PROCESS_INVALID`. `.env` files are bounded UTF-8 data
-files: no interpolation, command substitution, duplicate names, or NUL.
-Canonical path authorization follows symlinks before checking an exact
-file/root policy; authorization precedes missing classification. Lookup and
-enumeration preserve spelling on Unix; Windows runtime keys are uppercased for
-both Python and Monty and lookup is case-insensitive, while stored config keeps
-the original spelling. Python, sc-compose, and ATM executables are resolved before
-child `PATH` is cleared: basenames use daemon launch `PATH`/Windows `PATHEXT`,
-absolute paths are retained, and relative paths with components use the
-daemon current directory captured when hook/host configuration is built.
-
-Set values, resolved values, file contents, and reference strings are never
-copied from those sources into configuration `Debug`, scheduled errors,
-recovery text, `RunOutcome`, tracing, canonical events, or persisted stop
-reasons. Stable metadata that happens to equal a short value is not rewritten.
-`ChildEnv`, `ChildSpec`, and `PythonHook` use value-free custom `Debug` just
-like the environment model. Direct `HookOutput` field access is the sole
-trusted raw-output exception. Tests make Python,
-Monty, both CLI adapter, and resolver paths echo canaries and prove redaction, positive
-delivery, and absence of a non-allowlisted daemon secret. Resolution performs
-file I/O off the async hot path, holds no store connection or synchronous lock
-across await, and calls no `std::env::set_var` or `std::env::remove_var`.
-
-The implemented registry builder uses `register(name, handler)`,
-`with_sc_compose(ScComposeHostConfig)`, and `with_atm(AtmHostConfig)`, each
-returning `Result<MontyHostRegistry, CronError>`. The generated development
-example and custom closure setup are in [monty-generated-example.md](monty-generated-example.md).
-The b-16 child environment is explicitly empty; the resolved-snapshot text
-above is the b-17 successor contract.
-
-
-### Shared hook environment implementation (B17)
-
-`sc-cron::HookEnvironment` is the validated, canonical schedule policy;
-`HookEnvironmentHost` is separately injected daemon authorization. Names use
-portable ASCII identifiers and reject ASCII case collisions. Administrator
-process-name, exact dotenv-file, and dotenv-root allowlists default empty.
-Absolute normalized file paths are authorized after canonicalization, including
-nearest-existing-ancestor resolution for missing suffixes. Bounded regular-file
-reads run on the blocking pool. The dotenv parser never evaluates shell or
-reads ambient values. Application-owned `EnvironmentReferenceResolver` receives
-schedule, variable, opaque locator, and row deadline; missing, denied, unavailable
-and invalid provider results use fixed value-free `ENV_REFERENCE` diagnostics.
-
-One occurrence resolves daemon → ordered files → Set/Reference/Clear into an
-immutable snapshot before stop, then reuses it for tick, Monty initialization,
-and both opt-in CLI adapters. Python starts with `ChildEnv::Only`; direct trusted
-callers can explicitly choose Inherit. Monty permits only environment OS reads,
-including top-level reads, and denies registered application host calls during
-initialization. Retained module globals initialize once per generation;
-function-time getenv uses the current occurrence. Executables resolve before
-child PATH clearing, independently of configured child working directories.
-Windows snapshot names are uppercase and getenv lookup ignores case. Rust jobs
-retain their application process environment and reject nonempty schedule policy.
-
-Explicit Set values and opaque reference metadata are intentional plaintext
-configuration. Resolved process/file/reference values never persist in registry
-writes. Runtime details and reasons redact distinct nonempty snapshot values,
-longest first, before caps and fixed diagnostic/recovery assembly. Debug exposes
-names/kinds/counts only; trusted raw HookOutput fields remain accessible.
-Exact replacement mitigates accidental disclosure and does not isolate hostile
-source. The complete first-release schema is version 1 with canonical
-`hook_environment` default `{"dotenv":[],"variables":{}}`; a schedule table whose columns the initial load
-cannot read is rejected without migrating/overwriting.
-The library remains general purpose, with open application host registrations,
-no signing/approval gates, and no production dependency on sc-compose or ATM.
-
+<!-- NFR-CRON-0001: recreated by req-author (Rand 4 Dec) -->
+<!-- NFR-CRON-0002: recreated by req-author (Rand 4 Dec) -->
 ## Phase C approved target contract (planned, not implemented)
 
 The following additive requirements describe the approved next release; they
@@ -249,91 +81,5 @@ do not claim current implementation or alter Phase B provenance. The existing
 core remains free of product HTTP/MCP/CLI APIs. A separate optional standard
 command adapter is permitted by ADR-RUN-0019.
 
-## REQ-CRON-0020: Public receiver and cooperative owned shutdown
-
-The crate exposes the same nominal canonical logging receiver and supporting
-values through `sc_cron::observability`; no parallel trait is introduced.
-Existing constructors remain source compatible, with two exceptions for release 0.5.0 (PRD-CRON-2, PRD-CRON-3, PRD-ENG-1).
-`Scheduler::open` and `Scheduler::open_with_logger` take the storage handle the consumer supplies in place of a file path, and `SqliteScheduleStore` with its constructors is removed; sc-cron opens no database file and links no database client.
-sc-cron has one store trait per cargo feature (owner, 4 Dec 2026: sync and async are separate traits, feature flagged; cron supports both; nothing is broken). The cargo feature `blocking` exports `ScheduleStore`, the trait published in release 0.4.0, with its methods unchanged; its code is in `src/blocking/`. The cargo feature `async` exports `AsyncScheduleStore`, which has the same methods as `async fn`; its code is in `src/async_impl/`. The default feature is `async`. Each feature has one bundled store: under `blocking` it implements `ScheduleStore` over `BlockingStorage<CronRow>`, `BlockingStorageQuery<CronRow>` and `BlockingAtomicStorage`; under `async` it implements `AsyncScheduleStore` over `Storage<CronRow>`, `StorageQuery<CronRow>` and `AtomicStorage`. Neither folder names an item of the other, and the blocking folder calls no `block_on` (PRD-ENG-2). A `Scheduler` is built over the store trait of the enabled feature; a consumer's own store implements that trait.
-The open ScheduleStore and generic Scheduler seam permits application-owned
-columns/tables through custom stores; bundled-schema preservation does not
-forbid consumer schemas or add product fields to Schedule/command DTOs.
-Cooperative custom providers must truthfully declare support and forward the
-live operation scope, fencing/query semantics and outcome/ownership contract
-using their own mechanisms. Legacy/custom integrations may use
-the existing caller-owned path with explicitly documented guarantees. The cron
-README and isolated external consumer prove one custom field and the chosen
-cooperative-or-legacy lifecycle through public scheduling/query/end APIs.
-An opt-in cooperative mode rejects unsupported stores before starting work.
-It installs one shared operation context before initial load, queue submission,
-lock acquisition, reload, decode and all persistence/retry/end paths. Context
-checks and custom-provider interruption observe directly mutable
-deadlines while blocked. The bundled store checks context before it submits a transaction and as the producer's last step; it cannot interrupt a statement inside the storage adapter, whose deadline bounds it. No guard waits indefinitely before consulting context.
-
-Independent stop control closes admission, records only earlier deadlines and
-wakes operations while an owning join runs. Grace and cleanup are
-absolute `std::time::Instant` deadlines in a real stop domain distinct from
-the schedule `Clock`. Equal deadlines are valid: T=0 cancels immediately and
-grants no cleanup-write budget. Physical joins may take time; no literal
-zero-duration or arbitrary native/custom-host preemption guarantee is made.
-All admitted worker and context-aware command tasks remain physically owned
-until completion even if their async waiter is cancelled. Destruction of the async runtime is the one exception: it ends an in-flight store operation, a statement already submitted to the storage adapter may still complete, and a caller that still awaits the operation receives `StoreErrorKind::Indeterminate`. The human-approved
-commit admission/outcome contract forbids new ordinary commit admission at/after
-G and cleanup commit admission at/after K; it does not promise universal physical
-commit/fsync completion by those cutoffs. For the bundled store, each mutating store operation is one `AtomicStorage` transaction whose producer reads the row, checks that operation's existing guard and writes; loads and queries are reads. Its last step briefly
-serializes with live stop state/class/generation/real time, releases the
-controller mutex before it returns, returns the existing refusal when stop came first so that nothing commits, and records stop-first/admission-first. A stop that arrives after that last step does not veto the commit: the row persists and the outcome is typed committed-late. An adapter error that the producer did not itself return is typed indeterminate.
-Second stop remains independently callable while the commit path is blocked.
-Explicit and implicit writes share the fence. Confirmed committed-late,
-confirmed rollback, no-mutation and indeterminate outcomes are typed distinctly;
-expiry/Drop cannot imply rollback or not-persisted. No replay of uncertain
-mutations or expired-context readback. Bounded separately authorized readback
-may reconcile observed state without claiming exactly-once identity. After an
-indeterminate result the store remains owned/quarantined. No effects occur after actual physical release. Cleanup expiry
-and actual persisted result are reported honestly after join; no bool false
-stands for unknown, no instantaneous T=0 join or universal 2T guarantee.
-Legacy direct calls remain
-caller-owned. Preserve bundled schema, generation fencing, stop-before-tick, existing
-Rust/Python/Monty hooks and REQ-CRON-0019 environment policy.
-
-## REQ-CRON-0021: Tracked public operations and bounded schedule query
-
-The standard Scheduler path has finite shared intake for public context-aware
-start/end/query roots: default64, validated pre-start capacity 1..=65536,
-immediate fixed typed unavailable refusal before registered/queued work when
-full. One permit remains owned through actual physical completion even when
-its async waiter is dropped (runtime destruction: REQ-CRON-0020). Stop/deadline/cancellation admission is atomic;
-no hidden capacity-wait queue or automatic replay. Worker dispatch and restricted
-internal cleanup retain separate existing ownership and cannot serve as a
-public-command bypass. This completes REQ-CRON-0020's admission promise under
-NFR-RUN-0002 and ADR-RUN-0018; it does not alter embedder row limits or impose
-this mechanism on custom CronOperations/CronExecutor policy. The Phase C
-contract defines exact configuration, reason mapping and causal proof owners.
-
-The scheduler provides async context-aware start, generation-fenced stop and
-query operations using the same tracked admission and cancellation protocol.
-They are required by standard command execution; transport timeout cannot detach
-a blocking mutation. A bounded query supports active/ended/all selection,
-optional name, ascending stable id continuation and a positive capped limit.
-It reads the existing table; `list_active` alone cannot satisfy this contract.
-A legacy store's new capability defaults to a fixed unsupported error. End by
-name resolves a specific id/generation and cannot end a replacement generation.
-The public object-safe native CronOperations port returns boxed Result futures
-for start/end/query with StoreOperationContext; it carries no adapter DTOs.
-Scheduler's real implementation belongs to c-5. with_deadline derives a child
-sharing stop/admission state and the earliest deadline; no independent registry.
-No new job kind, job registry, second database or arbitrary hard-delete command
-is implied. Ordinary registration continues through REQ-CRON-0003 APIs.
-
-### C1 application-owned control construction
-
-The ordinary-feature `WorkerStopControl::new()` factory creates a live
-operation scope inside its owning Tokio runtime, without a Scheduler,
-framework worker or test-utils. Applications implementing CronOperations own
-intake, physical work and joins. After requesting stop and physically joining
-that work, `finish_application_shutdown()` acknowledges completion and
-revokes existing and newly obtained scopes even when G was in the future.
-The runtime must remain alive for independent status notifications. A checked
-ShutdownBudget has private fields and read-only grace()/cleanup() accessors;
-K cannot precede G. Existing framework workers retain WorkerHandle-owned joins.
+<!-- REQ-CRON-0020: recreated by req-author (Rand 4 Dec) -->
+<!-- REQ-CRON-0021: recreated by req-author (Rand 4 Dec) -->
