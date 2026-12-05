@@ -144,11 +144,6 @@ pub(crate) async fn get_scoped(
 ) -> Result<Option<crate::Schedule>, CronError> {
     execute(Arc::clone(store), Request::Get(id), context.cloned()).await
 }
-pub(crate) async fn list_active(
-    store: &Arc<dyn AsyncStore>,
-) -> Result<Vec<crate::Schedule>, CronError> {
-    execute(Arc::clone(store), Request::List, None).await
-}
 pub(crate) async fn list_active_scoped(
     store: &Arc<dyn AsyncStore>,
     context: Option<&StoreOperationContext>,
@@ -181,4 +176,43 @@ pub(crate) async fn change(
         crate::storage::Change::Disable(at, reason) => Request::Disable(id, generation, at, reason),
     };
     execute(Arc::clone(store), request, context).await
+}
+
+/// Runs a store operation under a controller-owned physical scope when supported.
+pub(crate) async fn scoped_call<T, F, Fut>(
+    store: Arc<dyn AsyncStore>,
+    controller: Arc<crate::operation::Controller>,
+    cooperative: bool,
+    cleanup: bool,
+    operation: F,
+) -> Result<T, CronError>
+where
+    T: Send + 'static,
+    F: FnOnce(Arc<dyn AsyncStore>, Option<StoreOperationContext>) -> Fut + Send + 'static,
+    Fut: Future<Output = Result<T, CronError>> + Send + 'static,
+{
+    if !cooperative {
+        return operation(store, None).await;
+    }
+    let root = StoreOperationContext::root(Arc::clone(&controller));
+    let context = if cleanup { root.terminal() } else { root };
+    if let Err(error) = context.check() {
+        if context.cleanup {
+            controller.record_cleanup(crate::TransactionOutcome {
+                admission: crate::CommitAdmission::NotAttempted,
+                persistence: crate::PersistenceOutcome::NoMutationAttempted,
+                completed_after_cutoff: true,
+            });
+        }
+        return Err(error);
+    }
+    let guard = controller.register(context.cleanup, context.external_deadline(), false)?;
+    controller
+        .run(guard, async move { operation(store, Some(context)).await })
+        .await
+}
+
+pub(crate) fn persistence_requires_reconciliation(cooperative: bool, error: &CronError) -> bool {
+    cooperative
+        && matches!(error, CronError::Store(error) if error.kind() == crate::StoreErrorKind::Indeterminate || error.transaction_outcome().is_some_and(|outcome| matches!(outcome.persistence, crate::PersistenceOutcome::Committed | crate::PersistenceOutcome::Indeterminate)))
 }
