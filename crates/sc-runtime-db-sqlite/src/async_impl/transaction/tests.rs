@@ -57,6 +57,7 @@ fn held(write: bool) -> Held {
     }
 }
 async fn bounded<T>(future: impl Future<Output = T>) -> T {
+    let _guard = hexide_testing::HangGuard::new();
     tokio::time::timeout(FAILURE_GUARD, future)
         .await
         .expect("failure-only hang guard")
@@ -103,7 +104,9 @@ async fn database(memory: bool) -> (tempfile::TempDir, SharedDb) {
 async fn writer_waiting(db: &SharedDb) -> tokio::task::JoinHandle<()> {
     let (signal, waiting) = std::sync::mpsc::channel();
     db.writer_queue.signal_next_contention(signal);
-    tokio::task::spawn_blocking(move || waiting.recv().unwrap())
+    tokio::task::spawn_blocking(move || {
+        hexide_testing::recv_guarded(&waiting, &"writer contention signal")
+    })
 }
 
 #[tokio::test]
