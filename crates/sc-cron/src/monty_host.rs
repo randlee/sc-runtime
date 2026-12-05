@@ -299,45 +299,55 @@ impl CliConfig {
     }
 }
 
-macro_rules! host_config {
-    ($name:ident, $program:literal, $doc:literal) => {
-        #[doc = $doc]
-        #[derive(Clone, Debug, PartialEq, Eq)]
-        pub struct $name(CliConfig);
-        impl Default for $name {
-            fn default() -> Self {
-                Self(CliConfig::default_program($program))
-            }
-        }
-        impl $name {
-            /// Captures the daemon directory and selects a non-empty executable path.
-            ///
-            /// # Errors
-            /// Empty program or unavailable current directory returns InvalidSpec.
-            pub fn new(program: impl Into<PathBuf>) -> Result<Self, CronError> {
-                CliConfig::new(program.into()).map(Self)
-            }
-            /// Selects a working directory relative to the captured daemon directory.
-            ///
-            /// # Errors
-            /// An unavailable captured daemon directory returns InvalidSpec.
-            pub fn with_working_directory(self, cwd: impl AsRef<Path>) -> Result<Self, CronError> {
-                self.0.working_directory(cwd.as_ref()).map(Self)
-            }
-        }
-    };
+/// Embedder-selected executable and working directory for `sc_compose_run`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScComposeHostConfig(CliConfig);
+impl Default for ScComposeHostConfig {
+    fn default() -> Self {
+        Self(CliConfig::default_program("sc-compose"))
+    }
+}
+impl ScComposeHostConfig {
+    /// Captures the daemon directory and selects a non-empty executable path.
+    ///
+    /// # Errors
+    /// Empty program or unavailable current directory returns InvalidSpec.
+    pub fn new(program: impl Into<PathBuf>) -> Result<Self, CronError> {
+        CliConfig::new(program.into()).map(Self)
+    }
+    /// Selects a working directory relative to the captured daemon directory.
+    ///
+    /// # Errors
+    /// An unavailable captured daemon directory returns InvalidSpec.
+    pub fn with_working_directory(self, cwd: impl AsRef<Path>) -> Result<Self, CronError> {
+        self.0.working_directory(cwd.as_ref()).map(Self)
+    }
 }
 
-host_config!(
-    ScComposeHostConfig,
-    "sc-compose",
-    "Embedder-selected executable and working directory for `sc_compose_run`."
-);
-host_config!(
-    AtmHostConfig,
-    "atm",
-    "Embedder-selected executable and working directory for `atm_run`."
-);
+/// Embedder-selected executable and working directory for `atm_run`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AtmHostConfig(CliConfig);
+impl Default for AtmHostConfig {
+    fn default() -> Self {
+        Self(CliConfig::default_program("atm"))
+    }
+}
+impl AtmHostConfig {
+    /// Captures the daemon directory and selects a non-empty executable path.
+    ///
+    /// # Errors
+    /// Empty program or unavailable current directory returns InvalidSpec.
+    pub fn new(program: impl Into<PathBuf>) -> Result<Self, CronError> {
+        CliConfig::new(program.into()).map(Self)
+    }
+    /// Selects a working directory relative to the captured daemon directory.
+    ///
+    /// # Errors
+    /// An unavailable captured daemon directory returns InvalidSpec.
+    pub fn with_working_directory(self, cwd: impl AsRef<Path>) -> Result<Self, CronError> {
+        self.0.working_directory(cwd.as_ref()).map(Self)
+    }
+}
 
 fn cli_arguments(call: &MontyHostCall) -> Result<Vec<String>, HostDispatchError> {
     let denied = || {
