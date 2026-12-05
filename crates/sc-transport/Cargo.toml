@@ -24,6 +24,7 @@ serde_json = "1"
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "time"] }
 
 [dev-dependencies]
+hexide-testing = { path = "../hexide-testing" }
 sc-transport = { path = ".", features = ["test-hooks"] }
 reqwest = { version = "0.13", default-features = false, features = ["json"] }
 serde = { version = "1", features = ["derive"] }

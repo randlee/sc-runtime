@@ -3,13 +3,10 @@ mod common;
 #[path = "common/child_env.rs"]
 mod child_env;
 
-#[cfg(not(unix))]
-#[path = "../src/test_guard.rs"]
-mod hang_guard;
 #[cfg(unix)]
 use common::HANG_GUARD;
 #[cfg(not(unix))]
-use hang_guard::HANG_GUARD;
+use hexide_testing::HANG_GUARD;
 
 #[cfg(unix)]
 use std::ffi::OsStr;
