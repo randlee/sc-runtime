@@ -2165,6 +2165,7 @@ dependencies = [
  "chrono",
  "cron",
  "getrandom 0.4.3",
+ "hexide-testing",
  "libc",
  "monty",
  "monty-types",

@@ -25,7 +25,7 @@ allowed_dependents = ["sc-cron-commands"]
 # The integration tests enable `test-utils` through a dev-dependency on this
 # crate. That edge is not a runtime dependent.
 allowed_dev_dependents = ["sc-cron"]
-allowed_dev_dependencies = ["sc-cron"]
+allowed_dev_dependencies = ["sc-cron", "hexide-testing"]
 # The shared scripts/check_observability_dependencies.py CI test checks resolved
 # normal/build identities for full runtime, OTLP, and development adapter exclusion.
 # ADR-RUN-0017 temporary defaults-off contract edge, never command/server.
