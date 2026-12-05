@@ -13,7 +13,7 @@ use sc_storage::{
 };
 
 pub(super) type Value = Box<dyn Any + Send>;
-type Producer<'p> =
+pub(super) type Producer<'p> =
     dyn for<'t> FnMut(&'t mut Transaction<'_>) -> TransactionFuture<'t, Value> + Send + 'p;
 pub(super) trait Adapter: Send + Sync {
     fn transaction<'a>(
