@@ -289,7 +289,9 @@ impl StoreErrorReason {
                 "reconcile admitted mutations before retrying; retry only after confirming no change was committed"
             }
             #[cfg(feature = "blocking")]
-            Self::ContextNested => "end the current store scope before entering another scope on this thread",
+            Self::ContextNested => {
+                "end the current store scope before entering another scope on this thread"
+            }
         }
     }
 }
