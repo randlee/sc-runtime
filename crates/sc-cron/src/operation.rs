@@ -1,9 +1,18 @@
 //! Shared admission and physical completion ownership for cooperative work.
 use crate::{CronError, ShutdownBudget, ShutdownStatus};
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 tokio::task_local! { pub(crate) static PHYSICAL: Arc<PhysicalGuard>; }
-use tokio::sync::{Notify, watch};
+use tokio::sync::{Notify, mpsc, watch};
+use tokio::task::JoinSet;
+
+type PhysicalJob = Pin<Box<dyn Future<Output = ()> + Send + 'static>>;
+
+struct PhysicalExecutor {
+    sender: mpsc::UnboundedSender<PhysicalJob>,
+}
 
 struct State {
     budget: Option<ShutdownBudget>,
@@ -22,7 +31,7 @@ struct State {
 pub(crate) struct Controller {
     state: Arc<Mutex<State>>,
     pub(crate) changed: Arc<Notify>,
-    tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+    executor: Mutex<Option<PhysicalExecutor>>,
     status: watch::Sender<ShutdownStatus>,
     runtime: Mutex<Option<tokio::runtime::Handle>>,
     #[cfg(test)]
@@ -59,7 +68,7 @@ impl Controller {
                 worker_finished: false,
             })),
             changed: Arc::new(Notify::new()),
-            tasks: Mutex::new(Vec::new()),
+            executor: Mutex::new(None),
             status: watch::channel(ShutdownStatus::Running).0,
             runtime: Mutex::new(None),
             #[cfg(test)]
@@ -76,6 +85,71 @@ impl Controller {
         self.state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+    fn physical_executor(&self) -> Result<mpsc::UnboundedSender<PhysicalJob>, CronError> {
+        let mut executor = self
+            .executor
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if executor.is_none() {
+            let (sender, mut receiver) = mpsc::unbounded_channel::<PhysicalJob>();
+            let (ready, started) = std::sync::mpsc::sync_channel(1);
+            std::thread::Builder::new()
+                .name("sc-cron-physical".into())
+                .spawn(move || {
+                    match tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                    {
+                        Ok(runtime) => {
+                            let _ = ready.send(Ok(()));
+                            runtime.block_on(async move {
+                                let mut tasks = JoinSet::new();
+                                loop {
+                                    tokio::select! {
+                                        job = receiver.recv() => match job {
+                                            Some(job) => { tasks.spawn(job); }
+                                            None => break,
+                                        },
+                                        Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
+                                    }
+                                }
+                                while tasks.join_next().await.is_some() {}
+                            });
+                        }
+                        Err(error) => {
+                            let _ = ready.send(Err(error));
+                        }
+                    }
+                })
+                .map_err(|error| {
+                    crate::StoreError::new(
+                        crate::StoreErrorKind::Unavailable,
+                        "physical_executor_unavailable",
+                    )
+                    .with_source(error)
+                })?;
+            match started.recv() {
+                Ok(Ok(())) => *executor = Some(PhysicalExecutor { sender }),
+                Ok(Err(error)) => {
+                    return Err(crate::StoreError::new(
+                        crate::StoreErrorKind::Unavailable,
+                        "physical_executor_unavailable",
+                    )
+                    .with_source(error)
+                    .into());
+                }
+                Err(error) => {
+                    return Err(crate::StoreError::new(
+                        crate::StoreErrorKind::Unavailable,
+                        "physical_executor_unavailable",
+                    )
+                    .with_source(error)
+                    .into());
+                }
+            }
+        }
+        Ok(executor.as_ref().unwrap().sender.clone())
     }
     pub(crate) fn bind_runtime(&self, runtime: tokio::runtime::Handle) {
         *self
@@ -373,27 +447,18 @@ impl Controller {
         guard: PhysicalGuard,
         operation: impl std::future::Future<Output = Result<T, CronError>> + Send + 'static,
     ) -> Result<T, CronError> {
+        let executor = self.physical_executor()?;
         let (send, receive) = tokio::sync::oneshot::channel();
-        let task = tokio::spawn(async move { PHYSICAL.scope(Arc::new(guard), operation).await });
-        let owner = tokio::spawn(async move {
-            let result = task
-                .await
-                .map_err(|error| {
-                    crate::StoreError::new(crate::StoreErrorKind::Other, "store_task_failed")
-                        .with_source(error)
-                        .into()
-                })
-                .and_then(|result| result);
+        let job = Box::pin(async move {
+            let result = PHYSICAL.scope(Arc::new(guard), operation).await;
             let _ = send.send(result);
         });
-        {
-            let mut tasks = self
-                .tasks
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            tasks.retain(|task| !task.is_finished());
-            tasks.push(owner);
-        }
+        executor.send(job).map_err(|_| {
+            crate::CronError::from(crate::StoreError::new(
+                crate::StoreErrorKind::Unavailable,
+                "physical_executor_unavailable",
+            ))
+        })?;
         receive.await.map_err(|_| {
             crate::StoreError::new(
                 crate::StoreErrorKind::Indeterminate,
@@ -406,15 +471,6 @@ impl Controller {
             let notified = self.changed.notified();
             tokio::pin!(notified);
             notified.as_mut().enable();
-            let tasks = std::mem::take(
-                &mut *self
-                    .tasks
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner),
-            );
-            for task in tasks {
-                let _ = task.await;
-            }
             if self.lock().active == 0 {
                 return;
             }

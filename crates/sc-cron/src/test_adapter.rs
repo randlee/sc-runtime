@@ -1648,7 +1648,13 @@ mod tests {
         let _hang_guard = HangGuard::new(
             "queued_closures_keep_permits_and_recheck_scope_before_first_physical_store_call",
         );
-        struct QueuedStore(std::sync::atomic::AtomicUsize);
+        struct QueuedStore {
+            creates: std::sync::atomic::AtomicUsize,
+            initial_load: std::sync::Mutex<Option<std::sync::mpsc::Sender<()>>>,
+            gate: std::sync::Mutex<
+                Option<(std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>)>,
+            >,
+        }
         impl crate::ScheduleStore for QueuedStore {
             fn operation_support(&self) -> crate::StoreOperationSupport {
                 crate::StoreOperationSupport::Cooperative
@@ -1658,6 +1664,11 @@ mod tests {
                 context: &crate::StoreOperationContext,
                 operation: impl FnOnce(&Self) -> Result<T, crate::CronError>,
             ) -> Result<T, crate::CronError> {
+                let gate = self.gate.lock().unwrap().take();
+                if let Some((entered, release)) = gate {
+                    entered.send(()).unwrap();
+                    release.recv().unwrap();
+                }
                 context.check()?;
                 operation(self)
             }
@@ -1666,7 +1677,8 @@ mod tests {
                 _: &crate::NewSchedule,
                 _: crate::Timestamp,
             ) -> Result<crate::Schedule, crate::CronError> {
-                self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                self.creates
+                    .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 Err(crate::CronError::InvalidSpec("unexpected create".into()))
             }
             fn get(
@@ -1676,6 +1688,9 @@ mod tests {
                 Err(crate::CronError::InvalidSpec("unused".into()))
             }
             fn list_active(&self) -> Result<Vec<crate::Schedule>, crate::CronError> {
+                if let Some(loaded) = self.initial_load.lock().unwrap().take() {
+                    loaded.send(()).unwrap();
+                }
                 Ok(vec![])
             }
             fn record_run(
@@ -1744,29 +1759,38 @@ mod tests {
             .build()
             .unwrap();
         runtime.block_on(async {
-            let (occupied_entered, ready) = std::sync::mpsc::channel();
-            let (release, wait) = std::sync::mpsc::channel();
-            let occupied = tokio::task::spawn_blocking(move || { occupied_entered.send(()).unwrap(); let _ = wait.recv(); });
-            ready.recv_timeout(crate::ManualClock::HANG_GUARD).unwrap();
-            let scheduler = Arc::new(crate::Scheduler::new(Arc::new(QueuedStore(std::sync::atomic::AtomicUsize::new(0))), Arc::new(crate::SystemClock), Arc::new(crate::SystemJitter)).with_command_capacity(1).unwrap());
+            let (loaded, initial_load) = std::sync::mpsc::channel();
+            let store = Arc::new(QueuedStore {
+                creates: std::sync::atomic::AtomicUsize::new(0),
+                initial_load: std::sync::Mutex::new(Some(loaded)),
+                gate: std::sync::Mutex::new(None),
+            });
+            let scheduler = Arc::new(crate::Scheduler::new(Arc::clone(&store), Arc::new(crate::SystemClock), Arc::new(crate::SystemJitter)).with_command_capacity(1).unwrap());
             let worker = scheduler.spawn_worker_cooperative(Arc::new(Noop)).unwrap();
+            initial_load.recv_timeout(crate::ManualClock::HANG_GUARD).unwrap();
+            let (gate_entered, entered_gate) = std::sync::mpsc::channel();
+            let (release_gate, gate_release) = std::sync::mpsc::channel();
+            *store.gate.lock().unwrap() = Some((gate_entered, gate_release));
             let control = worker.stop_control();
             let context = control.operation_context();
             let (command, admitted) = { let scheduler = scheduler.clone(); let context = context.clone(); spawn_admitted(async move {
                 let spec = crate::ScheduleSpec::new("never-submitted", "* * * * *", std::time::Duration::from_secs(1), serde_json::json!({})).unwrap();
                 scheduler.start_with_context(spec, context).await
             }) };
+            entered_gate
+                .recv_timeout(crate::ManualClock::HANG_GUARD)
+                .unwrap();
             entered(admitted).await;
             let error = scheduler.query_with_context(crate::ScheduleQuery::default(), context.clone()).await.unwrap_err();
             assert!(matches!(error, crate::CronError::Store(ref error) if error.context() == "command_capacity_exhausted"));
             command.abort(); let _ = command.await;
             control.cancel_now();
             assert_eq!(context.state.counts().1, 1, "queued physical work still owns its permit after waiter cancellation");
-            release.send(()).unwrap(); occupied.await.unwrap();
+            release_gate.send(()).unwrap();
             worker.join_owned().await.unwrap();
             assert_eq!(context.state.counts(), (0, 0));
             assert!(scheduler.store().list_active().unwrap().is_empty());
-            assert_eq!(scheduler.store().0.load(std::sync::atomic::Ordering::SeqCst), 0, "cancelled scope never called create");
+            assert_eq!(scheduler.store().creates.load(std::sync::atomic::Ordering::SeqCst), 0, "cancelled scope never called create");
         });
     }
 
@@ -1972,9 +1996,9 @@ mod tests {
     }
 
     #[test]
-    fn destroyed_runtime_releases_async_owner_without_claiming_persistence() {
+    fn physical_permit_survives_runtime_shutdown_for_cron_storage() {
         let _hang_guard =
-            HangGuard::new("destroyed_runtime_releases_async_owner_without_claiming_persistence");
+            HangGuard::new("physical_permit_survives_runtime_shutdown_for_cron_storage");
         let (stopped, worker_stopped) = std::sync::mpsc::channel();
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
@@ -2023,23 +2047,28 @@ mod tests {
         worker_stopped
             .recv_timeout(crate::ManualClock::HANG_GUARD)
             .unwrap();
-        assert_eq!(controller.counts(), (0, 0));
+        assert_eq!(controller.counts(), (1, 1));
         let next = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .unwrap();
         next.block_on(async {
-            let error = waiter.await.unwrap_err();
-            assert!(matches!(error, crate::CronError::Store(ref error) if error.kind() == crate::StoreErrorKind::Indeterminate));
-            tokio::time::timeout(crate::ManualClock::HANG_GUARD, controller.join()).await.unwrap();
-            let at = crate::Timestamp::from_datetime(chrono::Utc::now());
-            let error = store.create(&crate::NewSchedule {
-                spec: crate::ScheduleSpec::new("refused", "* * * * *", std::time::Duration::from_secs(1), serde_json::json!({})).unwrap(),
-                jitter: std::time::Duration::ZERO, next_run_at: at,
-            }, at).await.unwrap_err();
-            assert!(matches!(error, crate::CronError::Store(ref error) if error.kind() == crate::StoreErrorKind::Indeterminate));
+            assert!(
+                tokio::time::timeout(std::time::Duration::ZERO, controller.join())
+                    .await
+                    .is_err()
+            );
+            release.send(()).unwrap();
+            tokio::time::timeout(crate::ManualClock::HANG_GUARD, waiter)
+                .await
+                .unwrap()
+                .unwrap();
+            tokio::time::timeout(crate::ManualClock::HANG_GUARD, controller.join())
+                .await
+                .unwrap();
+            assert_eq!(controller.counts(), (0, 0));
+            assert_eq!(store.list_active().await.unwrap().len(), 1);
         });
-        assert!(release.send(()).is_err());
         assert_eq!(
             adapter.writes.load(std::sync::atomic::Ordering::Acquire),
             writes
