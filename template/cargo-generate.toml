@@ -61,16 +61,6 @@ ignore = [
     "crates/store-adaptor",
     "crates/store-adaptor-sqlite-postgres",
     "crates/store-adaptor-sqlite-mysql",
-    "crates/service/src/layouts/sqlite.rs",
-    "crates/service/src/layouts/postgres.rs",
-    "crates/service/src/layouts/mysql.rs",
-    "crates/service/src/layouts/sqlite-postgres.rs",
-    "crates/service/src/layouts/sqlite-mysql.rs",
-    "crates/daemon/src/open/sqlite.rs",
-    "crates/daemon/src/open/postgres.rs",
-    "crates/daemon/src/open/mysql.rs",
-    "crates/daemon/src/open/sqlite-postgres.rs",
-    "crates/daemon/src/open/sqlite-mysql.rs",
     "crates/cli/tests/open/sqlite.rs",
 ]
 
@@ -81,16 +71,6 @@ ignore = [
     "crates/store-adaptor",
     "crates/store-adaptor-sqlite-postgres",
     "crates/store-adaptor-sqlite-mysql",
-    "crates/service/src/layouts/none.rs",
-    "crates/service/src/layouts/postgres.rs",
-    "crates/service/src/layouts/mysql.rs",
-    "crates/service/src/layouts/sqlite-postgres.rs",
-    "crates/service/src/layouts/sqlite-mysql.rs",
-    "crates/daemon/src/open/none.rs",
-    "crates/daemon/src/open/postgres.rs",
-    "crates/daemon/src/open/mysql.rs",
-    "crates/daemon/src/open/sqlite-postgres.rs",
-    "crates/daemon/src/open/sqlite-mysql.rs",
     "crates/cli/tests/open/none.rs",
 ]
 
@@ -104,16 +84,6 @@ ignore = [
     "crates/cli/tests/widget.rs",
     "crates/cli/tests/widget_mcp.rs",
     "crates/cli/tests/open",
-    "crates/service/src/layouts/none.rs",
-    "crates/service/src/layouts/sqlite.rs",
-    "crates/service/src/layouts/mysql.rs",
-    "crates/service/src/layouts/sqlite-postgres.rs",
-    "crates/service/src/layouts/sqlite-mysql.rs",
-    "crates/daemon/src/open/none.rs",
-    "crates/daemon/src/open/sqlite.rs",
-    "crates/daemon/src/open/mysql.rs",
-    "crates/daemon/src/open/sqlite-postgres.rs",
-    "crates/daemon/src/open/sqlite-mysql.rs",
 ]
 
 [conditional.'db == "mysql"']
@@ -126,16 +96,6 @@ ignore = [
     "crates/cli/tests/widget.rs",
     "crates/cli/tests/widget_mcp.rs",
     "crates/cli/tests/open",
-    "crates/service/src/layouts/none.rs",
-    "crates/service/src/layouts/sqlite.rs",
-    "crates/service/src/layouts/postgres.rs",
-    "crates/service/src/layouts/sqlite-postgres.rs",
-    "crates/service/src/layouts/sqlite-mysql.rs",
-    "crates/daemon/src/open/none.rs",
-    "crates/daemon/src/open/sqlite.rs",
-    "crates/daemon/src/open/postgres.rs",
-    "crates/daemon/src/open/sqlite-postgres.rs",
-    "crates/daemon/src/open/sqlite-mysql.rs",
 ]
 
 [conditional.'db == "sqlite-postgres"']
@@ -148,16 +108,6 @@ ignore = [
     "crates/cli/tests/widget.rs",
     "crates/cli/tests/widget_mcp.rs",
     "crates/cli/tests/open",
-    "crates/service/src/layouts/none.rs",
-    "crates/service/src/layouts/sqlite.rs",
-    "crates/service/src/layouts/postgres.rs",
-    "crates/service/src/layouts/mysql.rs",
-    "crates/service/src/layouts/sqlite-mysql.rs",
-    "crates/daemon/src/open/none.rs",
-    "crates/daemon/src/open/sqlite.rs",
-    "crates/daemon/src/open/postgres.rs",
-    "crates/daemon/src/open/mysql.rs",
-    "crates/daemon/src/open/sqlite-mysql.rs",
 ]
 
 [conditional.'db == "sqlite-mysql"']
@@ -170,14 +120,4 @@ ignore = [
     "crates/cli/tests/widget.rs",
     "crates/cli/tests/widget_mcp.rs",
     "crates/cli/tests/open",
-    "crates/service/src/layouts/none.rs",
-    "crates/service/src/layouts/sqlite.rs",
-    "crates/service/src/layouts/postgres.rs",
-    "crates/service/src/layouts/mysql.rs",
-    "crates/service/src/layouts/sqlite-postgres.rs",
-    "crates/daemon/src/open/none.rs",
-    "crates/daemon/src/open/sqlite.rs",
-    "crates/daemon/src/open/postgres.rs",
-    "crates/daemon/src/open/mysql.rs",
-    "crates/daemon/src/open/sqlite-postgres.rs",
 ]
