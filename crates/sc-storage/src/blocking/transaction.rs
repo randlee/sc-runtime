@@ -1,7 +1,6 @@
 use crate::{
-    Filter, Order, RowDescription, StorageError, StorageRow, StorageValue,
-    TransactionMode, TransactionSpec, row::encode_values, transaction::check_admission,
-    validate_key,
+    Filter, Order, RowDescription, StorageError, StorageRow, StorageValue, TransactionMode,
+    TransactionSpec, row::encode_values, transaction::check_admission, validate_key,
 };
 use std::num::NonZeroU32;
 
