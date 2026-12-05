@@ -358,9 +358,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn final_hook_stop_first_vetoes_and_admission_first_reports_committed_late() {
+    async fn commit_admission_stop_first_vetoes_and_admission_first_reports_committed_late() {
         let _hang_guard = HangGuard::new(
-            "final_hook_stop_first_vetoes_and_admission_first_reports_committed_late",
+            "commit_admission_stop_first_vetoes_and_admission_first_reports_committed_late",
         );
         for cleanup in [false, true] {
             for after_admission in [false, true] {
@@ -450,10 +450,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn implicit_update_commit_hook_races_preserve_generation_and_physical_outcome() {
-        let _hang_guard = HangGuard::new(
-            "implicit_update_commit_hook_races_preserve_generation_and_physical_outcome",
-        );
+    async fn held_update_admission_preserves_generation_and_persistence_outcome() {
+        let _hang_guard =
+            HangGuard::new("held_update_admission_preserves_generation_and_persistence_outcome");
         for cleanup in [false, true] {
             for after_admission in [false, true] {
                 let adapter = TestAdapter::default();
@@ -528,9 +527,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
+    async fn ordinary_thread_stop_notifies_while_adapter_commit_is_held() {
         let _hang_guard =
-            HangGuard::new("ordinary_thread_stop_notifies_while_admitted_native_commit_is_held");
+            HangGuard::new("ordinary_thread_stop_notifies_while_adapter_commit_is_held");
         let control = crate::WorkerStopControl::new().unwrap();
         let context = control.operation_context();
         let controller = context.state.clone();
@@ -546,7 +545,7 @@ mod tests {
                     .create_scoped(
                         &crate::NewSchedule {
                             spec: crate::ScheduleSpec::new(
-                                "held-native",
+                                "held-commit",
                                 "* * * * *",
                                 std::time::Duration::from_secs(1),
                                 serde_json::json!({}),
@@ -611,10 +610,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn every_store_path_observes_shortening_while_waiting_on_real_connection_mutex() {
-        let _hang_guard = HangGuard::new(
-            "every_store_path_observes_shortening_while_waiting_on_real_connection_mutex",
-        );
+    async fn every_store_path_observes_shortening_before_adapter_call() {
+        let _hang_guard =
+            HangGuard::new("every_store_path_observes_shortening_before_adapter_call");
         for operation in 0..12 {
             let adapter = TestAdapter::default();
             let store = crate::CronStorage::new(adapter, crate::ScheduleLimits::default());
@@ -1384,9 +1382,9 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn real_grace_expiry_is_published_without_join_or_releasing_connection() {
+    async fn real_grace_expiry_is_published_without_join_or_releasing_adapter() {
         let _hang_guard =
-            HangGuard::new("real_grace_expiry_is_published_without_join_or_releasing_connection");
+            HangGuard::new("real_grace_expiry_is_published_without_join_or_releasing_adapter");
         struct Noop;
         #[async_trait::async_trait]
         impl crate::Job for Noop {
@@ -1579,7 +1577,7 @@ mod tests {
         ));
         let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
             let _physical = physical;
-            panic!("injected assertion after native readiness");
+            panic!("injected assertion after adapter readiness");
         }));
         assert!(failure.is_err());
         finished
@@ -1588,10 +1586,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sqlite_busy_progress_and_row_decode_observe_live_cutoff_and_restore_scope() {
-        let _hang_guard = HangGuard::new(
-            "sqlite_busy_progress_and_row_decode_observe_live_cutoff_and_restore_scope",
-        );
+    async fn held_adapter_read_observes_cutoff_and_store_recovers() {
+        let _hang_guard = HangGuard::new("held_adapter_read_observes_cutoff_and_store_recovers");
         let adapter = TestAdapter::default();
         let store = crate::CronStorage::new(adapter.clone(), crate::ScheduleLimits::default());
         let at = crate::Timestamp::from_datetime(chrono::Utc::now());
@@ -2142,9 +2138,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn application_completion_refuses_pending_native_work_and_framework_join_bypass() {
+    async fn application_completion_refuses_pending_adapter_work_and_framework_join_bypass() {
         let _hang_guard = HangGuard::new(
-            "application_completion_refuses_pending_native_work_and_framework_join_bypass",
+            "application_completion_refuses_pending_adapter_work_and_framework_join_bypass",
         );
         let app = crate::WorkerStopControl::new().unwrap();
         assert!(app.finish_application_shutdown().is_err());
