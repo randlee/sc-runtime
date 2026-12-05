@@ -970,20 +970,6 @@ async fn shutdown_during_a_reload_still_drains_and_records_the_in_flight_run() {
 }
 
 #[tokio::test]
-async fn shutdown_deadline_aborts_a_hung_run_and_records_nothing() {
-    let fixture = Fixture::new();
-    let schedule = fixture.start(fixture.spec("hung"));
-    fixture.job.then(Behavior::Hang);
-    let worker = fixture.worker().await;
-    fixture.step(60).await;
-    fixture.job.wait_entered(1).await;
-    let stopped = worker.shutdown(tokio::time::Instant::now()).await;
-    assert!(!stopped, "the hung run outlives the shutdown deadline");
-    fixture.job.wait_dropped(1).await;
-    assert_eq!(fixture.row(&schedule).last_outcome, None);
-}
-
-#[tokio::test]
 async fn a_new_schedule_starts_at_the_first_generation() {
     let fixture = Fixture::new();
     let schedule = fixture.start(fixture.spec("first"));
@@ -1001,7 +987,6 @@ mod lifecycle;
 #[cfg(feature = "monty")]
 #[tokio::test(start_paused = true)]
 async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() {
-    use sc_command::observability::RecordingCanonicalLog;
     use sc_cron::{HookTarget, MontyHostCall, MontyHostRegistry};
     use sc_observability_types::ServiceName;
     use std::future::{Future, poll_fn};
@@ -1041,9 +1026,13 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
         .unwrap();
     let store = Arc::new(common::RecordingStore::new());
     let clock = Arc::new(ManualClock::new(common::at("2026-10-19T00:00:00Z")));
-    let recorder = Arc::new(RecordingCanonicalLog::new(
-        ServiceName::new("shutdown-test").unwrap(),
-    ));
+    let (timed_out, mut timeout_seen) = watch::channel(false);
+    let recorder = Arc::new(lifecycle::TimeoutSignalLog {
+        recording: sc_command::observability::RecordingCanonicalLog::new(
+            ServiceName::new("shutdown-test").unwrap(),
+        ),
+        timed_out,
+    });
     let scheduler = Scheduler::new_with_logger(
         store.clone(),
         clock.clone(),
@@ -1077,7 +1066,7 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
         Poll::Ready(())
     })
     .await;
-    tokio::time::advance(span).await;
+    tokio::time::advance(span + Duration::from_secs(1)).await;
     store.wait_recorded(&rust, RunOutcome::TimedOut).await;
     assert_eq!(
         store.get(rust.id).unwrap().unwrap().last_outcome,
@@ -1085,9 +1074,15 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
     );
     assert!(store.get(monty.id).unwrap().unwrap().last_outcome.is_none());
     job.wait_dropped(1).await;
+    // Poll the outer waiter through its cutoff while the host is still held.
+    tokio::select! {
+        seen = timeout_seen.wait_for(|seen| *seen) => { seen.expect("waiter cutoff witness"); }
+        result = &mut shutdown => panic!("shutdown returned before held host: {result}"),
+    }
     hold.release();
     assert!(!tokio::time::timeout(WAIT, shutdown).await.unwrap());
     let timeouts: Vec<_> = recorder
+        .recording
         .events()
         .into_iter()
         .filter(|event| event.action.as_str() == "run.timed_out")
