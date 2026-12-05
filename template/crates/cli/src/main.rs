@@ -6,14 +6,7 @@ use std::process::ExitCode;
 async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match cli::parse(&args) {
-        Ok(cli::CliArgs {
-            json,
-            command:
-                cli::CliCommand::Daemon {
-                    action: cli::DaemonAction::Start,
-                },
-            ..
-        }) => {
+        Ok(cli::Command::DaemonStart { json }) => {
             let report = cli::exec_daemon(json);
             if !report.stderr.is_empty() {
                 eprintln!("{}", report.stderr);

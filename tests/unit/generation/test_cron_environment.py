@@ -1,11 +1,13 @@
 """Generated shared hook policy, administrator defaults and checked example."""
 
+import io
 import json
 from pathlib import Path
 import runpy
 import tempfile
 import tomllib
 import unittest
+from contextlib import redirect_stderr
 from unittest.mock import patch
 import jsonschema
 
@@ -18,6 +20,33 @@ render_default = runpy.run_path(str(Path(__file__).with_name("test_cron_schema.p
 
 
 class CronEnvironmentTests(unittest.TestCase):
+    def test_generation_rejects_cron_without_sqlite_before_creating_destination(self):
+        driver = runpy.run_path(str(ROOT / "scripts/new_project.py"))
+        with tempfile.TemporaryDirectory(prefix="cron-needs-sqlite-") as directory:
+            root = Path(directory)
+            answers = root / "answers.json"
+            answers.write_text(
+                json.dumps(
+                    {
+                        "project_name": "no_sqlite_cron",
+                        "db": "none",
+                        "mcp": False,
+                        "cron": True,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            destination = root / "app"
+            stderr = io.StringIO()
+            with redirect_stderr(stderr), self.assertRaises(SystemExit) as caught:
+                driver["generate"](destination, answers, release=False)
+            self.assertEqual(caught.exception.code, 1)
+            self.assertIn("GEN.SCHEMA_INVALID", stderr.getvalue())
+            self.assertIn(
+                "cron is stored in the application's SQLite database", stderr.getvalue()
+            )
+            self.assertFalse(destination.exists())
+
     def test_empty_administrator_defaults_and_absolute_authorization_schema(self):
         schema = json.loads((ROOT / "template/config/cron.schema.json").read_text())
         validator = jsonschema.Draft202012Validator(schema)
@@ -51,12 +80,12 @@ class CronEnvironmentTests(unittest.TestCase):
                 {"cron": {"environment": {"allow_process": ["bad-name"]}}}
             )
 
-    def test_scheduler_database_schema_rejects_outside_paths(self):
+    def test_scheduler_database_schema_rejects_separate_database_paths(self):
         schema = json.loads((ROOT / "template/config/cron.schema.json").read_text())
         validator = jsonschema.Draft202012Validator(schema)
-        for path in ("cron.db", "schedules/cron.db"):
-            validator.validate({"cron": {"database_path": path}})
         for path in (
+            "cron.db",
+            "schedules/cron.db",
             "/outside.db",
             "../outside.db",
             "nested/../../outside.db",

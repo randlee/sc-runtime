@@ -1,5 +1,7 @@
 //! REST, MCP, and CLI against one fixture. This file is omitted when mcp is off.
 
+use std::time::Duration;
+
 use cli::APP_NAME;
 use sc_runtime::DaemonConfig;
 use sc_runtime::testing::DaemonFixture;
@@ -8,7 +10,7 @@ use serde_json::{Value, json};
 
 #[tokio::test]
 async fn create_and_get_match_across_rest_mcp_and_cli() {
-    tokio::time::timeout(sc_cron::ManualClock::HANG_GUARD, exercise())
+    tokio::time::timeout(Duration::from_secs(30), exercise())
         .await
         .expect("mcp fixture deadline");
 }
@@ -284,8 +286,8 @@ async fn mcp_rpc(fixture: &DaemonFixture, payload: Value) -> Value {
         _ => "http://localhost/mcp".to_owned(),
     };
     let http = builder
-        .connect_timeout(sc_cron::ManualClock::HANG_GUARD)
-        .timeout(sc_cron::ManualClock::HANG_GUARD)
+        .connect_timeout(Duration::from_secs(2))
+        .timeout(Duration::from_secs(2))
         .build()
         .expect("client");
     let response = http
