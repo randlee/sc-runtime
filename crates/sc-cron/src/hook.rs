@@ -420,11 +420,6 @@ impl HookOutput {
             .with_stop_check());
         }
         parse_reply(self)
-            .map(|decision| match decision {
-                StopDecision::Continue => StopDecision::Continue,
-                StopDecision::Disable(reason) => StopDecision::Disable(environment.redact(&reason)),
-                StopDecision::Delete(reason) => StopDecision::Delete(environment.redact(&reason)),
-            })
             .map_err(|why| {
                 let why = environment.redact(&why);
                 RunOutcome::Failed {
@@ -540,8 +535,8 @@ pub(crate) async fn stop_step<C: Clock + ?Sized>(
     match hook.invoke(clock, call).await {
         Ok(output) => match output.stop_decision_redacted(environment) {
             Ok(StopDecision::Continue) => Step::Run,
-            Ok(StopDecision::Disable(reason)) => Step::Disable(reason),
-            Ok(StopDecision::Delete(reason)) => Step::Delete(reason),
+            Ok(StopDecision::Disable(reason)) => Step::Disable(environment.redact(&reason)),
+            Ok(StopDecision::Delete(reason)) => Step::Delete(environment.redact(&reason)),
             Err(outcome) => Step::Skip(outcome),
         },
         Err(_) => Step::Skip(RunOutcome::Failed {
