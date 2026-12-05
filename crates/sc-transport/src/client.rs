@@ -38,6 +38,7 @@ pub struct Client {
     http: reqwest::Client,
     base: String,
     headers: reqwest::header::HeaderMap,
+    request_timeout: std::time::Duration,
 }
 
 impl Client {
@@ -54,7 +55,8 @@ impl Client {
     /// Returns [`TransportError::Request`] when the reqwest client cannot be
     /// built, or on a non-Unix target when `endpoint` is a UDS path.
     pub fn new(endpoint: Endpoint) -> Result<Self, TransportError> {
-        Self::with_timeouts(endpoint, CONNECT_TIMEOUT, REQUEST_TIMEOUT)
+        let (connect, request) = default_timeouts();
+        Self::with_timeouts(endpoint, connect, request)
     }
 
     /// Builds a client with caller-supplied failure guards for integration tests.
@@ -68,18 +70,6 @@ impl Client {
         request: std::time::Duration,
     ) -> Result<Self, TransportError> {
         Self::with_timeouts(endpoint, connect, request)
-    }
-
-    /// Exercises request-timeout classification with controlled input.
-    #[cfg(feature = "test-hooks")]
-    #[must_use]
-    pub fn classify_test_request_timeout(endpoint: Endpoint) -> TransportError {
-        classify_parts(
-            &endpoint,
-            true,
-            false,
-            "controlled request timeout".to_owned(),
-        )
     }
 
     fn with_timeouts(
@@ -118,6 +108,7 @@ impl Client {
             http,
             base,
             headers: reqwest::header::HeaderMap::new(),
+            request_timeout: request,
         })
     }
 
@@ -152,6 +143,20 @@ impl Client {
             .await
     }
 
+    /// Sends a GET with a controlled whole-request expiry in integration tests.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::get`].
+    #[cfg(feature = "test-hooks")]
+    pub async fn get_with_test_expiry<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        expiry: impl std::future::Future<Output = ()>,
+    ) -> Result<T, TransportError> {
+        self.send_until(self.http.get(request_url(&self.base, path)), expiry)
+            .await
+    }
+
     /// Sends `POST path` with `body` as JSON and deserializes the response as `T`.
     ///
     /// # Errors
@@ -171,6 +176,26 @@ impl Client {
         &self,
         request: reqwest::RequestBuilder,
     ) -> Result<T, TransportError> {
+        self.send_until(request, tokio::time::sleep(self.request_timeout))
+            .await
+    }
+
+    async fn send_until<T: DeserializeOwned>(
+        &self,
+        request: reqwest::RequestBuilder,
+        expiry: impl std::future::Future<Output = ()>,
+    ) -> Result<T, TransportError> {
+        tokio::select! {
+            biased;
+            result = self.send_inner(request) => result,
+            () = expiry => Err(TransportError::timed_out(self.endpoint.clone(), "request deadline elapsed")),
+        }
+    }
+
+    async fn send_inner<T: DeserializeOwned>(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<T, TransportError> {
         let response = request
             .headers(self.headers.clone())
             .send()
@@ -178,6 +203,10 @@ impl Client {
             .map_err(|err| classify(&self.endpoint, err))?;
         read_json(&self.endpoint, response).await
     }
+}
+
+fn default_timeouts() -> (std::time::Duration, std::time::Duration) {
+    (CONNECT_TIMEOUT, REQUEST_TIMEOUT)
 }
 
 impl std::fmt::Debug for Client {
@@ -291,6 +320,7 @@ mod tests {
             http,
             base: "http://controlled.invalid".into(),
             headers: reqwest::header::HeaderMap::new(),
+            request_timeout: super::REQUEST_TIMEOUT,
         };
         let error = client
             .get::<serde_json::Value>("/doc")
@@ -318,6 +348,17 @@ mod tests {
         assert!(!rendered.contains("suggested_action"));
         assert!(!rendered.contains("my-app"));
         assert!(!rendered.contains("other-app"));
+    }
+
+    #[test]
+    fn production_timeouts_are_two_seconds() {
+        assert_eq!(
+            super::default_timeouts(),
+            (
+                std::time::Duration::from_secs(2),
+                std::time::Duration::from_secs(2)
+            )
+        );
     }
 
     #[test]
