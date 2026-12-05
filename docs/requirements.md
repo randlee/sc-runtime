@@ -4076,12 +4076,14 @@ projection edges, never shared CLI defaults.
 
 **Status:** Active  
 **Version:** 0.2.0  
+**Created:** 2026-09-19
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- Every step on the path of a request through a daemon built with the `sc-runtime` project crates MUST be asynchronous on the Tokio runtime.
+- Every step on the path of a request through a daemon built with these crates MUST be asynchronous on the Tokio runtime.
 - The REST handler in `crates/daemon/src/routes.rs` MUST be an `async fn`.
 - The MCP tool in `crates/daemon/src/mcp.rs` MUST be an `async fn`.
 - The service function in `crates/service` MUST be an `async fn`.
