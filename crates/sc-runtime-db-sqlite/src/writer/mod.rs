@@ -408,6 +408,40 @@ mod tests {
     use super::*;
     use crate::observability::NullSqliteObservability;
     use crate::shared_db::SharedDbTarget;
+    struct HangGuard {
+        cancel: Option<mpsc::Sender<()>>,
+        worker: Option<JoinHandle<()>>,
+    }
+    impl HangGuard {
+        fn new() -> Self {
+            let (cancel, cancelled) = mpsc::channel();
+            let worker = thread::spawn(move || {
+                // A paused-clock regression may keep yielding forever; only a hang aborts, never a normal test outcome.
+                if matches!(
+                    cancelled.recv_timeout(Duration::from_secs(1800)),
+                    Err(mpsc::RecvTimeoutError::Timeout)
+                ) {
+                    eprintln!("SQLite batch-collection test hung for 1800 seconds");
+                    std::process::abort();
+                }
+            });
+            Self {
+                cancel: Some(cancel),
+                worker: Some(worker),
+            }
+        }
+    }
+    impl Drop for HangGuard {
+        fn drop(&mut self) {
+            if let Some(cancel) = self.cancel.take() {
+                let _ = cancel.send(());
+            }
+            if let Some(worker) = self.worker.take() {
+                worker.join().expect("hang guard thread");
+            }
+        }
+    }
+
     #[derive(Default)]
     struct RecordingObservability(Mutex<Vec<SqliteObservabilityEvent>>);
 
@@ -557,6 +591,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn batch_collection_drains_all_currently_queued_writes() {
+        let _hang_guard = HangGuard::new();
         let (sender, mut receiver) = tokio::sync::mpsc::channel(128);
         sender.try_send(queued_write()).expect("first queued write");
         for _ in 0..96 {
@@ -586,6 +621,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn batch_collection_includes_write_received_before_deadline() {
+        let _hang_guard = HangGuard::new();
         let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
         sender.try_send(queued_write()).expect("first queued write");
         let first = first_queued_write(&mut receiver);
@@ -616,6 +652,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn batch_collection_leaves_write_received_after_deadline_for_next_transaction() {
+        let _hang_guard = HangGuard::new();
         let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
         sender.try_send(queued_write()).expect("first queued write");
         let first = first_queued_write(&mut receiver);
@@ -647,6 +684,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn batch_collection_stops_waiting_when_shutdown_arrives() {
+        let _hang_guard = HangGuard::new();
         let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
         sender.try_send(queued_write()).expect("first queued write");
         let first = first_queued_write(&mut receiver);
@@ -678,6 +716,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn batch_collection_marks_disconnected_receiver_for_shutdown() {
+        let _hang_guard = HangGuard::new();
         let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
         sender.try_send(queued_write()).expect("first queued write");
         let first = first_queued_write(&mut receiver);
@@ -699,6 +738,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn batch_collection_marks_shutdown_when_sender_disconnects_while_waiting() {
+        let _hang_guard = HangGuard::new();
         let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
         sender.try_send(queued_write()).expect("first queued write");
         let first = first_queued_write(&mut receiver);

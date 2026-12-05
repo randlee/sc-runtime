@@ -205,9 +205,7 @@ pub(crate) fn process_queued_write(
         }
     };
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        ops::execute(&queued.op, &savepoint, target)
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| ops::execute(&queued.op, &savepoint)));
     let reply = queued.reply;
     let result = finalize_queued_write(target, savepoint, result);
     (reply, result)
