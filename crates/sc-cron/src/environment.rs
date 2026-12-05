@@ -60,6 +60,15 @@ fn collides<'a>(
     names.any(|current| (!allow_exact || current != name) && current.same_name(name))
 }
 
+#[cfg(feature = "async")]
+fn lookup_key(name: &str) -> std::borrow::Cow<'_, str> {
+    if cfg!(windows) {
+        name.to_ascii_uppercase().into()
+    } else {
+        name.into()
+    }
+}
+
 impl EnvName {
     /// Validates a name without including rejected input in errors.
     ///
@@ -74,11 +83,7 @@ impl EnvName {
     }
     #[cfg(feature = "async")]
     fn key(&self) -> String {
-        if cfg!(windows) {
-            self.0.to_ascii_uppercase()
-        } else {
-            self.0.clone()
-        }
+        lookup_key(&self.0).into_owned()
     }
     fn same_name(&self, other: &Self) -> bool {
         self.0.eq_ignore_ascii_case(&other.0)

@@ -102,9 +102,9 @@ impl EnvironmentSnapshot {
     }
     #[cfg(feature = "monty")]
     pub(crate) fn get(&self, name: &str) -> Option<&str> {
-        #[cfg(windows)]
-        let name = &name.to_ascii_uppercase();
-        self.entries.get(name).map(String::as_str)
+        self.entries
+            .get(lookup_key(name).as_ref())
+            .map(String::as_str)
     }
     #[cfg(feature = "monty")]
     pub(crate) fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
