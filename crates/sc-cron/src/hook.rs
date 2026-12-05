@@ -407,16 +407,9 @@ impl HookOutput {
         &self,
         environment: &crate::environment::EnvironmentSnapshot,
     ) -> Result<StopDecision, RunOutcome> {
-        if self.status == HookStatus::TimedOut {
-            return Err(RunOutcome::TimedOut);
-        }
-        if let Some(failure) = self.failure_redacted(environment) {
-            return Err(RunOutcome::Failed {
-                code: None,
-                message: failure,
-                recovery: None,
-            }
-            .with_stop_check());
+        let outcome = self.run_outcome_redacted(environment);
+        if outcome != RunOutcome::Ok {
+            return Err(outcome.with_stop_check());
         }
         parse_reply(self).map_err(|why| {
             let why = environment.redact(&why);
@@ -443,34 +436,23 @@ impl HookOutput {
         &self,
         environment: &crate::environment::EnvironmentSnapshot,
     ) -> RunOutcome {
-        if self.status == HookStatus::TimedOut {
-            return RunOutcome::TimedOut;
-        }
-        self.failure_redacted(environment)
-            .map_or(RunOutcome::Ok, |message| RunOutcome::Failed {
-                code: None,
-                message,
-                recovery: None,
-            })
-    }
-
-    /// Describes how the hook failed, or `None` if it exited 0.
-    fn failure_redacted(
-        &self,
-        environment: &crate::environment::EnvironmentSnapshot,
-    ) -> Option<String> {
         match &self.status {
-            HookStatus::Exited(status) if status.success() => None,
+            HookStatus::TimedOut => RunOutcome::TimedOut,
+            HookStatus::Exited(status) if status.success() => RunOutcome::Ok,
             HookStatus::Exited(status) => {
                 let redacted = environment.redact(&self.stderr);
                 let shown = stderr_in_message(&redacted);
-                Some(if shown.is_empty() {
+                let message = if shown.is_empty() {
                     format!("hook exited with {status}")
                 } else {
                     format!("hook exited with {status}: {shown}")
-                })
+                };
+                RunOutcome::Failed {
+                    code: None,
+                    message,
+                    recovery: None,
+                }
             }
-            HookStatus::TimedOut => Some("hook was killed at its timeout".to_owned()),
         }
     }
 }
