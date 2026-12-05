@@ -284,7 +284,10 @@ where
     };
     let monty = source.is_some();
     let name_guard = if monty {
-        Some(NameInFlightGuard::try_insert(&scheduler.coord.names, &row.spec.name)?)
+        Some(NameInFlightGuard::try_insert(
+            &scheduler.coord.names,
+            &row.spec.name,
+        )?)
     } else {
         None
     };
