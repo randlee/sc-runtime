@@ -62,15 +62,17 @@ pub(crate) fn writer_error(error: rusqlite::Error) -> StorageError {
     failure(sqlite_kind(&error), CODE_SQLITE, error.to_string()).with_source(error)
 }
 
-// Generated SQL is fixed; a generic prepare error indicates a schema mismatch.
+// Only missing schema objects use SQLite's stable diagnostic prefixes.
 pub(crate) fn prepare_error(error: rusqlite::Error) -> StorageError {
-    let kind = if error
-        .sqlite_error()
-        .is_some_and(|native| native.extended_code & 0xff == rusqlite::ffi::SQLITE_ERROR)
-    {
-        K::SchemaMismatch
-    } else {
-        sqlite_kind(&error)
+    let kind = match &error {
+        rusqlite::Error::SqlInputError { error, msg, .. }
+        | rusqlite::Error::SqliteFailure(error, Some(msg))
+            if error.extended_code & 0xff == rusqlite::ffi::SQLITE_ERROR
+                && (msg.starts_with("no such table") || msg.starts_with("no such column")) =>
+        {
+            K::SchemaMismatch
+        }
+        _ => K::Other,
     };
     failure(kind, CODE_SQLITE, error.to_string()).with_source(error)
 }
@@ -96,6 +98,28 @@ mod tests {
                 .extended_code,
             native_code
         );
+    }
+
+    #[test]
+    fn invalid_sql_at_prepare_is_other_with_original_source() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        let error = connection.prepare("SELECT FROM").unwrap_err();
+        assert!(matches!(error, rusqlite::Error::SqlInputError { .. }));
+        let error = prepare_error(error);
+        assert_eq!(error.kind(), K::Other);
+        assert_eq!(error.code(), CODE_SQLITE);
+        assert!(!error.retryable());
+        match error
+            .source()
+            .unwrap()
+            .downcast_ref::<rusqlite::Error>()
+            .unwrap()
+        {
+            rusqlite::Error::SqlInputError { error, .. } => {
+                assert_eq!(error.extended_code, rusqlite::ffi::SQLITE_ERROR)
+            }
+            source => panic!("original SQL input error required: {source:?}"),
+        }
     }
 
     #[test]

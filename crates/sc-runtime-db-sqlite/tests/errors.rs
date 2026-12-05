@@ -31,7 +31,7 @@ fn opening_an_existing_directory_has_a_typed_open_error() {
 #[cfg(feature = "async")]
 mod operations {
     use super::*;
-    use sc_storage::{Filter, Storage, StorageQuery, StorageRow, StorageValue};
+    use sc_storage::{Condition, Filter, Order, Storage, StorageQuery, StorageRow, StorageValue};
     use std::future::Future;
     use std::task::{Context, Poll, Wake, Waker};
 
@@ -55,6 +55,86 @@ mod operations {
                 )),
             }
         }
+    }
+    #[derive(Debug)]
+    struct MissingColumn;
+    impl StorageRow for MissingColumn {
+        const TABLE: &'static str = "present_table";
+        const COLUMNS: &'static [&'static str] = &["id", "missing"];
+        const KEY_COLUMNS: &'static [&'static str] = &["id"];
+        fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+            unreachable!("read-only test row")
+        }
+        fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
+            panic!("missing column must fail before decoding: {values:?}")
+        }
+    }
+    fn assert_native(error: StorageError, kind: StorageErrorKind) {
+        assert_eq!(error.kind(), kind);
+        assert_eq!(error.code(), "DBSQ.SQLITE");
+        assert!(!error.retryable());
+        assert!(error.source().unwrap().is::<rusqlite::Error>());
+    }
+    #[tokio::test]
+    async fn missing_column_is_refused_by_every_read_port() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("columns.sqlite");
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        connection.execute_batch("CREATE TABLE present_table(id INTEGER PRIMARY KEY); INSERT INTO present_table VALUES(1)").unwrap();
+        drop(connection);
+        let db = SharedDb::new(&path, Arc::new(Observer), SharedReadPoolConfig::default()).unwrap();
+        let filter = Filter::new(vec![
+            Condition::is_not_null::<MissingColumn>("missing").unwrap(),
+        ])
+        .unwrap();
+        let order = Order::new::<MissingColumn>("id", false).unwrap();
+        let key = [StorageValue::Integer(1)];
+        assert_native(
+            native_result(<SharedDb as Storage<MissingColumn>>::read(&db, &key))
+                .await
+                .unwrap_err(),
+            StorageErrorKind::SchemaMismatch,
+        );
+        assert_native(
+            native_result(<SharedDb as Storage<MissingColumn>>::read_all(&db))
+                .await
+                .unwrap_err(),
+            StorageErrorKind::SchemaMismatch,
+        );
+        assert_native(
+            native_result(<SharedDb as StorageQuery<MissingColumn>>::read_where(
+                &db,
+                &filter,
+                &order,
+                std::num::NonZeroU32::MIN,
+            ))
+            .await
+            .unwrap_err(),
+            StorageErrorKind::SchemaMismatch,
+        );
+        assert_native(
+            native_result(<SharedDb as StorageQuery<MissingColumn>>::count(
+                &db, &filter,
+            ))
+            .await
+            .unwrap_err(),
+            StorageErrorKind::SchemaMismatch,
+        );
+        let condition = Condition::is_not_null::<MissingColumn>("id").unwrap();
+        let large = Filter::new(vec![condition; 1001]).unwrap();
+        let error = native_result(<SharedDb as StorageQuery<MissingColumn>>::count(
+            &db, &large,
+        ))
+        .await
+        .unwrap_err();
+        assert!(
+            error
+                .source()
+                .unwrap()
+                .to_string()
+                .contains("Expression tree is too large")
+        );
+        assert_native(error, StorageErrorKind::Other);
     }
     struct NativeWake(std::sync::mpsc::Sender<()>);
     impl Wake for NativeWake {

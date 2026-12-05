@@ -62,6 +62,18 @@ pub(crate) fn configure_connection(
     // budget the Tokio/Axum server enforces around this call; a busy
     // timeout at or above that budget would mean a lock wait could never
     // succeed inside it.
+    for option in [
+        rusqlite::config::DbConfig::SQLITE_DBCONFIG_DQS_DML,
+        rusqlite::config::DbConfig::SQLITE_DBCONFIG_DQS_DDL,
+    ] {
+        connection.set_db_config(option, false).map_err(|error| {
+            sqlite_error(
+                target,
+                "failed to disable SQLite double-quoted strings",
+                error,
+            )
+        })?;
+    }
     connection
         .busy_timeout(SQLITE_BUSY_TIMEOUT)
         .map_err(|error| sqlite_error(target, "failed to configure sqlite busy timeout", error))?;
@@ -161,6 +173,36 @@ mod tests {
             "NOT NULL constraint failed: probe.value",
             "the raw SQLite failure must survive as the machine-preserved cause"
         );
+    }
+
+    #[test]
+    fn every_connection_disables_double_quoted_strings() {
+        let dir = tempfile::tempdir().unwrap();
+        for target in [
+            SharedDbTarget::Path(dir.path().join("dqs.sqlite")),
+            SharedDbTarget::InMemory {
+                uri: "file:dqs-config-test?mode=memory&cache=shared".into(),
+            },
+        ] {
+            let writer = open_writer_connection_for_target(&target).unwrap();
+            let reader = open_read_connection_for_target(&target).unwrap();
+            for connection in [&writer, &reader] {
+                for option in [
+                    rusqlite::config::DbConfig::SQLITE_DBCONFIG_DQS_DML,
+                    rusqlite::config::DbConfig::SQLITE_DBCONFIG_DQS_DDL,
+                ] {
+                    assert!(!connection.db_config(option).unwrap());
+                }
+                assert!(connection.prepare("SELECT \"unknown_column\"").is_err());
+            }
+            assert!(
+                writer
+                    .execute_batch(
+                        "CREATE TABLE dqs(value TEXT CHECK(value <> \"unknown_column\"))"
+                    )
+                    .is_err()
+            );
+        }
     }
 
     #[test]
