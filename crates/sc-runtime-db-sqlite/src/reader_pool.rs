@@ -845,11 +845,7 @@ impl PoolInner {
                 Err(mpsc::RecvTimeoutError::Timeout) => {
                     drop(join_helper);
                     #[cfg(feature = "test-util")]
-                    assert_ne!(
-                        self.config.shutdown_join_deadline,
-                        crate::test_config::HANG_GUARD,
-                        "SQLite reader test hung during shutdown"
-                    );
+                    crate::test_util::assert_join_not_hung(self.config.shutdown_join_deadline);
                     tracing::warn!(
                         lane = self.lane,
                         timeout_ms = self.config.shutdown_join_deadline.as_millis(),
@@ -984,7 +980,7 @@ mod tests {
 
     // Failure-only guard, matching the repository's native-I/O test guard.
     // Expiry panics; it never decides a normal lifecycle assertion.
-    use crate::test_config::HANG_GUARD;
+    use crate::test_util::HANG_GUARD;
 
     fn signal<T>(receiver: &mpsc::Receiver<T>, message: &str) -> T {
         receiver

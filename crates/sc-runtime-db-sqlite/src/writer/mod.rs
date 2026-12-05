@@ -37,7 +37,7 @@ const WRITE_OP_DEADLINE: Duration = crate::SQLITE_WRITER_REPLY_TIMEOUT;
 const WRITER_SHUTDOWN_JOIN_DEADLINE: Duration = Duration::from_secs(5);
 
 #[cfg(feature = "test-util")]
-const WRITER_SHUTDOWN_JOIN_DEADLINE: Duration = crate::test_config::HANG_GUARD;
+use crate::test_util::HANG_GUARD as WRITER_SHUTDOWN_JOIN_DEADLINE;
 
 /// The sole mutable SQLite connection. Both typed writer operations and the
 /// remaining blocking control-path boundary borrow this queue, so SQLite
@@ -369,11 +369,7 @@ impl SqliteWriter {
     fn finish_timed_out_join(&self, join_helper: thread::JoinHandle<()>) {
         drop(join_helper);
         #[cfg(feature = "test-util")]
-        assert_ne!(
-            self.shutdown_join_deadline,
-            crate::test_config::HANG_GUARD,
-            "SQLite writer test hung during shutdown"
-        );
+        crate::test_util::assert_join_not_hung(self.shutdown_join_deadline);
         let detail = format!(
             "sqlite writer shutdown exceeded the bounded join deadline ({:?}); detaching join helper",
             self.shutdown_join_deadline
@@ -412,7 +408,7 @@ mod tests {
             let worker = thread::spawn(move || {
                 // A paused-clock regression may keep yielding forever; only a hang aborts, never a normal test outcome.
                 if matches!(
-                    cancelled.recv_timeout(crate::test_config::HANG_GUARD),
+                    cancelled.recv_timeout(crate::test_util::HANG_GUARD),
                     Err(mpsc::RecvTimeoutError::Timeout)
                 ) {
                     eprintln!("SQLite batch-collection test hung for 1800 seconds");
@@ -677,12 +673,12 @@ mod tests {
                 .unwrap();
         assert_eq!(
             db.read_pool.request_deadline(),
-            crate::test_config::HANG_GUARD
+            crate::test_util::HANG_GUARD
         );
-        assert_eq!(db.writer.write_op_deadline, crate::test_config::HANG_GUARD);
+        assert_eq!(db.writer.write_op_deadline, crate::test_util::HANG_GUARD);
         assert_eq!(
             db.writer.shutdown_join_deadline,
-            crate::test_config::HANG_GUARD
+            crate::test_util::HANG_GUARD
         );
         assert_eq!(
             crate::SharedReadPoolConfig::default().pool.request_deadline,
