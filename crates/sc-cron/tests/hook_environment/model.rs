@@ -181,7 +181,10 @@ fn rust_pairing_is_checked_after_public_field_mutation_and_at_store_write() {
     spec.environment = policy;
     let fixture = common::Fixture::new();
     assert!(fixture.scheduler.start(spec.clone()).is_err());
-    let store = SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store");
+    let store = BlockingCronStorage::new(
+        sc_storage::blocking::conformance::BlockingMemoryStorage::new(),
+        ScheduleLimits::default(),
+    );
     let now: Timestamp = "2026-10-01T00:00:00Z".parse().expect("time");
     assert!(
         store
@@ -198,10 +201,10 @@ fn rust_pairing_is_checked_after_public_field_mutation_and_at_store_write() {
 }
 
 #[test]
-fn first_release_schema_roundtrip_empty_default_corruption_and_non_destructive_rejection() {
-    let root = tempfile::tempdir().expect("root");
-    let path = root.path().join("cron.db");
-    let store = SqliteScheduleStore::open(&path, ScheduleLimits::default()).expect("store");
+fn stored_environment_roundtrips_and_corrupt_rows_are_skipped() {
+    use sc_storage::blocking::BlockingStorage;
+    let memory = sc_storage::blocking::conformance::BlockingMemoryStorage::new();
+    let store = BlockingCronStorage::new(memory.clone(), ScheduleLimits::default());
     let now: Timestamp = "2026-10-01T00:00:00Z".parse().expect("time");
     let environment = HookEnvironment::new()
         .set("PERSISTED", "deliberate-plaintext")
@@ -229,31 +232,16 @@ fn first_release_schema_roundtrip_empty_default_corruption_and_non_destructive_r
             .environment,
         environment
     );
-    let connection = rusqlite::Connection::open(&path).expect("connection");
-    assert_eq!(SCHEMA_VERSION, 1);
-    let encoded: String = connection
-        .query_row("SELECT hook_environment FROM sc_cron_schedule", [], |r| {
-            r.get(0)
-        })
-        .expect("document");
-    assert!(encoded.contains("deliberate-plaintext"));
-    let default:String=connection.query_row("SELECT dflt_value FROM pragma_table_info('sc_cron_schedule') WHERE name='hook_environment'",[],|r|r.get(0)).expect("default");
-    assert_eq!(default, "'{\"dotenv\":[],\"variables\":{}}'");
-    connection.execute("UPDATE sc_cron_schedule SET hook_environment = '{\"dotenv\":[],\"variables\":{\"A\":{\"clear\":false}}}'",[]).expect("corrupt");
+    let key = [sc_storage::StorageValue::Integer(row.id.get() as i64)];
+    let mut raw: CronRow = memory.read(&key).expect("read").expect("row");
+    assert!(raw.hook_environment.contains("deliberate-plaintext"));
+    raw.hook_environment = r#"{"dotenv":[],"variables":{"A":{"clear":false}}}"#.into();
+    memory.write(&raw).expect("corrupt");
     assert!(store.list_active().expect("bounded skip").is_empty());
-    drop(store);
-    drop(connection);
-    assert!(SqliteScheduleStore::open(&path, ScheduleLimits::default()).is_ok());
-    let incompatible = root.path().join("incompatible.db");
-    let connection = rusqlite::Connection::open(&incompatible).expect("connection");
-    connection.execute_batch("CREATE TABLE sc_cron_schedule(id INTEGER PRIMARY KEY, value TEXT); INSERT INTO sc_cron_schedule VALUES(1,'preserve'); PRAGMA user_version=1;").expect("incompatible");
-    let error =
-        SqliteScheduleStore::open(&incompatible, ScheduleLimits::default()).expect_err("reject");
-    assert!(error.recovery().contains("recreate"));
-    let kept: String = connection
-        .query_row("SELECT value FROM sc_cron_schedule", [], |r| r.get(0))
-        .expect("untouched");
-    assert_eq!(kept, "preserve");
+    let reopened = BlockingCronStorage::new(memory, ScheduleLimits::default());
+    assert!(
+        matches!(reopened.get(row.id), Err(CronError::Store(error)) if error.kind() == StoreErrorKind::Corrupt)
+    );
 }
 
 #[test]

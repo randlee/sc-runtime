@@ -3,10 +3,12 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use sc_cron::observability::types::{ErrorContext, Remediation, error_codes};
-use sc_cron::observability::{CanonicalLog, EventError, LogEvent, NoopCanonicalLog, ServiceName, SharedCanonicalLog};
+use sc_cron::observability::{
+    CanonicalLog, EventError, LogEvent, NoopCanonicalLog, ServiceName, SharedCanonicalLog,
+};
 use sc_cron::{
-    Job, ManualClock, RunOutcome, ScheduleLimits, ScheduleSpec, ScheduleStore, Scheduler,
-    SeqJitter, SqliteScheduleStore, StopDecision,
+    CronStorage, Job, ManualClock, RunOutcome, ScheduleLimits, ScheduleSpec, Scheduler, SeqJitter,
+    StopDecision,
 };
 
 struct Receiver {
@@ -38,7 +40,11 @@ struct FailingJob;
 #[async_trait::async_trait]
 impl Job for FailingJob {
     async fn run(&self, _: &serde_json::Value, _: Instant) -> RunOutcome {
-        RunOutcome::Failed { code: None, message: "consumer failure detail".into(), recovery: None }
+        RunOutcome::Failed {
+            code: None,
+            message: "consumer failure detail".into(),
+            recovery: None,
+        }
     }
     async fn should_stop(&self, _: &serde_json::Value) -> StopDecision {
         StopDecision::Continue
@@ -54,8 +60,10 @@ async fn downstream_receiver_observes_real_events_and_rejection_does_not_change_
             reject,
         });
         let logger: SharedCanonicalLog = receiver.clone();
-        let store =
-            Arc::new(SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).unwrap());
+        let store = Arc::new(CronStorage::new(
+            sc_storage::conformance::MemoryStorage::new(),
+            ScheduleLimits::default(),
+        ));
         let clock = Arc::new(ManualClock::new("2026-10-19T00:00:00Z".parse().unwrap()));
         let scheduler = Scheduler::new_with_logger(
             store.clone(),
@@ -64,7 +72,7 @@ async fn downstream_receiver_observes_real_events_and_rejection_does_not_change_
             logger,
         );
         let row = scheduler
-            .start(
+            .start_async(
                 ScheduleSpec::new(
                     "consumer-job",
                     "0 * * * * *",
@@ -73,14 +81,19 @@ async fn downstream_receiver_observes_real_events_and_rejection_does_not_change_
                 )
                 .unwrap(),
             )
+            .await
             .unwrap();
         clock.advance(chrono::Duration::seconds(60));
         let runs = scheduler.run_due(Arc::new(FailingJob)).await.unwrap();
         assert_eq!(runs.len(), 1);
-        let outcome = RunOutcome::Failed { code: None, message: "consumer failure detail".into(), recovery: None };
+        let outcome = RunOutcome::Failed {
+            code: None,
+            message: "consumer failure detail".into(),
+            recovery: None,
+        };
         assert_eq!(runs[0].outcome, outcome);
         assert_eq!(
-            store.get(row.id).unwrap().unwrap().last_outcome,
+            store.get(row.id).await.unwrap().unwrap().last_outcome,
             Some(outcome)
         );
         assert!(
