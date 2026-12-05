@@ -460,7 +460,7 @@ async fn queue_full_and_disconnected_preserve_responses_headers_and_metrics() {
                 2
             );
         }
-        // The fixture readiness probe plus the two requests above are already counted.
+        // The two requests above are already counted.
         let metrics: serde_json::Value = client
             .get(common::url(fixture.endpoint(), "/metrics"))
             .send()
@@ -469,7 +469,7 @@ async fn queue_full_and_disconnected_preserve_responses_headers_and_metrics() {
             .json()
             .await
             .unwrap();
-        assert_eq!(metrics["requests"], 3);
+        assert_eq!(metrics["requests"], 2);
         assert_eq!(metrics["server_errors"], 1);
         fixture.shutdown().await.unwrap();
     }

@@ -5,19 +5,17 @@
 //! Endpoint text stays with `sc-transport`. This module does not choose an
 //! address or a port.
 //!
-//! Startup is an explicit serving handshake: the daemon thread signals the
-//! caller only after `GET /health` succeeds on that same runtime. Drop and
+//! Startup signals the caller once the daemon has bound its listener. Drop and
 //! [`shutdown`](DaemonFixture::shutdown) join the daemon thread until `run`
 //! returns. They do not detach it. [`shutdown`](DaemonFixture::shutdown)
 //! returns [`RuntimeError`] when `run` fails or the thread panics.
 
-use crate::constants::{SERVING_PROBE, STARTUP_BUDGET};
+use crate::constants::STARTUP_BUDGET;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
 
 use sc_transport::{Client, Endpoint};
-use serde::Deserialize;
 use tokio::sync::oneshot;
 use utoipa_axum::router::OpenApiRouter;
 
@@ -239,18 +237,6 @@ async fn join_async(guard: JoinGuard) -> Result<(), RuntimeError> {
     }
 }
 
-#[derive(Debug, Deserialize)]
-struct ReadyProbe {
-    ok: bool,
-}
-
-enum ProbeFailure {
-    /// The serve task is still running.
-    StillRunning(RuntimeError),
-    /// `serve` was polled to completion while waiting for `/health`.
-    ServeFinished(RuntimeError),
-}
-
 async fn run_until_stopped<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(
     builder: DaemonBuilder<Ready, S, FStores, FRoutes>,
     shutdown_rx: oneshot::Receiver<()>,
@@ -267,7 +253,7 @@ where
 {
     let (bound_tx, bound_rx) = oneshot::channel();
     let builder = builder.with_control(RunControl::detached(Some(shutdown_rx)));
-    let mut serve = tokio::spawn(builder.run_with_cleanup_and_bound(
+    let serve = tokio::spawn(builder.run_with_cleanup_and_bound(
         move |endpoint| {
             let _ = bound_tx.send(endpoint);
         },
@@ -281,55 +267,8 @@ where
             return Err(err);
         }
     };
-    let client = match Client::new(endpoint.clone()) {
-        Ok(client) => client,
-        Err(err) => {
-            let err = RuntimeError::from_transport(TransportStep::Bind, err);
-            let _ = serving_tx.send(Err(err.clone()));
-            let _ = serve.await;
-            return Err(err);
-        }
-    };
-    match confirm_serving(&client, &mut serve).await {
-        Ok(()) => {
-            let _ = serving_tx.send(Ok(endpoint));
-            task_result(serve.await)
-        }
-        Err(ProbeFailure::StillRunning(err)) => {
-            let _ = serving_tx.send(Err(err.clone()));
-            let _ = serve.await;
-            Err(err)
-        }
-        Err(ProbeFailure::ServeFinished(err)) => {
-            let _ = serving_tx.send(Err(err.clone()));
-            Err(err)
-        }
-    }
-}
-
-async fn confirm_serving(
-    client: &Client,
-    serve: &mut tokio::task::JoinHandle<Result<(), RuntimeError>>,
-) -> Result<(), ProbeFailure> {
-    let probe = async {
-        tokio::select! {
-            biased;
-            result = &mut *serve => Err(ProbeFailure::ServeFinished(exited_early(result))),
-            probe = client.get::<ReadyProbe>("/health") => match probe {
-                Ok(body) if body.ok => Ok(()),
-                Ok(_) => Err(ProbeFailure::StillRunning(RuntimeError::serve_failed(
-                    "daemon /health reported not ok",
-                ))),
-                Err(error) => Err(ProbeFailure::StillRunning(RuntimeError::serve_failed(error.to_string()))),
-            },
-        }
-    };
-    match tokio::time::timeout(SERVING_PROBE, probe).await {
-        Ok(result) => result,
-        Err(_) => Err(ProbeFailure::StillRunning(RuntimeError::serve_failed(
-            format!("daemon did not answer /health within {SERVING_PROBE:?}"),
-        ))),
-    }
+    let _ = serving_tx.send(Ok(endpoint));
+    task_result(serve.await)
 }
 
 fn task_result(
