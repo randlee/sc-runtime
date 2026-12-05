@@ -11,11 +11,14 @@ def production_enablers(manifest):
     """Return the [dependencies] tables (incl. target-specific) that enable sc-storage's conformance."""
     tables = [("dependencies", manifest.get("dependencies", {}))]
     for target, section in manifest.get("target", {}).items():
-        tables.append((f"target.{target}.dependencies", section.get("dependencies", {})))
+        tables.append(
+            (f"target.{target}.dependencies", section.get("dependencies", {}))
+        )
     return [
         name
         for name, deps in tables
-        if isinstance(deps.get("sc-storage"), dict) and "conformance" in deps["sc-storage"].get("features", [])
+        if isinstance(deps.get("sc-storage"), dict)
+        and "conformance" in deps["sc-storage"].get("features", [])
     ]
 
 
@@ -29,10 +32,14 @@ class ConformanceIsDevOnly(unittest.TestCase):
         self.assertEqual(found, {})
 
     def test_detects_a_production_enabler(self):
-        manifest = tomllib.loads('[dependencies]\nsc-storage = { path = "x", features = ["conformance"] }\n'
-                                 '[dev-dependencies]\nsc-storage = { path = "x", features = ["conformance"] }\n')
+        manifest = tomllib.loads(
+            '[dependencies]\nsc-storage = { path = "x", features = ["conformance"] }\n'
+            '[dev-dependencies]\nsc-storage = { path = "x", features = ["conformance"] }\n'
+        )
         self.assertEqual(production_enablers(manifest), ["dependencies"])
-        dev_only = tomllib.loads('[dev-dependencies]\nsc-storage = { path = "x", features = ["conformance"] }\n')
+        dev_only = tomllib.loads(
+            '[dev-dependencies]\nsc-storage = { path = "x", features = ["conformance"] }\n'
+        )
         self.assertEqual(production_enablers(dev_only), [])
 
 
