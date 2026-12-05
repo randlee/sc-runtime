@@ -2296,7 +2296,6 @@ dependencies = [
  "axum",
  "hexide-testing",
  "reqwest",
- "sc-transport",
  "serde",
  "serde_json",
  "tempfile",
