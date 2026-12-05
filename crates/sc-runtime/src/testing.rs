@@ -144,7 +144,7 @@ where
     });
     let mut owner = Running {
         shutdown: Some(shutdown_tx),
-        thread: Some(thread),
+        thread: Some(JoinGuard::new(thread)),
     };
     let endpoint = match tokio::time::timeout(STARTUP_BUDGET, serving_rx).await {
         Ok(Ok(Ok(endpoint))) => endpoint,
@@ -184,7 +184,7 @@ where
 /// Owns shutdown and thread joining during startup and fixture use.
 struct Running {
     shutdown: Option<oneshot::Sender<()>>,
-    thread: Option<JoinHandle<Result<(), RuntimeError>>>,
+    thread: Option<JoinGuard>,
 }
 
 impl Running {
@@ -196,15 +196,6 @@ impl Running {
         match join_async(thread).await {
             Ok(result) => result,
             Err(fault) => Err(fault.into_error()),
-        }
-    }
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        drop(self.shutdown.take());
-        if let Some(thread) = self.thread.take() {
-            join_quietly(thread);
         }
     }
 }
@@ -223,7 +214,7 @@ impl JoinFault {
     }
 }
 
-/// Owns a daemon thread until [`join_quietly`] has run.
+/// Owns a daemon thread until it has been joined.
 ///
 /// Dropping a [`JoinHandle`] detaches the thread. This guard joins instead.
 struct JoinGuard {
@@ -249,21 +240,16 @@ impl JoinGuard {
 impl Drop for JoinGuard {
     fn drop(&mut self) {
         if let Some(thread) = self.thread.take() {
-            join_quietly(thread);
+            let _ = thread.join();
         }
     }
 }
 
-fn join_quietly(thread: JoinHandle<Result<(), RuntimeError>>) {
-    let _ = thread.join();
-}
-
 async fn join_async(
-    thread: JoinHandle<Result<(), RuntimeError>>,
+    guard: JoinGuard,
 ) -> Result<Result<(), RuntimeError>, JoinFault> {
     // Construct before queuing: cancellation of a queued blocking task must
     // drop the owner, which physically joins rather than detaching its thread.
-    let guard = JoinGuard::new(thread);
     match tokio::task::spawn_blocking(move || guard.join()).await {
         Ok(result) => result,
         Err(_) => Err(JoinFault::Panicked),
