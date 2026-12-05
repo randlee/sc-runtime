@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Compile-time identity checks against the original public contracts.
 use sc_cron::observability::{
     CanonicalLog, EventError, LogEvent, NoopCanonicalLog, ServiceName, SharedCanonicalLog,

@@ -19,6 +19,8 @@
 //! otherwise. Both are required, with no default body: a default made of
 //! separate calls would not be one transaction.
 
+pub use crate::async_store::{Reply, Request, Value};
+
 use crate::{
     CronError, Generation, NewSchedule, RunOutcome, Schedule, ScheduleId, ScheduleLimits,
     ScheduleName, Timestamp,
@@ -26,9 +28,9 @@ use crate::{
 
 /// Durable storage for schedules and their run state.
 ///
-/// An open extension point: any crate may implement it (sc-cron's
-/// [`SqliteScheduleStore`](crate::SqliteScheduleStore) is its standalone
-/// default). It is not sealed, so adding a required method is a breaking
+/// An open extension point: any crate may implement it. The bundled
+/// [`CronStorage`](crate::CronStorage) instead uses the asynchronous storage
+/// port. This trait is not sealed, so adding a required method is a breaking
 /// change for every implementor and bumps sc-cron's version; a new method
 /// either gets a default body that keeps the contract, or ships in a breaking
 /// release.

@@ -26,12 +26,23 @@ tokio = { version = "1", features = ["sync", "rt", "time"] }
 # 0.41 or later cannot share a process with template store-sqlite. Default
 # features stay off. `hooks` supports reader interruption; `bundled` builds
 # SQLite here. The resolve fixture proves one libsqlite3-sys.
-rusqlite = { version = "0.43", default-features = false, features = ["bundled", "hooks"] }
+rusqlite = { version = "0.43", default-features = false, features = ["bundled", "hooks", "cache"] }
 
 tracing = "0.1"
 sc-lint-attributes = "0.8.9"
 
 [dev-dependencies]
+hexide-testing = { path = "../hexide-testing", features = ["tokio"] }
+sc-storage = { version = "0.4.0", path = "../sc-storage", default-features = false, features = ["conformance", "blocking"] }
+rusqlite = { version = "0.43", default-features = false, features = ["functions"] }
 sc-runtime-db-sqlite = { version = "0.4.0", path = ".", default-features = false, features = ["test-util"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "test-util"] }
 tempfile = "3"
+
+[[test]]
+name = "conformance"
+required-features = ["async"]
+
+[[test]]
+name = "blocking_conformance"
+required-features = ["blocking"]

@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! The `enabled` flag (REQ-CRON-0014): `set_enabled` flips only that column,
 //! and a disabled schedule never fires. Time is a manual clock.
 

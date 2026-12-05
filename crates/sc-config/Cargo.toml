@@ -22,5 +22,5 @@ serde-saphyr = { version = "~2.2", optional = true, default-features = false, fe
 toml = { version = "0.9", optional = true }
 
 [dev-dependencies]
-hexide-testing = { version = "0.1.0", path = "../hexide-testing" }
+hexide-testing = { path = "../hexide-testing" }
 tokio = { version = "1", features = ["io-util", "macros", "rt", "process", "time"] }

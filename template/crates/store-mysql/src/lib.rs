@@ -26,6 +26,7 @@
 
 use std::time::Duration;
 
+use futures_util::TryStreamExt;
 use schema::StoreTarget;
 use sqlx::mysql::{MySqlPool, MySqlPoolOptions};
 
@@ -51,7 +52,6 @@ const MAX_WIDGET_ID_CHARS: usize = 255;
 const MAX_WIDGET_NAME_BYTES: usize = 16_777_215;
 
 const ENGINE_NAME: &str = "mysql";
-const READ_WIDGETS_SQL: &str = "SELECT id, name FROM widgets";
 const PROBE_SQL: &str = "SELECT 1";
 const WRITE_WIDGET_SQL: &str = "INSERT INTO widgets (id, name) VALUES (?, ?) AS new \
              ON DUPLICATE KEY UPDATE name = new.name";
@@ -60,6 +60,21 @@ const WRITE_WIDGET_SQL: &str = "INSERT INTO widgets (id, name) VALUES (?, ?) AS 
 #[derive(Debug, Clone)]
 pub struct Store {
     pool: MySqlPool,
+}
+
+impl Store {
+    async fn read_widget_rows(&self) -> Result<Vec<schema::RowRecord>, StoreError> {
+        let mut fetched = sqlx::query!("SELECT id, name FROM widgets").fetch(&self.pool);
+        let mut rows = Vec::new();
+        while let Some(row) = fetched
+            .try_next()
+            .await
+            .map_err(|err| Self::from_driver(StoreCode::Query, err))?
+        {
+            push_widget_row(&mut rows, row.id, row.name)?;
+        }
+        Ok(rows)
+    }
 }
 
 include!("../../store-sqlx-common.rs");

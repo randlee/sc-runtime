@@ -108,25 +108,10 @@ impl HookEvent {
 #[derive(Clone)]
 pub struct PythonHook {
     logger: sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
+    correlation: crate::RunCorrelation,
     program: PathBuf,
     module: PathBuf,
     env: ChildEnv,
-}
-
-/// True for a portable identifier: an ASCII letter or `_`, then ASCII
-/// letters, digits or `_`.
-///
-/// The one rule for a name a caller may use for a hook function or an
-/// environment variable, so every crate checks the same shape.
-///
-#[must_use]
-pub(crate) fn is_identifier(text: &str) -> bool {
-    let mut chars = text.chars();
-    chars
-        .next()
-        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
 impl std::fmt::Debug for PythonHook {
@@ -193,7 +178,7 @@ impl PythonHook {
         })
     }
 
-    pub(crate) fn with_correlation(mut self, correlation: crate::worker::RunCorrelation) -> Self {
+    pub(crate) fn with_correlation(mut self, correlation: crate::RunCorrelation) -> Self {
         self.correlation = correlation;
         self
     }
@@ -679,23 +664,23 @@ mod tests {
 
     #[test]
     fn identifier_examples() {
-        assert!(is_identifier("_hook2"));
-        assert!(!is_identifier("2hook"));
-        assert!(!is_identifier(""));
-        assert!(!is_identifier("a-b"));
+        assert!(crate::environment::is_identifier("_hook2"));
+        assert!(!crate::environment::is_identifier("2hook"));
+        assert!(!crate::environment::is_identifier(""));
+        assert!(!crate::environment::is_identifier("a-b"));
     }
 
-    #[test]
-    fn resolved_python_hook_retains_the_run_correlation_and_exact_logger() {
+    #[tokio::test]
+    async fn resolved_python_hook_retains_the_run_correlation_and_exact_logger() {
         let logger: sc_command::observability::SharedCanonicalLog =
             Arc::new(sc_command::observability::RecordingCanonicalLog::new(
                 sc_observability_types::ServiceName::new("python-context").unwrap(),
             ));
         let scheduler = crate::Scheduler::new_with_logger(
-            Arc::new(
-                crate::SqliteScheduleStore::open_in_memory(crate::ScheduleLimits::default())
-                    .unwrap(),
-            ),
+            Arc::new(crate::CronStorage::new(
+                crate::test_adapter::TestAdapter::default(),
+                crate::ScheduleLimits::default(),
+            )),
             Arc::new(crate::SystemClock),
             Arc::new(crate::SystemJitter),
             logger.clone(),
@@ -708,9 +693,9 @@ mod tests {
         )
         .unwrap();
         spec.hook = crate::HookTarget::python("context-hook.py").unwrap();
-        let row = scheduler.start(spec).unwrap();
+        let row = scheduler.start_async(spec).await.unwrap();
         let correlation =
-            crate::worker::run_correlation(&row, row.next_run_at.map(|at| at.as_datetime()));
+            crate::correlation::run_correlation(&row, row.next_run_at.map(|at| at.as_datetime()));
         struct Idle;
         #[async_trait::async_trait]
         impl crate::Job for Idle {

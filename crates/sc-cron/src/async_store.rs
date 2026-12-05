@@ -1,0 +1,218 @@
+//! Internal async dispatch for application stores and the bundled port.
+#[cfg(feature = "blocking")]
+use crate::ScheduleStore;
+use crate::{
+    CronError, CronStorage, Generation, NewSchedule, RunOutcome, ScheduleId, ScheduleName,
+    ScheduleQuery, StoreOperationContext, Timestamp,
+};
+use std::{any::Any, future::Future, pin::Pin, sync::Arc};
+
+pub type Value = Box<dyn Any + Send>;
+pub type Reply = Pin<Box<dyn Future<Output = Result<Value, CronError>> + Send>>;
+pub enum Request {
+    Create(NewSchedule, Timestamp),
+    Get(ScheduleId),
+    List,
+    Query(ScheduleQuery),
+    Record(ScheduleId, Generation, Timestamp, RunOutcome),
+    Next(ScheduleId, Generation, Timestamp),
+    Stop(ScheduleId, Generation, Timestamp, String),
+    Disable(ScheduleId, Generation, Timestamp, String),
+    Flags(Vec<(ScheduleName, bool)>),
+    Replace(NewSchedule, bool, Timestamp, Vec<(ScheduleName, bool)>),
+}
+pub trait AsyncStore: Send + Sync {
+    fn cooperative(&self) -> bool;
+    fn limits(&self) -> crate::ScheduleLimits;
+    fn attach_logger(&self, _logger: sc_command::observability::SharedCanonicalLog) {}
+    fn execute(self: Arc<Self>, request: Request, context: Option<StoreOperationContext>) -> Reply;
+}
+fn boxed<T: Send + 'static>(result: Result<T, CronError>) -> Result<Value, CronError> {
+    result.map(|x| Box::new(x) as Value)
+}
+#[cfg(feature = "blocking")]
+fn sync_execute<S: ScheduleStore>(store: &S, request: Request) -> Result<Value, CronError> {
+    match request {
+        Request::Create(row, at) => boxed(store.create(&row, at)),
+        Request::Get(id) => boxed(store.get(id)),
+        Request::List => boxed(store.list_active()),
+        Request::Query(query) => boxed(store.query(&query)),
+        Request::Record(id, generation, at, outcome) => {
+            boxed(store.record_run(id, generation, at, &outcome))
+        }
+        Request::Next(id, generation, at) => boxed(store.set_next(id, generation, at)),
+        Request::Stop(id, generation, at, reason) => boxed(store.stop(id, generation, at, &reason)),
+        Request::Disable(id, generation, at, reason) => {
+            boxed(store.disable(id, generation, at, &reason))
+        }
+        Request::Flags(flags) => boxed(store.set_enabled_many(&flags)),
+        Request::Replace(row, enabled, at, flags) => {
+            boxed(store.replace_and_set_enabled(&row, enabled, at, &flags))
+        }
+    }
+}
+#[cfg(feature = "blocking")]
+impl<S: ScheduleStore + 'static> AsyncStore for S {
+    fn limits(&self) -> crate::ScheduleLimits {
+        ScheduleStore::limits(self)
+    }
+    fn cooperative(&self) -> bool {
+        self.operation_support() == crate::StoreOperationSupport::Cooperative
+    }
+    fn execute(self: Arc<Self>, request: Request, context: Option<StoreOperationContext>) -> Reply {
+        Box::pin(async move {
+            let physical = crate::operation::PHYSICAL.try_with(Arc::clone).ok();
+            tokio::task::spawn_blocking(move || {
+                let _physical = physical;
+                match context {
+                    Some(context) => {
+                        self.with_operation_context(&context, |store| sync_execute(store, request))
+                    }
+                    None => sync_execute(self.as_ref(), request),
+                }
+            })
+            .await
+            .map_err(|error| {
+                crate::StoreError::new(crate::StoreErrorKind::Other, "store_task_failed")
+                    .with_source(error)
+            })?
+        })
+    }
+}
+impl AsyncStore for CronStorage {
+    fn limits(&self) -> crate::ScheduleLimits {
+        CronStorage::limits(self)
+    }
+    fn attach_logger(&self, logger: sc_command::observability::SharedCanonicalLog) {
+        CronStorage::attach_logger(self, logger);
+    }
+    fn cooperative(&self) -> bool {
+        true
+    }
+    fn execute(self: Arc<Self>, request: Request, context: Option<StoreOperationContext>) -> Reply {
+        Box::pin(async move {
+            use crate::storage::Change;
+            match request {
+                Request::Create(row, at) => boxed(self.create_scoped(&row, at, context).await),
+                Request::Get(id) => boxed(self.get_scoped(id, context.as_ref()).await),
+                Request::List => boxed(self.list_active_scoped(context.as_ref()).await),
+                Request::Query(query) => boxed(self.query_scoped(&query, context.as_ref()).await),
+                Request::Record(id, generation, at, outcome) => boxed(
+                    self.change(id, generation, Change::Record(at, outcome), context)
+                        .await,
+                ),
+                Request::Next(id, generation, at) => {
+                    boxed(self.change(id, generation, Change::Next(at), context).await)
+                }
+                Request::Stop(id, generation, at, reason) => boxed(
+                    self.change(id, generation, Change::Stop(at, reason), context)
+                        .await,
+                ),
+                Request::Disable(id, generation, at, reason) => boxed(
+                    self.change(id, generation, Change::Disable(at, reason), context)
+                        .await,
+                ),
+                Request::Flags(flags) => boxed(self.set_enabled_many_scoped(&flags, context).await),
+                Request::Replace(row, enabled, at, flags) => boxed(
+                    self.replace_scoped(&row, enabled, at, &flags, context)
+                        .await,
+                ),
+            }
+        })
+    }
+}
+pub(crate) async fn execute<T: Send + 'static>(
+    store: Arc<dyn AsyncStore>,
+    request: Request,
+    context: Option<StoreOperationContext>,
+) -> Result<T, CronError> {
+    store
+        .execute(request, context)
+        .await?
+        .downcast::<T>()
+        .map(|value| *value)
+        .map_err(|_| {
+            crate::StoreError::new(crate::StoreErrorKind::Other, "store_result_type_mismatch")
+                .into()
+        })
+}
+
+pub(crate) async fn get_scoped(
+    store: &Arc<dyn AsyncStore>,
+    id: ScheduleId,
+    context: Option<&StoreOperationContext>,
+) -> Result<Option<crate::Schedule>, CronError> {
+    execute(Arc::clone(store), Request::Get(id), context.cloned()).await
+}
+pub(crate) async fn list_active_scoped(
+    store: &Arc<dyn AsyncStore>,
+    context: Option<&StoreOperationContext>,
+) -> Result<Vec<crate::Schedule>, CronError> {
+    execute(Arc::clone(store), Request::List, context.cloned()).await
+}
+pub(crate) async fn query_scoped(
+    store: &Arc<dyn AsyncStore>,
+    query: &ScheduleQuery,
+    context: Option<&StoreOperationContext>,
+) -> Result<crate::SchedulePage, CronError> {
+    execute(
+        Arc::clone(store),
+        Request::Query(query.clone()),
+        context.cloned(),
+    )
+    .await
+}
+pub(crate) async fn change(
+    store: &Arc<dyn AsyncStore>,
+    id: ScheduleId,
+    generation: Generation,
+    change: crate::storage::Change,
+    context: Option<StoreOperationContext>,
+) -> Result<bool, CronError> {
+    let request = match change {
+        crate::storage::Change::Record(at, outcome) => Request::Record(id, generation, at, outcome),
+        crate::storage::Change::Next(at) => Request::Next(id, generation, at),
+        crate::storage::Change::Stop(at, reason) => Request::Stop(id, generation, at, reason),
+        crate::storage::Change::Disable(at, reason) => Request::Disable(id, generation, at, reason),
+    };
+    execute(Arc::clone(store), request, context).await
+}
+
+/// Runs a store operation under a controller-owned physical scope when supported.
+pub(crate) async fn scoped_call<T, F, Fut>(
+    store: Arc<dyn AsyncStore>,
+    controller: Arc<crate::operation::Controller>,
+    cooperative: bool,
+    cleanup: bool,
+    operation: F,
+) -> Result<T, CronError>
+where
+    T: Send + 'static,
+    F: FnOnce(Arc<dyn AsyncStore>, Option<StoreOperationContext>) -> Fut + Send + 'static,
+    Fut: Future<Output = Result<T, CronError>> + Send + 'static,
+{
+    if !cooperative {
+        return operation(store, None).await;
+    }
+    let root = StoreOperationContext::root(Arc::clone(&controller));
+    let context = if cleanup { root.terminal() } else { root };
+    if let Err(error) = context.check() {
+        if context.cleanup {
+            controller.record_cleanup(crate::TransactionOutcome {
+                admission: crate::CommitAdmission::NotAttempted,
+                persistence: crate::PersistenceOutcome::NoMutationAttempted,
+                completed_after_cutoff: true,
+            });
+        }
+        return Err(error);
+    }
+    let guard = controller.register(context.cleanup, context.external_deadline(), false)?;
+    controller
+        .run(guard, async move { operation(store, Some(context)).await })
+        .await
+}
+
+pub(crate) fn persistence_requires_reconciliation(cooperative: bool, error: &CronError) -> bool {
+    cooperative
+        && matches!(error, CronError::Store(error) if error.kind() == crate::StoreErrorKind::Indeterminate || error.transaction_outcome().is_some_and(|outcome| matches!(outcome.persistence, crate::PersistenceOutcome::Committed | crate::PersistenceOutcome::Indeterminate)))
+}

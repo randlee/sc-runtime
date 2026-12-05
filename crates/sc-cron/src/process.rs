@@ -325,7 +325,7 @@ pub(crate) async fn supervise_with_correlation(
     cap: usize,
     expiry: impl Future<Output = ()>,
     logger: sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
+    correlation: crate::RunCorrelation,
     retry_interrupted: bool,
 ) -> Result<(Captured, Option<io::Error>), crate::CronError> {
     let result: io::Result<(Captured, Option<io::Error>)> = async {
@@ -433,7 +433,7 @@ fn start_reap_timer(bound: tokio::sync::oneshot::Sender<()>) -> io::Result<()> {
 async fn reap_killed_with_timer(
     tree: &mut Tree,
     logger: &sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
+    correlation: crate::RunCorrelation,
     start_timer: impl FnOnce(tokio::sync::oneshot::Sender<()>) -> io::Result<()>,
 ) -> io::Result<()> {
     try_kill(tree, logger, correlation.clone());
@@ -447,34 +447,37 @@ async fn reap_killed_with_timer(
     await_reap(tree, logger, correlation, async {
         let _ = bounded.await;
     })
-    .await;
-    Ok(())
+    .await
 }
 
 async fn await_reap(
     tree: &mut Tree,
     logger: &sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
+    correlation: crate::RunCorrelation,
     bounded: impl Future<Output = ()>,
-) {
+) -> io::Result<()> {
     tokio::select! {
         biased;
-        _ = tree.child.wait() => tree.reaped = true,
+        result = tree.child.wait() => {
+            result.map_err(|error| stage_error("reap", error))?;
+            tree.reaped = true;
+        },
         () = bounded => {
             let mut fields = serde_json::Map::new();
             fields.insert("deadline_remaining_ms".into(), 0.into());
             if let Some(pid) = tree.child.id() { fields.insert("pid".into(), pid.into()); }
             let event = crate::component_event(logger.service_name().clone(), "cron.process", "child.reap_timeout",
                 sc_observability_types::Level::Warn, "timeout", Some("CHILD_REAP_TIMEOUT"), fields);
-            crate::worker::emit(logger, event, correlation.as_ref());
+            crate::events::emit(logger, event, correlation.as_ref());
         }
     }
+    Ok(())
 }
 
 fn try_kill(
     tree: &mut Tree,
     logger: &sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
+    correlation: crate::RunCorrelation,
 ) {
     if let Err(error) = tree.child.start_kill() {
         kill_failed(logger, correlation, tree.child.id(), &error);
@@ -483,7 +486,7 @@ fn try_kill(
 
 fn kill_failed(
     logger: &sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
+    correlation: crate::RunCorrelation,
     pid: Option<u32>,
     error: &io::Error,
 ) {
@@ -501,7 +504,7 @@ fn kill_failed(
         Some("CHILD_KILL_FAILED"),
         fields,
     );
-    crate::worker::emit(logger, event, correlation.as_ref());
+    crate::events::emit(logger, event, correlation.as_ref());
 }
 
 /// Writes `input` to the child and closes its stdin.
@@ -570,6 +573,47 @@ mod tests {
         }
     }
 
+    #[derive(Debug)]
+    struct FailedWait(Arc<std::sync::atomic::AtomicUsize>);
+    impl ChildWrapper for FailedWait {
+        fn inner(&self) -> &dyn ChildWrapper {
+            self
+        }
+        fn inner_mut(&mut self) -> &mut dyn ChildWrapper {
+            self
+        }
+        fn into_inner(self: Box<Self>) -> Box<dyn ChildWrapper> {
+            self
+        }
+        fn id(&self) -> Option<u32> {
+            Some(42)
+        }
+        fn start_kill(&mut self) -> io::Result<()> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        }
+        fn wait(
+            &mut self,
+        ) -> std::pin::Pin<Box<dyn Future<Output = io::Result<ExitStatus>> + Send + '_>> {
+            Box::pin(async { Err(io::Error::other("controlled wait failure")) })
+        }
+    }
+    #[tokio::test]
+    async fn failed_reap_wait_reports_error_and_keeps_drop_cleanup_armed() {
+        let kills = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let mut tree = Tree {
+            child: Box::new(FailedWait(Arc::clone(&kills))),
+            reaped: false,
+        };
+        let error = reap_killed_with_timer(&mut tree, &crate::noop_logger(), None, |_| Ok(()))
+            .await
+            .unwrap_err();
+        assert_eq!(error.to_string(), "reap: controlled wait failure");
+        assert!(!tree.reaped);
+        drop(tree);
+        assert_eq!(kills.load(std::sync::atomic::Ordering::SeqCst), 2);
+    }
+
     /// Injects timer creation failure with a child whose wait never completes.
     async fn failed_reap_timer(
         logger: sc_command::observability::SharedCanonicalLog,
@@ -588,14 +632,16 @@ mod tests {
     /// Returns whether an unreapable fake child was reaped after an immediate bound.
     async fn failed_kill_and_reap(
         logger: sc_command::observability::SharedCanonicalLog,
-        correlation: crate::worker::RunCorrelation,
+        correlation: crate::RunCorrelation,
     ) -> bool {
         let mut tree = Tree {
             child: Box::new(Unreapable),
             reaped: false,
         };
         try_kill(&mut tree, &logger, correlation.clone());
-        await_reap(&mut tree, &logger, correlation, std::future::ready(())).await;
+        await_reap(&mut tree, &logger, correlation, std::future::ready(()))
+            .await
+            .unwrap();
         tree.reaped
     }
 

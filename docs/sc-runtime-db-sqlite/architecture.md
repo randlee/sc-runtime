@@ -81,7 +81,7 @@ production metric updates merely to support tests.
 | --- | --- | --- |
 | `writer/batch.rs`, `writer/ops.rs`, removed `writer/stmt_cache.rs` (.58) | Delete the empty statement-cache unit and forwarding arguments. | No operation uses a cached statement. SQL, savepoint and commit order are preserved. |
 | `writer/batch.rs` (.60) | Clone batch errors directly, remove the unused target argument and clone wrapper. | Each caller receives an owned error; a pre-existing operation error still wins over a batch commit error. |
-| `reader_pool.rs` (.63) | Delete the unused optional owned semaphore permit and class-submit wrapper; keep `submit_at`. | All callers passed `None`; connection-budget validation is retained. |
+| `reader_pool.rs` (.63) | Delete the unused optional owned semaphore permit and class-submit wrapper; keep `submit_at`. | All callers passed `None`. Run-2 `.105.8` subsequently removes the unused tool-class configuration and its validation; no tool-class admission port remains. |
 | `reader_pool.rs` (.59 / B2) | Inject a private quarantine dispatcher. Production still waits on the OS-thread grace timer; tests explicitly invoke the pending check. Test-only frozen native time, reclamation signals, queue notification and lifecycle gates replace watchdog races, wall budgets and yield polling. | Test outcomes follow explicit inputs and signals. Quarantine before release and reclaim before watchdog cover both outcomes; parallel reads rendezvous, queue tests hold the worker, and live SQLite interruption holds a VM through its progress callback. |
 | `reader_pool.rs` (.61) | Replace separate active flag / request-ID atomics with one mutex-protected optional ID. Hold it across ID comparison and interrupt or quarantine CAS, and across worker activation or clearing/status observation; release it during SQL. | Prevent an expired request interrupting its successor or quarantining an already-reclaimed worker. Gated tests check the handler fence, completed SQL, reclamation and subsequent real SQL in that order. |
 | `reader_pool.rs` (.69) | Extract active execution and reclamation into `handle_active_request`, keeping admission in `run_worker`. Lock, counter and test-gate ordering is preserved. | Pass the function-length gate without allowances or baseline changes. |
@@ -132,6 +132,21 @@ Reader-operation errors pass through unchanged inside the lane result, avoiding 
 
 ### Wave 3 review differences
 
+Run-2 `.150` bounds native reader test waits and joins with failure-only
+`hexide-testing` guards. File query fixtures retain the dev-only hang budget,
+with both in-memory and file-backed construction checked; count/delete query
+coverage now runs on real Tokio time instead of the paused-native helper.
+Timeout advice explicitly treats an accepted write as an unknown outcome that
+may still commit and forbids automatic retry. A controlled admitted-message
+fixture drives the retained work through the native batch commit after its
+caller times out. Native trigger refusal also crosses the public writer reply
+as `Constraint` with its original rusqlite source; the pre-existing typed
+classification and public `Option<&'static str>` observability code need no
+production change. Replacement-failure warnings retain the spawn error, and the queue/boundary
+comments describe the actual ownership and dependency edges. Dedicated writer
+`block_on` comments cite ADR-RUN-0011
+point 6 and ADR-RUN-0023 for their local exception.
+
 Run-2 `.139.5` corrects retained reader handles also present in atm-core
 `08db61f4`: each reader publishes a completion flag after its final registry
 update. Replacement removes signalled retired handles under the registry lock
@@ -149,6 +164,56 @@ quarantined reader while shutdown takes its handle before retirement.
 | `batch.rs`, `writer/ops.rs`, `error.rs` (.83, .84) | Separate generated statement preparation from execution for schema classification; mark snapshot conflicts retryable. | Real missing-table write/read/count and WAL snapshot tests prove typed behavior without message parsing. Runtime errors and native sources are preserved. |
 | `shared_db.rs`, `error.rs`, public error tests (.88) | Disable double-quoted-string fallback for DML and DDL on every writer/reader connection; restrict generic `SQLITE_ERROR` prepare-time schema classification to missing tables or columns, retaining other native classifications. | Unknown quoted columns must fail instead of becoming string data. Real write/read/read_all/read_where/count cases prove refusal, and an over-large filter proves other preparation errors stay `Other`. |
 
+## Wave 4 atomic units and blocking ports (.50)
+
+`SharedDb::apply_schema` executes application-owned schema SQL through the existing serial writer queue. Async `AtomicStorage` keeps the producer on its caller task and sends typed commands to a lazy native bridge. Public clones share one bridge owner; the bridge's private database view has an empty owner to avoid a cycle. The bridge adds one OS thread and a bounded 256-message admission channel when first used, and opens no additional SQLite connection. It runs the copied `with_transaction` over the existing writer connection. A terminal reply waits for the outer transaction to finish.
+
+Each statement uses the same native read/write/insert/query/count implementation and savepoint functions for both drivers. A failed statement rolls back its own savepoint before its error reaches the producer; a producer can then commit the remaining statements. If SQLite aborts the entire unit, the native interpreter retains the first typed error, refuses later commands and preserves that source through completion. File-backed async read-only units use a deferred snapshot on the reader pool; memory read-only units use the writer bridge. The handle rejects mutations in read-only mode before native admission.
+
+`BlockingStorage`, `BlockingStorageQuery` and `BlockingAtomicStorage` are enabled by `blocking` and run from a plain caller thread without a runtime. Ordinary blocking reads restore the copied reader-pool ingress; writes restore the copied writer `submit` port. Blocking atomic units use the same bridge, commands, statement functions and commit acknowledgement as async units. They wait synchronously and must not run on a writer/bridge thread or an async runtime worker. Native writer/bridge thread names are detected and refused with `DBSQ.BLOCKING_CONTEXT`. The producer's values remain on its caller thread.
+
+Async read-write admission and producer expiry use the copied ten-second writer budget; async read-only expiry uses the reader-pool request budget. Expiry before producer completion is `DBSQ.DEADLINE_EXCEEDED`, and cancellation closes the command sender so the native unit rolls back. Blocking admission and statement reply waits use the copied writer bound. Once a terminal command is submitted, both drivers await the actual SQLite outcome without substituting a deadline for a completed commit. Native execution and lock waits keep the copied behavior. Both drivers rerun only `Conflict`, with the contract doubles' five-attempt cap; other errors are returned without a retry. The same bounded shutdown policy remains in force.
+
+Wave-4 review fix `.101` removes `ReplySlot::is_closed`: standard blocking senders cannot query receiver liveness, and command-channel closure already drives producer cancellation and RAII rollback. The bridge catches native-operation unwinds, closes the active caller's reply and preserves rollback before reuse. Blocking-context errors name a separate native caller thread as recovery. Tests hold the real commit hook while advancing the async producer clock, then release to successful commit or native veto; blocking tests exercise both terminal outcomes through the same bridge. The schema-code test executes a SQLite UDF returning `SQLITE_SCHEMA`, proving native execution-code classification without claiming that normal DDL defeats automatic reprepare. The facade still has five root exports: storage traits are implementations, and `apply_schema` is a method on `SharedDb`, as confirmed by the architect.
+
+| Files | Source / difference | Reason and proof |
+| --- | --- | --- |
+| `transaction.rs`, `transaction/bridge.rs`, `reply.rs`, `async_impl/transaction.rs` | Copy the command/savepoint protocol from `8c12261`, plus the read-induced abort latch from `5eba89a`; preserve the typed error policy from `fb0924c`/`f0cff44` through the current `StorageError` mapper. Remove obsolete ATM/native-wrapper conversions. | Caller-borrowing atomic producers, per-statement isolation, retained abort cause and final commit acknowledgement. Real SQLite transaction, cancellation, snapshot, deferred-commit and read-induced rollback cases retain their assertions. |
+| `shared_db.rs`, `shared_db_reader_lanes.rs`, `writer/mod.rs`, `reader_pool.rs`, `writer/ops.rs` | Restore only live queue/transaction/target, synchronous ingress and insert/descriptor paths from `b98c850`/`8c12261`; existing async count/delete stay. Add `apply_schema` on the serial queue. | Both trait sets share one database and statement layer. Plain-thread blocking conformance and repeated `IF NOT EXISTS` schema application prove the public ports. |
+| `blocking_impl/mod.rs`, common driver/bridge and reply code | Both trait implementations use one command driver/admission path. Restore only the Sync reply transport from `d680655`; remove its redundant Waiting/Drop machinery after queued/active cancellation tests prove native rollback and bridge reuse. | A borrowed SQLite connection cannot implement the contract's `Send` driver. Native channels preserve that bound without another connection or interpreter. |
+| Both driver ports, `writer/ops.rs` | Remove repeated post-reply `written` checks, use one rows-output decoder and one plain conflict retry-decision function. | The shared native check already refuses before savepoint commit; a NOCASE-key/trigger regression proves side-effect rollback before outer commit. Async/blocking producer conflict cases prove retry-once success and exhaustion after five attempts. |
+| Test-only bridge completion hook and shared `test_util::HangGuard` | Native completion signals after outer transaction cleanup. The paused-clock deadline case waits for producer entry, advances expiry, awaits rollback completion, resumes the clock and proves a later write commits. Reuse the existing OS-only hang guard so advancing Tokio time cannot expire the test's own guard. | Deterministic deadline ordering without scheduler/load assumptions. The helper remains in the dev-only excluded test utility file; production budgets are unchanged. |
+| Writer path tests | Controlled real batches prove savepoint isolation, deferred commit-failure fanout, typed panic replies, post-admission reply expiry and shutdown drain/join. A test-only typed panic operation drives the existing native catch/rollback path. | Restore the write-path regression coverage required by the phase plan; no production fault selector or timing-based success criterion. |
+
+The conformance suites run against real `SharedDb` instances in async, both-feature and true blocking-only builds. The copied SQLx resolution fixture retains the native-library policy. Its cache-only graph change restores `hashlink 0.12.2` for the live `prepare_cached` insert caller, retaining other package versions. The `functions` dev feature supports the controlled `SQLITE_IOERR` read rollback tests; those tests do not claim a physical disk failure.
+
+## Native batch rollback correction (.161.4)
+
+The atm-core `08db61f4` batch loop can continue after a trigger's
+`RAISE(ROLLBACK)` ends its outer transaction. Later savepoints then become
+outermost and their release can durably commit writes whose replies report
+failure. After each queued operation the writer now checks native autocommit
+state. If the outer transaction ended, it discards the stale wrapper without
+another SQL command, fails earlier successes with the rollback cause, retains
+operation-specific errors, and explicitly fails remaining unattempted work.
+Normal batch order and commit-before-success replies are unchanged. Real
+SQLite regressions cover rollback at each of three operation positions, both
+reply types, audit rollback, and successful reuse in the next batch. This is
+a defect correction under REQ-DBSQ-0023; write-rate impact is measured separately.
+
+## Refused delete correction (.161.24)
+
+The copied/restored delete path accepts zero SQLite changes as absence, but a
+`BEFORE DELETE` trigger can retain the row with `RAISE(IGNORE)` after writing
+an audit row. For a zero-change delete the native operation now checks the
+same full-key predicate inside its existing savepoint. A retained key returns
+a typed, non-retryable `Constraint` refusal; dropping the failed savepoint
+rolls back earlier trigger effects. A genuinely absent key still returns
+false and an ordinary deletion still returns true. File-backed public async
+and blocking regressions verify all three outcomes and the audit rollback.
+
 ## Dependencies
 
-The copy at atm-core `08db61f4` requires `tracing` for reader and writer diagnostics and `sc-lint-attributes` for the copied writer's single dedicated-runtime allowance. Wave 3 removes `serde` and the `serde_json` test dependency with the last ATM error serialization use. `rusqlite` supplies native SQLite with `bundled` and `hooks` and default features disabled; version 0.43 retains the native-library security floor and resolves alongside SQLx 0.9.1. Tokio drives bounded queues, replies, deadlines and the dedicated writer runtime; `sc-storage` owns the consumer traits and public error type. `tempfile` and Tokio test utilities are test dependencies. The own dev dependency alone enables `test-util`; the normal library build excludes it.
+With neither `async` nor `blocking`, the crate has no store API and compiles empty; the crate and its public-API integration tests share that feature gate.
+
+The copy at atm-core `08db61f4` requires `tracing` for reader and writer diagnostics and `sc-lint-attributes` for the copied writer's single dedicated-runtime allowance. Wave 3 removes `serde` and the `serde_json` test dependency with the last ATM error serialization use. `rusqlite` supplies native SQLite with `bundled`, `hooks` and the restored `cache` feature and default features disabled; version 0.43 retains the native-library security floor and resolves alongside SQLx 0.9.1. Tokio drives bounded queues, replies, deadlines and the dedicated writer runtime; `sc-storage` owns the consumer traits and public error type. `tempfile` and Tokio test utilities are test dependencies. The own dev dependency alone enables `test-util`; the normal library build excludes it.

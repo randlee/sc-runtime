@@ -1,6 +1,7 @@
 #![cfg(test)]
 //! Atomic flag transitions observed across the actual native commit boundary.
 use super::*;
+use crate::ScheduleSpec;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},

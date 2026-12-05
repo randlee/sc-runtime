@@ -9,9 +9,11 @@ mod child_env;
 #[cfg(unix)]
 use std::path::PathBuf;
 #[cfg(unix)]
-use std::process::{Child, ExitStatus};
+use std::process::ExitStatus;
 #[cfg(unix)]
 use std::time::Duration;
+#[cfg(unix)]
+use tokio::process::Child;
 
 #[cfg(unix)]
 use sc_runtime::DaemonConfig;
@@ -162,6 +164,8 @@ impl ChildGuard {
             .env("SC_RUNTIME_SIGNAL_DIR", dir)
             .env("SC_RUNTIME_SIGNAL_ENDPOINT", endpoint)
             .env(common::SYNC_SOCK_ENV, sync_sock);
+        let mut command = tokio::process::Command::from(command);
+        command.kill_on_drop(true);
         Self {
             child: Some(command.spawn().expect("spawn")),
         }
@@ -170,42 +174,32 @@ impl ChildGuard {
     fn signal(&self, signal: &str) {
         let child = self.child.as_ref().expect("child still owned");
         let status = child_env::command("kill")
-            .args([format!("-{signal}"), child.id().to_string()])
+            .args([
+                format!("-{signal}"),
+                child.id().expect("child id").to_string(),
+            ])
             .status()
             .expect("kill");
         assert!(status.success(), "kill -{signal}");
     }
 
     async fn wait_or_kill(&mut self, timeout: Duration) -> ExitStatus {
-        let mut child = self.child.take().expect("child still owned");
-        let pid = child.id();
-        let (tx, rx) = std::sync::mpsc::channel();
-        let waiter = std::thread::spawn(move || {
-            let waited = child.wait();
-            let _ = tx.send(waited);
-        });
-        match rx.recv_timeout(timeout) {
+        let child = self.child.as_mut().expect("child still owned");
+        let pid = child.id().expect("child id");
+        match tokio::time::timeout(timeout, child.wait()).await {
             Ok(Ok(status)) => {
-                let _ = waiter.join();
+                self.child.take();
                 status
             }
             Ok(Err(err)) => panic!("wait for child: {err}"),
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                panic!("child wait disconnected");
-            }
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                let _ = child_env::command("kill")
-                    .args(["-KILL", &pid.to_string()])
-                    .status();
-                match rx.recv_timeout(common::HANG_GUARD) {
-                    Ok(Ok(status)) => {
-                        let _ = waiter.join();
-                        panic!("child {pid} did not exit within {timeout:?}; killed ({status})");
-                    }
-                    other => panic!(
-                        "child {pid} did not exit within {timeout:?}; kill follow-up {other:?}"
-                    ),
-                }
+            Err(_) => {
+                child.start_kill().expect("kill timed-out child");
+                let status = tokio::time::timeout(common::HANG_GUARD, child.wait())
+                    .await
+                    .expect("reap guard")
+                    .expect("reap child");
+                self.child.take();
+                panic!("child {pid} did not exit within {timeout:?}; killed ({status})");
             }
         }
     }
@@ -222,10 +216,10 @@ impl ChildGuard {
         }
     }
 
-    fn kill_and_reap(&mut self) {
+    async fn kill_and_reap(&mut self) {
         if let Some(mut child) = self.child.take() {
-            let _ = child.kill();
-            let _ = child.wait();
+            let _ = child.start_kill();
+            let _ = child.wait().await;
         }
     }
 }
@@ -233,7 +227,9 @@ impl ChildGuard {
 #[cfg(unix)]
 impl Drop for ChildGuard {
     fn drop(&mut self) {
-        self.kill_and_reap();
+        if let Some(child) = &mut self.child {
+            let _ = child.start_kill();
+        }
     }
 }
 
@@ -328,7 +324,7 @@ async fn expect_sync(
             if let Some(status) = child.try_wait() {
                 panic!("{failure} at {endpoint}: child exited {status} ({err})");
             }
-            child.kill_and_reap();
+            child.kill_and_reap().await;
             panic!("{failure} at {endpoint} ({err})");
         }
     }

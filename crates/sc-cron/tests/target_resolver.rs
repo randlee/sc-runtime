@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! A hook target stored on each schedule row, and the one-shot run of what is
 //! due (`Scheduler::run_due`), through the public API on a manual clock over
 //! the recording store.

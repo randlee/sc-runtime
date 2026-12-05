@@ -25,13 +25,49 @@ use crate::clock::sleep_until_monotonic;
 use crate::coord::NameInFlightGuard;
 #[cfg(feature = "monty")]
 use crate::coord::RunCoord;
+use crate::storage::Change;
 use crate::worker::{
     RunCorrelation, event_record, failed_outcome, join_failure_detail, launched_fields, resolve,
     run_correlation, run_target_with_environment,
 };
 
-pub(super) async fn record_due<S, C, J>(
-    core: Arc<Core<S, C, J>>,
+async fn due_change<C: Clock, J: JitterSource>(
+    core: &Core<C, J>,
+    id: crate::ScheduleId,
+    generation: crate::Generation,
+    change: Change,
+) -> Result<bool, CronError> {
+    let cooperative = core.store.cooperative();
+    crate::async_store::scoped_call(
+        Arc::clone(&core.store),
+        Arc::clone(&core.controller),
+        cooperative,
+        false,
+        move |store, context| async move {
+            crate::async_store::change(&store, id, generation, change, context).await
+        },
+    )
+    .await
+}
+
+async fn due_list<C: Clock, J: JitterSource>(
+    core: &Core<C, J>,
+) -> Result<Vec<Schedule>, CronError> {
+    let cooperative = core.store.cooperative();
+    crate::async_store::scoped_call(
+        Arc::clone(&core.store),
+        Arc::clone(&core.controller),
+        cooperative,
+        false,
+        |store, context| async move {
+            crate::async_store::execute(store, crate::async_store::Request::List, context).await
+        },
+    )
+    .await
+}
+
+pub(super) async fn record_due<C, J>(
+    core: Arc<Core<C, J>>,
     logger: sc_command::observability::SharedCanonicalLog,
     row: &Schedule,
     report: Report,
@@ -39,7 +75,6 @@ pub(super) async fn record_due<S, C, J>(
     correlation: RunCorrelation,
 ) -> DueRun
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
@@ -55,7 +90,7 @@ where
         Report::Delete(_) => "stop",
         Report::Ran(_) => "record_run",
     };
-    let result = blocking(move || persist_report(core, id, generation, at, report, next)).await;
+    let result = persist_report(core, id, generation, at, report, next).await;
     for event in recording_events(
         logger.service_name().clone(),
         row,
@@ -63,7 +98,7 @@ where
         result,
         operation,
     ) {
-        crate::worker::emit(&logger, Some(event), correlation.as_ref());
+        crate::events::emit(&logger, Some(event), correlation.as_ref());
     }
     DueRun {
         name: row.spec.name.clone(),
@@ -71,8 +106,8 @@ where
     }
 }
 
-fn persist_report<S: ScheduleStore, C: Clock, J: JitterSource>(
-    core: Arc<Core<S, C, J>>,
+async fn persist_report<C: Clock, J: JitterSource>(
+    core: Arc<Core<C, J>>,
     id: crate::ScheduleId,
     generation: crate::Generation,
     at: Timestamp,
@@ -87,22 +122,26 @@ fn persist_report<S: ScheduleStore, C: Clock, J: JitterSource>(
         }
     };
     match report {
-        Report::Disable(reason) => core.store.disable(id, generation, at, &reason).map(write),
+        Report::Disable(reason) => due_change(&core, id, generation, Change::Disable(at, reason))
+            .await
+            .map(write),
         Report::Delete(reason) => {
             core.signal_reload();
-            core.store.stop(id, generation, at, &reason).map(write)
+            due_change(&core, id, generation, Change::Stop(at, reason))
+                .await
+                .map(write)
         }
         Report::Ran(outcome) => {
-            if !core.store.record_run(id, generation, at, &outcome)? {
+            if !due_change(&core, id, generation, Change::Record(at, outcome)).await? {
                 return Ok(Finish::Fenced);
             }
-            let follow_up = match next {
-                Some(next) => core
-                    .store
-                    .set_next(id, generation, Timestamp::from_datetime(next)),
-                None => core.store.stop(id, generation, at, EXHAUSTED),
+            let change = match next {
+                Some(next) => Change::Next(Timestamp::from_datetime(next)),
+                None => Change::Stop(at, EXHAUSTED.into()),
             };
-            Ok(follow_up_finish(follow_up))
+            Ok(follow_up_finish(
+                due_change(&core, id, generation, change).await,
+            ))
         }
     }
 }
@@ -178,14 +217,13 @@ pub(super) fn last_outcome_refused(row: &Schedule) -> bool {
 /// Ends a final run whose record committed and whose `stop` did not.
 pub(super) async fn end_recorded_final<S, C, J>(scheduler: &Scheduler<S, C, J>, row: &Schedule)
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
     let (id, generation) = (row.id, row.generation);
     let at = Timestamp::from_datetime(scheduler.core.clock.now());
     let core = Arc::clone(&scheduler.core);
-    match blocking(move || core.store.stop(id, generation, at, EXHAUSTED)).await {
+    match due_change(&core, id, generation, Change::Stop(at, EXHAUSTED.into())).await {
         Ok(true) => {
             crate::worker::log(
                 &scheduler.coord.logger,
@@ -242,12 +280,11 @@ pub(super) async fn drive<S, C, J>(
     job: Arc<dyn Job>,
 ) -> Result<Vec<DueRun>, CronError>
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
     let core = Arc::clone(&scheduler.core);
-    let rows = super::blocking(move || core.store.list_active()).await?;
+    let rows = due_list(&core).await?;
     let now = scheduler.core.clock.now();
     let mut runs = Vec::new();
     for row in rows {
@@ -265,7 +302,6 @@ async fn launch_row<S, C, J>(
     now: DateTime<Utc>,
 ) -> Option<Launched>
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
@@ -297,7 +333,10 @@ where
         return None;
     }
     let monotonic = scheduler.core.clock.monotonic_now();
-    let deadline = row.deadline(monotonic);
+    let Some(deadline) = row.deadline(monotonic) else {
+        drop(name_guard);
+        return Some(overflowed_due(row, next, correlation));
+    };
     let clock = Arc::clone(&scheduler.core.clock);
     crate::worker::log(
         &scheduler.coord.logger,
@@ -330,13 +369,21 @@ where
     ))
 }
 
+fn overflowed_due(
+    row: Schedule,
+    next: Option<DateTime<Utc>>,
+    correlation: RunCorrelation,
+) -> Launched {
+    let handle = tokio::spawn(async { Report::Ran(crate::worker::deadline_overflow()) });
+    (row, next, DueTask::Abortable(handle), correlation)
+}
+
 async fn store_next_before_launch<S, C, J>(
     scheduler: &Scheduler<S, C, J>,
     row: &Schedule,
     next: Option<DateTime<Utc>>,
 ) -> bool
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
@@ -346,7 +393,7 @@ where
     let core = Arc::clone(&scheduler.core);
     let (id, generation) = (row.id, row.generation);
     let stamp = Timestamp::from_datetime(next_at);
-    match super::blocking(move || core.store.set_next(id, generation, stamp)).await {
+    match due_change(&core, id, generation, Change::Next(stamp)).await {
         Ok(true) => true,
         Ok(false) => {
             crate::worker::log(
@@ -366,7 +413,10 @@ where
                 serde_json::json!({"error": error.to_string()}),
                 None,
             );
-            true
+            !crate::async_store::persistence_requires_reconciliation(
+                core.store.cooperative(),
+                &error,
+            )
         }
     }
 }
@@ -414,7 +464,6 @@ fn spawn_monty_due<S, C, J>(
     correlation: RunCorrelation,
 ) -> Launched
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
@@ -448,7 +497,6 @@ where
 
 async fn collect_runs<S, C, J>(scheduler: &Scheduler<S, C, J>, runs: Vec<Launched>) -> Vec<DueRun>
 where
-    S: ScheduleStore + 'static,
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
@@ -725,16 +773,16 @@ mod tests {
             ServiceName::new("joined").unwrap(),
         ));
         let scheduler = crate::Scheduler::new_with_logger(
-            Arc::new(
-                crate::SqliteScheduleStore::open_in_memory(crate::ScheduleLimits::default())
-                    .unwrap(),
-            ),
+            Arc::new(crate::CronStorage::new(
+                crate::test_adapter::TestAdapter::default(),
+                crate::ScheduleLimits::default(),
+            )),
             Arc::new(crate::SystemClock),
             Arc::new(crate::SystemJitter),
             log.clone(),
         );
         let row = scheduler
-            .start(
+            .start_async(
                 crate::ScheduleSpec::new(
                     "native",
                     "* * * * *",
@@ -743,6 +791,7 @@ mod tests {
                 )
                 .unwrap(),
             )
+            .await
             .unwrap();
         let task: tokio::task::JoinHandle<super::Report> = tokio::spawn(async {
             panic!("native join");
@@ -778,7 +827,7 @@ mod tests {
             }
             let task = tokio::spawn(panic_due());
             let row = scheduler
-                .start(
+                .start_async(
                     crate::ScheduleSpec::new(
                         "monty-joined",
                         "* * * * *",
@@ -787,6 +836,7 @@ mod tests {
                     )
                     .unwrap(),
                 )
+                .await
                 .unwrap();
             let runs = super::collect_runs(
                 &scheduler,
@@ -813,12 +863,11 @@ mod tests {
                 events[1].diagnostic.as_ref().unwrap().code.as_str(),
                 "JOB_FAILED"
             );
-            use crate::ScheduleStore;
             assert_eq!(
                 scheduler
-                    .core
-                    .store
+                    .store()
                     .get(row.id)
+                    .await
                     .unwrap()
                     .unwrap()
                     .last_outcome,
@@ -838,16 +887,16 @@ mod tests {
         ));
         let clock = Arc::new(crate::SystemClock);
         let scheduler = crate::Scheduler::new_with_logger(
-            Arc::new(
-                crate::SqliteScheduleStore::open_in_memory(crate::ScheduleLimits::default())
-                    .unwrap(),
-            ),
+            Arc::new(crate::CronStorage::new(
+                crate::test_adapter::TestAdapter::default(),
+                crate::ScheduleLimits::default(),
+            )),
             clock.clone(),
             Arc::new(crate::SystemJitter),
             log.clone(),
         );
         let row = scheduler
-            .start(
+            .start_async(
                 crate::ScheduleSpec::new(
                     "wrong-target",
                     "* * * * *",
@@ -856,6 +905,7 @@ mod tests {
                 )
                 .unwrap(),
             )
+            .await
             .unwrap();
         let coord = Arc::clone(&scheduler.coord);
         let report = super::tick_report(
@@ -877,5 +927,145 @@ mod tests {
             .filter_map(|e| e.diagnostic.as_ref().map(|d| d.code.as_str().to_owned()))
             .collect();
         assert_eq!(codes, ["MONTY_TICK"]);
+    }
+}
+
+#[cfg(all(test, feature = "test-utils"))]
+mod scoped_store_tests {
+    use super::*;
+    use crate::{
+        AsyncStore, CronStorage, ManualClock, NewSchedule, ScheduleLimits, ScheduleSpec, SeqJitter,
+    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    fn schedule() -> NewSchedule {
+        let now: Timestamp = "2026-12-05T00:00:00Z".parse().unwrap();
+        NewSchedule {
+            spec: ScheduleSpec::new(
+                "due",
+                "* * * * *",
+                std::time::Duration::from_secs(10),
+                serde_json::json!({}),
+            )
+            .unwrap(),
+            jitter: std::time::Duration::ZERO,
+            next_run_at: now,
+        }
+    }
+    fn fixture() -> (
+        sc_storage::conformance::MemoryStorage,
+        Arc<CronStorage>,
+        Arc<ManualClock>,
+    ) {
+        let memory = sc_storage::conformance::MemoryStorage::new();
+        let store = Arc::new(CronStorage::new(memory.clone(), ScheduleLimits::default()));
+        let clock = Arc::new(ManualClock::new(schedule().next_run_at.as_datetime()));
+        (memory, store, clock)
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn due_store_call_is_owned_through_parked_commit_and_stop() {
+        let (memory, store, clock) = fixture();
+        let row = store
+            .create(&schedule(), schedule().next_run_at)
+            .await
+            .unwrap();
+        let scheduler = Scheduler::new(Arc::clone(&store), clock, Arc::new(SeqJitter::default()));
+        let core = Arc::clone(&scheduler.core);
+        let controller = Arc::clone(&core.controller);
+        let gate = memory.hold_commit();
+        let next: Timestamp = "2026-12-05T00:01:00Z".parse().unwrap();
+        let task = tokio::spawn(async move {
+            due_change(&core, row.id, row.generation, Change::Next(next)).await
+        });
+        gate.wait_parked();
+        assert!(
+            controller.has_active_work(),
+            "parked physical write remains registered"
+        );
+        controller.cancel();
+        assert!(
+            controller.has_active_work(),
+            "shutdown must retain physical ownership"
+        );
+        gate.release();
+        let error = tokio::time::timeout(ManualClock::HANG_GUARD, task)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap_err();
+        let CronError::Store(error) = error else {
+            panic!("typed cancellation")
+        };
+        assert_eq!(
+            error.transaction_outcome().unwrap().persistence,
+            crate::PersistenceOutcome::Committed
+        );
+        controller.join().await;
+        assert!(!controller.has_active_work());
+        assert_eq!(
+            store.list_active().await.unwrap()[0].next_run_at,
+            Some(next)
+        );
+    }
+
+    struct IndeterminateNext {
+        inner: Arc<CronStorage>,
+    }
+    impl AsyncStore for IndeterminateNext {
+        fn cooperative(&self) -> bool {
+            true
+        }
+        fn limits(&self) -> ScheduleLimits {
+            self.inner.limits()
+        }
+        fn execute(
+            self: Arc<Self>,
+            request: crate::async_store::Request,
+            context: Option<crate::StoreOperationContext>,
+        ) -> crate::async_store::Reply {
+            if matches!(request, crate::async_store::Request::Next(..)) {
+                Box::pin(async {
+                    Err(crate::StoreError::new(
+                        crate::StoreErrorKind::Indeterminate,
+                        "injected next result",
+                    )
+                    .into())
+                })
+            } else {
+                Arc::clone(&self.inner).execute(request, context)
+            }
+        }
+    }
+    struct CountJob(Arc<AtomicUsize>);
+    #[async_trait::async_trait]
+    impl crate::Job for CountJob {
+        async fn should_stop(&self, _: &serde_json::Value) -> crate::StopDecision {
+            crate::StopDecision::Continue
+        }
+        async fn run(&self, _: &serde_json::Value, _: std::time::Instant) -> crate::RunOutcome {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            crate::RunOutcome::Ok
+        }
+    }
+    #[tokio::test]
+    async fn due_run_does_not_launch_after_indeterminate_next_write() {
+        let (_, store, clock) = fixture();
+        store
+            .create(&schedule(), schedule().next_run_at)
+            .await
+            .unwrap();
+        let scheduler = Scheduler::new(
+            Arc::new(IndeterminateNext { inner: store }),
+            clock,
+            Arc::new(SeqJitter::default()),
+        );
+        let calls = Arc::new(AtomicUsize::new(0));
+        let runs = scheduler
+            .run_due(Arc::new(CountJob(Arc::clone(&calls))))
+            .await
+            .unwrap();
+        assert!(runs.is_empty());
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
     }
 }

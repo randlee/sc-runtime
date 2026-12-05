@@ -92,34 +92,4 @@ pub(crate) fn open(path: impl AsRef<std::path::Path>) -> Result<crate::SharedDb,
     )
 }
 
-#[cfg(test)]
-pub(crate) fn observability() -> std::sync::Arc<dyn crate::SqliteObservability> {
-    std::sync::Arc::new(crate::observability::NullSqliteObservability)
-}
-
-/// Drives native completions without letting a real scheduling delay expire a test's Tokio deadline.
-pub(crate) async fn native_result<F: std::future::Future>(future: F) -> F::Output {
-    use std::sync::{Arc, mpsc};
-    use std::task::{Context, Poll, Wake, Waker};
-    struct NativeWake(mpsc::Sender<()>);
-    impl Wake for NativeWake {
-        fn wake(self: Arc<Self>) {
-            let _ = self.0.send(());
-        }
-    }
-    tokio::time::pause();
-    let (wakes, wake) = mpsc::channel();
-    let waker = Waker::from(Arc::new(NativeWake(wakes)));
-    let mut context = Context::from_waker(&waker);
-    let mut future = std::pin::pin!(future);
-    let result = loop {
-        match future.as_mut().poll(&mut context) {
-            Poll::Ready(result) => break result,
-            Poll::Pending => wake
-                .recv_timeout(std::time::Duration::from_secs(1800))
-                .expect("native SQLite test operation hung"),
-        }
-    };
-    tokio::time::resume();
-    result
-}
+pub(crate) use crate::test_util::observability;

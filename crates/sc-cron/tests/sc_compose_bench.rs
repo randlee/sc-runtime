@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Optional benchmarks: CPython hook vs Monty host-bridge lab for sc_compose.
 //!
 //! Each run writes two files under `target/sc-compose-bench/` (or

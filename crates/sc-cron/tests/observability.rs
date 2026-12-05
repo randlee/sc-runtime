@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Canonical event contracts exercised through scheduler and worker behavior.
 mod common;
 #[cfg(feature = "monty")]

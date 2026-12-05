@@ -17,14 +17,22 @@ fn strict_request_preserves_the_versioned_wire_shape() {
     );
     for invalid in [
         source.replace("\"version\":\"1\"", "\"version\":\"2\""),
-        source.replace("\"version\":\"1\"", "\"version\":\"1\",\"version\":\"1\""),
         source.replace("\"generation\":1", "\"generation\":1,\"generation\":1"),
         source.replace("\"generation\":1", "\"generation\":4294967296"),
         source.replace("\"name\":", "\"extra\":true,\"name\":"),
-        source.replace("\"version\":", "\"extra\":true,\"version\":"),
     ] {
         assert!(serde_json::from_str::<CronRequest>(&invalid).is_err());
     }
+}
+
+#[test]
+fn strict_request_rejects_top_level_unknown_and_duplicate_fields() {
+    let request =
+        r#"{"version":"1","command":"cron.end","request":{"name":"nightly","generation":1}}"#;
+    let unknown = request.replace("\"version\":", "\"unexpected\":true,\"version\":");
+    let duplicate = request.replace("\"version\":\"1\"", "\"version\":\"1\",\"version\":\"1\"");
+    assert!(serde_json::from_str::<CronRequest>(&unknown).is_err());
+    assert!(serde_json::from_str::<CronRequest>(&duplicate).is_err());
 }
 
 #[cfg(feature = "schema")]

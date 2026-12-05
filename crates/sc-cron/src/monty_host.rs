@@ -27,7 +27,7 @@ impl MontyHostName {
     /// Invalid identifiers and reserved hook names return InvalidSpec.
     pub fn new(name: impl Into<String>) -> Result<Self, CronError> {
         let name = name.into();
-        if !crate::hook::is_identifier(&name)
+        if !crate::environment::is_identifier(&name)
             || matches!(name.as_str(), "__hook" | "cron_stop" | "cron_tick")
         {
             return Err(CronError::InvalidSpec(format!(
@@ -211,7 +211,8 @@ impl MontyHostRegistry {
         call: &MontyHostCall,
         logger: &SharedCanonicalLog,
         environment: &crate::environment::EnvironmentSnapshot,
-        correlation: &crate::worker::RunCorrelation,
+        correlation: &crate::RunCorrelation,
+        deadline: crate::monty_compose::ComposeDeadline,
     ) -> Result<Value, HostDispatchError> {
         match self.entries.get(&call.name) {
             None => Err(HostDispatchError::Undefined),
@@ -224,7 +225,7 @@ impl MontyHostRegistry {
                     config.program.as_path(),
                     config.cwd.as_deref(),
                     &args,
-                    call.deadline,
+                    deadline,
                     logger,
                     environment,
                     correlation,
@@ -495,6 +496,10 @@ mod tests {
                 &crate::noop_logger(),
                 &crate::environment::EnvironmentSnapshot::default(),
                 &None,
+                crate::monty_compose::ComposeDeadline {
+                    clock: Arc::new(crate::SystemClock),
+                    at: call.deadline,
+                },
             )
             .unwrap_or_else(|_| panic!("registered host"));
         assert_eq!(value, call.args[0]);

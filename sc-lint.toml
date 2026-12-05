@@ -89,7 +89,19 @@ full = ["boundary", "production-tool-boundary", "observability-boundary", "line-
 # sc-lint 0.8.6 requires a version on that edge. The mandatory observability
 # guard checks every other cron path version and the exact self-test exception.
 [tool.sc-lint.analyzers.boundary.exclude_paths_by_rule]
-"SCB-MANIFEST-002" = ["crates/sc-cron/Cargo.toml"]
+"SCB-MANIFEST-002" = [
+    "crates/sc-cron/Cargo.toml",
+    # X3: hexide-testing is publish=false and only a dev-dependency; Cargo
+    # removes these local-only test edges when packaging publishable crates.
+    # This also covers sc-storage's newly authorized .165 consumer.
+    # Approved by the arch-ai ruling 5 Dec 2026 12:48 (phase-g2 runbook,
+    # rulings 12:48), tracked by run-e0mn.166.
+    "crates/sc-config/Cargo.toml",
+    "crates/sc-runtime/Cargo.toml",
+    "crates/sc-runtime-db-sqlite/Cargo.toml",
+    "crates/sc-storage/Cargo.toml",
+    "crates/sc-transport/Cargo.toml",
+]
 
 [tool.sc-lint.analyzers.portability]
 exclude_rules = []
@@ -149,7 +161,7 @@ command = ["cargo", "test", "-p", "sc-config", "--all-features"]
 
 [[tool.sc-lint.test]]
 name = "sc-transport-default"
-command = ["cargo", "test", "-p", "sc-transport"]
+command = ["cargo", "test", "-p", "sc-transport", "--features", "test-hooks"]
 
 [[tool.sc-lint.test]]
 name = "sc-command-default"
@@ -161,7 +173,7 @@ command = ["cargo", "test", "-p", "sc-runtime"]
 
 [[tool.sc-lint.test]]
 name = "sc-transport-server"
-command = ["cargo", "test", "-p", "sc-transport", "--features", "server"]
+command = ["cargo", "test", "-p", "sc-transport", "--features", "server,test-hooks"]
 
 [[tool.sc-lint.test]]
 name = "sc-command-server"

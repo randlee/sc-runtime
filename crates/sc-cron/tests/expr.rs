@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Expression and spec validation: everything is refused before anything is
 //! stored; five-field crontab expressions are read with crontab's meaning
 //! (REQ-CRON-0001, REQ-CRON-0015).

@@ -32,50 +32,15 @@ use rusqlite::{
     Connection, ErrorCode, OptionalExtension, Row, ToSql, Transaction, TransactionBehavior, params,
 };
 
-use crate::constants::{
-    MAX_EXPR_LEN, MAX_HOOK_SOURCE_BYTES, MAX_NAME_LEN, MAX_PAYLOAD_BYTES, MAX_QUERY_LIMIT,
-};
+use crate::constants::MAX_QUERY_LIMIT;
 use crate::limits::{ScheduleLimits, encode_payload};
 use crate::{
-    CronError, CronExpr, Generation, HookTarget, NewSchedule, RunOutcome, RunTimeout, Schedule,
-    ScheduleId, ScheduleName, ScheduleSpec, ScheduleStore, StoreError, StoreErrorKind, Timestamp,
+    CronError, Generation, NewSchedule, RunOutcome, Schedule, ScheduleId, ScheduleName,
+    ScheduleStore, StoreError, StoreErrorKind, Timestamp,
 };
-
-use crate::constants::MAX_ENV_DOCUMENT_BYTES;
 
 #[path = "sqlite_schema.rs"]
 mod schema_check;
-
-fn schema() -> String {
-    format!(
-        "CREATE TABLE sc_cron_schedule (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    generation   INTEGER NOT NULL CHECK (generation BETWEEN 1 AND 4294967295),
-    name         TEXT    NOT NULL UNIQUE
-                 CHECK (length(CAST(name AS BLOB)) BETWEEN 1 AND {MAX_NAME_LEN}),
-    expr         TEXT    NOT NULL CHECK (length(CAST(expr AS BLOB)) <= {MAX_EXPR_LEN}),
-    timeout_ms   INTEGER NOT NULL CHECK (timeout_ms > 0),
-    jitter_ms    INTEGER NOT NULL CHECK (jitter_ms >= 0),
-    payload      TEXT    NOT NULL
-                 CHECK (length(CAST(payload AS BLOB)) <= {MAX_PAYLOAD_BYTES}),
-    created_at   TEXT    NOT NULL,
-    next_run_at  TEXT,
-    last_run_at  TEXT,
-    last_outcome TEXT,
-    ended_at     TEXT,
-    stop_reason  TEXT,
-    enabled      INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
-    hook_kind    TEXT    NOT NULL DEFAULT 'rust' CHECK (hook_kind IN ('rust', 'python', 'monty')),
-    hook_module  TEXT    NOT NULL DEFAULT '',
-    hook_source  TEXT    NOT NULL DEFAULT ''
-                 CHECK (length(CAST(hook_source AS BLOB)) <= {MAX_HOOK_SOURCE_BYTES}),
-    hook_environment TEXT NOT NULL DEFAULT '{{\"dotenv\":[],\"variables\":{{}}}}'
-                 CHECK (length(CAST(hook_environment AS BLOB)) <= {MAX_ENV_DOCUMENT_BYTES}),
-    CHECK ((ended_at IS NULL) = (next_run_at IS NOT NULL)),
-    CHECK ((ended_at IS NULL) = (stop_reason IS NULL))
-);"
-    )
-}
 
 /// How long a writer waits for another connection's lock on the same file.
 #[path = "sqlite_scope.rs"]
@@ -196,37 +161,6 @@ impl SqliteScheduleStore {
         })
     }
 
-    /// Warns about a skipped corrupt row, once per row id for this store.
-    fn warn_corrupt(&self, id: Option<i64>, name: Option<&str>, error: &CronError) {
-        if let Some(id) = id {
-            let mut warned = self
-                .warned
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if !warned.insert(id) {
-                return;
-            }
-        }
-        let mut fields = serde_json::Map::new();
-        fields.insert("error".into(), error.to_string().into());
-        if let Some(id) = id {
-            fields.insert("schedule_id".into(), id.into());
-        }
-        if let Some(name) = name {
-            fields.insert("schedule_name".into(), name.into());
-        }
-        let event = crate::component_event(
-            self.logger.service_name().clone(),
-            "cron.store",
-            "row.corrupt",
-            sc_observability_types::Level::Warn,
-            "failed",
-            Some("CORRUPT_SCHEDULE_ROW"),
-            fields,
-        );
-        crate::worker::emit(&self.logger, event, None);
-    }
-
     fn lock(&self) -> Result<scope::Guard<'_>, CronError> {
         scope::lock(&self.connection, &self.quarantined)
     }
@@ -284,7 +218,7 @@ fn init_schema(connection: &mut Connection) -> Result<(), CronError> {
                 .into());
             }
             transaction
-                .execute_batch(&schema())
+                .execute_batch(crate::storage::schema::SCHEDULE_SCHEMA)
                 .map_err(|error| store_error("failed to create schema", error))?;
             transaction
                 .pragma_update(None, "user_version", SCHEMA_VERSION)
@@ -381,15 +315,7 @@ impl ScheduleStore for SqliteScheduleStore {
         if more {
             items.pop();
         }
-        let next_after_id = if more {
-            items.last().map(|row| row.id)
-        } else {
-            None
-        };
-        Ok(crate::SchedulePage {
-            items,
-            next_after_id,
-        })
+        Ok(crate::store_core::schedule_page(items, more))
     }
 
     fn limits(&self) -> ScheduleLimits {
@@ -447,7 +373,7 @@ impl ScheduleStore for SqliteScheduleStore {
             scope::check()?;
             let (id, name, error) = match row {
                 Ok(raw) => {
-                    let (id, name) = (raw.id, raw.name.clone());
+                    let (id, name) = (raw.0.id, raw.0.name.clone());
                     match raw.decode() {
                         Ok(schedule) => {
                             schedules.push(schedule);
@@ -466,7 +392,13 @@ impl ScheduleStore for SqliteScheduleStore {
             // Any other failure (busy, I/O) still fails the whole call.
             match &error {
                 CronError::Store(store) if store.kind() == StoreErrorKind::Corrupt => {
-                    self.warn_corrupt(id, name.as_deref(), &error);
+                    crate::store_core::warn_corrupt(
+                        &self.warned,
+                        || self.logger.clone(),
+                        id,
+                        name.as_deref(),
+                        &error,
+                    );
                 }
                 _ => return Err(error),
             }
@@ -890,30 +822,11 @@ fn select_one(connection: &Connection, id: i64) -> Result<Option<Schedule>, Cron
 }
 
 /// One row as stored, before typed decoding.
-struct RawRow {
-    id: i64,
-    generation: i64,
-    name: String,
-    expr: String,
-    timeout_ms: i64,
-    jitter_ms: i64,
-    payload: String,
-    created_at: String,
-    next_run_at: Option<String>,
-    last_run_at: Option<String>,
-    last_outcome: Option<String>,
-    ended_at: Option<String>,
-    stop_reason: Option<String>,
-    enabled: i64,
-    hook_kind: String,
-    hook_module: String,
-    hook_source: String,
-    hook_environment: String,
-}
+struct RawRow(crate::CronRow);
 
 impl RawRow {
     fn read(row: &Row<'_>) -> rusqlite::Result<Self> {
-        Ok(Self {
+        Ok(Self(crate::CronRow {
             id: row.get(0)?,
             generation: row.get(1)?,
             name: row.get(2)?,
@@ -932,7 +845,7 @@ impl RawRow {
             hook_module: row.get(15)?,
             hook_source: row.get(16)?,
             hook_environment: row.get(17)?,
-        })
+        }))
     }
 
     /// Decodes every column; any malformed value is a `Corrupt` error naming the row.
@@ -940,82 +853,14 @@ impl RawRow {
         #[cfg(test)]
         scope::observe(scope::TestStage::Decode);
         scope::check()?;
-        let id = self.id;
-        let corrupt = |what: String| -> CronError {
-            StoreError::new(
-                StoreErrorKind::Corrupt,
-                format!("sc_cron_schedule id {id}: {what}"),
-            )
-            .into()
-        };
-        let field = |name: &str, error: CronError| corrupt(format!("{name}: {error}"));
-        let stamp = |name: &str, text: &str| -> Result<Timestamp, CronError> {
-            text.parse().map_err(|error| field(name, error))
-        };
-        let optional_stamp =
-            |name: &str, text: Option<&str>| text.map(|text| stamp(name, text)).transpose();
-        let duration = |value: i64, name: &str| {
-            u64::try_from(value)
-                .map(Duration::from_millis)
-                .map_err(|_negative| corrupt(format!("{name} is negative")))
-        };
-        let payload = serde_json::from_str(&self.payload)
-            .map_err(|error| corrupt(format!("payload is not JSON: {error}")))?;
-        let last_outcome = self
-            .last_outcome
-            .as_deref()
-            .map(|text| {
-                RunOutcome::from_stored(text)
-                    .ok_or_else(|| corrupt(format!("unknown outcome {text:?}")))
-            })
-            .transpose()?;
-        let timeout = duration(self.timeout_ms, "timeout_ms")?;
-        let schedule = Schedule {
-            id: ScheduleId::new(
-                u64::try_from(id).map_err(|_negative| corrupt("id is negative".into()))?,
-            ),
-            generation: u32::try_from(self.generation)
-                .ok()
-                .and_then(Generation::new)
-                .ok_or_else(|| corrupt("generation is out of range".into()))?,
-            spec: ScheduleSpec {
-                name: ScheduleName::new(self.name).map_err(|error| field("name", error))?,
-                expr: CronExpr::parse(&self.expr).map_err(|error| field("expr", error))?,
-                timeout: RunTimeout::new(timeout).map_err(|error| field("timeout_ms", error))?,
-                payload,
-                environment: crate::HookEnvironment::decode(&self.hook_environment)
-                    .map_err(|_| corrupt("invalid hook environment".into()))?,
-                hook: HookTarget::from_stored(
-                    &self.hook_kind,
-                    &self.hook_module,
-                    &self.hook_source,
-                )
-                .map_err(|error| corrupt(format!("hook: {error}")))?,
-            },
-            jitter: duration(self.jitter_ms, "jitter_ms")?,
-            created_at: stamp("created_at", &self.created_at)?,
-            next_run_at: optional_stamp("next_run_at", self.next_run_at.as_deref())?,
-            last_run_at: optional_stamp("last_run_at", self.last_run_at.as_deref())?,
-            last_outcome,
-            ended_at: optional_stamp("ended_at", self.ended_at.as_deref())?,
-            stop_reason: self.stop_reason,
-            enabled: match self.enabled {
-                0 => false,
-                1 => true,
-                other => return Err(corrupt(format!("enabled is {other}, not 0 or 1"))),
-            },
-        };
-        schedule
-            .spec
-            .validate_environment()
-            .map_err(|_| corrupt("invalid hook environment pairing".into()))?;
-        Ok(schedule)
+        crate::store_core::schedule_from_row(self.0)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ScheduleSpec;
 
     struct ReentrantReceiver {
         service: sc_observability_types::ServiceName,
@@ -1183,7 +1028,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "blocking"))]
 #[path = "sqlite_cooperative_tests.rs"]
 mod cooperative_tests;
 

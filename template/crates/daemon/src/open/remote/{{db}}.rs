@@ -1,5 +1,5 @@
 /// Application configuration for the {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} layout.
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct AppConfig {
     /// {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} URL (`{{ db | remove: "sqlite-" }}://`). Not a filesystem path.
     pub database: String,
@@ -14,11 +14,34 @@ pub struct AppConfig {
     pub cron: cron::CronConfig,
 }
 
+impl std::fmt::Debug for AppConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("AppConfig")
+            .field(
+                "database",
+                &service::redact_url_credentials(&self.database),
+            )
+            .field("logging", &self.logging)
+            .field("daemon", &self.daemon)
+            .field("cron", &self.cron)
+            .finish()
+    }
+}
+
 /// {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} URL this layout opens.
-#[derive(Debug)]
 pub struct StoreTargets {
     /// Database URL. It is not joined onto the instance root.
     pub url: String,
+}
+
+impl std::fmt::Debug for StoreTargets {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("StoreTargets")
+            .field("url", &service::redact_url_credentials(&self.url))
+            .finish()
+    }
 }
 
 /// Returns the configured {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} URL unchanged.
@@ -49,4 +72,29 @@ pub async fn open_stores(
     service::Stores::open(targets.url)
         .await
         .map_err(map_store_open)
+}
+
+#[cfg(test)]
+mod credential_debug_tests {
+    use super::{AppConfig, StoreTargets, database_url};
+    use crate::{cron::CronConfig, observability::LoggingConfig};
+    use sc_runtime::DaemonConfig;
+
+    #[test]
+    fn app_config_and_store_target_debug_redact_database_password() {
+        let password = "remote-password-canary";
+        let url = format!("postgres://operator:{password}@db.example/widgets");
+        let config = AppConfig {
+            database: url.clone(),
+            logging: LoggingConfig::default(),
+            daemon: DaemonConfig::default(),
+            cron: CronConfig::default(),
+        };
+        let targets = StoreTargets { url };
+        for debug in [format!("{config:?}"), format!("{targets:?}")] {
+            assert!(!debug.contains(password), "{debug}");
+            assert!(debug.contains("operator:***@"), "{debug}");
+        }
+        assert!(database_url(&config).contains(password));
+    }
 }
