@@ -174,7 +174,8 @@ impl ShutdownBudget {
 }
 
 /// Final transaction hook admission decision.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum CommitAdmission {
     /// No final commit decision was attempted.
     NotAttempted,
@@ -185,7 +186,8 @@ pub enum CommitAdmission {
 }
 
 /// Observed physical transaction persistence, independently of admission.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum PersistenceOutcome {
     /// No mutation was attempted.
     NoMutationAttempted,
@@ -361,6 +363,26 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+
+    #[test]
+    fn transaction_outcome_wire_names_are_stable() {
+        use super::{CommitAdmission as A, PersistenceOutcome as P};
+        for (value, expected) in [
+            (A::NotAttempted, "not_attempted"),
+            (A::Vetoed, "vetoed"),
+            (A::Admitted, "admitted"),
+        ] {
+            assert_eq!(serde_json::to_value(value).unwrap(), expected);
+        }
+        for (value, expected) in [
+            (P::NoMutationAttempted, "no_mutation_attempted"),
+            (P::Committed, "committed"),
+            (P::RolledBack, "rolled_back"),
+            (P::Indeterminate, "indeterminate"),
+        ] {
+            assert_eq!(serde_json::to_value(value).unwrap(), expected);
+        }
+    }
 
     #[test]
     fn end_schedule_new_rejects_empty_nul_and_oversize_reason() {
