@@ -52,7 +52,7 @@ mod async_suite {
 
     #[tokio::test]
     async fn transaction_ignored_statement_error() {
-        tokio::time::timeout(std::time::Duration::from_secs(1800), async {
+        tokio::time::timeout(hexide_testing::HANG_GUARD, async {
             let (_dir, path) = fresh_database();
             let db = open(&path);
             suite::transaction_ignored_statement_error(&db, false)
@@ -65,7 +65,7 @@ mod async_suite {
 
     #[tokio::test]
     async fn constraint_failure_is_typed() {
-        tokio::time::timeout(std::time::Duration::from_secs(1800), async {
+        tokio::time::timeout(hexide_testing::HANG_GUARD, async {
             let (_directory, path) = fresh_database();
             let db = open(&path);
             suite::constraint_failure_is_typed(&db, "DBSQ.SQLITE")
@@ -80,7 +80,7 @@ mod async_suite {
         ($($name:ident),+ $(,)?) => {$(
             #[tokio::test]
             async fn $name() {
-                tokio::time::timeout(std::time::Duration::from_secs(1800), async {
+                tokio::time::timeout(hexide_testing::HANG_GUARD, async {
                 let (_dir, path) = fresh_database();
                 let database = open(&path);
                 suite::$name(&database).await.expect("suite case");
@@ -129,7 +129,7 @@ mod async_suite {
     async fn full_async_suite() {
         let (_dir, _path) = fresh_database();
         tokio::time::timeout(
-            std::time::Duration::from_secs(1800),
+            hexide_testing::HANG_GUARD,
             suite::run_async_suite(|| {
                 let db = SharedDb::open_in_memory_with_observability(std::sync::Arc::new(Observer))
                     .unwrap();

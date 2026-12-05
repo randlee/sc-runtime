@@ -2274,6 +2274,7 @@ dependencies = [
 name = "sc-runtime-db-sqlite"
 version = "0.4.0"
 dependencies = [
+ "hexide-testing",
  "rusqlite",
  "sc-lint-attributes 0.8.9",
  "sc-runtime-db-sqlite",

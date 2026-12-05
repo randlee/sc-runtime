@@ -1,6 +1,7 @@
 #![cfg(test)]
 use super::*;
 use crate::test_rows::{self, Scalar, scalar};
+use hexide_testing::HANG_GUARD as FAILURE_GUARD;
 use sc_storage::{Storage, TransactionMode as Mode};
 use std::{
     pin::Pin,
@@ -10,9 +11,9 @@ use std::{
     },
     task::Poll,
 };
-const FAILURE_GUARD: std::time::Duration = std::time::Duration::from_secs(1800);
 mod edges;
 mod rollback;
+mod terminal;
 
 type Producer = Box<dyn for<'a> FnMut(&'a mut Transaction<'_>) -> TransactionFuture<'a, ()> + Send>;
 struct Held {
