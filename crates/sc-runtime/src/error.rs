@@ -8,6 +8,8 @@ use std::fmt;
 
 use sc_transport::TransportError;
 
+const INSTANCE_FAILED_MESSAGE: &str = "the instance root could not be prepared";
+
 /// Which assembly step produced a [`TransportError`].
 pub(crate) enum TransportStep {
     /// Instance-root resolution.
@@ -139,7 +141,7 @@ impl RuntimeError {
         Self::new(
             RuntimeErrorKind::InstanceFailed,
             CODE_INSTANCE_FAILED,
-            "the instance root could not be prepared",
+            INSTANCE_FAILED_MESSAGE,
             "pass a directory the process can create as TransportConfig::instance_root",
             Some(cause.into()),
         )
@@ -153,7 +155,7 @@ impl RuntimeError {
             TransportStep::Instance => (
                 RuntimeErrorKind::InstanceFailed,
                 CODE_INSTANCE_FAILED,
-                "the instance root could not be prepared",
+                INSTANCE_FAILED_MESSAGE,
             ),
             TransportStep::Endpoint => (
                 RuntimeErrorKind::EndpointFailed,
