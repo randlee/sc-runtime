@@ -100,7 +100,18 @@ fn panic_replies_are_typed_and_shutdown_drains_queued_work_and_joins() {
         raw("INSERT INTO item VALUES(2)"),
     ] {
         let (queued, reply) = queued(op);
-        sender.try_send(WriterMessage::Submit(queued)).unwrap();
+        let QueuedWrite {
+            op,
+            reply: sender_reply,
+            timing,
+        } = queued;
+        sender
+            .try_send(WriterMessage::Submit {
+                op,
+                reply: sender_reply,
+                timing,
+            })
+            .unwrap();
         replies.push(reply);
     }
     sender.try_send(WriterMessage::Shutdown).unwrap();

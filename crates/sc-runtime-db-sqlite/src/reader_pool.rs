@@ -5,6 +5,7 @@
 //! Tokio callers only await bounded channels and oneshots: normal read fan-out
 //! never passes through a global blocking bridge.
 
+include!("copied/reader_pool.rs");
 use std::num::NonZeroUsize;
 #[cfg(test)]
 use std::sync::atomic::AtomicU64;
@@ -19,15 +20,6 @@ use sc_storage::StorageError;
 
 use crate::shared_db::SharedDbTarget;
 use crate::shared_db_reader_lanes::open_read_connection_for_target;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct RequestId(usize);
-
-impl RequestId {
-    fn next(source: &AtomicUsize) -> Self {
-        Self(source.fetch_add(1, Ordering::Relaxed))
-    }
-}
 
 #[cfg(test)]
 #[derive(Debug)]
@@ -60,15 +52,6 @@ impl ReaderLaneMetrics {
             changed: tokio::sync::Notify::new(),
         }
     }
-}
-
-#[derive(Clone)]
-pub(crate) struct ReaderPool {
-    inner: Arc<PoolInner>,
-    // This Arc is owned only by public ReaderPool handles, unlike `inner`,
-    // which short-lived watchdogs may retain. Its Drop runs with Arc's atomic
-    // last-owner semantics, so it shuts down readers exactly once.
-    _ownership: Arc<PoolShutdownGuard>,
 }
 
 /// Bounded knobs for the one shared SQLite read pool.
@@ -150,25 +133,6 @@ struct PoolInner {
     shutdown_count: AtomicUsize,
 }
 
-struct PoolShutdownGuard {
-    inner: Arc<PoolInner>,
-}
-
-#[cfg(test)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum WorkerLifecycleEvent {
-    Quarantined,
-    RetiredReplaced,
-}
-
-struct Worker {
-    id: usize,
-    sender: tokio::sync::mpsc::Sender<WorkerMessage>,
-    interrupt: Arc<InterruptHandle>,
-    state: Arc<WorkerState>,
-    handle: thread::JoinHandle<()>,
-}
-
 struct WorkerRegistry {
     active: Vec<Worker>,
     retired: Vec<(thread::JoinHandle<()>, Arc<WorkerState>)>,
@@ -206,42 +170,12 @@ struct RequestTransitionGate {
     release: std::sync::mpsc::Receiver<()>,
 }
 
-struct WorkerReservation {
-    id: usize,
-    sender: tokio::sync::mpsc::Sender<WorkerMessage>,
-    interrupt: Arc<InterruptHandle>,
-    state: Arc<WorkerState>,
-}
-
 struct Request {
     id: RequestId,
     #[cfg(test)]
     now: Option<Instant>,
     deadline: Instant,
     run: Box<ReaderJob>,
-}
-
-enum WorkerMessage {
-    Request(Request),
-    Shutdown,
-}
-
-type ReaderJob = dyn FnOnce(&Connection, &SharedDbTarget, RequestDisposition) + Send;
-
-enum RequestDisposition {
-    Execute,
-    ExpiredInQueue,
-    Rejected(ReadLaneError),
-}
-
-impl std::fmt::Debug for ReaderPool {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("ReaderPool")
-            .field("lane", &self.inner.lane)
-            .field("worker_count", &self.inner.worker_count())
-            .finish_non_exhaustive()
-    }
 }
 
 impl ReaderPool {
@@ -511,14 +445,6 @@ impl ReaderPool {
         }
     }
 
-    pub(crate) fn request_deadline(&self) -> Duration {
-        self.inner.config.request_deadline
-    }
-
-    fn reserve_worker(&self) -> Result<WorkerReservation, ReadLaneError> {
-        self.inner.reserve_worker()
-    }
-
     fn schedule_quarantine(&self, reservation: WorkerReservation, request_id: RequestId) {
         let grace = self.inner.config.interrupt_grace;
         let pool = Arc::clone(&self.inner);
@@ -585,12 +511,6 @@ impl ReaderPool {
     }
 }
 
-impl Drop for PoolShutdownGuard {
-    fn drop(&mut self) {
-        self.inner.shutdown_and_join();
-    }
-}
-
 fn execute_read<T>(
     connection: &Connection,
     target: &SharedDbTarget,
@@ -609,18 +529,6 @@ fn execute_read<T>(
 fn deadline_at(now: Instant, deadline: Duration) -> Result<Instant, ReadLaneError> {
     now.checked_add(deadline)
         .ok_or_else(|| deadline_expired("computing reader deadline", deadline))
-}
-
-fn deadline_expired(stage: &'static str, budget: Duration) -> ReadLaneError {
-    let budget_ms = u64::try_from(budget.as_millis()).unwrap_or(u64::MAX);
-    ReadLaneError::DeadlineExpired {
-        stage,
-        budget_ms,
-        // The reader pool emits this only at the request deadline.  Report
-        // the total instead of an inferred remaining duration so operators
-        // can compare it directly with the configured request budget.
-        elapsed_ms: budget_ms,
-    }
 }
 
 impl PoolInner {
@@ -892,18 +800,6 @@ impl PoolInner {
         }
     }
 
-    #[cfg(test)]
-    fn emit_lifecycle_event(&self, event: WorkerLifecycleEvent) {
-        if let Some(sender) = self
-            .lifecycle_events
-            .lock()
-            .expect("reader lifecycle event lock")
-            .as_ref()
-        {
-            let _ = sender.send(event);
-        }
-    }
-
     fn shutdown_and_join(&self) {
         if self.shutting_down.swap(true, Ordering::AcqRel) {
             return;
@@ -1000,16 +896,6 @@ impl PoolInner {
                 }
             }
         }
-    }
-
-    #[cfg(test)]
-    fn worker_exit_count(&self) -> Arc<AtomicUsize> {
-        Arc::clone(&self.worker_exit_count)
-    }
-
-    #[cfg(test)]
-    fn shutdown_count(&self) -> usize {
-        self.shutdown_count.load(Ordering::Acquire)
     }
 }
 

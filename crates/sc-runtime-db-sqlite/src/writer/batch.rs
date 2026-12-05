@@ -1,3 +1,4 @@
+include!("../copied/writer_batch.rs");
 use super::*;
 
 #[sc_lint_attributes::sc_lint(allow(SCB-RUNTIME-006), reason = "The SQLite writer owns a current-thread Tokio runtime on its dedicated OS thread to receive and batch work. See https://github.com/randlee/atm-core/issues/2509.")]
@@ -43,7 +44,9 @@ pub(crate) async fn receive_next_work(
 ) -> Option<QueuedWrite> {
     if shutting_down {
         match receiver.try_recv() {
-            Ok(WriterMessage::Submit(queued)) => Some(queued),
+            Ok(WriterMessage::Submit { op, reply, timing }) => {
+                Some(QueuedWrite { op, reply, timing })
+            }
             Ok(WriterMessage::Shutdown) => {
                 drain_submit_replies(receiver);
                 None
@@ -55,58 +58,24 @@ pub(crate) async fn receive_next_work(
         }
     } else {
         match receiver.try_recv() {
-            Ok(WriterMessage::Submit(queued)) => Some(queued),
+            Ok(WriterMessage::Submit { op, reply, timing }) => {
+                Some(QueuedWrite { op, reply, timing })
+            }
             Ok(WriterMessage::Shutdown) => {
                 drain_submit_replies(receiver);
                 None
             }
             Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => None,
             Err(tokio::sync::mpsc::error::TryRecvError::Empty) => match receiver.recv().await {
-                Some(WriterMessage::Submit(queued)) => Some(queued),
+                Some(WriterMessage::Submit { op, reply, timing }) => {
+                    Some(QueuedWrite { op, reply, timing })
+                }
                 Some(WriterMessage::Shutdown) => {
                     drain_submit_replies(receiver);
                     None
                 }
                 None => None,
             },
-        }
-    }
-}
-
-pub(crate) async fn collect_batch(
-    receiver: &mut tokio::sync::mpsc::Receiver<WriterMessage>,
-    batch: &mut Vec<QueuedWrite>,
-    shutting_down: &mut bool,
-    budget: Duration,
-) {
-    let deadline = tokio::time::Instant::now() + budget;
-    // Drain an already-queued bounded burst without delay. Between arrivals,
-    // yield cooperatively until the fixed deadline instead of parking on an OS
-    // timer: the batching contract stays platform-neutral and a one-millisecond
-    // window is not expanded by host scheduler granularity.
-    loop {
-        match receiver.try_recv() {
-            Ok(WriterMessage::Submit(queued)) => {
-                batch.push(queued);
-                continue;
-            }
-            Ok(WriterMessage::Shutdown) => {
-                *shutting_down = true;
-                continue;
-            }
-            Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => {
-                *shutting_down = true;
-                return;
-            }
-            Err(tokio::sync::mpsc::error::TryRecvError::Empty) => {
-                if *shutting_down {
-                    return;
-                }
-                if tokio::time::Instant::now() >= deadline {
-                    return;
-                }
-                tokio::task::yield_now().await;
-            }
         }
     }
 }
@@ -251,15 +220,4 @@ fn finalize_queued_write(
             Err(crate::error::writer_panic(payload))
         }
     }
-}
-
-fn commit_savepoint(
-    target: &SharedDbTarget,
-    savepoint: rusqlite::Savepoint<'_>,
-    op_result: WriteOpResult,
-) -> Result<WriteOpResult, StorageError> {
-    savepoint
-        .commit()
-        .map_err(|error| sqlite_error(target, "failed to commit sqlite writer savepoint", error))?;
-    Ok(op_result)
 }

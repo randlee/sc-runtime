@@ -1,19 +1,5 @@
+include!("copied/observability.rs");
 use sc_storage::StorageError;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SqliteObservabilityOutcome {
-    Failed,
-    Timeout,
-}
-
-impl SqliteObservabilityOutcome {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Failed => "failed",
-            Self::Timeout => "timeout",
-        }
-    }
-}
 
 #[derive(Debug, Clone)]
 pub struct SqliteObservabilityEvent {
@@ -59,17 +45,6 @@ pub trait SqliteObservability: Send + Sync {
                 "sqlite subsystem observability emission failed"
             );
         }
-    }
-}
-
-#[cfg(test)]
-#[derive(Debug, Default)]
-pub struct NullSqliteObservability;
-
-#[cfg(test)]
-impl SqliteObservability for NullSqliteObservability {
-    fn emit(&self, _event: SqliteObservabilityEvent) -> Result<(), StorageError> {
-        Ok(())
     }
 }
 

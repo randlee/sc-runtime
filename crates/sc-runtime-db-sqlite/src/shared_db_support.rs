@@ -1,8 +1,7 @@
+include!("copied/shared_db_support.rs");
 use rusqlite::{Connection, Error as RusqliteError};
 use sc_storage::StorageError;
 use std::path::PathBuf;
-
-pub(crate) type SqliteConnection = Connection;
 
 #[derive(Debug, Clone)]
 pub(crate) enum SharedDbTarget {

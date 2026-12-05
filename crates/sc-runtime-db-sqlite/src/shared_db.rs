@@ -1,3 +1,4 @@
+include!("copied/shared_db.rs");
 pub(crate) use crate::shared_db_reader_lanes::SharedDb;
 use rusqlite::Connection;
 use rusqlite::OpenFlags;
@@ -7,7 +8,7 @@ use sc_storage::StorageError;
 // than in the backend-neutral storage contract. Reserve time within the
 // server's request budget for the transaction body, received-message hook,
 // and response encoding after a writer-lock wait.
-const BUSY_TIMEOUT_MARGIN: std::time::Duration = std::time::Duration::from_millis(500);
+
 const SQLITE_BUSY_TIMEOUT: std::time::Duration =
     crate::SERVER_REQUEST_BUDGET.saturating_sub(BUSY_TIMEOUT_MARGIN);
 const _: () = assert!(SQLITE_BUSY_TIMEOUT.as_nanos() < crate::SERVER_REQUEST_BUDGET.as_nanos());
@@ -16,7 +17,6 @@ const _: () = assert!(SQLITE_BUSY_TIMEOUT.as_nanos() < crate::SERVER_REQUEST_BUD
 // sole durable writer transaction.  The SQLite default is only 2 MiB, which
 // churns cache pages under a concurrent admission burst.  This setting applies
 // only to the one writer connection and bounds its page cache at 32 MiB.
-const WRITER_CACHE_KIB: i64 = 32 * 1024;
 
 pub(crate) use crate::shared_db_support::{
     SharedDbTarget, SqliteConnection, sqlite_error, sqlite_open_error,
@@ -87,14 +87,6 @@ impl SharedDb {
             })
             .await
             .map_err(StorageError::from)?
-    }
-}
-
-impl std::fmt::Debug for SharedDb {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SharedDb")
-            .field("target", &self.target.display())
-            .finish()
     }
 }
 
@@ -176,19 +168,6 @@ pub(crate) fn open_connection_for_target(
         .map_err(|error| sqlite_open_error(target, error))?,
     };
     configure_connection(&mut connection, target)?;
-    Ok(connection)
-}
-
-/// Opens a connection which is physically read-only for durable databases and
-/// configured defensively for the bounded reader lanes.
-pub(crate) fn open_writer_connection_for_target(
-    target: &SharedDbTarget,
-) -> Result<Connection, StorageError> {
-    let mut connection = open_connection_for_target(target)?;
-    enable_write_ahead_log(&mut connection, target)?;
-    connection
-        .pragma_update(None, "cache_size", -WRITER_CACHE_KIB)
-        .map_err(|error| sqlite_error(target, "failed to configure SQLite writer cache", error))?;
     Ok(connection)
 }
 

@@ -35,7 +35,7 @@ pub(super) fn writer_reply_timeout_error(deadline: Duration) -> StorageError {
 pub(super) fn drain_submit_replies(receiver: &mut tokio::sync::mpsc::Receiver<WriterMessage>) {
     loop {
         match receiver.try_recv() {
-            Ok(Submit(queued)) => queued.reply.send(Err(writer_channel_closed_error())),
+            Ok(Submit { reply, .. }) => reply.send(Err(writer_channel_closed_error())),
             Ok(WriterMessage::Shutdown) => continue,
             Err(
                 tokio::sync::mpsc::error::TryRecvError::Empty

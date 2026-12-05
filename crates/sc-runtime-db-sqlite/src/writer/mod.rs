@@ -1,3 +1,4 @@
+include!("../copied/writer_mod.rs");
 pub(crate) mod ops;
 mod shutdown_support;
 
@@ -22,13 +23,12 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-pub(crate) const CHANNEL_CAPACITY: usize = 256;
 // A full native caller queue is retried within its admission deadline.
 #[cfg(feature = "blocking")]
 const SUBMIT_RETRY_INTERVAL: Duration = Duration::from_millis(5);
 // Coalesce immediately following admissions under the sole writer's private
 // budget, then acknowledge the burst after its native commit.
-const BATCH_TIME_BUDGET: Duration = Duration::from_millis(1);
+
 // Bound one write request long enough for a short lock wait + flush cycle while
 // still surfacing wedged durable-state work as an actionable timeout.
 const WRITE_OP_DEADLINE: Duration = crate::SQLITE_WRITER_REPLY_TIMEOUT;
@@ -58,39 +58,6 @@ impl SerialWriterQueue {
             contention_signal: Mutex::new(None),
         })
     }
-
-    #[cfg(test)]
-    pub(crate) fn signal_next_contention(&self, signal: std::sync::mpsc::Sender<()>) {
-        *self.contention_signal.lock().expect("contention hook") = Some(signal);
-    }
-
-    pub(crate) fn with_connection<T>(
-        &self,
-        operation: impl FnOnce(&mut SqliteConnection) -> T,
-    ) -> T {
-        #[cfg(test)]
-        if let Some(signal) = self
-            .contention_signal
-            .lock()
-            .expect("contention hook")
-            .take()
-        {
-            match self.connection.try_lock() {
-                Ok(mut connection) => return operation(&mut connection),
-                Err(std::sync::TryLockError::WouldBlock) => {
-                    signal.send(()).expect("signal queued writer");
-                }
-                Err(std::sync::TryLockError::Poisoned(error)) => {
-                    return operation(&mut error.into_inner());
-                }
-            }
-        }
-        let mut connection = self
-            .connection
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        operation(&mut connection)
-    }
 }
 
 pub(crate) enum ReplyTx {
@@ -115,39 +82,6 @@ impl ReplyTx {
     }
 }
 
-#[derive(Debug)]
-pub(crate) struct WriteTiming {
-    enqueued: Instant,
-    started: Mutex<Option<Instant>>,
-}
-impl WriteTiming {
-    fn new() -> Arc<Self> {
-        Arc::new(Self {
-            enqueued: Instant::now(),
-            started: Mutex::new(None),
-        })
-    }
-    fn start(&self) {
-        *self.started.lock().unwrap_or_else(|p| p.into_inner()) = Some(Instant::now());
-    }
-    fn snapshot(&self) -> (u64, u64) {
-        let now = Instant::now();
-        let started = *self.started.lock().unwrap_or_else(|p| p.into_inner());
-        let ms = |d: Duration| u64::try_from(d.as_millis()).unwrap_or(u64::MAX);
-        (
-            ms(started
-                .unwrap_or(now)
-                .saturating_duration_since(self.enqueued)),
-            started.map_or(0, |at| ms(now.saturating_duration_since(at))),
-        )
-    }
-}
-
-pub(crate) enum WriterMessage {
-    Submit(QueuedWrite),
-    Shutdown,
-}
-
 fn fail_submit(
     observability: &dyn SqliteObservability,
     stage: &'static str,
@@ -161,12 +95,6 @@ fn fail_submit(
         Some(error.code()),
     ));
     error
-}
-
-pub(crate) struct QueuedWrite {
-    op: Box<WriteOp>,
-    reply: ReplyTx,
-    timing: Arc<WriteTiming>,
 }
 
 pub(crate) struct SqliteWriter {
@@ -202,11 +130,11 @@ impl SqliteWriter {
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
         let deadline = Instant::now() + self.write_op_deadline;
         let timing = WriteTiming::new();
-        let mut message = WriterMessage::Submit(QueuedWrite {
+        let mut message = WriterMessage::Submit {
             timing: Arc::clone(&timing),
             op: Box::new(op),
             reply: ReplyTx::Sync(reply_tx),
-        });
+        };
         loop {
             match sender.try_send(message) {
                 Ok(()) => break,
@@ -344,11 +272,11 @@ impl SqliteWriter {
         })?;
         let (reply_tx, reply_rx) = tokio::sync::oneshot::channel();
         let timing = WriteTiming::new();
-        let message = WriterMessage::Submit(QueuedWrite {
+        let message = WriterMessage::Submit {
             timing: Arc::clone(&timing),
             op: Box::new(op),
             reply: ReplyTx::Async(reply_tx),
-        });
+        };
         tokio::time::timeout(self.write_op_deadline, sender.send(message))
             .await
             .map_err(|_| {
@@ -432,20 +360,6 @@ impl Drop for SqliteWriter {
 }
 
 impl SqliteWriter {
-    fn join_worker(&self, worker: Option<thread::JoinHandle<()>>) {
-        let Some(handle) = worker else { return };
-        let (result_tx, result_rx) = mpsc::sync_channel(1);
-        let join_helper = thread::spawn(move || {
-            let _ = result_tx.send(handle.join());
-        });
-        match result_rx.recv_timeout(self.shutdown_join_deadline) {
-            Ok(Ok(())) => { let _ = join_helper.join(); }
-            Ok(Err(_)) => self.finish_failed_join(join_helper, "sqlite writer thread panicked while shutting down; the durable write lane may have exited mid-drain"),
-            Err(RecvTimeoutError::Timeout) => self.finish_timed_out_join(join_helper),
-            Err(RecvTimeoutError::Disconnected) => self.finish_failed_join(join_helper, "sqlite writer join helper disconnected before reporting the worker shutdown result"),
-        }
-    }
-
     fn finish_failed_join(&self, join_helper: thread::JoinHandle<()>, detail: &'static str) {
         let _ = join_helper.join();
         tracing::warn!("{detail}");
@@ -717,7 +631,10 @@ mod tests {
         assert_eq!(error.kind(), sc_storage::StorageErrorKind::Timeout);
         assert_eq!(error.code(), crate::constants::CODE_QUEUE_FULL);
         assert!(error.retryable());
-        assert!(matches!(receiver.try_recv(), Ok(WriterMessage::Submit(..))));
+        assert!(matches!(
+            receiver.try_recv(),
+            Ok(WriterMessage::Submit { .. })
+        ));
         assert!(
             matches!(
                 receiver.try_recv(),
@@ -805,23 +722,24 @@ mod tests {
 
     fn queued_write() -> WriterMessage {
         let (reply, _receiver) = tokio::sync::oneshot::channel();
-        WriterMessage::Submit(QueuedWrite {
+        WriterMessage::Submit {
             op: Box::new(WriteOp::Raw {
                 sql: "SELECT 1".to_owned(),
                 params: Vec::new(),
             }),
             timing: WriteTiming::new(),
             reply: ReplyTx::Async(reply),
-        })
+        }
     }
 
     fn first_queued_write(
         receiver: &mut tokio::sync::mpsc::Receiver<WriterMessage>,
     ) -> QueuedWrite {
-        let WriterMessage::Submit(queued) = receiver.try_recv().expect("first write") else {
+        let WriterMessage::Submit { op, reply, timing } = receiver.try_recv().expect("first write")
+        else {
             panic!("test queue contains only submit messages");
         };
-        queued
+        QueuedWrite { op, reply, timing }
     }
 
     async fn poll_pending<F: std::future::Future>(mut future: std::pin::Pin<&mut F>) {
@@ -921,7 +839,10 @@ mod tests {
 
         assert_eq!(batch.len(), 1);
         assert!(!shutting_down);
-        assert!(matches!(receiver.try_recv(), Ok(WriterMessage::Submit(_))));
+        assert!(matches!(
+            receiver.try_recv(),
+            Ok(WriterMessage::Submit { .. })
+        ));
     }
 
     #[tokio::test(start_paused = true)]

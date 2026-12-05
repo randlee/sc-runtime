@@ -1,0 +1,87 @@
+{
+  "revision": "08db61f4f4e5057b1f6b77301a9a6766b2224a1d",
+  "files": [
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/reader_pool.rs",
+      "items": [
+        "enum:RequestDisposition",
+        "enum:WorkerLifecycleEvent",
+        "enum:WorkerMessage",
+        "fn:deadline_expired",
+        "method:Drop for PoolShutdownGuard::drop",
+        "method:PoolInner::emit_lifecycle_event",
+        "method:PoolInner::shutdown_count",
+        "method:PoolInner::worker_exit_count",
+        "method:ReaderPool::request_deadline",
+        "method:ReaderPool::reserve_worker",
+        "method:RequestId::next",
+        "method:std :: fmt :: Debug for ReaderPool::fmt",
+        "struct:PoolShutdownGuard",
+        "struct:ReaderPool",
+        "struct:RequestId",
+        "struct:Worker",
+        "struct:WorkerReservation",
+        "type:ReaderJob"
+      ],
+      "glue": "crates/sc-runtime-db-sqlite/src/reader_pool.rs"
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/shared_db.rs",
+      "items": [
+        "const:BUSY_TIMEOUT_MARGIN",
+        "const:WRITER_CACHE_KIB",
+        "fn:open_writer_connection_for_target",
+        "method:std :: fmt :: Debug for SharedDb::fmt"
+      ],
+      "glue": "crates/sc-runtime-db-sqlite/src/shared_db.rs"
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db_support.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/shared_db_support.rs",
+      "items": [
+        "type:SqliteConnection"
+      ],
+      "glue": "crates/sc-runtime-db-sqlite/src/shared_db_support.rs"
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/writer/mod.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/writer_mod.rs",
+      "items": [
+        "const:BATCH_TIME_BUDGET",
+        "const:CHANNEL_CAPACITY",
+        "method:SerialWriterQueue::signal_next_contention",
+        "method:SerialWriterQueue::with_connection",
+        "method:SqliteWriter::join_worker",
+        "method:WriteTiming::new",
+        "method:WriteTiming::snapshot",
+        "method:WriteTiming::start",
+        "struct:QueuedWrite",
+        "struct:WriteTiming",
+        "enum:WriterMessage"
+      ],
+      "glue": "crates/sc-runtime-db-sqlite/src/writer/mod.rs"
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/writer/batch.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/writer_batch.rs",
+      "items": [
+        "fn:commit_savepoint",
+        "fn:collect_batch"
+      ],
+      "glue": "crates/sc-runtime-db-sqlite/src/writer/batch.rs"
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/observability.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/observability.rs",
+      "items": [
+        "enum:SqliteObservabilityOutcome",
+        "method:SqliteObservability for NullSqliteObservability::emit",
+        "method:SqliteObservabilityOutcome::as_str",
+        "struct:NullSqliteObservability"
+      ],
+      "glue": "crates/sc-runtime-db-sqlite/src/observability.rs"
+    }
+  ]
+}
