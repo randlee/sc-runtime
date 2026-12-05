@@ -25,6 +25,7 @@
 
 use std::time::Duration;
 
+use futures_util::TryStreamExt;
 use schema::StoreTarget;
 use sqlx::postgres::{PgPool, PgPoolOptions};
 
@@ -38,7 +39,6 @@ const POOL_SIZE: u32 = 10;
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 
 const ENGINE_NAME: &str = "postgres";
-const READ_WIDGETS_SQL: &str = "SELECT id, name FROM widgets";
 const PROBE_SQL: &str = "SELECT 1";
 const WRITE_WIDGET_SQL: &str = "INSERT INTO widgets (id, name) VALUES ($1, $2) \
              ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name";
@@ -47,6 +47,21 @@ const WRITE_WIDGET_SQL: &str = "INSERT INTO widgets (id, name) VALUES ($1, $2) \
 #[derive(Debug, Clone)]
 pub struct Store {
     pool: PgPool,
+}
+
+impl Store {
+    async fn read_widget_rows(&self) -> Result<Vec<schema::RowRecord>, StoreError> {
+        let mut fetched = sqlx::query!("SELECT id, name FROM widgets").fetch(&self.pool);
+        let mut rows = Vec::new();
+        while let Some(row) = fetched
+            .try_next()
+            .await
+            .map_err(|err| Self::from_driver(StoreCode::Query, err))?
+        {
+            push_widget_row(&mut rows, row.id, row.name)?;
+        }
+        Ok(rows)
+    }
 }
 
 include!("../../store-sqlx-common.rs");
