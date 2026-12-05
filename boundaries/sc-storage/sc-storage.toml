@@ -4,7 +4,7 @@ owner_crate_path = "sc_storage"
 name = "sc-storage"
 
 [public]
-facade = "StorageValue, StorageRow, key_values, validate_key, validate_row_type, StorageError, StorageErrorKind, FilterOperator, Condition, Filter, Order, Storage, StorageQuery, blocking"
+facade = "StorageValue, StorageRow, key_values, validate_key, validate_row_type, StorageError, StorageErrorKind, FilterOperator, Condition, Filter, Order, Storage, StorageQuery, AtomicStorage, Transaction, TransactionDriver, TransactionFuture, TransactionMode, TransactionSpec, RowDescription, BlockingStorage, BlockingStorageQuery, BlockingTransactionDriver, BlockingTransaction, BlockingAtomicStorage, conformance"
 
 [implementation]
 type = "library"
@@ -34,7 +34,11 @@ scope = "outside_owner_crate"
 forbidden = []
 
 [testing]
-allowed_test_double_paths = []
+allowed_test_double_paths = [
+  "crates/sc-storage/src/conformance.rs",
+  "crates/sc-storage/src/async_impl/conformance/**",
+  "crates/sc-storage/src/blocking/conformance/**",
+]
 forbidden_test_bypasses = []
 
 [status]

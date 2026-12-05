@@ -3,6 +3,12 @@ use std::num::NonZeroU32;
 
 use crate::{Filter, Order, StorageError, StorageRow, StorageValue};
 
+mod transaction;
+pub use transaction::{AtomicStorage, Transaction, TransactionDriver, TransactionFuture};
+
+#[cfg(feature = "conformance")]
+pub(crate) mod conformance;
+
 /// Generic asynchronous storage port. Adapters validate metadata and inputs,
 /// bind values, replace only the full key, and return success after commit.
 /// Query operations live on StorageQuery; no method accepts SQL text.
