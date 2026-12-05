@@ -8,3 +8,8 @@ pub(crate) fn readers(mut config: crate::SharedReadPoolConfig) -> crate::SharedR
     config.pool.shutdown_join_deadline = HANG_GUARD;
     config
 }
+
+#[cfg(feature = "test-util")]
+pub(crate) fn assert_join_not_hung(deadline: Duration) {
+    assert_ne!(deadline, HANG_GUARD, "SQLite test hung during shutdown");
+}
