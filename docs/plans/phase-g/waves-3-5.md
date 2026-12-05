@@ -89,7 +89,7 @@ pub trait BlockingAtomicStorage: Send + Sync {
     fn transaction<R, F>(&self, spec: TransactionSpec, producer: F) -> Result<R, StorageError>
     where F: FnMut(&mut BlockingTransaction<'_>) -> Result<R, StorageError>;
 }
-impl StorageError { pub fn with_shared_source(self, source: Arc<dyn Error + Send + Sync>) -> Self; }  // eec2d8d; already on integrate/phase-g via phase-f-4 (#249), kept by the #282 merge: this bead verifies it and does not re-add it
+impl StorageError { pub fn with_shared_source(self, source: Arc<dyn Error + Send + Sync>) -> Self; }  // eec2d8d, picked onto the wave-2 base; integrate/phase-g carries the same error.rs from phase-f-4 (#249), so the pick lands there with no conflict
 
 // feature conformance: the doubles and suites other crates test against
 pub mod conformance {
