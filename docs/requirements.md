@@ -448,9 +448,9 @@ test. Routing CI through the same recipes means a green local `just lint` and
 ## REQ-RUN-0005: Boundary manifests for every crate
 
 **Status:** Active  
-**Version:** 1.1.0
-**Created:** 2026-09-19
-**Owner:** sc-runtime maintainers
+**Version:** 1.1.0  
+**Created:** 2026-09-19  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
@@ -592,9 +592,9 @@ Permissions: Under ADR-RUN-0017, `sc-cron` may depend on `sc-command` at the sha
 - Each manifest's `forbidden_edges` MUST list only workspace-member targets in that lint tree.
 - The `cargo tree` checks in success criterion 5 MUST check non-workspace forbidden packages, including `sqlx`.
 - The `sc-config` manifest's `allowed_dependents` MUST list only `sc-config-py`.
-- The `sc-transport` manifest's `allowed_dependents` MUST list `sc-runtime`.
-- Under ADR-RUN-0017, the `sc-command` manifest's `allowed_dependents` MUST list `sc-runtime` and `sc-cron`, subject to the Phase C adapter permission above.
-- The `sc-storage` manifest's `allowed_dependents` MUST list `sc-runtime-db-sqlite` and `sc-cron`.
+- The `sc-transport` manifest's `allowed_dependents` MUST list exactly `sc-runtime`.
+- The `sc-command` manifest's `allowed_dependents` MUST temporarily list `sc-runtime` and `sc-cron` under ADR-RUN-0017, subject to the Phase C adapter permission above.
+- The `sc-storage` manifest's `allowed_dependents` MUST list exactly `sc-runtime-db-sqlite` and `sc-cron`.
 - The `sc-config-py` manifest's `allowed_dependents` MUST be empty.
 - The `sc-runtime` manifest's `allowed_dependents` MUST be empty.
 - The `sc-runtime-db-sqlite` manifest's `allowed_dependents` MUST be empty.
