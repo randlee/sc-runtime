@@ -467,3 +467,76 @@ async fn failed_terminal_rows_keep_exact_legacy_detail_bytes_and_fixed_origin() 
         }
     }
 }
+
+#[cfg(feature = "monty")]
+#[tokio::test]
+async fn continuing_monty_feed_cannot_start_tick_after_stop_is_latched() {
+    let clock = Arc::new(crate::ManualClock::new(
+        "2026-12-05T00:00:00Z".parse().unwrap(),
+    ));
+    let store = Arc::new(crate::CronStorage::new(
+        crate::test_adapter::TestAdapter::default(),
+        crate::ScheduleLimits::default(),
+    ));
+    let at = crate::Timestamp::from_datetime(clock.now());
+    let row = store
+        .create(
+            &crate::NewSchedule {
+                spec: crate::ScheduleSpec::with_hook(
+                    "stopped-feed",
+                    "* * * * *",
+                    std::time::Duration::from_secs(10),
+                    serde_json::json!({}),
+                    crate::HookTarget::monty("pass").unwrap(),
+                )
+                .unwrap(),
+                jitter: std::time::Duration::ZERO,
+                next_run_at: at,
+            },
+            at,
+        )
+        .await
+        .unwrap();
+    let coord = Arc::new(RunCoord::new());
+    let (_shutdown_tx, shutdown) = tokio::sync::oneshot::channel();
+    let controller = Arc::new(crate::operation::Controller::new());
+    let mut worker = Worker::new(WorkerParts {
+        store,
+        clock,
+        job: Arc::new(Idle),
+        policy: MissedTickPolicy::Coalesce,
+        coord: Arc::clone(&coord),
+        reload_poll: std::time::Duration::from_secs(30),
+        shutdown,
+        hosts: Arc::new(crate::MontyHostRegistry::new()),
+        environment: Arc::new(crate::HookEnvironmentHost::new()),
+        controller: Arc::clone(&controller),
+        cooperative: true,
+    });
+    worker.slots.push(Slot {
+        schedule: row,
+        next: None,
+        run: None,
+        queued: Queued::None,
+        last_skipped: None,
+    });
+    let guard = MontyFeedGuard::enter(&coord);
+    controller.cancel();
+    assert!(!worker.stopping, "cached stop flag is intentionally stale");
+    worker
+        .apply_monty_feed_done(
+            0,
+            crate::monty_run::FeedDone {
+                session: None,
+                result: crate::monty_run::FeedResult::Continue,
+            },
+            Some(guard),
+            None,
+        )
+        .await;
+    assert!(
+        worker.slots.is_empty(),
+        "no tick is admitted after the stop"
+    );
+    assert_eq!(coord.feeds.load(std::sync::atomic::Ordering::Acquire), 0);
+}
