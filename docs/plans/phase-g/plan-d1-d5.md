@@ -195,7 +195,7 @@ impl AtomicStorage for SharedDb { /* 8c12261 */ }
 
 ## Item 6 (run-qtgj): sc-cron async store on the storage traits
 
-**Records:** REQ-CRON-0001, -0004, -0020, -0021, NFR-CRON-0001, -0002. **Lines:** about +260: +199 measured at `921ccdc` (sc-cron 9,826 against 9,627: the three SQLite files leave, −1,295; `storage/` arrives, +1,222; `worker.rs` +40), plus about +60 for the new trait, estimate.
+**Records:** REQ-CRON-0001, -0004, -0020, -0021, NFR-CRON-0001. **Lines:** about +260: +199 measured at `921ccdc` (sc-cron 9,826 against 9,627: the three SQLite files leave, −1,295; `storage/` arrives, +1,222; `worker.rs` +40), plus about +60 for the new trait, estimate.
 
 **Take, in order, from `wave/phase-g-w1r-cron9`:** `752438a` (move scheduling storage to the storage traits; deletes `sqlite.rs`, `sqlite_scope.rs`, `sqlite_schema.rs`), `f84215e` (scoped read errors, damaged database), `8cb9421` (consumer suite), `921ccdc` (create statements per engine).
 
