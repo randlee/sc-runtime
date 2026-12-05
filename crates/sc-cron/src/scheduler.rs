@@ -966,18 +966,27 @@ mod shutdown_observability_tests {
             feeds: Arc::new(AtomicUsize::new(feeds)),
             logger: log,
         };
-        let shutdown = tokio::spawn(worker.shutdown(tokio::time::Instant::now()));
-        tokio::time::timeout(Duration::from_secs(2), observed.notified())
-            .await
-            .unwrap();
-        let _ = release.send(());
-        tokio::time::timeout(Duration::from_secs(2), shutdown)
-            .await
-            .unwrap()
-            .unwrap()
+        let span = Duration::from_secs(5);
+        let mut shutdown = Box::pin(worker.shutdown(tokio::time::Instant::now() + span));
+        std::future::poll_fn(|context| {
+            assert!(std::future::Future::poll(shutdown.as_mut(), context).is_pending());
+            std::task::Poll::Ready(())
+        })
+        .await;
+        tokio::time::advance(span + Duration::from_secs(1)).await;
+        tokio::time::timeout(crate::ManualClock::HANG_GUARD, async {
+            tokio::select! {
+                () = observed.notified() => {}
+                result = &mut shutdown => panic!("shutdown returned before release: {result}"),
+            }
+            release.send(()).unwrap();
+            shutdown.await
+        })
+        .await
+        .expect("controlled shutdown hung")
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn each_shutdown_branch_emits_once_and_returns_false() {
         for (feeds, action, level, code) in [
             (
