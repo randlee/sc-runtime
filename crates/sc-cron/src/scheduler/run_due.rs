@@ -744,10 +744,8 @@ mod tests {
                 .unwrap(),
             )
             .unwrap();
-        let task = tokio::spawn(async {
+        let task: tokio::task::JoinHandle<super::Report> = tokio::spawn(async {
             panic!("native join");
-            #[allow(unreachable_code)]
-            super::Report::Ran(RunOutcome::Ok)
         });
         let runs = super::collect_runs(
             &scheduler,

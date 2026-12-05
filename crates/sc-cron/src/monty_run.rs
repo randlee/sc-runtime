@@ -172,9 +172,16 @@ pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
         clock,
     };
     match tokio::task::spawn_blocking(move || {
-        execute_feed_with_logger(
-            session, &source, phase, generation, left, &hook, &deadlines, &execution,
-        )
+        let (mut session, call_budget) =
+            match open_session(session, &source, generation, left, &deadlines, &execution) {
+                Ok(ready) => ready,
+                Err(done) => return done,
+            };
+        session
+            .repl
+            .tracker_mut()
+            .set_max_feed_duration(feed_budget(call_budget));
+        resume_started_feed(session, phase, &hook, &deadlines, &execution)
     })
     .await
     {
@@ -197,33 +204,6 @@ struct FeedDeadlines {
     host: Instant,
     injected: Instant,
     clock: Arc<dyn crate::Clock>,
-}
-
-/// Runs one blocking feed while preserving the injected logger handle.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "one feed carries source, session, run context, registry and logger"
-)]
-fn execute_feed_with_logger(
-    session: Option<MontySession>,
-    source: &str,
-    phase: HookEvent,
-    generation: Generation,
-    budget: Duration,
-    hook: &Value,
-    deadlines: &FeedDeadlines,
-    execution: &FeedEnv,
-) -> FeedDone {
-    let (mut session, call_budget) =
-        match open_session(session, source, generation, budget, deadlines, execution) {
-            Ok(ready) => ready,
-            Err(done) => return done,
-        };
-    session
-        .repl
-        .tracker_mut()
-        .set_max_feed_duration(feed_budget(call_budget));
-    resume_started_feed(session, phase, hook, deadlines, execution)
 }
 
 /// Keeps a repl only when its generation matches, otherwise compiles `source`.
