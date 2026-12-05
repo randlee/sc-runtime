@@ -272,7 +272,9 @@ class RuntimeIdentityTests(unittest.TestCase):
         store = tomllib.loads(
             (ROOT / "template/crates/store-sqlite/Cargo.toml").read_text()
         )
-        self.assertTrue(store["dependencies"]["sqlx"]["version"].startswith("0.9"))
+        self.assertNotIn("sqlx", store["dependencies"])
+        self.assertTrue(store["dependencies"]["sc-runtime-db-sqlite"]["workspace"])
+        self.assertTrue(store["dev-dependencies"]["rusqlite"].startswith("0.43"))
         native = tomllib.loads(
             (ROOT / "crates/sc-runtime-db-sqlite/Cargo.toml").read_text()
         )
@@ -290,7 +292,7 @@ class GenericProjectionTests(unittest.TestCase):
             base = Path(directory)
             values = base / "values.toml"
             values.write_text(
-                '[values]\ndb="none"\nmcp=true\ncron=true\ncron_commands=true\nlicence="MIT"\n'
+                '[values]\ndb="sqlite"\nmcp=true\ncron=true\ncron_commands=true\nlicence="MIT"\n'
             )
             app = base / "app"
             cargo_generate(ROOT, app, "cron-projection-probe", values)
