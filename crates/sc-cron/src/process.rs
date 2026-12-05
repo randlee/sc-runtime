@@ -414,14 +414,35 @@ fn stage_error(stage: &str, error: io::Error) -> io::Error {
     io::Error::new(error.kind(), format!("{stage}: {error}"))
 }
 
-fn start_reap_timer(bound: tokio::sync::oneshot::Sender<()>) -> io::Result<()> {
-    std::thread::Builder::new()
+struct ReapTimer {
+    cancel: Option<std::sync::mpsc::Sender<()>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+impl Drop for ReapTimer {
+    fn drop(&mut self) {
+        self.cancel.take();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+fn start_reap_timer(bound: tokio::sync::oneshot::Sender<()>) -> io::Result<ReapTimer> {
+    let (cancel, cancelled) = std::sync::mpsc::channel::<()>();
+    let thread = std::thread::Builder::new()
         .name("sc-cron-reap-bound".to_owned())
         .spawn(move || {
-            std::thread::park_timeout(REAP_AFTER_KILL);
-            let _ = bound.send(());
-        })
-        .map(|_| ())
+            if matches!(
+                cancelled.recv_timeout(REAP_AFTER_KILL),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            ) {
+                let _ = bound.send(());
+            }
+        })?;
+    Ok(ReapTimer {
+        cancel: Some(cancel),
+        thread: Some(thread),
+    })
 }
 
 /// After a kill at expiry, reap the group for at most [`REAP_AFTER_KILL`].
@@ -430,24 +451,26 @@ fn start_reap_timer(bound: tokio::sync::oneshot::Sender<()>) -> io::Result<()> {
 /// must not cut the reap short. A group that is not reaped in time is logged
 /// and left; drop kills it again. Timer-start failure returns immediately with
 /// an error instead of entering an unbounded wait; drop retries the kill.
-async fn reap_killed_with_timer(
+async fn reap_killed_with_timer<T>(
     tree: &mut Tree,
     logger: &sc_command::observability::SharedCanonicalLog,
     correlation: crate::RunCorrelation,
-    start_timer: impl FnOnce(tokio::sync::oneshot::Sender<()>) -> io::Result<()>,
+    start_timer: impl FnOnce(tokio::sync::oneshot::Sender<()>) -> io::Result<T>,
 ) -> io::Result<()> {
     try_kill(tree, logger, correlation.clone());
     let (bound, bounded) = tokio::sync::oneshot::channel::<()>();
     // Fail closed immediately when no real-time bound can be established.
     // The caller drops Tree on this error, retrying group cleanup. Do not
     // report child.reap_timeout: no reap deadline has actually elapsed.
-    start_timer(bound).map_err(|error| {
+    let timer = start_timer(bound).map_err(|error| {
         io::Error::new(error.kind(), format!("reap timer could not start: {error}"))
     })?;
-    await_reap(tree, logger, correlation, async {
+    let result = await_reap(tree, logger, correlation, async {
         let _ = bounded.await;
     })
-    .await
+    .await;
+    drop(timer);
+    result
 }
 
 async fn await_reap(
@@ -623,10 +646,60 @@ mod tests {
             reaped: false,
         };
         reap_killed_with_timer(&mut tree, &logger, None, |_| {
-            Err(io::Error::other("injected timer-start failure"))
+            Err::<(), _>(io::Error::other("injected timer-start failure"))
         })
         .await
         .map_err(|error| crate::CronError::HookFailed(error.to_string()))
+    }
+
+    #[test]
+    fn cancelled_reap_timer_is_joined_without_waiting_for_its_bound() {
+        let (bound, mut observed) = tokio::sync::oneshot::channel();
+        let timer = start_reap_timer(bound).unwrap();
+        drop(timer);
+        assert!(matches!(
+            observed.try_recv(),
+            Err(tokio::sync::oneshot::error::TryRecvError::Closed)
+        ));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn completed_reap_cancels_and_joins_its_timer() {
+        use std::os::unix::process::ExitStatusExt;
+        #[derive(Debug)]
+        struct Reaped;
+        impl ChildWrapper for Reaped {
+            fn inner(&self) -> &dyn ChildWrapper {
+                self
+            }
+            fn inner_mut(&mut self) -> &mut dyn ChildWrapper {
+                self
+            }
+            fn into_inner(self: Box<Self>) -> Box<dyn ChildWrapper> {
+                self
+            }
+            fn id(&self) -> Option<u32> {
+                Some(42)
+            }
+            fn start_kill(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+            fn wait(
+                &mut self,
+            ) -> std::pin::Pin<Box<dyn Future<Output = io::Result<ExitStatus>> + Send + '_>>
+            {
+                Box::pin(async { Ok(ExitStatus::from_raw(0)) })
+            }
+        }
+        let mut tree = Tree {
+            child: Box::new(Reaped),
+            reaped: false,
+        };
+        reap_killed_with_timer(&mut tree, &crate::noop_logger(), None, start_reap_timer)
+            .await
+            .unwrap();
+        assert!(tree.reaped);
     }
 
     /// Returns whether an unreapable fake child was reaped after an immediate bound.
