@@ -230,9 +230,7 @@ impl Drop for JoinGuard {
     }
 }
 
-async fn join_async(
-    guard: JoinGuard,
-) -> Result<(), RuntimeError> {
+async fn join_async(guard: JoinGuard) -> Result<(), RuntimeError> {
     // Construct before queuing: cancellation of a queued blocking task must
     // drop the owner, which physically joins rather than detaching its thread.
     match tokio::task::spawn_blocking(move || guard.join()).await {
