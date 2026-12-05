@@ -6,7 +6,9 @@
 //! never passes through a global blocking bridge.
 
 use std::num::NonZeroUsize;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+#[cfg(test)]
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -26,13 +28,11 @@ impl RequestId {
     }
 }
 
+#[cfg(test)]
 #[derive(Debug)]
 struct ReaderLaneMetrics {
     queue_depth: AtomicUsize,
     saturated: AtomicU64,
-    in_flight: AtomicUsize,
-    wait_nanos: AtomicU64,
-    execution_nanos: AtomicU64,
     expired_in_queue: AtomicU64,
     interrupted_while_active: AtomicU64,
     quarantined: AtomicU64,
@@ -40,18 +40,15 @@ struct ReaderLaneMetrics {
     retired_replaced_workers: AtomicU64,
     quarantine_exhausted_rejections: AtomicU64,
     pool_size: AtomicUsize,
-    #[cfg(test)]
     changed: tokio::sync::Notify,
 }
 
+#[cfg(test)]
 impl ReaderLaneMetrics {
     fn new(pool_size: usize) -> Self {
         Self {
             queue_depth: AtomicUsize::new(0),
             saturated: AtomicU64::new(0),
-            in_flight: AtomicUsize::new(0),
-            wait_nanos: AtomicU64::new(0),
-            execution_nanos: AtomicU64::new(0),
             expired_in_queue: AtomicU64::new(0),
             interrupted_while_active: AtomicU64::new(0),
             quarantined: AtomicU64::new(0),
@@ -59,7 +56,6 @@ impl ReaderLaneMetrics {
             retired_replaced_workers: AtomicU64::new(0),
             quarantine_exhausted_rejections: AtomicU64::new(0),
             pool_size: AtomicUsize::new(pool_size),
-            #[cfg(test)]
             changed: tokio::sync::Notify::new(),
         }
     }
@@ -138,6 +134,7 @@ struct PoolInner {
     next_worker_index: AtomicUsize,
     next_worker_id: AtomicUsize,
     next_request: AtomicUsize,
+    #[cfg(test)]
     metrics: Arc<ReaderLaneMetrics>,
     watchdog: QuarantineWatchdog,
     #[cfg(test)]
@@ -206,7 +203,6 @@ struct WorkerReservation {
 
 struct Request {
     id: RequestId,
-    queued_at: Instant,
     #[cfg(test)]
     now: Option<Instant>,
     deadline: Instant,
@@ -264,6 +260,7 @@ impl ReaderPool {
             next_worker_index: AtomicUsize::new(0),
             next_worker_id: AtomicUsize::new(config.pool_size.get()),
             next_request: AtomicUsize::new(0),
+            #[cfg(test)]
             metrics: Arc::new(ReaderLaneMetrics::new(config.pool_size.get())),
             watchdog,
             #[cfg(test)]
@@ -330,7 +327,6 @@ impl ReaderPool {
         let (reply, response) = tokio::sync::oneshot::channel();
         let request = Request {
             id: request_id,
-            queued_at: self.now(),
             #[cfg(test)]
             now: *self
                 .inner
@@ -349,6 +345,7 @@ impl ReaderPool {
                 let _ = reply.send(result);
             }),
         };
+        #[cfg(test)]
         self.inner
             .metrics
             .queue_depth
@@ -361,10 +358,12 @@ impl ReaderPool {
         .await
         {
             Err(_) => {
+                #[cfg(test)]
                 self.inner
                     .metrics
                     .queue_depth
                     .fetch_sub(1, Ordering::Relaxed);
+                #[cfg(test)]
                 self.inner
                     .metrics
                     .expired_in_queue
@@ -372,6 +371,7 @@ impl ReaderPool {
                 return Err(deadline_expired("waiting in queue", deadline));
             }
             Ok(Err(_)) => {
+                #[cfg(test)]
                 self.inner
                     .metrics
                     .queue_depth
@@ -448,6 +448,7 @@ impl ReaderPool {
             }
         };
         if interrupted {
+            #[cfg(test)]
             self.inner
                 .metrics
                 .interrupted_while_active
@@ -455,6 +456,7 @@ impl ReaderPool {
             self.schedule_quarantine(reservation, request_id);
             deadline_expired("executing active query", deadline)
         } else {
+            #[cfg(test)]
             self.inner
                 .metrics
                 .expired_in_queue
@@ -529,6 +531,7 @@ impl PoolInner {
         });
         let weak = Arc::downgrade(self);
         let worker_state = Arc::clone(&state);
+        #[cfg(test)]
         let worker_metrics = Arc::clone(&self.metrics);
         let worker_target = Arc::clone(&self.target);
         let lane = self.lane;
@@ -544,6 +547,7 @@ impl PoolInner {
                     Arc::clone(&worker_target),
                     receiver,
                     worker_state,
+                    #[cfg(test)]
                     worker_metrics,
                 );
                 // The SQLite connection has to be dropped before a replacement
@@ -592,9 +596,11 @@ impl PoolInner {
             .filter(|worker| worker.state.quarantined.load(Ordering::Acquire))
             .count();
         if quarantined >= self.config.max_quarantined.get() {
+            #[cfg(test)]
             self.metrics
                 .quarantine_exhausted_rejections
                 .fetch_add(1, Ordering::Relaxed);
+            #[cfg(test)]
             self.metrics.saturated.fetch_add(1, Ordering::Relaxed);
             return Err(ReadLaneError::Saturated {
                 reason: "reader quarantine budget exhausted",
@@ -626,6 +632,7 @@ impl PoolInner {
                 });
             }
         }
+        #[cfg(test)]
         self.metrics.saturated.fetch_add(1, Ordering::Relaxed);
         Err(ReadLaneError::Saturated {
             reason: "all bounded reader queues are full",
@@ -669,13 +676,17 @@ impl PoolInner {
                 .expect("test observes checked request");
             gate.release.recv().expect("test releases quarantine");
         }
-        if worker
-            .state
-            .quarantined
-            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .is_ok()
-        {
+        let _changed = worker.state.quarantined.compare_exchange(
+            false,
+            true,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        );
+        #[cfg(test)]
+        if _changed.is_ok() {
+            #[cfg(test)]
             self.metrics.quarantined.fetch_add(1, Ordering::Relaxed);
+            #[cfg(test)]
             self.metrics
                 .current_quarantined_workers
                 .fetch_add(1, Ordering::Relaxed);
@@ -705,31 +716,35 @@ impl PoolInner {
         if !was_quarantined {
             return;
         }
+        #[cfg(test)]
         self.metrics
             .current_quarantined_workers
             .fetch_sub(1, Ordering::Relaxed);
+        #[cfg(test)]
         self.metrics
             .retired_replaced_workers
             .fetch_add(1, Ordering::Relaxed);
+        #[cfg(test)]
         self.metrics.pool_size.fetch_sub(1, Ordering::Relaxed);
         if self.shutting_down.load(Ordering::Acquire) {
             return;
         }
         let replacement_id = self.next_worker_id.fetch_add(1, Ordering::Relaxed);
-        if self.spawn_worker(replacement_id).is_err() {
-            // A failed respawn must not permanently ratchet the advertised
-            // capacity downward; the retired worker was already removed.
-            self.metrics.pool_size.fetch_add(1, Ordering::Relaxed);
+        let replacement = self.spawn_worker(replacement_id);
+        if replacement.is_err() {
+            // The retired worker has already left the live registry.
             tracing::warn!(
                 worker_id,
                 replacement_id,
-                "reader worker replacement failed; capacity restored"
+                "reader worker replacement failed"
             );
-            return;
         }
+        #[cfg(test)]
         self.metrics.pool_size.fetch_add(1, Ordering::Relaxed);
         #[cfg(test)]
-        self.emit_lifecycle_event(WorkerLifecycleEvent::RetiredReplaced);
+        if replacement.is_ok() {
+            self.emit_lifecycle_event(WorkerLifecycleEvent::RetiredReplaced);
+        }
     }
 
     #[cfg(test)]
@@ -853,7 +868,7 @@ fn run_worker(
     target: Arc<SharedDbTarget>,
     mut receiver: tokio::sync::mpsc::Receiver<WorkerMessage>,
     state: Arc<WorkerState>,
-    metrics: Arc<ReaderLaneMetrics>,
+    #[cfg(test)] metrics: Arc<ReaderLaneMetrics>,
 ) -> bool {
     while let Some(message) = receiver.blocking_recv() {
         let WorkerMessage::Request(request) = message else {
@@ -863,6 +878,7 @@ fn run_worker(
         let now = request.now.unwrap_or_else(Instant::now);
         #[cfg(not(test))]
         let now = Instant::now();
+        #[cfg(test)]
         metrics
             .queue_depth
             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |depth| {
@@ -871,11 +887,6 @@ fn run_worker(
             .ok();
         #[cfg(test)]
         metrics.changed.notify_one();
-        metrics.wait_nanos.fetch_add(
-            u64::try_from(now.saturating_duration_since(request.queued_at).as_nanos())
-                .unwrap_or(u64::MAX),
-            Ordering::Relaxed,
-        );
         let disposition = {
             let mut active = state
                 .active_request
@@ -886,6 +897,7 @@ fn run_worker(
                     reason: "reader worker is quarantined",
                 }))
             } else if now >= request.deadline {
+                #[cfg(test)]
                 metrics.expired_in_queue.fetch_add(1, Ordering::Relaxed);
                 Some(RequestDisposition::ExpiredInQueue)
             } else {
@@ -897,7 +909,7 @@ fn run_worker(
             (request.run)(&connection, target.as_ref(), disposition);
             continue;
         }
-        if handle_active_request(&connection, target.as_ref(), request, &state, &metrics) {
+        if handle_active_request(&connection, target.as_ref(), request, &state) {
             return true;
         }
     }
@@ -909,16 +921,8 @@ fn handle_active_request(
     target: &SharedDbTarget,
     request: Request,
     state: &WorkerState,
-    metrics: &ReaderLaneMetrics,
 ) -> bool {
-    metrics.in_flight.fetch_add(1, Ordering::Relaxed);
-    let started = Instant::now();
     (request.run)(connection, target, RequestDisposition::Execute);
-    metrics.execution_nanos.fetch_add(
-        u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
-        Ordering::Relaxed,
-    );
-    metrics.in_flight.fetch_sub(1, Ordering::Relaxed);
     let retired = {
         let mut active = state
             .active_request

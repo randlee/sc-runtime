@@ -60,9 +60,20 @@ No `allow(dead_code)` or `expect(dead_code)` suppressions are added. Later
 work restores a deleted item from `b98c850` in the same commit as its caller.
 The empty statement-cache seam retained by this prune was removed by .58 below.
 
-The live reader-pool controls from `d833453` are retained, including metric
-counter updates used by quarantine decisions. This prune does not import
-`060f0f8`'s changes to live reader-pool behavior.
+The live reader-pool controls from `d833453` are retained. Quarantine decisions
+read the live worker registry and quarantine atomics, not metric counters.
+Run-2 review `.105.18` removes the production metrics left by this initial
+prune; unit-only counters and notifications retain the existing controlled
+regressions under `cfg(test)`. No metric is publicly exposed or required by
+the storage contract. This does not import `060f0f8`'s changes to live
+reader-pool behavior.
+
+Run-2 `.105.18` also removes the unread in-flight/wait/execution counters and
+their timestamps entirely. The remaining counter fixture, its ownership and
+updates, and its notification seam are absent from normal builds. Native queue
+admission, request deadlines, interruption fencing, quarantine/replacement and
+shutdown decisions are unchanged. Later blocking replay must not restore
+production metric updates merely to support tests.
 
 
 ### Review fixes after the prune
