@@ -2,8 +2,8 @@
 mod support;
 use sc_cron::observability::{CanonicalLog, EventError, LogEvent, ServiceName};
 use sc_cron::{
-    HookTarget, Job, ManualClock, RunOutcome, ScheduleLimits, ScheduleSpec, ScheduleStore,
-    Scheduler, SeqJitter, ShutdownBudget, SqliteScheduleStore, StopDecision,
+    HookTarget, Job, ManualClock, RunOutcome, ScheduleSpec, ScheduleStore, Scheduler, SeqJitter,
+    StopDecision,
 };
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -42,9 +42,10 @@ async fn public_receiver_observes_actual_target_execution_and_owned_shutdown() {
         service: ServiceName::new("external-cron-consumer").unwrap(),
         actions: events,
     });
+    let directory = tempfile::tempdir().unwrap();
     let clock = Arc::new(ManualClock::new("2026-10-19T00:00:00Z".parse().unwrap()));
     let scheduler = Scheduler::new_with_logger(
-        Arc::new(SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).unwrap()),
+        Arc::new(cron_consumer_proof::open_store(&directory.path().join("cron.db")).unwrap()),
         Arc::clone(&clock),
         Arc::new(SeqJitter::default()),
         receiver,
@@ -59,7 +60,6 @@ async fn public_receiver_observes_actual_target_execution_and_owned_shutdown() {
             .unwrap();
         scheduler.with_monty_hosts(registry)
     };
-    let directory = tempfile::tempdir().unwrap();
     let python = directory.path().join("consumer_tick.py");
     std::fs::write(&python, "import json,sys\nif sys.argv[1]=='cron.stop':\n print(json.dumps({'action':'continue'}))\nelse:\n data=json.load(sys.stdin)\n assert data['payload']['from']=='consumer'\n").unwrap();
     let mut hooks = vec![
@@ -91,17 +91,17 @@ async fn public_receiver_observes_actual_target_execution_and_owned_shutdown() {
         .unwrap();
     let control = worker.stop_control();
     let checks = tokio::spawn(async move {
-        tokio::time::timeout(Duration::from_secs(5), clock.wait_parks_above(0))
+        tokio::time::timeout(ManualClock::HANG_GUARD, clock.wait_parks_above(0))
             .await
             .unwrap();
         tokio::time::timeout(
-            Duration::from_secs(5),
+            ManualClock::HANG_GUARD,
             clock.advance_settled(chrono::Duration::seconds(60)),
         )
         .await
         .unwrap();
         tokio::time::timeout(
-            Duration::from_secs(15),
+            ManualClock::HANG_GUARD,
             observed.wait_for(|actions| {
                 actions
                     .iter()
@@ -130,14 +130,8 @@ async fn public_receiver_observes_actual_target_execution_and_owned_shutdown() {
         }
     })
     .await;
-    let now = Instant::now();
-    control
-        .request_stop(
-            ShutdownBudget::new(now + Duration::from_secs(5), now + Duration::from_secs(10))
-                .unwrap(),
-        )
-        .unwrap();
-    tokio::time::timeout(Duration::from_secs(15), worker.join_owned())
+    control.cancel_now();
+    tokio::time::timeout(ManualClock::HANG_GUARD, worker.join_owned())
         .await
         .unwrap()
         .unwrap();

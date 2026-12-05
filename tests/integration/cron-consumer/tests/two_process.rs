@@ -1,5 +1,3 @@
-#![cfg(all(feature = "async", feature = "blocking"))]
-
 //! Single flight across processes: generation fencing (REQ-CRON-0006,
 //! REQ-CRON-0007) with two real processes on one database file.
 //!
@@ -23,7 +21,7 @@
     reason = "test code: a failed expectation is the test failure"
 )]
 
-#[path = "common/child_env.rs"]
+#[path = "support/child_env.rs"]
 mod child_env;
 
 use std::io::{BufRead, BufReader, Write};
@@ -34,8 +32,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
 use sc_cron::{
-    Generation, ManualClock, RunOutcome, ScheduleId, ScheduleLimits, ScheduleSpec, ScheduleStore,
-    Scheduler, SeqJitter, SqliteScheduleStore, Timestamp,
+    BlockingCronStorage, Generation, ManualClock, RunOutcome, ScheduleId, ScheduleSpec,
+    ScheduleStore, Scheduler, SeqJitter, Timestamp,
 };
 
 const PEER_FLAG: &str = "--two-process-peer";
@@ -44,14 +42,14 @@ const PEER_FLAG: &str = "--two-process-peer";
 /// A sqlite call takes milliseconds; this only bounds a hang.
 const PEER_TIMEOUT: Duration = sc_cron::ManualClock::HANG_GUARD;
 
-type Shared = Scheduler<SqliteScheduleStore, ManualClock, SeqJitter>;
+type Shared = Scheduler<BlockingCronStorage, ManualClock, SeqJitter>;
 
 fn scheduler(path: &Path) -> Shared {
     let clock = Arc::new(ManualClock::new(
         "2026-10-25T00:00:00Z".parse().expect("timestamp"),
     ));
     Scheduler::new(
-        Arc::new(SqliteScheduleStore::open(path, ScheduleLimits::default()).expect("open")),
+        Arc::new(cron_consumer_proof::open_store(path).expect("open")),
         clock,
         Arc::new(SeqJitter::default()),
     )
