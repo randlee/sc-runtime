@@ -12,6 +12,8 @@ pub enum StorageErrorKind {
     Timeout,
     /// The storage owner has shut down.
     Closed,
+    /// No worker or owner can take the request now; retrying may succeed.
+    Unavailable,
     /// A transaction must be repeated after a serialization failure.
     Conflict,
     /// A schema registration was refused.
@@ -21,7 +23,7 @@ pub enum StorageErrorKind {
 }
 
 /// Typed storage failure, retaining the original engine source when present.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct StorageError {
     kind: StorageErrorKind,
     code: &'static str,
