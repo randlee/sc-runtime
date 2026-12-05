@@ -325,11 +325,7 @@ where
                     );
                     self.record(
                         &schedule,
-                        failed_outcome(
-                            CODE_FEED_JOIN_FAILED,
-                            message,
-                            FEED_JOIN_RECOVERY,
-                        ),
+                        failed_outcome(CODE_FEED_JOIN_FAILED, message, FEED_JOIN_RECOVERY),
                         correlation.clone(),
                     )
                     .await;
