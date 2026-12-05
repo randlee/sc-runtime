@@ -427,7 +427,7 @@ where
             if self.reload_wanted || write_due || self.retry.is_due(due) || self.poll_is_due(due) {
                 self.reload().await;
             }
-            self.expire().await;
+            self.abort_abortable(Some(self.clock.monotonic_now())).await;
             let now = self.clock.now();
             self.launch_due(now).await;
             if self.stop_requested() {
@@ -672,11 +672,6 @@ where
             queued: Queued::None,
             last_skipped: None,
         })
-    }
-
-    /// Times out every run past its monotonic deadline; the run records `TimedOut`.
-    async fn expire(&mut self) {
-        self.abort_abortable(Some(self.clock.monotonic_now())).await;
     }
 
     /// Launches every due slot, per the missed-tick policy.
