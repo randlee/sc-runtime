@@ -2869,7 +2869,7 @@ free of cron/server implementation under NFR-RUN-0001.
 
 ### Requirement Statement
 
-Definitions: A generated application is the workspace that the template produces. The server engine is Postgres or MySQL. The cargo tree of a generated application is the output of `cargo tree --workspace -e normal --prefix none` in it. A round-trip test of a row type writes one row of that type through `Storage<T>` to a database that holds the table of that row type, reads the row back and compares every column. A row type is a Rust type that implements `StorageRow`. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. `sc-cron` is the workspace crate that holds the cron scheduler. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. The scheduler is the component of `sc-cron` that runs schedules when they are due. Cron is the scheduler feature of a generated application. The no-database layout is the template choice that generates an application with no database. An application database is a database that a generated application opens for its own rows.
+Definitions: A generated application is the workspace that the template produces. The server engine is Postgres or MySQL. The cargo tree of a generated application is the output of `cargo tree --workspace -e normal --prefix none` in it. A round-trip test of a row type writes one row of that type through `Storage<T>` to a database that holds the table of that row type, reads the row back and compares every column. A row type is a Rust type that implements `StorageRow`. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. `sc-cron` is the workspace crate that holds the cron scheduler. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. The scheduler is the component of `sc-cron` that runs schedules when they are due. Cron is the scheduler feature of a generated application. The no-database layout is the template choice that generates an application with no database. An application database is a database that a generated application opens for its own rows. The storage of a database is the handle through which `Storage<T>` calls reach that database. The default cron storage of a generated daemon with cron and SQLite is the storage that the generated code passes to the cron scheduler when the user changes nothing. A cron database file is a database file that a generated daemon opens only for the cron scheduler. `sqlx-sqlite` is the SQLite driver crate of `sqlx`; `libsqlite3-sys` is the crate that links the SQLite C library. `sqlx::query!` and `sqlx::query_as!` are the `sqlx` macros that check SQL text against a database at compile time.
 
 **MUST statements:**
 
@@ -2877,7 +2877,7 @@ Definitions: A generated application is the workspace that the template produces
 - A generated application with a server engine MUST store that engine's rows through `sc-runtime-db-sqlx`.
 - A generated application MUST select its server engine with a cargo feature of `sc-runtime-db-sqlx`.
 - A generated daemon with cron MUST pass the storage of an application database to the cron scheduler.
-- A generated daemon with cron and SQLite MUST pass the storage of the SQLite database by default.
+- The default cron storage MUST be the storage of the SQLite application database.
 - Generation MUST reject cron together with the no-database layout.
 - A generated application MUST have one round-trip test for each of its row types.
 - A round-trip test MUST run on each engine that the application was generated for.
@@ -2888,7 +2888,7 @@ Definitions: A generated application is the workspace that the template produces
 - The cargo tree of a generated application MUST NOT list two versions of `libsqlite3-sys`.
 - A generated application MUST NOT call `sqlx::query!`.
 - A generated application MUST NOT call `sqlx::query_as!`.
-- A generated daemon with cron MUST NOT open a database file of its own for the cron scheduler.
+- A generated daemon with cron MUST NOT open a cron database file.
 
 ### Rationale
 
