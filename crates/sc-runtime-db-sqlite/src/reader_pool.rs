@@ -183,6 +183,9 @@ fn spawn_quarantine_watchdog(grace: Duration, check: QuarantineCheck) {
     });
 }
 
+#[cfg(test)]
+type JoinWaiter = fn(thread::JoinHandle<()>);
+
 struct PoolInner {
     lane: &'static str,
     target: Arc<SharedDbTarget>,
@@ -198,6 +201,8 @@ struct PoolInner {
     next_request: AtomicUsize,
     metrics: Arc<ReaderLaneMetrics>,
     watchdog: QuarantineWatchdog,
+    #[cfg(test)]
+    join_waiter: Mutex<Option<JoinWaiter>>,
     #[cfg(test)]
     now: Mutex<Option<Instant>>,
     #[cfg(test)]
@@ -243,6 +248,8 @@ struct WorkerState {
     before_quarantine: Mutex<Option<RequestTransitionGate>>,
     #[cfg(test)]
     reclaimed: Mutex<Option<std::sync::mpsc::Sender<RequestId>>>,
+    #[cfg(test)]
+    exited: Mutex<Option<mpsc::Sender<()>>>,
 }
 
 #[cfg(test)]
@@ -327,6 +334,8 @@ impl ReaderPool {
             next_request: AtomicUsize::new(0),
             metrics: Arc::new(ReaderLaneMetrics::new(config.pool_size.get())),
             watchdog,
+            #[cfg(test)]
+            join_waiter: Mutex::new(None),
             #[cfg(test)]
             now: Mutex::new(None),
             #[cfg(test)]
@@ -583,6 +592,8 @@ impl PoolInner {
             before_quarantine: Mutex::new(None),
             #[cfg(test)]
             reclaimed: Mutex::new(None),
+            #[cfg(test)]
+            exited: Mutex::new(None),
         });
         let weak = Arc::downgrade(self);
         let worker_state = Arc::clone(&state);
@@ -591,6 +602,8 @@ impl PoolInner {
         let lane = self.lane;
         #[cfg(test)]
         let worker_exit_count = Arc::clone(&self.worker_exit_count);
+        #[cfg(test)]
+        let exit_state = Arc::clone(&worker_state);
         let handle = thread::Builder::new()
             .name(format!("atm-sqlite-{lane}-reader-{id}"))
             .spawn(move || {
@@ -607,7 +620,14 @@ impl PoolInner {
                     pool.retire_and_replace(id);
                 }
                 #[cfg(test)]
-                worker_exit_count.fetch_add(1, Ordering::Relaxed);
+                {
+                    worker_exit_count.fetch_add(1, Ordering::Relaxed);
+                    if let Some(sender) =
+                        exit_state.exited.lock().expect("test exit signal").as_ref()
+                    {
+                        let _ = sender.send(());
+                    }
+                }
             })
             .map_err(|error| {
                 AtmError::daemon_unavailable(format!(
@@ -841,6 +861,11 @@ impl PoolInner {
                 );
                 continue;
             }
+            #[cfg(test)]
+            if let Some(waiter) = *self.join_waiter.lock().expect("test join waiter") {
+                waiter(handle);
+                continue;
+            }
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
                 tracing::warn!(
@@ -1010,8 +1035,36 @@ mod tests {
     use crate::shared_db::SharedDbTarget;
     use std::num::NonZeroUsize;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::{Arc, Barrier, mpsc};
+    use std::sync::{Arc, mpsc};
     use std::time::Duration;
+
+    // Failure-only guard, matching the repository's native-I/O test guard.
+    // Expiry panics; it never decides a normal lifecycle assertion.
+    const HANG_GUARD: Duration = Duration::from_secs(1800);
+
+    fn signal<T>(receiver: &mpsc::Receiver<T>, message: &str) -> T {
+        receiver
+            .recv_timeout(HANG_GUARD)
+            .unwrap_or_else(|error| panic!("{message}: {error}"))
+    }
+
+    async fn async_signal<T>(future: impl std::future::Future<Output = T>) -> T {
+        tokio::time::timeout(HANG_GUARD, future)
+            .await
+            .expect("test signal hung")
+    }
+
+    fn require_worker_completion(pool: &ReaderPool) {
+        fn join(handle: std::thread::JoinHandle<()>) {
+            let (completed, completion) = mpsc::channel();
+            let helper = std::thread::spawn(move || {
+                let _ = completed.send(handle.join());
+            });
+            signal(&completion, "reader worker exit signal hung").expect("reader worker panicked");
+            helper.join().expect("join signal helper panicked");
+        }
+        *pool.inner.join_waiter.lock().expect("test join waiter") = Some(join);
+    }
 
     static NEXT_TEST_POOL_ID: AtomicUsize = AtomicUsize::new(1);
 
@@ -1093,6 +1146,7 @@ mod tests {
     #[test]
     fn dropping_the_last_reader_pool_handle_joins_all_workers() {
         let pool = test_pool(test_config(2, 2, Duration::from_millis(20), 2));
+        require_worker_completion(&pool);
         let exited = pool.inner.worker_exit_count();
         drop(pool);
         assert_eq!(
@@ -1105,6 +1159,7 @@ mod tests {
     #[tokio::test]
     async fn dropping_one_reader_pool_owner_keeps_workers_serving_until_the_last_owner_drops() {
         let (pool, _) = controlled_pool(test_config(2, 2, Duration::from_millis(20), 2));
+        require_worker_completion(&pool);
         let surviving_owner = pool.clone();
         let exited = pool.inner.worker_exit_count();
         drop(pool);
@@ -1134,6 +1189,7 @@ mod tests {
     #[test]
     fn poisoned_registry_preserves_admission_and_joinable_worker_ownership() {
         let pool = test_pool(test_config(2, 2, Duration::ZERO, 2));
+        require_worker_completion(&pool);
         let exited = pool.inner.worker_exit_count();
         assert!(
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -1154,22 +1210,30 @@ mod tests {
     #[test]
     fn concurrent_last_reader_pool_drops_trigger_exactly_one_shutdown() {
         let pool = test_pool(test_config(2, 2, Duration::from_millis(20), 2));
+        require_worker_completion(&pool);
         let other_owner = pool.clone();
         let exited = pool.inner.worker_exit_count();
         let shutdowns = Arc::clone(&pool.inner);
-        let barrier = Arc::new(Barrier::new(2));
+        let (arrived_tx, arrived_rx) = mpsc::channel();
+        let (first_release_tx, first_release_rx) = mpsc::channel();
+        let (second_release_tx, second_release_rx) = mpsc::channel();
 
         std::thread::scope(|scope| {
-            let first_barrier = Arc::clone(&barrier);
+            let first_arrived = arrived_tx.clone();
             scope.spawn(move || {
-                first_barrier.wait();
+                first_arrived.send(()).expect("first drop ready");
+                signal(&first_release_rx, "first drop release hung");
                 drop(pool);
             });
-            let second_barrier = Arc::clone(&barrier);
             scope.spawn(move || {
-                second_barrier.wait();
+                arrived_tx.send(()).expect("second drop ready");
+                signal(&second_release_rx, "second drop release hung");
                 drop(other_owner);
             });
+            signal(&arrived_rx, "first drop thread hung");
+            signal(&arrived_rx, "second drop thread hung");
+            first_release_tx.send(()).expect("first drop held");
+            second_release_tx.send(()).expect("second drop held");
         });
 
         assert_eq!(shutdowns.shutdown_count(), 1);
@@ -1178,6 +1242,41 @@ mod tests {
             2,
             "the atomic last-owner guard must join every worker after concurrent drops"
         );
+    }
+
+    #[tokio::test]
+    async fn zero_shutdown_deadline_detaches_a_worker_held_by_the_test() {
+        let mut config = test_config(1, 1, Duration::ZERO, 1);
+        config.shutdown_join_deadline = Duration::ZERO;
+        let (pool, _) = controlled_pool(config);
+        let exited = pool.inner.worker_exit_count();
+        let state =
+            Arc::clone(&pool.inner.workers.lock().expect("worker registry").active[0].state);
+        let (exit_tx, exit_rx) = mpsc::channel();
+        *state.exited.lock().expect("exit signal") = Some(exit_tx);
+        let (started_tx, started_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        tokio::time::pause();
+        let mut request = Box::pin(pool.submit_at(
+            pool.now() + Duration::from_secs(1),
+            Duration::from_secs(1),
+            move |_, _| {
+                started_tx.send(()).expect("test observes held worker");
+                signal(&release_rx, "held worker release hung");
+                Ok::<_, crate::ReadLaneError>(())
+            },
+        ));
+        poll_pending(request.as_mut()).await;
+        signal(&started_rx, "worker did not reach hold gate");
+        drop(request);
+        // No completion waiter is installed: exercise the production zero-
+        // deadline path while the worker cannot possibly exit its hold gate.
+        drop(pool);
+        assert_eq!(exited.load(Ordering::Acquire), 0);
+        release_tx.send(()).expect("detached worker remains held");
+        signal(&exit_rx, "detached worker exit hung");
+        assert_eq!(exited.load(Ordering::Acquire), 1);
+        tokio::time::resume();
     }
 
     #[test]
@@ -1348,13 +1447,13 @@ mod tests {
             pool.now() + Duration::from_secs(1),
             Duration::from_secs(1),
             move |connection, target| {
-                release_rx.recv().expect("test releases native read");
+                signal(&release_rx, "test releases native read");
                 operation(connection, target)
             },
         ));
         poll_pending(read.as_mut()).await;
         release_tx.send(()).expect("native read is waiting");
-        reclaimed_rx.recv().expect("native request reclaimed");
+        signal(&reclaimed_rx, "native request reclaimed");
         let result = read.await;
         tokio::time::resume();
         result
@@ -1374,6 +1473,7 @@ mod tests {
     async fn nonresponsive_worker_is_quarantined_then_replaced_only_after_returning() {
         let (pool, mut watchdogs) =
             controlled_pool(test_config(1, 1, Duration::from_millis(20), 1));
+        require_worker_completion(&pool);
         let pool = Arc::new(pool);
         let (lifecycle_tx, mut lifecycle_rx) =
             tokio::sync::mpsc::unbounded_channel::<WorkerLifecycleEvent>();
@@ -1396,14 +1496,14 @@ mod tests {
                         // the adversarial worker required by A3c.
                         // The test controls its return explicitly so worker
                         // retirement is not ordered by a sleep or wall clock.
-                        release_rx.recv().expect("test releases the active worker");
+                        signal(&release_rx, "test releases the active worker");
                         Ok::<_, crate::ReadLaneError>(())
                     },
                 )
                 .await
         });
         poll_pending(active_task.as_mut()).await;
-        started_rx.recv().expect("worker started");
+        signal(&started_rx, "worker started");
         tokio::time::advance(Duration::from_secs(30)).await;
         let timed_out = active_task.await.expect_err("deadline");
         tokio::time::resume();
@@ -1415,11 +1515,12 @@ mod tests {
                 elapsed_ms: 15,
             }
         );
-        let check = watchdogs.recv().await.expect("quarantine check scheduled");
+        let check = async_signal(watchdogs.recv())
+            .await
+            .expect("quarantine check scheduled");
         check();
         // Lifecycle notifications are the completion signal.
-        let quarantine_event = lifecycle_rx
-            .recv()
+        let quarantine_event = async_signal(lifecycle_rx.recv())
             .await
             .expect("reader lifecycle event channel remains open");
         assert_eq!(quarantine_event, WorkerLifecycleEvent::Quarantined);
@@ -1450,8 +1551,7 @@ mod tests {
         release_tx
             .send(())
             .expect("active worker is waiting for the release signal");
-        let replacement_event = lifecycle_rx
-            .recv()
+        let replacement_event = async_signal(lifecycle_rx.recv())
             .await
             .expect("reader lifecycle event channel remains open");
         assert_eq!(replacement_event, WorkerLifecycleEvent::RetiredReplaced);
