@@ -43,17 +43,150 @@ async fn assert_self_flag_is_rejected<S: AsyncStore + 'static>(
     before
 }
 
-#[tokio::test]
-async fn memory_storage_runs_the_cron_store_scenario_table() {
-    let memory = MemoryStorage::new();
-    let store = Arc::new(CronStorage::new(memory.clone(), ScheduleLimits::default()));
+#[derive(Clone, Copy)]
+enum StoreKind {
+    CronStorage,
+    #[cfg(feature = "blocking")]
+    LegacySqlite,
+}
+
+enum StoreUnderTest {
+    CronStorage(Arc<CronStorage>, MemoryStorage),
+    #[cfg(feature = "blocking")]
+    LegacySqlite(Arc<SqliteScheduleStore>),
+}
+
+impl StoreUnderTest {
+    fn open(kind: StoreKind, limits: ScheduleLimits) -> Self {
+        match kind {
+            StoreKind::CronStorage => {
+                let memory = MemoryStorage::new();
+                Self::CronStorage(Arc::new(CronStorage::new(memory.clone(), limits)), memory)
+            }
+            #[cfg(feature = "blocking")]
+            StoreKind::LegacySqlite => Self::LegacySqlite(Arc::new(
+                SqliteScheduleStore::open_in_memory(limits).unwrap(),
+            )),
+        }
+    }
+
+    async fn create(&self, name: &str) -> Result<sc_cron::Schedule, CronError> {
+        let schedule = new_schedule(name);
+        match self {
+            Self::CronStorage(store, _) => store.create(&schedule, at()).await,
+            #[cfg(feature = "blocking")]
+            Self::LegacySqlite(store) => store.create(&schedule, at()),
+        }
+    }
+
+    async fn get(&self, id: sc_cron::ScheduleId) -> Result<Option<sc_cron::Schedule>, CronError> {
+        match self {
+            Self::CronStorage(store, _) => store.get(id).await,
+            #[cfg(feature = "blocking")]
+            Self::LegacySqlite(store) => store.get(id),
+        }
+    }
+
+    async fn stop(
+        &self,
+        id: sc_cron::ScheduleId,
+        generation: Generation,
+        reason: &str,
+    ) -> Result<bool, CronError> {
+        match self {
+            Self::CronStorage(store, _) => store.stop(id, generation, at(), reason).await,
+            #[cfg(feature = "blocking")]
+            Self::LegacySqlite(store) => store.stop(id, generation, at(), reason),
+        }
+    }
+
+    async fn query(&self, query: &ScheduleQuery) -> Result<sc_cron::SchedulePage, CronError> {
+        match self {
+            Self::CronStorage(store, _) => store.query(query).await,
+            #[cfg(feature = "blocking")]
+            Self::LegacySqlite(store) => store.query(query),
+        }
+    }
+
+    async fn set_enabled(&self, name: &sc_cron::ScheduleName) -> Result<bool, CronError> {
+        match self {
+            Self::CronStorage(store, _) => store.set_enabled(name, false).await,
+            #[cfg(feature = "blocking")]
+            Self::LegacySqlite(store) => store.set_enabled(name, false),
+        }
+    }
+
+    async fn replace(&self, name: &str) -> Result<Option<sc_cron::Schedule>, CronError> {
+        let schedule = new_schedule(name);
+        match self {
+            Self::CronStorage(store, _) => {
+                store
+                    .replace_and_set_enabled(&schedule, true, at(), &[])
+                    .await
+            }
+            #[cfg(feature = "blocking")]
+            Self::LegacySqlite(store) => store.replace_and_set_enabled(&schedule, true, at(), &[]),
+        }
+    }
+
+    async fn record_run(
+        &self,
+        id: sc_cron::ScheduleId,
+        generation: Generation,
+    ) -> Result<bool, CronError> {
+        match self {
+            Self::CronStorage(store, _) => {
+                store
+                    .record_run(id, generation, at(), &RunOutcome::Ok)
+                    .await
+            }
+            #[cfg(feature = "blocking")]
+            Self::LegacySqlite(store) => store.record_run(id, generation, at(), &RunOutcome::Ok),
+        }
+    }
+
+    async fn assert_self_flag_rejected(&self) {
+        match self {
+            Self::CronStorage(store, _) => {
+                let scheduler = Scheduler::new(
+                    Arc::clone(store),
+                    Arc::new(ManualClock::new(at().as_datetime())),
+                    Arc::new(SeqJitter::default()),
+                );
+                let before = assert_self_flag_is_rejected(&scheduler).await;
+                let after = store.get(before.id).await.unwrap().unwrap();
+                assert_eq!(after, before);
+                assert_eq!(after.generation, before.generation);
+            }
+            #[cfg(feature = "blocking")]
+            Self::LegacySqlite(store) => {
+                let scheduler = Scheduler::new(
+                    Arc::clone(store),
+                    Arc::new(ManualClock::new(at().as_datetime())),
+                    Arc::new(SeqJitter::default()),
+                );
+                let before = assert_self_flag_is_rejected(&scheduler).await;
+                let after = store.get(before.id).unwrap().unwrap();
+                assert_eq!(after, before);
+                assert_eq!(after.generation, before.generation);
+            }
+        }
+    }
+}
+
+async fn run_scenario_table(kind: StoreKind) {
+    let store = StoreUnderTest::open(kind, ScheduleLimits::default());
     let scenarios = [
         "create and reject duplicate active name",
+        "enforce active row cap",
         "query bounded pages in ascending id order by selection",
+        "do not reuse an ended row id",
         "toggle enabled state without ending the schedule",
         "replace an active row and advance its generation",
-        "reject self-flag replacement without changing either store",
+        "reject self-flag replacement without changing the row",
         "fence stale generations",
+        "roll back a failed producer through CronStorage",
+        "reject an oversized row through CronStorage",
     ];
     let mut first = None;
     let mut second = None;
@@ -61,23 +194,37 @@ async fn memory_storage_runs_the_cron_store_scenario_table() {
     for scenario in scenarios {
         match scenario {
             "create and reject duplicate active name" => {
-                let created = store.create(&new_schedule("first"), at()).await.unwrap();
+                let created = store.create("first").await.unwrap();
                 assert_eq!(created.id.get(), 1);
                 assert!(
                     matches!(
-                        store.create(&new_schedule("first"), at()).await,
-                        Err(sc_cron::CronError::AlreadyActive(_))
+                        store.create("first").await,
+                        Err(CronError::AlreadyActive(_))
                     ),
                     "an active name is unique"
                 );
                 first = Some(created);
-                second = Some(store.create(&new_schedule("second"), at()).await.unwrap());
+                second = Some(store.create("second").await.unwrap());
+                store.create("third").await.unwrap();
+            }
+            "enforce active row cap" => {
+                let capped = StoreUnderTest::open(
+                    kind,
+                    ScheduleLimits {
+                        max_schedule_rows: NonZeroUsize::new(1),
+                    },
+                );
+                capped.create("one").await.unwrap();
+                assert!(matches!(
+                    capped.create("two").await,
+                    Err(CronError::InvalidSpec(_))
+                ));
             }
             "query bounded pages in ascending id order by selection" => {
                 let ended = second.as_ref().expect("second row");
                 assert!(
                     store
-                        .stop(ended.id, ended.generation, at(), "done")
+                        .stop(ended.id, ended.generation, "done")
                         .await
                         .unwrap()
                 );
@@ -92,6 +239,19 @@ async fn memory_storage_runs_the_cron_store_scenario_table() {
                     .unwrap();
                 assert_eq!(active.items.len(), 1);
                 assert_eq!(active.items[0].id, first.as_ref().unwrap().id);
+                assert_eq!(active.next_after_id, Some(active.items[0].id));
+                let next_active = store
+                    .query(&ScheduleQuery {
+                        selection: ScheduleSelection::Active,
+                        name: None,
+                        after_id: active.next_after_id,
+                        limit: 1,
+                    })
+                    .await
+                    .unwrap();
+                assert_eq!(next_active.items.len(), 1);
+                assert!(next_active.items[0].id > active.items[0].id);
+                assert!(next_active.next_after_id.is_none());
                 let ended_page = store
                     .query(&ScheduleQuery {
                         selection: ScheduleSelection::Ended,
@@ -104,79 +264,62 @@ async fn memory_storage_runs_the_cron_store_scenario_table() {
                 assert_eq!(ended_page.items.len(), 1);
                 assert_eq!(ended_page.items[0].id, ended.id);
             }
+            "do not reuse an ended row id" => {
+                let next = store.create("fourth").await.unwrap();
+                assert_eq!(next.id.get(), 4);
+            }
             "fence stale generations" => {
                 let row = first.as_ref().expect("first row");
                 assert!(
                     !store
-                        .record_run(row.id, Generation::new(1).unwrap(), at(), &RunOutcome::Ok,)
+                        .record_run(row.id, Generation::new(1).unwrap())
                         .await
                         .unwrap()
                 );
             }
             "toggle enabled state without ending the schedule" => {
                 let row = first.as_ref().expect("first row");
-                assert!(store.set_enabled(&row.spec.name, false).await.unwrap());
+                assert!(store.set_enabled(&row.spec.name).await.unwrap());
                 let stored = store.get(row.id).await.unwrap().unwrap();
                 assert!(!stored.enabled);
                 assert!(stored.is_active());
             }
             "replace an active row and advance its generation" => {
                 let before = first.as_ref().expect("first row");
-                let replacement = store
-                    .replace_and_set_enabled(&new_schedule("first"), true, at(), &[])
-                    .await
-                    .unwrap()
-                    .unwrap();
+                let replacement = store.replace("first").await.unwrap().unwrap();
                 assert_eq!(replacement.id, before.id);
                 assert_eq!(replacement.generation.get(), before.generation.get() + 1);
                 first = Some(replacement);
             }
-            "reject self-flag replacement without changing either store" => {
-                let scheduler = Scheduler::new(
-                    Arc::clone(&store),
-                    Arc::new(ManualClock::new(at().as_datetime())),
-                    Arc::new(SeqJitter::default()),
-                );
-                let before = assert_self_flag_is_rejected(&scheduler).await;
-                let after = store.get(before.id).await.unwrap().unwrap();
-                assert_eq!(after, before);
-                assert_eq!(after.generation, before.generation);
-
-                #[cfg(feature = "blocking")]
-                {
-                    let legacy = Arc::new(
-                        SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).unwrap(),
-                    );
-                    let legacy_scheduler = Scheduler::new(
-                        Arc::clone(&legacy),
-                        Arc::new(ManualClock::new(at().as_datetime())),
-                        Arc::new(SeqJitter::default()),
-                    );
-                    let legacy_before = assert_self_flag_is_rejected(&legacy_scheduler).await;
-                    let legacy_after = legacy.get(legacy_before.id).unwrap().unwrap();
-                    assert_eq!(legacy_after, legacy_before);
-                    assert_eq!(legacy_after.generation, legacy_before.generation);
+            "reject self-flag replacement without changing the row" => {
+                store.assert_self_flag_rejected().await;
+            }
+            "roll back a failed producer through CronStorage" => {
+                if let StoreUnderTest::CronStorage(cron, memory) = &store {
+                    assert_failed_producer_rolls_back(cron, memory).await;
+                }
+            }
+            "reject an oversized row through CronStorage" => {
+                if let StoreUnderTest::CronStorage(cron, memory) = &store {
+                    assert_oversized_row_is_rejected(cron, memory).await;
                 }
             }
             _ => unreachable!("scenario table entry"),
         }
     }
+}
 
-    let capped = CronStorage::new(
-        MemoryStorage::new(),
-        ScheduleLimits {
-            max_schedule_rows: NonZeroUsize::new(1),
-        },
-    );
-    capped.create(&new_schedule("one"), at()).await.unwrap();
-    let error = capped
-        .create(&new_schedule("two"), at())
-        .await
-        .expect_err("active row cap");
-    assert!(matches!(error, sc_cron::CronError::InvalidSpec(_)));
+#[tokio::test]
+async fn both_stores_run_the_same_behavioral_scenario_table() {
+    let mut kinds = vec![StoreKind::CronStorage];
+    #[cfg(feature = "blocking")]
+    kinds.push(StoreKind::LegacySqlite);
+    for kind in kinds {
+        run_scenario_table(kind).await;
+    }
+}
 
-    // A producer failure rolls back its transaction; CronStorage reads the same
-    // MemoryStorage instance after the failed producer.
+async fn assert_failed_producer_rolls_back(store: &CronStorage, memory: &MemoryStorage) {
     let rolled_back = CronRow {
         id: 99,
         generation: 1,
@@ -224,8 +367,29 @@ async fn memory_storage_runs_the_cron_store_scenario_table() {
             .unwrap()
             .is_none()
     );
+}
 
-    // The typed row decoder refuses an oversized persisted environment document.
+async fn assert_oversized_row_is_rejected(store: &CronStorage, memory: &MemoryStorage) {
+    let rolled_back = CronRow {
+        id: 99,
+        generation: 1,
+        name: "rollback".into(),
+        expr: "* * * * *".into(),
+        timeout_ms: 10_000,
+        jitter_ms: 0,
+        payload: "{}".into(),
+        created_at: at().to_string(),
+        next_run_at: Some(at().to_string()),
+        last_run_at: None,
+        last_outcome: None,
+        ended_at: None,
+        stop_reason: None,
+        enabled: 1,
+        hook_kind: "rust".into(),
+        hook_module: "".into(),
+        hook_source: "".into(),
+        hook_environment: r#"{"dotenv":[],"variables":{}}"#.into(),
+    };
     let oversized = CronRow {
         id: 100,
         hook_environment: " ".repeat(256 * 1024 + 1),
@@ -247,6 +411,6 @@ async fn memory_storage_runs_the_cron_store_scenario_table() {
         .await
         .expect_err("decode limit");
     assert!(
-        matches!(error, sc_cron::CronError::Store(ref e) if e.kind() == sc_cron::StoreErrorKind::Corrupt)
+        matches!(error, CronError::Store(ref e) if e.kind() == sc_cron::StoreErrorKind::Corrupt)
     );
 }

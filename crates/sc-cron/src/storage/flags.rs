@@ -1,10 +1,8 @@
 //! Atomic enable and disable operations by schedule name.
 use super::CronRow;
 use super::adapter::{CronStorage, Value};
-use crate::{CronError, ScheduleName, StoreError, StoreErrorKind};
-use sc_storage::{
-    Condition, Filter, FilterOperator, Order, StorageValue, TransactionMode, TransactionSpec,
-};
+use crate::{CronError, ScheduleName, StoreError, StoreErrorKind, store_core};
+use sc_storage::{TransactionMode, TransactionSpec};
 use std::num::NonZeroU32;
 
 impl CronStorage {
@@ -41,16 +39,9 @@ impl CronStorage {
                 let mutated = std::sync::Arc::clone(&mutated);
                 Box::pin(async move {
                     let mut rows = Vec::with_capacity(flags.len());
-                    let order = Order::new::<CronRow>("id", false)?;
+                    let order = store_core::id_order(false)?;
                     for (name, enabled) in flags {
-                        let filter = Filter::new(vec![
-                            Condition::new::<CronRow>(
-                                "name",
-                                FilterOperator::Eq,
-                                vec![StorageValue::Text(name.as_str().into())],
-                            )?,
-                            Condition::is_null::<CronRow>("ended_at")?,
-                        ])?;
+                        let filter = store_core::active_name_filter(&name)?;
                         let Some(mut row) = tx
                             .read_where::<CronRow>(&filter, &order, NonZeroU32::MIN)
                             .await?

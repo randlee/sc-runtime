@@ -141,6 +141,7 @@ mod scheduler;
 mod sqlite;
 mod storage;
 pub mod store;
+mod store_core;
 mod timestamp;
 mod types;
 mod worker;

@@ -56,7 +56,7 @@ impl CronStorage {
                         else {
                             return Ok(Box::new(Outcome::Applied(false)) as Value);
                         };
-                        if row.generation != i64::from(generation.get()) || row.ended_at.is_some() {
+                        if !crate::store_core::generation_is_current(&row, generation) {
                             return Ok(Box::new(Outcome::Applied(false)) as Value);
                         }
                         match change {

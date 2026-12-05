@@ -1,10 +1,5 @@
 //! The engine-neutral schedule row.
-use crate::{
-    CronError, CronExpr, Generation, HookTarget, RunOutcome, RunTimeout, Schedule, ScheduleId,
-    ScheduleName, ScheduleSpec, StoreError, StoreErrorKind, Timestamp,
-};
 use sc_storage::{StorageError, StorageRow, StorageValue};
-use std::time::Duration;
 
 /// Persisted schedule fields, in their storage representation.
 #[derive(Clone, Debug, PartialEq)]
@@ -159,81 +154,6 @@ fn optional_text(value: Option<StorageValue>) -> Result<Option<String>, StorageE
         Some(StorageValue::Null) => Ok(None),
         Some(StorageValue::Text(value)) => Ok(Some(value)),
         _ => Err(invalid()),
-    }
-}
-
-impl CronRow {
-    pub(super) fn decode_schedule(self) -> Result<Schedule, CronError> {
-        let id = self.id;
-        let corrupt = |what: String| -> CronError {
-            StoreError::new(
-                StoreErrorKind::Corrupt,
-                format!("sc_cron_schedule id {id}: {what}"),
-            )
-            .into()
-        };
-        let field = |name: &str, error: CronError| corrupt(format!("{name}: {error}"));
-        let stamp = |name: &str, text: &str| -> Result<Timestamp, CronError> {
-            text.parse().map_err(|error| field(name, error))
-        };
-        let optional_stamp =
-            |name: &str, text: Option<&str>| text.map(|text| stamp(name, text)).transpose();
-        let duration = |value: i64, name: &str| {
-            u64::try_from(value)
-                .map(Duration::from_millis)
-                .map_err(|_negative| corrupt(format!("{name} is negative")))
-        };
-        let payload = serde_json::from_str(&self.payload)
-            .map_err(|error| corrupt(format!("payload is not JSON: {error}")))?;
-        let last_outcome = self
-            .last_outcome
-            .as_deref()
-            .map(|text| {
-                RunOutcome::from_stored(text)
-                    .ok_or_else(|| corrupt(format!("unknown outcome {text:?}")))
-            })
-            .transpose()?;
-        let timeout = duration(self.timeout_ms, "timeout_ms")?;
-        let schedule = Schedule {
-            id: ScheduleId::new(
-                u64::try_from(id).map_err(|_negative| corrupt("id is negative".into()))?,
-            ),
-            generation: u32::try_from(self.generation)
-                .ok()
-                .and_then(Generation::new)
-                .ok_or_else(|| corrupt("generation is out of range".into()))?,
-            spec: ScheduleSpec {
-                name: ScheduleName::new(self.name).map_err(|error| field("name", error))?,
-                expr: CronExpr::parse(&self.expr).map_err(|error| field("expr", error))?,
-                timeout: RunTimeout::new(timeout).map_err(|error| field("timeout_ms", error))?,
-                payload,
-                environment: crate::HookEnvironment::decode(&self.hook_environment)
-                    .map_err(|_| corrupt("invalid hook environment".into()))?,
-                hook: HookTarget::from_stored(
-                    &self.hook_kind,
-                    &self.hook_module,
-                    &self.hook_source,
-                )
-                .map_err(|error| corrupt(format!("hook: {error}")))?,
-            },
-            jitter: duration(self.jitter_ms, "jitter_ms")?,
-            created_at: stamp("created_at", &self.created_at)?,
-            next_run_at: optional_stamp("next_run_at", self.next_run_at.as_deref())?,
-            last_run_at: optional_stamp("last_run_at", self.last_run_at.as_deref())?,
-            last_outcome,
-            ended_at: optional_stamp("ended_at", self.ended_at.as_deref())?,
-            stop_reason: self.stop_reason,
-            enabled: match self.enabled {
-                0 => false,
-                1 => true,
-                other => return Err(corrupt(format!("enabled is {other}, not 0 or 1"))),
-            },
-        };
-        schedule
-            .spec
-            .validate_environment()
-            .map_err(|_| corrupt("invalid hook environment pairing".into()))?;
-        Ok(schedule)
     }
 }
 

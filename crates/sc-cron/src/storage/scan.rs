@@ -2,11 +2,9 @@
 use super::CronRow;
 use super::adapter::{CronStorage, Value, finish_read, storage_error};
 use crate::{
-    CronError, Schedule, SchedulePage, ScheduleQuery, ScheduleSelection, StoreError, StoreErrorKind,
+    CronError, Schedule, SchedulePage, ScheduleQuery, StoreError, StoreErrorKind, store_core,
 };
-use sc_storage::{
-    Condition, Filter, FilterOperator, Order, StorageValue, TransactionMode, TransactionSpec,
-};
+use sc_storage::{TransactionMode, TransactionSpec};
 use std::num::NonZeroU32;
 
 impl CronStorage {
@@ -33,8 +31,8 @@ impl CronStorage {
             .adapter
             .transaction(&spec, &mut |tx| {
                 Box::pin(async move {
-                    let filter = Filter::new(vec![Condition::is_null::<CronRow>("ended_at")?])?;
-                    let order = Order::new::<CronRow>("created_at", false)?;
+                    let filter = store_core::active_filter()?;
+                    let order = store_core::created_order()?;
                     let rows = tx
                         .read_where::<CronRow>(&filter, &order, NonZeroU32::MAX)
                         .await?;
@@ -50,7 +48,7 @@ impl CronStorage {
         for row in rows {
             let id = Some(row.id);
             let name = Some(row.name.clone());
-            match row.decode_schedule() {
+            match store_core::schedule_from_row(row) {
                 Ok(schedule) => schedules.push(schedule),
                 Err(error) => self.warn_corrupt(id, name.as_deref(), &error),
             }
@@ -107,16 +105,10 @@ impl CronStorage {
         context: Option<&crate::StoreOperationContext>,
     ) -> Result<SchedulePage, CronError> {
         self.check_ready(context)?;
-        if !(1..=crate::constants::MAX_QUERY_LIMIT).contains(&query.limit) {
-            return Err(CronError::InvalidSpec(format!(
-                "query limit must be 1..={}",
-                crate::constants::MAX_QUERY_LIMIT
-            )));
-        }
-        let filter = query_filter(query)?;
-        let order = Order::new::<CronRow>("id", false).map_err(storage_error)?;
-        let limit = NonZeroU32::new(query.limit + 1)
-            .ok_or_else(|| CronError::InvalidSpec("invalid query limit".into()))?;
+        let limit = store_core::query_limit(query)?;
+        let after = store_core::query_cursor(query)?;
+        let filter = store_core::query_filter(query, after).map_err(storage_error)?;
+        let order = store_core::id_order(false).map_err(storage_error)?;
         let spec = TransactionSpec::new("cron query", TransactionMode::ReadOnly);
         let result = self
             .adapter
@@ -141,7 +133,7 @@ impl CronStorage {
         }
         let items: Vec<_> = rows
             .into_iter()
-            .map(CronRow::decode_schedule)
+            .map(store_core::schedule_from_row)
             .collect::<Result<_, _>>()?;
         let next_after_id = if more {
             items.last().map(|row| row.id)
@@ -153,38 +145,4 @@ impl CronStorage {
             next_after_id,
         })
     }
-}
-
-fn query_filter(query: &ScheduleQuery) -> Result<Filter, CronError> {
-    let after = match query.after_id {
-        Some(id) => i64::try_from(id.get())
-            .ok()
-            .filter(|id| *id > 0)
-            .ok_or_else(|| CronError::InvalidSpec("invalid query cursor".into()))?,
-        None => 0,
-    };
-    let mut conditions = vec![
-        Condition::new::<CronRow>("id", FilterOperator::Gt, vec![StorageValue::Integer(after)])
-            .map_err(storage_error)?,
-    ];
-    match query.selection {
-        ScheduleSelection::Active => {
-            conditions.push(Condition::is_null::<CronRow>("ended_at").map_err(storage_error)?)
-        }
-        ScheduleSelection::Ended => {
-            conditions.push(Condition::is_not_null::<CronRow>("ended_at").map_err(storage_error)?)
-        }
-        ScheduleSelection::All => {}
-    }
-    if let Some(name) = &query.name {
-        conditions.push(
-            Condition::new::<CronRow>(
-                "name",
-                FilterOperator::Eq,
-                vec![StorageValue::Text(name.as_str().to_owned())],
-            )
-            .map_err(storage_error)?,
-        );
-    }
-    Filter::new(conditions).map_err(storage_error)
 }

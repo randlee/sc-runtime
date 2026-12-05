@@ -277,7 +277,7 @@ impl CronStorage {
             .map_err(|_| {
                 StoreError::new(StoreErrorKind::Other, "transaction result type mismatch")
             })?;
-        row.map(CronRow::decode_schedule).transpose()
+        row.map(crate::store_core::schedule_from_row).transpose()
     }
 }
 

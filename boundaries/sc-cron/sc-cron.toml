@@ -58,7 +58,11 @@ scope = "outside_owner_crate"
 forbidden = []
 
 [testing]
-allowed_test_double_paths = ["crates/sc-cron-commands/tests/support/operation_double.rs"]
+allowed_test_double_paths = [
+  "crates/sc-cron-commands/tests/support/operation_double.rs",
+  "crates/sc-cron/tests/common/**",
+  "crates/sc-cron/src/test_adapter.rs",
+]
 forbidden_test_bypasses = []
 
 [status]
