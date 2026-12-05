@@ -93,7 +93,7 @@ impl TryFrom<&str> for AppName {
 fn is_valid(name: &str) -> bool {
     let bytes = name.as_bytes();
     !bytes.is_empty()
-        && bytes.len() <= 64
+        && bytes.len() <= crate::constants::MAX_APP_NAME_BYTES
         && bytes
             .iter()
             .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'-' || *byte == b'_')
