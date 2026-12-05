@@ -90,7 +90,101 @@ each waits until a project asks for it.
 
 ---
 
-<!-- REQ-RUN-0001: recreated by req-author (Rand 4 Dec) -->
+## REQ-RUN-0001: Repository layout: one workspace and its library crates
+
+**Status:** Active  
+
+### Requirement Statement
+
+The GitHub repository `randlee/sc-runtime` MUST contain one Cargo workspace,
+declared in the root `Cargo.toml`.
+
+The workspace members MUST be exactly these crates. Amended 2026-10-25 ([ADR-RUN-0012](architecture.md), [ADR-RUN-0013](architecture.md)): `sc-runtime-db-sqlite` and `sc-cron` are members. `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](requirements.md); feature-off generated builds do not link it.
+
+| Member path | Crate name | Purpose |
+|---|---|---|
+| `crates/sc-config` | `sc-config` | JSON config files with environment overrides |
+| `crates/sc-transport` | `sc-transport` | UDS/TCP listener and client connector |
+| `crates/sc-command` | `sc-command` | response envelope, `OpError`, REST and MCP conversions |
+| `crates/sc-runtime` | `sc-runtime` | daemon assembly: `Daemon::builder()`, `daemon.lock`, `DaemonFixture` |
+| `crates/sc-runtime-db-sqlite` | `sc-runtime-db-sqlite` | rusqlite write actor; one connection, one thread |
+| `crates/sc-cron` | `sc-cron` | SQLite-backed cron; the app registers the job |
+| `crates/sc-cron-commands` (Phase C target) | `sc-cron-commands` | optional standard cron DTOs and scheduler adapter; ADR-RUN-0019 |
+| `crates/sc-config-py` | `sc-config-py` | Python binding of `sc-config`, shipped only as the `sc-config-py` wheel; [REQ-CFGPY-0001](sc-config-py/requirements.md) |
+
+Phase C amendment: the new adapter member is planned, not yet implemented.
+Its default DTO graph and optional scheduler edge are defined by
+REQ-RUN-0332 and NFR-CRNC-0001; no reverse core command/runtime edge is allowed.
+
+The repository root MUST also contain these directories and files, none of
+which is a workspace member:
+
+| Path | Contents |
+|---|---|
+| `template/` | the `cargo-generate` template root, including `template/cargo-generate.toml`, `template/AGENTS.md.j2` and `template/CLAUDE.md.j2` |
+| `wizard/` | `wizard.json`, `answers.schema.json` (the options contract), `pages/` (wizard HTML pages), `fixtures/` (one answers JSON file per tested variant) |
+| `scripts/` | `new_project.py` (the generation driver) and `run_wizard.py` |
+| `tests/unit/` | contract tests for the generator: schema validity, key-set match, invalid fixtures failing closed |
+| `examples/spike/` | the throwaway spike; present only until the `v0.1.0` tag ([REQ-RUN-0103](requirements.md)) |
+| `docs/` | requirements and architecture files; the ADRs are sections of the architecture files (see below) |
+| `boundaries/` | one directory per library crate holding its `sc-lint-boundary` manifest ([REQ-RUN-0005](requirements.md)) |
+| `Justfile` | the `just` recipes, including `just new <dest>` |
+| `.github/workflows/` | crate CI and the template fixture-matrix CI |
+
+`template/` MUST NOT be a workspace member and MUST NOT be matched by a
+workspace `members` glob, because its files contain `cargo-generate`
+placeholders and do not compile until rendered.
+
+Nothing under `wizard/` or `scripts/` may be placed inside `template/`, so
+that no generated project ever contains a wizard or driver file. This item
+owns that rule; items about the wizard or the driver refer to it.
+
+Decided in this document: ADRs live in the architecture files
+(`docs/architecture.md` and `docs/<crate>/architecture.md`). The sc-runtime
+design's `docs/adr/` directory is not used, and the repository MUST NOT
+contain it.
+
+`examples/spike` is an excluded standalone package while it exists. It is not
+a fifth workspace member and it is not a Cargo example. Root `Cargo.toml`
+`exclude` names `examples/spike`. The workspace member list is exactly the
+library crates in the table above. Sprint a-5 deleted `crates/sc-command/lint-edge/`
+when `crates/sc-runtime` landed. `sc-observability` and `sc-observability-otlp`
+are not workspace members. `cargo tree` enforces those edges, because sc-lint
+0.8.0 rejects a forbidden edge whose target is absent.
+
+### Rationale
+
+Keeping the crates and the template in one repository means a crate API
+change and the template change that follows it land in one pull request, and
+template CI can test the template against the crates at the same commit. How
+a generated project is pointed at the checked-out crates is not decided here:
+it is the `[patch.crates-io]` question recorded as OPEN in
+[REQ-RUN-0003](requirements.md). Keeping `template/` out of the workspace
+keeps `cargo build --workspace` working, because the template's Rust files
+are not valid Rust until rendered.
+
+### Success Criteria
+
+1. Inspect the root `Cargo.toml`: `[workspace] members` is the glob `crates/*`.
+   A missing directory is not a member. At the close of sprint `b-1` the glob
+   resolves to `crates/sc-config`, `crates/sc-transport`, `crates/sc-command`,
+   `crates/sc-runtime`, and `crates/sc-runtime-db-sqlite`. Sprint `b-3` adds
+   `crates/sc-cron` and does not edit `Cargo.toml`. The member set is the
+   crates in the table above.
+   `cargo metadata --no-deps --format-version 1` lists those packages and
+   lists no package whose manifest path is under `template/`. Amended
+   2026-10-25.
+2. `cargo build --workspace` run at the repository root exits 0 and compiles
+   no file under `template/`.
+3. Each path in the second table exists at the repository root (with
+   `examples/spike/` exempt at and after the `v0.1.0` tag).
+4. `find template -path '*wizard*' -o -name 'new_project.py' -o -name
+   'run_wizard.py'` prints nothing.
+5. `test -d docs/adr` fails (the directory does not exist), and
+   `grep -c '^## ADR-' docs/architecture.md` prints a number greater than 0.
+
+---
+
 ## REQ-RUN-0002: Each crate is an independent deliverable
 
 **Status:** Active  
@@ -351,7 +445,172 @@ test. Routing CI through the same recipes means a green local `just lint` and
 
 ---
 
-<!-- REQ-RUN-0005: recreated by req-author (Rand 4 Dec) -->
+## REQ-RUN-0005: Boundary manifests for every crate
+
+**2026-10-31 amendment:** ADR-RUN-0017 permits exactly cron -> command
+(defaults off/no features). All five SDK normal/build
+closures must exclude full logger/OTLP by resolved identity, including aliases
+and transitive edges. Direct-depth normal-only checks below are historical
+minimum checks and no longer sufficient proof. All tool-crate exclusions remain.
+
+**Status:** Active  
+
+### Requirement Statement
+
+This requirement is decided in this document; the sc-runtime design does not
+state it.
+
+1. For each workspace member in the table of [REQ-RUN-0001](requirements.md)
+   the repository MUST contain a boundary manifest: one or more TOML files under `boundaries/<crate>/` at the
+   repository root, in the format read by the `sc-lint-boundary` tool.
+2. The manifest format, as observed in the sc-lint repository, is TOML with
+   these keys: `boundary_id`, `owner_package`, a `[public]` table with
+   `facade`, an `[implementation]` table, a `[composition]` table with
+   `roots`, a `[dependencies]` table with `allowed_dependents`,
+   `allowed_dependencies` and `forbidden_edges` (each forbidden edge a string
+   of the form `"a -> b"`), and a `[references]` table. Each manifest MUST
+   record the crate's public facade (the items it exports) in
+   `[public] facade`, and its allowed dependents, allowed dependencies and
+   forbidden edges in `[dependencies]`.
+3. This item owns the edges among all workspace library crates and the
+   forbidden edges. The manifests MUST encode exactly this table, and
+   [ADR-RUN-0003](architecture.md) and the crate graph in
+   `docs/architecture.md` mirror it:
+
+   | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
+   |---|---|---|
+   | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
+   | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
+   | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
+   | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
+   | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for the injected canonical logger contract. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
+| `sc-runtime-db-sqlite` | none | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
+| `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
+| `sc-cron-commands` (Phase C target) | defaults-off `sc-command`; optional `sc-cron` under non-default scheduler feature | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, full observability/OTLP and production tool crates |
+
+Phase C also forbids sc-command→sc-cron-commands and
+sc-runtime→sc-cron-commands. The adapter is an allowed dependent of command
+and, only with scheduler enabled, cron. These planned edges are implemented
+by c-1 boundary manifests and checked by c-6/c-4 isolated graph tests.
+
+`sc-observability-types` is an allowed dependency of `sc-command`,
+`sc-runtime`, and `sc-cron`; the latter two import the temporary command
+contract and direct canonical values under ADR-RUN-0017. The full `sc-observability` runtime remains forbidden in
+every library crate.
+In addition to the table, every production release crate (`sc-config`,
+`sc-transport`, `sc-command`, `sc-runtime`, and `sc-cron`) MUST exclude
+sc-compose and ATM crate dependencies and Rust imports. Boundary lint rejects
+production edges/imports; companion production cargo-tree checks cover renamed
+or transitive external packages that the workspace-only boundary tool cannot
+inspect. The rule applies to every supported production feature combination
+and to normal/build dependency edges. Dev-only test and benchmark references
+are permitted. Invoking either external CLI through an application-configured
+host adapter remains permitted and does not link its Rust crate.
+Package identity, rather than dependency-key spelling, governs this rule:
+known tool packages include `sc-compose`, `sc-compose-*`, `agent-team-mail`,
+`agent-team-mail-core`, and `atm-*`; imports include the corresponding Rust
+library names such as `sc_compose` and `atm_core`. Renaming a dependency must
+not bypass the production exclusion. Test fixtures exercise those names and
+renamed equivalents instead of relying only on an `atm` prefix match.
+
+The table lists the full forbidden-edge policy. Manifest `forbidden_edges`
+list only workspace-member targets in that lint tree; crates.io names use
+criterion 5 `cargo tree` checks. sc-lint 0.8.0 cannot fail a crates.io edge,
+so b-13's types-only rule is measured with direct-depth `cargo tree` checks
+for `sc-runtime` and `sc-cron`; each may print `sc-observability-types ` but
+must print no direct `sc-observability ` or `sc-observability-otlp ` line.
+`allowed_dependents` is `sc-config-py` only for `sc-config`; it is empty for
+`sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, and `sc-cron`; it is `sc-runtime` for
+`sc-transport`, and temporarily runtime+cron for `sc-command` under ADR-RUN-0017. The edge `sc-runtime` -> `sc-config` is absent, so it is not an
+`allowed_dependents` entry and it is a `forbidden_edges` entry
+`sc-runtime -> sc-config`. The measurement is the sprint a-1 evidence record
+for the other edges, and sprint a-5 for this absent edge.
+
+4. This item does not list the third-party crates each crate may depend on.
+   Each list is owned by that crate's own requirement, and the manifest's
+   `allowed_dependencies` MUST equal the row above plus that list:
+   [NFR-CFG-0002](sc-config/requirements.md) for `sc-config`,
+   [NFR-CFGPY-0001](sc-config-py/requirements.md) for `sc-config-py`,
+   [NFR-TRN-0001](sc-transport/requirements.md) for `sc-transport`,
+   [NFR-CMD-0001](sc-command/requirements.md) for `sc-command`,
+   [NFR-RT-0003](sc-runtime/requirements.md) for `sc-runtime`,
+   [NFR-CRON-0001](sc-cron/requirements.md) for `sc-cron`, and
+   [REQ-DBSQ-0001](sc-runtime-db-sqlite/requirements.md) for `sc-runtime-db-sqlite`.
+5. The manifest format has no key for cargo features, so `sc-lint-boundary`
+   enforces only the inter-crate edges and the public facade list. The three
+   kinds of rule are enforced as follows:
+
+   | Rule | Enforced by |
+   |---|---|
+   | inter-crate edges and forbidden edges; public facade list | `sc-lint-boundary`, run by `just lint` |
+   | dependencies allowed only behind the `server` cargo feature (`axum` in `sc-transport`; `axum` and `rmcp` in `sc-command`) | the `cargo tree` criteria of [NFR-TRN-0001](sc-transport/requirements.md), [NFR-CMD-0001](sc-command/requirements.md) and [NFR-RUN-0001](requirements.md) |
+   | `sc-runtime` wraps no `axum` or `rmcp` type ([NFR-RT-0001](sc-runtime/requirements.md)) | architecture review of the pull request |
+
+6. The `just lint` recipe in the root `Justfile` MUST run `sc-lint lint sc-boundary`
+   against these manifests, and `just lint` MUST fail when a manifest is
+   violated.
+
+The manifest file name is `boundaries/<crate>/<crate>.toml`.
+
+The edge `sc-runtime -> sc-config` is absent. `sc-runtime` does not depend on
+`sc-config` and does not load configuration. `boundaries/sc-runtime/sc-runtime.toml`
+lists `sc-runtime -> sc-config` under `forbidden_edges`.
+
+### Rationale
+
+Two properties of the crate graph are the ones most likely to erode without
+anyone noticing: there is no dependency edge among `sc-config`,
+`sc-transport` and `sc-command`, and nothing server-side (`axum`, `rmcp`,
+`sqlx`) is reachable from a CLI build. One convenient `use` breaks either, so
+they are checked mechanically and not left to review: the first by
+`sc-lint-boundary` on every lint run, the second by `cargo tree` criteria,
+because the manifest format cannot express a cargo feature. Keeping the edge
+table in one item stops the copies in the ADR and in the crate files from
+drifting apart. The manifests also tell sprint planning which crates can be
+built in parallel without touching each other.
+
+### Success Criteria
+
+1. For each workspace member in the table of REQ-RUN-0001,
+   `boundaries/<crate>/` exists and contains at least one `.toml` file.
+2. Each manifest's `forbidden_edges` lists `"<owner> -> <target>"` strings
+   only when `<target>` is a workspace member of that crate's lint tree at
+   the sprint that creates the manifest (the inter-crate forbidden edges
+   among the workspace library crates, added as each crate lands). Names that are
+   crates.io packages (`sc-observability`, `sc-observability-otlp`,
+   `sc-observability-types`, `tokio`, `sqlx`) and any obligation-3 target
+   that is not a workspace member in that tree are not listed in
+   `forbidden_edges` on sc-lint 0.8.0; criterion 5 enforces those names with
+   `cargo tree`. The obligation-3 table states the full policy. No manifest of
+   `sc-config`, `sc-transport` or `sc-command` lists another workspace crate
+   under `allowed_dependencies`. `allowed_dependents` is `sc-config-py` only for
+   `sc-config`, is empty for `sc-config-py`, `sc-runtime`,
+   `sc-runtime-db-sqlite`, and `sc-cron`, and is `sc-runtime`
+   only for `sc-transport` and `sc-command`. The absent `sc-runtime` →
+   `sc-config` edge is not copied into
+   `allowed_dependents`. Sprint a-1 recorded this split in
+   `docs/architecture.md`.
+3. `just lint` invokes `sc-lint-boundary` (inspect the recipe) and exits 0 on
+   the default branch.
+4. Negative check: adding `sc-transport` as a dependency of `sc-command` in a
+   scratch branch makes `just lint` exit non-zero with a boundary violation
+   naming that edge.
+5. For each crate with a row in the obligation 3 table,
+   `cargo tree -p <crate> -e normal --prefix none` prints no line beginning
+   with `<name> ` (the name followed by a space) for any `<name>` in that
+   crate's "Forbidden edges" cell. For `sc-transport` and `sc-command` the
+   same holds with `--features server` added. Direct-depth trees for
+   `sc-runtime` and `sc-cron` each contain `sc-observability-types ` and no
+   `sc-observability ` or `sc-observability-otlp ` line. `sc-config` and
+   `sc-transport` contain none of those three. Sprint b-13 records the
+   types-only edge evidence.
+6. The table in obligation 3, the crate dependency table of
+   [ADR-RUN-0003](architecture.md) and the crate graph section of
+   `docs/architecture.md` name the same workspace edges and the same
+   forbidden edges.
+
+---
+
 ## REQ-RUN-0101: Spike `examples/spike` proves the stack coexists
 
 **Status:** Active  
@@ -3730,7 +3989,89 @@ projection edges, never shared CLI defaults.
 
 ---
 
-<!-- NFR-RUN-0002: recreated by req-author (Rand 4 Dec) -->
+## NFR-RUN-0002: Async end to end
+
+**2026-10-31 clarification:** ADR-RUN-0017 permits only application-adapter
+try_log admission, which has no capacity wait/sink I/O but takes internal locks.
+This is not a wait-free guarantee; all other request-path rules below apply.
+
+**Status:** Active  
+
+### Requirement Statement
+
+Every step on the path of a request through a daemon built with these crates
+MUST be asynchronous on the Tokio runtime:
+
+| Step | Where it lives in a generated project | Obligation |
+|---|---|---|
+| REST handler | `crates/daemon/src/routes.rs` | MUST be an `async fn` |
+| MCP tool | `crates/daemon/src/mcp.rs` | MUST be an `async fn` |
+| service function | `crates/service` | MUST be an `async fn` |
+| store query function | `crates/store-sqlite`, `crates/store-postgres` | MUST be an `async fn` that awaits an `sqlx::Pool` |
+
+Code on a request path MUST NOT block a Tokio runtime thread. It MUST NOT
+call `block_on`, `std::thread::sleep`, blocking `std::fs` or `std::net` I/O,
+or `reqwest::blocking`. The sc-runtime design states only that handler,
+service function and sqlx pool are async; this list of prohibited calls is
+decided in this document; it is not stated by the sc-runtime design.
+
+The same rule holds for the request path inside the library crates: the code
+of `sc-runtime` and `sc-transport` that runs between accepting a connection
+and writing its response, and the client `sc_transport::Client`, whose
+request methods MUST be `async fn`. Extending the rule to the library crates
+is decided in this document; it is not stated by the sc-runtime design.
+
+Bind-time and shutdown-time file operations in the library crates are outside
+the request path and are not restricted by this item. Those are the
+operations that run once, before the first connection is accepted or after
+the last one is closed: removing a stale socket file and setting the socket
+file's permissions when `sc-transport` binds
+([REQ-TRN-0004](sc-transport/requirements.md)), taking `daemon.lock`, and
+removing the socket file during the `sc-runtime` shutdown sequence
+([REQ-RT-0005](sc-runtime/requirements.md)). They MAY use `std::fs`.
+
+`sc-config` is synchronous by design and is not on a request path: a process
+loads its configuration once at start-up. The decision that everything else
+is async on Tokio, with `sc-config` as the exception, is recorded in
+[ADR-RUN-0007](architecture.md).
+
+### Rationale
+
+A Tokio worker thread serves many requests. One blocking call in a handler or
+a service function stalls every other request scheduled on that worker, and
+the symptom (latency spikes under load) is hard to trace back to its cause.
+
+### Success Criteria
+
+1. Inspection of the template: every function in `crates/daemon/src/routes.rs`
+   and `crates/daemon/src/mcp.rs` that serves a request, every public function
+   in `crates/service`, and every public query function in the store crate is
+   declared `async fn`.
+2. `grep -rn "block_on\|thread::sleep\|reqwest::blocking" crates/*/src
+   template` prints no line in non-test code.
+3. Review of the same directories finds no `std::fs` or `std::net` call
+   reachable from a request handler.
+4. Library request paths: `grep -rn "std::fs\|std::net\|block_on\|thread::sleep"
+   crates/sc-transport/src crates/sc-runtime/src` is reviewed, and every
+   match outside `#[cfg(test)]` code is in a function that runs only at bind
+   time, at start-up or during shutdown; none is reachable from the code that
+   serves an accepted connection or from a `sc_transport::Client` request
+   method.
+5. Every public request method of `sc_transport::Client` is declared
+   `async fn`. Sprint a-5 reviewed criteria 4 and 5. `Client::get` and
+   `Client::post` are `async fn`. Outside `#[cfg(test)]`, `std::fs` in
+   `crates/sc-runtime/src/lock.rs` runs while preparing the instance root and
+   taking `daemon.lock` at start-up. `block_on` in
+   `crates/sc-runtime/src/testing.rs` drives `run` on the fixture's own thread
+   and is not called from a connection handler. `std::fs` and `std::net` in
+   `crates/sc-transport/src` resolve an endpoint or bind, replace, or remove a
+   socket and its bind lock. `crates/sc-transport/src/client.rs` classifies a
+   failed connect from the I/O error kind and the error text. It does not
+   call `std::fs` on `Client` request methods. `Client::get` and
+   `Client::post` stay `async fn`.
+
+---
+
 ## NFR-RUN-0003: Standard crates, used the documented way
 
 **Status:** Active  
@@ -4066,7 +4407,129 @@ comments and spacing are never a reason to split a file or to strip comments.
 
 ---
 
-<!-- NFR-RUN-0009: recreated by req-author (Rand 4 Dec) -->
+## NFR-RUN-0009: Library errors are values
+
+**2026-10-31 bounded amendment:** ADR-RUN-0017 explicitly permits the fixed
+Noop fallback literal invariant under exact types 1.5.0 and the foreign
+CanonicalLog::emit EventError signature. It also defines application-only
+try_log unwind containment and its abort/hook limits. This is the only named
+exception to the otherwise absolute banned-construct rule below.
+
+**Status:** Active  
+
+### Requirement Statement
+
+This item is the single owner of the error rule and the panic rule for the
+public API of the library crates `sc-config`, `sc-transport`,
+`sc-command`, `sc-runtime`, and, from the 2026-10-25 amendment,
+`sc-runtime-db-sqlite` and `sc-cron`. Each crate's own non-functional requirement
+references this item and adds only strictness specific to that crate. The
+decision is recorded in [ADR-RUN-0006](architecture.md).
+
+The sc-runtime design states the rule ("discriminated union; no panics") for
+`sc-config` only. Extending it to `sc-transport`, `sc-command` and
+`sc-runtime`, the rule of one error enum per crate, the ban on opaque error
+types, and the list of banned constructs below are decided in this document.
+
+**Panic rule.** No public function or method may panic because of the input a
+caller passes or because of the state of the environment. Environment state
+includes a missing or unreadable file, malformed JSON, an unset or malformed
+environment variable, an endpoint nobody is listening on, a lock already held
+by another process, and a failed bind.
+
+Code reachable from a public function MUST NOT use any of: `unwrap`,
+`expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, panicking `[]`
+indexing. There is no exception for a use that carries a comment saying why
+it cannot fail. Test code is exempt.
+
+**Error rule.** Every public operation that can fail with an error the crate
+itself originates MUST return `Result<T, E>`, where `E` is a typed error enum
+owned by that crate, with one enum per crate:
+
+| Crate | Error enum |
+|---|---|
+| `sc-config` | `ConfigError` |
+| `sc-transport` | `TransportError` |
+| `sc-runtime` | `RuntimeError` |
+| `sc-runtime-db-sqlite` | `SqliteWriterError` |
+| `sc-cron` | `CronError` |
+| `sc-command` | undecided; see the OPEN below |
+
+A public API MUST NOT return an opaque error type such as `anyhow::Error` or
+`Box<dyn std::error::Error>`.
+
+Recorded exception: a signature dictated by a third-party trait or macro
+contract keeps the types that contract requires. There are two.
+`sc_command::IntoMcp::into_mcp` returns
+`Result<CallToolResult, McpError>`, where `McpError` is `rmcp`'s error type,
+because an `rmcp` `#[tool]` function must return that type. The
+`axum::response::IntoResponse` implementation for `Envelope<T>` is
+infallible, because `into_response` returns a `Response`, not a `Result`.
+Neither is an error the crate itself originates.
+
+**Errors returned by a service function.** When a service function returns an
+error and that error crosses a process boundary (daemon to CLI, daemon to MCP
+client), it MUST be an `OpError` from `sc-command` inside the response
+envelope, carrying a stable `code` and the other keys defined by
+[REQ-CMD-0002](sc-command/requirements.md). The criteria for this paragraph
+are those of [REQ-RUN-0203](requirements.md) (REST, MCP and CLI `--json`
+return the same envelope); they are not repeated here.
+
+**OPEN:** whether `sc-command` needs an error enum of its own is not decided.
+Its one fallible public function known so far is `into_mcp`, which is covered
+by the exception above.  
+**OPEN:** whether a response the framework produces before any service
+function runs is an envelope is not decided
+([REQ-RUN-0203](requirements.md) owns the question). Such responses are: an
+`axum` response for an unknown route, an `axum` rejection of a body that
+fails to deserialise, and an `rmcp` protocol error, which reaches the MCP
+client as `Err(McpError)`. Nothing in this item asserts that they are
+`OpError` values.
+
+### Rationale
+
+These crates run inside long-lived daemons and inside CLIs driven by agents.
+A panic in a daemon is an outage. A panic in a CLI is a failure no agent can
+parse or recover from, where a typed error with a code and a suggested action
+lets it branch. One owner for the rule keeps the four crates from drifting
+into four different lists of banned constructs.
+
+### Success Criteria
+
+1. `grep -rn "unwrap()\|\.expect(\|panic!\|unreachable!\|todo!\|unimplemented!"
+   crates/*/src` prints no line outside `#[cfg(test)]` code, or each
+   remaining match is shown by review to be unreachable from every public
+   function. A comment on the line is not such a showing.
+2. Review of `crates/*/src` finds no `[]` index expression on a slice, `Vec`,
+   string or map that is reachable from a public function and can panic;
+   `get` or pattern matching is used.
+3. Inspection of the public API of `sc-config`, `sc-transport` and
+   `sc-runtime`: every fallible public function returns `Result<_, E>` with
+   `E` equal to `ConfigError`, `TransportError` and `RuntimeError`
+   respectively.
+4. Inspection of the public API of `sc-command`: the only public signatures
+   that name an error type not defined in `sc-command` are
+   `IntoMcp::into_mcp` (returning `McpError`) and the infallible
+   `IntoResponse` implementation. Once the `sc-command` enum question above
+   is decided: any other fallible public function returns that enum, or none
+   exists.
+5. In all four crates no public signature names `anyhow::Error` or
+   `Box<dyn Error>`
+   (`grep -rn "anyhow::Error\|Box<dyn .*Error" crates/*/src` prints no line
+   in a `pub` signature).
+6. Each crate has tests that pass bad input or a bad environment to its
+   public functions (at least: missing file, malformed JSON, unreachable
+   endpoint, lock already held, as applicable to the crate) and assert the
+   specific `Err` variant returned.
+7. Each crate's non-functional requirement on errors and panics
+   ([NFR-CFG-0001](sc-config/requirements.md),
+   [NFR-TRN-0004](sc-transport/requirements.md),
+   [NFR-CMD-0003](sc-command/requirements.md),
+   [NFR-RT-0004](sc-runtime/requirements.md)) references this item and does
+   not restate a different list of banned constructs or a weaker rule.
+
+---
+
 ## NFR-RUN-0010: Daemon-process tests run on an isolated machine; no test daemon
 
 **Status:** Active  

@@ -20,7 +20,56 @@ MVP accepts application-supplied Monty source without signatures, a separate scr
 The stop/tick ordering, generation fencing, retained REPL, interpreter-checkpoint VM limits, and joined shutdown behavior remain as specified by ADR-RUN-0013. Host calls use the production `drive_feed` resume loop; the cfg(test) helper is not a separate production path.
 
 <!-- REQ-CRON-0004: recreated by req-author (Rand 4 Dec) -->
-<!-- REQ-CRON-0005: recreated by req-author (Rand 4 Dec) -->
+## REQ-CRON-0005: One error enum
+
+Phase C planned amendment: cooperative operation failures remain CronError::Store
+with non-exhaustive StoreErrorKind additions CapacityExhausted, Cancelled, DeadlineExceeded and
+Indeterminate, and optional typed TransactionOutcome accessor. No second error
+enum/channel or raw SQL/provider prose is added. DeadlineExceeded may carry
+confirmed committed-late evidence and must not trigger automatic retry;
+Indeterminate never asserts rollback/not-persisted. Existing legacy variants,
+stable top-level codes and row outcomes remain unchanged. REQ-CRON-0020 and
+ADR-RUN-0018 govern the exact admission/persistence report policy.
+
+Fallible library entry points return `CronError`, including both
+`process::supervise` and `process::supervise_with_logger`, which return
+`Result<Captured, CronError>`. The variants are `BadExpression`, `InvalidSpec`, `AlreadyActive`, `NotFound`, `HookFailed`, `Store`, and `Fenced`, with codes `BAD_EXPRESSION`, `INVALID_SPEC`, `ALREADY_ACTIVE`, `NOT_FOUND`, `HOOK_FAILED`, `STORE_FAILED`, and `FENCED`.
+
+Application-implemented callback protocols retain their documented results.
+`EnvironmentReferenceResolver::resolve` returns the value-free
+`EnvironmentReferenceError::{Denied, Unavailable}` protocol; sc-cron maps
+those failures or a missing reference to fixed `ENV_REFERENCE` outcomes.
+Provider prose is never a second public library error channel.
+
+With feature `monty`, a feed may record `RunOutcome::Failed` or `RunOutcome::TimedOut` instead of returning `CronError`. The `Failed { code, message, recovery }` variant carries an optional static code, owned message and optional static recovery. [`RunOutcome::failure_parts`](../../crates/sc-cron/src/run_failure.rs) returns a borrowed [`RunFailureParts`](../../crates/sc-cron/src/run_failure.rs) view without parsing; its message omits a phase prefix. Display and stored text retain `CODE: message; recovery`. A leading `stop check: ` is a phase prefix before the code only for `HOST_REPLY` and `HOOK_FAILED`; every other code precedes the complete message. Storage decodes known static codes and exact fixed recovery suffixes; unknown historical codes and any decoded layout that would change bytes remain opaque message text, with no code or recovery field. Dynamic recovery text remains in the message. Stored bytes round-trip unchanged; arbitrary application code/recovery fields may decode as opaque text rather than retaining typed identity. Host-adapter errors remain internal and do not add a public CronError variant. The inventory matches [architecture.md](architecture.md):
+
+| Condition | Code | `RunOutcome` | Operator recovery |
+|---|---|---|---|
+| Bridge argument conversion or supplied CLI adapter shape rejected before execution | `HOST_DENIED` | `Failed` | Fix the call's JSON conversion or the supplied adapter's documented argument shape. |
+| Custom application handler returns an error, including `InvalidSpec` | `HOST_CALL_FAILED` | `Failed` | Fix the application handler; configured environment values are redacted from the recorded detail. |
+| CLI executable missing or not runnable | `HOST_SPAWN` | `Failed` | Fix the configured executable path or install the external CLI. |
+| CLI output is invalid UTF-8 or exceeds the per-stream cap | `HOST_OUTPUT` | `Failed` | Return bounded UTF-8 stdout and stderr. |
+| CLI exits nonzero | — | Script receives result | Inspect `exit_code` and bounded `stderr`; the adapter does not turn an application CLI result into an automatic hook failure. |
+| Undefined name | `HOST_UNDEFINED` | `Failed` | Fix hook source; that name is not defined. |
+| Monty `OsCall` other than `Getenv` or `GetEnviron` | `HOST_OS` | `Failed` — detail names the operation | Use the configured host registry and Getenv/GetEnviron; other OS operations remain denied. |
+| Allowlisted daemon variable is not Unicode or exceeds the value cap | `ENV_PROCESS_INVALID` | `Failed` — value-free detail | Restart the daemon with a bounded UTF-8 value or remove the name from the allowlist. |
+| `.env` path outside daemon policy | `ENV_FILE_DENIED` | `Failed` — value-free detail | Authorize the canonical file/root or remove the schedule source. |
+| Required `.env` file missing | `ENV_FILE_MISSING` | `Failed` — value-free detail | Restore the absolute file or mark the source optional. |
+| `.env` file invalid | `ENV_FILE_INVALID` | `Failed` — value-free detail | Fix the bounded data-file syntax. Shell expansion is not supported. |
+| Reference missing or resolver failed | `ENV_REFERENCE` | `Failed` — value-free detail | Configure the daemon resolver and restore the referenced value. |
+| Resolved entry-count or encoded-block limit exceeded | `ENV_SNAPSHOT_LIMIT` | `Failed` — value-free detail | Remove variables or reduce values before retrying. |
+| Monty raises during the feed | `HOST_RAISED` | `Failed` | The detail is the exception message. |
+| `cron_stop` return value is not a valid stop reply | `HOST_REPLY` | `Failed` — detail is `stop check: HOST_REPLY:` then the parse error | Fix hook source; return an object with string `"action"` (`continue`, `disable`, or `delete`) and a non-empty `"reason"` when disabling or deleting. |
+| Monty feed task join failed (cancelled blocking-pool task) | `FEED_TASK_FAILED` | `Failed` | Retry the run; if it persists, inspect blocking-pool capacity and hook source. |
+| Monty feed task panicked (worker join) | `FEED_JOIN_FAILED` | `Failed` | Fix the panic in the hook or host and retry the schedule. |
+| Monty due task panicked or was cancelled | `DUE_JOIN_FAILED` | `Failed` | Retry the schedule; if it persists, inspect the Monty due task and hook source. |
+| Monty due path used for a non-Monty hook | `MONTY_RESOLVE` | `Failed` | Run this row on its Rust or Python target, or set `HookTarget::Monty`. |
+| `cron_tick` returned a stop action (disable/delete) | `MONTY_TICK` | `Failed` | Return normally from `cron_tick`; disable and delete belong in `cron_stop`. |
+| After the CLI returns, host `Instant` exceeds the row budget |  | `TimedOut`, session dropped | Reduce CLI work or raise the row deadline; the VM clock was paused during the host call. |
+| Monty feed-time-limit while the VM is executing (not during the host suspend) |  | `TimedOut` | Interpreter checkpoints govern VM execution; host handlers use the row deadline. |
+
+Host-deadline paths record bare `RunOutcome::TimedOut` with no code token in the stored outcome.
+
 ## REQ-CRON-0019: Explicit Python and Monty hook environment
 
 Python and Monty schedule rows share one `HookEnvironment`; existing

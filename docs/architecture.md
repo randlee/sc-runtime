@@ -550,7 +550,173 @@ C1 or release prerequisite. Existing version/visibility checks and publication
 authorization remain binding; no hand-written workflow bypass is allowed.
 
 
-<!-- ADR-RUN-0003: recreated by req-author (Rand 4 Dec) -->
+## ADR-RUN-0003: Crate dependency graph and the `server` cargo feature
+
+**Status:** Active  
+**Decision Date:** 2026-09-19  
+**Source:** sc-runtime design, 2026-09-19: independent crates stated by the owner; the `server` feature is stated in the design's repository layout. That the feature is off by default, the forbidden-edge lists, the testing rule in point 7 and the build-selection scope in point 8 are decided in this document  
+
+### Context
+
+Two properties pull against each other. Each of `sc-config`, `sc-transport`
+and `sc-command` must be usable alone by programs that are not sc-runtime
+daemons, and both the generated daemon and the generated CLI use
+`sc-transport` and `sc-command`. Yet a CLI binary must not link Axum, rmcp or
+sqlx, while the server-side halves of those two crates need Axum and rmcp.
+
+Cargo unifies features across every package selected in one build. A cargo
+feature therefore separates client and server code only when the CLI is built
+as its own selection.
+
+### Decision
+
+1. Workspace-internal edges and forbidden edges.
+   This table mirrors [REQ-RUN-0005](requirements.md), which owns it:
+
+   | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
+   |---|---|---|
+   | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
+   | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
+   | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
+   | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
+   | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for injected canonical events. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
+   | `sc-runtime-db-sqlite` | none | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
+   | `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
+
+`sc-observability-types` is allowed on `sc-command`, `sc-runtime`, and
+`sc-cron`; command temporarily owns the contract and runtime/cron construct canonical events from the published values.
+The table lists the full forbidden-edge policy. Manifest `forbidden_edges`
+list only workspace-member targets in that lint tree; crates.io names use
+criterion 5 `cargo tree` checks (see sprint a-1 evidence). sc-lint 0.8.0
+cannot fail a crates.io edge, so direct-depth cargo-tree checks prove that
+`sc-runtime` and `sc-cron` contain the types crate but not the full runtime.
+`allowed_dependents` is empty for `sc-config-py`, `sc-runtime`,
+`sc-runtime-db-sqlite`, and `sc-cron`; it is `sc-config-py` only for
+`sc-config` ([ADR-CFG-0003](sc-config/architecture.md) decision 6), `sc-runtime` for
+`sc-transport`, and temporarily `sc-runtime` plus `sc-cron` for `sc-command`
+under ADR-RUN-0017. The
+edge `sc-runtime` -> `sc-config` is absent. It is not an `allowed_dependents`
+entry. `boundaries/sc-runtime/sc-runtime.toml` lists it under `forbidden_edges`.
+
+2. `sc-config`, `sc-transport` and `sc-command` MUST NOT depend on one
+   another, because each must be usable without the others. `sc-runtime` MUST
+   be the only assembly crate depending on the other three; the sole temporary
+   exception is cron -> command under ADR-RUN-0017.
+3. The allowed third-party dependencies of each crate are owned by that
+   crate's NFR and are not restated here:
+   [NFR-CFG-0002](sc-config/requirements.md) for `sc-config`,
+   [NFR-TRN-0001](sc-transport/requirements.md) for `sc-transport`,
+   [NFR-CMD-0001](sc-command/requirements.md) for `sc-command`,
+   [NFR-RT-0003](sc-runtime/requirements.md) for `sc-runtime`.
+4. Server-side code MUST sit behind a cargo feature named `server`: in
+   `sc-transport`, listener binding for `axum::serve` over UDS or TCP; in
+   `sc-command`, the conversion of `Envelope<T>` into an axum response and
+   into an rmcp `CallToolResult`. `axum` in `sc-transport`, and `axum` and
+   `rmcp` in `sc-command`, MUST be optional dependencies enabled only by that
+   feature.
+5. The `server` feature MUST be off by default in both crates (decided in this
+   document).
+6. `sc-runtime` MUST enable `server` on both crates. A generated `cli` crate
+   MUST NOT enable `server` on either crate and MUST NOT depend on
+   `sc-runtime` as a normal (non-dev) dependency; the rule and its scope are
+   owned by [NFR-RUN-0001](requirements.md). The full crate graph of a
+   generated project is [ADR-RUN-0303](architecture.md).
+7. Feature-gated code MUST be tested both with and without
+   `--features server` (decided in this document). The `just test` recipe of
+   [REQ-RUN-0004](requirements.md) runs `cargo test -p <crate>` with default features for
+   each of the four crates, and `cargo test -p sc-transport --features server`
+   and `cargo test -p sc-command --features server`.
+8. The property "a CLI links none of axum, rmcp or sqlx" is defined for a CLI
+   built as its own selection, `cargo build -p <project>-cli`
+   ([NFR-RUN-0001](requirements.md), which owns the property and its criterion).
+   v0.1 rendered that package as `cli`. Amended 2026-10-25.
+
+The edge `sc-runtime` -> `sc-config` is absent. `sc-runtime` does not depend
+on `sc-config` and does not load configuration
+([NFR-RT-0002](sc-runtime/requirements.md)).
+
+Sprint a-1 measured both selections on `examples/spike` and closed this
+question. `cargo build -p cli` is the normative selection measured on that
+spike. The generated package name is now `<project>-cli`
+([NFR-RUN-0001](requirements.md)). Amended 2026-10-25. A workspace-wide
+build is exempt from the property in point 8. Splitting `sc-transport` and
+`sc-command` into client and server crates is rejected for v0.1. a-6 owns
+the generated-project check `cargo tree -p cli -e normal`. a-5 does not run
+that command. The measurement is the sprint a-1 evidence record.
+
+### Consequences
+
+A CLI built with `cargo build -p cli` depends on the default builds of
+`sc-transport` and `sc-command` and links none of axum, rmcp or sqlx. A
+workspace-wide build is exempt. The client/server crate split is rejected
+for v0.1.
+
+A shared concept cannot be shared by adding an edge between two standalone
+crates. `TransportError::DaemonNotRunning` is owned by
+[ADR-TRN-0003](sc-transport/architecture.md). The `OpError` wire form is
+owned by [ADR-CMD-0001](sc-command/architecture.md). The Phase A decision
+for the daemon-not-running code is point 5 of
+[ADR-RUN-0004](architecture.md). This ADR does not restate those field
+types.
+
+`sc-lint-boundary` cannot express "axum only with `server`": its manifest
+format has no cargo-feature key. Feature-conditional dependencies are checked
+with `cargo tree`, and wrapper-type rules by `arch-qa` review.
+
+### Alternatives Considered
+
+- Splitting each of the two crates into a `-client` and a `-server` crate.
+  Rejected for v0.1. It doubles the crates to publish and version. Sprint a-1
+  measured workspace unification and the normative selection stays
+  `cargo build -p cli`, with workspace-wide builds exempt.
+- Letting `sc-command` depend on `sc-transport` so they can share the
+  daemon-not-running error. Rejected because neither crate would then be
+  usable alone.
+
+### Implementation
+
+**Enforced by:** the boundary manifests `boundaries/<crate>/*.toml`, checked
+by `sc-lint-boundary` through `just lint`, for the inter-crate edges and
+forbidden edges of point 1 and for each crate's public facade list, and for
+nothing else. The manifest format, observed in the sc-lint repository, is
+TOML with `boundary_id`, `owner_package`, `[public] facade`,
+`[implementation]`, `[composition] roots`, `[dependencies]` holding
+`allowed_dependents`, `allowed_dependencies` and
+`forbidden_edges = ["a -> b"]`, and `[references]`; it has no cargo-feature
+key. Feature-conditional dependencies (point 4) are enforced by `cargo tree`
+checks of this form, owned by [NFR-TRN-0001](sc-transport/requirements.md) and
+[NFR-CMD-0001](sc-command/requirements.md):
+`cargo tree -p <crate> -e normal --prefix none` prints no line beginning with
+`axum ` or `rmcp ` (the name followed by a space). For the generated `cli`
+crate the check is owned by [NFR-RUN-0001](requirements.md): the same command with
+`-p cli` prints no line beginning with `axum `, `rmcp ` or `sqlx `. Point 7 is
+enforced by the `just test` recipe ([REQ-RUN-0004](requirements.md)).
+
+### Related Documents
+
+- [NFR-RUN-0001](requirements.md): a CLI binary built as its own selection links none of
+  axum, rmcp or sqlx. Workspace-wide builds are exempt. a-6 owns
+  `cargo tree -p cli -e normal`.
+- [REQ-RUN-0002](requirements.md): each crate is an independent deliverable.
+- [REQ-RUN-0004](requirements.md): what `just test` runs, with and without `server`.
+- [REQ-RUN-0005](requirements.md): owner of the workspace-internal and forbidden edges; a
+  boundary manifest per crate, enforced by `sc-lint-boundary`.
+- [NFR-CFG-0002](sc-config/requirements.md): allowed third-party dependencies of `sc-config`.
+- [NFR-TRN-0001](sc-transport/requirements.md): allowed third-party dependencies of
+  `sc-transport`; axum only behind `server`.
+- [NFR-CMD-0001](sc-command/requirements.md): allowed third-party dependencies of
+  `sc-command`; axum and rmcp only behind `server`.
+- [NFR-RT-0003](sc-runtime/requirements.md): allowed dependencies of `sc-runtime`, the only
+  assembler.
+- [ADR-CFG-0003](sc-config/architecture.md): keeps reload, notification and async out of
+  cargo features in `sc-config` because of feature unification. The only
+  features of `sc-config` are the optional file-format parsers `yaml` and
+  `toml`. Workspace-wide builds of a generated project are exempt from the
+  CLI link rule.
+- [ADR-RUN-0303](architecture.md): the crate graph of a generated project.
+
+---
+
 ## ADR-RUN-0004: `sc-observability` is initialised by the project, not wrapped
 
 **Status:** Active  
@@ -989,7 +1155,73 @@ criterion for the request paths of `crates/sc-transport` and
 
 ---
 
-<!-- ADR-RUN-0008: recreated by req-author (Rand 4 Dec) -->
+## ADR-RUN-0008: Requirements must mean less code; prefer standard designs
+
+**Status:** Active  
+**Decision Date:** 2026-09-19  
+**Source:** sc-runtime design, 2026-09-19: stated by the owner as the design's third principle ("standardise below the application layer, with general code, not extra requirements") and as "prefer standard designs over hand-rolled pieces"  
+
+### Context
+
+The purpose of `sc-runtime` is to stop projects hand-assembling the same
+stack (Tokio, Axum, an MCP server, a clap CLI, sqlx stores) differently each
+time. A framework that grows its own requirements, adapters and tooling moves
+that work into the framework and makes every project learn it. Build, test,
+reporting and runtime are the same in every project; projects legitimately
+differ only at the application layer. This ADR governs what may enter the
+requirements files, the architecture files and the sprint plans.
+
+### Decision
+
+1. A requirement or a crate boundary MUST be admitted only if it results in
+   less code to write across the projects that use `sc-runtime`.
+2. A requirement that can only be met by custom code or an adapter, where a
+   standard tool or crate already does the job, MUST be rejected or rewritten
+   to use that tool.
+3. `sc-runtime` standardises build, test, reporting and runtime. It MUST NOT
+   add requirements at the application layer.
+4. Every building block of the four library crates and of the template MUST
+   be a standard, widely used crate, used the way its own documentation
+   shows. The list of chosen crates and the list of prohibited constructs
+   (registry, macro system, code generator, portable query layer, wrapper
+   type) are owned by [NFR-RUN-0003](requirements.md).
+5. Points 1 to 3 apply to these documents themselves: every new or changed
+   requirement, ADR and sprint deliverable is tested against them.
+
+### Consequences
+
+Several things a framework might be expected to have are deliberately absent:
+a command registry, surface-snapshot tooling, a render engine, a logging
+facade. The SQLite write actor is `sc-runtime-db-sqlite`, added by
+[ADR-RUN-0012](architecture.md). Amended 2026-10-25. A reviewer may reject an
+addition solely because it fails point 1.
+
+### Alternatives Considered
+
+- A framework with its own abstractions over Axum, rmcp and sqlx. Rejected
+  because every abstraction is code this repository maintains and every
+  project must learn, where the libraries are already documented.
+- Adopting an existing scaffold (loco-rs, rust-web-app,
+  axum-postgres-template). Rejected because none has the split between a
+  daemon and a thin HTTP client; they remain pattern references.
+
+### Implementation
+
+**Enforced by:** [NFR-RUN-0004](requirements.md), by review of each sprint plan and of each
+new or changed requirement (the reviewer states what code the requirement
+saves a project from writing); [NFR-RUN-0003](requirements.md), by its `proc-macro` and
+`macro_rules!` greps and by `arch-qa` review of each crate's public API.
+
+### Related Documents
+
+- [NFR-RUN-0004](requirements.md): requirements must mean less code; the review criteria.
+- [NFR-RUN-0003](requirements.md): standard crates used the documented way; the prohibited
+  constructs.
+- [ADR-RUN-0001](architecture.md): no command registry, macro system or wrapper type.
+- [ADR-RUN-0005](architecture.md): lint and `just` infrastructure are left to sc-lint.
+
+---
+
 ## ADR-RUN-0009: Daemon-process tests run in a virtual machine; no test daemon
 
 **Status:** Active  
@@ -2404,9 +2636,123 @@ option excludes is absent from the rendered project) and of
   its non-interactive mode.
 - [REQ-RUN-0701](requirements.md): fixture-matrix CI.
 
-<!-- ADR-RUN-0011: recreated by req-author (Rand 4 Dec) -->
-<!-- ADR-RUN-0012: recreated by req-author (Rand 4 Dec) -->
-<!-- ADR-RUN-0013: recreated by req-author (Rand 4 Dec) -->
+## ADR-RUN-0011: No sleep or `block_on` on the hot path; no `Mutex` guard across `.await`
+
+**Status:** Active  
+**Decision Date:** 2026-10-25  
+**Source:** Owner, 2026-10-25. These crates run on macOS, Linux, and Windows, and some sit on a high-rate write path. The rusqlite writer drains with `yield_now` inside a 1 ms budget. [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) asks `sc-lint-runtime` for the rules. sc-lint 0.8.0 does not have them.
+
+### Context
+
+[ADR-RUN-0007](architecture.md) already forbids blocking a Tokio worker on a request path. The calls that stall a worker, or that stretch the writer's 1 ms coalesce window out to the OS timer, are not rules in `sc-lint-runtime` 0.8.0. That analyzer ships `SCB-RUNTIME-001` and `SCB-RUNTIME-002` only.
+
+`std::thread::sleep`, `sleep_until`, `tokio::time::sleep`, and `block_on` are call names a grep can see. A `std::sync::Mutex` guard held across `.await` is a lifetime. A grep cannot see it. `clippy::await_holding_lock` can, and it is not part of `cargo clippy -D warnings`.
+
+### Decision
+
+1. Production code under `crates/` and `template/` MUST NOT call `std::thread::sleep`, `std::thread::sleep_until`, `tokio::time::sleep`, `tokio::time::sleep_until`, `Runtime::block_on`, `Handle::block_on`, or `futures::executor::block_on`.
+2. Production code MUST NOT hold a `std::sync::Mutex` guard across `.await`.
+3. `yield_now` is legal. It is how the rusqlite writer fills its batch budget.
+4. Until [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) is in the pinned `sc-lint` and this repo's `minimum_version` requires that release, `just lint` greps `crates/` and `template/` for the calls in point 1. A match fails unless a `cfg` predicate that requires `test` guards it, the file is reached only by a `mod name;` under such a cfg, or the match line has a same-line allow comment. `#[cfg(test)]` and `#[cfg(all(test, feature = "test-util"))]` require `test`. A `mod name;` under either cfg exempts the included module file and the modules that file includes. A cfg that can hold with `test` unset does not exempt the match. The grep is removed when those rules replace it.
+5. The grep does not satisfy point 2. Review of a `std::sync::Mutex` guard held across `.await` is mandatory on every change that adds a lock or an `.await`. `arch-qa` performs that review.
+6. A local allow is legal only where a corner case must break the practice, and the reason is written on the allow. That case is usually test code. The production path, including the hot path, follows points 1 and 2. A profile-wide or file-wide exclusion is not that allow.
+
+### Consequences
+
+Sprint `b-2` keeps the grep until sc-lint#640 lands, then deletes it and raises `minimum_version`. Point 2 is in force now, reviewed by `arch-qa`, and becomes a `sc-lint-runtime` failure when that issue ships.
+
+### Alternatives Considered
+
+- Waiting for sc-lint#640 with no interim check. Rejected. The call ban is enforceable today.
+- Treating a grep for `Mutex` or `.lock()` as the point 2 check. Rejected. It flags locks that are dropped before `.await` and misses a guard that is still in scope.
+
+### Related Documents
+
+- [ADR-RUN-0007](architecture.md): async end to end on Tokio.
+- [NFR-RUN-0002](requirements.md): the request-path ban on `block_on` and `std::thread::sleep`.
+- [sc-lint#640](https://github.com/randlee/sc-lint/issues/640): the `sc-lint-runtime` rules that retire the grep.
+
+## ADR-RUN-0012: Rusqlite writer is its own crate; template stores stay sqlx
+
+**Status:** Active  
+**Decision Date:** 2026-10-25  
+**Source:** Owner, 2026-10-25. Copy the atm-core writer machine into a library crate. Do not put it behind a SQL trait shared with sqlx. Amends the "rejected for v0.1" alternative in [ADR-RUN-0301](architecture.md) for this crate only, and the absent-write-actor sentence in [ADR-RUN-0008](architecture.md). Points 1–7 of ADR-RUN-0301 stay in force for generated stores.
+
+### Context
+
+*Note, 2026-12-02: ADR-RUN-0023 (Proposed) supersedes this record in full, from the change that makes ADR-RUN-0023 Active (its decisions 12 and 13).*
+
+[ADR-RUN-0301](architecture.md) binds `template/crates/store-sqlite` to sqlx 0.9, typed `query!` functions, a read pool plus one write connection, and no write actor. A `StorageBackend` whose `execute` and `query` run the same SQL on rusqlite and on Postgres is the portable query layer that ADR rejects.
+
+The measured atm-core path is a different mechanism: one rusqlite connection on one thread, a bounded channel, a 1 ms `yield_now` drain, `BEGIN IMMEDIATE`, one savepoint for a contiguous run of batchable executes, and a reply only after commit. Callers that need a second database construct a second writer. `sc-runtime` does not open either one.
+
+### Decision
+
+1. `sc-runtime-db-sqlite` is a workspace crate. Its public handle is `SqliteWriter`. It depends on no other workspace crate. `sc-runtime`, `sc-config`, `sc-transport`, and `sc-command` do not depend on it. Template `store-sqlite` does not depend on it.
+2. There is no `StorageBackend`, no `sc-runtime-db`, no `sc-runtime-db-sqlx`, and no `sc-runtime-db-fsqlite` in this phase. Documents under `docs/sc-runtime-db/`, `docs/sc-runtime-db-sqlx/`, and `docs/sc-runtime-db-fsqlite/` are withdrawn. `docs/sc-runtime-db-sqlite/` is rewritten by sprint `b-1` to this contract.
+3. `SqliteWriter::execute` enqueues. The writer thread is the only rusqlite caller. Contiguous executes share one savepoint inside one `BEGIN IMMEDIATE` transaction. Each caller is answered only after that transaction commits. A `transaction` closure runs alone on that thread and is not folded into another caller's batch.
+4. `yield_now` is the drain. `sleep`, `sleep_until`, and `block_on` are not. A `std::sync::Mutex` guard is not held across `.await` ([ADR-RUN-0011](architecture.md)).
+5. `SqliteWriterError` is the crate's one error enum. It is not `Box<dyn Error>` and not an observability `ErrorCode`.
+6. The facade does not gain a `.db()` method and does not inspect the writer. A project that wants the actor depends on this crate itself. A second database is a second `SqliteWriter` the project constructs.
+7. `SqliteWriter::open` takes a path and nothing else. The channel capacity, batch budget, write deadline, and shutdown join are the constants in the crate architecture. A production caller does not pass options.
+
+### Consequences
+
+Sprint `b-1` lands the crate, its boundary manifest, and the rewritten crate doc. The template sqlx store is unchanged. This sprint does not add a Postgres store. `store-postgres` is sprint `b-5`. `store-mysql` is sprint `b-6`. Amended 2026-10-25.
+
+### Related Documents
+
+- [ADR-RUN-0301](architecture.md) points 1–7.
+- [ADR-RUN-0011](architecture.md).
+- [REQ-RUN-0001](requirements.md), [REQ-RUN-0005](requirements.md), [REQ-RUN-0308](requirements.md).
+
+## ADR-RUN-0013: sc-cron is the SQLite cron crate
+
+**Status:** Active  
+**Decision Date:** 2026-10-25  
+**Amended:** 2026-10-29. Point 3 records the pre-release schema baseline; point 4 and the consequences define the b-16 extensible host interface and b-17 hook environment; approved ANC-027 through ANC-042 govern this amendment.
+**Source:** Owner, 2026-10-25. Port beads-cache `crates/sc-cron` as an optional drop-in. Configuration is one SQLite table. Schedules are cron strings. The hook is Rust or a Python module, as atm-core does with `atm-cron`. A richer scheduling API is the consumer's.
+
+### Context
+
+*Note, 2026-12-02: ADR-RUN-0023 and ADR-RUN-0024 (Proposed) supersede the sentences of this record that ADR-RUN-0023 decision 12 names, from the change that makes them Active.*
+
+beads-cache `develop` already contains `sc-cron`, extracted from atm-core's `atm-cron` (beads-cache ADR-BDC-0006). It is a tokio scheduler with a rusqlite schedule store, generation fencing, and a generic JSON payload. It depends on no beads-cache or ATM type. That ADR says the crate moves to sc-runtime unchanged once this team accepts it.
+
+The expression parser on that branch refuses a five-field string. A normal crontab string is five fields, minute first. atm-core runs a cron hook as `python3 <module> <hook-name>` with one JSON object on stdin (`cron.tick`, `cron.stop`). A consumer may instead point the same schedule at a Rust function. beads-cache's sync job calls the beads CLI and API. beads owns the Dolt database. That consumer does not open Postgres.
+
+### Decision
+
+1. `sc-cron` is an optional workspace crate, ported from beads-cache `crates/sc-cron`. It depends on no other workspace crate. No other workspace crate depends on it. The generated daemon names it as an optional dependency only: feature `cron` enables it and feature `monty` implies `cron` plus `sc-cron/monty`; neither is a default feature. Comments and schema descriptions may name the crate without adding another manifest edge. `sc-runtime` does not start it.
+2. A normal schedule string is five fields in UTC: minute, hour, day of month, month, day of week. `@yearly`, `@monthly`, `@weekly`, `@daily`, and `@hourly` stay valid. A six-field string, seconds first, stays valid so a spec already written that way still parses. A five-field string is minute-first and is not read as seconds.
+3. Configuration is one SQLite table in its own database file. That path is not the application `store-sqlite` file. A row holds the name, the cron string, the timeout, a JSON payload, the hook target, and the canonical Python/Monty hook-environment document from [ADR-RUN-0016](architecture.md). The crate creates that table. It does not own the rest of the database. Schedule writes do not go through `SqliteWriter`. Sprint b-17 defines the first published schema at `SCHEMA_VERSION = 1`; it has no compatibility obligation or migration ladder for unreleased development cuts. Amended 2026-10-28.
+4. The hook target is a Rust function, a Python module, or application-supplied in-process Monty source under feature `monty`. Monty source is embedding-chosen text, not a cache file, and does not use `monty-pool`, `monty-fs`, or `monty-runtime`. The hook names are `cron.tick` and `cron.stop`. Python and Monty receive the `sc-cron.hook.v1` JSON object with required `protocol`, `event`, `schedule`, `payload`, and `deadline` members; it has no beads, bd-cache, or ATM field. One Monty REPL is retained per schedule name and is not dropped or replaced until the feed inside it returns. The worker gates stop then tick: a `disable` or `delete` answer skips `cron_tick`, and a `continue` answer plus a queued replace, external delete, external disable, or shutdown skips `cron_tick` and writes no outcome. `monty_feeds_outstanding` counts feeds whose outcome write has not finished. Shutdown drains every in-flight join at once and does not abort a Monty join. When that count is above zero at the handle deadline, in-flight Rust or Python joins are aborted and recorded `TimedOut`; the worker task is aborted only when the count is zero. `run_due` publishes a per-name in-flight mark before it spawns a Monty feed. Monty timeout for VM execution is `max_feed_duration`, observed only at interpreter checkpoints, with `max_memory` unset.
+
+   Monty hosts are application-owned registrations in an immutable `MontyHostRegistry` installed with `Scheduler::with_monty_hosts`. The empty registry registers no application call. `MontyHostHandler: Send + Sync` accepts a `MontyHostCall` containing its name, positional/keyword JSON arguments, schedule name, hook phase, and row deadline and returns `Result<serde_json::Value, CronError>`; matching closures are supported. Registration rejects invalid identifiers, duplicate names, and reserved `__hook`, `cron_stop`, and `cron_tick` bindings with `InvalidSpec`. Source can invoke registered functions but cannot install or replace handlers. An unregistered name fails with `HOST_UNDEFINED`. Bridge argument conversion and supplied CLI adapter shape rejection fail with `HOST_DENIED`; a custom handler's returned error, including `CronError::InvalidSpec`, records `HOST_CALL_FAILED` after configured-value redaction. Private typed dispatch preserves supplied-adapter errors without parsing custom error prose. The host checks the row deadline before and after a synchronous handler, but cannot preempt arbitrary application code.
+
+   Phase B supplies opt-in `sc_compose_run(subcommand, args)` and `atm_run(subcommand, args)` adapters through this same registry. `ScComposeHostConfig` and `AtmHostConfig` select non-empty executable paths (defaults `sc-compose` and `atm`) and working directories (default the daemon directory captured at configuration). Each adapter accepts one command/subcommand string and an optional list of string arguments, with no keyword arguments. It forwards the non-empty command/subcommand followed by those ordered arguments directly as argv, never through a shell. Every command/subcommand is supported; flags including `--root` are forwarded unchanged. Neither adapter forces render arguments or temp-root staging. Scripts choose arguments, not the configured executable or working directory. Both adapters launch an owned asynchronous task using the shared `process::supervise_with_correlation` implementation, with row deadline, process-group termination, and `MAX_HOOK_OUTPUT_BYTES` per stream. The `drive_feed` blocking thread receives the result through a Tokio oneshot `blocking_recv`; it does not drive the runtime. The supervisor waits for child exit and pipe completion together until the row deadline, including when a descendant retains the pipes after the leader exits. Cleanup uses the shared `CHILD_REAP_TIMEOUT` and `CHILD_KILL_FAILED` events. A completed child returns `{stdout, stderr, exit_code}`, including nonzero exits; script code decides how that result affects its hook. A deadline expiration records `TimedOut`; spawn, decoding, and capture-limit failures record stable host errors. The adapters receive the resolved environment snapshot from ADR-RUN-0016. Neither CLI is required when its adapter is unused. `render_template` is not a product requirement; an internal helper may remain an implementation convenience without becoming a mandatory registered host function.
+
+   MVP accepts application-supplied Monty source without signatures, a separate script-approval mechanism, or a consumer option enabling such a mechanism. Capability registration and environment policy are enforced independently. In-process Monty and custom Rust handlers retain stack-overflow, allocator-abort, panic, and non-cooperative deadline risks; they are not an isolation boundary for hostile code.
+
+   `ResourceTracker` pauses VM feed-time accounting during host suspension; the row deadline applies to CLI supervision and is checked around custom synchronous handlers. Monty feeds retain their REPL until returning, and the tick does not start CPython. `Getenv` and `GetEnviron` use the ADR-RUN-0016 snapshot; every other OS call remains denied. Executable basenames resolve through daemon launch `PATH`/Windows `PATHEXT` before child environment clearing; relative executable paths with components resolve against the daemon current directory captured when adapter configuration is built. The child uses the independently configured working directory.
+5. A cache-sync adaptor lives in the consumer repo. It exposes the sync methods. A schedule row points at one of those methods, in Rust or in Python. `sc-cron` only fires the row. The consumer may wrap start, stop, and list in a richer HTTP, MCP, or CLI API. This crate does not ship that API.
+6. `CronError` is the crate's one error enum. Its variants are `BadExpression`, `InvalidSpec`, `AlreadyActive`, `NotFound`, `HookFailed`, `Store`, and `Fenced`, with codes `BAD_EXPRESSION`, `INVALID_SPEC`, `ALREADY_ACTIVE`, `NOT_FOUND`, `HOOK_FAILED`, `STORE_FAILED`, and `FENCED`. `BadExpression`'s recovery text names the five-field form.
+7. beads-cache remains a SQLite-only consumer. Its scheduled hook syncs through beads to Dolt. Postgres and the copy or host-plus-aggregate adaptors are other consumers' hooks, not part of this crate. After this crate is published, beads-cache depends on it from crates.io instead of carrying its own copy. That dependency change is beads-cache's work.
+
+### Consequences
+
+Sprint b-3 ports the scheduler, b-9 adds Monty, and b-10 proves production host suspension/resume. Those development artifacts do not freeze the final product API. Sprint b-16 implements the application-owned registry and the sc_compose_run/atm_run CLI adapters, removes the mandatory render_template surface, and enforces the production tool-crate exclusion in REQ-RUN-0005. Sprint b-17 supplies one Python/Monty/CLI environment snapshot and the first released schema baseline. No released API or database requires a compatibility alias or a migration ladder for development cuts. Schedule limits remain embedder-supplied under ADR-RUN-0014; sc-cron starts no timer inside a consumer adaptor, owns no consumer API, and ships no HTTP/MCP/CLI surface. In-process handler resource limits are cooperative; spawned CLI children retain bounded process supervision.
+
+### Related Documents
+
+- beads-cache ADR-BDC-0006.
+- [ADR-RUN-0012](architecture.md). The writer and the cron store are separate rusqlite connections.
+- [ADR-RUN-0014](architecture.md). Optional embedder-supplied schedule row limit.
+- [ADR-RUN-0016](architecture.md). Explicit Python and Monty hook environments.
+- [REQ-RUN-0001](requirements.md), [REQ-RUN-0005](requirements.md).
+
+All production release crates (`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, and `sc-cron`) exclude sc-compose and ATM crate dependencies and Rust imports. Boundary lint enforces the restriction, with production dependency-tree checks for external/transitive packages outside the boundary tool's workspace view. Dev-only test and benchmark references are allowed. External executable invocation is permitted.
+
 ## ADR-RUN-0014: Optional embedder-supplied schedule row limit
 
 **Status:** Active  
@@ -2461,8 +2807,144 @@ Sprint `b-11` implements the skill, layout, `benchmark-gate`, and the `benchmark
 - [ADR-RUN-0011](architecture.md), [ADR-RUN-0013](architecture.md).
 - [NFR-RUN-0005](requirements.md), [REQ-RUN-0005](requirements.md).
 
-<!-- ADR-RUN-0016: recreated by req-author (Rand 4 Dec) -->
-<!-- ADR-RUN-0306: recreated by req-author (Rand 4 Dec) -->
+## ADR-RUN-0016: Explicit Python and Monty hook environments
+
+**Status:** Active
+**Decision Date:** 2026-10-28
+**Source:** Owner, 2026-10-28. A daemon's ambient identity/team is not the
+invoking agent's context. Daemon-scope API keys may be exposed by name, while
+each schedule must be able to set or clear its own environment and resolve
+authorized secret references or absolute `.env` files.
+
+### Context
+
+The Python hook currently inherits the complete daemon environment. Monty
+denies all OS calls, including its existing `Getenv` and `GetEnviron` calls,
+while the compose child inherits the complete daemon environment. That is an
+inconsistent capability boundary and has caused difficult identity/team bugs
+when a daemon starts under one agent and later executes another agent's
+schedule. The invoking agent process may not even exist when a durable cron
+entry runs.
+
+Environment variables are not uniformly secrets. Durable values such as
+`ATM_IDENTITY` and `ATM_TEAM` belong with a schedule. API keys may instead be
+daemon-wide inherited values, explicit schedule values, references resolved
+by an application secret provider, or values loaded from an authorized
+absolute `.env` file. The library must support those choices without silently
+capturing host values.
+
+### Decision
+
+1. `HookEnvironment` is one schedule-level contract for Python and Monty.
+   Existing constructors default to empty. It contains ordered absolute
+   `.env` sources and a name-keyed map whose operation is exactly one of
+   `Set(String)`, `Reference(String)`, or `Clear`. A non-empty environment on
+   a Rust target is invalid; trusted in-process Rust jobs keep the existing
+   `Job` trait and may use the application/daemon environment directly.
+2. `HookEnvironmentHost` is daemon scope. It names daemon-process variables
+   that may be inherited, authorizes exact `.env` files or canonical roots,
+   and holds an embedder-provided reference resolver. Every default is empty.
+   The library never infers or captures an invoking caller's environment. The
+   generated composition accepts a prebuilt host policy so an application can
+   attach its resolver; config parsing never overwrites the trait object.
+   Generated configuration exposes all three administrator lists:
+   `allow_process`, `allow_dotenv_files`, and `allow_dotenv_roots`, each empty
+   by default.
+3. One immutable snapshot is resolved before `cron.stop` and shared with
+   `cron.tick`: daemon allowlisted values first, `.env` files in declared
+   order second, and schedule operations last. Set and a resolved reference
+   replace prior values; clear removes a value. Missing daemon values and
+   missing optional files are absent. Required-file, path-policy, parse, and
+   reference failures fail closed before hook source runs. A reference request
+   includes schedule identity, variable name, opaque reference, and the row
+   deadline so the application can authorize per-schedule access. Resolution
+   is deadline-bounded; expiration records `TimedOut`.
+4. Python starts from an empty child environment and receives exactly that
+   snapshot. Ambient inheritance remains possible only through an explicit
+   direct-call `ChildEnv::Inherit`. Monty resumes only `Getenv` and
+   `GetEnviron` against the same snapshot; missing or cleared names behave as
+   absent and every other OS call remains denied. Source initialization is
+   resumable only for environment reads so top-level `os.getenv` works while
+   top-level registered host calls remain denied. Both sc_compose_run and
+   atm_run children receive the snapshot and never inherit the daemon environment.
+5. `.env` sources are full absolute paths, read at execution, capped, parsed
+   as data rather than shell, and authorized after canonicalization so a
+   symlink cannot escape an allowed file/root policy. Interpolation, command
+   substitution, duplicate keys, and NUL are invalid. Authorization precedes
+   missing-file classification; a missing optional file is accepted only when
+   its expected canonical path is covered by an exact-file or canonical-root
+   policy. Reference strings are opaque, persisted plaintext non-secret
+   locators; the default resolver resolves none.
+6. Explicit `Set` values are intentionally persisted as plaintext SQLite
+   data. Values resolved from the daemon, a reference, or a file are never
+   persisted. Every hook/provider-controlled detail or stop reason has each
+   distinct non-empty resolved value replaced with `[REDACTED_ENV]` before its
+   byte cap and before fixed codes/recovery, diagnostics, traces, outcomes,
+   events, or persisted reasons are assembled. Stable codes, recovery text,
+   metadata, and the canonical environment configuration write are never
+   substituted; deliberate `Set` values remain plaintext schedule data. This
+   covers Python output, Monty exception/return text, and both CLI adapters' stdout/stderr. Raw
+   `HookOutput` remains available to a trusted direct PythonHook caller, but
+   its `Debug` omits output content. Reference strings and provider error prose
+   are never emitted.
+7. sc-cron has not shipped a binary or package schema. Sprint b-17 therefore
+   defines one first-release schema at `SCHEMA_VERSION = 1`. It validates
+   the version and required usable columns/defaults/constraints/indexes;
+   byte-for-byte SQL equality and exact column ordering are not gates.
+   Incompatible development files are rejected without mutation with recreate
+   guidance; there is no unreleased migration ladder to implement.
+8. Environment names and values are UTF-8 and NUL-free. ASCII case-fold name
+   collisions are rejected on every platform. An allowlisted non-Unicode
+   daemon value fails closed rather than becoming absent. Runtime lookup and
+   enumeration preserve spelling on Unix; Windows runtime keys are uppercased
+   for both Python and Monty and lookup is case-insensitive, while persisted
+   configuration retains original spelling. `MAX_ENV_NAME_BYTES` is 256,
+   `MAX_ENV_DOTENV_SOURCES` is 16, every intermediate/final map is capped at
+   `MAX_ENV_ENTRIES` (128), every stored/resolved value at 16 KiB, and the
+   encoded block at 32,000 UTF-8 bytes. Python and both CLI adapter basenames are
+   resolved to absolute programs from daemon launch policy before the child's
+   `PATH` is cleared; relative program paths with components are absolutized
+   against the captured daemon current directory. Secret-bearing `ChildEnv`,
+   `ChildSpec`, and `PythonHook` debug output is value-free just like the
+   environment model itself. The
+   canonical JSON ordering and required first-release SQLite structure are
+   tested as persistence behavior.
+
+### Consequences
+
+Sprint b-17 implements [REQ-CRON-0019](sc-cron/requirements.md) and
+[NFR-CRON-0002](sc-cron/requirements.md), updates the generated daemon's
+empty-default policy, and tests identical Python/Monty resolution. sc-cron
+still reads no `sc-config` file and implements no secret backend. Applications
+authorize agent-to-file access and provide reference resolvers. Monty
+write-through `os.environ` mutation remains unsupported until Monty exposes
+set/unset OS calls; sc-cron never mutates the daemon process environment.
+Exact-value redaction mitigates accidental propagation, not transformation or
+exfiltration by trusted hook code.
+
+### Related Documents
+
+- [ADR-RUN-0013](architecture.md).
+- [sprint b-17](plans/phase-b/sprint-b-17-sc-cron-hook-environment.md).
+- [REQ-CRON-0019](sc-cron/requirements.md), [NFR-CRON-0002](sc-cron/requirements.md).
+
+## ADR-RUN-0306: General database commands ship on CLI, MCP, and HTTP
+
+**Status:** Active  
+**Decision Date:** 2026-10-25  
+**Source:** Owner, 2026-10-25, recorded as [REQ-RUN-0331](requirements.md).
+
+### Decision
+
+1. A layout that has a store renders general database commands on the CLI, MCP, and HTTP. The set includes `delete row <table> <id>`. The commands are on by default.
+2. An application command calls the same delete operation through its own CLI command, MCP tool, and HTTP route. The worked example remains `widget.create` and `widget.get`.
+3. A flag removes the general commands from those three surfaces. A layout with no database renders none of them.
+4. The consumer adaptor moves rows. These commands do not add a command registry. Framework crates do not move rows.
+
+### Related Documents
+
+- [REQ-RUN-0331](requirements.md), [REQ-RUN-0302](requirements.md), [ADR-RUN-0001](architecture.md).
+
 ## Sprint a-1 evidence record
 
 This section is the compatibility evidence for sprint a-1. The spike under
@@ -2686,7 +3168,54 @@ the initial load cannot read is rejected without migrating/overwriting. A read o
 The library remains general purpose, with open application host registrations,
 no signing/approval gates, and no production dependency on sc-compose or ATM.
 
-<!-- ADR-RUN-0018: recreated by req-author (Rand 4 Dec) -->
+## ADR-RUN-0018: Cooperative cron operation and owned shutdown contract
+
+Phase C's default command intake completes this same pre-submission admission
+contract with finite per-Scheduler capacity (default64, validated finite
+pre-start override), immediate typed refusal rather than an unbounded wait
+queue, and permits retained until physical completion after waiter cancellation.
+Stop/cleanup remain independent; public commands cannot use private internal
+paths to bypass capacity. NFR-RUN-0002 and the existing service-hardening
+checklist section 7 motivate this operational bound. Existing row-limit and
+scheduled-job concurrency decisions are unchanged; custom operation/executor
+providers retain responsibility for their explicitly documented overload policy.
+
+**Status:** Approved Phase C target; implementation planned. REQ-CRON-0020/0021
+and [the Phase C contract](plans/phase-c/compatibility-contract.md) specify the
+public receiver facade, legacy-safe store admission, directly mutable real
+monotonic budgets, tracked public CRUD/query, restricted generation-fenced
+cleanup, typed expiry and actual physical ownership. This extends ADR-RUN-0013
+without changing the bundled schema, existing Rust/Python/Monty targets or environment
+policy in ADR-RUN-0016. It preserves ADR-RUN-0017's temporary nominal command
+logging port rather than claiming upstream observability cleanup.
+
+Caller absolute G/K permits equality. T=0 cancels immediately with no hidden
+cleanup allowance or instantaneous-join promise. The shared real stop clock
+is independent of schedule ManualClock; test-only forced expiry proves
+propagation, while real-clock tests prove elapsed bounds. Unsupported stores
+cannot enter cooperative mode, and provider overruns cannot become successful
+bounded completion by dropping a waiter or emitting early status.
+
+The framework charter retains custom ScheduleStore/schema and caller-owned
+legacy integrations. The cooperative guarantees here apply to the standard
+path and any custom provider explicitly implementing that capability. SQLite
+hooks/TLS/interrupt are bundled-provider mechanisms, not requirements to use
+SQLite in every application. Custom providers forward the live scope and
+truthfully declare support or remain on the documented legacy path. C-5 proves
+one application-field store example without changing shared Schedule/DTOs.
+
+Human-approved commit clarification: G/K cut off new commit admission, not
+universal physical commit/fsync completion. An owned commit_hook decision
+briefly serializes stop/real-time/class/generation eligibility then releases
+the controller lock before COMMIT. Admitted transactions may finish later and
+remain physically owned. Report confirmed committed-late, explicit rollback
+or indeterminate truthfully; expiry/Drop is not rollback evidence. No uncertain
+mutation replay, expired-budget reconciliation or effects after physical
+release. C-1 freezes typed TransactionOutcome/report/error policy, c-5 proves
+the actual admission race and persisted state after join, c-4 proves packaged
+behavior. This changes the prior strict physical-cutoff interpretation by the
+explicit human decision, not a finding waiver or implementation PASS.
+
 ## ADR-RUN-0019: Optional standard cron command adapter and generated wiring
 
 **Status:** Approved Phase C target; implementation planned. The new optional
@@ -2715,5 +3244,312 @@ usage documentation with one selected-default recipe and the c-5 store-example
 link; c-4 consumes it through real generated and registry-only composition.
 No new plugin framework, automatic job start or private wiring is required.
 
-<!-- ADR-RUN-0022: recreated by req-author (Rand 4 Dec) -->
-<!-- ADR-RUN-0023: recreated by req-author (Rand 4 Dec) -->
+## ADR-RUN-0022: New designs start from ports and adapters with four added rules
+
+**Status:** Proposed  
+**Decision Date:** 2026-11-29  
+**Source:** Owner, 2026-11-29. The pattern and its rules are those of the
+Hexide guideline (`randlee/hexide`, `README.md` at commit `d21b2a7`). That
+guideline is a draft, so the rules that bind this repository are restated in
+this record, and this record does not change when the guideline does.
+
+### Context
+
+The existing ADRs of this repository already decide parts of one pattern
+without naming it: errors are returned as values
+([ADR-RUN-0006](architecture.md)), the crate graph has a fixed direction
+([ADR-RUN-0003](architecture.md)), and `sc-cron` takes its row limit as a
+value and does not read configuration ([ADR-RUN-0014](architecture.md)).
+Reviews of phase e found the same capability written several times, in tests
+and across languages, because no record said that a capability has one
+implementation. This record names the pattern and states the rules a new
+design is measured against.
+
+### Decision
+
+1. The reference pattern for this repository is hexagonal architecture (ports
+   and adapters) with onion-style layering. A **port** is a public trait, or
+   plain types, through which a capability is consumed. A **driven adapter**
+   implements a port for one technology. A **driving adapter** (a CLI, a
+   language binding, a server) calls the library and holds no logic of its
+   own. The **composition root** is the entry point that builds the adapters
+   and passes them in.
+2. **Flat layers.** Crates in the same layer of the crate graph MUST NOT
+   depend on each other. When one needs a capability of another, the port is
+   placed in a lower layer, one crate implements it, and the composition root
+   passes it to the other.
+3. **Data over code.** A thing that varies (a file format, a provider, a
+   limit, a policy) MUST be a value or one adapter module. Adding one MUST
+   NOT require an edit to the code that the existing ones share.
+4. **Errors as values.** A fallible public operation MUST return a result
+   value whose error type carries a stable code. A panic is a bug.
+5. **One source of truth.** A fact (a constant, a limit, a default, a rule, a
+   capability) MUST be stated or implemented in one place. A second
+   implementation of the same capability, in another language or for another
+   platform, is allowed only when the first cannot be called from there, and
+   the reason is written where the second one lives.
+6. These rules bind a design, a plan, and a change that adds a crate, a
+   public item, a dependency edge or an implementation of a capability. They
+   do not require existing code to be rewritten. Existing code that departs
+   from a rule is brought into line when a change replaces it.
+7. A departure from rules 2 to 5 is allowed. It MUST be stated, with its
+   reason, in the ADR or requirement that governs the code. An unstated
+   departure is a review finding.
+8. An earlier Active ADR of this repository prevails where it and this record
+   differ. The difference is a stated departure under decision 7.
+
+### Consequences
+
+A review checks a new edge, a new public item and a new copy of a capability
+against decisions 2 to 5, and asks for the stated reason when one departs.
+Code is not written for a rule alone: a port is added when two crates need
+it, not before. The first application is the test harness for child
+processes, which is cut to one implementation over
+`sc_cron::process::supervise` with one stated Python departure.
+
+### Enforced by
+
+Decision 2: the boundary manifests and `sc-lint-boundary`
+([REQ-RUN-0005](requirements.md)). Decision 4:
+[ADR-RUN-0006](architecture.md) and each crate's error requirement.
+Decisions 3, 5 and 7: architecture review of each plan and each change; no
+tool checks them.
+
+### Related Documents
+
+- [ADR-RUN-0003](architecture.md), [ADR-RUN-0006](architecture.md),
+  [ADR-RUN-0014](architecture.md).
+- [REQ-RUN-0005](requirements.md).
+
+<!-- run-gh3i draft: proposed record below -->
+
+## ADR-RUN-0023: One storage contract; SQLite writer and sqlx pool as adapters; cron as a consumer
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-02  
+**Last Updated:** 2026-12-02  
+**Owner:** sc-runtime maintainers  
+**Supersedes:** ADR-RUN-0012  
+**Decision Date:** 2026-12-02  
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-STO-0001
+- REQ-STO-0002
+- REQ-STO-0003
+- REQ-STO-0004
+- REQ-STO-0005
+- REQ-STO-0006
+- REQ-DBSQ-0006
+- REQ-DBSQ-0007
+- REQ-DBSQ-0008
+- REQ-DBSQ-0009
+- REQ-DBSQ-0010
+- REQ-DBSQ-0011
+- REQ-DBSQ-0012
+- REQ-DBSQ-0013
+- REQ-DBSQ-0014
+- REQ-DBSQ-0015
+- NFR-DBSQ-0001
+- NFR-DBSQ-0002
+- REQ-DBSX-0001
+- REQ-DBSX-0002
+- NFR-DBSX-0001
+- REQ-CRON-0022
+- REQ-RUN-0333
+
+**Architecture Decisions:**
+
+- ADR-RUN-0007
+- ADR-RUN-0011
+- ADR-RUN-0014
+- ADR-RUN-0015
+- ADR-RUN-0022
+- ADR-RUN-0305
+- ADR-RUN-0307
+
+### Context
+
+The workspace has three storage paths. `sc-runtime-db-sqlite` is a blocking rusqlite writer that takes SQL text and that async callers reach through `spawn_blocking`. `sc-cron` opens its own rusqlite connection to its own database file, repeats the SQLite open policy and calls its store through `spawn_blocking`. The generated stores use sqlx, including the sqlx SQLite driver, and the Postgres and MySQL stores repeat each other. ADR-RUN-0012 withdrew the shared storage trait, and ADR-RUN-0013 gave cron a separate database.
+
+**Problem Statement:**
+
+A consumer cannot change engine without changing its code, cron rows cannot share the application's database or its writer, an application with SQLite links two SQLite client libraries, and the measured atm-core writer design is reachable only through a blocking call.
+
+### Decision
+
+1. `sc-storage` is a new workspace crate in the lowest layer. It holds the storage port: `Storage<T>`, `BlockingStorage<T>`, `StorageRow`, `AtomicStorage`, `TransactionSpec`, `StorageError` and `StorageErrorKind`. It names no database client and no other workspace crate.
+
+2. `sc-runtime-db-sqlite` is the SQLite adapter. It ports the atm-core writer: one writer thread that owns the only write connection, a `tokio::sync::mpsc` channel of 256 with `oneshot` replies, async submission with an admission deadline and a reply deadline, typed row operations, a 1 ms `try_recv` drain, one `BEGIN IMMEDIATE` transaction per batch with savepoints and replay, replies after commit, and a pool of read-only reader threads. The writer and the readers are plain threads that hold no Tokio runtime.
+
+3. `sc-runtime-db-sqlx` is a new workspace crate and the Postgres and MySQL adapter. Each engine is a cargo feature. It uses a sqlx connection pool and no writer channel. It does not enable the sqlx SQLite driver. Postgres and MySQL run writers concurrently, so its read-write transactions run at the serializable isolation level and are retried on a serialization failure.
+
+4. Both adapters implement the same `Storage<T>` and `AtomicStorage`. Consumer row types stay with the consumer. No adapter defines a consumer's row type.
+
+5. `sc-cron` is a consumer. It defines `CronRow` and `CronStorage` over the port, depends on `sc-storage` and on neither adapter, and receives its storage from the composition root. Its own rusqlite store and its own database file are removed. The row contents of ADR-RUN-0013 decision 3 carry over to `CronRow`, which adds the key `id` that `sc-cron` assigns (REQ-CRON-0022); its schema version follows ADR-RUN-0024.
+
+6. Async and blocking follow reqwest's layout (owner, 2026-12-02). In `sc-storage` and in `sc-runtime-db-sqlite` the async items are defined in `src/async_impl/` and exported at the crate root under the default feature `async`; the blocking items are defined in `src/blocking/` and exported as the module `blocking` under the feature `blocking`. Neither folder names the other; code both use sits outside both. Each crate compiles with `async` alone, with `blocking` alone and with both together, and `cargo check` on those three feature sets is the check (REQ-STO-0005, REQ-DBSQ-0014). The blocking contract is `sc_storage::blocking::BlockingStorage<T>`, implemented by `sc-runtime-db-sqlite` on the same writer; the existing `SqliteWriter` type is kept as `sc_runtime_db_sqlite::blocking::SqliteWriter`. `SqliteWriter::open` applies the connection settings of `SqliteDatabase::open`. `sc-runtime-db-sqlx` has no `blocking` feature, because sqlx is async and a blocking wrapper would be sync-over-async.
+
+7. The limits of the SQLite adapter (channel capacity, drain budget, write deadline, reader pool size, busy timeout) are open options with the atm-core values as defaults; the busy timeout keeps this repository's 5 seconds. The SQLite connection settings are applied in `sc-runtime-db-sqlite` and nowhere else.
+
+8. No code of `sc-runtime-db-sqlite` calls `block_on`, and ADR-RUN-0011 holds without an exception. The writer thread waits for work with `blocking_recv` on the `tokio::sync::mpsc` channel and replies over `oneshot`; a blocking caller submits with `try_send`, retries a full channel for one write deadline as atm-core does, and then waits on a `std::sync::mpsc` reply channel with `recv_timeout` for a second one. Inside the 1 ms drain the writer polls with `try_recv` and calls `std::thread::yield_now` between two polls (allowed by ADR-RUN-0011 decision 3); it does not sleep. The producer future of a transaction runs on the caller's task; its transaction handle sends each operation over the transaction's own channel to the writer, or to one reader for a read-only transaction, and awaits each reply. The writer runs one read-write transaction at a time, in a savepoint of its own inside a batch that holds no other request (a stated departure from atm-core, for a caller-driven transaction only): another caller's write request waits in the writer channel and ends at its reply deadline, and a transaction that reaches its own before its savepoint is released is dropped and rolled back. Reply after commit covers a single-row write and a transaction's commit, not an operation inside an open transaction. atm-core drives its writer loop with `block_on`; the port departs from it here, and NFR-DBSQ-0001 measures the result.
+
+9. Each performance item of decisions 2 and 3 has one requirement with a sitr pointer under `.raptor/implements/` and a benchmark gate. The SQLite gates run atm-core's harness against atm-core and against sc-runtime on the controlled host and pass when sc-runtime matches or beats atm-core. The mechanisms are requirements and not only the outcomes: REQ-DBSQ-0006 through REQ-DBSQ-0013 each state one as MUST.
+
+10. Generated applications reach each engine through the two adapters. The generated `store-sqlite`, `store-postgres` and `store-mysql` crates no longer hold connection, pool or row read and write code, and the server engine is selected by cargo feature. SQL on the port is built at run time from `StorageRow` and is not checked at compile time. The owner ruled on 2026-12-02 that compile-time-checked `query!` is given up, because the SQL is generated: a generated application holds no `query!` code, no `.sqlx/` data and no `db-prepare` recipe, and has a round-trip test per row type instead (REQ-RUN-0333). Schemas and migrations follow ADR-RUN-0024. The generated adaptor of ADR-RUN-0305 moves rows by reading and writing row types through `Storage<T>` of the two adapters.
+
+11. Layers and edges. Layer 0 is `sc-storage`, `sc-command` and the registry crate `sc-observability-types`. `sc-storage` depends on no workspace crate. `sc-command` depends on `sc-observability-types`, an edge inside layer 0 that exists today and is a stated departure from ADR-RUN-0022 decision 2. Layer 1 is `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron`; these three are peers. Layer 2 is the composition root: the generated `daemon` crate, or the embedding application.
+
+   | Crate | Layer | Normal workspace edge | Symbols imported across it | Forbidden normal edges | Allowed dependents |
+   |---|---|---|---|---|---|
+   | `sc-storage` | 0 | none | none | every workspace crate, `rusqlite`, `sqlx-core` | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron`, composition roots, and any crate that defines a row type |
+   | `sc-observability-types` | 0 | none | none | every workspace crate | any crate |
+   | `sc-command` | 0 | `sc-observability-types` | unchanged by this record | `sc-storage`, every layer-1 crate | `sc-cron`, composition roots, command crates |
+   | `sc-runtime-db-sqlite` | 1 | `sc-storage` | the port items and the schema items of ADR-RUN-0024 | `sc-runtime-db-sqlx`, `sc-cron`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime` | composition roots |
+   | `sc-runtime-db-sqlx` | 1 | `sc-storage` | the same | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx-sqlite` | composition roots |
+   | `sc-cron` | 1 | `sc-storage`, `sc-command`, `sc-observability-types` | the async port items, `SchemaSpec`, `UpgradeStep`, `StorageEngine` | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `rusqlite` | `sc-cron-commands`, composition roots |
+
+   The tests that run `CronStorage` on a real adapter are integration tests of `sc-cron` and use a dev-dependency on each adapter. A dev-dependency is not a normal edge and is not in the table. It is an edge between two layer-1 crates, which is a stated departure from ADR-RUN-0022 decision 2: the alternative is one more crate that holds only tests.
+
+12. Supersession. This record supersedes ADR-RUN-0012 in full, including its decision 2 (no shared storage trait) and its decision 7 (open takes a path only). In ADR-RUN-0013 it supersedes three sentences (ADR-RUN-0024 supersedes a fourth): in decision 1, 'It depends on no other workspace crate.'; in decision 3, 'in its own database file. That path is not the application `store-sqlite` file.' and 'Schedule writes do not go through `SqliteWriter`.' The rest of decisions 1 and 3, and decisions 2 and 4 through 7, stay in force. In ADR-RUN-0301 it supersedes the rows 'sqlx feature', 'Default pool' and 'Offline query data' of decision 1 for all three stores, decision 2 (`EngineStore`, `OpenConfig`, `StoreError`, `RowRecord`), and the first two sentences of decision 3, which become: sqlx is a dependency of `sc-runtime-db-sqlx`, and a two-store adaptor depends on the two adapter crates. Decisions 4 through 7 of ADR-RUN-0301 stay in force; under decision 4 each engine's SQL text is built by that engine's own code in `sc-runtime-db-sqlx` (REQ-DBSX-0001). The Alternatives entry of ADR-RUN-0301 that rejects one store crate with a cargo feature per backend gave checked queries as its reason; it does not apply to the run-time SQL of the port. ADR-RUN-0012 amended ADR-RUN-0008 ('The SQLite write actor is `sc-runtime-db-sqlite`') and the ADR-RUN-0301 Alternatives entry on the batched write actor; the first amendment stands with this record as its source, and the second entry is superseded. In ADR-RUN-0307 it supersedes the mention of `EngineStore` and `StoreTarget` in decision 2 and keeps the rule that a write replaces the row with the same identity. In ADR-RUN-0305 it supersedes the second sentence of decision 6, the words 'from the store building blocks' of decision 7, and decision 14. It replaces the storage decisions of the Proposed ADR-RUN-0020 on `integrate/phase-d`, which never became Active.
+
+13. Amendments on activation. An Active statement that conflicts with this record keeps its text until the change that makes this record Active edits it. A search builds the review set. From the repository root:
+
+   ```sh
+   awk 'FNR==1{id="(file header)"} /^<!-- run-gh3i draft/{nextfile} /^## (REQ|NFR|ADR)-[A-Z]+-[0-9]+:/{id=$2; sub(":","",id)} /store-sqlite|store-postgres|store-mysql|store-\*|store crate|store building blocks|EngineStore|StoreTarget|OpenConfig|write_rows|migrat|user_version|SCHEMA_VERSION|SqliteWriter|ScheduleStore|rusqlite|sqlx|ADR-RUN-0012|ADR-RUN-0013|ADR-RUN-0301|ADR-RUN-0305/{print FILENAME": "id}' docs/requirements.md docs/architecture.md docs/*/requirements.md docs/*/architecture.md | grep -v -e docs/sc-storage/ -e docs/sc-runtime-db-sqlx/ | sort -u
+   ```
+
+   At the parent of this change the command prints 75 lines, one per file and record that names a search term, whatever the record's status.
+
+   A record that only forbids an edge to `sqlx` or `rusqlite` needs no edit. The conflicts known from three reviews are listed, one per line, in `docs/plans/phase-f/storage-design/activation-conflicts.md`; that file is deleted by the activating change. The command finds a record only when the record names a search term. REQ-CRON-0001 and REQ-CRON-0021 conflict without naming one, so the command does not print them; they are in the file from review, and the command is a lower bound for that kind of conflict. The activating change runs the command again, reads every record it prints, and edits each one that conflicts.
+
+14. Questions for the owner. The owner answered Q1 to Q5 on 2026-12-02. REQ-STO-0003, REQ-CRON-0022 and the data step (REQ-STO-0010, REQ-STO-0011, REQ-DBSQ-0016, REQ-DBSX-0003) use items that no record defines yet, listed under Q2; they are provisional and do not become Active before those items are recorded.
+
+   Q1. Each consumer owns its schema and migrations and uses the library of ADR-RUN-0024.
+
+   Q2. Issue randlee/sc-runtime#240: a key is an ordered list of columns, and that is built now (REQ-STO-0001, REQ-STO-0002). The port keeps `read`, `read_all` and `write` on `Storage<T>`, and `read`, `write`, `insert` and `delete` on the transaction handle. A bounded `read_where`, `count` and `delete` by key are in the contract (REQ-STO-0012; architecture review, 2026-12-02). The operations of atm-core and sc-agent that this set cannot express are listed in `docs/plans/phase-f/storage-design/operation-inventory.md`. The items that would express them are an ordered plan in `extension-plan.md` beside it and are not decided records: a wider filter, `update_where` and `delete_where`, an engine-assigned id returned from an insert, and a per-engine query escape. The port is used through generics, not trait objects. Not yet recorded: the transaction handle's type, the bound on the producer, and a blocking form of `AtomicStorage`. REQ-CRON-0020 and REQ-CRON-0021 stay Active. `CronStorage` selects active rows with `IsNull` (REQ-STO-0012).
+
+   Q3. `query!` is given up (decision 10).
+
+   Q4. What a transaction body awaits is the application's concern. The library neither forbids nor enforces a handle-only body. The reply deadline of REQ-DBSQ-0007 is the only bound; a lint warning may come later.
+
+   Q5. Issue randlee/sc-runtime#240: raw query support stays. The kept `SqliteWriter` keeps `execute` and `transaction` over `WriterConn` (REQ-DBSQ-0014). It is a known backdoor beside the typed path.
+
+### Rationale
+
+One trait holds reads and writes because PRD-STO-1 states the contract so; that is a stated departure from the Hexide default of separate read and write ports, and a read-only consumer uses `Storage<T>` too. One port lets the application and cron share a database, a writer and an atomic unit on any engine. The SQLite design is copied from code that is already measured. Postgres and MySQL run concurrent writers in the server, so a pool with serializable transactions is the direct design there. Placing the port below both adapters and every consumer follows ADR-RUN-0022 decision 2.
+
+### Consequences
+
+**Positive:**
+
+- Cron rows live in the application's database and commit in the same batches as application rows.
+- No workspace crate reaches storage through `spawn_blocking`.
+- An application with SQLite links one SQLite client library.
+- The SQLite open policy, the Postgres and MySQL shared code and the cron store each exist once. This closes hexide findings sc-cron F20, F3 and F15, db-sqlite F11 and template F13, F15 and F16.
+
+**Negative:**
+
+- `sc-cron` loses its standalone SQLite store; a consumer of `sc-cron` must also choose an adapter. beads-cache needs a migration of its schedule rows.
+- Two crates are added to the published set.
+- A transaction body that waits on anything but the transaction handle holds the single writer until its reply deadline. What a body awaits is the application's concern (owner, 2026-12-02).
+- The 1 ms drain polls with `try_recv` on a thread with no runtime, which atm-core does not do; if the campaign of NFR-DBSQ-0001 fails for that reason the drain is revisited.
+- A cron store operation that today reads on the write connection inside a write transaction must be expressed through the transaction handle.
+
+**Neutral:**
+
+- Store synchronization stays deferred. The adaptor of ADR-RUN-0305 keeps its two patterns and reads and writes through the two adapters.
+- `Storage<T>` and `AtomicStorage` take no SQL text. The kept `SqliteWriter` keeps SQL text (decision 14, Q5).
+- ADR-RUN-0013 keeps every sentence that decision 12 and ADR-RUN-0024 do not name.
+- SQL on the port is not checked at compile time. A generated round-trip test per row type replaces the check (REQ-RUN-0333).
+- atm-core has no cron benchmark and no Postgres or MySQL benchmark. NFR-DBSX-0001 compares against the generated stores instead.
+
+### Alternatives Considered
+
+#### Alternative 1: Keep three storage paths
+
+**Description:**
+
+Leave the blocking writer, the cron store and the sqlx stores as they are.
+
+**Pros:**
+
+- No migration.
+
+**Cons:**
+
+- Cron keeps a separate database and a second SQLite open policy.
+- Async callers keep `spawn_blocking`.
+
+**Why Rejected:**
+
+It meets neither the single storage contract nor the shared application database.
+
+#### Alternative 2: sqlx for SQLite as well
+
+**Description:**
+
+Implement the SQLite adapter on the sqlx SQLite driver and a pool.
+
+**Pros:**
+
+- One client library family for three engines.
+
+**Cons:**
+
+- Gives up the measured writer: batching, reply after commit and the single write connection.
+
+**Why Rejected:**
+
+The atm-core SQLite writer is the one design the PRD brings in (PRD-STO-3, PRD-STO-4).
+
+#### Alternative 3: A writer channel in front of the sqlx pool
+
+**Description:**
+
+Route Postgres and MySQL writes through one writer task as SQLite does.
+
+**Pros:**
+
+- One write path shape for all engines.
+
+**Cons:**
+
+- Serialises writes that the server already schedules.
+- No measurement supports it.
+
+**Why Rejected:**
+
+Not built until a campaign measures it faster than the pool.
+
+#### Alternative 4: Keep the Postgres and MySQL engines in the template
+
+**Description:**
+
+Leave the server-engine code as generated crates.
+
+**Pros:**
+
+- No new published crate.
+
+**Cons:**
+
+- The shared code stays duplicated in every generated application.
+- An engine fix needs regeneration.
+
+**Why Rejected:**
+
+It keeps a second copy of one capability (ADR-RUN-0022 decision 5).
+
+### Impact Analysis
+
+**Affected Components:**
+
+`sc-storage` (new), `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` (new), `sc-cron`, `sc-cron-commands`, the generated `store-*`, `store-adaptor*` and `daemon` crates, and the boundary manifests of each.
+
+**Performance Impact:**
+
+Gated by NFR-DBSQ-0001, NFR-DBSQ-0002 and NFR-DBSX-0001.
