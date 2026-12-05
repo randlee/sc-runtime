@@ -170,7 +170,7 @@ A caller decides on the kind, the code and the retry flag without reading messag
 - [ ] A test per adapter reads a row type from a table that lacks one of its columns and asserts the kind `SchemaMismatch`.
 - [ ] A unit test per adapter maps the engine's results for a full database and for a read-only database to the kind `Unavailable`.
 
-## REQ-STO-0005: The storage contract is async
+## REQ-STO-0005: One storage trait per cargo feature: async and blocking
 
 **Status:** Proposed  
 **Version:** 0.2.0  
@@ -180,30 +180,36 @@ A caller decides on the kind, the code and the retry flag without reading messag
 
 ### Requirement Statement
 
-Definitions: `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. The async folder of `sc-storage` is its directory `src/async_impl/`. An async item is a trait that has an `async fn`, an implementation of such a trait, or an `async fn`. A blocking item is a trait whose methods read or write stored rows without an `async fn`, or an implementation of such a trait.
+Definitions: `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. `BlockingStorage<T>` is the trait of `sc-storage` whose methods read and write stored rows of the row type `T` without an `async fn`. The async folder of `sc-storage` is its directory `src/async_impl/`. The blocking folder of `sc-storage` is its directory `src/blocking/`. An async item is a trait that has an `async fn`, an implementation of such a trait, or an `async fn`. A blocking item is a trait whose methods read or write stored rows without an `async fn`, or an implementation of such a trait. The async build is a build of `sc-storage` with its cargo feature `async`; the blocking build is a build with its cargo feature `blocking`. An async runtime entry is a call of `block_on` or of `spawn_blocking`.
 
 **MUST statements:**
 
-- `sc-storage` MUST export `Storage<T>` when the cargo feature `async` is enabled.
+- The async build MUST export `Storage<T>`.
+- The blocking build MUST export `BlockingStorage<T>`.
 - The default features of `sc-storage` MUST be `async` alone.
 - Every async item of `sc-storage` MUST be defined in the async folder of `sc-storage`.
+- Every blocking item of `sc-storage` MUST be defined in the blocking folder of `sc-storage`.
 
 **MUST NOT statements:**
 
-- `sc-storage` MUST NOT export a blocking item.
-- `sc-storage` MUST NOT declare a cargo feature named `blocking`.
+- A build of `sc-storage` without its cargo feature `async` MUST NOT export `Storage<T>`.
+- A build of `sc-storage` without its cargo feature `blocking` MUST NOT export `BlockingStorage<T>`.
+- The async folder of `sc-storage` MUST NOT name a blocking item.
+- The blocking folder of `sc-storage` MUST NOT name an async item.
+- The blocking folder of `sc-storage` MUST NOT hold an async runtime entry.
 
 ### Rationale
 
-PRD-ENG-1: "We should not have any synchronous code in sc-runtime unless absolutely necessary." PRD-ENG-2 rules out sync-over-async. The owner ruled on 2026-12-02 that async code sits in its own folder behind a feature, as reqwest does. No consumer needs a blocking contract, so none is recorded.
+Owner, 4 Dec 2026: "async and sync are 2 different implementations. Use trait associated with feature flag used." A consumer enables one feature and uses that feature's trait. The two are separate implementations and neither wraps the other, which keeps PRD-ENG-2 (no sync-over-async). Async stays the default (PRD-ENG-1). Both traits and both features exist on develop; this record keeps them. Version 0.2.0 of this draft forbade the blocking trait; that is withdrawn.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] `cargo check -p sc-storage` exits 0 with the default features.
+- [ ] `cargo check -p sc-storage --no-default-features --features blocking` exits 0.
 - [ ] `rg 'async fn|impl Future' crates/sc-storage/src --glob '!**/async_impl/**'` prints nothing.
-- [ ] `rg 'BlockingStorage|feature = "blocking"' crates/sc-storage` prints nothing.
+- [ ] `rg 'block_on|spawn_blocking|async_impl' crates/sc-storage/src/blocking` prints nothing.
 
 ## REQ-STO-0006: One conformance suite for every engine
 
