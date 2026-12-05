@@ -44,23 +44,32 @@ fn environment(
     Ok(values.into_iter().collect())
 }
 
-fn finish(py: Python<'_>, result: Result<Resolved, ConfigError>) -> PyResult<Py<PyAny>> {
-    let result = result.and_then(|resolved| {
-        let rows: Vec<_> = resolved
-            .rows()
-            .into_iter()
-            .map(|row| json!([row.path, row.source.kind.to_string(), row.source.name]))
-            .collect();
-        resolved
-            .deserialize::<Value>()
-            .map(|value| json!({"ok": true, "value": value, "provenance": rows}))
-    });
-    let value = match result {
-        Ok(value) => value,
-        Err(error) => json!({"ok": false, "error": {
+fn outcome(load: impl FnOnce() -> Result<Resolved, ConfigError>) -> Value {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        load().and_then(|resolved| {
+            let rows: Vec<_> = resolved
+                .rows()
+                .into_iter()
+                .map(|row| json!([row.path, row.source.kind.to_string(), row.source.name]))
+                .collect();
+            resolved
+                .deserialize::<Value>()
+                .map(|value| json!({"ok": true, "value": value, "provenance": rows}))
+        })
+    }));
+    match result {
+        Ok(Ok(value)) => value,
+        Ok(Err(error)) => json!({"ok": false, "error": {
             "code": error.code(), "message": error.to_string(), "recovery": error.recovery()
         }}),
-    };
+        Err(_) => json!({"ok": false, "error": {
+            "code": "CFG.INTERNAL", "message": "configuration loading failed internally",
+            "recovery": "Report the failure to the application maintainer."
+        }}),
+    }
+}
+
+fn finish(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
     Ok(py
         .import("json")?
         .call_method1("loads", (value.to_string(),))?
@@ -90,7 +99,7 @@ fn load_standard(
     let defaults = decode(defaults)?;
     let flags = decode(flags)?;
     let environment = self::environment(py, environment)?;
-    let result = (|| {
+    let result = outcome(|| {
         let family = AppName::new(family)?;
         let products = products
             .iter()
@@ -133,7 +142,7 @@ fn load_standard(
             );
         }
         layers.resolve()
-    })();
+    });
     finish(py, result)
 }
 
@@ -148,18 +157,34 @@ fn load_files(
 ) -> PyResult<Py<PyAny>> {
     let defaults = decode(defaults)?;
     let environment = self::environment(py, environment)?;
-    let mut layers = Layers::new();
-    if let Some(value) = defaults {
-        layers = layers.push(ValueSource::new(Source::default("defaults"), value));
+    let result = outcome(|| {
+        let mut layers = Layers::new();
+        if let Some(value) = defaults {
+            layers = layers.push(ValueSource::new(Source::default("defaults"), value));
+        }
+        for (path, optional) in files {
+            let source = FileSource::new(path);
+            layers = layers.push(if optional { source.optional() } else { source });
+        }
+        for prefix in env_prefixes.unwrap_or_default() {
+            layers = layers.push(EnvSource::new(prefix, environment.clone()));
+        }
+        layers.resolve()
+    });
+    finish(py, result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn panic_is_a_redacted_internal_error() {
+        let result = outcome(|| panic!("private panic payload"));
+        assert_eq!(result["ok"], false);
+        assert_eq!(result["error"]["code"], "CFG.INTERNAL");
+        assert!(!result.to_string().contains("private panic payload"));
     }
-    for (path, optional) in files {
-        let source = FileSource::new(path);
-        layers = layers.push(if optional { source.optional() } else { source });
-    }
-    for prefix in env_prefixes.unwrap_or_default() {
-        layers = layers.push(EnvSource::new(prefix, environment.clone()));
-    }
-    finish(py, layers.resolve())
 }
 
 /// Initialize the two Python functions. Rust consumers use sc-config directly.
