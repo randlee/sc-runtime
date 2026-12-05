@@ -132,6 +132,13 @@ pub(super) fn read(
     allowed_files: &BTreeSet<PathBuf>,
     allowed_roots: &BTreeSet<PathBuf>,
 ) -> Result<BTreeMap<EnvName, String>, EnvironmentFailure> {
+    let absent = || {
+        if source.required {
+            Err(EnvironmentFailure::FileMissing)
+        } else {
+            Ok(BTreeMap::new())
+        }
+    };
     let canonical = expected(source.path())?;
     let files = allowed_files
         .iter()
@@ -156,22 +163,14 @@ pub(super) fn read(
         Ok(metadata) if metadata.is_file() => {}
         Ok(_) => return Err(FileInvalid),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return if source.required {
-                Err(EnvironmentFailure::FileMissing)
-            } else {
-                Ok(BTreeMap::new())
-            };
+            return absent();
         }
         Err(_) => return Err(FileInvalid),
     }
     let mut file = match std::fs::File::open(&canonical) {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return if source.required {
-                Err(EnvironmentFailure::FileMissing)
-            } else {
-                Ok(BTreeMap::new())
-            };
+            return absent();
         }
         Err(_) => return Err(FileInvalid),
     };
