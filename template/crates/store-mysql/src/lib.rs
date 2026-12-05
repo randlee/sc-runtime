@@ -51,6 +51,8 @@ const MAX_WIDGET_ID_CHARS: usize = 255;
 const MAX_WIDGET_NAME_BYTES: usize = 16_777_215;
 
 const ENGINE_NAME: &str = "mysql";
+const READ_WIDGETS_SQL: &str = "SELECT id, name FROM widgets";
+const PROBE_SQL: &str = "SELECT 1";
 const WRITE_WIDGET_SQL: &str = "INSERT INTO widgets (id, name) VALUES (?, ?) AS new \
              ON DUPLICATE KEY UPDATE name = new.name";
 

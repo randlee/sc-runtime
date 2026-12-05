@@ -682,7 +682,7 @@ mod tests {
             let _ = guard_release_rx.recv();
         });
         guard_started_rx.await.expect("clock guard started");
-        let (entered_tx, mut entered_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (entered_tx, mut entered_rx) = std::sync::mpsc::channel();
         let server = tokio::spawn(async move {
             let mut streams = Vec::new();
             for _ in 0..cases.len() {
@@ -708,7 +708,14 @@ mod tests {
             let mut command = parse(&args).expect("cron request");
             command.json = json;
             let request = tokio::spawn(execute(command));
-            entered_rx.recv().await.expect("server received request");
+            entered_rx = tokio::task::spawn_blocking(move || {
+                entered_rx
+                    .recv_timeout(sc_cron::ManualClock::HANG_GUARD)
+                    .expect("server received request");
+                entered_rx
+            })
+            .await
+            .expect("request-entry hang guard");
             tokio::time::advance(std::time::Duration::from_secs(2)).await;
             reports.push(request.await.expect("command task"));
         }

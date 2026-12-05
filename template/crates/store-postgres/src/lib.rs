@@ -38,6 +38,8 @@ const POOL_SIZE: u32 = 10;
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 
 const ENGINE_NAME: &str = "postgres";
+const READ_WIDGETS_SQL: &str = "SELECT id, name FROM widgets";
+const PROBE_SQL: &str = "SELECT 1";
 const WRITE_WIDGET_SQL: &str = "INSERT INTO widgets (id, name) VALUES ($1, $2) \
              ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name";
 

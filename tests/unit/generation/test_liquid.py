@@ -1,8 +1,11 @@
 """Liquid in Rust sources stays under the line budget."""
 
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+
+from tests.integration.generation.generate_owned import cargo_generate
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -55,6 +58,22 @@ class LiquidTests(unittest.TestCase):
             cargo["template"]["ignore"],
             ["Cargo.lock", "config/cron.schema.json"],
         )
+        self.assertIn(
+            "crates/store-sqlx-common.rs",
+            cargo["conditional"]['db == "none"']["ignore"],
+        )
+
+    def test_no_database_generation_omits_shared_sqlx_source(self):
+        with tempfile.TemporaryDirectory(prefix="no-db-store-source-") as directory:
+            root = Path(directory)
+            values = root / "values.toml"
+            values.write_text(
+                '[values]\ndb="none"\nmcp=false\ncron=false\n'
+                'cron_commands=false\nlicence="MIT"\n'
+            )
+            app = root / "app"
+            cargo_generate(ROOT, app, "no-db-store-source-probe", values)
+            self.assertFalse((app / "crates/store-sqlx-common.rs").exists())
 
 
 if __name__ == "__main__":
