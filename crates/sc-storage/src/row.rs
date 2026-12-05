@@ -45,6 +45,19 @@ pub fn validate_row_type<T: StorageRow>() -> Result<(), StorageError> {
     Ok(())
 }
 
+pub(crate) fn encode_values<T: StorageRow>(row: &T) -> Result<Vec<StorageValue>, StorageError> {
+    validate_row_type::<T>()?;
+    let values = row.encode()?;
+    if values.len() != T::COLUMNS.len() {
+        return Err(StorageError::invalid(
+            "STO.INVALID_VALUE",
+            "encoded value count differs from column count",
+        ));
+    }
+    values.iter().try_for_each(StorageValue::validate)?;
+    Ok(values)
+}
+
 /// Validates key arity and column values before an adapter uses them.
 ///
 /// # Errors
@@ -65,15 +78,7 @@ pub fn validate_key<T: StorageRow>(key: &[StorageValue]) -> Result<(), StorageEr
 /// # Errors
 /// Returns a description/encoding error or `STO.INVALID_VALUE` for invalid values.
 pub fn key_values<T: StorageRow>(row: &T) -> Result<Vec<StorageValue>, StorageError> {
-    validate_row_type::<T>()?;
-    let values = row.encode()?;
-    if values.len() != T::COLUMNS.len() {
-        return Err(StorageError::invalid(
-            "STO.INVALID_VALUE",
-            "encoded value count differs from column count",
-        ));
-    }
-    values.iter().try_for_each(StorageValue::validate)?;
+    let values = encode_values(row)?;
     T::KEY_COLUMNS
         .iter()
         .map(|key| {

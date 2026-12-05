@@ -56,3 +56,23 @@ impl RowDescription {
         }
     }
 }
+
+pub(crate) fn check_admission(
+    mode: TransactionMode,
+    aborted: Option<&crate::StorageError>,
+    write: bool,
+) -> Result<(), crate::StorageError> {
+    if let Some(error) = aborted {
+        return Err(error.clone());
+    }
+    if write && mode == TransactionMode::ReadOnly {
+        return Err(crate::StorageError::new(
+            crate::StorageErrorKind::Other,
+            "STO.READ_ONLY_TRANSACTION",
+            "transaction is read-only",
+            false,
+            "Use a read-write transaction to change rows.",
+        ));
+    }
+    Ok(())
+}
