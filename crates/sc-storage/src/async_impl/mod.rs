@@ -28,4 +28,11 @@ pub trait StorageQuery<T: StorageRow>: Storage<T> {
         order: &Order,
         limit: NonZeroU32,
     ) -> impl Future<Output = Result<Vec<T>, StorageError>> + Send;
+    /// Counts rows meeting the filter. Invalid filters/engine failures are errors.
+    fn count(&self, filter: &Filter) -> impl Future<Output = Result<u64, StorageError>> + Send;
+    /// Deletes a full key, returning whether it existed. Invalid keys/engine failures are errors.
+    fn delete(
+        &self,
+        key: &[StorageValue],
+    ) -> impl Future<Output = Result<bool, StorageError>> + Send;
 }
