@@ -1,4 +1,4 @@
-mod ops;
+pub(crate) mod ops;
 mod shutdown_support;
 mod stmt_cache;
 

@@ -346,6 +346,11 @@ pub(crate) fn execute(
     _cache: &mut super::stmt_cache::WriterStatementCache,
     _target: &crate::shared_db::SharedDbTarget,
 ) -> Result<WriteOpResult, crate::AtmError> {
-    op.execute(connection)
-        .map_err(|error| crate::AtmError::mailbox_write(error.to_string()).with_cause(error))
+    let changed = op
+        .execute(connection)
+        .map_err(|error| crate::AtmError::mailbox_write(error.to_string()).with_cause(error))?;
+    if !op.stored(changed) {
+        written(changed).map_err(|error| crate::AtmError::validation(error.to_string()))?;
+    }
+    Ok(changed)
 }
