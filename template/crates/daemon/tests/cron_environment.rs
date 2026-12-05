@@ -2,6 +2,9 @@
 
 #![cfg(feature = "monty")]
 
+#[path = "support/sqlite.rs"]
+mod sqlite;
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -13,7 +16,7 @@ use daemon::{
 use sc_cron::{
     Clock, EnvironmentReferenceError, EnvironmentReferenceRequest, EnvironmentReferenceResolver,
     HookEnvironment, HookTarget, MontyHostCall, MontyHostRegistry, NewSchedule, RunOutcome,
-    ScheduleSpec, ScheduleStore, SystemClock, Timestamp,
+    ScheduleSpec, SystemClock, Timestamp,
 };
 use serde_json::{Value, json};
 
@@ -68,9 +71,9 @@ fn policy(path: &std::path::Path) -> HookEnvironment {
         .expect("reference")
 }
 
-fn due(
+async fn due(
     scheduler: &sc_cron::Scheduler<
-        sc_cron::SqliteScheduleStore,
+        sc_cron::CronStorage,
         SystemClock,
         sc_cron::SystemJitter,
     >,
@@ -94,6 +97,7 @@ fn due(
             },
             now,
         )
+        .await
         .expect("due row");
 }
 
@@ -141,7 +145,7 @@ async fn generated_policy_resolver_and_custom_registry_preserve_python_monty_sna
             .with_monty_hosts(registry)
             .open_scheduler(
                 &config,
-                root.path(),
+                sqlite::open(&root.path().join("application.db")),
                 Arc::new(sc_command::observability::NoopCanonicalLog::new(
                     sc_observability_types::ServiceName::new("generated-environment")
                         .expect("service"),
@@ -154,14 +158,14 @@ async fn generated_policy_resolver_and_custom_registry_preserve_python_monty_sna
             HookTarget::python(&module).expect("python"),
             policy(&dotenv),
             json!({"output": output}),
-        );
+        ).await;
         due(
             &scheduler,
             "monty",
             HookTarget::monty(MONTY).expect("monty"),
             policy(&dotenv),
             json!({}),
-        );
+        ).await;
         let runs = scheduler
             .run_due(Arc::new(cron::ApplicationJob))
             .await
@@ -189,6 +193,7 @@ async fn generated_policy_resolver_and_custom_registry_preserve_python_monty_sna
             &scheduler
                 .store()
                 .list_active()
+                .await
                 .expect("rows")
                 .iter()
                 .map(|row| &row.spec.environment)
@@ -215,7 +220,7 @@ async fn generated_policy_resolver_and_custom_registry_preserve_python_monty_sna
             HookTarget::monty(MONTY).expect("monty"),
             policy(&denied),
             json!({}),
-        );
+        ).await;
         let runs = scheduler
             .run_due(Arc::new(cron::ApplicationJob))
             .await
@@ -233,7 +238,7 @@ async fn generated_policy_resolver_and_custom_registry_preserve_python_monty_sna
             HookTarget::monty(redacted).expect("monty"),
             policy(&dotenv),
             json!({}),
-        );
+        ).await;
         let runs = scheduler
             .run_due(Arc::new(cron::ApplicationJob))
             .await

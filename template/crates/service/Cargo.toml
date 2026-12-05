@@ -32,6 +32,9 @@ store-mysql = { path = "../store-mysql", version = "0.1.1" }
 {% elsif db == "sqlite-postgres" or db == "sqlite-mysql" %}
 store-adaptor = { path = "../store-adaptor", version = "0.1.1" }
 {% endif %}
+{% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
+sc-runtime-db-sqlite.workspace = true
+{% endif %}
 sc-command.workspace = true
 sc-cron-commands = { workspace = true, features = ["schema"], optional = true }
 serde_json.workspace = true

@@ -24,9 +24,6 @@ def link_stores(dest: Path, names: tuple[str, ...]) -> Path:
     crates = dest / "crates"
     crates.mkdir(parents=True)
     (crates / "schema").symlink_to(TEMPLATE_CRATES / "schema", target_is_directory=True)
-    (crates / "store-sqlx-common.rs").symlink_to(
-        TEMPLATE_CRATES / "store-sqlx-common.rs"
-    )
     for name in names:
         (crates / name).symlink_to(TEMPLATE_CRATES / name, target_is_directory=True)
     return crates
@@ -96,10 +93,11 @@ class StoreBoundaryLayoutTests(unittest.TestCase):
     def test_missing_schema_call_is_rejected(self):
         crates = link_stores(self.root, ("store-mysql",))
         store = crates / "store-mysql"
-        shared = crates / "store-sqlx-common.rs"
-        source = shared.read_text(encoding="utf-8")
-        shared.unlink()
-        shared.write_text(
+        source = (store / "src" / "lib.rs").read_text(encoding="utf-8")
+        store.unlink()
+        lib = store / "src" / "lib.rs"
+        lib.parent.mkdir(parents=True)
+        lib.write_text(
             source.replace(
                 "schema::widget_from_payload(", "other::widget_from_payload("
             ),

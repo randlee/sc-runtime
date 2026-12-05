@@ -33,6 +33,117 @@ const DAEMON_EXEC_RECOVERY: &str = "build the sibling daemon binary and run daem
 /// Envelope message for [`CODE_DAEMON_EXEC`].
 const DAEMON_EXEC_MESSAGE: &str = "the daemon binary could not be started";
 
+/// Parsed argv, excluding the program name.
+#[derive(Clone, PartialEq, Eq)]
+pub enum Command {
+    #[cfg(feature = "cron-commands")]
+    /// Standard cron request sent unchanged through the daemon boundary.
+    Cron {
+        /// Canonical version-1 JSON request.
+        request: Value,
+        /// Endpoint override.
+        endpoint: Option<String>,
+        /// Print the canonical JSON envelope.
+        json: bool,
+    },
+    /// Exec the daemon binary. Report-only commands never produce this.
+    DaemonStart {
+        /// `--json` was present.
+        json: bool,
+    },
+    /// `widget create`.
+    WidgetCreate {
+        /// Widget name.
+        name: String,
+        /// `--endpoint` text, when the flag was present.
+        endpoint: Option<String>,
+        /// `--json` was present.
+        json: bool,
+    },
+    /// `widget get`.
+    WidgetGet {
+        /// Widget id.
+        id: String,
+        /// `--endpoint` text, when the flag was present.
+        endpoint: Option<String>,
+        /// `--json` was present.
+        json: bool,
+    },
+    /// `widget delete`. Present when general database commands are on.
+    #[cfg(feature = "general-db")]
+    WidgetDelete {
+        /// Widget id.
+        id: String,
+        /// `--endpoint` text, when the flag was present.
+        endpoint: Option<String>,
+        /// `--json` was present.
+        json: bool,
+    },
+    /// `delete row <table> <id>`. Present when general database commands are on.
+    #[cfg(feature = "general-db")]
+    DeleteRow {
+        /// Table name.
+        table: String,
+        /// Row id.
+        id: String,
+        /// `--endpoint` text, when the flag was present.
+        endpoint: Option<String>,
+        /// `--json` was present.
+        json: bool,
+    },
+}
+
+impl fmt::Debug for Command {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            #[cfg(feature = "cron-commands")]
+            Self::Cron { json, .. } => f
+                .debug_struct("Cron")
+                .field("json", json)
+                .finish_non_exhaustive(),
+            Self::DaemonStart { json } => {
+                f.debug_struct("DaemonStart").field("json", json).finish()
+            }
+            Self::WidgetCreate {
+                name,
+                endpoint,
+                json,
+            } => f
+                .debug_struct("WidgetCreate")
+                .field("name", name)
+                .field("endpoint", endpoint)
+                .field("json", json)
+                .finish(),
+            Self::WidgetGet { id, endpoint, json } => f
+                .debug_struct("WidgetGet")
+                .field("id", id)
+                .field("endpoint", endpoint)
+                .field("json", json)
+                .finish(),
+            #[cfg(feature = "general-db")]
+            Self::WidgetDelete { id, endpoint, json } => f
+                .debug_struct("WidgetDelete")
+                .field("id", id)
+                .field("endpoint", endpoint)
+                .field("json", json)
+                .finish(),
+            #[cfg(feature = "general-db")]
+            Self::DeleteRow {
+                table,
+                id,
+                endpoint,
+                json,
+            } => f
+                .debug_struct("DeleteRow")
+                .field("table", table)
+                .field("id", id)
+                .field("endpoint", endpoint)
+                .field("json", json)
+                .finish(),
+        }
+    }
+}
+
 /// Structured parse failure. `--help` carries clap's rendered text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParseError {
@@ -50,11 +161,7 @@ pub struct ParseError {
 
 impl fmt::Display for ParseError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&api_types::agent_line(
-            self.code,
-            &self.cause,
-            self.recovery,
-        ))
+        formatter.write_str(&api_types::agent_line(self.code, &self.cause, self.recovery))
     }
 }
 
@@ -94,42 +201,23 @@ impl ParseError {
     }
 }
 
-#[derive(Parser)]
+#[derive(Parser, Debug)]
 #[command(name = APP_NAME)]
-pub struct CliArgs {
+struct CliArgs {
     /// Endpoint override (`uds:<path>` or `tcp:<socket-addr>`).
     #[arg(long, global = true)]
-    pub endpoint: Option<String>,
+    endpoint: Option<String>,
 
     /// Print the JSON envelope.
     #[arg(long, global = true)]
-    pub json: bool,
+    json: bool,
 
     #[command(subcommand)]
-    pub command: CliCommand,
-}
-
-impl fmt::Debug for CliArgs {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.command {
-            #[cfg(feature = "cron-commands")]
-            CliCommand::Cron { .. } => formatter
-                .debug_struct("CliArgs")
-                .field("json", &self.json)
-                .field("command", &self.command)
-                .finish_non_exhaustive(),
-            _ => formatter
-                .debug_struct("CliArgs")
-                .field("endpoint", &self.endpoint)
-                .field("json", &self.json)
-                .field("command", &self.command)
-                .finish(),
-        }
-    }
+    command: CliCommand,
 }
 
 #[derive(Subcommand, Debug)]
-pub enum CliCommand {
+enum CliCommand {
     #[cfg(feature = "cron-commands")]
     /// Optional standard cron management commands.
     Cron {
@@ -155,13 +243,13 @@ pub enum CliCommand {
 }
 
 #[derive(Subcommand, Debug)]
-pub enum DaemonAction {
+enum DaemonAction {
     /// Replace this process with the daemon binary.
     Start,
 }
 
 #[derive(Subcommand, Debug)]
-pub enum WidgetAction {
+enum WidgetAction {
     /// Create one widget.
     Create {
         /// Widget name.
@@ -186,7 +274,7 @@ pub enum WidgetAction {
 /// `delete row`.
 #[cfg(feature = "general-db")]
 #[derive(Subcommand, Debug)]
-pub enum DeleteAction {
+enum DeleteAction {
     /// Delete one row by table and id.
     Row {
         /// Table name.
@@ -209,15 +297,47 @@ struct CliConfig {
 ///
 /// Returns [`ParseError`] with code [`CODE_USAGE`] when the arguments do not
 /// match a command.
-pub fn parse(args: &[String]) -> Result<CliArgs, ParseError> {
+pub fn parse(args: &[String]) -> Result<Command, ParseError> {
     let parsed =
         CliArgs::try_parse_from(std::iter::once(APP_NAME.to_owned()).chain(args.iter().cloned()))
             .map_err(ParseError::from_clap)?;
-    #[cfg(feature = "cron-commands")]
-    if let CliCommand::Cron { action } = &parsed.command {
-        cron_commands::parse(action)?;
-    }
-    Ok(parsed)
+    let endpoint = parsed.endpoint;
+    let json = parsed.json;
+    let command = match parsed.command {
+        #[cfg(feature = "cron-commands")]
+        CliCommand::Cron { action } => Command::Cron {
+            request: cron_commands::parse(action)?,
+            endpoint,
+            json,
+        },
+        CliCommand::Daemon {
+            action: DaemonAction::Start,
+        } => Command::DaemonStart { json },
+        CliCommand::Widget {
+            action: WidgetAction::Create { name },
+        } => Command::WidgetCreate {
+            name,
+            endpoint,
+            json,
+        },
+        CliCommand::Widget {
+            action: WidgetAction::Get { id },
+        } => Command::WidgetGet { id, endpoint, json },
+        #[cfg(feature = "general-db")]
+        CliCommand::Widget {
+            action: WidgetAction::Delete { id },
+        } => Command::WidgetDelete { id, endpoint, json },
+        #[cfg(feature = "general-db")]
+        CliCommand::Delete {
+            action: DeleteAction::Row { table, id },
+        } => Command::DeleteRow {
+            table,
+            id,
+            endpoint,
+            json,
+        },
+    };
+    Ok(command)
 }
 
 /// Maps one transport failure into the CLI envelope error.
@@ -244,14 +364,14 @@ pub fn map_transport(error: &TransportError) -> OpError {
 ///
 /// The returned status is non-zero when the command fails. The string is the
 /// JSON envelope when `--json` is set.
-pub async fn execute(command: CliArgs) -> (ExitCode, String) {
+pub async fn execute(command: Command) -> (ExitCode, String) {
     execute_inner(command, post_widget)
         .await
         .unwrap_or_else(|error| (ExitCode::from(1), config_error(&error)))
 }
 
 /// Runs a report-only command, printing configuration failures to stderr.
-pub async fn run(command: CliArgs) -> ExitCode {
+pub async fn run(command: Command) -> ExitCode {
     match execute_inner(command, post_widget).await {
         Ok((code, text)) => {
             if !text.is_empty() {
@@ -271,7 +391,7 @@ fn config_error(error: &sc_config::ConfigError) -> String {
 }
 
 async fn execute_inner(
-    command: CliArgs,
+    command: Command,
     post: impl AsyncFnOnce(
         Option<&str>,
         &str,
@@ -279,35 +399,34 @@ async fn execute_inner(
         bool,
     ) -> Result<Reply, sc_config::ConfigError>,
 ) -> Result<(ExitCode, String), sc_config::ConfigError> {
-    let CliArgs {
-        endpoint,
-        json,
-        command,
-    } = command;
     let (endpoint_flag, json, path, body) = match command {
         #[cfg(feature = "cron-commands")]
-        CliCommand::Cron { action } => {
-            let request = match cron_commands::parse(&action) {
-                Ok(request) => request,
-                Err(error) => return Ok(usage_result(&error.cause)),
+        Command::Cron {
+            request,
+            endpoint,
+            json,
+        } => {
+            let parsed: sc_cron_commands::CronRequest = match serde_json::from_value(request) {
+                Ok(parsed) => parsed,
+                Err(_) => return Ok(usage_result("invalid versioned cron request")),
             };
-            let path = match request.operation.verb() {
+            let path = match parsed.operation.verb() {
                 api_types::CRON_START_VERB => api_types::CRON_START_PATH,
                 api_types::CRON_END_VERB => api_types::CRON_END_PATH,
                 _ => api_types::CRON_LIST_PATH,
             };
-            (endpoint, json, path, WidgetBody::Cron(request))
+            (endpoint, json, path, WidgetBody::Cron(parsed))
         }
-        CliCommand::Daemon {
-            action: DaemonAction::Start,
-        } => {
+        Command::DaemonStart { .. } => {
             return Ok((
                 ExitCode::from(1),
                 String::from("daemon start is not a report-only command"),
             ));
         }
-        CliCommand::Widget {
-            action: WidgetAction::Create { name },
+        Command::WidgetCreate {
+            name,
+            endpoint,
+            json,
         } => {
             let Ok(name) = WidgetName::parse(&name) else {
                 return Ok(usage_result("widget name is longer than 256 bytes"));
@@ -319,9 +438,7 @@ async fn execute_inner(
                 WidgetBody::Create(CreateWidget { name }),
             )
         }
-        CliCommand::Widget {
-            action: WidgetAction::Get { id },
-        } => {
+        Command::WidgetGet { id, endpoint, json } => {
             let Ok(id) = WidgetId::parse(&id) else {
                 return Ok(usage_result(
                     "widget id must be 1-64 ascii letters, digits, hyphens, or underscores",
@@ -335,9 +452,7 @@ async fn execute_inner(
             )
         }
         #[cfg(feature = "general-db")]
-        CliCommand::Widget {
-            action: WidgetAction::Delete { id },
-        } => {
+        Command::WidgetDelete { id, endpoint, json } => {
             let Ok(id) = WidgetId::parse(&id) else {
                 return Ok(usage_result(
                     "widget id must be 1-64 ascii letters, digits, hyphens, or underscores",
@@ -351,8 +466,11 @@ async fn execute_inner(
             )
         }
         #[cfg(feature = "general-db")]
-        CliCommand::Delete {
-            action: DeleteAction::Row { table, id },
+        Command::DeleteRow {
+            table,
+            id,
+            endpoint,
+            json,
         } => (
             endpoint,
             json,
@@ -468,11 +586,7 @@ struct DaemonExecError {
 
 impl fmt::Display for DaemonExecError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&api_types::agent_line(
-            self.code,
-            &self.cause,
-            self.recovery,
-        ))
+        formatter.write_str(&api_types::agent_line(self.code, &self.cause, self.recovery))
     }
 }
 
@@ -682,7 +796,7 @@ mod tests {
             let _ = guard_release_rx.recv();
         });
         guard_started_rx.await.expect("clock guard started");
-        let (entered_tx, mut entered_rx) = std::sync::mpsc::channel();
+        let (entered_tx, mut entered_rx) = tokio::sync::mpsc::unbounded_channel();
         let server = tokio::spawn(async move {
             let mut streams = Vec::new();
             for _ in 0..cases.len() {
@@ -697,25 +811,12 @@ mod tests {
         });
         let mut reports = Vec::new();
         for (verb, json) in cases {
-            let args = vec![
-                "--endpoint".into(),
-                format!("tcp:{address}"),
-                "cron".into(),
-                verb.trim_start_matches("cron.").into(),
-                "--request".into(),
-                cron_timeout_request(verb).to_string(),
-            ];
-            let mut command = parse(&args).expect("cron request");
-            command.json = json;
-            let request = tokio::spawn(execute(command));
-            entered_rx = tokio::task::spawn_blocking(move || {
-                entered_rx
-                    .recv_timeout(sc_cron::ManualClock::HANG_GUARD)
-                    .expect("server received request");
-                entered_rx
-            })
-            .await
-            .expect("request-entry hang guard");
+            let request = tokio::spawn(execute(Command::Cron {
+                request: cron_timeout_request(verb),
+                endpoint: Some(format!("tcp:{address}")),
+                json,
+            }));
+            entered_rx.recv().await.expect("server received request");
             tokio::time::advance(std::time::Duration::from_secs(2)).await;
             reports.push(request.await.expect("command task"));
         }
@@ -774,27 +875,9 @@ mod tests {
     #[test]
     fn daemon_start_records_json() {
         let plain = parse(&["daemon".into(), "start".into()]).expect("parse");
-        assert!(matches!(
-            plain,
-            CliArgs {
-                json: false,
-                command: CliCommand::Daemon {
-                    action: DaemonAction::Start
-                },
-                ..
-            }
-        ));
+        assert_eq!(plain, Command::DaemonStart { json: false });
         let json = parse(&["--json".into(), "daemon".into(), "start".into()]).expect("json");
-        assert!(matches!(
-            json,
-            CliArgs {
-                json: true,
-                command: CliCommand::Daemon {
-                    action: DaemonAction::Start
-                },
-                ..
-            }
-        ));
+        assert_eq!(json, Command::DaemonStart { json: true });
     }
 
     #[test]
