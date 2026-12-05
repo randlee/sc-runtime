@@ -487,6 +487,7 @@ state it.
    | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for the injected canonical logger contract. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
 | `sc-runtime-db-sqlite` | MUST: `sc-storage` | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
 | `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017); `sc-storage` | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
+| `sc-storage` | MUST: none. Its dependents are `sc-runtime-db-sqlite` and `sc-cron` | `sc-config`, `sc-config-py`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`, `sc-cron-commands`, `sc-runtime-db-sqlite` |
 | `sc-cron-commands` (Phase C target) | defaults-off `sc-command`; optional `sc-cron` under non-default scheduler feature | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, full observability/OTLP and production tool crates |
 
 Phase C also forbids sc-command→sc-cron-commands and
@@ -2087,6 +2088,12 @@ evidence records the 0.8.4 exit-3 behavior and remains unchanged.
 
 `crates/store-sqlite` in a project rendered from `template/` is template
 code that the project owns. The `sc-runtime` crate constructs nothing in it.
+Amended for phase G: for SQLite layouts the generated store uses
+`sc-runtime-db-sqlite`'s `SharedDb` through `sc-storage` traits instead of
+`sqlx` pools, `sqlx::migrate!` and `query!`; the Driver, Pools, Migrations,
+Queries, Database URL variable and Offline data rows below apply to the
+server-engine stores (Postgres, MySQL) only, and the two-pool sentence below
+is replaced by `SharedDb`.
 It MUST have these properties:
 
 | Aspect | Requirement |

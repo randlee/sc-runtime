@@ -1872,6 +1872,8 @@ process spawn that inherits the caller's environment.
 
 ## ADR-RUN-0301: One store crate per database backend
 
+This record is superseded in part by [ADR-RUN-0023](architecture.md): for SQLite layouts the generated store uses `sc-runtime-db-sqlite`'s `SharedDb` through `sc-storage` traits instead of sqlx pools, `sqlx::migrate!` and `query!`, so point 1's `store-sqlite` column and the SQLite part of point 3 are replaced. The `store-postgres` and `store-mysql` statements are unchanged. All other statements stay in force.
+
 **Status:** Active  
 **Decision Date:** 2026-09-19  
 **Source:** sc-runtime design, 2026-09-19: one code path to SQL and the SQLite-plus-Postgres pairing stated by the owner; one crate per backend is a design recommendation forced by sqlx 0.9  
@@ -2673,7 +2675,7 @@ Sprint `b-2` keeps the grep until sc-lint#640 lands, then deletes it and raises 
 
 ## ADR-RUN-0012: Rusqlite writer is its own crate; template stores stay sqlx
 
-This record is superseded in part by [ADR-RUN-0023](architecture.md): point 1's sentence "It depends on no other workspace crate." no longer holds: `sc-runtime-db-sqlite` depends on `sc-storage`. All other statements stay in force.
+This record is superseded in part by [ADR-RUN-0023](architecture.md): these statements no longer hold. Point 1: "It depends on no other workspace crate." is replaced: `sc-runtime-db-sqlite` depends on `sc-storage`. Point 1: "Template `store-sqlite` does not depend on it." is replaced: template SQLite stores use `sc-runtime-db-sqlite`'s `SharedDb`. Points 1, 3, 5 and 7: the public `SqliteWriter` handle, the `SqliteWriterError` enum and the `open(path)`-only surface are replaced: the public surface is `SharedDb` and its storage traits, and its errors are `StorageError`. All other statements stay in force.
 
 **Status:** Active  
 **Version:** 1.0.0  
@@ -3182,6 +3184,8 @@ no signing/approval gates, and no production dependency on sc-compose or ATM.
 
 ## ADR-RUN-0018: Cooperative cron operation and owned shutdown contract
 
+This record is superseded in part by [ADR-RUN-0023](architecture.md): statements about `SqliteScheduleStore`'s cooperative cancellation apply to any `AsyncStore` whose `cooperative()` is true (`CronStorage`, `BlockingCronStorage`). All other statements stay in force.
+
 Phase C's default command intake completes this same pre-submission admission
 contract with finite per-Scheduler capacity (default64, validated finite
 pre-start override), immediate typed refusal rather than an unbounded wait
@@ -3364,7 +3368,7 @@ A consumer cannot change engine without changing its code, and cron rows cannot 
 8. The producer works through a transaction handle whose operations are `read`, `write`, `insert` (which fails on an existing key), `read_where` and `count`.
 9. A transaction starts in a read-only or read-write mode, and a write in a read-only transaction is rejected.
 10. A failed statement is rolled back on its own and the producer receives its error; the SQLite adapter runs each statement in its own savepoint.
-11. The SQLite adapter runs the async producer on one bridge thread inside `SharedDb::with_transaction`; the read pool's request deadline bounds the producer, and a producer past it ends with `DBSQ.DEADLINE_EXCEEDED`.
+11. The SQLite adapter runs the async producer on one bridge thread inside `SharedDb::with_transaction`. The read pool's request deadline bounds a read-only producer. The writer's admission and reply expiry (the copied ten-second writer constant) bounds a read-write producer. A producer past its bound ends with `DBSQ.DEADLINE_EXCEEDED`.
 12. `sc-cron` makes `AsyncStore`, `Request`, `Reply` and `Value` public, and under the `blocking` feature gives every `ScheduleStore` an `AsyncStore` implementation through one blanket impl.
 13. A blocking producer runs on the caller's thread while holding the SQLite adapter's serial writer connection; the adapter sets no deadline on it, and the caller bounds it.
 

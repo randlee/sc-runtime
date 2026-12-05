@@ -23,7 +23,7 @@ A six-field string is seconds first: `second minute hour day-of-month month day-
 
 ## Configuration table
 
-One table, created by the crate. Columns cover the schedule name, the cron string, the timeout, a JSON payload, and the hook target. The rest of the database belongs to the consumer. The connection is not `SqliteWriter`.
+One table. The crate does not create it; the application creates it with `sc_cron::SQLITE_SCHEMA`. Columns cover the schedule name, the cron string, the timeout, a JSON payload, and the hook target. The rest of the database belongs to the consumer. The connection is not `SqliteWriter`.
 
 The first published schema is `SCHEMA_VERSION = 1`. Its table contains the
 required usable columns, defaults, constraints, and indexes, including
