@@ -1,4 +1,5 @@
-use crate::{AtmError, AtmErrorCode};
+use crate::AtmErrorCode;
+use sc_storage::StorageError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SqliteObservabilityOutcome {
@@ -46,7 +47,7 @@ impl SqliteObservabilityEvent {
 }
 
 pub trait SqliteObservability: Send + Sync {
-    fn emit(&self, event: SqliteObservabilityEvent) -> Result<(), AtmError>;
+    fn emit(&self, event: SqliteObservabilityEvent) -> Result<(), StorageError>;
 
     fn emit_or_warn(&self, event: SqliteObservabilityEvent) {
         if let Err(error) = self.emit(event.clone()) {
@@ -68,7 +69,7 @@ pub struct NullSqliteObservability;
 
 #[cfg(test)]
 impl SqliteObservability for NullSqliteObservability {
-    fn emit(&self, _event: SqliteObservabilityEvent) -> Result<(), AtmError> {
+    fn emit(&self, _event: SqliteObservabilityEvent) -> Result<(), StorageError> {
         Ok(())
     }
 }

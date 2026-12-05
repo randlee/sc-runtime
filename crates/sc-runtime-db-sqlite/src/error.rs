@@ -90,6 +90,27 @@ impl fmt::Display for AtmError {
 
 impl std::error::Error for AtmError {}
 
+impl From<AtmError> for sc_storage::StorageError {
+    fn from(error: AtmError) -> Self {
+        use sc_storage::{StorageError, StorageErrorKind};
+        let (kind, retryable) = match error.code() {
+            AtmErrorCode::DaemonConnectionSaturated => (StorageErrorKind::Timeout, true),
+            AtmErrorCode::MailboxLockFailed | AtmErrorCode::MailboxLockTimeout => {
+                (StorageErrorKind::Timeout, false)
+            }
+            _ => (StorageErrorKind::Other, false),
+        };
+        StorageError::new(
+            kind,
+            error.code().as_str(),
+            error.message(),
+            retryable,
+            crate::error_catalog::guidance(error.code()),
+        )
+        .with_source(error)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{AtmError, AtmErrorCode};

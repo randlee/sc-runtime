@@ -412,7 +412,7 @@ mod tests {
     struct RecordingObservability(Mutex<Vec<SqliteObservabilityEvent>>);
 
     impl SqliteObservability for RecordingObservability {
-        fn emit(&self, event: SqliteObservabilityEvent) -> Result<(), AtmError> {
+        fn emit(&self, event: SqliteObservabilityEvent) -> Result<(), sc_storage::StorageError> {
             self.0
                 .lock()
                 .expect("observability events lock")
