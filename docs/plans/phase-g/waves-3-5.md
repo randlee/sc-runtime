@@ -129,6 +129,8 @@ pub mod conformance {
 
 **Lines:** about +165: +64 measured (`2f3e118`, `49b09f4`); the `fb0924c`/`f0cff44` share about +100, measured on the old base (item 3). The first task remeasures and publishes this bead's and g-sqlite's figures.
 
+**count and delete, async (moved from g-sqlite, pyr wave 3 ruling):** g-storage-contract makes `StorageQuery::count`/`delete` required, and `SharedDb` already implements `StorageQuery` (run-2ma1), so wave 3 does not build without them. This bead restores `WriteOp::Delete`, `ReadKind::Count` and the count decoder from `b98c850`, as copied, with the async `count`/`delete` impls for `SharedDb` as their callers (no default trait bodies, no stubs). In-crate tests: `count` equals `read_where`'s row count for the same filter; `delete` returns true then false for the same key. It lands after g-storage-contract's trait commit. Lines: the restored items' size at `b98c850` plus the two impls, measured in the bead.
+
 ## g-sqlite (wave 4)
 
 **Requirements:** REQ-STO-0001, -0003, -0004, -0005, -0006, -0012, REQ-DBSQ-0021, -0022, -0023. **ADRs:** ADR-RUN-0023 decisions 7-11.
@@ -139,7 +141,7 @@ pub mod conformance {
 
 **Cargo.toml:** dev-dependency `sc-storage` with features `conformance` and `blocking`; `[[test]]` entries `conformance` (`required-features = ["async"]`) and `blocking_conformance` (`required-features = ["blocking"]`), added with their files.
 
-**count and delete (released):** `WriteOp::Delete`, `ReadKind::Count` and the count decoder restored from `b98c850` with their callers; `StorageQuery::count`/`delete` and the blocking twins implemented for `SharedDb`; the contract's count and delete conformance cases pass async and blocking.
+**count and delete (released):** the async `StorageQuery::count`/`delete` for `SharedDb` land in g-sqlite-errors (wave 3, so wave 3 builds once g-storage-contract makes them required); this bead adds the blocking twins and runs the contract's count and delete conformance cases async and blocking.
 
 **One statement layer:** the per-statement SQL (read, write, insert, read_where, count, each in its savepoint) is one set of synchronous `pub(crate)` functions over `&mut rusqlite::Transaction`, taken from `8c12261`'s `transaction.rs`; the async driver and the blocking driver both call it. Neither driver writes SQL.
 
