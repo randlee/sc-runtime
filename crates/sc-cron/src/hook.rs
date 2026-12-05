@@ -412,12 +412,6 @@ impl HookOutput {
     /// Exit 0 is [`RunOutcome::Ok`], a kill at the timeout
     /// [`RunOutcome::TimedOut`], any other exit [`RunOutcome::Failed`] with
     /// the start of its stderr.
-    #[must_use]
-    #[cfg(test)]
-    pub(crate) fn run_outcome(&self) -> RunOutcome {
-        self.run_outcome_redacted(&crate::environment::EnvironmentSnapshot::default())
-    }
-
     fn run_outcome_redacted(
         &self,
         environment: &crate::environment::EnvironmentSnapshot,
@@ -503,7 +497,14 @@ pub(crate) async fn stop_step<C: Clock + ?Sized>(
     call: &HookCall<'_>,
     environment: &crate::environment::EnvironmentSnapshot,
 ) -> Step {
-    match hook.invoke(clock, call).await {
+    map_stop(hook.invoke(clock, call).await, environment)
+}
+
+fn map_stop(
+    result: Result<HookOutput, CronError>,
+    environment: &crate::environment::EnvironmentSnapshot,
+) -> Step {
+    match result {
         Ok(output) => match output.stop_decision_with_redacted_errors(environment) {
             Ok(StopDecision::Continue) => Step::Run,
             Ok(StopDecision::Disable(reason)) => Step::Disable(environment.redact(&reason)),
@@ -518,21 +519,9 @@ pub(crate) async fn stop_step<C: Clock + ?Sized>(
     }
 }
 
-/// What the `cron.stop` hook's result means.
 #[cfg(test)]
 fn stop_outcome(result: Result<HookOutput, CronError>) -> Step {
-    let output = match result {
-        Ok(output) => output,
-        Err(error) => {
-            return Step::Skip(error.recorded().with_stop_check());
-        }
-    };
-    match output.stop_decision() {
-        Ok(StopDecision::Continue) => Step::Run,
-        Ok(StopDecision::Disable(reason)) => Step::Disable(reason),
-        Ok(StopDecision::Delete(reason)) => Step::Delete(reason),
-        Err(outcome) => Step::Skip(outcome),
-    }
+    map_stop(result, &crate::environment::EnvironmentSnapshot::default())
 }
 
 /// Runs the `cron.tick` hook: exit 0 is [`RunOutcome::Ok`].
@@ -542,7 +531,14 @@ pub(crate) async fn tick_outcome<C: Clock + ?Sized>(
     call: &HookCall<'_>,
     environment: &crate::environment::EnvironmentSnapshot,
 ) -> RunOutcome {
-    match hook.invoke(clock, call).await {
+    map_tick(hook.invoke(clock, call).await, environment)
+}
+
+fn map_tick(
+    result: Result<HookOutput, CronError>,
+    environment: &crate::environment::EnvironmentSnapshot,
+) -> RunOutcome {
+    match result {
         Ok(output) => output.run_outcome_redacted(environment),
         Err(_) => RunOutcome::Failed {
             code: Some(crate::constants::CODE_HOOK_FAILED),
@@ -552,13 +548,9 @@ pub(crate) async fn tick_outcome<C: Clock + ?Sized>(
     }
 }
 
-/// What the `cron.tick` hook's result means.
 #[cfg(test)]
 fn tick_result(result: Result<HookOutput, CronError>) -> RunOutcome {
-    match result {
-        Err(error) => error.recorded(),
-        Ok(output) => output.run_outcome(),
-    }
+    map_tick(result, &crate::environment::EnvironmentSnapshot::default())
 }
 
 /// Reads a stop hook's stdout as `{"action": ..., "reason": ...}`.
@@ -765,11 +757,16 @@ mod tests {
     #[test]
     fn a_hook_that_cannot_start_skips_the_stop_check_and_fails_the_tick() {
         let error = || Err(CronError::HookFailed("no interpreter".to_owned()));
-        assert!(matches!(
+        let failed = |message: &str| RunOutcome::Failed {
+            code: Some(crate::constants::CODE_HOOK_FAILED),
+            message: message.into(),
+            recovery: Some(crate::constants::HOOK_START_RECOVERY),
+        };
+        assert_eq!(
             stop_outcome(error()),
-            Step::Skip(why @ RunOutcome::Failed { .. }) if why.to_string().strip_prefix("failed: ").expect("failed detail").starts_with("stop check: ")
-        ));
-        assert!(matches!(tick_result(error()), RunOutcome::Failed { .. }));
+            Step::Skip(failed("stop check: Python hook could not start"))
+        );
+        assert_eq!(tick_result(error()), failed("Python hook could not start"));
     }
 
     #[cfg(unix)]
