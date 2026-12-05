@@ -2673,6 +2673,8 @@ Sprint `b-2` keeps the grep until sc-lint#640 lands, then deletes it and raises 
 
 ## ADR-RUN-0012: Rusqlite writer is its own crate; template stores stay sqlx
 
+This record is superseded in part by [ADR-RUN-0023](architecture.md): point 1's sentence "It depends on no other workspace crate." no longer holds: `sc-runtime-db-sqlite` depends on `sc-storage`. All other statements stay in force.
+
 **Status:** Active  
 **Decision Date:** 2026-10-25  
 **Source:** Owner, 2026-10-25. Copy the atm-core writer machine into a library crate. Do not put it behind a SQL trait shared with sqlx. Amends the "rejected for v0.1" alternative in [ADR-RUN-0301](architecture.md) for this crate only, and the absent-write-actor sentence in [ADR-RUN-0008](architecture.md). Points 1–7 of ADR-RUN-0301 stay in force for generated stores.
@@ -2704,6 +2706,8 @@ Sprint `b-1` lands the crate, its boundary manifest, and the rewritten crate doc
 - [REQ-RUN-0001](requirements.md), [REQ-RUN-0005](requirements.md), [REQ-RUN-0308](requirements.md).
 
 ## ADR-RUN-0013: sc-cron is the SQLite cron crate
+
+This record is superseded in part by [ADR-RUN-0023](architecture.md): these statements no longer hold. Point 1: `sc-cron` depends on `sc-storage`, so "It depends on no other workspace crate" is replaced. Point 3: the schedule table is in the application's database, not its own database file; `sc-cron` writes through `sc-storage`, not its own writer handle; and the application creates the table with `sc_cron::SQLITE_SCHEMA`, so "The crate creates that table" is replaced. All other statements stay in force.
 
 **Status:** Active  
 **Decision Date:** 2026-10-25  
@@ -3349,6 +3353,7 @@ A consumer cannot change engine without changing its code, and cron rows cannot 
 10. A failed statement is rolled back on its own and the producer receives its error; the SQLite adapter runs each statement in its own savepoint.
 11. The SQLite adapter runs the async producer on one bridge thread inside `SharedDb::with_transaction`; the read pool's request deadline bounds the producer, and a producer past it ends with `DBSQ.DEADLINE_EXCEEDED`.
 12. `sc-cron` makes `AsyncStore`, `Request`, `Reply` and `Value` public, and under the `blocking` feature gives every `ScheduleStore` an `AsyncStore` implementation through one blanket impl.
+13. A blocking producer runs on the caller's thread while holding the SQLite adapter's serial writer connection; the adapter sets no deadline on it, and the caller bounds it.
 
 ### Rationale
 
