@@ -1,0 +1,12 @@
+# hexide-lite profile manifest. Paths are relative to this file.
+name = "hexide-lite"
+stages = ["dev"]
+
+[hooks]
+"task.close" = "hexide_task_close_hook.py"
+
+[templates]
+assignment = "../../../references/dev-assignment.xml.j2"
+
+[params]
+retry_limit = "10 tries, 1 minute apart"

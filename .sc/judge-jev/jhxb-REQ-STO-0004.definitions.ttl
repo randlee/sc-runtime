@@ -1,0 +1,12 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:definition:jhxb-REQ-STO-0004/storageerror> a jj:Definition ; jj:term "`StorageError`" ; jj:text "The error type of `sc-storage` that carries a failure classification and whether repeating the failed call is safe." ;
+    jj:source "crates/sc-storage/src/error.rs" ; jj:attachedTo <urn:judge-jev:attachment:jhxb-REQ-STO-0004/storageerror> .
+<urn:judge-jev:attachment:jhxb-REQ-STO-0004/storageerror> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0004> .
+
+<urn:judge-jev:definition:jhxb-REQ-STO-0004/storageerrorkind> a jj:Definition ; jj:term "`StorageErrorKind`" ; jj:text "The enum of `sc-storage` that classifies a storage failure." ;
+    jj:source "crates/sc-storage/src/error.rs" ; jj:attachedTo <urn:judge-jev:attachment:jhxb-REQ-STO-0004/storageerrorkind> .
+<urn:judge-jev:attachment:jhxb-REQ-STO-0004/storageerrorkind> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0004> .
+
+<urn:judge-jev:definition:jhxb-REQ-STO-0004/retryable> a jj:Definition ; jj:term "`StorageError::retryable()`" ; jj:text "The method of `StorageError` that returns a boolean stating whether repeating the failed call is safe." ;
+    jj:source "crates/sc-storage/src/error.rs" ; jj:attachedTo <urn:judge-jev:attachment:jhxb-REQ-STO-0004/retryable> .
+<urn:judge-jev:attachment:jhxb-REQ-STO-0004/retryable> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0004> .

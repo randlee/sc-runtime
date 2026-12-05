@@ -1,4 +1,5 @@
 """Real selected release consumer: canonical generator, native root and actual UI calls."""
+
 import json
 import copy
 import os
@@ -12,10 +13,14 @@ import jsonschema
 
 from tests.integration.generation.generate_owned import cargo_generate
 from tests.integration.generation.owned_process import HANG_GUARD, run, tool_environment
-from tests.integration.release.test_published_runtime_ecosystem import PUBLIC, WORKSPACE_VERSION, check_daemon_closure
+from tests.integration.release.test_published_runtime_ecosystem import (
+    PUBLIC,
+    WORKSPACE_VERSION,
+    check_daemon_closure,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
-RUST_PROOF = r'''
+RUST_PROOF = r"""
 
 
 use sc_runtime::{DaemonConfig, testing::DaemonFixture};
@@ -826,7 +831,7 @@ async fn default_file_factory_opens_selected_root_without_scheduling_work() {
     runtime.shutdown().await.unwrap();
     fixture.shutdown().await.unwrap();
 }
-'''
+"""
 
 
 class StandardCronCompositionTests(unittest.TestCase):
@@ -834,128 +839,314 @@ class StandardCronCompositionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="c4-selected-") as temporary:
             temp = Path(temporary)
             values = temp / "values.toml"
-            values.write_text('[values]\ndb="sqlite"\nmcp=true\nlicence="MIT"\ncron=true\ncron_commands=true\n')
+            values.write_text(
+                '[values]\ndb="sqlite"\nmcp=true\nlicence="MIT"\ncron=true\ncron_commands=true\n'
+            )
             app = temp / "app"
             cargo_generate(ROOT, app, "c4-selected", values)
             registry = os.environ.get("SC_RUNTIME_RELEASE") == "1"
             if not registry:
-                run([sys.executable,str(ROOT/"scripts/new_project.py"),"--patch-checkout",str(app)],timeout=30,check=True)
+                run(
+                    [
+                        sys.executable,
+                        str(ROOT / "scripts/new_project.py"),
+                        "--patch-checkout",
+                        str(app),
+                    ],
+                    timeout=30,
+                    check=True,
+                )
             else:
-                self.assertNotIn("[patch.crates-io]", (app/"Cargo.toml").read_text())
-            env = dict(tool_environment(), CARGO_BUILD_JOBS="2", CARGO_PROFILE_DEV_DEBUG="0", CARGO_PROFILE_TEST_DEBUG="0")
+                self.assertNotIn("[patch.crates-io]", (app / "Cargo.toml").read_text())
+            env = dict(
+                tool_environment(),
+                CARGO_BUILD_JOBS="2",
+                CARGO_PROFILE_DEV_DEBUG="0",
+                CARGO_PROFILE_TEST_DEBUG="0",
+            )
             # Add only the consumer proof, never edit generated framework source.
-            (app/"crates/cli/tests/phase_c_cron.rs").write_text(RUST_PROOF)
-            env = dict(tool_environment(), CARGO_BUILD_JOBS="2", CARGO_PROFILE_DEV_DEBUG="0", CARGO_PROFILE_TEST_DEBUG="0")
-            env["C4_SCHEMA_RECEIPT"] = str(temp/"schemas.json")
+            (app / "crates/cli/tests/phase_c_cron.rs").write_text(RUST_PROOF)
+            env = dict(
+                tool_environment(),
+                CARGO_BUILD_JOBS="2",
+                CARGO_PROFILE_DEV_DEBUG="0",
+                CARGO_PROFILE_TEST_DEBUG="0",
+            )
+            env["C4_SCHEMA_RECEIPT"] = str(temp / "schemas.json")
             env["SC_RUNTIME_TEST_HANG_GUARD"] = str(HANG_GUARD)
-            run(["cargo","+1.98.1","test","-p","c4-selected-cli","--features","daemon/monty",
-                 "--test","phase_c_cron"],cwd=app,env=env,timeout=600,check=True)
-            receipt = json.loads((temp/"schemas.json").read_text())
-            schemas = [tool["inputSchema"] for tool in receipt["tools"]["result"]["tools"]
-                       if tool["name"] in ("cron.start", "cron.end", "cron.list")]
+            run(
+                [
+                    "cargo",
+                    "+1.98.1",
+                    "test",
+                    "-p",
+                    "c4-selected-cli",
+                    "--features",
+                    "daemon/monty",
+                    "--test",
+                    "phase_c_cron",
+                ],
+                cwd=app,
+                env=env,
+                timeout=600,
+                check=True,
+            )
+            receipt = json.loads((temp / "schemas.json").read_text())
+            schemas = [
+                tool["inputSchema"]
+                for tool in receipt["tools"]["result"]["tools"]
+                if tool["name"] in ("cron.start", "cron.end", "cron.list")
+            ]
             api = receipt["openapi"]
             for verb in ("cron.start", "cron.end", "cron.list"):
-                operation = api["paths"]["/ops/"+verb]["post"]
-                schemas.append(dict(operation["requestBody"]["content"]["application/json"]["schema"],
-                                    components=api["components"]))
-                response = dict(operation["responses"]["200"]["content"]["application/json"]["schema"],
-                                components=api["components"])
+                operation = api["paths"]["/ops/" + verb]["post"]
+                schemas.append(
+                    dict(
+                        operation["requestBody"]["content"]["application/json"][
+                            "schema"
+                        ],
+                        components=api["components"],
+                    )
+                )
+                response = dict(
+                    operation["responses"]["200"]["content"]["application/json"][
+                        "schema"
+                    ],
+                    components=api["components"],
+                )
                 for example in receipt["responses"]:
                     jsonschema.Draft202012Validator(response).validate(example)
             for schema in schemas:
                 validator = jsonschema.Draft202012Validator(schema)
                 for example in receipt["examples"]:
                     validator.validate(example)
-                    for invalid in (dict(example, version="2"), dict(example, unknown=True),
-                                    {key:value for key,value in example.items() if key != "request"}):
+                    for invalid in (
+                        dict(example, version="2"),
+                        dict(example, unknown=True),
+                        {
+                            key: value
+                            for key, value in example.items()
+                            if key != "request"
+                        },
+                    ):
                         self.assertFalse(validator.is_valid(invalid), invalid)
                     if example["command"] == "cron.start":
-                        invalid=copy.deepcopy(example)
+                        invalid = copy.deepcopy(example)
                         del invalid["request"]["payload"]
                         self.assertFalse(validator.is_valid(invalid))
-                        invalid=copy.deepcopy(example)
-                        invalid["request"]["target"]={"kind":"unregistered_kind"}
+                        invalid = copy.deepcopy(example)
+                        invalid["request"]["target"] = {"kind": "unregistered_kind"}
                         self.assertFalse(validator.is_valid(invalid))
-                        invalid=copy.deepcopy(example)
+                        invalid = copy.deepcopy(example)
                         del invalid["request"]["target"]
                         self.assertFalse(validator.is_valid(invalid))
-                        for payload in (None,["opaque",1],"opaque"):
-                            valid=copy.deepcopy(example)
-                            valid["request"]["payload"]=payload
+                        for payload in (None, ["opaque", 1], "opaque"):
+                            valid = copy.deepcopy(example)
+                            valid["request"]["payload"] = payload
                             validator.validate(valid)
-            normal = run(["cargo","+1.98.1","tree","-p","c4-selected-cli","-e","normal","--prefix","none"],
-                         cwd=app,env=env,timeout=120,check=True,capture_output=True,text=True).stdout
-            for forbidden in ("sc-cron v", "rusqlite v", "libsqlite3-sys v", "pydantic-monty v", "axum v", "rmcp v"):
+            normal = run(
+                [
+                    "cargo",
+                    "+1.98.1",
+                    "tree",
+                    "-p",
+                    "c4-selected-cli",
+                    "-e",
+                    "normal",
+                    "--prefix",
+                    "none",
+                ],
+                cwd=app,
+                env=env,
+                timeout=120,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout
+            for forbidden in (
+                "sc-cron v",
+                "rusqlite v",
+                "libsqlite3-sys v",
+                "pydantic-monty v",
+                "axum v",
+                "rmcp v",
+            ):
                 self.assertNotIn(forbidden, normal)
-            metadata = run(["cargo","+1.98.1","metadata",*(["--locked"] if registry else []),"--format-version","1","--all-features"],
-                           cwd=app,env=env,timeout=120,check=True,capture_output=True,text=True)
-            check_daemon_closure(json.loads(metadata.stdout),registry=registry)
+            metadata = run(
+                [
+                    "cargo",
+                    "+1.98.1",
+                    "metadata",
+                    *(["--locked"] if registry else []),
+                    "--format-version",
+                    "1",
+                    "--all-features",
+                ],
+                cwd=app,
+                env=env,
+                timeout=120,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            check_daemon_closure(json.loads(metadata.stdout), registry=registry)
             if not registry:
                 lock = tomllib.loads((app / "Cargo.lock").read_text())
                 for name in PUBLIC:
-                    matches = [package for package in lock["package"] if package["name"] == name]
+                    matches = [
+                        package
+                        for package in lock["package"]
+                        if package["name"] == name
+                    ]
                     self.assertEqual(len(matches), 1, (name, matches))
-                    self.assertEqual(matches[0]["version"], WORKSPACE_VERSION, matches[0])
+                    self.assertEqual(
+                        matches[0]["version"], WORKSPACE_VERSION, matches[0]
+                    )
                     self.assertNotIn("source", matches[0])
             self.run_documented_consumer_schema(app, env, registry)
 
     def run_documented_consumer_schema(self, app, env, registry):
         # Execute C5's existing public application-schema example unchanged in this consumer.
-        source=ROOT/"tests/integration/cron-consumer"
-        proof=app/".c4-consumer-schema-proof"
-        (proof/"src").mkdir(parents=True)
-        (proof/"tests/support").mkdir(parents=True)
+        source = ROOT / "tests/integration/cron-consumer"
+        proof = app / ".c4-consumer-schema-proof"
+        (proof / "src").mkdir(parents=True)
+        (proof / "tests/support").mkdir(parents=True)
         for relative in ("src/lib.rs", "tests/application_schema.rs"):
-            shutil.copyfile(source/relative,proof/relative)
-        manifest=(source/"Cargo.toml").read_text()
-        dependency=f'version = "={WORKSPACE_VERSION}"' if registry else 'path = '+json.dumps(str(ROOT/"crates/sc-cron"))
-        manifest=manifest.replace('path = "../../../crates/sc-cron"',dependency)
-        (proof/"Cargo.toml").write_text(manifest)
-        support=(source/"tests/support/mod.rs").read_text().replace(
-            '../../../../../crates/sc-cron/tests/hook_environment/owned_child.rs',
-            (ROOT/"crates/sc-cron/tests/hook_environment/owned_child.rs").as_posix())
-        (proof/"tests/support/mod.rs").write_text(support)
-        run(["cargo","test","--manifest-path",str(proof/"Cargo.toml"),"--test","application_schema"],
-            cwd=app,env=env,timeout=600,check=True)
+            shutil.copyfile(source / relative, proof / relative)
+        manifest = (source / "Cargo.toml").read_text()
+        dependency = (
+            f'version = "={WORKSPACE_VERSION}"'
+            if registry
+            else "path = " + json.dumps(str(ROOT / "crates/sc-cron"))
+        )
+        manifest = manifest.replace('path = "../../../crates/sc-cron"', dependency)
+        (proof / "Cargo.toml").write_text(manifest)
+        support = (
+            (source / "tests/support/mod.rs")
+            .read_text()
+            .replace(
+                "../../../../../crates/sc-cron/tests/hook_environment/owned_child.rs",
+                (
+                    ROOT / "crates/sc-cron/tests/hook_environment/owned_child.rs"
+                ).as_posix(),
+            )
+        )
+        (proof / "tests/support/mod.rs").write_text(support)
+        run(
+            [
+                "cargo",
+                "test",
+                "--manifest-path",
+                str(proof / "Cargo.toml"),
+                "--test",
+                "application_schema",
+            ],
+            cwd=app,
+            env=env,
+            timeout=600,
+            check=True,
+        )
 
     def test_default_off_has_no_adapter_or_cron_and_mcp_stays_disabled(self):
         with tempfile.TemporaryDirectory(prefix="c4-default-off-") as temporary:
-            temp=Path(temporary)
-            values=temp/"values.toml"
-            values.write_text('[values]\ndb="none"\nmcp=false\nlicence="MIT"\ncron=false\ncron_commands=false\n')
-            app=temp/"app"
-            cargo_generate(ROOT,app,"c4-default-off",values)
+            temp = Path(temporary)
+            values = temp / "values.toml"
+            values.write_text(
+                '[values]\ndb="none"\nmcp=false\nlicence="MIT"\ncron=false\ncron_commands=false\n'
+            )
+            app = temp / "app"
+            cargo_generate(ROOT, app, "c4-default-off", values)
             if os.environ.get("SC_RUNTIME_RELEASE") != "1":
-                run([sys.executable,str(ROOT/"scripts/new_project.py"),"--patch-checkout",str(app)],timeout=30,check=True)
+                run(
+                    [
+                        sys.executable,
+                        str(ROOT / "scripts/new_project.py"),
+                        "--patch-checkout",
+                        str(app),
+                    ],
+                    timeout=30,
+                    check=True,
+                )
             else:
-                self.assertNotIn("[patch.crates-io]",(app/"Cargo.toml").read_text())
+                self.assertNotIn("[patch.crates-io]", (app / "Cargo.toml").read_text())
             for package in ("c4-default-off-cli", "c4-default-off-daemon"):
-                tree=run(["cargo","tree","-p",package,"-e","normal","--prefix","none"],
-                    cwd=app,timeout=120,check=True,capture_output=True,text=True).stdout
-                self.assertNotIn("sc-cron v",tree)
-                self.assertNotIn("sc-cron-commands v",tree)
-                self.assertNotIn("pydantic-monty v",tree)
+                tree = run(
+                    [
+                        "cargo",
+                        "tree",
+                        "-p",
+                        package,
+                        "-e",
+                        "normal",
+                        "--prefix",
+                        "none",
+                    ],
+                    cwd=app,
+                    timeout=120,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                ).stdout
+                self.assertNotIn("sc-cron v", tree)
+                self.assertNotIn("sc-cron-commands v", tree)
+                self.assertNotIn("pydantic-monty v", tree)
                 if package.endswith("-cli"):
-                    for forbidden in ("rusqlite v", "libsqlite3-sys v", "axum v", "rmcp v"):
-                        self.assertNotIn(forbidden,tree)
-            self.assertFalse((app/"crates/daemon/src/mcp.rs").exists())
-            runtime=run(["cargo","tree","-p","sc-runtime","-e","normal","--prefix","none"],
-                cwd=app,timeout=120,check=True,capture_output=True,text=True).stdout
-            self.assertNotIn("sc-cron v",runtime)
-            self.assertNotIn("sc-cron-commands v",runtime)
+                    for forbidden in (
+                        "rusqlite v",
+                        "libsqlite3-sys v",
+                        "axum v",
+                        "rmcp v",
+                    ):
+                        self.assertNotIn(forbidden, tree)
+            self.assertFalse((app / "crates/daemon/src/mcp.rs").exists())
+            runtime = run(
+                [
+                    "cargo",
+                    "tree",
+                    "-p",
+                    "sc-runtime",
+                    "-e",
+                    "normal",
+                    "--prefix",
+                    "none",
+                ],
+                cwd=app,
+                timeout=120,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout
+            self.assertNotIn("sc-cron v", runtime)
+            self.assertNotIn("sc-cron-commands v", runtime)
 
     def test_untouched_generated_standard_sequence(self):
         # Keep recipe qualification independent: one failure cannot conceal UI/lifecycle findings.
         with tempfile.TemporaryDirectory(prefix="c4-standard-") as temporary:
-            temp=Path(temporary)
-            values=temp/"values.toml"
-            values.write_text('[values]\ndb="sqlite"\nmcp=true\nlicence="MIT"\ncron=true\ncron_commands=true\n')
-            app=temp/"app"
-            cargo_generate(ROOT,app,"c4-selected",values)
+            temp = Path(temporary)
+            values = temp / "values.toml"
+            values.write_text(
+                '[values]\ndb="sqlite"\nmcp=true\nlicence="MIT"\ncron=true\ncron_commands=true\n'
+            )
+            app = temp / "app"
+            cargo_generate(ROOT, app, "c4-selected", values)
             if os.environ.get("SC_RUNTIME_RELEASE") != "1":
-                run([sys.executable,str(ROOT/"scripts/new_project.py"),"--patch-checkout",str(app)],timeout=30,check=True)
+                run(
+                    [
+                        sys.executable,
+                        str(ROOT / "scripts/new_project.py"),
+                        "--patch-checkout",
+                        str(app),
+                    ],
+                    timeout=30,
+                    check=True,
+                )
             else:
-                self.assertNotIn("[patch.crates-io]",(app/"Cargo.toml").read_text())
-            env=dict(tool_environment(),CARGO_BUILD_JOBS="2",CARGO_PROFILE_DEV_DEBUG="0",CARGO_PROFILE_TEST_DEBUG="0")
-            for recipe in ("setup","lint","test","build-cli","build-daemon"):
-                run(["just",recipe],cwd=app,env=env,timeout=600,check=True)
+                self.assertNotIn("[patch.crates-io]", (app / "Cargo.toml").read_text())
+            env = dict(
+                tool_environment(),
+                CARGO_BUILD_JOBS="2",
+                CARGO_PROFILE_DEV_DEBUG="0",
+                CARGO_PROFILE_TEST_DEBUG="0",
+            )
+            for recipe in ("setup", "lint", "test", "build-cli", "build-daemon"):
+                run(["just", recipe], cwd=app, env=env, timeout=600, check=True)

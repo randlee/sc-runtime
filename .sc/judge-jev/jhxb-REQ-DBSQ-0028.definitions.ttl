@@ -1,0 +1,11 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:jhxb-REQ-DBSQ-0028/> .
+@prefix a: <urn:judge-jev:attachment:jhxb-REQ-DBSQ-0028/> .
+d:crate a jj:Definition ; jj:term "`sc-runtime-db-sqlite`" ; jj:text "The Rust crate that implements SQLite storage in this repository." ; jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo a:crate .
+a:crate a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0028> .
+d:fallible a jj:Definition ; jj:term "fallible public function" ; jj:text "A function that another crate can call and that returns a Rust Result." ; jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo a:fallible .
+a:fallible a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0028> .
+d:result a jj:Definition ; jj:term "`Result<T, StorageError>`" ; jj:text "A Rust Result whose success value has type T and whose error value has the StorageError type of sc-storage." ; jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo a:result .
+a:result a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0028> .
+d:sqlite-error-text a jj:Definition ; jj:term "SQLite error text" ; jj:text "The human-readable message describing a failure reported by SQLite." ; jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo a:sqlite-error-text .
+a:sqlite-error-text a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0028> .

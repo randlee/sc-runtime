@@ -96,6 +96,7 @@ The source defines two functions. The worker calls them. Module-level state surv
 def cron_stop(hook):
     """Return {"action": "continue" | "disable" | "delete", "reason": "..."}."""
 
+
 def cron_tick(hook):
     """A normal return is RunOutcome::Ok. An exception is Failed."""
 ```

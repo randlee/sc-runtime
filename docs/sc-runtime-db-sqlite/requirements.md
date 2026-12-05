@@ -1,23 +1,192 @@
 # sc-runtime-db-sqlite Requirements
 
-**Status:** Active as of 2026-10-25. The contract is [architecture.md](architecture.md) and [ADR-RUN-0012](../architecture.md). Sprint `b-1` implements these items.
+**Status:** Proposed on 2026-12-05 for the phase-g reset (bead run-m9jg): the minimal set that traces to the PRD. Decision: ADR-RUN-0023 in `docs/architecture.md`. The crate's code is a copy of atm-core's SQLite storage at commit `08db61f4`; where this file is silent, the copied code is the reference and stays as copied. Records REQ-DBSQ-0001 to REQ-DBSQ-0005 (release 0.4.0) are superseded by the records below, and the numbers REQ-DBSQ-0006 to REQ-DBSQ-0019, REQ-DBSQ-0024 to REQ-DBSQ-0026 and REQ-DBSQ-0029 are not used. A test path in this file is relative to `crates/sc-runtime-db-sqlite/`.
 
-## REQ-DBSQ-0001: Workspace member
+## REQ-DBSQ-0020: Workspace member and one SQLite client
 
-`crates/sc-runtime-db-sqlite` is a workspace member. This item owns its third-party dependencies: `rusqlite` with the `bundled` feature, and no other dependency. It depends on no other workspace crate. [REQ-RUN-0005](../requirements.md) point 4 points here.
+**Status:** Proposed
+**Version:** 0.3.0
+**Created:** 2026-12-04
+**Last Updated:** 2026-12-05
+**Owner:** sc-runtime maintainers
 
-## REQ-DBSQ-0002: Public items
+### Requirement Statement
 
-The public items are `SqliteWriter`, `WriterConn`, `SqlValue`, and `SqliteWriterError`, with the signatures in the architecture file.
+**MUST statements:**
 
-## REQ-DBSQ-0003: Reply after commit
+- `sc-runtime-db-sqlite` MUST be a member of this repository's Cargo workspace.
+- `sc-runtime-db-sqlite` MUST use exactly one SQLite client.
 
-The writer thread is the only caller of rusqlite. `execute` replies with the number of rows affected only after the outer commit.
+### Rationale
 
-## REQ-DBSQ-0004: One commit order
+Plan item 1 copies the atm-core SQLite implementation into a workspace crate.
 
-A test of two concurrent `execute` calls observes one commit order: the second reply is not sent before the first statement has committed or failed.
+### Success Criteria
 
-## REQ-DBSQ-0005: No runtime or template edge
+**Acceptance Criteria:**
 
-Template `store-sqlite` does not name this crate. `sc-runtime` does not name it.
+- [ ] `cargo metadata` lists `sc-runtime-db-sqlite` as a workspace member.
+- [ ] The crate uses exactly one SQLite client.
+
+## REQ-DBSQ-0021: Public surface
+
+**Status:** Proposed
+**Version:** 0.3.0
+**Created:** 2026-12-04
+**Last Updated:** 2026-12-05
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `sc-runtime-db-sqlite` MUST export only `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent` and `SqliteObservabilityOutcome`.
+
+### Rationale
+
+The SQLite adapter exposes the copied handle, pool configuration and observer types without an additional public surface.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The crate-root exports contain only the five named types.
+
+## REQ-DBSQ-0022: Storage traits on SQLite
+
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-04
+**Last Updated:** 2026-12-05
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- With the cargo feature `async`, `SharedDb` MUST implement `Storage<T>` for every type `T` that implements `StorageRow`.
+- With the cargo feature `async`, `SharedDb` MUST implement `StorageQuery<T>` for every type `T` that implements `StorageRow`.
+- With the cargo feature `async`, `SharedDb` MUST implement `AtomicStorage`.
+- With the cargo feature `blocking`, `SharedDb` MUST implement `BlockingStorage<T>` for every type `T` that implements `StorageRow`.
+- With the cargo feature `blocking`, `SharedDb` MUST implement `BlockingStorageQuery<T>` for every type `T` that implements `StorageRow`.
+- With the cargo feature `blocking`, `SharedDb` MUST implement `BlockingAtomicStorage`.
+
+**MUST NOT statements:**
+
+- The blocking implementations of `SharedDb` MUST NOT call into an async runtime.
+
+### Rationale
+
+PRD-STO-1 and PRD-STO-6: SQLite implements the storage traits; each mode has its own cargo feature.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Tests exercise the storage traits with `async` and `blocking` separately.
+- [ ] The blocking implementations contain no async runtime calls.
+
+## REQ-DBSQ-0023: SQLite core copied from atm-core
+
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-04
+**Last Updated:** 2026-12-05
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The SQLite core MUST be copied from atm-core at `08db61f4`.
+- Every difference between the SQLite core and atm-core at `08db61f4` MUST be listed in the crate.
+
+### Rationale
+
+Plan item 1 copies the existing SQLite implementation.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Compare the SQLite core with atm-core at `08db61f4` and the differences listed in the crate.
+
+## REQ-DBSQ-0027: SharedDb opens a file database in WAL journal mode
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `SharedDb::new` MUST set the SQLite journal mode of the database file to WAL.
+- `SharedDb::new` MUST return an error when SQLite reports a journal mode other than WAL.
+
+### Rationale
+
+PRD-STO-3 and PRD-STO-4: the connection settings are atm-core's, as copied; WAL is the one setting the write rate depends on.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test opens a file database with `SharedDb::new` and reads `wal` back from `PRAGMA journal_mode`.
+
+## REQ-DBSQ-0028: Public failures use StorageError
+
+**Status:** Proposed
+**Version:** 0.3.0
+**Created:** 2026-12-04
+**Last Updated:** 2026-12-05
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- Every fallible public function of `sc-runtime-db-sqlite` MUST return `Result<T, StorageError>` for some type `T`.
+
+**MUST NOT statements:**
+
+- Callers of `sc-runtime-db-sqlite` MUST NOT branch on SQLite error text.
+
+### Rationale
+
+PRD-ENG-8: callers handle typed storage failures.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Inspect public function signatures for the error type.
+- [ ] Inspect caller branches for comparisons against SQLite error text.
+
+## NFR-DBSQ-0001: SQLite write rate
+
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-04
+**Last Updated:** 2026-12-05
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- In the write benchmark, `sc-runtime-db-sqlite` MUST achieve a write rate of at least 46,000 writes per second.
+- The write benchmark of `sc-runtime-db-sqlite` MUST complete with zero write errors.
+- On the same host, the write rate of `sc-runtime-db-sqlite` MUST be at least the write rate of `atm-core` in the write benchmark.
+
+### Rationale
+
+Plan item 7 preserves the copied writer’s performance.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The write benchmark reports at least 46,000 writes per second, zero write errors and a write rate no lower than atm-core on the same host.

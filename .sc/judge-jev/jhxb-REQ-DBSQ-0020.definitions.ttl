@@ -1,0 +1,18 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:> .
+@prefix a: <urn:judge-jev:attachment:> .
+
+d:jhxb-dbsq0020-crate a jj:Definition ; jj:term "`sc-runtime-db-sqlite`" ;
+    jj:text "The Rust crate at crates/sc-runtime-db-sqlite in this repository." ;
+    jj:source "crates/sc-runtime-db-sqlite/Cargo.toml" ; jj:attachedTo a:jhxb-dbsq0020-crate .
+a:jhxb-dbsq0020-crate a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0020> .
+
+d:jhxb-dbsq0020-workspace a jj:Definition ; jj:term "Cargo workspace" ;
+    jj:text "The Cargo workspace rooted at this repository's Cargo.toml, whose members are listed in its workspace.members array." ;
+    jj:source "Cargo.toml" ; jj:attachedTo a:jhxb-dbsq0020-workspace .
+a:jhxb-dbsq0020-workspace a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0020> .
+
+d:jhxb-dbsq0020-client a jj:Definition ; jj:term "SQLite client" ;
+    jj:text "A Rust crate used to open SQLite connections and execute SQLite statements." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:jhxb-dbsq0020-client .
+a:jhxb-dbsq0020-client a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0020> .

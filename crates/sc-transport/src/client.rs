@@ -94,12 +94,13 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// Returns [`TransportError::Request`] when `value` is not a valid header value.
+    /// Returns [`TransportError::Request`] when `name` or `value` is not a valid header.
     pub fn with_header(mut self, name: &'static str, value: &str) -> Result<Self, TransportError> {
         let header_value = reqwest::header::HeaderValue::from_str(value)
             .map_err(|err| TransportError::request(self.endpoint.clone(), err.to_string()))?;
-        self.headers
-            .insert(reqwest::header::HeaderName::from_static(name), header_value);
+        let header_name = reqwest::header::HeaderName::from_bytes(name.as_bytes())
+            .map_err(|err| TransportError::request(self.endpoint.clone(), err.to_string()))?;
+        self.headers.insert(header_name, header_value);
         Ok(self)
     }
 

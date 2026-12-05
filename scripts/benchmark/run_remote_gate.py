@@ -59,6 +59,7 @@ except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as err
 
 def install_signal_handlers() -> None:
     """Unwind owned command sessions and temporary directories on cancellation."""
+
     def stop(number, _frame):
         raise SystemExit(128 + number)
 
@@ -74,7 +75,9 @@ def validate_sha(sha: str) -> None:
 
 def emit_reports(source: Path, previous: set[Path], sha: str) -> int:
     """Transfer new canonical JSON/HTML pairs, including measured failures."""
-    reports = sorted(set(source.glob("site/reports/benchmark-*/*.campaign.json")) - previous)
+    reports = sorted(
+        set(source.glob("site/reports/benchmark-*/*.campaign.json")) - previous
+    )
     if not reports:
         return 0
     # A broken connection or transfer limit must not destroy a measured campaign.
@@ -82,9 +85,14 @@ def emit_reports(source: Path, previous: set[Path], sha: str) -> int:
     destination.mkdir(parents=True, exist_ok=True)
     retained = Path(tempfile.mkdtemp(prefix="run-", dir=destination))
     for report in reports:
-        for path in (report, report.with_name(report.name.removesuffix(".campaign.json") + ".html")):
+        for path in (
+            report,
+            report.with_name(report.name.removesuffix(".campaign.json") + ".html"),
+        ):
             if path.is_symlink():
-                raise ValueError("benchmark artifacts must be regular files, not symlinks")
+                raise ValueError(
+                    "benchmark artifacts must be regular files, not symlinks"
+                )
             target = retained / path.relative_to(source)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(path, target)
@@ -100,10 +108,17 @@ def emit_reports(source: Path, previous: set[Path], sha: str) -> int:
         for path in (report, report.parent / html_name):
             size += path.stat().st_size
             if size > MAX_ARTIFACT_BYTES:
-                raise ValueError("fresh benchmark artifacts exceed the 8 MiB transfer bound")
-            files[path.relative_to(source).as_posix()] = base64.b64encode(path.read_bytes()).decode()
+                raise ValueError(
+                    "fresh benchmark artifacts exceed the 8 MiB transfer bound"
+                )
+            files[path.relative_to(source).as_posix()] = base64.b64encode(
+                path.read_bytes()
+            ).decode()
     if files:
-        print(ARTIFACT_PREFIX + json.dumps({"source_sha": sha, "files": files}), flush=True)
+        print(
+            ARTIFACT_PREFIX + json.dumps({"source_sha": sha, "files": files}),
+            flush=True,
+        )
     return len(reports)
 
 
@@ -120,9 +135,14 @@ def save_reports(output: str, sha: str, destination: Path) -> set[str]:
         size = 0
         for relative, encoded in artifact["files"].items():
             path = Path(relative)
-            if (len(path.parts) != 4 or path.parts[:2] != ("site", "reports")
-                    or not path.parts[2].startswith("benchmark-") or ".." in path.parts
-                    or "\\" in relative or not path.name.endswith((".campaign.json", ".html"))):
+            if (
+                len(path.parts) != 4
+                or path.parts[:2] != ("site", "reports")
+                or not path.parts[2].startswith("benchmark-")
+                or ".." in path.parts
+                or "\\" in relative
+                or not path.name.endswith((".campaign.json", ".html"))
+            ):
                 raise ValueError("invalid benchmark artifact destination")
             content = base64.b64decode(encoded, validate=True)
             size += len(content)
@@ -132,10 +152,15 @@ def save_reports(output: str, sha: str, destination: Path) -> set[str]:
         for path, content in files.items():
             if path.name.endswith(".campaign.json"):
                 campaign = json.loads(content)
-                if (not isinstance(campaign, dict) or campaign.get("git_sha") != sha
-                        or not isinstance(campaign.get("report_html"), str)
-                        or path.parent / campaign["report_html"] not in files):
-                    raise ValueError("benchmark campaign source or HTML pair is invalid")
+                if (
+                    not isinstance(campaign, dict)
+                    or campaign.get("git_sha") != sha
+                    or not isinstance(campaign.get("report_html"), str)
+                    or path.parent / campaign["report_html"] not in files
+                ):
+                    raise ValueError(
+                        "benchmark campaign source or HTML pair is invalid"
+                    )
         destination.mkdir(parents=True, exist_ok=True)
         evidence = Path(tempfile.mkdtemp(prefix="run-", dir=destination))
         for path, content in files.items():
@@ -146,11 +171,22 @@ def save_reports(output: str, sha: str, destination: Path) -> set[str]:
             if path.name.endswith(".campaign.json"):
                 campaign = json.loads(content)
                 status = campaign.get("status")
-                if not isinstance(status, str) or status not in {"PASS", "MEASURED", "FAIL", "INCOMPLETE", "SKIPPED"}:
-                    raise ValueError(f"invalid benchmark campaign status in {evidence / path}")
+                if not isinstance(status, str) or status not in {
+                    "PASS",
+                    "MEASURED",
+                    "FAIL",
+                    "INCOMPLETE",
+                    "SKIPPED",
+                }:
+                    raise ValueError(
+                        f"invalid benchmark campaign status in {evidence / path}"
+                    )
                 statuses.add(status)
-                print(f"benchmark-ssh: retained source={sha} status={status} "
-                      f"campaign={evidence / path}", flush=True)
+                print(
+                    f"benchmark-ssh: retained source={sha} status={status} "
+                    f"campaign={evidence / path}",
+                    flush=True,
+                )
         print(f"benchmark-ssh: retained JSON/HTML evidence at {evidence}", flush=True)
     return statuses
 
@@ -170,8 +206,10 @@ def run_remote(sha: str, source: Path, owned, python: str | None = None) -> int:
         raise ValueError("SC_BENCH_PYTHON must be an absolute remote interpreter path")
     env["PATH"] = str(Path(interpreter).parent) + os.pathsep + env.get("PATH", "")
     prerequisite = owned.run(
-        [interpreter, "-c", "import sc_compose"], env=env,
-        timeout=SETUP_TIMEOUT, check=False,
+        [interpreter, "-c", "import sc_compose"],
+        env=env,
+        timeout=SETUP_TIMEOUT,
+        check=False,
     )
     if prerequisite.returncode:
         raise RuntimeError(
@@ -181,8 +219,13 @@ def run_remote(sha: str, source: Path, owned, python: str | None = None) -> int:
 
     def git(*args, capture_output=False):
         return owned.run(
-            ["git", *args], cwd=source, env=env, timeout=SETUP_TIMEOUT,
-            check=True, text=True, capture_output=capture_output,
+            ["git", *args],
+            cwd=source,
+            env=env,
+            timeout=SETUP_TIMEOUT,
+            check=True,
+            text=True,
+            capture_output=capture_output,
         )
 
     source.mkdir()
@@ -191,15 +234,20 @@ def run_remote(sha: str, source: Path, owned, python: str | None = None) -> int:
     git("fetch", "--quiet", "--depth", "1", "origin", sha)
     git("checkout", "--quiet", "--detach", "FETCH_HEAD")
     if git("rev-parse", "HEAD", capture_output=True).stdout.strip() != sha:
-        raise RuntimeError("controlled-host checkout does not match requested source SHA")
+        raise RuntimeError(
+            "controlled-host checkout does not match requested source SHA"
+        )
     if git("status", "--porcelain", capture_output=True).stdout.strip():
         raise RuntimeError("controlled-host checkout is not clean")
     print(f"benchmark-ssh: fresh gate on {SSH_TARGET} source={sha}", flush=True)
     previous = set(source.glob("site/reports/benchmark-*/*.campaign.json"))
     try:
         result = owned.run(
-            [interpreter, "scripts/benchmark/check_gate.py"], cwd=source,
-            env=env, timeout=GATE_TIMEOUT, check=False,
+            [interpreter, "scripts/benchmark/check_gate.py"],
+            cwd=source,
+            env=env,
+            timeout=GATE_TIMEOUT,
+            check=False,
         )
     finally:
         written = emit_reports(source, previous, sha)
@@ -222,53 +270,93 @@ def remote_command(python: str | None) -> str:
     bootstrap = " -c " + shlex.quote(BOOTSTRAP)
     if python:
         if not Path(python).is_absolute():
-            raise ValueError("SC_BENCH_PYTHON must be an absolute remote interpreter path")
+            raise ValueError(
+                "SC_BENCH_PYTHON must be an absolute remote interpreter path"
+            )
         return "exec " + shlex.quote(python) + bootstrap
     prepared = '"$HOME/.cache/sc-runtime/benchmark-python/bin/python3"'
-    return (f"if [ -x {prepared} ]; then exec {prepared}{bootstrap}; "
-            f"else exec python3{bootstrap}; fi")
+    return (
+        f"if [ -x {prepared} ]; then exec {prepared}{bootstrap}; "
+        f"else exec python3{bootstrap}; fi"
+    )
 
 
 def main() -> int:
     owned = load_owned()
     try:
         sha = owned.run(
-            ["git", "rev-parse", "HEAD"], cwd=ROOT, timeout=30,
-            capture_output=True, text=True, check=True,
+            ["git", "rev-parse", "HEAD"],
+            cwd=ROOT,
+            timeout=30,
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout.strip()
         validate_sha(sha)
         dirty = owned.run(
-            ["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT,
-            timeout=30, capture_output=True, text=True, check=True,
+            ["git", "status", "--porcelain", "--untracked-files=no"],
+            cwd=ROOT,
+            timeout=30,
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout.strip()
         if dirty:
             raise RuntimeError("benchmark preflight requires committed tracked source")
         command = [
-            "ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
-            "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15",
-            "-o", "ServerAliveCountMax=2", SSH_TARGET,
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "StrictHostKeyChecking=yes",
+            "-o",
+            "ConnectTimeout=15",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "ServerAliveCountMax=2",
+            SSH_TARGET,
             remote_command(os.environ.get("SC_BENCH_PYTHON")),
         ]
         with tempfile.TemporaryFile() as request:
-            request.write(json.dumps({
-                "sha": sha, "helper": OWNED_HELPER.read_text(),
-                "bridge": Path(__file__).read_text(),
-                "python": os.environ.get("SC_BENCH_PYTHON"),
-            }).encode())
+            request.write(
+                json.dumps(
+                    {
+                        "sha": sha,
+                        "helper": OWNED_HELPER.read_text(),
+                        "bridge": Path(__file__).read_text(),
+                        "python": os.environ.get("SC_BENCH_PYTHON"),
+                    }
+                ).encode()
+            )
             request.seek(0)
-            result = owned.run(command, cwd=ROOT, stdin=request, timeout=SSH_TIMEOUT,
-                               capture_output=True, text=True)
+            result = owned.run(
+                command,
+                cwd=ROOT,
+                stdin=request,
+                timeout=SSH_TIMEOUT,
+                capture_output=True,
+                text=True,
+            )
         print(result.stdout, end="", flush=True)
         print(result.stderr, end="", file=sys.stderr, flush=True)
         try:
-            statuses = save_reports(result.stdout, sha, ROOT / "target/benchmark-preflight" / sha)
-            if result.returncode == 0 and (not statuses or not statuses <= {"PASS", "MEASURED"}):
-                raise ValueError("controlled-host success requires fresh PASS or MEASURED campaign evidence")
+            statuses = save_reports(
+                result.stdout, sha, ROOT / "target/benchmark-preflight" / sha
+            )
+            if result.returncode == 0 and (
+                not statuses or not statuses <= {"PASS", "MEASURED"}
+            ):
+                raise ValueError(
+                    "controlled-host success requires fresh PASS or MEASURED campaign evidence"
+                )
         except ValueError as error:
             if result.returncode == 0:
                 raise
             # An invalid measurement cannot replace the actual remote failure.
-            print(f"benchmark-ssh: evidence validation failed: {error}", file=sys.stderr)
+            print(
+                f"benchmark-ssh: evidence validation failed: {error}", file=sys.stderr
+            )
         if result.returncode != 0:
             print(
                 f"benchmark-ssh: {SSH_TARGET} returned {result.returncode}; "
@@ -279,12 +367,22 @@ def main() -> int:
         return result.returncode if result.returncode >= 0 else 128 - result.returncode
     except subprocess.TimeoutExpired as error:
         if error.output:
-            output = error.output.decode(errors="replace") if isinstance(error.output, bytes) else error.output
+            output = (
+                error.output.decode(errors="replace")
+                if isinstance(error.output, bytes)
+                else error.output
+            )
             print(output, end="", flush=True)
-        print("benchmark-ssh: controlled-host connection or gate timed out", file=sys.stderr)
+        print(
+            "benchmark-ssh: controlled-host connection or gate timed out",
+            file=sys.stderr,
+        )
         return 124
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
-        print(f"benchmark-ssh: unable to run controlled-host gate: {error}", file=sys.stderr)
+        print(
+            f"benchmark-ssh: unable to run controlled-host gate: {error}",
+            file=sys.stderr,
+        )
         return 1
 
 

@@ -1,7 +1,9 @@
 """jev_definitions.py: definitions as data that a request carries (ADR-JEV-0008, REQ-JEV-0212), standard library only.
 
 A definition (``jj:Definition``: ``jj:term``, ``jj:text``, ``jj:source``) is attached to a record alone, or to a record and
-one location (``jj:attachedTo`` a ``jj:Attachment`` with ``jj:record`` and optionally ``jj:location``). This module holds the
+one location (a ``jj:Attachment`` with ``jj:record`` and optionally ``jj:location``).
+Either the definition's ``jj:attachedTo`` or the attachment's ``jj:definition`` links
+them; consumer links resolve across all loaded files (ADR-JEV-0012). This module holds the
 parts that need neither the graph libraries nor pydantic; ``jev_judge.py`` loads and validates the files (``jev_graph``
 for the graph, a pydantic model for each body) and hands the validated rows here.
 
@@ -79,18 +81,53 @@ class DefinitionSet:
         return next((d for d in self.definitions if d.iri == iri), None)
 
 
-def build_set(rows_by_file: list) -> tuple:
-    """``(DefinitionSet, None)`` from ``[(file, [row])]`` (rows as ``jev_graph.definition_rows`` makes them, bodies already
-    validated), or ``(None, message)`` when two files define the same IRI: one IRI is one definition."""
+@dataclass(frozen=True)
+class DefinitionProblem:
+    code: str
+    message: str
+    file: Optional[str] = None
+    action: str = "Keep each definition and attachment IRI in one loaded file."
+
+
+def build_set(rows_by_file: list, attachments_by_file: Optional[list] = None) -> tuple:
+    """Resolve locally validated files together, without merging their graphs.
+
+    Return ``(DefinitionSet, None)`` or ``(None, DefinitionProblem)``. An attachment's
+    targets form a union, while a definition or attachment IRI declared in two files
+    is invalid. Only named attachments participate in cross-file identity checks.
+    """
     seen: dict = {}
-    out = []
+    bodies: dict = {}
+    bindings: dict = {}
     for file, rows in rows_by_file:
         for row in rows:
             if row["iri"] in seen:
-                return None, f"definition {row['iri']} is defined in both {seen[row['iri']]} and {file}; an IRI names one definition"
+                return None, DefinitionProblem("DEFINITIONS.INVALID",
+                    f"definition {row['iri']} is defined in both {seen[row['iri']]} and {file}; an IRI names one definition", file)
             seen[row["iri"]] = file
-            attachments = tuple(sorted(((a["record"], a["location"]) for a in row["attachments"]), key=lambda a: (a[0], a[1] or "")))
-            out.append(Definition(row["iri"], row["term"], row["text"], row["source"], attachments, file))
+            bodies[row["iri"]] = row
+            bindings[row["iri"]] = {(a["record"], a["location"]) for a in row["attachments"]}
+    attachments_seen: dict = {}
+    for file, rows in attachments_by_file or []:
+        for row in rows:
+            iri = row["iri"]
+            if iri is not None:
+                if iri in attachments_seen:
+                    return None, DefinitionProblem("DEFINITIONS.INVALID",
+                        f"attachment {iri} is declared in both {attachments_seen[iri]} and {file}; an attachment IRI is declared in one file only", file)
+                attachments_seen[iri] = file
+    for file, rows in attachments_by_file or []:
+        for row in rows:
+            for target in row["definitions"]:
+                if target not in bodies:
+                    return None, DefinitionProblem("DEFINITIONS.NOT_FOUND",
+                        f"definitions file {file}: attachment {row['id']} references definition {target}, which is absent from the loaded definitions files",
+                        file, "Load the provider file with --definitions, or correct the attachment's jj:definition IRI.")
+                bindings[target].add((row["record"], row["location"]))
+    out = []
+    for iri, row in bodies.items():
+        attachments = tuple(sorted(bindings[iri], key=lambda a: (a[0], a[1] or "")))
+        out.append(Definition(iri, row["term"], row["text"], row["source"], attachments, seen[iri]))
     return DefinitionSet(tuple(sorted(out, key=lambda d: d.iri)), tuple(f for f, _rows in rows_by_file)), None
 
 

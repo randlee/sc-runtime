@@ -211,7 +211,9 @@ class ScanTests(unittest.TestCase):
             root = Path(directory)
             source = root / "src" / "hot.rs"
             source.parent.mkdir()
-            source.write_text("fn hot() { runtime.block_on(work()); }\n", encoding="utf-8")
+            source.write_text(
+                "fn hot() { runtime.block_on(work()); }\n", encoding="utf-8"
+            )
             found = scanner.scan_roots([root])
         self.assertEqual(len(found), 1)
         self.assertIn("hot.rs", found[0])

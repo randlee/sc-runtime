@@ -7,7 +7,8 @@ use std::fs;
 use std::path::Path;
 
 use sc_config::{
-    AppName, ConfigError, Layer, LayerSource, Slot, Source, StandardContext, StandardLayers,
+    AppName, ConfigError, EnvSource, Layer, LayerSource, Layers, Slot, Source, StandardContext,
+    StandardLayers,
 };
 use serde_json::{Value, json};
 use support::{TempDir, environment};
@@ -338,6 +339,22 @@ fn an_alias_wins_over_prefixed_variables_in_either_call_order() {
 }
 
 #[test]
+fn provenance_tracks_a_later_ancestor_alias_replacement() {
+    let env = [("APP__A__B", "1"), ("OVERRIDE", r#"{"b":2}"#)];
+    let resolved = Layers::new()
+        .push(EnvSource::new("APP__", environment(&env)).alias("OVERRIDE", ["a"]))
+        .resolve()
+        .unwrap();
+
+    assert_eq!(resolved.value, json!({"a": {"b": 2}}));
+    let rows = resolved.rows();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].path, ["a", "b"]);
+    assert_eq!(rows[0].value, json!(2));
+    assert_eq!(rows[0].source, Source::env("OVERRIDE"));
+}
+
+#[test]
 fn the_home_variable_is_never_applied_as_a_setting() {
     let relocated = TempDir::new();
     write(relocated.path(), "sc-agent.json", r#"{"from":"user"}"#);
@@ -350,6 +367,21 @@ fn the_home_variable_is_never_applied_as_a_setting() {
         .load()
         .unwrap();
     assert_eq!(loaded, json!({"from": "user"}), "{variable}");
+}
+
+#[test]
+fn the_family_home_variable_is_excluded_even_when_aliased() {
+    let env = [("SC_HOME", "/chosen"), ("SC_OTHER", "other")];
+    let family = name("sc");
+    let context = StandardContext::new(family, Vec::new(), environment(&env));
+    let resolved = StandardLayers::new(context)
+        .alias("SC_HOME", ["home"])
+        .alias("SC_OTHER", ["other"])
+        .resolve()
+        .unwrap();
+
+    assert_eq!(resolved.value, json!({"other": "other"}));
+    assert_eq!(resolved.rows().len(), 1);
 }
 
 #[test]

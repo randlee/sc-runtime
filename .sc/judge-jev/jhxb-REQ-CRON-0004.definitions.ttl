@@ -1,0 +1,8 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:> .
+@prefix a: <urn:judge-jev:attachment:> .
+
+d:jhxb-cron0004-sqlite-schema a jj:Definition ; jj:term "SQLITE_SCHEMA" ;
+    jj:text "The public string constant of sc-cron containing the SQLite statement that creates its schedule table." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:jhxb-cron0004-sqlite-schema .
+a:jhxb-cron0004-sqlite-schema a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0004> .

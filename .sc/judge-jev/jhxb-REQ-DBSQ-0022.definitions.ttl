@@ -1,0 +1,13 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:> .
+@prefix a: <urn:judge-jev:attachment:> .
+
+d:jhxb-dbsq22-storage-query a jj:Definition ; jj:term "`StorageQuery<T>`" ;
+    jj:text "The async trait of sc-storage that extends Storage<T> with read_where, count and delete for rows of type T." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:jhxb-dbsq22-storage-query .
+a:jhxb-dbsq22-storage-query a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:jhxb-dbsq22-atomic-storage a jj:Definition ; jj:term "`AtomicStorage`" ;
+    jj:text "The async trait of sc-storage whose transaction method runs several row operations as one atomic unit." ;
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:jhxb-dbsq22-atomic-storage .
+a:jhxb-dbsq22-atomic-storage a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .

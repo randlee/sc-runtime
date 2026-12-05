@@ -1,6 +1,6 @@
 ---
 name: installation-and-troubleshooting
-version: 0.10.0
+version: 0.11.4
 description: Installing judge-jev into a repository or a parent folder with the judge-jev-installer skill (install.py), per-repository overrides and per-folder upgrades, the CLIs and credentials judge-jev depends on (python3, PyYAML, TypeSafe API key), minimum versions, PATH issues in Claude Code, Codex and Cursor environment policy, and known issues.
 ---
 
@@ -92,6 +92,7 @@ sc-agent resolves the key in this order: the repository `.env` file, `TYPESAFE_A
 - macOS: Keychain generic-password item with service `TYPESAFE_API_KEY` and the current OS account.
 - Windows: Credential Manager generic credential with target `TYPESAFE_API_KEY` for the current OS account.
 - Linux: Secret Service item returned by `secret-tool lookup service TYPESAFE_API_KEY`. Create it without putting the key on a command line with `secret-tool store --label="TypeSafe API key" service TYPESAFE_API_KEY` and enter the value on standard input.
+- The keyring account comes from `USER`, or `USERNAME` on Windows. Interactive shells set it, but launchd agents, cron jobs, `env -i` and some containers may not. Without either variable the platform credential store is skipped, with no error. In those environments, set `USER` in the job's environment or supply the key through `.env` or `TYPESAFE_API_KEY`.
 
 - Create a key at typesafe.ai. Read it silently so it does not appear in the command line, shell history, or terminal output, then export it in the shell that launches Claude Code or Codex:
   ```bash

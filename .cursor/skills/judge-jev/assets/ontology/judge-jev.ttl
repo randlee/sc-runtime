@@ -292,8 +292,13 @@ jj:source a owl:DatatypeProperty ;
 
 jj:attachedTo a owl:ObjectProperty ;
     rdfs:label "attachedTo" ;
-    rdfs:comment "An attachment of the definition. A definition with none is carried by no request (doctor warns)." ;
+    rdfs:comment "A definition-side attachment link. Attachments may instead name the definition with jj:definition, including from another loaded file." ;
     rdfs:domain jj:Definition ; rdfs:range jj:Attachment .
+
+jj:definition a owl:ObjectProperty ;
+    rdfs:label "definition" ;
+    rdfs:comment "An attachment-side link naming one definition IRI in the loaded definitions files. Combined with jj:attachedTo by union; an identical pair counts once." ;
+    rdfs:domain jj:Attachment ; rdfs:range jj:Definition .
 
 jj:location a owl:DatatypeProperty ;
     rdfs:label "location" ;

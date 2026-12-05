@@ -1,4 +1,6 @@
 mod common;
+#[path = "common/hang_guard.rs"]
+mod hang_guard;
 
 use sc_transport::{Client, Endpoint, TransportError};
 use serde::{Deserialize, Serialize};
@@ -6,6 +8,63 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Named {
     name: String,
+}
+
+#[tokio::test]
+async fn header_names_are_validated_and_valid_headers_are_sent() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let endpoint = Endpoint::Tcp(([127, 0, 0, 1], 0).into());
+    for name in ["", "bad name", "bad\nname"] {
+        let error = Client::new(endpoint.clone())
+            .unwrap()
+            .with_header(name, "value")
+            .expect_err("invalid header name");
+        assert!(matches!(error, TransportError::Request { .. }));
+        assert_eq!(error.code(), "TRANSPORT.REQUEST");
+    }
+    let error = Client::new(endpoint)
+        .unwrap()
+        .with_header("x-valid", "bad\nvalue")
+        .expect_err("invalid header value");
+    assert!(matches!(error, TransportError::Request { .. }));
+    assert_eq!(error.code(), "TRANSPORT.REQUEST");
+
+    tokio::time::timeout(hang_guard::HANG_GUARD, async {
+        let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut request = Vec::new();
+            let mut bytes = [0_u8; 1024];
+            while !request.windows(4).any(|window| window == b"\r\n\r\n") {
+                let count = stream.read(&mut bytes).await.unwrap();
+                assert_ne!(count, 0, "request ended before its headers");
+                request.extend_from_slice(&bytes[..count]);
+            }
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+                .await
+                .unwrap();
+            String::from_utf8(request).unwrap()
+        });
+        let client = Client::new(Endpoint::Tcp(address))
+            .unwrap()
+            .with_header("X-Request-Id", "test-123")
+            .unwrap();
+        let _: serde_json::Value = client.get("/doc").await.unwrap();
+        let request = server.await.unwrap().to_ascii_lowercase();
+        assert!(
+            request
+                .lines()
+                .any(|line| line.trim() == "x-request-id: test-123"),
+            "{request}"
+        );
+    })
+    .await
+    .expect("header request hang guard");
 }
 
 #[cfg(unix)]

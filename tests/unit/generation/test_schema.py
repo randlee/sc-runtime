@@ -14,7 +14,9 @@ def load_json(path: Path):
 
 
 def driver():
-    spec = importlib.util.spec_from_file_location("new_project", ROOT / "scripts" / "new_project.py")
+    spec = importlib.util.spec_from_file_location(
+        "new_project", ROOT / "scripts" / "new_project.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -23,7 +25,9 @@ def driver():
 class SchemaTests(unittest.TestCase):
     def test_schema_matches_its_meta_schema(self):
         schema = load_json(ROOT / "wizard" / "answers.schema.json")
-        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        self.assertEqual(
+            schema["$schema"], "https://json-schema.org/draft/2020-12/schema"
+        )
         self.assertEqual(schema["x-schema-version"], 2)
         jsonschema.Draft202012Validator.check_schema(schema)
         self.assertEqual(

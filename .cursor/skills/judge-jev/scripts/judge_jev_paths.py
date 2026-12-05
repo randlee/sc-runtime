@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Iterator, List, Optional, Tuple
 
 SKILL_NAME = "judge-jev"
@@ -47,6 +47,7 @@ HARNESS_DIRS = (".claude", ".codex", ".cursor")  # the directories install.py wr
 # user skill directory) is global here but is not a harness directory the installer writes.
 GLOBAL_HARNESS_DIRS = HARNESS_DIRS + (".agents",)
 SETTINGS_RELPATH = ".sc/judge-jev/settings.yaml"
+REPORTS_DIR_DEFAULT = "site/reports/judge-jev"
 LOCK_RELPATH = ".sc/judge-jev/install-lock.json"
 SCRIPT_RELPATH = f"skills/{SKILL_NAME}/scripts/jev_judge.py"
 # Machine-wide skill/config directories (Codex admin skills; Claude Code managed settings).
@@ -56,6 +57,15 @@ SYSTEM_GLOBALS = (
     "/Library/Application Support/ClaudeCode",
     "C:/ProgramData/ClaudeCode",
 )
+
+
+def reports_dir_problem(value) -> Optional[str]:
+    """The shared installer/settings contract: a non-empty relative folder path."""
+    if not isinstance(value, str) or not value.strip() or value != value.strip():
+        return "must be a non-empty relative folder path without surrounding whitespace"
+    if any(ord(char) < 32 for char in value) or PureWindowsPath(value).drive or value.startswith(("/", "\\")):
+        return "must be a relative folder path without control characters"
+    return None
 
 
 def _expand(path: Path) -> Path:

@@ -71,8 +71,8 @@ each waits until a project asks for it.
 | `store-mysql` | when the first project needs it |
 | SQL Server | never; sqlx has no driver |
 | SQLite batched write actor inside template `store-sqlite` | forbidden; that crate stays the sqlx two-pool store ([ADR-RUN-0301](architecture.md) points 1–7) |
-| Library rusqlite writer `sc-runtime-db-sqlite` | phase `b`; not a portable query layer and not a template dependency ([ADR-RUN-0012](architecture.md)) |
-| `sc-cron` | phase `b`; SQLite-backed cron ported from beads-cache ([ADR-RUN-0013](architecture.md)) |
+| SQLite adapter `sc-runtime-db-sqlite` of the storage port `sc-storage` | phase `g`; one of two adapters of one contract ([ADR-RUN-0023](architecture.md)) |
+| `sc-cron` | phase `b`; cron stored through `Storage<CronRow>` ported from beads-cache ([ADR-RUN-0013](architecture.md)) |
 | `tracing` bridge into `sc-observability` | undecided |
 | Bearer token for TCP; Origin and Host checks on `/mcp` | ideas only; relevant only on TCP |
 | Surface snapshots and adapter-drift tooling | owned by sc-lint |
@@ -2854,6 +2854,34 @@ cron composition and REQ-RUN-0401/0402/0403's schema/fixture key set; a docs-onl
 example or DTO library does not satisfy selected generation. REQ-RUN-0702's
 shared public release includes the optional new adapter. CLI clients remain
 free of cron/server implementation under NFR-RUN-0001.
+
+## REQ-RUN-0333: Generated applications use storage traits and one table management function
+
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-02
+**Last Updated:** 2026-12-05
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- A generated application MUST store its rows only through the storage traits.
+- A generated application MUST run every table statement through one table management function.
+- With the cron option, a generated application MUST pass its application database to the cron scheduler.
+
+### Rationale
+
+Plan item 9 gives generated applications one storage path and one table management point.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Generated row storage uses the storage traits.
+- [ ] Generated table creation and updates occur in one function.
+- [ ] Generated cron setup receives the application database.
 
 ## REQ-RUN-0401: Options contract `wizard/answers.schema.json`
 

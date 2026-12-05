@@ -9,7 +9,7 @@ a minor bump may break the API). All published crates share one version:
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
-## [0.4.0] - Unreleased
+## [0.4.0] - 2026-12-03
 
 ### Breaking
 
@@ -74,12 +74,11 @@ Releases before 0.3.0 are described in `site/announcements/`.
   `Scheduler::wait_monty_shutdown_deadlines`, now require `test-utils`.
   Enable that feature only in test dependencies. `RunFailureParts` and
   `RunOutcome::failure_parts` remain public for consumers.
-- **sc-transport (`server`):** `ListenerIo` is removed; the listener's `Io`
-  associated type is now `Box<dyn ListenerStream>`. `ListenerAddr` becomes a
-  non-exhaustive `Tcp`/`Unix` enum (match it with a wildcard arm); on Unix its payload exposes
-  `tokio::net::unix::SocketAddr`. Its `Debug` representation also changes. Use
-  the associated types on `axum::serve::Listener` in explicit bounds and stop
-  parsing their debug text.
+- **sc-transport (`server`):** `ListenerIo` is removed, and the listener's
+  stream and peer-address representations have changed. `Listener` remains
+  usable with `axum::serve`; use its associated types through
+  `axum::serve::Listener` when explicit bounds are needed, and do not parse
+  their debug text.
 - **sc-transport:** `TransportCause::is_empty` and `AsRef<str>` are removed.
   Use `cause.as_str()` and `cause.as_str().is_empty()` instead. Error display
   now uses the canonical `code()`, even when an informational `code` field was
@@ -153,7 +152,7 @@ Releases before 0.3.0 are described in `site/announcements/`.
 - **sc-config:** optional `yaml` and `toml` features add YAML and TOML
   configuration files to the existing synchronous layered loader. JSON remains
   available without either feature.
-- **sc-config for Python:** the `sc-config` wheel provides `load_standard`
+- **sc-config for Python:** the `sc-config-py` wheel provides `load_standard`
   and `load_files`, with configuration failures and per-value provenance
   returned in dictionaries: success has a list of provenance rows. The wheel
   enables YAML and TOML without PyYAML.
@@ -161,8 +160,9 @@ Releases before 0.3.0 are described in `site/announcements/`.
 ### Changed
 
 - **sc-transport (`server`):** accept errors now use axum's retry handling.
-  A resource shortage no longer closes the listener and parks the server forever;
-  the listener stays bound and accepts again when capacity returns.
+  Errors such as file-descriptor exhaustion (`EMFILE`) are retried with backoff
+  instead of closing the listener and parking the server forever. The listener
+  stays bound and can accept again when capacity returns.
 - **sc-runtime:** instance-root setup failures for existing files now report
   the operating system's error text; the `InstanceFailed` kind and code remain unchanged.
 - **Workspace:** the shared crate version moves to 0.4.0. Update related
@@ -173,6 +173,17 @@ Releases before 0.3.0 are described in `site/announcements/`.
   connection before starting the writer thread; a hung open can block indefinitely.
 - **sc-command:** malformed envelope and operation-error diagnostics retain the
   `ENVELOPE.DISCRIMINANT` code but may use different explanatory wording.
+
+### Fixed
+
+- **sc-transport:** `Client::with_header` returns `TRANSPORT.REQUEST` for an
+  invalid header name instead of panicking. (#255)
+- **sc-cron:** hook environment resolution enforces its entry limit at each
+  intermediate insertion, even when later operations would reduce the count. (#256)
+- **sc-config:** environment provenance follows override order when a later
+  alias replaces an ancestor of an earlier value. (#257)
+- **sc-config:** the configured home variable is excluded from environment
+  aliases as well as prefix-based overrides. (#258)
 
 ### Template (generated projects, not a published crate)
 
