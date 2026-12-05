@@ -897,9 +897,8 @@ impl WorkerHandle {
             return true;
         };
         if tokio::time::timeout_at(deadline, &mut task).await.is_ok() {
-            let finished_before_deadline = tokio::time::Instant::now() < deadline;
             self.controller.join().await;
-            return finished_before_deadline;
+            return true;
         }
         if self.feeds.load(Ordering::Acquire) == 0 {
             let event = crate::component_event(
@@ -969,6 +968,35 @@ mod shutdown_observability_tests {
     use crate::test_observability::{recorder, row};
     use sc_command::observability::{CanonicalLog, RejectingCanonicalLog};
     use sc_observability_types::{Level, LogEvent, ServiceName};
+
+    #[tokio::test(start_paused = true)]
+    async fn completed_worker_shutdown_stays_successful_when_first_polled_after_deadline() {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(1);
+        let local = tokio::task::LocalSet::new();
+        let task = local.spawn_local(async {});
+        // Draining the LocalSet proves physical completion without consuming
+        // the JoinHandle that shutdown must observe later.
+        tokio::time::timeout(crate::ManualClock::HANG_GUARD, local)
+            .await
+            .unwrap();
+        assert!(task.is_finished());
+        assert!(tokio::time::Instant::now() < deadline);
+        let worker = WorkerHandle {
+            shutdown: None,
+            controller: Arc::new(crate::operation::Controller::new()),
+            cooperative: false,
+            task: Some(task),
+            feeds: Arc::new(AtomicUsize::new(0)),
+            logger: recorder(),
+        };
+        tokio::time::advance(Duration::from_secs(2)).await;
+        assert!(tokio::time::Instant::now() > deadline);
+        assert!(
+            tokio::time::timeout(crate::ManualClock::HANG_GUARD, worker.shutdown(deadline))
+                .await
+                .unwrap()
+        );
+    }
     struct ObservedLog {
         inner: SharedCanonicalLog,
         emitted: tokio::sync::Notify,
