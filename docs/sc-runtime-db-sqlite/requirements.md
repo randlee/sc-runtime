@@ -88,14 +88,17 @@ PRD-STO-4: "atm-core's API shape is not a requirement". The surface is the copie
 
 ### Requirement Statement
 
-Definitions: A row type is a Rust type that implements `StorageRow`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `AtomicStorage` is the trait of `sc-storage` whose method `transaction` runs several row operations as one atomic unit. `SharedDb` is the handle type of `sc-runtime-db-sqlite`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. The conformance suite is the set of test functions that `sc-storage` holds behind its cargo feature `conformance` (REQ-STO-0006). A file database is a `SharedDb` that `SharedDb::new` opened. `BlockingStorage<T>` is the trait of `sc-storage` whose methods read and write stored rows of the row type `T` without an `async fn` (REQ-STO-0005). The async build is a build of `sc-runtime-db-sqlite` with its cargo feature `async`; the blocking build is a build with its cargo feature `blocking`. The blocking calls of the copied code are its functions that wait on the calling thread for the writer thread or a reader worker.
+Definitions: A row type is a Rust type that implements `StorageRow`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `AtomicStorage` is the trait of `sc-storage` whose method `transaction` runs several row operations as one atomic unit. `SharedDb` is the handle type of `sc-runtime-db-sqlite`. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. The conformance suite is the set of test functions that `sc-storage` holds behind its cargo feature `conformance` (REQ-STO-0006). A file database is a `SharedDb` that `SharedDb::new` opened. `BlockingStorage<T>`, `BlockingStorageQuery<T>` and `BlockingAtomicStorage` are the blocking traits of `sc-storage` (REQ-STO-0005, REQ-STO-0007). A blocking implementation is the implementation of one blocking trait by `SharedDb`. The blocking conformance suite is the set of blocking test functions that `sc-storage` holds behind its cargo feature `conformance` (REQ-STO-0007). The async build is a build of `sc-runtime-db-sqlite` with its cargo feature `async`; the blocking build is a build with its cargo feature `blocking`. The blocking calls of the copied code are its functions that wait on the calling thread for the writer thread or a reader worker.
 
 **MUST statements:**
 
 - In the async build `SharedDb` MUST implement `Storage<T>` for every row type.
 - In the async build `SharedDb` MUST implement `AtomicStorage`.
 - In the blocking build `SharedDb` MUST implement `BlockingStorage<T>` for every row type.
-- The `BlockingStorage<T>` implementation MUST reach the database through the blocking calls of the copied code.
+- In the blocking build `SharedDb` MUST implement `BlockingStorageQuery<T>` for every row type.
+- In the blocking build `SharedDb` MUST implement `BlockingAtomicStorage`.
+- Each blocking implementation MUST reach the database through the blocking calls of the copied code.
+- The tests of the crate MUST run the blocking conformance suite against a file database.
 - The default features of `sc-runtime-db-sqlite` MUST be `async` alone.
 - The tests of the crate MUST run the conformance suite against a file database.
 

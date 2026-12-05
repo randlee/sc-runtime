@@ -1,6 +1,6 @@
 # sc-storage Requirements
 
-**Status:** Proposed on 2026-12-05 for the phase-g reset (bead run-m9jg): the minimal set that traces to the PRD. Decision: ADR-RUN-0023 in `docs/architecture.md`. Record numbers REQ-STO-0007 to REQ-STO-0011 are not used.
+**Status:** Proposed on 2026-12-05 for the phase-g reset (bead run-m9jg): the minimal set that traces to the PRD. Decision: ADR-RUN-0023 in `docs/architecture.md`. Record numbers REQ-STO-0008 to REQ-STO-0011 are not used.
 
 ## REQ-STO-0001: Storage<T> reads and writes rows
 
@@ -247,6 +247,45 @@ PRD-STO-2: "I want sqlite/postgres/sql to be interchangeable behind traits". One
 - [ ] The conformance suite passes with SQLite, with PostgreSQL and with MySQL.
 - [ ] `rg conformance crates/sc-runtime-db-sqlite/tests crates/sc-runtime-db-sqlx/tests` prints a call of the suite in each crate.
 - [ ] The cargo tree of `sc-storage` contains none of the three names.
+
+## REQ-STO-0007: The blocking traits are twins of the async traits
+
+**Status:** Proposed  
+**Version:** 0.2.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-05  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Definitions: A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. A row type is a Rust type that implements `StorageRow`. The blocking build is a build of `sc-storage` with its cargo feature `blocking`. The async traits are `Storage<T>` (REQ-STO-0001), `StorageQuery<T>` (REQ-STO-0012) and `AtomicStorage` (REQ-STO-0003). The blocking traits are `BlockingStorage<T>`, `BlockingStorageQuery<T>` and `BlockingAtomicStorage`; each is the twin of the async trait in the same position of that list. The twin of an async method is a method of the same name and the same parameters that is not an `async fn` and returns the method's result directly. `BlockingTransaction` is the struct that a blocking adapter passes to the producer of `BlockingAtomicStorage::transaction`; it is the twin of `Transaction`. A blocking producer is a value of the Rust bound `FnMut(&mut BlockingTransaction<'_>) -> Result<R, StorageError>`. A blocking adapter is a type that implements the blocking traits for one database engine. The conformance suite is the set of test functions that `sc-storage` holds behind its cargo feature `conformance` (REQ-STO-0006).
+
+**MUST statements:**
+
+- The blocking build MUST export `BlockingStorageQuery<T>`.
+- The blocking build MUST export `BlockingAtomicStorage`.
+- The blocking build MUST export `BlockingTransaction`.
+- Each blocking trait MUST have the twin of every method of its async trait.
+- `BlockingTransaction` MUST have the twin of every method of `Transaction`.
+- Every type that implements `BlockingStorageQuery<T>` MUST implement `BlockingStorage<T>`.
+- `BlockingAtomicStorage::transaction` MUST accept any blocking producer.
+- A MUST statement of REQ-STO-0001, REQ-STO-0003 or REQ-STO-0012 about a method MUST hold for the twin of that method on a blocking adapter.
+- The conformance suite MUST hold a blocking form of each of its tests.
+
+**MUST NOT statements:**
+
+- A blocking trait MUST NOT have a method that is not a twin.
+
+### Rationale
+
+Owner, 4 Dec 2026: "I would split sync and async as separate traits (feature flagged)." A consumer that has no async runtime gets the same contract as one that has. The two sets are separate code in separate folders (REQ-STO-0005). Stating the blocking set as twins keeps one statement of behaviour for both.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo check -p sc-storage --no-default-features --features blocking` exits 0.
+- [ ] The blocking conformance tests pass on each blocking adapter.
 
 ## REQ-STO-0012: An extension trait for a filtered read, a count and a delete by key
 

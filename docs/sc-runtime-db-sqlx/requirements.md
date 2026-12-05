@@ -32,7 +32,7 @@ Definitions: `sc-runtime-db-sqlx` is the workspace crate that implements the sto
 
 ### Rationale
 
-PRD-STO-2: "SQLite, Postgres and MySQL are interchangeable behind the storage trait. Postgres and MySQL are where sqlx is used." One crate with a feature per engine lets an application link only the engine it uses. An application that also uses SQLite links one SQLite client library, the one of `sc-runtime-db-sqlite`. How the crate shares code between the two engines is design and is not recorded.
+PRD-STO-2: "SQLite, Postgres and MySQL are interchangeable behind the storage trait. Postgres and MySQL are where sqlx is used." One crate with a feature per engine lets an application link only the engine it uses. An application that also uses SQLite links one SQLite client library, the one of `sc-runtime-db-sqlite`. How the crate shares code between the two engines is design and is not recorded. The crate implements the async traits only: `sqlx` is an async library, and a blocking form would wrap async code (PRD-ENG-2).
 
 ### Success Criteria
 
