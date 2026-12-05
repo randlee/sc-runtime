@@ -248,7 +248,8 @@ impl LayerSource for EnvSource {
                 Some(path) => path.clone(),
                 None => key_segments(name, self.prefix.as_deref().unwrap_or_default()),
             };
-            let parsed = parse_value(value);
+            let parsed =
+                serde_json::from_str(value).unwrap_or_else(|_| Value::String(value.to_owned()));
             let failed = || ConfigError::Override {
                 variable: name.to_owned(),
             };
@@ -277,10 +278,6 @@ fn key_segments(name: &str, prefix: &str) -> Vec<String> {
         .split("__")
         .map(|segment| segment.to_ascii_lowercase())
         .collect()
-}
-
-fn parse_value(raw: &str) -> Value {
-    serde_json::from_str(raw).unwrap_or_else(|_| Value::String(raw.to_owned()))
 }
 
 /// Sets `value` at `path`, creating missing objects on the way.
