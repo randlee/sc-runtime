@@ -245,10 +245,12 @@ pub(crate) fn with_runtime_routes(
         let conflicts = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             if path == MCP {
                 axum::Router::new()
+                    .without_v07_checks()
                     .nest_service(path, axum::Router::new())
                     .merge(router.clone())
             } else {
                 axum::Router::new()
+                    .without_v07_checks()
                     .route_service(path, axum::routing::any(|| async {}))
                     .merge(router.clone())
             }
@@ -260,6 +262,7 @@ pub(crate) fn with_runtime_routes(
     }
     let api = Arc::new(api);
     let reserved = axum::Router::new()
+        .without_v07_checks()
         .route(
             OPENAPI,
             get(move || {
@@ -488,6 +491,18 @@ mod tests {
     fn health_descendant_is_allowed() {
         let router = OpenApiRouter::new().route("/health/x", get(|| async { "ok" }));
         assert!(with_runtime_routes(router, false).is_ok());
+    }
+
+    #[test]
+    fn literal_v07_segments_are_preserved_and_reserved_paths_still_conflict() {
+        let project = axum::Router::new()
+            .without_v07_checks()
+            .route("/:literal", get(|| async { "ok" }))
+            .route("/*literal", get(|| async { "also ok" }));
+        assert!(with_runtime_routes(OpenApiRouter::from(project.clone()), true).is_ok());
+        let project = project.route(HEALTH, get(|| async { "conflict" }));
+        let error = with_runtime_routes(OpenApiRouter::from(project), true).expect_err("reserved");
+        assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT");
     }
 
     #[test]
