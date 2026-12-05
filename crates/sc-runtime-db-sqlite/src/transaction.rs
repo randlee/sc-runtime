@@ -148,9 +148,7 @@ pub(crate) fn read(savepoint: &mut Savepoint<'_>, op: &ReadOp) -> Result<ReadOut
 pub(crate) fn execute(savepoint: &mut Savepoint<'_>, op: &WriteOp) -> Result<u64, StorageError> {
     let statement = savepoint.savepoint().map_err(sqlite)?;
     let count = crate::writer::ops::execute(op, &statement)?;
-    if op.stored(count) {
-        statement.commit().map_err(commit)?;
-    }
+    statement.commit().map_err(commit)?;
     Ok(count)
 }
 #[cfg(feature = "async")]
@@ -187,7 +185,7 @@ pub(crate) fn retry(error: &StorageError, attempts: &mut usize) -> bool {
 mod tests {
     use super::*;
     #[test]
-    fn native_refusal_rolls_back_trigger_effects_before_statement_commit() {
+    fn writer_ops_execute_rejects_unstored_row_before_transaction_statement_commit() {
         let mut connection = rusqlite::Connection::open_in_memory().unwrap();
         connection.execute_batch("CREATE TABLE composite(n INTEGER,value TEXT,tenant TEXT COLLATE NOCASE,PRIMARY KEY(tenant,n)); INSERT INTO composite VALUES(1,'preserve','a'); CREATE TABLE audit(tenant TEXT); CREATE TRIGGER attempted BEFORE INSERT ON composite BEGIN INSERT INTO audit VALUES(new.tenant); END").unwrap();
         let mut transaction = connection.transaction().unwrap();
@@ -206,6 +204,12 @@ mod tests {
             ],
             false,
         );
+        {
+            let statement = unit.savepoint().unwrap();
+            let error = crate::writer::ops::execute(&op, &statement).unwrap_err();
+            assert_eq!(error.kind(), StorageErrorKind::Constraint);
+            assert!(error.to_string().contains("row was not stored"));
+        }
         assert_eq!(
             execute(&mut unit, &op).unwrap_err().kind(),
             StorageErrorKind::Constraint
