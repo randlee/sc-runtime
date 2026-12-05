@@ -252,6 +252,7 @@ impl<T: StorageRow> BlockingStorage<T> for BlockingMemoryStorage {
             .lock()
             .map_err(|_| crate::conformance::memory::poison_error())?;
         upsert(&mut rows, stored);
+        self.inner.mark_changed();
         Ok(())
     }
 }
@@ -301,6 +302,7 @@ impl<T: StorageRow> BlockingStorageQuery<T> for BlockingMemoryStorage {
             .position(|row| row.table == T::TABLE && row_key(row) == key)
         {
             rows.remove(index);
+            self.inner.mark_changed();
             Ok(true)
         } else {
             Ok(false)
@@ -373,13 +375,7 @@ impl BlockingAtomicStorage for BlockingMemoryStorage {
     {
         let mut attempts = 0;
         loop {
-            let mut working = self
-                .inner
-                .db
-                .rows
-                .lock()
-                .map_err(|_| crate::conformance::memory::poison_error())?
-                .clone();
+            let (mut working, revision) = self.inner.snapshot()?;
             let (result, aborted) = {
                 let mut driver = BlockingMemoryDriver { rows: &mut working };
                 let result = {
@@ -405,6 +401,9 @@ impl BlockingAtomicStorage for BlockingMemoryStorage {
                 }
                 Err(error) => return Err(error),
             };
+            if spec.mode() == TransactionMode::ReadOnly {
+                return Ok(value);
+            }
             if self.inner.consume_conflict() {
                 attempts += 1;
                 if attempts < 5 {
@@ -412,8 +411,17 @@ impl BlockingAtomicStorage for BlockingMemoryStorage {
                 }
                 return Err(conflict());
             }
-            self.inner.commit_snapshot(working)?;
-            return Ok(value);
+            match self.inner.commit_snapshot(revision, working) {
+                Ok(()) => return Ok(value),
+                Err(error) if error.kind() == StorageErrorKind::Conflict => {
+                    attempts += 1;
+                    if attempts < 5 {
+                        continue;
+                    }
+                    return Err(error);
+                }
+                Err(error) => return Err(error),
+            }
         }
     }
 }
@@ -435,7 +443,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::thread;
+    use std::{sync::Arc, thread};
 
     #[test]
     fn blocking_double_passes_suite() {
@@ -464,6 +472,79 @@ mod tests {
         assert_eq!(
             BlockingStorage::<Item>::read_all(&storage).unwrap().len(),
             1
+        );
+    }
+
+    #[test]
+    fn blocking_conflicting_commit_retries_without_erasing_other_writer() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let storage = BlockingMemoryStorage::new();
+        let gate = storage.hold_commit();
+        let attempts = Arc::new(AtomicUsize::new(0));
+        let worker_attempts = Arc::clone(&attempts);
+        let worker_storage = storage.clone();
+        let worker = thread::spawn(move || {
+            worker_storage.transaction(
+                TransactionSpec::new("parked writer", TransactionMode::ReadWrite),
+                move |tx| {
+                    worker_attempts.fetch_add(1, Ordering::SeqCst);
+                    tx.write(&crate::conformance::fixtures::item(1, "parked", None))
+                },
+            )
+        });
+        gate.wait_parked();
+        storage
+            .transaction(
+                TransactionSpec::new("intervening writer", TransactionMode::ReadWrite),
+                |tx| tx.write(&crate::conformance::fixtures::item(2, "intervening", None)),
+            )
+            .unwrap();
+        gate.release();
+        worker.join().unwrap().unwrap();
+
+        let ids: Vec<_> = BlockingStorage::<Item>::read_all(&storage)
+            .unwrap()
+            .into_iter()
+            .map(|row| row.id)
+            .collect();
+        assert_eq!(ids, [2, 1]);
+        assert_eq!(attempts.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn blocking_read_only_transaction_does_not_replace_concurrent_write() {
+        use std::sync::mpsc;
+
+        let storage = BlockingMemoryStorage::new();
+        let (started_tx, started_rx) = mpsc::sync_channel(0);
+        let (release_tx, release_rx) = mpsc::sync_channel(0);
+        let worker_storage = storage.clone();
+        let worker = thread::spawn(move || {
+            worker_storage.transaction(
+                TransactionSpec::new("read-only observer", TransactionMode::ReadOnly),
+                move |_| {
+                    started_tx.send(()).unwrap();
+                    release_rx.recv().unwrap();
+                    Ok(())
+                },
+            )
+        });
+        started_rx.recv().unwrap();
+        BlockingStorage::<Item>::write(
+            &storage,
+            &crate::conformance::fixtures::item(2, "intervening", None),
+        )
+        .unwrap();
+        release_tx.send(()).unwrap();
+        worker.join().unwrap().unwrap();
+        assert_eq!(
+            BlockingStorage::<Item>::read_all(&storage)
+                .unwrap()
+                .into_iter()
+                .map(|row| row.id)
+                .collect::<Vec<_>>(),
+            [2]
         );
     }
 }
