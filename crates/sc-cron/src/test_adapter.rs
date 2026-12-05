@@ -4,11 +4,49 @@ use crate::CronRow;
 #[path = "../tests/common/test_adapter.rs"]
 pub(crate) mod adapter_impl;
 pub(crate) use adapter_impl::TestAdapter;
+
+/// Failure-only OS backstop, independent of runtime progress and test clocks.
+/// Every completion wait, native join and destructor in its scope is bounded.
+struct HangGuard {
+    cancel: Option<std::sync::mpsc::Sender<()>>,
+    worker: Option<std::thread::JoinHandle<()>>,
+}
+impl HangGuard {
+    fn new(test: &'static str) -> Self {
+        let (cancel, cancelled) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            if matches!(
+                cancelled.recv_timeout(crate::ManualClock::HANG_GUARD),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            ) {
+                eprintln!("sc-cron test hung: {test}");
+                // A scoped-thread join or blocking destructor cannot be
+                // unwound safely by a Tokio timeout. Fail the harness loudly.
+                std::process::abort();
+            }
+        });
+        Self {
+            cancel: Some(cancel),
+            worker: Some(worker),
+        }
+    }
+}
+impl Drop for HangGuard {
+    fn drop(&mut self) {
+        if let Some(cancel) = self.cancel.take() {
+            let _ = cancel.send(());
+        }
+        if let Some(worker) = self.worker.take() {
+            worker.join().expect("test watchdog thread");
+        }
+    }
+}
 pub(crate) mod common {
     pub(crate) mod memory {
         use std::future::Future;
 
         pub(crate) fn wait<T: Send>(future: impl Future<Output = T> + Send) -> T {
+            let _hang_guard = super::super::HangGuard::new("memory::wait");
             std::thread::scope(|scope| {
                 scope
                     .spawn(move || {
@@ -153,6 +191,7 @@ mod tests {
 
     #[tokio::test]
     async fn producer_error_rolls_back_the_test_transaction() {
+        let _hang_guard = HangGuard::new("producer_error_rolls_back_the_test_transaction");
         let store = TestAdapter::default();
         let error = store
             .transaction(
@@ -178,6 +217,8 @@ mod tests {
 
     #[tokio::test]
     async fn held_commit_and_lost_reply_are_distinct_controlled_events() {
+        let _hang_guard =
+            HangGuard::new("held_commit_and_lost_reply_are_distinct_controlled_events");
         let store = TestAdapter::default();
         let (held, release) = store.hold(1);
         let (lost, release_lost) = store.hold(2);
@@ -197,6 +238,9 @@ mod tests {
     #[tokio::test]
     async fn injected_lost_result_reports_indeterminate_without_claiming_a_physical_fsync_failure()
     {
+        let _hang_guard = HangGuard::new(
+            "injected_lost_result_reports_indeterminate_without_claiming_a_physical_fsync_failure",
+        );
         let adapter = TestAdapter::default();
         let store = crate::CronStorage::new(adapter.clone(), crate::ScheduleLimits::default());
         let observer = crate::CronStorage::new(adapter.clone(), crate::ScheduleLimits::default());
@@ -248,6 +292,9 @@ mod tests {
 
     #[tokio::test]
     async fn final_hook_stop_first_vetoes_and_admission_first_reports_committed_late() {
+        let _hang_guard = HangGuard::new(
+            "final_hook_stop_first_vetoes_and_admission_first_reports_committed_late",
+        );
         for cleanup in [false, true] {
             for after_admission in [false, true] {
                 let adapter = TestAdapter::default();
@@ -327,6 +374,9 @@ mod tests {
 
     #[tokio::test]
     async fn implicit_update_commit_hook_races_preserve_generation_and_physical_outcome() {
+        let _hang_guard = HangGuard::new(
+            "implicit_update_commit_hook_races_preserve_generation_and_physical_outcome",
+        );
         for cleanup in [false, true] {
             for after_admission in [false, true] {
                 let adapter = TestAdapter::default();
@@ -402,6 +452,8 @@ mod tests {
 
     #[tokio::test]
     async fn ordinary_thread_stop_notifies_while_admitted_native_commit_is_held() {
+        let _hang_guard =
+            HangGuard::new("ordinary_thread_stop_notifies_while_admitted_native_commit_is_held");
         let control = crate::WorkerStopControl::new().unwrap();
         let context = control.operation_context();
         let controller = context.state.clone();
@@ -483,6 +535,9 @@ mod tests {
 
     #[tokio::test]
     async fn every_store_path_observes_shortening_while_waiting_on_real_connection_mutex() {
+        let _hang_guard = HangGuard::new(
+            "every_store_path_observes_shortening_while_waiting_on_real_connection_mutex",
+        );
         for operation in 0..12 {
             let adapter = TestAdapter::default();
             let store = crate::CronStorage::new(adapter, crate::ScheduleLimits::default());
@@ -615,6 +670,8 @@ mod tests {
 
     #[tokio::test]
     async fn cooperative_errors_preserve_private_causes_and_reasoned_recovery() {
+        let _hang_guard =
+            HangGuard::new("cooperative_errors_preserve_private_causes_and_reasoned_recovery");
         use std::error::Error;
         let adapter = TestAdapter::default();
         let store = crate::CronStorage::new(adapter.clone(), crate::ScheduleLimits::default());
@@ -769,32 +826,41 @@ mod tests {
 
     #[tokio::test]
     async fn cancelled_get_preserves_the_provider_failure() {
+        let _hang_guard = HangGuard::new("cancelled_get_preserves_the_provider_failure");
         assert_cancelled_read_preserves_provider_failure(0, false).await;
     }
     #[tokio::test]
     async fn cancelled_list_preserves_the_provider_failure() {
+        let _hang_guard = HangGuard::new("cancelled_list_preserves_the_provider_failure");
         assert_cancelled_read_preserves_provider_failure(1, false).await;
     }
     #[tokio::test]
     async fn cancelled_query_preserves_the_provider_failure() {
+        let _hang_guard = HangGuard::new("cancelled_query_preserves_the_provider_failure");
         assert_cancelled_read_preserves_provider_failure(2, false).await;
     }
     #[tokio::test]
     async fn expired_get_preserves_the_provider_failure() {
+        let _hang_guard = HangGuard::new("expired_get_preserves_the_provider_failure");
         assert_cancelled_read_preserves_provider_failure(0, true).await;
     }
     #[tokio::test]
     async fn expired_list_preserves_the_provider_failure() {
+        let _hang_guard = HangGuard::new("expired_list_preserves_the_provider_failure");
         assert_cancelled_read_preserves_provider_failure(1, true).await;
     }
     #[tokio::test]
     async fn expired_query_preserves_the_provider_failure() {
+        let _hang_guard = HangGuard::new("expired_query_preserves_the_provider_failure");
         assert_cancelled_read_preserves_provider_failure(2, true).await;
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn generation_fenced_terminal_cleanup_has_independent_admission_while_command_intake_is_full()
      {
+        let _hang_guard = HangGuard::new(
+            "generation_fenced_terminal_cleanup_has_independent_admission_while_command_intake_is_full",
+        );
         struct GateJob {
             entered: tokio::sync::Notify,
             release: tokio::sync::Notify,
@@ -872,8 +938,8 @@ mod tests {
         control
             .request_stop(
                 crate::ShutdownBudget::new(
-                    now + std::time::Duration::from_secs(60),
-                    now + std::time::Duration::from_secs(120),
+                    now + crate::ManualClock::HANG_GUARD,
+                    now + crate::ManualClock::HANG_GUARD * 2,
                 )
                 .unwrap(),
             )
@@ -906,6 +972,9 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn uncertain_worker_end_is_reported_once_without_automatic_mutation_replay() {
+        let _hang_guard = HangGuard::new(
+            "uncertain_worker_end_is_reported_once_without_automatic_mutation_replay",
+        );
         type Pair = (
             tokio::sync::oneshot::Receiver<()>,
             tokio::sync::oneshot::Sender<()>,
@@ -1036,6 +1105,9 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn held_initial_load_and_cancelled_waiters_retain_capacity_until_physical_completion() {
+        let _hang_guard = HangGuard::new(
+            "held_initial_load_and_cancelled_waiters_retain_capacity_until_physical_completion",
+        );
         struct Noop;
         #[async_trait::async_trait]
         impl crate::Job for Noop {
@@ -1105,8 +1177,8 @@ mod tests {
         control
             .request_stop(
                 crate::ShutdownBudget::new(
-                    now + std::time::Duration::from_secs(60),
-                    now + std::time::Duration::from_secs(120),
+                    now + crate::ManualClock::HANG_GUARD,
+                    now + crate::ManualClock::HANG_GUARD * 2,
                 )
                 .unwrap(),
             )
@@ -1114,15 +1186,15 @@ mod tests {
         control
             .request_stop(
                 crate::ShutdownBudget::new(
-                    now + std::time::Duration::from_secs(100),
-                    now + std::time::Duration::from_secs(200),
+                    now + crate::ManualClock::HANG_GUARD * 3,
+                    now + crate::ManualClock::HANG_GUARD * 4,
                 )
                 .unwrap(),
             )
             .unwrap();
         let budget = context.state.budget().unwrap();
         assert!(budget.grace() <= std::time::Instant::now());
-        assert_eq!(budget.cleanup(), now + std::time::Duration::from_secs(120));
+        assert_eq!(budget.cleanup(), now + crate::ManualClock::HANG_GUARD * 2);
         tokio::time::timeout(crate::ManualClock::HANG_GUARD, context.state.join())
             .await
             .unwrap();
@@ -1138,6 +1210,8 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn full_default64_is_shared_by_handles_and_configuration_latches() {
+        let _hang_guard =
+            HangGuard::new("full_default64_is_shared_by_handles_and_configuration_latches");
         struct Noop;
         #[async_trait::async_trait]
         impl crate::Job for Noop {
@@ -1234,6 +1308,8 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn real_grace_expiry_is_published_without_join_or_releasing_connection() {
+        let _hang_guard =
+            HangGuard::new("real_grace_expiry_is_published_without_join_or_releasing_connection");
         struct Noop;
         #[async_trait::async_trait]
         impl crate::Job for Noop {
@@ -1288,6 +1364,8 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn corrupt_row_callbacks_can_reenter_after_query_guards_drop() {
+        let _hang_guard =
+            HangGuard::new("corrupt_row_callbacks_can_reenter_after_query_guards_drop");
         struct ReentrantReceiver {
             service: sc_observability_types::ServiceName,
             store: std::sync::Mutex<std::sync::Weak<crate::CronStorage>>,
@@ -1383,6 +1461,8 @@ mod tests {
 
     #[tokio::test]
     async fn assertion_unwind_releases_and_joins_ignored_cancellation_fixture() {
+        let _hang_guard =
+            HangGuard::new("assertion_unwind_releases_and_joins_ignored_cancellation_fixture");
         struct Physical {
             release: Option<tokio::sync::oneshot::Sender<()>>,
             thread: Option<std::thread::JoinHandle<()>>,
@@ -1432,6 +1512,9 @@ mod tests {
 
     #[tokio::test]
     async fn sqlite_busy_progress_and_row_decode_observe_live_cutoff_and_restore_scope() {
+        let _hang_guard = HangGuard::new(
+            "sqlite_busy_progress_and_row_decode_observe_live_cutoff_and_restore_scope",
+        );
         let adapter = TestAdapter::default();
         let store = crate::CronStorage::new(adapter.clone(), crate::ScheduleLimits::default());
         let at = crate::Timestamp::from_datetime(chrono::Utc::now());
@@ -1478,6 +1561,9 @@ mod tests {
 
     #[test]
     fn queued_closures_keep_permits_and_recheck_scope_before_first_physical_store_call() {
+        let _hang_guard = HangGuard::new(
+            "queued_closures_keep_permits_and_recheck_scope_before_first_physical_store_call",
+        );
         struct QueuedStore(std::sync::atomic::AtomicUsize);
         impl crate::ScheduleStore for QueuedStore {
             fn operation_support(&self) -> crate::StoreOperationSupport {
@@ -1602,6 +1688,7 @@ mod tests {
 
     #[test]
     fn physical_permit_survives_shutdown_of_its_async_runtime() {
+        let _hang_guard = HangGuard::new("physical_permit_survives_shutdown_of_its_async_runtime");
         struct Release(Option<std::sync::mpsc::Sender<()>>);
         impl Drop for Release {
             fn drop(&mut self) {
@@ -1749,6 +1836,8 @@ mod tests {
 
     #[tokio::test]
     async fn dropped_waiter_keeps_async_transaction_owned_until_completion() {
+        let _hang_guard =
+            HangGuard::new("dropped_waiter_keeps_async_transaction_owned_until_completion");
         let adapter = TestAdapter::default();
         let store = crate::CronStorage::new(adapter.clone(), crate::ScheduleLimits::default());
         let observer = crate::CronStorage::new(adapter.clone(), crate::ScheduleLimits::default());
@@ -1800,6 +1889,8 @@ mod tests {
 
     #[test]
     fn destroyed_runtime_releases_async_owner_without_claiming_persistence() {
+        let _hang_guard =
+            HangGuard::new("destroyed_runtime_releases_async_owner_without_claiming_persistence");
         let (stopped, worker_stopped) = std::sync::mpsc::channel();
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
@@ -1873,6 +1964,8 @@ mod tests {
 
     #[tokio::test]
     async fn cancellation_before_submission_does_not_quarantine_the_store() {
+        let _hang_guard =
+            HangGuard::new("cancellation_before_submission_does_not_quarantine_the_store");
         let adapter = TestAdapter::default();
         let store = crate::CronStorage::new(adapter.clone(), crate::ScheduleLimits::default());
         let controller = Arc::new(crate::operation::Controller::new());
@@ -1918,6 +2011,8 @@ mod tests {
 
     #[tokio::test]
     async fn cooperative_duplicate_start_is_typed_and_original_worker_still_joins() {
+        let _hang_guard =
+            HangGuard::new("cooperative_duplicate_start_is_typed_and_original_worker_still_joins");
         let scheduler = scheduler();
         let worker = scheduler.spawn_worker_cooperative(Arc::new(Noop)).unwrap();
         let refused = scheduler.spawn_worker_cooperative(Arc::new(Noop));
@@ -1930,6 +2025,9 @@ mod tests {
 
     #[test]
     fn cooperative_start_without_runtime_returns_error_without_claiming_worker() {
+        let _hang_guard = HangGuard::new(
+            "cooperative_start_without_runtime_returns_error_without_claiming_worker",
+        );
         let scheduler = scheduler();
         assert!(
             matches!(scheduler.spawn_worker_cooperative(Arc::new(Noop)), Err(crate::CronError::Store(ref e)) if e.context() == "worker_runtime_unavailable")
@@ -1948,6 +2046,8 @@ mod tests {
 
     #[tokio::test]
     async fn completed_work_retains_missed_deadline_status_before_timer_is_polled() {
+        let _hang_guard =
+            HangGuard::new("completed_work_retains_missed_deadline_status_before_timer_is_polled");
         for cleanup in [false, true] {
             let controller = Arc::new(crate::operation::Controller::new());
             let cutoff = std::time::Instant::now();
@@ -1968,6 +2068,9 @@ mod tests {
 
     #[tokio::test]
     async fn application_completion_refuses_pending_native_work_and_framework_join_bypass() {
+        let _hang_guard = HangGuard::new(
+            "application_completion_refuses_pending_native_work_and_framework_join_bypass",
+        );
         let app = crate::WorkerStopControl::new().unwrap();
         assert!(app.finish_application_shutdown().is_err());
         let context = app.operation_context();
@@ -1984,7 +2087,7 @@ mod tests {
         assert!(context.state.register(false, None, true).is_err());
         let early = crate::WorkerStopControl::new().unwrap();
         let early_context = early.operation_context();
-        let future = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        let future = std::time::Instant::now() + crate::ManualClock::HANG_GUARD;
         early
             .request_stop(crate::ShutdownBudget::new(future, future).unwrap())
             .unwrap();
@@ -2003,6 +2106,7 @@ mod tests {
 
     #[test]
     fn outcomes_round_trip_through_their_stored_text() {
+        let _hang_guard = HangGuard::new("outcomes_round_trip_through_their_stored_text");
         for outcome in [
             crate::RunOutcome::Ok,
             crate::RunOutcome::TimedOut,
@@ -2023,6 +2127,9 @@ mod tests {
 
     #[tokio::test]
     async fn delayed_join_poll_reports_physical_completion_before_shortened_cutoffs() {
+        let _hang_guard = HangGuard::new(
+            "delayed_join_poll_reports_physical_completion_before_shortened_cutoffs",
+        );
         let scheduler = scheduler();
         let worker = scheduler.spawn_worker_cooperative(Arc::new(Noop)).unwrap();
         let control = worker.stop_control();
@@ -2030,8 +2137,8 @@ mod tests {
         control
             .request_stop(
                 crate::ShutdownBudget::new(
-                    now + std::time::Duration::from_secs(60),
-                    now + std::time::Duration::from_secs(120),
+                    now + crate::ManualClock::HANG_GUARD,
+                    now + crate::ManualClock::HANG_GUARD * 2,
                 )
                 .unwrap(),
             )
@@ -2062,6 +2169,8 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn query_is_bounded_includes_ended_and_end_fences_replacement() {
+        let _hang_guard =
+            HangGuard::new("query_is_bounded_includes_ended_and_end_fences_replacement");
         let scheduler = scheduler();
         let worker = scheduler.spawn_worker_cooperative(Arc::new(Noop)).unwrap();
         let control = worker.stop_control();
