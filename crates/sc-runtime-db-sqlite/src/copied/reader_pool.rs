@@ -134,3 +134,8 @@ impl ReaderPoolConfig {
         }
     }
 }
+
+struct WorkerRegistry {
+    active: Vec<Worker>,
+    retired: Vec<thread::JoinHandle<()>>,
+}

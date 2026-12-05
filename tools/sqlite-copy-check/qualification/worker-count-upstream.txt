@@ -1,0 +1,25 @@
+   Compiling sc-runtime-db-sqlite v0.4.0 (/Users/randlee/github/sc-runtime-g2-verbatim-183/crates/sc-runtime-db-sqlite)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.24s
+     Running unittests src/lib.rs (/Users/randlee/github/sc-runtime-w4/target/debug/deps/sc_runtime_db_sqlite-f13a0088de887ece)
+
+running 1 test
+test reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership ... FAILED
+
+failures:
+
+---- reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership stdout ----
+
+thread 'reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership' (23481269) panicked at crates/sc-runtime-db-sqlite/src/reader_pool.rs:1256:17:
+controlled registry holder panic
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership' (23481269) panicked at crates/sc-runtime-db-sqlite/src/reader_pool.rs:530:29:
+reader pool lock: PoisonError { .. }
+
+
+failures:
+    reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 89 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sc-runtime-db-sqlite --lib`

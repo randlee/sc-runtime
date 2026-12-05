@@ -15,6 +15,8 @@ use std::{
 struct Manifest {
     revision: String,
     files: Vec<Selection>,
+    #[serde(default)]
+    defect_fixes: Vec<DefectFix>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,6 +24,61 @@ struct Selection {
     upstream: String,
     target: String,
     items: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DefectFix {
+    upstream: String,
+    target: String,
+    item: String,
+    test: String,
+    evidence_revision: String,
+    fixed_item: String,
+    decision: String,
+    upstream_log: String,
+    fixed_log: String,
+    remove_when: String,
+}
+
+fn named_tests(items: &[syn::Item], name: &str) -> usize {
+    items
+        .iter()
+        .map(|item| match item {
+            syn::Item::Fn(function) => usize::from(
+                function.sig.ident == name
+                    && function.attrs.iter().any(|attr| {
+                        attr.path()
+                            .segments
+                            .last()
+                            .is_some_and(|segment| segment.ident == "test")
+                    }),
+            ),
+            syn::Item::Mod(module) => module
+                .content
+                .as_ref()
+                .map_or(0, |(_, items)| named_tests(items, name)),
+            _ => 0,
+        })
+        .sum()
+}
+
+fn upstream_items(
+    repository: &str,
+    revision: &str,
+    path: &str,
+) -> Result<BTreeMap<String, TokenStream>, Box<dyn Error>> {
+    let output = Command::new("git")
+        .args(["-C", repository, "show", &format!("{revision}:{path}")])
+        .output()?;
+    if !output.status.success() {
+        return Err(format!(
+            "upstream read failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )
+        .into());
+    }
+    inventory(&String::from_utf8(output.stdout)?)
 }
 
 fn rename(tokens: TokenStream) -> TokenStream {
@@ -120,22 +177,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
     let mut checked = 0;
     for selection in manifest.files {
-        let output = Command::new("git")
-            .args([
-                "-C",
-                &args[0],
-                "show",
-                &format!("{}:{}", manifest.revision, selection.upstream),
-            ])
-            .output()?;
-        if !output.status.success() {
-            return Err(format!(
-                "upstream read failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            )
-            .into());
-        }
-        let upstream = inventory(&String::from_utf8(output.stdout)?)?;
+        let upstream = upstream_items(&args[0], &manifest.revision, &selection.upstream)?;
         if selection.items.is_empty() {
             return Err(format!("empty selection: {}", selection.upstream).into());
         }
@@ -152,6 +194,53 @@ fn run() -> Result<(), Box<dyn Error>> {
         if actual.to_string() != expected.to_string() {
             return Err(format!("copied item tokens differ: {}", target.display()).into());
         }
+    }
+    for defect in &manifest.defect_fixes {
+        if defect.decision != "needs Rand/upstream" {
+            return Err("a defect record is not approval to change copied code".into());
+        }
+        for log in [&defect.upstream_log, &defect.fixed_log] {
+            if !Path::new(log).is_file() {
+                return Err(format!("missing defect qualification log: {log}").into());
+            }
+        }
+        let original = upstream_items(&args[0], &manifest.revision, &defect.upstream)?;
+        let original = original
+            .get(&defect.item)
+            .ok_or("defect has no upstream counterpart")?;
+        let source = fs::read_to_string(&defect.target)?;
+        let current = inventory(&source)?;
+        let current = current
+            .get(&defect.item)
+            .ok_or("missing declared defect item")?;
+        let fixed = syn::parse_file(&defect.fixed_item)?
+            .into_token_stream()
+            .to_string();
+        if current.to_string() != fixed
+            || current.to_string() == rename(original.clone()).to_string()
+        {
+            return Err(format!(
+                "defect item changed or no longer differs from upstream: {}",
+                defect.item
+            )
+            .into());
+        }
+        let test_name = defect
+            .test
+            .rsplit("::")
+            .next()
+            .ok_or("missing regression name")?;
+        if named_tests(&syn::parse_file(&source)?.items, test_name) != 1 {
+            return Err(format!("expected one declared regression test: {}", defect.test).into());
+        }
+        println!(
+            "PENDING {}: defect-fix {} proven by {} at {} (not ratified)",
+            defect.decision, defect.item, defect.test, defect.evidence_revision
+        );
+        println!(
+            "Qualification logs: {}, {}; remove when {}",
+            defect.upstream_log, defect.fixed_log, defect.remove_when
+        );
     }
     println!("SQLite copy check: {checked} items");
     Ok(())

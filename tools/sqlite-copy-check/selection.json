@@ -25,7 +25,8 @@
         "type:ReaderJob",
         "fn:deadline_at",
         "struct:ReaderPoolConfig",
-        "method:ReaderPoolConfig::shared_defaults"
+        "method:ReaderPoolConfig::shared_defaults",
+        "struct:WorkerRegistry"
       ]
     },
     {
@@ -98,6 +99,20 @@
         "enum:SharedDbTarget",
         "method:SharedDbTarget::display"
       ]
+    }
+  ],
+  "defect_fixes": [
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:PoolInner::worker_count",
+      "test": "reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership",
+      "evidence_revision": "0bea95c",
+      "fixed_item": "impl PoolInner {\n    fn worker_count(&self) -> usize {\n        self.workers\n            .lock()\n            .unwrap_or_else(std::sync::PoisonError::into_inner)\n            .active\n            .len()\n    }\n}",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/worker-count-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/worker-count-fixed.txt",
+      "remove_when": "upstream adopts poison recovery and the item can be copied unchanged"
     }
   ]
 }

@@ -103,7 +103,7 @@ struct PoolInner {
     // Registry updates use infallible moves or Vec operations (allocation
     // failure aborts). No user SQL runs under this lock, so unwind recovery
     // retains valid active/retired ownership.
-    workers: Mutex<WorkerRegistry>,
+    workers: Mutex<OwnedWorkerRegistry>,
     shutting_down: AtomicBool,
     next_worker_index: AtomicUsize,
     next_worker_id: AtomicUsize,
@@ -123,9 +123,59 @@ struct PoolInner {
     shutdown_count: AtomicUsize,
 }
 
-struct WorkerRegistry {
-    active: Vec<Worker>,
-    retired: Vec<(thread::JoinHandle<()>, Arc<WorkerState>)>,
+struct OwnedWorkerRegistry {
+    native: WorkerRegistry,
+    retired_state: std::collections::HashMap<thread::ThreadId, Arc<WorkerState>>,
+}
+impl std::ops::Deref for OwnedWorkerRegistry {
+    type Target = WorkerRegistry;
+    fn deref(&self) -> &Self::Target {
+        &self.native
+    }
+}
+impl std::ops::DerefMut for OwnedWorkerRegistry {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.native
+    }
+}
+impl OwnedWorkerRegistry {
+    fn new(capacity: usize) -> Self {
+        Self {
+            native: WorkerRegistry {
+                active: Vec::with_capacity(capacity),
+                retired: Vec::new(),
+            },
+            retired_state: Default::default(),
+        }
+    }
+    fn retire_handle(&mut self, handle: thread::JoinHandle<()>, state: Arc<WorkerState>) {
+        self.retired_state.insert(handle.thread().id(), state);
+        self.native.retired.push(handle);
+    }
+    fn take_completed(&mut self) -> Vec<thread::JoinHandle<()>> {
+        let Self {
+            native,
+            retired_state,
+        } = self;
+        let completed: Vec<_> = native
+            .retired
+            .extract_if(.., |handle| {
+                retired_state
+                    .get(&handle.thread().id())
+                    .expect("retired worker state")
+                    .completed
+                    .load(Ordering::Acquire)
+            })
+            .collect();
+        for handle in &completed {
+            retired_state.remove(&handle.thread().id());
+        }
+        completed
+    }
+    fn take_retired(&mut self) -> Vec<thread::JoinHandle<()>> {
+        self.retired_state.clear();
+        std::mem::take(&mut self.native.retired)
+    }
 }
 
 struct WorkerState {
@@ -293,10 +343,7 @@ impl ReaderPool {
             target,
             queue_per_worker: config.queue_depth.get().div_ceil(config.pool_size.get()),
             config,
-            workers: Mutex::new(WorkerRegistry {
-                active: Vec::with_capacity(config.pool_size.get()),
-                retired: Vec::new(),
-            }),
+            workers: Mutex::new(OwnedWorkerRegistry::new(config.pool_size.get())),
             shutting_down: AtomicBool::new(false),
             next_worker_index: AtomicUsize::new(0),
             next_worker_id: AtomicUsize::new(config.pool_size.get()),
@@ -744,12 +791,8 @@ impl PoolInner {
             };
             let worker = workers.active.remove(position);
             let was_quarantined = worker.state.quarantined.load(Ordering::Acquire);
-            workers.retired.push((worker.handle, worker.state));
-            let completed: Vec<_> = workers
-                .retired
-                .extract_if(.., |(_, state)| state.completed.load(Ordering::Acquire))
-                .map(|(handle, _)| handle)
-                .collect();
+            workers.retire_handle(worker.handle, worker.state);
+            let completed = workers.take_completed();
             (was_quarantined, completed)
         };
         // The completion witness excludes SQLite work and registry acquisition.
@@ -805,13 +848,7 @@ impl PoolInner {
                 .workers
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            (
-                std::mem::take(&mut workers.active),
-                std::mem::take(&mut workers.retired)
-                    .into_iter()
-                    .map(|(handle, _)| handle)
-                    .collect::<Vec<_>>(),
-            )
+            (std::mem::take(&mut workers.active), workers.take_retired())
         };
         for worker in &active {
             worker.interrupt.interrupt();
@@ -1537,6 +1574,11 @@ mod tests {
             signal(&exit, "retired reader exit hung");
             let workers = inner.workers.lock().unwrap();
             assert_eq!(workers.active.len(), 1, "cycle {cycle}");
+            assert_eq!(
+                workers.retired_state.len(),
+                workers.retired.len(),
+                "cycle {cycle}: retirement state leaked"
+            );
             assert!(
                 workers.retired.len() <= 1,
                 "cycle {cycle}: completed handles accumulate"
