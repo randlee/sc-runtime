@@ -282,7 +282,7 @@ impl ReaderPool {
             deadline: expires_at,
             run: Box::new(move |connection, target, disposition| {
                 let result = match disposition {
-                    RequestDisposition::Execute => operation(connection, target),
+                    RequestDisposition::Execute => execute_read(connection, target, operation),
                     RequestDisposition::ExpiredInQueue => {
                         Err(deadline_expired("waiting in queue", deadline))
                     }
@@ -455,7 +455,7 @@ impl ReaderPool {
             deadline: expires_at,
             run: Box::new(move |connection, target, disposition| {
                 let result = match disposition {
-                    RequestDisposition::Execute => operation(connection, target),
+                    RequestDisposition::Execute => execute_read(connection, target, operation),
                     RequestDisposition::ExpiredInQueue => {
                         Err(deadline_expired("waiting in queue", deadline))
                     }
@@ -589,6 +589,21 @@ impl Drop for PoolShutdownGuard {
     fn drop(&mut self) {
         self.inner.shutdown_and_join();
     }
+}
+
+fn execute_read<T>(
+    connection: &Connection,
+    target: &SharedDbTarget,
+    operation: impl FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError>,
+) -> Result<T, ReadLaneError> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        operation(connection, target)
+    }))
+    .unwrap_or_else(|_| {
+        Err(ReadLaneError::Unavailable {
+            message: "reader operation panicked; inspect the operation before retrying".into(),
+        })
+    })
 }
 
 fn deadline_at(now: Instant, deadline: Duration) -> Result<Instant, ReadLaneError> {
@@ -1183,6 +1198,29 @@ mod tests {
             max_quarantined: NonZeroUsize::new(max_quarantined)
                 .expect("non-zero test quarantine budget"),
         }
+    }
+
+    #[tokio::test]
+    async fn panicking_read_does_not_destroy_the_only_worker() {
+        let pool = test_pool(test_config(1, 1, Duration::ZERO, 1));
+        let error = async_signal(pool.submit(
+            HANG_GUARD,
+            |_, _| -> Result<(), super::ReadLaneError> {
+                panic!("controlled reader operation panic");
+            },
+        ))
+        .await
+        .unwrap_err();
+        assert!(matches!(error, super::ReadLaneError::Unavailable { .. }));
+        let value = async_signal(pool.submit(HANG_GUARD, |connection, _| {
+            Ok(connection
+                .query_row("SELECT 42", [], |row| row.get::<_, i64>(0))
+                .unwrap())
+        }))
+        .await
+        .unwrap();
+        assert_eq!(value, 42);
+        assert_eq!(pool.inner.worker_count(), 1);
     }
 
     #[tokio::test]

@@ -248,10 +248,12 @@ pub(crate) mod memory {
             Arc, Condvar, Mutex,
             atomic::{AtomicU64, AtomicUsize, Ordering as AtomicOrdering},
         },
-        time::{Duration, Instant},
+        time::Duration,
     };
 
-    const WAIT_PARKED_TIMEOUT: Duration = Duration::from_secs(30);
+    // Matches hexide_testing::HANG_GUARD. This public dev-only kit cannot depend
+    // on a test helper; expiry means a hung gate, never a normal result.
+    const GATE_HANG_GUARD: Duration = Duration::from_secs(1800);
 
     #[derive(Clone, Debug)]
     pub(crate) struct StoredRow {
@@ -342,24 +344,19 @@ pub(crate) mod memory {
     impl CommitGate {
         /// Waits until the commit reaches the gate.
         pub fn wait_parked(&self) {
+            self.wait(|state| state.parked);
+        }
+
+        fn wait(&self, ready: fn(&GateState) -> bool) {
             let (lock, changed) = &*self.state;
-            let mut state = lock.lock().expect("commit gate lock poisoned");
-            let deadline = Instant::now() + WAIT_PARKED_TIMEOUT;
-            while !state.parked {
-                let remaining = deadline.saturating_duration_since(Instant::now());
-                assert!(
-                    !remaining.is_zero(),
-                    "commit did not reach the parked gate within {WAIT_PARKED_TIMEOUT:?}"
-                );
-                let (next_state, timeout) = changed
-                    .wait_timeout(state, remaining)
-                    .expect("commit gate lock poisoned");
-                state = next_state;
-                assert!(
-                    !timeout.timed_out() || state.parked,
-                    "commit did not reach the parked gate within {WAIT_PARKED_TIMEOUT:?}"
-                );
-            }
+            let state = lock.lock().expect("commit gate lock poisoned");
+            let (state, _) = changed
+                .wait_timeout_while(state, GATE_HANG_GUARD, |state| !ready(state))
+                .expect("commit gate lock poisoned");
+            assert!(
+                ready(&state),
+                "memory commit gate hung for {GATE_HANG_GUARD:?}"
+            );
         }
 
         /// Allows the parked commit to finish.
@@ -375,9 +372,8 @@ pub(crate) mod memory {
             let mut state = lock.lock().expect("commit gate lock poisoned");
             state.parked = true;
             changed.notify_all();
-            while !state.released {
-                state = changed.wait(state).expect("commit gate lock poisoned");
-            }
+            drop(state);
+            self.wait(|state| state.released);
         }
     }
 
@@ -838,11 +834,42 @@ pub(crate) mod memory {
 
         #[test]
         fn async_double_passes_suite() {
+            let _guard = hexide_testing::HangGuard::new();
             block_on(crate::conformance::run_async_suite(MemoryStorage::new)).unwrap();
         }
 
         #[test]
+        fn async_forced_commit_conflict_restarts_the_producer() {
+            let _guard = hexide_testing::HangGuard::new();
+            use crate::conformance::{Item, fixtures::item};
+            use crate::{AtomicStorage, Storage, TransactionMode, TransactionSpec};
+            let storage = MemoryStorage::new();
+            storage.fail_next_commit_with_conflict();
+            let mut attempts = 0;
+            let result = block_on(storage.transaction(
+                &TransactionSpec::new("forced commit conflict", TransactionMode::ReadWrite),
+                |tx| {
+                    attempts += 1;
+                    let attempt = attempts;
+                    Box::pin(async move {
+                        tx.write(&item(1, "retried", None)).await?;
+                        Ok(attempt)
+                    })
+                },
+            ))
+            .unwrap();
+            assert_eq!(result, 2);
+            assert_eq!(attempts, 2);
+            assert_eq!(storage.db.forced_conflicts.load(AtomicOrdering::SeqCst), 0);
+            assert_eq!(
+                block_on(Storage::<Item>::read_all(&storage)).unwrap(),
+                [item(1, "retried", None)]
+            );
+        }
+
+        #[test]
         fn async_gate_releases_a_held_commit() {
+            let _guard = hexide_testing::HangGuard::new();
             use crate::conformance::{Item, fixtures::item};
             use crate::{AtomicStorage, TransactionMode, TransactionSpec};
 
@@ -873,6 +900,7 @@ pub(crate) mod memory {
 
         #[test]
         fn async_conflicting_commit_retries_without_erasing_other_writer() {
+            let _guard = hexide_testing::HangGuard::new();
             use crate::conformance::{Item, fixtures::item};
             use crate::{AtomicStorage, Storage, TransactionMode, TransactionSpec};
             use std::sync::atomic::Ordering;
@@ -915,6 +943,7 @@ pub(crate) mod memory {
 
         #[test]
         fn async_read_only_transaction_does_not_replace_concurrent_write() {
+            let _guard = hexide_testing::HangGuard::new();
             use crate::conformance::{Item, fixtures::item};
             use crate::{AtomicStorage, Storage, TransactionMode, TransactionSpec};
             use std::sync::mpsc;
@@ -931,13 +960,16 @@ pub(crate) mod memory {
                         started_tx.send(()).unwrap();
                         let release_rx = release_rx.take().unwrap();
                         Box::pin(async move {
-                            release_rx.recv().unwrap();
+                            hexide_testing::recv_guarded(
+                                &release_rx,
+                                &"memory transaction release",
+                            );
                             Ok(())
                         })
                     },
                 ))
             });
-            started_rx.recv().unwrap();
+            hexide_testing::recv_guarded(&started_rx, &"memory transaction started");
             block_on(Storage::<Item>::write(
                 &storage,
                 &item(2, "intervening", None),

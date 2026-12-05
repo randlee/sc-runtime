@@ -12,7 +12,7 @@ pub enum StorageErrorKind {
     Timeout,
     /// The storage owner has shut down.
     Closed,
-    /// No worker or owner can take the request now; retrying may succeed.
+    /// No worker or owner can take the request now; inspect `retryable` before retrying.
     Unavailable,
     /// A transaction must be repeated after a serialization failure.
     Conflict,

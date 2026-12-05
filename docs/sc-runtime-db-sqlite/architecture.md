@@ -217,3 +217,35 @@ and blocking regressions verify all three outcomes and the audit rollback.
 With neither `async` nor `blocking`, the crate has no store API and compiles empty; the crate and its public-API integration tests share that feature gate.
 
 The copy at atm-core `08db61f4` requires `tracing` for reader and writer diagnostics and `sc-lint-attributes` for the copied writer's single dedicated-runtime allowance. Wave 3 removes `serde` and the `serde_json` test dependency with the last ATM error serialization use. `rusqlite` supplies native SQLite with `bundled`, `hooks` and the restored `cache` feature and default features disabled; version 0.43 retains the native-library security floor and resolves alongside SQLx 0.9.1. Tokio drives bounded queues, replies, deadlines and the dedicated writer runtime; `sc-storage` owns the consumer traits and public error type. `tempfile` and Tokio test utilities are test dependencies. The own dev dependency alone enables `test-util`; the normal library build excludes it.
+
+### Wave 5 conformance corrections (.165)
+
+The transaction conformance case now applies matching and excluding filters
+inside the open transaction, retaining the existing full-key, duplicate-key,
+count, ordering and post-commit assertions. The memory adapter's forced-commit
+conflict hook is exercised directly: the producer restarts, the injected conflict
+is consumed, and one final row remains. SQLite additionally calls the shared
+retry-bound case with its existing five-attempt cap (four retries); no retry
+policy changes. Transaction trait documentation requires an adapter-documented
+finite cap and no longer advertises a nonexistent transaction delete operation.
+
+| Files / finding | As-built correction | Reason |
+| --- | --- | --- |
+| `writer` errors / REQ-QA-W3-018 (.165) | A disconnected or shutdown owner returns `Closed`; a caught operational panic returns `Unavailable`. | Pyr ruling 01M93ZTAHWG4VE4Z6Z2YEM930K preserves the current classifications; the archived wave specification is not amended. |
+
+The existing SQLite OS hang watchdog moves unchanged in mechanism to
+`hexide_testing::HangGuard`, used directly by SQLite and sc-storage unit tests
+through dev-dependency edges only. Memory commit-gate predicates still follow
+explicit park/release signals; both wait directions have a failure-only 1800 s
+budget matching `hexide_testing::HANG_GUARD`. Their public conformance kit keeps
+no normal helper dependency. No production storage deadline changes.
+
+Reader operations now catch an operation panic before it can unwind the native
+worker and strand a single-worker pool. A deterministic test drives a real panic
+then executes a real SQLite query through that same one-worker pool. Writer
+panic replies retain supported string payloads as their error source, while the
+existing rollback, next-operation and shutdown assertions stay unchanged.
+Recovery advice distinguishes startup resource failures from path/configuration
+errors and explicitly treats a lost admitted-mutation reply as an unknown
+outcome. Reader-only failures receive read-specific advice; classifications,
+stable codes and retry flags are preserved.

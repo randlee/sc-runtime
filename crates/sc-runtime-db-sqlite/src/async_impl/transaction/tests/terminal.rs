@@ -3,7 +3,7 @@ use super::*;
 
 #[tokio::test]
 async fn submitted_commit_reports_its_true_outcome_after_producer_deadline() {
-    let _guard = crate::test_util::HangGuard::new();
+    let _guard = hexide_testing::HangGuard::new();
     struct ReleaseOnDrop(Option<std::sync::mpsc::Sender<()>>);
     impl ReleaseOnDrop {
         fn open(mut self) {

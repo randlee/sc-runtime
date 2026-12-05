@@ -3,7 +3,7 @@
 pub enum TransactionMode {
     /// The handle permits reads and rejects writes before calling the driver.
     ReadOnly,
-    /// The handle permits reads, writes, inserts and deletes.
+    /// The handle permits reads, writes and inserts.
     ReadWrite,
 }
 

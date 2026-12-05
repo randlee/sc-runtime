@@ -4,6 +4,7 @@ use sc_storage::{
     StorageValue as V, key_values, validate_key, validate_row_type,
 };
 use std::error::Error;
+#[cfg(any(feature = "async", feature = "blocking"))]
 use std::num::NonZeroU32;
 
 #[derive(Debug, PartialEq)]

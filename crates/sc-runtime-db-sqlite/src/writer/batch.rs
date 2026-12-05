@@ -246,11 +246,9 @@ fn finalize_queued_write(
             drop(savepoint);
             Err(error)
         }
-        Err(_) => {
+        Err(payload) => {
             drop(savepoint);
-            Err(crate::error::unavailable(
-                "sqlite writer operation panicked",
-            ))
+            Err(crate::error::writer_panic(payload))
         }
     }
 }

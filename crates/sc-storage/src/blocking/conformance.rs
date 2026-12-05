@@ -447,11 +447,13 @@ mod tests {
 
     #[test]
     fn blocking_double_passes_suite() {
+        let _guard = hexide_testing::HangGuard::new();
         run_blocking_suite(BlockingMemoryStorage::new).unwrap();
     }
 
     #[test]
     fn blocking_gate_releases_a_held_commit() {
+        let _guard = hexide_testing::HangGuard::new();
         let storage = BlockingMemoryStorage::new();
         let gate = storage.hold_commit();
         let worker_storage = storage.clone();
@@ -477,6 +479,7 @@ mod tests {
 
     #[test]
     fn blocking_conflicting_commit_retries_without_erasing_other_writer() {
+        let _guard = hexide_testing::HangGuard::new();
         use std::sync::atomic::{AtomicUsize, Ordering};
 
         let storage = BlockingMemoryStorage::new();
@@ -514,6 +517,7 @@ mod tests {
 
     #[test]
     fn blocking_read_only_transaction_does_not_replace_concurrent_write() {
+        let _guard = hexide_testing::HangGuard::new();
         use std::sync::mpsc;
 
         let storage = BlockingMemoryStorage::new();
@@ -525,12 +529,15 @@ mod tests {
                 TransactionSpec::new("read-only observer", TransactionMode::ReadOnly),
                 move |_| {
                     started_tx.send(()).unwrap();
-                    release_rx.recv().unwrap();
+                    hexide_testing::recv_guarded(
+                        &release_rx,
+                        &"blocking memory transaction release",
+                    );
                     Ok(())
                 },
             )
         });
-        started_rx.recv().unwrap();
+        hexide_testing::recv_guarded(&started_rx, &"blocking memory transaction started");
         BlockingStorage::<Item>::write(
             &storage,
             &crate::conformance::fixtures::item(2, "intervening", None),

@@ -146,6 +146,8 @@ fn panic_replies_are_typed_and_shutdown_drains_queued_work_and_joins() {
     assert_eq!(error.kind(), sc_storage::StorageErrorKind::Unavailable);
     assert_eq!(error.code(), crate::constants::CODE_SQLITE);
     assert!(!error.retryable());
+    let source = std::error::Error::source(&error).expect("retained operation panic");
+    assert_eq!(source.to_string(), "controlled native operation panic");
     assert_eq!(replies.next().unwrap().blocking_recv().unwrap().unwrap(), 1);
     assert_eq!(
         queue

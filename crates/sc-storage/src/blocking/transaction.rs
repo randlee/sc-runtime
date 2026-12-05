@@ -123,7 +123,8 @@ impl<'t> BlockingTransaction<'t> {
 }
 
 /// Atomic blocking transaction contract. A successful producer commits; an
-/// error rolls back. Adapters rerun the producer when a transaction aborts.
+/// error rolls back. Adapters rerun the producer only for `Conflict`, document a
+/// finite attempt cap, and return the final `Conflict` when it is exhausted.
 pub trait BlockingAtomicStorage: Send + Sync {
     /// Runs a producer with a handle borrowed from one open transaction.
     fn transaction<R, F>(&self, spec: TransactionSpec, producer: F) -> Result<R, StorageError>

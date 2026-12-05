@@ -25,6 +25,11 @@ pub struct SharedDb {
 }
 
 impl SharedDb {
+    /// Opens native connections and starts the writer/read workers synchronously.
+    /// Construction performs blocking SQLite I/O even when the async API is enabled.
+    ///
+    /// # Errors
+    /// Returns a classified storage error if a connection or worker cannot start.
     pub fn open_in_memory_with_observability(
         observability: Arc<dyn SqliteObservability>,
     ) -> Result<Self, StorageError> {
@@ -44,6 +49,12 @@ impl SharedDb {
         Self::assemble(target, observability, reader_lanes)
     }
 
+    /// Opens a file database and starts its native writer and reader workers.
+    /// Construction performs blocking filesystem and SQLite work; the async
+    /// feature applies to later storage operations, not this constructor.
+    ///
+    /// # Errors
+    /// Returns a classified storage error if the path, connection or worker setup fails.
     pub fn new(
         path: impl AsRef<Path>,
         observability: Arc<dyn SqliteObservability>,

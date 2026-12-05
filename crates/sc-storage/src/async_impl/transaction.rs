@@ -174,8 +174,9 @@ async fn tracked<T>(incomplete: &mut bool, future: impl Future<Output = T>) -> T
 ///
 /// Adapters call the producer afresh for every retry, and retry only kind
 /// `Conflict` from the producer or commit. The successful run's value is returned
-/// after commit. Read-only handles reject every write, insert and delete before
-/// calling the driver. The producer and its inputs need not be `'static`.
+/// after commit. Adapters document a finite attempt cap and return the final
+/// `Conflict` when it is exhausted. Read-only handles reject writes and inserts
+/// before calling the driver. The producer and its inputs need not be `'static`.
 pub trait AtomicStorage: Send + Sync {
     /// Runs a producer with a handle borrowed from one open transaction.
     ///

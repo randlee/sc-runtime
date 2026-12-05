@@ -126,6 +126,19 @@ mod async_suite {
     }
 
     #[tokio::test]
+    async fn conflicts_exhaust_the_documented_retry_bound() {
+        hexide_testing::await_guarded(
+            async {
+                let (_dir, path) = fresh_database();
+                let db = open(&path);
+                suite::conflicts_exhaust_the_retry_bound(&db, 5).await;
+            },
+            &"SQLite retry-bound conformance",
+        )
+        .await;
+    }
+
+    #[tokio::test]
     async fn full_async_suite() {
         let (_dir, _path) = fresh_database();
         tokio::time::timeout(

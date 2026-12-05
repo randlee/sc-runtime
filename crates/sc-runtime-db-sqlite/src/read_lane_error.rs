@@ -56,6 +56,25 @@ impl From<ReadLaneError> for StorageError {
             ReadLaneError::Unavailable { .. } => (K::Unavailable, CODE_SQLITE),
             ReadLaneError::Closed { .. } => (K::Closed, CODE_CHANNEL_CLOSED),
         };
-        crate::error::failure(kind, code, error.to_string()).with_source(error)
+        let recovery = match &error {
+            ReadLaneError::Saturated { .. } => {
+                "Retry the read when reader queue capacity is available."
+            }
+            ReadLaneError::DeadlineExpired { .. } => {
+                "Retry the read after resolving reader contention or the slow query."
+            }
+            ReadLaneError::Unavailable { .. } => {
+                "Inspect the reader operation or native resource failure before retrying."
+            }
+            ReadLaneError::Closed { .. } => "Reopen the database before submitting another read.",
+        };
+        StorageError::new(
+            kind,
+            code,
+            error.to_string(),
+            code == CODE_QUEUE_FULL,
+            recovery,
+        )
+        .with_source(error)
     }
 }

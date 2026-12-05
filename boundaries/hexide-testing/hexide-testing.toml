@@ -4,7 +4,7 @@ owner_crate_path = "hexide_testing"
 name = "hexide-testing"
 
 [public]
-facade = "HANG_GUARD, Now, Wait, Cancelled, virtual_time, recv_guarded, await_guarded, child"
+facade = "HangGuard, HANG_GUARD, Now, Wait, Cancelled, virtual_time, recv_guarded, await_guarded, child"
 
 [implementation]
 type = "library"
@@ -17,7 +17,7 @@ roots = []
 
 [dependencies]
 allowed_dependents = []
-allowed_dev_dependents = ["sc-config", "sc-runtime", "sc-transport", "sc-runtime-db-sqlite"]
+allowed_dev_dependents = ["sc-config", "sc-runtime", "sc-transport", "sc-runtime-db-sqlite", "sc-storage"]
 allowed_dependencies = []
 forbidden_edges = [
   "hexide-testing -> sc-storage",

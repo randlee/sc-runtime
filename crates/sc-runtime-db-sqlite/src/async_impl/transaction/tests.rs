@@ -134,7 +134,7 @@ async fn cancelling_a_producer_rolls_back_and_frees_the_writer() {
 
 #[tokio::test]
 async fn controlled_deadline_drops_the_producer_and_marks_retry_unsafe() {
-    let _guard = crate::test_util::HangGuard::new();
+    let _guard = hexide_testing::HangGuard::new();
     let (_dir, db) = database(false).await;
     let Held {
         producer,

@@ -23,12 +23,11 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 pub(crate) const CHANNEL_CAPACITY: usize = 256;
-// Coalesce writes that arrive immediately after the first admission so one
-// SQLite commit can durably acknowledge the concurrent burst. This is private
-// to the sole writer ingress: callers, HTTP, TLS, and benchmark modes cannot
-// tune or bypass it.
+// A full native caller queue is retried within its admission deadline.
 #[cfg(feature = "blocking")]
 const SUBMIT_RETRY_INTERVAL: Duration = Duration::from_millis(5);
+// Coalesce immediately following admissions under the sole writer's private
+// budget, then acknowledge the burst after its native commit.
 const BATCH_TIME_BUDGET: Duration = Duration::from_millis(1);
 // Bound one write request long enough for a short lock wait + flush cycle while
 // still surfacing wedged durable-state work as an actionable timeout.
@@ -492,7 +491,7 @@ mod tests {
     use super::*;
     use crate::observability::NullSqliteObservability;
     use crate::shared_db::SharedDbTarget;
-    use crate::test_util::HangGuard;
+    use hexide_testing::HangGuard;
 
     #[derive(Default)]
     struct RecordingObservability(Mutex<Vec<SqliteObservabilityEvent>>);

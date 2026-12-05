@@ -16,3 +16,6 @@ default = ["async"]
 async = []
 blocking = []
 conformance = []
+
+[dev-dependencies]
+hexide-testing = { path = "../hexide-testing" }

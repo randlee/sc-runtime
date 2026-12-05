@@ -3,19 +3,36 @@ use crate::constants::*;
 use sc_storage::{StorageError, StorageErrorKind as K};
 
 pub(crate) fn failure(kind: K, code: &'static str, message: impl Into<String>) -> StorageError {
-    let recovery = match code {
-        "DBSQ.BLOCKING_CONTEXT" => {
+    let recovery = match (kind, code) {
+        (_, "DBSQ.BLOCKING_CONTEXT") => {
             "Run the blocking transaction on a separate native caller thread, outside the SQLite writer and transaction bridge threads."
         }
-        CODE_OPEN => "Check the database path and access permissions, then open it again.",
-        CODE_CHANNEL_CLOSED => {
-            "Reopen the database with SharedDb::new before submitting another operation."
+        (K::Unavailable, CODE_OPEN) => {
+            "Inspect native thread and runtime resources and the source error, then reopen the database."
         }
-        CODE_QUEUE_FULL => {
+        (_, CODE_OPEN) => {
+            "Check the database path, configuration and access permissions, then open it again."
+        }
+        (_, CODE_CHANNEL_CLOSED) => {
+            "An accepted mutation has an unknown outcome if its reply was lost; inspect the database and do not retry automatically. Reopen with SharedDb::new before submitting another operation."
+        }
+        (_, CODE_QUEUE_FULL) => {
             "Retry after capacity becomes available; this operation was not accepted."
         }
-        CODE_DEADLINE_EXCEEDED => {
+        (_, CODE_DEADLINE_EXCEEDED) => {
             "An accepted write may still commit after this deadline. Inspect the database to determine its outcome; do not retry automatically."
+        }
+        (K::Conflict, _) => {
+            "Repeat the whole transaction with a fresh producer after the serialization conflict."
+        }
+        (K::SchemaMismatch, _) => {
+            "Compare the registered row columns and types with the database schema before retrying."
+        }
+        (K::Constraint, _) => {
+            "Correct the refused row or inspect the table constraints and triggers before retrying."
+        }
+        (K::Unavailable, _) => {
+            "Inspect the source error and restore the storage resources before retrying."
         }
         _ => "Inspect the source error and correct the SQLite operation before retrying.",
     };
@@ -33,6 +50,24 @@ pub(crate) fn invalid(message: impl Into<String>) -> StorageError {
 }
 pub(crate) fn unavailable(message: impl Into<String>) -> StorageError {
     failure(K::Unavailable, CODE_SQLITE, message)
+}
+
+#[derive(Debug)]
+struct PanicSource(String);
+impl std::fmt::Display for PanicSource {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+impl std::error::Error for PanicSource {}
+
+pub(crate) fn writer_panic(payload: Box<dyn std::any::Any + Send>) -> StorageError {
+    let message = payload
+        .downcast_ref::<&str>()
+        .map(|text| (*text).to_owned())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "non-string operation panic payload".into());
+    unavailable("sqlite writer operation panicked").with_source(PanicSource(message))
 }
 
 pub(crate) fn sqlite_kind(error: &rusqlite::Error) -> K {
@@ -111,6 +146,17 @@ mod tests {
                 .extended_code,
             native_code
         );
+    }
+
+    #[test]
+    fn startup_and_lost_reply_recovery_match_the_failure() {
+        let startup = failure(K::Unavailable, CODE_OPEN, "timer runtime creation failed");
+        assert!(startup.recovery().contains("resources"));
+        assert!(!startup.recovery().contains("database path"));
+        let lost = failure(K::Closed, CODE_CHANNEL_CLOSED, "reply sender disappeared");
+        assert!(lost.recovery().contains("outcome"));
+        assert!(lost.recovery().contains("do not retry automatically"));
+        assert!(!lost.retryable());
     }
 
     #[test]

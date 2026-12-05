@@ -157,6 +157,26 @@ where
                 tx.insert(&pair()).await?;
                 assert_eq!(tx.read::<Pair>(&pair_key()).await?, Some(pair()));
                 let filter = Filter::new(vec![])?;
+                let matching = Filter::new(vec![crate::Condition::new::<Item>(
+                    "label",
+                    crate::FilterOperator::Eq,
+                    vec![V::Text("inside".into())],
+                )?])?;
+                assert_eq!(
+                    tx.read_where::<Item>(&matching, &by("label", true)?, NonZeroU32::MIN)
+                        .await?,
+                    std::slice::from_ref(&stored)
+                );
+                let excluded = Filter::new(vec![crate::Condition::new::<Item>(
+                    "score",
+                    crate::FilterOperator::Gt,
+                    vec![V::Integer(5)],
+                )?])?;
+                assert!(
+                    tx.read_where::<Item>(&excluded, &by("label", true)?, NonZeroU32::MIN)
+                        .await?
+                        .is_empty()
+                );
                 assert_eq!(tx.count::<Item>(&filter).await?, 1);
                 assert_eq!(tx.count::<Pair>(&filter).await?, 1);
                 assert_eq!(

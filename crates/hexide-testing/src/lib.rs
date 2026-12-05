@@ -92,6 +92,53 @@ pub fn child(program: &str, environment: &BTreeMap<String, String>) -> Command {
     command
 }
 
+/// An OS-clock scope guard for tests that advance Tokio time or block native threads.
+/// Expiry aborts the test process; it never determines a normal test outcome.
+pub struct HangGuard {
+    cancel: Option<std::sync::mpsc::Sender<()>>,
+    worker: Option<std::thread::JoinHandle<()>>,
+}
+impl HangGuard {
+    /// Starts the failure-only OS watchdog.
+    ///
+    /// # Panics
+    /// Panics if the watchdog thread cannot be started.
+    #[must_use]
+    pub fn new() -> Self {
+        let (cancel, cancelled) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            // A paused-clock regression may keep yielding forever; only a hang aborts, never a normal test outcome.
+            if matches!(
+                cancelled.recv_timeout(HANG_GUARD),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            ) {
+                eprintln!("test scope hung for 1800 seconds");
+                std::process::abort();
+            }
+        });
+        Self {
+            cancel: Some(cancel),
+            worker: Some(worker),
+        }
+    }
+}
+impl Drop for HangGuard {
+    fn drop(&mut self) {
+        if let Some(cancel) = self.cancel.take() {
+            let _ = cancel.send(());
+        }
+        if let Some(worker) = self.worker.take() {
+            worker.join().expect("hang guard thread");
+        }
+    }
+}
+
+impl Default for HangGuard {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
