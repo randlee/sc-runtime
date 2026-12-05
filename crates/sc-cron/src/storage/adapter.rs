@@ -161,76 +161,80 @@ impl CronStorage {
         late: bool,
         admission: crate::CommitAdmission,
     ) -> Result<Value, CronError> {
-        let committed = if changed {
-            crate::PersistenceOutcome::Committed
-        } else {
-            crate::PersistenceOutcome::NoMutationAttempted
+        let outcome = crate::TransactionOutcome {
+            admission,
+            persistence: match changed {
+                true => crate::PersistenceOutcome::Committed,
+                false => crate::PersistenceOutcome::NoMutationAttempted,
+            },
+            completed_after_cutoff: late,
         };
-        if result.is_ok()
-            && let Some(context) = &context
-            && context.cleanup
-        {
-            context.state.record_cleanup(crate::TransactionOutcome {
-                admission,
-                persistence: committed,
-                completed_after_cutoff: late,
-            });
-        }
         match result {
-            Ok(value) => {
-                if let Some(context) = context
-                    && let Err(error) = context.check()
-                {
-                    return Err(with_outcome(
-                        if changed && late {
-                            crate::error::deadline_exceeded()
-                        } else {
-                            error
-                        },
-                        crate::TransactionOutcome {
-                            admission,
-                            persistence: committed,
-                            completed_after_cutoff: late,
-                        },
-                    ));
-                }
-                Ok(value)
-            }
-            Err(error) => {
-                if let Some(refusal) = refusal {
-                    let persistence = if changed {
-                        crate::PersistenceOutcome::RolledBack
-                    } else {
-                        crate::PersistenceOutcome::NoMutationAttempted
-                    };
-                    return Err(with_outcome(
-                        refusal,
-                        crate::TransactionOutcome {
-                            admission: crate::CommitAdmission::Vetoed,
-                            persistence,
-                            completed_after_cutoff: late,
-                        },
-                    ));
-                }
-                Err(if changed {
-                    self.quarantined.store(true, Ordering::Release);
-                    let outcome = crate::TransactionOutcome {
-                        admission,
-                        persistence: crate::PersistenceOutcome::Indeterminate,
-                        completed_after_cutoff: late,
-                    };
-                    StoreError::new(
-                        StoreErrorKind::Indeterminate,
-                        "operation_persistence_indeterminate",
-                    )
-                    .with_source(error)
-                    .with_transaction_outcome(outcome)
-                    .into()
-                } else {
-                    storage_error(error)
-                })
-            }
+            Ok(value) => self.finish_success(value, context, outcome),
+            Err(error) => Err(self.finish_error(error, refusal, outcome)),
         }
+    }
+
+    fn finish_success(
+        &self,
+        value: Value,
+        context: Option<crate::StoreOperationContext>,
+        outcome: crate::TransactionOutcome,
+    ) -> Result<Value, CronError> {
+        if let Some(context) = context.as_ref().filter(|context| context.cleanup) {
+            context.state.record_cleanup(outcome);
+        }
+        if let Some(context) = context
+            && let Err(error) = context.check()
+        {
+            return Err(with_outcome(
+                if outcome.persistence == crate::PersistenceOutcome::Committed
+                    && outcome.completed_after_cutoff
+                {
+                    crate::error::deadline_exceeded()
+                } else {
+                    error
+                },
+                outcome,
+            ));
+        }
+        Ok(value)
+    }
+
+    fn finish_error(
+        &self,
+        error: StorageError,
+        refusal: Option<CronError>,
+        outcome: crate::TransactionOutcome,
+    ) -> CronError {
+        if let Some(refusal) = refusal {
+            let persistence = match outcome.persistence {
+                crate::PersistenceOutcome::Committed => crate::PersistenceOutcome::RolledBack,
+                _ => crate::PersistenceOutcome::NoMutationAttempted,
+            };
+            return with_outcome(
+                refusal,
+                crate::TransactionOutcome {
+                    admission: crate::CommitAdmission::Vetoed,
+                    persistence,
+                    ..outcome
+                },
+            );
+        }
+        if outcome.persistence == crate::PersistenceOutcome::NoMutationAttempted {
+            return storage_error(error);
+        }
+        self.quarantined.store(true, Ordering::Release);
+        StoreError::new(
+            StoreErrorKind::Indeterminate,
+            "operation_persistence_indeterminate",
+        )
+        .with_source(error)
+        .with_transaction_outcome(crate::TransactionOutcome {
+            persistence: crate::PersistenceOutcome::Indeterminate,
+            ..outcome
+        })
+        .into()
     }
 
     pub(super) fn check_ready(
