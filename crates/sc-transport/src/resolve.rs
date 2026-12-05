@@ -35,7 +35,7 @@ use crate::error::TransportError;
 /// ```
 pub fn instance_root(app: &AppName) -> Result<PathBuf, TransportError> {
     let base = user_base()?;
-    Ok(instance_root_from_base(app, &base))
+    instance_root_from_base(app, Some(&base))
 }
 
 /// Builds `<base>/<app>`.
@@ -44,8 +44,21 @@ pub fn instance_root(app: &AppName) -> Result<PathBuf, TransportError> {
 /// function. The directory is not created. The function stays crate-private
 /// so tests can supply a base without publishing a second resolver.
 ///
-pub(crate) fn instance_root_from_base(app: &AppName, base: &Path) -> PathBuf {
-    base.join(app.as_str())
+pub(crate) fn instance_root_from_base(
+    app: &AppName,
+    base: Option<&Path>,
+) -> Result<PathBuf, TransportError> {
+    let Some(base) = base else {
+        return Err(TransportError::instance_root(
+            "per-user base directory is absent",
+        ));
+    };
+    if base.as_os_str().is_empty() {
+        return Err(TransportError::instance_root(
+            "per-user base directory is empty",
+        ));
+    }
+    Ok(base.join(app.as_str()))
 }
 
 /// Resolves one endpoint from the first source that supplies a value.
@@ -179,7 +192,7 @@ mod tests {
         assert!(matches!(
             &err,
             TransportError::MissingTcpPort { code, detail }
-                if *code == "TRANSPORT.MISSING_TCP_PORT" && detail.contains("tcp_port")
+                if *code == "TRANSPORT.MISSING_TCP_PORT" && *detail == crate::constants::MISSING_TCP_PORT_DETAIL
         ));
         assert!(err.to_string().contains("tcp_port"), "{err}");
     }
@@ -189,11 +202,24 @@ mod tests {
         let one = tempfile::tempdir().unwrap();
         let two = tempfile::tempdir().unwrap();
         let name = AppName::new("app-a").unwrap();
-        let first = instance_root_from_base(&name, one.path());
-        let second = instance_root_from_base(&name, two.path());
+        let first = instance_root_from_base(&name, Some(one.path())).unwrap();
+        let second = instance_root_from_base(&name, Some(two.path())).unwrap();
         assert_ne!(first, second);
         assert!(first.starts_with(one.path()));
         assert!(second.starts_with(two.path()));
+    }
+
+    #[test]
+    fn absent_and_empty_bases_are_typed_errors() {
+        let name = AppName::new("app-a").unwrap();
+        for base in [None, Some(Path::new(""))] {
+            let error = instance_root_from_base(&name, base).unwrap_err();
+            assert!(matches!(
+                error,
+                TransportError::InstanceRootUnavailable { .. }
+            ));
+            assert_eq!(error.code(), "TRANSPORT.INSTANCE_ROOT_UNAVAILABLE");
+        }
     }
 
     #[test]

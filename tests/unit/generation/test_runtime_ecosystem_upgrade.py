@@ -362,6 +362,35 @@ class GenericProjectionTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("test result: ok.", result.stdout)
+            timeout_test = run_cargo(
+                [
+                    "cargo",
+                    "test",
+                    "-p",
+                    cli,
+                    "--lib",
+                    "uncertain_cron_mutations_reconcile_in_human_and_json_outputs",
+                ],
+                cwd=app,
+                timeout=OWNED.FAILURE_GUARD,
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+            )
+            self.assertEqual(
+                timeout_test.returncode, 0, timeout_test.stdout + timeout_test.stderr
+            )
+            self.assertIn("test result: ok.", timeout_test.stdout)
+            mcp_test = run_cargo(
+                ["cargo", "test", "-p", cli, "--test", "widget_mcp"],
+                cwd=app,
+                timeout=OWNED.FAILURE_GUARD,
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+            )
+            self.assertEqual(mcp_test.returncode, 0, mcp_test.stdout + mcp_test.stderr)
+            self.assertIn("test result: ok.", mcp_test.stdout)
 
 
 if __name__ == "__main__":

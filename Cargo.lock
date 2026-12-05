@@ -825,6 +825,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
+name = "hexide-testing"
+version = "0.1.0"
+dependencies = [
+ "tokio",
+]
+
+[[package]]
 name = "http"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2120,6 +2127,7 @@ dependencies = [
 name = "sc-config"
 version = "0.4.0"
 dependencies = [
+ "hexide-testing",
  "serde",
  "serde-saphyr",
  "serde_json",
@@ -2233,6 +2241,7 @@ name = "sc-runtime"
 version = "0.4.0"
 dependencies = [
  "axum",
+ "hexide-testing",
  "http-body-util",
  "reqwest",
  "rmcp",
@@ -2254,9 +2263,8 @@ version = "0.4.0"
 dependencies = [
  "rusqlite",
  "sc-lint-attributes 0.8.9",
+ "sc-runtime-db-sqlite",
  "sc-storage",
- "serde",
- "serde_json",
  "tempfile",
  "tokio",
  "tracing",
@@ -2271,6 +2279,7 @@ name = "sc-transport"
 version = "0.4.0"
 dependencies = [
  "axum",
+ "hexide-testing",
  "reqwest",
  "sc-transport",
  "serde",

@@ -340,6 +340,10 @@ async fn serve(
     if let Some(on_bound) = control.on_bound.take() {
         on_bound(bound);
     }
+    #[cfg(test)]
+    if let Some(gate) = control.bound_gate.take() {
+        let _ = gate.await;
+    }
     let drain = control.drain;
     let cancel = control.shutdown.take();
     let (drain_tx, drain_rx) = tokio::sync::watch::channel(false);

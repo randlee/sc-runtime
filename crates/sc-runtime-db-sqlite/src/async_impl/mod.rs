@@ -1,6 +1,6 @@
 //! The generic asynchronous storage port over the copied SQLite machinery.
-use crate::writer::ops::{ReadKind, ReadOp, ReadOutput, WriteOp, decode};
-use crate::{AtmError, SharedDb};
+use crate::SharedDb;
+use crate::writer::ops::{ReadKind, ReadOp, ReadOutput, WriteOp, count, decode};
 use sc_storage::{Filter, Order, StorageError, StorageRow, StorageValue};
 use std::num::NonZeroU32;
 
@@ -8,12 +8,9 @@ impl SharedDb {
     async fn read_op<T: StorageRow>(&self, kind: ReadKind) -> Result<ReadOutput, StorageError> {
         let operation = ReadOp::new::<T>(kind)?;
         self.read_with_deadline_async(self.read_pool.request_deadline(), move |connection| {
-            operation
-                .execute(connection)
-                .map_err(|error| AtmError::mailbox_read(error.to_string()).with_cause(error))
+            operation.execute(connection)
         })
         .await
-        .map_err(Into::into)
     }
 }
 
@@ -28,8 +25,7 @@ impl<T: StorageRow> sc_storage::Storage<T> for SharedDb {
         self.writer
             .submit_async(WriteOp::write(row)?)
             .await
-            .map_err(Into::into)
-            .and_then(crate::writer::ops::written)
+            .map(|_| ())
     }
 }
 
@@ -44,6 +40,15 @@ impl<T: StorageRow> sc_storage::StorageQuery<T> for SharedDb {
             self.read_op::<T>(ReadKind::Where(filter.clone(), order.clone(), limit.get()))
                 .await?,
         )
+    }
+    async fn count(&self, filter: &Filter) -> Result<u64, StorageError> {
+        count(self.read_op::<T>(ReadKind::Count(filter.clone())).await?)
+    }
+    async fn delete(&self, key: &[StorageValue]) -> Result<bool, StorageError> {
+        self.writer
+            .submit_async(WriteOp::delete::<T>(key)?)
+            .await
+            .map(|n| n != 0)
     }
 }
 #[cfg(test)]

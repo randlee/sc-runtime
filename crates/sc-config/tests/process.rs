@@ -7,7 +7,7 @@ use tokio::process::Command;
 use serde_json::json;
 use support::{TempDir, write_file};
 
-const CHILD_HANG_GUARD: std::time::Duration = std::time::Duration::from_secs(1800);
+use hexide_testing::HANG_GUARD;
 
 #[test]
 fn child_entry() {
@@ -76,7 +76,7 @@ async fn child_output(command: &mut Command) -> std::process::Output {
     let mut stderr = child.stderr.take().expect("child stderr");
     let mut captured_stdout = Vec::new();
     let mut captured_stderr = Vec::new();
-    let outcome = tokio::time::timeout(CHILD_HANG_GUARD, async {
+    let outcome = tokio::time::timeout(HANG_GUARD, async {
         let (status, stdout_result, stderr_result) = tokio::join!(
             child.wait(),
             stdout.read_to_end(&mut captured_stdout),

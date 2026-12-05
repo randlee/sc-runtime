@@ -5,7 +5,7 @@
 //! Endpoint text stays with `sc-transport`. This module does not choose an
 //! address or a port.
 //!
-//! Startup signals the caller once the daemon has bound its listener. Drop and
+//! Startup signals the caller after a health request reaches the daemon. Drop and
 //! [`shutdown`](DaemonFixture::shutdown) join the daemon thread until `run`
 //! returns. They do not detach it. [`shutdown`](DaemonFixture::shutdown)
 //! returns [`RuntimeError`] when `run` fails or the thread panics.
@@ -25,6 +25,13 @@ use crate::error::{RuntimeError, TransportStep};
 use crate::shutdown::RunControl;
 
 type Serving = Result<Endpoint, RuntimeError>;
+
+#[cfg(test)]
+struct StartupGate {
+    bound: oneshot::Sender<()>,
+    release: oneshot::Receiver<()>,
+    probe: oneshot::Sender<()>,
+}
 
 /// A daemon started through the production builder on a private instance root.
 ///
@@ -69,7 +76,14 @@ impl DaemonFixture {
             }
         };
         let builder = builder.with_instance_root(temp.path().to_path_buf());
-        spawn(builder, temp, cleanup).await
+        spawn(
+            builder,
+            temp,
+            cleanup,
+            #[cfg(test)]
+            None,
+        )
+        .await
     }
 
     /// Connected client for this daemon's bound endpoint.
@@ -115,6 +129,7 @@ async fn spawn<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(
     builder: DaemonBuilder<Ready, S, FStores, FRoutes>,
     temp: tempfile::TempDir,
     cleanup: FCleanup,
+    #[cfg(test)] gate: Option<StartupGate>,
 ) -> Result<DaemonFixture, RuntimeError>
 where
     S: Clone + Send + Sync + 'static,
@@ -138,13 +153,45 @@ where
             return Err(RuntimeError::serve_failed_io(error));
         }
     };
+    #[cfg(test)]
+    let (bound_gate, probe) = gate.map_or((None, None), |gate| {
+        (Some((gate.bound, gate.release)), Some(gate.probe))
+    });
     let thread = std::thread::spawn(move || {
-        runtime.block_on(run_until_stopped(builder, shutdown_rx, serving_tx, cleanup)) // allow: NFR-RUN-0002 fixture thread
+        runtime.block_on(run_until_stopped(
+            builder,
+            shutdown_rx,
+            serving_tx,
+            cleanup,
+            #[cfg(test)]
+            bound_gate,
+        )) // allow: NFR-RUN-0002 fixture thread
     });
     let mut owner = Running {
         shutdown: Some(shutdown_tx),
         thread: Some(JoinGuard::new(thread)),
     };
+    let (endpoint, client) = connect_ready(
+        &mut owner,
+        serving_rx,
+        #[cfg(test)]
+        probe,
+    )
+    .await?;
+    Ok(DaemonFixture {
+        client,
+        endpoint,
+        instance_root: root,
+        running: owner,
+        _temp: temp,
+    })
+}
+
+async fn connect_ready(
+    owner: &mut Running,
+    serving_rx: oneshot::Receiver<Serving>,
+    #[cfg(test)] probe: Option<oneshot::Sender<()>>,
+) -> Result<(Endpoint, Client), RuntimeError> {
     let endpoint = match tokio::time::timeout(STARTUP_BUDGET, serving_rx).await {
         Ok(Ok(Ok(endpoint))) => endpoint,
         Ok(Ok(Err(err))) => {
@@ -164,20 +211,48 @@ where
             )));
         }
     };
-    let client = match Client::new(endpoint.clone()) {
-        Ok(client) => client,
-        Err(err) => {
-            let _ = owner.stop_and_join().await;
-            return Err(RuntimeError::from_transport(TransportStep::Bind, err));
-        }
+    let client =
+        match Client::new_with_test_timeouts(endpoint.clone(), STARTUP_BUDGET, STARTUP_BUDGET) {
+            Ok(client) => client,
+            Err(err) => {
+                let _ = owner.stop_and_join().await;
+                return Err(RuntimeError::from_transport(TransportStep::Bind, err));
+            }
+        };
+    let health = tokio::time::timeout(
+        STARTUP_BUDGET,
+        client.get::<serde::de::IgnoredAny>("/health"),
+    );
+    #[cfg(test)]
+    let health = async {
+        let mut probe = probe;
+        tokio::pin!(health);
+        std::future::poll_fn(|cx| {
+            let polled = health.as_mut().poll(cx);
+            if polled.is_pending()
+                && let Some(probe) = probe.take()
+            {
+                let _ = probe.send(());
+            }
+            polled
+        })
+        .await
     };
-    Ok(DaemonFixture {
-        client,
-        endpoint,
-        instance_root: root,
-        running: owner,
-        _temp: temp,
-    })
+    let health = health.await;
+    match health {
+        Ok(Ok(_)) => {}
+        Ok(Err(error)) => {
+            let _ = owner.stop_and_join().await;
+            return Err(RuntimeError::from_transport(TransportStep::Bind, error));
+        }
+        Err(_) => {
+            let _ = owner.stop_and_join().await;
+            return Err(RuntimeError::serve_failed(format!(
+                "daemon did not serve /health within {STARTUP_BUDGET:?}"
+            )));
+        }
+    }
+    Ok((endpoint, client))
 }
 
 /// Owns shutdown and thread joining during startup and fixture use.
@@ -252,6 +327,7 @@ async fn run_until_stopped<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(
     shutdown_rx: oneshot::Receiver<()>,
     serving_tx: oneshot::Sender<Serving>,
     cleanup: FCleanup,
+    #[cfg(test)] gate: Option<(oneshot::Sender<()>, oneshot::Receiver<()>)>,
 ) -> Result<(), RuntimeError>
 where
     S: Clone + Send + Sync + 'static,
@@ -262,10 +338,24 @@ where
     Cleanup: Future<Output = ()> + Send + 'static,
 {
     let (bound_tx, bound_rx) = oneshot::channel();
-    let builder = builder.with_control(RunControl::detached(Some(shutdown_rx)));
+    let control = RunControl::detached(Some(shutdown_rx));
+    #[cfg(test)]
+    let (control, bound) = {
+        let mut control = control;
+        let bound = gate.map(|(bound, release)| {
+            control.bound_gate = Some(release);
+            bound
+        });
+        (control, bound)
+    };
+    let builder = builder.with_control(control);
     let serve = tokio::spawn(builder.run_with_cleanup_and_bound(
         move |endpoint| {
             let _ = bound_tx.send(endpoint);
+            #[cfg(test)]
+            if let Some(bound) = bound {
+                let _ = bound.send(());
+            }
         },
         cleanup,
     ));
@@ -303,6 +393,52 @@ mod join_tests {
     use super::{JoinGuard, RuntimeError, join_error};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn fixture_waits_for_a_serving_round_trip_after_bind() {
+        let temp = tempfile::tempdir().unwrap();
+        let config = crate::DaemonConfig {
+            endpoint_flag: Some("tcp:127.0.0.1:0".into()),
+            ..crate::DaemonConfig::default()
+        };
+        let app = sc_transport::AppName::new("fixture-startup").unwrap();
+        let builder = crate::Daemon::builder(&app, &config)
+            .stores(|| async { Ok(()) })
+            .routes(|()| utoipa_axum::router::OpenApiRouter::new())
+            .with_instance_root(temp.path().to_path_buf());
+        let (bound, observed) = tokio::sync::oneshot::channel();
+        let (release, wait) = tokio::sync::oneshot::channel();
+        let (probe, probing) = tokio::sync::oneshot::channel();
+        let fixture = tokio::spawn(super::spawn(
+            builder,
+            temp,
+            || async {},
+            Some(super::StartupGate {
+                bound,
+                release: wait,
+                probe,
+            }),
+        ));
+        tokio::time::timeout(super::STARTUP_BUDGET, observed)
+            .await
+            .unwrap()
+            .unwrap();
+        tokio::time::timeout(super::STARTUP_BUDGET, probing)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            !fixture.is_finished(),
+            "fixture completed before the listener served"
+        );
+        release.send(()).unwrap();
+        let fixture = tokio::time::timeout(super::STARTUP_BUDGET, fixture)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        fixture.shutdown().await.unwrap();
+    }
 
     #[tokio::test]
     async fn cancelled_join_task_is_not_reported_as_a_panic() {

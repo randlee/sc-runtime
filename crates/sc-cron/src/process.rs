@@ -329,34 +329,7 @@ pub(crate) async fn supervise_with_correlation(
     retry_interrupted: bool,
 ) -> Result<(Captured, Option<io::Error>), crate::CronError> {
     let result: io::Result<(Captured, Option<io::Error>)> = async {
-        let mut command = CommandWrap::with_new(spec.program, |command| {
-            command
-                .args(&spec.args)
-                .current_dir(spec.cwd)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped());
-            if let ChildEnv::Only { keep, set } = &spec.env {
-                command.env_clear();
-                for name in keep {
-                    if let Some(value) = std::env::var_os(name) {
-                        command.env(name, value);
-                    }
-                }
-                command.envs(set.iter().map(|(k, v)| (k, v)));
-            }
-        });
-        command.wrap(KillOnDrop);
-        #[cfg(unix)]
-        command.wrap(ProcessGroup::leader());
-        #[cfg(windows)]
-        command.wrap(JobObject);
-        let mut tree = Tree {
-            child: command
-                .spawn()
-                .map_err(|error| stage_error("spawn", error))?,
-            reaped: false,
-        };
+        let mut tree = spawn_tree(spec)?;
         let stdin = tree.child.stdin().take();
         let stdout = tree.child.stdout().take();
         let stderr = tree.child.stderr().take();
@@ -404,6 +377,37 @@ pub(crate) async fn supervise_with_correlation(
     }
     .await;
     result.map_err(|error| crate::CronError::HookFailed(error.to_string()))
+}
+
+fn spawn_tree(spec: &ChildSpec<'_>) -> io::Result<Tree> {
+    let mut command = CommandWrap::with_new(spec.program, |command| {
+        command
+            .args(&spec.args)
+            .current_dir(spec.cwd)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if let ChildEnv::Only { keep, set } = &spec.env {
+            command.env_clear();
+            for name in keep {
+                if let Some(value) = std::env::var_os(name) {
+                    command.env(name, value);
+                }
+            }
+            command.envs(set.iter().map(|(k, v)| (k, v)));
+        }
+    });
+    command.wrap(KillOnDrop);
+    #[cfg(unix)]
+    command.wrap(ProcessGroup::leader());
+    #[cfg(windows)]
+    command.wrap(JobObject);
+    Ok(Tree {
+        child: command
+            .spawn()
+            .map_err(|error| stage_error("spawn", error))?,
+        reaped: false,
+    })
 }
 
 fn stage_error(stage: &str, error: io::Error) -> io::Error {

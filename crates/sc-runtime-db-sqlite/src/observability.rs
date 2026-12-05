@@ -1,4 +1,3 @@
-use crate::AtmErrorCode;
 use sc_storage::StorageError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,7 +20,7 @@ pub struct SqliteObservabilityEvent {
     pub action: &'static str,
     pub outcome: SqliteObservabilityOutcome,
     pub message: String,
-    pub error_code: Option<AtmErrorCode>,
+    pub error_code: Option<&'static str>,
     pub queue_wait_ms: Option<u64>,
     pub run_time_ms: Option<u64>,
     pub queue_depth: Option<u64>,
@@ -32,7 +31,7 @@ impl SqliteObservabilityEvent {
         action: &'static str,
         outcome: SqliteObservabilityOutcome,
         message: impl Into<String>,
-        error_code: Option<AtmErrorCode>,
+        error_code: Option<&'static str>,
     ) -> Self {
         Self {
             action,

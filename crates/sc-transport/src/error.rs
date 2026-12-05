@@ -325,7 +325,7 @@ impl TransportError {
     pub(crate) fn missing_tcp_port() -> Self {
         Self::MissingTcpPort {
             code: CODE_MISSING_TCP_PORT,
-            detail: "no tcp_port configured",
+            detail: crate::constants::MISSING_TCP_PORT_DETAIL,
         }
     }
 
@@ -446,13 +446,13 @@ impl TransportError {
 
 impl fmt::Display for TransportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}: {}; {}",
-            self.code(),
-            self.fact_text(),
-            self.recovery()
-        )
+        let fact = format!("{}: {}", self.code(), self.fact_text());
+        let recovery = self.recovery();
+        if fact.contains(recovery) {
+            f.write_str(&fact)
+        } else {
+            write!(f, "{fact}; {recovery}")
+        }
     }
 }
 
@@ -487,7 +487,7 @@ mod tests {
             (
                 TransportError::missing_tcp_port(),
                 "",
-                "no tcp_port configured",
+                crate::constants::MISSING_TCP_PORT_DETAIL,
             ),
             (
                 TransportError::instance_root("missing root"),

@@ -12,6 +12,8 @@ pub enum StorageErrorKind {
     Timeout,
     /// The storage owner has shut down.
     Closed,
+    /// No worker or owner can take the request now; retrying may succeed.
+    Unavailable,
     /// A transaction must be repeated after a serialization failure.
     Conflict,
     /// A schema registration was refused.
@@ -21,7 +23,7 @@ pub enum StorageErrorKind {
 }
 
 /// Typed storage failure, retaining the original engine source when present.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct StorageError {
     kind: StorageErrorKind,
     code: &'static str,
@@ -54,13 +56,6 @@ impl StorageError {
     #[must_use]
     pub fn with_source(mut self, source: impl Error + Send + Sync + 'static) -> Self {
         self.source = Some(Arc::new(source));
-        self
-    }
-
-    /// Retains an engine error shared by several callers without another wrapper.
-    #[must_use]
-    pub fn with_shared_source(mut self, source: Arc<dyn Error + Send + Sync>) -> Self {
-        self.source = Some(source);
         self
     }
 

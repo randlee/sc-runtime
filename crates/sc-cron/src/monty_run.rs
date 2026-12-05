@@ -172,9 +172,16 @@ pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
         clock,
     };
     match tokio::task::spawn_blocking(move || {
-        execute_feed_with_logger(
-            session, &source, phase, generation, left, &hook, &deadlines, &execution,
-        )
+        let (mut session, call_budget) =
+            match open_session(session, &source, generation, left, &deadlines, &execution) {
+                Ok(ready) => ready,
+                Err(done) => return done,
+            };
+        session
+            .repl
+            .tracker_mut()
+            .set_max_feed_duration(feed_budget(call_budget));
+        resume_started_feed(session, phase, &hook, &deadlines, &execution)
     })
     .await
     {
@@ -197,33 +204,6 @@ struct FeedDeadlines {
     host: Instant,
     injected: Instant,
     clock: Arc<dyn crate::Clock>,
-}
-
-/// Runs one blocking feed while preserving the injected logger handle.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "one feed carries source, session, run context, registry and logger"
-)]
-fn execute_feed_with_logger(
-    session: Option<MontySession>,
-    source: &str,
-    phase: HookEvent,
-    generation: Generation,
-    budget: Duration,
-    hook: &Value,
-    deadlines: &FeedDeadlines,
-    execution: &FeedEnv,
-) -> FeedDone {
-    let (mut session, call_budget) =
-        match open_session(session, source, generation, budget, deadlines, execution) {
-            Ok(ready) => ready,
-            Err(done) => return done,
-        };
-    session
-        .repl
-        .tracker_mut()
-        .set_max_feed_duration(feed_budget(call_budget));
-    resume_started_feed(session, phase, hook, deadlines, execution)
 }
 
 /// Keeps a repl only when its generation matches, otherwise compiles `source`.
@@ -377,6 +357,15 @@ fn feed_budget(budget: Duration) -> Duration {
     }
 }
 
+fn new_repl(budget: Duration) -> MontyRepl {
+    let limits = ResourceLimits::default().max_feed_duration(feed_budget(budget));
+    MontyRepl::new(
+        "sc-cron-hook",
+        ResourceTracker::new(limits),
+        CompileOptions::default(),
+    )
+}
+
 fn compile(
     source: &str,
     generation: Generation,
@@ -384,12 +373,7 @@ fn compile(
     deadlines: &FeedDeadlines,
     execution: &FeedEnv,
 ) -> Result<MontySession, FeedDone> {
-    let limits = ResourceLimits::default().max_feed_duration(budget);
-    let repl = MontyRepl::new(
-        "sc-cron-hook",
-        ResourceTracker::new(limits),
-        CompileOptions::default(),
-    );
+    let repl = new_repl(budget);
     let hook = serde_json::json!({});
     let progress = repl
         .feed_start(
@@ -732,6 +716,47 @@ fn timed_out() -> FeedDone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn native_interpreter_enforces_the_feed_budget() {
+        const CHILD: &str = "SC_CRON_VM_BUDGET_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            let result = new_repl(Duration::ZERO).feed_start(
+                "while True:\n    pass\n",
+                NamedValues::new(),
+                PrintWriter::Disabled,
+            );
+            match result {
+                Err(error) => assert_eq!(error.error.exc_type(), ExcType::TimeoutError),
+                Ok(_) => panic!("interpreter completed without enforcing its feed budget"),
+            }
+            return;
+        }
+        let mut child = tokio::process::Command::new(std::env::current_exe().unwrap());
+        child
+            .args([
+                "--exact",
+                "monty_run::tests::native_interpreter_enforces_the_feed_budget",
+                "--nocapture",
+            ])
+            .env_clear()
+            .env(CHILD, "1")
+            .kill_on_drop(true);
+        let output = tokio::time::timeout(crate::ManualClock::HANG_GUARD, child.output())
+            .await
+            .expect("native interpreter hang guard")
+            .expect("interpreter child");
+        assert!(
+            output.status.success(),
+            "interpreter child failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            stdout.contains("running 1 test"),
+            "interpreter child did not run the test: {stdout}"
+        );
+    }
 
     #[test]
     fn callback_cutoff_is_checked_after_one_dispatch() {

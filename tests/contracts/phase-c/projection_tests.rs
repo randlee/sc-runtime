@@ -473,13 +473,20 @@ fn successful_cli_cron_debug_redacts_each_sensitive_value_without_changing_reque
             }
         }
         match command {
-            cli::Command::Cron {
-                request: parsed,
+            cli::CliArgs {
                 endpoint,
                 json,
+                command:
+                    cli::CliCommand::Cron {
+                        action: cli::cron_commands::CronAction::Start { request: parsed },
+                    },
             } => {
+                let parsed: CronRequest =
+                    serde_json::from_str(&parsed).expect("validated CLI request");
+                let expected: CronRequest =
+                    serde_json::from_value(request).expect("canonical request");
                 assert_eq!(
-                    parsed, request,
+                    parsed, expected,
                     "diagnostic redaction must preserve dispatch data"
                 );
                 assert_eq!(endpoint.as_deref(), Some("tcp:CONFIDENTIAL_ENDPOINT"));

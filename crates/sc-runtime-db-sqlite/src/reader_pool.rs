@@ -13,8 +13,9 @@ use std::sync::{Arc, Mutex, Weak, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::{AtmError, ReadLaneError};
+use crate::ReadLaneError;
 use rusqlite::{Connection, InterruptHandle};
+use sc_storage::StorageError;
 
 use crate::shared_db::SharedDbTarget;
 use crate::shared_db_reader_lanes::open_read_connection_for_target;
@@ -170,10 +171,11 @@ struct Worker {
 
 struct WorkerRegistry {
     active: Vec<Worker>,
-    retired: Vec<thread::JoinHandle<()>>,
+    retired: Vec<(thread::JoinHandle<()>, Arc<WorkerState>)>,
 }
 
 struct WorkerState {
+    completed: AtomicBool,
     quarantined: AtomicBool,
     active_request: Mutex<Option<RequestId>>,
     #[cfg(test)]
@@ -186,6 +188,16 @@ struct WorkerState {
     reclaimed: Mutex<Option<std::sync::mpsc::Sender<RequestId>>>,
     #[cfg(test)]
     exited: Mutex<Option<mpsc::Sender<()>>>,
+}
+
+#[cfg(test)]
+impl WorkerState {
+    fn record_exit(&self, worker_exit_count: &AtomicUsize) {
+        worker_exit_count.fetch_add(1, Ordering::Relaxed);
+        if let Some(sender) = self.exited.lock().expect("test exit signal").as_ref() {
+            let _ = sender.send(());
+        }
+    }
 }
 
 #[cfg(test)]
@@ -237,7 +249,7 @@ impl ReaderPool {
         lane: &'static str,
         target: Arc<SharedDbTarget>,
         config: ReaderPoolConfig,
-    ) -> Result<Self, AtmError> {
+    ) -> Result<Self, StorageError> {
         Self::start_with_watchdog(lane, target, config, Arc::new(spawn_quarantine_watchdog))
     }
 
@@ -246,7 +258,7 @@ impl ReaderPool {
         target: Arc<SharedDbTarget>,
         config: ReaderPoolConfig,
         watchdog: QuarantineWatchdog,
-    ) -> Result<Self, AtmError> {
+    ) -> Result<Self, StorageError> {
         let inner = Arc::new(PoolInner {
             lane,
             target,
@@ -286,6 +298,11 @@ impl ReaderPool {
         Ok(pool)
     }
 
+    #[cfg(test)]
+    pub(crate) fn freeze_clock(&self) {
+        *self.inner.now.lock().expect("test clock") = Some(Instant::now());
+    }
+
     fn now(&self) -> Instant {
         #[cfg(test)]
         if let Some(now) = *self
@@ -308,7 +325,7 @@ impl ReaderPool {
         T: Send + 'static,
         F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
     {
-        self.submit_at(deadline_at(deadline)?, deadline, operation)
+        self.submit_at(deadline_at(self.now(), deadline)?, deadline, operation)
             .await
     }
 
@@ -376,7 +393,7 @@ impl ReaderPool {
                     .metrics
                     .queue_depth
                     .fetch_sub(1, Ordering::Relaxed);
-                return Err(ReadLaneError::Unavailable {
+                return Err(ReadLaneError::Closed {
                     message: "reader worker stopped".to_owned(),
                 });
             }
@@ -385,7 +402,7 @@ impl ReaderPool {
         let remaining = expires_at.saturating_duration_since(self.now());
         match tokio::time::timeout(remaining, response).await {
             Err(_) => Err(self.expire_waiting_request(reservation, request_id, deadline)),
-            Ok(Err(_)) => Err(ReadLaneError::Unavailable {
+            Ok(Err(_)) => Err(ReadLaneError::Closed {
                 message: "reader worker closed its reply channel".to_owned(),
             }),
             Ok(Ok(result)) => result,
@@ -472,9 +489,8 @@ impl Drop for PoolShutdownGuard {
     }
 }
 
-fn deadline_at(deadline: Duration) -> Result<Instant, ReadLaneError> {
-    Instant::now()
-        .checked_add(deadline)
+fn deadline_at(now: Instant, deadline: Duration) -> Result<Instant, ReadLaneError> {
+    now.checked_add(deadline)
         .ok_or_else(|| deadline_expired("computing reader deadline", deadline))
 }
 
@@ -499,7 +515,7 @@ impl PoolInner {
             .len()
     }
 
-    fn spawn_worker(self: &Arc<Self>, id: usize) -> Result<(), AtmError> {
+    fn spawn_worker(self: &Arc<Self>, id: usize) -> Result<(), StorageError> {
         // Hold the registry lock through registration so shutdown either sees
         // this worker's handle or prevents it from being created at all.
         let mut workers = self
@@ -507,15 +523,17 @@ impl PoolInner {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if self.shutting_down.load(Ordering::Acquire) {
-            return Err(AtmError::daemon_unavailable(format!(
-                "SQLite {} reader pool is shutting down",
-                self.lane
-            )));
+            return Err(crate::error::failure(
+                sc_storage::StorageErrorKind::Closed,
+                crate::constants::CODE_CHANNEL_CLOSED,
+                format!("SQLite {} reader pool is shutting down", self.lane),
+            ));
         }
         let connection = open_read_connection_for_target(self.target.as_ref())?;
         let interrupt = Arc::new(connection.get_interrupt_handle());
         let (sender, receiver) = tokio::sync::mpsc::channel(self.queue_per_worker);
         let state = Arc::new(WorkerState {
+            completed: AtomicBool::new(false),
             quarantined: AtomicBool::new(false),
             active_request: Mutex::new(None),
             #[cfg(test)]
@@ -537,7 +555,6 @@ impl PoolInner {
         let lane = self.lane;
         #[cfg(test)]
         let worker_exit_count = Arc::clone(&self.worker_exit_count);
-        #[cfg(test)]
         let exit_state = Arc::clone(&worker_state);
         let handle = thread::Builder::new()
             .name(format!("atm-sqlite-{lane}-reader-{id}"))
@@ -555,20 +572,18 @@ impl PoolInner {
                 if retired && let Some(pool) = Weak::upgrade(&weak) {
                     pool.retire_and_replace(id);
                 }
+                // No SQLite work or registry updates follow this completion witness.
+                exit_state.completed.store(true, Ordering::Release);
                 #[cfg(test)]
-                {
-                    worker_exit_count.fetch_add(1, Ordering::Relaxed);
-                    if let Some(sender) =
-                        exit_state.exited.lock().expect("test exit signal").as_ref()
-                    {
-                        let _ = sender.send(());
-                    }
-                }
+                exit_state.record_exit(&worker_exit_count);
             })
             .map_err(|error| {
-                AtmError::daemon_unavailable(format!(
-                    "failed to start SQLite {lane} reader worker {id}: {error}"
-                ))
+                crate::error::failure(
+                    sc_storage::StorageErrorKind::Unavailable,
+                    crate::constants::CODE_OPEN,
+                    format!("failed to start SQLite {lane} reader worker {id}: {error}"),
+                )
+                .with_source(error)
             })?;
         workers.active.push(Worker {
             id,
@@ -582,7 +597,7 @@ impl PoolInner {
 
     fn reserve_worker(&self) -> Result<WorkerReservation, ReadLaneError> {
         if self.shutting_down.load(Ordering::Acquire) {
-            return Err(ReadLaneError::Unavailable {
+            return Err(ReadLaneError::Closed {
                 message: "reader pool is shutting down".to_owned(),
             });
         }
@@ -696,7 +711,7 @@ impl PoolInner {
     }
 
     fn retire_and_replace(self: &Arc<Self>, worker_id: usize) {
-        let was_quarantined = {
+        let (was_quarantined, completed) = {
             let mut workers = self
                 .workers
                 .lock()
@@ -710,9 +725,21 @@ impl PoolInner {
             };
             let worker = workers.active.remove(position);
             let was_quarantined = worker.state.quarantined.load(Ordering::Acquire);
-            workers.retired.push(worker.handle);
-            was_quarantined
+            workers.retired.push((worker.handle, worker.state));
+            let completed: Vec<_> = workers
+                .retired
+                .extract_if(.., |(_, state)| state.completed.load(Ordering::Acquire))
+                .map(|(handle, _)| handle)
+                .collect();
+            (was_quarantined, completed)
         };
+        // The completion witness excludes SQLite work and registry acquisition.
+        // Join outside the registry lock; unsignalled handles remain for shutdown.
+        for handle in completed {
+            if handle.join().is_err() {
+                tracing::warn!(lane = self.lane, "retired SQLite reader panicked");
+            }
+        }
         if !was_quarantined {
             return;
         }
@@ -772,7 +799,10 @@ impl PoolInner {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             (
                 std::mem::take(&mut workers.active),
-                std::mem::take(&mut workers.retired),
+                std::mem::take(&mut workers.retired)
+                    .into_iter()
+                    .map(|(handle, _)| handle)
+                    .collect::<Vec<_>>(),
             )
         };
         for worker in &active {
@@ -835,6 +865,8 @@ impl PoolInner {
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => {
                     drop(join_helper);
+                    #[cfg(feature = "test-util")]
+                    crate::test_util::assert_join_not_hung(self.config.shutdown_join_deadline);
                     tracing::warn!(
                         lane = self.lane,
                         timeout_ms = self.config.shutdown_join_deadline.as_millis(),
@@ -969,7 +1001,7 @@ mod tests {
 
     // Failure-only guard, matching the repository's native-I/O test guard.
     // Expiry panics; it never decides a normal lifecycle assertion.
-    const HANG_GUARD: Duration = Duration::from_secs(1800);
+    use crate::test_util::HANG_GUARD;
 
     fn signal<T>(receiver: &mpsc::Receiver<T>, message: &str) -> T {
         receiver
@@ -1046,11 +1078,72 @@ mod tests {
             pool_size: NonZeroUsize::new(pool_size).expect("non-zero test pool size"),
             queue_depth: NonZeroUsize::new(queue_depth).expect("non-zero test queue depth"),
             interrupt_grace,
-            request_deadline: Duration::from_secs(10),
-            shutdown_join_deadline: Duration::from_secs(1),
+            request_deadline: HANG_GUARD,
+            shutdown_join_deadline: HANG_GUARD,
             max_quarantined: NonZeroUsize::new(max_quarantined)
                 .expect("non-zero test quarantine budget"),
         }
+    }
+
+    #[tokio::test]
+    async fn held_shared_read_deadline_is_a_typed_timeout() {
+        use sc_storage::StorageErrorKind;
+        let config = crate::SharedReadPoolConfig {
+            pool: super::ReaderPoolConfig {
+                request_deadline: Duration::from_millis(10),
+                ..test_config(1, 1, Duration::ZERO, 1)
+            },
+        };
+        let mut db = crate::SharedDb::open_in_memory_with_reader_lanes(
+            Arc::new(crate::observability::NullSqliteObservability),
+            config,
+        )
+        .unwrap();
+        let (watchdog_tx, _watchdogs) = tokio::sync::mpsc::unbounded_channel();
+        db.read_pool = ReaderPool::start_with_watchdog(
+            "typed-deadline",
+            Arc::clone(&db.target),
+            config.pool,
+            Arc::new(move |_, check| {
+                assert!(watchdog_tx.send(check).is_ok());
+            }),
+        )
+        .unwrap();
+        *db.read_pool.inner.now.lock().unwrap() = Some(std::time::Instant::now());
+        require_worker_completion(&db.read_pool);
+        let (reclaimed_tx, reclaimed_rx) = mpsc::channel();
+        *db.read_pool.inner.workers.lock().unwrap().active[0]
+            .state
+            .reclaimed
+            .lock()
+            .unwrap() = Some(reclaimed_tx);
+        let (started_tx, started_rx) = mpsc::channel();
+        let (release, held) = tokio::sync::oneshot::channel();
+        let deadline = config.pool.request_deadline;
+        let mut read = Box::pin(db.read_with_deadline_async(deadline, move |connection| {
+            started_tx.send(()).unwrap();
+            held.blocking_recv().expect("test releases read");
+            connection
+                .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
+                .map_err(crate::error::writer_error)
+        }));
+        poll_pending(read.as_mut()).await;
+        signal(&started_rx, "read did not reach its hold gate");
+        // No intervening future poll: the operation is held before clock control and expiry.
+        tokio::time::pause();
+        tokio::time::advance(deadline).await;
+        let error = read.await.unwrap_err();
+        assert_eq!(error.kind(), StorageErrorKind::Timeout);
+        assert_eq!(error.code(), crate::constants::CODE_DEADLINE_EXCEEDED);
+        assert!(!error.retryable());
+        assert!(
+            std::error::Error::source(&error)
+                .unwrap()
+                .is::<crate::ReadLaneError>()
+        );
+        tokio::time::resume();
+        release.send(()).unwrap();
+        signal(&reclaimed_rx, "held read did not reclaim");
     }
 
     #[test]
@@ -1201,7 +1294,7 @@ mod tests {
     #[test]
     fn unrepresentable_reader_deadline_fails_closed() {
         assert_eq!(
-            deadline_at(Duration::MAX),
+            deadline_at(std::time::Instant::now(), Duration::MAX),
             Err(crate::ReadLaneError::DeadlineExpired {
                 stage: "computing reader deadline",
                 budget_ms: u64::MAX,
@@ -1373,6 +1466,105 @@ mod tests {
             .await
             .is_pending()
         );
+    }
+
+    async fn hold_quarantined_reader(
+        pool: &ReaderPool,
+    ) -> (
+        std::pin::Pin<
+            Box<impl std::future::Future<Output = Result<(), crate::ReadLaneError>> + '_>,
+        >,
+        mpsc::Sender<()>,
+        mpsc::Receiver<()>,
+    ) {
+        let reservation = pool.reserve_worker().expect("active reader");
+        let (exit_tx, exit_rx) = mpsc::channel();
+        *reservation.state.exited.lock().expect("exit signal") = Some(exit_tx);
+        let (started_tx, started_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let mut request = Box::pin(pool.submit(HANG_GUARD, move |_, _| {
+            started_tx.send(()).expect("test observes held reader");
+            signal(&release_rx, "quarantined reader release hung");
+            Ok(())
+        }));
+        poll_pending(request.as_mut()).await;
+        signal(&started_rx, "reader did not start");
+        let request_id = reservation.state.active_request.lock().unwrap().unwrap();
+        pool.inner
+            .quarantine_if_still_active(reservation.id, request_id);
+        assert!(reservation.state.quarantined.load(Ordering::Acquire));
+        (request, release_tx, exit_rx)
+    }
+
+    #[tokio::test]
+    async fn repeated_replacements_reclaim_completed_retired_handles() {
+        let pool = test_pool(test_config(1, 1, Duration::ZERO, 1));
+        require_worker_completion(&pool);
+        let inner = Arc::clone(&pool.inner);
+        const REPLACEMENTS: usize = 12;
+        for cycle in 0..REPLACEMENTS {
+            let (request, release, exit) = hold_quarantined_reader(&pool).await;
+            release.send(()).expect("reader is held");
+            async_signal(request).await.expect("held read succeeds");
+            signal(&exit, "retired reader exit hung");
+            let workers = inner.workers.lock().unwrap();
+            assert_eq!(workers.active.len(), 1, "cycle {cycle}");
+            assert!(
+                workers.retired.len() <= 1,
+                "cycle {cycle}: completed handles accumulate"
+            );
+        }
+        drop(pool);
+        assert_eq!(
+            inner.worker_exit_count.load(Ordering::Acquire),
+            REPLACEMENTS + 1
+        );
+        let workers = inner.workers.lock().unwrap();
+        assert!(workers.active.is_empty());
+        assert!(workers.retired.is_empty());
+    }
+
+    #[tokio::test]
+    async fn shutdown_joins_a_quarantined_reader_before_it_can_replace_itself() {
+        let pool = test_pool(test_config(1, 1, Duration::ZERO, 1));
+        let inner = Arc::clone(&pool.inner);
+        let (request, release, exit) = hold_quarantined_reader(&pool).await;
+        let (joining_tx, joining_rx) = mpsc::channel();
+        // The installed waiter observes shutdown after the registry has been
+        // drained, while the real reader still holds its request's release gate.
+        *inner.join_waiter.lock().unwrap() = Some(join_held_reader);
+        let shutdown_inner = Arc::clone(&inner);
+        // JoinWaiter is a function pointer; move its signal to the shutdown
+        // thread explicitly rather than relying on another test's thread state.
+        let shutdown = std::thread::spawn(move || {
+            HELD_JOIN_SIGNAL.with(|slot| *slot.borrow_mut() = Some(joining_tx));
+            shutdown_inner.shutdown_and_join();
+        });
+        signal(
+            &joining_rx,
+            "shutdown did not take ownership of reader handle",
+        );
+        assert!(inner.workers.lock().unwrap().active.is_empty());
+        release
+            .send(())
+            .expect("reader is still held during shutdown");
+        async_signal(request)
+            .await
+            .expect("admitted read completes");
+        signal(&exit, "shutdown reader exit hung");
+        shutdown.join().expect("shutdown panicked");
+        assert_eq!(inner.worker_exit_count.load(Ordering::Acquire), 1);
+        assert!(inner.workers.lock().unwrap().retired.is_empty());
+        drop(pool);
+    }
+
+    thread_local! {
+        static HELD_JOIN_SIGNAL: std::cell::RefCell<Option<mpsc::Sender<()>>> = const { std::cell::RefCell::new(None) };
+    }
+
+    fn join_held_reader(handle: std::thread::JoinHandle<()>) {
+        HELD_JOIN_SIGNAL.with(|slot| slot.borrow_mut().take().unwrap().send(()).unwrap());
+        handle.join().expect("held reader panicked");
     }
 
     #[tokio::test(start_paused = true)]

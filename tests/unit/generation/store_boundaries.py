@@ -43,6 +43,7 @@ _STORE_HELPERS = (
     "redact_credentials",
     "redact_authority",
 )
+_SHARED_STORE_INCLUDE = 'include!("../../store-sqlx-common.rs");'
 
 
 def _raw_string_end(text: str, index: int) -> int | None:
@@ -196,6 +197,14 @@ def store_code_files(crate: Path) -> list[Path]:
             continue
         if path.suffix in {".rs", ".sql"}:
             found.append(path)
+    lib = crate / "src" / "lib.rs"
+    shared = crate.parent / "store-sqlx-common.rs"
+    if lib.is_file() and _SHARED_STORE_INCLUDE in strip_comments(
+        lib.read_text(encoding="utf-8"), sql=False
+    ):
+        if not shared.is_file():
+            fail(f"store-boundaries: missing shared store include {shared}")
+        found.append(shared)
     return sorted(found)
 
 
@@ -262,6 +271,11 @@ def scan_shared_functions(crates: Path) -> None:
     for name in sorted(present):
         path = crates / name / "src" / "lib.rs"
         code = strip_comments(path.read_text(encoding="utf-8"), sql=False)
+        if _SHARED_STORE_INCLUDE in code:
+            shared_path = crates / "store-sqlx-common.rs"
+            if not shared_path.is_file():
+                fail(f"store-boundaries: missing shared store include {shared_path}")
+            code += strip_comments(shared_path.read_text(encoding="utf-8"), sql=False)
         for helper in _STORE_HELPERS:
             if re.search(rf"\bfn\s+{helper}\s*\(", code):
                 fail(f"store-boundaries: {name} defines local {helper}")

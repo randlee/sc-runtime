@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::{AtmError, AtmErrorCode};
+use sc_storage::StorageError;
 
 /// Explicit resource-management outcomes from a bounded reader lane.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,10 +16,8 @@ pub(crate) enum ReadLaneError {
     Unavailable {
         message: String,
     },
-    Storage {
-        code: AtmErrorCode,
+    Closed {
         message: String,
-        cause: Option<String>,
     },
 }
 
@@ -27,7 +25,7 @@ impl fmt::Display for ReadLaneError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Saturated { reason } => {
-                write!(formatter, "mailbox reader lane is saturated: {reason}")
+                write!(formatter, "SQLite reader lane is saturated: {reason}")
             }
             Self::DeadlineExpired {
                 stage,
@@ -36,18 +34,11 @@ impl fmt::Display for ReadLaneError {
             } => {
                 write!(
                     formatter,
-                    "mailbox reader deadline expired while {stage} (budget_ms={budget_ms} elapsed_ms={elapsed_ms})"
+                    "SQLite reader deadline expired while {stage} (budget_ms={budget_ms} elapsed_ms={elapsed_ms})"
                 )
             }
-            Self::Unavailable { message } => {
-                write!(formatter, "mailbox reader lane is unavailable: {message}")
-            }
-            Self::Storage { message, cause, .. } => {
-                write!(formatter, "mailbox reader storage failure: {message}")?;
-                if let Some(cause) = cause {
-                    write!(formatter, "; cause: {cause}")?;
-                }
-                Ok(())
+            Self::Unavailable { message } | Self::Closed { message } => {
+                write!(formatter, "SQLite reader lane is unavailable: {message}")
             }
         }
     }
@@ -55,35 +46,16 @@ impl fmt::Display for ReadLaneError {
 
 impl std::error::Error for ReadLaneError {}
 
-/// Translates the storage-owned reader-lane outcomes exactly once into the
-/// stable ATM error vocabulary. The original lane outcome remains attached as
-/// the machine-visible cause instead of being flattened into unavailability.
-impl From<ReadLaneError> for AtmError {
+impl From<ReadLaneError> for StorageError {
     fn from(error: ReadLaneError) -> Self {
-        let code = match &error {
-            ReadLaneError::Saturated { .. } => AtmErrorCode::DaemonConnectionSaturated,
-            ReadLaneError::DeadlineExpired { .. } => AtmErrorCode::MailboxLockTimeout,
-            ReadLaneError::Unavailable { .. } => AtmErrorCode::DaemonUnavailable,
-            ReadLaneError::Storage { code, .. } => *code,
+        use crate::constants::*;
+        use sc_storage::StorageErrorKind as K;
+        let (kind, code) = match &error {
+            ReadLaneError::Saturated { .. } => (K::Timeout, CODE_QUEUE_FULL),
+            ReadLaneError::DeadlineExpired { .. } => (K::Timeout, CODE_DEADLINE_EXCEEDED),
+            ReadLaneError::Unavailable { .. } => (K::Unavailable, CODE_SQLITE),
+            ReadLaneError::Closed { .. } => (K::Closed, CODE_CHANNEL_CLOSED),
         };
-        let detail = match &error {
-            ReadLaneError::Saturated { reason } => format!(
-                "bounded mailbox reader request failed: variant=saturated stage={reason} budget=not_started"
-            ),
-            ReadLaneError::DeadlineExpired {
-                stage,
-                budget_ms,
-                elapsed_ms,
-            } => format!(
-                "bounded mailbox reader request failed: variant=deadline_expired stage={stage} budget_ms={budget_ms} elapsed_ms={elapsed_ms}"
-            ),
-            ReadLaneError::Unavailable { .. } => {
-                "bounded mailbox reader request failed: variant=unavailable stage=reader_lane budget=unavailable".to_owned()
-            }
-            ReadLaneError::Storage { code, .. } => format!(
-                "bounded mailbox reader request failed: variant=storage stage=reader_lane error_code={code}"
-            ),
-        };
-        AtmError::new(code, detail).with_cause(error)
+        crate::error::failure(kind, code, error.to_string()).with_source(error)
     }
 }

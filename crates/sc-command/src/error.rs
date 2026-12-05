@@ -423,10 +423,43 @@ impl schemars::JsonSchema for OpError {
 #[cfg(feature = "schema")]
 impl utoipa::PartialSchema for OpError {
     fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
-        serde_json::from_value(Value::Object(op_error_schema(
-            serde_json::to_value(ErrorKind::schema()).expect("ErrorKind schema serializes"),
-        )))
-        .expect("operation error schema is valid OpenAPI")
+        use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, SchemaType, Type};
+
+        ObjectBuilder::new()
+            .schema_type(Type::Object)
+            .additional_properties(Some(AdditionalProperties::FreeForm(false)))
+            .required("kind")
+            .required("code")
+            .required("message")
+            .required("details")
+            .required("suggested_action")
+            .property("kind", ErrorKind::schema())
+            .property("code", ObjectBuilder::new().schema_type(Type::String))
+            .property("message", ObjectBuilder::new().schema_type(Type::String))
+            .property(
+                "details",
+                ObjectBuilder::new().schema_type(
+                    [
+                        Type::Object,
+                        Type::Array,
+                        Type::String,
+                        Type::Number,
+                        Type::Boolean,
+                        Type::Null,
+                    ]
+                    .into_iter()
+                    .collect::<SchemaType>(),
+                ),
+            )
+            .property(
+                "suggested_action",
+                ObjectBuilder::new().schema_type(
+                    [Type::String, Type::Null]
+                        .into_iter()
+                        .collect::<SchemaType>(),
+                ),
+            )
+            .into()
     }
 }
 #[cfg(feature = "schema")]

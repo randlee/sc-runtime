@@ -94,7 +94,7 @@ impl ParseError {
     }
 }
 
-#[derive(Parser, Debug)]
+#[derive(Parser)]
 #[command(name = APP_NAME)]
 pub struct CliArgs {
     /// Endpoint override (`uds:<path>` or `tcp:<socket-addr>`).
@@ -107,6 +107,25 @@ pub struct CliArgs {
 
     #[command(subcommand)]
     pub command: CliCommand,
+}
+
+impl fmt::Debug for CliArgs {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.command {
+            #[cfg(feature = "cron-commands")]
+            CliCommand::Cron { .. } => formatter
+                .debug_struct("CliArgs")
+                .field("json", &self.json)
+                .field("command", &self.command)
+                .finish_non_exhaustive(),
+            _ => formatter
+                .debug_struct("CliArgs")
+                .field("endpoint", &self.endpoint)
+                .field("json", &self.json)
+                .field("command", &self.command)
+                .finish(),
+        }
+    }
 }
 
 #[derive(Subcommand, Debug)]
@@ -272,16 +291,12 @@ async fn execute_inner(
                 Ok(request) => request,
                 Err(error) => return Ok(usage_result(&error.cause)),
             };
-            let parsed: sc_cron_commands::CronRequest = match serde_json::from_value(request) {
-                Ok(parsed) => parsed,
-                Err(_) => return Ok(usage_result("invalid versioned cron request")),
-            };
-            let path = match parsed.operation.verb() {
+            let path = match request.operation.verb() {
                 api_types::CRON_START_VERB => api_types::CRON_START_PATH,
                 api_types::CRON_END_VERB => api_types::CRON_END_PATH,
                 _ => api_types::CRON_LIST_PATH,
             };
-            (endpoint, json, path, WidgetBody::Cron(parsed))
+            (endpoint, json, path, WidgetBody::Cron(request))
         }
         CliCommand::Daemon {
             action: DaemonAction::Start,
@@ -667,7 +682,7 @@ mod tests {
             let _ = guard_release_rx.recv();
         });
         guard_started_rx.await.expect("clock guard started");
-        let (entered_tx, mut entered_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (entered_tx, mut entered_rx) = std::sync::mpsc::channel();
         let server = tokio::spawn(async move {
             let mut streams = Vec::new();
             for _ in 0..cases.len() {
@@ -693,7 +708,14 @@ mod tests {
             let mut command = parse(&args).expect("cron request");
             command.json = json;
             let request = tokio::spawn(execute(command));
-            entered_rx.recv().await.expect("server received request");
+            entered_rx = tokio::task::spawn_blocking(move || {
+                entered_rx
+                    .recv_timeout(sc_cron::ManualClock::HANG_GUARD)
+                    .expect("server received request");
+                entered_rx
+            })
+            .await
+            .expect("request-entry hang guard");
             tokio::time::advance(std::time::Duration::from_secs(2)).await;
             reports.push(request.await.expect("command task"));
         }

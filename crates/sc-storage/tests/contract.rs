@@ -317,7 +317,7 @@ pub fn async_query_consumer<S: sc_storage::StorageQuery<Record>>(
 }
 
 #[cfg(feature = "blocking")]
-pub fn blocking_consumer<S: sc_storage::blocking::BlockingStorage<Record>>(
+pub fn blocking_consumer<S: sc_storage::blocking::BlockingStorageQuery<Record>>(
     store: &S,
     row: &Record,
     key: &[V],
@@ -333,10 +333,10 @@ pub fn blocking_consumer<S: sc_storage::blocking::BlockingStorage<Record>>(
     Ok(())
 }
 #[test]
-fn shared_engine_source_exposes_the_original_error_directly() {
-    let original = std::sync::Arc::new(std::io::Error::other("shared engine failure"));
-    let first = invalid_value().with_shared_source(original.clone());
-    let second = invalid_value().with_shared_source(original.clone());
+fn cloned_errors_share_the_original_engine_source_directly() {
+    let original = invalid_value().with_source(std::io::Error::other("shared engine failure"));
+    let first = original.clone();
+    let second = original.clone();
     let first = first
         .source()
         .unwrap()
@@ -347,6 +347,13 @@ fn shared_engine_source_exposes_the_original_error_directly() {
         .unwrap()
         .downcast_ref::<std::io::Error>()
         .unwrap();
-    assert!(std::ptr::eq(first, std::sync::Arc::as_ref(&original)));
+    assert!(std::ptr::eq(
+        first,
+        original
+            .source()
+            .unwrap()
+            .downcast_ref::<std::io::Error>()
+            .unwrap(),
+    ));
     assert!(std::ptr::eq(first, second));
 }

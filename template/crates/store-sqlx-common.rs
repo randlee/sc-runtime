@@ -48,7 +48,8 @@ fn map_driver_error(
 
 impl Store {
     async fn read_widget_rows(&self) -> Result<Vec<RowRecord>, StoreError> {
-        let mut fetched = sqlx::query!("SELECT id, name FROM widgets").fetch(self.read_pool());
+        let mut fetched = sqlx::query_as::<_, (String, String)>(READ_WIDGETS_SQL)
+            .fetch(self.read_pool());
         let mut rows = Vec::new();
         while let Some(row) = fetched
             .try_next()
@@ -56,7 +57,7 @@ impl Store {
             .map_err(|err| Self::from_driver(StoreCode::Query, err))?
         {
             check_read_limit(&TableName::widgets(), rows.len() + 1)?;
-            rows.push(schema::widget_record_from_columns(row.id, row.name)?);
+            rows.push(schema::widget_record_from_columns(row.0, row.1)?);
         }
         Ok(rows)
     }
@@ -92,7 +93,7 @@ impl Store {
     }
 
     async fn probe(&self) -> Result<(), StoreError> {
-        sqlx::query("SELECT 1")
+        sqlx::query(PROBE_SQL)
             .fetch_optional(self.read_pool())
             .await
             .map_err(|err| Self::from_driver(StoreCode::Query, err))?;

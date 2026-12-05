@@ -35,9 +35,9 @@ pub struct SystemJitter {
 }
 
 /// Legacy value constructor, retaining the fixed `sc-cron` Noop identity.
-#[allow(
+#[expect(
     non_upper_case_globals,
-    reason = "preserves existing unit-value constructor calls"
+    reason = "published 0.4.0 unit-value constructor SystemJitter; removal is a breaking change for the owner to schedule"
 )]
 pub const SystemJitter: SystemJitter = SystemJitter { logger: None };
 

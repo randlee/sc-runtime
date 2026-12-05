@@ -1,20 +1,11 @@
 mod common;
-#[path = "common/hang_guard.rs"]
-mod hang_guard;
+use hexide_testing::HANG_GUARD;
 
 use sc_transport::{Client, Endpoint, TransportError};
 use serde::{Deserialize, Serialize};
 
 fn guarded_client(endpoint: Endpoint) -> Result<Client, TransportError> {
-    Client::new_with_test_timeouts(endpoint, hang_guard::HANG_GUARD, hang_guard::HANG_GUARD)
-}
-
-#[test]
-fn controlled_request_timeout_has_timeout_class() {
-    let endpoint = Endpoint::Tcp(([127, 0, 0, 1], 9).into());
-    let error = Client::classify_test_request_timeout(endpoint);
-    assert!(matches!(error, TransportError::TimedOut { .. }));
-    assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
+    Client::new_with_test_timeouts(endpoint, HANG_GUARD, HANG_GUARD)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,7 +33,7 @@ async fn header_names_are_validated_and_valid_headers_are_sent() {
     assert!(matches!(error, TransportError::Request { .. }));
     assert_eq!(error.code(), "TRANSPORT.REQUEST");
 
-    tokio::time::timeout(hang_guard::HANG_GUARD, async {
+    tokio::time::timeout(HANG_GUARD, async {
         let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
             .await
             .unwrap();
@@ -196,33 +187,45 @@ async fn hung_route_times_out() {
         .await
         .expect("bind listener");
     let addr = listener.local_addr().expect("listener address");
-    let entered = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let observed = std::sync::Arc::clone(&entered);
+    let (entered, observed) = tokio::sync::oneshot::channel();
+    let (release, released) = tokio::sync::oneshot::channel();
     let server = tokio::spawn(async move {
         use tokio::io::AsyncReadExt;
         let (mut stream, _) = listener.accept().await.expect("accept request");
         let mut request = [0_u8; 1024];
-        if stream.read(&mut request).await.expect("read request") > 0 {
-            observed.store(true, std::sync::atomic::Ordering::SeqCst);
-        }
-        std::future::pending::<()>().await;
+        assert!(stream.read(&mut request).await.expect("read request") > 0);
+        entered.send(()).unwrap();
+        let _ = released.await;
     });
-    let client = Client::new(Endpoint::Tcp(addr)).expect("production client");
-    let result = tokio::time::timeout(hang_guard::HANG_GUARD, client.get::<Named>("/hang"))
+    let client = guarded_client(Endpoint::Tcp(addr)).expect("guarded client");
+    let (expire, expired) = tokio::sync::oneshot::channel();
+    let request = tokio::spawn(async move {
+        client
+            .get_with_test_expiry::<Named>("/hang", async {
+                let _ = expired.await;
+            })
+            .await
+    });
+    tokio::time::timeout(HANG_GUARD, observed)
         .await
-        .unwrap_or_else(|_| {
-            panic!(
-                "request hang guard; server_received={}",
-                entered.load(std::sync::atomic::Ordering::SeqCst)
-            )
-        });
-    let error = result.expect_err("hung route");
+        .expect("server entry guard")
+        .expect("server entry");
+    expire.send(()).unwrap();
+    let error = tokio::time::timeout(HANG_GUARD, request)
+        .await
+        .expect("request guard")
+        .expect("request task")
+        .expect_err("hung route");
     assert!(
         matches!(error, TransportError::TimedOut { .. }),
         "{error:?}"
     );
     assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
-    server.abort();
+    release.send(()).unwrap();
+    tokio::time::timeout(HANG_GUARD, server)
+        .await
+        .expect("server guard")
+        .expect("server task");
 }
 
 #[tokio::test]
