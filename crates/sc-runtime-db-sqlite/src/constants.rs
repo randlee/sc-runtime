@@ -1,18 +1,4 @@
-//! SQLite writer constants.
-
-use std::time::Duration;
-
-/// Matches the measured atm-core queue. Callers block in the reply wait, not in a second queue.
-pub(crate) const CHANNEL_CAPACITY: usize = 256;
-
-/// Drain budget. The writer calls `yield_now` inside this window. It does not sleep.
-pub(crate) const BATCH_TIME_BUDGET: std::time::Duration = std::time::Duration::from_millis(1);
-
-/// How long `execute` and `transaction` wait for a reply after the call starts.
-pub(crate) const WRITE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10);
-
-/// How long dropping the last handle waits for the writer thread.
-pub(crate) const SHUTDOWN_JOIN: std::time::Duration = std::time::Duration::from_secs(5);
+//! SQLite error vocabulary retained for the c4d15d0 generic operations.
 
 pub(crate) const CODE_OPEN: &str = "DBSQ.OPEN";
 
@@ -41,9 +27,3 @@ pub(crate) const RECOVERY_SQLITE: &str =
 
 pub(crate) const RECOVERY_COMMIT: &str =
     "Read the SQLite code and the source error. The commit did not succeed.";
-
-/// Fixed `busy_timeout`. `open` takes no options, so this stays a crate constant.
-pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
-
-#[cfg(test)]
-pub(crate) const FAILURE_GUARD: Duration = Duration::from_secs(1800);

@@ -1,34 +1,26 @@
 # sc-runtime-db-sqlite
 
-`sc-runtime-db-sqlite` is an unpublished building block under the MIT license. The repository is <https://github.com/randlee/sc-runtime>.
+SQLite substrate copied from atm-core `08db61f4f4e5057b1f6b77301a9a6766b2224a1d`.
+The imported tree is sc-runtime commit `4aee24a`, formatted by `b98c850`.
+The public facade contains `SharedDb`, `SharedReadPoolConfig`,
+`SqliteObservability`, `SqliteObservabilityEvent` and
+`SqliteObservabilityOutcome`.
 
-`sc-runtime-db-sqlite` keeps one rusqlite connection on one writer thread. Callers enqueue `execute` and `transaction` work and block until the reply that follows the commit. The crate does not implement a trait shared with sqlx, and template `store-sqlite` does not depend on it.
+`SharedDb::new` opens a file database with one writer and a bounded reader pool.
+`SharedDb::open_in_memory_with_observability` opens a shared-memory database.
+Typed storage operations are added by the subsequent adapter item.
 
-```rust
-use sc_runtime_db_sqlite::{SqlValue, SqliteWriter};
+Differences from the atm-core source (REQ-DBSQ-0023):
 
-fn main() -> Result<(), sc_runtime_db_sqlite::SqliteWriterError> {
-    let writer = SqliteWriter::open(":memory:")?;
-    writer.execute("CREATE TABLE note (id INTEGER PRIMARY KEY, body TEXT)", &[])?;
-    let inserted = writer.execute(
-        "INSERT INTO note (body) VALUES (?1)",
-        &[SqlValue::Text("hello".to_owned())],
-    )?;
-    assert_eq!(inserted, 1);
-    Ok(())
-}
-```
+| Files | Difference | Reason |
+| --- | --- | --- |
+| Imported tree at `4aee24a` | ATM message/task/schema handlers and domain fixtures were removed; generic row operations and local error/observability paths replace ATM-specific dependencies. | Keep this crate independent of ATM's application schema. The source-to-copy changes are enumerated in that commit's deviation table. |
+| Copied files at `b98c850` | Rustfmt only. | Workspace formatting. |
+| `src/lib.rs` | Export only the five facade items; retain internal error aliases privately. | Approved public surface. |
+| `src/shared_db_reader_lanes.rs`, `src/reader_pool.rs` | Make the shared handle, reader configuration and constructors public, using the visibility changes from `07cdd62`. | Allow another crate to open the copied database. |
+| `src/shared_db.rs`, `src/shared_db_reader_lanes.rs`, `src/shared_db_support.rs` | Remove test gates from the existing shared-memory constructor's supporting paths, as in `07cdd62`. | Make the public in-memory constructor available outside tests; connection behavior is unchanged. |
+| `src/reader_pool.rs` | Factor tool admission through an explicit deadline input. Hold test workers with release channels, advance a paused deadline after the worker-start handshake, and hold a small SQLite query through its progress callback before interruption. | Replace tool-capacity, quarantine and interruption tests that depended on sleeps, worker-start races or CPU duration. SQLite's C progress callback is used only in the test because the safe setter requires a mutable connection, whereas reader operations receive a shared reference. |
+| `src/writer/mod.rs` tests | Poll pinned batch-collection futures to `Pending` before clock advances or input changes. | Remove reliance on task scheduling after `yield_now`. Writer production behavior is unchanged. |
 
-`SqliteWriter` is cheap to clone. Every clone shares the writer thread. Dropping the last handle waits up to five seconds for completion and joins the thread; on timeout, it detaches. `open` takes a filesystem path and nothing else.
-
-`open`, `execute`, and `transaction` block the calling thread. From async code, call them inside `tokio::task::spawn_blocking`. Do not drop the last handle on a runtime worker. This crate does not add an async wrapper.
-
-`open` sets `foreign_keys = ON`, a 5 second `busy_timeout`, and `journal_mode = WAL` before the first transaction. An in-memory database stays on SQLite's memory journal. Those settings are fixed.
-
-`execute` and `WriterConn::execute` are write-only. They reject a statement that returns rows, including `SELECT`, `INSERT ... RETURNING`, and `SELECT last_insert_rowid()`. Put the new primary key in the bound parameters. Read committed rows from a separate connection after the call returns. The reply is sent only after the commit.
-
-A `transaction` body must use only the `WriterConn` it is given. Do not capture a `SqliteWriter`. Calling `execute` or `transaction` on a captured handle deadlocks until the write deadline, because the body is running on the only writer thread.
-
-`QueueFull` means the job was not accepted and is safe to retry. `DeadlineExceeded` means the job was accepted and the outcome is unknown: the write may still commit, so do not retry a non-idempotent write until you check the database. `ChannelClosed` means the writer thread is gone; reopen with `SqliteWriter::open`.
-
-The writer thread is named `sqlite-writer:<file name>`.
+Other implementation files remain identical to `b98c850`; `Cargo.toml` and
+the copied native-library resolution fixture also remain unchanged.

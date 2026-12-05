@@ -1,223 +1,122 @@
-use crate::constants::{
-    CODE_CHANNEL_CLOSED, CODE_COMMIT, CODE_DEADLINE_EXCEEDED, CODE_OPEN, CODE_QUEUE_FULL,
-    CODE_SQLITE, RECOVERY_CHANNEL_CLOSED, RECOVERY_COMMIT, RECOVERY_DEADLINE_EXCEEDED,
-    RECOVERY_OPEN, RECOVERY_QUEUE_FULL, RECOVERY_SQLITE,
-};
-use std::error::Error;
 use std::fmt;
-use std::sync::Arc;
 
-/// Failure from opening the database or from a writer call.
-///
-/// [`Self::code`] is the stable code. [`Self::recovery`] is the next step.
-/// Display text is `{code}: {symptom}; {recovery}`.
-///
-/// `QueueFull` means the job was not accepted and is safe to retry.
-/// `DeadlineExceeded` means the job was accepted and the outcome is unknown:
-/// the write may still commit, so a non-idempotent write must not be retried
-/// until the caller checks the database. `ChannelClosed` means the writer
-/// thread is gone; reopen with [`crate::SqliteWriter::open`].
-///
-/// `Error::source` on `Sqlite` and `Commit` is the underlying
-/// [`rusqlite::Error`]. That type is part of this crate's public contract, so
-/// the rusqlite 0.43 pin is the semver boundary. `Open` carries that same
-/// rusqlite error, or the `std::io::Error` from starting the thread, when one
-/// exists.
-#[derive(Debug)]
-#[non_exhaustive]
-pub enum SqliteWriterError {
-    /// The database file could not be opened or the writer thread did not start.
-    ///
-    /// Open did not accept a write. Fix the path and open again.
-    Open {
-        /// SQLite or thread-start message.
-        message: String,
-        /// Underlying rusqlite or I/O failure.
-        ///
-        /// May be absent when no underlying error is available.
-        source: Option<Box<dyn Error + Send + Sync>>,
-    },
+use serde::{Deserialize, Serialize};
 
-    /// The writer thread has exited, or the reply channel closed before a reply.
-    ///
-    /// The handle cannot be reused. Reopen the database.
-    ChannelClosed,
+pub use crate::error_codes::AtmErrorCode;
 
-    /// The bounded queue could not accept the job.
-    ///
-    /// The statement did not run. Retrying the call is safe.
-    QueueFull,
-
-    /// The job was accepted and no reply arrived within the ten second reply deadline.
-    ///
-    /// The outcome is unknown. The writer may still commit the statement after
-    /// this error is returned. Do not retry a non-idempotent write until the
-    /// database has been checked.
-    DeadlineExceeded,
-
-    /// rusqlite reported a statement or transaction failure.
-    ///
-    /// `source` is the original [`rusqlite::Error`], not a reconstructed
-    /// `SqliteFailure`.
-    Sqlite {
-        /// SQLite extended result code.
-        sqlite_code: i32,
-        /// SQLite message without the numeric code.
-        message: String,
-        /// Underlying rusqlite error.
-        ///
-        /// Shared across every caller in a failed batch. `rusqlite::Error` is
-        /// not `Clone` on rusqlite 0.43, and this crate does not build a new
-        /// `SqliteFailure`.
-        source: Arc<rusqlite::Error>,
-    },
-
-    /// The outer commit or a savepoint commit failed.
-    ///
-    /// The commit did not succeed. `source` is the original rusqlite error and
-    /// `sqlite_code` is its extended result code.
-    Commit {
-        /// SQLite extended result code.
-        sqlite_code: i32,
-        /// Commit failure message.
-        message: String,
-        /// Underlying rusqlite error, shared with every caller of the commit.
-        source: Arc<rusqlite::Error>,
-    },
+/// ATM's sole serializable error contract.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AtmError {
+    code: AtmErrorCode,
+    message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cause: Option<String>,
 }
 
-impl SqliteWriterError {
-    /// Returns the stable code for this failure.
+impl AtmError {
+    /// Constructs the canonical error shape through the centralized catalog.
+    pub fn new(code: AtmErrorCode, detail: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: crate::error_catalog::render(code, detail),
+            cause: None,
+        }
+    }
+
     #[must_use]
-    pub fn code(&self) -> &'static str {
-        match self {
-            Self::Open { .. } => CODE_OPEN,
-            Self::ChannelClosed => CODE_CHANNEL_CLOSED,
-            Self::QueueFull => CODE_QUEUE_FULL,
-            Self::DeadlineExceeded => CODE_DEADLINE_EXCEEDED,
-            Self::Sqlite { .. } => CODE_SQLITE,
-            Self::Commit { .. } => CODE_COMMIT,
-        }
+    pub const fn code(&self) -> AtmErrorCode {
+        self.code
     }
 
-    /// Returns the recovery step for this failure.
-    ///
-    /// `QueueFull` is retryable. `DeadlineExceeded` is not a signal to retry
-    /// a non-idempotent write. `ChannelClosed` means reopen.
     #[must_use]
-    pub fn recovery(&self) -> &'static str {
-        match self {
-            Self::Open { .. } => RECOVERY_OPEN,
-            Self::ChannelClosed => RECOVERY_CHANNEL_CLOSED,
-            Self::QueueFull => RECOVERY_QUEUE_FULL,
-            Self::DeadlineExceeded => RECOVERY_DEADLINE_EXCEEDED,
-            Self::Sqlite { .. } => RECOVERY_SQLITE,
-            Self::Commit { .. } => RECOVERY_COMMIT,
-        }
+    pub fn message(&self) -> &str {
+        &self.message
     }
 
-    pub(crate) fn sqlite(error: rusqlite::Error) -> Self {
-        let (sqlite_code, message, source) = sqlite_parts(error);
-        Self::Sqlite {
-            sqlite_code,
-            message,
-            source,
-        }
+    /// Returns the machine-preserved lower-level cause, when an adapter has one.
+    #[must_use]
+    pub fn cause(&self) -> Option<&str> {
+        self.cause.as_deref()
     }
 
-    pub(crate) fn commit(error: rusqlite::Error) -> Self {
-        let (sqlite_code, message, source) = sqlite_parts(error);
-        Self::Commit {
-            sqlite_code,
-            message,
-            source,
-        }
+    /// Attaches a lower-level adapter cause without changing the stable code or message.
+    #[must_use]
+    pub fn with_cause(mut self, cause: impl fmt::Display) -> Self {
+        self.cause = Some(cause.to_string());
+        self
     }
 
-    /// Copies a sqlite or commit failure so each caller in a batch holds the
-    /// same underlying rusqlite error.
-    pub(crate) fn share(&self) -> Self {
-        match self {
-            Self::Sqlite {
-                sqlite_code,
-                message,
-                source,
-            } => Self::Sqlite {
-                sqlite_code: *sqlite_code,
-                message: message.clone(),
-                source: Arc::clone(source),
-            },
-            Self::Commit {
-                sqlite_code,
-                message,
-                source,
-            } => Self::Commit {
-                sqlite_code: *sqlite_code,
-                message: message.clone(),
-                source: Arc::clone(source),
-            },
-            Self::Open { .. } | Self::ChannelClosed | Self::QueueFull | Self::DeadlineExceeded => {
-                unreachable!("only sqlite and commit failures are shared across a batch")
-            }
-        }
+    pub fn daemon_unavailable(message: impl Into<String>) -> Self {
+        Self::new(AtmErrorCode::DaemonUnavailable, message)
     }
 
-    pub(crate) fn open(error: impl Error + Send + Sync + 'static) -> Self {
-        Self::Open {
-            message: error.to_string(),
-            source: Some(Box::new(error)),
-        }
+    /// Builds an unavailable-daemon error while preserving its adapter-level cause.
+    pub fn daemon_unavailable_with_cause(
+        message: impl Into<String>,
+        cause: impl fmt::Display,
+    ) -> Self {
+        Self::daemon_unavailable(message).with_cause(cause)
+    }
+
+    pub fn validation(message: impl Into<String>) -> Self {
+        Self::new(AtmErrorCode::MessageValidationFailed, message)
+    }
+
+    pub fn mailbox_read(message: impl Into<String>) -> Self {
+        Self::new(AtmErrorCode::MailboxReadFailed, message)
+    }
+
+    pub fn mailbox_lock(message: impl Into<String>) -> Self {
+        Self::new(AtmErrorCode::MailboxLockFailed, message)
+    }
+
+    pub fn mailbox_lock_timeout(path: &std::path::Path) -> Self {
+        Self::new(
+            AtmErrorCode::MailboxLockTimeout,
+            format!("timed out waiting for mailbox lock on {}", path.display()),
+        )
+    }
+
+    pub fn mailbox_write(message: impl Into<String>) -> Self {
+        Self::new(AtmErrorCode::MailboxWriteFailed, message)
     }
 }
 
-impl fmt::Display for SqliteWriterError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let symptom: std::borrow::Cow<'_, str> = match self {
-            Self::Open { message, .. } => format!("open failed: {message}").into(),
-            Self::ChannelClosed => "writer channel closed".into(),
-            Self::QueueFull => "write queue full".into(),
-            Self::DeadlineExceeded => "write deadline exceeded".into(),
-            Self::Sqlite {
-                sqlite_code,
-                message,
-                ..
-            } => format!("sqlite error {sqlite_code}: {message}").into(),
-            Self::Commit {
-                sqlite_code,
-                message,
-                ..
-            } => format!("commit failed: sqlite error {sqlite_code}: {message}").into(),
-        };
-        write!(formatter, "{}: {symptom}; {}", self.code(), self.recovery())
+impl fmt::Display for AtmError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
     }
 }
 
-impl Error for SqliteWriterError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self {
-            Self::Open { source, .. } => source
-                .as_ref()
-                .map(|error| error.as_ref() as &(dyn Error + 'static)),
-            Self::Sqlite { source, .. } | Self::Commit { source, .. } => Some(source.as_ref()),
-            Self::ChannelClosed | Self::QueueFull | Self::DeadlineExceeded => None,
-        }
+impl std::error::Error for AtmError {}
+
+#[cfg(test)]
+mod tests {
+    use super::{AtmError, AtmErrorCode};
+
+    #[test]
+    fn serializes_only_the_error_contract() {
+        let error = AtmError::new(AtmErrorCode::DaemonUnavailable, "daemon unavailable");
+
+        assert_eq!(
+            serde_json::to_string(&error).expect("serialize error"),
+            r#"{"code":"ATM_DAEMON_UNAVAILABLE","message":"daemon unavailable\n  Recovery: Ensure atm-daemon binary is installed, then restore the single local daemon to a healthy serving state and retry."}"#
+        );
     }
-}
 
-fn sqlite_parts(error: rusqlite::Error) -> (i32, String, Arc<rusqlite::Error>) {
-    (sqlite_code(&error), sqlite_message(&error), Arc::new(error))
-}
+    #[test]
+    fn adapter_cause_is_preserved_without_changing_the_error_code() {
+        let error = AtmError::daemon_unavailable_with_cause(
+            "daemon connection failed",
+            std::io::Error::new(std::io::ErrorKind::ConnectionRefused, "connection refused"),
+        );
 
-fn sqlite_code(error: &rusqlite::Error) -> i32 {
-    error
-        .sqlite_error()
-        .map(|sqlite| sqlite.extended_code)
-        .unwrap_or(0)
-}
-
-fn sqlite_message(error: &rusqlite::Error) -> String {
-    match error {
-        rusqlite::Error::SqliteFailure(_, Some(message)) => message.clone(),
-        other => other.to_string(),
+        assert_eq!(error.code(), AtmErrorCode::DaemonUnavailable);
+        assert_eq!(error.cause(), Some("connection refused"));
+        assert!(
+            serde_json::to_string(&error)
+                .expect("serialize error")
+                .contains(r#""cause":"connection refused""#)
+        );
     }
 }
