@@ -73,10 +73,7 @@ impl SystemJitter {
             sc_observability_types::Level::Warn,
             "failed",
             Some("JITTER_SOURCE_UNAVAILABLE"),
-            serde_json::json!({"error": error.to_string()})
-                .as_object()
-                .cloned()
-                .unwrap_or_default(),
+            serde_json::json!({"error": error.to_string()}),
         );
         crate::worker::emit(&logger, event, None);
     }

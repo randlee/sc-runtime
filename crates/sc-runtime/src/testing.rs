@@ -5,19 +5,17 @@
 //! Endpoint text stays with `sc-transport`. This module does not choose an
 //! address or a port.
 //!
-//! Startup is an explicit serving handshake: the daemon thread signals the
-//! caller only after `GET /health` succeeds on that same runtime. Drop and
+//! Startup signals the caller once the daemon has bound its listener. Drop and
 //! [`shutdown`](DaemonFixture::shutdown) join the daemon thread until `run`
 //! returns. They do not detach it. [`shutdown`](DaemonFixture::shutdown)
 //! returns [`RuntimeError`] when `run` fails or the thread panics.
 
-use crate::constants::{SERVING_PROBE, STARTUP_BUDGET};
+use crate::constants::STARTUP_BUDGET;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
 
 use sc_transport::{Client, Endpoint};
-use serde::Deserialize;
 use tokio::sync::oneshot;
 use utoipa_axum::router::OpenApiRouter;
 
@@ -37,6 +35,7 @@ pub struct DaemonFixture {
     client: Client,
     endpoint: Endpoint,
     instance_root: PathBuf,
+    // Fields drop in order: stop and join before the temporary root is removed.
     running: Running,
     _temp: tempfile::TempDir,
 }
@@ -66,7 +65,7 @@ impl DaemonFixture {
             Err(error) => {
                 drop(builder);
                 cleanup().await;
-                return Err(RuntimeError::instance_failed(error.to_string()));
+                return Err(RuntimeError::instance_failed(error));
             }
         };
         let builder = builder.with_instance_root(temp.path().to_path_buf());
@@ -183,6 +182,7 @@ where
 
 /// Owns shutdown and thread joining during startup and fixture use.
 struct Running {
+    // Dropping the sender requests shutdown before the join guard blocks.
     shutdown: Option<oneshot::Sender<()>>,
     thread: Option<JoinGuard>,
 }
@@ -235,20 +235,16 @@ async fn join_async(guard: JoinGuard) -> Result<(), RuntimeError> {
     // drop the owner, which physically joins rather than detaching its thread.
     match tokio::task::spawn_blocking(move || guard.join()).await {
         Ok(result) => result,
-        Err(_) => Err(RuntimeError::serve_failed("daemon thread panicked")),
+        Err(error) => Err(join_error(error)),
     }
 }
 
-#[derive(Debug, Deserialize)]
-struct ReadyProbe {
-    ok: bool,
-}
-
-enum ProbeFailure {
-    /// The serve task is still running.
-    StillRunning(RuntimeError),
-    /// `serve` was polled to completion while waiting for `/health`.
-    ServeFinished(RuntimeError),
+fn join_error(error: tokio::task::JoinError) -> RuntimeError {
+    RuntimeError::serve_failed(if error.is_panic() {
+        "daemon thread panicked"
+    } else {
+        "daemon join task cancelled"
+    })
 }
 
 async fn run_until_stopped<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(
@@ -267,7 +263,7 @@ where
 {
     let (bound_tx, bound_rx) = oneshot::channel();
     let builder = builder.with_control(RunControl::detached(Some(shutdown_rx)));
-    let mut serve = tokio::spawn(builder.run_with_cleanup_and_bound(
+    let serve = tokio::spawn(builder.run_with_cleanup_and_bound(
         move |endpoint| {
             let _ = bound_tx.send(endpoint);
         },
@@ -281,55 +277,8 @@ where
             return Err(err);
         }
     };
-    let client = match Client::new(endpoint.clone()) {
-        Ok(client) => client,
-        Err(err) => {
-            let err = RuntimeError::from_transport(TransportStep::Bind, err);
-            let _ = serving_tx.send(Err(err.clone()));
-            let _ = serve.await;
-            return Err(err);
-        }
-    };
-    match confirm_serving(&client, &mut serve).await {
-        Ok(()) => {
-            let _ = serving_tx.send(Ok(endpoint));
-            task_result(serve.await)
-        }
-        Err(ProbeFailure::StillRunning(err)) => {
-            let _ = serving_tx.send(Err(err.clone()));
-            let _ = serve.await;
-            Err(err)
-        }
-        Err(ProbeFailure::ServeFinished(err)) => {
-            let _ = serving_tx.send(Err(err.clone()));
-            Err(err)
-        }
-    }
-}
-
-async fn confirm_serving(
-    client: &Client,
-    serve: &mut tokio::task::JoinHandle<Result<(), RuntimeError>>,
-) -> Result<(), ProbeFailure> {
-    let probe = async {
-        tokio::select! {
-            biased;
-            result = &mut *serve => Err(ProbeFailure::ServeFinished(exited_early(result))),
-            probe = client.get::<ReadyProbe>("/health") => match probe {
-                Ok(body) if body.ok => Ok(()),
-                Ok(_) => Err(ProbeFailure::StillRunning(RuntimeError::serve_failed(
-                    "daemon /health reported not ok",
-                ))),
-                Err(error) => Err(ProbeFailure::StillRunning(RuntimeError::serve_failed(error.to_string()))),
-            },
-        }
-    };
-    match tokio::time::timeout(SERVING_PROBE, probe).await {
-        Ok(result) => result,
-        Err(_) => Err(ProbeFailure::StillRunning(RuntimeError::serve_failed(
-            format!("daemon did not answer /health within {SERVING_PROBE:?}"),
-        ))),
-    }
+    let _ = serving_tx.send(Ok(endpoint));
+    task_result(serve.await)
 }
 
 fn task_result(
@@ -351,9 +300,17 @@ fn exited_early(result: Result<Result<(), RuntimeError>, tokio::task::JoinError>
 
 #[cfg(test)]
 mod join_tests {
-    use super::{JoinGuard, RuntimeError};
+    use super::{JoinGuard, RuntimeError, join_error};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[tokio::test]
+    async fn cancelled_join_task_is_not_reported_as_a_panic() {
+        let task = tokio::spawn(std::future::pending::<()>());
+        task.abort();
+        let error = join_error(task.await.expect_err("task was cancelled"));
+        assert_eq!(error.cause(), Some("daemon join task cancelled"));
+    }
 
     #[test]
     fn join_preserves_the_actual_thread_error_after_physical_completion() {

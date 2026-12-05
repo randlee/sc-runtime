@@ -230,7 +230,7 @@ pub(crate) fn component_event(
     level: sc_observability_types::Level,
     outcome: &'static str,
     code: Option<&'static str>,
-    fields: serde_json::Map<String, serde_json::Value>,
+    fields: impl Into<serde_json::Value>,
 ) -> Option<sc_observability_types::LogEvent> {
     sc_observability_types::OutcomeLabel::new(outcome).ok()?;
     crate::worker::event_row(

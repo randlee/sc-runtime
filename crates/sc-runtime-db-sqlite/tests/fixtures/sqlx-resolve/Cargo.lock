@@ -615,12 +615,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "sc-lint-attributes"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a7d1e7c9e896e5ad6591b2eee95806064746f7c57e4db8c0e033db4a128be00a"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "sc-lint-directives",
+ "syn 3.0.9",
+]
+
+[[package]]
+name = "sc-lint-directives"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cc91ca0b7ef503176b274406f416d34d2c05dfdf0f70c7aa9134c307b80d307e"
+dependencies = [
+ "proc-macro2",
+ "syn 3.0.9",
+]
+
+[[package]]
 name = "sc-runtime-db-sqlite"
 version = "0.4.0"
 dependencies = [
  "rusqlite",
+ "sc-lint-attributes",
  "sc-storage",
+ "serde",
  "tokio",
+ "tracing",
 ]
 
 [[package]]

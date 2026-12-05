@@ -2123,6 +2123,7 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "serde_json",
+ "tokio",
  "toml",
 ]
 
@@ -2179,8 +2180,20 @@ checksum = "0d171ed3b766d7156eaff8a4bdb0b18b4dca0492b0900a785245df054b958695"
 dependencies = [
  "proc-macro2",
  "quote",
- "sc-lint-directives",
+ "sc-lint-directives 0.4.0",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "sc-lint-attributes"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a7d1e7c9e896e5ad6591b2eee95806064746f7c57e4db8c0e033db4a128be00a"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "sc-lint-directives 0.8.9",
+ "syn 3.0.9",
 ]
 
 [[package]]
@@ -2193,12 +2206,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sc-lint-directives"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cc91ca0b7ef503176b274406f416d34d2c05dfdf0f70c7aa9134c307b80d307e"
+dependencies = [
+ "proc-macro2",
+ "syn 3.0.9",
+]
+
+[[package]]
 name = "sc-observability-types"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "67bf3355befbf65bcc1db17546982b51b29fa6601395e11f3dbcd17ab91044c7"
 dependencies = [
- "sc-lint-attributes",
+ "sc-lint-attributes 0.4.0",
  "serde",
  "serde_json",
  "thiserror",
@@ -2230,9 +2253,13 @@ name = "sc-runtime-db-sqlite"
 version = "0.4.0"
 dependencies = [
  "rusqlite",
+ "sc-lint-attributes 0.8.9",
  "sc-storage",
+ "serde",
+ "serde_json",
  "tempfile",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -2245,6 +2272,7 @@ version = "0.4.0"
 dependencies = [
  "axum",
  "reqwest",
+ "sc-transport",
  "serde",
  "serde_json",
  "tempfile",

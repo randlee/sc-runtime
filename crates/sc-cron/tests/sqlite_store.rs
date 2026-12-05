@@ -739,71 +739,6 @@ fn flags_of(c: &Connection, names: &[&str]) -> Vec<Option<bool>> {
         .collect()
 }
 
-/// Every pair of flags a second connection read while `flip` ran on the store.
-fn poll_while(path: &Path, names: [&str; 2], flip: impl FnOnce()) -> Vec<(bool, bool)> {
-    let path = path.to_path_buf();
-    let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let stop = std::sync::Arc::clone(&done);
-    let names = names.map(str::to_owned);
-    let poller = std::thread::spawn(move || {
-        let c = Connection::open(&path).expect("second connection");
-        c.busy_timeout(Duration::from_secs(5)).expect("busy");
-        let mut seen = Vec::new();
-        while !stop.load(std::sync::atomic::Ordering::SeqCst) {
-            // One statement: one snapshot of both rows.
-            let pair: (bool, bool) = c
-                .query_row(
-                    "SELECT (SELECT enabled FROM sc_cron_schedule WHERE name = ?1),
-                            (SELECT enabled FROM sc_cron_schedule WHERE name = ?2)",
-                    [&names[0], &names[1]],
-                    |row| {
-                        Ok((
-                            row.get::<_, Option<bool>>(0)?.unwrap_or(false),
-                            row.get::<_, Option<bool>>(1)?.unwrap_or(false),
-                        ))
-                    },
-                )
-                .expect("poll");
-            seen.push(pair);
-        }
-        seen
-    });
-    flip();
-    done.store(true, std::sync::atomic::Ordering::SeqCst);
-    poller.join().expect("poller")
-}
-
-/// `set_enabled_many` flips two rows in one transaction, seen whole by a
-/// second connection, and touches no other column.
-#[test]
-fn set_enabled_many_flips_two_rows_seen_whole_by_a_second_connection() {
-    let h = Harness::new();
-    let a = h.create("a", 1);
-    h.create("b", 2);
-    let seen = poll_while(&h.path, ["a", "b"], || {
-        for round in 0..200 {
-            let on = round % 2 == 1;
-            assert!(
-                h.store
-                    .set_enabled_many(&[(name("a"), on), (name("b"), on)])
-                    .expect("flip")
-            );
-        }
-    });
-    assert!(!seen.is_empty());
-    assert!(
-        seen.iter().all(|(x, y)| x == y),
-        "a second connection saw one row flipped without the other"
-    );
-    let after = h.store.get(a.id).expect("get").expect("row");
-    assert!(after.enabled);
-    assert_eq!(
-        (after.generation, after.spec, after.next_run_at),
-        (a.generation, a.spec, a.next_run_at)
-    );
-    assert!(h.store.set_enabled_many(&[]).expect("empty list"));
-}
-
 /// A flip naming a missing row changes neither row.
 #[test]
 fn set_enabled_many_naming_a_missing_row_changes_nothing() {
@@ -816,35 +751,6 @@ fn set_enabled_many_naming_a_missing_row_changes_nothing() {
         .expect("flip");
     assert!(!changed);
     assert_eq!(flags_of(&h.sql(), &["a", "b"]), [Some(true), Some(true)]);
-}
-
-/// `replace_and_set_enabled` creating a disabled row while enabling another,
-/// and back, polled by a second connection, never shows both enabled.
-#[test]
-fn replace_and_set_enabled_never_shows_both_rows_enabled() {
-    let h = Harness::new();
-    h.create("builtin", 1);
-    let seen = poll_while(&h.path, ["builtin", "python"], || {
-        for round in 0..100 {
-            let python_on = round % 2 == 0;
-            let written = h
-                .store
-                .replace_and_set_enabled(
-                    &new_schedule("python"),
-                    python_on,
-                    stamp(2),
-                    &[(name("builtin"), !python_on)],
-                )
-                .expect("write")
-                .expect("builtin is active");
-            assert_eq!(written.enabled, python_on);
-        }
-    });
-    assert!(!seen.is_empty());
-    assert!(
-        !seen.iter().any(|(b, p)| *b && *p),
-        "a second connection saw both rows enabled"
-    );
 }
 
 /// A replace of an active row keeps its id, raises its generation, keeps the
@@ -932,7 +838,7 @@ fn replace_and_set_enabled_naming_a_missing_row_changes_nothing() {
 
 /// A planted failure on the second row's flag update rolls the first row's
 /// back too: `set_enabled_many` is one transaction, checked deterministically
-/// (the polling test can only make a split write likely to be seen).
+/// (native commit-hook tests separately prove the successful boundary).
 #[test]
 fn set_enabled_many_rolls_back_whole_when_the_second_row_fails() {
     let h = Harness::new();

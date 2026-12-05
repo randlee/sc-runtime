@@ -11,9 +11,9 @@ fn logger() -> Arc<RecordingCanonicalLog> {
     ))
 }
 
-struct TimeoutSignalLog {
-    recording: RecordingCanonicalLog,
-    timed_out: watch::Sender<bool>,
+pub(super) struct TimeoutSignalLog {
+    pub(super) recording: RecordingCanonicalLog,
+    pub(super) timed_out: watch::Sender<bool>,
 }
 
 impl CanonicalLog for TimeoutSignalLog {
@@ -22,7 +22,10 @@ impl CanonicalLog for TimeoutSignalLog {
     }
 
     fn emit(&self, event: LogEvent) -> Result<(), v2::EventError> {
-        let timeout = event.action.as_str() == "shutdown.worker_timeout";
+        let timeout = matches!(
+            event.action.as_str(),
+            "shutdown.worker_timeout" | "shutdown.deadline_exceeded"
+        );
         self.recording.emit(event)?;
         if timeout {
             self.timed_out.send_replace(true);
@@ -188,4 +191,55 @@ async fn shutdown_timeout_joins_cancelled_child_before_releasing_logger() {
         lifetime.upgrade().is_none(),
         "no injected logger Arc survives child join"
     );
+}
+
+#[tokio::test]
+async fn shutdown_deadline_aborts_a_hung_run_and_records_nothing() {
+    let mut fixture = Fixture::new();
+    let (timed_out, mut timeout_seen) = watch::channel(false);
+    let log = Arc::new(TimeoutSignalLog {
+        recording: RecordingCanonicalLog::new(ServiceName::new("hung-run").unwrap()),
+        timed_out,
+    });
+    fixture.scheduler = Scheduler::new_with_logger(
+        fixture.store.clone(),
+        fixture.clock.clone(),
+        fixture.jitter.clone(),
+        log,
+    );
+    let schedule = fixture.start(fixture.spec("hung"));
+    fixture.job.then(Behavior::Hang);
+    let worker = fixture.worker().await;
+    fixture.step(60).await;
+    fixture.job.wait_entered(1).await;
+
+    // Hold a real reload so worker completion cannot race the outer timeout.
+    let listed = *fixture.store.listing.borrow();
+    let open = fixture.store.gate_next_list();
+    fixture.start(fixture.spec("second"));
+    fixture.store.wait_listing(listed + 1).await;
+    // Declared expired cutoff: no elapsed-time or host-speed assertion.
+    // The real blocking reload remains held until the waiter reports it.
+    let cutoff = tokio::time::Instant::now() - Duration::from_secs(1);
+    let mut shutdown = Box::pin(worker.shutdown(cutoff));
+    std::future::poll_fn(|context| {
+        assert!(shutdown.as_mut().poll(context).is_pending());
+        std::task::Poll::Ready(())
+    })
+    .await;
+    tokio::time::timeout(WAIT, async {
+        tokio::select! {
+            seen = timeout_seen.wait_for(|seen| *seen) => { seen.expect("waiter crossed cutoff"); }
+            result = &mut shutdown => panic!("shutdown returned before held reload: {result}"),
+        }
+    })
+    .await
+    .expect("waiter cutoff witness hung while reload held");
+    open.send(()).expect("release reload after waiter cutoff");
+    let stopped = tokio::time::timeout(WAIT, shutdown)
+        .await
+        .expect("physical worker join hung");
+    assert!(!stopped, "the hung run outlives the shutdown deadline");
+    fixture.job.wait_dropped(1).await;
+    assert_eq!(fixture.row(&schedule).last_outcome, None);
 }

@@ -1186,3 +1186,7 @@ mod tests {
 #[cfg(test)]
 #[path = "sqlite_cooperative_tests.rs"]
 mod cooperative_tests;
+
+#[cfg(test)]
+#[path = "sqlite_atomic_tests.rs"]
+mod atomic_tests;

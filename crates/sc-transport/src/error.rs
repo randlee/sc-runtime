@@ -80,7 +80,7 @@ pub enum TransportError {
     MissingTcpPort {
         /// Informational copy of [`CODE_MISSING_TCP_PORT`]. Prefer [`TransportError::code`].
         code: &'static str,
-        /// How to supply the missing port.
+        /// Why the default endpoint cannot be resolved.
         detail: &'static str,
     },
     /// No per-user base directory was available.
@@ -325,7 +325,7 @@ impl TransportError {
     pub(crate) fn missing_tcp_port() -> Self {
         Self::MissingTcpPort {
             code: CODE_MISSING_TCP_PORT,
-            detail: MISSING_TCP_PORT_DETAIL,
+            detail: "no tcp_port configured",
         }
     }
 
@@ -446,13 +446,13 @@ impl TransportError {
 
 impl fmt::Display for TransportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let fact = format!("{}: {}", self.code(), self.fact_text());
-        let recovery = self.recovery();
-        if fact.contains(recovery) {
-            f.write_str(&fact)
-        } else {
-            write!(f, "{fact}; {recovery}")
-        }
+        write!(
+            f,
+            "{}: {}; {}",
+            self.code(),
+            self.fact_text(),
+            self.recovery()
+        )
     }
 }
 
@@ -487,7 +487,7 @@ mod tests {
             (
                 TransportError::missing_tcp_port(),
                 "",
-                MISSING_TCP_PORT_DETAIL,
+                "no tcp_port configured",
             ),
             (
                 TransportError::instance_root("missing root"),

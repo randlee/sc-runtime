@@ -63,6 +63,19 @@ impl fmt::Debug for EnvironmentSnapshot {
     }
 }
 impl EnvironmentSnapshot {
+    #[cfg(test)]
+    pub(crate) fn with_test_value(name: &str, value: &str) -> Self {
+        let mut snapshot = Self::default();
+        snapshot
+            .insert(
+                &EnvName::new(name).unwrap(),
+                value.into(),
+                EnvironmentFailure::SnapshotLimit,
+            )
+            .unwrap();
+        snapshot
+    }
+
     fn check_limit(&self) -> Result<(), EnvironmentFailure> {
         check_block(self.entries.iter().map(|(n, v)| (n.as_str(), v.as_str())))
     }
@@ -194,7 +207,6 @@ impl HookEnvironmentHost {
                 )?;
             }
         }
-        snapshot.check_limit()?;
         Ok(snapshot)
     }
 
@@ -221,7 +233,6 @@ impl HookEnvironmentHost {
             for (name, value) in entries {
                 snapshot.insert(&name, value, EnvironmentFailure::FileInvalid)?;
             }
-            snapshot.check_limit()?;
         }
         Ok(())
     }
@@ -252,7 +263,7 @@ impl HookEnvironmentHost {
                 }
             }
         }
-        snapshot.check_limit()
+        Ok(())
     }
 
     async fn reference_value<C: Clock + ?Sized>(

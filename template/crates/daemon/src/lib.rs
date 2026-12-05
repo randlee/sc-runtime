@@ -23,7 +23,7 @@ use serde::Deserialize;
 /// Generated application name. cargo-generate fills this from `--name`.
 pub const APP_NAME: &str = "{{project-name}}";
 
-include!("open/{{db}}.rs");
+include!("open/{{ db | replace: "postgres", "remote" | replace: "mysql", "remote" }}/{{db}}.rs");
 
 /// Resolves the instance root from configuration or the transport default.
 ///

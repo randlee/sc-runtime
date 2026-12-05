@@ -1,4 +1,4 @@
-include!("common.rs");
+include!("../common.rs");
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

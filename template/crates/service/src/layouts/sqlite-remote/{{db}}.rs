@@ -1,27 +1,27 @@
-include!("common.rs");
-include!("store_map.rs");
+include!("../common.rs");
+include!("../store_map.rs");
 
 use std::path::PathBuf;
 
 use schema::WidgetRow;
 
-/// SQLite plus MySQL. Service depends on the adaptor, not on the store crates.
+/// SQLite plus {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }}. Service depends on the adaptor, not on the store crates.
 ///
 /// Deletion is remote-first without a cross-database transaction. If SQLite
 /// fails, its row remains available for a retry; a missing remote row is safe.
 #[derive(Debug, Clone)]
 pub struct Stores {
     sqlite: store_adaptor::SqliteStore,
-    remote: store_adaptor::MysqlStore,
+    remote: store_adaptor::{{ db | remove: "sqlite-" | replace: "mysql", "Mysql" | replace: "postgres", "Postgres" }}Store,
     flags: store_adaptor::TableFlags,
 }
 
 impl Stores {
-    /// Opens SQLite at `sqlite` and MySQL at `remote`.
+    /// Opens SQLite at `sqlite` and {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} at `remote`.
     ///
-    /// `sqlite` is a filesystem path. `remote` is a MySQL URL. Each value
+    /// `sqlite` is a filesystem path. `remote` is a {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} URL. Each value
     /// becomes its own `OpenConfig { url }`. This function does not read a
-    /// `mysql://` prefix to choose an engine, and it does not open SQLite
+    /// `{{ db | remove: "sqlite-" }}://` prefix to choose an engine, and it does not open SQLite
     /// with the remote URL.
     ///
     /// # Errors
@@ -36,7 +36,7 @@ impl Stores {
         let sqlite = store_adaptor::open_sqlite(&schema::OpenConfig::sqlite(sqlite))
             .await
             .map_err(open_error)?;
-        let remote = store_adaptor::open_mysql(&schema::OpenConfig::mysql(remote))
+        let remote = store_adaptor::open_{{ db | remove: "sqlite-" }}(&schema::OpenConfig::{{ db | remove: "sqlite-" }}(remote))
             .await
             .map_err(open_error)?;
         Ok(Self {
@@ -50,7 +50,7 @@ impl Stores {
         store_adaptor::probe_sqlite(&self.sqlite)
             .await
             .map_err(store_query)?;
-        store_adaptor::probe_mysql(&self.remote)
+        store_adaptor::probe_{{ db | remove: "sqlite-" }}(&self.remote)
             .await
             .map_err(store_query)
     }
@@ -83,7 +83,7 @@ impl Stores {
 
     async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
         let removed = store_adaptor::delete_paired(
-            store_adaptor::delete_mysql(&self.remote, id),
+            store_adaptor::delete_{{ db | remove: "sqlite-" }}(&self.remote, id),
             store_adaptor::delete_sqlite(&self.sqlite, id),
         )
         .await

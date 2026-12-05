@@ -103,14 +103,26 @@ async fn lock_precedes_stores_then_routes_and_mcp() {
             )
             .await
     });
-    let _endpoint = ready_rx.await.expect("daemon ready");
+    let _endpoint = tokio::time::timeout(crate::constants::HANG_GUARD, ready_rx)
+        .await
+        .unwrap_or_else(|_| {
+            panic!(
+                "daemon readiness hang guard; order={:?}",
+                order.lock().expect("order")
+            )
+        })
+        .expect("daemon ready");
     let seen = order.lock().expect("order").clone();
     assert_eq!(seen.first().copied(), Some("stores"));
     assert_eq!(seen.len(), 3);
     assert!(seen.contains(&"routes"));
     assert!(seen.contains(&"mcp"));
     let _ = stop_tx.send(());
-    task.await.expect("join").expect("run");
+    tokio::time::timeout(crate::constants::HANG_GUARD, task)
+        .await
+        .unwrap_or_else(|_| panic!("daemon shutdown hang guard; order={seen:?}"))
+        .expect("join")
+        .expect("run");
 }
 
 #[tokio::test]
@@ -220,6 +232,13 @@ async fn file_instance_root_is_not_lock_held() {
         .expect_err("file root");
     assert!(err.kind() == crate::RuntimeErrorKind::InstanceFailed);
     assert_ne!(err.kind(), crate::RuntimeErrorKind::LockHeld);
+    let source = std::error::Error::source(&err).expect("instance I/O source");
+    let io = source.downcast_ref::<std::io::Error>().expect("OS error");
+    assert!(io.raw_os_error().is_some());
+    let cause = err.cause().expect("instance failure cause");
+    assert!(cause.contains("create instance root"));
+    assert!(cause.contains(&file.display().to_string()));
+    assert!(cause.contains(&io.to_string()));
     assert!(!*called.lock().expect("flag"));
 }
 

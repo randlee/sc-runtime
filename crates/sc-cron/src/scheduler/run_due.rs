@@ -255,7 +255,7 @@ where
             runs.push(launched);
         }
     }
-    collect_runs(scheduler, runs).await
+    Ok(collect_runs(scheduler, runs).await)
 }
 
 async fn launch_row<S, C, J>(
@@ -446,10 +446,7 @@ where
     (row, next, DueTask::Monty(handle), correlation)
 }
 
-async fn collect_runs<S, C, J>(
-    scheduler: &Scheduler<S, C, J>,
-    runs: Vec<Launched>,
-) -> Result<Vec<DueRun>, CronError>
+async fn collect_runs<S, C, J>(scheduler: &Scheduler<S, C, J>, runs: Vec<Launched>) -> Vec<DueRun>
 where
     S: ScheduleStore + 'static,
     C: Clock + 'static,
@@ -457,70 +454,59 @@ where
 {
     let mut done = Vec::with_capacity(runs.len());
     for (row, next, mut task, correlation) in runs {
-        match &mut task {
-            DueTask::Abortable(handle) => {
-                let report = handle.await.unwrap_or_else(|error| {
-                    let detail = join_failure_detail(
-                        &row,
-                        || error.to_string(),
-                        "hook or environment provider task panicked or was cancelled",
-                    );
+        let report = match &mut task {
+            DueTask::Abortable(handle) => handle.await.unwrap_or_else(|error| {
+                let detail = join_failure_detail(
+                    &row,
+                    || error.to_string(),
+                    "hook or environment provider task panicked or was cancelled",
+                );
+                crate::worker::log(
+                    &scheduler.coord.logger,
+                    events::DUE_TASK_FAILED,
+                    Some(&row),
+                    serde_json::json!({"error": detail}),
+                    correlation.as_ref(),
+                );
+                Report::Ran(failed_outcome(
+                    CODE_RUN_TASK,
+                    format!("job panicked or was cancelled: {detail}"),
+                    RUN_TASK_RECOVERY,
+                ))
+            }),
+            #[cfg(feature = "monty")]
+            DueTask::Monty(handle) => match handle.await {
+                Ok(recorded) => {
+                    done.push(recorded);
+                    continue;
+                }
+                Err(_) => {
+                    let detail = "monty due task panicked or was cancelled";
                     crate::worker::log(
                         &scheduler.coord.logger,
-                        events::DUE_TASK_FAILED,
+                        events::DUE_JOIN_FAILED,
                         Some(&row),
                         serde_json::json!({"error": detail}),
                         correlation.as_ref(),
                     );
-                    Report::Ran(failed_outcome(
-                        CODE_RUN_TASK,
-                        format!("job panicked or was cancelled: {detail}"),
-                        RUN_TASK_RECOVERY,
-                    ))
-                });
-                done.push(
-                    record_due(
-                        Arc::clone(&scheduler.core),
-                        Arc::clone(&scheduler.coord.logger),
-                        &row,
-                        report,
-                        next,
-                        correlation.clone(),
-                    )
-                    .await,
-                );
-            }
-            #[cfg(feature = "monty")]
-            DueTask::Monty(handle) => {
-                let recorded = match handle.await {
-                    Ok(recorded) => recorded,
-                    Err(_) => {
-                        let detail = "monty due task panicked or was cancelled";
-                        crate::worker::log(
-                            &scheduler.coord.logger,
-                            events::DUE_JOIN_FAILED,
-                            Some(&row),
-                            serde_json::json!({"error": detail}),
-                            correlation.as_ref(),
-                        );
-                        let outcome =
-                            failed_outcome(CODE_DUE_JOIN_FAILED, detail, DUE_JOIN_RECOVERY);
-                        record_due(
-                            Arc::clone(&scheduler.core),
-                            Arc::clone(&scheduler.coord.logger),
-                            &row,
-                            Report::Ran(outcome),
-                            next,
-                            correlation.clone(),
-                        )
-                        .await
-                    }
-                };
-                done.push(recorded);
-            }
-        }
+                    let outcome = failed_outcome(CODE_DUE_JOIN_FAILED, detail, DUE_JOIN_RECOVERY);
+                    Report::Ran(outcome)
+                }
+            },
+        };
+        done.push(
+            record_due(
+                Arc::clone(&scheduler.core),
+                Arc::clone(&scheduler.coord.logger),
+                &row,
+                report,
+                next,
+                correlation.clone(),
+            )
+            .await,
+        );
     }
-    Ok(done)
+    done
 }
 
 /// One run [`Scheduler::run_due`] started.
@@ -767,8 +753,7 @@ mod tests {
             &scheduler,
             vec![(row.clone(), None, super::DueTask::Abortable(task), None)],
         )
-        .await
-        .unwrap();
+        .await;
         assert_eq!(
             runs[0].outcome.failure_parts().unwrap().code,
             Some("RUN_TASK_FAILED")
@@ -809,8 +794,7 @@ mod tests {
                 &scheduler,
                 vec![(row.clone(), None, super::DueTask::Monty(task), None)],
             )
-            .await
-            .unwrap();
+            .await;
             assert_eq!(
                 runs[0].outcome.failure_parts().unwrap().code,
                 Some("DUE_JOIN_FAILED")

@@ -61,17 +61,9 @@ impl Clock for SystemClock {
             if step.is_zero() {
                 return;
             }
-            park_for(step).await;
+            let _ = tokio::time::timeout(step, std::future::pending::<()>()).await;
         }
     }
-}
-
-/// Waits `step` on the tokio timer. A zero step returns at once.
-pub(crate) async fn park_for(step: Duration) {
-    if step.is_zero() {
-        return;
-    }
-    let _ = tokio::time::timeout(step, std::future::pending::<()>()).await;
 }
 
 /// Sleeps on `clock` until its monotonic time reaches `deadline`.
@@ -159,6 +151,11 @@ mod manual {
         pub fn advance(&self, step: chrono::Duration) {
             self.advance_monotonic(step);
             self.now.send_modify(|now| *now += step);
+        }
+
+        #[cfg(all(test, feature = "monty"))]
+        pub(crate) fn advance_monotonic_for_test(&self, step: chrono::Duration) {
+            self.advance_monotonic(step);
         }
 
         /// Sets the wall clock; monotonic time moves only if `time` is later.

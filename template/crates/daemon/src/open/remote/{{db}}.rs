@@ -1,7 +1,7 @@
-/// Application configuration for the MySQL layout.
+/// Application configuration for the {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} layout.
 #[derive(Debug, Deserialize)]
 pub struct AppConfig {
-    /// MySQL URL (`mysql://`). Not a filesystem path.
+    /// {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} URL (`{{ db | remove: "sqlite-" }}://`). Not a filesystem path.
     pub database: String,
     /// Plain logging values. Defaults: console and file on; logs under `<instance>/logs/`.
     #[serde(default)]
@@ -14,20 +14,20 @@ pub struct AppConfig {
     pub cron: cron::CronConfig,
 }
 
-/// MySQL URL this layout opens.
+/// {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} URL this layout opens.
 #[derive(Debug)]
 pub struct StoreTargets {
     /// Database URL. It is not joined onto the instance root.
     pub url: String,
 }
 
-/// Returns the configured MySQL URL unchanged.
+/// Returns the configured {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} URL unchanged.
 #[must_use]
 pub fn database_url(config: &AppConfig) -> &str {
     config.database.as_str()
 }
 
-/// Passes the MySQL URL through. This does not join it to a directory.
+/// Passes the {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} URL through. This does not join it to a directory.
 ///
 /// # Errors
 ///
@@ -38,7 +38,7 @@ pub fn store_targets(config: &AppConfig, _app: &AppName) -> Result<StoreTargets,
     })
 }
 
-/// Opens the MySQL store.
+/// Opens the {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} store.
 ///
 /// # Errors
 ///

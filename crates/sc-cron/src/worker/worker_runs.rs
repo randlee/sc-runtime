@@ -64,6 +64,7 @@ where
                 }, if shutdown_at.is_some() => {
                     siblings_aborted = true;
                     if monty_busy {
+                        #[cfg(test)]
                         self.coord.note_shutdown_deadline();
                         self.abort_abortable(None).await;
                     } else {
@@ -111,16 +112,10 @@ where
                     self.clock.monotonic_now()
                 }
             });
-            let due = self.slots.get(index).is_some_and(|slot| {
-                slot.run
-                    .as_ref()
-                    .is_some_and(|run| !run.is_monty() && cutoff.is_none_or(|c| run.deadline <= c))
-            });
-            if !due {
-                index += 1;
-                continue;
-            }
-            let Some(run) = self.slots[index].run.take() else {
+            let Some(run) = self.slots[index]
+                .run
+                .take_if(|run| !run.is_monty() && cutoff.is_none_or(|c| run.deadline <= c))
+            else {
                 index += 1;
                 continue;
             };
@@ -324,11 +319,7 @@ where
                     );
                     self.record(
                         &schedule,
-                        failed_outcome(
-                            CODE_FEED_JOIN_FAILED,
-                            format!("monty feed task panicked: {message}"),
-                            FEED_JOIN_RECOVERY,
-                        ),
+                        failed_outcome(CODE_FEED_JOIN_FAILED, message, FEED_JOIN_RECOVERY),
                         correlation.clone(),
                     )
                     .await;

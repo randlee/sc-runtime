@@ -400,23 +400,17 @@ impl HookOutput {
     /// The outcome of a stop check that did not decide, as above.
     #[cfg(test)]
     pub(crate) fn stop_decision(&self) -> Result<StopDecision, RunOutcome> {
-        self.stop_decision_redacted(&crate::environment::EnvironmentSnapshot::default())
+        self.stop_decision_with_redacted_errors(&crate::environment::EnvironmentSnapshot::default())
     }
 
-    fn stop_decision_redacted(
+    /// Redacts errors; successful disable/delete reasons remain raw until delivery.
+    fn stop_decision_with_redacted_errors(
         &self,
         environment: &crate::environment::EnvironmentSnapshot,
     ) -> Result<StopDecision, RunOutcome> {
-        if self.status == HookStatus::TimedOut {
-            return Err(RunOutcome::TimedOut);
-        }
-        if let Some(failure) = self.failure_redacted(environment) {
-            return Err(RunOutcome::Failed {
-                code: None,
-                message: failure,
-                recovery: None,
-            }
-            .with_stop_check());
+        let outcome = self.run_outcome_redacted(environment);
+        if outcome != RunOutcome::Ok {
+            return Err(outcome.with_stop_check());
         }
         parse_reply(self).map_err(|why| {
             let why = environment.redact(&why);
@@ -443,34 +437,23 @@ impl HookOutput {
         &self,
         environment: &crate::environment::EnvironmentSnapshot,
     ) -> RunOutcome {
-        if self.status == HookStatus::TimedOut {
-            return RunOutcome::TimedOut;
-        }
-        self.failure_redacted(environment)
-            .map_or(RunOutcome::Ok, |message| RunOutcome::Failed {
-                code: None,
-                message,
-                recovery: None,
-            })
-    }
-
-    /// Describes how the hook failed, or `None` if it exited 0.
-    fn failure_redacted(
-        &self,
-        environment: &crate::environment::EnvironmentSnapshot,
-    ) -> Option<String> {
         match &self.status {
-            HookStatus::Exited(status) if status.success() => None,
+            HookStatus::TimedOut => RunOutcome::TimedOut,
+            HookStatus::Exited(status) if status.success() => RunOutcome::Ok,
             HookStatus::Exited(status) => {
                 let redacted = environment.redact(&self.stderr);
                 let shown = stderr_in_message(&redacted);
-                Some(if shown.is_empty() {
+                let message = if shown.is_empty() {
                     format!("hook exited with {status}")
                 } else {
                     format!("hook exited with {status}: {shown}")
-                })
+                };
+                RunOutcome::Failed {
+                    code: None,
+                    message,
+                    recovery: None,
+                }
             }
-            HookStatus::TimedOut => Some("hook was killed at its timeout".to_owned()),
         }
     }
 }
@@ -531,7 +514,7 @@ pub(crate) async fn stop_step<C: Clock + ?Sized>(
     environment: &crate::environment::EnvironmentSnapshot,
 ) -> Step {
     match hook.invoke(clock, call).await {
-        Ok(output) => match output.stop_decision_redacted(environment) {
+        Ok(output) => match output.stop_decision_with_redacted_errors(environment) {
             Ok(StopDecision::Continue) => Step::Run,
             Ok(StopDecision::Disable(reason)) => Step::Disable(environment.redact(&reason)),
             Ok(StopDecision::Delete(reason)) => Step::Delete(environment.redact(&reason)),
@@ -626,6 +609,43 @@ pub(crate) fn parse_reply_value(reply: &Value) -> Result<StopDecision, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn stop_decisions_redact_environment_values() {
+        let snapshot =
+            crate::environment::EnvironmentSnapshot::with_test_value("TOKEN", "private-value");
+        let root = tempfile::tempdir().unwrap();
+        let clock = crate::ManualClock::new("2026-10-25T00:00:00Z".parse().unwrap());
+        let name = crate::ScheduleName::new("redaction").unwrap();
+        let payload = serde_json::json!({});
+        for action in ["disable", "delete"] {
+            let path = root.path().join(format!("{action}.py"));
+            std::fs::write(&path, format!("import json\nprint(json.dumps({{'action':'{action}','reason':'reason private-value'}}))\n")).unwrap();
+            let hook = PythonHook::new(&path).unwrap();
+            let call = HookCall {
+                event: HookEvent::Stop,
+                schedule: &name,
+                payload: &payload,
+                timeout: RunTimeout::new(crate::ManualClock::HANG_GUARD).unwrap(),
+                deadline: clock.monotonic_now() + crate::ManualClock::HANG_GUARD,
+            };
+            let decision = tokio::time::timeout(
+                crate::ManualClock::HANG_GUARD,
+                stop_step(&hook, &clock, &call, &snapshot),
+            )
+            .await
+            .unwrap();
+            let expected = "reason [REDACTED_ENV]".to_owned();
+            assert_eq!(
+                decision,
+                if action == "disable" {
+                    Step::Disable(expected)
+                } else {
+                    Step::Delete(expected)
+                }
+            );
+        }
+    }
 
     #[tokio::test]
     async fn kill_budget_wait_is_driven_by_the_manual_clock() {

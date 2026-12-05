@@ -1,5 +1,5 @@
-include!("common.rs");
-include!("store_map.rs");
+include!("../common.rs");
+include!("../store_map.rs");
 
 use std::path::PathBuf;
 
