@@ -78,14 +78,13 @@ impl FileSource {
         }
         let bytes = match std::fs::read(&self.path) {
             Ok(bytes) => bytes,
+            Err(source) if source.kind() == std::io::ErrorKind::NotFound && self.optional => {
+                return Ok(None);
+            }
             Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
-                return if self.optional {
-                    Ok(None)
-                } else {
-                    Err(ConfigError::MissingDefault {
-                        path: self.path.clone(),
-                    })
-                };
+                return Err(ConfigError::MissingDefault {
+                    path: self.path.clone(),
+                });
             }
             Err(source) => {
                 return Err(ConfigError::Read {
@@ -175,9 +174,7 @@ impl EnvSource {
     pub(crate) fn aliases_only(environment: Vec<(OsString, OsString)>) -> Self {
         Self {
             prefix: None,
-            environment,
-            aliases: Vec::new(),
-            excluded: None,
+            ..Self::new("", environment)
         }
     }
 
