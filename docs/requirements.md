@@ -2136,9 +2136,9 @@ evidence records the 0.8.4 exit-3 behavior and remains unchanged.
 ## REQ-RUN-0308: Generated `store-sqlite` crate
 
 **Status:** Active  
-**Version:** 0.2.0
-**Created:** 2026-09-19
-**Owner:** sc-runtime maintainers
+**Version:** 0.2.0  
+**Created:** 2026-09-19  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
@@ -2170,7 +2170,7 @@ supplied path; its default location is undecided
 - For SQLite layouts, the store MUST create its tables through
   `SharedDb::apply_schema`.
 - For server-engine stores only, the driver MUST depend on `sqlx` 0.9 with
-  the `sqlite` feature.
+  the `sqlite` feature. Amended 2026-10-25.
 - For server-engine stores only, the pools MUST be two `sqlx` SQLite pools
   on the same database file: a read pool of N connections, and a write pool
   of exactly 1 connection; all writes go through the write pool.
@@ -2192,9 +2192,9 @@ supplied path; its default location is undecided
   plus typed async query functions (for the example: insert a widget, fetch a
   widget).
 - In a two-store layout, the adaptor MUST depend on each `store-*` crate whose
-  rows it moves.
-- In a two-store layout, `service` MUST depend on the adaptor.
-- In a one-store layout, `service` MUST depend on that store.
+  rows it moves. Amended 2026-10-25.
+- In a two-store layout, `service` MUST depend on the adaptor. Amended 2026-10-25.
+- In a one-store layout, `service` MUST depend on that store. Amended 2026-10-25.
 - `open` MUST take `OpenConfig { url: String }` and return `StoreError` with
   `StoreCode` (`Connection`, `Query`, `Migration`, `NotFound`, `Conflict`,
   `Unavailable`) and `message`. Amended 2026-10-26.
@@ -2217,9 +2217,9 @@ supplied path; its default location is undecided
 **MUST NOT statements:**
 
 - In server-engine layouts, a generated crate other than a `store-*` crate
-  MUST NOT have a direct `sqlx` dependency.
-- A one-store layout MUST NOT have an adaptor.
-- `daemon` and `cli` MUST NOT depend on a store crate.
+  MUST NOT have a direct `sqlx` dependency. Amended 2026-10-25.
+- A one-store layout MUST NOT have an adaptor. Amended 2026-10-25.
+- `daemon` and `cli` MUST NOT depend on a store crate. Amended 2026-10-25.
 - REST handlers, MCP tools, and the CLI MUST NOT call a store crate.
   Amended 2026-10-25.
 - The crate MUST NOT contain a write actor, a queue or any other custom
