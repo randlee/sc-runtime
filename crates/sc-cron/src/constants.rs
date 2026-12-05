@@ -162,45 +162,11 @@ pub(crate) const CODE_RUN_TASK: &str = "RUN_TASK_FAILED";
 #[cfg(feature = "async")]
 pub(crate) const RUN_TASK_RECOVERY: &str = "Retry the run; if it persists, inspect the job task.";
 
-#[cfg(feature = "blocking")]
-pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 #[cfg(feature = "async")]
 pub(crate) const DEFAULT_QUERY_LIMIT: u32 = 100;
 
 /// Complete first-release schema. Unreleased development schemas are not migrated.
 pub const SCHEMA_VERSION: i64 = 1;
-
-#[cfg(feature = "blocking")]
-pub(crate) const COLUMNS: &str = "id, generation, name, expr, timeout_ms, jitter_ms, payload, created_at, \
-     next_run_at, last_run_at, last_outcome, ended_at, stop_reason, enabled, \
-     hook_kind, hook_module, hook_source, hook_environment";
-
-#[cfg(feature = "blocking")]
-pub(crate) const REQUIRED_COLUMNS: &[(&str, &str, bool, Option<&str>)] = &[
-    ("id", "INTEGER", false, None),
-    ("generation", "INTEGER", true, None),
-    ("name", "TEXT", true, None),
-    ("expr", "TEXT", true, None),
-    ("timeout_ms", "INTEGER", true, None),
-    ("jitter_ms", "INTEGER", true, None),
-    ("payload", "TEXT", true, None),
-    ("created_at", "TEXT", true, None),
-    ("next_run_at", "TEXT", false, None),
-    ("last_run_at", "TEXT", false, None),
-    ("last_outcome", "TEXT", false, None),
-    ("ended_at", "TEXT", false, None),
-    ("stop_reason", "TEXT", false, None),
-    ("enabled", "INTEGER", true, Some("1")),
-    ("hook_kind", "TEXT", true, Some("rust")),
-    ("hook_module", "TEXT", true, Some("")),
-    ("hook_source", "TEXT", true, Some("")),
-    (
-        "hook_environment",
-        "TEXT",
-        true,
-        Some("{\"dotenv\":[],\"variables\":{}}"),
-    ),
-];
 
 /// Longest stored Python module path, in bytes.
 pub(crate) const MAX_MODULE_LEN: usize = 1024;

@@ -12,7 +12,6 @@ struct State {
     capacity: u32,
     commands: u32,
     active: usize,
-    interrupts: Vec<(Arc<rusqlite::InterruptHandle>, bool)>,
     cleanup: Option<crate::TransactionOutcome>,
     ordinary_completed: Option<Instant>,
     cleanup_completed: Option<Instant>,
@@ -54,7 +53,6 @@ impl Controller {
                 capacity: crate::constants::DEFAULT_COMMAND_CAPACITY,
                 commands: 0,
                 active: 0,
-                interrupts: Vec::new(),
                 cleanup: None,
                 ordinary_completed: None,
                 cleanup_completed: None,
@@ -186,7 +184,7 @@ impl Controller {
         self.interrupt_if_expired_at(Instant::now());
     }
     fn interrupt_if_expired_at(&self, now: Instant) {
-        let handles = {
+        {
             let state = self.lock();
             if state.worker_finished && state.active == 0 {
                 // A native completion can beat this timer after the cutoff. Preserve
@@ -207,23 +205,8 @@ impl Controller {
             if !state.cancelled && state.budget.is_none_or(|b| now < b.grace) {
                 return;
             }
-            state
-                .interrupts
-                .iter()
-                .filter(|(_, cleanup)| {
-                    if *cleanup {
-                        state.budget.is_some_and(|b| now >= b.cleanup)
-                    } else {
-                        state.cancelled || state.budget.is_some_and(|b| now >= b.grace)
-                    }
-                })
-                .map(|(handle, _)| Arc::clone(handle))
-                .collect::<Vec<_>>()
-        };
-        self.status(ShutdownStatus::DeadlineExceeded);
-        for handle in handles {
-            handle.interrupt();
         }
+        self.status(ShutdownStatus::DeadlineExceeded);
         self.changed.notify_waiters();
     }
     /// Drives the existing expiry callback without advancing time over native I/O.
@@ -343,17 +326,6 @@ impl Controller {
     }
     pub(crate) fn cleanup_outcome(&self) -> Option<crate::TransactionOutcome> {
         self.lock().cleanup
-    }
-    #[cfg(feature = "blocking")]
-    pub(crate) fn add_interrupt(&self, handle: Arc<rusqlite::InterruptHandle>, cleanup: bool) {
-        self.lock().interrupts.push((handle, cleanup));
-        self.interrupt_if_expired();
-    }
-    #[cfg(feature = "blocking")]
-    pub(crate) fn remove_interrupt(&self, handle: &Arc<rusqlite::InterruptHandle>) {
-        self.lock()
-            .interrupts
-            .retain(|(item, _)| !Arc::ptr_eq(item, handle));
     }
     pub(crate) fn has_active_work(&self) -> bool {
         self.lock().active != 0

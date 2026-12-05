@@ -38,8 +38,6 @@ macro_rules! schedule_schema {
 );
 "# };
 }
-#[cfg(feature = "blocking")]
-pub(crate) const SCHEDULE_SCHEMA: &str = schedule_schema!();
 /// SQLite first-release schema; the application executes this SQL.
 pub const SQLITE_SCHEMA: &str = concat!(
     schedule_schema!(),
