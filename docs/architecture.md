@@ -2732,6 +2732,8 @@ This record is superseded in part by [ADR-RUN-0023](architecture.md): these stat
 
 ### Context
 
+The problem is that the existing scheduler rejects normal five-field crontab strings; the crate must remain independent of beads-cache and ATM types.
+
 Amended: 2026-10-29. Point 3 records the pre-release schema baseline; point 4 and the consequences define the b-16 extensible host interface and b-17 hook environment; approved ANC-027 through ANC-042 govern this amendment.
 
 Source: Owner, 2026-10-25. Port beads-cache `crates/sc-cron` as an optional drop-in. Configuration is one SQLite table. Schedules are cron strings. The hook is Rust or a Python module, as atm-core does with `atm-cron`. A richer scheduling API is the consumer's.
@@ -2764,7 +2766,17 @@ beads-cache already contains `sc-cron`, extracted from atm-core's `atm-cron`, an
 
 ### Consequences
 
+The scheduler can be reused as an optional crate without beads-cache or ATM types. In-process handlers retain cooperative resource limits and are not an isolation boundary for hostile code.
+
 Sprint b-3 ports the scheduler, b-9 adds Monty, and b-10 proves production host suspension/resume. Those development artifacts do not freeze the final product API. Sprint b-16 implements the application-owned registry and the sc_compose_run/atm_run CLI adapters, removes the mandatory render_template surface, and enforces the production tool-crate exclusion in REQ-RUN-0005. Sprint b-17 supplies one Python/Monty/CLI environment snapshot and the first released schema baseline. No released API or database requires a compatibility alias or a migration ladder for development cuts. Schedule limits remain embedder-supplied under ADR-RUN-0014; sc-cron starts no timer inside a consumer adaptor, owns no consumer API, and ships no HTTP/MCP/CLI surface. In-process handler resource limits are cooperative; spawned CLI children retain bounded process supervision.
+
+### Alternatives Considered
+
+#### Alternative 1: Keep the existing five-field parser behavior
+
+**Description:** Keep the existing expression parser that refuses five-field strings.
+
+**Why Rejected:** Normal crontab strings use five fields.
 
 ### Related Documents
 
