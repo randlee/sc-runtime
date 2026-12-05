@@ -33,7 +33,7 @@ pyr, 5 Dec 2026. Wave 2 (items 1, 2, 4a) is in flight and not re-cut. This file 
 | 4 | **g-sqlite** | boundary | sc-runtime-db-sqlite | hard | g-storage-contract (`TransactionDriver`, `BlockingTransactionDriver`, both atomic traits, both conformance suites); g-sqlite-errors (typed `error.rs` and `writer/**` classification from `fb0924c`/`f0cff44`; observer `emit` returning `StorageError`) |
 | 4 | **g-cron** | boundary | sc-cron | hard | g-storage-contract (both trait sets, `MemoryStorage`, `BlockingMemoryStorage`) |
 | 5 | **g-apps** | integration | template | hard | g-sqlite (`AtomicStorage`, `apply_schema` on `SharedDb`); g-cron (`CronStorage`, `SQLITE_SCHEMA`) |
-| 5 | **g-cron-blocking** | boundary | sc-cron | normal | g-cron (`store_core`, the empty `src/blocking/cron_storage.rs`, `tests/store_parity.rs` table); g-storage-contract (`BlockingMemoryStorage::hold_commit`) |
+| 5 | **g-cron-blocking** | boundary | sc-cron | normal | g-cron (`store_core`, `tests/store_parity.rs` table); g-storage-contract (`BlockingMemoryStorage::hold_commit`) |
 | 5 | **g-write-rate** | integration | sc-runtime-db-sqlite | normal | g-sqlite (the final write path) |
 | 6 | **g-cron-retire** | integration | sc-cron | normal | g-apps (template no longer opens `SqliteScheduleStore`); g-cron-blocking (`BlockingCronStorage`) |
 
@@ -192,7 +192,7 @@ pub const SQLITE_SCHEMA: &str;
 impl CronStorage { pub fn new<A>(adapter: A, limits: ScheduleLimits) -> Self where A: StorageQuery<CronRow> + AtomicStorage + Send + Sync + 'static; }
 ```
 
-This bead creates `src/blocking/cron_storage.rs` empty, declared under `blocking`, for g-cron-blocking.
+This bead creates no file under `src/blocking/`: g-cron-blocking creates `src/blocking/cron_storage.rs` with its content and declares it in `lib.rs`, which it owns (pyr wave 4 ruling: an empty placeholder module is not a deliverable; run-qa #286 B8).
 
 **Shared core** (`src/store_core/`): decisions only, as plain functions: name conflict given the found row; cap check given the active count; next id given the highest row; generation fence check; filter and order builders; row-to-schedule mapping. **Duplicated in each store, by design:** the operation sequences (create: read by name, count active, read highest id, insert; fenced update; set enabled; scan; read), about 20 transaction calls. `store_core` is `pub(crate)`, written for both stores; its blocking caller arrives in g-cron-blocking, and until then its async caller keeps every function live.
 
