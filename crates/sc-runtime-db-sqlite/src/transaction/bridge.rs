@@ -57,10 +57,13 @@ impl Bridge {
                 while let Some(begin) = receiver.blocking_recv() {
                     let mut begin = Some(begin);
                     let mut completion: Option<Completion> = None;
-                    let result = database.with_transaction(|transaction| {
-                        completion = serve(transaction, begin.take().ok_or_else(closed)?);
-                        Ok(())
-                    });
+                    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        database.with_transaction(|transaction| {
+                            completion = serve(transaction, begin.take().ok_or_else(closed)?);
+                            Ok(())
+                        })
+                    }))
+                    .unwrap_or_else(|_| Err(closed()));
                     let error = result.err();
                     if let Some(begin) = begin {
                         begin.ready.send(Err(error.unwrap_or_else(closed)));
@@ -146,13 +149,18 @@ impl Driver {
         result?
     }
     pub(crate) fn finish_blocking(&mut self, commit: bool) -> Result<(), StorageError> {
-        self.call_blocking(|reply| {
+        let (sender, receiver) = std_mpsc::sync_channel(1);
+        let (reply, _waiting) = ReplySlot::channel(Sender::Blocking(sender));
+        send(
+            &self.sender,
             if commit {
                 Command::Commit(reply)
             } else {
                 Command::Rollback(reply)
-            }
-        })
+            },
+        )?;
+        // An admitted terminal operation owns its outcome until SQLite replies.
+        receiver.recv().map_err(|_| closed())?
     }
 }
 
@@ -195,6 +203,69 @@ fn deadline() -> StorageError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn blocking_context_explains_the_required_caller_thread() {
+        let db = database();
+        let error = std::thread::Builder::new()
+            .name("atm-sqlite-writer".into())
+            .spawn(move || Driver::open_blocking(&db).err().unwrap())
+            .unwrap()
+            .join()
+            .unwrap();
+        assert_eq!(error.code(), "DBSQ.BLOCKING_CONTEXT");
+        assert!(error.recovery().contains("separate native caller thread"));
+        assert!(!error.recovery().contains("source error"));
+    }
+    #[test]
+    fn blocking_terminal_reply_preserves_native_commit_and_rollback_outcomes() {
+        for veto in [false, true] {
+            let db = database();
+            let (entry, entered) = std::sync::mpsc::channel();
+            let (release, released) = std::sync::mpsc::channel();
+            db.writer_queue.with_connection(|connection| {
+                connection
+                    .commit_hook(Some(move || {
+                        entry.send(()).unwrap();
+                        released.recv_timeout(crate::test_util::HANG_GUARD).unwrap();
+                        veto
+                    }))
+                    .unwrap()
+            });
+            let caller = db.clone();
+            let (done, finished) = std::sync::mpsc::channel();
+            let worker = std::thread::spawn(move || {
+                let mut driver = Driver::open_blocking(&caller).unwrap();
+                driver
+                    .call_blocking(|reply| {
+                        Command::Write(
+                            crate::writer::ops::WriteOp::Raw {
+                                sql: "INSERT INTO item VALUES(1)".into(),
+                                params: vec![],
+                            },
+                            reply,
+                        )
+                    })
+                    .unwrap();
+                done.send(driver.finish_blocking(true)).unwrap();
+            });
+            signal(entered);
+            release.send(()).unwrap();
+            let result = signal(finished);
+            worker.join().unwrap();
+            db.writer_queue.with_connection(|connection| {
+                connection.commit_hook(None::<fn() -> bool>).unwrap();
+                let count: i64 = connection
+                    .query_row("SELECT count(*) FROM item", [], |row| row.get(0))
+                    .unwrap();
+                assert_eq!(count, i64::from(!veto));
+            });
+            if veto {
+                assert_eq!(result.unwrap_err().code(), crate::constants::CODE_COMMIT);
+            } else {
+                result.unwrap();
+            }
+        }
+    }
     fn signal<T>(receiver: std::sync::mpsc::Receiver<T>) -> T {
         receiver
             .recv_timeout(crate::test_util::HANG_GUARD)
