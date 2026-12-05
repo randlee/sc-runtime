@@ -303,7 +303,6 @@ pub(crate) type WriteOpResult = u64;
 pub(crate) fn execute(
     op: &WriteOp,
     connection: &Connection,
-    _cache: &mut super::stmt_cache::WriterStatementCache,
     _target: &crate::shared_db::SharedDbTarget,
 ) -> Result<WriteOpResult, crate::AtmError> {
     let changed = op
