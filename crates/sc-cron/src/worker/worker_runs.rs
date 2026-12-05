@@ -5,6 +5,7 @@ use crate::constants as events;
 use crate::constants::CODE_FEED_JOIN_FAILED;
 #[cfg(feature = "monty")]
 use crate::constants::FEED_JOIN_RECOVERY;
+use crate::events::{Event, event_row};
 
 use std::future::poll_fn;
 use std::pin::Pin;
@@ -534,17 +535,6 @@ pub(crate) fn failed_outcome(
     }
 }
 
-/// Fixed event origins: application prose is never used to choose a diagnostic.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Event(EventRow);
-
-impl Event {
-    pub(crate) const fn new(row: EventRow) -> Self {
-        Self(row)
-    }
-}
-
-/// Constructs the fixed origin row without owning or invoking a logger.
 pub(crate) fn event_record(
     service: sc_observability_types::ServiceName,
     event: Event,
@@ -560,13 +550,6 @@ pub(crate) fn event_record(
     )
 }
 
-pub(crate) type EventRow = (
-    &'static str,
-    &'static str,
-    sc_observability_types::Level,
-    Option<&'static str>,
-    Option<&'static str>,
-);
 /// Constructs a terminal row without changing persistence or emitting it.
 pub(crate) fn terminal_event(
     service: sc_observability_types::ServiceName,

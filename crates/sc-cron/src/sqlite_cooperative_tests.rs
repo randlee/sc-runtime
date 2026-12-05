@@ -1,4 +1,5 @@
 #![cfg(test)]
+use crate::ScheduleSpec;
 use crate::process as supervisor;
 #[path = "../tests/hook_environment/owned_child.rs"]
 mod owned_child;

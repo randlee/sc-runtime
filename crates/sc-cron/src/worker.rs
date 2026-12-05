@@ -59,9 +59,9 @@ mod event_rows;
 mod store_calls;
 mod worker_runs;
 
-pub(crate) use event_rows::{emit, event_row, log, recording_event};
-pub(crate) use worker_runs::{Event, EventRow, event_record, failed_outcome, terminal_event};
+pub(crate) use event_rows::{emit, log, recording_event};
 use worker_runs::{cancel_slot_run, finished, panic_message};
+pub(crate) use worker_runs::{event_record, failed_outcome, terminal_event};
 
 impl Schedule {
     pub(crate) fn deadline(&self, now: Instant) -> Instant {
@@ -85,20 +85,7 @@ pub(crate) fn join_failure_detail(
     }
 }
 
-pub(crate) type RunCorrelation = Option<sc_observability_types::CorrelationId>;
-
-/// Logical occurrence identity within this scheduler/store domain.
-pub(crate) fn run_correlation(schedule: &Schedule, due: Option<DateTime<Utc>>) -> RunCorrelation {
-    let due = due?;
-    sc_observability_types::CorrelationId::new(format!(
-        "cron-s{}-g{}-t{}-n{}",
-        schedule.id,
-        schedule.generation,
-        due.timestamp(),
-        due.timestamp_subsec_nanos()
-    ))
-    .ok()
-}
+pub(crate) use crate::correlation::{RunCorrelation, run_correlation};
 
 /// What a run task reports back to the worker.
 #[derive(Debug)]
@@ -1046,7 +1033,7 @@ where
                     schedule,
                     &RunOutcome::Refused(reason.to_owned()),
                 );
-                crate::worker::emit(&self.coord.logger, event, correlation.as_ref());
+                crate::events::emit(&self.coord.logger, event, correlation.as_ref());
                 self.write_answered();
             }
             Ok(false) => self.fenced(schedule, "disable", correlation.clone()),

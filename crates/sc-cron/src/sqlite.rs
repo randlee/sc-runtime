@@ -224,7 +224,7 @@ impl SqliteScheduleStore {
             Some("CORRUPT_SCHEDULE_ROW"),
             fields,
         );
-        crate::worker::emit(&self.logger, event, None);
+        crate::events::emit(&self.logger, event, None);
     }
 
     fn lock(&self) -> Result<scope::Guard<'_>, CronError> {
@@ -1134,6 +1134,6 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "blocking"))]
 #[path = "sqlite_cooperative_tests.rs"]
 mod cooperative_tests;

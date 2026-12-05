@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! `SqliteScheduleStore`: the store contract with fixed timestamps,
 //! generation fencing, the table CHECKs, the schema version and reopen
 //! durability, and the first-release table contract

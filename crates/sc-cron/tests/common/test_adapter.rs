@@ -1,3 +1,4 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
 #![cfg(test)]
 //! Deterministic, test-owned implementation of the storage port.
 use super::CronRow;

@@ -349,10 +349,12 @@ impl Controller {
     pub(crate) fn cleanup_outcome(&self) -> Option<crate::TransactionOutcome> {
         self.lock().cleanup
     }
+    #[cfg(feature = "blocking")]
     pub(crate) fn add_interrupt(&self, handle: Arc<rusqlite::InterruptHandle>, cleanup: bool) {
         self.lock().interrupts.push((handle, cleanup));
         self.interrupt_if_expired();
     }
+    #[cfg(feature = "blocking")]
     pub(crate) fn remove_interrupt(&self, handle: &Arc<rusqlite::InterruptHandle>) {
         self.lock()
             .interrupts

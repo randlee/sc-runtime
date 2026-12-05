@@ -1,53 +1,12 @@
 //! One immutable environment snapshot per occurrence, shared by every adapter.
 use std::ffi::OsString;
+use std::sync::Arc;
+use std::time::Instant;
 
 use super::*;
-use crate::{Clock, RunOutcome, Schedule};
+use crate::{Clock, RunOutcome, Schedule, ScheduleName};
 
-#[derive(Clone, Copy, Debug)]
-pub(super) enum EnvironmentFailure {
-    ProcessInvalid,
-    FileInvalid,
-    FileMissing,
-    FileDenied,
-    Reference,
-    SnapshotLimit,
-    TimedOut,
-}
-impl EnvironmentFailure {
-    fn outcome(self) -> RunOutcome {
-        let index = match self {
-            Self::TimedOut => return RunOutcome::TimedOut,
-            Self::ProcessInvalid => 0,
-            Self::FileInvalid => 1,
-            Self::FileMissing => 2,
-            Self::FileDenied => 3,
-            Self::Reference => 4,
-            Self::SnapshotLimit => 5,
-        };
-        let (code, recovery) = crate::run_failure::ENV_FAILURES[index];
-        RunOutcome::Failed {
-            code: Some(code),
-            message: "hook environment could not be resolved".into(),
-            recovery: Some(recovery),
-        }
-    }
-}
-
-pub(super) fn check_block<'a>(
-    entries: impl Iterator<Item = (&'a str, &'a str)>,
-) -> Result<(), EnvironmentFailure> {
-    let mut count = 0;
-    let mut bytes = 1usize; // final block terminator in addition to each entry
-    for (name, value) in entries {
-        count += 1;
-        bytes = bytes.saturating_add(name.len() + value.len() + 2);
-        if count > MAX_ENV_ENTRIES || bytes > MAX_ENV_SNAPSHOT_BYTES {
-            return Err(EnvironmentFailure::SnapshotLimit);
-        }
-    }
-    Ok(())
-}
+use super::{EnvironmentFailure, check_block};
 
 /// Values are deliberately accessible only inside runtime delivery code.
 #[derive(Clone, Default)]
@@ -66,6 +25,7 @@ impl EnvironmentSnapshot {
     fn check_limit(&self) -> Result<(), EnvironmentFailure> {
         check_block(self.entries.iter().map(|(n, v)| (n.as_str(), v.as_str())))
     }
+    #[cfg(feature = "async")]
     pub(crate) fn child_env(&self) -> crate::process::ChildEnv {
         crate::process::ChildEnv::Only {
             keep: vec![],

@@ -1,7 +1,9 @@
 //! Internal async dispatch for application stores and the bundled port.
+#[cfg(feature = "blocking")]
+use crate::ScheduleStore;
 use crate::{
     CronError, CronStorage, Generation, NewSchedule, RunOutcome, ScheduleId, ScheduleName,
-    ScheduleQuery, ScheduleStore, StoreOperationContext, Timestamp,
+    ScheduleQuery, StoreOperationContext, Timestamp,
 };
 use std::{any::Any, future::Future, pin::Pin, sync::Arc};
 
@@ -28,6 +30,7 @@ pub trait AsyncStore: Send + Sync {
 fn boxed<T: Send + 'static>(result: Result<T, CronError>) -> Result<Value, CronError> {
     result.map(|x| Box::new(x) as Value)
 }
+#[cfg(feature = "blocking")]
 fn sync_execute<S: ScheduleStore>(store: &S, request: Request) -> Result<Value, CronError> {
     match request {
         Request::Create(row, at) => boxed(store.create(&row, at)),

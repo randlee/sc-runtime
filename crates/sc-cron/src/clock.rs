@@ -79,6 +79,7 @@ pub(crate) async fn park_for(step: Duration) {
 /// The wait goes through [`Clock::sleep_until`], targeting the wall time at
 /// which the remaining monotonic span will have passed, and re-checks the
 /// monotonic clock after each wake.
+#[cfg(feature = "async")]
 pub(crate) async fn sleep_until_monotonic<C: Clock + ?Sized>(clock: &C, deadline: Instant) {
     loop {
         let remaining = deadline.saturating_duration_since(clock.monotonic_now());
@@ -90,6 +91,7 @@ pub(crate) async fn sleep_until_monotonic<C: Clock + ?Sized>(clock: &C, deadline
 }
 
 /// `now + span`, saturating at the latest representable time.
+#[cfg(feature = "async")]
 pub(crate) fn wall_after(now: DateTime<Utc>, span: Duration) -> DateTime<Utc> {
     chrono::Duration::from_std(span)
         .ok()
@@ -269,7 +271,7 @@ mod manual {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "async"))]
 mod tests {
     use super::*;
 

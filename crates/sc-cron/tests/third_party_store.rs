@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! AsyncStore can be implemented by an application crate outside sc-cron.
 use std::sync::{
     Arc,

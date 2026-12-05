@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Dropping `Scheduler::run_due_with`'s future aborts the runs it started
 //! (as a stopped worker's are), so a caller stopped by a signal leaves no
 //! run detached (RBP-F016).

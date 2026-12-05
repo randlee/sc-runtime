@@ -268,6 +268,7 @@ impl HookTarget {
     }
 
     /// The stored kind, module text and source text.
+    #[cfg(feature = "async")]
     pub(crate) fn stored(&self) -> (&'static str, &str, &str) {
         match self {
             Self::Rust => ("rust", "", ""),
@@ -277,6 +278,7 @@ impl HookTarget {
     }
 
     /// Reads a stored kind, module text and source text.
+    #[cfg(feature = "async")]
     pub(crate) fn from_stored(kind: &str, module: &str, source: &str) -> Result<Self, String> {
         match kind {
             "rust" if module.is_empty() && source.is_empty() => Ok(Self::Rust),
@@ -575,6 +577,7 @@ impl RunOutcome {
 
     /// Inverse of [`RunOutcome::to_stored`].
     #[must_use]
+    #[cfg(feature = "async")]
     pub(crate) fn from_stored(text: &str) -> Option<Self> {
         match text {
             "ok" => Some(Self::Ok),

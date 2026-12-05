@@ -10,6 +10,41 @@ use crate::{
     StoreErrorKind,
 };
 
+/// Final admission decision.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CommitAdmission {
+    /// No final commit decision was attempted.
+    NotAttempted,
+    /// The live controller refused the commit.
+    Vetoed,
+    /// The live controller admitted the commit before its cutoff.
+    Admitted,
+}
+
+/// Observed physical transaction persistence, independently of admission.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PersistenceOutcome {
+    /// No mutation was attempted.
+    NoMutationAttempted,
+    /// The transaction is known committed, possibly late.
+    Committed,
+    /// Rollback is known complete.
+    RolledBack,
+    /// Available evidence cannot establish commit or rollback.
+    Indeterminate,
+}
+
+/// Honest persistence outcome after owned physical completion.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TransactionOutcome {
+    /// Final admission decision.
+    pub admission: CommitAdmission,
+    /// Observed physical persistence.
+    pub persistence: PersistenceOutcome,
+    /// Physical completion occurred after its applicable cutoff.
+    pub completed_after_cutoff: bool,
+}
+
 /// Shared live operation state; child deadlines never extend the root scope.
 #[derive(Clone, Debug)]
 pub struct StoreOperationContext {
@@ -188,41 +223,6 @@ impl ShutdownBudget {
         }
         Ok(Self { grace, cleanup })
     }
-}
-
-/// Final transaction hook admission decision.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CommitAdmission {
-    /// No final commit decision was attempted.
-    NotAttempted,
-    /// The live controller refused the commit.
-    Vetoed,
-    /// The live controller admitted the commit before its cutoff.
-    Admitted,
-}
-
-/// Observed physical transaction persistence, independently of admission.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum PersistenceOutcome {
-    /// No mutation was attempted.
-    NoMutationAttempted,
-    /// The transaction is known committed, possibly late.
-    Committed,
-    /// Rollback is known complete.
-    RolledBack,
-    /// Available evidence cannot establish commit or rollback.
-    Indeterminate,
-}
-
-/// Honest persistence outcome after owned physical completion.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct TransactionOutcome {
-    /// Final admission decision.
-    pub admission: CommitAdmission,
-    /// Observed physical persistence.
-    pub persistence: PersistenceOutcome,
-    /// Physical completion occurred after its applicable cutoff.
-    pub completed_after_cutoff: bool,
 }
 
 /// Completed worker shutdown and terminal cleanup observations.

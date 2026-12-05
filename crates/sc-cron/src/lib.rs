@@ -95,32 +95,45 @@
 #![forbid(unsafe_code)]
 #![warn(unreachable_pub)]
 
+#[cfg(feature = "async")]
 mod async_store;
+#[cfg(feature = "async")]
 pub use async_store::AsyncStore;
 mod clock;
 mod constants;
+#[cfg(feature = "async")]
+mod correlation;
+mod events;
+#[cfg(feature = "async")]
+pub(crate) use correlation::RunCorrelation;
+#[cfg(feature = "async")]
 pub mod consumer_contract;
+#[cfg(feature = "async")]
 mod coord;
+#[cfg(feature = "async")]
 mod operation;
-#[cfg(test)]
+#[cfg(all(test, feature = "async"))]
 mod test_adapter;
-#[cfg(feature = "test-utils")]
+#[cfg(all(feature = "test-utils", feature = "async"))]
 #[doc(inline)]
 pub use consumer_contract::operation_context_probe;
+#[cfg(feature = "async")]
 #[doc(inline)]
 pub use consumer_contract::{
-    CommitAdmission, CronOperationFuture, CronOperations, EndSchedule, EndedSchedule,
-    PersistenceOutcome, SchedulePage, ScheduleQuery, ScheduleSelection, ShutdownBudget,
-    ShutdownReport, ShutdownStatus, StoreOperationContext, StoreOperationSupport,
-    TransactionOutcome,
+    CronOperationFuture, CronOperations, EndSchedule, EndedSchedule, SchedulePage, ScheduleQuery,
+    ScheduleSelection, ShutdownBudget, ShutdownReport, ShutdownStatus, StoreOperationContext,
+    StoreOperationSupport,
 };
 mod environment;
 mod error;
+pub use environment::{DotenvSource, EnvName, EnvOperationRef, HookEnvironment};
+#[cfg(feature = "async")]
 pub use environment::{
-    DotenvSource, EnvName, EnvOperationRef, EnvironmentReferenceError, EnvironmentReferenceRequest,
-    EnvironmentReferenceResolver, HookEnvironment, HookEnvironmentHost,
+    EnvironmentReferenceError, EnvironmentReferenceRequest, EnvironmentReferenceResolver,
+    HookEnvironmentHost,
 };
 mod expr;
+#[cfg(feature = "async")]
 mod hook;
 mod jitter;
 mod job;
@@ -134,16 +147,22 @@ mod monty_host;
 #[cfg(feature = "monty")]
 mod monty_run;
 pub mod observability;
+#[cfg(feature = "async")]
 pub mod process;
 mod run_failure;
+#[cfg(feature = "async")]
 mod scheduler;
 #[cfg(feature = "blocking")]
 mod sqlite;
+#[cfg(feature = "async")]
 mod storage;
+#[cfg(feature = "async")]
 pub mod store;
+#[cfg(feature = "async")]
 mod store_core;
 mod timestamp;
 mod types;
+#[cfg(feature = "async")]
 mod worker;
 
 #[cfg(feature = "test-utils")]
@@ -189,11 +208,14 @@ pub const MAX_ENV_DOCUMENT_BYTES: usize = constants::MAX_ENV_DOCUMENT_BYTES;
 /// Maximum bytes read from one dotenv file.
 pub const MAX_ENV_FILE_BYTES: usize = constants::MAX_ENV_FILE_BYTES;
 
+#[cfg(feature = "async")]
+pub use consumer_contract::{CommitAdmission, PersistenceOutcome, TransactionOutcome};
 #[doc(inline)]
 pub use error::{CronError, StoreError, StoreErrorKind};
 #[doc(inline)]
 pub use expr::CronExpr;
 #[doc(inline)]
+#[cfg(feature = "async")]
 pub use hook::{HookCall, HookEvent, HookOutput, HookStatus, PythonHook};
 #[cfg(feature = "test-utils")]
 #[doc(inline)]
@@ -213,10 +235,13 @@ pub use monty_host::{
 #[doc(inline)]
 pub use run_failure::RunFailureParts;
 #[doc(inline)]
+#[cfg(feature = "async")]
 pub use scheduler::{DueRun, MissedTickPolicy, Scheduler, WorkerHandle, WorkerStopControl};
 #[cfg(feature = "blocking")]
 pub use sqlite::SqliteScheduleStore;
+#[cfg(feature = "async")]
 pub use storage::{CronRow, CronStorage, SQLITE_SCHEMA};
+#[cfg(feature = "async")]
 pub use store::ScheduleStore;
 #[doc(inline)]
 pub use timestamp::Timestamp;
@@ -242,7 +267,7 @@ pub(crate) fn component_event(
     fields: serde_json::Map<String, serde_json::Value>,
 ) -> Option<sc_observability_types::LogEvent> {
     sc_observability_types::OutcomeLabel::new(outcome).ok()?;
-    crate::worker::event_row(
+    crate::events::event_row(
         service,
         (target, action, level, Some(outcome), code),
         None,
@@ -251,10 +276,10 @@ pub(crate) fn component_event(
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "async"))]
 mod test_observability;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "async"))]
 extern crate self as sc_cron;
 #[cfg(all(test, feature = "monty"))]
 mod test_monty_hook;

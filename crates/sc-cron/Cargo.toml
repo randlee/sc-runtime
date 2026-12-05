@@ -23,7 +23,7 @@ async = ["sc-storage/async"]
 blocking = ["async", "sc-storage/blocking"]
 # In-process trusted hooks. Off by default, so a normal build does not link
 # the interpreter. `monty-types` is direct because the feed uses its limits.
-monty = ["dep:monty", "dep:monty-types"]
+monty = ["async", "dep:monty", "dep:monty-types"]
 
 [dependencies]
 # Temporary contract-only edge; restore forbidden edge after upstream proof.

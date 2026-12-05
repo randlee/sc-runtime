@@ -330,7 +330,7 @@ where
             None,
             serde_json::Map::new(),
         );
-        crate::worker::emit(&logger, event, None);
+        crate::events::emit(&logger, event, None);
         Self {
             store,
             core: Arc::new(Core {
@@ -914,7 +914,7 @@ impl WorkerHandle {
                     .cloned()
                     .unwrap_or_default(),
             );
-            crate::worker::emit(&self.logger, event, None);
+            crate::events::emit(&self.logger, event, None);
             let _ = task.await;
             self.controller.join().await;
             return false;
@@ -932,7 +932,7 @@ impl WorkerHandle {
             .cloned()
             .unwrap_or_default(),
         );
-        crate::worker::emit(&self.logger, event, None);
+        crate::events::emit(&self.logger, event, None);
         let _ = task.await;
         self.controller.join().await;
         false

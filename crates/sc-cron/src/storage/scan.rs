@@ -88,7 +88,7 @@ impl CronStorage {
             Some("CORRUPT_SCHEDULE_ROW"),
             fields,
         );
-        crate::worker::emit(&logger, event, None);
+        crate::events::emit(&logger, event, None);
     }
 
     /// Reads one bounded page in ascending ID order.

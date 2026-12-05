@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! The scenario table is the shared behavior contract for each CronStore.
 use std::num::NonZeroUsize;
 use std::sync::Arc;

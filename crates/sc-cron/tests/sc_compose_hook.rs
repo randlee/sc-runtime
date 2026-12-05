@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Reference test: Python hook renders via `sc_compose.render_template`.
 //! Skips when `import sc_compose` is unavailable.
 

@@ -57,6 +57,7 @@ impl RowDescription {
     }
 }
 
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) fn check_admission(
     mode: TransactionMode,
     aborted: Option<&crate::StorageError>,

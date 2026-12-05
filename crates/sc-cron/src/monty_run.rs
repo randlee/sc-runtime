@@ -108,7 +108,7 @@ pub(crate) struct FeedEnv {
     pub(crate) hosts: Arc<MontyHostRegistry>,
     pub(crate) environment: Arc<EnvironmentSnapshot>,
     pub(crate) logger: sc_command::observability::SharedCanonicalLog,
-    pub(crate) correlation: crate::worker::RunCorrelation,
+    pub(crate) correlation: crate::RunCorrelation,
 }
 
 impl FeedLaunch {
@@ -231,7 +231,7 @@ fn execute_feed_with_logger(
     deadlines: &FeedDeadlines,
     logger: sc_command::observability::SharedCanonicalLog,
     environment: Arc<EnvironmentSnapshot>,
-    correlation: crate::worker::RunCorrelation,
+    correlation: crate::RunCorrelation,
 ) -> FeedDone {
     let (mut session, call_budget) = match open_session(
         session,
@@ -312,7 +312,7 @@ fn resume_started_feed(
     hosts: &MontyHostRegistry,
     deadlines: &FeedDeadlines,
     logger: &sc_command::observability::SharedCanonicalLog,
-    correlation: &crate::worker::RunCorrelation,
+    correlation: &crate::RunCorrelation,
 ) -> FeedDone {
     let stage = FeedStage::from_phase(phase);
     let MontySession {
@@ -366,7 +366,7 @@ fn drive_progress(
     deadlines: &FeedDeadlines,
     logger: &sc_command::observability::SharedCanonicalLog,
     environment: &Arc<EnvironmentSnapshot>,
-    correlation: &crate::worker::RunCorrelation,
+    correlation: &crate::RunCorrelation,
 ) -> Result<(MontyRepl, MontyObject), FeedDone> {
     let deadline = deadlines.host;
     loop {
@@ -607,7 +607,7 @@ fn resume_host(
     deadline: Instant,
     logger: &sc_command::observability::SharedCanonicalLog,
     environment: &Arc<EnvironmentSnapshot>,
-    correlation: &crate::worker::RunCorrelation,
+    correlation: &crate::RunCorrelation,
 ) -> Result<ReplProgress, FeedDone> {
     if Instant::now() >= deadline {
         return Err(timed_out());

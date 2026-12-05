@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Embedder schedule row limit (ADR-RUN-0014).
 //!
 //! The clock is manual. Nothing waits on a timer.

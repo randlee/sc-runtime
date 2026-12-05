@@ -62,7 +62,7 @@ where
         result,
         operation,
     ) {
-        crate::worker::emit(&logger, Some(event), correlation.as_ref());
+        crate::events::emit(&logger, Some(event), correlation.as_ref());
     }
     DueRun {
         name: row.spec.name.clone(),

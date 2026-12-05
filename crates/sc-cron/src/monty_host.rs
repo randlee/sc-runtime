@@ -27,7 +27,7 @@ impl MontyHostName {
     /// Invalid identifiers and reserved hook names return InvalidSpec.
     pub fn new(name: impl Into<String>) -> Result<Self, CronError> {
         let name = name.into();
-        if !crate::hook::is_identifier(&name)
+        if !crate::environment::is_identifier(&name)
             || matches!(name.as_str(), "__hook" | "cron_stop" | "cron_tick")
         {
             return Err(CronError::InvalidSpec(format!(
@@ -211,7 +211,7 @@ impl MontyHostRegistry {
         call: &MontyHostCall,
         logger: &SharedCanonicalLog,
         environment: &crate::environment::EnvironmentSnapshot,
-        correlation: &crate::worker::RunCorrelation,
+        correlation: &crate::RunCorrelation,
     ) -> Result<Value, HostDispatchError> {
         match self.entries.get(&call.name) {
             None => Err(HostDispatchError::Undefined),

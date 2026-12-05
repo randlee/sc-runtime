@@ -265,14 +265,14 @@ mod count_tests {
         let above = u64::try_from(i64::MAX).unwrap() + 1;
         let Some(cap) = usize::try_from(above).ok().and_then(NonZeroUsize::new) else {
             let cap = NonZeroUsize::new(1).unwrap();
-            assert!(row_count_reached(u64::try_from(i64::MAX).unwrap(), cap));
-            assert!(row_count_reached(u64::MAX, cap));
+            assert!(row_limit_reached(u64::try_from(i64::MAX).unwrap(), cap));
+            assert!(row_limit_reached(u64::MAX, cap));
             return;
         };
-        assert!(!row_count_reached(u64::try_from(i64::MAX).unwrap(), cap));
-        assert!(row_count_reached(u64::MAX, cap));
+        assert!(!row_limit_reached(u64::try_from(i64::MAX).unwrap(), cap));
+        assert!(row_limit_reached(u64::MAX, cap));
         let ten = NonZeroUsize::new(10).unwrap();
-        assert!(row_count_reached(10, ten));
-        assert!(!row_count_reached(9, ten));
+        assert!(row_limit_reached(10, ten));
+        assert!(!row_limit_reached(9, ten));
     }
 }
