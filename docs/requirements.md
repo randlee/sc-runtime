@@ -566,7 +566,7 @@ Manifest format: one or more TOML files under `boundaries/<crate>/` at the repos
 
 ATM crates: packages `agent-team-mail`, `agent-team-mail-core`, and `atm-*`.
 
-Permissions: Under ADR-RUN-0017, `sc-cron` may depend on `sc-command` at the shared workspace version, defaults off and no features. `sc-observability-types` is an allowed dependency of `sc-command`, `sc-runtime`, and `sc-cron`. The `sc-cron-commands` adapter may depend on defaults-off `sc-command`; it may depend on `sc-cron` only with the non-default scheduler feature enabled.
+Permissions: Under ADR-RUN-0017, `sc-cron` may temporarily depend on `sc-command` at the shared workspace version, defaults off and no features. `sc-observability-types` is an allowed dependency of `sc-command`, `sc-runtime`, and `sc-cron`. The `sc-cron-commands` adapter may depend on defaults-off `sc-command`; it may depend on `sc-cron` only with the non-default scheduler feature enabled.
 
 **MUST statements:**
 
@@ -4106,7 +4106,7 @@ projection edges, never shared CLI defaults.
 
 2026-10-31 clarification: ADR-RUN-0017 permits only application-adapter
 try_log admission, which has no capacity wait/sink I/O but takes internal locks.
-This is not a wait-free guarantee; all other request-path rules below apply.
+This is not a wait-free guarantee; all other request-path rules in this requirement apply.
 
 Reference table:
 
