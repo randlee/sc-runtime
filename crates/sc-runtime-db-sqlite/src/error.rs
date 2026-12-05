@@ -83,6 +83,10 @@ pub(crate) fn prepare_error(error: rusqlite::Error) -> StorageError {
     failure(kind, CODE_SQLITE, error.to_string()).with_source(error)
 }
 
+pub(crate) fn commit_error(error: rusqlite::Error) -> StorageError {
+    failure(sqlite_kind(&error), CODE_COMMIT, error.to_string()).with_source(error)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
