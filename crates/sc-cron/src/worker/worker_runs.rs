@@ -409,7 +409,7 @@ where
                         self.coord.store_repl(schedule.spec.name.clone(), session);
                     }
                 } else {
-                    self.coord.drop_repl(&schedule.spec.name);
+                    drop(self.coord.take_repl(&schedule.spec.name));
                     drop(done.session);
                 }
                 drop(guard);
@@ -432,7 +432,7 @@ where
     #[cfg(feature = "monty")]
     fn forget_repl(&mut self, index: usize) {
         if let Some(slot) = self.slots.get(index) {
-            self.coord.drop_repl(&slot.schedule.spec.name);
+            drop(self.coord.take_repl(&slot.schedule.spec.name));
         }
     }
 

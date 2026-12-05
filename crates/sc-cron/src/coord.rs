@@ -67,14 +67,6 @@ impl RunCoord {
             .insert(name, session);
     }
 
-    #[cfg(feature = "monty")]
-    pub(crate) fn drop_repl(&self, name: &ScheduleName) {
-        self.repls
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(name);
-    }
-
     pub(crate) fn name_in_flight(&self, name: &ScheduleName) -> bool {
         self.names
             .lock()
