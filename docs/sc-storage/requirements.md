@@ -12,7 +12,7 @@
 
 ### Requirement Statement
 
-Definitions: A row type is a Rust type that implements `StorageRow`. A key is the ordered list of the values of a row's key columns; its Rust type is `&[StorageValue]` (REQ-STO-0002). `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `StorageError` is the error type of `sc-storage`; it has a code, a kind and `retryable()` (REQ-STO-0004). A row description is what a row type states through `StorageRow`: its table, its columns and its key columns. A row description is valid when it names at least one key column, names no column twice, and names every key column among its columns. The `STO.KEY_MISMATCH` error is the `StorageError` with the code `STO.KEY_MISMATCH`, the kind `Other` and `retryable()` false. The `STO.INVALID_ROW_TYPE` error is the `StorageError` with the code `STO.INVALID_ROW_TYPE`, the kind `Other` and `retryable()` false.
+Definitions: A row type is a Rust type that implements `StorageRow`. A key is the ordered list of the values of a row's key columns; its Rust type is `&[StorageValue]` (REQ-STO-0002). `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `StorageError` is the error type of `sc-storage`; it has a code, a kind and `retryable()` (REQ-STO-0004). A row description is what a row type states through `StorageRow`: its table, its columns and its key columns. A row description is valid when it names at least one key column, names no column twice, and names every key column among its columns. The `STO.KEY_MISMATCH` error is the `StorageError` with the code `STO.KEY_MISMATCH`, the kind `Other` and `retryable()` false. The `STO.INVALID_ROW_TYPE` error is the `StorageError` with the code `STO.INVALID_ROW_TYPE`, the kind `Other` and `retryable()` false. A public function is a function that another crate can call. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. The conformance feature is the cargo feature `conformance` of `sc-storage`, which holds test functions (REQ-STO-0006).
 
 **MUST statements:**
 
@@ -28,7 +28,7 @@ Definitions: A row type is a Rust type that implements `StorageRow`. A key is th
 
 **MUST NOT statements:**
 
-- A public function of `sc-storage` outside its cargo feature `conformance` MUST NOT panic.
+- A public function of `sc-storage` that is not behind the conformance feature MUST NOT panic.
 
 ### Rationale
 
@@ -53,18 +53,21 @@ PRD-STO-1: "`Storage<T>` would allow reading or writing T to a database." PRD-EN
 
 ### Requirement Statement
 
-Definitions: A row type is a Rust type that implements `StorageRow`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. An adapter crate is `sc-runtime-db-sqlite` or `sc-runtime-db-sqlx`. A column value is a value of the enum `StorageValue`: null, an `i64` integer, an `f64` real, a `String` text or a `Vec<u8>` blob.
+Definitions: A row type is a Rust type that implements `StorageRow`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. An adapter crate is `sc-runtime-db-sqlite` or `sc-runtime-db-sqlx`. A column value is a value of the enum `StorageValue`. The value variants are five: null, an `i64` integer, an `f64` real, a `String` text and a `Vec<u8>` blob. `#[non_exhaustive]` is the Rust attribute that lets a later release add a variant or a field without breaking a caller. A name is quoted when it is written between the engine's identifier quote characters with every quote character inside it doubled.
 
 **MUST statements:**
 
 - A row type MUST name its table through `StorageRow`.
-- A row type MUST name its key columns, in order, through `StorageRow`.
+- A row type MUST name its key columns through `StorageRow`.
+- A row type MUST name the order of its key columns through `StorageRow`.
 - A row type MUST list its columns through `StorageRow`.
 - A row type MUST encode itself to column values through `StorageRow`.
 - A row type MUST decode itself from column values through `StorageRow`.
-- `sc-storage` MUST define the enum `StorageValue` with the variants null, integer, real, text and blob.
+- `sc-storage` MUST define the enum `StorageValue`.
+- `StorageValue` MUST have one variant for each value variant.
 - `StorageValue` MUST be marked `#[non_exhaustive]`.
-- An adapter crate MUST quote every table name and every column name that it places in SQL.
+- An adapter crate MUST quote every table name that it places in SQL.
+- An adapter crate MUST quote every column name that it places in SQL.
 - An adapter crate MUST pass every column value as a parameter of the SQL statement.
 
 **MUST NOT statements:**
@@ -93,20 +96,20 @@ Definitions: A row type is a Rust type that implements `StorageRow`. `Storage<T>
 
 ### Requirement Statement
 
-Definitions: `AtomicStorage` is the trait of `sc-storage` whose method `transaction` runs several row operations as one atomic unit. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. A row type is a Rust type that implements `StorageRow`. `StorageError` is the error type of `sc-storage`; it has a code, a kind and `retryable()` (REQ-STO-0004). A producer is the caller's function that returns the future of one transaction run. A producer run is one call of the producer together with the future that the call returns. `R` is the type of the value that a successful producer run returns. The transaction handle is the value that an adapter passes to the producer. A row operation is one call of a method of the transaction handle. A retry is a further producer run that an adapter starts inside one `AtomicStorage::transaction` call. `TransactionSpec` is the struct of `sc-storage` that a caller passes to `AtomicStorage::transaction`.
+Definitions: `AtomicStorage` is the trait of `sc-storage` whose method `transaction` runs several row operations as one atomic unit. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. A row type is a Rust type that implements `StorageRow`. `StorageError` is the error type of `sc-storage`; it has a code, a kind and `retryable()` (REQ-STO-0004). A producer is the caller's function that returns the future of one transaction run. A producer run is one call of the producer together with the future that the call returns. `R` is the type of the value that a successful producer run returns. The transaction handle is the value that an adapter passes to the producer. A row operation is one call of a method of the transaction handle. A retry is a further producer run that an adapter starts inside one `AtomicStorage::transaction` call. A conflict is a `StorageError` of the kind `Conflict` that a producer run or the commit of a producer run returned. `TransactionSpec` is the struct of `sc-storage` that a caller passes to `AtomicStorage::transaction`. A kind is a variant of the enum `StorageErrorKind` of `sc-storage` (REQ-STO-0004). `#[non_exhaustive]` is the Rust attribute that lets a later release add a variant or a field without breaking a caller. `Send` is the Rust marker trait of a value that may move to another thread. The producer bound is `for<'a> FnMut(&'a mut Transaction<'_>) -> Pin<Box<dyn Future<Output = Result<R, StorageError>> + Send + 'a>>`: the Rust bound of a function that can be called more than once, takes a `&mut Transaction`, and returns a boxed `Send` future that may borrow for the lifetime `'a`.
 
 **MUST statements:**
 
 - `AtomicStorage::transaction(spec, producer)` MUST commit every row operation of one producer run together.
 - `AtomicStorage::transaction(spec, producer)` MUST discard every row operation of a producer run that returns an error.
-- `AtomicStorage::transaction` MUST return `Ok` with the value of the producer run that it committed.
+- `AtomicStorage::transaction` MUST return the value of the producer run that it committed.
 - `sc-storage` MUST define the struct `Transaction` as the transaction handle.
 - An adapter MUST pass the transaction handle to the producer as `&mut Transaction`.
 - `Transaction` MUST provide `read` for any row type.
 - `Transaction` MUST provide `write` for any row type.
-- `AtomicStorage::transaction` MUST accept as its producer any `Send` value of `for<'a> FnMut(&'a mut Transaction<'_>) -> Pin<Box<dyn Future<Output = Result<R, StorageError>> + Send + 'a>>`.
+- `AtomicStorage::transaction` MUST accept as its producer any `Send` value that meets the producer bound.
 - An adapter MUST call the producer again to start each retry.
-- An adapter MUST start a retry only for a producer run or a commit that returned the kind `Conflict`.
+- Every retry MUST follow a conflict.
 - `TransactionSpec` MUST carry the name of the transaction.
 - `TransactionSpec` MUST be marked `#[non_exhaustive]`.
 
@@ -134,7 +137,7 @@ PRD-STO-6: "several row operations as a single atomic unit". PRD-STO-7 prefers a
 
 ### Requirement Statement
 
-Definitions: A stable code is a string that keeps its value across releases of `sc-storage`. `StorageErrorKind` is the enum of `sc-storage` that classifies a `StorageError` in the same way on every engine. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. A serialization failure is the engine's report that a transaction must be run again.
+Definitions: A stable code is a string that keeps its value across releases of `sc-storage`. `StorageErrorKind` is the enum of `sc-storage` that classifies a `StorageError` in the same way on every engine. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. A serialization failure is the engine's report that a transaction must be run again. `#[non_exhaustive]` is the Rust attribute that lets a later release add a variant or a field without breaking a caller. The engine is the database engine that an adapter serves: SQLite, PostgreSQL or MySQL. A constraint is a rule of a table's definition that the engine enforces on a write, such as a unique key. A deadline is a time limit that an adapter sets on an operation. The caller's next step is one sentence that tells the caller what to do after the error. The engine's error is the error value that the engine's client library returned.
 
 **MUST statements:**
 
@@ -156,7 +159,7 @@ Definitions: A stable code is a string that keeps its value across releases of `
 
 ### Rationale
 
-A caller decides on the kind, the code and the retry flag without reading message text (PRD-ENG-8, ADR-RUN-0006). The kind is the same on every engine (PRD-STO-2); a code may name its adapter. The text of this record is unchanged from version 0.1.0.
+A caller decides on the kind, the code and the retry flag without reading message text (PRD-ENG-8, ADR-RUN-0006). The kind is the same on every engine (PRD-STO-2); a code may name its adapter. The MUST lines are unchanged from version 0.1.0; definitions were added.
 
 ### Success Criteria
 

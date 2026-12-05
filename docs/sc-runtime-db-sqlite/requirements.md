@@ -12,13 +12,17 @@
 
 ### Requirement Statement
 
-Definitions: The manifest is the file `crates/sc-runtime-db-sqlite/Cargo.toml`. `sc-storage` is the workspace crate that defines the storage traits.
+Definitions: The manifest is the file `crates/sc-runtime-db-sqlite/Cargo.toml`. `sc-storage` is the workspace crate that defines the storage traits. The workspace is the cargo workspace of this repository. `rusqlite` is the SQLite client crate. An allowed dependency is one of `sc-storage`, `rusqlite`, `tokio`, `tracing` and `sc-lint-attributes`. The dependency table is the `[dependencies]` table of the manifest, which lists the crates that the crate links in a normal build.
 
 **MUST statements:**
 
 - `crates/sc-runtime-db-sqlite` MUST be a member of the workspace.
 - The manifest MUST enable the `bundled` feature of `rusqlite`.
-- The `[dependencies]` table of the manifest MUST name `sc-storage`, `rusqlite`, `tokio`, `tracing` and `sc-lint-attributes` and no other crate.
+- The dependency table MUST list every allowed dependency.
+
+**MUST NOT statements:**
+
+- The dependency table MUST NOT list a crate that is not an allowed dependency.
 
 ### Rationale
 
@@ -41,21 +45,27 @@ The crate is the SQLite implementation of the storage traits (PRD section 10, li
 
 ### Requirement Statement
 
-Definitions: A public item is an item that another crate can name. `StorageError` is the error type of `sc-storage`; it has a code, a kind and `retryable()` (REQ-STO-0004). An observer is a value of the type `Arc<dyn SqliteObservability>`.
+Definitions: A public item is an item that another crate can name. `StorageError` is the error type of `sc-storage`; it has a code, a kind and `retryable()` (REQ-STO-0004). An observer is a value of the type `Arc<dyn SqliteObservability>`. `Clone` and `Default` are the Rust standard traits of those names. A named item is a struct, a trait, an enum or a function that a MUST statement of this record names.
 
 **MUST statements:**
 
 - The crate MUST export the struct `SharedDb`.
 - `SharedDb` MUST implement `Clone`.
-- `SharedDb::new` MUST take a path, an observer and a `SharedReadPoolConfig`.
+- The first parameter of `SharedDb::new` MUST be the path of the database file.
+- The second parameter of `SharedDb::new` MUST be an observer.
+- The third parameter of `SharedDb::new` MUST be a `SharedReadPoolConfig`.
 - `SharedDb::new` MUST return `Result<SharedDb, StorageError>`.
-- `SharedDb::open_in_memory_with_observability` MUST take an observer and return `Result<SharedDb, StorageError>`.
-- The crate MUST export the struct `SharedReadPoolConfig`, which implements `Default`.
-- The crate MUST export the trait `SqliteObservability` and the types that its methods name.
+- The parameter of `SharedDb::open_in_memory_with_observability` MUST be an observer.
+- `SharedDb::open_in_memory_with_observability` MUST return `Result<SharedDb, StorageError>`.
+- The crate MUST export the struct `SharedReadPoolConfig`.
+- `SharedReadPoolConfig` MUST implement `Default`.
+- The crate MUST export the trait `SqliteObservability`.
+- The crate MUST export the struct `SqliteObservabilityEvent`.
+- The crate MUST export the enum `SqliteObservabilityOutcome`.
 
 **MUST NOT statements:**
 
-- `src/lib.rs` MUST NOT export a public item that this record does not name.
+- The crate MUST NOT export a public item that is not a named item.
 
 ### Rationale
 
@@ -78,13 +88,13 @@ PRD-STO-4: "atm-core's API shape is not a requirement". The surface is the copie
 
 ### Requirement Statement
 
-Definitions: A row type is a Rust type that implements `StorageRow`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `AtomicStorage` is the trait of `sc-storage` whose method `transaction` runs several row operations as one atomic unit. `SharedDb` is the handle type of `sc-runtime-db-sqlite`. The conformance suite is the set of test functions that `sc-storage` holds behind its cargo feature `conformance` (REQ-STO-0006).
+Definitions: A row type is a Rust type that implements `StorageRow`. `Storage<T>` is the async trait of `sc-storage` whose methods read and write stored rows of the row type `T`. `AtomicStorage` is the trait of `sc-storage` whose method `transaction` runs several row operations as one atomic unit. `SharedDb` is the handle type of `sc-runtime-db-sqlite`. The conformance suite is the set of test functions that `sc-storage` holds behind its cargo feature `conformance` (REQ-STO-0006). A file database is a `SharedDb` that `SharedDb::new` opened.
 
 **MUST statements:**
 
 - `SharedDb` MUST implement `Storage<T>` for every row type.
 - `SharedDb` MUST implement `AtomicStorage`.
-- The tests of the crate MUST run the conformance suite against a `SharedDb` that is opened on a database file.
+- The tests of the crate MUST run the conformance suite against a file database.
 
 **MUST NOT statements:**
 
@@ -110,7 +120,7 @@ PRD-STO-1 and PRD-STO-2: the copied writer becomes usable through the storage tr
 
 ### Requirement Statement
 
-Definitions: A write request is one `Storage<T>::write` call on a `SharedDb`. The write connection is the one SQLite connection of a `SharedDb` that changes rows. `SharedDb` is the handle type of `sc-runtime-db-sqlite`. The writer thread is the thread of a `SharedDb` that owns the write connection. A batch is the list of write requests that the writer thread runs in one SQLite transaction. A member is one write request of a batch.
+Definitions: A write request is one `Storage<T>::write` call on a `SharedDb`. The write connection is the one SQLite connection of a `SharedDb` that changes rows. `SharedDb` is the handle type of `sc-runtime-db-sqlite`. The writer thread is the thread of a `SharedDb` that owns the write connection. A batch is the list of write requests that the writer thread runs in one SQLite transaction. A member is one write request of a batch. `BEGIN IMMEDIATE` is the SQLite statement that starts a transaction and takes the write lock at once. The statement of a member is the SQL statement that the writer thread runs for that write request.
 
 **MUST statements:**
 
@@ -175,11 +185,12 @@ PRD-ENG-8: a caller gets a typed result and never waits without bound. After the
 
 ### Requirement Statement
 
-Definitions: `SharedDb` is the handle type of `sc-runtime-db-sqlite`. The write connection is the one SQLite connection of a `SharedDb` that changes rows. A write request is one `Storage<T>::write` call on a `SharedDb`. A transaction call is one `AtomicStorage::transaction` call on a `SharedDb`. A producer is the caller's function that returns the future of a transaction call. The run deadline is the longest time a transaction call runs after it was admitted; it is 10 seconds. The `DBSQ.COMMIT` error is the `StorageError` with the code `DBSQ.COMMIT` and `retryable()` false. The `DBSQ.DEADLINE_EXCEEDED` error is the `StorageError` of that name of REQ-DBSQ-0024.
+Definitions: `SharedDb` is the handle type of `sc-runtime-db-sqlite`. The write connection is the one SQLite connection of a `SharedDb` that changes rows. A write request is one `Storage<T>::write` call on a `SharedDb`. A transaction call is one `AtomicStorage::transaction` call on a `SharedDb`. A producer is the caller's function that returns the future of a transaction call. The run deadline is the longest time a transaction call runs after it was admitted; it is 10 seconds. The `DBSQ.COMMIT` error is the `StorageError` with the code `DBSQ.COMMIT` and `retryable()` false. The `DBSQ.DEADLINE_EXCEEDED` error is the `StorageError` of that name of REQ-DBSQ-0024. `BEGIN IMMEDIATE` is the SQLite statement that starts a transaction and takes the write lock at once. A row operation is one call of a method of the transaction handle that the producer receives (REQ-STO-0003). The future of a transaction call is the value that `AtomicStorage::transaction` returns to its caller.
 
 **MUST statements:**
 
-- A transaction call MUST run on the write connection in one `BEGIN IMMEDIATE` transaction.
+- A transaction call MUST run its row operations on the write connection.
+- A transaction call MUST run its row operations in one `BEGIN IMMEDIATE` transaction.
 - A transaction call MUST return its reply after the commit of its SQLite transaction.
 - A transaction call whose commit fails MUST return the `DBSQ.COMMIT` error.
 - A transaction call whose future is dropped before its commit starts MUST roll back its row operations.
@@ -214,7 +225,7 @@ PRD-STO-6: "We should be able to define a bundled transaction as a default funct
 
 ### Requirement Statement
 
-Definitions: `SharedDb` is the handle type of `sc-runtime-db-sqlite`. A read request is one call of `read` or `read_all` of `Storage<T>` on a `SharedDb`. A reader worker is a thread that owns one SQLite read connection. The reader pool is the set of reader workers of one `SharedDb`. The reader request deadline is the longest time a read request waits in a queue and runs.
+Definitions: `SharedDb` is the handle type of `sc-runtime-db-sqlite`. A read request is one call of `read` or `read_all` of `Storage<T>` on a `SharedDb`. A reader worker is a thread that owns one SQLite read connection. The reader pool is the set of reader workers of one `SharedDb`. The reader request deadline is the longest time a read request waits in a queue and runs. A kind is a variant of the enum `StorageErrorKind` of `sc-storage` (REQ-STO-0004). A statement changes rows when it is an `INSERT`, an `UPDATE`, a `DELETE` or a statement that changes a table's definition.
 
 **MUST statements:**
 
@@ -248,7 +259,7 @@ PRD-STO-4: the high-performance implementation is what is brought from atm-core,
 
 ### Requirement Statement
 
-Definitions: `SharedDb` is the handle type of `sc-runtime-db-sqlite`. A connection is a SQLite connection that a `SharedDb` opens. The write connection is the one SQLite connection of a `SharedDb` that changes rows. A read connection is a connection that a reader worker owns (REQ-DBSQ-0026). A file database is a `SharedDb` that `SharedDb::new` opened. The busy timeout is the time SQLite waits for a lock before it reports busy.
+Definitions: `SharedDb` is the handle type of `sc-runtime-db-sqlite`. A connection is a SQLite connection that a `SharedDb` opens. The write connection is the one SQLite connection of a `SharedDb` that changes rows. A read connection is a connection that a reader worker owns (REQ-DBSQ-0026). A file database is a `SharedDb` that `SharedDb::new` opened. The busy timeout is the time SQLite waits for a lock before it reports busy. A DML statement is a statement that reads or changes rows; a DDL statement is a statement that changes a table's definition. A constructor is `SharedDb::new` or `SharedDb::open_in_memory_with_observability`. The journal mode is the value that SQLite returns for `PRAGMA journal_mode`. `SQLITE_OPEN_READ_ONLY` is the SQLite open flag that makes a connection unable to change the database.
 
 **MUST statements:**
 
@@ -263,7 +274,7 @@ Definitions: `SharedDb` is the handle type of `sc-runtime-db-sqlite`. A connecti
 
 ### Rationale
 
-PRD-STO-3 and PRD-STO-4: these are the settings of the copied connection policy, set in one place so that every `SharedDb` behaves the same. With double-quoted string literals off, a quoted name that matches no column is an error and not a string (REQ-STO-0002 requires quoted names). The text of the MUST lines is unchanged from version 0.1.0.
+PRD-STO-3 and PRD-STO-4: these are the settings of the copied connection policy, set in one place so that every `SharedDb` behaves the same. With double-quoted string literals off, a quoted name that matches no column is an error and not a string (REQ-STO-0002 requires quoted names). The MUST lines are unchanged from version 0.1.0; definitions were added.
 
 ### Success Criteria
 
@@ -282,11 +293,11 @@ PRD-STO-3 and PRD-STO-4: these are the settings of the copied connection policy,
 
 ### Requirement Statement
 
-Definitions: `StorageError` is the error type of `sc-storage`; it has a code, a kind and `retryable()` (REQ-STO-0004). A SQLite result is the result code that SQLite reports for a failed call. A boundary error is a `StorageError` that this crate returns from a public function. An internal error is the error value of the copied code that a boundary error wraps. A caller text of a boundary error is its code, its recovery text, or the words that the crate writes into its display text; the text of a SQLite error that the crate appends is not the crate's words.
+Definitions: `StorageError` is the error type of `sc-storage`; it has a code, a kind and `retryable()` (REQ-STO-0004). A SQLite result is the result code that SQLite reports for a failed call. A boundary error is a `StorageError` that this crate returns from a public function. An internal error is the error value of the copied code that a boundary error wraps. A caller text of a boundary error is its code, its recovery text, or the words that the crate writes into its display text; the text of a SQLite error that the crate appends is not the crate's words. A kind is a variant of the enum `StorageErrorKind` of `sc-storage` (REQ-STO-0004). A fallible public function is a function that another crate can call and that returns a `Result`. `std::error::Error::source` is the Rust standard method that returns the lower-level cause of an error. A constructor is `SharedDb::new` or `SharedDb::open_in_memory_with_observability`. `DBSQ` is the prefix of the codes of this crate; `DBSQ.OPEN` and `DBSQ.SQLITE` are two of them. A banned word is `atm`, `daemon`, `mailbox` or `message` in any letter case.
 
 **MUST statements:**
 
-- The error type of every fallible public function of the crate MUST be `StorageError`.
+- Every fallible public function of the crate MUST return `Result<T, StorageError>` for some type `T`.
 - A constructor that fails MUST return the code `DBSQ.OPEN`.
 - A statement that SQLite refused MUST return the code `DBSQ.SQLITE`.
 - The kind MUST be `Timeout` for the SQLite result `SQLITE_BUSY`.
@@ -294,11 +305,11 @@ Definitions: `StorageError` is the error type of `sc-storage`; it has a code, a 
 - The kind MUST be `Unavailable` for the SQLite result `SQLITE_FULL`.
 - The kind MUST be `Unavailable` for the SQLite result `SQLITE_READONLY`.
 - The kind MUST be `Constraint` for the SQLite result `SQLITE_CONSTRAINT`.
-- A boundary error MUST return its internal error from `std::error::Error::source`.
+- The method `std::error::Error::source` of a boundary error MUST return its internal error.
 
 **MUST NOT statements:**
 
-- A caller text of a boundary error MUST NOT contain `atm`, `daemon`, `mailbox` or `message` in any letter case.
+- A caller text of a boundary error MUST NOT contain a banned word.
 
 ### Rationale
 
@@ -323,7 +334,7 @@ PRD-ENG-8. The traits fix the kinds (REQ-STO-0004), and this record fixes which 
 
 ### Requirement Statement
 
-Definitions: The reference is atm-core at commit `08db61f4`. The write benchmark is the storage benchmark of this repository in its single-write case: it takes the worker count, the write count per interval, the stop rule and the written values from the reference's admission-capacity harness for the target `sqlite`, and it submits each write through `Storage<T>::write` on a `SharedDb`. A run is one execution of the write benchmark against this crate and one against the reference, on the same host and the same file system. A write rate is the number of writes that returned `Ok` in a run, divided by the seconds of the run. A median is the median of the write rates of the six runs of one benchmark.
+Definitions: The reference is atm-core at commit `08db61f4`. The write benchmark is the storage benchmark of this repository in its single-write case: it takes the worker count, the write count per interval, the stop rule and the written values from the reference's admission-capacity harness for the target `sqlite`, and it submits each write through `Storage<T>::write` on a `SharedDb`. A run is one execution of the write benchmark against this crate and one against the reference, on the same host and the same file system. A write rate is the number of writes that returned `Ok` in a run, divided by the seconds of the run. A median is the median of the write rates of the six runs of one benchmark. A write of this crate is one `Storage<T>::write` call that the write benchmark makes on a `SharedDb`. A write is stored when a read of the database after the run returns its row.
 
 **MUST statements:**
 
@@ -334,7 +345,7 @@ Definitions: The reference is atm-core at commit `08db61f4`. The write benchmark
 
 ### Rationale
 
-The owner on 2026-12-04: "I expect 46k writes/second or better with zero errors and extensibility >= atm-core implementation." The crate is copied from atm-core for its measured write rate (PRD-STO-3), so the copy must not be slower than the original on the same host. The text of the MUST lines is unchanged from version 0.1.0.
+The owner on 2026-12-04: "I expect 46k writes/second or better with zero errors and extensibility >= atm-core implementation." The crate is copied from atm-core for its measured write rate (PRD-STO-3), so the copy must not be slower than the original on the same host. The MUST lines are unchanged from version 0.1.0; two definitions were added.
 
 ### Success Criteria
 
