@@ -1,4 +1,4 @@
-# phase-g waves 3-5: cut from the boundary map
+# phase-g waves 3-6: cut from the boundary map
 
 pyr, 5 Dec 2026. Wave 2 (items 1, 2, 4a) is in flight and not re-cut. This file is the only statement of the contract and of each bead; `plan-d1-d5.md` keeps measured history only.
 
@@ -6,7 +6,7 @@ pyr, 5 Dec 2026. Wave 2 (items 1, 2, 4a) is in flight and not re-cut. This file 
 
 ## Gates before wave 3 dispatch
 
-1. **Records on `origin/develop`** (checked by sha before dispatch; PR #277 is closed unmerged, so a new records PR from `records/phase-g-minimal` carries them; judge-jev pass each):
+1. **Records on `origin/develop`** (checked by sha before dispatch; PR #277 is closed unmerged, so a new records PR from `records/phase-g-minimal` carries them). Condition: ADR-RUN-0023 passes judge-jev (it does, at `f23258f`); the other amended records (ADR-RUN-0012, -0013, -0018, -0301, REQ-RUN-0005, -0308, the sc-cron architecture and requirements lines) carry their phase-g edits, and their older judge-jev failures or import errors are either fixed by a records-cleanup bead or waived by Rand in writing (asked via arch-ai, 5 Dec). No silent waiver:
    - ADR-RUN-0023 v0.2.0 (`2fad161`, decisions 7-12) plus decision 13: a blocking producer runs on the caller's thread holding the serial writer connection, with no deadline; the caller bounds it (stated non-guarantee).
    - ADR-RUN-0012 and ADR-RUN-0013 marked superseded in part by ADR-RUN-0023: sc-cron stores through `sc-storage` on the application's database instead of its own SQLite file and its own writer.
    - REQ-RUN-0005's dependency table gains `sc-runtime-db-sqlite -> sc-storage` and `sc-cron -> sc-storage`.
@@ -19,7 +19,7 @@ pyr, 5 Dec 2026. Wave 2 (items 1, 2, 4a) is in flight and not re-cut. This file 
 |---|---|---|
 | `sc-storage` | Async atomic unit as `3494e17`; its blocking twins; blocking storage traits split as the async ones; in-memory conformance doubles exported under `conformance`; `StorageError` source `Arc` (`eec2d8d`). Features `async` (default), `blocking`, `conformance`. | gains dependent `sc-cron` |
 | `sc-runtime-db-sqlite` | Typed errors; `AtomicStorage` and the blocking traits for `SharedDb`; `SharedDb::apply_schema`. Tokio stays a non-optional dependency: the copied writer and reader pool use it internally. | `sc-storage` |
-| `sc-cron` | Features `async` (default), `blocking = ["async"]`; `AsyncStore` public; `CronRow`, `SQLITE_SCHEMA`; `CronStorage`, `BlockingCronStorage` (wave 4). `SqliteScheduleStore`, `rusqlite` removed (wave 5). | gains `sc-storage`; loses `rusqlite` |
+| `sc-cron` | Features `async`, `blocking = ["async"]`; `AsyncStore` public; `CronRow`, `SQLITE_SCHEMA`; `CronStorage` (wave 4); `BlockingCronStorage` (wave 5); `SqliteScheduleStore`, `rusqlite` removed and default narrowed to `async` (wave 6). | gains `sc-storage`; loses `rusqlite` |
 | `template` | Generated SQLite apps keep their layouts; their stores and cron run on `SharedDb`. | consumer of all three |
 
 ## Wave table
@@ -30,15 +30,16 @@ pyr, 5 Dec 2026. Wave 2 (items 1, 2, 4a) is in flight and not re-cut. This file 
 | 3 | **g-sqlite-errors** | boundary | sc-runtime-db-sqlite | normal | wave 2 (`SharedDb` on `Storage<T>`) |
 | 4 | **g-sqlite** | boundary | sc-runtime-db-sqlite | hard | g-storage-contract (`TransactionDriver`, `BlockingTransactionDriver`, both atomic traits, both conformance suites); g-sqlite-errors (`native_error`, `WriteOp::Insert`, `with_transaction(&mut Transaction)`) |
 | 4 | **g-cron** | boundary | sc-cron | hard | g-storage-contract (both trait sets, `MemoryStorage`, `BlockingMemoryStorage`) |
-| 5 | **g-apps** | integration | template | hard | g-sqlite (`AtomicStorage`, `BlockingAtomicStorage`, `apply_schema` on `SharedDb`); g-cron (`CronStorage`, `BlockingCronStorage`, `SQLITE_SCHEMA`) |
-| 5 | **g-cron-retire** | integration | sc-cron | normal | g-cron (`CronStorage`); g-sqlite (`AtomicStorage for SharedDb`) |
+| 5 | **g-apps** | integration | template | hard | g-sqlite (`AtomicStorage`, `apply_schema` on `SharedDb`); g-cron (`CronStorage`, `SQLITE_SCHEMA`) |
+| 5 | **g-cron-blocking** | boundary | sc-cron | normal | g-cron (`store_core`, the empty `src/blocking/cron_storage.rs`, `tests/store_parity.rs` table); g-sqlite (`BlockingAtomicStorage for SharedDb`) |
 | 5 | **g-write-rate** | integration | sc-runtime-db-sqlite | normal | g-sqlite (the final write path) |
+| 6 | **g-cron-retire** | integration | sc-cron | normal | g-apps (template no longer opens `SqliteScheduleStore`); g-cron-blocking (`BlockingCronStorage`) |
 
-**Waves 3-5: critical path 3, width 3 (2, 2, 3), sprint count 7.** **Phase-wide:** wave 1 (done), wave 2's stacked track run-hl4j -> run-2ma1 (one crate, every file shared, so serial by the one-owner rule; run-4v9v folded into run-2ma1), then waves 3-5: critical path 5 from wave 2's start, sprint count 9 (2 + 7) plus the wave-2 side beads run-e0mn.43 and .45 (parallel, other crates). Old item beads run-eqhr, run-8zxd, run-6yee, run-qtgj, run-c17v, run-twly, run-y80p are superseded by these seven when they are filed.
+**Waves 3-6: critical path 4** (g-storage-contract, g-cron, g-apps, g-cron-retire; the store's removal must follow its last user, the template), **width 3 (2, 2, 3, 1), sprint count 8.** **Phase-wide:** wave 2 is hl4j -> 2ma1 -> run-e0mn.47 (one crate, every file shared, serial by the one-owner rule) with run-4v9v (closed, tests only) and side beads run-e0mn.43, .45 (other crates); critical path 7 from wave 2's start (hl4j, 2ma1, .47, then the four above); sprint count 12 (4 + 8) plus the two side beads. Old item beads run-eqhr, run-8zxd, run-6yee, run-qtgj, run-c17v, run-twly, run-y80p are superseded by these eight when they are filed.
 
 Every wave ends with quality-mgr and `hexide-bd-reviewer --aggressive` on the frozen head. Every wave head builds and passes `cargo test --workspace`: no bead leaves a consumer red for a later wave.
 
-**One owner per file per wave.** Wave 3: `crates/sc-storage/**`, `boundaries/sc-storage/**`, `sc-lint.toml` to g-storage-contract; `crates/sc-runtime-db-sqlite/**` (except `examples/`), `boundaries/sc-runtime-db-sqlite/**`, `Cargo.lock` to g-sqlite-errors. Wave 4: `crates/sc-runtime-db-sqlite/**` (except `examples/`) and `boundaries/sc-runtime-db-sqlite/**` to g-sqlite; `crates/sc-cron/**`, `boundaries/sc-cron/**`, `Cargo.lock` to g-cron. Wave 5: per bead below.
+**One owner per file per wave.** Wave 3: `crates/sc-storage/**`, `boundaries/sc-storage/**`, `sc-lint.toml` to g-storage-contract; `crates/sc-runtime-db-sqlite/**` (except `examples/`), `boundaries/sc-runtime-db-sqlite/**`, `Cargo.lock` to g-sqlite-errors. Wave 4: `crates/sc-runtime-db-sqlite/**` (except `examples/`) and `boundaries/sc-runtime-db-sqlite/**` to g-sqlite; `crates/sc-cron/**`, `boundaries/sc-cron/**`, `Cargo.lock` to g-cron. Wave 5: `template/**`, `tests/unit/generation/**`, `scripts/new_project.py` to g-apps; `crates/sc-cron/src/blocking/cron_storage.rs`, `crates/sc-cron/src/lib.rs`, `crates/sc-cron/tests/store_parity.rs`, `crates/sc-cron/tests/blocking_sqlite.rs`, `boundaries/sc-cron/**` to g-cron-blocking; examples to g-write-rate; `Cargo.lock` to g-apps. Wave 6: g-cron-retire.
 
 **Dead code** (wave 2 ruling): no bead adds `allow(dead_code)` or `expect(dead_code)`. Clippy `-D warnings` runs with default features, `--features blocking` and `--all-features`, all targets. A bead that calls a copied item deleted in wave 2 restores it from `b98c850`, as copied, in the commit that adds the caller; all such restores are in g-sqlite (wave 4). `WriteOp::Delete` and the reader metrics stay deleted unless run-qi3a is released.
 
@@ -134,6 +135,8 @@ pub mod conformance {
 
 **One statement layer:** the per-statement SQL (read, write, insert, read_where, count, each in its savepoint) is one set of synchronous `pub(crate)` functions over `&mut rusqlite::Transaction`, taken from `8c12261`'s `transaction.rs`; the async driver and the blocking driver both call it. Neither driver writes SQL.
 
+**Manifest `boundaries/sc-runtime-db-sqlite`:** facade adds the storage trait impls and `apply_schema`; `sc-cron` added as an allowed dev-dependent (for g-cron-blocking's SQLite test).
+
 **New code:** `blocking_impl/` (behind `blocking`): `BlockingStorage`, `BlockingStorageQuery`, `BlockingAtomicStorage` for `SharedDb`, a `BlockingTransactionDriver` over `SharedDb::with_transaction` and `SqliteWriter::submit`. `pub fn SharedDb::apply_schema(&self, sql: &str) -> Result<(), StorageError>` runs a batch on the writer connection. The REQ-DBSQ-0023 difference list in `README.md` gains the atomic unit and blocking traits.
 
 **Producer bound** (ADR-RUN-0023 decision 11 as amended): read-only transactions: the read pool's `request_deadline` (default 10 s, `SharedReadPoolConfig`). Read-write transactions: `submit_begin`'s admission expiry and the writer reply expiry (`8c12261` `async_impl/transaction.rs:222-229`, read on that commit), the copied ten-second writer constant. Either ends with `DBSQ.DEADLINE_EXCEEDED` and rolls back.
@@ -156,9 +159,9 @@ pub mod conformance {
 
 **Owned paths:** `crates/sc-cron/**`, `boundaries/sc-cron/**`, `Cargo.lock`, and the consumer manifests and lockfiles that need the `async` feature: `crates/sc-cron-commands/Cargo.toml`, `crates/sc-cron-commands/tests/fixtures/minimal/Cargo.{toml,lock}`, `tests/contracts/phase-c/application-control/Cargo.{toml,lock}`, `tests/integration/cron-consumer/Cargo.{toml,lock}`.
 
-**Sources, in order:** `752438a`, `f84215e`, `8cb9421`, `921ccdc` (code; `schema.rs` keeps `SQLITE_SCHEMA` only, rewritten with `IF NOT EXISTS`; CI workflow hunks dropped). `SqliteScheduleStore` and `rusqlite` stay this wave, so `sc-cron-commands`, the template daemon and the cron test crates build unchanged at the wave-4 head.
+**Sources, in order:** `752438a`, `f84215e`, `8cb9421`, `921ccdc` (code; `schema.rs` keeps `SQLITE_SCHEMA` only, rewritten with `IF NOT EXISTS`; CI workflow hunks dropped). `SqliteScheduleStore`, `ScheduleStore` and `rusqlite` stay until wave 6, so `sc-cron-commands`, the template daemon and the 12 sc-cron test files that use them build unchanged.
 
-**Features:** `sc-storage` dependency with `default-features = false`; `default = ["async"]`, `async = ["sc-storage/async"]`, `blocking = ["async", "sc-storage/blocking"]`. Scheduler and worker under `async`. The consumers that set `default-features = false` add `features = ["async"]` in this bead, so every consumer builds at the wave-4 head.
+**Features:** `sc-storage` dependency with `default-features = false`; `default = ["async", "blocking"]` (narrowed to `["async"]` by g-cron-retire), `async = ["sc-storage/async"]`, `blocking = ["async", "sc-storage/blocking"]`. Scheduler and worker under `async`. The consumers that set `default-features = false` add `features = ["async"]` in this bead, so every consumer builds at the wave-4 head.
 
 **Public surface:**
 
@@ -174,53 +177,71 @@ pub mod store { pub use crate::async_store::{Request, Reply, Value}; }  // each 
 pub struct CronRow;  impl StorageRow for CronRow { /* table "sc_cron_schedule", key ["id"] */ }
 pub const SQLITE_SCHEMA: &str;
 impl CronStorage { pub fn new<A>(adapter: A, limits: ScheduleLimits) -> Self where A: StorageQuery<CronRow> + AtomicStorage + Send + Sync + 'static; }
-#[cfg(feature = "blocking")]
-impl BlockingCronStorage { pub fn new<A>(adapter: A, limits: ScheduleLimits) -> Self where A: BlockingStorageQuery<CronRow> + BlockingAtomicStorage + Send + Sync + 'static; }
 ```
 
-**Shared core** (`src/store_core/`): decisions only, as plain functions: name conflict given the found row; cap check given the active count; next id given the highest row; generation fence check; filter and order builders; row-to-schedule mapping. **Duplicated in each store, by design:** the operation sequences (create: read by name, count active, read highest id, insert; fenced update; set enabled; scan; read), about 20 transaction calls. **Commits:** `store_core/` with `async_impl/` first; `blocking/` second.
+This bead creates `src/blocking/cron_storage.rs` empty, declared under `blocking`, for g-cron-blocking.
+
+**Shared core** (`src/store_core/`): decisions only, as plain functions: name conflict given the found row; cap check given the active count; next id given the highest row; generation fence check; filter and order builders; row-to-schedule mapping. **Duplicated in each store, by design:** the operation sequences (create: read by name, count active, read highest id, insert; fenced update; set enabled; scan; read), about 20 transaction calls. `store_core` is `pub(crate)`, written for both stores; its blocking caller arrives in g-cron-blocking, and until then its async caller keeps every function live.
 
 **Schema check** (docs/sc-cron/requirements.md amended with the records gate): the SQLite store's startup schema check is not carried into `CronStorage`: the application creates the table with `SQLITE_SCHEMA` (g-apps), and a missing or wrong table surfaces as the typed `StorageError` of the first operation (REQ-STO-0004).
 
-**Manifest `boundaries/sc-cron/sc-cron.toml`:** facade add `AsyncStore`, `store`, `CronRow`, `SQLITE_SCHEMA`, `CronStorage`, `BlockingCronStorage`; `allowed_dependencies` add `sc-storage`; `allowed_test_double_paths` add `crates/sc-cron/tests/common/**` and `crates/sc-cron/src/test_adapter.rs`.
+**Manifest `boundaries/sc-cron/sc-cron.toml`:** facade add `AsyncStore`, `store`, `CronRow`, `SQLITE_SCHEMA`, `CronStorage`; `allowed_dependencies` add `sc-storage`; `allowed_test_double_paths` add `crates/sc-cron/tests/common/**` and `crates/sc-cron/src/test_adapter.rs`.
 
 **Tests:** `tests/common/{memory,test_adapter}.rs` and `src/test_adapter.rs` adapted; targets that need `ScheduleStore` get `required-features = ["blocking"]`; new `tests/store_parity.rs`, `tests/third_party_store.rs`; dev-dependency `sc-storage` with `conformance` and `blocking` (passes `test_conformance_is_dev_only.py`).
 
-**Acceptance (boundary:sc-cron):** `tests/store_parity.rs` runs one scenario table (create, duplicate name rejected, active-row cap, query limit with ascending id and selection, fenced update with a stale generation, set_enabled, replace, a failed producer leaving no row, a stored row over the decode limit rejected with a typed error) against `CronStorage` on `MemoryStorage` and `BlockingCronStorage` on `BlockingMemoryStorage`, with identical results; `tests/third_party_store.rs` implements `AsyncStore` outside the crate and the scheduler drives it; tests pass with default features and `--features blocking`; `cargo test --workspace` passes; sc-lint boundary validation clean; clippy per the dead-code rule.
+**Acceptance (boundary:sc-cron):** `tests/store_parity.rs` runs one scenario table (create, duplicate name rejected, active-row cap, query limit with ascending id and selection, fenced update with a stale generation, set_enabled, replace, a failed producer leaving no row, a stored row over the decode limit rejected with a typed error) against `CronStorage` on `MemoryStorage`, written as a table that a second store can run; `tests/third_party_store.rs` implements `AsyncStore` outside the crate and the scheduler drives it; tests pass with default features and `--features blocking`; `cargo test --workspace` passes; sc-lint boundary validation clean; clippy per the dead-code rule.
 
-**Lines:** about +700, estimate: the four commits' storage move without their SQLite deletions about +400 (`921ccdc` is +199 measured net against develop, and the SQLite files it deletes stay until wave 5); the blocking sequences about +300 (a third of the 921 sc-lint prod lines of `storage/` adapter, create, fence, flags and scan at `921ccdc`). Above +850 it comes back to pyr.
+**Lines:** about +1,500, estimate: `921ccdc` is +199 net against develop and deletes 1,295 SQLite lines that stay until wave 6, so its additions are about +1,494. **First task:** measure the additions with sc-lint on the picked tree with the SQLite files kept; above +1,700 it comes back to pyr.
 
-**Does not close:** cron on a real database (g-apps); the SQLite store's removal (g-cron-retire).
+**Does not close:** cron on a real database (g-apps); the blocking store (g-cron-blocking); the SQLite store's removal (g-cron-retire).
 
 ## g-apps (wave 5)
 
 **Requirements:** REQ-RUN-0301, -0302, -0307, -0308, -0313 to -0324, -0326, -0331, -0333 (SQLite and cron statements), REQ-CRON-0001, -0004, -0020, -0021, REQ-STO-0003. **ADRs:** ADR-RUN-0023, -0019.
 
-**Owned paths:** `template/**` except `template/crates/daemon/src/cron.rs`, `tests/unit/generation/**`, `scripts/new_project.py`.
+**Owned paths:** `template/**`, `tests/unit/generation/**`, `scripts/new_project.py`, `Cargo.lock`.
 
 **Unpublished crates:** `sc-runtime-db-sqlite` is `publish = false` and the template pins `sc-cron = "0.4.0"`. The generation tests build the app with a `[patch.crates-io]` override to the workspace paths of `sc-storage`, `sc-runtime-db-sqlite` and `sc-cron`, written by `tests/unit/generation/**`; the template keeps its 0.4.0 pins, which the override satisfies with the workspace's 0.4.0 crates; the version bump is release work, not this phase.
 
-**Change:** every REQ-RUN-0326 SQLite layout keeps its crates; `template/crates/store-sqlite/**`, `template/crates/store-adaptor-sqlite-mysql/**`, `template/crates/store-adaptor-sqlite-postgres/**`, `template/crates/store-adaptor/Cargo.sqlite-*.toml` and `template/crates/store-adaptor/src/engines/sqlite-*.rs` are rewritten to store through `SharedDb`; The delete-row operation of REQ-RUN-0331 uses `StorageQuery::delete` if run-qi3a is released; otherwise REQ-RUN-0331 is amended first (gate 2).
+**Change:** every REQ-RUN-0326 SQLite layout keeps its crates; `template/crates/store-sqlite/**`, `template/crates/store-adaptor-sqlite-mysql/**`, `template/crates/store-adaptor-sqlite-postgres/**`, `template/crates/store-adaptor/Cargo.sqlite-*.toml` and `template/crates/store-adaptor/src/engines/sqlite-*.rs` are rewritten to store through `SharedDb`; the template daemon (`daemon/src/cron.rs`, `composition.rs`, `tests/cron_environment.rs`) and `schema/src/lib.rs` stop using `SqliteScheduleStore` and pass the application database's storage to `Scheduler::open`. The delete-row operation of REQ-RUN-0331 uses `StorageQuery::delete` if run-qi3a is released; otherwise REQ-RUN-0331 is amended first (gate 2).
 
-**Acceptance (integration):** for each SQLite layout of REQ-RUN-0326 the generated app builds and its tests pass; it stores through `sc-runtime-db-sqlite`; generation rejects cron with the no-database layout; the app's table function applies every table statement of the app and `sc_cron::SQLITE_SCHEMA` through `SharedDb::apply_schema` at every start and the README names it; a test starts the app twice on one database; one round-trip test per row type, including delete; a generated cron test runs the scheduler over `SharedDb` through `CronStorage` and through `BlockingCronStorage` (create, cap, bounded query, fenced update, rollback on a failed producer); `cargo tree` lists no `sqlx-sqlite` and one `libsqlite3-sys`; `tests/unit/generation/**` pass.
+**Acceptance (integration):** for each SQLite layout of REQ-RUN-0326 the generated app builds and its tests pass; it stores through `sc-runtime-db-sqlite`; generation rejects cron with the no-database layout; the app's table function applies every table statement of the app and `sc_cron::SQLITE_SCHEMA` through `SharedDb::apply_schema` at every start and the README names it; a test starts the app twice on one database; one round-trip test per row type, including delete; a generated cron test runs the scheduler over `SharedDb` through `CronStorage` (create, cap, bounded query, fenced update, rollback on a failed producer), with no separate cron file; no template file names `SqliteScheduleStore`; `cargo tree` lists no `sqlx-sqlite` and one `libsqlite3-sys`; `tests/unit/generation/**` pass.
 
 **Lines:** 0 counted (sc-lint counts no template file, measured). Template size about -100 to +250, estimate: the SQLite store bodies shrink to calls on `SharedDb`; up to +250 for wiring and the cron test.
 
-## g-cron-retire (wave 5)
+## g-cron-blocking (wave 5)
+
+**Requirements:** REQ-CRON-0020 (`BlockingCronStorage` implements `ScheduleStore`), REQ-CRON-0021, REQ-STO-0003 on the blocking path. **ADRs:** ADR-RUN-0023 decisions 7, 12, 13.
+
+**Owned paths:** `crates/sc-cron/src/blocking/cron_storage.rs`, `crates/sc-cron/src/lib.rs`, `crates/sc-cron/tests/store_parity.rs`, `crates/sc-cron/tests/blocking_sqlite.rs`, `boundaries/sc-cron/**`.
+
+**New code:** `BlockingCronStorage` over `BlockingStorageQuery<CronRow> + BlockingAtomicStorage`, calling `store_core` for every decision; only the operation sequences (about 20 transaction calls) are written. `lib.rs` re-exports it under `blocking`; the manifest facade adds it. Dev-dependency `sc-runtime-db-sqlite` for `tests/blocking_sqlite.rs`, with `boundaries/sc-runtime-db-sqlite` already listing `sc-cron` as an allowed dev dependent (added by g-sqlite).
+
+```rust
+#[cfg(feature = "blocking")]
+impl BlockingCronStorage { pub fn new<A>(adapter: A, limits: ScheduleLimits) -> Self where A: BlockingStorageQuery<CronRow> + BlockingAtomicStorage + Send + Sync + 'static; }
+impl ScheduleStore for BlockingCronStorage { /* every 0.4.0 method */ }
+```
+
+**Acceptance (boundary:sc-cron):** `tests/store_parity.rs` runs its table against `BlockingCronStorage` on `BlockingMemoryStorage` with results identical to `CronStorage`'s; `tests/blocking_sqlite.rs` runs the scheduler over `SharedDb` through `BlockingCronStorage` (create, cap, bounded query, fenced update, rollback on a failed producer), from plain `#[test]` functions; sc-lint boundary validation clean; `cargo test --workspace` passes; clippy per the dead-code rule.
+
+**Lines:** about +300, estimate: a third of the 921 sc-lint prod lines of `storage/` adapter, create, fence, flags and scan at `921ccdc`. Above +400 it comes back to pyr.
+
+## g-cron-retire (wave 6)
 
 **Requirements:** NFR-CRON-0001, REQ-CRON-0001, -0020. **ADRs:** ADR-RUN-0023, -0018 (amended in part).
 
 **vertical_rationale:** removing a public type is one change across its definition and every user; splitting it would leave a red wave head.
 
-**Owned paths:** `crates/sc-cron/**`, `boundaries/sc-cron/**`, `crates/sc-cron-commands/**` (including `README.md:31` and `tests/fixtures/minimal/Cargo.lock`), `tests/contracts/phase-c/application-control/**`, `tests/integration/cron-consumer/**`, `template/crates/daemon/src/cron.rs`, `tests/integration/release/test_standard_cron_commands.py`, `Cargo.lock` and the lockfiles under those test paths.
+**Owned paths:** `crates/sc-cron/**`, `boundaries/sc-cron/**`, `crates/sc-cron-commands/**` (including `README.md:31` and `tests/fixtures/minimal/Cargo.lock`), `tests/contracts/phase-c/application-control/**`, `tests/integration/cron-consumer/**`, `tests/integration/release/test_standard_cron_commands.py`, `Cargo.lock` and the lockfiles under those test paths.
 
 **Delete:** `src/sqlite.rs`, `src/sqlite_scope.rs`, `src/sqlite_schema.rs`, `src/worker/store_calls.rs`, the three `src/sqlite_cooperative_*tests.rs` files; `rusqlite`; `SqliteScheduleStore` from the facade and `rusqlite` from `allowed_dependencies`. Each cooperative-shutdown case in the deleted tests (ADR-RUN-0018) is listed in the commit and shown covered by a worker test or ported to `MemoryStorage`.
 
-**Change:** each consumer that opened `SqliteScheduleStore` builds `CronStorage` on `SharedDb` instead; the template daemon passes its application database's storage to `Scheduler::open` instead of opening its own cron file. Cooperative-shutdown cases of ADR-RUN-0018 are ported to `MemoryStorage::hold_commit()`, which parks a transaction before commit until the test releases it.
+**Change:** `default` narrowed to `["async"]`. sc-cron's own tests that used `SqliteScheduleStore` (`sqlite_store.rs`, `worker.rs`, `row_limit.rs`, `observability_contract.rs`, `expr.rs`, `two_process.rs`, `observability_components.rs`, `python_hook.rs`, `hook_environment/{model,resolution}.rs`, `common/mod.rs`, `worker/lifecycle.rs`), the `scheduler.rs` doctest and the `logging_consumer` fixture move to `MemoryStorage`/`BlockingMemoryStorage`; the separate-workspace consumers (`sc-cron-commands` fixtures, application-control, cron-consumer, the release test) build `CronStorage` on `SharedDb`. Cooperative-shutdown cases of ADR-RUN-0018 are ported to `MemoryStorage::hold_commit()`, which parks a transaction before commit until the test releases it.
 
-**Acceptance (integration):** `cargo tree -p sc-cron -e normal --all-features` lists no database client (NFR-CRON-0001); a generated cron app starts its daemon on its own database with no separate cron file; the ADR-RUN-0018 cases pass on `MemoryStorage::hold_commit()`; the consumers' tests and `tests/integration/release/test_standard_cron_commands.py` pass; `cargo test --workspace` passes; sc-lint boundary validation clean; clippy per the dead-code rule.
+**Acceptance (integration):** `cargo tree -p sc-cron -e normal --all-features` lists no database client (NFR-CRON-0001); the ADR-RUN-0018 cases pass on `MemoryStorage::hold_commit()`; the consumers' tests and `tests/integration/release/test_standard_cron_commands.py` pass; `cargo test --workspace` passes; sc-lint boundary validation clean; clippy per the dead-code rule.
 
-**Lines:** about -1,300: `921ccdc` deletes 1,295 measured lines of SQLite store; consumer edits about ±50, estimate.
+**Lines:** about -1,300 production: `921ccdc` deletes 1,295 measured lines of SQLite store. Test edits about 12 files, about ±400 test lines, estimate.
 
 ## g-write-rate (wave 5)
 
@@ -234,14 +255,14 @@ impl BlockingCronStorage { pub fn new<A>(adapter: A, limits: ScheduleLimits) -> 
 
 **Campaign, predeclared:** host `atmbench` (ADR-RUN-0015); workload `examples/workload` defaults at `fdb3192`; baseline atm-core `08db61f`; 10 runs per side, A/B interleaved; report in `docs/benchmarks/phase-g/write-rate.md` with every run, the commit SHA, rustc version and host. 
 
-**Acceptance:** the wave-4-head campaign: median at least 46,000 writes/s; at least atm-core's median; zero write errors. A failed campaign keeps the phase open and is never rerun to green.
+**Acceptance:** the campaign on the wave-4 head: median at least 46,000 writes/s; at least atm-core's median; zero write errors. A failed campaign keeps the phase open and is never rerun to green.
 
 **Lines:** 0 production (examples).
 
-## Not in waves 3-5
+## Not in waves 3-6
 
 `StorageQuery::count` (run-jt55): no caller. D6 (sqlx), D7 (removals including `060f0f8`).
 
 ## Total (counted production lines against develop)
 
-Wave 2 about +2,500 (items 1, 2, 4a, less the dead-code deletion, measured at its freeze). Wave-2 base at `8fe1c94`: sc-runtime-db-sqlite 3,067, sc-storage 348, measured (before the dead-code deletion). Waves 3-5: 315 + 165 + 910 + 700 - 1,300 = about +790; measured terms: 195, 6, 64, 1,295 (589 is derived from measured counts). About **+3,300**, error about ±350.
+Wave 2 about +2,500 (items 1, 2, 4a, less the dead-code deletion, measured at its freeze). Wave-2 base at `8fe1c94`: sc-runtime-db-sqlite 3,067, sc-storage 348, measured (before the dead-code deletion). Waves 3-6: 315 + 165 + 910 + 1,500 + 300 - 1,300 = about +1,890; measured terms: 195, 6, 64, 199, 1,295 (589 is derived from measured counts). About **+4,400**, error about ±400.
