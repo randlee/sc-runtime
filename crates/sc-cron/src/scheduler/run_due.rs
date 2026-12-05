@@ -581,28 +581,11 @@ async fn run_monty_due<C: Clock + 'static>(
         ),
     )
     .await;
-    match stop.result {
-        FeedResult::Disable(reason) => {
-            drop(stop.session);
-            (Report::Disable(reason), stop_guard)
-        }
-        FeedResult::Delete(reason) => {
-            drop(stop.session);
-            (Report::Delete(reason), stop_guard)
-        }
-        FeedResult::Outcome(outcome) => {
-            if matches!(outcome, RunOutcome::Ok)
-                && let Some(session) = stop.session
-            {
-                coord.store_repl(schedule.spec.name.clone(), session);
-            }
-            (Report::Ran(outcome), stop_guard)
-        }
-        FeedResult::Continue => {
-            run_monty_tick_after_stop(coord, clock, schedule, deadline, stop, source, execution)
-                .await
-        }
+    if matches!(&stop.result, FeedResult::Continue) {
+        return run_monty_tick_after_stop(coord, clock, schedule, deadline, stop, source, execution)
+            .await;
     }
+    (tick_report(&coord, &schedule, stop, None), stop_guard)
 }
 
 #[cfg(feature = "monty")]
