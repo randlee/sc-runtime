@@ -19,8 +19,7 @@
 
 use std::time::Duration;
 
-use futures_util::TryStreamExt;
-use schema::{EngineStore, RowRecord, StoreTarget, TableName, check_read_limit, check_write_limit};
+use schema::StoreTarget;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions};
 
 #[doc(inline)]
@@ -32,6 +31,10 @@ const READ_POOL_SIZE: u32 = 4;
 /// How long a handler waits for a pooled connection before failing.
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 
+const ENGINE_NAME: &str = "sqlite";
+const WRITE_WIDGET_SQL: &str = "INSERT INTO widgets (id, name) VALUES (?1, ?2) \
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name";
+
 /// Read pool plus a single-connection write pool on the same file.
 #[derive(Debug, Clone)]
 pub struct Store {
@@ -39,24 +42,7 @@ pub struct Store {
     write: SqlitePool,
 }
 
-impl EngineStore for Store {
-    fn open(
-        cfg: &OpenConfig,
-    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
-        Self::connect(cfg)
-    }
-
-    async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
-        table.require_widgets()?;
-        self.read_widget_rows().await
-    }
-
-    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
-        table.require_widgets()?;
-        check_write_limit(rows)?;
-        self.write_widget_rows(rows).await
-    }
-}
+include!("../../store-sqlx-common.rs");
 
 /// Opens the database at the SQLite path in `config`, enables WAL, and runs migrations.
 ///
@@ -126,18 +112,21 @@ pub async fn probe(store: &Store) -> Result<(), StoreError> {
 }
 
 impl Store {
+    fn read_pool(&self) -> &SqlitePool {
+        &self.read
+    }
+
+    fn write_pool(&self) -> &SqlitePool {
+        &self.write
+    }
+
+    fn check_column_limits(_: &str, _: &str) -> Result<(), StoreError> {
+        Ok(())
+    }
+
     fn from_driver(fallback: StoreCode, err: sqlx::Error) -> StoreError {
-        if matches!(err, sqlx::Error::PoolTimedOut) {
-            return StoreError::new(StoreCode::Unavailable, "sqlite pool acquire timed out");
-        }
-        if let Some(db) = err.as_database_error()
-            && (db.is_unique_violation()
-                || db.is_foreign_key_violation()
-                || db.is_check_violation())
-        {
-            return StoreError::new(StoreCode::Conflict, err.to_string());
-        }
-        StoreError::new(fallback, err.to_string())
+        let message = err.to_string();
+        map_driver_error(fallback, err, false, ENGINE_NAME, message)
     }
 
     /// Opens the database at the SQLite path in `config`, enables WAL, and runs migrations.
@@ -232,70 +221,6 @@ impl Store {
             id: WidgetId::from_column(row.id),
             name: row.name,
         }))
-    }
-
-    async fn read_widget_rows(&self) -> Result<Vec<RowRecord>, StoreError> {
-        let widgets = TableName::widgets();
-        let mut fetched = sqlx::query!("SELECT id, name FROM widgets").fetch(&self.read);
-        let mut rows = Vec::new();
-        while let Some(row) = fetched
-            .try_next()
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?
-        {
-            check_read_limit(&widgets, rows.len() + 1)?;
-            rows.push(schema::widget_record_from_columns(row.id, row.name)?);
-        }
-        Ok(rows)
-    }
-
-    async fn write_widget_rows(&self, rows: &[RowRecord]) -> Result<(), StoreError> {
-        let mut tx = self
-            .write
-            .begin()
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Connection, err))?;
-        for row in rows {
-            if row.table != schema::WIDGETS_TABLE {
-                return Err(StoreError::new(
-                    StoreCode::Query,
-                    "row table does not match the destination table",
-                ));
-            }
-            let widget = schema::widget_from_payload(&row.payload)?;
-            let id = widget.id.as_str();
-            let name = widget.name.as_str();
-            // ADR-RUN-0307: upsert this identity only. Deleting the table would drop
-            // a distinct id such as `abc` when a later call writes `ABC`. The same
-            // id still replaces, so a second copy does not conflict on insert.
-            sqlx::query(
-                "INSERT INTO widgets (id, name) VALUES (?1, ?2) \
-             ON CONFLICT(id) DO UPDATE SET name = excluded.name",
-            )
-            .bind(id)
-            .bind(name)
-            .execute(&mut *tx)
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        }
-        tx.commit()
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        Ok(())
-    }
-
-    /// Checks that the read pool can run a statement.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`StoreCode::Query`] when the probe statement fails, and
-    /// [`StoreCode::Unavailable`] when the read pool times out.
-    async fn probe(&self) -> Result<(), StoreError> {
-        sqlx::query("SELECT 1")
-            .fetch_optional(&self.read)
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        Ok(())
     }
 
     /// Counts widgets from the read pool.

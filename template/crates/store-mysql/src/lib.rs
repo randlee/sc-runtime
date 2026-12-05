@@ -26,8 +26,7 @@
 
 use std::time::Duration;
 
-use futures_util::TryStreamExt;
-use schema::{EngineStore, RowRecord, StoreTarget, TableName, check_read_limit, check_write_limit};
+use schema::StoreTarget;
 use sqlx::mysql::{MySqlPool, MySqlPoolOptions};
 
 #[doc(inline)]
@@ -51,30 +50,17 @@ const MAX_WIDGET_ID_CHARS: usize = 255;
 /// column is `MEDIUMTEXT` so a legal payload fits.
 const MAX_WIDGET_NAME_BYTES: usize = 16_777_215;
 
+const ENGINE_NAME: &str = "mysql";
+const WRITE_WIDGET_SQL: &str = "INSERT INTO widgets (id, name) VALUES (?, ?) AS new \
+             ON DUPLICATE KEY UPDATE name = new.name";
+
 /// One MySQL pool on the database named by [`OpenConfig::url`].
 #[derive(Debug, Clone)]
 pub struct Store {
     pool: MySqlPool,
 }
 
-impl EngineStore for Store {
-    fn open(
-        cfg: &OpenConfig,
-    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
-        Self::connect(cfg)
-    }
-
-    async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
-        table.require_widgets()?;
-        self.read_widget_rows().await
-    }
-
-    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
-        table.require_widgets()?;
-        check_write_limit(rows)?;
-        self.write_widget_rows(rows).await
-    }
-}
+include!("../../store-sqlx-common.rs");
 
 /// Opens the database at `config.url` and runs migrations.
 ///
@@ -173,6 +159,14 @@ pub async fn probe(store: &Store) -> Result<(), StoreError> {
 }
 
 impl Store {
+    fn read_pool(&self) -> &MySqlPool {
+        &self.pool
+    }
+
+    fn write_pool(&self) -> &MySqlPool {
+        &self.pool
+    }
+
     /// Rejects an id or name the `widgets` columns cannot store.
     ///
     /// # Errors
@@ -237,27 +231,14 @@ impl Store {
         })
     }
 
-    fn constraint_violation(err: &sqlx::Error) -> bool {
-        err.as_database_error().is_some_and(|db| {
-            db.is_unique_violation() || db.is_foreign_key_violation() || db.is_check_violation()
-        })
-    }
-
     fn driver_message(err: &sqlx::Error) -> String {
         schema::redact_url_credentials(&err.to_string())
     }
 
     fn from_driver(fallback: StoreCode, err: sqlx::Error) -> StoreError {
-        if matches!(err, sqlx::Error::PoolTimedOut) {
-            return StoreError::new(StoreCode::Unavailable, "mysql pool acquire timed out");
-        }
-        if Self::transient_driver(&err) {
-            return StoreError::new(StoreCode::Unavailable, Self::driver_message(&err));
-        }
-        if Self::constraint_violation(&err) {
-            return StoreError::new(StoreCode::Conflict, Self::driver_message(&err));
-        }
-        StoreError::new(fallback, Self::driver_message(&err))
+        let transient = Self::transient_driver(&err);
+        let message = Self::driver_message(&err);
+        map_driver_error(fallback, err, transient, ENGINE_NAME, message)
     }
 
     /// Opens the database at `config.url` and runs migrations.
@@ -382,70 +363,6 @@ impl Store {
             id: WidgetId::from_column(row.id),
             name: row.name,
         }))
-    }
-
-    async fn read_widget_rows(&self) -> Result<Vec<RowRecord>, StoreError> {
-        let mut fetched = sqlx::query!("SELECT id, name FROM widgets").fetch(&self.pool);
-        let mut rows = Vec::new();
-        while let Some(row) = fetched
-            .try_next()
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?
-        {
-            check_read_limit(&TableName::widgets(), rows.len() + 1)?;
-            rows.push(schema::widget_record_from_columns(row.id, row.name)?);
-        }
-        Ok(rows)
-    }
-
-    async fn write_widget_rows(&self, rows: &[RowRecord]) -> Result<(), StoreError> {
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Connection, err))?;
-        for row in rows {
-            if row.table != schema::WIDGETS_TABLE {
-                return Err(StoreError::new(
-                    StoreCode::Query,
-                    "row table does not match the destination table",
-                ));
-            }
-            let widget = schema::widget_from_payload(&row.payload)?;
-            let id = widget.id.as_str();
-            let name = widget.name.as_str();
-            Self::check_column_limits(id, name)?;
-            // ADR-RUN-0307: upsert this identity only. Deleting the table would drop
-            // a distinct id such as `abc` when a later call writes `ABC`. The same
-            // id still replaces, so a second copy does not conflict on insert.
-            sqlx::query(
-                "INSERT INTO widgets (id, name) VALUES (?, ?) AS new \
-             ON DUPLICATE KEY UPDATE name = new.name",
-            )
-            .bind(id)
-            .bind(name)
-            .execute(&mut *tx)
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        }
-        tx.commit()
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        Ok(())
-    }
-
-    /// Checks that the pool can run a statement.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`StoreCode::Query`] when the probe statement fails, and
-    /// [`StoreCode::Unavailable`] when the pool times out.
-    async fn probe(&self) -> Result<(), StoreError> {
-        sqlx::query("SELECT 1")
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        Ok(())
     }
 
     /// Counts widgets.

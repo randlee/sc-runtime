@@ -25,8 +25,7 @@
 
 use std::time::Duration;
 
-use futures_util::TryStreamExt;
-use schema::{EngineStore, RowRecord, StoreTarget, TableName, check_read_limit, check_write_limit};
+use schema::StoreTarget;
 use sqlx::postgres::{PgPool, PgPoolOptions};
 
 #[doc(inline)]
@@ -38,30 +37,17 @@ const POOL_SIZE: u32 = 10;
 /// How long a handler waits for a pooled connection before failing.
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 
+const ENGINE_NAME: &str = "postgres";
+const WRITE_WIDGET_SQL: &str = "INSERT INTO widgets (id, name) VALUES ($1, $2) \
+             ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name";
+
 /// One Postgres pool on the database named by [`OpenConfig::url`].
 #[derive(Debug, Clone)]
 pub struct Store {
     pool: PgPool,
 }
 
-impl EngineStore for Store {
-    fn open(
-        cfg: &OpenConfig,
-    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
-        Self::connect(cfg)
-    }
-
-    async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
-        table.require_widgets()?;
-        self.read_widget_rows().await
-    }
-
-    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
-        table.require_widgets()?;
-        check_write_limit(rows)?;
-        self.write_widget_rows(rows).await
-    }
-}
+include!("../../store-sqlx-common.rs");
 
 /// Opens the database at `config.url` and runs migrations.
 ///
@@ -153,6 +139,18 @@ pub async fn probe(store: &Store) -> Result<(), StoreError> {
 }
 
 impl Store {
+    fn read_pool(&self) -> &PgPool {
+        &self.pool
+    }
+
+    fn write_pool(&self) -> &PgPool {
+        &self.pool
+    }
+
+    fn check_column_limits(_: &str, _: &str) -> Result<(), StoreError> {
+        Ok(())
+    }
+
     fn require_postgres_url(url: &str) -> Result<(), StoreError> {
         if url.starts_with("postgres://") || url.starts_with("postgresql://") {
             Ok(())
@@ -180,27 +178,14 @@ impl Store {
             .is_some_and(|code| Self::TRANSIENT_SQLSTATES.contains(&code.as_ref()))
     }
 
-    fn constraint_violation(err: &sqlx::Error) -> bool {
-        err.as_database_error().is_some_and(|db| {
-            db.is_unique_violation() || db.is_foreign_key_violation() || db.is_check_violation()
-        })
-    }
-
     fn driver_message(err: &sqlx::Error) -> String {
         schema::redact_url_credentials(&err.to_string())
     }
 
     fn from_driver(fallback: StoreCode, err: sqlx::Error) -> StoreError {
-        if matches!(err, sqlx::Error::PoolTimedOut) {
-            return StoreError::new(StoreCode::Unavailable, "postgres pool acquire timed out");
-        }
-        if Self::transient_driver(&err) {
-            return StoreError::new(StoreCode::Unavailable, Self::driver_message(&err));
-        }
-        if Self::constraint_violation(&err) {
-            return StoreError::new(StoreCode::Conflict, Self::driver_message(&err));
-        }
-        StoreError::new(fallback, Self::driver_message(&err))
+        let transient = Self::transient_driver(&err);
+        let message = Self::driver_message(&err);
+        map_driver_error(fallback, err, transient, ENGINE_NAME, message)
     }
 
     /// Opens the database at `config.url` and runs migrations.
@@ -298,69 +283,6 @@ impl Store {
             id: WidgetId::from_column(row.id),
             name: row.name,
         }))
-    }
-
-    async fn read_widget_rows(&self) -> Result<Vec<RowRecord>, StoreError> {
-        let mut fetched = sqlx::query!("SELECT id, name FROM widgets").fetch(&self.pool);
-        let mut rows = Vec::new();
-        while let Some(row) = fetched
-            .try_next()
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?
-        {
-            check_read_limit(&TableName::widgets(), rows.len() + 1)?;
-            rows.push(schema::widget_record_from_columns(row.id, row.name)?);
-        }
-        Ok(rows)
-    }
-
-    async fn write_widget_rows(&self, rows: &[RowRecord]) -> Result<(), StoreError> {
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Connection, err))?;
-        for row in rows {
-            if row.table != schema::WIDGETS_TABLE {
-                return Err(StoreError::new(
-                    StoreCode::Query,
-                    "row table does not match the destination table",
-                ));
-            }
-            let widget = schema::widget_from_payload(&row.payload)?;
-            let id = widget.id.as_str();
-            let name = widget.name.as_str();
-            // ADR-RUN-0307: upsert this identity only. Deleting the table would drop
-            // a distinct id such as `abc` when a later call writes `ABC`. The same
-            // id still replaces, so a second copy does not conflict on insert.
-            sqlx::query(
-                "INSERT INTO widgets (id, name) VALUES ($1, $2) \
-             ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name",
-            )
-            .bind(id)
-            .bind(name)
-            .execute(&mut *tx)
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        }
-        tx.commit()
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        Ok(())
-    }
-
-    /// Checks that the pool can run a statement.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`StoreCode::Query`] when the probe statement fails, and
-    /// [`StoreCode::Unavailable`] when the pool times out.
-    async fn probe(&self) -> Result<(), StoreError> {
-        sqlx::query("SELECT 1")
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        Ok(())
     }
 
     /// Counts widgets.
