@@ -16,6 +16,8 @@ pub enum StorageErrorKind {
     Unavailable,
     /// A transaction must be repeated after a serialization failure.
     Conflict,
+    /// The transaction was rolled back; the source is the original failure.
+    RolledBack,
     /// A schema registration was refused.
     SchemaMismatch,
     /// A failure outside the other classifications.

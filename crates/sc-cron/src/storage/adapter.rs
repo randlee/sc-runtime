@@ -272,6 +272,15 @@ fn finish_error(
             admission: crate::CommitAdmission::Vetoed,
             ..outcome
         };
+        if error.kind() == sc_storage::StorageErrorKind::RolledBack {
+            return with_outcome(
+                refusal,
+                crate::TransactionOutcome {
+                    persistence: crate::PersistenceOutcome::RolledBack,
+                    ..vetoed
+                },
+            );
+        }
         if outcome.persistence == crate::PersistenceOutcome::NoMutationAttempted {
             return with_outcome(refusal, vetoed);
         }
@@ -286,6 +295,15 @@ fn finish_error(
             ..vetoed
         })
         .into();
+    }
+    if error.kind() == sc_storage::StorageErrorKind::RolledBack {
+        return with_outcome(
+            storage_error(error),
+            crate::TransactionOutcome {
+                persistence: crate::PersistenceOutcome::RolledBack,
+                ..outcome
+            },
+        );
     }
     if outcome.persistence == crate::PersistenceOutcome::NoMutationAttempted {
         return storage_error(error);
@@ -392,6 +410,37 @@ fn with_outcome(error: CronError, outcome: crate::TransactionOutcome) -> CronErr
 mod mapping_tests {
     use super::*;
     use sc_storage::StorageErrorKind as K;
+
+    #[test]
+    fn confirmed_veto_rollback_is_not_quarantined() {
+        let quarantined = AtomicBool::new(false);
+        let terminal = StorageError::new(
+            K::RolledBack,
+            "TEST.ROLLED_BACK",
+            "rolled back",
+            false,
+            "inspect",
+        )
+        .with_source(std::io::Error::other("original refusal"));
+        let error = finish_error(
+            &quarantined,
+            terminal,
+            Some(crate::error::deadline_exceeded()),
+            crate::TransactionOutcome {
+                admission: crate::CommitAdmission::NotAttempted,
+                persistence: crate::PersistenceOutcome::Committed,
+                completed_after_cutoff: true,
+            },
+        );
+        let CronError::Store(error) = error else {
+            panic!("typed store failure")
+        };
+        let outcome = error.transaction_outcome().unwrap();
+        assert_eq!(outcome.admission, crate::CommitAdmission::Vetoed);
+        assert_eq!(outcome.persistence, crate::PersistenceOutcome::RolledBack);
+        assert!(outcome.completed_after_cutoff);
+        assert!(!quarantined.load(Ordering::Acquire));
+    }
 
     #[test]
     fn veto_with_failed_rollback_is_indeterminate_and_quarantines() {

@@ -47,7 +47,13 @@ fn producer_conflict_retries_and_exhausts_the_same_five_attempt_cap() {
             assert_eq!(result.unwrap(), 2);
             assert_eq!(attempts, 2);
         } else {
-            assert_eq!(result.unwrap_err().kind(), StorageErrorKind::Conflict);
+            let error = result.unwrap_err();
+            assert_eq!(error.kind(), StorageErrorKind::RolledBack);
+            let cause = std::error::Error::source(&error)
+                .unwrap()
+                .downcast_ref::<sc_storage::StorageError>()
+                .unwrap();
+            assert_eq!(cause.kind(), StorageErrorKind::Conflict);
             assert_eq!(attempts, 5);
         }
     }

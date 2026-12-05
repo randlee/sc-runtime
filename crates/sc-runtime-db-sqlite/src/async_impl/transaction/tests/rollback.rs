@@ -16,7 +16,12 @@ async fn engine_rollback_refuses_later_writes_and_keeps_the_writer_usable() {
             assert_eq!(later.to_string(), first.to_string());
             Ok(())
         })).await.unwrap_err();
-        assert_eq!(error.kind(), StorageErrorKind::Constraint);
+        assert_eq!(error.kind(), StorageErrorKind::RolledBack);
+        let cause = std::error::Error::source(&error)
+            .unwrap()
+            .downcast_ref::<StorageError>()
+            .unwrap();
+        assert_eq!(cause.kind(), StorageErrorKind::Constraint);
         assert!(Storage::<Scalar>::read_all(&db).await.unwrap().is_empty());
         db.write(&scalar(3, None)).await.unwrap();
         assert_eq!(Storage::<Scalar>::read_all(&db).await.unwrap(), [scalar(3, None)]);
@@ -131,7 +136,12 @@ async fn read_rollback_refuses_later_rows_and_preserves_the_public_cause() {
             )
             .await
             .unwrap_err();
-        same_fault(&error, first_fault.lock().unwrap().as_ref().unwrap());
+        assert_eq!(error.kind(), StorageErrorKind::RolledBack);
+        let cause = std::error::Error::source(&error)
+            .unwrap()
+            .downcast_ref::<StorageError>()
+            .unwrap();
+        same_fault(cause, first_fault.lock().unwrap().as_ref().unwrap());
         assert!(Storage::<Scalar>::read_all(&db).await.unwrap().is_empty());
         db.write(&scalar(3, None)).await.unwrap();
         assert_eq!(
