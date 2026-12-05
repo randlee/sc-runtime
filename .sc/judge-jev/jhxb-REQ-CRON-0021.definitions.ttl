@@ -1,0 +1,8 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:jhxb-cron21/> .
+@prefix a: <urn:judge-jev:attachment:jhxb-cron21/> .
+d:cronquery a jj:Definition ; jj:term "CronStorage::query" ; jj:text "The asynchronous schedule query method of sc-cron's bundled CronStorage store." ; jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:record .
+d:storequery a jj:Definition ; jj:term "ScheduleStore::query" ; jj:text "The synchronous schedule query method of sc-cron's public ScheduleStore trait." ; jj:source "crates/sc-cron/src/store.rs" ; jj:attachedTo a:record .
+d:query a jj:Definition ; jj:term "ScheduleQuery" ; jj:text "The input to a schedule query: selection chooses active, ended or all schedules; name restricts schedules to that name when supplied; after_id restricts schedule ids to values greater than it when supplied; limit sets the maximum number of returned rows." ; jj:source "crates/sc-cron/src/store.rs" ; jj:attachedTo a:record .
+a:record a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0021> .
+d:method a jj:Definition ; jj:term "schedule query method" ; jj:text "Either CronStorage::query or ScheduleStore::query, the asynchronous bundled-store method and the synchronous store-trait method respectively." ; jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:record .

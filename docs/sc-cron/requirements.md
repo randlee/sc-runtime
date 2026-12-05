@@ -2,28 +2,34 @@
 
 **Status:** Active as of 2026-10-28. The contract is [architecture.md](architecture.md), [ADR-RUN-0013](../architecture.md), and [ADR-RUN-0016](../architecture.md). Sprints `b-3` through `b-17` implement these items.
 
-## REQ-CRON-0001: Workspace member
+## REQ-CRON-0001: sc-cron is a workspace member layered on sc-runtime
 
-`crates/sc-cron` is a workspace member, ported from beads-cache
-`crates/sc-cron` at `develop`. For the initial release ADR-RUN-0017 permits
-only a temporary normal `sc-command` dependency at the shared workspace
-version with
-`default-features = false` and no features for the canonical port. Canonical
-event values remain direct registry `sc-observability-types` imports.
-`sc-runtime` does not name it. The generated daemon may name it only as the
-optional `cron` dependency selected by the embedding application; default
-generated builds do not link it. Here "name" means a Cargo or other manifest
-dependency. Documented wiring may reference the crate in comments and schema
-descriptions.
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
 
-The injection API is packaged at workspace version `0.1.1`, with cron the
-fifth public library. Registry types use compatible `1.5.0`, unified to exact
-1.5.0 by command's temporary pin. Normal cron enables neither command/server
-nor command/test-util; test doubles use dev-dependencies only. The current
-local facade is removed during implementation before initial publication.
-Capability-proven upstream cleanup removes cron -> command and restores the
-original no-sibling boundary. Isolated default/Monty consumers must prove no
-axum/rmcp/server leakage; workspace feature unification is not that proof.
+### Requirement Statement
+
+**MUST statements:**
+
+- The workspace manifest MUST list `sc-cron` in its `members` array.
+
+**MUST NOT statements:**
+
+- The `Cargo.toml` of the `sc-runtime` crate MUST NOT list `sc-cron` as a dependency.
+
+### Rationale
+
+sc-cron is an independent crate layered on sc-runtime (phase-g plan decision 5), so sc-runtime builds without it.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The workspace manifest lists `sc-cron` in its `members` array.
+- [ ] The `sc-runtime` crate's `Cargo.toml` has no `sc-cron` dependency entry.
 
 ## REQ-CRON-0002: Normal crontab strings
 
@@ -41,9 +47,29 @@ MVP accepts application-supplied Monty source without signatures, a separate scr
 
 The stop/tick ordering, generation fencing, retained REPL, interpreter-checkpoint VM limits, and joined shutdown behavior remain as specified by ADR-RUN-0013. Host calls use the production `drive_feed` resume loop; the cfg(test) helper is not a separate production path.
 
-## REQ-CRON-0004: One configuration table
+## REQ-CRON-0004: Schedule table created by the application
 
-The bundled store creates one schedule table. A test writes a row without constructing `SqliteWriter`. The table is the configuration. The release-v1 row includes canonical `hook_environment` text with exact empty default `{"dotenv":[],"variables":{}}`; it does not add a second environment or secret table. The crate does not migrate the consumer's other tables. An embedder-supplied row limit counts enabled and disabled rows, and a new name over that limit is `CronError::InvalidSpec`. Every writer that opens one schedule database must pass identical `ScheduleLimits`. The limit is not stored in the table; a writer opened with a different limit, including unlimited, does not enforce another writer's cap.
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-04
+**Last Updated:** 2026-12-05
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- sc-cron MUST export the SQLite create statement of the `sc_cron_schedule` table as the public string constant `SQLITE_SCHEMA`.
+
+### Rationale
+
+The application creates and updates its tables from one management point, so sc-cron supplies the text and the application runs it (PRD-CRON-2, PRD-CRON-3).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The sc-cron crate exposes the SQLite `sc_cron_schedule` create statement as the text constant `SQLITE_SCHEMA`.
 
 ## REQ-CRON-0005: One error enum
 
@@ -146,12 +172,29 @@ formatting omits their contents. This exact-value replacement mitigates
 accidental propagation; trusted hooks can transform or exfiltrate values and
 remain outside an untrusted-code boundary.
 
-## NFR-CRON-0001: Allowed third-party dependencies
+## NFR-CRON-0001: sc-cron links no database client
 
-This item owns the third-party crates `sc-cron` may depend on. The `allowed_dependencies` list is the normal dependencies: `async-trait`, `chrono`, `cron`, `getrandom`, `process-wrap`, `rusqlite` (bundled), `sc-observability-types`, `serde`, `serde_json`, `tempfile`, `tokio`, and `tracing`. `sc-lint-boundary` accepts only workspace package names, so `monty` and `monty-types` are not entries in that list. Feature `monty` stays optional and is enforced by the `sc-cron-tree-default` and `sc-cron-tree-monty` cargo-tree gates in `sc-lint.toml`: the default tree has no `monty` edge, and `--features monty` links `monty` and `monty-types` only. `monty-pool`, `monty-fs`, and `monty-runtime` are not allowed. Only the temporary defaults-off command contract edge in ADR-RUN-0017
-is allowed; no other workspace crate is allowed. [REQ-RUN-0005](../requirements.md) point 4 points here.
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-04  
+**Last Updated:** 2026-12-04  
+**Owner:** pyr  
 
-The tool-crate exclusion in REQ-RUN-0005 applies to sc-cron: sc-compose and ATM crates are forbidden in production dependencies/imports; test and benchmark references are permitted. CLI process invocation does not create a crate dependency.
+### Requirement Statement
+
+**MUST NOT statements:**
+
+- The normal dependency tree of `sc-cron` MUST NOT contain a database client crate.
+
+### Rationale
+
+Cron keeps its rows in the application's database through the storage traits and opens no database of its own (PRD-CRON-2, PRD-CRON-3).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo tree -p sc-cron -e normal` lists no database client crate.
 
 ## NFR-CRON-0002: Environment isolation and redaction
 
@@ -235,220 +278,58 @@ do not claim current implementation or alter Phase B provenance. The existing
 core remains free of product HTTP/MCP/CLI APIs. A separate optional standard
 command adapter is permitted by ADR-RUN-0019.
 
-## REQ-CRON-0020: Public receiver and cooperative owned shutdown
+## REQ-CRON-0020: Schedule store on the storage traits, sync and async per feature
 
-The crate exposes the same nominal canonical logging receiver and supporting
-values through `sc_cron::observability`; no parallel trait is introduced.
-Existing constructors and legacy store implementations remain source compatible.
-The open ScheduleStore and generic Scheduler seam permits application-owned
-columns/tables through custom stores; bundled-schema preservation does not
-forbid consumer schemas or add product fields to Schedule/command DTOs.
-Cooperative custom providers must truthfully declare support and forward the
-live operation scope, fencing/query semantics and outcome/ownership contract
-using their own mechanisms. SQLite-specific callbacks apply to the bundled
-SqliteScheduleStore, not to every provider. Legacy/custom integrations may use
-the existing caller-owned path with explicitly documented guarantees. The cron
-README and isolated external consumer prove one custom field and the chosen
-cooperative-or-legacy lifecycle through public scheduling/query/end APIs.
-An opt-in cooperative mode rejects unsupported stores before starting work.
-It installs one shared operation context before initial load, queue submission,
-lock acquisition, reload, decode and all persistence/retry/end paths. Context
-checks and provider interruption observe directly mutable
-deadlines while blocked. No guard waits indefinitely before consulting context.
-
-Independent stop control closes admission, records only earlier deadlines and
-wakes/interrupts operations while an owning join runs. Grace and cleanup are
-absolute `std::time::Instant` deadlines in a real stop domain distinct from
-the schedule `Clock`. Equal deadlines are valid: T=0 cancels immediately and
-grants no cleanup-write budget. Physical joins may take time; no literal
-zero-duration or arbitrary native/custom-host preemption guarantee is made.
-All admitted worker and context-aware command tasks remain physically owned
-until completion even if their async waiter is cancelled. The human-approved
-commit admission/outcome contract forbids new ordinary commit admission at/after
-G and cleanup commit admission at/after K; it does not promise universal physical
-commit/fsync completion by those cutoffs. For bundled SQLite, final commit_hook admission briefly
-serializes with live stop state/class/generation/real time, releases the
-controller mutex before COMMIT/native I/O, and records stop-first/admission-first.
-Second stop remains independently callable while the commit path is blocked.
-Explicit and implicit writes share the fence. Confirmed committed-late,
-confirmed rollback, no-mutation and indeterminate outcomes are typed distinctly;
-expiry/Drop cannot imply rollback or not-persisted. No replay of uncertain
-mutations or expired-context readback. Bounded separately authorized readback
-may reconcile observed state without claiming exactly-once identity. Uncertain
-connection state remains owned/quarantined; restore known hooks/TLS baseline
-on safe paths. No effects occur after actual physical release. Cleanup expiry
-and actual persisted result are reported honestly after join; no bool false
-stands for unknown, no instantaneous T=0 join or universal 2T guarantee.
-Legacy direct calls remain
-caller-owned. Preserve bundled schema, generation fencing, stop-before-tick, existing
-Rust/Python/Monty hooks and REQ-CRON-0019 environment policy.
-
-## REQ-CRON-0021: Tracked public operations and bounded schedule query
-
-The standard Scheduler path has finite shared intake for public context-aware
-start/end/query roots: default64, validated pre-start capacity 1..=65536,
-immediate fixed typed unavailable refusal before registered/queued work when
-full. One permit remains owned through actual physical completion even when
-its async waiter is dropped. Stop/deadline/cancellation admission is atomic;
-no hidden capacity-wait queue or automatic replay. Worker dispatch and restricted
-internal cleanup retain separate existing ownership and cannot serve as a
-public-command bypass. This completes REQ-CRON-0020's admission promise under
-NFR-RUN-0002 and ADR-RUN-0018; it does not alter embedder row limits or impose
-this mechanism on custom CronOperations/CronExecutor policy. The Phase C
-contract defines exact configuration, reason mapping and causal proof owners.
-
-The scheduler provides async context-aware start, generation-fenced stop and
-query operations using the same tracked admission and cancellation protocol.
-They are required by standard command execution; transport timeout cannot detach
-a blocking mutation. A bounded query supports active/ended/all selection,
-optional name, ascending stable id continuation and a positive capped limit.
-It reads the existing table; `list_active` alone cannot satisfy this contract.
-A legacy store's new capability defaults to a fixed unsupported error. End by
-name resolves a specific id/generation and cannot end a replacement generation.
-The public object-safe native CronOperations port returns boxed Result futures
-for start/end/query with StoreOperationContext; it carries no adapter DTOs.
-Scheduler's real implementation belongs to c-5. with_deadline derives a child
-sharing stop/admission state and the earliest deadline; no independent registry.
-No new job kind, job registry, second database or arbitrary hard-delete command
-is implied. Ordinary registration continues through REQ-CRON-0003 APIs.
-
-### C1 application-owned control construction
-
-The ordinary-feature `WorkerStopControl::new()` factory creates a live
-operation scope inside its owning Tokio runtime, without a Scheduler,
-framework worker or test-utils. Applications implementing CronOperations own
-intake, physical work and joins. After requesting stop and physically joining
-that work, `finish_application_shutdown()` acknowledges completion and
-revokes existing and newly obtained scopes even when G was in the future.
-The runtime must remain alive for independent status notifications. A checked
-ShutdownBudget has private fields and read-only grace()/cleanup() accessors;
-K cannot precede G. Existing framework workers retain WorkerHandle-owned joins.
-
-<!-- run-gh3i draft: proposed records below -->
-
-## REQ-CRON-0022: CronStorage stores schedule rows through Storage<CronRow>
-
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-02  
-**Last Updated:** 2026-12-02  
-**Owner:** sc-runtime maintainers  
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-04
+**Last Updated:** 2026-12-05
+**Owner:** pyr
 
 ### Requirement Statement
 
-Definitions: `CronStorage` is the type of `sc-cron` through which the scheduler reads and writes schedule rows. An adapter is a type that implements `Storage<CronRow>` and `AtomicStorage`. An active row is a schedule row that has no ended time; the enabled flag of a row is a separate column and does not make a row active or not active. The cargo tree of `sc-cron` is the output of `cargo tree -p sc-cron -e normal --prefix none`. `CronError::Store` is the variant of the error enum of `sc-cron` for a storage failure. `StorageError` is the error type of `sc-storage`. A row type is a Rust type that implements `StorageRow`. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. `CronRow` is the row type of one schedule. The schedule row limit is the largest number of schedule rows, given by the embedding application (ADR-RUN-0014). A run-state write is a write of a schedule row's last-run fields by the scheduler. The generation of a schedule row is the integer that each edit of that schedule increases by one. The embedding application is the program that constructs the scheduler. The scheduler is the component of `sc-cron` that runs schedules when they are due.
-
 **MUST statements:**
 
-- `sc-cron` MUST define the row type `CronRow` for the schedule table.
-- `CronRow` MUST name the integer column `id` as its one key column.
-- `CronStorage` MUST assign the `id` of a new schedule row inside the transaction that inserts it.
-- The `id` of a new schedule row MUST be one more than the largest stored `id`.
-- The `id` of a new schedule row MUST be 1 when no schedule row is stored.
-- `CronStorage` MUST read schedule rows through the `sc-storage` traits of its adapter.
-- `CronStorage` MUST write schedule rows through the `sc-storage` traits of its adapter.
-- `CronStorage` MUST accept every adapter.
-- The scheduler MUST take its `CronStorage` from the embedding application.
-- `CronStorage` MUST reject a second active row with the name of an existing active row inside the transaction that would insert it, with `CronError::AlreadyActive`.
-- `CronStorage` MUST reject a row over the schedule row limit inside the transaction that would insert it, with `CronError::InvalidSpec`.
-- A run-state write whose generation is lower than the generation of the stored row MUST change no row.
-- `CronStorage` MUST return `CronError::Store` for a `StorageError` of the kind `Conflict`.
-- When a schedule row of the new name exists and is not active, `CronStorage` MUST rewrite that row and insert none.
-- A rewritten schedule row MUST keep its `id`.
-- When the insert of a schedule row returns a `StorageError` of the kind `Constraint`, `CronStorage` MUST read the active row of that name.
-- `CronStorage` MUST return `CronError::AlreadyActive` when that read finds a row.
-- When that read finds no row and a schedule row with the assigned `id` is stored, `CronStorage` MUST run the insert transaction again.
-- `CronStorage` MUST return `CronError::Store` for an insert that it has run again 3 times and that returns the kind `Constraint` once more.
-- `CronStorage` MUST return `CronError::Store` when that read finds no row and no schedule row has the assigned `id`.
-
-**MUST NOT statements:**
-
-- The cargo tree of `sc-cron` MUST NOT list `rusqlite`.
-- The cargo tree of `sc-cron` MUST NOT list `sc-runtime-db-sqlite`.
-- The cargo tree of `sc-cron` MUST NOT list `sc-runtime-db-sqlx`.
-- `sc-cron` MUST NOT call `tokio::task::spawn_blocking` for a `CronStorage` call.
-- `sc-cron` MUST NOT delete a schedule row.
+- With the cargo feature `async` enabled, sc-cron MUST export the trait `AsyncStore`.
+- With the cargo feature `blocking` enabled, sc-cron MUST export the trait `ScheduleStore`.
+- `CronStorage` MUST implement `AsyncStore`.
+- With the cargo feature `blocking` enabled, `BlockingCronStorage` MUST implement `ScheduleStore`.
+- `BlockingCronStorage` MUST take its adapter as `BlockingStorageQuery<CronRow> + BlockingAtomicStorage`.
 
 ### Rationale
 
-Cron is a table defined by a row struct (PRD-CRON-2) with an extension over the base for its own rules (PRD-STO-5). The application passes the storage, so the schedule table lives in the application's database (PRD-CRON-3) on whichever engine it chose. This record uses the bounded read and the count of REQ-STO-0012. Its active-row filter is the operator `IsNull` on the ended time, which REQ-STO-0012 holds (architecture review, 2026-12-02); the schedule table gets no column that repeats that state. Which type the scheduler is generic over is not recorded. The unique `name` column of REQ-CRON-0023 also rejects the second row, so the one-name test of this record shows the outcome and not isolation; the row-limit test with two names fails without serializable isolation. The key of `CronRow` is the integer `id`, as in today's table, because REQ-CRON-0021 pages by ascending id and ends a specific id. The architecture review ruled on 2026-12-02 that `sc-cron` assigns the id inside the insert transaction, so no engine-assigned id is needed. On SQLite the one writer keeps two inserts from reading the same largest id; on Postgres and MySQL the serializable transaction of REQ-STO-0003 does. `sc-cron` deletes no schedule row, so an id is never given twice. On a server engine two inserts can read the same largest id; the primary key on `id` (REQ-CRON-0023) refuses the second, and `CronStorage` runs it again with the next id. Each such rerun follows another insert that succeeded; the bound of 3 reruns ends the loop if an adapter misreports. A name has one row: a row that is not active is rewritten, as `crates/sc-cron/src/sqlite.rs` does today, so an insert meets the unique name only when another caller inserted it first. A constraint other than the unique name is a storage failure, so `CronStorage` reads the name before it reports `AlreadyActive`.
+Async and blocking cron stores use the application storage adapter (plan items 6 and 6b).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] The ported one-active-row, row-limit and generation-fencing tests pass with the SQLite adapter.
-- [ ] The same three tests pass with the Postgres adapter.
-- [ ] A test on the Postgres adapter runs two inserts of an active row of one name, each signalling after its check and waiting for the other's signal before its insert on its first run, and reads one active row after both end.
-- [ ] The same test passes on the MySQL adapter.
-- [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Conflict` and asserts `CronError::Store`.
-- [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Constraint` on an insert with an active row of that name stored, and asserts `CronError::AlreadyActive`.
-- [ ] A test per adapter ends a schedule, creates a schedule of the same name, and reads one row of that name, which is active.
-- [ ] A test on the Postgres adapter runs two inserts of different names, each signalling after its read of the largest id and waiting for the other's signal before its insert on its first run, and reads two rows with different ids after both end.
-- [ ] The same two-id test passes on the MySQL adapter.
-- [ ] `rg -i 'delete' crates/sc-cron/src/storage` prints nothing.
-- [ ] A test per adapter creates two schedules and reads the ids 1 and 2, ends the first, creates a schedule of its name, and reads the id 1 on that row.
-- [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Constraint` on an insert with no row of that name and no row of the assigned `id` stored, and asserts `CronError::Store`.
-- [ ] A unit test gives `CronStorage` a `StorageError` of the kind `Constraint` on an insert with a row of the assigned `id` stored and no active row of that name, and asserts that the insert runs again with the next `id`.
-- [ ] A unit test gives `CronStorage` the kind `Constraint` on an insert and on each of 3 reruns, with a row of each assigned `id` stored, and asserts `CronError::Store`.
-- [ ] A test on the Postgres adapter stores one row fewer than the schedule row limit and runs two inserts of different names, each signalling after its count and waiting for the other's signal before its insert on its first run, and counts as many rows as the schedule row limit after both end.
-- [ ] The same row-limit test passes on the MySQL adapter.
-- [ ] The cargo tree of `sc-cron` contains none of the three names.
-- [ ] `rg spawn_blocking crates/sc-cron/src/storage` prints nothing.
+- [ ] Each feature exports its store trait and corresponding implementation.
+- [ ] The blocking constructor requires the storage adapter bounds.
 
-### Related Documents
+## REQ-CRON-0021: Bounded schedule queries
 
-**Architecture Decisions:**
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-04
+**Last Updated:** 2026-12-05
+**Owner:** pyr
 
-- ADR-RUN-0023
-- ADR-RUN-0014
-- ADR-RUN-0022
-
-## REQ-CRON-0023: sc-cron ships its schema as a schema spec
-
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-02  
-**Last Updated:** 2026-12-02  
-**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. The composition root is the crate that builds the application: the generated `daemon` crate or the embedding application. `sc-cron` is the workspace crate that holds the cron scheduler. The scheduler is the component of `sc-cron` that runs schedules when they are due. Cron is the scheduler feature of a generated application.
-
 **MUST statements:**
 
-- `sc-cron` MUST export one schema spec whose schema owner is `sc-cron`.
-- The schema spec of `sc-cron` MUST carry create statements for SQLite.
-- The schema spec of `sc-cron` MUST carry create statements for Postgres.
-- The schema spec of `sc-cron` MUST carry create statements for MySQL.
-- The create statements of `sc-cron` MUST declare the schedule column `name` unique.
-- The create statements of `sc-cron` MUST declare the schedule column `id` as the primary key.
-- The target version of the schema spec of `sc-cron` MUST be the text `1`.
-- The MySQL create statements of `sc-cron` MUST succeed when they run a second time.
-- The composition root MUST register the schema spec of `sc-cron` before it starts the scheduler.
-
-**MUST NOT statements:**
-
-- `sc-cron` MUST NOT execute a schema statement.
-- `sc-cron` MUST NOT read or write `PRAGMA user_version`.
+- A schedule query method MUST return no more rows than the supplied `ScheduleQuery` specifies in `limit`.
+- A schedule query method MUST return rows in ascending schedule id order.
+- A schedule query method MUST return only rows selected by the supplied `ScheduleQuery`.
 
 ### Rationale
 
-Cron is a feature that owns its tables and versions them as its own schema owner, with the library's tools and no migration code of its own (owner, 2026-12-02). Today `sc-cron` creates its table itself and keeps the version in `PRAGMA user_version`, which is one number for the whole database and exists only on SQLite.
+A caller reads matching schedules one bounded page at a time.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] A test per adapter inserts two schedule rows with one `id` through the adapter and asserts the kind `Constraint` on the second.
-- [ ] A test per engine registers the schema spec of `sc-cron` on an empty database and then runs the tests of REQ-CRON-0022.
-- [ ] A test on MySQL runs the create statements of `sc-cron` twice.
-- [ ] `rg 'user_version|CREATE TABLE' crates/sc-cron/src --glob '!schema.rs'` prints nothing.
-
-### Related Documents
-
-**Architecture Decisions:**
-
-- ADR-RUN-0024
-- ADR-RUN-0023
+- [ ] Query matching schedules across pages and assert the row limit, ascending ids and selected rows.
