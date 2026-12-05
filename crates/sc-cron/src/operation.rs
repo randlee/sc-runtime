@@ -321,21 +321,20 @@ impl Controller {
     }
     pub(crate) fn record_cleanup(&self, outcome: crate::TransactionOutcome) {
         let mut state = self.lock();
-        if outcome.persistence != crate::PersistenceOutcome::NoMutationAttempted
-            || outcome.completed_after_cutoff
-        {
-            let mut observed = outcome;
-            if let Some(previous) = state.cleanup {
-                observed.completed_after_cutoff |= previous.completed_after_cutoff;
-                if previous.persistence == crate::PersistenceOutcome::Indeterminate
-                    || observed.persistence == crate::PersistenceOutcome::NoMutationAttempted
-                {
-                    observed.admission = previous.admission;
-                    observed.persistence = previous.persistence;
-                }
+        let mut observed = outcome;
+        if let Some(previous) = state.cleanup {
+            observed.completed_after_cutoff |= previous.completed_after_cutoff;
+            if previous.persistence == crate::PersistenceOutcome::Indeterminate
+                || (observed.persistence == crate::PersistenceOutcome::NoMutationAttempted
+                    && (previous.persistence != crate::PersistenceOutcome::NoMutationAttempted
+                        || (previous.admission == crate::CommitAdmission::Vetoed
+                            && observed.admission == crate::CommitAdmission::NotAttempted)))
+            {
+                observed.admission = previous.admission;
+                observed.persistence = previous.persistence;
             }
-            state.cleanup = Some(observed);
         }
+        state.cleanup = Some(observed);
     }
     pub(crate) fn note_ordinary_completion(&self) {
         self.lock().ordinary_completed = Some(Instant::now());

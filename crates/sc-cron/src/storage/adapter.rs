@@ -95,7 +95,17 @@ impl CronStorage {
         mutated: Arc<std::sync::atomic::AtomicBool>,
         producer: &mut Producer<'_>,
     ) -> Result<Value, CronError> {
-        self.check_ready(context.as_ref())?;
+        if let Err(error) = self.check_ready(context.as_ref()) {
+            if let Some(context) = context.as_ref().filter(|context| context.cleanup) {
+                context.state.record_cleanup(crate::TransactionOutcome {
+                    completed_after_cutoff: context
+                        .deadline()
+                        .is_some_and(|cutoff| std::time::Instant::now() >= cutoff),
+                    ..crate::TransactionOutcome::NOT_ATTEMPTED
+                });
+            }
+            return Err(error);
+        }
         let refused = Arc::new(std::sync::Mutex::new(None::<CronError>));
         let admitted = Arc::new(AtomicBool::new(false));
         let mut pending = QuarantineOnDrop(Some(&self.quarantined), &mutated);
@@ -171,7 +181,19 @@ impl CronStorage {
         };
         match result {
             Ok(value) => self.finish_success(value, context, outcome),
-            Err(error) => Err(self.finish_error(error, refusal, outcome)),
+            Err(error) => {
+                let error = self.finish_error(error, refusal, outcome);
+                let recorded = match &error {
+                    CronError::Store(error) => {
+                        error.transaction_outcome().copied().unwrap_or(outcome)
+                    }
+                    _ => outcome,
+                };
+                if let Some(context) = context.as_ref().filter(|context| context.cleanup) {
+                    context.state.record_cleanup(recorded);
+                }
+                Err(error)
+            }
         }
     }
 
@@ -330,6 +352,48 @@ fn with_outcome(error: CronError, outcome: crate::TransactionOutcome) -> CronErr
 mod mapping_tests {
     use super::*;
     use sc_storage::StorageErrorKind as K;
+
+    #[cfg(feature = "blocking")]
+    #[test]
+    fn failed_cleanup_without_mutation_is_recorded_without_erasing_prior_veto() {
+        let store = CronStorage::new(
+            crate::test_adapter::TestAdapter::default(),
+            ScheduleLimits::default(),
+        );
+        let controller = Arc::new(crate::operation::Controller::new());
+        let context = crate::StoreOperationContext::root(Arc::clone(&controller)).terminal();
+        let failure = || {
+            StorageError::new(
+                K::Unavailable,
+                "TEST.FAILURE",
+                "failed before write",
+                true,
+                "Retry.",
+            )
+        };
+        let finish = || {
+            store.finish_mutation(
+                Err(failure()),
+                None,
+                Some(context.clone()),
+                false,
+                false,
+                crate::CommitAdmission::NotAttempted,
+            )
+        };
+        assert!(finish().is_err());
+        assert_eq!(
+            controller.cleanup_outcome(),
+            Some(crate::TransactionOutcome::NOT_ATTEMPTED)
+        );
+        let veto = crate::TransactionOutcome {
+            admission: crate::CommitAdmission::Vetoed,
+            ..crate::TransactionOutcome::NOT_ATTEMPTED
+        };
+        controller.record_cleanup(veto);
+        assert!(finish().is_err());
+        assert_eq!(controller.cleanup_outcome(), Some(veto));
+    }
     fn error(kind: K) -> CronError {
         storage_error(StorageError::new(
             kind,

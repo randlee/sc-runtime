@@ -34,4 +34,8 @@ pub const SQLITE_SCHEMA: &str = r#"CREATE TABLE IF NOT EXISTS sc_cron_schedule (
                  CHECK (length(CAST(hook_environment AS BLOB)) <= 262144),
     CHECK ((ended_at IS NULL) = (next_run_at IS NOT NULL)),
     CHECK ((ended_at IS NULL) = (stop_reason IS NULL))
+);
+CREATE TABLE IF NOT EXISTS sc_cron_sequence (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    last_id INTEGER NOT NULL CHECK (last_id >= 0)
 );"#;

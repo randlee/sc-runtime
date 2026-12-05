@@ -12,6 +12,7 @@ use std::{cmp::Ordering, num::NonZeroU32, sync::Arc};
 #[derive(Clone, Default)]
 pub(crate) struct TestAdapter {
     pub(crate) rows: Arc<tokio::sync::Mutex<Vec<Vec<StorageValue>>>>,
+    sequence: Arc<tokio::sync::Mutex<Option<Vec<StorageValue>>>>,
     gates: Arc<std::sync::Mutex<[Option<Gate>; 7]>>,
     pub(crate) stop_attempts: Arc<std::sync::atomic::AtomicUsize>,
     pub(crate) writes: Arc<std::sync::atomic::AtomicUsize>,
@@ -55,6 +56,7 @@ async fn gate(gates: &std::sync::Mutex<[Option<Gate>; 7]>, stage: usize) -> bool
 }
 struct Driver {
     rows: Vec<Vec<StorageValue>>,
+    sequence: Option<Vec<StorageValue>>,
     gates: Arc<std::sync::Mutex<[Option<Gate>; 7]>>,
     writes: Arc<std::sync::atomic::AtomicUsize>,
     stop_attempts: Arc<std::sync::atomic::AtomicUsize>,
@@ -93,17 +95,27 @@ fn matches(row: &[StorageValue], desc: RowDescription, condition: &Condition) ->
 impl TransactionDriver for Driver {
     fn read<'a>(
         &'a mut self,
-        _: RowDescription,
+        desc: RowDescription,
         key: &'a [StorageValue],
     ) -> TransactionFuture<'a, Option<Vec<StorageValue>>> {
-        Box::pin(async move { Ok(self.rows.iter().find(|r| r[0] == key[0]).cloned()) })
+        Box::pin(async move {
+            if desc.table == "sc_cron_sequence" {
+                Ok(self.sequence.clone())
+            } else {
+                Ok(self.rows.iter().find(|r| r[0] == key[0]).cloned())
+            }
+        })
     }
     fn write<'a>(
         &'a mut self,
-        _: RowDescription,
+        desc: RowDescription,
         values: Vec<StorageValue>,
     ) -> TransactionFuture<'a, ()> {
         Box::pin(async move {
+            if desc.table == "sc_cron_sequence" {
+                self.sequence = Some(values);
+                return Ok(());
+            }
             self.writes
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             if values[11] != StorageValue::Null {
@@ -210,8 +222,10 @@ impl AtomicStorage for TestAdapter {
             .with_source(std::io::Error::other("PRIVATE_CAUSE_CANARY")));
         }
         let mut rows = self.rows.lock().await;
+        let mut sequence = self.sequence.lock().await;
         let mut driver = Driver {
             rows: rows.clone(),
+            sequence: sequence.clone(),
             gates: self.gates.clone(),
             writes: self.writes.clone(),
             stop_attempts: self.stop_attempts.clone(),
@@ -222,7 +236,9 @@ impl AtomicStorage for TestAdapter {
         self.gate(1).await;
         if spec.mode() == TransactionMode::ReadWrite {
             *rows = driver.rows;
+            *sequence = driver.sequence;
         }
+        drop(sequence);
         drop(rows);
         if self.gate(2).await {
             return Err(StorageError::new(
