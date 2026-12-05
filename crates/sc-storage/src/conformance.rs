@@ -248,7 +248,7 @@ pub(crate) mod memory {
             Arc, Condvar, Mutex,
             atomic::{AtomicU64, AtomicUsize, Ordering as AtomicOrdering},
         },
-        time::Duration,
+        time::{Duration, Instant},
     };
 
     // Matches hexide_testing::HANG_GUARD. This public dev-only kit cannot depend
@@ -335,7 +335,7 @@ pub(crate) mod memory {
         state: Arc<(Mutex<GateState>, Condvar)>,
     }
 
-    #[derive(Default)]
+    #[derive(Default, Debug)]
     struct GateState {
         parked: bool,
         released: bool,
@@ -344,19 +344,24 @@ pub(crate) mod memory {
     impl CommitGate {
         /// Waits until the commit reaches the gate.
         pub fn wait_parked(&self) {
-            self.wait(|state| state.parked);
+            self.wait_for_gate(|state| state.parked);
         }
 
-        fn wait(&self, ready: fn(&GateState) -> bool) {
+        fn wait_for_gate(&self, ready: fn(&GateState) -> bool) {
             let (lock, changed) = &*self.state;
-            let state = lock.lock().expect("commit gate lock poisoned");
-            let (state, _) = changed
-                .wait_timeout_while(state, GATE_HANG_GUARD, |state| !ready(state))
-                .expect("commit gate lock poisoned");
-            assert!(
-                ready(&state),
-                "memory commit gate hung for {GATE_HANG_GUARD:?}"
-            );
+            let mut state = lock.lock().expect("commit gate lock poisoned");
+            let deadline = Instant::now() + GATE_HANG_GUARD;
+            while !ready(&state) {
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                let (next, timeout) = changed
+                    .wait_timeout(state, remaining)
+                    .expect("commit gate lock poisoned");
+                state = next;
+                assert!(
+                    !timeout.timed_out() || ready(&state),
+                    "memory commit gate hung for {GATE_HANG_GUARD:?}; captured {state:?}"
+                );
+            }
         }
 
         /// Allows the parked commit to finish.
@@ -373,7 +378,7 @@ pub(crate) mod memory {
             state.parked = true;
             changed.notify_all();
             drop(state);
-            self.wait(|state| state.released);
+            self.wait_for_gate(|state| state.released);
         }
     }
 
