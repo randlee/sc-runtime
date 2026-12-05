@@ -12,7 +12,101 @@ The copied code is the design. This file does not restate it: a description writ
 
 ## Differences from the copy
 
-None yet. The first are the items of the approved phase-g plan.
+The following changes implement REQ-DBSQ-0023. The initial import
+[4aee24a](https://github.com/randlee/sc-runtime/commit/4aee24a) records
+the exhaustive source-line deviation table against atm-core
+`08db61f4f4e5057b1f6b77301a9a6766b2224a1d`. Subsequent changes are listed below.
+
+| Files | Difference | Reason |
+| --- | --- | --- |
+| Imported tree at `4aee24a` | ATM message/task/schema handlers and domain fixtures were removed; generic row operations and local error/observability paths replace ATM-specific dependencies. | Keep this crate independent of ATM's application schema. The source-to-copy changes are enumerated in that commit's deviation table. |
+| Copied files at `b98c850` | Rustfmt only. | Workspace formatting. |
+| `src/lib.rs` | Export only the five facade items; retain internal error aliases privately. | Approved public surface. |
+| `src/shared_db_reader_lanes.rs`, `src/reader_pool.rs` | Make the shared handle, reader configuration and constructors public, using the visibility changes from `07cdd62`. | Allow another crate to open the copied database. |
+| `src/shared_db.rs`, `src/shared_db_reader_lanes.rs`, `src/shared_db_support.rs` | Remove test gates from the existing shared-memory constructor's supporting paths, as in `07cdd62`. | Make the public in-memory constructor available outside tests; connection behavior is unchanged. |
+| `src/reader_pool.rs` | Hold test workers with release channels, advance an explicit deadline after the worker-start handshake, and hold a small SQLite query through its progress callback before interruption. The unused tool-admission port and its capacity test were subsequently removed by the wave-2 prune. | Replace tool-capacity, quarantine and interruption tests that depended on sleeps, worker-start races or CPU duration. SQLite's C progress callback is used only in the test because the safe setter requires a mutable connection, whereas reader operations receive a shared reference. |
+| `src/writer/mod.rs` tests | Poll pinned batch-collection futures to `Pending` before clock advances or input changes. | Remove reliance on task scheduling after `yield_now`. Writer production behavior is unchanged. |
+
+`Cargo.toml` and the native-library resolution fixture retain the imported
+dependency policy. The fixture pins its versions; its lock remains the
+`a681535` version after integration, validated with `cargo check --locked`.
+Only the workspace lock was regenerated during the integration merge.
+
+The typed adapter and its file/shared-memory row fixtures come from `07cdd62`.
+Its base read/write tests retain scalar, composite, nullable-key, invalid-value
+and refused-write coverage. Delete cases and count assertions are not ported
+while those operations are on hold. The wave-2 query port restores the source's bounded-query
+and text/null-order cases through `StorageQuery<T>` and checks rejection of
+query values reused for a row type that lacks their columns.
+The same source commit fixes refused writes before savepoint completion in
+`writer/ops.rs`, preventing a rejected write from committing trigger effects.
+
+The following table describes the wave-2 prune at `a681535`, pyr ruling `01M92HBF9GYW21PBJJH0MGACK4` (`run-e0mn.47`):
+
+| Files | Removed copied items | Reason |
+| --- | --- | --- |
+| `src/reader_pool.rs` | Reader metric snapshots, checkpoint-health reporting and its three unread fields, tool-class admission and its unused semaphore, and synchronous submit ports. | No production caller. Remove only the items named by the `8fe1c94` diagnostics. Live counters and queue, deadline, quarantine, worker and shutdown controls remain unchanged; retained tests read the same counters directly. The tool-capacity, synchronous-compatibility and two metrics-only tests leave with those removed reader ports. |
+| `src/shared_db.rs` | Uncalled compatibility/startup/tool reads, synchronous transaction entry, writer-op wrapper, error wrapper and target-path accessor. | Restore a method from `b98c850` only alongside a later production caller. The unused synchronous connection-borrow helper and its three tests leave with that compatibility port. |
+| `src/shared_db_reader_lanes.rs` | Unread observer field, target accessor and unused test opener. | The writer retains its observer and owns the same serial queue; remove the handle's unused observer and queue aliases. |
+| `src/shared_db_support.rs` | `ensure_column`. | Schema management belongs to the application; no library caller. |
+| `src/writer/mod.rs` | Blocking submit/retry interval, synchronous reply variant and unused contention signal. | No synchronous consumer in this wave. Retained writer tests use the real asynchronous submission path and oneshot replies. |
+| `src/writer/ops.rs` | Held count/delete variants, constructors, count decoding and associated SQL branches. | Those operations remain on hold. Raw SQL operations are test-only fixtures for the native writer. |
+| `src/blocking/error.rs`, `src/constants.rs` | Unconstructed error variants/constructors and their unused vocabulary. | Keep the native statement error and its original source; later error work restores only what it calls. |
+| `src/writer/stmt_cache.rs` | Uncalled cached-statement helper and imports. | No copied domain-specific statement method remains. |
+
+No `allow(dead_code)` or `expect(dead_code)` suppressions are added. Later
+work restores a deleted item from `b98c850` in the same commit as its caller.
+The empty statement-cache seam retained by this prune was removed by .58 below.
+
+The live reader-pool controls from `d833453` are retained, including metric
+counter updates used by quarantine decisions. This prune does not import
+`060f0f8`'s changes to live reader-pool behavior.
+
+
+### Review fixes after the prune
+
+| Files / bead | Difference from the copy | Reason |
+| --- | --- | --- |
+| `writer/batch.rs`, `writer/ops.rs`, removed `writer/stmt_cache.rs` (.58) | Delete the empty statement-cache unit and forwarding arguments. | No operation uses a cached statement. SQL, savepoint and commit order are preserved. |
+| `writer/batch.rs` (.60) | Clone batch errors directly, remove the unused target argument and clone wrapper. | Each caller receives an owned error; a pre-existing operation error still wins over a batch commit error. |
+| `reader_pool.rs` (.63) | Delete the unused optional owned semaphore permit and class-submit wrapper; keep `submit_at`. | All callers passed `None`; connection-budget validation is retained. |
+| `reader_pool.rs` (.59 / B2) | Inject a private quarantine dispatcher. Production still waits on the OS-thread grace timer; tests explicitly invoke the pending check. Test-only frozen native time, reclamation signals, queue notification and lifecycle gates replace watchdog races, wall budgets and yield polling. | Test outcomes follow explicit inputs and signals. Quarantine before release and reclaim before watchdog cover both outcomes; parallel reads rendezvous, queue tests hold the worker, and live SQLite interruption holds a VM through its progress callback. |
+| `reader_pool.rs` (.61) | Replace separate active flag / request-ID atomics with one mutex-protected optional ID. Hold it across ID comparison and interrupt or quarantine CAS, and across worker activation or clearing/status observation; release it during SQL. | Prevent an expired request interrupting its successor or quarantining an already-reclaimed worker. Gated tests check the handler fence, completed SQL, reclamation and subsequent real SQL in that order. |
+| `observability.rs`, `shared_db_reader_lanes.rs`, `error.rs`, `async_impl/mod.rs` (.62 / B1) | Public observer `emit` and both public constructors return `sc_storage::StorageError`. A single internal `From<AtmError>` conversion is shared with the typed adapter, retaining the source. | A downstream crate can implement the observer and name constructor errors without exposing private ATM error types. Wave 3 refines classification. |
+| `reader_pool.rs` (.68 / B7) | Store worker status as `AtomicBool` with exhaustive load; build constant nonzero sizes from `NonZeroUsize::MIN.saturating_add`; recover poisoned registry mutexes with `PoisonError::into_inner`. Test-only expects stay. | Remove copied production panic paths under NFR-RUN-0009. Registry ownership uses infallible moves and valid vector operations; no consumer SQL runs under the registry lock. Existing request-ID mutex recovery protects one optional value; no SQL runs under it. |
+| `tests/external_observer.rs` (.62, .66 / B5) | Add downstream observer/constructor/typed-storage coverage and a file-backed `SharedDb::new` check reading `PRAGMA journal_mode = wal`. | Prove the exported contract and the copied WAL policy through real SQLite. |
+| `README.md`, this document (.64, .67 / B3, B6) | Centralize dependencies and the source differences here; README links here. | Keep the copy's provenance and approved deviations with the architecture. |
+
+The initial import removes ATM task/message/diagnostic schemas, admission,
+committed-task envelopes, migration handlers and domain fixtures, while
+retaining the source's writer thread, queueing, batching, connection pragmas,
+checkpoint and bounded shutdown policy. Generic row operations replace domain
+handlers. Local error catalog/code/observability modules retain only referenced
+vocabulary. Owner constants (10 s writer reply, 3 s request budget) are local
+copies. The native version/feature changes and test-only dependencies are
+documented under Dependencies. Rustfmt at `b98c850` changes formatting only.
+
+### Exact prune diagnostic map (.47)
+
+The 30 unique diagnostics at `8fe1c94` map to these removals. Duplicate
+production/test diagnostics refer to the same deletion, rather than extra scope.
+
+| Diagnostic | Removed item(s) |
+| --- | --- |
+| 1–2 | `blocking/error.rs`: unconstructed `Open`, `ChannelClosed`, `QueueFull`, `DeadlineExceeded`, `Commit` variants and `commit`, `share`, `open` constructors, match arms and orphaned vocabulary. Native SQLite error/source remains. |
+| 3–4 | `CheckpointStatus` variants/type and `load`, `from_result`, `as_option`. |
+| 5–7 | `ReaderLaneMetricsSnapshot`, `ReaderLanesMetricsSnapshot`, `from_lanes`, `lane`, `iter`. |
+| 8–9 | Only unread metric fields `lane`, `last_checkpoint_succeeded`, `current_wal_frames`, and their `snapshot` / `record_wal_health` methods. Live counter updates stay. |
+| 10–11, 26 | `tool_class_slots`, allocation, metrics/health wrappers, unused tool-submit and blocking-submit ports and orphaned helpers. Four tests of deleted metric/tool/sync ports leave with them. |
+| 12–13 | Uncalled `SharedDb` compatibility/startup/tool reads, synchronous connection/transaction wrappers, writer-op/error wrappers, `target_path` and `debug_assert_blocking_only`. Three synchronous connection-borrow tests and their orphaned instrumentation leave with that port. |
+| 14–15, 27 | Unread handle `writer_queue` / observer aliases and target accessor; writer still owns queue/observer. |
+| 16 | `ensure_column` schema helper. |
+| 17–19 | Blocking writer retry constant, synchronous reply variant/send arm and submit entry. Async submission stays. |
+| 20–24, 30 | Held delete/count variants, constructors, SQL branches and count decoder. Raw SQL becomes test-only. Null-key write replacement stays. |
+| 25 | Uncalled cached-statement helper/imports; its empty unit seam was subsequently removed by .58. |
+| 28 | Unused test-only `open_with_observability` opener. |
+| 29 | Unused `signal_next_contention` setter, field and test-only branch. |
+
 
 ## Dependencies
 
