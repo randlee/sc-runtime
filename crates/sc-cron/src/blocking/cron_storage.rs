@@ -50,6 +50,7 @@ pub struct BlockingCronStorage {
     adapter: Arc<dyn Adapter>,
     limits: ScheduleLimits,
     context: Option<StoreOperationContext>,
+    scope_outcome: Option<Arc<Mutex<crate::TransactionOutcome>>>,
     warned: Arc<Mutex<std::collections::HashSet<i64>>>,
     quarantined: Arc<AtomicBool>,
 }
@@ -63,6 +64,7 @@ impl BlockingCronStorage {
             adapter: Arc::new(adapter),
             limits,
             context: None,
+            scope_outcome: None,
             warned: Arc::default(),
             quarantined: Arc::default(),
         }
@@ -204,7 +206,7 @@ impl BlockingCronStorage {
         } else {
             crate::CommitAdmission::NotAttempted
         };
-        let value = crate::storage::adapter::finish_mutation(
+        let finished = crate::storage::adapter::finish_mutation(
             &self.quarantined,
             result,
             refusal,
@@ -212,8 +214,44 @@ impl BlockingCronStorage {
             changed,
             late,
             admission,
-        )?;
+        );
+        self.record_scope(&finished, changed, late, admission);
+        let value = finished?;
         unbox(value)
+    }
+
+    fn record_scope(
+        &self,
+        finished: &Result<Value, CronError>,
+        changed: bool,
+        late: bool,
+        admission: crate::CommitAdmission,
+    ) {
+        if let Some(scope) = &self.scope_outcome {
+            let observed = match finished {
+                Err(CronError::Store(error)) => error.transaction_outcome().copied(),
+                _ => None,
+            }
+            .unwrap_or(crate::TransactionOutcome {
+                admission,
+                persistence: if changed {
+                    crate::PersistenceOutcome::Committed
+                } else {
+                    crate::PersistenceOutcome::NoMutationAttempted
+                },
+                completed_after_cutoff: late,
+            });
+            let mut previous = scope
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if observed.persistence == crate::PersistenceOutcome::Indeterminate
+                || (previous.persistence != crate::PersistenceOutcome::Indeterminate
+                    && (observed.persistence == crate::PersistenceOutcome::Committed
+                        || previous.persistence == crate::PersistenceOutcome::NoMutationAttempted))
+            {
+                *previous = observed;
+            }
+        }
     }
 
     fn admit(
@@ -273,9 +311,54 @@ impl ScheduleStore for BlockingCronStorage {
         operation: impl FnOnce(&Self) -> Result<T, CronError>,
     ) -> Result<T, CronError> {
         context.check()?;
+        if self.context.is_some() {
+            return Err(crate::consumer_contract::unavailable(
+                crate::error::StoreErrorReason::ContextNested,
+            ));
+        }
         let mut scoped = self.clone();
         scoped.context = Some(context.clone());
-        operation(&scoped)
+        let outcome = Arc::new(Mutex::new(crate::TransactionOutcome::NOT_ATTEMPTED));
+        scoped.scope_outcome = Some(Arc::clone(&outcome));
+        let result = operation(&scoped);
+        let check = context.check();
+        let mut outcome = *outcome
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        outcome.completed_after_cutoff = context
+            .deadline()
+            .is_some_and(|cutoff| std::time::Instant::now() >= cutoff);
+        if context.cleanup {
+            context.state.record_cleanup(outcome);
+        }
+        if let Err(CronError::Store(error)) = check {
+            if let Err(CronError::Store(previous)) = &result
+                && previous.kind() == StoreErrorKind::Indeterminate
+            {
+                return Err(previous.clone().with_transaction_outcome(outcome).into());
+            }
+            let error = if outcome.persistence == crate::PersistenceOutcome::Indeterminate {
+                StoreError::new(
+                    StoreErrorKind::Indeterminate,
+                    "operation_persistence_indeterminate",
+                )
+            } else if outcome.completed_after_cutoff
+                && outcome.persistence == crate::PersistenceOutcome::Committed
+            {
+                StoreError::new(
+                    StoreErrorKind::DeadlineExceeded,
+                    "operation_deadline_exceeded",
+                )
+            } else {
+                error
+            }
+            .with_transaction_outcome(outcome);
+            return Err(match result {
+                Err(source) => error.with_source(source).into(),
+                Ok(_) => error.into(),
+            });
+        }
+        result
     }
     fn limits(&self) -> ScheduleLimits {
         self.limits
