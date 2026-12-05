@@ -38,12 +38,9 @@ impl RunControl {
     #[cfg(feature = "test-util")]
     pub(crate) fn detached(shutdown: Option<oneshot::Receiver<()>>) -> Self {
         Self {
-            on_bound: None,
             shutdown,
             listen_for_signals: false,
-            drain: DRAIN_TIMEOUT,
-            #[cfg(test)]
-            drain_test: None,
+            ..Self::production()
         }
     }
 }
