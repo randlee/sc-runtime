@@ -127,7 +127,9 @@ async fn expiry_rechecks_time_after_joining_each_run() {
     }
     // Joining the first aborted future advances time past the second deadline.
     // Both tasks stay pending until explicitly aborted; no scheduling race is required.
-    worker.expire().await;
+    worker
+        .abort_abortable(Some(worker.clock.monotonic_now()))
+        .await;
     assert!(worker.slots.iter().all(|slot| slot.run.is_none()));
     for slot in &worker.slots {
         assert_eq!(

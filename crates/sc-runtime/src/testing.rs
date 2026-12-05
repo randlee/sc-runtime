@@ -140,11 +140,11 @@ where
         }
     };
     let thread = std::thread::spawn(move || {
-        drive_on_thread(builder, shutdown_rx, serving_tx, cleanup, runtime)
+        runtime.block_on(run_until_stopped(builder, shutdown_rx, serving_tx, cleanup)) // allow: NFR-RUN-0002 fixture thread
     });
     let mut owner = Running {
         shutdown: Some(shutdown_tx),
-        thread: Some(thread),
+        thread: Some(JoinGuard::new(thread)),
     };
     let endpoint = match tokio::time::timeout(STARTUP_BUDGET, serving_rx).await {
         Ok(Ok(Ok(endpoint))) => endpoint,
@@ -184,7 +184,7 @@ where
 /// Owns shutdown and thread joining during startup and fixture use.
 struct Running {
     shutdown: Option<oneshot::Sender<()>>,
-    thread: Option<JoinHandle<Result<(), RuntimeError>>>,
+    thread: Option<JoinGuard>,
 }
 
 impl Running {
@@ -193,37 +193,11 @@ impl Running {
         let Some(thread) = self.thread.take() else {
             return Ok(());
         };
-        match join_async(thread).await {
-            Ok(result) => result,
-            Err(fault) => Err(fault.into_error()),
-        }
+        join_async(thread).await
     }
 }
 
-impl Drop for Running {
-    fn drop(&mut self) {
-        drop(self.shutdown.take());
-        if let Some(thread) = self.thread.take() {
-            join_quietly(thread);
-        }
-    }
-}
-
-#[derive(Debug, PartialEq, Eq)]
-enum JoinFault {
-    Panicked,
-}
-
-impl JoinFault {
-    fn into_error(self) -> RuntimeError {
-        let cause = match self {
-            Self::Panicked => "daemon thread panicked".to_owned(),
-        };
-        RuntimeError::serve_failed(cause)
-    }
-}
-
-/// Owns a daemon thread until [`join_quietly`] has run.
+/// Owns a daemon thread until it has been joined.
 ///
 /// Dropping a [`JoinHandle`] detaches the thread. This guard joins instead.
 struct JoinGuard {
@@ -238,35 +212,30 @@ impl JoinGuard {
     }
 
     /// Joins the thread without detaching it.
-    fn join(mut self) -> Result<Result<(), RuntimeError>, JoinFault> {
+    fn join(mut self) -> Result<(), RuntimeError> {
         let Some(thread) = self.thread.take() else {
-            return Ok(Ok(()));
+            return Ok(());
         };
-        thread.join().map_err(|_| JoinFault::Panicked)
+        thread
+            .join()
+            .map_err(|_| RuntimeError::serve_failed("daemon thread panicked"))?
     }
 }
 
 impl Drop for JoinGuard {
     fn drop(&mut self) {
         if let Some(thread) = self.thread.take() {
-            join_quietly(thread);
+            let _ = thread.join();
         }
     }
 }
 
-fn join_quietly(thread: JoinHandle<Result<(), RuntimeError>>) {
-    let _ = thread.join();
-}
-
-async fn join_async(
-    thread: JoinHandle<Result<(), RuntimeError>>,
-) -> Result<Result<(), RuntimeError>, JoinFault> {
+async fn join_async(guard: JoinGuard) -> Result<(), RuntimeError> {
     // Construct before queuing: cancellation of a queued blocking task must
     // drop the owner, which physically joins rather than detaching its thread.
-    let guard = JoinGuard::new(thread);
     match tokio::task::spawn_blocking(move || guard.join()).await {
         Ok(result) => result,
-        Err(_) => Err(JoinFault::Panicked),
+        Err(_) => Err(RuntimeError::serve_failed("daemon thread panicked")),
     }
 }
 
@@ -280,24 +249,6 @@ enum ProbeFailure {
     StillRunning(RuntimeError),
     /// `serve` was polled to completion while waiting for `/health`.
     ServeFinished(RuntimeError),
-}
-
-fn drive_on_thread<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(
-    builder: DaemonBuilder<Ready, S, FStores, FRoutes>,
-    shutdown_rx: oneshot::Receiver<()>,
-    serving_tx: oneshot::Sender<Serving>,
-    cleanup: FCleanup,
-    runtime: tokio::runtime::Runtime,
-) -> Result<(), RuntimeError>
-where
-    S: Clone + Send + Sync + 'static,
-    FStores: FnOnce() -> Fut + Send + 'static,
-    Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
-    FRoutes: FnOnce(S) -> OpenApiRouter + Send + 'static,
-    FCleanup: FnOnce() -> Cleanup + Send + 'static,
-    Cleanup: Future<Output = ()> + Send + 'static,
-{
-    runtime.block_on(run_until_stopped(builder, shutdown_rx, serving_tx, cleanup)) // allow: NFR-RUN-0002 fixture thread
 }
 
 async fn run_until_stopped<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(
@@ -400,7 +351,7 @@ fn exited_early(result: Result<Result<(), RuntimeError>, tokio::task::JoinError>
 
 #[cfg(test)]
 mod join_tests {
-    use super::{JoinFault, JoinGuard, RuntimeError};
+    use super::{JoinGuard, RuntimeError};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -414,24 +365,23 @@ mod join_tests {
             observed.store(true, Ordering::SeqCst);
             Err(error)
         });
-        assert_eq!(JoinGuard::new(thread).join(), Ok(Err(expected)));
+        assert_eq!(JoinGuard::new(thread).join(), Err(expected));
         assert!(finished.load(Ordering::SeqCst));
     }
 
     #[test]
     fn join_returns_the_thread_result() {
         let thread = std::thread::spawn(|| Ok(()));
-        assert_eq!(JoinGuard::new(thread).join(), Ok(Ok(())));
+        assert_eq!(JoinGuard::new(thread).join(), Ok(()));
     }
 
     #[test]
-    fn a_panicked_thread_is_a_join_fault() {
+    fn a_panicked_thread_becomes_a_runtime_error() {
         let thread = std::thread::spawn(|| -> Result<(), RuntimeError> {
             panic!("daemon thread failed");
         });
-        assert!(matches!(
-            JoinGuard::new(thread).join(),
-            Err(JoinFault::Panicked)
-        ));
+        let error = JoinGuard::new(thread).join().expect_err("thread panicked");
+        assert_eq!(error.code(), crate::constants::CODE_SERVE_FAILED);
+        assert_eq!(error.cause(), Some("daemon thread panicked"));
     }
 }

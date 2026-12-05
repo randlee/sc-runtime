@@ -139,12 +139,6 @@ impl InFlight {
             false
         }
     }
-
-    fn abort_if_cooperative(&mut self) {
-        if let Some(RunHandle::Abortable(handle)) = self.handle.as_ref() {
-            handle.abort();
-        }
-    }
 }
 
 /// A fallback for unwinding or dropping the worker future. Normal removal and
@@ -267,50 +261,38 @@ pub(crate) fn resolve(
     logger: &sc_command::observability::SharedCanonicalLog,
     correlation: RunCorrelation,
 ) -> Result<ResolvedTarget, RunOutcome> {
-    match &schedule.spec.hook {
-        HookTarget::Rust => Ok(ResolvedTarget::Rust(Arc::clone(job))),
+    let (target, error) = match &schedule.spec.hook {
+        HookTarget::Rust => return Ok(ResolvedTarget::Rust(Arc::clone(job))),
         HookTarget::Python { module } => {
             match PythonHook::new_with_logger(module, Arc::clone(logger)) {
-                Ok(hook) => Ok(ResolvedTarget::Python(
-                    hook.with_correlation(correlation.clone()),
-                )),
-                Err(error) => {
-                    let detail =
-                        crate::run_failure::detail(Some(error.code()), &error.to_string(), None);
-                    crate::worker::log(
-                        logger,
-                        events::TARGET_RESOLVE_FAILED,
-                        Some(schedule),
-                        serde_json::json!({"target": module.display().to_string(), "error": detail}),
-                        correlation.as_ref(),
-                    );
-                    Err(failed_outcome(
-                        events::CODE_TARGET_RESOLVE,
-                        detail,
-                        events::TARGET_RESOLVE_RECOVERY,
-                    ))
+                Ok(hook) => {
+                    return Ok(ResolvedTarget::Python(
+                        hook.with_correlation(correlation.clone()),
+                    ));
                 }
+                Err(error) => (module.display().to_string(), error),
             }
         }
-        HookTarget::Monty { .. } => {
-            let error = CronError::HookFailed(
+        HookTarget::Monty { .. } => (
+            "monty".to_owned(),
+            CronError::HookFailed(
                 "Monty hooks require sc-cron's optional `monty` feature".to_owned(),
-            );
-            let detail = crate::run_failure::detail(Some(error.code()), &error.to_string(), None);
-            crate::worker::log(
-                logger,
-                events::TARGET_RESOLVE_FAILED,
-                Some(schedule),
-                serde_json::json!({"target": "monty", "error": detail}),
-                correlation.as_ref(),
-            );
-            Err(failed_outcome(
-                events::CODE_TARGET_RESOLVE,
-                detail,
-                events::TARGET_RESOLVE_RECOVERY,
-            ))
-        }
-    }
+            ),
+        ),
+    };
+    let detail = crate::run_failure::detail(Some(error.code()), &error.to_string(), None);
+    crate::worker::log(
+        logger,
+        events::TARGET_RESOLVE_FAILED,
+        Some(schedule),
+        serde_json::json!({"target": target, "error": detail}),
+        correlation.as_ref(),
+    );
+    Err(failed_outcome(
+        events::CODE_TARGET_RESOLVE,
+        detail,
+        events::TARGET_RESOLVE_RECOVERY,
+    ))
 }
 
 /// One run of `target` for `schedule`: the stop check, then the run, under
@@ -445,7 +427,7 @@ where
             if self.reload_wanted || write_due || self.retry.is_due(due) || self.poll_is_due(due) {
                 self.reload().await;
             }
-            self.expire().await;
+            self.abort_abortable(Some(self.clock.monotonic_now())).await;
             let now = self.clock.now();
             self.launch_due(now).await;
             if self.stop_requested() {
@@ -612,7 +594,7 @@ where
                         &self.coord.logger,
                         events::SCHEDULE_CANCELLED,
                         Some(&slot.schedule),
-                        detail_fields(events::SCHEDULE_CANCELLED, "schedule disabled"),
+                        serde_json::json!({"reason": "schedule disabled"}),
                         slot.run.as_ref().and_then(|run| run.correlation.as_ref()),
                     );
                 }
@@ -651,10 +633,7 @@ where
                     &self.coord.logger,
                     events::SCHEDULE_CANCELLED,
                     Some(&slot.schedule),
-                    detail_fields(
-                        events::SCHEDULE_CANCELLED,
-                        "schedule ended, disabled or restarted",
-                    ),
+                    serde_json::json!({"reason": "schedule ended, disabled or restarted"}),
                     slot.run.as_ref().and_then(|run| run.correlation.as_ref()),
                 );
             }
@@ -695,12 +674,6 @@ where
         })
     }
 
-    /// Times out every run past its monotonic deadline; the run records `TimedOut`.
-    async fn expire(&mut self) {
-        self.abort_abortable(Some(self.clock.monotonic_now()), "run deadline passed")
-            .await;
-    }
-
     /// Launches every due slot, per the missed-tick policy.
     async fn launch_due(&mut self, now: DateTime<Utc>) {
         let mut index = 0;
@@ -720,10 +693,7 @@ where
                         &self.coord.logger,
                         events::RUN_SKIPPED_IN_FLIGHT,
                         Some(&slot.schedule),
-                        detail_fields(
-                            events::RUN_SKIPPED_IN_FLIGHT,
-                            "run_due still holds this name",
-                        ),
+                        serde_json::json!({"reason": "run_due still holds this name"}),
                         None,
                     );
                 }
@@ -768,10 +738,7 @@ where
                 &self.coord.logger,
                 events::RUN_SKIPPED_IN_FLIGHT,
                 Some(&slot.schedule),
-                detail_fields(
-                    events::RUN_SKIPPED_IN_FLIGHT,
-                    "previous run still in flight",
-                ),
+                serde_json::json!({"reason": "previous run still in flight"}),
                 None,
             );
         } else if missed && self.policy == MissedTickPolicy::Skip {
@@ -779,7 +746,7 @@ where
                 &self.coord.logger,
                 events::RUN_MISSED_SKIPPED,
                 Some(&slot.schedule),
-                detail_fields(events::RUN_MISSED_SKIPPED, "missed occurrences dropped"),
+                serde_json::json!({}),
                 None,
             );
         } else {
@@ -788,7 +755,7 @@ where
                     &self.coord.logger,
                     events::RUN_MISSED_REPLAYED,
                     Some(&slot.schedule),
-                    detail_fields(events::RUN_MISSED_REPLAYED, "missed occurrences run once"),
+                    serde_json::json!({}),
                     None,
                 );
             }
@@ -897,7 +864,7 @@ where
                     &self.coord.logger,
                     events::SCHEDULE_CANCELLED,
                     Some(&schedule),
-                    detail_fields(events::SCHEDULE_CANCELLED, &error.to_string()),
+                    serde_json::json!({"reason": &error.to_string()}),
                     correlation.as_ref(),
                 );
             }
@@ -996,7 +963,7 @@ where
                     &self.coord.logger,
                     events::SCHEDULE_STOPPED,
                     Some(schedule),
-                    detail_fields(events::SCHEDULE_STOPPED, reason),
+                    serde_json::json!({"reason": reason}),
                     correlation.as_ref(),
                 );
             }
@@ -1030,7 +997,7 @@ where
                     &self.coord.logger,
                     events::SCHEDULE_DISABLED,
                     Some(schedule),
-                    detail_fields(events::SCHEDULE_DISABLED, reason),
+                    serde_json::json!({"reason": reason}),
                     correlation.as_ref(),
                 );
                 let event = terminal_event(
@@ -1068,16 +1035,6 @@ where
             correlation.as_ref(),
         );
         self.reload_wanted = true;
-    }
-}
-
-fn detail_fields(event: Event, detail: &str) -> serde_json::Value {
-    match event {
-        events::RUN_TIMED_OUT => serde_json::json!({"deadline_remaining_ms": 0}),
-        events::RUN_MISSED_SKIPPED | events::RUN_MISSED_REPLAYED => {
-            serde_json::json!({})
-        }
-        _ => serde_json::json!({"reason": detail}),
     }
 }
 

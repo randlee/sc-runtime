@@ -83,9 +83,8 @@ impl FeedStage {
 
 /// Inputs for one blocking-pool feed shared by the worker and `run_due`.
 pub(crate) struct FeedLaunch {
+    pub(crate) execution: FeedEnv,
     /// Repl from the previous feed of this generation, if any.
-    pub(crate) logger: sc_command::observability::SharedCanonicalLog,
-    pub(crate) correlation: crate::worker::RunCorrelation,
     pub(crate) session: Option<MontySession>,
     /// Hook source.
     pub(crate) source: String,
@@ -101,9 +100,6 @@ pub(crate) struct FeedLaunch {
     pub(crate) timeout: crate::RunTimeout,
     /// Monotonic deadline for this run.
     pub(crate) deadline: Instant,
-    /// Immutable application host registry.
-    pub(crate) hosts: std::sync::Arc<MontyHostRegistry>,
-    pub(crate) environment: Arc<EnvironmentSnapshot>,
 }
 
 /// Execution context shared by stop and tick feeds for one row.
@@ -125,10 +121,7 @@ impl FeedLaunch {
         execution: FeedEnv,
     ) -> Self {
         Self {
-            logger: execution.logger,
-            correlation: execution.correlation,
-            hosts: execution.hosts,
-            environment: execution.environment,
+            execution,
             session,
             source,
             phase,
@@ -150,8 +143,13 @@ pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
     launch: FeedLaunch,
 ) -> FeedDone {
     let FeedLaunch {
-        logger,
-        correlation,
+        execution:
+            FeedEnv {
+                hosts,
+                environment,
+                logger,
+                correlation,
+            },
         session,
         source,
         phase,
@@ -160,14 +158,11 @@ pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
         payload,
         timeout,
         deadline,
-        hosts,
-        environment,
     } = launch;
     let left = deadline.saturating_duration_since(clock.monotonic_now());
     let stamp = crate::Timestamp::from_datetime(crate::clock::wall_after(clock.now(), left));
-    let event = phase;
     let call = crate::HookCall {
-        event,
+        event: phase,
         schedule: &name,
         payload: &payload,
         timeout,
@@ -262,7 +257,7 @@ fn execute_feed_with_logger(
         hosts,
         deadlines,
         &logger,
-        (&environment, &correlation),
+        &correlation,
     )
 }
 
@@ -317,9 +312,8 @@ fn resume_started_feed(
     hosts: &MontyHostRegistry,
     deadlines: &FeedDeadlines,
     logger: &sc_command::observability::SharedCanonicalLog,
-    context: (&EnvironmentSnapshot, &crate::worker::RunCorrelation),
+    correlation: &crate::worker::RunCorrelation,
 ) -> FeedDone {
-    let (environment, correlation) = context;
     let stage = FeedStage::from_phase(phase);
     let MontySession {
         repl,
@@ -337,7 +331,7 @@ fn resume_started_feed(
             return from_exception(
                 error.error,
                 stage,
-                environment,
+                &snapshot,
                 deadlines.host,
                 Instant::now(),
             );
@@ -417,7 +411,6 @@ fn resume_os(
     deadline: Instant,
     environment: &EnvironmentSnapshot,
 ) -> Result<ReplProgress, FeedDone> {
-    let _ = deadline;
     let result = match &call.function_call {
         monty_types::OsFunctionCall::Getenv(args) => Some(ExtFunctionResult::Return(
             environment.get(&args.key).map_or_else(
@@ -687,47 +680,24 @@ fn finish_phase(
     environment: Arc<EnvironmentSnapshot>,
     deadline: Instant,
 ) -> FeedDone {
-    match phase {
+    let result = match phase {
         HookEvent::Stop => match parse_stop(value) {
-            Ok(StopDecision::Continue) => kept(
-                repl,
-                generation,
-                FeedResult::Continue,
-                environment,
-                deadline,
-            ),
-            Ok(StopDecision::Disable(reason)) => kept(
-                repl,
-                generation,
-                FeedResult::Disable(environment.redact(&reason)),
-                environment,
-                deadline,
-            ),
-            Ok(StopDecision::Delete(reason)) => kept(
-                repl,
-                generation,
-                FeedResult::Delete(environment.redact(&reason)),
-                environment,
-                deadline,
-            ),
+            Ok(StopDecision::Continue) => FeedResult::Continue,
+            Ok(StopDecision::Disable(reason)) => FeedResult::Disable(environment.redact(&reason)),
+            Ok(StopDecision::Delete(reason)) => FeedResult::Delete(environment.redact(&reason)),
             Err(why) => {
                 drop(repl);
                 let why = environment.redact(&why.to_string());
-                failed(
+                return failed(
                     CODE_HOST_REPLY,
                     format!("stop check: {why}"),
                     Some(STOP_REPLY_RECOVERY),
-                )
+                );
             }
         },
-        HookEvent::Tick => kept(
-            repl,
-            generation,
-            FeedResult::Outcome(RunOutcome::Ok),
-            environment,
-            deadline,
-        ),
-    }
+        HookEvent::Tick => FeedResult::Outcome(RunOutcome::Ok),
+    };
+    kept(repl, generation, result, environment, deadline)
 }
 
 fn kept(

@@ -42,7 +42,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::clock::wall_after;
-use crate::process::{Capped, ChildEnv, ChildSpec, TempCwd, supervise_inner};
+use crate::process::{Capped, ChildEnv, ChildSpec, TempCwd, supervise_with_correlation};
 use crate::{Clock, CronError, Job, RunOutcome, RunTimeout, ScheduleName, StopDecision, Timestamp};
 
 /// The start of `stderr` copied into a stored failure message.
@@ -179,13 +179,10 @@ impl PythonHook {
             })?;
             cwd.join(module)
         };
+        let python = if cfg!(windows) { "python" } else { "python3" };
         Ok(Self {
-            program: crate::process::resolve_program(Path::new(if cfg!(windows) {
-                "python"
-            } else {
-                "python3"
-            }))
-            .unwrap_or_else(|_| PathBuf::from(if cfg!(windows) { "python" } else { "python3" })),
+            program: crate::process::resolve_program(Path::new(python))
+                .unwrap_or_else(|_| PathBuf::from(python)),
             logger,
             correlation: None,
             module,
@@ -295,14 +292,16 @@ impl PythonHook {
             input: input.as_bytes(),
             env: self.env.clone(),
         };
-        let captured = supervise_inner(
+        let captured = supervise_with_correlation(
             &spec,
             MAX_HOOK_OUTPUT_BYTES,
             expiry,
             Arc::clone(&self.logger),
             self.correlation.clone(),
+            false,
         )
         .await
+        .map(|(captured, _)| captured)
         .map_err(|error| {
             CronError::HookFailed(format!(
                 "{} {} {}: {error}",
@@ -419,20 +418,14 @@ impl HookOutput {
             }
             .with_stop_check());
         }
-        parse_reply(self)
-            .map(|decision| match decision {
-                StopDecision::Continue => StopDecision::Continue,
-                StopDecision::Disable(reason) => StopDecision::Disable(environment.redact(&reason)),
-                StopDecision::Delete(reason) => StopDecision::Delete(environment.redact(&reason)),
-            })
-            .map_err(|why| {
-                let why = environment.redact(&why);
-                RunOutcome::Failed {
-                    code: Some(CODE_HOST_REPLY),
-                    message: format!("stop check: {why}"),
-                    recovery: Some(STOP_REPLY_RECOVERY),
-                }
-            })
+        parse_reply(self).map_err(|why| {
+            let why = environment.redact(&why);
+            RunOutcome::Failed {
+                code: Some(CODE_HOST_REPLY),
+                message: format!("stop check: {why}"),
+                recovery: Some(STOP_REPLY_RECOVERY),
+            }
+        })
     }
 
     /// The outcome of this output of a `cron.tick` hook (REQ-CRON-0013, REQ-CRON-0018).
@@ -540,8 +533,8 @@ pub(crate) async fn stop_step<C: Clock + ?Sized>(
     match hook.invoke(clock, call).await {
         Ok(output) => match output.stop_decision_redacted(environment) {
             Ok(StopDecision::Continue) => Step::Run,
-            Ok(StopDecision::Disable(reason)) => Step::Disable(reason),
-            Ok(StopDecision::Delete(reason)) => Step::Delete(reason),
+            Ok(StopDecision::Disable(reason)) => Step::Disable(environment.redact(&reason)),
+            Ok(StopDecision::Delete(reason)) => Step::Delete(environment.redact(&reason)),
             Err(outcome) => Step::Skip(outcome),
         },
         Err(_) => Step::Skip(RunOutcome::Failed {

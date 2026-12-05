@@ -429,7 +429,7 @@ fn resolve_endpoint(
 ) -> Result<Endpoint, RuntimeError> {
     let mut transport = config.transport.clone();
     transport.instance_root = Some(root.to_path_buf());
-    let flag = config.flag_os();
+    let flag = config.endpoint_flag.as_ref().map(std::ffi::OsString::from);
     sc_transport::resolve_endpoint_from_env(app, flag.as_deref(), &transport)
         .map_err(|err| RuntimeError::from_transport(TransportStep::Endpoint, err))
 }

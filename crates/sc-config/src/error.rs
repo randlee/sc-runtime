@@ -150,17 +150,7 @@ impl ConfigError {
             Self::SourceFailed { .. } => "Follow the message from that source.",
         }
     }
-}
 
-impl fmt::Display for ConfigError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}: ", self.code())?;
-        self.fmt_cause(formatter)?;
-        write!(formatter, "; {}", self.recovery())
-    }
-}
-
-impl ConfigError {
     fn fmt_cause(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingDefault { path } => write!(
@@ -223,6 +213,14 @@ impl ConfigError {
                 write!(formatter, "source {origin} failed: {message}",)
             }
         }
+    }
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}: ", self.code())?;
+        self.fmt_cause(formatter)?;
+        write!(formatter, "; {}", self.recovery())
     }
 }
 

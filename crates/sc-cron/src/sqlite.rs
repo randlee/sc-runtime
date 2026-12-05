@@ -314,12 +314,12 @@ impl ScheduleStore for SqliteScheduleStore {
         context: &crate::StoreOperationContext,
         operation: impl FnOnce(&SqliteScheduleStore) -> Result<T, CronError>,
     ) -> Result<T, CronError> {
-        let result = scope::with_provider(context, self, |store| {
-            let result = operation(store);
+        let result = scope::with_scope(context, || {
+            let result = operation(self);
             #[cfg(test)]
             if result.is_ok()
                 && scope::has_committed()
-                && store
+                && self
                     .lose_write_result
                     .swap(false, std::sync::atomic::Ordering::AcqRel)
             {
@@ -526,18 +526,9 @@ impl ScheduleStore for SqliteScheduleStore {
 
     fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<bool, CronError> {
         let connection = self.lock()?;
-        scope::attempted()?;
-        let changed = connection
-            .execute(
-                "UPDATE sc_cron_schedule SET enabled = ?2
-                 WHERE name = ?1 AND ended_at IS NULL",
-                params![name.as_str(), enabled],
-            )
-            .map_err(|error| {
-                store_error(&format!("failed to update sc_cron_schedule {name}"), error)
-            })?;
+        let changed = set_flags(&connection, &[(name.clone(), enabled)])?;
         scope::committed();
-        Ok(changed == 1)
+        Ok(changed)
     }
 
     fn disable(
@@ -710,15 +701,12 @@ fn row_count_reached(count: i64, limit: NonZeroUsize) -> bool {
     }
 }
 
-/// Sets each listed active schedule's flag inside `transaction`; `false` as
+/// Sets each listed active schedule's flag on `connection`; `false` as
 /// soon as a name has no active schedule (the caller then rolls back).
-fn set_flags(
-    transaction: &Transaction<'_>,
-    flags: &[(ScheduleName, bool)],
-) -> Result<bool, CronError> {
+fn set_flags(connection: &Connection, flags: &[(ScheduleName, bool)]) -> Result<bool, CronError> {
     for (name, enabled) in flags {
         scope::attempted()?;
-        let changed = transaction
+        let changed = connection
             .execute(
                 "UPDATE sc_cron_schedule SET enabled = ?2
                  WHERE name = ?1 AND ended_at IS NULL",

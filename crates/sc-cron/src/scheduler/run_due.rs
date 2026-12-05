@@ -283,14 +283,11 @@ where
         _ => None,
     };
     let monty = source.is_some();
-    if monty && scheduler.coord.name_in_flight(&row.spec.name) {
-        return None;
-    }
     let name_guard = if monty {
-        match NameInFlightGuard::try_insert(&scheduler.coord.names, &row.spec.name) {
-            Some(guard) => Some(guard),
-            None => return None,
-        }
+        Some(NameInFlightGuard::try_insert(
+            &scheduler.coord.names,
+            &row.spec.name,
+        )?)
     } else {
         None
     };
@@ -587,28 +584,13 @@ async fn run_monty_due<C: Clock + 'static>(
         ),
     )
     .await;
-    match stop.result {
-        FeedResult::Disable(reason) => {
-            drop(stop.session);
-            (Report::Disable(reason), stop_guard)
-        }
-        FeedResult::Delete(reason) => {
-            drop(stop.session);
-            (Report::Delete(reason), stop_guard)
-        }
-        FeedResult::Outcome(outcome) => {
-            if matches!(outcome, RunOutcome::Ok)
-                && let Some(session) = stop.session
-            {
-                coord.store_repl(schedule.spec.name.clone(), session);
-            }
-            (Report::Ran(outcome), stop_guard)
-        }
-        FeedResult::Continue => {
-            run_monty_tick_after_stop(coord, clock, schedule, deadline, stop, source, execution)
-                .await
-        }
+    if matches!(&stop.result, FeedResult::Continue) {
+        return run_monty_tick_after_stop(
+            coord, clock, schedule, deadline, stop, source, execution,
+        )
+        .await;
     }
+    (tick_report(&coord, &schedule, stop, None), stop_guard)
 }
 
 #[cfg(feature = "monty")]

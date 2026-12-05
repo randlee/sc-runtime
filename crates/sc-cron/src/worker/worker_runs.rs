@@ -55,7 +55,7 @@ where
                     self.on_finished(index, finished, guard).await;
                 }
                 () = sleep_until_monotonic(clock.as_ref(), nearest.unwrap_or(Instant::now())), if nearest.is_some() => {
-                    self.abort_abortable(Some(self.clock.monotonic_now()), "run deadline passed").await;
+                    self.abort_abortable(Some(self.clock.monotonic_now())).await;
                 }
                 () = async {
                     if let Some(deadline) = shutdown_at {
@@ -65,7 +65,7 @@ where
                     siblings_aborted = true;
                     if monty_busy {
                         self.coord.note_shutdown_deadline();
-                        self.abort_abortable(None, "shutdown deadline passed while a Monty feed is in flight").await;
+                        self.abort_abortable(None).await;
                     } else {
                         self.discard_abortable().await;
                     }
@@ -96,7 +96,7 @@ where
             .min()
     }
 
-    pub(super) async fn abort_abortable(&mut self, cutoff: Option<Instant>, detail: &'static str) {
+    pub(super) async fn abort_abortable(&mut self, cutoff: Option<Instant>) {
         let mut index = 0;
         while index < self.slots.len() {
             if !self.stopping && self.stop_requested() {
@@ -129,7 +129,7 @@ where
                 &self.coord.logger,
                 events::RUN_TIMED_OUT,
                 Some(&self.slots[index].schedule),
-                detail_fields(events::RUN_TIMED_OUT, detail),
+                serde_json::json!({"deadline_remaining_ms": 0}),
                 correlation.as_ref(),
             );
             let result = await_aborted(run).await;
@@ -343,7 +343,7 @@ where
                         &self.coord.logger,
                         events::SCHEDULE_CANCELLED,
                         Some(&slot.schedule),
-                        detail_fields(events::SCHEDULE_CANCELLED, &error.to_string()),
+                        serde_json::json!({"reason": &error.to_string()}),
                         correlation.as_ref(),
                     );
                 }
@@ -409,7 +409,7 @@ where
                         self.coord.store_repl(schedule.spec.name.clone(), session);
                     }
                 } else {
-                    self.coord.drop_repl(&schedule.spec.name);
+                    drop(self.coord.take_repl(&schedule.spec.name));
                     drop(done.session);
                 }
                 drop(guard);
@@ -432,7 +432,7 @@ where
     #[cfg(feature = "monty")]
     fn forget_repl(&mut self, index: usize) {
         if let Some(slot) = self.slots.get(index) {
-            self.coord.drop_repl(&slot.schedule.spec.name);
+            drop(self.coord.take_repl(&slot.schedule.spec.name));
         }
     }
 
@@ -474,12 +474,14 @@ pub(super) async fn cancel_slot_run(slot: &mut Slot) {
 
 /// Aborts a cooperative run and reads `TimedOut` from that cancellation.
 pub(super) async fn await_aborted(mut run: InFlight) -> Result<Report, JoinError> {
-    run.abort_if_cooperative();
     match run.handle.take() {
-        Some(RunHandle::Abortable(mut handle)) => match (&mut handle).await {
-            Err(error) if error.is_cancelled() => Ok(Report::Ran(RunOutcome::TimedOut)),
-            other => other,
-        },
+        Some(RunHandle::Abortable(mut handle)) => {
+            handle.abort();
+            match (&mut handle).await {
+                Err(error) if error.is_cancelled() => Ok(Report::Ran(RunOutcome::TimedOut)),
+                other => other,
+            }
+        }
         _ => Ok(Report::Ran(RunOutcome::TimedOut)),
     }
 }

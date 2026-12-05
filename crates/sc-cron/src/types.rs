@@ -278,26 +278,25 @@ impl HookTarget {
 
     /// Reads a stored kind, module text and source text.
     pub(crate) fn from_stored(kind: &str, module: &str, source: &str) -> Result<Self, String> {
-        match HookKind::parse(kind)? {
-            HookKind::Rust if module.is_empty() && source.is_empty() => Ok(Self::Rust),
-            HookKind::Rust => Err("rust hook has module or source text".to_owned()),
-            HookKind::Python if module.is_empty() => {
-                Err("python hook has an empty module".to_owned())
-            }
-            HookKind::Python if !source.is_empty() => Err("python hook has source text".to_owned()),
-            HookKind::Python if module.len() > MAX_MODULE_LEN => {
+        match kind {
+            "rust" if module.is_empty() && source.is_empty() => Ok(Self::Rust),
+            "rust" => Err("rust hook has module or source text".to_owned()),
+            "python" if module.is_empty() => Err("python hook has an empty module".to_owned()),
+            "python" if !source.is_empty() => Err("python hook has source text".to_owned()),
+            "python" if module.len() > MAX_MODULE_LEN => {
                 Err(format!("module path is longer than {MAX_MODULE_LEN} bytes"))
             }
-            HookKind::Python => Ok(Self::Python {
+            "python" => Ok(Self::Python {
                 module: PathBuf::from(module),
             }),
-            HookKind::Monty if !module.is_empty() => Err("monty hook has a module path".to_owned()),
-            HookKind::Monty => {
+            "monty" if !module.is_empty() => Err("monty hook has a module path".to_owned()),
+            "monty" => {
                 check_monty_source_len(source)?;
                 Ok(Self::Monty {
                     source: source.to_owned(),
                 })
             }
+            other => Err(format!("unknown hook kind {other:?}")),
         }
     }
 }
@@ -310,24 +309,6 @@ fn check_monty_source_len(source: &str) -> Result<(), String> {
         ));
     }
     Ok(())
-}
-
-/// Stored hook kind. The database column stays text; this is the only parser.
-enum HookKind {
-    Rust,
-    Python,
-    Monty,
-}
-
-impl HookKind {
-    fn parse(kind: &str) -> Result<Self, String> {
-        match kind {
-            "rust" => Ok(Self::Rust),
-            "python" => Ok(Self::Python),
-            "monty" => Ok(Self::Monty),
-            other => Err(format!("unknown hook kind {other:?}")),
-        }
-    }
 }
 
 /// What a caller asks the scheduler to run.

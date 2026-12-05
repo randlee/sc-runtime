@@ -67,14 +67,6 @@ impl RunCoord {
             .insert(name, session);
     }
 
-    #[cfg(feature = "monty")]
-    pub(crate) fn drop_repl(&self, name: &ScheduleName) {
-        self.repls
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(name);
-    }
-
     pub(crate) fn name_in_flight(&self, name: &ScheduleName) -> bool {
         self.names
             .lock()
@@ -105,10 +97,6 @@ impl RunCoord {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
-
-    fn publish_feed_level(&self, count: usize) {
-        self.feed_level.send_replace(count);
-    }
 }
 
 /// Increments the outstanding-feed count until dropped.
@@ -122,7 +110,7 @@ impl MontyFeedGuard {
         {
             let _lock = coord.lock_feeds();
             let count = coord.feeds.fetch_add(1, Ordering::AcqRel) + 1;
-            coord.publish_feed_level(count);
+            coord.feed_level.send_replace(count);
         }
         Self {
             coord: Arc::clone(coord),
@@ -134,7 +122,9 @@ impl Drop for MontyFeedGuard {
     fn drop(&mut self) {
         let _lock = self.coord.lock_feeds();
         let previous = self.coord.feeds.fetch_sub(1, Ordering::AcqRel);
-        self.coord.publish_feed_level(previous.saturating_sub(1));
+        self.coord
+            .feed_level
+            .send_replace(previous.saturating_sub(1));
     }
 }
 
