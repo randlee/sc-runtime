@@ -87,6 +87,9 @@ class GeneratedLineBudgets(unittest.TestCase):
             values.unlink()
         self.assertEqual(failure.exception.code, 1)
         self.assertIn("GEN.STEP_FAILED step is cargo-generate —", output.getvalue())
+        self.assertIn(
+            "cron is stored in the application's SQLite database", output.getvalue()
+        )
 
     def test_production_lines_per_crate(self):
         binary = shutil.which("sc-lint")
