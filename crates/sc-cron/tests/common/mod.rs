@@ -95,6 +95,7 @@ pub(crate) struct RecordingStore {
     inner: BlockingCronStorage,
     writes: watch::Sender<Vec<Write>>,
     lists: watch::Sender<usize>,
+    list_gate: Mutex<Option<std::sync::mpsc::Receiver<()>>>,
     failures: watch::Sender<usize>,
     fail_stop: AtomicBool,
     fail_disable: AtomicBool,
@@ -103,13 +104,18 @@ pub(crate) struct RecordingStore {
 
 impl RecordingStore {
     pub(crate) fn new() -> Self {
+        Self::from_inner(BlockingCronStorage::new(
+            sc_storage::blocking::conformance::BlockingMemoryStorage::new(),
+            ScheduleLimits::default(),
+        ))
+    }
+
+    pub(crate) fn from_inner(inner: BlockingCronStorage) -> Self {
         Self {
-            inner: BlockingCronStorage::new(
-                sc_storage::blocking::conformance::BlockingMemoryStorage::new(),
-                ScheduleLimits::default(),
-            ),
+            inner,
             writes: watch::Sender::new(Vec::new()),
             lists: watch::Sender::new(0),
+            list_gate: Mutex::new(None),
             failures: watch::Sender::new(0),
             fail_stop: AtomicBool::new(false),
             fail_disable: AtomicBool::new(false),
@@ -140,6 +146,16 @@ impl RecordingStore {
     /// How many `list_active` calls the store has answered.
     pub(crate) fn lists(&self) -> usize {
         *self.lists.borrow()
+    }
+
+    pub(crate) fn gate_next_list(&self) -> std::sync::mpsc::Sender<()> {
+        let (open, gate) = std::sync::mpsc::channel();
+        *self.list_gate.lock().expect("gate") = Some(gate);
+        open
+    }
+
+    pub(crate) async fn wait_listing(&self, count: usize) {
+        wait_on(&self.lists, "list_active entered", |value| *value >= count).await;
     }
 
     pub(crate) async fn wait_failures(&self, count: usize) {
@@ -207,6 +223,14 @@ impl RecordingStore {
         .await;
     }
 
+    pub(crate) async fn wait_any_stop(&self, schedule: &Schedule) {
+        let id = schedule.id;
+        self.wait_write("schedule stopped", |write| {
+            matches!(write, Write::Stop { id: stopped, changed: true, .. } if *stopped == id)
+        })
+        .await;
+    }
+
     pub(crate) async fn wait_disabled(&self, schedule: &Schedule, reason: &str) {
         let id = schedule.id;
         self.wait_write("schedule disabled", |write| {
@@ -240,8 +264,18 @@ impl ScheduleStore for RecordingStore {
     }
 
     fn list_active(&self) -> Result<Vec<Schedule>, CronError> {
+        let gate = self.list_gate.lock().expect("gate").take();
         let rows = self.inner.list_active();
         self.lists.send_modify(|lists| *lists += 1);
+        if let Some(gate) = gate {
+            assert!(
+                !matches!(
+                    gate.recv_timeout(FAILURE_GUARD),
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                ),
+                "timed out waiting for list gate"
+            );
+        }
         rows
     }
 

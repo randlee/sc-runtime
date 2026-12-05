@@ -211,7 +211,7 @@ async fn shutdown_deadline_aborts_a_hung_run_and_records_nothing() {
     fixture.job.wait_entered(1).await;
 
     // Hold a real reload so worker completion cannot race the outer timeout.
-    let listed = *fixture.store.listing.borrow();
+    let listed = fixture.store.lists();
     let open = fixture.store.gate_next_list();
     fixture.start(fixture.spec("second"));
     fixture.store.wait_listing(listed + 1).await;
