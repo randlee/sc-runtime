@@ -100,3 +100,9 @@ struct WorkerReservation {
     state: Arc<WorkerState>,
 }
 type ReaderJob = dyn FnOnce(&Connection, &SharedDbTarget, RequestDisposition) + Send;
+
+fn deadline_at(deadline: Duration) -> Result<Instant, ReadLaneError> {
+    Instant::now()
+        .checked_add(deadline)
+        .ok_or_else(|| deadline_expired("computing reader deadline", deadline))
+}

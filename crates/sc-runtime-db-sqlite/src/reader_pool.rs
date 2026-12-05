@@ -189,7 +189,7 @@ impl ReaderPool {
         T: Send + 'static,
         F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
     {
-        self.submit_blocking_at(deadline_at(self.now(), deadline)?, deadline, operation)
+        self.submit_blocking_at(self.scoped_deadline(deadline)?, deadline, operation)
     }
     #[cfg(feature = "blocking")]
     fn submit_blocking_at<T, F>(
@@ -337,6 +337,15 @@ impl ReaderPool {
         Ok(pool)
     }
 
+    fn scoped_deadline(&self, budget: Duration) -> Result<Instant, ReadLaneError> {
+        #[cfg(test)]
+        if let Some(now) = *self.inner.now.lock().expect("test clock") {
+            return now
+                .checked_add(budget)
+                .ok_or_else(|| deadline_expired("computing reader deadline", budget));
+        }
+        deadline_at(budget)
+    }
     fn now(&self) -> Instant {
         #[cfg(test)]
         if let Some(now) = *self
@@ -360,7 +369,7 @@ impl ReaderPool {
         T: Send + 'static,
         F: FnOnce(&Connection, &SharedDbTarget) -> Result<T, ReadLaneError> + Send + 'static,
     {
-        self.submit_at(deadline_at(self.now(), deadline)?, deadline, operation)
+        self.submit_at(self.scoped_deadline(deadline)?, deadline, operation)
             .await
     }
 
@@ -524,11 +533,6 @@ fn execute_read<T>(
             message: "reader operation panicked; inspect the operation before retrying".into(),
         })
     })
-}
-
-fn deadline_at(now: Instant, deadline: Duration) -> Result<Instant, ReadLaneError> {
-    now.checked_add(deadline)
-        .ok_or_else(|| deadline_expired("computing reader deadline", deadline))
 }
 
 impl PoolInner {
@@ -1318,7 +1322,7 @@ mod tests {
     #[test]
     fn unrepresentable_reader_deadline_fails_closed() {
         assert_eq!(
-            deadline_at(std::time::Instant::now(), Duration::MAX),
+            deadline_at(Duration::MAX),
             Err(crate::ReadLaneError::DeadlineExpired {
                 stage: "computing reader deadline",
                 budget_ms: u64::MAX,

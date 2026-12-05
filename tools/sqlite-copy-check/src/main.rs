@@ -2,14 +2,22 @@
 use proc_macro2::{Group, Ident, TokenStream, TokenTree};
 use quote::ToTokens;
 use serde::Deserialize;
-use std::{collections::BTreeMap, error::Error, fs, path::Path, process::Command};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    error::Error,
+    fs,
+    path::Path,
+    process::Command,
+};
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Manifest {
     revision: String,
     files: Vec<Selection>,
 }
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Selection {
     upstream: String,
     target: String,
@@ -95,6 +103,20 @@ fn run() -> Result<(), Box<dyn Error>> {
     if manifest.revision != "08db61f4f4e5057b1f6b77301a9a6766b2224a1d" || manifest.files.is_empty()
     {
         return Err("selection must use the approved upstream revision and contain files".into());
+    }
+    let copied_root = Path::new("crates/sc-runtime-db-sqlite/src/copied");
+    let actual_files: BTreeSet<_> = fs::read_dir(copied_root)?
+        .map(|entry| entry.map(|entry| entry.path()))
+        .collect::<Result<_, _>>()?;
+    let selected_files: BTreeSet<_> = manifest
+        .files
+        .iter()
+        .map(|selection| Path::new(&selection.target).to_path_buf())
+        .collect();
+    if actual_files != selected_files || selected_files.len() != manifest.files.len() {
+        return Err(
+            "every copied file must have exactly one selection; extra or missing file".into(),
+        );
     }
     let mut checked = 0;
     for selection in manifest.files {
