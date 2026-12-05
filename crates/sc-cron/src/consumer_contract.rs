@@ -243,7 +243,7 @@ pub struct ShutdownReport {
 }
 
 /// Lifecycle state visible independently of the physical join owner.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum ShutdownStatus {
     /// Worker accepts ordinary work.
     Running,
