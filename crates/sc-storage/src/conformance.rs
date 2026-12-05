@@ -759,11 +759,21 @@ pub(crate) mod memory {
     }
 
     fn consume(counter: &AtomicUsize) -> bool {
-        counter
-            .fetch_update(AtomicOrdering::SeqCst, AtomicOrdering::SeqCst, |n| {
-                n.checked_sub(1)
-            })
-            .is_ok()
+        let mut current = counter.load(AtomicOrdering::SeqCst);
+        loop {
+            let Some(next) = current.checked_sub(1) else {
+                return false;
+            };
+            match counter.compare_exchange(
+                current,
+                next,
+                AtomicOrdering::SeqCst,
+                AtomicOrdering::SeqCst,
+            ) {
+                Ok(_) => return true,
+                Err(observed) => current = observed,
+            }
+        }
     }
 
     fn poisoned() -> StorageError {
