@@ -66,5 +66,7 @@ for features in ([], ["--features", "monty"]):
         for edge in consumer["dependencies"]
         if edge.get("kind") is None and edge["name"].startswith("sc-")
     ]
-    assert set(sdk_edges) == {"sc-cron", "sc-storage", "sc-runtime-db-sqlite"}, sdk_edges
+    assert set(sdk_edges) == {"sc-cron", "sc-storage", "sc-runtime-db-sqlite"}, (
+        sdk_edges
+    )
 print("PASS default and Monty normal graphs; consumer owns its storage adapter")

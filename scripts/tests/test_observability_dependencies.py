@@ -116,6 +116,10 @@ class ObservabilityDependencies(unittest.TestCase):
                 (fixture / "Cargo.toml")
                 .read_text()
                 .replace('"../../.."', json.dumps(str(CHECK.ROOT / "crates/sc-cron")))
+                .replace(
+                    '"../../../../sc-storage"',
+                    json.dumps(str(CHECK.ROOT / "crates/sc-storage")),
+                )
             )
             (root / "Cargo.toml").write_text(manifest)
             metadata = CHECK.run_metadata(
@@ -237,11 +241,14 @@ class ObservabilityDependencies(unittest.TestCase):
                     "default-features": False,
                 }
             },
-            "dev-dependencies": {"sc-cron": {"path": ".", "features": ["test-utils"]}},
+            "dev-dependencies": {
+                "sc-cron": {"path": ".", "features": ["test-utils", "blocking"]}
+            },
         }
         CHECK.check_cron_manifest(good)
         for spec in (
             {"path": "."},
+            {"path": ".", "features": ["test-utils"]},
             {"path": ".", "features": ["test-utils", "monty"]},
             {"path": ".", "features": ["test-utils"], "version": "0.1.0"},
             {"path": ".", "features": ["test-utils"], "version": "0.1.1"},

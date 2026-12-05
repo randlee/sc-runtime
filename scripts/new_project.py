@@ -385,7 +385,11 @@ def generate(dest: Path, var_file: Path, release: bool) -> None:
     root = repo_root()
     schema = load_schema(root)
     answers = validate(schema, load_json(var_file))
-    if answers.get("cron") and answers.get("db") not in {"sqlite", "sqlite-postgres", "sqlite-mysql"}:
+    if answers.get("cron") and answers.get("db") not in {
+        "sqlite",
+        "sqlite-postgres",
+        "sqlite-mysql",
+    }:
         fail(
             "GEN.SCHEMA_INVALID",
             "cron is stored in the application's SQLite database",

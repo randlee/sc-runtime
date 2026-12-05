@@ -104,11 +104,11 @@ def check_cron_manifest(manifest):
                 if (
                     global_dev
                     and alias == "sc-cron"
-                    and spec == {"path": ".", "features": ["test-utils"]}
+                    and spec == {"path": ".", "features": ["test-utils", "blocking"]}
                 ):
                     continue
                 raise ValueError(
-                    "cron workspace self edge must be exactly checkout-only dev test-utils"
+                    "cron workspace self edge must be exactly checkout-only dev test-utils and blocking"
                 )
             expected_version = "0.4.0"
             if spec.get("version") != expected_version:
