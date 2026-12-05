@@ -751,6 +751,11 @@ mod tests {
             "interpreter child failed: {}",
             String::from_utf8_lossy(&output.stderr)
         );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            stdout.contains("running 1 test"),
+            "interpreter child did not run the test: {stdout}"
+        );
     }
 
     #[test]
