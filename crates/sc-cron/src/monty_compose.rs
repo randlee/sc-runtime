@@ -57,7 +57,7 @@ pub(crate) fn run_cli(
         program,
         &spec,
         deadline.clone(),
-        async move { crate::clock::sleep_until_monotonic(deadline.clock.as_ref(), deadline.at).await },
+        async move { deadline.clock.sleep_until_monotonic(deadline.at).await },
         logger,
         correlation,
     )

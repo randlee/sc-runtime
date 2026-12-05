@@ -84,10 +84,6 @@ impl<C: Clock, J: JitterSource> Core<C, J> {
         Ok((schedule, now))
     }
 
-    async fn start(&self, spec: ScheduleSpec) -> Result<Schedule, CronError> {
-        self.start_scoped(spec, None).await
-    }
-
     async fn start_scoped(
         &self,
         spec: ScheduleSpec,
@@ -102,15 +98,6 @@ impl<C: Clock, J: JitterSource> Core<C, J> {
         .await?;
         self.signal_reload();
         Ok(created)
-    }
-
-    async fn stop(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        reason: &str,
-    ) -> Result<Timestamp, CronError> {
-        self.stop_scoped(id, generation, reason, None).await
     }
 
     async fn stop_scoped(
@@ -427,7 +414,7 @@ where
     /// including [`CronError::AlreadyActive`]. The row-limit refusal names
     /// the limit and the current count.
     pub async fn start_async(&self, spec: ScheduleSpec) -> Result<Schedule, CronError> {
-        self.core.start(spec).await
+        self.core.start_scoped(spec, None).await
     }
 
     /// Ends schedule `(id, generation)` with `reason`; its ticks stop.
@@ -445,7 +432,10 @@ where
         generation: Generation,
         reason: &str,
     ) -> Result<(), CronError> {
-        self.core.stop(id, generation, reason).await.map(|_| ())
+        self.core
+            .stop_scoped(id, generation, reason, None)
+            .await
+            .map(|_| ())
     }
 
     /// Enables or disables the active schedule `name`; only its `enabled`

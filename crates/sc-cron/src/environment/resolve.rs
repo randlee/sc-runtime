@@ -238,7 +238,7 @@ impl HookEnvironmentHost {
             let work = tokio::task::spawn_blocking(move || dotenv::read(&source, &files, &roots));
             let result = tokio::select! {
                 entries = work => entries,
-                () = crate::clock::sleep_until_monotonic(clock, deadline) => return Err(EnvironmentFailure::TimedOut),
+                () = clock.sleep_until_monotonic(deadline) => return Err(EnvironmentFailure::TimedOut),
             };
             check_deadline(clock, deadline)?;
             let entries = result.map_err(|_| EnvironmentFailure::FileInvalid)??;
@@ -298,7 +298,7 @@ impl HookEnvironmentHost {
         };
         let result = tokio::select! {
             result = resolver.resolve(request) => result,
-            () = crate::clock::sleep_until_monotonic(clock, deadline) => return Err(EnvironmentFailure::TimedOut),
+            () = clock.sleep_until_monotonic(deadline) => return Err(EnvironmentFailure::TimedOut),
         };
         check_deadline(clock, deadline)?;
         result

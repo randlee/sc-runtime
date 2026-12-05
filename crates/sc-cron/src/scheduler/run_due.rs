@@ -21,7 +21,6 @@ use crate::CronError;
 #[cfg(feature = "monty")]
 use crate::HookEvent;
 use crate::HookTarget;
-use crate::clock::sleep_until_monotonic;
 use crate::coord::NameInFlightGuard;
 #[cfg(feature = "monty")]
 use crate::coord::RunCoord;
@@ -517,7 +516,7 @@ fn spawn_abortable_due<C: Clock + 'static>(
         );
         tokio::select! {
             report = run => report,
-            () = sleep_until_monotonic(clock.as_ref(), deadline) => Report::Ran(RunOutcome::TimedOut),
+            () = clock.sleep_until_monotonic(deadline) => Report::Ran(RunOutcome::TimedOut),
         }
     });
     (row, next, DueTask::Abortable(handle), correlation)

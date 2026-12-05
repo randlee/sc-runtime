@@ -42,7 +42,6 @@ serde = { version = "1", features = ["derive"] }
 tempfile = "3"
 # `process` and `io-util` run a hook child and read its capped output.
 tokio = { version = "1", features = ["macros", "process", "io-util", "rt", "rt-multi-thread", "sync", "time"] }
-tracing = "0.1"
 # Spawns a hook in a Unix process group or a Windows job object so the kill
 # reaches grandchildren too; wraps the safe parts of the platform calls so
 # this crate keeps `forbid(unsafe_code)`.

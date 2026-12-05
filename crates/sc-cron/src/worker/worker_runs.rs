@@ -17,7 +17,6 @@ use std::time::Instant;
 use tokio::task::JoinError;
 
 use super::*;
-use crate::clock::sleep_until_monotonic;
 
 #[cfg(feature = "monty")]
 fn reused_environment(
@@ -86,7 +85,7 @@ where
                 (index, finished, guard) = finished(&mut self.slots) => {
                     self.on_finished(index, finished, guard).await;
                 }
-                () = sleep_until_monotonic(clock.as_ref(), nearest.unwrap_or_else(|| clock.monotonic_now())), if nearest.is_some() => {
+                () = clock.sleep_until_monotonic(nearest.unwrap_or_else(|| clock.monotonic_now())), if nearest.is_some() => {
                     self.abort_abortable(Some(self.clock.monotonic_now())).await;
                 }
                 () = async {

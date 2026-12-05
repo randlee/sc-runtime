@@ -86,14 +86,6 @@ impl Clock for SystemClock {
     }
 }
 
-/// Sleeps on `clock` until its monotonic time reaches `deadline`.
-///
-/// Delegates to the clock's monotonic wait implementation.
-#[cfg(feature = "async")]
-pub(crate) async fn sleep_until_monotonic<C: Clock + ?Sized>(clock: &C, deadline: Instant) {
-    clock.sleep_until_monotonic(deadline).await;
-}
-
 /// `now + span`, saturating at the latest representable time.
 #[cfg(feature = "async")]
 pub(crate) fn wall_after(now: DateTime<Utc>, span: Duration) -> DateTime<Utc> {
@@ -346,8 +338,7 @@ mod tests {
         let initial_wall = clock.now();
         let deadline = clock.monotonic_now() + Duration::from_secs(5);
         let task_clock = std::sync::Arc::clone(&clock);
-        let wait =
-            tokio::spawn(async move { sleep_until_monotonic(task_clock.as_ref(), deadline).await });
+        let wait = tokio::spawn(async move { task_clock.sleep_until_monotonic(deadline).await });
         clock.wait_parks_above(0).await;
         clock.jump_wall(initial_wall - chrono::Duration::minutes(1));
         clock.advance_monotonic_for_test(chrono::Duration::seconds(5));

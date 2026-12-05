@@ -252,12 +252,8 @@ impl PythonHook {
         }
         let left = call.deadline.saturating_duration_since(now);
         let deadline = Timestamp::from_datetime(wall_after(clock.now(), left));
-        self.run(
-            call,
-            deadline,
-            crate::clock::sleep_until_monotonic(clock, now + budget),
-        )
-        .await
+        self.run(call, deadline, clock.sleep_until_monotonic(now + budget))
+            .await
     }
 
     /// Runs the hook, killing it when `expiry` completes.

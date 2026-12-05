@@ -44,7 +44,6 @@ allowed_dependencies = [
   "serde",
   "tempfile",
   "tokio",
-  "tracing",
 ]
 forbidden_edges = [
   "sc-cron -> sc-config",
