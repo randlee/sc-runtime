@@ -83,9 +83,8 @@ impl FeedStage {
 
 /// Inputs for one blocking-pool feed shared by the worker and `run_due`.
 pub(crate) struct FeedLaunch {
+    pub(crate) execution: FeedEnv,
     /// Repl from the previous feed of this generation, if any.
-    pub(crate) logger: sc_command::observability::SharedCanonicalLog,
-    pub(crate) correlation: crate::worker::RunCorrelation,
     pub(crate) session: Option<MontySession>,
     /// Hook source.
     pub(crate) source: String,
@@ -101,9 +100,6 @@ pub(crate) struct FeedLaunch {
     pub(crate) timeout: crate::RunTimeout,
     /// Monotonic deadline for this run.
     pub(crate) deadline: Instant,
-    /// Immutable application host registry.
-    pub(crate) hosts: std::sync::Arc<MontyHostRegistry>,
-    pub(crate) environment: Arc<EnvironmentSnapshot>,
 }
 
 /// Execution context shared by stop and tick feeds for one row.
@@ -125,10 +121,7 @@ impl FeedLaunch {
         execution: FeedEnv,
     ) -> Self {
         Self {
-            logger: execution.logger,
-            correlation: execution.correlation,
-            hosts: execution.hosts,
-            environment: execution.environment,
+            execution,
             session,
             source,
             phase,
@@ -150,8 +143,12 @@ pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
     launch: FeedLaunch,
 ) -> FeedDone {
     let FeedLaunch {
-        logger,
-        correlation,
+        execution: FeedEnv {
+            hosts,
+            environment,
+            logger,
+            correlation,
+        },
         session,
         source,
         phase,
@@ -160,8 +157,6 @@ pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
         payload,
         timeout,
         deadline,
-        hosts,
-        environment,
     } = launch;
     let left = deadline.saturating_duration_since(clock.monotonic_now());
     let stamp = crate::Timestamp::from_datetime(crate::clock::wall_after(clock.now(), left));
