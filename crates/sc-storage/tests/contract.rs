@@ -332,3 +332,21 @@ pub fn blocking_consumer<S: sc_storage::blocking::BlockingStorage<Record>>(
     let _: bool = store.delete(key)?;
     Ok(())
 }
+#[test]
+fn shared_engine_source_exposes_the_original_error_directly() {
+    let original = std::sync::Arc::new(std::io::Error::other("shared engine failure"));
+    let first = invalid_value().with_shared_source(original.clone());
+    let second = invalid_value().with_shared_source(original.clone());
+    let first = first
+        .source()
+        .unwrap()
+        .downcast_ref::<std::io::Error>()
+        .unwrap();
+    let second = second
+        .source()
+        .unwrap()
+        .downcast_ref::<std::io::Error>()
+        .unwrap();
+    assert!(std::ptr::eq(first, std::sync::Arc::as_ref(&original)));
+    assert!(std::ptr::eq(first, second));
+}

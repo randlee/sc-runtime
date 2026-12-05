@@ -1,0 +1,13 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:jhxb-sto6/> .
+@prefix a: <urn:judge-jev:attachment:jhxb-sto6/> .
+
+d:suite a jj:Definition ; jj:term "conformance suite" ;
+    jj:text "The generic test functions written against the storage traits." ;
+    jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:suite .
+a:suite a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0006> .
+
+d:adapter a jj:Definition ; jj:term "adapter crate" ;
+    jj:text "A crate implementing the storage traits for a database engine." ;
+    jj:source "docs/sc-storage/requirements.md" ; jj:attachedTo a:adapter .
+a:adapter a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0006> .

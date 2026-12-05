@@ -16,7 +16,7 @@ constructor = "public"
 roots = []
 
 [dependencies]
-allowed_dependents = []
+allowed_dependents = ["sc-runtime-db-sqlite"]
 allowed_dependencies = []
 forbidden_edges = [
   "sc-storage -> sc-config",
