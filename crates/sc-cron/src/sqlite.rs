@@ -526,18 +526,9 @@ impl ScheduleStore for SqliteScheduleStore {
 
     fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<bool, CronError> {
         let connection = self.lock()?;
-        scope::attempted()?;
-        let changed = connection
-            .execute(
-                "UPDATE sc_cron_schedule SET enabled = ?2
-                 WHERE name = ?1 AND ended_at IS NULL",
-                params![name.as_str(), enabled],
-            )
-            .map_err(|error| {
-                store_error(&format!("failed to update sc_cron_schedule {name}"), error)
-            })?;
+        let changed = set_flags(&connection, &[(name.clone(), enabled)])?;
         scope::committed();
-        Ok(changed == 1)
+        Ok(changed)
     }
 
     fn disable(
@@ -710,15 +701,15 @@ fn row_count_reached(count: i64, limit: NonZeroUsize) -> bool {
     }
 }
 
-/// Sets each listed active schedule's flag inside `transaction`; `false` as
+/// Sets each listed active schedule's flag on `connection`; `false` as
 /// soon as a name has no active schedule (the caller then rolls back).
 fn set_flags(
-    transaction: &Transaction<'_>,
+    connection: &Connection,
     flags: &[(ScheduleName, bool)],
 ) -> Result<bool, CronError> {
     for (name, enabled) in flags {
         scope::attempted()?;
-        let changed = transaction
+        let changed = connection
             .execute(
                 "UPDATE sc_cron_schedule SET enabled = ?2
                  WHERE name = ?1 AND ended_at IS NULL",
