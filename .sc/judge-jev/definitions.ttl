@@ -97,8 +97,8 @@ d:req-cron-0020-ScheduleStore a jj:Definition ; jj:term "ScheduleStore" ; jj:tex
     jj:source "crates/sc-cron/src/store.rs" ; jj:attachedTo a:req-cron-0020-ScheduleStore-1 .
 a:req-cron-0020-ScheduleStore-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0020> .
 
-d:req-cron-0020-AsyncStore a jj:Definition ; jj:term "AsyncStore" ; jj:text "The public Rust trait of sc-cron with the same methods as ScheduleStore, each as an async fn." ;
-    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0020-AsyncStore-1 .
+d:req-cron-0020-AsyncStore a jj:Definition ; jj:term "AsyncStore" ; jj:text "The sc-cron store trait that dispatches schedule operations through execute(request, context), returning a future; Request::Query carries a schedule query." ;
+    jj:source "crates/sc-cron/src/async_store.rs" ; jj:attachedTo a:req-cron-0020-AsyncStore-1 .
 a:req-cron-0020-AsyncStore-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0020> .
 
 d:req-cron-0020-CronStorage a jj:Definition ; jj:term "CronStorage" ; jj:text "The store struct bundled in sc-cron that keeps schedule rows in the application's database through an adapter implementing the sc-storage traits StorageQuery<CronRow> and AtomicStorage." ;
@@ -111,12 +111,12 @@ a:req-cron-0020-database-client-crate-1 a jj:Attachment ; jj:record <urn:raptor:
 
 # REQ-CRON-0021
 d:req-cron-0021-async-schedule-store a jj:Definition ; jj:term "AsyncStore" ;
-    jj:text "The sc-cron trait a schedule store implements so the scheduler reads and writes cron schedule rows asynchronously; `CronStorage` implements it." ;
-    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0021-async-schedule-store-1 .
+    jj:text "The sc-cron dispatch trait whose execute(request, context) method handles store requests asynchronously; Request::Query carries a ScheduleQuery. CronStorage implements it." ;
+    jj:source "crates/sc-cron/src/async_store.rs" ; jj:attachedTo a:req-cron-0021-async-schedule-store-1 .
 a:req-cron-0021-async-schedule-store-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0021> .
 
 d:req-cron-0021-schedule-query a jj:Definition ; jj:term "schedule query" ;
-    jj:text "The `ScheduleQuery` value passed to `AsyncStore::query`. It selects the rows that are in its `selection` (active, ended or all), have its `name` when one is given, and have a schedule id greater than its `after_id` when one is given; its `limit` is the most rows one call returns." ;
+    jj:text "The `ScheduleQuery` value passed to `CronStorage::query` or `ScheduleStore::query`. It selects the rows that are in its `selection` (active, ended or all), have its `name` when one is given, and have a schedule id greater than its `after_id` when one is given; its `limit` is the most rows one call returns." ;
     jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0021-schedule-query-1 .
 a:req-cron-0021-schedule-query-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0021> .
 

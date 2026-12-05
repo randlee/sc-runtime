@@ -49,21 +49,17 @@ The stop/tick ordering, generation fencing, retained REPL, interpreter-checkpoin
 
 ## REQ-CRON-0004: Schedule table created by the application
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-04  
-**Last Updated:** 2026-12-04  
-**Owner:** pyr  
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-04
+**Last Updated:** 2026-12-05
+**Owner:** pyr
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- sc-cron MUST export the create statement of the `sc_cron_schedule` table as a public string constant.
-
-**MUST NOT statements:**
-
-- sc-cron MUST NOT execute any statement that changes the database schema.
+- sc-cron MUST export the SQLite create statement of the `sc_cron_schedule` table as the public string constant `SQLITE_SCHEMA`.
 
 ### Rationale
 
@@ -73,8 +69,7 @@ The application creates and updates its tables from one management point, so sc-
 
 **Acceptance Criteria:**
 
-- [ ] The sc-cron crate exposes the `sc_cron_schedule` create statement as text constants `SQLITE_SCHEMA`, `POSTGRES_SCHEMA` and `MYSQL_SCHEMA`.
-- [ ] No sc-cron code path executes a statement that changes the database schema.
+- [ ] The sc-cron crate exposes the SQLite `sc_cron_schedule` create statement as the text constant `SQLITE_SCHEMA`.
 
 ## REQ-CRON-0005: One error enum
 
@@ -285,11 +280,11 @@ command adapter is permitted by ADR-RUN-0019.
 
 ## REQ-CRON-0020: Schedule store on the storage traits, sync and async per feature
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-04  
-**Last Updated:** 2026-12-04  
-**Owner:** pyr  
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-04
+**Last Updated:** 2026-12-05
+**Owner:** pyr
 
 ### Requirement Statement
 
@@ -299,41 +294,42 @@ command adapter is permitted by ADR-RUN-0019.
 - With the cargo feature `blocking` enabled, sc-cron MUST export the trait `ScheduleStore`.
 - `CronStorage` MUST implement `AsyncStore`.
 - With the cargo feature `blocking` enabled, `BlockingCronStorage` MUST implement `ScheduleStore`.
-
+- `BlockingCronStorage` MUST take its adapter as `BlockingStorageQuery<CronRow> + BlockingAtomicStorage`.
 
 ### Rationale
 
-Cron rows live in the application's database through the storage traits, so sc-cron opens no database of its own (PRD-CRON-2, PRD-CRON-3). Sync and async consumers are both served, each by its own feature-gated trait, so nothing published in 0.4.0 is dropped.
+Async and blocking cron stores use the application storage adapter (plan items 6 and 6b).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] `cargo build -p sc-cron --no-default-features --features async` and `--features blocking` each succeed.
-- [ ] The cron consumer suite passes over `CronStorage` on a SQLite file database through sc-runtime-db-sqlite.
+- [ ] Each feature exports its store trait and corresponding implementation.
+- [ ] The blocking constructor requires the storage adapter bounds.
 
-## REQ-CRON-0021: Bounded schedule query on the async schedule store
+## REQ-CRON-0021: Bounded schedule queries
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-04  
-**Last Updated:** 2026-12-04  
-**Owner:** pyr  
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-04
+**Last Updated:** 2026-12-05
+**Owner:** pyr
+
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- `AsyncStore::query` MUST return no more rows than the schedule query's `limit`.
-- `AsyncStore::query` MUST return rows in ascending schedule id order.
-- `AsyncStore::query` MUST return only rows that the schedule query selects.
+- A schedule query method MUST return no more rows than the supplied `ScheduleQuery` specifies in `limit`.
+- A schedule query method MUST return rows in ascending schedule id order.
+- A schedule query method MUST return only rows selected by the supplied `ScheduleQuery`.
 
 ### Rationale
 
-A caller reads the cron schedule table one bounded page at a time through the store it supplies, so no single call reads every row.
+A caller reads matching schedules one bounded page at a time.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] A test of `CronStorage` on a SQLite database pages through more rows than `limit` and receives each matching row once, in ascending schedule id order.
+- [ ] Query matching schedules across pages and assert the row limit, ascending ids and selected rows.

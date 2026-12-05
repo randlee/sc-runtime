@@ -1,0 +1,20 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:> .
+@prefix a: <urn:judge-jev:attachment:> .
+
+a:jhxb-dbsq21-shareddb a jj:Attachment ; jj:definition d:req-dbsq-0022-shareddb ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
+
+d:jhxb-dbsq21-0 a jj:Definition ; jj:term "`sc-runtime-db-sqlite`" ; jj:text "The workspace crate that implements the storage traits on SQLite." ; jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:jhxb-dbsq21-0 .
+a:jhxb-dbsq21-0 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
+
+d:jhxb-dbsq21-1 a jj:Definition ; jj:term "`SharedReadPoolConfig`" ; jj:text "The copied configuration struct for the pool of read connections." ; jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:jhxb-dbsq21-1 .
+a:jhxb-dbsq21-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
+
+d:jhxb-dbsq21-2 a jj:Definition ; jj:term "`SqliteObservability`" ; jj:text "The copied trait whose emit method receives a SQLite observability event." ; jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:jhxb-dbsq21-2 .
+a:jhxb-dbsq21-2 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
+
+d:jhxb-dbsq21-3 a jj:Definition ; jj:term "`SqliteObservabilityEvent`" ; jj:text "The copied struct passed to the observer." ; jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:jhxb-dbsq21-3 .
+a:jhxb-dbsq21-3 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
+
+d:jhxb-dbsq21-4 a jj:Definition ; jj:term "`SqliteObservabilityOutcome`" ; jj:text "The copied enum that represents the outcome in an observability event." ; jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:jhxb-dbsq21-4 .
+a:jhxb-dbsq21-4 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .

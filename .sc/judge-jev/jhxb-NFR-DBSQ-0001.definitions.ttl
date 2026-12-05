@@ -1,0 +1,21 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+
+<urn:judge-jev:definition:jhxb/NFR-DBSQ-0001/0> a jj:Definition ;
+    jj:term "sc-runtime-db-sqlite" ; jj:text "The workspace crate that implements the storage traits for SQLite." ;
+    jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/0> .
+<urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/0> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
+
+<urn:judge-jev:definition:jhxb/NFR-DBSQ-0001/1> a jj:Definition ;
+    jj:term "atm-core" ; jj:text "The reference SQLite implementation at commit 08db61f4." ;
+    jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/1> .
+<urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/1> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
+
+<urn:judge-jev:definition:jhxb/NFR-DBSQ-0001/2> a jj:Definition ;
+    jj:term "write benchmark" ; jj:text "The storage benchmark in its single-write case, selected by phase-g plan item 7." ;
+    jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/2> .
+<urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/2> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
+
+<urn:judge-jev:definition:jhxb/NFR-DBSQ-0001/3> a jj:Definition ;
+    jj:term "write rate" ; jj:text "The number of writes that returned Ok divided by the seconds of the benchmark run." ;
+    jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/3> .
+<urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/3> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
