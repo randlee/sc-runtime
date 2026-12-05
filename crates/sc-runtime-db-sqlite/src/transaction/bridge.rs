@@ -1,0 +1,283 @@
+use super::{Begin, Completion, closed, serve};
+#[cfg(feature = "blocking")]
+use super::{Command, Driver};
+use crate::SharedDb;
+#[cfg(feature = "blocking")]
+use crate::reply::{ReplySlot, Sender};
+use sc_storage::{StorageError, StorageErrorKind};
+use std::sync::{Arc, OnceLock};
+#[cfg(feature = "blocking")]
+use std::{sync::mpsc as std_mpsc, time::Instant};
+use tokio::sync::mpsc;
+
+pub(crate) type Owner = Arc<OnceLock<Result<Bridge, Arc<std::io::Error>>>>;
+pub(crate) struct Bridge {
+    pub(crate) sender: Option<mpsc::Sender<Begin>>,
+    worker: Option<std::thread::JoinHandle<()>>,
+    #[cfg(all(test, feature = "async"))]
+    completed: Arc<std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>>,
+}
+impl Bridge {
+    #[cfg(feature = "async")]
+    #[cfg(test)]
+    pub(crate) fn next_completion(&self) -> tokio::sync::oneshot::Receiver<()> {
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        *self.completed.lock().unwrap() = Some(sender);
+        receiver
+    }
+    pub(crate) fn ingress(database: &SharedDb) -> Result<&mpsc::Sender<Begin>, StorageError> {
+        let bridge = database
+            .transaction_bridge
+            .get_or_init(|| Self::start(database).map_err(Arc::new))
+            .as_ref()
+            .map_err(|error| {
+                crate::error::failure(
+                    StorageErrorKind::Other,
+                    crate::constants::CODE_OPEN,
+                    error.to_string(),
+                )
+                .with_source(Arc::clone(error))
+            })?;
+        bridge.sender.as_ref().ok_or_else(closed)
+    }
+    pub(crate) fn start(database: &SharedDb) -> std::io::Result<Self> {
+        let mut database = database.clone();
+        // The native view borrows the same engine owners, without keeping its
+        // own bridge alive. Public clones still share the original lazy owner.
+        database.transaction_bridge = Owner::default();
+        let (sender, mut receiver) = mpsc::channel(crate::writer::CHANNEL_CAPACITY);
+        #[cfg(all(test, feature = "async"))]
+        let completed: Arc<std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>> =
+            Default::default();
+        #[cfg(all(test, feature = "async"))]
+        let signal = Arc::clone(&completed);
+        let worker = std::thread::Builder::new()
+            .name("sqlite-transaction-bridge".into())
+            .spawn(move || {
+                while let Some(begin) = receiver.blocking_recv() {
+                    let mut begin = Some(begin);
+                    let mut completion: Option<Completion> = None;
+                    let result = database.with_transaction(|transaction| {
+                        completion = serve(transaction, begin.take().ok_or_else(closed)?);
+                        Ok(())
+                    });
+                    let error = result.err();
+                    if let Some(begin) = begin {
+                        begin.ready.send(Err(error.unwrap_or_else(closed)));
+                    } else if let Some(reply) = completion {
+                        reply(error.as_ref());
+                    }
+                    #[cfg(all(test, feature = "async"))]
+                    if let Some(sender) = signal.lock().unwrap().take() {
+                        let _ = sender.send(());
+                    }
+                }
+            })?;
+        Ok(Self {
+            sender: Some(sender),
+            worker: Some(worker),
+            #[cfg(all(test, feature = "async"))]
+            completed,
+        })
+    }
+}
+impl Drop for Bridge {
+    fn drop(&mut self) {
+        drop(self.sender.take());
+        let Some(worker) = self.worker.take() else {
+            return;
+        };
+        let (sender, finished) = std::sync::mpsc::sync_channel(1);
+        let helper = std::thread::Builder::new()
+            .name("sqlite-transaction-join".into())
+            .spawn(move || {
+                let result = worker.join();
+                let _ = sender.send(result);
+            });
+        if let Ok(helper) = helper {
+            match finished.recv_timeout(crate::writer::WRITER_SHUTDOWN_JOIN_DEADLINE) {
+                Ok(Ok(())) => {
+                    let _ = helper.join();
+                }
+                result => tracing::warn!(
+                    ?result,
+                    "sqlite transaction bridge shutdown failed or exceeded its bound"
+                ),
+            }
+        } else {
+            tracing::warn!("failed to start sqlite transaction bridge join helper");
+        }
+    }
+}
+
+#[cfg(feature = "blocking")]
+impl Driver {
+    /// Must not run on a writer/bridge thread or an async runtime worker: it waits synchronously.
+    pub(crate) fn open_blocking(db: &SharedDb) -> Result<Self, StorageError> {
+        if matches!(
+            std::thread::current().name(),
+            Some("atm-sqlite-writer" | "sqlite-transaction-bridge")
+        ) {
+            return Err(crate::error::failure(
+                StorageErrorKind::Other,
+                "DBSQ.BLOCKING_CONTEXT",
+                "blocking transaction called from its native writer thread",
+            ));
+        }
+        let (reply, ready) = std_mpsc::sync_channel(1);
+        let (ready_reply, _waiting) = ReplySlot::channel(Sender::Blocking(reply));
+        let (begin, driver) = Driver::channels(crate::writer::CHANNEL_CAPACITY, ready_reply);
+        send(Bridge::ingress(db)?, begin)?;
+        receive(ready)???;
+        Ok(driver)
+    }
+    pub(crate) fn call_blocking<T>(
+        &mut self,
+        command: impl FnOnce(ReplySlot<T>) -> Command,
+    ) -> Result<T, StorageError> {
+        let (sender, receiver) = std_mpsc::sync_channel(1);
+        let (reply, _waiting) = ReplySlot::channel(Sender::Blocking(sender));
+        send(&self.sender, command(reply))?;
+        let result = receive(receiver);
+        if result.is_err() {
+            self.aborted
+                .store(true, std::sync::atomic::Ordering::Release);
+        }
+        result?
+    }
+    pub(crate) fn finish_blocking(&mut self, commit: bool) -> Result<(), StorageError> {
+        self.call_blocking(|reply| {
+            if commit {
+                Command::Commit(reply)
+            } else {
+                Command::Rollback(reply)
+            }
+        })
+    }
+}
+
+#[cfg(feature = "blocking")]
+fn receive<T>(receiver: std_mpsc::Receiver<T>) -> Result<T, StorageError> {
+    receiver
+        .recv_timeout(crate::SQLITE_WRITER_REPLY_TIMEOUT)
+        .map_err(|error| match error {
+            std_mpsc::RecvTimeoutError::Disconnected => closed(),
+            std_mpsc::RecvTimeoutError::Timeout => deadline(),
+        })
+}
+#[cfg(feature = "blocking")]
+fn send<T>(sender: &tokio::sync::mpsc::Sender<T>, mut message: T) -> Result<(), StorageError> {
+    let expires = Instant::now() + crate::SQLITE_WRITER_REPLY_TIMEOUT;
+    loop {
+        match sender.try_send(message) {
+            Ok(()) => return Ok(()),
+            Err(tokio::sync::mpsc::error::TrySendError::Full(returned)) => {
+                if Instant::now() >= expires {
+                    return Err(deadline());
+                }
+                message = returned;
+                std::thread::park_timeout(std::time::Duration::from_millis(2));
+            }
+            Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => return Err(closed()),
+        }
+    }
+}
+#[cfg(feature = "blocking")]
+fn deadline() -> StorageError {
+    crate::error::failure(
+        StorageErrorKind::Timeout,
+        crate::constants::CODE_DEADLINE_EXCEEDED,
+        "blocking transaction deadline exceeded",
+    )
+}
+
+#[cfg(feature = "blocking")]
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn signal<T>(receiver: std::sync::mpsc::Receiver<T>) -> T {
+        receiver
+            .recv_timeout(crate::test_util::HANG_GUARD)
+            .expect("blocking transaction test hung")
+    }
+    fn database() -> SharedDb {
+        let db = SharedDb::open_in_memory_with_observability(Arc::new(
+            crate::observability::NullSqliteObservability,
+        ))
+        .unwrap();
+        db.apply_schema("CREATE TABLE item(id INTEGER PRIMARY KEY)")
+            .unwrap();
+        db
+    }
+    #[test]
+    fn cancelled_blocking_begin_does_not_park_the_bridge() {
+        let db = database();
+        let queue = Arc::clone(&db.writer_queue);
+        let (entered, held) = std::sync::mpsc::channel();
+        let (release, released) = std::sync::mpsc::channel();
+        let holder = std::thread::spawn(move || {
+            queue.with_connection(|_| {
+                entered.send(()).unwrap();
+                released.recv().unwrap();
+            })
+        });
+        signal(held);
+        let (contended, waiting) = std::sync::mpsc::channel();
+        db.writer_queue.signal_next_contention(contended);
+        let (ready, receiver) = std_mpsc::sync_channel(1);
+        let (ready, _accepted) = ReplySlot::channel(Sender::Blocking(ready));
+        let (begin, driver) = Driver::channels(1, ready);
+        send(Bridge::ingress(&db).unwrap(), begin).unwrap();
+        signal(waiting);
+        drop(receiver);
+        drop(driver);
+        release.send(()).unwrap();
+        holder.join().unwrap();
+        let (done, finished) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut next = Driver::open_blocking(&db).unwrap();
+            next.finish_blocking(true).unwrap();
+            done.send(()).unwrap();
+        });
+        signal(finished);
+    }
+    #[test]
+    fn dropping_a_blocking_producer_rolls_back_and_leaves_the_bridge_reusable() {
+        let db = database();
+        let mut driver = Driver::open_blocking(&db).unwrap();
+        driver
+            .call_blocking(|reply| {
+                Command::Write(
+                    crate::writer::ops::WriteOp::Raw {
+                        sql: "INSERT INTO item VALUES(1)".into(),
+                        params: vec![],
+                    },
+                    reply,
+                )
+            })
+            .unwrap();
+        drop(driver);
+        let (done, finished) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut next = Driver::open_blocking(&db).unwrap();
+            let op = crate::writer::ops::ReadOp::from_description(
+                sc_storage::RowDescription {
+                    table: "item",
+                    columns: &["id"],
+                    key_columns: &["id"],
+                },
+                crate::writer::ops::ReadKind::All,
+            );
+            let rows = next
+                .call_blocking(|reply| Command::Read(op, reply))
+                .unwrap();
+            let crate::writer::ops::ReadOutput::Rows(rows) = rows else {
+                panic!("rows required")
+            };
+            assert!(rows.is_empty());
+            next.finish_blocking(true).unwrap();
+            done.send(()).unwrap();
+        });
+        signal(finished);
+    }
+}

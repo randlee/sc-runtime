@@ -16,6 +16,14 @@ pub(crate) struct RowType {
     keys: &'static [&'static str],
 }
 impl RowType {
+    fn from_description(row: sc_storage::RowDescription) -> Self {
+        Self {
+            table: row.table,
+            columns: row.columns,
+            keys: row.key_columns,
+        }
+    }
+
     pub(crate) fn of<T: StorageRow>() -> Result<Self, StorageError> {
         validate_row_type::<T>()?;
         Ok(Self {
@@ -39,6 +47,12 @@ impl RowType {
     }
 }
 pub(crate) enum WriteOp {
+    #[cfg(all(test, feature = "async"))]
+    Panic,
+    Insert {
+        row: RowType,
+        values: Vec<StorageValue>,
+    },
     #[cfg(test)]
     Raw { sql: String, params: Vec<SqlValue> },
     Write {
@@ -51,6 +65,19 @@ pub(crate) enum WriteOp {
     },
 }
 impl WriteOp {
+    pub(crate) fn from_description(
+        row: sc_storage::RowDescription,
+        values: Vec<StorageValue>,
+        insert: bool,
+    ) -> Self {
+        let row = RowType::from_description(row);
+        if insert {
+            Self::Insert { row, values }
+        } else {
+            Self::Write { row, values }
+        }
+    }
+
     pub(crate) fn write<T: StorageRow>(value: &T) -> Result<Self, StorageError> {
         let row = RowType::of::<T>()?;
         let values = value.encode()?;
@@ -68,10 +95,13 @@ impl WriteOp {
         })
     }
     pub(crate) fn stored(&self, changed: u64) -> bool {
-        !matches!(self, Self::Write { .. }) || changed == 1
+        !matches!(self, Self::Write { .. } | Self::Insert { .. }) || changed == 1
     }
     pub(crate) fn execute(&self, connection: &Connection) -> Result<u64, StorageError> {
         let (sql, params) = match self {
+            #[cfg(all(test, feature = "async"))]
+            Self::Panic => panic_operation_for_test(),
+            Self::Insert { row, values } => return insert(connection, row, values),
             #[cfg(test)]
             Self::Raw { sql, params } => return crate::batch::execute_sql(connection, sql, params),
             Self::Write { row, values } => {
@@ -156,6 +186,13 @@ pub(crate) enum ReadOutput {
     Count(u64),
 }
 impl ReadOp {
+    pub(crate) fn from_description(row: sc_storage::RowDescription, kind: ReadKind) -> Self {
+        Self {
+            row: RowType::from_description(row),
+            kind,
+        }
+    }
+
     pub(crate) fn new<T: StorageRow>(kind: ReadKind) -> Result<Self, StorageError> {
         let row = RowType::of::<T>()?;
         match &kind {
@@ -349,4 +386,68 @@ pub(crate) fn execute(
         written(changed)?;
     }
     Ok(changed)
+}
+
+fn insert(
+    connection: &Connection,
+    row: &RowType,
+    values: &[StorageValue],
+) -> Result<u64, StorageError> {
+    let key = row
+        .keys
+        .iter()
+        .map(|name| {
+            row.columns
+                .iter()
+                .position(|column| column == name)
+                .and_then(|index| values.get(index))
+                .cloned()
+                .ok_or_else(|| {
+                    writer_error(rusqlite::Error::InvalidParameterName(
+                        "missing key column".into(),
+                    ))
+                })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if key.iter().any(|v| matches!(v, StorageValue::Null)) {
+        let key = native_values(&key).map_err(writer_error)?;
+        let exists = connection
+            .prepare_cached(&format!(
+                "SELECT {} FROM {} WHERE {}",
+                row.columns(),
+                row.table(),
+                row.predicate()
+            ))
+            .and_then(|mut statement| statement.exists(params_from_iter(key)))
+            .map_err(writer_error)?;
+        if exists {
+            return Err(writer_error(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CONSTRAINT_PRIMARYKEY),
+                Some("full storage key already exists".into()),
+            )));
+        }
+    }
+    crate::batch::execute_sql(
+        connection,
+        &format!(
+            "INSERT INTO {} ({}) VALUES ({})",
+            row.table(),
+            row.columns(),
+            vec!["?"; row.columns.len()].join(",")
+        ),
+        &native_values(values).map_err(writer_error)?,
+    )
+}
+
+pub(crate) fn rows(output: ReadOutput) -> Result<Vec<Vec<StorageValue>>, StorageError> {
+    match output {
+        ReadOutput::Rows(rows) => Ok(rows),
+        ReadOutput::Count(_) => Err(invalid_value("expected rows")),
+    }
+}
+
+#[cfg(feature = "async")]
+#[cfg(test)]
+fn panic_operation_for_test() -> ! {
+    panic!("controlled native operation panic")
 }
