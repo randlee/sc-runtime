@@ -585,8 +585,10 @@ async fn run_monty_due<C: Clock + 'static>(
     )
     .await;
     if matches!(&stop.result, FeedResult::Continue) {
-        return run_monty_tick_after_stop(coord, clock, schedule, deadline, stop, source, execution)
-            .await;
+        return run_monty_tick_after_stop(
+            coord, clock, schedule, deadline, stop, source, execution,
+        )
+        .await;
     }
     (tick_report(&coord, &schedule, stop, None), stop_guard)
 }
