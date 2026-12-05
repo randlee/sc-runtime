@@ -51,12 +51,12 @@ class CronEnvironmentTests(unittest.TestCase):
                 {"cron": {"environment": {"allow_process": ["bad-name"]}}}
             )
 
-    def test_scheduler_database_schema_rejects_outside_paths(self):
+    def test_scheduler_database_schema_rejects_separate_database_paths(self):
         schema = json.loads((ROOT / "template/config/cron.schema.json").read_text())
         validator = jsonschema.Draft202012Validator(schema)
-        for path in ("cron.db", "schedules/cron.db"):
-            validator.validate({"cron": {"database_path": path}})
         for path in (
+            "cron.db",
+            "schedules/cron.db",
             "/outside.db",
             "../outside.db",
             "nested/../../outside.db",
