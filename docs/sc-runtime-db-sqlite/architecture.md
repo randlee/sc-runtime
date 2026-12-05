@@ -21,7 +21,7 @@ the exhaustive source-line deviation table against atm-core
 | --- | --- | --- |
 | Imported tree at `4aee24a` | ATM message/task/schema handlers and domain fixtures were removed; generic row operations and local error/observability paths replace ATM-specific dependencies. | Keep this crate independent of ATM's application schema. The source-to-copy changes are enumerated in that commit's deviation table. |
 | Copied files at `b98c850` | Rustfmt only. | Workspace formatting. |
-| `src/lib.rs` | Export only the five facade items; retain internal error aliases privately. | Approved public surface. |
+| `src/lib.rs` | Export only the five facade items; wave 3 removes the old internal error aliases. | Approved public surface. |
 | `src/shared_db_reader_lanes.rs`, `src/reader_pool.rs` | Make the shared handle, reader configuration and constructors public, using the visibility changes from `07cdd62`. | Allow another crate to open the copied database. |
 | `src/shared_db.rs`, `src/shared_db_reader_lanes.rs`, `src/shared_db_support.rs` | Remove test gates from the existing shared-memory constructor's supporting paths, as in `07cdd62`. | Make the public in-memory constructor available outside tests; connection behavior is unchanged. |
 | `src/reader_pool.rs` | Hold test workers with release channels, advance an explicit deadline after the worker-start handshake, and hold a small SQLite query through its progress callback before interruption. The unused tool-admission port and its capacity test were subsequently removed by the wave-2 prune. | Replace tool-capacity, quarantine and interruption tests that depended on sleeps, worker-start races or CPU duration. SQLite's C progress callback is used only in the test because the safe setter requires a mutable connection, whereas reader operations receive a shared reference. |
@@ -36,8 +36,7 @@ Only the workspace lock was regenerated during the integration merge.
 
 The typed adapter and its file/shared-memory row fixtures come from `07cdd62`.
 Its base read/write tests retain scalar, composite, nullable-key, invalid-value
-and refused-write coverage. Delete cases and count assertions are not ported
-while those operations are on hold. The wave-2 query port restores the source's bounded-query
+and refused-write coverage. Wave 3 restores delete cases and count assertions with their live async callers. The wave-2 query port restores the source's bounded-query
 and text/null-order cases through `StorageQuery<T>` and checks rejection of
 query values reused for a row type that lacks their columns.
 The same source commit fixes refused writes before savepoint completion in
@@ -52,7 +51,7 @@ The following table describes the wave-2 prune at `a681535`, pyr ruling `01M92HB
 | `src/shared_db_reader_lanes.rs` | Unread observer field, target accessor and unused test opener. | The writer retains its observer and owns the same serial queue; remove the handle's unused observer and queue aliases. |
 | `src/shared_db_support.rs` | `ensure_column`. | Schema management belongs to the application; no library caller. |
 | `src/writer/mod.rs` | Blocking submit/retry interval, synchronous reply variant and unused contention signal. | No synchronous consumer in this wave. Retained writer tests use the real asynchronous submission path and oneshot replies. |
-| `src/writer/ops.rs` | Held count/delete variants, constructors, count decoding and associated SQL branches. | Those operations remain on hold. Raw SQL operations are test-only fixtures for the native writer. |
+| `src/writer/ops.rs` | Held count/delete variants, constructors, count decoding and associated SQL branches. | The wave-2 hold ended in wave 3 when the async count/delete callers restored these branches. Raw SQL operations are test-only fixtures for the native writer. |
 | `src/blocking/error.rs`, `src/constants.rs` | Unconstructed error variants/constructors and their unused vocabulary. | Keep the native statement error and its original source; later error work restores only what it calls. |
 | `src/writer/stmt_cache.rs` | Uncalled cached-statement helper and imports. | No copied domain-specific statement method remains. |
 
@@ -86,8 +85,7 @@ The initial import removes ATM task/message/diagnostic schemas, admission,
 committed-task envelopes, migration handlers and domain fixtures, while
 retaining the source's writer thread, queueing, batching, connection pragmas,
 checkpoint and bounded shutdown policy. Generic row operations replace domain
-handlers. Local error catalog/code/observability modules retain only referenced
-vocabulary. Owner constants (10 s writer reply, 3 s request budget) are local
+handlers. Wave 3 deletes the local error catalog and registry, retaining only live static codes and observability vocabulary. Owner constants (10 s writer reply, 3 s request budget) are local
 copies. The native version/feature changes and test-only dependencies are
 documented under Dependencies. Rustfmt at `b98c850` changes formatting only.
 
@@ -117,10 +115,19 @@ production/test diagnostics refer to the same deletion, rather than extra scope.
 
 The classification rules from `2f3e118` and `49b09f4`, and the neutral code/recovery policy from `fb0924c` and `f0cff44`, now produce `StorageError` directly. The private `AtmError`, code registry, catalog and their Serde contract are deleted. The public observer event carries an optional static code string. Constructors, queue/reply helpers, batch replies and row operations retain typed errors rather than rendering and reclassifying them. Cloned errors share their original source through `sc-storage`'s `Arc`.
 
-Native constraint failures are `Constraint`; busy/locked waits and deadlines are `Timeout`; SQLite's stale WAL snapshot is `Conflict`; native schema/decoding refusals are `SchemaMismatch`; read-only/full storage is `Unavailable`; stopped writer/pool channels are `Closed`. Missing workers are `Unavailable`, with `Other` reserved for the rest. Classification uses native error codes and typed lane outcomes, never message text. Original native errors remain sources. Queue admission refusal alone is safely retryable; an accepted request's reply deadline is not.
+Native constraint failures are `Constraint`; busy/locked waits and deadlines are `Timeout`; SQLite's stale WAL snapshot is `Conflict`; native schema/decoding refusals are `SchemaMismatch`; read-only/full storage is `Unavailable`; stopped writer/pool channels are `Closed`. Missing workers are `Unavailable`, with `Other` reserved for the rest. Classification uses native error codes and typed lane outcomes, never message text. Generated-statement `SQLITE_ERROR` during prepare is `SchemaMismatch` (including a missing table); the same code during execution remains `Other`, as a real integer-overflow test proves. Original native errors remain sources. Queue admission refusals and `Conflict` are retryable; an accepted request's reply deadline is not.
 
 Reader-operation errors pass through unchanged inside the lane result, avoiding the old string-only read-wrapper conversion. The same private clock seam supplies native deadline and queue timestamps; production still reads `Instant::now`, while tests hold a read, pause Tokio after the hold signal and explicitly advance expiry. The error port changes no SQL, savepoint, batching or commit order. The additional wave-3 interface ruling restores `WriteOp::Delete`, `ReadKind::Count`, their validation/SQL branches and the count decoder from `b98c850`, with the async `SharedDb` count/delete methods copied from `07cdd62` as their callers. Raw SQL remains test-only. A file-backed test checks filtered count against read_where rows and delete true then false; blocking twins stay in wave 4. Existing ATM error serialization tests leave with that removed contract; native classification, public open/missing-table, retained-sender closure and held-read deadline tests replace that coverage.
 
+### Wave 3 review differences
+
+| Files / bead | Difference from the copy | Reason |
+| --- | --- | --- |
+| Removed `blocking/error.rs`, `batch.rs`, `writer/ops.rs`, `error.rs` (.77) | Remove the intermediate native error wrapper. Native errors become `StorageError` directly, with their original source. | One typed error path without duplicate vocabulary or rendering. Mapping assertions and cases are retained. |
+| `async_impl/mod.rs`, `writer/mod.rs` tests (.76) | Remove the repeated success check after the writer reply. | The native `ops::execute` check already refuses before savepoint commit; a real NOCASE-key/trigger test proves rollback before outer commit. |
+| `test_util.rs` and feature wiring (.81) | Own dev dependency enables one named hang budget for non-deadline tests. Normal configuration defaults are unchanged; no public constructor exposes deadline setters. Shutdown expiry with that budget fails loudly. | External tests build the library without `cfg(test)`, requiring the dev-only feature. The boundary manifest and metadata guard enforce the dev-only edge; only the helper file is excluded from production line counts. |
+| `batch.rs`, `writer/ops.rs`, `error.rs` (.83, .84) | Separate generated statement preparation from execution for schema classification; mark snapshot conflicts retryable. | Real missing-table write/read/count and WAL snapshot tests prove typed behavior without message parsing. Runtime errors and native sources are preserved. |
+
 ## Dependencies
 
-The copy at atm-core `08db61f4` requires `tracing` for reader and writer diagnostics and `sc-lint-attributes` for the copied writer's single dedicated-runtime allowance. Wave 3 removes `serde` and the `serde_json` test dependency with the last ATM error serialization use. `rusqlite` supplies native SQLite with `bundled` and `hooks` and default features disabled; version 0.43 retains the native-library security floor and resolves alongside SQLx 0.9.1. Tokio drives bounded queues, replies, deadlines and the dedicated writer runtime; `sc-storage` owns the consumer traits and public error type. `tempfile` and Tokio test utilities are test dependencies.
+The copy at atm-core `08db61f4` requires `tracing` for reader and writer diagnostics and `sc-lint-attributes` for the copied writer's single dedicated-runtime allowance. Wave 3 removes `serde` and the `serde_json` test dependency with the last ATM error serialization use. `rusqlite` supplies native SQLite with `bundled` and `hooks` and default features disabled; version 0.43 retains the native-library security floor and resolves alongside SQLx 0.9.1. Tokio drives bounded queues, replies, deadlines and the dedicated writer runtime; `sc-storage` owns the consumer traits and public error type. `tempfile` and Tokio test utilities are test dependencies. The own dev dependency alone enables `test-util`; the normal library build excludes it.
