@@ -291,16 +291,12 @@ async fn execute_inner(
                 Ok(request) => request,
                 Err(error) => return Ok(usage_result(&error.cause)),
             };
-            let parsed: sc_cron_commands::CronRequest = match serde_json::from_value(request) {
-                Ok(parsed) => parsed,
-                Err(_) => return Ok(usage_result("invalid versioned cron request")),
-            };
-            let path = match parsed.operation.verb() {
+            let path = match request.operation.verb() {
                 api_types::CRON_START_VERB => api_types::CRON_START_PATH,
                 api_types::CRON_END_VERB => api_types::CRON_END_PATH,
                 _ => api_types::CRON_LIST_PATH,
             };
-            (endpoint, json, path, WidgetBody::Cron(parsed))
+            (endpoint, json, path, WidgetBody::Cron(request))
         }
         CliCommand::Daemon {
             action: DaemonAction::Start,

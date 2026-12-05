@@ -2,7 +2,6 @@
 use crate::ParseError;
 use clap::Subcommand;
 use sc_cron_commands::CronRequest;
-use serde_json::Value;
 
 /// Cron management subcommands, each taking the complete versioned JSON request.
 #[derive(Subcommand)]
@@ -24,7 +23,7 @@ pub enum CronAction {
     },
 }
 
-pub(crate) fn parse(action: &CronAction) -> Result<Value, ParseError> {
+pub(crate) fn parse(action: &CronAction) -> Result<CronRequest, ParseError> {
     let (expected, body) = match action {
         CronAction::Start { request } => (api_types::CRON_START_VERB, request),
         CronAction::End { request } => (api_types::CRON_END_VERB, request),
@@ -42,7 +41,7 @@ pub(crate) fn parse(action: &CronAction) -> Result<Value, ParseError> {
             "cron request command does not match the selected subcommand",
         ));
     }
-    serde_json::to_value(request).map_err(|_| ParseError::usage("invalid versioned cron request"))
+    Ok(request)
 }
 
 impl std::fmt::Debug for CronAction {
