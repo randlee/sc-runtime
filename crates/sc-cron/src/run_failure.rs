@@ -250,7 +250,6 @@ mod tests {
         ] {
             let outcome = RunOutcome::from_stored(text).expect("stored failure");
             assert_eq!(outcome.to_string(), text);
-            assert_eq!(outcome.to_string(), text);
         }
     }
 
