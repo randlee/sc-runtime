@@ -2724,13 +2724,13 @@ Sprint `b-1` lands the crate, its boundary manifest, and the rewritten crate doc
 
 ## ADR-RUN-0013: sc-cron is the SQLite cron crate
 
-This record is superseded in part by [ADR-RUN-0023](architecture.md): these statements no longer hold. Point 1: `sc-cron` depends on `sc-storage`, so "It depends on no other workspace crate" is replaced. Point 3: the schedule table is in the application's database, not its own database file; `sc-cron` writes through `sc-storage`, not its own writer handle; and the application creates the table with `sc_cron::SQLITE_SCHEMA`, so "The crate creates that table" is replaced. All other statements stay in force.
-
 **Status:** Active  
 **Version:** 1.0.0  
 **Decision Date:** 2026-10-25  
 
 ### Context
+
+This record is superseded in part by [ADR-RUN-0023](architecture.md): these statements no longer hold. Point 1: `sc-cron` depends on `sc-storage`, so "It depends on no other workspace crate" is replaced. Point 3: the schedule table is in the application's database, not its own database file; `sc-cron` writes through `sc-storage`, not its own writer handle; and the application creates the table with `sc_cron::SQLITE_SCHEMA`, so "The crate creates that table" is replaced. All other statements stay in force.
 
 The problem is that the existing scheduler rejects normal five-field crontab strings; the crate must remain independent of beads-cache and ATM types.
 
