@@ -153,8 +153,11 @@ impl Client {
         path: &str,
         expiry: impl std::future::Future<Output = ()>,
     ) -> Result<T, TransportError> {
-        self.send_until(self.http.get(request_url(&self.base, path)), expiry)
-            .await
+        tokio::select! {
+            biased;
+            result = self.send_inner(self.http.get(request_url(&self.base, path))) => result,
+            () = expiry => Err(self.request_timed_out()),
+        }
     }
 
     /// Sends `POST path` with `body` as JSON and deserializes the response as `T`.
@@ -176,20 +179,13 @@ impl Client {
         &self,
         request: reqwest::RequestBuilder,
     ) -> Result<T, TransportError> {
-        self.send_until(request, tokio::time::sleep(self.request_timeout))
+        tokio::time::timeout(self.request_timeout, self.send_inner(request))
             .await
+            .map_err(|_| self.request_timed_out())?
     }
 
-    async fn send_until<T: DeserializeOwned>(
-        &self,
-        request: reqwest::RequestBuilder,
-        expiry: impl std::future::Future<Output = ()>,
-    ) -> Result<T, TransportError> {
-        tokio::select! {
-            biased;
-            result = self.send_inner(request) => result,
-            () = expiry => Err(TransportError::timed_out(self.endpoint.clone(), "request deadline elapsed")),
-        }
+    fn request_timed_out(&self) -> TransportError {
+        TransportError::timed_out(self.endpoint.clone(), "request deadline elapsed")
     }
 
     async fn send_inner<T: DeserializeOwned>(
