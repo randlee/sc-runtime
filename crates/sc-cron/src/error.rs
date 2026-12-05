@@ -247,6 +247,7 @@ pub(crate) enum StoreErrorReason {
     WorkerAlreadyRunning,
     WorkerRuntimeUnavailable,
     CompletionOwnerRequired,
+    StorageConflict,
     #[cfg(feature = "blocking")]
     CallbackFailed,
 }
@@ -264,6 +265,7 @@ impl StoreErrorReason {
             Self::WorkerAlreadyRunning => "worker_already_running",
             Self::WorkerRuntimeUnavailable => "worker_runtime_unavailable",
             Self::CompletionOwnerRequired => "operation_completion_owner_required",
+            Self::StorageConflict => "storage_conflict",
             #[cfg(feature = "blocking")]
             Self::CallbackFailed => "operation_callback_failed",
         }
@@ -290,6 +292,9 @@ impl StoreErrorReason {
             }
             Self::CompletionOwnerRequired => {
                 "stop and physically join application-owned work before acknowledging completion; framework workers require their WorkerHandle join"
+            }
+            Self::StorageConflict => {
+                "inspect the source error's retryable flag and recovery guidance; reconcile admitted mutations before retrying"
             }
             #[cfg(feature = "blocking")]
             Self::CallbackFailed => StoreErrorKind::Unavailable.recovery(),

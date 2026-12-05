@@ -7,8 +7,16 @@ use crate::{
 };
 use std::{any::Any, future::Future, pin::Pin, sync::Arc};
 
+/// A successful reply containing the concrete result for its request.
+///
+/// `Create` returns `Schedule`, `Get` returns `Option<Schedule>`, `List`
+/// returns `Vec<Schedule>`, `Query` returns `SchedulePage`, and `Replace`
+/// returns `Option<Schedule>`. All other requests return `bool`.
 pub type Value = Box<dyn Any + Send>;
+/// Asynchronous result of a store request.
 pub type Reply = Pin<Box<dyn Future<Output = Result<Value, CronError>> + Send>>;
+/// Operations accepted by an [`AsyncStore`]. Successful reply types are
+/// listed on [`Value`]; implementors must box the matching concrete type.
 pub enum Request {
     Create(NewSchedule, Timestamp),
     Get(ScheduleId),
@@ -21,6 +29,7 @@ pub enum Request {
     Flags(Vec<(ScheduleName, bool)>),
     Replace(NewSchedule, bool, Timestamp, Vec<(ScheduleName, bool)>),
 }
+/// Async schedule-store port used by the scheduler.
 pub trait AsyncStore: Send + Sync {
     fn cooperative(&self) -> bool;
     fn limits(&self) -> crate::ScheduleLimits;

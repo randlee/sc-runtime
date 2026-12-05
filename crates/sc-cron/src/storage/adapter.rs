@@ -348,6 +348,14 @@ pub(crate) fn finish_read<T>(
 }
 
 pub(crate) fn storage_error(error: StorageError) -> CronError {
+    if error.kind() == sc_storage::StorageErrorKind::Conflict {
+        return StoreError::for_reason(
+            StoreErrorKind::Other,
+            crate::error::StoreErrorReason::StorageConflict,
+        )
+        .with_source(error)
+        .into();
+    }
     let kind = match error.kind() {
         sc_storage::StorageErrorKind::Timeout => StoreErrorKind::Busy,
         sc_storage::StorageErrorKind::Closed | sc_storage::StorageErrorKind::Unavailable => {
@@ -490,5 +498,28 @@ mod mapping_tests {
             source.downcast_ref::<StorageError>().unwrap().code(),
             "TEST.SOURCE"
         );
+    }
+
+    #[test]
+    fn conflict_keeps_source_guidance_and_reports_safe_recovery() {
+        use std::error::Error;
+        let error = storage_error(StorageError::new(
+            K::Conflict,
+            "TEST.CONFLICT",
+            "concurrent write",
+            true,
+            "retry the transaction",
+        ));
+        let CronError::Store(store) = error else {
+            panic!("expected store error");
+        };
+        assert!(store.recovery().contains("retryable flag"));
+        let source = store
+            .source()
+            .unwrap()
+            .downcast_ref::<StorageError>()
+            .unwrap();
+        assert!(source.retryable());
+        assert_eq!(source.recovery(), "retry the transaction");
     }
 }
