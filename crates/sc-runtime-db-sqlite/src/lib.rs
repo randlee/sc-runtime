@@ -16,7 +16,10 @@ pub use observability::{
     SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
 };
 pub(crate) use read_lane_error::ReadLaneError;
-pub use reader_pool::SharedReadPoolConfig;
+pub use reader_pool::{
+    ReaderLaneMetricsSnapshot, ReaderLanesMetricsSnapshot, SharedReadPoolConfig,
+};
+mod reader_metrics_access;
 pub(crate) use rusqlite::types::Value as SqlValue;
 pub use shared_db_reader_lanes::SharedDb;
 #[cfg(not(feature = "test-util"))]

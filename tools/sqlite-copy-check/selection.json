@@ -113,6 +113,31 @@
       "items": [
         "const:SUBMIT_RETRY_INTERVAL"
       ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/reader_metrics.rs",
+      "items": [
+        "enum:CheckpointStatus",
+        "method:CheckpointStatus::load",
+        "method:CheckpointStatus::as_option",
+        "struct:ReaderLaneMetricsSnapshot",
+        "struct:ReaderLanesMetricsSnapshot",
+        "method:ReaderLanesMetricsSnapshot::from_lanes",
+        "method:ReaderLanesMetricsSnapshot::lane",
+        "method:ReaderLanesMetricsSnapshot::iter",
+        "struct:ReaderLaneMetrics",
+        "method:ReaderLaneMetrics::new",
+        "method:ReaderLaneMetrics::snapshot",
+        "method:ReaderPool::metrics"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db_diagnostics.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/reader_metrics_access.rs",
+      "items": [
+        "method:SharedDb::reader_lane_metrics"
+      ]
     }
   ],
   "defect_fixes": [
