@@ -329,7 +329,9 @@ where
     };
     let correlation = run_correlation(&row, row.next_run_at.map(|at| at.as_datetime()));
     let next = row.spec.expr.next_run(row.jitter, now);
-    if !store_next_before_launch(scheduler, &row, next).await {
+    if !store_next_before_launch(scheduler, &row, next).await
+        || !scheduler.core.controller.admit_launch()
+    {
         return None;
     }
     let monotonic = scheduler.core.clock.monotonic_now();
@@ -1041,11 +1043,98 @@ mod scoped_store_tests {
     #[async_trait::async_trait]
     impl crate::Job for CountJob {
         async fn should_stop(&self, _: &serde_json::Value) -> crate::StopDecision {
+            self.0.fetch_add(1, Ordering::SeqCst);
             crate::StopDecision::Continue
         }
         async fn run(&self, _: &serde_json::Value, _: std::time::Instant) -> crate::RunOutcome {
             self.0.fetch_add(1, Ordering::SeqCst);
             crate::RunOutcome::Ok
+        }
+    }
+
+    struct HeldList {
+        inner: Arc<CronStorage>,
+        entered: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+        release: std::sync::Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
+    }
+    impl AsyncStore for HeldList {
+        fn cooperative(&self) -> bool {
+            true
+        }
+        fn limits(&self) -> ScheduleLimits {
+            self.inner.limits()
+        }
+        fn execute(
+            self: Arc<Self>,
+            request: crate::async_store::Request,
+            context: Option<crate::StoreOperationContext>,
+        ) -> crate::async_store::Reply {
+            let list = matches!(request, crate::async_store::Request::List);
+            Box::pin(async move {
+                let result = Arc::clone(&self.inner).execute(request, context).await;
+                if list {
+                    let entered = self.entered.lock().unwrap().take().unwrap();
+                    let release = self.release.lock().unwrap().take().unwrap();
+                    entered.send(()).unwrap();
+                    release.await.unwrap();
+                }
+                result
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn stop_after_due_read_refuses_both_final_and_recurring_launches() {
+        for finite in [false, true] {
+            let (_, store, clock) = fixture();
+            let mut scheduled = schedule();
+            if finite {
+                scheduled.spec = ScheduleSpec::new(
+                    "due",
+                    "0 0 0 5 12 * 2026",
+                    std::time::Duration::from_secs(10),
+                    serde_json::json!({}),
+                )
+                .unwrap();
+            }
+            store
+                .create(&scheduled, scheduled.next_run_at)
+                .await
+                .unwrap();
+            let (entered, observed) = tokio::sync::oneshot::channel();
+            let (release, held) = tokio::sync::oneshot::channel();
+            let scheduler = Arc::new(Scheduler::new(
+                Arc::new(HeldList {
+                    inner: store,
+                    entered: std::sync::Mutex::new(Some(entered)),
+                    release: std::sync::Mutex::new(Some(held)),
+                }),
+                clock,
+                Arc::new(SeqJitter::default()),
+            ));
+            let controller = Arc::clone(&scheduler.core.controller);
+            let calls = Arc::new(AtomicUsize::new(0));
+            let task = tokio::spawn({
+                let scheduler = Arc::clone(&scheduler);
+                let job = Arc::new(CountJob(Arc::clone(&calls)));
+                async move { scheduler.run_due(job).await }
+            });
+            tokio::time::timeout(ManualClock::HANG_GUARD, observed)
+                .await
+                .unwrap()
+                .unwrap();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3600);
+            controller
+                .stop(crate::ShutdownBudget::new(deadline, deadline).unwrap())
+                .unwrap();
+            release.send(()).unwrap();
+            let runs = tokio::time::timeout(ManualClock::HANG_GUARD, task)
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap();
+            assert!(runs.is_empty(), "finite={finite}");
+            assert_eq!(calls.load(Ordering::SeqCst), 0, "finite={finite}");
         }
     }
     #[tokio::test]
