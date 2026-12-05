@@ -2,6 +2,7 @@
 use crate::{CronError, ShutdownBudget, ShutdownStatus};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
+tokio::task_local! { pub(crate) static PHYSICAL: Arc<PhysicalGuard>; }
 use tokio::sync::{Notify, watch};
 
 struct State {
@@ -348,10 +349,12 @@ impl Controller {
     pub(crate) fn cleanup_outcome(&self) -> Option<crate::TransactionOutcome> {
         self.lock().cleanup
     }
+    #[cfg(feature = "blocking")]
     pub(crate) fn add_interrupt(&self, handle: Arc<rusqlite::InterruptHandle>, cleanup: bool) {
         self.lock().interrupts.push((handle, cleanup));
         self.interrupt_if_expired();
     }
+    #[cfg(feature = "blocking")]
     pub(crate) fn remove_interrupt(&self, handle: &Arc<rusqlite::InterruptHandle>) {
         self.lock()
             .interrupts
@@ -368,13 +371,10 @@ impl Controller {
     pub(crate) async fn run<T: Send + 'static>(
         &self,
         guard: PhysicalGuard,
-        operation: impl FnOnce() -> Result<T, CronError> + Send + 'static,
+        operation: impl std::future::Future<Output = Result<T, CronError>> + Send + 'static,
     ) -> Result<T, CronError> {
         let (send, receive) = tokio::sync::oneshot::channel();
-        let task = tokio::task::spawn_blocking(move || {
-            let _physical = guard;
-            operation()
-        });
+        let task = tokio::spawn(async move { PHYSICAL.scope(Arc::new(guard), operation).await });
         let owner = tokio::spawn(async move {
             let result = task
                 .await
@@ -395,9 +395,9 @@ impl Controller {
             tasks.push(owner);
         }
         receive.await.map_err(|_| {
-            refusal(
-                crate::StoreErrorKind::Unavailable,
-                crate::error::StoreErrorReason::StoreOwnerFailed,
+            crate::StoreError::new(
+                crate::StoreErrorKind::Indeterminate,
+                "operation_persistence_indeterminate",
             )
         })?
     }

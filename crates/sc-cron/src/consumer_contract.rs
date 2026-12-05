@@ -10,6 +10,41 @@ use crate::{
     StoreErrorKind,
 };
 
+/// Final admission decision.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CommitAdmission {
+    /// No final commit decision was attempted.
+    NotAttempted,
+    /// The live controller refused the commit.
+    Vetoed,
+    /// The live controller admitted the commit before its cutoff.
+    Admitted,
+}
+
+/// Observed physical transaction persistence, independently of admission.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PersistenceOutcome {
+    /// No mutation was attempted.
+    NoMutationAttempted,
+    /// The transaction is known committed, possibly late.
+    Committed,
+    /// Rollback is known complete.
+    RolledBack,
+    /// Available evidence cannot establish commit or rollback.
+    Indeterminate,
+}
+
+/// Honest persistence outcome after owned physical completion.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TransactionOutcome {
+    /// Final admission decision.
+    pub admission: CommitAdmission,
+    /// Observed physical persistence.
+    pub persistence: PersistenceOutcome,
+    /// Physical completion occurred after its applicable cutoff.
+    pub completed_after_cutoff: bool,
+}
+
 /// Shared live operation state; child deadlines never extend the root scope.
 #[derive(Clone, Debug)]
 pub struct StoreOperationContext {
@@ -52,6 +87,19 @@ impl StoreOperationContext {
             return Err(crate::error::deadline_exceeded());
         }
         Ok(())
+    }
+
+    pub(crate) fn admit_write(&self) -> Result<(), CronError> {
+        self.check()?;
+        if self
+            .state
+            .admit_commit(self.cleanup, self.external_deadline())
+        {
+            Ok(())
+        } else {
+            self.check()?;
+            Err(crate::error::deadline_exceeded())
+        }
     }
 
     /// Derives a child retaining the same shared cancellation state.
@@ -175,41 +223,6 @@ impl ShutdownBudget {
         }
         Ok(Self { grace, cleanup })
     }
-}
-
-/// Final transaction hook admission decision.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CommitAdmission {
-    /// No final commit decision was attempted.
-    NotAttempted,
-    /// The live controller refused the commit.
-    Vetoed,
-    /// The live controller admitted the commit before its cutoff.
-    Admitted,
-}
-
-/// Observed physical transaction persistence, independently of admission.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum PersistenceOutcome {
-    /// No mutation was attempted.
-    NoMutationAttempted,
-    /// The transaction is known committed, possibly late.
-    Committed,
-    /// Rollback is known complete.
-    RolledBack,
-    /// Available evidence cannot establish commit or rollback.
-    Indeterminate,
-}
-
-/// Honest persistence outcome after owned physical completion.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct TransactionOutcome {
-    /// Final admission decision.
-    pub admission: CommitAdmission,
-    /// Observed physical persistence.
-    pub persistence: PersistenceOutcome,
-    /// Physical completion occurred after its applicable cutoff.
-    pub completed_after_cutoff: bool,
 }
 
 /// Completed worker shutdown and terminal cleanup observations.
@@ -416,47 +429,5 @@ mod tests {
         assert!(matches!(context.check(), Err(CronError::Store(error))
             if error.kind() == StoreErrorKind::DeadlineExceeded
                 && error.context() == "operation_deadline_exceeded"));
-    }
-
-    #[test]
-    fn rusqlite_hooks_and_interrupt_are_available() {
-        let mut connection = rusqlite::Connection::open_in_memory().expect("database");
-        let _interrupt = connection.get_interrupt_handle();
-        connection
-            .busy_handler(Some(|_| false))
-            .expect("busy handler");
-        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let progress_stop = Arc::clone(&stop);
-        connection
-            .progress_handler(
-                1,
-                Some(move || progress_stop.load(std::sync::atomic::Ordering::Acquire)),
-            )
-            .expect("install progress handler");
-        let veto = Arc::clone(&stop);
-        connection
-            .commit_hook(Some(move || {
-                veto.load(std::sync::atomic::Ordering::Acquire)
-            }))
-            .expect("install commit hook");
-        connection
-            .execute_batch("CREATE TABLE probe (id INTEGER)")
-            .expect("initial commit");
-        stop.store(true, std::sync::atomic::Ordering::Release);
-        connection
-            .progress_handler(0, None::<fn() -> bool>)
-            .expect("remove progress handler");
-        assert!(matches!(
-            connection.execute("INSERT INTO probe VALUES (1)", []),
-            Err(rusqlite::Error::SqliteFailure(error, _))
-                if error.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_COMMITHOOK
-        ));
-        connection
-            .commit_hook(None::<fn() -> bool>)
-            .expect("remove commit hook");
-        let count: i64 = connection
-            .query_row("SELECT COUNT(*) FROM probe", [], |row| row.get(0))
-            .expect("readback");
-        assert_eq!(count, 0);
     }
 }

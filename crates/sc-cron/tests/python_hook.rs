@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! The Python hook runner through the public API, with a stub module in place
 //! of a real hook and a manual clock in place of time. `python3` runs the
 //! stub, so these tests run on Unix; the Windows job-object path is checked

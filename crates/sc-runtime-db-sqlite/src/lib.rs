@@ -28,3 +28,8 @@ const SERVER_REQUEST_BUDGET: std::time::Duration = std::time::Duration::from_sec
 mod async_impl;
 #[cfg(all(test, feature = "async"))]
 mod test_rows;
+
+#[cfg(feature = "blocking")]
+mod blocking_impl;
+mod reply;
+mod transaction;

@@ -18,6 +18,8 @@ static NEXT_IN_MEMORY_DB_ID: AtomicU64 = AtomicU64::new(1);
 #[derive(Clone)]
 pub struct SharedDb {
     pub(crate) target: Arc<SharedDbTarget>,
+    pub(crate) writer_queue: Arc<SerialWriterQueue>,
+    pub(crate) transaction_bridge: crate::transaction::Owner,
     pub(crate) writer: Arc<SqliteWriter>,
     pub(crate) read_pool: ReaderPool,
 }
@@ -86,6 +88,8 @@ impl SharedDb {
             "sqlite boundary assembly opened"
         );
         Ok(Self {
+            transaction_bridge: Default::default(),
+            writer_queue,
             target,
             writer,
             read_pool,

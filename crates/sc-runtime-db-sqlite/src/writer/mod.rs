@@ -27,6 +27,8 @@ pub(crate) const CHANNEL_CAPACITY: usize = 256;
 // SQLite commit can durably acknowledge the concurrent burst. This is private
 // to the sole writer ingress: callers, HTTP, TLS, and benchmark modes cannot
 // tune or bypass it.
+#[cfg(feature = "blocking")]
+const SUBMIT_RETRY_INTERVAL: Duration = Duration::from_millis(5);
 const BATCH_TIME_BUDGET: Duration = Duration::from_millis(1);
 // Bound one write request long enough for a short lock wait + flush cycle while
 // still surfacing wedged durable-state work as an actionable timeout.
@@ -34,16 +36,18 @@ const WRITE_OP_DEADLINE: Duration = crate::SQLITE_WRITER_REPLY_TIMEOUT;
 // Keep shutdown bounded if the writer thread stalls after a queue drain or
 // filesystem delay; callers can restart cleanly after this deadline expires.
 #[cfg(not(feature = "test-util"))]
-const WRITER_SHUTDOWN_JOIN_DEADLINE: Duration = Duration::from_secs(5);
+pub(crate) const WRITER_SHUTDOWN_JOIN_DEADLINE: Duration = Duration::from_secs(5);
 
 #[cfg(feature = "test-util")]
-use crate::test_util::HANG_GUARD as WRITER_SHUTDOWN_JOIN_DEADLINE;
+pub(crate) use crate::test_util::HANG_GUARD as WRITER_SHUTDOWN_JOIN_DEADLINE;
 
 /// The sole mutable SQLite connection. Both typed writer operations and the
 /// remaining blocking control-path boundary borrow this queue, so SQLite
 /// mutations cannot race on independent writer connections.
 pub(crate) struct SerialWriterQueue {
     connection: Mutex<SqliteConnection>,
+    #[cfg(test)]
+    contention_signal: Mutex<Option<std::sync::mpsc::Sender<()>>>,
 }
 
 impl SerialWriterQueue {
@@ -51,13 +55,37 @@ impl SerialWriterQueue {
         let connection = open_writer_connection_for_target(target)?;
         Ok(Self {
             connection: Mutex::new(connection),
+            #[cfg(test)]
+            contention_signal: Mutex::new(None),
         })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn signal_next_contention(&self, signal: std::sync::mpsc::Sender<()>) {
+        *self.contention_signal.lock().expect("contention hook") = Some(signal);
     }
 
     pub(crate) fn with_connection<T>(
         &self,
         operation: impl FnOnce(&mut SqliteConnection) -> T,
     ) -> T {
+        #[cfg(test)]
+        if let Some(signal) = self
+            .contention_signal
+            .lock()
+            .expect("contention hook")
+            .take()
+        {
+            match self.connection.try_lock() {
+                Ok(mut connection) => return operation(&mut connection),
+                Err(std::sync::TryLockError::WouldBlock) => {
+                    signal.send(()).expect("signal queued writer");
+                }
+                Err(std::sync::TryLockError::Poisoned(error)) => {
+                    return operation(&mut error.into_inner());
+                }
+            }
+        }
         let mut connection = self
             .connection
             .lock()
@@ -67,12 +95,20 @@ impl SerialWriterQueue {
 }
 
 pub(crate) enum ReplyTx {
+    #[cfg(feature = "blocking")]
+    Sync(mpsc::SyncSender<Result<WriteOpResult, StorageError>>),
+    #[cfg(any(feature = "async", test))]
     Async(tokio::sync::oneshot::Sender<Result<WriteOpResult, StorageError>>),
 }
 
 impl ReplyTx {
     fn send(self, result: Result<WriteOpResult, StorageError>) {
         match self {
+            #[cfg(feature = "blocking")]
+            Self::Sync(sender) => {
+                let _ = sender.send(result);
+            }
+            #[cfg(any(feature = "async", test))]
             Self::Async(sender) => {
                 let _ = sender.send(result);
             }
@@ -158,6 +194,62 @@ impl std::fmt::Debug for SqliteWriter {
 }
 
 impl SqliteWriter {
+    #[cfg(feature = "blocking")]
+    pub(crate) fn submit(&self, op: WriteOp) -> Result<WriteOpResult, StorageError> {
+        let sender = self.sender.as_ref().ok_or_else(|| {
+            fail_submit(
+                self.observability.as_ref(),
+                "writer_submit",
+                SqliteObservabilityOutcome::Failed,
+                writer_channel_closed_error(),
+            )
+        })?;
+        let (reply_tx, reply_rx) = mpsc::sync_channel(1);
+        let deadline = Instant::now() + self.write_op_deadline;
+        let timing = WriteTiming::new();
+        let mut message = WriterMessage::Submit {
+            timing: Arc::clone(&timing),
+            op: Box::new(op),
+            reply: ReplyTx::Sync(reply_tx),
+        };
+        loop {
+            match sender.try_send(message) {
+                Ok(()) => break,
+                Err(tokio::sync::mpsc::error::TrySendError::Full(returned)) => {
+                    if Instant::now() >= deadline {
+                        return Err(fail_submit(
+                            self.observability.as_ref(),
+                            "writer_submit",
+                            SqliteObservabilityOutcome::Timeout,
+                            writer_queue_timeout_error(self.write_op_deadline),
+                        ));
+                    }
+                    message = returned;
+                    thread::park_timeout(SUBMIT_RETRY_INTERVAL);
+                }
+                Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {
+                    return Err(fail_submit(
+                        self.observability.as_ref(),
+                        "writer_submit",
+                        SqliteObservabilityOutcome::Failed,
+                        writer_channel_closed_error(),
+                    ));
+                }
+            }
+        }
+        reply_rx
+            .recv_timeout(self.write_op_deadline)
+            .map_err(|error| match error {
+                RecvTimeoutError::Timeout => self.writer_reply_timeout(&timing, sender),
+                RecvTimeoutError::Disconnected => fail_submit(
+                    self.observability.as_ref(),
+                    "writer_reply",
+                    SqliteObservabilityOutcome::Failed,
+                    writer_reply_channel_closed_error(),
+                ),
+            })?
+    }
+
     pub(crate) fn start_with_queue(
         target: Arc<SharedDbTarget>,
         observability: Arc<dyn SqliteObservability>,
@@ -263,6 +355,7 @@ impl SqliteWriter {
 
     /// Enqueues one operation without blocking the Tokio executor, then awaits
     /// the reply from the single synchronous SQLite writer thread.
+    #[cfg(any(feature = "async", test))]
     pub(crate) async fn submit_async(&self, op: WriteOp) -> Result<WriteOpResult, StorageError> {
         let sender = self.sender.as_ref().ok_or_else(|| {
             fail_submit(
@@ -417,42 +510,12 @@ pub(crate) use batch::writer_loop;
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "async")]
+    mod path;
     use super::*;
     use crate::observability::NullSqliteObservability;
     use crate::shared_db::SharedDbTarget;
-    struct HangGuard {
-        cancel: Option<mpsc::Sender<()>>,
-        worker: Option<JoinHandle<()>>,
-    }
-    impl HangGuard {
-        fn new() -> Self {
-            let (cancel, cancelled) = mpsc::channel();
-            let worker = thread::spawn(move || {
-                // A paused-clock regression may keep yielding forever; only a hang aborts, never a normal test outcome.
-                if matches!(
-                    cancelled.recv_timeout(crate::test_util::HANG_GUARD),
-                    Err(mpsc::RecvTimeoutError::Timeout)
-                ) {
-                    eprintln!("SQLite batch-collection test hung for 1800 seconds");
-                    std::process::abort();
-                }
-            });
-            Self {
-                cancel: Some(cancel),
-                worker: Some(worker),
-            }
-        }
-    }
-    impl Drop for HangGuard {
-        fn drop(&mut self) {
-            if let Some(cancel) = self.cancel.take() {
-                let _ = cancel.send(());
-            }
-            if let Some(worker) = self.worker.take() {
-                worker.join().expect("hang guard thread");
-            }
-        }
-    }
+    use crate::test_util::HangGuard;
 
     #[derive(Default)]
     struct RecordingObservability(Mutex<Vec<SqliteObservabilityEvent>>);

@@ -23,6 +23,39 @@ pub(crate) use crate::shared_db_support::{
 };
 
 impl SharedDb {
+    pub(crate) fn with_transaction<T>(
+        &self,
+        operation: impl FnOnce(&mut rusqlite::Transaction<'_>) -> Result<T, StorageError>,
+    ) -> Result<T, StorageError> {
+        self.writer_queue.with_connection(|connection| {
+            let mut transaction = connection
+                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                .map_err(crate::error::writer_error)?;
+            let value = operation(&mut transaction)?;
+            transaction.commit().map_err(crate::error::commit_error)?;
+            Ok(value)
+        })
+    }
+
+    /// Applies application-owned schema statements on the serial writer connection.
+    ///
+    /// # Errors
+    /// Returns the original SQLite failure as a typed storage error.
+    pub fn apply_schema(&self, sql: &str) -> Result<(), StorageError> {
+        self.writer_queue
+            .with_connection(|connection| connection.execute_batch(sql))
+            .map_err(crate::error::writer_error)
+    }
+
+    #[cfg(feature = "async")]
+    pub(crate) fn target_path(&self) -> Option<&std::path::PathBuf> {
+        match self.target.as_ref() {
+            SharedDbTarget::Path(path) => Some(path),
+            SharedDbTarget::InMemory { .. } => None,
+        }
+    }
+
+    #[cfg(any(feature = "async", test))]
     /// Awaits one pure read on the shared reader pool with the caller's
     /// deadline. Tokio request paths use this instead of wrapping the
     /// synchronous compatibility surface in `spawn_blocking`.

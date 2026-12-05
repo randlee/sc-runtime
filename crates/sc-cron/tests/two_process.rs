@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Single flight across processes: generation fencing (REQ-CRON-0006,
 //! REQ-CRON-0007) with two real processes on one database file.
 //!

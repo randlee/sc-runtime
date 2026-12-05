@@ -1,4 +1,4 @@
-//! A SQLite-backed cron scheduler with generation fencing.
+//! A storage-backed cron scheduler with generation fencing.
 //!
 //! `sc-cron` runs a caller's [`Job`] on cron schedules kept in a
 //! [`ScheduleStore`]. It was extracted from an earlier in-house scheduler
@@ -33,17 +33,18 @@
 //! - Every run-state write names `(id, generation)`; a run from an older
 //!   generation is fenced and records nothing.
 //! - Stores read no clock: every instant is a [`Timestamp`] argument.
-//!   [`SqliteScheduleStore`] is the rusqlite (bundled) implementation, on
-//!   its own database file.
+//!   [`CronStorage`] uses an application-supplied storage adapter; the
+//!   application creates the schedule table from [`SQLITE_SCHEMA`].
 //! - Time and randomness are injected through [`Clock`] and
 //!   [`JitterSource`]. Feature `test-utils` adds the deterministic
 //!   `ManualClock` and `SeqJitter`.
 //!
 //! # Runtime requirements
 //!
-//! - [`Scheduler::start`] and [`Scheduler::stop`] call the store
-//!   synchronously. From async code use [`Scheduler::start_async`] and
-//!   [`Scheduler::stop_async`], which run on tokio's blocking pool.
+//! - [`Scheduler::start`] and [`Scheduler::stop`] remain synchronous for
+//!   [`ScheduleStore`] implementations. Application-supplied [`AsyncStore`]
+//!   adapters use [`Scheduler::start_async`] and [`Scheduler::stop_async`].
+//!   Legacy stores run on tokio's blocking pool through those async methods.
 //! - Run timeouts are cooperative (see [`Job`]); use a multi-thread tokio
 //!   runtime so a misbehaving job cannot stall the worker.
 //! - Stop the worker by awaiting [`WorkerHandle::shutdown`]; dropping the
@@ -56,7 +57,7 @@
 //! use std::time::{Duration, Instant};
 //!
 //! use sc_cron::{
-//!     Job, RunOutcome, ScheduleLimits, ScheduleSpec, Scheduler, SqliteScheduleStore, StopDecision,
+//!     CronRow, CronStorage, Job, RunOutcome, ScheduleLimits, ScheduleSpec, Scheduler, StopDecision,
 //!     SystemClock, SystemJitter,
 //! };
 //!
@@ -74,10 +75,11 @@
 //!     }
 //! }
 //!
-//! # async fn example() -> Result<(), sc_cron::CronError> {
+//! # async fn example<A>(adapter: A) -> Result<(), sc_cron::CronError>
+//! # where A: sc_storage::Storage<CronRow> + sc_storage::AtomicStorage + Send + std::marker::Sync + 'static {
 //! let limits = ScheduleLimits::default();
 //! let scheduler = Scheduler::new(
-//!     Arc::new(SqliteScheduleStore::open("cron.db", limits)?),
+//!     Arc::new(CronStorage::new(adapter, limits)),
 //!     Arc::new(SystemClock),
 //!     Arc::new(SystemJitter),
 //! );
@@ -93,28 +95,45 @@
 #![forbid(unsafe_code)]
 #![warn(unreachable_pub)]
 
+#[cfg(feature = "async")]
+mod async_store;
+#[cfg(feature = "async")]
+pub use async_store::AsyncStore;
 mod clock;
 mod constants;
+#[cfg(feature = "async")]
+mod correlation;
+mod events;
+#[cfg(feature = "async")]
+pub(crate) use correlation::RunCorrelation;
+#[cfg(feature = "async")]
 pub mod consumer_contract;
+#[cfg(feature = "async")]
 mod coord;
+#[cfg(feature = "async")]
 mod operation;
-#[cfg(feature = "test-utils")]
+#[cfg(all(test, feature = "async"))]
+mod test_adapter;
+#[cfg(all(feature = "test-utils", feature = "async"))]
 #[doc(inline)]
 pub use consumer_contract::operation_context_probe;
+#[cfg(feature = "async")]
 #[doc(inline)]
 pub use consumer_contract::{
-    CommitAdmission, CronOperationFuture, CronOperations, EndSchedule, EndedSchedule,
-    PersistenceOutcome, SchedulePage, ScheduleQuery, ScheduleSelection, ShutdownBudget,
-    ShutdownReport, ShutdownStatus, StoreOperationContext, StoreOperationSupport,
-    TransactionOutcome,
+    CronOperationFuture, CronOperations, EndSchedule, EndedSchedule, SchedulePage, ScheduleQuery,
+    ScheduleSelection, ShutdownBudget, ShutdownReport, ShutdownStatus, StoreOperationContext,
+    StoreOperationSupport,
 };
 mod environment;
 mod error;
+pub use environment::{DotenvSource, EnvName, EnvOperationRef, HookEnvironment};
+#[cfg(feature = "async")]
 pub use environment::{
-    DotenvSource, EnvName, EnvOperationRef, EnvironmentReferenceError, EnvironmentReferenceRequest,
-    EnvironmentReferenceResolver, HookEnvironment, HookEnvironmentHost,
+    EnvironmentReferenceError, EnvironmentReferenceRequest, EnvironmentReferenceResolver,
+    HookEnvironmentHost,
 };
 mod expr;
+#[cfg(feature = "async")]
 mod hook;
 mod jitter;
 mod job;
@@ -128,13 +147,22 @@ mod monty_host;
 #[cfg(feature = "monty")]
 mod monty_run;
 pub mod observability;
+#[cfg(feature = "async")]
 pub mod process;
 mod run_failure;
+#[cfg(feature = "async")]
 mod scheduler;
+#[cfg(feature = "blocking")]
 mod sqlite;
-mod store;
+#[cfg(feature = "async")]
+mod storage;
+#[cfg(feature = "async")]
+pub mod store;
+#[cfg(feature = "async")]
+mod store_core;
 mod timestamp;
 mod types;
+#[cfg(feature = "async")]
 mod worker;
 
 #[cfg(feature = "test-utils")]
@@ -180,11 +208,14 @@ pub const MAX_ENV_DOCUMENT_BYTES: usize = constants::MAX_ENV_DOCUMENT_BYTES;
 /// Maximum bytes read from one dotenv file.
 pub const MAX_ENV_FILE_BYTES: usize = constants::MAX_ENV_FILE_BYTES;
 
+#[cfg(feature = "async")]
+pub use consumer_contract::{CommitAdmission, PersistenceOutcome, TransactionOutcome};
 #[doc(inline)]
 pub use error::{CronError, StoreError, StoreErrorKind};
 #[doc(inline)]
 pub use expr::CronExpr;
 #[doc(inline)]
+#[cfg(feature = "async")]
 pub use hook::{HookCall, HookEvent, HookOutput, HookStatus, PythonHook};
 #[cfg(feature = "test-utils")]
 #[doc(inline)]
@@ -204,10 +235,13 @@ pub use monty_host::{
 #[doc(inline)]
 pub use run_failure::RunFailureParts;
 #[doc(inline)]
+#[cfg(feature = "async")]
 pub use scheduler::{DueRun, MissedTickPolicy, Scheduler, WorkerHandle, WorkerStopControl};
-#[doc(inline)]
+#[cfg(feature = "blocking")]
 pub use sqlite::SqliteScheduleStore;
-#[doc(inline)]
+#[cfg(feature = "async")]
+pub use storage::{CronRow, CronStorage, SQLITE_SCHEMA};
+#[cfg(feature = "async")]
 pub use store::ScheduleStore;
 #[doc(inline)]
 pub use timestamp::Timestamp;
@@ -233,7 +267,7 @@ pub(crate) fn component_event(
     fields: serde_json::Map<String, serde_json::Value>,
 ) -> Option<sc_observability_types::LogEvent> {
     sc_observability_types::OutcomeLabel::new(outcome).ok()?;
-    crate::worker::event_row(
+    crate::events::event_row(
         service,
         (target, action, level, Some(outcome), code),
         None,
@@ -242,10 +276,10 @@ pub(crate) fn component_event(
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "async"))]
 mod test_observability;
 
-#[cfg(all(test, feature = "monty"))]
+#[cfg(all(test, feature = "async"))]
 extern crate self as sc_cron;
 #[cfg(all(test, feature = "monty"))]
 mod test_monty_hook;

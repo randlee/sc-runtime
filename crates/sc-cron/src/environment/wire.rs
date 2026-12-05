@@ -105,6 +105,7 @@ impl HookEnvironment {
     pub(crate) fn encode(&self) -> Result<String, CronError> {
         serde_json::to_string(self).map_err(|_| invalid())
     }
+    #[cfg(feature = "async")]
     pub(crate) fn decode(document: &str) -> Result<Self, CronError> {
         if document.len() > MAX_ENV_DOCUMENT_BYTES {
             return Err(invalid());

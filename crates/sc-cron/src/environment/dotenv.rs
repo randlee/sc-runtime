@@ -1,7 +1,14 @@
 //! Bounded, non-evaluating dotenv parsing and canonical authorization.
+#[cfg(feature = "async")]
+use std::collections::BTreeSet;
+#[cfg(feature = "async")]
 use std::io::Read;
+#[cfg(feature = "async")]
+use std::path::Path;
+#[cfg(feature = "async")]
+use std::path::PathBuf;
 
-use super::resolve::EnvironmentFailure::{self, FileInvalid};
+use super::EnvironmentFailure::{self, FileInvalid};
 use super::*;
 
 fn horizontal(s: &str) -> &str {
@@ -91,12 +98,13 @@ pub(super) fn parse(input: &[u8]) -> Result<BTreeMap<EnvName, String>, Environme
         if entries.len() > MAX_ENV_ENTRIES {
             return Err(EnvironmentFailure::SnapshotLimit);
         }
-        super::resolve::check_block(entries.iter().map(|(n, v)| (n.as_str(), v.as_str())))?;
+        super::check_block(entries.iter().map(|(n, v)| (n.as_str(), v.as_str())))?;
     }
     Ok(entries)
 }
 
 /// Canonicalizes the nearest existing ancestor, retaining a missing suffix.
+#[cfg(feature = "async")]
 fn expected(path: &Path) -> Result<PathBuf, EnvironmentFailure> {
     let mut ancestor = path;
     let mut suffix = Vec::new();
@@ -127,6 +135,7 @@ fn expected(path: &Path) -> Result<PathBuf, EnvironmentFailure> {
     }
 }
 
+#[cfg(feature = "async")]
 pub(super) fn read(
     source: &DotenvSource,
     allowed_files: &BTreeSet<PathBuf>,

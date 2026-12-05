@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Worker behaviour under a manual clock: ticking, missed-tick policy, stop
 //! checks, timeouts, generation fencing, jitter and shutdown.
 //!
