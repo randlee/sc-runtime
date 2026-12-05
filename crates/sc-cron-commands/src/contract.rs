@@ -334,39 +334,12 @@ impl schemars::JsonSchema for CronRequest {
 #[cfg(feature = "schema")]
 impl utoipa::PartialSchema for CronRequest {
     fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
-        use utoipa::openapi::{
-            Ref,
-            schema::{AdditionalProperties, ObjectBuilder, OneOfBuilder, Type},
-        };
-        let mut variants = OneOfBuilder::new();
-        for (command, request) in [
-            (COMMAND_START, "StartRequest"),
-            (COMMAND_END, "EndRequest"),
-            (COMMAND_LIST, "ListRequest"),
-        ] {
-            variants = variants.item(
-                ObjectBuilder::new()
-                    .schema_type(Type::Object)
-                    .additional_properties(Some(AdditionalProperties::FreeForm(false)))
-                    .required("version")
-                    .required("command")
-                    .required("request")
-                    .property(
-                        "version",
-                        ObjectBuilder::new()
-                            .schema_type(Type::String)
-                            .enum_values(Some([CONTRACT_VERSION])),
-                    )
-                    .property(
-                        "command",
-                        ObjectBuilder::new()
-                            .schema_type(Type::String)
-                            .enum_values(Some([command])),
-                    )
-                    .property("request", Ref::from_schema_name(request)),
-            );
-        }
-        variants.into()
+        serde_json::from_value(serde_json::Value::Object(request_schema(
+            serde_json::json!({"$ref":"#/components/schemas/StartRequest"}),
+            serde_json::json!({"$ref":"#/components/schemas/EndRequest"}),
+            serde_json::json!({"$ref":"#/components/schemas/ListRequest"}),
+        )))
+        .expect("request schema is valid OpenAPI")
     }
 }
 
