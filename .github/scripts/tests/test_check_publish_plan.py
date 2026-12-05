@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[3]
@@ -85,3 +86,87 @@ def test_a_declared_check_passes_a_matching_list(tmp_path: Path) -> None:
     result = preflight(root)
     assert result.returncode == 0, result.stderr
     assert "ok: the publish list matches" in result.stdout
+
+
+def cargo_dependency_check(
+    root: Path, *, publish_storage: bool = False, listed_storage: bool = False,
+    excluded: bool = False, table: str = "dependencies", renamed: bool = False,
+    optional: bool = False,
+) -> subprocess.CompletedProcess[str]:
+    """Run the real checker and Cargo metadata on a two-crate local workspace."""
+    members = ["sc-cron"] if excluded else ["sc-cron", "sc-storage"]
+    write(root / "Cargo.toml", '[workspace]\nresolver = "2"\n'
+          f'members = {json.dumps(members)}\n' + ('exclude = ["sc-storage"]\n' if excluded else ""))
+    alias = "storage_alias" if renamed else "sc-storage"
+    dependency = f'{alias} = {{ package = "sc-storage", path = "../sc-storage", version = "0.1.0"'
+    dependency += ", optional = true" if optional else ""
+    write(root / "sc-cron/Cargo.toml",
+          '[package]\nname = "sc-cron"\nversion = "0.1.0"\nedition = "2021"\n'
+          f'[{table}]\n{dependency} }}\n')
+    write(root / "sc-storage/Cargo.toml",
+          '[package]\nname = "sc-storage"\nversion = "0.1.0"\nedition = "2021"\n'
+          f'publish = {str(publish_storage).lower()}\n')
+    for name in ["sc-cron", "sc-storage"]:
+        write(root / name / "src/lib.rs", "")
+    listed = ["sc-cron", "sc-storage"] if listed_storage else ["sc-cron"]
+    manifest = root / "release/publish-artifacts.toml"
+    write(manifest, "".join(
+        f'[[crates]]\nartifact = "{name}"\npackage = "{name}"\ncargo_toml = "{name}/Cargo.toml"\n'
+        f'publish = true\npublish_order = {order}\n'
+        for order, name in enumerate(listed, start=1)))
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    return subprocess.run(
+        [sys.executable, str(PACKAGE_ROOT / ".github/scripts/check_publish_plan.py"),
+         "--manifest", str(manifest), "--workspace-toml", str(root / "Cargo.toml")],
+        cwd=root, text=True, capture_output=True, check=False,
+        env={**os.environ, "CARGO_NET_OFFLINE": "true"},
+    )
+
+
+def test_real_cargo_rejects_cron_normal_dependency_on_private_storage(tmp_path: Path) -> None:
+    result = cargo_dependency_check(tmp_path)
+    assert result.returncode != 0
+    assert "normal dependency is not publishable: sc-cron -> sc-storage" in result.stderr
+    assert "normal dependency missing from the publish list: sc-cron -> sc-storage" in result.stderr
+
+
+def test_listing_private_storage_does_not_make_the_normal_dependency_publishable(tmp_path: Path) -> None:
+    result = cargo_dependency_check(tmp_path, listed_storage=True)
+    assert result.returncode != 0
+    assert "normal dependency is not publishable: sc-cron -> sc-storage" in result.stderr
+    assert "normal dependency missing from the publish list" not in result.stderr
+
+
+def test_real_cargo_rejects_unlisted_dependency_outside_workspace(tmp_path: Path) -> None:
+    result = cargo_dependency_check(tmp_path, publish_storage=True, excluded=True)
+    assert result.returncode != 0
+    assert "normal dependency missing from the publish list: sc-cron -> sc-storage" in result.stderr
+    assert "publishable crate missing from the publish list" not in result.stderr
+
+
+def test_real_cargo_accepts_listed_publishable_normal_dependency(tmp_path: Path) -> None:
+    result = cargo_dependency_check(tmp_path, publish_storage=True, listed_storage=True)
+    assert result.returncode == 0, result.stderr
+
+
+def test_private_dev_and_build_dependencies_are_not_normal_edges(tmp_path: Path) -> None:
+    for table in ["dev-dependencies", "build-dependencies"]:
+        result = cargo_dependency_check(tmp_path / table, table=table)
+        assert result.returncode == 0, result.stderr
+
+
+def test_optional_renamed_target_specific_normal_dependency_is_checked(tmp_path: Path) -> None:
+    result = cargo_dependency_check(
+        tmp_path, table="target.'cfg(windows)'.dependencies", renamed=True, optional=True,
+    )
+    assert result.returncode != 0
+    assert "normal dependency is not publishable: sc-cron -> sc-storage" in result.stderr
+
+
+def test_registry_normal_dependencies_do_not_need_local_release_entries(tmp_path: Path) -> None:
+    root = consumer(tmp_path, listed=["kept"], crates={"kept": True}, declared=True)
+    data = json.loads((root / "metadata.json").read_text())
+    data["packages"][0]["dependencies"] = [{"name": "serde", "kind": None, "path": None}]
+    write(root / "metadata.json", json.dumps(data))
+    result = preflight(root)
+    assert result.returncode == 0, result.stderr
