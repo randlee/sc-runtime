@@ -18,7 +18,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{OsStr, OsString};
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -314,11 +314,7 @@ impl StandardLayers {
                     layers = layers.push(env);
                 }
             }
-            let (here, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.inserted)
-                .into_iter()
-                .partition(|(after, _)| *after == slot);
-            self.inserted = rest;
-            for (_, source) in here {
+            for (_, source) in self.inserted.extract_if(.., |(after, _)| *after == slot) {
                 layers = layers.push_boxed(source);
             }
         }
@@ -360,35 +356,27 @@ impl StandardLayers {
             return Vec::new();
         }
         let context = &self.context;
-        let (folder, plain, local) = match slot {
-            Slot::System => (context.system_dir.clone(), true, true),
-            Slot::User => (context.user_dir(), true, true),
-            Slot::Project => (context.project_dir(), true, false),
-            Slot::Local => (context.project_dir(), false, true),
+        let (folder, suffixes): (_, &[&str]) = match slot {
+            Slot::System => (context.system_dir.clone(), &["", ".local"]),
+            Slot::User => (context.user_dir(), &["", ".local"]),
+            Slot::Project => (context.project_dir(), &[""]),
+            Slot::Local => (context.project_dir(), &[".local"]),
             _ => return Vec::new(),
         };
         let Some(folder) = folder else {
             return Vec::new();
         };
-        let suffixes = [(plain, ""), (local, ".local")];
         let mut files = Vec::new();
-        for (wanted, suffix) in suffixes {
-            if !wanted {
-                continue;
-            }
+        for suffix in suffixes {
             for product in &context.products {
-                files.push(self.product_file(&folder, product, suffix));
+                files.push(StemSource {
+                    folder: folder.clone(),
+                    stem: format!("{product}{suffix}"),
+                    accepted: self.accepts.get(product).cloned(),
+                });
             }
         }
         files
-    }
-
-    fn product_file(&self, folder: &Path, product: &AppName, suffix: &str) -> StemSource {
-        StemSource {
-            folder: folder.to_owned(),
-            stem: format!("{product}{suffix}"),
-            accepted: self.accepts.get(product).cloned(),
-        }
     }
 }
 
