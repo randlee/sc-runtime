@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 use std::sync::Arc;
 use std::time::Duration;
 

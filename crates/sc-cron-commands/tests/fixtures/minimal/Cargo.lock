@@ -1733,6 +1733,7 @@ dependencies = [
  "rusqlite",
  "sc-command",
  "sc-observability-types",
+ "sc-storage",
  "serde",
  "serde_json",
  "tempfile",
@@ -1785,6 +1786,10 @@ dependencies = [
  "thiserror",
  "time",
 ]
+
+[[package]]
+name = "sc-storage"
+version = "0.4.0"
 
 [[package]]
 name = "schemars"

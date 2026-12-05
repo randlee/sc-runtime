@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! The reload poll (REQ-CRON-0014): a worker reloads the active schedules at
 //! least once per interval whatever the rows are, so a schedule started,
 //! restarted, enabled or stopped by another process is noticed with no signal.

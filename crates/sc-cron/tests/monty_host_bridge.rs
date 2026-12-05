@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Public scheduler tests for the immutable application registry and CLI adapters.
 #![expect(clippy::expect_used, reason = "integration assertions")]
 

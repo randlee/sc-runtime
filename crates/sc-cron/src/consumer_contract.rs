@@ -54,6 +54,19 @@ impl StoreOperationContext {
         Ok(())
     }
 
+    pub(crate) fn admit_write(&self) -> Result<(), CronError> {
+        self.check()?;
+        if self
+            .state
+            .admit_commit(self.cleanup, self.external_deadline())
+        {
+            Ok(())
+        } else {
+            self.check()?;
+            Err(crate::error::deadline_exceeded())
+        }
+    }
+
     /// Derives a child retaining the same shared cancellation state.
     #[must_use]
     pub fn with_deadline(&self, deadline: Instant) -> Self {
@@ -443,7 +456,6 @@ mod tests {
             if error.kind() == StoreErrorKind::DeadlineExceeded
                 && error.context() == "operation_deadline_exceeded"));
     }
-
     #[test]
     fn rusqlite_hooks_and_interrupt_are_available() {
         let mut connection = rusqlite::Connection::open_in_memory().expect("database");

@@ -5,7 +5,7 @@
 //! the validated types ([`ScheduleName`](crate::ScheduleName),
 //! [`CronExpr`](crate::CronExpr), [`RunTimeout`](crate::RunTimeout)) and by
 //! the payload check that both [`Scheduler::start`](crate::Scheduler::start)
-//! and [`SqliteScheduleStore`](crate::SqliteScheduleStore) apply, and again
+//! and [`CronStorage`](crate::CronStorage) apply, and again
 //! by table CHECKs.
 //!
 //! Row count is not capped unless the embedder passes [`ScheduleLimits`]

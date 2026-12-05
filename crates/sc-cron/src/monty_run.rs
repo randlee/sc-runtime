@@ -108,7 +108,7 @@ pub(crate) struct FeedEnv {
     pub(crate) hosts: Arc<MontyHostRegistry>,
     pub(crate) environment: Arc<EnvironmentSnapshot>,
     pub(crate) logger: sc_command::observability::SharedCanonicalLog,
-    pub(crate) correlation: crate::worker::RunCorrelation,
+    pub(crate) correlation: crate::RunCorrelation,
 }
 
 impl FeedLaunch {

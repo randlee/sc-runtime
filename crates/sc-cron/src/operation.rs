@@ -2,6 +2,7 @@
 use crate::{CronError, ShutdownBudget, ShutdownStatus};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
+tokio::task_local! { pub(crate) static PHYSICAL: Arc<PhysicalGuard>; }
 use tokio::sync::{Notify, watch};
 
 struct State {
@@ -21,7 +22,9 @@ struct State {
 pub(crate) struct Controller {
     state: Arc<Mutex<State>>,
     pub(crate) changed: Arc<Notify>,
-    tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+    executor: Mutex<Option<crate::operation_executor::Executor>>,
+    #[cfg(test)]
+    executor_gate: Mutex<Option<watch::Receiver<bool>>>,
     status: watch::Sender<ShutdownStatus>,
     runtime: Mutex<Option<tokio::runtime::Handle>>,
     #[cfg(test)]
@@ -58,7 +61,9 @@ impl Controller {
                 worker_finished: false,
             })),
             changed: Arc::new(Notify::new()),
-            tasks: Mutex::new(Vec::new()),
+            executor: Mutex::new(None),
+            #[cfg(test)]
+            executor_gate: Mutex::new(None),
             status: watch::channel(ShutdownStatus::Running).0,
             runtime: Mutex::new(None),
             #[cfg(test)]
@@ -348,10 +353,12 @@ impl Controller {
     pub(crate) fn cleanup_outcome(&self) -> Option<crate::TransactionOutcome> {
         self.lock().cleanup
     }
+    #[cfg(feature = "blocking")]
     pub(crate) fn add_interrupt(&self, handle: Arc<rusqlite::InterruptHandle>, cleanup: bool) {
         self.lock().interrupts.push((handle, cleanup));
         self.interrupt_if_expired();
     }
+    #[cfg(feature = "blocking")]
     pub(crate) fn remove_interrupt(&self, handle: &Arc<rusqlite::InterruptHandle>) {
         self.lock()
             .interrupts
@@ -365,17 +372,27 @@ impl Controller {
         let state = self.lock();
         (state.active, state.commands)
     }
+    #[cfg(test)]
+    pub(crate) fn hold_executor(&self) -> watch::Sender<bool> {
+        let (release, gate) = watch::channel(false);
+        *self.executor_gate.lock().unwrap() = Some(gate);
+        release
+    }
     pub(crate) async fn run<T: Send + 'static>(
         &self,
         guard: PhysicalGuard,
-        operation: impl FnOnce() -> Result<T, CronError> + Send + 'static,
+        operation: impl std::future::Future<Output = Result<T, CronError>> + Send + 'static,
     ) -> Result<T, CronError> {
         let (send, receive) = tokio::sync::oneshot::channel();
-        let task = tokio::task::spawn_blocking(move || {
-            let _physical = guard;
-            operation()
-        });
-        let owner = tokio::spawn(async move {
+        #[cfg(test)]
+        let gate = self.executor_gate.lock().unwrap().clone();
+        let owner = async move {
+            #[cfg(test)]
+            if let Some(mut gate) = gate {
+                let _ = gate.wait_for(|released| *released).await;
+            }
+            let task =
+                tokio::spawn(async move { PHYSICAL.scope(Arc::new(guard), operation).await });
             let result = task
                 .await
                 .map_err(|error| {
@@ -385,19 +402,38 @@ impl Controller {
                 })
                 .and_then(|result| result);
             let _ = send.send(result);
-        });
+        };
         {
-            let mut tasks = self
-                .tasks
+            let mut executor = self
+                .executor
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            tasks.retain(|task| !task.is_finished());
-            tasks.push(owner);
+            if executor.is_none() {
+                *executor = Some(crate::operation_executor::Executor::start().map_err(
+                    |error| {
+                        crate::StoreError::new(
+                            crate::StoreErrorKind::Unavailable,
+                            "store_executor_start_failed",
+                        )
+                        .with_source(error)
+                    },
+                )?);
+            }
+            executor
+                .as_ref()
+                .expect("executor initialized")
+                .submit(Box::pin(owner))
+                .map_err(|_| {
+                    crate::StoreError::new(
+                        crate::StoreErrorKind::Unavailable,
+                        "store_executor_stopped",
+                    )
+                })?;
         }
         receive.await.map_err(|_| {
-            refusal(
-                crate::StoreErrorKind::Unavailable,
-                crate::error::StoreErrorReason::StoreOwnerFailed,
+            crate::StoreError::new(
+                crate::StoreErrorKind::Indeterminate,
+                "operation_persistence_indeterminate",
             )
         })?
     }
@@ -406,15 +442,6 @@ impl Controller {
             let notified = self.changed.notified();
             tokio::pin!(notified);
             notified.as_mut().enable();
-            let tasks = std::mem::take(
-                &mut *self
-                    .tasks
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner),
-            );
-            for task in tasks {
-                let _ = task.await;
-            }
             if self.lock().active == 0 {
                 return;
             }

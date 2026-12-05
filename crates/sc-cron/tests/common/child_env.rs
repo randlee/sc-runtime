@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Declared tool and platform inputs for test-owned child processes.
 use std::ffi::OsStr;
 use std::process::Command;
