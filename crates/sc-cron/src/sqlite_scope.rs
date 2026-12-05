@@ -63,14 +63,6 @@ fn scoped_busy(attempt: i32) -> bool {
     check().is_ok()
 }
 
-pub(super) fn with_provider<S, T>(
-    context: &StoreOperationContext,
-    provider: &S,
-    operation: impl FnOnce(&S) -> Result<T, CronError>,
-) -> Result<T, CronError> {
-    with_scope(context, || operation(provider))
-}
-
 pub(super) fn with_scope<T>(
     context: &StoreOperationContext,
     operation: impl FnOnce() -> Result<T, CronError>,

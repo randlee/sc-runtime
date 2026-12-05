@@ -314,12 +314,12 @@ impl ScheduleStore for SqliteScheduleStore {
         context: &crate::StoreOperationContext,
         operation: impl FnOnce(&SqliteScheduleStore) -> Result<T, CronError>,
     ) -> Result<T, CronError> {
-        let result = scope::with_provider(context, self, |store| {
-            let result = operation(store);
+        let result = scope::with_scope(context, || {
+            let result = operation(self);
             #[cfg(test)]
             if result.is_ok()
                 && scope::has_committed()
-                && store
+                && self
                     .lose_write_result
                     .swap(false, std::sync::atomic::Ordering::AcqRel)
             {
