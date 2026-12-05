@@ -1,11 +1,15 @@
 //! The scenario table is the shared behavior contract for each CronStore.
 use std::num::NonZeroUsize;
+use std::sync::Arc;
 use std::time::Duration;
 
 use sc_cron::{
-    CronRow, CronStorage, Generation, NewSchedule, RunOutcome, ScheduleLimits, ScheduleQuery,
-    ScheduleSelection, ScheduleSpec, Timestamp,
+    AsyncStore, CronError, CronRow, CronStorage, Generation, ManualClock, NewSchedule, RunOutcome,
+    ScheduleLimits, ScheduleQuery, ScheduleSelection, ScheduleSpec, Scheduler, SeqJitter,
+    Timestamp,
 };
+#[cfg(feature = "blocking")]
+use sc_cron::{ScheduleStore, SqliteScheduleStore};
 use sc_storage::conformance::MemoryStorage;
 use sc_storage::{AtomicStorage, StorageError, StorageErrorKind, TransactionMode, TransactionSpec};
 
@@ -27,15 +31,28 @@ fn new_schedule(name: &str) -> NewSchedule {
     }
 }
 
+async fn assert_self_flag_is_rejected<S: AsyncStore + 'static>(
+    scheduler: &Scheduler<S, ManualClock, SeqJitter>,
+) -> sc_cron::Schedule {
+    let spec = new_schedule("self-flag").spec;
+    let before = scheduler.start_async(spec.clone()).await.unwrap();
+    let result = scheduler
+        .replace_and_set_enabled_async(spec.clone(), false, vec![(spec.name.clone(), true)])
+        .await;
+    assert!(matches!(result, Err(CronError::InvalidSpec(_))));
+    before
+}
+
 #[tokio::test]
 async fn memory_storage_runs_the_cron_store_scenario_table() {
     let memory = MemoryStorage::new();
-    let store = CronStorage::new(memory.clone(), ScheduleLimits::default());
+    let store = Arc::new(CronStorage::new(memory.clone(), ScheduleLimits::default()));
     let scenarios = [
         "create and reject duplicate active name",
         "query bounded pages in ascending id order by selection",
         "toggle enabled state without ending the schedule",
         "replace an active row and advance its generation",
+        "reject self-flag replacement without changing either store",
         "fence stale generations",
     ];
     let mut first = None;
@@ -113,6 +130,33 @@ async fn memory_storage_runs_the_cron_store_scenario_table() {
                 assert_eq!(replacement.id, before.id);
                 assert_eq!(replacement.generation.get(), before.generation.get() + 1);
                 first = Some(replacement);
+            }
+            "reject self-flag replacement without changing either store" => {
+                let scheduler = Scheduler::new(
+                    Arc::clone(&store),
+                    Arc::new(ManualClock::new(at().as_datetime())),
+                    Arc::new(SeqJitter::default()),
+                );
+                let before = assert_self_flag_is_rejected(&scheduler).await;
+                let after = store.get(before.id).await.unwrap().unwrap();
+                assert_eq!(after, before);
+                assert_eq!(after.generation, before.generation);
+
+                #[cfg(feature = "blocking")]
+                {
+                    let legacy = Arc::new(
+                        SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).unwrap(),
+                    );
+                    let legacy_scheduler = Scheduler::new(
+                        Arc::clone(&legacy),
+                        Arc::new(ManualClock::new(at().as_datetime())),
+                        Arc::new(SeqJitter::default()),
+                    );
+                    let legacy_before = assert_self_flag_is_rejected(&legacy_scheduler).await;
+                    let legacy_after = legacy.get(legacy_before.id).unwrap().unwrap();
+                    assert_eq!(legacy_after, legacy_before);
+                    assert_eq!(legacy_after.generation, legacy_before.generation);
+                }
             }
             _ => unreachable!("scenario table entry"),
         }

@@ -207,11 +207,6 @@ impl CronStorage {
         created_at: Timestamp,
         flags: &[(ScheduleName, bool)],
     ) -> Result<Option<Schedule>, CronError> {
-        if flags.iter().any(|(name, _)| *name == schedule.spec.name) {
-            return Err(CronError::InvalidSpec(
-                "flags include the replaced schedule".into(),
-            ));
-        }
         self.replace_scoped(schedule, enabled, created_at, flags, None)
             .await
     }
@@ -223,6 +218,11 @@ impl CronStorage {
         flags: &[(ScheduleName, bool)],
         context: Option<StoreOperationContext>,
     ) -> Result<Option<Schedule>, CronError> {
+        if flags.iter().any(|(name, _)| name == &schedule.spec.name) {
+            return Err(CronError::InvalidSpec(
+                "flags include the replaced schedule".into(),
+            ));
+        }
         self.admit(schedule, created_at, Mode::Replace(enabled), flags, context)
             .await
     }
