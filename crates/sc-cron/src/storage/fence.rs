@@ -43,6 +43,10 @@ pub(crate) fn apply_change(row: &mut CronRow, change: &Change) -> bool {
     true
 }
 
+pub(crate) fn prepare_change(row: &mut CronRow, generation: Generation, change: &Change) -> bool {
+    crate::store_core::generation_is_current(row, generation) && apply_change(row, change)
+}
+
 impl CronStorage {
     pub(crate) async fn change(
         &self,
@@ -70,10 +74,7 @@ impl CronStorage {
                         else {
                             return Ok(Box::new(false) as Value);
                         };
-                        if !crate::store_core::generation_is_current(&row, generation) {
-                            return Ok(Box::new(false) as Value);
-                        }
-                        if !apply_change(&mut row, &change) {
+                        if !prepare_change(&mut row, generation, &change) {
                             return Ok(Box::new(false) as Value);
                         }
                         mutated.store(true, std::sync::atomic::Ordering::Release);

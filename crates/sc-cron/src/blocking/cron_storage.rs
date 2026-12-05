@@ -174,10 +174,7 @@ fn change_row(
     let Some(mut row) = tx.read::<CronRow>(&[StorageValue::Integer(id)])? else {
         return Ok(false);
     };
-    if !store_core::generation_is_current(&row, generation) {
-        return Ok(false);
-    }
-    if !crate::storage::apply_change(&mut row, change) {
+    if !crate::storage::prepare_change(&mut row, generation, change) {
         return Ok(false);
     }
     mutated.store(true, Ordering::Release);
@@ -206,30 +203,15 @@ impl BlockingCronStorage {
                     && let Err(error) = context.admit_write()
                 {
                     refusal = Some(error.clone());
-                    return Err(StorageError::new(
-                        sc_storage::StorageErrorKind::Other,
-                        "CRON.REFUSED",
-                        "cron admission refused",
-                        false,
-                        "Do not replay.",
-                    )
-                    .with_source(error));
+                    return Err(crate::storage::adapter::admission_refusal(error));
                 }
                 admitted = true;
                 Ok(Box::new(value) as Value)
             },
         );
         let changed = mutated.load(Ordering::Acquire);
-        let late = self
-            .context
-            .as_ref()
-            .and_then(StoreOperationContext::deadline)
-            .is_some_and(|cutoff| std::time::Instant::now() >= cutoff);
-        let admission = if admitted {
-            crate::CommitAdmission::Admitted
-        } else {
-            crate::CommitAdmission::NotAttempted
-        };
+        let (late, admission) =
+            crate::storage::adapter::mutation_observation(self.context.as_ref(), admitted);
         let finished = crate::storage::adapter::finish_mutation(
             &self.quarantined,
             result,
@@ -285,14 +267,7 @@ impl BlockingCronStorage {
         mode: Mode,
         flags: &[(ScheduleName, bool)],
     ) -> Result<Option<Schedule>, CronError> {
-        if matches!(mode, Mode::Replace(_))
-            && store_core::replace_flags_include_schedule(&schedule.spec.name, flags)
-        {
-            return Err(CronError::InvalidSpec(
-                "flags include the replaced schedule".into(),
-            ));
-        }
-        let row = new_row(schedule, at, mode)?;
+        let row = new_row(schedule, at, mode, flags)?;
         let result = self.mutate("cron create", |tx, mutated| {
             macro_rules! wait {
                 ($operation:expr) => {

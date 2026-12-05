@@ -120,14 +120,7 @@ impl CronStorage {
                             .lock()
                             .unwrap_or_else(std::sync::PoisonError::into_inner) =
                             Some(error.clone());
-                        return Err(StorageError::new(
-                            sc_storage::StorageErrorKind::Other,
-                            "CRON.REFUSED",
-                            "cron admission refused",
-                            false,
-                            "Do not replay.",
-                        )
-                        .with_source(error));
+                        return Err(admission_refusal(error));
                     }
                     admitted.store(true, Ordering::Release);
                     Ok(value)
@@ -140,15 +133,8 @@ impl CronStorage {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take();
         let changed = mutated.load(Ordering::Acquire);
-        let late = context
-            .as_ref()
-            .and_then(crate::StoreOperationContext::deadline)
-            .is_some_and(|cutoff| std::time::Instant::now() >= cutoff);
-        let admission = if admitted.load(Ordering::Acquire) {
-            crate::CommitAdmission::Admitted
-        } else {
-            crate::CommitAdmission::NotAttempted
-        };
+        let (late, admission) =
+            mutation_observation(context.as_ref(), admitted.load(Ordering::Acquire));
         finish_mutation(
             &self.quarantined,
             result,
@@ -159,6 +145,32 @@ impl CronStorage {
             admission,
         )
     }
+}
+
+pub(crate) fn admission_refusal(error: CronError) -> StorageError {
+    StorageError::new(
+        sc_storage::StorageErrorKind::Other,
+        "CRON.REFUSED",
+        "cron admission refused",
+        false,
+        "Do not replay.",
+    )
+    .with_source(error)
+}
+
+pub(crate) fn mutation_observation(
+    context: Option<&crate::StoreOperationContext>,
+    admitted: bool,
+) -> (bool, crate::CommitAdmission) {
+    let late = context
+        .and_then(crate::StoreOperationContext::deadline)
+        .is_some_and(|cutoff| std::time::Instant::now() >= cutoff);
+    let admission = if admitted {
+        crate::CommitAdmission::Admitted
+    } else {
+        crate::CommitAdmission::NotAttempted
+    };
+    (late, admission)
 }
 
 pub(crate) fn finish_mutation(

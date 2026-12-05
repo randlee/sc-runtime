@@ -32,7 +32,15 @@ pub(crate) fn new_row(
     schedule: &NewSchedule,
     created_at: Timestamp,
     mode: Mode,
+    flags: &[(ScheduleName, bool)],
 ) -> Result<CronRow, CronError> {
+    if matches!(mode, Mode::Replace(_))
+        && store_core::replace_flags_include_schedule(&schedule.spec.name, flags)
+    {
+        return Err(CronError::InvalidSpec(
+            "flags include the replaced schedule".into(),
+        ));
+    }
     schedule.spec.validate_environment()?;
     let (kind, module, source) = schedule.spec.hook.stored();
     let row = CronRow {
@@ -251,11 +259,6 @@ impl CronStorage {
         flags: &[(ScheduleName, bool)],
         context: Option<StoreOperationContext>,
     ) -> Result<Option<Schedule>, CronError> {
-        if store_core::replace_flags_include_schedule(&schedule.spec.name, flags) {
-            return Err(CronError::InvalidSpec(
-                "flags include the replaced schedule".into(),
-            ));
-        }
         self.admit(schedule, created_at, Mode::Replace(enabled), flags, context)
             .await
     }
@@ -267,7 +270,7 @@ impl CronStorage {
         flags: &[(ScheduleName, bool)],
         context: Option<StoreOperationContext>,
     ) -> Result<Option<Schedule>, CronError> {
-        let row = new_row(schedule, created_at, mode)?;
+        let row = new_row(schedule, created_at, mode, flags)?;
         let name = schedule.spec.name.clone();
         let spec = TransactionSpec::new("cron create", TransactionMode::ReadWrite);
         let mutated = Arc::new(AtomicBool::new(false));
