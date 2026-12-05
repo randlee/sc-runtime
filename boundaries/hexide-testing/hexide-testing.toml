@@ -1,0 +1,42 @@
+boundary_id = "BOUNDARY-hexide-testing"
+owner_package = "hexide-testing"
+owner_crate_path = "hexide_testing"
+name = "hexide-testing"
+
+[public]
+facade = "HANG_GUARD, Now, Wait, Cancelled, virtual_time, recv_guarded, await_guarded, child"
+
+[implementation]
+type = "library"
+module = "hexide_testing"
+visibility = "public"
+constructor = "public"
+
+[composition]
+roots = []
+
+[dependencies]
+allowed_dependents = []
+allowed_dependencies = []
+forbidden_edges = [
+  "hexide-testing -> sc-storage",
+  "hexide-testing -> sc-config",
+  "hexide-testing -> sc-config-py",
+  "hexide-testing -> sc-transport",
+  "hexide-testing -> sc-command",
+  "hexide-testing -> sc-runtime",
+  "hexide-testing -> sc-cron",
+  "hexide-testing -> sc-cron-commands",
+  "hexide-testing -> sc-runtime-db-sqlite",
+]
+
+[references]
+scope = "outside_owner_crate"
+forbidden = []
+
+[testing]
+allowed_test_double_paths = []
+forbidden_test_bypasses = []
+
+[status]
+state = "concrete_landed"
