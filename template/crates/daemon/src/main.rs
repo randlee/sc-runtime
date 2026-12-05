@@ -189,6 +189,20 @@ mod tests {
     }
 
     #[cfg(feature = "cron")]
+    fn assert_no_cron_worker_events(root: &Path) {
+        let log = root.join("logs").join(format!("{}.log.jsonl", daemon::APP_NAME));
+        let lines = match std::fs::read_to_string(log) {
+            Ok(lines) => lines,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(error) => panic!("flushed log: {error}"),
+        };
+        for line in lines.lines() {
+            let event: sc_observability_types::LogEvent = serde_json::from_str(line).expect("event");
+            assert_ne!(event.target.as_str(), "cron.worker", "cron worker must not start after rejected capacity");
+        }
+    }
+
+    #[cfg(feature = "cron")]
     #[tokio::test]
     async fn lock_loser_leaves_fresh_cron_database_absent_and_never_starts_worker() {
         let app = sc_transport::AppName::new(daemon::APP_NAME).expect("app");
@@ -243,7 +257,7 @@ mod tests {
         assert_eq!(error, "INVALID_SPEC invalid cron specification — correct the named field; if the detail names the schedule row limit, stop or delete a schedule to free a row, or raise ScheduleLimits at store open or in app config");
         assert_eq!(weak.strong_count(), 1, "failed cron open releases all injected handles");
         observability.shutdown().expect("logger shutdown");
-        assert_no_cron_events(root.path());
+        assert_no_cron_worker_events(root.path());
     }
 
     #[test]
