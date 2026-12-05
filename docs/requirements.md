@@ -448,7 +448,9 @@ test. Routing CI through the same recipes means a green local `just lint` and
 ## REQ-RUN-0005: Boundary manifests for every crate
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0
+**Created:** 2026-09-19
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -564,10 +566,12 @@ Manifest format: one or more TOML files under `boundaries/<crate>/` at the repos
 
 ATM crates: packages `agent-team-mail`, `agent-team-mail-core`, and `atm-*`.
 
-Permissions: Under ADR-RUN-0017, `sc-cron` may depend on `sc-command` at the shared workspace version, defaults off and no features. `sc-observability-types` is an allowed dependency of `sc-command`, `sc-runtime`, and `sc-cron`. `sc-cron` and `sc-runtime-db-sqlite` may depend on `sc-storage`. The `sc-cron-commands` adapter may depend on defaults-off `sc-command`; it may depend on `sc-cron` only with the non-default scheduler feature enabled.
+Permissions: Under ADR-RUN-0017, `sc-cron` may depend on `sc-command` at the shared workspace version, defaults off and no features. `sc-observability-types` is an allowed dependency of `sc-command`, `sc-runtime`, and `sc-cron`. The `sc-cron-commands` adapter may depend on defaults-off `sc-command`; it may depend on `sc-cron` only with the non-default scheduler feature enabled.
 
 **MUST statements:**
 
+- `sc-cron` MUST depend on `sc-storage`.
+- `sc-runtime-db-sqlite` MUST depend on `sc-storage`.
 - The normal/build dependency closures of `sc-config`, `sc-transport`, `sc-command`, `sc-runtime` and `sc-cron` MUST exclude `sc-observability` and `sc-observability-otlp` by resolved package identity, including renamed and transitive dependencies.
 - For each workspace member in the table of [REQ-RUN-0001](requirements.md), the repository MUST contain a boundary manifest in the Manifest format.
 - Each manifest MUST record the crate's public facade (the items it exports) in `[public] facade`.
@@ -594,7 +598,7 @@ Permissions: Under ADR-RUN-0017, `sc-cron` may depend on `sc-command` at the sha
 - The `sc-config-py` manifest's `allowed_dependents` MUST be empty.
 - The `sc-runtime` manifest's `allowed_dependents` MUST be empty.
 - The `sc-runtime-db-sqlite` manifest's `allowed_dependents` MUST be empty.
-- The `sc-cron` manifest's `allowed_dependents` MUST be empty, subject to the Phase C adapter permission above.
+- The `sc-cron` manifest's `allowed_dependents` MUST be empty.
 - The `sc-runtime` manifest's `forbidden_edges` MUST include `sc-runtime -> sc-config`.
 
 **MUST NOT statements:**
