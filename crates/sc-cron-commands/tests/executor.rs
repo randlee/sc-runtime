@@ -372,7 +372,7 @@ async fn child_deadline_and_shared_cancellation_use_normal_public_control() {
         .await
         .into_result()
         .unwrap_err();
-    assert_eq!(error.code, "CRON.CANCELLED");
+    assert_eq!(error.code.as_str(), "CRON.CANCELLED");
     assert_eq!(operations.calls.lock().unwrap().len(), 1);
     control.finish_application_shutdown().unwrap();
     let (operations, _, _, executor) = fixture();
