@@ -395,54 +395,38 @@ impl utoipa::PartialSchema for ErrorKind {
 #[cfg(feature = "schema")]
 impl utoipa::ToSchema for ErrorKind {}
 #[cfg(feature = "schema")]
+fn op_error_schema(kind: Value) -> serde_json::Map<String, Value> {
+    serde_json::Map::from_iter([
+        ("type".into(), serde_json::json!("object")),
+        ("additionalProperties".into(), serde_json::json!(false)),
+        ("required".into(), serde_json::json!(OP_ERROR_KEYS)),
+        (
+            "properties".into(),
+            serde_json::json!({
+                "kind":kind,"code":{"type":"string"},"message":{"type":"string"},
+                "details":{"type":["object","array","string","number","boolean","null"]},
+                "suggested_action":{"type":["string","null"]}
+            }),
+        ),
+    ])
+}
+
+#[cfg(feature = "schema")]
 impl schemars::JsonSchema for OpError {
     fn schema_name() -> std::borrow::Cow<'static, str> {
         "OpError".into()
     }
     fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        serde_json::Map::from_iter([
-            ("type".into(), serde_json::json!("object")),
-            ("additionalProperties".into(), serde_json::json!(false)),
-            ("required".into(), serde_json::json!(OP_ERROR_KEYS)),
-            ("properties".into(), serde_json::json!({
-                "kind":ErrorKind::json_schema(generator),"code":{"type":"string"},"message":{"type":"string"},
-                "details":{"type":["object","array","string","number","boolean","null"]},
-                "suggested_action":{"type":["string","null"]}
-            }))
-        ]).into()
+        op_error_schema(ErrorKind::json_schema(generator).to_value()).into()
     }
 }
 #[cfg(feature = "schema")]
 impl utoipa::PartialSchema for OpError {
     fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
-        use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, SchemaType, Type};
-        OP_ERROR_KEYS
-            .into_iter()
-            .fold(
-                ObjectBuilder::new()
-                    .schema_type(Type::Object)
-                    .additional_properties(Some(AdditionalProperties::FreeForm(false))),
-                |builder, key| builder.required(key),
-            )
-            .property("kind", ErrorKind::schema())
-            .property("code", ObjectBuilder::new().schema_type(Type::String))
-            .property("message", ObjectBuilder::new().schema_type(Type::String))
-            .property(
-                "details",
-                ObjectBuilder::new().schema_type(SchemaType::Array(vec![
-                    Type::Object,
-                    Type::Array,
-                    Type::String,
-                    Type::Number,
-                    Type::Boolean,
-                    Type::Null,
-                ])),
-            )
-            .property(
-                "suggested_action",
-                ObjectBuilder::new().schema_type(SchemaType::Array(vec![Type::String, Type::Null])),
-            )
-            .into()
+        serde_json::from_value(Value::Object(op_error_schema(
+            serde_json::to_value(ErrorKind::schema()).expect("ErrorKind schema serializes"),
+        )))
+        .expect("operation error schema is valid OpenAPI")
     }
 }
 #[cfg(feature = "schema")]
