@@ -18,8 +18,23 @@ PROTECTED_FEATURES = {
 }
 
 
+def feature_reaches(features, roots, target):
+    """Return whether root features activate target through local features."""
+    pending = list(roots)
+    visited = set()
+    while pending:
+        feature = pending.pop()
+        if feature == target:
+            return True
+        if feature in visited:
+            continue
+        visited.add(feature)
+        pending.extend(features.get(feature, []))
+    return False
+
+
 def production_enablers(metadata):
-    """Find resolved workspace packages that can enable protected features."""
+    """Find workspace packages that can enable protected features in production."""
     packages = metadata["packages"]
     protected_dirs = {
         name: {
@@ -30,14 +45,9 @@ def production_enablers(metadata):
         | {protected["manifest"].parent}
         for name, protected in PROTECTED_FEATURES.items()
     }
-    protected_manifests = {
-        protected["manifest"] for protected in PROTECTED_FEATURES.values()
-    }
     findings = {}
 
     for package in packages:
-        if Path(package["manifest_path"]).resolve() in protected_manifests:
-            continue
         aliases = {name: set() for name in PROTECTED_FEATURES}
         direct = []
         for dependency in package.get("dependencies", []):
@@ -66,6 +76,17 @@ def production_enablers(metadata):
                     ):
                         forwarded.append(f"feature {feature} forwards {value}")
         reasons = direct + forwarded
+        for name, protected in PROTECTED_FEATURES.items():
+            if Path(package["manifest_path"]).resolve() != protected["manifest"]:
+                continue
+            if feature_reaches(
+                package.get("features", {}),
+                ["default"],
+                protected["feature"],
+            ):
+                reasons.append(
+                    f"default feature closure enables {protected['feature']}"
+                )
         if reasons:
             findings[package["manifest_path"]] = reasons
     return findings
@@ -101,28 +122,41 @@ def dependency(name, *, package_name="sc-storage", rename=None, kind=None, featu
     }
 
 
-def workspace_package(*, dependencies=(), features=None):
+def workspace_package(
+    *,
+    name="consumer",
+    manifest_path="/workspace/crates/consumer/Cargo.toml",
+    dependencies=(),
+    features=None,
+):
     return {
-        "name": "consumer",
-        "id": "path+file:///workspace/crates/consumer#0.1.0",
-        "manifest_path": "/workspace/crates/consumer/Cargo.toml",
+        "name": name,
+        "id": f"path+file://{manifest_path}#0.1.0",
+        "manifest_path": manifest_path,
         "dependencies": list(dependencies),
         "features": features or {},
     }
 
 
-def sample_metadata(package, *, package_name="sc-storage"):
-    protected = PROTECTED_FEATURES[package_name]
-    return {
-        "packages": [
-            {
-                "name": package_name,
-                "id": f"path+file://{protected['manifest'].parent}#0.4.0",
-                "manifest_path": str(protected["manifest"]),
-            },
-            package,
-        ]
-    }
+def sample_metadata(package, *, protected_features=None):
+    protected_features = protected_features or {}
+    packages = []
+    for name, protected in PROTECTED_FEATURES.items():
+        if package["name"] == name:
+            packages.append(package)
+        else:
+            packages.append(
+                {
+                    "name": name,
+                    "id": f"path+file://{protected['manifest'].parent}#0.4.0",
+                    "manifest_path": str(protected["manifest"]),
+                    "dependencies": [],
+                    "features": protected_features.get(name, {}),
+                }
+            )
+    if package["name"] not in PROTECTED_FEATURES:
+        packages.append(package)
+    return {"packages": packages}
 
 
 class TestFeatureIsDevOnly(unittest.TestCase):
@@ -177,9 +211,7 @@ class TestFeatureIsDevOnly(unittest.TestCase):
         )
         self.assertIn(
             "dependency sqlite enables test-util",
-            production_enablers(
-                sample_metadata(package, package_name="sc-runtime-db-sqlite")
-            )[package["manifest_path"]],
+            production_enablers(sample_metadata(package))[package["manifest_path"]],
         )
 
     def test_detects_forwarded_sqlite_test_util_feature(self):
@@ -188,9 +220,7 @@ class TestFeatureIsDevOnly(unittest.TestCase):
             features={"tests": ["sqlite?/test-util"]},
         )
         self.assertEqual(
-            production_enablers(
-                sample_metadata(package, package_name="sc-runtime-db-sqlite")
-            )[package["manifest_path"]],
+            production_enablers(sample_metadata(package))[package["manifest_path"]],
             ["feature tests forwards sqlite?/test-util"],
         )
 
@@ -207,10 +237,79 @@ class TestFeatureIsDevOnly(unittest.TestCase):
             features={"tests": ["sqlite/test-util"]},
         )
         self.assertEqual(
-            production_enablers(
-                sample_metadata(package, package_name="sc-runtime-db-sqlite")
-            ),
+            production_enablers(sample_metadata(package)),
             {},
+        )
+
+    def test_checks_sqlite_production_dependencies_for_conformance(self):
+        sqlite_manifest = str(PROTECTED_FEATURES["sc-runtime-db-sqlite"]["manifest"])
+        package = workspace_package(
+            name="sc-runtime-db-sqlite",
+            manifest_path=sqlite_manifest,
+            dependencies=[dependency("storage", features=["conformance"])],
+        )
+        self.assertIn(
+            "dependency storage enables conformance",
+            production_enablers(sample_metadata(package))[sqlite_manifest],
+        )
+
+    def test_checks_forwarded_features_in_protected_sqlite_package(self):
+        sqlite_manifest = str(PROTECTED_FEATURES["sc-runtime-db-sqlite"]["manifest"])
+        package = workspace_package(
+            name="sc-runtime-db-sqlite",
+            manifest_path=sqlite_manifest,
+            dependencies=[dependency("storage")],
+            features={"conformance-tests": ["storage?/conformance"]},
+        )
+        self.assertEqual(
+            production_enablers(sample_metadata(package))[sqlite_manifest],
+            ["feature conformance-tests forwards storage?/conformance"],
+        )
+
+    def test_protected_crate_defaults_cannot_enable_test_features(self):
+        for name, protected in PROTECTED_FEATURES.items():
+            with self.subTest(crate=name):
+                self.assertIn(
+                    f"default feature closure enables {protected['feature']}",
+                    production_enablers(
+                        sample_metadata(
+                            workspace_package(),
+                            protected_features={
+                                name: {
+                                    "default": ["test-mode"],
+                                    "test-mode": [protected["feature"]],
+                                }
+                            },
+                        )
+                    )[str(protected["manifest"])],
+                )
+
+    def test_apyr_manifest_input_cannot_enable_sqlite_test_util(self):
+        package = workspace_package(
+            name="apyr",
+            manifest_path="/fixtures/apyr/Cargo.toml",
+            dependencies=[
+                dependency(
+                    "sqlite",
+                    package_name="sc-runtime-db-sqlite",
+                    features=["test-util"],
+                )
+            ],
+        )
+        self.assertIn(
+            "dependency sqlite enables test-util",
+            production_enablers(sample_metadata(package))[package["manifest_path"]],
+        )
+
+    def test_run_qa_manifest_input_cannot_enable_storage_conformance(self):
+        package = workspace_package(
+            name="run-qa",
+            manifest_path="/fixtures/run-qa/Cargo.toml",
+            dependencies=[dependency("storage", features=["conformance"])],
+        )
+        self.assertIn(
+            "dependency storage enables conformance",
+            production_enablers(sample_metadata(package))[package["manifest_path"]],
         )
 
 

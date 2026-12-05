@@ -248,7 +248,10 @@ pub(crate) mod memory {
             Arc, Condvar, Mutex,
             atomic::{AtomicU64, AtomicUsize, Ordering as AtomicOrdering},
         },
+        time::{Duration, Instant},
     };
+
+    const WAIT_PARKED_TIMEOUT: Duration = Duration::from_secs(30);
 
     #[derive(Clone, Debug)]
     pub(crate) struct StoredRow {
@@ -341,8 +344,21 @@ pub(crate) mod memory {
         pub fn wait_parked(&self) {
             let (lock, changed) = &*self.state;
             let mut state = lock.lock().expect("commit gate lock poisoned");
+            let deadline = Instant::now() + WAIT_PARKED_TIMEOUT;
             while !state.parked {
-                state = changed.wait(state).expect("commit gate lock poisoned");
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                assert!(
+                    !remaining.is_zero(),
+                    "commit did not reach the parked gate within {WAIT_PARKED_TIMEOUT:?}"
+                );
+                let (next_state, timeout) = changed
+                    .wait_timeout(state, remaining)
+                    .expect("commit gate lock poisoned");
+                state = next_state;
+                assert!(
+                    !timeout.timed_out() || state.parked,
+                    "commit did not reach the parked gate within {WAIT_PARKED_TIMEOUT:?}"
+                );
             }
         }
 
