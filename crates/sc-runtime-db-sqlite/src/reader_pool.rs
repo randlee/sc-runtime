@@ -190,6 +190,16 @@ struct WorkerState {
 }
 
 #[cfg(test)]
+impl WorkerState {
+    fn record_exit(&self, worker_exit_count: &AtomicUsize) {
+        worker_exit_count.fetch_add(1, Ordering::Relaxed);
+        if let Some(sender) = self.exited.lock().expect("test exit signal").as_ref() {
+            let _ = sender.send(());
+        }
+    }
+}
+
+#[cfg(test)]
 struct RequestTransitionGate {
     arrived: std::sync::mpsc::Sender<()>,
     release: std::sync::mpsc::Receiver<()>,
@@ -562,14 +572,7 @@ impl PoolInner {
                     pool.retire_and_replace(id);
                 }
                 #[cfg(test)]
-                {
-                    worker_exit_count.fetch_add(1, Ordering::Relaxed);
-                    if let Some(sender) =
-                        exit_state.exited.lock().expect("test exit signal").as_ref()
-                    {
-                        let _ = sender.send(());
-                    }
-                }
+                exit_state.record_exit(&worker_exit_count);
             })
             .map_err(|error| {
                 crate::error::failure(
