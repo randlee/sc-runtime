@@ -12,14 +12,14 @@ pub(crate) fn writer_loop(
 ) {
     let mut shutting_down = false;
     loop {
-        let Some(work) = runtime /* allow: dedicated writer OS thread drives its own current-thread runtime, not a Tokio worker; copied from atm-core 08db61f4 (owner 3 Dec) */ .block_on(receive_next_work(
+        let Some(work) = runtime /* allow: dedicated writer OS thread drives its own current-thread runtime, not a Tokio worker; ADR-RUN-0011 point 6 local exception; ADR-RUN-0023 owns the copied atm-core 08db61f4 SQLite thread boundary */ .block_on(receive_next_work(
             &mut receiver,
             shutting_down,
         )) else {
             break;
         };
         let mut batch = vec![work];
-        runtime /* allow: dedicated writer OS thread drives its own current-thread runtime, not a Tokio worker; copied from atm-core 08db61f4 (owner 3 Dec) */ .block_on(collect_batch(
+        runtime /* allow: dedicated writer OS thread drives its own current-thread runtime, not a Tokio worker; ADR-RUN-0011 point 6 local exception; ADR-RUN-0023 owns the copied atm-core 08db61f4 SQLite thread boundary */ .block_on(collect_batch(
                     &mut receiver,
                     &mut batch,
                     &mut shutting_down,

@@ -1,3 +1,4 @@
+#![cfg(any(feature = "async", feature = "blocking"))]
 //! Consumer-only error contract: no private adapter module is referenced.
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,

@@ -32,7 +32,7 @@ tracing = "0.1"
 sc-lint-attributes = "0.8.9"
 
 [dev-dependencies]
-hexide-testing = { version = "0.1.0", path = "../hexide-testing" }
+hexide-testing = { version = "0.1.0", path = "../hexide-testing", features = ["tokio"] }
 sc-storage = { version = "0.4.0", path = "../sc-storage", default-features = false, features = ["conformance", "blocking"] }
 rusqlite = { version = "0.43", default-features = false, features = ["functions"] }
 sc-runtime-db-sqlite = { version = "0.4.0", path = ".", default-features = false, features = ["test-util"] }

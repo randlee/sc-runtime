@@ -1,3 +1,4 @@
+#![cfg(any(feature = "async", feature = "blocking"))]
 //! This integration crate can name only the adapter's public facade.
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,

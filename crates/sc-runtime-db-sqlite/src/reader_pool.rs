@@ -403,11 +403,6 @@ impl ReaderPool {
         Ok(pool)
     }
 
-    #[cfg(all(test, feature = "async"))]
-    pub(crate) fn freeze_clock(&self) {
-        *self.inner.now.lock().expect("test clock") = Some(Instant::now());
-    }
-
     fn now(&self) -> Instant {
         #[cfg(test)]
         if let Some(now) = *self
@@ -563,7 +558,7 @@ impl ReaderPool {
                     gate.arrived
                         .send(())
                         .expect("test observes checked request");
-                    gate.release.recv().expect("test releases interruption");
+                    hexide_testing::recv_guarded(&gate.release, &"test releases interruption");
                 }
                 reservation.interrupt.interrupt();
                 true
@@ -796,7 +791,7 @@ impl PoolInner {
             gate.arrived
                 .send(())
                 .expect("test observes checked request");
-            gate.release.recv().expect("test releases quarantine");
+            hexide_testing::recv_guarded(&gate.release, &"test releases quarantine");
         }
         let _changed = worker.state.quarantined.compare_exchange(
             false,
@@ -865,11 +860,12 @@ impl PoolInner {
         }
         let replacement_id = self.next_worker_id.fetch_add(1, Ordering::Relaxed);
         let replacement = self.spawn_worker(replacement_id);
-        if replacement.is_err() {
+        if let Err(error) = &replacement {
             // The retired worker has already left the live registry.
             tracing::warn!(
                 worker_id,
                 replacement_id,
+                %error,
                 "reader worker replacement failed"
             );
         }
@@ -1092,7 +1088,7 @@ fn handle_active_request(
         gate.arrived
             .send(())
             .expect("test observes cleared request");
-        gate.release.recv().expect("test releases next activation");
+        hexide_testing::recv_guarded(&gate.release, &"test releases next activation");
     }
     false
 }
@@ -1108,30 +1104,27 @@ mod tests {
 
     // Failure-only guard, matching the repository's native-I/O test guard.
     // Expiry panics; it never decides a normal lifecycle assertion.
-    use crate::test_util::HANG_GUARD;
+    use hexide_testing::HANG_GUARD;
 
     fn signal<T>(receiver: &mpsc::Receiver<T>, message: &str) -> T {
-        receiver
-            .recv_timeout(HANG_GUARD)
-            .unwrap_or_else(|error| panic!("{message}: {error}"))
+        hexide_testing::recv_guarded(receiver, &message)
     }
 
     async fn async_signal<T>(future: impl std::future::Future<Output = T>) -> T {
-        tokio::time::timeout(HANG_GUARD, future)
-            .await
-            .expect("test signal hung")
+        hexide_testing::await_guarded(future, &"reader test signal").await
+    }
+
+    fn join_guarded(handle: std::thread::JoinHandle<()>) {
+        let (completed, completion) = mpsc::channel();
+        let helper = std::thread::spawn(move || {
+            let _ = completed.send(handle.join());
+        });
+        signal(&completion, "reader worker exit signal hung").expect("reader worker panicked");
+        helper.join().expect("join signal helper panicked");
     }
 
     fn require_worker_completion(pool: &ReaderPool) {
-        fn join(handle: std::thread::JoinHandle<()>) {
-            let (completed, completion) = mpsc::channel();
-            let helper = std::thread::spawn(move || {
-                let _ = completed.send(handle.join());
-            });
-            signal(&completion, "reader worker exit signal hung").expect("reader worker panicked");
-            helper.join().expect("join signal helper panicked");
-        }
-        *pool.inner.join_waiter.lock().expect("test join waiter") = Some(join);
+        *pool.inner.join_waiter.lock().expect("test join waiter") = Some(join_guarded);
     }
 
     static NEXT_TEST_POOL_ID: AtomicUsize = AtomicUsize::new(1);
@@ -1225,11 +1218,11 @@ mod tests {
             .lock()
             .unwrap() = Some(reclaimed_tx);
         let (started_tx, started_rx) = mpsc::channel();
-        let (release, held) = tokio::sync::oneshot::channel();
+        let (release, held) = mpsc::channel();
         let deadline = config.pool.request_deadline;
         let mut read = Box::pin(db.read_with_deadline_async(deadline, move |connection| {
             started_tx.send(()).unwrap();
-            held.blocking_recv().expect("test releases read");
+            signal(&held, "test releases read");
             connection
                 .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
                 .map_err(crate::error::writer_error)
@@ -1422,45 +1415,35 @@ mod tests {
         let (right_arrived_tx, right_arrived_rx) = mpsc::channel();
         let (left_release_tx, left_release_rx) = mpsc::channel();
         let (right_release_tx, right_release_rx) = mpsc::channel();
-        tokio::time::pause();
-        let expires = pool.now() + Duration::from_secs(1);
-        let mut left =
-            Box::pin(
-                pool.submit_at(expires, Duration::from_secs(1), move |connection, _| {
-                    left_arrived_tx.send(()).expect("right observes left");
-                    right_arrived_rx
-                        .recv()
-                        .expect("right executes concurrently");
-                    left_release_rx.recv().expect("test releases left SQL");
-                    Ok::<_, crate::ReadLaneError>(
-                        connection
-                            .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
-                            .expect("left SQL"),
-                    )
-                }),
-            );
-        let mut right =
-            Box::pin(
-                pool.submit_at(expires, Duration::from_secs(1), move |connection, _| {
-                    right_arrived_tx.send(()).expect("left observes right");
-                    left_arrived_rx.recv().expect("left executes concurrently");
-                    right_release_rx.recv().expect("test releases right SQL");
-                    Ok::<_, crate::ReadLaneError>(
-                        connection
-                            .query_row("SELECT 2", [], |row| row.get::<_, i64>(0))
-                            .expect("right SQL"),
-                    )
-                }),
-            );
+        let expires = pool.now() + HANG_GUARD;
+        let mut left = Box::pin(pool.submit_at(expires, HANG_GUARD, move |connection, _| {
+            left_arrived_tx.send(()).expect("right observes left");
+            signal(&right_arrived_rx, "right executes concurrently");
+            signal(&left_release_rx, "test releases left SQL");
+            Ok::<_, crate::ReadLaneError>(
+                connection
+                    .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
+                    .expect("left SQL"),
+            )
+        }));
+        let mut right = Box::pin(pool.submit_at(expires, HANG_GUARD, move |connection, _| {
+            right_arrived_tx.send(()).expect("left observes right");
+            signal(&left_arrived_rx, "left executes concurrently");
+            signal(&right_release_rx, "test releases right SQL");
+            Ok::<_, crate::ReadLaneError>(
+                connection
+                    .query_row("SELECT 2", [], |row| row.get::<_, i64>(0))
+                    .expect("right SQL"),
+            )
+        }));
         poll_pending(left.as_mut()).await;
         poll_pending(right.as_mut()).await;
         left_release_tx.send(()).expect("left is held");
         right_release_tx.send(()).expect("right is held");
-        reclaimed_rx.recv().expect("first query reclaimed");
-        reclaimed_rx.recv().expect("second query reclaimed");
+        signal(&reclaimed_rx, "first query reclaimed");
+        signal(&reclaimed_rx, "second query reclaimed");
         assert_eq!(left.await.expect("left query"), 1);
         assert_eq!(right.await.expect("right query"), 2);
-        tokio::time::resume();
     }
 
     #[tokio::test]
@@ -1473,25 +1456,20 @@ mod tests {
             .reclaimed
             .lock()
             .expect("reclamation signal") = Some(reclaimed_tx);
-        tokio::time::pause();
         let (release_tx, release_rx) = std::sync::mpsc::channel();
         let (started_tx, started_rx) = std::sync::mpsc::channel();
         let active_pool = Arc::clone(&pool);
         let mut active_task = Box::pin(async move {
             active_pool
-                .submit_at(
-                    active_pool.now() + Duration::from_secs(30),
-                    Duration::from_secs(30),
-                    move |_, _| {
-                        let _ = started_tx.send(());
-                        release_rx.recv().expect("test releases the active worker");
-                        Ok::<_, crate::ReadLaneError>(())
-                    },
-                )
+                .submit_at(active_pool.now() + HANG_GUARD, HANG_GUARD, move |_, _| {
+                    let _ = started_tx.send(());
+                    signal(&release_rx, "test releases the active worker");
+                    Ok::<_, crate::ReadLaneError>(())
+                })
                 .await
         });
         poll_pending(active_task.as_mut()).await;
-        started_rx.recv().expect("worker started");
+        signal(&started_rx, "worker started");
         // Submit through the production path with a controlled, already-
         // expired deadline. The client receives its waiting timeout while the
         // request remains queued for the held worker to drain after release.
@@ -1521,7 +1499,7 @@ mod tests {
         release_tx
             .send(())
             .expect("active worker waits for release");
-        reclaimed_rx.recv().expect("active request reclaimed");
+        signal(&reclaimed_rx, "active request reclaimed");
         active_task.await.expect("active request");
         wait_for_metrics(&pool, |metrics| {
             metrics.queue_depth.load(Ordering::Relaxed) == 0
@@ -1531,7 +1509,6 @@ mod tests {
         assert!(metrics.expired_in_queue.load(Ordering::Relaxed) >= 1);
         assert!(metrics.saturated.load(Ordering::Relaxed) >= 1);
         assert_eq!(metrics.queue_depth.load(Ordering::Relaxed), 0);
-        tokio::time::resume();
     }
 
     async fn signaled_read<T, F>(pool: &ReaderPool, operation: F) -> Result<T, crate::ReadLaneError>
@@ -1548,10 +1525,9 @@ mod tests {
             .lock()
             .expect("test signal") = Some(reclaimed_tx);
         let (release_tx, release_rx) = std::sync::mpsc::channel();
-        tokio::time::pause();
         let mut read = Box::pin(pool.submit_at(
-            pool.now() + Duration::from_secs(1),
-            Duration::from_secs(1),
+            pool.now() + HANG_GUARD,
+            HANG_GUARD,
             move |connection, target| {
                 signal(&release_rx, "test releases native read");
                 operation(connection, target)
@@ -1560,9 +1536,7 @@ mod tests {
         poll_pending(read.as_mut()).await;
         release_tx.send(()).expect("native read is waiting");
         signal(&reclaimed_rx, "native request reclaimed");
-        let result = read.await;
-        tokio::time::resume();
-        result
+        async_signal(read).await
     }
 
     async fn poll_pending<F: std::future::Future>(mut future: std::pin::Pin<&mut F>) {
@@ -1659,7 +1633,7 @@ mod tests {
             .await
             .expect("admitted read completes");
         signal(&exit, "shutdown reader exit hung");
-        shutdown.join().expect("shutdown panicked");
+        join_guarded(shutdown);
         assert_eq!(inner.worker_exit_count.load(Ordering::Acquire), 1);
         assert!(inner.workers.lock().unwrap().retired.is_empty());
         drop(pool);
@@ -1671,7 +1645,7 @@ mod tests {
 
     fn join_held_reader(handle: std::thread::JoinHandle<()>) {
         HELD_JOIN_SIGNAL.with(|slot| slot.borrow_mut().take().unwrap().send(()).unwrap());
-        handle.join().expect("held reader panicked");
+        join_guarded(handle);
     }
 
     #[tokio::test(start_paused = true)]
@@ -1850,7 +1824,7 @@ mod tests {
                     };
                     if let Some((started, release)) = control.take() {
                         let _ = started.send(());
-                        let _ = release.recv();
+                        signal(&release, "test releases held SQLite VM");
                     }
                     0
                 }
@@ -1891,7 +1865,7 @@ mod tests {
             },
         ));
         poll_pending(query.as_mut()).await;
-        started_rx.recv().expect("statement is executing");
+        signal(&started_rx, "statement is executing");
         tokio::time::advance(Duration::from_secs(30)).await;
         let timed_out = query
             .await
@@ -1909,15 +1883,13 @@ mod tests {
             }
         );
         assert!(
-            interrupted_rx
-                .recv()
-                .expect("worker reports query termination"),
+            signal(&interrupted_rx, "worker reports query termination"),
             "the worker must observe SQLite's interrupt, not merely abandon the query"
         );
-        reclaimed_rx
-            .recv()
-            .expect("reader reclaimed the interrupted request");
-        let check = watchdogs.recv().await.expect("quarantine check scheduled");
+        signal(&reclaimed_rx, "reader reclaimed the interrupted request");
+        let check = async_signal(watchdogs.recv())
+            .await
+            .expect("quarantine check scheduled");
         check();
         assert_eq!(
             signaled_read(&pool, |connection, _| {
@@ -1965,21 +1937,19 @@ mod tests {
             .expect("first request"),
             1
         );
-        arrived_rx.recv().expect("worker cleared old request");
+        signal(&arrived_rx, "worker cleared old request");
         let (reclaimed_tx, reclaimed_rx) = std::sync::mpsc::channel();
         *state.reclaimed.lock().expect("reclamation signal") = Some(reclaimed_tx);
-        tokio::time::pause();
-        let mut next = Box::pin(pool.submit_at(
-            pool.now() + Duration::from_secs(1),
-            Duration::from_secs(1),
-            |connection, _| {
-                connection
-                    .query_row("SELECT 2", [], |row| row.get::<_, i64>(0))
-                    .map_err(|error| crate::ReadLaneError::Unavailable {
-                        message: error.to_string(),
-                    })
-            },
-        ));
+        let mut next =
+            Box::pin(
+                pool.submit_at(pool.now() + HANG_GUARD, HANG_GUARD, |connection, _| {
+                    connection
+                        .query_row("SELECT 2", [], |row| row.get::<_, i64>(0))
+                        .map_err(|error| crate::ReadLaneError::Unavailable {
+                            message: error.to_string(),
+                        })
+                }),
+            );
         poll_pending(next.as_mut()).await;
         let outcome = pool.expire_waiting_request(stale, old_id, Duration::ZERO);
         assert!(matches!(
@@ -1998,9 +1968,8 @@ mod tests {
         release_tx
             .send(())
             .expect("worker waits before next activation");
-        reclaimed_rx.recv().expect("next real request reclaimed");
+        signal(&reclaimed_rx, "next real request reclaimed");
         assert_eq!(next.await.expect("next request is uninterrupted"), 2);
-        tokio::time::resume();
         assert_eq!(
             pool.inner
                 .metrics
@@ -2039,26 +2008,24 @@ mod tests {
         let (started_tx, started_rx) = std::sync::mpsc::channel();
         let (release_tx, release_rx) = std::sync::mpsc::channel();
         let (sql_complete_tx, sql_complete_rx) = std::sync::mpsc::channel();
-        tokio::time::pause();
-        let mut first = Box::pin(pool.submit_at(
-            pool.now() + Duration::from_secs(1),
-            Duration::from_secs(1),
-            move |connection, _| {
-                started_tx.send(()).expect("test observes execution");
-                release_rx.recv().expect("test releases first request");
-                let result = connection
-                    .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
-                    .map_err(|error| crate::ReadLaneError::Unavailable {
-                        message: error.to_string(),
-                    });
-                sql_complete_tx
-                    .send(())
-                    .expect("test observes completed SQL");
-                result
-            },
-        ));
+        let mut first =
+            Box::pin(
+                pool.submit_at(pool.now() + HANG_GUARD, HANG_GUARD, move |connection, _| {
+                    started_tx.send(()).expect("test observes execution");
+                    signal(&release_rx, "test releases first request");
+                    let result = connection
+                        .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
+                        .map_err(|error| crate::ReadLaneError::Unavailable {
+                            message: error.to_string(),
+                        });
+                    sql_complete_tx
+                        .send(())
+                        .expect("test observes completed SQL");
+                    result
+                }),
+            );
         poll_pending(first.as_mut()).await;
-        started_rx.recv().expect("first request active");
+        signal(&started_rx, "first request active");
         let checked = if quarantine {
             let outcome = pool.expire_waiting_request(reservation, id, Duration::ZERO);
             assert!(matches!(
@@ -2068,7 +2035,9 @@ mod tests {
                     ..
                 }
             ));
-            let check = watchdogs.recv().await.expect("watchdog action");
+            let check = async_signal(watchdogs.recv())
+                .await
+                .expect("watchdog action");
             std::thread::spawn(check)
         } else {
             let expirer = Arc::clone(&pool);
@@ -2083,7 +2052,7 @@ mod tests {
                 ));
             })
         };
-        checked_rx.recv().expect("handler checked the live request");
+        signal(&checked_rx, "handler checked the live request");
         assert!(
             matches!(
                 state.active_request.try_lock(),
@@ -2096,23 +2065,28 @@ mod tests {
             .expect("first request waits for release");
         // The old request finishes its SQL before interruption. Its worker
         // cannot clear the request ID until the checked action releases the lock.
-        sql_complete_rx.recv().expect("first SQL completed");
+        signal(&sql_complete_rx, "first SQL completed");
         proceed_tx.send(()).expect("checked action waits for test");
-        checked.join().expect("checked handler");
-        reclaimed_rx.recv().expect("first request reclaimed");
+        join_guarded(checked);
+        signal(&reclaimed_rx, "first request reclaimed");
         assert_eq!(first.await.expect("first native read"), 1);
-        tokio::time::resume();
         if quarantine {
             assert_eq!(
-                events_rx.recv().await.expect("quarantine event"),
+                async_signal(events_rx.recv())
+                    .await
+                    .expect("quarantine event"),
                 WorkerLifecycleEvent::Quarantined
             );
             assert_eq!(
-                events_rx.recv().await.expect("replacement event"),
+                async_signal(events_rx.recv())
+                    .await
+                    .expect("replacement event"),
                 WorkerLifecycleEvent::RetiredReplaced
             );
         } else {
-            watchdogs.recv().await.expect("delayed watchdog")();
+            async_signal(watchdogs.recv())
+                .await
+                .expect("delayed watchdog")();
         }
         assert_eq!(
             signaled_read(&pool, |connection, _| {
@@ -2158,7 +2132,7 @@ mod tests {
             if predicate(&pool.inner.metrics) {
                 return;
             }
-            changed.await;
+            async_signal(changed).await;
         }
     }
 }

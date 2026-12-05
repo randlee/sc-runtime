@@ -170,7 +170,7 @@ async fn controlled_deadline_drops_the_producer_and_marks_retry_unsafe() {
     assert!(!error.retryable());
     assert_eq!(
         error.recovery(),
-        "Check the database before retrying a write whose result is unknown."
+        "An accepted write may still commit after this deadline. Inspect the database to determine its outcome; do not retry automatically."
     );
     assert!(dropped.load(Ordering::SeqCst));
     completed

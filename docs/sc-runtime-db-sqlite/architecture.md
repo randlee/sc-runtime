@@ -81,7 +81,7 @@ production metric updates merely to support tests.
 | --- | --- | --- |
 | `writer/batch.rs`, `writer/ops.rs`, removed `writer/stmt_cache.rs` (.58) | Delete the empty statement-cache unit and forwarding arguments. | No operation uses a cached statement. SQL, savepoint and commit order are preserved. |
 | `writer/batch.rs` (.60) | Clone batch errors directly, remove the unused target argument and clone wrapper. | Each caller receives an owned error; a pre-existing operation error still wins over a batch commit error. |
-| `reader_pool.rs` (.63) | Delete the unused optional owned semaphore permit and class-submit wrapper; keep `submit_at`. | All callers passed `None`; connection-budget validation is retained. |
+| `reader_pool.rs` (.63) | Delete the unused optional owned semaphore permit and class-submit wrapper; keep `submit_at`. | All callers passed `None`. Run-2 `.105.8` subsequently removes the unused tool-class configuration and its validation; no tool-class admission port remains. |
 | `reader_pool.rs` (.59 / B2) | Inject a private quarantine dispatcher. Production still waits on the OS-thread grace timer; tests explicitly invoke the pending check. Test-only frozen native time, reclamation signals, queue notification and lifecycle gates replace watchdog races, wall budgets and yield polling. | Test outcomes follow explicit inputs and signals. Quarantine before release and reclaim before watchdog cover both outcomes; parallel reads rendezvous, queue tests hold the worker, and live SQLite interruption holds a VM through its progress callback. |
 | `reader_pool.rs` (.61) | Replace separate active flag / request-ID atomics with one mutex-protected optional ID. Hold it across ID comparison and interrupt or quarantine CAS, and across worker activation or clearing/status observation; release it during SQL. | Prevent an expired request interrupting its successor or quarantining an already-reclaimed worker. Gated tests check the handler fence, completed SQL, reclamation and subsequent real SQL in that order. |
 | `reader_pool.rs` (.69) | Extract active execution and reclamation into `handle_active_request`, keeping admission in `run_worker`. Lock, counter and test-gate ordering is preserved. | Pass the function-length gate without allowances or baseline changes. |
@@ -132,6 +132,21 @@ Reader-operation errors pass through unchanged inside the lane result, avoiding 
 
 ### Wave 3 review differences
 
+Run-2 `.150` bounds native reader test waits and joins with failure-only
+`hexide-testing` guards. File query fixtures retain the dev-only hang budget,
+with both in-memory and file-backed construction checked; count/delete query
+coverage now runs on real Tokio time instead of the paused-native helper.
+Timeout advice explicitly treats an accepted write as an unknown outcome that
+may still commit and forbids automatic retry. A controlled admitted-message
+fixture drives the retained work through the native batch commit after its
+caller times out. Native trigger refusal also crosses the public writer reply
+as `Constraint` with its original rusqlite source; the pre-existing typed
+classification and public `Option<&'static str>` observability code need no
+production change. Replacement-failure warnings retain the spawn error, and the queue/boundary
+comments describe the actual ownership and dependency edges. Dedicated writer
+`block_on` comments cite ADR-RUN-0011
+point 6 and ADR-RUN-0023 for their local exception.
+
 Run-2 `.139.5` corrects retained reader handles also present in atm-core
 `08db61f4`: each reader publishes a completion flag after its final registry
 update. Replacement removes signalled retired handles under the registry lock
@@ -173,5 +188,7 @@ Wave-4 review fix `.101` removes `ReplySlot::is_closed`: standard blocking sende
 The conformance suites run against real `SharedDb` instances in async, both-feature and true blocking-only builds. The copied SQLx resolution fixture retains the native-library policy. Its cache-only graph change restores `hashlink 0.12.2` for the live `prepare_cached` insert caller, retaining other package versions. The `functions` dev feature supports the controlled `SQLITE_IOERR` read rollback tests; those tests do not claim a physical disk failure.
 
 ## Dependencies
+
+With neither `async` nor `blocking`, the crate has no store API and compiles empty; the crate and its public-API integration tests share that feature gate.
 
 The copy at atm-core `08db61f4` requires `tracing` for reader and writer diagnostics and `sc-lint-attributes` for the copied writer's single dedicated-runtime allowance. Wave 3 removes `serde` and the `serde_json` test dependency with the last ATM error serialization use. `rusqlite` supplies native SQLite with `bundled`, `hooks` and the restored `cache` feature and default features disabled; version 0.43 retains the native-library security floor and resolves alongside SQLx 0.9.1. Tokio drives bounded queues, replies, deadlines and the dedicated writer runtime; `sc-storage` owns the consumer traits and public error type. `tempfile` and Tokio test utilities are test dependencies. The own dev dependency alone enables `test-util`; the normal library build excludes it.
