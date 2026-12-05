@@ -1,6 +1,7 @@
 use crate::{
     Filter, Order, RowDescription, StorageError, StorageErrorKind, StorageRow, StorageValue,
-    TransactionMode, TransactionSpec, validate_key, validate_row_type,
+    TransactionMode, TransactionSpec, row::encode_values, transaction::check_admission,
+    validate_key,
 };
 use std::{future::Future, num::NonZeroU32, pin::Pin};
 
@@ -102,7 +103,7 @@ impl<'t> Transaction<'t> {
     ) -> Result<Option<T>, StorageError> {
         self.check(false)?;
         validate_key::<T>(key)?;
-        let result = self.driver.read(description::<T>(), key).await;
+        let result = self.driver.read(RowDescription::of::<T>(), key).await;
         self.remember(result)?.map(T::decode).transpose()
     }
     /// Stores or replaces one full key inside this run.
@@ -111,7 +112,9 @@ impl<'t> Transaction<'t> {
     /// Read-only refusal, invalid row/values, codec errors or driver failures.
     pub async fn write<T: StorageRow>(&mut self, row: &T) -> Result<(), StorageError> {
         self.check(true)?;
-        let op = self.driver.write(description::<T>(), encode(row)?);
+        let op = self
+            .driver
+            .write(RowDescription::of::<T>(), encode_values(row)?);
         let result = tracked(&mut self.pending, op).await;
         self.remember(result)
     }
@@ -121,7 +124,9 @@ impl<'t> Transaction<'t> {
     /// Read-only refusal, invalid row/values, codec errors or driver failures.
     pub async fn insert<T: StorageRow>(&mut self, row: &T) -> Result<(), StorageError> {
         self.check(true)?;
-        let op = self.driver.insert(description::<T>(), encode(row)?);
+        let op = self
+            .driver
+            .insert(RowDescription::of::<T>(), encode_values(row)?);
         let result = tracked(&mut self.pending, op).await;
         self.remember(result)
     }
@@ -140,7 +145,7 @@ impl<'t> Transaction<'t> {
         order.validate::<T>()?;
         let result = self
             .driver
-            .read_where(description::<T>(), filter, order, limit)
+            .read_where(RowDescription::of::<T>(), filter, order, limit)
             .await;
         self.remember(result)?.into_iter().map(T::decode).collect()
     }
@@ -151,23 +156,11 @@ impl<'t> Transaction<'t> {
     pub async fn count<T: StorageRow>(&mut self, filter: &Filter) -> Result<u64, StorageError> {
         self.check(false)?;
         filter.validate::<T>()?;
-        let result = self.driver.count(description::<T>(), filter).await;
+        let result = self.driver.count(RowDescription::of::<T>(), filter).await;
         self.remember(result)
     }
     fn check(&self, write: bool) -> Result<(), StorageError> {
-        if let Some(error) = &self.aborted {
-            return Err(error.clone());
-        }
-        if write && self.mode == TransactionMode::ReadOnly {
-            return Err(StorageError::new(
-                StorageErrorKind::Other,
-                "STO.READ_ONLY_TRANSACTION",
-                "transaction is read-only",
-                false,
-                "Use a read-write transaction to change rows.",
-            ));
-        }
-        Ok(())
+        check_admission(self.mode, self.aborted.as_ref(), write)
     }
 }
 async fn tracked<T>(incomplete: &mut bool, future: impl Future<Output = T>) -> T {
@@ -175,22 +168,6 @@ async fn tracked<T>(incomplete: &mut bool, future: impl Future<Output = T>) -> T
     let result = future.await;
     *incomplete = previous;
     result
-}
-
-fn description<T: StorageRow>() -> RowDescription {
-    RowDescription::of::<T>()
-}
-fn encode<T: StorageRow>(row: &T) -> Result<Vec<StorageValue>, StorageError> {
-    validate_row_type::<T>()?;
-    let values = row.encode()?;
-    if values.len() != T::COLUMNS.len() {
-        return Err(StorageError::invalid(
-            "STO.INVALID_VALUE",
-            "encoded value count differs from column count",
-        ));
-    }
-    values.iter().try_for_each(StorageValue::validate)?;
-    Ok(values)
 }
 
 /// Several row operations commit together, or are discarded on producer error.

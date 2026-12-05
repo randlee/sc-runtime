@@ -1,6 +1,7 @@
 use crate::{
-    Filter, Order, RowDescription, StorageError, StorageErrorKind, StorageRow, StorageValue,
-    TransactionMode, TransactionSpec, validate_key, validate_row_type,
+    Filter, Order, RowDescription, StorageError, StorageRow, StorageValue,
+    TransactionMode, TransactionSpec, row::encode_values, transaction::check_admission,
+    validate_key,
 };
 use std::num::NonZeroU32;
 
@@ -73,23 +74,23 @@ impl<'t> BlockingTransaction<'t> {
     pub fn read<T: StorageRow>(&mut self, key: &[StorageValue]) -> Result<Option<T>, StorageError> {
         self.check(false)?;
         validate_key::<T>(key)?;
-        let result = self.driver.read(description::<T>(), key);
+        let result = self.driver.read(RowDescription::of::<T>(), key);
         self.remember(result)?.map(T::decode).transpose()
     }
 
     /// Stores or replaces one full key inside this run.
     pub fn write<T: StorageRow>(&mut self, row: &T) -> Result<(), StorageError> {
         self.check(true)?;
-        let values = encode(row)?;
-        let result = self.driver.write(description::<T>(), values);
+        let values = encode_values(row)?;
+        let result = self.driver.write(RowDescription::of::<T>(), values);
         self.remember(result)
     }
 
     /// Inserts a new full key inside this run.
     pub fn insert<T: StorageRow>(&mut self, row: &T) -> Result<(), StorageError> {
         self.check(true)?;
-        let values = encode(row)?;
-        let result = self.driver.insert(description::<T>(), values);
+        let values = encode_values(row)?;
+        let result = self.driver.insert(RowDescription::of::<T>(), values);
         self.remember(result)
     }
 
@@ -105,7 +106,7 @@ impl<'t> BlockingTransaction<'t> {
         order.validate::<T>()?;
         let result = self
             .driver
-            .read_where(description::<T>(), filter, order, limit);
+            .read_where(RowDescription::of::<T>(), filter, order, limit);
         self.remember(result)?.into_iter().map(T::decode).collect()
     }
 
@@ -113,24 +114,12 @@ impl<'t> BlockingTransaction<'t> {
     pub fn count<T: StorageRow>(&mut self, filter: &Filter) -> Result<u64, StorageError> {
         self.check(false)?;
         filter.validate::<T>()?;
-        let result = self.driver.count(description::<T>(), filter);
+        let result = self.driver.count(RowDescription::of::<T>(), filter);
         self.remember(result)
     }
 
     fn check(&self, write: bool) -> Result<(), StorageError> {
-        if let Some(error) = &self.aborted {
-            return Err(error.clone());
-        }
-        if write && self.mode == TransactionMode::ReadOnly {
-            return Err(StorageError::new(
-                StorageErrorKind::Other,
-                "STO.READ_ONLY_TRANSACTION",
-                "transaction is read-only",
-                false,
-                "Use a read-write transaction to change rows.",
-            ));
-        }
-        Ok(())
+        check_admission(self.mode, self.aborted.as_ref(), write)
     }
 }
 
@@ -141,21 +130,4 @@ pub trait BlockingAtomicStorage: Send + Sync {
     fn transaction<R, F>(&self, spec: TransactionSpec, producer: F) -> Result<R, StorageError>
     where
         F: FnMut(&mut BlockingTransaction<'_>) -> Result<R, StorageError>;
-}
-
-fn description<T: StorageRow>() -> RowDescription {
-    RowDescription::of::<T>()
-}
-
-fn encode<T: StorageRow>(row: &T) -> Result<Vec<StorageValue>, StorageError> {
-    validate_row_type::<T>()?;
-    let values = row.encode()?;
-    if values.len() != T::COLUMNS.len() {
-        return Err(StorageError::invalid(
-            "STO.INVALID_VALUE",
-            "encoded value count differs from column count",
-        ));
-    }
-    values.iter().try_for_each(StorageValue::validate)?;
-    Ok(values)
 }
