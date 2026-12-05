@@ -447,15 +447,16 @@ test. Routing CI through the same recipes means a green local `just lint` and
 
 ## REQ-RUN-0005: Boundary manifests for every crate
 
-**2026-10-31 amendment:** ADR-RUN-0017 permits exactly cron -> command
+**Status:** Active  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
 (defaults off/no features). All five SDK normal/build
 closures must exclude full logger/OTLP by resolved identity, including aliases
 and transitive edges. Direct-depth normal-only checks below are historical
 minimum checks and no longer sufficient proof. All tool-crate exclusions remain.
-
-**Status:** Active  
-
-### Requirement Statement
 
 This requirement is decided in this document; the sc-runtime design does not
 state it.
