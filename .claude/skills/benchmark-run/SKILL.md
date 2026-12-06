@@ -162,7 +162,7 @@ proof. Existing release-candidate provenance requirements still apply.
 
 ## Extending
 
-Add a catalog row, a `just benchmark-<name>` recipe, a runner under
+Add a catalog row, a `just benchmark <name>` entry, a runner under
 `scripts/benchmark/`, and a subdirectory under `site/reports/`. Keep default
 CI free of benchmark workloads. Campaign JSON stays the source the index is
 regenerated from.

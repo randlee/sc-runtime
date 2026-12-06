@@ -134,12 +134,13 @@ SQLite and sc-config-py crates.
 
 The benchmark release preflight invokes `scripts/benchmark/check_release_evidence.py` for committed Monty and SQLite reports. Use a merge commit when promoting a prerelease branch so its tag remains ancestral; squashing breaks that ancestry. The release version must match the newest ancestral prerelease; an applicable ancestral prerelease tag must precede the measured and release commits; evidence must be committed after it. Material Rust, build and benchmark inputs must match, while publishing and workflow-only changes and lockstep version-only bumps do not invalidate evidence. When a later prerelease changes only those inputs, a report after an earlier ancestral prerelease may remain applicable.
 
-A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
-source, submits JSON/HTML and the regenerated index under
-`site/reports/benchmark-monty/`, and quality manager reviews the committed
-results. The workstation can invoke `scripts/benchmark/run_remote_gate.py`
-using its existing SSH connection; hosted workflows never need Tailscale or
-SSH access to the benchmark host. Follow
+A developer runs both existing campaigns on `atmbench@rand-m5` from clean, pushed
+source, submits their JSON/HTML, SQLite raw samples and regenerated indexes under
+`site/reports/benchmark-monty/` and `site/reports/benchmark-sqlite/`, and quality
+manager reviews the committed results. The workstation can invoke the optional
+Monty remote helper `scripts/benchmark/run_remote_gate.py` using its existing
+SSH connection; hosted workflows never need Tailscale or SSH access to the
+benchmark host. Follow
 [benchmark-run](../../.claude/skills/benchmark-run/SKILL.md) for production,
 review, and publication of every measured campaign, including failures.
 
