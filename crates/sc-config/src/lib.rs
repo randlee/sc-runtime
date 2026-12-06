@@ -10,17 +10,17 @@ mod provenance;
 mod sources;
 mod standard;
 
-#[doc(inline)]
 pub use app_name::AppName;
-#[doc(inline)]
 pub use error::ConfigError;
-#[doc(inline)]
 pub use layers::{Layer, LayerSource, Layers, Resolved};
-#[doc(inline)]
-pub use load::{Loader, load};
-#[doc(inline)]
+#[cfg(test)]
+pub(crate) use load::Loader;
+pub use load::load;
+
+#[cfg(test)]
+extern crate self as sc_config;
+#[cfg(test)]
+mod test_config;
 pub use provenance::{ResolvedRow, Source, SourceKind};
-#[doc(inline)]
 pub use sources::{EnvSource, FileSource, ValueSource};
-#[doc(inline)]
 pub use standard::{Slot, StandardContext, StandardLayers};

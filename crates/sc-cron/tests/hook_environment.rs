@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Shared policy, store, resolver, Python/Monty/CLI parity and redaction canaries.
 #![expect(clippy::expect_used, reason = "integration assertions")]
 mod common;

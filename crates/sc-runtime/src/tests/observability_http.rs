@@ -460,7 +460,7 @@ async fn queue_full_and_disconnected_preserve_responses_headers_and_metrics() {
                 2
             );
         }
-        // The fixture readiness probe plus the two requests above are already counted.
+        // The startup health request and the two requests above are counted.
         let metrics: serde_json::Value = client
             .get(common::url(fixture.endpoint(), "/metrics"))
             .send()

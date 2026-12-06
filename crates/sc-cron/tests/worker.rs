@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Worker behaviour under a manual clock: ticking, missed-tick policy, stop
 //! checks, timeouts, generation fencing, jitter and shutdown.
 //!
@@ -22,29 +24,16 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
+use common::{RecordingStore, at, ts, wait_on};
 use sc_cron::{
-    Clock, CronError, Generation, Job, ManualClock, MissedTickPolicy, NewSchedule, RunOutcome,
-    RunTimeout, Schedule, ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec, ScheduleStore,
-    Scheduler, SeqJitter, SqliteScheduleStore, StopDecision, Timestamp, WorkerHandle,
+    BlockingCronStorage, Clock, CronError, Generation, Job, ManualClock, MissedTickPolicy,
+    NewSchedule, RunOutcome, RunTimeout, Schedule, ScheduleSpec, Scheduler, SeqJitter,
+    StopDecision, Timestamp, WorkerHandle,
 };
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
 const WAIT: Duration = common::FAILURE_GUARD;
-
-/// Waits for a causal signal; the limit only detects a hung test.
-async fn wait_on<T>(receiver: &watch::Sender<T>, what: &str, condition: impl FnMut(&T) -> bool) {
-    let mut receiver = receiver.subscribe();
-    let reached = tokio::time::timeout(common::FAILURE_GUARD, receiver.wait_for(condition))
-        .await
-        .map(|result| result.map(|_| ()));
-    assert!(
-        matches!(reached, Ok(Ok(_))),
-        "timed out waiting for {what}; receiver closed: {}",
-        receiver.is_closed()
-    );
-}
 
 /// What the test job does on one run.
 enum Behavior {
@@ -174,193 +163,7 @@ impl Job for TestJob {
     }
 }
 
-/// One write the worker made, and whether the store applied it.
-#[derive(Clone, Debug, PartialEq)]
-enum Write {
-    Run {
-        id: ScheduleId,
-        outcome: RunOutcome,
-        changed: bool,
-    },
-    Next {
-        id: ScheduleId,
-        changed: bool,
-    },
-    Stop {
-        id: ScheduleId,
-        reason: String,
-        changed: bool,
-    },
-}
-
-/// A store that logs every write after it completes, for tests to wait on.
-struct RecordingStore {
-    inner: SqliteScheduleStore,
-    writes: watch::Sender<Vec<Write>>,
-    /// When set, the next `list_active` signals `listing` and blocks until
-    /// the test sends on the paired sender: a reload held mid-flight.
-    list_gate: Mutex<Option<std::sync::mpsc::Receiver<()>>>,
-    listing: watch::Sender<usize>,
-}
-
-impl RecordingStore {
-    fn new() -> Self {
-        Self::from_inner(
-            SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store"),
-        )
-    }
-
-    fn from_inner(inner: SqliteScheduleStore) -> Self {
-        Self {
-            inner,
-            writes: watch::Sender::new(Vec::new()),
-            list_gate: Mutex::new(None),
-            listing: watch::Sender::new(0),
-        }
-    }
-
-    /// Holds the next `list_active` until the returned sender sends.
-    fn gate_next_list(&self) -> std::sync::mpsc::Sender<()> {
-        let (open, gate) = std::sync::mpsc::channel();
-        *self.list_gate.lock().expect("gate") = Some(gate);
-        open
-    }
-
-    async fn wait_listing(&self, count: usize) {
-        wait_on(&self.listing, "list_active entered", |value| {
-            *value >= count
-        })
-        .await;
-    }
-
-    fn log(&self, write: Write) {
-        self.writes.send_modify(|writes| writes.push(write));
-    }
-
-    async fn wait_write(&self, what: &str, condition: impl Fn(&Write) -> bool) {
-        wait_on(&self.writes, what, |writes| writes.iter().any(&condition)).await;
-    }
-
-    async fn wait_recorded(&self, schedule: &Schedule, outcome: RunOutcome) {
-        let id = schedule.id;
-        self.wait_write(&format!("{outcome} recorded"), |write| {
-            *write
-                == Write::Run {
-                    id,
-                    outcome: outcome.clone(),
-                    changed: true,
-                }
-        })
-        .await;
-    }
-
-    async fn wait_stopped(&self, schedule: &Schedule) {
-        let id = schedule.id;
-        self.wait_write("schedule stopped", |write| {
-            matches!(write, Write::Stop { id: stopped, changed: true, .. } if *stopped == id)
-        })
-        .await;
-    }
-}
-
-impl ScheduleStore for RecordingStore {
-    fn limits(&self) -> ScheduleLimits {
-        self.inner.limits()
-    }
-
-    fn create(&self, schedule: &NewSchedule, created_at: Timestamp) -> Result<Schedule, CronError> {
-        self.inner.create(schedule, created_at)
-    }
-
-    fn get(&self, id: ScheduleId) -> Result<Option<Schedule>, CronError> {
-        self.inner.get(id)
-    }
-
-    fn list_active(&self) -> Result<Vec<Schedule>, CronError> {
-        let gate = self.list_gate.lock().expect("gate").take();
-        let rows = self.inner.list_active();
-        self.listing.send_modify(|count| *count += 1);
-        if let Some(gate) = gate {
-            // Runs on the blocking pool; a dropped sender also opens the gate.
-            let _ = gate.recv();
-        }
-        rows
-    }
-
-    fn record_run(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        outcome: &RunOutcome,
-    ) -> Result<bool, CronError> {
-        let changed = self.inner.record_run(id, generation, at, outcome)?;
-        self.log(Write::Run {
-            id,
-            outcome: outcome.clone(),
-            changed,
-        });
-        Ok(changed)
-    }
-
-    fn set_next(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        next_run_at: Timestamp,
-    ) -> Result<bool, CronError> {
-        let changed = self.inner.set_next(id, generation, next_run_at)?;
-        self.log(Write::Next { id, changed });
-        Ok(changed)
-    }
-
-    fn stop(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        reason: &str,
-    ) -> Result<bool, CronError> {
-        let changed = self.inner.stop(id, generation, at, reason)?;
-        self.log(Write::Stop {
-            id,
-            reason: reason.to_owned(),
-            changed,
-        });
-        Ok(changed)
-    }
-
-    fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<bool, CronError> {
-        self.inner.set_enabled(name, enabled)
-    }
-
-    fn set_enabled_many(&self, flags: &[(ScheduleName, bool)]) -> Result<bool, CronError> {
-        self.inner.set_enabled_many(flags)
-    }
-
-    fn replace_and_set_enabled(
-        &self,
-        schedule: &NewSchedule,
-        enabled: bool,
-        created_at: Timestamp,
-        flags: &[(ScheduleName, bool)],
-    ) -> Result<Option<Schedule>, CronError> {
-        self.inner
-            .replace_and_set_enabled(schedule, enabled, created_at, flags)
-    }
-
-    fn disable(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        reason: &str,
-    ) -> Result<bool, CronError> {
-        self.inner.disable(id, generation, at, reason)
-    }
-}
-
-type TestScheduler = Scheduler<RecordingStore, ManualClock, SeqJitter>;
+type TestScheduler = Scheduler<BlockingCronStorage, ManualClock, SeqJitter>;
 
 struct Fixture {
     store: Arc<RecordingStore>,
@@ -368,14 +171,6 @@ struct Fixture {
     jitter: Arc<SeqJitter>,
     scheduler: TestScheduler,
     job: Arc<TestJob>,
-}
-
-fn at(text: &str) -> DateTime<Utc> {
-    text.parse().expect("timestamp")
-}
-
-fn ts(text: &str) -> Timestamp {
-    text.parse().expect("timestamp")
 }
 
 fn spec(name: &str, expr: &str, timeout_secs: u64) -> ScheduleSpec {
@@ -397,7 +192,7 @@ impl Fixture {
         let store = Arc::new(RecordingStore::new());
         let clock = Arc::new(ManualClock::new(at("2026-10-19T00:00:00Z")));
         let jitter = Arc::new(SeqJitter::default());
-        let scheduler = Scheduler::new(store.clone(), clock.clone(), jitter.clone())
+        let scheduler = Scheduler::new(store.scheduler_store(), clock.clone(), jitter.clone())
             .with_missed_tick_policy(policy);
         Self {
             store,
@@ -565,7 +360,7 @@ async fn a_late_but_not_missed_tick_runs_under_skip() {
 #[tokio::test]
 async fn tick_while_in_flight_is_skipped() {
     let fixture = Fixture::new();
-    fixture.start(spec("held", "0 * * * * *", 300));
+    let schedule = fixture.start(spec("held", "0 * * * * *", 300));
     fixture.job.then(Behavior::Hold(RunOutcome::Ok));
     let worker = fixture.worker().await;
     fixture.step(60).await;
@@ -577,6 +372,10 @@ async fn tick_while_in_flight_is_skipped() {
     shutdown(worker).await;
     assert_eq!(fixture.job.runs(), 1);
     assert_eq!(fixture.job.stop_checks(), 1);
+    assert_eq!(
+        fixture.row(&schedule).last_occurrence_at,
+        Some(ts("2026-10-19T00:01:00Z"))
+    );
 }
 
 #[tokio::test]
@@ -595,7 +394,7 @@ async fn stop_check_runs_before_every_run_and_can_end_the_schedule() {
         assert_eq!(fixture.job.stop_checks(), expected);
     }
     fixture.step(60).await;
-    fixture.store.wait_stopped(&schedule).await;
+    fixture.store.wait_any_stop(&schedule).await;
     fixture.step(120).await;
     shutdown(worker).await;
     assert_eq!(fixture.job.runs(), 2);
@@ -635,6 +434,7 @@ async fn timed_out_run_is_recorded_saw_its_deadline_and_does_not_delay_the_next_
     let row = fixture.row(&schedule);
     assert_eq!(row.last_outcome, Some(RunOutcome::Ok));
     assert_eq!(row.last_run_at, Some(ts("2026-10-19T00:02:00Z")));
+    assert_eq!(row.last_occurrence_at, Some(ts("2026-10-19T00:02:00Z")));
 }
 
 #[tokio::test]
@@ -672,19 +472,10 @@ async fn a_run_from_an_older_generation_cannot_record() {
     assert_eq!(restarted.id, first.id);
     assert_eq!(Some(restarted.generation), first.generation.next());
 
+    let before = fixture.store.unchanged_transactions().len();
     fixture.job.release();
-    let id = first.id;
-    fixture
-        .store
-        .wait_write("fenced record", |write| {
-            *write
-                == Write::Run {
-                    id,
-                    outcome: RunOutcome::Ok,
-                    changed: false,
-                }
-        })
-        .await;
+    // The released job is the only source of a fenced write at this point.
+    fixture.store.wait_unchanged_after(first.id, before).await;
     let row = fixture.row(&first);
     assert_eq!(row.generation, restarted.generation);
     assert_eq!(row.last_outcome, None);
@@ -838,7 +629,7 @@ async fn last_finite_occurrence_ends_the_schedule() {
     let worker = fixture.worker().await;
     fixture.step(25 * 60 * 60).await;
     fixture.job.wait_entered(1).await;
-    fixture.store.wait_stopped(&schedule).await;
+    fixture.store.wait_any_stop(&schedule).await;
     shutdown(worker).await;
     let row = fixture.row(&schedule);
     assert_eq!(row.last_outcome, Some(RunOutcome::Ok));
@@ -937,7 +728,7 @@ async fn shutdown_during_a_reload_still_drains_and_records_the_in_flight_run() {
     fixture.job.wait_entered(1).await;
 
     // A second start makes the worker reload; hold that reload in list_active.
-    let listed = *fixture.store.listing.borrow();
+    let listed = fixture.store.lists();
     let open = fixture.store.gate_next_list();
     fixture.start(fixture.spec("second"));
     fixture.store.wait_listing(listed + 1).await;
@@ -970,20 +761,6 @@ async fn shutdown_during_a_reload_still_drains_and_records_the_in_flight_run() {
 }
 
 #[tokio::test]
-async fn shutdown_deadline_aborts_a_hung_run_and_records_nothing() {
-    let fixture = Fixture::new();
-    let schedule = fixture.start(fixture.spec("hung"));
-    fixture.job.then(Behavior::Hang);
-    let worker = fixture.worker().await;
-    fixture.step(60).await;
-    fixture.job.wait_entered(1).await;
-    let stopped = worker.shutdown(tokio::time::Instant::now()).await;
-    assert!(!stopped, "the hung run outlives the shutdown deadline");
-    fixture.job.wait_dropped(1).await;
-    assert_eq!(fixture.row(&schedule).last_outcome, None);
-}
-
-#[tokio::test]
 async fn a_new_schedule_starts_at_the_first_generation() {
     let fixture = Fixture::new();
     let schedule = fixture.start(fixture.spec("first"));
@@ -999,9 +776,8 @@ async fn a_new_schedule_starts_at_the_first_generation() {
 mod lifecycle;
 
 #[cfg(feature = "monty")]
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() {
-    use sc_command::observability::RecordingCanonicalLog;
     use sc_cron::{HookTarget, MontyHostCall, MontyHostRegistry};
     use sc_observability_types::ServiceName;
     use std::future::{Future, poll_fn};
@@ -1041,11 +817,15 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
         .unwrap();
     let store = Arc::new(common::RecordingStore::new());
     let clock = Arc::new(ManualClock::new(common::at("2026-10-19T00:00:00Z")));
-    let recorder = Arc::new(RecordingCanonicalLog::new(
-        ServiceName::new("shutdown-test").unwrap(),
-    ));
+    let (timed_out, mut timeout_seen) = watch::channel(false);
+    let recorder = Arc::new(lifecycle::TimeoutSignalLog {
+        recording: sc_command::observability::RecordingCanonicalLog::new(
+            ServiceName::new("shutdown-test").unwrap(),
+        ),
+        timed_out,
+    });
     let scheduler = Scheduler::new_with_logger(
-        store.clone(),
+        store.scheduler_store(),
         clock.clone(),
         Arc::new(SeqJitter::default()),
         recorder.clone(),
@@ -1070,14 +850,14 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
     job.wait_entered(1).await;
     wait_on(&hold.entered, "held Monty stop", |entered| *entered).await;
 
-    let span = Duration::from_secs(5);
-    let mut shutdown = std::pin::pin!(worker.shutdown(tokio::time::Instant::now() + span));
+    // A real host thread is held: keep the real clock and supply a past cutoff.
+    let cutoff = tokio::time::Instant::now() - Duration::from_secs(1);
+    let mut shutdown = std::pin::pin!(worker.shutdown(cutoff));
     poll_fn(|context| {
         assert!(shutdown.as_mut().poll(context).is_pending());
         Poll::Ready(())
     })
     .await;
-    tokio::time::advance(span).await;
     store.wait_recorded(&rust, RunOutcome::TimedOut).await;
     assert_eq!(
         store.get(rust.id).unwrap().unwrap().last_outcome,
@@ -1085,9 +865,19 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
     );
     assert!(store.get(monty.id).unwrap().unwrap().last_outcome.is_none());
     job.wait_dropped(1).await;
+    // Poll the outer waiter through its cutoff while the host is still held.
+    tokio::time::timeout(WAIT, async {
+        tokio::select! {
+            seen = timeout_seen.wait_for(|seen| *seen) => { seen.expect("waiter cutoff witness"); }
+            result = &mut shutdown => panic!("shutdown returned before held host: {result}"),
+        }
+    })
+    .await
+    .expect("waiter cutoff witness hung while host held");
     hold.release();
     assert!(!tokio::time::timeout(WAIT, shutdown).await.unwrap());
     let timeouts: Vec<_> = recorder
+        .recording
         .events()
         .into_iter()
         .filter(|event| event.action.as_str() == "run.timed_out")

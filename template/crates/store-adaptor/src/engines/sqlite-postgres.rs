@@ -7,5 +7,5 @@ pub use store_postgres::open as open_postgres;
 pub use store_postgres::delete_widget as delete_postgres;
 /// SQLite store this adaptor reads and writes.
 pub use store_sqlite::Store as SqliteStore;
-pub use store_sqlite::{delete_widget as delete_sqlite, get_widget, insert_widget, open as open_sqlite, probe as probe_sqlite};
+pub use store_sqlite::{apply_schema as apply_sqlite_schema, delete_widget as delete_sqlite, get_widget, insert_widget, open as open_sqlite, probe as probe_sqlite};
 pub use store_postgres::probe as probe_postgres;

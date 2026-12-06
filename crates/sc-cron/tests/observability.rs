@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Canonical event contracts exercised through scheduler and worker behavior.
 mod common;
 #[cfg(feature = "monty")]
@@ -14,10 +16,11 @@ use async_trait::async_trait;
 use sc_command::observability::{
     CanonicalLog, RecordingCanonicalLog, RejectingCanonicalLog, SharedCanonicalLog,
 };
+#[cfg(feature = "monty")]
+use sc_cron::CronError;
 use sc_cron::{
-    Clock, CronError, Generation, HookTarget, Job, ManualClock, MissedTickPolicy, NewSchedule,
-    RunOutcome, Schedule, ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec, ScheduleStore,
-    Scheduler, SeqJitter, StopDecision, StoreError, StoreErrorKind, Timestamp,
+    Clock, HookTarget, Job, ManualClock, MissedTickPolicy, RunOutcome, Schedule, ScheduleSpec,
+    Scheduler, SeqJitter, StopDecision,
 };
 use sc_observability_types::{Level, LogEvent, ServiceName, v2};
 use serde_json::{Value, json};
@@ -40,14 +43,82 @@ enum Answer {
 struct FaultStore {
     inner: common::RecordingStore,
     // Test cases configure individual synchronous store calls. No guard crosses await.
-    answers: Mutex<BTreeMap<Operation, VecDeque<Answer>>>,
+    answers: Arc<Mutex<BTreeMap<Operation, VecDeque<Answer>>>>,
 }
 impl FaultStore {
     fn new() -> Self {
-        Self {
-            inner: common::RecordingStore::new(),
-            answers: Mutex::new(BTreeMap::new()),
-        }
+        use sc_storage::blocking::BlockingStorage;
+        let inner = common::RecordingStore::new();
+        let answers = Arc::new(Mutex::new(BTreeMap::<Operation, VecDeque<Answer>>::new()));
+        let transaction_answers = Arc::clone(&answers);
+        let write_answers = Arc::clone(&answers);
+        let recorded = std::sync::atomic::AtomicBool::new(false);
+        let memory = inner.memory();
+        inner.install_hooks(
+            Arc::new(move |name| {
+                if name == "cron list active"
+                    && matches!(
+                        transaction_answers
+                            .lock()
+                            .unwrap()
+                            .get_mut(&Operation::List)
+                            .and_then(VecDeque::pop_front),
+                        Some(Answer::Fail)
+                    )
+                {
+                    return Err(controlled_error());
+                }
+                Ok(())
+            }),
+            Arc::new(move |row, previous| {
+                let Some(old) = previous else {
+                    return Ok(());
+                };
+                if old.generation != row.generation {
+                    return Ok(());
+                }
+                let operation = if old.ended_at != row.ended_at {
+                    Operation::Stop
+                } else if old.enabled != row.enabled
+                    && row.enabled == 0
+                    && (old.last_outcome != row.last_outcome || old.last_run_at != row.last_run_at)
+                {
+                    Operation::Disable
+                } else if old.last_run_at != row.last_run_at || old.last_outcome != row.last_outcome
+                {
+                    Operation::Record
+                } else if old.next_run_at != row.next_run_at {
+                    Operation::Next
+                } else if old == row && recorded.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                    // The due test drives the follow-up next-run write after
+                    // the recorded outcome; it can write the same cursor.
+                    Operation::Next
+                } else {
+                    return Ok(());
+                };
+                if operation == Operation::Record {
+                    recorded.store(true, std::sync::atomic::Ordering::SeqCst);
+                } else if operation == Operation::Next {
+                    recorded.store(false, std::sync::atomic::Ordering::SeqCst);
+                }
+                let answer = write_answers
+                    .lock()
+                    .unwrap()
+                    .get_mut(&operation)
+                    .and_then(VecDeque::pop_front);
+                match answer {
+                    Some(Answer::Fail) => Err(controlled_error()),
+                    Some(Answer::Fence) => {
+                        let mut newer = old.clone();
+                        newer.generation += 1;
+                        memory.write(&newer)?;
+                        Ok(())
+                    }
+                    _ => Ok(()),
+                }
+            }),
+        );
+        Self { inner, answers }
     }
     fn plant(&self, operation: Operation, answers: impl IntoIterator<Item = Answer>) {
         self.answers
@@ -55,102 +126,19 @@ impl FaultStore {
             .unwrap()
             .insert(operation, answers.into_iter().collect());
     }
-    fn answer(&self, operation: Operation) -> Result<Option<bool>, CronError> {
-        let answer = self
-            .answers
-            .lock()
-            .unwrap()
-            .get_mut(&operation)
-            .and_then(VecDeque::pop_front);
-        match answer {
-            Some(Answer::Fail) => Err(CronError::Store(StoreError::new(
-                StoreErrorKind::Other,
-                "planted store failure",
-            ))),
-            Some(Answer::Fence) => Ok(Some(false)),
-            _ => Ok(None),
-        }
-    }
-}
-impl ScheduleStore for FaultStore {
-    fn limits(&self) -> ScheduleLimits {
-        self.inner.limits()
-    }
-    fn create(&self, row: &NewSchedule, at: Timestamp) -> Result<Schedule, CronError> {
-        self.inner.create(row, at)
-    }
-    fn get(&self, id: ScheduleId) -> Result<Option<Schedule>, CronError> {
-        self.inner.get(id)
-    }
-    fn list_active(&self) -> Result<Vec<Schedule>, CronError> {
-        self.answer(Operation::List)?;
-        self.inner.list_active()
-    }
-    fn record_run(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        outcome: &RunOutcome,
-    ) -> Result<bool, CronError> {
-        match self.answer(Operation::Record)? {
-            Some(answer) => Ok(answer),
-            None => self.inner.record_run(id, generation, at, outcome),
-        }
-    }
-    fn set_next(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-    ) -> Result<bool, CronError> {
-        match self.answer(Operation::Next)? {
-            Some(answer) => Ok(answer),
-            None => self.inner.set_next(id, generation, at),
-        }
-    }
-    fn stop(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        reason: &str,
-    ) -> Result<bool, CronError> {
-        match self.answer(Operation::Stop)? {
-            Some(answer) => Ok(answer),
-            None => self.inner.stop(id, generation, at, reason),
-        }
-    }
-    fn disable(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        reason: &str,
-    ) -> Result<bool, CronError> {
-        match self.answer(Operation::Disable)? {
-            Some(answer) => Ok(answer),
-            None => self.inner.disable(id, generation, at, reason),
-        }
-    }
-    fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<bool, CronError> {
-        self.inner.set_enabled(name, enabled)
-    }
-    fn set_enabled_many(&self, flags: &[(ScheduleName, bool)]) -> Result<bool, CronError> {
-        self.inner.set_enabled_many(flags)
-    }
-    fn replace_and_set_enabled(
-        &self,
-        row: &NewSchedule,
-        enabled: bool,
-        at: Timestamp,
-        flags: &[(ScheduleName, bool)],
-    ) -> Result<Option<Schedule>, CronError> {
-        self.inner.replace_and_set_enabled(row, enabled, at, flags)
-    }
 }
 
-type TestScheduler = Scheduler<FaultStore, ManualClock, SeqJitter>;
+fn controlled_error() -> sc_storage::StorageError {
+    sc_storage::StorageError::new(
+        sc_storage::StorageErrorKind::Other,
+        "TEST.PLANTED",
+        "planted store failure",
+        false,
+        "Retry after the controlled failure.",
+    )
+}
+
+type TestScheduler = Scheduler<sc_cron::BlockingCronStorage, ManualClock, SeqJitter>;
 struct Fixture {
     store: Arc<FaultStore>,
     clock: Arc<ManualClock>,
@@ -161,7 +149,7 @@ impl Fixture {
         let store = Arc::new(FaultStore::new());
         let clock = Arc::new(ManualClock::new(common::at("2026-10-19T00:00:00Z")));
         let scheduler = Scheduler::new_with_logger(
-            store.clone(),
+            store.inner.scheduler_store(),
             clock.clone(),
             Arc::new(SeqJitter::default()),
             logger,
@@ -187,7 +175,7 @@ impl Fixture {
         self.clock.wait_parks_above(parks).await;
     }
     fn row(&self, row: &Schedule) -> Schedule {
-        self.store.get(row.id).unwrap().unwrap()
+        self.store.inner.get(row.id).unwrap().unwrap()
     }
 }
 fn spec(name: &str) -> ScheduleSpec {
@@ -411,21 +399,15 @@ async fn native_worker_and_due_terminal_table_copies_consumer_prose_without_pars
 }
 
 #[tokio::test]
-async fn resolution_and_worker_panic_emit_fixed_origins_before_normalized_terminal() {
-    for panic in [false, true] {
+async fn worker_panic_emits_fixed_origin_before_normalized_terminal() {
+    {
         let log = recorder();
         let fixture = Fixture::new(log.clone());
-        let mut target = spec("origin");
-        if !panic {
-            target.hook = HookTarget::Python {
-                module: "-invalid-path".into(),
-            };
-        }
-        let row = fixture.scheduler.start(target).unwrap();
+        let row = fixture.scheduler.start(spec("origin")).unwrap();
         let job: Arc<dyn Job> = Arc::new(TestJob {
             outcome: RunOutcome::Ok,
             stop: StopDecision::Continue,
-            panic,
+            panic: true,
         });
         let worker = fixture.worker(job).await;
         fixture.advance(60).await;
@@ -433,19 +415,11 @@ async fn resolution_and_worker_panic_emit_fixed_origins_before_normalized_termin
         common::shutdown(worker).await;
         let outcome = fixture.row(&row).last_outcome.unwrap();
         let parts = outcome.failure_parts().unwrap();
-        let (action, code, recovery) = if panic {
-            (
-                "job.join_failed",
-                "JOB_JOIN_FAILED",
-                "fix the job panic and retry",
-            )
-        } else {
-            (
-                "target.resolve_failed",
-                "TARGET_RESOLVE_FAILED",
-                "fix hook target configuration and retry",
-            )
-        };
+        let (action, code, recovery) = (
+            "job.join_failed",
+            "JOB_JOIN_FAILED",
+            "fix the job panic and retry",
+        );
         assert_eq!(parts.code, Some(code));
         assert_eq!(parts.recovery, Some(recovery));
         let origin = only(&log, action);

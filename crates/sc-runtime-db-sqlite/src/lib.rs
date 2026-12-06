@@ -1,41 +1,39 @@
-//! Typed SQLite storage: one writer and read-only file workers.
+//! SQLite substrate copied from atm-core at 08db61f4.
+#![cfg(any(feature = "async", feature = "blocking"))]
 mod batch;
 mod constants;
-mod core;
-mod options;
+mod error;
+mod observability;
+mod read_lane_error;
 mod reader_pool;
-mod reply;
+mod shared_db;
+mod shared_db_reader_lanes;
+mod shared_db_support;
+#[cfg(any(test, feature = "test-util"))]
+mod test_util;
 mod writer;
+pub use observability::{
+    SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
+};
+pub(crate) use read_lane_error::ReadLaneError;
+pub use reader_pool::{
+    ReaderLaneMetricsSnapshot, ReaderLanesMetricsSnapshot, SharedReadPoolConfig,
+};
+mod reader_metrics_access;
+pub(crate) use rusqlite::types::Value as SqlValue;
+pub use shared_db_reader_lanes::SharedDb;
+#[cfg(not(feature = "test-util"))]
+const SQLITE_WRITER_REPLY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+#[cfg(feature = "test-util")]
+use test_util::HANG_GUARD as SQLITE_WRITER_REPLY_TIMEOUT;
+const SERVER_REQUEST_BUDGET: std::time::Duration = std::time::Duration::from_secs(3);
 
 #[cfg(feature = "async")]
-pub mod async_impl;
-#[cfg(feature = "blocking")]
-pub mod blocking;
-#[cfg(not(feature = "blocking"))]
-mod blocking;
-
-#[cfg(all(test, feature = "blocking"))]
-use blocking::SqliteWriter;
-#[cfg(any(test, feature = "blocking"))]
-pub(crate) use blocking::WriterConn;
-pub(crate) use blocking::{SqlValue, SqliteWriterError};
-pub(crate) use constants::{BATCH_TIME_BUDGET, CHANNEL_CAPACITY, SHUTDOWN_JOIN, WRITE_DEADLINE};
-pub use options::SqliteOpenOptions;
-#[cfg(all(test, feature = "blocking"))]
-mod tests;
-
-#[cfg(all(feature = "async", feature = "blocking"))]
-impl async_impl::SqliteDatabase {
-    /// Raw requests share this database's existing writer actor.
-    pub fn writer(&self) -> blocking::SqliteWriter {
-        blocking::SqliteWriter::from_shared(std::sync::Arc::clone(&self.core.writer))
-    }
-}
-#[cfg(test)]
+mod async_impl;
+#[cfg(all(test, feature = "async"))]
 mod test_rows;
-#[cfg(all(test, feature = "async", feature = "blocking"))]
-fn test_blocking(database: &async_impl::SqliteDatabase) -> blocking::SqliteDatabase {
-    blocking::SqliteDatabase {
-        core: std::sync::Arc::clone(&database.core),
-    }
-}
+
+#[cfg(feature = "blocking")]
+mod blocking_impl;
+mod reply;
+mod transaction;

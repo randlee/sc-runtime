@@ -222,6 +222,7 @@ class RuntimeIdentityTests(unittest.TestCase):
     def test_affected_versions_and_template_requirements_are_atomic(self):
         for name in [
             "sc-storage",
+            "sc-runtime-db-sqlite",
             "sc-config",
             "sc-transport",
             "sc-command",
@@ -234,13 +235,15 @@ class RuntimeIdentityTests(unittest.TestCase):
             )
             version = manifest["package"]["version"]
             self.assertEqual(
-                root_version() if isinstance(version, dict) else version, "0.4.0"
+                root_version() if isinstance(version, dict) else version, "0.5.0"
             )
         for name in [
             "sc-config",
             "sc-transport",
             "sc-command",
             "sc-runtime",
+            "sc-storage",
+            "sc-runtime-db-sqlite",
             "sc-cron",
             "sc-cron-commands",
         ]:
@@ -250,7 +253,7 @@ class RuntimeIdentityTests(unittest.TestCase):
                     spec["workspace"]["dependencies"][name]["version"], root_version()
                 )
         root = tomllib.loads((ROOT / "Cargo.toml").read_text())
-        self.assertEqual(root["workspace"]["package"]["version"], "0.4.0")
+        self.assertEqual(root["workspace"]["package"]["version"], "0.5.0")
 
     def test_former_utoipa5_router_is_rejected_at_public_composition_seam(self):
         fixture = ROOT / "crates/sc-runtime/tests/fixtures/utoipa5-router/Cargo.toml"
@@ -272,7 +275,9 @@ class RuntimeIdentityTests(unittest.TestCase):
         store = tomllib.loads(
             (ROOT / "template/crates/store-sqlite/Cargo.toml").read_text()
         )
-        self.assertTrue(store["dependencies"]["sqlx"]["version"].startswith("0.9"))
+        self.assertNotIn("sqlx", store["dependencies"])
+        self.assertTrue(store["dependencies"]["sc-runtime-db-sqlite"]["workspace"])
+        self.assertTrue(store["dev-dependencies"]["rusqlite"].startswith("0.43"))
         native = tomllib.loads(
             (ROOT / "crates/sc-runtime-db-sqlite/Cargo.toml").read_text()
         )
@@ -280,7 +285,8 @@ class RuntimeIdentityTests(unittest.TestCase):
         self.assertTrue(
             native["dependencies"]["rusqlite"]["version"].startswith("0.43")
         )
-        self.assertTrue(cron["dependencies"]["rusqlite"]["version"].startswith("0.43"))
+        self.assertNotIn("rusqlite", cron["dependencies"])
+        self.assertEqual(cron["dependencies"]["sc-storage"]["version"], "0.5.0")
 
 
 class GenericProjectionTests(unittest.TestCase):
@@ -290,7 +296,7 @@ class GenericProjectionTests(unittest.TestCase):
             base = Path(directory)
             values = base / "values.toml"
             values.write_text(
-                '[values]\ndb="none"\nmcp=true\ncron=true\ncron_commands=true\nlicence="MIT"\n'
+                '[values]\ndb="sqlite"\nmcp=true\ncron=true\ncron_commands=true\nlicence="MIT"\n'
             )
             app = base / "app"
             cargo_generate(ROOT, app, "cron-projection-probe", values)
@@ -362,6 +368,35 @@ class GenericProjectionTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("test result: ok.", result.stdout)
+            timeout_test = run_cargo(
+                [
+                    "cargo",
+                    "test",
+                    "-p",
+                    cli,
+                    "--lib",
+                    "uncertain_cron_mutations_reconcile_in_human_and_json_outputs",
+                ],
+                cwd=app,
+                timeout=OWNED.FAILURE_GUARD,
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+            )
+            self.assertEqual(
+                timeout_test.returncode, 0, timeout_test.stdout + timeout_test.stderr
+            )
+            self.assertIn("test result: ok.", timeout_test.stdout)
+            mcp_test = run_cargo(
+                ["cargo", "test", "-p", cli, "--test", "widget_mcp"],
+                cwd=app,
+                timeout=OWNED.FAILURE_GUARD,
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+            )
+            self.assertEqual(mcp_test.returncode, 0, mcp_test.stdout + mcp_test.stderr)
+            self.assertIn("test result: ok.", mcp_test.stdout)
 
 
 if __name__ == "__main__":

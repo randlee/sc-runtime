@@ -44,8 +44,8 @@ fn environment(
     Ok(values.into_iter().collect())
 }
 
-fn finish(py: Python<'_>, result: Result<Resolved, ConfigError>) -> PyResult<Py<PyAny>> {
-    let result = result.and_then(|resolved| {
+fn outcome(load: impl FnOnce() -> Result<Resolved, ConfigError>) -> Value {
+    let result = load().and_then(|resolved| {
         let rows: Vec<_> = resolved
             .rows()
             .into_iter()
@@ -55,12 +55,15 @@ fn finish(py: Python<'_>, result: Result<Resolved, ConfigError>) -> PyResult<Py<
             .deserialize::<Value>()
             .map(|value| json!({"ok": true, "value": value, "provenance": rows}))
     });
-    let value = match result {
+    match result {
         Ok(value) => value,
         Err(error) => json!({"ok": false, "error": {
             "code": error.code(), "message": error.to_string(), "recovery": error.recovery()
         }}),
-    };
+    }
+}
+
+fn finish(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
     Ok(py
         .import("json")?
         .call_method1("loads", (value.to_string(),))?
@@ -90,7 +93,7 @@ fn load_standard(
     let defaults = decode(defaults)?;
     let flags = decode(flags)?;
     let environment = self::environment(py, environment)?;
-    let result = (|| {
+    let result = outcome(|| {
         let family = AppName::new(family)?;
         let products = products
             .iter()
@@ -133,7 +136,7 @@ fn load_standard(
             );
         }
         layers.resolve()
-    })();
+    });
     finish(py, result)
 }
 
@@ -148,18 +151,21 @@ fn load_files(
 ) -> PyResult<Py<PyAny>> {
     let defaults = decode(defaults)?;
     let environment = self::environment(py, environment)?;
-    let mut layers = Layers::new();
-    if let Some(value) = defaults {
-        layers = layers.push(ValueSource::new(Source::default("defaults"), value));
-    }
-    for (path, optional) in files {
-        let source = FileSource::new(path);
-        layers = layers.push(if optional { source.optional() } else { source });
-    }
-    for prefix in env_prefixes.unwrap_or_default() {
-        layers = layers.push(EnvSource::new(prefix, environment.clone()));
-    }
-    finish(py, layers.resolve())
+    let result = outcome(|| {
+        let mut layers = Layers::new();
+        if let Some(value) = defaults {
+            layers = layers.push(ValueSource::new(Source::default("defaults"), value));
+        }
+        for (path, optional) in files {
+            let source = FileSource::new(path);
+            layers = layers.push(if optional { source.optional() } else { source });
+        }
+        for prefix in env_prefixes.unwrap_or_default() {
+            layers = layers.push(EnvSource::new(prefix, environment.clone()));
+        }
+        layers.resolve()
+    });
+    finish(py, result)
 }
 
 /// Initialize the two Python functions. Rust consumers use sc-config directly.

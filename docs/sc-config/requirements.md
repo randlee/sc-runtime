@@ -49,7 +49,7 @@ they agree on the endpoint and the instance root.
 
 This item covers the file layer of the `sc-config` crate (`crates/sc-config`).
 The design fixes the two file names and that `local.json` is gitignored. The
-merge rules below are decided in this document. `Loader` runs these rules on
+merge rules below are decided in this document. `load` runs these rules on
 the layered engine without changing them ([REQ-CFG-0008](requirements.md)).
 
 The crate MUST export this function:
@@ -186,7 +186,7 @@ equality, so key order is irrelevant.
 This item covers the environment layer of the `sc-config` crate
 (`crates/sc-config`). The design fixes only that JSON config files have
 environment-variable overrides. The naming scheme, the value parsing and the
-path rules below are decided in this document. `Loader` runs these rules on
+path rules below are decided in this document. `load` runs these rules on
 the layered engine without changing them ([REQ-CFG-0008](requirements.md)).
 
 Overrides are applied to the `serde_json::Value` produced by merging
@@ -366,33 +366,35 @@ process environment variables.
 
 ---
 
-## REQ-CFG-0003: `Loader` takes explicit config directory and environment
+## REQ-CFG-0003: `Layers` takes explicit file and environment sources
 
 **Status:** Active  
 **Version:** 1.0.0  
 
 ### Requirement Statement
 
-This item covers the `Loader` type of the `sc-config` crate
-(`crates/sc-config`).
+This item covers explicit configuration composition with `Layers` in
+`sc-config` (`crates/sc-config`) and the convenience function `load`.
 
-1. The crate MUST export a public type `Loader`.
-2. A `Loader` MUST be given three inputs explicitly by the caller: the app
-   name, the config directory (a filesystem path), and the environment source.
-3. The environment source MUST be an iterator of (variable name, value) pairs
-   supplied by the caller. It may be built in memory, for example from a
-   `Vec` of pairs.
-4. `Loader` MUST expose `Loader::load::<T>()` for any
+1. The crate MUST export `Layers`, `FileSource`, `EnvSource` and `AppName`.
+2. A caller MUST be able to construct a `Layers` stack from an explicit
+   config directory and an explicit environment source, using `AppName` to
+   select the environment prefix.
+3. The environment source MUST contain (variable name, value) pairs supplied
+   by the caller. It may be built in memory as a `Vec` of pairs.
+4. `Layers` MUST expose `Layers::load::<T>()` for any
    `T: serde::de::DeserializeOwned`, returning `Result<T, ConfigError>`.
-5. `Loader::load` MUST read `default.json` and `local.json` from the given
-   config directory and from nowhere else.
-6. `Loader::load` MUST take overrides from the given environment source and
-   from nowhere else. It MUST NOT read the process environment.
-7. `Loader::load` MUST apply the same file merge
-   ([REQ-CFG-0001](requirements.md)) and the same override rules
+5. The equivalent of the `load` preset MUST be expressible as an ordered
+   `Layers` stack: required `FileSource::new(config_dir.join("default.json"))`,
+   optional `FileSource::new(config_dir.join("local.json")).optional()`, then
+   `EnvSource::new(app.env_prefix(), environment)`.
+6. That explicit stack MUST read only the supplied file paths and environment
+   pairs. It MUST NOT read the process environment.
+7. That stack MUST apply the same file merge
+   ([REQ-CFG-0001](requirements.md)) and override rules
    ([REQ-CFG-0002](requirements.md)) as the free function `load`.
 8. The free function `load::<T>(app)` MUST be the convenience form. It MUST
-   behave exactly as a `Loader` given app name `app`, the directory `config`
+   behave exactly as that stack with app name `app`, the directory `config`
    resolved against the current working directory, and the process
    environment.
 9. When reading the process environment, `load` MUST use
@@ -413,14 +415,15 @@ This item covers the `Loader` type of the `sc-config` crate
     directory. Extending the literal-path ban to this crate's test code is
     decided in this document.
 
+
 Using `./config` and the process environment as the defaults of `load` is
 decided in this document; the design fixes only the file names
 `config/default.json` and `config/local.json`. The call takes
 `AppName::new("my-app")`.
 
-Decided: `Loader::new(app: AppName, config_dir: PathBuf, environment: Vec<(OsString, OsString)>) -> Loader`.
-The constructor stores those arguments and does not return `Result`.
-`Loader::load` and `load` return `Result<T, ConfigError>`. Environment pairs
+`Layers::new()` returns an empty stack. `Layers::push(source)` adds a source
+and returns the stack. Neither constructor returns `Result`.
+`Layers::load` and `load` return `Result<T, ConfigError>`. Environment pairs
 are `OsString` so a non-Unicode value is reported instead of panicking.
 
 ### Rationale
@@ -436,14 +439,15 @@ for the tests of any program that uses it.
 
 ### Success Criteria
 
-1. Inspection: `crates/sc-config/src/lib.rs` exports `AppName`, `Loader`,
-   `load` and `ConfigError`.
+1. Inspection: `crates/sc-config/src/lib.rs` exports `AppName`, `Layers`,
+   `FileSource`, `EnvSource`, `load` and `ConfigError`.
 2. A unit test creates two temporary directories with different
-   `default.json` content, builds one `Loader` per directory, and asserts each
+   `default.json` content, builds one explicit `Layers` stack per directory, and asserts each
    returns its own directory's values.
-3. A unit test passes an in-memory environment containing `MY_APP__A=1` to a
-   `Loader` for app `my-app` over file value `{"a":0}`, without setting any
-   process variable, and asserts the result is `{"a":1}`.
+3. A unit test passes an in-memory environment containing `MY_APP__A=1` to
+   `EnvSource::new("MY_APP__", environment)` in a `Layers` stack over file
+   value `{"a":0}`, without setting any process variable, and asserts the
+   result is `{"a":1}`.
 4. A unit test passes an empty in-memory environment and asserts the result
    equals the file value.
 5. An integration test covers the free function `load` (entries 8 and 9). It
@@ -455,8 +459,8 @@ for the tests of any program that uses it.
    How the helper executable is built (for example a test-only binary target
    of the crate) is left to the implementation.
 6. An integration test covers entry 6. It starts a helper executable the same
-   way, with `.env("MY_APP__A", "1")` set on the child. The helper builds a
-   `Loader` for app `my-app` over a directory whose `default.json` is
+   way, with `.env("MY_APP__A", "1")` set on the child. The helper builds an explicit
+   `Layers` stack for app `my-app` over a directory whose `default.json` is
    `{"a":0}`, with an empty in-memory environment, and prints the result. The
    test asserts the printed value is `{"a":0}`: a matching variable in the
    process environment is not read.
@@ -478,7 +482,7 @@ for the tests of any program that uses it.
 ### Requirement Statement
 
 This item covers the public error enum `ConfigError` of the `sc-config` crate
-(`crates/sc-config`). It is the error type of `load` and of `Loader::load`.
+(`crates/sc-config`). It is the error type of `load` and of `Layers::load`.
 The variants added to it, and its `#[non_exhaustive]` attribute, are stated in
 [REQ-CFG-0009](requirements.md).
 
@@ -488,7 +492,7 @@ message string.
 
 | # | Failure | Data the variant MUST carry |
 |---|---|---|
-| 1 | a required file does not exist; for `load` and `Loader` the required file is `default.json` in the config directory | the full path that was looked for |
+| 1 | a required file does not exist; for the `load` preset the required file is `default.json` in the config directory | the full path that was looked for |
 | 2 | `default.json` or `local.json` exists but cannot be read (for example permission denied, or the path is a directory) | the file path |
 | 3 | a file's content is not valid in the format its `FileSource` parses ([REQ-CFG-0011](requirements.md)); this includes content that is not valid UTF-8 | the file path, and the line and column reported by the parser of that format; for JSON these are `serde_json::Error::line()` and `column()` |
 | 4 | an environment override cannot be applied because its key path passes through a value that is not a JSON object | the full environment variable name |
@@ -532,7 +536,7 @@ message text.
 
 ### Success Criteria
 
-All tests live in `crates/sc-config` and use a `Loader` with a temporary
+All tests live in `crates/sc-config` and use explicit `Layers` sources with a temporary
 directory and an in-memory environment.
 
 1. A test with an empty config directory asserts `Err` with the failure 1
@@ -571,7 +575,7 @@ directory and an in-memory environment.
 ### Requirement Statement
 
 This item covers the layered engine of `sc-config` (`crates/sc-config`):
-`Layers`, the `LayerSource` trait and `Layer`. `Loader`
+`Layers`, the `LayerSource` trait and `Layer`. `load`
 ([REQ-CFG-0008](requirements.md)) and `StandardLayers`
 ([REQ-CFG-0010](requirements.md)) are stacks built on it; the crate has no
 other load pipeline ([ADR-CFG-0004](architecture.md)).
@@ -667,7 +671,7 @@ This item covers the three sources `sc-config` ships. Each implements
    [REQ-CFG-0002](requirements.md) items 4 onward: same splitting on `__`,
    same JSON or string parsing, same order and the same errors. It never
    reads the process environment. An empty prefix matches every variable.
-   `Loader` passes `app.env_prefix()`, so its behaviour is unchanged.
+   `load` passes `app.env_prefix()`, so its behaviour is unchanged.
 5. `.alias(variable, path)` maps one exact variable name to a key path,
    with the same value parsing. Aliases are applied after prefixed
    variables, in ascending byte order of the variable name.
@@ -742,20 +746,20 @@ sc-agent's `config show` needs to say where each setting came from.
 
 ---
 
-## REQ-CFG-0008: `Loader` runs on the layered engine, unchanged
+## REQ-CFG-0008: `load` runs on the layered engine
 
 **Status:** Active  
 **Version:** 1.0.0  
 
 ### Requirement Statement
 
-`Loader::load` MUST run on `Layers` ([REQ-CFG-0005](requirements.md)) and
+`load` MUST run on `Layers` ([REQ-CFG-0005](requirements.md)) and
 MUST behave as [REQ-CFG-0001](requirements.md) through
 [REQ-CFG-0004](requirements.md) state.
 
 ### Rationale
 
-Running `Loader` on the engine leaves one pipeline.
+Running `load` on the engine leaves one pipeline.
 
 ### Success Criteria
 
@@ -935,7 +939,7 @@ This item covers how `FileSource` ([REQ-CFG-0006](requirements.md)) and
    so a default build behaves exactly as before.
 6. A UTF-8 byte-order mark at the start of a YAML or TOML file is
    accepted; other non-UTF-8 content is `Parse`, as for JSON.
-7. `load` and `Loader` stay JSON-only: they read `config/default.json` and
+7. `load` stays JSON-only: it reads `config/default.json` and
    `config/local.json` ([REQ-CFG-0001](requirements.md)) whatever features
    are enabled.
 8. One internal table, with one row per extension (extension, feature,
@@ -977,7 +981,8 @@ Tests run with `--all-features` unless stated.
    `{"x":1}` load `x` = `1` as JSON in every build.
 5. Default-feature build: a project folder holding `p.json` and `p.yaml`
    loads `p.json` and ignores `p.yaml`.
-6. `Loader` with `config/default.yaml` and no `default.json` returns
+6. The explicit `load`-equivalent `Layers` stack with `config/default.yaml`
+   and no `default.json` returns
    `MissingDefault`.
 
 ---
@@ -1091,8 +1096,9 @@ commented exception. Test code is exempt. This item applies that rule to
    exempt from entries 4 and 5.
 
 Decided: Only an operation that can fail returns `Result<T, ConfigError>`.
-`Loader::new` stores a validated `AppName` plus the caller's directory and
-environment, so it returns `Loader`. `AppName::new` can fail and returns
+`Layers::new`, `FileSource::new` and `EnvSource::new` compose the caller's
+explicit sources without reading them, so they return their source or stack
+values directly. `AppName::new` can fail and returns
 `Result<AppName, ConfigError>`. [NFR-RUN-0009](../requirements.md) requires
 `Result` of operations that can fail.
 
@@ -1115,13 +1121,13 @@ code.
    function. A comment on the line is not grounds for accepting a match.
 2. Inspection of every `pub fn` in `crates/sc-config/src` that can fail: the
    return type is `Result<_, ConfigError>`. Standard trait implementations
-   are outside this check. `Loader::new` cannot fail and returns `Loader`.
+   are outside this check. `Layers::new` cannot fail and returns `Layers`.
    `AppName::new` can fail and returns `Result<AppName, ConfigError>`.
 3. Inspection of code reachable from a public function in
    `crates/sc-config/src` finds no `[` index expression on a slice, string,
    `Vec` or `serde_json::Value`.
 4. `grep -rn "env::vars()" crates/sc-config/src` returns no match.
-5. A test feeds each of these to a `Loader` and asserts the call returns
+5. A test feeds each of these to the explicit `load`-equivalent `Layers` stack and asserts the call returns
    `Err(ConfigError)` and does not panic: an empty `default.json`; a
    `default.json` containing the bytes `FF FE 00`; a `default.json` truncated
    mid-object (`{"a":`); a config directory path that does not exist.
@@ -1223,7 +1229,7 @@ This item binds all code under `crates/sc-config/src` for the first release
 (v0.1).
 
 1. Every public function and method of `sc-config` MUST be synchronous. A call
-   to `load` or `Loader::load` reads the files, applies the overrides,
+   to `load` or `Layers::load` reads the files, applies the overrides,
    deserialises, and returns on the calling thread.
 2. The crate MUST NOT contain an `async fn`, an `.await`, or a public function
    that returns a `Future`.
@@ -1253,7 +1259,7 @@ async `main` alike.
 2. `grep -rn "thread::spawn" crates/sc-config/src` returns no match, and
    `grep -nE "tokio|async-std|futures|notify" crates/sc-config/Cargo.toml`
    returns no match.
-3. A test calls `Loader::load` from a plain `#[test]` function with no async
+3. A test calls `Layers::load` from a plain `#[test]` function with no async
    runtime and asserts it returns `Ok`.
 4. A test loads, then rewrites `default.json` with a different value, and
    asserts the value returned by the first load is unchanged and that a second

@@ -8,7 +8,14 @@ use crate::process::{ChildSpec, supervise_with_correlation};
 use sc_command::observability::SharedCanonicalLog;
 use std::io;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Instant;
+
+#[derive(Clone)]
+pub(crate) struct ComposeDeadline {
+    pub(crate) clock: Arc<dyn crate::Clock>,
+    pub(crate) at: Instant,
+}
 
 #[derive(Debug)]
 pub(crate) struct ComposeRunResult {
@@ -21,12 +28,12 @@ pub(crate) fn run_cli(
     program: &Path,
     cwd: Option<&Path>,
     args: &[String],
-    deadline: Instant,
+    deadline: ComposeDeadline,
     logger: &SharedCanonicalLog,
     environment: &crate::environment::EnvironmentSnapshot,
-    correlation: &crate::worker::RunCorrelation,
+    correlation: &crate::RunCorrelation,
 ) -> Result<ComposeRunResult, ComposeHostError> {
-    if Instant::now() >= deadline {
+    if deadline.clock.monotonic_now() >= deadline.at {
         return Err(ComposeHostError::TimedOut);
     }
     let spawn_error = |source| ComposeHostError::Spawn {
@@ -49,10 +56,8 @@ pub(crate) fn run_cli(
     run_spec(
         program,
         &spec,
-        deadline,
-        async move {
-            let _ = tokio::time::timeout_at(deadline.into(), std::future::pending::<()>()).await;
-        },
+        deadline.clone(),
+        async move { deadline.clock.sleep_until_monotonic(deadline.at).await },
         logger,
         correlation,
     )
@@ -61,10 +66,10 @@ pub(crate) fn run_cli(
 fn run_spec(
     program: &Path,
     spec: &ChildSpec<'_>,
-    deadline: Instant,
+    deadline: ComposeDeadline,
     expiry: impl Future<Output = ()> + Send + 'static,
     logger: &SharedCanonicalLog,
-    correlation: &crate::worker::RunCorrelation,
+    correlation: &crate::RunCorrelation,
 ) -> Result<ComposeRunResult, ComposeHostError> {
     let (child_program, cwd, args, input, env) = (
         spec.program.to_owned(),
@@ -75,9 +80,10 @@ fn run_spec(
     );
     let (logger, correlation) = (logger.clone(), correlation.clone());
     let (send, receive) = tokio::sync::oneshot::channel();
+    let task_deadline = deadline.clone();
     tokio::spawn(async move {
         // The task may have queued after the blocking feed checked admission.
-        if Instant::now() >= deadline {
+        if task_deadline.clock.monotonic_now() >= task_deadline.at {
             let _ = send.send(None);
             return;
         }
@@ -121,11 +127,11 @@ fn run_spec(
 
 fn finish_capture(
     program: &Path,
-    deadline: Instant,
+    deadline: ComposeDeadline,
     captured: crate::process::Captured,
     output_error: Option<io::Error>,
 ) -> Result<ComposeRunResult, ComposeHostError> {
-    if captured.status.is_none() || Instant::now() >= deadline {
+    if captured.status.is_none() || deadline.clock.monotonic_now() >= deadline.at {
         return Err(ComposeHostError::TimedOut);
     }
     let read_error = output_error.or_else(|| {
@@ -154,6 +160,15 @@ fn finish_capture(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Clock;
+
+    fn controlled_deadline(offset: std::time::Duration) -> ComposeDeadline {
+        let clock = Arc::new(crate::ManualClock::new(
+            "2026-12-05T00:00:00Z".parse().unwrap(),
+        ));
+        let at = clock.monotonic_now() + offset;
+        ComposeDeadline { clock, at }
+    }
     #[cfg(unix)]
     #[test]
     fn cli_spawn_reap_measurement() {
@@ -176,7 +191,10 @@ mod tests {
                         Path::new("/usr/bin/true"),
                         Some(&cwd),
                         &[],
-                        started + crate::ManualClock::HANG_GUARD,
+                        ComposeDeadline {
+                            clock: Arc::new(crate::SystemClock),
+                            at: started + crate::ManualClock::HANG_GUARD,
+                        },
                         &logger,
                         &environment,
                         &None,
@@ -231,7 +249,7 @@ mod tests {
                 run_spec(
                     &program,
                     &spec,
-                    Instant::now(),
+                    controlled_deadline(std::time::Duration::ZERO),
                     std::future::pending(),
                     &crate::noop_logger(),
                     &None,
@@ -255,7 +273,7 @@ mod tests {
         };
         let error = finish_capture(
             Path::new("controlled-child"),
-            Instant::now() + crate::ManualClock::HANG_GUARD,
+            controlled_deadline(std::time::Duration::from_secs(5)),
             captured,
             Some(io::Error::new(
                 io::ErrorKind::BrokenPipe,
@@ -273,7 +291,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn controlled_expiry_kills_pipe_holder_after_its_leader_exits() {
+    fn manual_clock_expiry_kills_pipe_holder_after_its_leader_exits() {
         use std::io::{Read, Write};
         use std::os::unix::net::{UnixListener, UnixStream};
         use std::sync::{Arc, Mutex};
@@ -298,13 +316,13 @@ mod tests {
         let listener = UnixListener::bind(&socket).expect("readiness listener");
         let stream = Arc::new(Mutex::new(None));
         let held = Arc::clone(&stream);
-        let (expire, expired) = tokio::sync::oneshot::channel();
+        let (ready_send, ready_receive) = tokio::sync::oneshot::channel();
         let reader = std::thread::spawn(move || {
             let (mut connection, _) = listener.accept().expect("readiness connection");
             let mut ready = [0; 5];
             if connection.read_exact(&mut ready).is_ok() && &ready == b"ready" {
                 *held.lock().expect("held stream") = Some(connection);
-                let _ = expire.send(());
+                let _ = ready_send.send(());
             }
         });
         let owner = Ready {
@@ -332,31 +350,42 @@ if s.recv(1)==b'x': pathlib.Path('finished').write_text('finished')
             .build()
             .expect("runtime");
         let cwd = root.path().to_owned();
+        let clock = Arc::new(crate::ManualClock::new(
+            "2026-12-05T00:00:00Z".parse().unwrap(),
+        ));
+        let at = clock.monotonic_now() + std::time::Duration::from_secs(5);
+        let child_clock = Arc::clone(&clock);
         let result = runtime.block_on(async {
-            tokio::task::spawn_blocking(move || {
-                let spec = ChildSpec {
-                    program: &program,
-                    args: vec!["-c".into(), body.into(), socket.into_os_string()],
-                    cwd: &cwd,
-                    input: b"",
-                    env: crate::process::ChildEnv::Only {
-                        keep: vec![],
-                        set: vec![],
-                    },
-                };
-                run_spec(
+            let child = tokio::task::spawn_blocking(move || {
+                run_cli(
                     &program,
-                    &spec,
-                    Instant::now() + crate::ManualClock::HANG_GUARD,
-                    async {
-                        let _ = tokio::time::timeout(crate::ManualClock::HANG_GUARD, expired).await;
+                    Some(&cwd),
+                    &[
+                        "-c".into(),
+                        body.into(),
+                        socket.to_string_lossy().into_owned(),
+                    ],
+                    ComposeDeadline {
+                        clock: child_clock,
+                        at,
                     },
                     &crate::noop_logger(),
+                    &crate::environment::EnvironmentSnapshot::default(),
                     &None,
                 )
-            })
-            .await
-            .expect("blocking feed")
+            });
+            tokio::time::timeout(crate::ManualClock::HANG_GUARD, ready_receive)
+                .await
+                .expect("child readiness guard")
+                .expect("child ready");
+            tokio::time::timeout(crate::ManualClock::HANG_GUARD, clock.wait_parks_above(0))
+                .await
+                .expect("expiry park guard");
+            clock.advance(chrono::Duration::seconds(5));
+            tokio::time::timeout(crate::ManualClock::HANG_GUARD, child)
+                .await
+                .expect("child join guard")
+                .expect("blocking feed")
         });
         assert!(matches!(result, Err(ComposeHostError::TimedOut)));
         let mut stream = owner

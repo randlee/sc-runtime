@@ -9,6 +9,7 @@ use sc_cron_commands::{
 };
 use serde_json::{Value, json};
 use std::{
+    ops::Deref,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -67,21 +68,50 @@ fn verb(request: &CronRequest) -> &'static str {
     }
 }
 
-async fn fixture(executor: Arc<RecordingExecutor>) -> sc_runtime::testing::DaemonFixture {
+struct ProjectionFixture {
+    daemon: sc_runtime::testing::DaemonFixture,
+    _database: tempfile::TempDir,
+}
+
+impl Deref for ProjectionFixture {
+    type Target = sc_runtime::testing::DaemonFixture;
+
+    fn deref(&self) -> &Self::Target {
+        &self.daemon
+    }
+}
+
+impl ProjectionFixture {
+    async fn shutdown(self) -> Result<(), sc_runtime::RuntimeError> {
+        self.daemon.shutdown().await
+    }
+}
+
+async fn fixture(executor: Arc<RecordingExecutor>) -> ProjectionFixture {
     let mut config = sc_runtime::DaemonConfig::default();
     config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
     let http: Arc<dyn CronExecutor> = executor.clone();
     let mcp: Arc<dyn CronExecutor> = executor;
     let app = sc_transport::AppName::new("cron-projection-probe").expect("name");
-    sc_runtime::testing::DaemonFixture::start_with(
+    let database = tempfile::tempdir().expect("SQLite directory");
+    let database_path = database.path().join("widgets.db");
+    let daemon = sc_runtime::testing::DaemonFixture::start_with(
         sc_runtime::Daemon::builder(&app, &config)
-            .stores(|| async { Ok(service::Stores::open().await) })
+            .stores(move || async move {
+                Ok(service::Stores::open(database_path)
+                    .await
+                    .expect("SQLite stores"))
+            })
             .routes(move |_| daemon::cron_commands::router(http))
             .mcp(move |stores| daemon::mcp::service_with_cron_executor(stores, mcp)),
         || async {},
     )
     .await
-    .expect("generic fixture")
+    .expect("generic fixture");
+    ProjectionFixture {
+        daemon,
+        _database: database,
+    }
 }
 
 async fn mcp(fixture: &sc_runtime::testing::DaemonFixture, method: &str, params: Value) -> Value {
@@ -474,12 +504,16 @@ fn successful_cli_cron_debug_redacts_each_sensitive_value_without_changing_reque
         }
         match command {
             cli::Command::Cron {
-                request: parsed,
                 endpoint,
                 json,
+                request: parsed,
             } => {
+                let parsed: CronRequest = serde_json::from_value(parsed)
+                    .expect("validated CLI request");
+                let expected: CronRequest =
+                    serde_json::from_value(request).expect("canonical request");
                 assert_eq!(
-                    parsed, request,
+                    parsed, expected,
                     "diagnostic redaction must preserve dispatch data"
                 );
                 assert_eq!(endpoint.as_deref(), Some("tcp:CONFIDENTIAL_ENDPOINT"));

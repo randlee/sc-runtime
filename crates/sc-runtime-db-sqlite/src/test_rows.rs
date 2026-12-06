@@ -84,10 +84,12 @@ pub(crate) fn scalar(id: i64, label: Option<&str>) -> Scalar {
     }
 }
 
-pub(crate) fn options() -> crate::SqliteOpenOptions {
-    crate::SqliteOpenOptions {
-        write_deadline: crate::constants::FAILURE_GUARD,
-        read_deadline: crate::constants::FAILURE_GUARD,
-        ..Default::default()
-    }
+pub(crate) fn open(path: impl AsRef<std::path::Path>) -> Result<crate::SharedDb, StorageError> {
+    crate::SharedDb::new(
+        path,
+        observability(),
+        crate::SharedReadPoolConfig::default(),
+    )
 }
+
+pub(crate) use crate::test_util::observability;

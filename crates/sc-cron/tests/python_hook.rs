@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! The Python hook runner through the public API, with a stub module in place
 //! of a real hook and a manual clock in place of time. `python3` runs the
 //! stub, so these tests run on Unix; the Windows job-object path is checked
@@ -299,15 +301,13 @@ async fn a_failing_tick_hook_is_recorded_failed_and_the_schedule_goes_on() {
 }
 
 #[tokio::test]
-async fn a_python_row_in_the_first_release_schema_runs_with_empty_environment() {
+async fn a_stored_python_row_runs_with_empty_environment() {
     let stub = Stub::new();
     stub.reply("stop", r#"{"action": "continue", "reason": "ok"}"#);
-    let root = tempfile::tempdir().expect("tempdir");
-    let path = root.path().join("cron.db");
-    let store = std::sync::Arc::new(
-        sc_cron::SqliteScheduleStore::open(&path, sc_cron::ScheduleLimits::default())
-            .expect("first-release store"),
-    );
+    let store = std::sync::Arc::new(sc_cron::BlockingCronStorage::new(
+        sc_storage::blocking::conformance::BlockingMemoryStorage::new(),
+        sc_cron::ScheduleLimits::default(),
+    ));
     let clock = std::sync::Arc::new(sc_cron::ManualClock::new(at("2026-10-19T00:00:00Z")));
     let scheduler = sc_cron::Scheduler::new(
         store.clone(),

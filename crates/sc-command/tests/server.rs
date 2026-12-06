@@ -46,7 +46,7 @@ impl Serialize for BoomField {
     where
         S: Serializer,
     {
-        Err(serde::ser::Error::custom("boom"))
+        Err(serde::ser::Error::custom("boom \"quoted\"\nnext line"))
     }
 }
 

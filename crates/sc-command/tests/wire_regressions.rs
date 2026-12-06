@@ -42,3 +42,20 @@ fn non_object_details_keep_the_justification_key() {
         json!({"value":"input", "justification":"manual repair"})
     );
 }
+
+#[test]
+fn raw_wire_deserialization_rejects_duplicate_discriminants() {
+    let duplicate_ok = r#"{"version":"1","ok":false,"ok":true,"data":null,"error":null}"#;
+    let error =
+        serde_json::from_str::<Envelope<Value>>(duplicate_ok).expect_err("duplicate ok field");
+    assert!(error.to_string().contains(sc_command::DISCRIMINANT_CODE));
+
+    let duplicate_kind = r#"{"kind":"invalid_input","kind":"internal","code":"TEST.ERROR","message":"failed","details":null,"suggested_action":null}"#;
+    let error = serde_json::from_str::<OpError>(duplicate_kind).expect_err("duplicate kind");
+    assert!(error.to_string().contains(sc_command::DISCRIMINANT_CODE));
+
+    let duplicate_nested_kind = r#"{"version":"1","ok":false,"data":null,"error":{"kind":"invalid_input","kind":"internal","code":"TEST.ERROR","message":"failed","details":null,"suggested_action":null}}"#;
+    let error = serde_json::from_str::<Envelope<Value>>(duplicate_nested_kind)
+        .expect_err("duplicate nested kind");
+    assert!(error.to_string().contains(sc_command::DISCRIMINANT_CODE));
+}

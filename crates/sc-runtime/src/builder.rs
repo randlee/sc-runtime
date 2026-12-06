@@ -334,21 +334,15 @@ async fn serve(
     signals: Option<shutdown::Signals>,
     logger: SharedCanonicalLog,
 ) -> Result<(), RuntimeError> {
-    let listener = match sc_transport::bind(endpoint).await {
-        Ok(listener) => listener,
-        Err(err) => {
-            return Err(RuntimeError::from_transport(TransportStep::Bind, err));
-        }
-    };
-    let bound = match listener.local_endpoint() {
-        Ok(bound) => bound,
-        Err(err) => {
-            drop(listener);
-            return Err(RuntimeError::from_transport(TransportStep::Bind, err));
-        }
-    };
+    let bind_error = |err| RuntimeError::from_transport(TransportStep::Bind, err);
+    let listener = sc_transport::bind(endpoint).await.map_err(bind_error)?;
+    let bound = listener.local_endpoint().map_err(bind_error)?;
     if let Some(on_bound) = control.on_bound.take() {
         on_bound(bound);
+    }
+    #[cfg(test)]
+    if let Some(gate) = control.bound_gate.take() {
+        let _ = gate.await;
     }
     let drain = control.drain;
     let cancel = control.shutdown.take();

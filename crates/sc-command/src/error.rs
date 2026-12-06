@@ -9,11 +9,13 @@ use crate::constants::OP_ERROR_KEYS;
 use std::fmt;
 
 use sc_observability_types::{ErrorCode, RecoverableSteps, Remediation};
-use serde::de;
+use serde::de::{self, MapAccess, Visitor, value::MapAccessDeserializer};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
-use crate::exact::discriminant;
+pub(crate) fn discriminant(message: impl fmt::Display) -> String {
+    format!("{}: {message}", crate::DISCRIMINANT_CODE)
+}
 
 /// Coarse class of an [`OpError`]. The HTTP status is a pure function of this
 /// class.
@@ -128,6 +130,18 @@ impl OpError {
         }
     }
 
+    pub(crate) fn from_wire(wire: OpErrorWire) -> Result<Self, String> {
+        let remediation = remediation_from_wire(&wire.suggested_action)?;
+        let details = (!wire.details.is_null()).then_some(wire.details);
+        Ok(Self {
+            kind: wire.kind,
+            code: wire.code,
+            message: wire.message,
+            details,
+            remediation,
+        })
+    }
+
     /// Builds an error from a stable code string, with no details and no remediation.
     ///
     /// `code` is stored as [`ErrorCode`]. A caller that must not depend on
@@ -226,7 +240,7 @@ impl OpError {
         } else {
             format!("transport failure {code} at {endpoint}: {cause}")
         };
-        Self {
+        let error = Self {
             kind,
             code: ErrorCode::new_owned(code),
             message,
@@ -234,7 +248,14 @@ impl OpError {
                 "endpoint": endpoint,
                 "cause": cause,
             })),
-            remediation: remediation_from_action(suggested_action),
+            remediation: None,
+        };
+        match suggested_action
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+        {
+            Some(text) => error.with_suggestion(text),
+            None => error,
         }
     }
 }
@@ -258,12 +279,34 @@ struct OpErrorRef<'a> {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct OpErrorWire {
-    kind: ErrorKind,
-    code: ErrorCode,
-    message: String,
-    details: Value,
-    suggested_action: Value,
+pub(crate) struct OpErrorWire {
+    pub(crate) kind: ErrorKind,
+    pub(crate) code: ErrorCode,
+    pub(crate) message: String,
+    pub(crate) details: Value,
+    pub(crate) suggested_action: Value,
+}
+
+pub(crate) struct MapOnly<T>(pub(crate) T);
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for MapOnly<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct MapVisitor<T>(std::marker::PhantomData<T>);
+
+        impl<'de, T: Deserialize<'de>> Visitor<'de> for MapVisitor<T> {
+            type Value = MapOnly<T>;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a JSON object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+                T::deserialize(MapAccessDeserializer::new(map)).map(MapOnly)
+            }
+        }
+
+        deserializer.deserialize_map(MapVisitor(std::marker::PhantomData))
+    }
 }
 
 impl Serialize for OpError {
@@ -281,37 +324,9 @@ impl Serialize for OpError {
 
 impl<'de> Deserialize<'de> for OpError {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        if !value.is_object() {
-            return Err(de::Error::custom(discriminant(
-                "error must be a JSON object",
-            )));
-        }
-        let wire: OpErrorWire =
-            serde_json::from_value(value).map_err(|e| de::Error::custom(discriminant(e)))?;
-        let remediation =
-            remediation_from_wire(&wire.suggested_action).map_err(de::Error::custom)?;
-        let details = if wire.details.is_null() {
-            None
-        } else {
-            Some(wire.details)
-        };
-        Ok(OpError {
-            kind: wire.kind,
-            code: wire.code,
-            message: wire.message,
-            details,
-            remediation,
-        })
-    }
-}
-
-fn remediation_from_action(suggested_action: Option<&str>) -> Option<Remediation> {
-    let text = suggested_action?.trim();
-    if text.is_empty() {
-        None
-    } else {
-        Some(Remediation::recoverable(text, std::iter::empty::<String>()))
+        let wire = MapOnly::<OpErrorWire>::deserialize(deserializer)
+            .map_err(|error| de::Error::custom(discriminant(error)))?;
+        Self::from_wire(wire.0).map_err(de::Error::custom)
     }
 }
 
@@ -395,52 +410,68 @@ impl utoipa::PartialSchema for ErrorKind {
 #[cfg(feature = "schema")]
 impl utoipa::ToSchema for ErrorKind {}
 #[cfg(feature = "schema")]
+fn op_error_schema(kind: Value) -> serde_json::Map<String, Value> {
+    serde_json::Map::from_iter([
+        ("type".into(), serde_json::json!("object")),
+        ("additionalProperties".into(), serde_json::json!(false)),
+        ("required".into(), serde_json::json!(OP_ERROR_KEYS)),
+        (
+            "properties".into(),
+            serde_json::json!({
+                "kind":kind,"code":{"type":"string"},"message":{"type":"string"},
+                "details":{"type":["object","array","string","number","boolean","null"]},
+                "suggested_action":{"type":["string","null"]}
+            }),
+        ),
+    ])
+}
+
+#[cfg(feature = "schema")]
 impl schemars::JsonSchema for OpError {
     fn schema_name() -> std::borrow::Cow<'static, str> {
         "OpError".into()
     }
     fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        serde_json::Map::from_iter([
-            ("type".into(), serde_json::json!("object")),
-            ("additionalProperties".into(), serde_json::json!(false)),
-            ("required".into(), serde_json::json!(OP_ERROR_KEYS)),
-            ("properties".into(), serde_json::json!({
-                "kind":ErrorKind::json_schema(generator),"code":{"type":"string"},"message":{"type":"string"},
-                "details":{"type":["object","array","string","number","boolean","null"]},
-                "suggested_action":{"type":["string","null"]}
-            }))
-        ]).into()
+        op_error_schema(ErrorKind::json_schema(generator).to_value()).into()
     }
 }
 #[cfg(feature = "schema")]
 impl utoipa::PartialSchema for OpError {
     fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
         use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, SchemaType, Type};
-        OP_ERROR_KEYS
-            .into_iter()
-            .fold(
-                ObjectBuilder::new()
-                    .schema_type(Type::Object)
-                    .additional_properties(Some(AdditionalProperties::FreeForm(false))),
-                |builder, key| builder.required(key),
-            )
+
+        let mut schema = ObjectBuilder::new()
+            .schema_type(Type::Object)
+            .additional_properties(Some(AdditionalProperties::FreeForm(false)));
+        for key in OP_ERROR_KEYS {
+            schema = schema.required(key);
+        }
+        schema
             .property("kind", ErrorKind::schema())
             .property("code", ObjectBuilder::new().schema_type(Type::String))
             .property("message", ObjectBuilder::new().schema_type(Type::String))
             .property(
                 "details",
-                ObjectBuilder::new().schema_type(SchemaType::Array(vec![
-                    Type::Object,
-                    Type::Array,
-                    Type::String,
-                    Type::Number,
-                    Type::Boolean,
-                    Type::Null,
-                ])),
+                ObjectBuilder::new().schema_type(
+                    [
+                        Type::Object,
+                        Type::Array,
+                        Type::String,
+                        Type::Number,
+                        Type::Boolean,
+                        Type::Null,
+                    ]
+                    .into_iter()
+                    .collect::<SchemaType>(),
+                ),
             )
             .property(
                 "suggested_action",
-                ObjectBuilder::new().schema_type(SchemaType::Array(vec![Type::String, Type::Null])),
+                ObjectBuilder::new().schema_type(
+                    [Type::String, Type::Null]
+                        .into_iter()
+                        .collect::<SchemaType>(),
+                ),
             )
             .into()
     }

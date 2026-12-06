@@ -1,93 +1,17 @@
 //! Public consumer and validation tests; no fixture here claims to be a DB adapter.
+#[cfg(feature = "blocking")]
+use sc_storage::StorageError;
 use sc_storage::{
-    Condition, Filter, FilterOperator as Op, Order, StorageError, StorageErrorKind, StorageRow,
-    StorageValue as V, key_values, validate_key, validate_row_type,
+    Condition, Filter, FilterOperator as Op, Order, StorageErrorKind, StorageRow,
+    StorageValue as V, validate_key, validate_row_type,
 };
 use std::error::Error;
+#[cfg(any(feature = "async", feature = "blocking"))]
 use std::num::NonZeroU32;
 
-#[derive(Debug, PartialEq)]
-pub struct Record<const LAYOUT: u8 = 0> {
-    tenant: String,
-    sequence: i64,
-    payload: Vec<u8>,
-}
-
-fn invalid_value() -> StorageError {
-    StorageError::new(
-        StorageErrorKind::Other,
-        "STO.INVALID_VALUE",
-        "invalid encoded row",
-        false,
-        "Supply the declared column values.",
-    )
-}
-
-impl<const LAYOUT: u8> StorageRow for Record<LAYOUT> {
-    const TABLE: &'static str = "consumer_events";
-    const COLUMNS: &'static [&'static str] = match LAYOUT {
-        2 => &["sequence", "sequence", "tenant"],
-        7 => &["sequence", "payload", "other"],
-        _ => &["sequence", "payload", "tenant"],
-    };
-    const KEY_COLUMNS: &'static [&'static str] = match LAYOUT {
-        1 => &[],
-        3 => &["missing"],
-        4 => &["tenant", "tenant"],
-        7 => &["other", "sequence"],
-        _ => &["tenant", "sequence"],
-    };
-    fn encode(&self) -> Result<Vec<V>, StorageError> {
-        let mut values = vec![
-            V::Integer(self.sequence),
-            V::Blob(self.payload.clone()),
-            V::Text(self.tenant.clone()),
-        ];
-        if LAYOUT == 5 {
-            values.pop();
-        }
-        if LAYOUT == 6 {
-            values[1] = V::Real(f64::NAN);
-        }
-        Ok(values)
-    }
-    fn decode(values: Vec<V>) -> Result<Self, StorageError> {
-        match <Vec<V> as TryInto<[V; 3]>>::try_into(values) {
-            Ok([V::Integer(sequence), V::Blob(payload), V::Text(tenant)]) => Ok(Self {
-                tenant,
-                sequence,
-                payload,
-            }),
-            _ => Err(invalid_value()),
-        }
-    }
-}
-
-fn record<const LAYOUT: u8>() -> Record<LAYOUT> {
-    Record {
-        tenant: "tenant-'é".into(),
-        sequence: i64::MAX,
-        payload: vec![0, 127, 255],
-    }
-}
-
-fn assert_error<T: std::fmt::Debug>(result: Result<T, StorageError>, code: &str) {
-    let error = result.unwrap_err();
-    assert_eq!(error.code(), code);
-    assert_eq!(error.kind(), StorageErrorKind::Other);
-    assert!(!error.retryable());
-    assert!(!error.recovery().is_empty());
-}
-
-#[test]
-fn composite_key_order_is_independent_of_column_order() {
-    let row = record::<0>();
-    assert_eq!(
-        key_values(&row).unwrap(),
-        vec![V::Text(row.tenant.clone()), V::Integer(i64::MAX)]
-    );
-    validate_key::<Record>(&[V::Text(row.tenant), V::Integer(row.sequence)]).unwrap();
-}
+#[path = "support/contract_row.rs"]
+mod support;
+use support::*;
 
 #[test]
 fn invalid_descriptions_are_rejected_with_the_recorded_error() {
@@ -114,13 +38,6 @@ fn key_arity_and_nan_are_checked_before_use() {
         "STO.INVALID_VALUE",
     );
     assert_error(validate_key::<Record<1>>(&[]), "STO.INVALID_ROW_TYPE");
-}
-
-#[test]
-fn malformed_encoding_cannot_silently_truncate_a_key() {
-    assert_error(key_values(&record::<5>()), "STO.INVALID_VALUE");
-    assert_error(key_values(&record::<6>()), "STO.INVALID_VALUE");
-    assert_error(key_values(&record::<1>()), "STO.INVALID_ROW_TYPE");
 }
 
 #[test]
@@ -299,24 +216,25 @@ fn errors_retain_machine_fields_and_original_source() {
 // build. No fake database or ready-success implementation is needed to prove
 // method visibility, owned row decoding, result types and Send futures.
 #[cfg(feature = "async")]
-pub fn async_consumer<S: sc_storage::Storage<Record>>(
-    store: &S,
-    row: &Record,
-    key: &[V],
-    filter: &Filter,
-    order: &Order,
-) {
+pub fn async_consumer<S: sc_storage::Storage<Record>>(store: &S, row: &Record, key: &[V]) {
     fn require_send(_: impl Send) {}
     require_send(store.read(key));
     require_send(store.read_all());
     require_send(store.write(row));
+}
+
+#[cfg(feature = "async")]
+pub fn async_query_consumer<S: sc_storage::StorageQuery<Record>>(
+    store: &S,
+    filter: &Filter,
+    order: &Order,
+) {
+    fn require_send(_: impl Send) {}
     require_send(store.read_where(filter, order, NonZeroU32::MIN));
-    require_send(store.count(filter));
-    require_send(store.delete(key));
 }
 
 #[cfg(feature = "blocking")]
-pub fn blocking_consumer<S: sc_storage::blocking::BlockingStorage<Record>>(
+pub fn blocking_consumer<S: sc_storage::blocking::BlockingStorageQuery<Record>>(
     store: &S,
     row: &Record,
     key: &[V],
@@ -332,10 +250,10 @@ pub fn blocking_consumer<S: sc_storage::blocking::BlockingStorage<Record>>(
     Ok(())
 }
 #[test]
-fn shared_engine_source_exposes_the_original_error_directly() {
-    let original = std::sync::Arc::new(std::io::Error::other("shared engine failure"));
-    let first = invalid_value().with_shared_source(original.clone());
-    let second = invalid_value().with_shared_source(original.clone());
+fn cloned_errors_share_the_original_engine_source_directly() {
+    let original = invalid_value().with_source(std::io::Error::other("shared engine failure"));
+    let first = original.clone();
+    let second = original.clone();
     let first = first
         .source()
         .unwrap()
@@ -346,6 +264,13 @@ fn shared_engine_source_exposes_the_original_error_directly() {
         .unwrap()
         .downcast_ref::<std::io::Error>()
         .unwrap();
-    assert!(std::ptr::eq(first, std::sync::Arc::as_ref(&original)));
+    assert!(std::ptr::eq(
+        first,
+        original
+            .source()
+            .unwrap()
+            .downcast_ref::<std::io::Error>()
+            .unwrap(),
+    ));
     assert!(std::ptr::eq(first, second));
 }

@@ -1,7 +1,6 @@
 //! Engine, provenance and `Loader` preset tests: REQ-CFG-0005, 0007 and 0008.
 
-#[path = "support/mod.rs"]
-mod support;
+use super::support;
 
 use std::cell::Cell;
 use std::sync::atomic::{AtomicUsize, Ordering};

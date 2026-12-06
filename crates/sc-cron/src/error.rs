@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use crate::{Generation, ScheduleId, ScheduleName};
 
+#[cfg(feature = "async")]
 pub(crate) fn deadline_exceeded() -> CronError {
     StoreError::new(
         StoreErrorKind::DeadlineExceeded,
@@ -79,18 +80,26 @@ impl CronError {
             Self::HookFailed(_) => "cron hook failed".to_owned(),
             Self::Fenced { .. } => "cron schedule generation is stale".to_owned(),
             Self::Store(error) => {
-                let mut message =
-                    format!("cron store operation failed ({})", error.kind().as_str());
-                if let Some(outcome) = error.transaction_outcome() {
-                    // Typed enum/bool facts only; never the provider context or source.
-                    message.push_str(&format!("; {outcome:?}"));
+                #[cfg(feature = "async")]
+                {
+                    let mut message =
+                        format!("cron store operation failed ({})", error.kind().as_str());
+                    if let Some(outcome) = error.transaction_outcome() {
+                        // Typed enum/bool facts only; never the provider context or source.
+                        message.push_str(&format!("; {outcome:?}"));
+                    }
+                    message
                 }
-                message
+                #[cfg(not(feature = "async"))]
+                {
+                    format!("cron store operation failed ({})", error.kind().as_str())
+                }
             }
         }
     }
 
     /// Typed code and display message, for a stored [`crate::RunOutcome::Failed`].
+    #[cfg(feature = "async")]
     pub(crate) fn recorded(&self) -> crate::RunOutcome {
         crate::RunOutcome::Failed {
             code: Some(self.code()),
@@ -226,20 +235,22 @@ impl fmt::Display for StoreErrorKind {
 }
 
 /// Internal operation causes retain their stable context IDs only for reporting.
+#[cfg(feature = "async")]
 #[derive(Clone, Copy)]
 pub(crate) enum StoreErrorReason {
     CommandCapacityExhausted,
     Stopping,
     ContextUnsupported,
     QueryUnsupported,
-    ContextNested,
     WorkerAlreadyRunning,
     WorkerRuntimeUnavailable,
     CompletionOwnerRequired,
-    CallbackFailed,
-    StoreOwnerFailed,
+    StorageConflict,
+    #[cfg(feature = "blocking")]
+    ContextNested,
 }
 
+#[cfg(feature = "async")]
 impl StoreErrorReason {
     const fn context(self) -> &'static str {
         match self {
@@ -247,12 +258,12 @@ impl StoreErrorReason {
             Self::Stopping => "operation_stopping",
             Self::ContextUnsupported => "operation_context_unsupported",
             Self::QueryUnsupported => "schedule_query_unsupported",
-            Self::ContextNested => "operation_context_nested",
             Self::WorkerAlreadyRunning => "worker_already_running",
             Self::WorkerRuntimeUnavailable => "worker_runtime_unavailable",
             Self::CompletionOwnerRequired => "operation_completion_owner_required",
-            Self::CallbackFailed => "operation_callback_failed",
-            Self::StoreOwnerFailed => "store_owner_failed",
+            Self::StorageConflict => "storage_conflict",
+            #[cfg(feature = "blocking")]
+            Self::ContextNested => "operation_context_nested",
         }
     }
 
@@ -265,9 +276,6 @@ impl StoreErrorReason {
             Self::ContextUnsupported | Self::QueryUnsupported => {
                 "use the caller-owned legacy path or a provider implementing the cooperative contract"
             }
-            Self::ContextNested => {
-                "end the current store scope before entering another scope on this thread"
-            }
             Self::WorkerAlreadyRunning => {
                 "reuse the active worker control or physically join it before starting another worker"
             }
@@ -277,7 +285,13 @@ impl StoreErrorReason {
             Self::CompletionOwnerRequired => {
                 "stop and physically join application-owned work before acknowledging completion; framework workers require their WorkerHandle join"
             }
-            Self::CallbackFailed | Self::StoreOwnerFailed => StoreErrorKind::Unavailable.recovery(),
+            Self::StorageConflict => {
+                "reconcile admitted mutations before retrying; retry only after confirming no change was committed"
+            }
+            #[cfg(feature = "blocking")]
+            Self::ContextNested => {
+                "end the current store scope before entering another scope on this thread"
+            }
         }
     }
 }
@@ -289,9 +303,11 @@ impl StoreErrorReason {
 #[derive(Clone)]
 pub struct StoreError {
     kind: StoreErrorKind,
+    #[cfg(feature = "async")]
     reason: Option<StoreErrorReason>,
     context: String,
     source: Option<Arc<dyn Error + Send + Sync>>,
+    #[cfg(feature = "async")]
     outcome: Option<crate::TransactionOutcome>,
 }
 
@@ -301,13 +317,16 @@ impl StoreError {
     pub fn new(kind: StoreErrorKind, context: impl Into<String>) -> Self {
         Self {
             kind,
+            #[cfg(feature = "async")]
             reason: None,
             context: context.into(),
             source: None,
+            #[cfg(feature = "async")]
             outcome: None,
         }
     }
 
+    #[cfg(feature = "async")]
     pub(crate) fn for_reason(kind: StoreErrorKind, reason: StoreErrorReason) -> Self {
         Self {
             reason: Some(reason),
@@ -318,8 +337,15 @@ impl StoreError {
     /// Recovery guidance for the structured operation reason or store kind.
     #[must_use]
     pub fn recovery(&self) -> &'static str {
-        self.reason
-            .map_or_else(|| self.kind.recovery(), StoreErrorReason::recovery)
+        #[cfg(feature = "async")]
+        {
+            self.reason
+                .map_or_else(|| self.kind.recovery(), StoreErrorReason::recovery)
+        }
+        #[cfg(not(feature = "async"))]
+        {
+            self.kind.recovery()
+        }
     }
 
     /// Attaches the underlying error, reported by [`Error::source`].
@@ -331,6 +357,7 @@ impl StoreError {
 
     /// Attaches observed physical transaction evidence.
     #[must_use]
+    #[cfg(feature = "async")]
     pub fn with_transaction_outcome(mut self, outcome: crate::TransactionOutcome) -> Self {
         self.outcome = Some(outcome);
         self
@@ -338,6 +365,7 @@ impl StoreError {
 
     /// Returns actual physical transaction evidence, when available.
     #[must_use]
+    #[cfg(feature = "async")]
     pub const fn transaction_outcome(&self) -> Option<&crate::TransactionOutcome> {
         self.outcome.as_ref()
     }
@@ -358,8 +386,22 @@ impl StoreError {
 impl fmt::Display for StoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} ({})", self.context, self.kind)?;
-        if self.outcome.is_none()
-            && self.reason.is_none()
+        let no_reason = {
+            #[cfg(feature = "async")]
+            {
+                self.reason.is_none()
+            }
+            #[cfg(not(feature = "async"))]
+            {
+                true
+            }
+        };
+        #[cfg(feature = "async")]
+        let has_outcome = self.outcome.is_some();
+        #[cfg(not(feature = "async"))]
+        let has_outcome = false;
+        if !has_outcome
+            && no_reason
             && !matches!(
                 self.kind,
                 StoreErrorKind::CapacityExhausted
@@ -388,12 +430,21 @@ impl fmt::Debug for StoreError {
         f.debug_struct("StoreError")
             .field("kind", &self.kind)
             .field("has_source", &self.source.is_some())
-            .field("outcome", &self.outcome)
+            .field("outcome", &{
+                #[cfg(feature = "async")]
+                {
+                    &self.outcome
+                }
+                #[cfg(not(feature = "async"))]
+                {
+                    &None::<()>
+                }
+            })
             .finish_non_exhaustive()
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "async"))]
 mod tests {
     use super::*;
 

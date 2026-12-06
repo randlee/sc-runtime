@@ -1,6 +1,6 @@
 //! Value-free mapping; request/provider prose never enters the public error.
 use sc_command::{ErrorKind, OpError};
-use sc_cron::{CommitAdmission, CronError, PersistenceOutcome, StoreErrorKind};
+use sc_cron::{CronError, PersistenceOutcome, StoreErrorKind};
 
 pub(super) fn invalid(reason: &'static str, recovery: &'static str) -> OpError {
     OpError::from_code(
@@ -93,19 +93,8 @@ fn store(error: sc_cron::StoreError) -> OpError {
         "reconcile any admitted mutation through a separately authorized read before replay",
     );
     if let Some(outcome) = error.transaction_outcome() {
-        let admission = match outcome.admission {
-            CommitAdmission::NotAttempted => "not_attempted",
-            CommitAdmission::Vetoed => "vetoed",
-            CommitAdmission::Admitted => "admitted",
-        };
-        let persistence = match outcome.persistence {
-            PersistenceOutcome::NoMutationAttempted => "no_mutation_attempted",
-            PersistenceOutcome::Committed => "committed",
-            PersistenceOutcome::RolledBack => "rolled_back",
-            PersistenceOutcome::Indeterminate => "indeterminate",
-        };
-        mapped = mapped.with_details(serde_json::json!({"admission":admission,
-            "persistence":persistence,"completed_after_cutoff":outcome.completed_after_cutoff}));
+        mapped = mapped.with_details(serde_json::json!({"admission":outcome.admission,
+            "persistence":outcome.persistence,"completed_after_cutoff":outcome.completed_after_cutoff}));
     }
     if error.kind() == StoreErrorKind::CapacityExhausted
         && error

@@ -4,8 +4,8 @@ owner_crate_path = "sc_runtime_db_sqlite"
 name = "sc-runtime-db-sqlite"
 
 [public]
-facade = "async_impl, blocking, SqliteOpenOptions"
-notes = "Typed storage uses one writer and read-only file workers. Raw items are exported from blocking. sc-storage and Tokio edges implement records PR #243; sqlx remains absent."
+facade = "SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome, ReaderLaneMetricsSnapshot, ReaderLanesMetricsSnapshot"
+notes = "SQLite substrate copied from atm-core 08db61f4; the public facade is the shared database handle, reader configuration, observability seam and reader-lane metrics snapshots. SharedDb::reader_lane_metrics returns ReaderLanesMetricsSnapshot containing ReaderLaneMetricsSnapshot values. SharedDb provides apply_schema and the async Storage/StorageQuery/AtomicStorage implementations; blocking enables BlockingStorage/BlockingStorageQuery/BlockingAtomicStorage on the same native statement layer, without a caller runtime. Feature test-util only substitutes named hang-guard deadlines; it is enabled solely by this package dev-dependencies, never by a normal dependency."
 
 [implementation]
 type = "library"
@@ -18,8 +18,11 @@ roots = []
 
 [dependencies]
 allowed_dependents = []
-allowed_dependencies = ["rusqlite", "sc-storage", "tokio"]
-# No workspace crate, sqlx, or sc-observability-types. sc-cron is a workspace member; the forbidden edge below keeps this crate off it.
+allowed_dev_dependencies = ["hexide-testing", "sc-runtime-db-sqlite"]
+allowed_dev_dependents = ["sc-runtime-db-sqlite"]
+allowed_dependencies = ["rusqlite", "sc-storage", "tokio", "tracing", "sc-lint-attributes"]
+# sc-storage is the normal workspace dependency; hexide-testing is dev-only.
+# No sqlx or sc-observability-types; the forbidden edge keeps sc-cron out.
 forbidden_edges = [
   "sc-runtime-db-sqlite -> sc-config",
   "sc-runtime-db-sqlite -> sc-transport",

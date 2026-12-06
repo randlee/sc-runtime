@@ -1,0 +1,226 @@
+Evidence revision: f0faaa6
+Pyr authorization: 01M948SRESTQYQQG35QD570BGG and 01M948WAJD2X6Y03WS2XR3P3H3.
+Qualification is for the COUPLED worker/request implementation, not an isolated swap of each member.
+Selection: all 70 top-level items and individual impl methods in atm-core
+08db61f4f4e5057b1f6b77301a9a6766b2224a1d:crates/atm-storage-rusqlite/src/reader_pool.rs,
+excluding its original test module. Every selected item's renamed syn tokens
+were compared against the temporary sibling module; all 70 matched.
+Owned probe glue: import sc_storage::StorageError and crate::ReadLaneError;
+UpstreamValidation maps validation to existing error::invalid, and NativeUnavailable
+maps daemon_unavailable to existing error::unavailable. Real SharedDbTarget and
+open_read_connection_for_target are used unchanged. No fake worker, queue or SQLite.
+Test helpers: one-worker/one-slot pool, tool-class slots 0, HANG_GUARD deadlines,
+real named in-memory SQLite target, existing await_guarded failure-only guard.
+The current panic regression body is copied unchanged into the temporary test module.
+Body SHA-256: a327bb13ca6bd3456e995fe53170f28f0b9ed7a621d6f17ddee75eecb44eb410
+The temporary sibling module was removed after the proof and is not product code.
+Command: cargo test -p sc-runtime-db-sqlite --all-features --lib upstream_reader_probe::tests::panicking_read_does_not_destroy_the_only_worker -- --exact
+Expected/observed: compiled; test fails after the native reader thread panics;
+second real SELECT cannot execute because the only worker was destroyed. Exit 101.
+
+Token check output:
+    Blocking waiting for file lock on package cache
+   Compiling sqlite-copy-check v0.0.0 (/Users/randlee/github/sc-runtime-g2-verbatim-183/tools/sqlite-copy-check)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.82s
+     Running unittests src/main.rs (/Users/randlee/github/sc-runtime-w4/target/debug/deps/sqlite_copy_check-52128174ad6d4416)
+
+running 1 test
+Exact native reader group: 70 upstream items
+test temporary_upstream_reader_group_is_token_exact ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.05s
+
+
+Native test output at f0faaa6:
+   Compiling sc-runtime-db-sqlite v0.4.0 (/Users/randlee/github/sc-runtime-g2-verbatim-183/crates/sc-runtime-db-sqlite)
+warning: variants `Failed` and `Succeeded` are never constructed
+  --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:54:5
+   |
+52 | enum CheckpointStatus {
+   |      ---------------- variants in this enum
+53 |     Unobserved = 0,
+54 |     Failed = 1,
+   |     ^^^^^^
+55 |     Succeeded = 2,
+   |     ^^^^^^^^^
+   |
+   = note: `CheckpointStatus` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: associated items `load`, `from_result`, and `as_option` are never used
+  --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:59:8
+   |
+58 | impl CheckpointStatus {
+   | --------------------- associated items in this implementation
+59 |     fn load(source: &AtomicUsize) -> Self {
+   |        ^^^^
+...
+68 |     fn from_result(succeeded: bool) -> Self {
+   |        ^^^^^^^^^^^
+...
+76 |     fn as_option(self) -> Option<bool> {
+   |        ^^^^^^^^^
+
+warning: struct `ReaderLaneMetricsSnapshot` is never constructed
+   --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:111:12
+    |
+111 | pub struct ReaderLaneMetricsSnapshot {
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: struct `ReaderLanesMetricsSnapshot` is never constructed
+   --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:132:12
+    |
+132 | pub struct ReaderLanesMetricsSnapshot {
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: associated items `from_lanes`, `lane`, and `iter` are never used
+   --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:137:19
+    |
+136 | impl ReaderLanesMetricsSnapshot {
+    | ------------------------------- associated items in this implementation
+137 |     pub(crate) fn from_lanes(lanes: impl IntoIterator<Item = ReaderLaneMetricsSnapshot>) -> Self {
+    |                   ^^^^^^^^^^
+...
+147 |     pub fn lane(&self, name: &str) -> Option<&ReaderLaneMetricsSnapshot> {
+    |            ^^^^
+...
+151 |     pub fn iter(&self) -> impl Iterator<Item = (&'static str, &ReaderLaneMetricsSnapshot)> {
+    |            ^^^^
+
+warning: fields `lane`, `last_checkpoint_succeeded`, and `current_wal_frames` are never read
+   --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:158:5
+    |
+157 | struct ReaderLaneMetrics {
+    |        ----------------- fields in this struct
+158 |     lane: &'static str,
+    |     ^^^^
+...
+171 |     last_checkpoint_succeeded: AtomicUsize,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+172 |     current_wal_frames: AtomicU64,
+    |     ^^^^^^^^^^^^^^^^^^
+    |
+    = note: `ReaderLaneMetrics` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+
+warning: methods `snapshot` and `record_wal_health` are never used
+   --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:196:8
+    |
+175 | impl ReaderLaneMetrics {
+    | ---------------------- methods in this implementation
+...
+196 |     fn snapshot(&self) -> ReaderLaneMetricsSnapshot {
+    |        ^^^^^^^^
+...
+221 |     fn record_wal_health(&self, checkpoint_succeeded: bool, frames: u64) {
+    |        ^^^^^^^^^^^^^^^^^
+
+warning: associated function `shared_defaults` is never used
+   --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:254:25
+    |
+253 | impl ReaderPoolConfig {
+    | --------------------- associated function in this implementation
+254 |     pub(crate) const fn shared_defaults() -> Self {
+    |                         ^^^^^^^^^^^^^^^
+
+warning: constant `DEFAULT_MAX_READER_CONNECTIONS` is never used
+   --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:267:18
+    |
+267 | pub(crate) const DEFAULT_MAX_READER_CONNECTIONS: NonZeroUsize =
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: struct `SharedReadPoolConfig` is never constructed
+   --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:272:19
+    |
+272 | pub(crate) struct SharedReadPoolConfig {
+    |                   ^^^^^^^^^^^^^^^^^^^^
+
+warning: method `validate` is never used
+   --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:287:19
+    |
+286 | impl SharedReadPoolConfig {
+    | ------------------------- method in this implementation
+287 |     pub(crate) fn validate(self) -> Result<(), StorageError> {
+    |                   ^^^^^^^^
+
+warning: function `validate_connection_budget` is never used
+   --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:292:15
+    |
+292 | pub(crate) fn validate_connection_budget(
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: field `tool_class_slots` is never read
+   --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:324:5
+    |
+314 | struct PoolInner {
+    |        --------- field in this struct
+...
+324 |     tool_class_slots: Arc<Semaphore>,
+    |     ^^^^^^^^^^^^^^^^
+
+warning: multiple methods are never used
+   --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:449:19
+    |
+402 | impl ReaderPool {
+    | --------------- methods in this implementation
+...
+449 |     pub(crate) fn metrics(&self) -> ReaderLaneMetricsSnapshot {
+    |                   ^^^^^^^
+...
+456 |     pub(crate) fn record_wal_health(&self, checkpoint_succeeded: bool, frames: u64) {
+    |                   ^^^^^^^^^^^^^^^^^
+...
+474 |     pub(crate) async fn submit_tool<T, F>(
+    |                         ^^^^^^^^^^^
+...
+585 |     pub(crate) fn submit_tool_blocking<T, F>(
+    |                   ^^^^^^^^^^^^^^^^^^^^
+...
+619 |     pub(crate) fn submit_blocking<T, F>(
+    |                   ^^^^^^^^^^^^^^^
+...
+631 |     pub(crate) fn request_deadline(&self) -> Duration {
+    |                   ^^^^^^^^^^^^^^^^
+...
+635 |     fn submit_blocking_with_class_at<T, F>(
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+680 |     fn enqueue_request(
+    |        ^^^^^^^^^^^^^^^
+
+warning: methods `worker_exit_count` and `shutdown_count` are never used
+    --> crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:1077:8
+     |
+ 786 | impl PoolInner {
+     | -------------- methods in this implementation
+...
+1077 |     fn worker_exit_count(&self) -> Arc<AtomicUsize> {
+     |        ^^^^^^^^^^^^^^^^^
+...
+1082 |     fn shutdown_count(&self) -> usize {
+     |        ^^^^^^^^^^^^^^
+
+warning: `sc-runtime-db-sqlite` (lib test) generated 15 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.27s
+     Running unittests src/lib.rs (/Users/randlee/github/sc-runtime-w4/target/debug/deps/sc_runtime_db_sqlite-f13a0088de887ece)
+
+running 1 test
+test upstream_reader_probe::tests::panicking_read_does_not_destroy_the_only_worker ... FAILED
+
+failures:
+
+---- upstream_reader_probe::tests::panicking_read_does_not_destroy_the_only_worker stdout ----
+
+thread 'atm-sqlite-test-reader-0' (25129139) panicked at crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:1171:17:
+controlled reader operation panic
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'upstream_reader_probe::tests::panicking_read_does_not_destroy_the_only_worker' (25129137) panicked at crates/sc-runtime-db-sqlite/src/upstream_reader_probe.rs:1183:10:
+called `Result::unwrap()` on an `Err` value: Saturated { reason: "all bounded reader queues are full" }
+
+
+failures:
+    upstream_reader_probe::tests::panicking_read_does_not_destroy_the_only_worker
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 91 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sc-runtime-db-sqlite --lib`

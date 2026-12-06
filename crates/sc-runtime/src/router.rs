@@ -238,11 +238,30 @@ pub(crate) fn with_runtime_routes(
     check_mcp: bool,
 ) -> Result<axum::Router, RuntimeError> {
     let (router, api) = openapi.split_for_parts();
-    if let Some(path) = reserved_conflict(&router, &api, check_mcp) {
+    if let Some(path) = reserved_conflict(&api, check_mcp) {
         return Err(RuntimeError::route_conflict(path));
     }
+    for path in reserved_paths(check_mcp) {
+        let conflicts = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if path == MCP {
+                axum::Router::new()
+                    .without_v07_checks()
+                    .nest_service(path, axum::Router::new())
+                    .merge(router.clone())
+            } else {
+                axum::Router::new()
+                    .without_v07_checks()
+                    .route_service(path, axum::routing::any(|| async {}))
+                    .merge(router.clone())
+            }
+        }));
+        if let Err(payload) = conflicts {
+            return Err(route_conflict_or_resume(path, payload));
+        }
+    }
     let api = Arc::new(api);
-    Ok(router
+    let reserved = axum::Router::new()
+        .without_v07_checks()
         .route(
             OPENAPI,
             get(move || {
@@ -251,7 +270,26 @@ pub(crate) fn with_runtime_routes(
             }),
         )
         .route(HEALTH, get(health))
-        .route(METRICS, get(metrics)))
+        .route(METRICS, get(metrics));
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| reserved.merge(router)))
+        .map_err(|payload| route_conflict_or_resume(HEALTH, payload))
+}
+
+fn route_conflict_or_resume(path: &str, payload: Box<dyn std::any::Any + Send>) -> RuntimeError {
+    let message = payload
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| payload.downcast_ref::<&str>().copied());
+    if message.is_some_and(|message| {
+        message.starts_with("Overlapping method route.")
+            || (message.starts_with("Invalid route ")
+                && message
+                    .contains("Insertion failed due to conflict with previously registered route:"))
+    }) {
+        RuntimeError::route_conflict(path)
+    } else {
+        std::panic::resume_unwind(payload)
+    }
 }
 
 /// Applies a handler timeout and a shutdown drain bound to the assembled router.
@@ -343,11 +381,7 @@ async fn drain_handler(
 ) -> Response {
     let drain_deadline = tokio::time::Instant::now() + drain;
     let request_first = request_deadline <= drain_deadline;
-    let bound = if request_first {
-        request_deadline
-    } else {
-        drain_deadline
-    };
+    let bound = request_deadline.min(drain_deadline);
     #[cfg(test)]
     let bound = if let Some(mut control) = test {
         control.entered.notify_one();
@@ -363,7 +397,11 @@ async fn drain_handler(
     match tokio::time::timeout_at(bound, handler).await {
         Ok(response) => response,
         Err(_elapsed) if request_first => request_timeout_response(),
-        Err(_elapsed) => drain_timeout_response(),
+        Err(_elapsed) => deadline_response(
+            CODE_DRAIN_TIMEOUT,
+            DRAIN_TIMEOUT_BODY,
+            DRAIN_TIMEOUT_RECOVERY,
+        ),
     }
 }
 
@@ -372,14 +410,6 @@ fn request_timeout_response() -> Response {
         CODE_REQUEST_TIMEOUT,
         REQUEST_TIMEOUT_BODY,
         REQUEST_TIMEOUT_RECOVERY,
-    )
-}
-
-fn drain_timeout_response() -> Response {
-    deadline_response(
-        CODE_DRAIN_TIMEOUT,
-        DRAIN_TIMEOUT_BODY,
-        DRAIN_TIMEOUT_RECOVERY,
     )
 }
 
@@ -417,13 +447,8 @@ where
     router.nest_service(MCP, service)
 }
 
-fn reserved_conflict(
-    router: &axum::Router,
-    spec: &OpenApi,
-    check_mcp: bool,
-) -> Option<&'static str> {
-    reserved_paths(check_mcp)
-        .find(|path| spec_has_path(spec, path) || router_debug_has_path(router, path))
+fn reserved_conflict(spec: &OpenApi, check_mcp: bool) -> Option<&'static str> {
+    reserved_paths(check_mcp).find(|path| spec_has_path(spec, path))
 }
 
 pub(crate) fn reserved_paths(check_mcp: bool) -> impl Iterator<Item = &'static str> {
@@ -433,24 +458,7 @@ pub(crate) fn reserved_paths(check_mcp: bool) -> impl Iterator<Item = &'static s
 }
 
 fn spec_has_path(spec: &OpenApi, reserved: &str) -> bool {
-    spec.paths
-        .paths
-        .keys()
-        .any(|path| path_conflicts(path, reserved))
-}
-
-fn path_conflicts(path: &str, reserved: &str) -> bool {
-    let path = path.trim_end_matches('/');
-    let reserved = reserved.trim_end_matches('/');
-    path == reserved
-        || path
-            .strip_prefix(reserved)
-            .is_some_and(|tail| tail.starts_with('/'))
-}
-
-fn router_debug_has_path(router: &axum::Router, reserved: &str) -> bool {
-    let debug = format!("{router:?}");
-    debug.contains(&format!("\"{reserved}\"")) || debug.contains(&format!("\"{reserved}/"))
+    spec.paths.paths.keys().any(|path| path == reserved)
 }
 
 #[cfg(test)]
@@ -496,34 +504,63 @@ mod tests {
     }
 
     #[test]
-    fn axum_0_8_9_router_debug_format_is_pinned() {
-        let router: axum::Router = axum::Router::new().route("/health/x", get(|| async { "ok" }));
-        let debug = format!("{router:?}");
-        assert!(
-            debug.contains(r#"node: Node { paths: {RouteId(1): "/health/x"} }"#),
-            "{debug}"
+    fn health_descendant_is_allowed() {
+        let router = OpenApiRouter::new().route("/health/x", get(|| async { "ok" }));
+        assert!(with_runtime_routes(router, false).is_ok());
+    }
+
+    #[test]
+    fn only_known_route_conflicts_are_converted() {
+        for message in [
+            "Overlapping method route. Handler already exists",
+            "Invalid route /x: Insertion failed due to conflict with previously registered route: /y",
+        ] {
+            let error = route_conflict_or_resume(HEALTH, Box::new(message));
+            assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT");
+            assert_eq!(error.cause(), Some(HEALTH));
+        }
+        let panic = std::panic::catch_unwind(|| route_conflict_or_resume(HEALTH, Box::new(42_u32)))
+            .unwrap_err();
+        assert_eq!(panic.downcast_ref::<u32>(), Some(&42));
+        let panic = std::panic::catch_unwind(|| {
+            route_conflict_or_resume(
+                HEALTH,
+                Box::new(String::from("Invalid route: unrelated failure")),
+            )
+        })
+        .unwrap_err();
+        assert_eq!(
+            panic.downcast_ref::<String>().map(String::as_str),
+            Some("Invalid route: unrelated failure")
         );
     }
 
     #[test]
-    fn debug_detects_route_overlap() {
-        let router = axum::Router::new().route(HEALTH, get(|| async { "nope" }));
-        assert!(router_debug_has_path(&router, HEALTH));
-        assert!(!router_debug_has_path(&router, OPENAPI));
+    fn literal_v07_segments_are_preserved_and_reserved_paths_still_conflict() {
+        let project = axum::Router::new()
+            .without_v07_checks()
+            .route("/:literal", get(|| async { "ok" }))
+            .route("/*literal", get(|| async { "also ok" }));
+        assert!(with_runtime_routes(OpenApiRouter::from(project.clone()), true).is_ok());
+        let project = project.route(HEALTH, get(|| async { "conflict" }));
+        let error = with_runtime_routes(OpenApiRouter::from(project), true).expect_err("reserved");
+        assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT");
     }
 
-    // Axum 0.8.9's Debug representation supplies path text for the overlap
-    // probe. This test catches a format change when the dependency is upgraded.
     #[test]
-    fn axum_debug_probe_detects_reserved_paths_and_descendants() {
-        for path in ["/health", "/openapi.json", "/metrics", "/mcp"] {
-            let router = axum::Router::new().route(path, get(|| async { "ok" }));
-            assert!(router_debug_has_path(&router, path), "{path}");
+    fn mcp_static_descendant_can_coexist_with_nested_service() {
+        let router = OpenApiRouter::new().route("/mcp/x", get(|| async { "ok" }));
+        let router = with_runtime_routes(router, true).expect("no conflict");
+        let _mounted = router.nest_service(MCP, axum::Router::new());
+    }
+
+    #[test]
+    fn non_openapi_reserved_paths_conflict_for_any_method() {
+        for path in [HEALTH, OPENAPI, METRICS, MCP, "/mcp/"] {
+            let router = OpenApiRouter::new().route(path, axum::routing::post(|| async {}));
+            let error = with_runtime_routes(router, true).expect_err("reserved path");
+            assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT", "{path}");
         }
-        let nested = axum::Router::new().route("/health/x", get(|| async { "ok" }));
-        assert!(router_debug_has_path(&nested, HEALTH));
-        let unrelated = axum::Router::new().route("/healthcare", get(|| async { "ok" }));
-        assert!(!router_debug_has_path(&unrelated, HEALTH));
     }
 
     #[tokio::test(start_paused = true)]

@@ -13,9 +13,7 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use common::{Fixture, Write, idle_job, shutdown};
-use sc_cron::{
-    Clock, HookTarget, Job, RunOutcome, Schedule, ScheduleSpec, ScheduleStore, StopDecision,
-};
+use sc_cron::{Clock, HookTarget, Job, RunOutcome, Schedule, ScheduleSpec, StopDecision};
 use serde_json::{Value, json};
 
 const FAST: &str = r#"
@@ -107,7 +105,7 @@ def cron_tick(hook):
     raise RuntimeError("tick-ran")
 "#;
 
-const TIME_LIMIT: &str = r#"
+const CONTROLLED_EXPIRY: &str = r#"
 n = 0
 
 def cron_stop(hook):
@@ -115,8 +113,7 @@ def cron_stop(hook):
     n = n + 1
     if n > 1:
         raise RuntimeError("repl kept")
-    while True:
-        pass
+    expire()
     return {"action": "continue", "reason": "ok"}
 
 def cron_tick(hook):
@@ -149,6 +146,10 @@ struct HoldState {
     entered: tokio::sync::Notify,
     released: std::sync::Mutex<bool>,
     ready: std::sync::Condvar,
+    expiration_entered: tokio::sync::Notify,
+    expiration_released: std::sync::Mutex<bool>,
+    expiration_ready: std::sync::Condvar,
+    expirations: std::sync::atomic::AtomicUsize,
 }
 struct HoldHandshake(Arc<HoldState>);
 impl HoldHandshake {
@@ -162,21 +163,44 @@ impl HoldHandshake {
         self.fixture_with_result(Err(sc_cron::CronError::HookFailed("held-stop".into())))
     }
     fn fixture_with_result(&self, result: Result<Value, sc_cron::CronError>) -> Fixture {
+        let mut fixture = Fixture::new();
         let state = Arc::clone(&self.0);
+        let expiration_state = Arc::clone(&self.0);
+        let expiration_clock = Arc::clone(&fixture.clock);
         let hosts = sc_cron::MontyHostRegistry::new()
             .register("hold_stop", move |_: &sc_cron::MontyHostCall| {
                 state.entered.notify_one();
                 let released = state.released.lock().unwrap();
-                drop(
-                    state
-                        .ready
-                        .wait_while(released, |released| !*released)
-                        .unwrap(),
-                );
+                let (released, _) = state
+                    .ready
+                    .wait_timeout_while(released, common::WAIT, |released| !*released)
+                    .unwrap();
+                assert!(*released, "held callback hang guard: release not signalled");
+                drop(released);
                 result.clone()
             })
-            .expect("host registry");
-        let mut fixture = Fixture::new();
+            .expect("host registry")
+            .register("expire", move |_: &sc_cron::MontyHostCall| {
+                expiration_state.expiration_entered.notify_one();
+                let released = expiration_state.expiration_released.lock().unwrap();
+                let (released, _) = expiration_state
+                    .expiration_ready
+                    .wait_timeout_while(released, common::WAIT, |released| !*released)
+                    .unwrap();
+                assert!(
+                    *released,
+                    "expiration callback hang guard: release not signalled"
+                );
+                drop(released);
+                expiration_state
+                    .expirations
+                    .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                expiration_clock.advance_monotonic_for_test(
+                    chrono::Duration::from_std(common::WAIT).expect("hang guard duration"),
+                );
+                Ok(Value::Null)
+            })
+            .expect("expiration host");
         fixture.scheduler = fixture.scheduler.with_monty_hosts(hosts);
         fixture
     }
@@ -192,10 +216,38 @@ impl HoldHandshake {
         *self.0.released.lock().unwrap() = true;
         self.0.ready.notify_all();
     }
+    async fn wait_expiration_entered(&self) {
+        tokio::time::timeout(common::WAIT, self.0.expiration_entered.notified())
+            .await
+            .expect("expiration host entry hang guard");
+    }
+    fn release_expiration(&self) {
+        *self.0.expiration_released.lock().unwrap() = true;
+        self.0.expiration_ready.notify_all();
+    }
+}
+
+fn expiration_fixture() -> (Fixture, Arc<std::sync::atomic::AtomicUsize>) {
+    let mut fixture = Fixture::new();
+    let clock = Arc::clone(&fixture.clock);
+    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let observed = Arc::clone(&calls);
+    let hosts = sc_cron::MontyHostRegistry::new()
+        .register("expire", move |_: &sc_cron::MontyHostCall| {
+            observed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            clock.advance_monotonic_for_test(
+                chrono::Duration::from_std(common::WAIT).expect("hang guard duration"),
+            );
+            Ok(Value::Null)
+        })
+        .expect("expiration host");
+    fixture.scheduler = fixture.scheduler.with_monty_hosts(hosts);
+    (fixture, calls)
 }
 impl Drop for HoldHandshake {
     fn drop(&mut self) {
         self.release_stop();
+        self.release_expiration();
     }
 }
 
@@ -322,11 +374,12 @@ async fn wait_failed(fixture: &Fixture, schedule: &Schedule, needle: &str) {
         .await;
 }
 
-struct Hang;
+struct Hang(Arc<tokio::sync::Notify>);
 
 #[async_trait]
 impl Job for Hang {
     async fn run(&self, _payload: &Value, _deadline: Instant) -> RunOutcome {
+        self.0.notify_one();
         std::future::pending().await
     }
 
@@ -338,7 +391,7 @@ impl Job for Hang {
 #[tokio::test]
 async fn state_survives_ticks_of_the_same_generation() {
     let fixture = Fixture::new();
-    let schedule = fixture.start(spec("sync", STATE, Duration::from_secs(5)));
+    let schedule = fixture.start(spec("sync", STATE, common::WAIT));
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
     fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
@@ -350,7 +403,7 @@ async fn state_survives_ticks_of_the_same_generation() {
 #[tokio::test]
 async fn the_hook_object_matches_the_protocol() {
     let fixture = Fixture::new();
-    let schedule = fixture.start(spec("sync", JSON_HOOK, Duration::from_secs(5)));
+    let schedule = fixture.start(spec("sync", JSON_HOOK, common::WAIT));
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
     fixture.store.wait_recorded(&schedule, RunOutcome::Ok).await;
@@ -369,11 +422,7 @@ async fn a_replace_during_stop_compiles_the_new_source_on_the_next_run() {
     wait_monty_feed_at_least(&mut feeds, 1).await;
     let replaced = fixture
         .scheduler
-        .replace_and_set_enabled_async(
-            spec("sync", NEW_SOURCE, Duration::from_secs(5)),
-            true,
-            Vec::new(),
-        )
+        .replace_and_set_enabled_async(spec("sync", NEW_SOURCE, common::WAIT), true, Vec::new())
         .await
         .expect("replace");
     handshake.release_stop();
@@ -449,7 +498,9 @@ async fn shutdown_during_continue_leaves_the_outcome_unchanged() {
     .await;
     assert!(first.is_pending(), "held host keeps shutdown pending");
     handshake.release_stop();
-    let stopped = shutdown.await;
+    let stopped = tokio::time::timeout(common::WAIT, shutdown)
+        .await
+        .expect("shutdown completion hang guard");
     assert!(stopped, "the hold finished before the deadline");
     let row = fixture.row(&schedule);
     assert!(row.last_outcome.is_none(), "{:?}", row.last_outcome);
@@ -463,11 +514,29 @@ async fn a_handle_deadline_aborts_rust_siblings_and_waits_for_monty() {
     let quick = fixture.start(spec("quick", FAST, common::WAIT));
     let slow = fixture.start(hold_stop_spec("slow", &handshake, common::WAIT));
     let rust = fixture.start(fixture.spec("rust"));
-    let worker = fixture.worker(Arc::new(Hang)).await;
+    let rust_entered = Arc::new(tokio::sync::Notify::new());
+    let worker = fixture
+        .worker(Arc::new(Hang(Arc::clone(&rust_entered))))
+        .await;
     fixture.step(60).await;
     handshake.wait_entered().await;
+    tokio::time::timeout(common::WAIT, rust_entered.notified())
+        .await
+        .expect("rust start hang guard");
     fixture.store.wait_recorded(&quick, RunOutcome::Ok).await;
     let handle = tokio::spawn(async move { worker.shutdown(tokio::time::Instant::now()).await });
+    assert!(
+        tokio::time::timeout(
+            common::WAIT,
+            fixture.scheduler.wait_monty_shutdown_deadlines(0)
+        )
+        .await
+        .unwrap_or_else(|_| panic!(
+            "shutdown cutoff hang guard; slow={:?}, rust={:?}",
+            fixture.row(&slow).last_outcome,
+            fixture.row(&rust).last_outcome
+        ))
+    );
     fixture
         .store
         .wait_recorded(&rust, RunOutcome::TimedOut)
@@ -483,7 +552,10 @@ async fn a_handle_deadline_aborts_rust_siblings_and_waits_for_monty() {
         "the rust sibling is aborted"
     );
     handshake.release_stop();
-    let stopped = handle.await.expect("shutdown task");
+    let stopped = tokio::time::timeout(common::WAIT, handle)
+        .await
+        .expect("shutdown join hang guard")
+        .expect("shutdown task");
     assert!(!stopped, "shutdown waits out the monty feed");
     assert!(
         matches!(fixture.row(&slow).last_outcome, Some(ref detail @ RunOutcome::Failed { .. }) if detail.to_string().strip_prefix("failed: ").expect("failed detail").contains("held-stop"))
@@ -495,22 +567,51 @@ async fn a_handle_deadline_aborts_rust_siblings_and_waits_for_monty() {
 async fn two_monty_feeds_and_one_rust_run_at_handle_deadline() {
     let handshake = HoldHandshake::new();
     let fixture = handshake.failing_fixture();
-    let monty_short = fixture.start(spec("monty-short", TIME_LIMIT, Duration::from_millis(400)));
+    let monty_short = fixture.start(spec("monty-short", CONTROLLED_EXPIRY, common::WAIT));
     let monty_long = fixture.start(hold_stop_spec("monty-long", &handshake, common::WAIT));
-    let rust = fixture.start(fixture.spec("rust"));
-    let worker = fixture.worker(Arc::new(Hang)).await;
+    let rust = fixture.start(
+        ScheduleSpec::new("rust", "0 * * * * *", common::WAIT * 2, json!({})).expect("rust spec"),
+    );
+    let rust_entered = Arc::new(tokio::sync::Notify::new());
+    let worker = fixture
+        .worker(Arc::new(Hang(Arc::clone(&rust_entered))))
+        .await;
     fixture.step(60).await;
     handshake.wait_entered().await;
+    handshake.wait_expiration_entered().await;
+    tokio::time::timeout(common::WAIT, rust_entered.notified())
+        .await
+        .expect("rust start hang guard");
+    handshake.release_expiration();
     fixture
         .store
         .wait_recorded(&monty_short, RunOutcome::TimedOut)
         .await;
+    assert_eq!(
+        handshake
+            .0
+            .expirations
+            .load(std::sync::atomic::Ordering::SeqCst),
+        1
+    );
     assert!(
         fixture.row(&monty_long).last_outcome.is_none(),
         "second monty feed still running: {:?}",
         fixture.row(&monty_long).last_outcome
     );
     let handle = tokio::spawn(async move { worker.shutdown(tokio::time::Instant::now()).await });
+    assert!(
+        tokio::time::timeout(
+            common::WAIT,
+            fixture.scheduler.wait_monty_shutdown_deadlines(0)
+        )
+        .await
+        .unwrap_or_else(|_| panic!(
+            "shutdown cutoff hang guard; monty={:?}, rust={:?}",
+            fixture.row(&monty_long).last_outcome,
+            fixture.row(&rust).last_outcome
+        ))
+    );
     fixture
         .store
         .wait_recorded(&rust, RunOutcome::TimedOut)
@@ -526,7 +627,10 @@ async fn two_monty_feeds_and_one_rust_run_at_handle_deadline() {
         "rust sibling aborted at handle deadline"
     );
     handshake.release_stop();
-    let stopped = handle.await.expect("shutdown task");
+    let stopped = tokio::time::timeout(common::WAIT, handle)
+        .await
+        .expect("shutdown join hang guard")
+        .expect("shutdown task");
     assert!(!stopped, "worker waits out remaining monty feeds");
     assert!(
         matches!(fixture.row(&monty_long).last_outcome, Some(ref detail @ RunOutcome::Failed { .. }) if detail.to_string().strip_prefix("failed: ").expect("failed detail").contains("held-stop"))
@@ -562,7 +666,10 @@ async fn a_monty_only_shutdown_does_not_time_out_until_the_feed_returns() {
         "monty feed ended at the shutdown deadline"
     );
     handshake.release_stop();
-    let stopped = handle.await.expect("shutdown task");
+    let stopped = tokio::time::timeout(common::WAIT, handle)
+        .await
+        .expect("shutdown join hang guard")
+        .expect("shutdown task");
     assert!(!stopped);
     assert!(
         matches!(fixture.row(&schedule).last_outcome, Some(ref detail @ RunOutcome::Failed { .. }) if detail.to_string().strip_prefix("failed: ").expect("failed detail").contains("held-stop"))
@@ -589,7 +696,10 @@ async fn dropping_run_due_does_not_abort_the_feed_or_start_a_second_one() {
             sc_cron::Timestamp::from_datetime(due),
         )
         .expect("put the row back to due");
-    let second = fixture.scheduler.run_due(idle_job()).await.expect("second");
+    let second = tokio::time::timeout(common::WAIT, fixture.scheduler.run_due(idle_job()))
+        .await
+        .expect("second run hang guard")
+        .expect("second");
     assert!(
         second.is_empty(),
         "the name is already in a feed: {second:?}"
@@ -598,7 +708,13 @@ async fn dropping_run_due_does_not_abort_the_feed_or_start_a_second_one() {
     // in-flight feed already captured. The worker still sees the row as due.
     let worker = fixture.worker(idle_job()).await;
     running.abort();
-    assert!(running.await.expect_err("caller cancelled").is_cancelled());
+    assert!(
+        tokio::time::timeout(common::WAIT, running)
+            .await
+            .expect("cancel join hang guard")
+            .expect_err("caller cancelled")
+            .is_cancelled()
+    );
     handshake.release_stop();
     wait_failed(&fixture, &schedule, "old-tick").await;
     shutdown(worker).await;
@@ -616,23 +732,32 @@ async fn an_awaited_run_due_records_timed_out_only_after_the_feed_returns() {
     handshake.wait_entered().await;
     assert!(held.row(&gated).last_outcome.is_none());
     handshake.release_stop();
-    let done = running.await.expect("gated join").expect("gated due");
+    let done = tokio::time::timeout(common::WAIT, running)
+        .await
+        .expect("gated join hang guard")
+        .expect("gated join")
+        .expect("gated due");
     assert_eq!(done.len(), 1);
     assert_eq!(held.row(&gated).last_outcome, Some(done[0].outcome.clone()));
     assert!(
         matches!(done[0].outcome, ref detail @ RunOutcome::Failed { .. } if detail.to_string().strip_prefix("failed: ").expect("failed detail").contains("old-tick"))
     );
-    let fixture = Fixture::new();
-    let schedule = fixture.start(spec("slow", TIME_LIMIT, Duration::from_secs(1)));
+    let (fixture, expirations) = expiration_fixture();
+    let schedule = fixture.start(spec("slow", CONTROLLED_EXPIRY, common::WAIT));
     fixture.clock.advance(chrono::Duration::seconds(60));
     let before = fixture.store.writes().len();
     let scheduler = fixture.scheduler.share();
     let id = schedule.id;
     let running = tokio::spawn(async move { scheduler.run_due(idle_job()).await });
     wait_launch_stored(&fixture, &schedule, before).await;
-    let done = running.await.expect("join").expect("run_due");
+    let done = tokio::time::timeout(common::WAIT, running)
+        .await
+        .expect("run_due hang guard")
+        .expect("join")
+        .expect("run_due");
     assert_eq!(done.len(), 1);
     assert_eq!(done[0].outcome, RunOutcome::TimedOut);
+    assert_eq!(expirations.load(std::sync::atomic::Ordering::SeqCst), 1);
     assert_eq!(
         fixture.row(&schedule).last_outcome,
         Some(RunOutcome::TimedOut)
@@ -643,7 +768,7 @@ async fn an_awaited_run_due_records_timed_out_only_after_the_feed_returns() {
 #[tokio::test]
 async fn a_disable_answer_skips_the_tick_and_drops_the_repl() {
     let fixture = Fixture::new();
-    let schedule = fixture.start(spec("sync", DISABLE, Duration::from_secs(5)));
+    let schedule = fixture.start(spec("sync", DISABLE, common::WAIT));
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
     fixture.store.wait_disabled(&schedule, "bye").await;
@@ -675,7 +800,7 @@ async fn a_disable_answer_skips_the_tick_and_drops_the_repl() {
 #[tokio::test]
 async fn a_stop_answer_other_than_continue_disable_or_delete_fails_without_a_tick() {
     let fixture = Fixture::new();
-    let schedule = fixture.start(spec("sync", BAD_ACTION, Duration::from_secs(5)));
+    let schedule = fixture.start(spec("sync", BAD_ACTION, common::WAIT));
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
     // Unknown provider values are redacted by the shared Python/Monty reply parser.
@@ -692,8 +817,8 @@ async fn a_stop_answer_other_than_continue_disable_or_delete_fails_without_a_tic
 
 #[tokio::test]
 async fn a_feed_time_limit_drops_the_repl_so_the_next_tick_compiles_again() {
-    let fixture = Fixture::new();
-    let schedule = fixture.start(spec("sync", TIME_LIMIT, Duration::from_millis(400)));
+    let (fixture, expirations) = expiration_fixture();
+    let schedule = fixture.start(spec("sync", CONTROLLED_EXPIRY, common::WAIT));
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
     fixture
@@ -702,6 +827,7 @@ async fn a_feed_time_limit_drops_the_repl_so_the_next_tick_compiles_again() {
         .await;
     fixture.step(60).await;
     wait_run_count(&fixture, &schedule, Some("timed_out"), 2).await;
+    assert_eq!(expirations.load(std::sync::atomic::Ordering::SeqCst), 2);
     shutdown(worker).await;
     assert_eq!(runs_containing(&fixture, &schedule, "repl kept"), 0);
 }
@@ -709,7 +835,7 @@ async fn a_feed_time_limit_drops_the_repl_so_the_next_tick_compiles_again() {
 #[tokio::test]
 async fn a_raising_hook_drops_the_repl_so_the_next_tick_compiles_again() {
     let fixture = Fixture::new();
-    let schedule = fixture.start(spec("sync", RAISES, Duration::from_secs(5)));
+    let schedule = fixture.start(spec("sync", RAISES, common::WAIT));
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
     wait_failed(&fixture, &schedule, "boom").await;
@@ -722,7 +848,7 @@ async fn a_raising_hook_drops_the_repl_so_the_next_tick_compiles_again() {
 #[tokio::test]
 async fn source_that_does_not_compile_is_hook_failed() {
     let fixture = Fixture::new();
-    let schedule = fixture.start(spec("sync", SYNTAX, Duration::from_secs(5)));
+    let schedule = fixture.start(spec("sync", SYNTAX, common::WAIT));
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
     wait_failed(&fixture, &schedule, "HOOK_FAILED").await;
@@ -732,7 +858,7 @@ async fn source_that_does_not_compile_is_hook_failed() {
 #[tokio::test]
 async fn source_missing_a_hook_function_is_hook_failed() {
     let fixture = Fixture::new();
-    let schedule = fixture.start(spec("sync", MISSING_FN, Duration::from_secs(5)));
+    let schedule = fixture.start(spec("sync", MISSING_FN, common::WAIT));
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
     wait_failed(&fixture, &schedule, "HOOK_FAILED").await;
@@ -742,13 +868,16 @@ async fn source_missing_a_hook_function_is_hook_failed() {
 #[tokio::test]
 async fn a_failing_feed_still_lets_shutdown_finish() {
     let fixture = Fixture::new();
-    let schedule = fixture.start(spec("sync", RAISES, Duration::from_secs(5)));
+    let schedule = fixture.start(spec("sync", RAISES, common::WAIT));
     let worker = fixture.worker(idle_job()).await;
     fixture.step(60).await;
     wait_failed(&fixture, &schedule, "boom").await;
-    let stopped = worker
-        .shutdown(tokio::time::Instant::now() + Duration::from_secs(2))
-        .await;
+    let stopped = tokio::time::timeout(
+        common::WAIT,
+        worker.shutdown(tokio::time::Instant::now() + common::WAIT),
+    )
+    .await
+    .expect("shutdown hang guard");
     assert!(stopped);
 }
 
@@ -771,10 +900,9 @@ async fn monty_stop_projection_preserves_legacy_ignored_values() {
         );
         fixture.start(spec("reason", &source, common::WAIT));
         fixture.clock.advance(chrono::Duration::seconds(60));
-        let runs = fixture
-            .scheduler
-            .run_due(idle_job())
+        let runs = tokio::time::timeout(common::WAIT, fixture.scheduler.run_due(idle_job()))
             .await
+            .expect("run due hang guard")
             .expect("run due");
         assert_eq!(runs.len(), 1);
         if valid {
@@ -795,10 +923,9 @@ async fn registered_host_handshake_preserves_release_before_entry() {
     let fixture = handshake.fixture();
     fixture.start(hold_stop_spec("released", &handshake, common::WAIT));
     fixture.clock.advance(chrono::Duration::seconds(60));
-    let runs = fixture
-        .scheduler
-        .run_due(idle_job())
+    let runs = tokio::time::timeout(common::FAILURE_GUARD, fixture.scheduler.run_due(idle_job()))
         .await
+        .expect("run due hang guard")
         .expect("run due");
     handshake.wait_entered().await;
     assert_eq!(runs.len(), 1);

@@ -1,0 +1,118 @@
+pub mod sc_command
+pub mod sc_command::observability
+pub struct sc_command::observability::NoopCanonicalLog
+impl sc_command::observability::NoopCanonicalLog
+pub fn sc_command::observability::NoopCanonicalLog::named_or_default(&'static str) -> Self
+pub fn sc_command::observability::NoopCanonicalLog::new(sc_observability_types::validation::ServiceName) -> Self
+impl sc_command::observability::CanonicalLog for sc_command::observability::NoopCanonicalLog
+pub fn sc_command::observability::NoopCanonicalLog::emit(&self, sc_observability_types::events::LogEvent) -> core::result::Result<(), sc_observability_types::errors_v2::EventError>
+pub fn sc_command::observability::NoopCanonicalLog::service_name(&self) -> &sc_observability_types::validation::ServiceName
+pub struct sc_command::observability::RecordingCanonicalLog
+impl sc_command::observability::RecordingCanonicalLog
+pub fn sc_command::observability::RecordingCanonicalLog::clear(&self)
+pub fn sc_command::observability::RecordingCanonicalLog::events(&self) -> alloc::vec::Vec<sc_observability_types::events::LogEvent>
+pub fn sc_command::observability::RecordingCanonicalLog::new(sc_observability_types::validation::ServiceName) -> Self
+impl sc_command::observability::CanonicalLog for sc_command::observability::RecordingCanonicalLog
+pub fn sc_command::observability::RecordingCanonicalLog::emit(&self, sc_observability_types::events::LogEvent) -> core::result::Result<(), sc_observability_types::errors_v2::EventError>
+pub fn sc_command::observability::RecordingCanonicalLog::service_name(&self) -> &sc_observability_types::validation::ServiceName
+pub struct sc_command::observability::RejectingCanonicalLog
+impl sc_command::observability::RejectingCanonicalLog
+pub fn sc_command::observability::RejectingCanonicalLog::attempts(&self) -> u64
+pub fn sc_command::observability::RejectingCanonicalLog::new(sc_observability_types::validation::ServiceName) -> Self
+impl sc_command::observability::CanonicalLog for sc_command::observability::RejectingCanonicalLog
+pub fn sc_command::observability::RejectingCanonicalLog::emit(&self, sc_observability_types::events::LogEvent) -> core::result::Result<(), sc_observability_types::errors_v2::EventError>
+pub fn sc_command::observability::RejectingCanonicalLog::service_name(&self) -> &sc_observability_types::validation::ServiceName
+pub trait sc_command::observability::CanonicalLog: core::marker::Send + core::marker::Sync
+pub fn sc_command::observability::CanonicalLog::emit(&self, sc_observability_types::events::LogEvent) -> core::result::Result<(), sc_observability_types::errors_v2::EventError>
+pub fn sc_command::observability::CanonicalLog::service_name(&self) -> &sc_observability_types::validation::ServiceName
+impl sc_command::observability::CanonicalLog for sc_command::observability::NoopCanonicalLog
+pub fn sc_command::observability::NoopCanonicalLog::emit(&self, sc_observability_types::events::LogEvent) -> core::result::Result<(), sc_observability_types::errors_v2::EventError>
+pub fn sc_command::observability::NoopCanonicalLog::service_name(&self) -> &sc_observability_types::validation::ServiceName
+impl sc_command::observability::CanonicalLog for sc_command::observability::RecordingCanonicalLog
+pub fn sc_command::observability::RecordingCanonicalLog::emit(&self, sc_observability_types::events::LogEvent) -> core::result::Result<(), sc_observability_types::errors_v2::EventError>
+pub fn sc_command::observability::RecordingCanonicalLog::service_name(&self) -> &sc_observability_types::validation::ServiceName
+impl sc_command::observability::CanonicalLog for sc_command::observability::RejectingCanonicalLog
+pub fn sc_command::observability::RejectingCanonicalLog::emit(&self, sc_observability_types::events::LogEvent) -> core::result::Result<(), sc_observability_types::errors_v2::EventError>
+pub fn sc_command::observability::RejectingCanonicalLog::service_name(&self) -> &sc_observability_types::validation::ServiceName
+pub fn sc_command::observability::event(sc_observability_types::validation::ServiceName, &str, &str, sc_observability_types::level::Level, core::option::Option<&str>, core::option::Option<(&'static str, &str, &str)>) -> core::option::Option<sc_observability_types::events::LogEvent>
+pub type sc_command::observability::SharedCanonicalLog = alloc::rcs::arc::Arc<dyn sc_command::observability::CanonicalLog>
+pub enum sc_command::Envelope<T>
+pub sc_command::Envelope::Failure
+pub sc_command::Envelope::Failure::error: sc_command::OpError
+pub sc_command::Envelope::Failure::version: alloc::string::String
+pub sc_command::Envelope::Success
+pub sc_command::Envelope::Success::data: T
+pub sc_command::Envelope::Success::version: alloc::string::String
+impl<T> sc_command::Envelope<T>
+pub fn sc_command::Envelope<T>::data(&self) -> core::option::Option<&T>
+pub fn sc_command::Envelope<T>::error(&self) -> core::option::Option<&sc_command::OpError>
+pub fn sc_command::Envelope<T>::failure(sc_command::OpError) -> Self
+pub fn sc_command::Envelope<T>::into_result(self) -> core::result::Result<T, sc_command::OpError>
+pub fn sc_command::Envelope<T>::is_ok(&self) -> bool
+pub fn sc_command::Envelope<T>::success(T) -> Self
+pub fn sc_command::Envelope<T>::version(&self) -> &str
+impl<'de, T: serde_core::de::DeserializeOwned> serde_core::de::Deserialize<'de> for sc_command::Envelope<T>
+pub fn sc_command::Envelope<T>::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+impl<T: schemars::JsonSchema> schemars::JsonSchema for sc_command::Envelope<T>
+pub fn sc_command::Envelope<T>::json_schema(&mut schemars::generate::SchemaGenerator) -> schemars::schema::Schema
+pub fn sc_command::Envelope<T>::schema_name() -> alloc::borrow::Cow<'static, str>
+impl<T: serde_core::ser::Serialize> serde_core::ser::Serialize for sc_command::Envelope<T>
+pub fn sc_command::Envelope<T>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+impl<T: utoipa::ToSchema> utoipa::ToSchema for sc_command::Envelope<T>
+pub fn sc_command::Envelope<T>::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_command::Envelope<T>::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl<T: utoipa::ToSchema> utoipa::__dev::ComposeSchema for sc_command::Envelope<T>
+pub fn sc_command::Envelope<T>::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+impl<T> axum_core::response::into_response::IntoResponse for sc_command::Envelope<T> where T: serde_core::ser::Serialize
+pub fn sc_command::Envelope<T>::into_response(self) -> axum_core::response::Response
+impl<T> core::convert::From<core::result::Result<T, sc_command::OpError>> for sc_command::Envelope<T>
+pub fn sc_command::Envelope<T>::from(core::result::Result<T, sc_command::OpError>) -> Self
+#[non_exhaustive] pub enum sc_command::ErrorKind
+pub sc_command::ErrorKind::Conflict
+pub sc_command::ErrorKind::Internal
+pub sc_command::ErrorKind::InvalidInput
+pub sc_command::ErrorKind::NotFound
+pub sc_command::ErrorKind::Unavailable
+impl sc_command::ErrorKind
+pub const fn sc_command::ErrorKind::http_status_code(self) -> u16
+impl core::fmt::Display for sc_command::ErrorKind
+pub fn sc_command::ErrorKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl schemars::JsonSchema for sc_command::ErrorKind
+pub fn sc_command::ErrorKind::json_schema(&mut schemars::generate::SchemaGenerator) -> schemars::schema::Schema
+pub fn sc_command::ErrorKind::schema_name() -> alloc::borrow::Cow<'static, str>
+impl utoipa::PartialSchema for sc_command::ErrorKind
+pub fn sc_command::ErrorKind::schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+impl utoipa::ToSchema for sc_command::ErrorKind
+pub struct sc_command::OpError
+pub sc_command::OpError::code: sc_observability_types::primitives::ErrorCode
+pub sc_command::OpError::details: core::option::Option<serde_json::value::Value>
+pub sc_command::OpError::kind: sc_command::ErrorKind
+pub sc_command::OpError::message: alloc::string::String
+pub sc_command::OpError::remediation: core::option::Option<sc_observability_types::diagnostic::Remediation>
+impl sc_command::OpError
+pub fn sc_command::OpError::from_code(sc_command::ErrorKind, &'static str, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn sc_command::OpError::from_transport_strings(&str, &str, &str, core::option::Option<&str>) -> Self
+pub fn sc_command::OpError::new(sc_command::ErrorKind, sc_observability_types::primitives::ErrorCode, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn sc_command::OpError::with_details(self, serde_json::value::Value) -> Self
+pub fn sc_command::OpError::with_suggestion(self, impl core::convert::Into<alloc::string::String>) -> Self
+impl core::error::Error for sc_command::OpError
+impl core::fmt::Display for sc_command::OpError
+pub fn sc_command::OpError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl schemars::JsonSchema for sc_command::OpError
+pub fn sc_command::OpError::json_schema(&mut schemars::generate::SchemaGenerator) -> schemars::schema::Schema
+pub fn sc_command::OpError::schema_name() -> alloc::borrow::Cow<'static, str>
+impl serde_core::ser::Serialize for sc_command::OpError
+pub fn sc_command::OpError::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+impl utoipa::PartialSchema for sc_command::OpError
+pub fn sc_command::OpError::schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+impl utoipa::ToSchema for sc_command::OpError
+impl<'de> serde_core::de::Deserialize<'de> for sc_command::OpError
+pub fn sc_command::OpError::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+pub const sc_command::DISCRIMINANT_CODE: &str
+pub const sc_command::ENVELOPE_VERSION: &str
+pub const sc_command::SERIALIZATION_CODE: &str
+pub trait sc_command::IntoMcp: sc_command::server::seal::Seal + core::marker::Sized
+pub fn sc_command::IntoMcp::into_mcp(self) -> core::result::Result<rmcp::model::CallToolResult, sc_command::McpError>
+impl<T> sc_command::IntoMcp for core::result::Result<T, sc_command::OpError> where T: serde_core::ser::Serialize
+pub fn core::result::Result<T, sc_command::OpError>::into_mcp(self) -> core::result::Result<rmcp::model::CallToolResult, sc_command::McpError>
+pub type sc_command::McpError = rmcp::model::ErrorData

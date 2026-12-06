@@ -54,7 +54,7 @@ fn panic_fixture(
         sc_observability_types::ServiceName::new("panic-canary").expect("service"),
     ));
     fixture.scheduler = Scheduler::new_with_logger(
-        fixture.store.clone(),
+        fixture.store.scheduler_store(),
         fixture.clock.clone(),
         Arc::new(SeqJitter::default()),
         recorder.clone(),
@@ -372,7 +372,7 @@ async fn assert_unknown_action_boundary(hook: HookTarget, secret: &str, worker: 
         sc_observability_types::ServiceName::new("stop-reply-canary").expect("service"),
     ));
     fixture.scheduler = Scheduler::new_with_logger(
-        fixture.store.clone(),
+        fixture.store.scheduler_store(),
         fixture.clock.clone(),
         Arc::new(SeqJitter::default()),
         recorder.clone(),

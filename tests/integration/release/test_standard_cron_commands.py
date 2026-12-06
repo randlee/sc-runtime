@@ -1,14 +1,15 @@
 """Real selected release consumer: canonical generator, native root and actual UI calls."""
 
-import json
 import copy
+import json
 import os
 import shutil
 import sys
-from pathlib import Path
 import tempfile
 import tomllib
 import unittest
+from pathlib import Path
+
 import jsonschema
 
 from tests.integration.generation.generate_owned import cargo_generate
@@ -20,12 +21,74 @@ from tests.integration.release.test_published_runtime_ecosystem import (
 )
 
 ROOT = Path(__file__).resolve().parents[3]
+
+
+def consumer_schema_manifest(source, registry):
+    manifest = (source / "Cargo.toml").read_text()
+
+    def dependency_paths(table):
+        for name, value in table.items():
+            if name in ("dependencies", "dev-dependencies", "build-dependencies"):
+                for dependency in value.values():
+                    if isinstance(dependency, dict) and "path" in dependency:
+                        yield dependency["path"]
+            elif isinstance(value, dict):
+                yield from dependency_paths(value)
+
+    for path in set(dependency_paths(tomllib.loads(manifest))):
+        original = "path = " + json.dumps(path)
+        if original not in manifest:
+            raise ValueError(f"consumer dependency path has unexpected syntax: {path}")
+        replacement = (
+            f'version = "={WORKSPACE_VERSION}"'
+            if registry
+            else "path = " + json.dumps(str((source / path).resolve()))
+        )
+        manifest = manifest.replace(original, replacement)
+    return manifest
+
+
+def prepare_consumer_schema(app, registry):
+    # Execute the public blocking-storage consumer test unchanged in this consumer.
+    source = ROOT / "tests/integration/cron-consumer"
+    proof = app / ".c4-consumer-schema-proof"
+    shutil.copytree(source / "src", proof / "src")
+    shutil.copytree(source / "tests", proof / "tests")
+    (proof / "Cargo.toml").write_text(consumer_schema_manifest(source, registry))
+    support = (
+        (source / "tests/support/mod.rs")
+        .read_text()
+        .replace(
+            "../../../../../crates/sc-cron/tests/hook_environment/owned_child.rs",
+            (ROOT / "crates/sc-cron/tests/hook_environment/owned_child.rs").as_posix(),
+        )
+    )
+    (proof / "tests/support/mod.rs").write_text(support)
+    return proof
+
+
 RUST_PROOF = r"""
 
 
 use sc_runtime::{DaemonConfig, testing::DaemonFixture};
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
+
+fn guard() -> Duration {
+    Duration::from_secs(env!("SC_RUNTIME_TEST_HANG_GUARD").parse().expect("hang guard"))
+}
+struct StorageObserver;
+impl sc_runtime_db_sqlite::SqliteObservability for StorageObserver {
+    fn emit(&self, _: sc_runtime_db_sqlite::SqliteObservabilityEvent) -> Result<(), sc_storage::StorageError> { Ok(()) }
+}
+fn database() -> sc_runtime_db_sqlite::SharedDb {
+    let database = sc_runtime_db_sqlite::SharedDb::open_in_memory_with_observability(Arc::new(StorageObserver)).unwrap();
+    database.apply_schema(sc_cron::SQLITE_SCHEMA).unwrap();
+    database
+}
+fn schedule_store() -> sc_cron::CronStorage {
+    sc_cron::CronStorage::new(database(), sc_cron::ScheduleLimits::default())
+}
 
 fn request(command: &str, body: Value) -> Value {
     json!({"version":"1", "command":command, "request":body})
@@ -41,9 +104,9 @@ async fn real_selected_root_shares_native_state_between_http_mcp_cli() {
         .with_target_bindings(Arc::new(bindings)).with_command_capacity(3);
     let clock=Arc::new(sc_cron::ManualClock::new("2026-10-19T00:00:00Z".parse().unwrap()));
     let scheduler=sc_cron::Scheduler::new(
-        Arc::new(sc_cron::SqliteScheduleStore::open_in_memory(sc_cron::ScheduleLimits::default()).unwrap()),
+        Arc::new(schedule_store()),
         clock,Arc::new(sc_cron::SeqJitter::default()));
-    let (fixture,runtime)=mixed_fixture(move || services.start_with_scheduler(scheduler),root.path()).await;
+    let (fixture,runtime)=mixed_fixture(move |_| services.start_with_scheduler(scheduler),root.path()).await;
     let mut examples = Vec::new();
     let mut responses = Vec::new();
     // Every target uses the same verbs and mutates the same persisted scheduler.
@@ -168,19 +231,19 @@ fn find_envelope(value: &Value) -> Option<&Value> {
     }
 }
 
-use sc_cron::{
-    CronError, Generation, NewSchedule, RunOutcome, Schedule, ScheduleId, ScheduleName,
-    SchedulePage, ScheduleQuery, ScheduleStore, Timestamp,
-};
+use sc_cron::ScheduleStore;
+use sc_storage::blocking::{BlockingAtomicStorage, BlockingStorage, BlockingStorageQuery, BlockingTransaction};
+use sc_storage::{Filter, Order, StorageError, StorageValue, TransactionSpec};
+use std::num::NonZeroU32;
 
 async fn mixed_fixture<S, C, J>(
-    start: impl FnOnce() -> Result<daemon::composition::CronRuntime<S, C, J>, sc_cron::CronError>
+    start: impl FnOnce(sc_runtime_db_sqlite::SharedDb) -> Result<daemon::composition::CronRuntime<S, C, J>, sc_cron::CronError>
     + Send
     + 'static,
     root: &std::path::Path,
 ) -> (DaemonFixture, daemon::composition::CronRuntime<S, C, J>)
 where
-    S: sc_cron::ScheduleStore + 'static,
+    S: sc_cron::AsyncStore + 'static,
     C: sc_cron::Clock + 'static,
     J: sc_cron::JitterSource + 'static,
 {
@@ -196,7 +259,7 @@ where
             let stores = service::Stores::open(widget_path)
                 .await
                 .map_err(daemon::map_store_open)?;
-            let runtime = start().map_err(|_| {
+            let runtime = start(stores.sqlite_database()).map_err(|_| {
                 sc_runtime::RuntimeError::stores_failed(
                     "C4.CRON_START",
                     "cron start failed",
@@ -240,15 +303,14 @@ impl sc_cron::observability::CanonicalLog for EventReceiver {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn actual_registered_rust_python_monty_execute_through_selected_native_root() {
     use sc_cron::{
-        ManualClock, RunOutcome, ScheduleLimits, ScheduleStore, Scheduler, SeqJitter,
-        SqliteScheduleStore,
+        ManualClock, RunOutcome, Scheduler, SeqJitter,
     };
     let root = tempfile::tempdir().unwrap();
     let python = root.path().join("tick.py");
     std::fs::write(&python,"import json,sys\nif sys.argv[1]=='cron.stop':\n print(json.dumps({'action':'continue'}))\nelse:\n data=json.load(sys.stdin)\n assert data['payload']['job']=='heartbeat'\n").unwrap();
     let monty = "def cron_stop(hook):\n    return {'action': 'continue'}\ndef cron_tick(hook):\n    return None\n";
     let clock = Arc::new(ManualClock::new("2026-10-19T00:00:00Z".parse().unwrap()));
-    let store = Arc::new(SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).unwrap());
+    let store = Arc::new(schedule_store());
     let (events, mut observed) = tokio::sync::watch::channel(Vec::new());
     let scheduler = Scheduler::new_with_logger(
         Arc::clone(&store),
@@ -265,7 +327,7 @@ async fn actual_registered_rust_python_monty_execute_through_selected_native_roo
     let services =
         daemon::composition::CronServices::default().with_target_bindings(Arc::new(bindings));
     let (fixture, runtime) = mixed_fixture(
-        move || services.start_with_scheduler(scheduler),
+        move |_| services.start_with_scheduler(scheduler),
         root.path(),
     )
     .await;
@@ -289,17 +351,17 @@ async fn actual_registered_rust_python_monty_execute_through_selected_native_roo
             .unwrap();
         assert_eq!(response["ok"], true, "{response}");
     }
-    tokio::time::timeout(Duration::from_secs(5), clock.wait_parks_above(0))
+    tokio::time::timeout(guard(), clock.wait_parks_above(0))
         .await
         .unwrap();
     tokio::time::timeout(
-        Duration::from_secs(5),
+        guard(),
         clock.advance_settled(chrono::Duration::seconds(60)),
     )
     .await
     .unwrap();
     tokio::time::timeout(
-        Duration::from_secs(15),
+        guard(),
         observed.wait_for(|events| {
             events
                 .iter()
@@ -311,7 +373,7 @@ async fn actual_registered_rust_python_monty_execute_through_selected_native_roo
     .await
     .unwrap()
     .unwrap();
-    let rows = store.list_active().unwrap();
+    let rows = store.list_active().await.unwrap();
     assert_eq!(rows.len(), 3);
     for row in rows {
         assert_eq!(row.last_outcome, Some(RunOutcome::Ok));
@@ -326,34 +388,37 @@ enum GateMode {
     Query,
     AfterCreate,
 }
+#[derive(Clone)]
 struct GateStore {
-    store: sc_cron::SqliteScheduleStore,
+    database: sc_runtime_db_sqlite::SharedDb,
     mode: GateMode,
     entered: std::sync::mpsc::Sender<()>,
-    gate: (std::sync::Mutex<bool>, std::sync::Condvar),
+    gate: Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>,
 }
 impl GateStore {
     fn new(mode: GateMode) -> (Arc<Self>, std::sync::mpsc::Receiver<()>) {
         let (entered, received) = std::sync::mpsc::channel();
         (
             Arc::new(Self {
-                store: sc_cron::SqliteScheduleStore::open_in_memory(
-                    sc_cron::ScheduleLimits::default(),
-                )
-                .unwrap(),
+                database: database(),
                 mode,
                 entered,
-                gate: (std::sync::Mutex::new(false), std::sync::Condvar::new()),
+                gate: Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new())),
             }),
             received,
         )
     }
+    fn scheduler_store(&self) -> Arc<sc_cron::BlockingCronStorage> {
+        Arc::new(sc_cron::BlockingCronStorage::new(self.clone(), sc_cron::ScheduleLimits::default()))
+    }
     fn hold(&self) {
         self.entered.send(()).unwrap();
-        let (mutex, changed) = &self.gate;
+        let (mutex, changed) = &*self.gate;
         let mut released = mutex.lock().unwrap();
         while !*released {
-            released = changed.wait(released).unwrap();
+            let (next, timeout) = changed.wait_timeout(released, guard()).unwrap();
+            released = next;
+            assert!(!timeout.timed_out() || *released, "held native store did not release; captured released={released:?}");
         }
     }
     fn release(&self) {
@@ -369,94 +434,44 @@ impl Drop for ReleaseGate {
     }
 }
 
-impl ScheduleStore for GateStore {
-    fn operation_support(&self) -> sc_cron::StoreOperationSupport {
-        self.store.operation_support()
+impl BlockingStorage<sc_cron::CronRow> for GateStore {
+    fn read(&self, key: &[StorageValue]) -> Result<Option<sc_cron::CronRow>, StorageError> {
+        self.database.read(key)
     }
-    fn with_operation_context<T>(
-        &self,
-        context: &sc_cron::StoreOperationContext,
-        operation: impl FnOnce(&Self) -> Result<T, CronError>,
-    ) -> Result<T, CronError> {
-        self.store
-            .with_operation_context(context, |_| operation(self))
+    fn read_all(&self) -> Result<Vec<sc_cron::CronRow>, StorageError> {
+        self.database.read_all()
     }
-    fn query(&self, query: &ScheduleQuery) -> Result<SchedulePage, CronError> {
-        if matches!(self.mode, GateMode::Query) {
-            self.hold();
-        }
-        self.store.query(query)
+    fn write(&self, row: &sc_cron::CronRow) -> Result<(), StorageError> {
+        self.database.write(row)
     }
-    fn create(&self, schedule: &NewSchedule, at: Timestamp) -> Result<Schedule, CronError> {
-        let row = self.store.create(schedule, at)?;
-        if matches!(self.mode, GateMode::AfterCreate) {
-            self.hold();
-        }
-        Ok(row)
+}
+impl BlockingStorageQuery<sc_cron::CronRow> for GateStore {
+    fn read_where(&self, filter: &Filter, order: &Order, limit: NonZeroU32) -> Result<Vec<sc_cron::CronRow>, StorageError> {
+        self.database.read_where(filter, order, limit)
     }
-    fn get(&self, id: ScheduleId) -> Result<Option<Schedule>, CronError> {
-        self.store.get(id)
+    fn count(&self, filter: &Filter) -> Result<u64, StorageError> {
+        <sc_runtime_db_sqlite::SharedDb as BlockingStorageQuery<sc_cron::CronRow>>::count(&self.database, filter)
     }
-    fn list_active(&self) -> Result<Vec<Schedule>, CronError> {
-        self.store.list_active()
+    fn delete(&self, key: &[StorageValue]) -> Result<bool, StorageError> {
+        <sc_runtime_db_sqlite::SharedDb as BlockingStorageQuery<sc_cron::CronRow>>::delete(&self.database, key)
     }
-    fn record_run(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        outcome: &RunOutcome,
-    ) -> Result<bool, CronError> {
-        self.store.record_run(id, generation, at, outcome)
-    }
-    fn set_next(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        next: Timestamp,
-    ) -> Result<bool, CronError> {
-        self.store.set_next(id, generation, next)
-    }
-    fn stop(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        reason: &str,
-    ) -> Result<bool, CronError> {
-        self.store.stop(id, generation, at, reason)
-    }
-    fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<bool, CronError> {
-        self.store.set_enabled(name, enabled)
-    }
-    fn disable(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        reason: &str,
-    ) -> Result<bool, CronError> {
-        self.store.disable(id, generation, at, reason)
-    }
-    fn set_enabled_many(&self, flags: &[(ScheduleName, bool)]) -> Result<bool, CronError> {
-        self.store.set_enabled_many(flags)
-    }
-    fn replace_and_set_enabled(
-        &self,
-        schedule: &NewSchedule,
-        enabled: bool,
-        at: Timestamp,
-        flags: &[(ScheduleName, bool)],
-    ) -> Result<Option<Schedule>, CronError> {
-        self.store
-            .replace_and_set_enabled(schedule, enabled, at, flags)
+}
+impl BlockingAtomicStorage for GateStore {
+    fn transaction<R, F>(&self, spec: TransactionSpec, producer: F) -> Result<R, StorageError>
+    where F: FnMut(&mut BlockingTransaction<'_>) -> Result<R, StorageError> {
+        let query = matches!(self.mode, GateMode::Query) && spec.name() == "cron query";
+        let after_create = matches!(self.mode, GateMode::AfterCreate) && spec.name() == "cron create";
+        if query { self.hold(); }
+        let result = BlockingAtomicStorage::transaction(&self.database, spec, producer);
+        if after_create && result.is_ok() { self.hold(); }
+        result
     }
 }
 
 async fn await_entries(received: std::sync::mpsc::Receiver<()>, count: usize) {
     tokio::task::spawn_blocking(move || {
         for _ in 0..count {
-            received.recv_timeout(Duration::from_secs(5)).unwrap();
+            received.recv_timeout(guard()).unwrap();
         }
     })
     .await
@@ -503,13 +518,13 @@ async fn shared64_is_physical_across_mixed_uis_executors_and_dropped_waiters() {
     let root = tempfile::tempdir().unwrap();
     let (store, received) = GateStore::new(GateMode::Query);
     let scheduler = Scheduler::new(
-        Arc::clone(&store),
+        store.scheduler_store(),
         Arc::new(SystemClock),
         Arc::new(SystemJitter),
     );
     // No capacity override: this must exercise the actual standard64 default.
     let (fixture, runtime) = mixed_fixture(
-        move || daemon::composition::CronServices::default().start_with_scheduler(scheduler),
+        move |_| daemon::composition::CronServices::default().start_with_scheduler(scheduler),
         root.path(),
     )
     .await;
@@ -541,7 +556,7 @@ async fn shared64_is_physical_across_mixed_uis_executors_and_dropped_waiters() {
     let extra = sc_cron_commands::CronExecutor::execute(
         &second,
         request.clone(),
-        std::time::Instant::now() + Duration::from_secs(5),
+        std::time::Instant::now() + guard(),
     )
     .await;
     assert_eq!(
@@ -557,7 +572,7 @@ async fn shared64_is_physical_across_mixed_uis_executors_and_dropped_waiters() {
     let extra = sc_cron_commands::CronExecutor::execute(
         &second,
         request,
-        std::time::Instant::now() + Duration::from_secs(5),
+        std::time::Instant::now() + guard(),
     )
     .await;
     assert_eq!(
@@ -603,12 +618,12 @@ async fn already_committed_mutation_remains_owned_and_never_claims_rollback() {
     let root = tempfile::tempdir().unwrap();
     let (store, received) = GateStore::new(GateMode::AfterCreate);
     let scheduler = Scheduler::new(
-        Arc::clone(&store),
+        store.scheduler_store(),
         Arc::new(SystemClock),
         Arc::new(SystemJitter),
     );
     let (fixture, runtime) = mixed_fixture(
-        move || daemon::composition::CronServices::default().start_with_scheduler(scheduler),
+        move |_| daemon::composition::CronServices::default().start_with_scheduler(scheduler),
         root.path(),
     )
     .await;
@@ -628,7 +643,7 @@ async fn already_committed_mutation_remains_owned_and_never_claims_rollback() {
     });
     await_entries(received, 1).await;
     assert_eq!(
-        store.store.list_active().unwrap().len(),
+        store.scheduler_store().list_active().unwrap().len(),
         1,
         "commit physically happened before cutoff"
     );
@@ -659,7 +674,7 @@ async fn already_committed_mutation_remains_owned_and_never_claims_rollback() {
     physical_join.await.unwrap();
     assert!(
         store
-            .store
+            .scheduler_store()
             .get(sc_cron::ScheduleId::new(1))
             .unwrap()
             .is_some()
@@ -677,8 +692,7 @@ async fn finite_override_validation_precedes_worker_startup() {
     for capacity in [0, 65537] {
         let scheduler = sc_cron::Scheduler::new(
             Arc::new(
-                sc_cron::SqliteScheduleStore::open_in_memory(sc_cron::ScheduleLimits::default())
-                    .unwrap(),
+                schedule_store(),
             ),
             Arc::new(sc_cron::SystemClock),
             Arc::new(sc_cron::SystemJitter),
@@ -692,7 +706,7 @@ async fn finite_override_validation_precedes_worker_startup() {
     }
     let (store, received) = GateStore::new(GateMode::Query);
     let scheduler = sc_cron::Scheduler::new(
-        Arc::clone(&store),
+        store.scheduler_store(),
         Arc::new(sc_cron::SystemClock),
         Arc::new(sc_cron::SystemJitter),
     );
@@ -712,14 +726,14 @@ async fn finite_override_validation_precedes_worker_startup() {
         executor
             .execute(
                 admitted_request,
-                std::time::Instant::now() + Duration::from_secs(5),
+                std::time::Instant::now() + guard(),
             )
             .await
     });
     await_entries(received, 1).await;
     let refused = runtime
         .executor()
-        .execute(request, std::time::Instant::now() + Duration::from_secs(5))
+        .execute(request, std::time::Instant::now() + guard())
         .await;
     assert_eq!(
         serde_json::to_value(refused).unwrap()["error"]["code"],
@@ -729,7 +743,7 @@ async fn finite_override_validation_precedes_worker_startup() {
     admitted.await.unwrap().into_result().unwrap();
     let now = std::time::Instant::now();
     runtime.shutdown_with_budget(sc_cron::ShutdownBudget::new(
-        now + Duration::from_secs(1), now + Duration::from_secs(2),
+        now + guard(), now + guard(),
     ).unwrap()).await.unwrap();
 }
 
@@ -746,7 +760,7 @@ impl sc_cron_commands::CronExecutor for ConsumerPolicy {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn consumer_executor_and_cleanup_own_policy_and_physical_completion() {
     let root=tempfile::tempdir().unwrap();
-    let store=Arc::new(sc_cron::SqliteScheduleStore::open_in_memory(sc_cron::ScheduleLimits::default()).unwrap());
+    let store=Arc::new(schedule_store());
     let scheduler=sc_cron::Scheduler::new(Arc::clone(&store),Arc::new(sc_cron::SystemClock),Arc::new(sc_cron::SystemJitter));
     let (release,accepted)=tokio::sync::oneshot::channel::<()>();
     let (entered,observed)=tokio::sync::oneshot::channel::<()>();
@@ -761,12 +775,12 @@ async fn consumer_executor_and_cleanup_own_policy_and_physical_completion() {
             // A reported custom cleanup error still cannot skip the native physical join.
             Err(sc_cron::CronError::InvalidSpec("application cleanup report".into()))
         });
-    let (fixture,runtime)=mixed_fixture(move || services.start_with_scheduler(scheduler),root.path()).await;
+    let (fixture,runtime)=mixed_fixture(move |_| services.start_with_scheduler(scheduler),root.path()).await;
     let body=request("cron.list",json!({"state":"all","limit":1,"cursor":null}));
     let expected=call_surface(&fixture,0,body.clone()).await;
     assert_eq!(expected["error"]["code"],"APP.CRON_POLICY");
     for surface in [1,2] { assert_eq!(call_surface(&fixture,surface,body.clone()).await,expected); }
-    assert!(store.list_active().unwrap().is_empty());
+    assert!(store.list_active().await.unwrap().is_empty());
     let control=runtime.stop_control();
     let joined=tokio::spawn(runtime.shutdown());
     observed.await.unwrap();
@@ -785,10 +799,10 @@ async fn every_target_uses_all_three_real_command_projections() {
     let bindings=daemon::cron_commands::RegisteredTargets::default().with_python("/configured/job.py").with_monty(monty);
     let clock=Arc::new(sc_cron::ManualClock::new("2026-10-19T00:00:00Z".parse().unwrap()));
     let scheduler=sc_cron::Scheduler::new(
-        Arc::new(sc_cron::SqliteScheduleStore::open_in_memory(sc_cron::ScheduleLimits::default()).unwrap()),
+        Arc::new(schedule_store()),
         clock,Arc::new(sc_cron::SeqJitter::default()));
     let services=daemon::composition::CronServices::default().with_target_bindings(Arc::new(bindings));
-    let (fixture,runtime)=mixed_fixture(move || services.start_with_scheduler(scheduler),root.path()).await;
+    let (fixture,runtime)=mixed_fixture(move |_| services.start_with_scheduler(scheduler),root.path()).await;
     for (kind,target) in [json!({"kind":"rust"}),json!({"kind":"python","module":"/configured/job.py"}),
         json!({"kind":"monty","source":monty})].into_iter().enumerate() {
         let mut expected=None;
@@ -819,11 +833,10 @@ async fn every_target_uses_all_three_real_command_projections() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn default_file_factory_opens_selected_root_without_scheduling_work() {
     let root=tempfile::tempdir().unwrap();
-    let opening=root.path().to_path_buf();
-    let (fixture,runtime)=mixed_fixture(move || daemon::composition::CronServices::default().start(
-        &daemon::cron::CronConfig::default(),&opening,
+    let (fixture,runtime)=mixed_fixture(move |database| daemon::composition::CronServices::default().start(
+        &daemon::cron::CronConfig::default(),database,
         Arc::new(sc_command::observability::NoopCanonicalLog::named_or_default("c4-default"))),root.path()).await;
-    assert!(root.path().join("cron.db").is_file());
+    assert!(root.path().join("widgets.db").is_file());
     let list=request("cron.list",json!({"state":"all","limit":1,"cursor":null}));
     let response=call_surface(&fixture,0,list).await;
     assert_eq!(response["ok"],true);
@@ -835,6 +848,43 @@ async fn default_file_factory_opens_selected_root_without_scheduling_work() {
 
 
 class StandardCronCompositionTests(unittest.TestCase):
+    def test_relocated_consumer_schema_resolves_all_native_dependencies(self):
+        with tempfile.TemporaryDirectory(prefix="c4-schema-relocated-") as temporary:
+            proof = prepare_consumer_schema(Path(temporary), False)
+            metadata = run(
+                ["cargo", "metadata", "--no-deps", "--format-version", "1"],
+                cwd=proof,
+                env=tool_environment(),
+                timeout=HANG_GUARD,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(metadata.returncode, 0, metadata.stderr)
+            consumer = next(
+                package
+                for package in json.loads(metadata.stdout)["packages"]
+                if package["name"] == "cron-consumer-proof"
+            )
+            declared_tests = tomllib.loads((proof / "Cargo.toml").read_text()).get(
+                "test", []
+            )
+            targets = {target["name"] for target in consumer["targets"]}
+            self.assertLessEqual({target["name"] for target in declared_tests}, targets)
+            for target in consumer["targets"]:
+                self.assertTrue(Path(target["src_path"]).is_file(), target)
+            for name in ("sc-cron", "sc-runtime-db-sqlite", "sc-storage"):
+                edges = [
+                    dependency
+                    for dependency in consumer["dependencies"]
+                    if dependency["name"] == name
+                ]
+                self.assertTrue(edges, name)
+                for edge in edges:
+                    self.assertEqual(
+                        Path(edge["path"]).resolve(), ROOT / "crates" / name
+                    )
+
     def test_generated_selected_root_and_package_identity(self):
         with tempfile.TemporaryDirectory(prefix="c4-selected-") as temporary:
             temp = Path(temporary)
@@ -865,6 +915,18 @@ class StandardCronCompositionTests(unittest.TestCase):
                 CARGO_PROFILE_TEST_DEBUG="0",
             )
             # Add only the consumer proof, never edit generated framework source.
+            cli_manifest = app / "crates/cli/Cargo.toml"
+            cli_text = (
+                cli_manifest.read_text()
+                .replace(
+                    "[dev-dependencies]\n",
+                    '[dev-dependencies]\nsc-runtime-db-sqlite = { workspace = true, features = ["async", "blocking"] }\nsc-storage = { workspace = true }\n',
+                )
+                .replace(
+                    'features = ["test-utils"]', 'features = ["test-utils", "blocking"]'
+                )
+            )
+            cli_manifest.write_text(cli_text)
             (app / "crates/cli/tests/phase_c_cron.rs").write_text(RUST_PROOF)
             env = dict(
                 tool_environment(),
@@ -888,7 +950,7 @@ class StandardCronCompositionTests(unittest.TestCase):
                 ],
                 cwd=app,
                 env=env,
-                timeout=600,
+                timeout=HANG_GUARD,
                 check=True,
             )
             receipt = json.loads((temp / "schemas.json").read_text())
@@ -1006,32 +1068,7 @@ class StandardCronCompositionTests(unittest.TestCase):
             self.run_documented_consumer_schema(app, env, registry)
 
     def run_documented_consumer_schema(self, app, env, registry):
-        # Execute C5's existing public application-schema example unchanged in this consumer.
-        source = ROOT / "tests/integration/cron-consumer"
-        proof = app / ".c4-consumer-schema-proof"
-        (proof / "src").mkdir(parents=True)
-        (proof / "tests/support").mkdir(parents=True)
-        for relative in ("src/lib.rs", "tests/application_schema.rs"):
-            shutil.copyfile(source / relative, proof / relative)
-        manifest = (source / "Cargo.toml").read_text()
-        dependency = (
-            f'version = "={WORKSPACE_VERSION}"'
-            if registry
-            else "path = " + json.dumps(str(ROOT / "crates/sc-cron"))
-        )
-        manifest = manifest.replace('path = "../../../crates/sc-cron"', dependency)
-        (proof / "Cargo.toml").write_text(manifest)
-        support = (
-            (source / "tests/support/mod.rs")
-            .read_text()
-            .replace(
-                "../../../../../crates/sc-cron/tests/hook_environment/owned_child.rs",
-                (
-                    ROOT / "crates/sc-cron/tests/hook_environment/owned_child.rs"
-                ).as_posix(),
-            )
-        )
-        (proof / "tests/support/mod.rs").write_text(support)
+        proof = prepare_consumer_schema(app, registry)
         run(
             [
                 "cargo",
@@ -1039,11 +1076,11 @@ class StandardCronCompositionTests(unittest.TestCase):
                 "--manifest-path",
                 str(proof / "Cargo.toml"),
                 "--test",
-                "application_schema",
+                "blocking_store",
             ],
             cwd=app,
             env=env,
-            timeout=600,
+            timeout=HANG_GUARD,
             check=True,
         )
 
@@ -1149,4 +1186,4 @@ class StandardCronCompositionTests(unittest.TestCase):
                 CARGO_PROFILE_TEST_DEBUG="0",
             )
             for recipe in ("setup", "lint", "test", "build-cli", "build-daemon"):
-                run(["just", recipe], cwd=app, env=env, timeout=600, check=True)
+                run(["just", recipe], cwd=app, env=env, timeout=HANG_GUARD, check=True)

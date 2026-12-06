@@ -1,8 +1,5 @@
 #[cfg(unix)]
-#[path = "../../src/test_guard.rs"]
-mod hang_guard;
-#[cfg(unix)]
-pub use hang_guard::HANG_GUARD;
+pub use hexide_testing::HANG_GUARD;
 
 use sc_runtime::DaemonConfig;
 use sc_transport::{AppName, Endpoint};

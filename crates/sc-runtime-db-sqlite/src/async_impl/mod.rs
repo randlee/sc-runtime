@@ -1,91 +1,21 @@
-//! Futures submit to owned native workers; no native SQLite runs on the caller.
-mod submit;
-use crate::{
-    SqliteOpenOptions,
-    core::{Core, storage_error},
-    writer::ops::{ReadKind, ReadOp, WriteOp, count, decode},
-};
+//! The generic asynchronous storage port over the copied SQLite machinery.
+mod transaction;
+use crate::SharedDb;
+use crate::writer::ops::{ReadKind, ReadOp, ReadOutput, WriteOp, count, decode};
 use sc_storage::{Filter, Order, StorageError, StorageRow, StorageValue};
-use std::{num::NonZeroU32, path::Path, sync::Arc};
+use std::num::NonZeroU32;
 
-/// Async handle of one writer and its file readers.
-#[derive(Clone)]
-pub struct SqliteDatabase {
-    pub(crate) core: Arc<Core>,
-}
-impl SqliteDatabase {
-    /// Opens native connections on an owned factory thread.
-    ///
-    /// # Errors
-    /// Returns a typed error for invalid limits, a bad path or native failure.
-    pub async fn open(
-        path: impl AsRef<Path>,
-        options: SqliteOpenOptions,
-    ) -> Result<Self, StorageError> {
-        let path = path.as_ref().to_owned();
-        Self::open_with(move || Core::open(&path, options), || {}, || {}).await
-    }
-    async fn open_with(
-        factory: impl FnOnce() -> Result<Arc<Core>, crate::SqliteWriterError> + Send + 'static,
-        published: impl FnOnce() + Send + 'static,
-        finished: impl FnOnce() + Send + 'static,
-    ) -> Result<Self, StorageError> {
-        let (sender, receiver) = tokio::sync::oneshot::channel();
-        let (claimed, claim) = std::sync::mpsc::sync_channel(1);
-        let slot = Arc::new(std::sync::Mutex::new(None));
-        let factory_slot = Arc::clone(&slot);
-        std::thread::Builder::new()
-            .name("sqlite-open".into())
-            .spawn(move || {
-                let result = factory().map(|core| {
-                    *factory_slot
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(core);
-                });
-                let delivered = sender.send(result).is_ok();
-                published();
-                // Retain native ownership even after readiness was delivered. A
-                // caller cancelled before polling readiness must not drop Core on
-                // its runtime worker. Claim-channel closure tells us to clean up.
-                if delivered {
-                    let _ = claim.recv();
-                }
-                drop(
-                    factory_slot
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .take(),
-                );
-                finished();
-            })
-            .map_err(|e| storage_error(crate::SqliteWriterError::open(e)))?;
-        receiver
-            .await
-            .map_err(|_| storage_error(crate::SqliteWriterError::ChannelClosed))?
-            .map_err(storage_error)?;
-        let core = slot
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take()
-            .ok_or_else(|| storage_error(crate::SqliteWriterError::ChannelClosed))?;
-        let _ = claimed.send(());
-        Ok(Self { core })
-    }
-    /// The exact configured limits.
-    #[must_use]
-    pub fn options(&self) -> &SqliteOpenOptions {
-        &self.core.writer.options
-    }
-    async fn read_op<T: StorageRow>(
-        &self,
-        kind: ReadKind,
-    ) -> Result<crate::writer::ops::ReadOutput, StorageError> {
-        submit::read(&self.core, ReadOp::new::<T>(kind)?)
-            .await
-            .map_err(storage_error)
+impl SharedDb {
+    async fn read_op<T: StorageRow>(&self, kind: ReadKind) -> Result<ReadOutput, StorageError> {
+        let operation = ReadOp::new::<T>(kind)?;
+        self.read_with_deadline_async(self.read_pool.request_deadline(), move |connection| {
+            operation.execute(connection)
+        })
+        .await
     }
 }
-impl<T: StorageRow> sc_storage::Storage<T> for SqliteDatabase {
+
+impl<T: StorageRow> sc_storage::Storage<T> for SharedDb {
     async fn read(&self, key: &[StorageValue]) -> Result<Option<T>, StorageError> {
         decode(self.read_op::<T>(ReadKind::Key(key.to_vec())).await?).map(|mut rows| rows.pop())
     }
@@ -93,11 +23,14 @@ impl<T: StorageRow> sc_storage::Storage<T> for SqliteDatabase {
         decode(self.read_op::<T>(ReadKind::All).await?)
     }
     async fn write(&self, row: &T) -> Result<(), StorageError> {
-        submit::write(&self.core.writer, WriteOp::write(row)?)
+        self.writer
+            .submit_async(WriteOp::write(row)?)
             .await
-            .map_err(storage_error)
-            .and_then(crate::writer::ops::written)
+            .map(|_| ())
     }
+}
+
+impl<T: StorageRow> sc_storage::StorageQuery<T> for SharedDb {
     async fn read_where(
         &self,
         filter: &Filter,
@@ -113,11 +46,14 @@ impl<T: StorageRow> sc_storage::Storage<T> for SqliteDatabase {
         count(self.read_op::<T>(ReadKind::Count(filter.clone())).await?)
     }
     async fn delete(&self, key: &[StorageValue]) -> Result<bool, StorageError> {
-        submit::write(&self.core.writer, WriteOp::delete::<T>(key)?)
+        self.writer
+            .submit_async(WriteOp::delete::<T>(key)?)
             .await
             .map(|n| n != 0)
-            .map_err(storage_error)
     }
 }
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod query_tests;

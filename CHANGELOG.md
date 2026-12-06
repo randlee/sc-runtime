@@ -9,6 +9,17 @@ a minor bump may break the API). All published crates share one version:
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
+## [0.5.0] - Unreleased
+
+### Breaking
+
+- **sc-config:** `Loader` is no longer public. Use `load(app)` for the
+  standard preset, or compose `Layers` with explicit `FileSource` and
+  `EnvSource` values for a caller-selected directory and environment.
+
+- **sc-cron:** The `sc_cron_schedule` table gains `last_occurrence_at`.
+  Databases created by sc-cron 0.4.x are unsupported; no migration is provided.
+
 ## [0.4.0] - 2026-12-03
 
 ### Breaking

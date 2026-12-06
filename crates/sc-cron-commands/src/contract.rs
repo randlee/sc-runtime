@@ -25,28 +25,16 @@ impl<'de> Deserialize<'de> for CronRequest {
         #[serde(deny_unknown_fields)]
         struct Wire {
             version: String,
-            command: String,
-            request: Box<serde_json::value::RawValue>,
+            #[serde(flatten)]
+            operation: CronOperation,
         }
         let wire = Wire::deserialize(deserializer)?;
         if wire.version != CONTRACT_VERSION {
             return Err(serde::de::Error::custom("unsupported cron request version"));
         }
-        let operation = match wire.command.as_str() {
-            COMMAND_START => CronOperation::Start(
-                serde_json::from_str(wire.request.get()).map_err(serde::de::Error::custom)?,
-            ),
-            COMMAND_END => CronOperation::End(
-                serde_json::from_str(wire.request.get()).map_err(serde::de::Error::custom)?,
-            ),
-            COMMAND_LIST => CronOperation::List(
-                serde_json::from_str(wire.request.get()).map_err(serde::de::Error::custom)?,
-            ),
-            _ => return Err(serde::de::Error::custom("unknown cron command")),
-        };
         Ok(Self {
             version: wire.version,
-            operation,
+            operation: wire.operation,
         })
     }
 }
@@ -344,41 +332,44 @@ impl schemars::JsonSchema for CronRequest {
 }
 
 #[cfg(feature = "schema")]
+fn openapi_request_variant(
+    command: &str,
+    request_schema: &str,
+) -> utoipa::openapi::schema::ObjectBuilder {
+    use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, Ref, Type};
+
+    ObjectBuilder::new()
+        .schema_type(Type::Object)
+        .additional_properties(Some(AdditionalProperties::FreeForm(false)))
+        .required("version")
+        .required("command")
+        .required("request")
+        .property(
+            "version",
+            ObjectBuilder::new()
+                .schema_type(Type::String)
+                .enum_values(Some([CONTRACT_VERSION])),
+        )
+        .property(
+            "command",
+            ObjectBuilder::new()
+                .schema_type(Type::String)
+                .enum_values(Some([command])),
+        )
+        .property("request", Ref::from_schema_name(request_schema))
+}
+
+#[cfg(feature = "schema")]
 impl utoipa::PartialSchema for CronRequest {
     fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
-        use utoipa::openapi::{
-            Ref,
-            schema::{AdditionalProperties, ObjectBuilder, OneOfBuilder, Type},
-        };
-        let mut variants = OneOfBuilder::new();
-        for (command, request) in [
-            (COMMAND_START, "StartRequest"),
-            (COMMAND_END, "EndRequest"),
-            (COMMAND_LIST, "ListRequest"),
-        ] {
-            variants = variants.item(
-                ObjectBuilder::new()
-                    .schema_type(Type::Object)
-                    .additional_properties(Some(AdditionalProperties::FreeForm(false)))
-                    .required("version")
-                    .required("command")
-                    .required("request")
-                    .property(
-                        "version",
-                        ObjectBuilder::new()
-                            .schema_type(Type::String)
-                            .enum_values(Some([CONTRACT_VERSION])),
-                    )
-                    .property(
-                        "command",
-                        ObjectBuilder::new()
-                            .schema_type(Type::String)
-                            .enum_values(Some([command])),
-                    )
-                    .property("request", Ref::from_schema_name(request)),
-            );
-        }
-        variants.into()
+        use utoipa::openapi::schema::{OneOfBuilder, Type};
+
+        OneOfBuilder::new()
+            .schema_type(Type::Object)
+            .item(openapi_request_variant(COMMAND_START, "StartRequest"))
+            .item(openapi_request_variant(COMMAND_END, "EndRequest"))
+            .item(openapi_request_variant(COMMAND_LIST, "ListRequest"))
+            .into()
     }
 }
 

@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! The stop hook: before every run it answers `continue`, `disable` or
 //! `delete` with a reason (REQ-CRON-0005, ADR-CRON-0007). Each answer is
 //! tested for a Rust hook and for a Python hook. A stop check that cannot

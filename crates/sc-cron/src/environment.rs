@@ -13,17 +13,24 @@ use crate::constants::MAX_ENV_REFERENCE_BYTES;
 use crate::constants::MAX_ENV_SNAPSHOT_BYTES;
 use crate::constants::MAX_ENV_VALUE_BYTES;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+#[cfg(feature = "async")]
+use std::collections::BTreeSet;
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
+#[cfg(feature = "async")]
 use std::sync::Arc;
+#[cfg(feature = "async")]
 use std::time::Instant;
 
-use crate::{CronError, ScheduleName};
+use crate::CronError;
+#[cfg(feature = "async")]
+use crate::ScheduleName;
 
 mod dotenv;
 mod resolve;
 mod wire;
+#[cfg(feature = "async")]
 pub(crate) use resolve::EnvironmentSnapshot;
 
 fn invalid() -> CronError {
@@ -35,6 +42,14 @@ pub(crate) fn text_valid(text: &str, limit: usize) -> bool {
 }
 
 /// Validated portable ASCII environment identifier.
+pub(crate) fn is_identifier(text: &str) -> bool {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EnvName(String);
 impl EnvName {
@@ -44,11 +59,12 @@ impl EnvName {
     /// Invalid identifiers or oversized names are InvalidSpec.
     pub fn new(name: impl AsRef<str>) -> Result<Self, CronError> {
         let name = name.as_ref();
-        if !crate::hook::is_identifier(name) || name.len() > MAX_ENV_NAME_BYTES {
+        if !is_identifier(name) || name.len() > MAX_ENV_NAME_BYTES {
             return Err(invalid());
         }
         Ok(Self(name.to_owned()))
     }
+    #[cfg(feature = "async")]
     fn key(&self) -> String {
         if cfg!(windows) {
             self.0.to_ascii_uppercase()
@@ -307,12 +323,14 @@ impl HookEnvironment {
 }
 
 /// A resolver request; Debug includes the variable name and deadline only.
+#[cfg(feature = "async")]
 pub struct EnvironmentReferenceRequest<'a> {
     schedule: &'a ScheduleName,
     variable: &'a EnvName,
     reference: &'a str,
     deadline: Instant,
 }
+#[cfg(feature = "async")]
 impl EnvironmentReferenceRequest<'_> {
     /// Schedule requesting authorization and resolution.
     #[must_use]
@@ -335,6 +353,7 @@ impl EnvironmentReferenceRequest<'_> {
         self.deadline
     }
 }
+#[cfg(feature = "async")]
 impl fmt::Debug for EnvironmentReferenceRequest<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("EnvironmentReferenceRequest")
@@ -345,6 +364,7 @@ impl fmt::Debug for EnvironmentReferenceRequest<'_> {
 }
 
 /// Value-free application resolver failures. Provider prose has no channel.
+#[cfg(feature = "async")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum EnvironmentReferenceError {
@@ -353,6 +373,7 @@ pub enum EnvironmentReferenceError {
     /// Provider could not resolve this request now.
     Unavailable,
 }
+#[cfg(feature = "async")]
 impl fmt::Display for EnvironmentReferenceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
@@ -361,9 +382,11 @@ impl fmt::Display for EnvironmentReferenceError {
         })
     }
 }
+#[cfg(feature = "async")]
 impl std::error::Error for EnvironmentReferenceError {}
 
 /// Object-safe, application-owned authorization and reference resolution.
+#[cfg(feature = "async")]
 #[async_trait::async_trait]
 pub trait EnvironmentReferenceResolver: Send + Sync {
     /// Resolves one reference before its row deadline.
@@ -377,6 +400,7 @@ pub trait EnvironmentReferenceResolver: Send + Sync {
 }
 
 /// Immutable daemon policy. Defaults inherit nothing and authorize no files.
+#[cfg(feature = "async")]
 #[derive(Clone, Default)]
 pub struct HookEnvironmentHost {
     process: BTreeSet<EnvName>,
@@ -384,6 +408,7 @@ pub struct HookEnvironmentHost {
     roots: BTreeSet<PathBuf>,
     resolver: Option<Arc<dyn EnvironmentReferenceResolver>>,
 }
+#[cfg(feature = "async")]
 impl fmt::Debug for HookEnvironmentHost {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("HookEnvironmentHost")
@@ -394,6 +419,7 @@ impl fmt::Debug for HookEnvironmentHost {
             .finish()
     }
 }
+#[cfg(feature = "async")]
 impl HookEnvironmentHost {
     /// Creates an empty policy.
     #[must_use]

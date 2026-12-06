@@ -40,17 +40,17 @@ Plan item 1 copies the atm-core SQLite implementation into a workspace crate.
 
 **MUST statements:**
 
-- `sc-runtime-db-sqlite` MUST export only `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent` and `SqliteObservabilityOutcome`.
+- `sc-runtime-db-sqlite` MUST export only `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `ReaderLaneMetricsSnapshot` and `ReaderLanesMetricsSnapshot`.
 
 ### Rationale
 
-The SQLite adapter exposes the copied handle, pool configuration and observer types without an additional public surface.
+The SQLite adapter exposes the copied handle, pool configuration, observer types and reader-lane metrics snapshots through its declared public facade.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] The crate-root exports contain only the five named types.
+- [ ] The crate-root exports contain only the seven named types.
 
 ## REQ-DBSQ-0022: Storage traits on SQLite
 

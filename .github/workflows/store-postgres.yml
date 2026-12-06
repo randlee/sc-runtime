@@ -73,6 +73,9 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@1.98.1
 
+      - name: Resolve runtime crates from checkout
+        run: python3 scripts/new_project.py --patch-checkout template
+
       - name: Install sqlx-cli
         run: cargo install sqlx-cli --version 0.9.0 --locked --no-default-features --features postgres,rustls,sqlx-toml
 

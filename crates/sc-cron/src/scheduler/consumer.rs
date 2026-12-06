@@ -1,7 +1,7 @@
 //! Native cooperative command admission and independently controlled physical shutdown.
 use super::*;
 
-impl<S: ScheduleStore + 'static, C: Clock + 'static, J: JitterSource + 'static> Scheduler<S, C, J> {
+impl<S: Send + Sync + 'static, C: Clock + 'static, J: JitterSource + 'static> Scheduler<S, C, J> {
     /// Sets the finite shared command intake bound before any work starts.
     ///
     /// # Errors
@@ -21,7 +21,10 @@ impl<S: ScheduleStore + 'static, C: Clock + 'static, J: JitterSource + 'static> 
         context: crate::StoreOperationContext,
     ) -> Result<Schedule, CronError> {
         let core = Arc::clone(&self.core);
-        self.command(context, move || core.start(spec)).await
+        self.command(context, move |context| async move {
+            core.start_scoped(spec, Some(context)).await
+        })
+        .await
     }
 
     /// Ends the exact generation and returns its terminal row.
@@ -36,13 +39,14 @@ impl<S: ScheduleStore + 'static, C: Clock + 'static, J: JitterSource + 'static> 
         context: crate::StoreOperationContext,
     ) -> Result<Schedule, CronError> {
         let core = Arc::clone(&self.core);
-        self.command(context, move || {
-            let mut row = core
-                .store
-                .get(id)?
+        self.command(context, move |context| async move {
+            let mut row = crate::async_store::get_scoped(&core.store, id, Some(&context))
+                .await?
                 .filter(|row| row.generation == generation && row.is_active())
                 .ok_or(CronError::Fenced { id, generation })?;
-            let at = core.stop(id, generation, &reason)?;
+            let at = core
+                .stop_scoped(id, generation, &reason, Some(context))
+                .await?;
             row.ended_at = Some(at);
             row.stop_reason = Some(reason);
             row.next_run_at = None;
@@ -61,38 +65,36 @@ impl<S: ScheduleStore + 'static, C: Clock + 'static, J: JitterSource + 'static> 
         context: crate::StoreOperationContext,
     ) -> Result<crate::SchedulePage, CronError> {
         let core = Arc::clone(&self.core);
-        self.command(context, move || core.store.query(&query))
-            .await
+        self.command(context, move |context| async move {
+            crate::async_store::query_scoped(&core.store, &query, Some(&context)).await
+        })
+        .await
     }
 
-    async fn command<T: Send + 'static>(
+    async fn command<T, F, Fut>(
         &self,
         context: crate::StoreOperationContext,
-        operation: impl FnOnce() -> Result<T, CronError> + Send + 'static,
-    ) -> Result<T, CronError> {
-        require_cooperative(self.core.store.as_ref())?;
+        operation: F,
+    ) -> Result<T, CronError>
+    where
+        T: Send + 'static,
+        F: FnOnce(crate::StoreOperationContext) -> Fut + Send + 'static,
+        Fut: std::future::Future<Output = Result<T, CronError>> + Send + 'static,
+    {
         let context = context.bind(Arc::clone(&self.core.controller));
         context.check()?;
         let guard =
             self.core
                 .controller
                 .register(context.cleanup, context.external_deadline(), true)?;
-        let store = Arc::clone(&self.core.store);
-        // The permit lives inside the physical closure, independent of its transport waiter.
-        self.core
-            .controller
-            .run(guard, move || {
-                store.with_operation_context(&context, |_| operation())
-            })
-            .await
+        self.core.controller.run(guard, operation(context)).await
     }
 
     /// Starts a worker using the store's declared cooperative operation contract.
     ///
     /// # Errors
-    /// Refuses legacy stores before spawning tasks or loading rows.
+    /// Returns an error when stopping, outside a runtime, or already running.
     pub fn spawn_worker_cooperative(&self, job: Arc<dyn Job>) -> Result<WorkerHandle, CronError> {
-        require_cooperative(self.core.store.as_ref())?;
         if self.core.controller.stopping() {
             return Err(crate::consumer_contract::unavailable(
                 crate::error::StoreErrorReason::Stopping,
@@ -138,11 +140,7 @@ impl WorkerHandle {
             cleanup_exceeded: budget
                 .is_some_and(|b| cleanup_completed.is_some_and(|at| at >= b.cleanup))
                 || cleanup_outcome.is_some_and(|outcome| outcome.completed_after_cutoff),
-            cleanup: cleanup_outcome.unwrap_or(crate::TransactionOutcome {
-                admission: crate::CommitAdmission::NotAttempted,
-                persistence: crate::PersistenceOutcome::NoMutationAttempted,
-                completed_after_cutoff: false,
-            }),
+            cleanup: cleanup_outcome.unwrap_or(crate::TransactionOutcome::NOT_ATTEMPTED),
         })
     }
 }
@@ -211,8 +209,8 @@ impl WorkerStopControl {
     }
 }
 
-impl<S: ScheduleStore + 'static, C: Clock + 'static, J: JitterSource + 'static>
-    crate::CronOperations for Scheduler<S, C, J>
+impl<S: Send + Sync + 'static, C: Clock + 'static, J: JitterSource + 'static> crate::CronOperations
+    for Scheduler<S, C, J>
 {
     fn start(
         &self,
@@ -228,19 +226,25 @@ impl<S: ScheduleStore + 'static, C: Clock + 'static, J: JitterSource + 'static>
     ) -> crate::CronOperationFuture<'_, crate::EndedSchedule> {
         Box::pin(async move {
             let core = Arc::clone(&self.core);
-            self.command(context, move || {
-                let page = core.store.query(&crate::ScheduleQuery {
-                    name: Some(request.name.clone()),
-                    selection: crate::ScheduleSelection::Active,
-                    limit: 1,
-                    ..Default::default()
-                })?;
+            self.command(context, move |context| async move {
+                let page = crate::async_store::query_scoped(
+                    &core.store,
+                    &crate::ScheduleQuery {
+                        name: Some(request.name.clone()),
+                        selection: crate::ScheduleSelection::Active,
+                        limit: 1,
+                        ..Default::default()
+                    },
+                    Some(&context),
+                )
+                .await?;
                 let row = page
                     .items
                     .into_iter()
                     .next()
                     .ok_or(CronError::NotFound(request.name))?;
-                core.stop(row.id, request.generation, &request.reason)?;
+                core.stop_scoped(row.id, request.generation, &request.reason, Some(context))
+                    .await?;
                 Ok(crate::EndedSchedule {
                     id: row.id,
                     generation: request.generation,
@@ -256,15 +260,6 @@ impl<S: ScheduleStore + 'static, C: Clock + 'static, J: JitterSource + 'static>
     ) -> crate::CronOperationFuture<'_, crate::SchedulePage> {
         Box::pin(self.query_with_context(query, context))
     }
-}
-
-fn require_cooperative(store: &impl ScheduleStore) -> Result<(), CronError> {
-    if store.operation_support() != crate::StoreOperationSupport::Cooperative {
-        return Err(crate::consumer_contract::unavailable(
-            crate::error::StoreErrorReason::ContextUnsupported,
-        ));
-    }
-    Ok(())
 }
 
 fn current_runtime() -> Result<tokio::runtime::Handle, CronError> {

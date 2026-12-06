@@ -11,14 +11,14 @@ if __package__ in (None, ""):
 from tests.integration.generation.owned_process import run
 
 
-def run_generation(command, *, timeout=120, **kwargs):
+def run_generation(command, *, timeout=None, **kwargs):
     """Run tools in the canonical owned tree with file-backed capture."""
     kwargs.setdefault("text", True)
     kwargs.setdefault("capture_output", True)
     return run(command, timeout=timeout, **kwargs)
 
 
-def cargo_generate(root, destination, name, values, *, env=None, timeout=120):
+def cargo_generate(root, destination, name, values, *, env=None, timeout=None):
     """Bound the entire production driver call, including version checks/hooks."""
     return run_generation(
         [

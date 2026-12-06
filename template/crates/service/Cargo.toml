@@ -32,6 +32,12 @@ store-mysql = { path = "../store-mysql", version = "0.1.1" }
 {% elsif db == "sqlite-postgres" or db == "sqlite-mysql" %}
 store-adaptor = { path = "../store-adaptor", version = "0.1.1" }
 {% endif %}
+{% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
+sc-runtime-db-sqlite.workspace = true
+{% endif %}
+{% if db == "sqlite-postgres" or db == "sqlite-mysql" %}
+tokio = { workspace = true, features = ["sync"] }
+{% endif %}
 sc-command.workspace = true
 sc-cron-commands = { workspace = true, features = ["schema"], optional = true }
 serde_json.workspace = true
@@ -42,4 +48,8 @@ tokio = { workspace = true, features = ["macros", "rt"] }
 {% endif %}
 {% if db == "sqlite" %}
 tempfile = "3"
+{% endif %}
+{% if db == "sqlite-postgres" or db == "sqlite-mysql" %}
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt"] }
 {% endif %}

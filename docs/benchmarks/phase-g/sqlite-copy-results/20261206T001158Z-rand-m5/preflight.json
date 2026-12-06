@@ -1,0 +1,60 @@
+{
+  "host": "rand-m5",
+  "account": "atmbench",
+  "utc": "2026-12-06T00:10:54.864149+00:00",
+  "load": "16:10  up 20:29, 3 users, load averages: 5.12 7.05 9.46",
+  "commits": {
+    "backend": "4b2a54b94791571ddfc7685a7ee72fb64593544c",
+    "probe": "296c2bf3fa6c871b62532d4e9f712dd4f2340f36",
+    "reference": "08db61f4f4e5057b1f6b77301a9a6766b2224a1d"
+  },
+  "features": {
+    "sc-runtime-db-sqlite": [
+      "async"
+    ],
+    "sc-storage": [
+      "async"
+    ]
+  },
+  "files": {
+    "/Users/atmbench/atm-evidence/phase-g2-copy-4b2a54b/runtime-probe": "f18e6ff5deed9fa1d9ac994db57f4751b9a0bbf6da509b372d0556d6bbbe3a60",
+    "/Users/atmbench/atm-evidence/phase-g2-copy-4b2a54b/reference-probe": "6c98846450ce09dbe0c00d3d572fc7e8870216d5684cd822861e2407e7c716c9",
+    "/Users/atmbench/atm-evidence/phase-g2-copy-4b2a54b/runtime-harness/Cargo.toml": "24dbb6811b4e362ee80f27d054eb334e3eb6cd0864bbc10652d56272eb31ff44",
+    "/Users/atmbench/atm-evidence/phase-g2-copy-4b2a54b/runtime-harness/Cargo.lock": "717e6fc2325a9fdd834d16acc2ab52c1897587f211e7c7efb284cbcb4e86e0ab",
+    "/Users/atmbench/atm-evidence/phase-g2-copy-4b2a54b/runtime-harness/src/storage_probe.rs": "41bdcb3fd36bfd5e11a3d4c5d26f700012ed94d57663ca676ca36109c786b870",
+    "/Users/atmbench/atm-evidence/phase-g2-copy-4b2a54b/runtime-harness/src/workload/mod.rs": "2a6f44bc14d65a928ab286c6187c63a7d5199271f7fd477b1e59a15769eb95b1",
+    "/Users/atmbench/atm-evidence/phase-g2-copy-4b2a54b/measured-campaign.py": "33ad301095a97e2dd2703b95f18ed46e41bcf9a162acd32a7ac579fc19a9ae99"
+  },
+  "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: aarch64-apple-darwin\nrelease: 1.98.1\nLLVM version: 22.1.8\n",
+  "reference_binary": "Reused exact immutable normal-feature ATM reference binary, SHA-256 checked.",
+  "citation_adaptation": "Only runtime probe source citation points at the moved copied/shared_db.rs; workload and timing code unchanged.",
+  "build_environment": {
+    "DEVELOPER_DIR": "/Applications/Xcode-26.6.0.app/Contents/Developer",
+    "SDKROOT": "/Applications/Xcode-26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+    "CARGO_BUILD_JOBS": "4",
+    "CARGO_TARGET_DIR": "/Users/atmbench/.cache/sc-runtime/phase-g2-copy-target"
+  },
+  "measurement_start_utc": "2026-12-06T00:11:58.555980+00:00",
+  "measurement_start_load": "16:11  up 20:30, 3 users, load averages: 4.29 6.43 9.05",
+  "binary_build_versions": {
+    "runtime-probe": "/Users/atmbench/atm-evidence/phase-g2-copy-4b2a54b/runtime-probe:\nLoad command 10\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform MACOS\n    minos 11.0\n      sdk 26.5\n   ntools 1\n     tool LD\n  version 1267.0\n",
+    "reference-probe": "/Users/atmbench/atm-evidence/phase-g2-copy-4b2a54b/reference-probe:\nLoad command 10\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform MACOS\n    minos 11.0\n      sdk 26.5\n   ntools 1\n     tool LD\n  version 1267.0\n"
+  },
+  "overlaps": [
+    {
+      "noticed_utc": "2026-12-06T00:14:44.168335+00:00",
+      "work": "Runt .200: eight-crate cargo rustdoc, CARGO_BUILD_JOBS=2, explicitly directed by run-lead",
+      "message": "01M94B73X31S08195NGXY4K2DF",
+      "policy": "All existing timed samples retained; no rerun or threshold change.",
+      "reported_start_utc": "2026-12-06T00:14:16.995998+00:00",
+      "reported_end_utc": "2026-12-06T00:15:21+00:00",
+      "jobs": 2,
+      "priority": "nice"
+    }
+  ],
+  "reference_features_from_original_build": {
+    "atm-storage": [],
+    "atm-storage-rusqlite": []
+  },
+  "reference_metadata_sha256": "615af85c7b8ae441098c72c3c58c04e39afed89a7488503d53a508b3d16816d8"
+}

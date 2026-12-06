@@ -1,0 +1,52 @@
+pub mod sc_runtime
+pub mod sc_runtime::testing
+pub struct sc_runtime::testing::DaemonFixture
+impl sc_runtime::testing::DaemonFixture
+pub fn sc_runtime::testing::DaemonFixture::client(&self) -> &sc_transport::client::Client
+pub fn sc_runtime::testing::DaemonFixture::endpoint(&self) -> &sc_transport::endpoint::Endpoint
+pub fn sc_runtime::testing::DaemonFixture::endpoint_str(&self) -> alloc::string::String
+pub fn sc_runtime::testing::DaemonFixture::instance_root(&self) -> &std::path::Path
+pub async fn sc_runtime::testing::DaemonFixture::shutdown(self) -> core::result::Result<(), sc_runtime::RuntimeError>
+pub async fn sc_runtime::testing::DaemonFixture::start_with<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(sc_runtime::DaemonBuilder<Ready, S, FStores, FRoutes>, FCleanup) -> core::result::Result<Self, sc_runtime::RuntimeError> where S: core::clone::Clone + core::marker::Send + core::marker::Sync + 'static, FStores: core::ops::function::FnOnce() -> Fut + core::marker::Send + 'static, Fut: core::future::future::Future<Output = core::result::Result<S, sc_runtime::RuntimeError>> + core::marker::Send + 'static, FRoutes: core::ops::function::FnOnce(S) -> utoipa_axum::router::OpenApiRouter + core::marker::Send + 'static, FCleanup: core::ops::function::FnOnce() -> Cleanup + core::marker::Send + 'static, Cleanup: core::future::future::Future<Output = ()> + core::marker::Send + 'static
+#[non_exhaustive] pub enum sc_runtime::RuntimeErrorKind
+pub sc_runtime::RuntimeErrorKind::BindFailed
+pub sc_runtime::RuntimeErrorKind::EndpointFailed
+pub sc_runtime::RuntimeErrorKind::InstanceFailed
+pub sc_runtime::RuntimeErrorKind::LockHeld
+pub sc_runtime::RuntimeErrorKind::RouteConflict
+pub sc_runtime::RuntimeErrorKind::ServeFailed
+pub sc_runtime::RuntimeErrorKind::StoresFailed
+pub struct sc_runtime::Daemon
+impl sc_runtime::Daemon
+pub fn sc_runtime::Daemon::builder(&sc_transport::app_name::AppName, &sc_runtime::DaemonConfig) -> sc_runtime::DaemonBuilder<NeedStores>
+pub struct sc_runtime::DaemonBuilder<Phase, S, StoresFn, RoutesFn>
+impl sc_runtime::DaemonBuilder<NeedStores>
+pub fn sc_runtime::DaemonBuilder<NeedStores>::stores<S, F, Fut>(self, F) -> sc_runtime::DaemonBuilder<NeedRoutes, S, F> where S: core::clone::Clone + core::marker::Send + core::marker::Sync + 'static, F: core::ops::function::FnOnce() -> Fut + core::marker::Send + 'static, Fut: core::future::future::Future<Output = core::result::Result<S, sc_runtime::RuntimeError>> + core::marker::Send + 'static
+impl<Phase, S, StoresFn, RoutesFn> sc_runtime::DaemonBuilder<Phase, S, StoresFn, RoutesFn>
+pub fn sc_runtime::DaemonBuilder<Phase, S, StoresFn, RoutesFn>::logger(self, sc_command::observability::SharedCanonicalLog) -> Self
+impl<S, FStores, Fut, FRoutes> sc_runtime::DaemonBuilder<Ready, S, FStores, FRoutes> where S: core::clone::Clone + core::marker::Send + core::marker::Sync + 'static, FStores: core::ops::function::FnOnce() -> Fut + core::marker::Send + 'static, Fut: core::future::future::Future<Output = core::result::Result<S, sc_runtime::RuntimeError>> + core::marker::Send + 'static, FRoutes: core::ops::function::FnOnce(S) -> utoipa_axum::router::OpenApiRouter + core::marker::Send + 'static
+pub fn sc_runtime::DaemonBuilder<Ready, S, FStores, FRoutes>::mcp<Svc, Mgr, FMcp>(self, FMcp) -> Self where Svc: rmcp::handler::server::ServerHandler + core::marker::Send + 'static, Mgr: rmcp::transport::streamable_http_server::session::SessionManager, FMcp: core::ops::function::FnOnce(S) -> rmcp::transport::streamable_http_server::tower::StreamableHttpService<Svc, Mgr> + core::marker::Send + 'static
+pub async fn sc_runtime::DaemonBuilder<Ready, S, FStores, FRoutes>::run(self) -> core::result::Result<(), sc_runtime::RuntimeError>
+pub async fn sc_runtime::DaemonBuilder<Ready, S, FStores, FRoutes>::run_with_cleanup<FCleanup, Cleanup>(self, FCleanup) -> core::result::Result<(), sc_runtime::RuntimeError> where FCleanup: core::ops::function::FnOnce() -> Cleanup, Cleanup: core::future::future::Future<Output = ()>
+pub async fn sc_runtime::DaemonBuilder<Ready, S, FStores, FRoutes>::run_with_cleanup_and_bound<FBound, FCleanup, Cleanup>(self, FBound, FCleanup) -> core::result::Result<(), sc_runtime::RuntimeError> where FBound: core::ops::function::FnOnce(sc_transport::endpoint::Endpoint) + core::marker::Send + 'static, FCleanup: core::ops::function::FnOnce() -> Cleanup, Cleanup: core::future::future::Future<Output = ()>
+impl<S, FStores, Fut> sc_runtime::DaemonBuilder<NeedRoutes, S, FStores> where S: core::clone::Clone + core::marker::Send + core::marker::Sync + 'static, FStores: core::ops::function::FnOnce() -> Fut + core::marker::Send + 'static, Fut: core::future::future::Future<Output = core::result::Result<S, sc_runtime::RuntimeError>> + core::marker::Send + 'static
+pub fn sc_runtime::DaemonBuilder<NeedRoutes, S, FStores>::routes<FRoutes>(self, FRoutes) -> sc_runtime::DaemonBuilder<Ready, S, FStores, FRoutes> where FRoutes: core::ops::function::FnOnce(S) -> utoipa_axum::router::OpenApiRouter + core::marker::Send + 'static
+impl<P, S, F, R> core::fmt::Debug for sc_runtime::DaemonBuilder<P, S, F, R>
+pub fn sc_runtime::DaemonBuilder<P, S, F, R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct sc_runtime::DaemonConfig
+pub sc_runtime::DaemonConfig::endpoint_flag: core::option::Option<alloc::string::String>
+pub sc_runtime::DaemonConfig::transport: sc_transport::config::TransportConfig
+pub struct sc_runtime::RuntimeError
+impl sc_runtime::RuntimeError
+pub fn sc_runtime::RuntimeError::cause(&self) -> core::option::Option<&str>
+pub fn sc_runtime::RuntimeError::code(&self) -> &'static str
+pub fn sc_runtime::RuntimeError::kind(&self) -> sc_runtime::RuntimeErrorKind
+pub fn sc_runtime::RuntimeError::message(&self) -> &str
+pub fn sc_runtime::RuntimeError::remediation(&self) -> &str
+pub fn sc_runtime::RuntimeError::stores_failed(&'static str, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, core::option::Option<alloc::string::String>) -> Self
+pub fn sc_runtime::RuntimeError::transport(&self) -> core::option::Option<&sc_transport::error::TransportError>
+impl core::error::Error for sc_runtime::RuntimeError
+pub fn sc_runtime::RuntimeError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for sc_runtime::RuntimeError
+pub fn sc_runtime::RuntimeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn sc_runtime::mcp_request_body(&http::request::Parts) -> core::option::Option<&[u8]>

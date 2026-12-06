@@ -1,19 +1,27 @@
 //! One immutable environment snapshot per occurrence, shared by every adapter.
+#[cfg(feature = "async")]
 use std::ffi::OsString;
 
 use super::*;
+#[cfg(feature = "async")]
 use crate::{Clock, RunOutcome, Schedule};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum EnvironmentFailure {
+    #[cfg(feature = "async")]
     ProcessInvalid,
     FileInvalid,
+    #[cfg(feature = "async")]
     FileMissing,
+    #[cfg(feature = "async")]
     FileDenied,
+    #[cfg(feature = "async")]
     Reference,
     SnapshotLimit,
+    #[cfg(feature = "async")]
     TimedOut,
 }
+#[cfg(feature = "async")]
 impl EnvironmentFailure {
     fn outcome(self) -> RunOutcome {
         let index = match self {
@@ -50,11 +58,13 @@ pub(super) fn check_block<'a>(
 }
 
 /// Values are deliberately accessible only inside runtime delivery code.
+#[cfg(feature = "async")]
 #[derive(Clone, Default)]
 pub(crate) struct EnvironmentSnapshot {
     entries: BTreeMap<String, String>,
     spellings: BTreeMap<String, String>,
 }
+#[cfg(feature = "async")]
 impl fmt::Debug for EnvironmentSnapshot {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("EnvironmentSnapshot")
@@ -62,7 +72,21 @@ impl fmt::Debug for EnvironmentSnapshot {
             .finish()
     }
 }
+#[cfg(feature = "async")]
 impl EnvironmentSnapshot {
+    #[cfg(test)]
+    pub(crate) fn with_test_value(name: &str, value: &str) -> Self {
+        let mut snapshot = Self::default();
+        snapshot
+            .insert(
+                &EnvName::new(name).unwrap(),
+                value.into(),
+                EnvironmentFailure::SnapshotLimit,
+            )
+            .unwrap();
+        snapshot
+    }
+
     fn check_limit(&self) -> Result<(), EnvironmentFailure> {
         check_block(self.entries.iter().map(|(n, v)| (n.as_str(), v.as_str())))
     }
@@ -150,6 +174,7 @@ impl EnvironmentSnapshot {
     }
 }
 
+#[cfg(feature = "async")]
 impl HookEnvironmentHost {
     pub(crate) async fn snapshot<C: Clock + ?Sized>(
         &self,
@@ -194,7 +219,6 @@ impl HookEnvironmentHost {
                 )?;
             }
         }
-        snapshot.check_limit()?;
         Ok(snapshot)
     }
 
@@ -214,14 +238,13 @@ impl HookEnvironmentHost {
             let work = tokio::task::spawn_blocking(move || dotenv::read(&source, &files, &roots));
             let result = tokio::select! {
                 entries = work => entries,
-                () = crate::clock::sleep_until_monotonic(clock, deadline) => return Err(EnvironmentFailure::TimedOut),
+                () = clock.sleep_until_monotonic(deadline) => return Err(EnvironmentFailure::TimedOut),
             };
             check_deadline(clock, deadline)?;
             let entries = result.map_err(|_| EnvironmentFailure::FileInvalid)??;
             for (name, value) in entries {
                 snapshot.insert(&name, value, EnvironmentFailure::FileInvalid)?;
             }
-            snapshot.check_limit()?;
         }
         Ok(())
     }
@@ -252,7 +275,7 @@ impl HookEnvironmentHost {
                 }
             }
         }
-        snapshot.check_limit()
+        Ok(())
     }
 
     async fn reference_value<C: Clock + ?Sized>(
@@ -275,7 +298,7 @@ impl HookEnvironmentHost {
         };
         let result = tokio::select! {
             result = resolver.resolve(request) => result,
-            () = crate::clock::sleep_until_monotonic(clock, deadline) => return Err(EnvironmentFailure::TimedOut),
+            () = clock.sleep_until_monotonic(deadline) => return Err(EnvironmentFailure::TimedOut),
         };
         check_deadline(clock, deadline)?;
         result
@@ -283,6 +306,7 @@ impl HookEnvironmentHost {
             .ok_or(EnvironmentFailure::Reference)
     }
 }
+#[cfg(feature = "async")]
 fn check_deadline<C: Clock + ?Sized>(
     clock: &C,
     deadline: Instant,

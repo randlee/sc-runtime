@@ -108,7 +108,7 @@ pub(crate) struct FeedEnv {
     pub(crate) hosts: Arc<MontyHostRegistry>,
     pub(crate) environment: Arc<EnvironmentSnapshot>,
     pub(crate) logger: sc_command::observability::SharedCanonicalLog,
-    pub(crate) correlation: crate::worker::RunCorrelation,
+    pub(crate) correlation: crate::RunCorrelation,
 }
 
 impl FeedLaunch {
@@ -143,13 +143,7 @@ pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
     launch: FeedLaunch,
 ) -> FeedDone {
     let FeedLaunch {
-        execution:
-            FeedEnv {
-                hosts,
-                environment,
-                logger,
-                correlation,
-            },
+        execution,
         session,
         source,
         phase,
@@ -178,19 +172,16 @@ pub(crate) async fn drive_feed<C: crate::Clock + 'static>(
         clock,
     };
     match tokio::task::spawn_blocking(move || {
-        execute_feed_with_logger(
-            session,
-            &source,
-            phase,
-            generation,
-            left,
-            &hook,
-            &hosts,
-            &deadlines,
-            logger,
-            environment,
-            correlation,
-        )
+        let (mut session, call_budget) =
+            match open_session(session, &source, generation, left, &deadlines, &execution) {
+                Ok(ready) => ready,
+                Err(done) => return done,
+            };
+        session
+            .repl
+            .tracker_mut()
+            .set_max_feed_duration(feed_budget(call_budget));
+        resume_started_feed(session, phase, &hook, &deadlines, &execution)
     })
     .await
     {
@@ -215,66 +206,14 @@ struct FeedDeadlines {
     clock: Arc<dyn crate::Clock>,
 }
 
-/// Runs one blocking feed while preserving the injected logger handle.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "one feed carries source, session, run context, registry and logger"
-)]
-fn execute_feed_with_logger(
-    session: Option<MontySession>,
-    source: &str,
-    phase: HookEvent,
-    generation: Generation,
-    budget: Duration,
-    hook: &Value,
-    hosts: &MontyHostRegistry,
-    deadlines: &FeedDeadlines,
-    logger: sc_command::observability::SharedCanonicalLog,
-    environment: Arc<EnvironmentSnapshot>,
-    correlation: crate::worker::RunCorrelation,
-) -> FeedDone {
-    let (mut session, call_budget) = match open_session(
-        session,
-        source,
-        generation,
-        budget,
-        Arc::clone(&environment),
-        deadlines,
-        hosts,
-        &logger,
-    ) {
-        Ok(ready) => ready,
-        Err(done) => return done,
-    };
-    session
-        .repl
-        .tracker_mut()
-        .set_max_feed_duration(feed_budget(call_budget));
-    resume_started_feed(
-        session,
-        phase,
-        hook,
-        hosts,
-        deadlines,
-        &logger,
-        &correlation,
-    )
-}
-
 /// Keeps a repl only when its generation matches, otherwise compiles `source`.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "session open carries the occurrence environment and host context"
-)]
 fn open_session(
     mut session: Option<MontySession>,
     source: &str,
     generation: Generation,
     budget: Duration,
-    environment: Arc<EnvironmentSnapshot>,
     deadlines: &FeedDeadlines,
-    hosts: &MontyHostRegistry,
-    logger: &sc_command::observability::SharedCanonicalLog,
+    execution: &FeedEnv,
 ) -> Result<(MontySession, Duration), FeedDone> {
     if session
         .as_ref()
@@ -284,7 +223,7 @@ fn open_session(
     }
     match session {
         Some(mut session) => {
-            session.environment = environment;
+            session.environment = Arc::clone(&execution.environment);
             session.deadline = deadlines.host;
             Ok((session, budget))
         }
@@ -294,10 +233,8 @@ fn open_session(
                 source,
                 generation,
                 feed_budget(budget),
-                environment,
                 deadlines,
-                hosts,
-                logger,
+                execution,
             )?;
             Ok((compiled, budget.saturating_sub(compile_started.elapsed())))
         }
@@ -309,10 +246,8 @@ fn resume_started_feed(
     session: MontySession,
     phase: HookEvent,
     hook: &Value,
-    hosts: &MontyHostRegistry,
     deadlines: &FeedDeadlines,
-    logger: &sc_command::observability::SharedCanonicalLog,
-    correlation: &crate::worker::RunCorrelation,
+    execution: &FeedEnv,
 ) -> FeedDone {
     let stage = FeedStage::from_phase(phase);
     let MontySession {
@@ -323,7 +258,7 @@ fn resume_started_feed(
     } = session;
     let progress = match repl.feed_start(
         &format!("{}(__hook)", phase.function_name()),
-        snippet_inputs(hook, hosts),
+        snippet_inputs(hook, &execution.hosts),
         PrintWriter::Disabled,
     ) {
         Ok(progress) => progress,
@@ -337,36 +272,19 @@ fn resume_started_feed(
             );
         }
     };
-    match drive_progress(
-        progress,
-        stage,
-        phase,
-        hook,
-        hosts,
-        deadlines,
-        logger,
-        &snapshot,
-        correlation,
-    ) {
+    match drive_progress(progress, stage, phase, hook, deadlines, execution) {
         Ok((repl, value)) => finish_phase(phase, generation, repl, &value, snapshot, deadline),
         Err(done) => done,
     }
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "resumable driver shares row, phase, host and snapshot context"
-)]
 fn drive_progress(
     mut progress: ReplProgress,
     stage: FeedStage,
     phase: HookEvent,
     hook: &Value,
-    hosts: &MontyHostRegistry,
     deadlines: &FeedDeadlines,
-    logger: &sc_command::observability::SharedCanonicalLog,
-    environment: &Arc<EnvironmentSnapshot>,
-    correlation: &crate::worker::RunCorrelation,
+    execution: &FeedEnv,
 ) -> Result<(MontyRepl, MontyObject), FeedDone> {
     let deadline = deadlines.host;
     loop {
@@ -384,21 +302,14 @@ fn drive_progress(
                         "application host calls are denied during initialization",
                     ));
                 }
-                resume_host(
-                    call,
-                    stage,
-                    phase,
-                    hook,
-                    hosts,
-                    deadline,
-                    logger,
-                    environment,
-                    correlation,
-                )?
+                resume_host(call, stage, phase, hook, deadlines, execution)?
             }
-            ReplProgress::OsCall(call) => resume_os(call, stage, deadline, environment)?,
+            ReplProgress::OsCall(call) => resume_os(call, stage, deadline, &execution.environment)?,
             ReplProgress::NameLookup(lookup) => {
-                return Err(undefined_name(stage, &environment.redact(&lookup.name)));
+                return Err(undefined_name(
+                    stage,
+                    &execution.environment.redact(&lookup.name),
+                ));
             }
             ReplProgress::ResolveFutures(_) => return Err(denied(stage, "unresolved futures")),
         };
@@ -446,29 +357,35 @@ fn feed_budget(budget: Duration) -> Duration {
     }
 }
 
+fn new_repl(budget: Duration) -> MontyRepl {
+    let limits = ResourceLimits::default().max_feed_duration(feed_budget(budget));
+    MontyRepl::new(
+        "sc-cron-hook",
+        ResourceTracker::new(limits),
+        CompileOptions::default(),
+    )
+}
+
 fn compile(
     source: &str,
     generation: Generation,
     budget: Duration,
-    environment: Arc<EnvironmentSnapshot>,
     deadlines: &FeedDeadlines,
-    hosts: &MontyHostRegistry,
-    logger: &sc_command::observability::SharedCanonicalLog,
+    execution: &FeedEnv,
 ) -> Result<MontySession, FeedDone> {
-    let limits = ResourceLimits::default().max_feed_duration(budget);
-    let repl = MontyRepl::new(
-        "sc-cron-hook",
-        ResourceTracker::new(limits),
-        CompileOptions::default(),
-    );
+    let repl = new_repl(budget);
     let hook = serde_json::json!({});
     let progress = repl
-        .feed_start(source, snippet_inputs(&hook, hosts), PrintWriter::Disabled)
+        .feed_start(
+            source,
+            snippet_inputs(&hook, &execution.hosts),
+            PrintWriter::Disabled,
+        )
         .map_err(|error| {
             from_exception(
                 error.error,
                 FeedStage::Compile,
-                &environment,
+                &execution.environment,
                 deadlines.host,
                 Instant::now(),
             )
@@ -478,11 +395,8 @@ fn compile(
         FeedStage::Compile,
         HookEvent::Stop,
         &hook,
-        hosts,
         deadlines,
-        logger,
-        &environment,
-        &None,
+        execution,
     )?;
     if !repl.has_function(STOP_FN) || !repl.has_function(TICK_FN) {
         return Err(failed_hook(format!(
@@ -492,7 +406,7 @@ fn compile(
     Ok(MontySession {
         repl: Box::new(repl),
         generation,
-        environment,
+        environment: Arc::clone(&execution.environment),
         deadline: deadlines.host,
     })
 }
@@ -594,36 +508,64 @@ fn host_call(
     })
 }
 
-#[allow(
-    clippy::too_many_arguments,
-    reason = "dispatch retains row, interpreter and logger context"
-)]
+fn dispatch_before_deadline<T>(
+    deadline: Instant,
+    dispatch: impl FnOnce(Instant) -> Result<T, FeedDone>,
+    #[cfg(test)] mut now: impl FnMut() -> Instant,
+) -> Result<T, FeedDone> {
+    #[cfg(not(test))]
+    let now = Instant::now;
+    if now() >= deadline {
+        return Err(timed_out());
+    }
+    let result = dispatch(deadline)?;
+    if now() >= deadline {
+        return Err(timed_out());
+    }
+    Ok(result)
+}
+
 fn resume_host(
     call: monty::ReplFunctionCall,
     stage: FeedStage,
     phase: HookEvent,
     hook: &Value,
-    hosts: &MontyHostRegistry,
-    deadline: Instant,
-    logger: &sc_command::observability::SharedCanonicalLog,
-    environment: &Arc<EnvironmentSnapshot>,
-    correlation: &crate::worker::RunCorrelation,
+    deadlines: &FeedDeadlines,
+    execution: &FeedEnv,
 ) -> Result<ReplProgress, FeedDone> {
-    if Instant::now() >= deadline {
-        return Err(timed_out());
-    }
-    let context = host_call(&call, phase, hook, deadline, Arc::clone(environment))
-        .map_err(|why| denied(stage, why))?;
-    let result = hosts.invoke(&context, logger, environment, correlation);
-    if Instant::now() >= deadline {
-        return Err(timed_out());
-    }
+    let deadline = deadlines.host;
+    let (context, result) = dispatch_before_deadline(
+        deadline,
+        |deadline| {
+            let context = host_call(
+                &call,
+                phase,
+                hook,
+                deadline,
+                Arc::clone(&execution.environment),
+            )
+            .map_err(|why| denied(stage, why))?;
+            let result = execution.hosts.invoke(
+                &context,
+                &execution.logger,
+                &execution.environment,
+                &execution.correlation,
+                crate::monty_compose::ComposeDeadline {
+                    clock: Arc::clone(&deadlines.clock),
+                    at: deadlines.injected,
+                },
+            );
+            Ok((context, result))
+        },
+        #[cfg(test)]
+        Instant::now,
+    )?;
     let value = match result {
         Ok(value) => value,
         Err(HostDispatchError::Undefined) => {
             return Err(undefined_name(
                 stage,
-                &environment.redact(context.name.as_str()),
+                &execution.environment.redact(context.name.as_str()),
             ));
         }
         Err(HostDispatchError::Denied(why)) => return Err(denied(stage, why)),
@@ -633,21 +575,29 @@ fn resume_host(
                 format!(
                     "{}: {}",
                     stage.label(),
-                    environment.redact(&error.to_string())
+                    execution.environment.redact(&error.to_string())
                 ),
                 Some(crate::constants::HOST_CALL_RECOVERY),
             ));
         }
         Err(HostDispatchError::Child(ComposeHostError::TimedOut)) => return Err(timed_out()),
         Err(HostDispatchError::Child(error)) => {
-            return Err(compose_failed(stage, &error, environment));
+            return Err(compose_failed(stage, &error, &execution.environment));
         }
     };
     call.resume(
         ExtFunctionResult::Return(crate::monty_host::json_to_monty(&value)),
         PrintWriter::Disabled,
     )
-    .map_err(|error| from_exception(error.error, stage, environment, deadline, Instant::now()))
+    .map_err(|error| {
+        from_exception(
+            error.error,
+            stage,
+            &execution.environment,
+            deadline,
+            Instant::now(),
+        )
+    })
 }
 
 /// Preserve Monty's legacy ignored fields/reasons before shared validation.
@@ -771,6 +721,101 @@ fn timed_out() -> FeedDone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn native_interpreter_enforces_the_feed_budget() {
+        const CHILD: &str = "SC_CRON_VM_BUDGET_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            let result = new_repl(Duration::ZERO).feed_start(
+                "while True:\n    pass\n",
+                NamedValues::new(),
+                PrintWriter::Disabled,
+            );
+            match result {
+                Err(error) => assert_eq!(error.error.exc_type(), ExcType::TimeoutError),
+                Ok(_) => panic!("interpreter completed without enforcing its feed budget"),
+            }
+            return;
+        }
+        let mut child = tokio::process::Command::new(std::env::current_exe().unwrap());
+        child
+            .args([
+                "--exact",
+                "monty_run::tests::native_interpreter_enforces_the_feed_budget",
+                "--nocapture",
+            ])
+            .env_clear()
+            .env(CHILD, "1")
+            .kill_on_drop(true);
+        let output = tokio::time::timeout(crate::ManualClock::HANG_GUARD, child.output())
+            .await
+            .expect("native interpreter hang guard")
+            .expect("interpreter child");
+        assert!(
+            output.status.success(),
+            "interpreter child failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            stdout.contains("running 1 test"),
+            "interpreter child did not run the test: {stdout}"
+        );
+    }
+
+    #[test]
+    fn callback_cutoff_is_checked_after_one_dispatch() {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        let mut samples = [deadline - Duration::from_secs(1), deadline].into_iter();
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let observed = Arc::clone(&calls);
+        let registry = MontyHostRegistry::new()
+            .register("late", move |call: &MontyHostCall| {
+                assert_eq!(call.deadline, deadline);
+                observed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Ok(Value::Null)
+            })
+            .expect("host registration");
+        let environment = Arc::new(EnvironmentSnapshot::default());
+        let result = dispatch_before_deadline(
+            deadline,
+            |forwarded| {
+                let context = MontyHostCall {
+                    name: crate::MontyHostName::new("late").expect("name"),
+                    args: Vec::new(),
+                    kwargs: serde_json::Map::new(),
+                    schedule: crate::ScheduleName::new("host").expect("schedule"),
+                    phase: HookEvent::Tick,
+                    deadline: forwarded,
+                    environment: Arc::clone(&environment),
+                };
+                assert!(
+                    registry
+                        .invoke(
+                            &context,
+                            &crate::noop_logger(),
+                            &environment,
+                            &None,
+                            crate::monty_compose::ComposeDeadline {
+                                clock: Arc::new(crate::SystemClock),
+                                at: deadline
+                            }
+                        )
+                        .is_ok()
+                );
+                Ok(())
+            },
+            || samples.next().expect("two clock samples"),
+        );
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert!(matches!(
+            result,
+            Err(FeedDone {
+                result: FeedResult::Outcome(RunOutcome::TimedOut),
+                ..
+            })
+        ));
+    }
 
     #[test]
     fn feed_timeout_requires_the_exception_type_and_our_expired_deadline() {

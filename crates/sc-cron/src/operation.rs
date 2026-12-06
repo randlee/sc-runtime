@@ -2,6 +2,7 @@
 use crate::{CronError, ShutdownBudget, ShutdownStatus};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
+tokio::task_local! { pub(crate) static PHYSICAL: Arc<PhysicalGuard>; }
 use tokio::sync::{Notify, watch};
 
 struct State {
@@ -11,7 +12,6 @@ struct State {
     capacity: u32,
     commands: u32,
     active: usize,
-    interrupts: Vec<(Arc<rusqlite::InterruptHandle>, bool)>,
     cleanup: Option<crate::TransactionOutcome>,
     ordinary_completed: Option<Instant>,
     cleanup_completed: Option<Instant>,
@@ -21,7 +21,9 @@ struct State {
 pub(crate) struct Controller {
     state: Arc<Mutex<State>>,
     pub(crate) changed: Arc<Notify>,
-    tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+    executor: Mutex<Option<crate::operation_executor::Executor>>,
+    #[cfg(test)]
+    executor_gate: Mutex<Option<watch::Receiver<bool>>>,
     status: watch::Sender<ShutdownStatus>,
     runtime: Mutex<Option<tokio::runtime::Handle>>,
     #[cfg(test)]
@@ -48,17 +50,18 @@ impl Controller {
                 budget: None,
                 cancelled: false,
                 started: false,
-                capacity: 64,
+                capacity: crate::constants::DEFAULT_COMMAND_CAPACITY,
                 commands: 0,
                 active: 0,
-                interrupts: Vec::new(),
                 cleanup: None,
                 ordinary_completed: None,
                 cleanup_completed: None,
                 worker_finished: false,
             })),
             changed: Arc::new(Notify::new()),
-            tasks: Mutex::new(Vec::new()),
+            executor: Mutex::new(None),
+            #[cfg(test)]
+            executor_gate: Mutex::new(None),
             status: watch::channel(ShutdownStatus::Running).0,
             runtime: Mutex::new(None),
             #[cfg(test)]
@@ -84,10 +87,11 @@ impl Controller {
     }
     pub(crate) fn configure(&self, capacity: u32) -> Result<(), CronError> {
         let mut state = self.lock();
-        if !(1..=65536).contains(&capacity) || state.started {
-            return Err(CronError::InvalidSpec(
-                "command capacity must be 1..=65536 and configured before first operation".into(),
-            ));
+        if !(1..=crate::constants::MAX_COMMAND_CAPACITY).contains(&capacity) || state.started {
+            return Err(CronError::InvalidSpec(format!(
+                "command capacity must be 1..={} and configured before first operation",
+                crate::constants::MAX_COMMAND_CAPACITY
+            )));
         }
         state.capacity = capacity;
         Ok(())
@@ -114,17 +118,8 @@ impl Controller {
         self.status.subscribe()
     }
     pub(crate) fn status(&self, status: ShutdownStatus) {
-        fn rank(status: ShutdownStatus) -> u8 {
-            match status {
-                ShutdownStatus::Running => 0,
-                ShutdownStatus::Draining => 1,
-                ShutdownStatus::CleaningUp => 2,
-                ShutdownStatus::DeadlineExceeded => 3,
-                ShutdownStatus::Joined => 4,
-            }
-        }
         self.status.send_if_modified(|current| {
-            if rank(status) > rank(*current) {
+            if status > *current {
                 *current = status;
                 true
             } else {
@@ -189,7 +184,7 @@ impl Controller {
         self.interrupt_if_expired_at(Instant::now());
     }
     fn interrupt_if_expired_at(&self, now: Instant) {
-        let handles = {
+        {
             let state = self.lock();
             if state.worker_finished && state.active == 0 {
                 // A native completion can beat this timer after the cutoff. Preserve
@@ -210,23 +205,8 @@ impl Controller {
             if !state.cancelled && state.budget.is_none_or(|b| now < b.grace) {
                 return;
             }
-            state
-                .interrupts
-                .iter()
-                .filter(|(_, cleanup)| {
-                    if *cleanup {
-                        state.budget.is_some_and(|b| now >= b.cleanup)
-                    } else {
-                        state.cancelled || state.budget.is_some_and(|b| now >= b.grace)
-                    }
-                })
-                .map(|(handle, _)| Arc::clone(handle))
-                .collect::<Vec<_>>()
-        };
-        self.status(ShutdownStatus::DeadlineExceeded);
-        for handle in handles {
-            handle.interrupt();
         }
+        self.status(ShutdownStatus::DeadlineExceeded);
         self.changed.notify_waiters();
     }
     /// Drives the existing expiry callback without advancing time over native I/O.
@@ -316,21 +296,20 @@ impl Controller {
     }
     pub(crate) fn record_cleanup(&self, outcome: crate::TransactionOutcome) {
         let mut state = self.lock();
-        if outcome.persistence != crate::PersistenceOutcome::NoMutationAttempted
-            || outcome.completed_after_cutoff
-        {
-            let mut observed = outcome;
-            if let Some(previous) = state.cleanup {
-                observed.completed_after_cutoff |= previous.completed_after_cutoff;
-                if previous.persistence == crate::PersistenceOutcome::Indeterminate
-                    || observed.persistence == crate::PersistenceOutcome::NoMutationAttempted
-                {
-                    observed.admission = previous.admission;
-                    observed.persistence = previous.persistence;
-                }
+        let mut observed = outcome;
+        if let Some(previous) = state.cleanup {
+            observed.completed_after_cutoff |= previous.completed_after_cutoff;
+            if previous.persistence == crate::PersistenceOutcome::Indeterminate
+                || (observed.persistence == crate::PersistenceOutcome::NoMutationAttempted
+                    && (previous.persistence != crate::PersistenceOutcome::NoMutationAttempted
+                        || (previous.admission == crate::CommitAdmission::Vetoed
+                            && observed.admission == crate::CommitAdmission::NotAttempted)))
+            {
+                observed.admission = previous.admission;
+                observed.persistence = previous.persistence;
             }
-            state.cleanup = Some(observed);
         }
+        state.cleanup = Some(observed);
     }
     pub(crate) fn note_ordinary_completion(&self) {
         self.lock().ordinary_completed = Some(Instant::now());
@@ -348,15 +327,6 @@ impl Controller {
     pub(crate) fn cleanup_outcome(&self) -> Option<crate::TransactionOutcome> {
         self.lock().cleanup
     }
-    pub(crate) fn add_interrupt(&self, handle: Arc<rusqlite::InterruptHandle>, cleanup: bool) {
-        self.lock().interrupts.push((handle, cleanup));
-        self.interrupt_if_expired();
-    }
-    pub(crate) fn remove_interrupt(&self, handle: &Arc<rusqlite::InterruptHandle>) {
-        self.lock()
-            .interrupts
-            .retain(|(item, _)| !Arc::ptr_eq(item, handle));
-    }
     pub(crate) fn has_active_work(&self) -> bool {
         self.lock().active != 0
     }
@@ -365,17 +335,27 @@ impl Controller {
         let state = self.lock();
         (state.active, state.commands)
     }
+    #[cfg(test)]
+    pub(crate) fn hold_executor(&self) -> watch::Sender<bool> {
+        let (release, gate) = watch::channel(false);
+        *self.executor_gate.lock().unwrap() = Some(gate);
+        release
+    }
     pub(crate) async fn run<T: Send + 'static>(
         &self,
         guard: PhysicalGuard,
-        operation: impl FnOnce() -> Result<T, CronError> + Send + 'static,
+        operation: impl std::future::Future<Output = Result<T, CronError>> + Send + 'static,
     ) -> Result<T, CronError> {
         let (send, receive) = tokio::sync::oneshot::channel();
-        let task = tokio::task::spawn_blocking(move || {
-            let _physical = guard;
-            operation()
-        });
-        let owner = tokio::spawn(async move {
+        #[cfg(test)]
+        let gate = self.executor_gate.lock().unwrap().clone();
+        let owner = async move {
+            #[cfg(test)]
+            if let Some(mut gate) = gate {
+                let _ = gate.wait_for(|released| *released).await;
+            }
+            let task =
+                tokio::spawn(async move { PHYSICAL.scope(Arc::new(guard), operation).await });
             let result = task
                 .await
                 .map_err(|error| {
@@ -385,19 +365,38 @@ impl Controller {
                 })
                 .and_then(|result| result);
             let _ = send.send(result);
-        });
+        };
         {
-            let mut tasks = self
-                .tasks
+            let mut executor = self
+                .executor
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            tasks.retain(|task| !task.is_finished());
-            tasks.push(owner);
+            if executor.is_none() {
+                *executor = Some(crate::operation_executor::Executor::start().map_err(
+                    |error| {
+                        crate::StoreError::new(
+                            crate::StoreErrorKind::Unavailable,
+                            "store_executor_start_failed",
+                        )
+                        .with_source(error)
+                    },
+                )?);
+            }
+            executor
+                .as_ref()
+                .expect("executor initialized")
+                .submit(Box::pin(owner))
+                .map_err(|_| {
+                    crate::StoreError::new(
+                        crate::StoreErrorKind::Unavailable,
+                        "store_executor_stopped",
+                    )
+                })?;
         }
         receive.await.map_err(|_| {
-            refusal(
-                crate::StoreErrorKind::Unavailable,
-                crate::error::StoreErrorReason::StoreOwnerFailed,
+            crate::StoreError::new(
+                crate::StoreErrorKind::Indeterminate,
+                "operation_persistence_indeterminate",
             )
         })?
     }
@@ -406,15 +405,6 @@ impl Controller {
             let notified = self.changed.notified();
             tokio::pin!(notified);
             notified.as_mut().enable();
-            let tasks = std::mem::take(
-                &mut *self
-                    .tasks
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner),
-            );
-            for task in tasks {
-                let _ = task.await;
-            }
             if self.lock().active == 0 {
                 return;
             }
@@ -452,11 +442,7 @@ impl Drop for PhysicalGuard {
 
 fn refusal(kind: crate::StoreErrorKind, reason: crate::error::StoreErrorReason) -> CronError {
     crate::StoreError::for_reason(kind, reason)
-        .with_transaction_outcome(crate::TransactionOutcome {
-            admission: crate::CommitAdmission::NotAttempted,
-            persistence: crate::PersistenceOutcome::NoMutationAttempted,
-            completed_after_cutoff: false,
-        })
+        .with_transaction_outcome(crate::TransactionOutcome::NOT_ATTEMPTED)
         .into()
 }
 

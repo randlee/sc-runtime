@@ -1,0 +1,73 @@
+pub mod sc_runtime_db_sqlite
+pub enum sc_runtime_db_sqlite::SqliteObservabilityOutcome
+pub sc_runtime_db_sqlite::SqliteObservabilityOutcome::Failed
+pub sc_runtime_db_sqlite::SqliteObservabilityOutcome::Timeout
+impl sc_runtime_db_sqlite::SqliteObservabilityOutcome
+pub const fn sc_runtime_db_sqlite::SqliteObservabilityOutcome::as_str(self) -> &'static str
+pub struct sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::current_quarantined_workers: usize
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::current_wal_frames: core::option::Option<u64>
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::execution_nanos: u64
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::expired_in_queue: u64
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::in_flight: usize
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::interrupted_while_active: u64
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::lane: &'static str
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::last_checkpoint_succeeded: core::option::Option<bool>
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::pool_size: usize
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::quarantine_exhausted_rejections: u64
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::quarantined: u64
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::queue_depth: usize
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::retired_replaced_workers: u64
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::saturated: u64
+pub sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot::wait_nanos: u64
+pub struct sc_runtime_db_sqlite::ReaderLanesMetricsSnapshot
+impl sc_runtime_db_sqlite::ReaderLanesMetricsSnapshot
+pub fn sc_runtime_db_sqlite::ReaderLanesMetricsSnapshot::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&'static str, &sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot)>
+impl sc_runtime_db_sqlite::ReaderLanesMetricsSnapshot
+pub fn sc_runtime_db_sqlite::ReaderLanesMetricsSnapshot::lane(&self, &str) -> core::option::Option<&sc_runtime_db_sqlite::ReaderLaneMetricsSnapshot>
+pub struct sc_runtime_db_sqlite::SharedDb
+impl sc_runtime_db_sqlite::SharedDb
+pub fn sc_runtime_db_sqlite::SharedDb::apply_schema(&self, &str) -> core::result::Result<(), sc_storage::error::StorageError>
+impl sc_runtime_db_sqlite::SharedDb
+pub fn sc_runtime_db_sqlite::SharedDb::new(impl core::convert::AsRef<std::path::Path>, alloc::rcs::arc::Arc<dyn sc_runtime_db_sqlite::SqliteObservability>, sc_runtime_db_sqlite::SharedReadPoolConfig) -> core::result::Result<Self, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::SharedDb::open_in_memory_with_observability(alloc::rcs::arc::Arc<dyn sc_runtime_db_sqlite::SqliteObservability>) -> core::result::Result<Self, sc_storage::error::StorageError>
+impl sc_runtime_db_sqlite::SharedDb
+pub fn sc_runtime_db_sqlite::SharedDb::reader_lane_metrics(&self) -> sc_runtime_db_sqlite::ReaderLanesMetricsSnapshot
+impl core::fmt::Debug for sc_runtime_db_sqlite::SharedDb
+pub fn sc_runtime_db_sqlite::SharedDb::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl sc_storage::async_impl::transaction::AtomicStorage for sc_runtime_db_sqlite::SharedDb
+pub async fn sc_runtime_db_sqlite::SharedDb::transaction<R, F>(&self, &sc_storage::transaction::TransactionSpec, F) -> core::result::Result<R, sc_storage::error::StorageError> where R: core::marker::Send, F: for<'a> core::ops::function::FnMut(&'a mut sc_storage::async_impl::transaction::Transaction<'_>) -> sc_storage::async_impl::transaction::TransactionFuture<'a, R> + core::marker::Send
+impl sc_storage::blocking::transaction::BlockingAtomicStorage for sc_runtime_db_sqlite::SharedDb
+pub fn sc_runtime_db_sqlite::SharedDb::transaction<R, F>(&self, sc_storage::transaction::TransactionSpec, F) -> core::result::Result<R, sc_storage::error::StorageError> where F: core::ops::function::FnMut(&mut sc_storage::blocking::transaction::BlockingTransaction<'_>) -> core::result::Result<R, sc_storage::error::StorageError>
+impl<T: sc_storage::row::StorageRow> sc_storage::async_impl::Storage<T> for sc_runtime_db_sqlite::SharedDb
+pub async fn sc_runtime_db_sqlite::SharedDb::read(&self, &[sc_storage::value::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::error::StorageError>
+pub async fn sc_runtime_db_sqlite::SharedDb::read_all(&self) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::error::StorageError>
+pub async fn sc_runtime_db_sqlite::SharedDb::write(&self, &T) -> core::result::Result<(), sc_storage::error::StorageError>
+impl<T: sc_storage::row::StorageRow> sc_storage::async_impl::StorageQuery<T> for sc_runtime_db_sqlite::SharedDb
+pub async fn sc_runtime_db_sqlite::SharedDb::count(&self, &sc_storage::query::Filter) -> core::result::Result<u64, sc_storage::error::StorageError>
+pub async fn sc_runtime_db_sqlite::SharedDb::delete(&self, &[sc_storage::value::StorageValue]) -> core::result::Result<bool, sc_storage::error::StorageError>
+pub async fn sc_runtime_db_sqlite::SharedDb::read_where(&self, &sc_storage::query::Filter, &sc_storage::query::Order, core::num::nonzero::NonZeroU32) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::error::StorageError>
+impl<T: sc_storage::row::StorageRow> sc_storage::blocking::BlockingStorage<T> for sc_runtime_db_sqlite::SharedDb
+pub fn sc_runtime_db_sqlite::SharedDb::read(&self, &[sc_storage::value::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::SharedDb::read_all(&self) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::SharedDb::write(&self, &T) -> core::result::Result<(), sc_storage::error::StorageError>
+impl<T: sc_storage::row::StorageRow> sc_storage::blocking::BlockingStorageQuery<T> for sc_runtime_db_sqlite::SharedDb
+pub fn sc_runtime_db_sqlite::SharedDb::count(&self, &sc_storage::query::Filter) -> core::result::Result<u64, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::SharedDb::delete(&self, &[sc_storage::value::StorageValue]) -> core::result::Result<bool, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::SharedDb::read_where(&self, &sc_storage::query::Filter, &sc_storage::query::Order, core::num::nonzero::NonZeroU32) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::error::StorageError>
+pub struct sc_runtime_db_sqlite::SharedReadPoolConfig
+impl core::default::Default for sc_runtime_db_sqlite::SharedReadPoolConfig
+pub fn sc_runtime_db_sqlite::SharedReadPoolConfig::default() -> Self
+pub struct sc_runtime_db_sqlite::SqliteObservabilityEvent
+pub sc_runtime_db_sqlite::SqliteObservabilityEvent::action: &'static str
+pub sc_runtime_db_sqlite::SqliteObservabilityEvent::error_code: core::option::Option<&'static str>
+pub sc_runtime_db_sqlite::SqliteObservabilityEvent::message: alloc::string::String
+pub sc_runtime_db_sqlite::SqliteObservabilityEvent::outcome: sc_runtime_db_sqlite::SqliteObservabilityOutcome
+pub sc_runtime_db_sqlite::SqliteObservabilityEvent::queue_depth: core::option::Option<u64>
+pub sc_runtime_db_sqlite::SqliteObservabilityEvent::queue_wait_ms: core::option::Option<u64>
+pub sc_runtime_db_sqlite::SqliteObservabilityEvent::run_time_ms: core::option::Option<u64>
+impl sc_runtime_db_sqlite::SqliteObservabilityEvent
+pub fn sc_runtime_db_sqlite::SqliteObservabilityEvent::new(&'static str, sc_runtime_db_sqlite::SqliteObservabilityOutcome, impl core::convert::Into<alloc::string::String>, core::option::Option<&'static str>) -> Self
+pub trait sc_runtime_db_sqlite::SqliteObservability: core::marker::Send + core::marker::Sync
+pub fn sc_runtime_db_sqlite::SqliteObservability::emit(&self, sc_runtime_db_sqlite::SqliteObservabilityEvent) -> core::result::Result<(), sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::SqliteObservability::emit_or_warn(&self, sc_runtime_db_sqlite::SqliteObservabilityEvent)

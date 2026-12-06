@@ -1,9 +1,9 @@
 # sc-cron
 
-A SQLite-backed cron scheduler for tokio, with generation fencing, per-schedule
+A storage-backed cron scheduler for tokio, with generation fencing, per-schedule
 jitter and missed-tick handling.
 
-`sc-cron` runs a caller's `Job` on cron schedules kept in a `ScheduleStore`.
+`sc-cron` runs a caller's `Job` on cron schedules kept in application storage.
 It was extracted from an earlier in-house scheduler and carries no
 consumer-specific type: a schedule's input is an opaque JSON payload, and every
 failure is a `CronError` with a stable `code()`. Its temporary workspace edge is defaults-off `sc-command` for the nominal
@@ -41,13 +41,13 @@ observability implementation.
   older generation is fenced and records nothing, so a stale run never
   writes over a restarted schedule.
 - **Stores read no clock.** Every instant is a `Timestamp` argument.
-  `SqliteScheduleStore` is the rusqlite implementation (SQLite bundled), on a
-  database file of its own (`PRAGMA user_version` = `SCHEMA_VERSION`, 1).
+  `CronStorage` uses the application's storage adapter; the application creates
+  the table using `sc_cron::SQLITE_SCHEMA` and owns the database.
   The complete first-release schema includes canonical `hook_environment`.
   Incompatible development tables are rejected with recreate guidance.
-  `list_active` skips a row that does not decode and emits the canonical
-  `cron.store` / `row.corrupt` event, so other schedules keep running; `get`
-  on that row still returns the `Corrupt` error. Observing the event requires
+  An adapter-refused column value fails the whole read with schema mismatch.
+  For readable but semantically invalid values, `list_active` skips that row
+  and emits `cron.store` / `row.corrupt`; `get` returns `Corrupt`. Observing the event requires
   a logger-aware store/open construction; legacy constructors install a fixed
   Noop logger.
 - **Injected time and randomness**, through `Clock` and `JitterSource`.
@@ -63,7 +63,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use sc_cron::{
-    Job, RunOutcome, ScheduleLimits, ScheduleSpec, Scheduler, SqliteScheduleStore, StopDecision,
+    CronRow, CronStorage, Job, RunOutcome, ScheduleLimits, ScheduleSpec, Scheduler, StopDecision,
     SystemClock, SystemJitter,
 };
 
@@ -81,12 +81,16 @@ impl Job for Sync {
     }
 }
 
-#[tokio::main(flavor = "multi_thread")]
-async fn main() -> Result<(), sc_cron::CronError> {
+async fn run<A>(adapter: A) -> Result<(), sc_cron::CronError>
+where A: sc_storage::Storage<CronRow> + sc_storage::AtomicStorage + Send + std::marker::Sync + 'static {
     let limits = ScheduleLimits {
         max_schedule_rows: NonZeroUsize::new(10),
     };
-    let scheduler = Scheduler::open("cron.db", limits, Arc::new(SystemClock), Arc::new(SystemJitter))?;
+    let scheduler = Scheduler::new(
+        Arc::new(CronStorage::new(adapter, limits)),
+        Arc::new(SystemClock),
+        Arc::new(SystemJitter),
+    );
     // Every 30 seconds; each run (stop check included) is cut off after 25 s.
     let spec = ScheduleSpec::new("sync", "*/30 * * * * *", Duration::from_secs(25), serde_json::json!({}))?;
     scheduler.start_async(spec).await?;
@@ -99,9 +103,8 @@ async fn main() -> Result<(), sc_cron::CronError> {
 
 Runtime notes:
 
-- `Scheduler::start` and `Scheduler::stop` call the store synchronously. From
-  async code, use `start_async` and `stop_async`, which run on tokio's
-  blocking pool.
+- `Scheduler::start` and `Scheduler::stop` are synchronous with
+  `BlockingCronStorage`. `CronStorage` supports the asynchronous methods.
 - Run timeouts are cooperative: a job should finish by the `deadline` it is
   handed. Use a multi-thread tokio runtime so a misbehaving job cannot stall
   the worker.
@@ -167,8 +170,7 @@ MSRV: Rust 1.98.1 (edition 2024), including the `monty` feature. License: MIT.
 
 ## Cooperative consumers and physical ownership
 
-Use `Scheduler::spawn_worker_cooperative` with a store declaring
-`StoreOperationSupport::Cooperative`. Obtain its independently cloneable
+Use `Scheduler::spawn_worker_cooperative` with a bundled cron store. Obtain its independently cloneable
 `WorkerStopControl` before moving the single `WorkerHandle` into the physical
 join owner. Its `operation_context()` is the shared scope for
 `start_with_context`, `stop_with_context`, `query_with_context`, or the native
@@ -176,7 +178,8 @@ join owner. Its `operation_context()` is the shared scope for
 the same live cancellation state.
 
 ```rust,no_run
-# async fn example() -> Result<(), sc_cron::CronError> {
+# async fn example<A>(adapter: A) -> Result<(), sc_cron::CronError>
+# where A: sc_storage::Storage<sc_cron::CronRow> + sc_storage::AtomicStorage + Send + Sync + 'static {
 # use std::{sync::Arc, time::{Duration, Instant}};
 # use sc_cron::*;
 # struct ApplicationJob;
@@ -185,8 +188,9 @@ the same live cancellation state.
 # async fn run(&self, _: &serde_json::Value, _: Instant) -> RunOutcome { RunOutcome::Ok }
 # async fn should_stop(&self, _: &serde_json::Value) -> StopDecision { StopDecision::Continue }
 # }
+let store = Arc::new(CronStorage::new(adapter, ScheduleLimits::default()));
 let scheduler = Scheduler::new(
-    Arc::new(SqliteScheduleStore::open_in_memory(ScheduleLimits::default())?),
+    store,
     Arc::new(SystemClock), Arc::new(SystemJitter),
 ).with_command_capacity(64)?;
 let worker = scheduler.spawn_worker_cooperative(Arc::new(ApplicationJob))?;
@@ -232,77 +236,35 @@ zero budget admits no new commit or cleanup. Stop time uses real `Instant`,
 independent of the scheduling clock. Status subscriptions publish expiry without
 waiting for the join owner.
 
-The built-in SQLite provider propagates the scope through connection acquisition,
-busy/progress callbacks, row decoding, and every write. Its final commit-hook
-admission serializes briefly with stop; the controller lock is released before
-native COMMIT continues. Known hooks and calling-thread scope are restored on
-safe paths. Uncertain persistence quarantines the connection; any reconciliation
-must be separately authorized, using a separate live scope/connection. No expired
+The storage adapter checks the live scope before operations and at final write
+admission. Admission serializes briefly with stop; the controller lock is released
+before the backing store commits. Uncertain persistence quarantines the cron store;
+any reconciliation must be separately authorized using a separate live scope. No expired
 operation performs a readback or automatically replays a mutation.
 
 `StoreError::transaction_outcome()` distinguishes admission from physical
 persistence. An admitted commit can finish after G/K and still be `Committed`
-with `completed_after_cutoff = true`; it remains a deadline failure. A veto with
-observed rollback is `RolledBack`. Missing evidence stays `Indeterminate`, never
+with `completed_after_cutoff = true`; it remains a deadline failure. In the
+storage adapter, a veto after a mutation is `RolledBack` when the provider
+reports a confirmed rollback or a transaction conflict. Without that evidence,
+the outcome is `Indeterminate` and the store is quarantined. Missing evidence is never reported as
 false, not-found, or “safe to retry.” The lost-result test injects missing result
 evidence; it does not reproduce a physical fsync failure. `join_owned` retains
 physical ownership even after a cutoff. Neither SQLite native commit/fsync nor
 arbitrary Rust jobs, native code, or synchronous custom Monty hosts receive a
 hard physical completion bound.
 
-## Consumer-owned schedule schema
+## Consumer-owned storage
 
-The complete runnable example is
-[`ApplicationStore`](../../tests/integration/cron-consumer/src/lib.rs), exercised
-by [`application_schema.rs`](../../tests/integration/cron-consumer/tests/application_schema.rs).
-Run it from the repository root:
+Applications provide storage adapters to `CronStorage` or `BlockingCronStorage`.
+The `CronRow` schema and `Schedule` expose `last_occurrence_at`, the scheduled
+occurrence consumed by the last recorded outcome. `ScheduleStore::record_run`
+and `CronStorage::record_run` take that occurrence separately from completion
+time and persist both with the outcome. Use the current `SQLITE_SCHEMA` when
+creating the schedule table.
 
-```sh
-cargo test --manifest-path tests/integration/cron-consumer/Cargo.toml --test application_schema
-```
-
-The example implements the public `ScheduleStore` port. It keeps the bundled
-schedule database unchanged and persists an extra `tenant` field, keyed by
-schedule id and generation, in its own application database:
-
-```sql
-CREATE TABLE application_schedule (
-    schedule_id TEXT PRIMARY KEY,
-    generation INTEGER NOT NULL,
-    tenant TEXT NOT NULL
-);
-```
-
-`ApplicationStore::create` forwards the schedule write and persists the tenant.
-Its `query` forwards bounded current-row queries; `stop` forwards the existing
-generation fence. `tenant(id, generation)` reads the application field without
-adding application data to core `Schedule` or command DTOs. Tests schedule,
-query, end, restart, reject a stale generation, and reopen both databases to
-verify persistence.
-
-This example deliberately inherits the **legacy caller-owned lifecycle**.
-Its two databases are not one atomic transaction; the consumer owns reconciliation
-if its application write fails after the schedule write. Cooperative admission
-rejects this provider before invoking work. Call its synchronous public scheduler
-methods from an application-owned blocking task and retain/join that task yourself.
-The example does not claim the bundled cooperative shutdown contract.
-
-A forwarding cooperative provider must forward both `operation_support` and
-`with_operation_context`, preserve bounded query/fencing, and propagate the same
-live scope through **all** application persistence. For example, forwarding only
-the bundled operations while performing an unscoped metadata write would be an
-incorrect cooperative promise. Provider-specific cancellation/admission mechanisms
-are supported; SQLite hooks are not a requirement for a different store. The
-bundled row schema is an invariant of `SqliteScheduleStore`, while a consumer-owned
-schema remains an open extension point.
-
-Applications may instead implement `CronOperations` or provide their own
-`CronExecutor` at the command projection seam. That transfers finite intake,
-physical joins, cancellation/deadline policy, generation conflicts, persistence
-accuracy, target authorization, and error mapping to the application. Budget
-values alone do not make arbitrary custom code cooperative. Direct legacy store
-and scheduler calls remain caller-owned; await legacy `WorkerHandle::shutdown`
-fully to join its worker, and independently join any direct legacy store tasks.
+Applications may instead implement `CronOperations` or supply a `CronExecutor`
+at the command projection seam, taking ownership of its lifecycle and errors.
 
 The isolated consumer's default and `--features monty` execution tests use only
 `sc-cron` as their SDK, including `sc_cron::observability` for the exact nominal
