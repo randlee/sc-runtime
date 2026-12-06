@@ -590,7 +590,7 @@ dependencies = [
 [[package]]
 name = "sc-invoke"
 version = "0.0.0"
-source = "git+https://github.com/randlee/sc-runtime.git?rev=0b4bfad9bcc70ef5ae829b79f7279b3b66fe2557#0b4bfad9bcc70ef5ae829b79f7279b3b66fe2557"
+source = "git+https://github.com/randlee/sc-runtime.git?rev=a392b6b1c1857f807882f30edf9dd966bfb00f40#a392b6b1c1857f807882f30edf9dd966bfb00f40"
 dependencies = [
  "async-trait",
  "process-wrap",

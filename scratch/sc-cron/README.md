@@ -1,19 +1,20 @@
-# Thin sc-cron size prototype
+# Thin sc-cron size prototype — revision 3
 
-This is a compiling scratch implementation of the **async** phase-h cron API,
-not a replacement for the existing workspace crate. It follows PRD sections
-4–5 at plan commit `efd6a83e90c0ded48ace49c6e938ce34411b7c43`; its branch starts
-at integration `f7712deada44089a527491771cf949d313ca864d`.
-
-The shared invoker is a real git dependency pinned to
-`0b4bfad9bcc70ef5ae829b79f7279b3b66fe2557`. Existing workspace consumers are
-untouched.
+This isolated, real async implementation follows the phase-h PRD section 4
+and canonical REQ-CRON-0101..0112 plus ADR-RUN-0014 at plan commit
+`d29260a26d90b1899b842579b3e3aaac07907255`. It starts at integration
+`f7712deada44089a527491771cf949d313ca864d`; existing crates and consumers are
+untouched. The shared invoker is pinned to real revision-3 implementation
+`a392b6b1c1857f807882f30edf9dd966bfb00f40`.
 
 ## Size and design
 
-After `cargo fmt`, sc-lint 0.8.9 reports **491 production lines** for every own
-`src/**/*.rs` file: 165 shared interface/codec lines and 326 async scheduler
-lines. The test file contributes zero production lines, with no exclusions.
+After `cargo fmt`, sc-lint 0.8.9 counts **536 production lines** across all four
+own `src/**/*.rs` files: 180 shared interface/codec lines and 356 scheduler
+lines. Both test-only files count zero production; there are no exclusions.
+This tests the canonical **async-only 900-line crate budget**. Async-only is
+now the chosen design, not an omitted sync implementation. No packing or
+arbitrary trimming is used.
 
 ```sh
 just setup
@@ -21,26 +22,35 @@ PATH="$PWD/.sc-lint/venv/bin:$PATH" sc-lint lint line-counts \
   --root scratch --config sc-lint.toml --json
 ```
 
-This is **async-only**, compared with a proposed **900-line complete crate**.
-It does not prove that sync+async fits 900. There is no arbitrary trimming or
-packed formatting. A single storage-generic scheduler and activity guard serve
-forced and scheduled runs. A full second scheduler is avoidable only if the
-eventual storage and clock contracts supply a reusable driver; a sync facade
-must prove cancellation and joining rather than hide an uncancellable clock.
+The persisted `next_due_at` owns occurrence progress; `last_run_at` records
+completion only. A due transaction advances the cursor before invocation and
+also advances it for a skipped overlap. Trigger and scheduled work use one
+result operation; trigger never changes the cursor. Result persistence failure
+still delivers the original result to the app and returns a storage error.
 
-## Current storage mapping
+## Storage and logging stand-ins
 
-| Planned contract | Actual stand-in |
+| Planned contract | Actual allowed stand-in |
 | --- | --- |
 | Reader::get/select | Storage::read/read_all; list sorts by name and id |
 | Writer::upsert/delete | Storage::write and StorageQuery::delete |
-| Transactional | AtomicStorage::transaction and borrowed Transaction |
-| Writer::insert returning a key | Private sequence row incremented with schedule insert in one transaction |
+| Transactional and Tx::count | AtomicStorage::transaction and Transaction::count |
+| Writer::insert returning key | Private sequence row incremented in the schedule insert transaction |
 
-The sequence/table is the explicit cost of today's missing returned auto key.
-It prevents id reuse after deletion and disappears when Writer::insert returns
-the key. The app creates both prototype tables. There is no normal dependency
-on a database client: rusqlite and SQLite are dev-only for real native tests.
+The private sequence table costs codec and allocation lines because today's
+insert does not return an auto key; it disappears with the real Writer::insert.
+It prevents key reuse after deletion. The app creates both prototype tables.
+The row limit counts all schedules, including disabled rows, **inside this
+same transaction**. The library default is unlimited (ADR-RUN-0014 retained
+point 1); with_max_schedules installs a nonzero limit. The generated app's
+configuration default is 10, not a hard-coded library cap. Lowering a configured
+limit does not remove rows, and deletion immediately frees capacity.
+
+Logging uses today's actual
+`sc_command::observability::SharedCanonicalLog`, the authorized stand-in for
+the PRD root export which does not exist on the integration base. No fake root
+helper or H4 storage implementation is added. There is no database-client
+normal dependency; the SQLite adapter/rusqlite are dev-only test dependencies.
 
 ## Verification
 
@@ -52,50 +62,48 @@ cargo clippy --locked --manifest-path scratch/sc-cron/Cargo.toml --all-targets -
 cargo fmt --manifest-path scratch/Cargo.toml --all --check
 ```
 
-Seven grouped tests exercise:
+Twelve deterministic grouped tests cover:
 
-- **0101/0104:** actual MemoryStorage and SQLite add/list/disable/remove,
-  field roundtrip and missing-id failures.
-- **0102/0103:** all aliases, six/seven-field grammar, five-field refusal,
-  unknown kind and bad spec before writes; a commit gate forces competing add snapshots and a retry, producing distinct
-  transaction-owned ids.
-- **0105/0106:** a manual clock drives three minutes and ten-minute catchup;
-  held invokes skip later due times; disabled rows do not run; a stored previous
-  completion catches up once after restart.
-- **0107/0108/0109:** trigger preserves the due cursor, app-specific environment,
-  output delivery, persisted success/error, env refusal without invocation,
-  and caught invoker panic delivered as Panicked.
-- **0110:** All/Errors/Off real recording receivers; emitted fields contain id,
-  outcome and duration, without environment values or output lines.
-- **0111:** two invoke futures held by controlled gates both receive cancel;
-  shutdown remains pending until both are released and joined. A manual
-  trigger also prevents a scheduled overlap.
-- **0112:** normal dependency tree has no Monty package.
+- Actual SQLite and memory roundtrip/CRUD, unknown ids, grammar/aliases and
+  unknown-kind/invalid-spec refusal before writes (0101–0104).
+- Three consecutive minutes; persisted first due at an add's next boundary;
+  catchup for a never-run schedule through a fresh Cron instance; due cursor
+  advancement before completion and on skipped overlaps; late completion
+  preserves that cursor; enabling only resets a previously disabled row
+  (0105–0106).
+- Trigger leaves due state untouched. The shared outcome operation records
+  success/errors and still delivers the original success or failure when a
+  controlled storage adapter refuses the result transaction (0107–0108).
+- Distinct app-built environments reach **real process children**, and env
+  refusal starts no invocation (0109).
+- All/Errors/Off recording receivers, metadata-only events with no output or
+  environment values (0110).
+- Two held invokes receive cancel and shutdown remains pending until both
+  gates release and both tasks join; manual trigger activity blocks scheduled
+  overlap too (0111).
+- The complete dependency tree has no Monty package (0112).
+- Commit-gated competing admission snapshots: one insert fills a limit of
+  one, the other retries and returns LimitReached without another row. Disabled
+  rows count; deleting frees capacity; lowering leaves existing rows; an
+  unconfigured library can hold more than 10 rows (ADR-RUN-0014).
 
-The manual clock reports observed time and its requested future deadline.
-Tests wait for that state witness, never sleeps, scheduler turns or load. The
-1,800-second timer is failure-only hang protection. SQLite uses real native
-I/O and real clock behavior.
+Clock tests use observed-time/deadline witnesses and cancellation/commit gates,
+not sleeps, scheduler turns or load. The 1,800-second timer is a failure-only
+hang guard. Native SQLite/process I/O uses real clock behavior.
 
-## Omissions and design gaps
+## Remaining scope and concrete ambiguity
 
-- **No sync implementation or fake sync feature.** Only a real async Cron is
-  exported. The full sync/async surface and `src/sync/` remain unimplemented.
-- ManualClock is private test code rather than a published test-utils helper.
-- Logging uses today's real
-  `sc_command::observability::SharedCanonicalLog`; the PRD root path does not
-  exist at the integration base.
-- The public Schedule stores neither creation nor next-due time. A never-run
-  row after restart cannot distinguish fresh creation from missed due times.
-  This prototype starts at its next future occurrence; that downtime history
-  is **not solved**.
-- `last_run_at` stores completion time. Restart after a run spanning another
-  due occurrence can skip that occurrence. Persist an occurrence/cursor
-  separately or explicitly choose that policy before claiming complete
-  downtime semantics; no extra public record or field is invented here.
-- No daemon wiring, transport command registration, release hook benchmark,
-  external-process cleanup proof or production migration is included. Test
-  invokers are not presented as live external-process evidence.
+**REQ-CRON-0102/0105 finite-expression endpoint:** a valid expression such as
+`0 0 0 1 1 * 2020`, evaluated after 2020, has no future occurrence. The
+required nonoptional Timestamp cannot represent terminal exhaustion. The
+prototype currently uses Timestamp::MAX_UTC as a sentinel, **not a real first
+future due time**. A test demonstrates the missing occurrence; it is not a
+claim of conformance for that history. A terminal Option cursor or an explicit
+exhausted-expression refusal/policy needs a canonical decision. No new public
+field or record was invented to settle it.
 
-This proves a small async scheduler and exposes model costs. It does not claim
-all phase-h records or the full 900-line sync+async crate are delivered.
+The old never-run/completion-cursor gaps are resolved for expressions with a
+future occurrence; they are no longer listed as generic omissions. Remaining
+product integration is outside this scratch task: replacing the H4 stand-in,
+normal workspace/daemon/transport wiring, release benchmarks and migration.
+This is a reviewable size proof, not a claim that those integrations shipped.

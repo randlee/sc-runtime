@@ -37,6 +37,11 @@ impl<'de> Deserialize<'de> for CronExpr {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ScheduleId(i64);
+impl From<i64> for ScheduleId {
+    fn from(id: i64) -> Self {
+        Self(id)
+    }
+}
 impl ScheduleId {
     pub fn get(&self) -> i64 {
         self.0
@@ -50,6 +55,7 @@ pub struct Schedule {
     pub job: Job,
     pub input: serde_json::Value,
     pub enabled: bool,
+    pub next_due_at: Timestamp,
     pub last_run_at: Option<Timestamp>,
     pub last_error: Option<InvokeError>,
 }
@@ -65,6 +71,7 @@ pub enum CronError {
     Invoke(InvokeError),
     NotFound(ScheduleId),
     Storage(StorageError),
+    LimitReached { limit: u64 },
 }
 impl From<StorageError> for CronError {
     fn from(e: StorageError) -> Self {
@@ -161,10 +168,19 @@ impl Clock for SystemClock {
         tokio::time::sleep(duration).await;
     }
 }
-#[cfg(feature = "async")]
 #[path = "async/mod.rs"]
 mod implementation;
-#[cfg(feature = "async")]
 pub use implementation::Cron;
 #[cfg(test)]
 mod tests;
+
+fn invoke_error(kind: sc_invoke::ErrorKind, message: &str) -> InvokeError {
+    let mut end = message.len().min(4096);
+    while !message.is_char_boundary(end) {
+        end -= 1;
+    }
+    InvokeError {
+        kind,
+        message: message[..end].to_owned(),
+    }
+}

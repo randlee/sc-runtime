@@ -58,7 +58,7 @@ struct App {
 impl CronApp for App {
     fn env(&self, row: &Schedule) -> Result<Env, InvokeError> {
         if self.fail_env.load(Ordering::SeqCst) {
-            Err(InvokeError::new(ErrorKind::InvalidSpec, "env denied"))
+            Err(invoke_error(ErrorKind::InvalidSpec, "env denied"))
         } else {
             Ok(Env::from([("SCHEDULE".into(), row.name.clone())]))
         }
@@ -79,7 +79,7 @@ impl Invoker for TestInvoker {
     }
     fn validate(&self, spec: &serde_json::Value) -> Result<(), InvokeError> {
         if spec == &serde_json::json!("invalid") {
-            Err(InvokeError::new(ErrorKind::InvalidSpec, "bad spec"))
+            Err(invoke_error(ErrorKind::InvalidSpec, "bad spec"))
         } else {
             Ok(())
         }
@@ -96,7 +96,7 @@ impl Invoker for TestInvoker {
             cancel.cancelled().await;
             self.cancelled.send(()).unwrap();
             self.finish.cancelled().await;
-            return Err(InvokeError::new(ErrorKind::Cancelled, "cancelled"));
+            return Err(invoke_error(ErrorKind::Cancelled, "cancelled"));
         }
         if job.spec == serde_json::json!("release") {
             self.finish.cancelled().await;
@@ -105,10 +105,7 @@ impl Invoker for TestInvoker {
             panic!("controlled invoker panic");
         }
         if job.spec == serde_json::json!("fail") {
-            return Err(InvokeError::new(
-                ErrorKind::Exited { code: Some(3) },
-                "failed",
-            ));
+            return Err(invoke_error(ErrorKind::Exited { code: Some(3) }, "failed"));
         }
         Ok(vec![input.clone()])
     }
@@ -464,4 +461,124 @@ async fn manual_trigger_blocks_scheduled_overlap_and_panics_are_results() {
         ));
     })
     .await;
+}
+
+#[tokio::test]
+async fn persisted_cursor_covers_never_run_restart_reenable_and_long_completion() {
+    guard(async {
+        let mut r = rig(); let store = MemoryStorage::default();
+        r.clock.advance(30);
+        let c = Cron::new(store.clone(), r.registry.clone(), r.app.clone()).with_clock(r.clock.clone());
+        let id = c.add(new("never-ran", "release")).await.unwrap();
+        let first_due = c.list().await.unwrap()[0].next_due_at;
+        assert_eq!(first_due, r.clock.now() + chrono::Duration::seconds(30));
+        assert_eq!(ScheduleId::from(id.get()), id);
+        r.clock.advance(600);
+        // An entirely new Cron sees only persisted state, not an old local cursor.
+        let resumed = Cron::new(store.clone(), r.registry.clone(), r.app.clone()).with_clock(r.clock.clone());
+        let cancel = CancellationToken::new(); let runner = resumed.run(cancel.clone()); tokio::pin!(runner);
+        tokio::select! { _ = &mut runner => panic!("early return"), _ = r.started.recv() => {} }
+        let next = c.list().await.unwrap()[0].next_due_at;
+        assert!(next > r.clock.now());
+        assert_ne!(first_due, next);
+        settled(runner.as_mut(), &mut r.waits, r.clock.now()).await;
+        r.clock.advance(180);
+        settled(runner.as_mut(), &mut r.waits, r.clock.now()).await;
+        let after_skips = c.list().await.unwrap()[0].next_due_at;
+        assert!(after_skips > r.clock.now());
+        assert!(r.started.try_recv().is_err());
+        // Finish the old occurrence late; completion must not overwrite its cursor.
+        r.finish.cancel();
+        tokio::select! { _ = &mut runner => panic!("early return"), result = r.results.recv() => assert!(result.unwrap().1.is_ok()) }
+        settled(runner.as_mut(), &mut r.waits, r.clock.now()).await;
+        let row = c.list().await.unwrap().remove(0);
+        assert_eq!(row.next_due_at, after_skips); assert_eq!(row.last_run_at, Some(r.clock.now()));
+        cancel.cancel(); runner.await.unwrap();
+        c.set_enabled(&id, true).await.unwrap(); assert_eq!(c.list().await.unwrap()[0].next_due_at, after_skips);
+        c.set_enabled(&id, false).await.unwrap(); r.clock.advance(600);
+        c.set_enabled(&id, true).await.unwrap(); let reset = c.list().await.unwrap()[0].next_due_at;
+        assert!(reset > r.clock.now()); assert!(reset > after_skips);
+        c.trigger(&id).await.unwrap(); assert_eq!(c.list().await.unwrap()[0].next_due_at, reset);
+    }).await;
+}
+
+#[tokio::test]
+async fn row_limit_is_transactional_counts_disabled_and_delete_frees_capacity() {
+    guard(async {
+        let r = rig();
+        let storage = MemoryStorage::default();
+        let limited = Cron::new(storage.clone(), r.registry.clone(), r.app.clone())
+            .with_max_schedules(std::num::NonZeroU64::new(1).unwrap());
+        let gate = storage.hold_commit();
+        let first = {
+            let c = limited.clone();
+            std::thread::spawn(move || {
+                tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap()
+                    .block_on(c.add(new("first", "ok")))
+            })
+        };
+        let witness = gate.clone();
+        tokio::task::spawn_blocking(move || witness.wait_parked())
+            .await
+            .unwrap();
+        let id = limited.add(new("winner", "ok")).await.unwrap();
+        gate.release();
+        let first = tokio::task::spawn_blocking(move || first.join().unwrap())
+            .await
+            .unwrap();
+        assert!(matches!(first, Err(CronError::LimitReached { limit: 1 })));
+        limited.set_enabled(&id, false).await.unwrap();
+        assert!(matches!(
+            limited.add(new("disabled-counts", "ok")).await,
+            Err(CronError::LimitReached { limit: 1 })
+        ));
+        limited.remove(&id).await.unwrap();
+        limited.add(new("capacity-freed", "ok")).await.unwrap();
+        assert_eq!(limited.list().await.unwrap().len(), 1);
+        let unlimited = memory(&r);
+        for _ in 0..11 {
+            unlimited.add(new("unlimited-library", "ok")).await.unwrap();
+        }
+        assert_eq!(unlimited.list().await.unwrap().len(), 11);
+        let lowered = unlimited.with_max_schedules(std::num::NonZeroU64::new(2).unwrap());
+        assert!(matches!(
+            lowered.add(new("no-new-row", "ok")).await,
+            Err(CronError::LimitReached { limit: 2 })
+        ));
+        assert_eq!(lowered.list().await.unwrap().len(), 11);
+    })
+    .await;
+}
+#[path = "result_write_tests.rs"]
+mod result_write_tests;
+
+#[tokio::test]
+async fn distinct_schedule_environments_reach_real_process_children() {
+    guard(async {
+        let mut r = rig();
+        let python = std::process::Command::new("python3").args(["-c", "import sys; print(sys.executable)"]).output().expect("Python3 is required for this real-process test");
+        assert!(python.status.success());
+        let executable = String::from_utf8(python.stdout).unwrap().trim().to_owned();
+        let mut invokers = Invokers::new(); invokers.register(Box::new(sc_invoke::ProcessInvoker)).unwrap();
+        let cron = Cron::new(MemoryStorage::default(), Arc::new(invokers), r.app.clone()).with_clock(r.clock.clone());
+        for name in ["process-one", "process-two"] {
+            let mut schedule = new(name, "unused");
+            schedule.job = Job { kind: JobKind::new("process").unwrap(), spec: serde_json::json!({"argv": [executable, "-c", "import json,os,sys; json.load(sys.stdin); print(json.dumps({'schedule':os.environ['SCHEDULE']}))"]}), timeout: Duration::from_secs(1800) };
+            let id = cron.add(schedule).await.unwrap();
+            assert_eq!(cron.trigger(&id).await.unwrap(), vec![serde_json::json!({"schedule": name})]);
+            assert_eq!(r.results.recv().await.unwrap().1.unwrap(), vec![serde_json::json!({"schedule": name})]);
+        }
+    }).await;
+}
+
+#[test]
+fn finite_year_without_future_occurrence_is_an_explicit_model_gap() {
+    let expired = CronExpr::parse("0 0 0 1 1 * 2020").unwrap();
+    let now = Timestamp::from_timestamp(1_700_000_000, 0).unwrap();
+    assert!(expired.next(now).is_none());
+    // Nonoptional next_due_at cannot express this terminal condition as a real
+    // future occurrence. Documented as unmet/ambiguous 0102/0105, not conformance.
 }

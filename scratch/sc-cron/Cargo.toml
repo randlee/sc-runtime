@@ -3,11 +3,8 @@ name = "sc-cron"
 version = "0.0.0"
 edition = "2024"
 publish = false
-[features]
-default = ["async"]
-async = []
 [dependencies]
-sc-invoke = { git = "https://github.com/randlee/sc-runtime.git", rev = "0b4bfad9bcc70ef5ae829b79f7279b3b66fe2557" }
+sc-invoke = { git = "https://github.com/randlee/sc-runtime.git", rev = "a392b6b1c1857f807882f30edf9dd966bfb00f40" }
 sc-storage = { path = "../../crates/sc-storage", default-features = false, features = ["async"] }
 sc-command = { path = "../../crates/sc-command", default-features = false }
 sc-observability-types = "=1.5.0"
