@@ -55,13 +55,13 @@ pub enum ErrorKind {
     DuplicateKind,
     SpawnFailed,
     Exited { code: Option<i32> },
-    BadOutput { line: usize },
+    BadOutput { item: usize },
     Panicked,
     TimedOut,
     Cancelled,
 }
 impl InvokeError {
-    pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
+    pub(crate) fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         let mut message = message.into();
         let mut end = message.len().min(4096);
         while !message.is_char_boundary(end) {
@@ -77,14 +77,9 @@ impl std::fmt::Display for InvokeError {
     }
 }
 impl std::error::Error for InvokeError {}
-#[cfg(feature = "async")]
-#[path = "async/mod.rs"]
-pub mod r#async;
+mod invoker;
 mod process;
 mod spec;
-#[cfg(feature = "async")]
-pub use r#async::{Invoker, Invokers, ProcessInvoker, PythonInvoker};
-#[cfg(feature = "sync")]
-pub mod sync;
-#[cfg(all(feature = "sync", not(feature = "async")))]
-pub use sync::{Invoker, Invokers, ProcessInvoker, PythonInvoker};
+pub use invoker::{Invoker, Invokers, ProcessInvoker, PythonInvoker};
+/// Per-stream capture limit; streams are drained past it.
+pub const MAX_OUTPUT_BYTES: usize = 64 * 1024;

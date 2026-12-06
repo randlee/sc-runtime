@@ -1,4 +1,3 @@
-#![cfg(feature = "async")]
 use sc_invoke::{
     Env, ErrorKind, InvokeError, Invoker, Invokers, Job, JobKind, ProcessInvoker, PythonInvoker,
 };
@@ -30,7 +29,10 @@ impl Invoker for Echo {
         if spec.is_object() {
             Ok(())
         } else {
-            Err(InvokeError::new(ErrorKind::InvalidSpec, "object required"))
+            Err(InvokeError {
+                kind: ErrorKind::InvalidSpec,
+                message: "object required".into(),
+            })
         }
     }
     async fn invoke(
@@ -108,7 +110,7 @@ async fn json_input_output_and_bad_line_number() {
             .await
             .unwrap_err()
             .kind,
-        ErrorKind::BadOutput { line: 2 }
+        ErrorKind::BadOutput { item: 2 }
     );
     let j = job("print('[]')");
     assert_eq!(
@@ -117,7 +119,7 @@ async fn json_input_output_and_bad_line_number() {
             .await
             .unwrap_err()
             .kind,
-        ErrorKind::BadOutput { line: 1 }
+        ErrorKind::BadOutput { item: 1 }
     );
 }
 #[tokio::test]
@@ -181,7 +183,10 @@ async fn exits_messages_and_python_share_process_path() {
         .unwrap_err();
     assert_eq!(
         error,
-        InvokeError::new(ErrorKind::Exited { code: Some(3) }, "bad")
+        InvokeError {
+            kind: ErrorKind::Exited { code: Some(3) },
+            message: "bad".into()
+        }
     );
     let j = job("import sys; sys.stderr.write('€'*10000); sys.exit(4)");
     let error = ProcessInvoker
@@ -337,4 +342,86 @@ async fn signal_exit_has_no_code() {
             .kind,
         ErrorKind::Exited { code: None }
     );
+}
+
+#[tokio::test]
+async fn bounded_capture_drains_megabyte_streams_and_reports_incomplete_line() {
+    let dir = tempfile::tempdir().unwrap();
+    let witness = dir.path().join("finished");
+    let mut j = job(
+        "import sys; sys.stdout.write('x'*(1024*1024)); sys.stdout.flush(); open(sys.argv[1],'w').write('finished')",
+    );
+    j.spec["argv"].as_array_mut().unwrap().push(json!(witness));
+    assert_eq!(
+        ProcessInvoker
+            .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
+            .await
+            .unwrap_err()
+            .kind,
+        ErrorKind::BadOutput { item: 1 }
+    );
+    assert_eq!(std::fs::read_to_string(&witness).unwrap(), "finished");
+    let j = job(
+        "import sys; sys.stdout.write('{}\\n'+'x'*(1024*1024)); sys.stderr.write('e'*(1024*1024))",
+    );
+    assert_eq!(
+        ProcessInvoker
+            .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
+            .await
+            .unwrap_err()
+            .kind,
+        ErrorKind::BadOutput { item: 2 }
+    );
+    let j = job("import sys; sys.stderr.write('e'*(1024*1024)); print('{}')");
+    assert_eq!(
+        ProcessInvoker
+            .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
+            .await
+            .unwrap(),
+        vec![json!({})]
+    );
+    let j = job("import sys; sys.stderr.write('e'*(1024*1024)); sys.exit(3)");
+    let error = ProcessInvoker
+        .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Exited { code: Some(3) });
+    assert_eq!(error.message.len(), 4096);
+    assert_eq!(sc_invoke::MAX_OUTPUT_BYTES, 65536);
+}
+
+#[test]
+fn isolated_daemon_environment() {
+    if std::env::var_os("SC_INVOKE_ENV_FIXTURE").is_none() {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "isolated_daemon_environment", "--nocapture"])
+            .env("SC_INVOKE_ENV_FIXTURE", "1")
+            .env("SECRET", "x")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
+    assert_eq!(std::env::var("SECRET").unwrap(), "x");
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let j = job("import os,json; print(json.dumps(dict(os.environ)))");
+        let env = Env::from([("A".into(), "1".into())]);
+        let output = ProcessInvoker
+            .invoke(&j, &json!(null), &env, CancellationToken::new())
+            .await
+            .unwrap();
+        assert_eq!(output[0]["A"], "1");
+        assert!(output[0].get("SECRET").is_none());
+        assert!(output[0].get("HOME").is_none());
+        assert!(output[0].get("SC_INVOKE_ENV_FIXTURE").is_none());
+    });
 }

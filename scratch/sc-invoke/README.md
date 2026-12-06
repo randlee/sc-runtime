@@ -1,35 +1,45 @@
-# sc-invoke scratch size proof
+# sc-invoke phase-h prototype
 
-Spec: `plan/phase-h` at `efd6a83e90c0ded48ace49c6e938ce34411b7c43`, PRD sections 4/5, REQ-INV-0001..0009. Base: `f7712deada44089a527491771cf949d313ca864d`. This is a standalone scratch workspace, not a migration of the existing daemon or cron crate.
+Spec revision 3: `plan/phase-h` at `d29260a26d90b1899b842579b3e3aaac07907255`, PRD section 4 and canonical `docs/sc-invoke/requirements.md` REQ-INV-0001..0009. Base: `integrate/phase-h`, initially `f7712deada44089a527491771cf949d313ca864d`. This implements the invocation records in an isolated scratch workspace; it does not migrate existing cron/app consumers.
 
-## Implementation and size
+## Design and size
 
-The private supervisor adapts `crates/sc-cron/src/process.rs` at the base: process-wrap group/job ownership, kill-on-drop, concurrent input/drain/wait, bounded real-OS-clock reaping, and interrupted-read retry. Cron logging/correlation, inherited-environment choices and TempCwd are removed because this interface has no use for them. stderr is retained up to 4 KiB; stdout remains uncapped because the proposed interface has no output-size limit. The launch-path resolver is a smaller adaptation, not a token-exact copy.
+The private supervisor adapts `crates/sc-cron/src/process.rs` at the base: process-wrap group/job ownership, kill-on-drop, concurrent input/drain/wait, real-OS-clock bounded reaping, and interrupted-read retry. Cron logging/correlation, inherited-environment choices and TempCwd are removed. The crate is async only, with no mode feature flags or sync facade.
 
-Default `async` exports the PRD's trait and invokers at the root; `sync` mirrors them in `sync`, or the root when async is disabled. Both enabled exposes root async plus explicit sync. Blocking callers use a dedicated runtime thread over the same supervisor, rather than duplicate lifecycle logic.
+Both streams retain at most `MAX_OUTPUT_BYTES = 65,536` bytes and continue draining excess. A successful process whose stdout overflowed returns `BadOutput { item }` for its first incomplete line. Nonzero/signal exits remain `Exited`, including Python exceptions/crashes; `ProcessInvoker` has no `Panicked` path. If a process both fails and overflows stdout, `Exited` takes precedence: this interprets the JSON parsing/overflow contract as applying to exit 0, preserving REQ-INV-0006's failed-exit result.
 
-`sc-lint 0.8.9 lint line-counts --root scratch --config sc-lint.toml --json`: **591 production lines vs budget 600**. The denominator is every Rust file in `sc-invoke/src`, both feature modes and the reused supervisor, with no exclusions or hand subtraction. Breakdown: lib 88, async 77, process 167, spec 160, sync 99. Tests are separate. The scratch workspace wrapper exists because this sc-lint version discovers crates from explicit workspace members; an empty `[workspace]` silently counts zero.
+Timeout and cancellation use the same supervisor termination branch. Kill/reap failures append concrete detail to the original `TimedOut`/`Cancelled` error rather than replacing its kind. Reaping uses a native-clock 5-second bound; dropping an unfinished future kills its group/job and leaves reaping to Tokio.
 
-The count fits for this implementation, but does **not** prove the complete PRD fits: the omissions below still require decisions/implementation. A shared generic registry could remove duplication between the async and sync registries; arbitrary formatting compression has not been used.
+**sc-lint 0.8.9: 543 production lines against budget 600**, all four src files and the reused supervisor counted, no exclusions or subtraction. Breakdown: invoker 77, lib 82, process 212, spec 172. Unit tests are 104 separate lines in src; integration tests are outside src. The explicit-member scratch workspace exists because this sc-lint version discovers crates from workspace members (an empty `[workspace]` would count zero).
 
-## Real verification
+The public root items match the PRD. `InvokeError`'s capped construction helper is private; Clone/serde/comparison implementations support registry/storage callers. There are no public async/sync namespaces. Because the PRD exposes error fields, a caller can construct oversized errors directly; this crate caps every error it constructs.
+
+## Record coverage and deterministic proof
+
+| Record | Real happy path and failure coverage |
+| --- | --- |
+| REQ-INV-0001 | External integration test invokes a process and distinct custom invoker through trait objects; malformed spec is rejected. |
+| REQ-INV-0002 | A distinct duplicate implementation is refused and the original implementation still runs; unknown kind returns None. |
+| REQ-INV-0003 | One JSON stdin document plus EOF; ordered objects/blank lines; malformed/non-object lines; real 1 MiB stdout/stderr; first incomplete line; generic drain verifies exactly 65,536 bytes retained while consuming excess. |
+| REQ-INV-0004 | An isolated test-daemon subprocess receives `SECRET=x`, invokes a child with `{A:1}`, and checks SECRET/HOME/fixture state are absent. No test mutates the shared process environment. Separate full-key comparison explicitly supplies macOS's OS-injected encoding value, as permitted by revision 3. Invalid env entries are rejected. |
+| REQ-INV-0005 | Literal `$(echo hi)` argv and a real private cwd; executable spawn failure. |
+| REQ-INV-0006 | Real nonzero exit/stderr, signal exit with None, long ASCII stderr exact 4,096-byte message, UTF-8-safe truncation. Native/Python failures remain Exited. |
+| REQ-INV-0007 | Parent/grandchild readiness socket followed by controlled cancel and dropped future; EOF proves the helper-held socket handles closed. Private controlled expiry drives the same real native tree termination as timeout. Separate manual-clock timer test has no native I/O. Unit fault inputs verify kill/reap failure text. |
+| REQ-INV-0008 | Actual Python JSON echo and exit 2 through the shared execution path; invalid Python spec rejected. |
+| REQ-INV-0009 | Complete normal/build/dev dependency tree contains no Monty package. |
+
+Four unit tests and nine integration tests pass. Strict all-feature/all-target Clippy passes. No sleeps, timing retry loops, load-based assertions or event-loop-order success proxies are used. Real process I/O uses real time and a failure-only 1,800-second hang guard.
+
+REQ-INV-0007's literal acceptance examples are not claimed: a fixed 1 ms timeout cannot also guarantee a spawned OS helper has printed readiness under arbitrary load, so the proof separates the timer selector from the same real termination path driven after readiness. Also killing/reaping the immediate child cannot synchronously reap an orphan grandchild PID; that belongs to the OS reaper. The controlled EOF proof demonstrates the blocked helper processes are no longer executing, and completed supervision waits for its own child. There is no timing poll that pretends to prove immediate orphan-PID removal. The MUST behavior is implemented; these acceptance-wording issues are reported for review.
+
+## Reproduce
 
 ```sh
 CARGO_TARGET_DIR=/tmp/phase-h-sc-invoke-target CARGO_BUILD_JOBS=2 cargo test --manifest-path scratch/sc-invoke/Cargo.toml --all-features
-CARGO_TARGET_DIR=/tmp/phase-h-sc-invoke-target CARGO_BUILD_JOBS=2 cargo check --manifest-path scratch/sc-invoke/Cargo.toml --no-default-features --features sync
 CARGO_TARGET_DIR=/tmp/phase-h-sc-invoke-target CARGO_BUILD_JOBS=2 cargo clippy --manifest-path scratch/sc-invoke/Cargo.toml --all-features --all-targets -- -D warnings
 just setup
 PATH="$PWD/.sc-lint/venv/bin:$PATH" sc-lint lint line-counts --root scratch --config sc-lint.toml --json
 cargo tree --manifest-path scratch/sc-invoke/Cargo.toml --all-features -e normal,build,dev
 ```
 
-Tests cover the object-safe registry and duplicate preservation/unknown kind/invalid spec (0001/0002); JSON stdin/EOF, two objects and malformed/non-object output with line numbers (0003); full environment-key comparison and invalid environment refusal (0004); literal argv/cwd (0005); native nonzero/signal outcomes and UTF-8-safe stderr cap (0006); a manual Tokio clock for the timer alone, pre-cancel refusal, and real Unix parent/grandchild readiness/socket-EOF proof for cancellation and dropped futures (0007); actual Python success/nonzero exit and validation (0008). The dependency tree contains no Monty package (0009). No sleeps or runtime-order completion assumptions are used. Native process I/O tests use real time; the paused-clock unit has no native I/O. 1 unit + 7 async integration + 1 sync integration tests pass on macOS.
-
-## Gaps and API additions
-
-- **0004 is not fully satisfied on macOS:** the environment test first exposed that native/Python startup injects or overwrites `__CF_USER_TEXT_ENCODING`, even with `env_clear`. The passing full-key test supplies its actual platform value explicitly. An absent/different value is not exact-map isolation; no exemption or production workaround has been implemented. Linux behavior has not been independently run here.
-- **0006 panic classification is partial:** native signal exits are `Exited { code: None }` and Python uncaught exceptions are ordinary nonzero `Exited`, not `Panicked`. The sync supervisor-thread panic maps to `Panicked`; there is no protocol to distinguish a process hook panic from another nonzero exit. The PRD needs a panic-signaling protocol or a simpler uniform exit-error rule.
-- The timeout branch is tested with a manual-clock internal checkpoint; real process-tree cleanup is tested via cancellation and future-drop. A combined paused-clock/native-process test is deliberately absent. Windows job-object code is reused but has not been built or executed on Windows in this proof.
-- The Python wrapper shares process execution but does not classify interpreter crashes separately. Executable lookup uses the launcher's PATH before clearing the child environment, as today's supervisor does.
-- Extra public conveniences beyond the literal PRD listing: `InvokeError::new` (shared 4-KiB error construction), `Default` on registries, serialization/clone/comparison conversions and the explicit `async`/`sync` namespaces. Public error fields still permit callers to construct oversized messages themselves; the cap is enforced on errors constructed by these invokers.
-- No migration, generated-app wiring, benchmark, publishability or production-ready completion is claimed.
+Out of scope: generated app/cron migration (PRD H3), new storage traits (H4), release benchmarking (H6) and publishing. Windows job-object behavior is implemented through the reused process-wrap path; runtime execution on Windows remains unverified on this macOS host. No record implementation is replaced by a placeholder or a fabricated success result.

@@ -88,8 +88,8 @@ pub(crate) async fn execute(
     let captured = supervise(&spec, expiry)
         .await
         .map_err(|e| InvokeError::new(ErrorKind::SpawnFailed, e.to_string()))?;
-    if let Some(kind) = captured.stopped {
-        return Err(InvokeError::new(kind, "invoke stopped"));
+    if let Some((kind, message)) = captured.stopped {
+        return Err(InvokeError::new(kind, message));
     }
     let status = captured
         .status
@@ -99,10 +99,22 @@ pub(crate) async fn execute(
             ErrorKind::Exited {
                 code: status.code(),
             },
-            String::from_utf8_lossy(&captured.stderr),
+            String::from_utf8_lossy(&captured.stderr.bytes),
         ));
     }
-    output(&captured.stdout)
+    if captured.stdout.truncated {
+        let item = 1 + captured
+            .stdout
+            .bytes
+            .iter()
+            .filter(|&&c| c == b'\n')
+            .count();
+        return Err(InvokeError::new(
+            ErrorKind::BadOutput { item },
+            "stdout exceeds MAX_OUTPUT_BYTES",
+        ));
+    }
+    output(&captured.stdout.bytes)
 }
 fn output(stdout: &[u8]) -> Result<Output, InvokeError> {
     stdout
@@ -115,7 +127,7 @@ fn output(stdout: &[u8]) -> Result<Output, InvokeError> {
                 .filter(Value::is_object)
                 .ok_or_else(|| {
                     InvokeError::new(
-                        ErrorKind::BadOutput { line: line + 1 },
+                        ErrorKind::BadOutput { item: line + 1 },
                         "stdout line must be a JSON object",
                     )
                 })

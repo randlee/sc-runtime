@@ -25,9 +25,9 @@ pub(crate) struct ChildSpec<'a> {
 }
 pub(crate) struct Captured {
     pub status: Option<ExitStatus>,
-    pub stdout: Vec<u8>,
-    pub stderr: Vec<u8>,
-    pub stopped: Option<ErrorKind>,
+    pub stdout: Capped,
+    pub stderr: Capped,
+    pub stopped: Option<(ErrorKind, String)>,
 }
 struct Tree {
     child: Box<dyn ChildWrapper>,
@@ -48,16 +48,19 @@ pub(crate) async fn supervise(
     let stdin = tree.child.stdin().take();
     let stdout = tree.child.stdout().take();
     let stderr = tree.child.stderr().take();
-    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let (mut out, mut err) = (Capped::default(), Capped::default());
     let finished = {
         let io = async {
             let (status, (), out_error, err_error) = tokio::join!(
                 tree.child.wait(),
                 feed(stdin, spec.input),
-                drain(stdout, &mut out, usize::MAX),
-                drain(stderr, &mut err, 4096),
+                drain(stdout, &mut out),
+                drain(stderr, &mut err),
             );
-            Ok::<_, io::Error>((status?, out_error?.or(err_error?)))
+            let status = status?;
+            out_error?;
+            err_error?;
+            Ok::<_, io::Error>(status)
         };
         tokio::pin!(io);
         tokio::select! {
@@ -68,7 +71,7 @@ pub(crate) async fn supervise(
     };
     match finished {
         Ok(result) => {
-            let (status, _) = result?;
+            let status = result?;
             let _ = tree.child.start_kill();
             tree.reaped = true;
             Ok(Captured {
@@ -79,12 +82,15 @@ pub(crate) async fn supervise(
             })
         }
         Err(kind) => {
-            reap_killed(&mut tree).await?;
+            let message = match reap_killed(&mut tree).await {
+                Ok(()) => "invoke stopped".to_owned(),
+                Err(error) => format!("invoke stopped; {error}"),
+            };
             Ok(Captured {
                 status: None,
                 stdout: out,
                 stderr: err,
-                stopped: Some(kind),
+                stopped: Some((kind, message)),
             })
         }
     }
@@ -123,7 +129,7 @@ impl Drop for ReapTimer {
     }
 }
 async fn reap_killed(tree: &mut Tree) -> io::Result<()> {
-    tree.child.start_kill()?;
+    let kill_error = tree.child.start_kill().err();
     let (cancel, cancelled) = std::sync::mpsc::channel();
     let (bound, bounded) = tokio::sync::oneshot::channel();
     let thread = std::thread::Builder::new()
@@ -135,37 +141,161 @@ async fn reap_killed(tree: &mut Tree) -> io::Result<()> {
             ) {
                 let _ = bound.send(());
             }
-        })?;
+        });
+    let thread = match thread {
+        Ok(thread) => thread,
+        Err(error) => {
+            return termination_result(
+                kill_error,
+                Err(io::Error::other(format!(
+                    "reap bound could not start: {error}"
+                ))),
+            );
+        }
+    };
     let _timer = ReapTimer {
         cancel: Some(cancel),
         thread: Some(thread),
     };
+    let reaped = reap_status(
+        async {
+            tree.child.wait().await?;
+            tree.reaped = true;
+            Ok(())
+        },
+        async {
+            let _ = bounded.await;
+        },
+    )
+    .await;
+    termination_result(kill_error, reaped)
+}
+async fn reap_status(
+    wait: impl Future<Output = io::Result<()>>,
+    bound: impl Future<Output = ()>,
+) -> io::Result<()> {
     tokio::select! {
         biased;
-        status = tree.child.wait() => { status?; tree.reaped = true; Ok(()) },
-        _ = bounded => Err(io::Error::new(io::ErrorKind::TimedOut, "killed child could not be reaped")),
+        status = wait => status.map_err(|error| io::Error::other(format!("reap failed: {error}"))),
+        () = bound => Err(io::Error::new(io::ErrorKind::TimedOut, "child not reaped within 5 seconds")),
     }
 }
+fn termination_result(kill: Option<io::Error>, reap: io::Result<()>) -> io::Result<()> {
+    match (kill, reap) {
+        (None, Ok(())) => Ok(()),
+        (Some(kill), Ok(())) => Err(io::Error::other(format!("kill failed: {kill}"))),
+        (None, Err(reap)) => Err(reap),
+        (Some(kill), Err(reap)) => Err(io::Error::other(format!("kill failed: {kill}; {reap}"))),
+    }
+}
+
 async fn feed(stdin: Option<tokio::process::ChildStdin>, input: &[u8]) {
     let Some(mut stdin) = stdin else { return };
     let _ = stdin.write_all(input).await;
     let _ = stdin.shutdown().await;
 }
-async fn drain<R: AsyncRead + Unpin>(
-    pipe: Option<R>,
-    sink: &mut Vec<u8>,
-    cap: usize,
-) -> io::Result<Option<()>> {
-    let Some(mut pipe) = pipe else {
-        return Ok(None);
-    };
+#[derive(Default)]
+pub(crate) struct Capped {
+    pub bytes: Vec<u8>,
+    pub truncated: bool,
+}
+async fn drain<R: AsyncRead + Unpin>(pipe: Option<R>, sink: &mut Capped) -> io::Result<()> {
+    let Some(mut pipe) = pipe else { return Ok(()) };
     let mut chunk = vec![0_u8; 8 * 1024];
     loop {
         match pipe.read(&mut chunk).await {
-            Ok(0) => return Ok(None),
-            Ok(n) => sink.extend_from_slice(&chunk[..n.min(cap.saturating_sub(sink.len()))]),
+            Ok(0) => return Ok(()),
+            Ok(n) => {
+                let kept = n.min(crate::MAX_OUTPUT_BYTES.saturating_sub(sink.bytes.len()));
+                sink.bytes.extend_from_slice(&chunk[..kept]);
+                sink.truncated |= kept < n;
+            }
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
             Err(error) => return Err(error),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{future, time::Duration};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[tokio::test]
+    async fn capture_keeps_exactly_the_limit_while_draining_excess() {
+        let (mut writer, reader) = tokio::io::duplex(1024);
+        let sent = async {
+            writer.write_all(&vec![b'x'; 1024 * 1024]).await.unwrap();
+            writer.shutdown().await.unwrap();
+        };
+        let mut capped = Capped::default();
+        let ((), result) = tokio::join!(sent, drain(Some(reader), &mut capped));
+        result.unwrap();
+        assert_eq!(capped.bytes.len(), crate::MAX_OUTPUT_BYTES);
+        assert!(capped.truncated);
+    }
+
+    #[tokio::test]
+    async fn kill_and_reap_errors_are_named() {
+        let error = reap_status(future::pending(), future::ready(()))
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("not reaped within 5 seconds"));
+        let error = termination_result(Some(io::Error::other("denied")), Err(error)).unwrap_err();
+        assert!(error.to_string().contains("kill failed: denied"));
+        assert!(error.to_string().contains("not reaped"));
+        let error = termination_result(Some(io::Error::other("denied")), Ok(())).unwrap_err();
+        assert!(error.to_string().contains("kill failed: denied"));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn controlled_timeout_uses_real_native_group_termination_path() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let script = format!(
+            "import os,socket; s=socket.create_connection(('127.0.0.1',{port})); pid=os.fork(); s.sendall(b'C' if pid==0 else b'P'); s.recv(1)"
+        );
+        let (expire, expired) = tokio::sync::oneshot::channel();
+        let task = tokio::spawn(async move {
+            let env = crate::Env::new();
+            let spec = ChildSpec {
+                program: Path::new("/usr/bin/python3"),
+                args: vec!["-c".into(), script.into()],
+                cwd: Path::new("/"),
+                input: b"null",
+                env: &env,
+            };
+            supervise(&spec, async {
+                expired.await.unwrap();
+                ErrorKind::TimedOut
+            })
+            .await
+            .unwrap()
+        });
+        let (mut stream, _) = tokio::time::timeout(Duration::from_secs(1800), listener.accept())
+            .await
+            .unwrap()
+            .unwrap();
+        let mut ready = [0; 2];
+        tokio::time::timeout(Duration::from_secs(1800), stream.read_exact(&mut ready))
+            .await
+            .unwrap()
+            .unwrap();
+        ready.sort();
+        assert_eq!(&ready, b"CP");
+        expire.send(()).unwrap();
+        let captured = task.await.unwrap();
+        assert!(matches!(captured.stopped, Some((ErrorKind::TimedOut, _))));
+        assert!(captured.status.is_none());
+        assert_eq!(
+            tokio::time::timeout(Duration::from_secs(1800), stream.read_u8())
+                .await
+                .unwrap()
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::UnexpectedEof
+        );
     }
 }

@@ -2,17 +2,17 @@
   "crate_totals": [
     {
       "crate": "sc-invoke",
-      "prod": 591,
-      "prod_test": 615,
-      "test": 24,
-      "total": 625
+      "prod": 543,
+      "prod_test": 647,
+      "test": 104,
+      "total": 662
     }
   ],
-  "elapsed_ms": 1,
+  "elapsed_ms": 0,
   "files": [
     {
       "crate": "sc-invoke",
-      "path": "sc-invoke/src/async/mod.rs",
+      "path": "sc-invoke/src/invoker.rs",
       "prod": 77,
       "prod_test": 77,
       "test": 0,
@@ -21,34 +21,26 @@
     {
       "crate": "sc-invoke",
       "path": "sc-invoke/src/lib.rs",
-      "prod": 88,
-      "prod_test": 88,
+      "prod": 82,
+      "prod_test": 82,
       "test": 0,
-      "total": 90
+      "total": 85
     },
     {
       "crate": "sc-invoke",
       "path": "sc-invoke/src/process.rs",
-      "prod": 167,
-      "prod_test": 167,
-      "test": 0,
-      "total": 171
+      "prod": 212,
+      "prod_test": 292,
+      "test": 80,
+      "total": 301
     },
     {
       "crate": "sc-invoke",
       "path": "sc-invoke/src/spec.rs",
-      "prod": 160,
-      "prod_test": 184,
+      "prod": 172,
+      "prod_test": 196,
       "test": 24,
-      "total": 186
-    },
-    {
-      "crate": "sc-invoke",
-      "path": "sc-invoke/src/sync/mod.rs",
-      "prod": 99,
-      "prod_test": 99,
-      "test": 0,
-      "total": 100
+      "total": 198
     }
   ],
   "findings": [],
