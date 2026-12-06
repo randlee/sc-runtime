@@ -8,7 +8,7 @@
 //!
 //! - Input is validated once, by type: [`ScheduleName`], [`CronExpr`],
 //!   [`RunTimeout`], [`Timestamp`], within the [limits](MAX_PAYLOAD_BYTES).
-//! - [`Scheduler::start`] checks the expression has a future occurrence
+//! - `Scheduler::start` checks the expression has a future occurrence
 //!   before anything is written, draws a per-schedule jitter and stores the
 //!   first run time.
 //! - [`Scheduler::spawn_worker`] starts one tokio task that runs every
@@ -18,7 +18,7 @@
 //!   skips a tick whose previous run is still in flight and handles missed
 //!   ticks per [`MissedTickPolicy`].
 //! - A schedule can be switched off and on again with
-//!   [`Scheduler::set_enabled`] without rewriting its row (REQ-CRON-0014),
+//!   `Scheduler::set_enabled` without rewriting its row (REQ-CRON-0014),
 //!   and its stop check answers [`StopDecision::Continue`], `Disable` or
 //!   `Delete` (REQ-CRON-0005).
 //! - The worker runs the row's [`HookTarget`]: a Rust [`Job`], or
@@ -41,8 +41,8 @@
 //!
 //! # Runtime requirements
 //!
-//! - [`Scheduler::start`] and [`Scheduler::stop`] are synchronous with
-//!   [`BlockingCronStorage`]. [`CronStorage`] uses the async methods.
+//! - `Scheduler::start` and `Scheduler::stop` are synchronous with
+//!   `BlockingCronStorage`. [`CronStorage`] uses the async methods.
 //! - Run timeouts are cooperative (see [`Job`]); use a multi-thread tokio
 //!   runtime so a misbehaving job cannot stall the worker.
 //! - Stop the worker by awaiting [`WorkerHandle::shutdown`]; dropping the

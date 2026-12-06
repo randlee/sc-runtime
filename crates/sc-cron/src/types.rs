@@ -318,7 +318,7 @@ fn check_monty_source_len(source: &str) -> Result<(), String> {
 /// `payload` is opaque to the scheduler and handed to the [`Job`](crate::Job)
 /// on every stop check and run. Its compact JSON encoding is limited to
 /// [`MAX_PAYLOAD_BYTES`](crate::MAX_PAYLOAD_BYTES), checked by
-/// [`ScheduleSpec::new`], by [`Scheduler::start`](crate::Scheduler::start)
+/// [`ScheduleSpec::new`], by `Scheduler::start`
 /// and by the store, with one rule. `hook` says whether the row calls that
 /// job or a Python file.
 #[derive(Clone, PartialEq)]
@@ -605,7 +605,7 @@ pub enum StopDecision {
     /// Run this tick.
     Continue,
     /// Keep the schedule but stop firing it, with this reason; it can be
-    /// enabled again with [`Scheduler::set_enabled`](crate::Scheduler::set_enabled).
+    /// enabled again with `Scheduler::set_enabled`.
     /// The reason is kept as the schedule's last outcome, [`RunOutcome::Refused`].
     Disable(String),
     /// End the schedule with this reason (ADR-CRON-0007). Its row is kept as

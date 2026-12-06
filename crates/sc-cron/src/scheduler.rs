@@ -1,6 +1,6 @@
 //! The scheduler: starts and stops schedules and spawns the worker that runs them.
 //!
-//! [`Scheduler::start`] checks the payload size and that the expression has
+//! `Scheduler::start` checks the payload size and that the expression has
 //! a future occurrence before anything is written (name, expression and
 //! timeout are already valid by type), draws the schedule's jitter, computes
 //! its first run and stores it. [`Scheduler::spawn_worker`] starts the one
@@ -209,7 +209,7 @@ impl<C: Clock, J: JitterSource> Core<C, J> {
     }
 }
 
-/// Starts, stops and runs schedules kept in a [`ScheduleStore`].
+/// Starts, stops and runs schedules kept in a cron storage adapter.
 ///
 /// # Examples
 ///
@@ -347,7 +347,7 @@ where
 
     /// Returns the row ceiling the store enforces.
     ///
-    /// This is [`ScheduleStore::limits`]. The scheduler does not keep another
+    /// This is the store's limit. The scheduler does not keep another
     /// copy.
     pub fn limits(&self) -> ScheduleLimits {
         self.core.store.limits()
@@ -444,7 +444,7 @@ where
     /// it: a run that came due while it was disabled counts as missed and is
     /// handled per the [`MissedTickPolicy`]. A run in flight when it is
     /// disabled is cancelled and records nothing, as with
-    /// [`Scheduler::stop`]. This scheduler's worker is told at once. A worker
+    /// `Scheduler::stop`. This scheduler's worker is told at once. A worker
     /// in another process or on another scheduler is not told: it notices the
     /// change at its next reload, at most [`Scheduler::with_reload_poll`]
     /// (default 30 s) after the write, or for a disable when its next tick
@@ -464,7 +464,7 @@ where
 
     /// Sets the `enabled` flag of every named active schedule in one store
     /// transaction (REQ-CRON-0017), and tells this scheduler's worker as
-    /// [`Scheduler::set_enabled`] does (REQ-CRON-0014).
+    /// `Scheduler::set_enabled` does (REQ-CRON-0014).
     ///
     /// Another connection sees every flag of the list change at once, or
     /// none. A worker in another process notices at its next reload. This
@@ -486,18 +486,18 @@ where
     /// listed other schedule's flag, in one store transaction (REQ-CRON-0017).
     ///
     /// The jitter, the next run and the creation time come from the injected
-    /// sources, as [`Scheduler::start`] does, and the same checks run before
+    /// sources, as `Scheduler::start` does, and the same checks run before
     /// anything is written. A new name is created; an ended name is restarted
     /// in place; an active name is replaced in place with its generation
     /// raised, so a run of the old generation is fenced. The worker is told as
-    /// [`Scheduler::set_enabled`] does. This lets a caller keep "at most one
+    /// `Scheduler::set_enabled` does. This lets a caller keep "at most one
     /// of these schedules enabled" across a create or an update, which
-    /// [`Scheduler::start`] (always enabled, `AlreadyActive` for an active
+    /// `Scheduler::start` (always enabled, `AlreadyActive` for an active
     /// name) cannot. This calls the store asynchronously.
     ///
     /// # Errors
     ///
-    /// As [`Scheduler::start`] for the spec; [`CronError::InvalidSpec`] if
+    /// As `Scheduler::start` for the spec; [`CronError::InvalidSpec`] if
     /// `flags` names `spec`'s schedule; [`CronError::NotFound`] naming a
     /// listed schedule that is not active, with nothing written; or the
     /// store's errors.
