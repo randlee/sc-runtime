@@ -1,0 +1,297 @@
+pub mod sc_storage
+pub mod sc_storage::blocking
+pub mod sc_storage::blocking::conformance
+pub struct sc_storage::blocking::conformance::BlockingMemoryStorage
+impl sc_storage::blocking::conformance::BlockingMemoryStorage
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::fail_next_commit_with_conflict(&self)
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::hold_commit(&self) -> sc_storage::conformance::CommitGate
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::new() -> Self
+impl sc_storage::blocking::BlockingAtomicStorage for sc_storage::blocking::conformance::BlockingMemoryStorage
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::transaction<R, F>(&self, sc_storage::TransactionSpec, F) -> core::result::Result<R, sc_storage::StorageError> where F: core::ops::function::FnMut(&mut sc_storage::blocking::BlockingTransaction<'_>) -> core::result::Result<R, sc_storage::StorageError>
+impl<T: sc_storage::StorageRow> sc_storage::blocking::BlockingStorage<T> for sc_storage::blocking::conformance::BlockingMemoryStorage
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::read(&self, &[sc_storage::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::read_all(&self) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::write(&self, &T) -> core::result::Result<(), sc_storage::StorageError>
+impl<T: sc_storage::StorageRow> sc_storage::blocking::BlockingStorageQuery<T> for sc_storage::blocking::conformance::BlockingMemoryStorage
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::count(&self, &sc_storage::Filter) -> core::result::Result<u64, sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::delete(&self, &[sc_storage::StorageValue]) -> core::result::Result<bool, sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::read_where(&self, &sc_storage::Filter, &sc_storage::Order, core::num::nonzero::NonZeroU32) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::read_only_transaction_refuses_writes<S>(&S) -> core::result::Result<(), sc_storage::StorageError> where S: sc_storage::blocking::BlockingAtomicStorage + sc_storage::blocking::BlockingStorage<sc_storage::conformance::Item>
+pub fn sc_storage::blocking::conformance::read_where_count_delete_match_async<S: sc_storage::blocking::BlockingStorageQuery<sc_storage::conformance::Item>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::run_blocking_suite<A, F>(F) -> core::result::Result<(), sc_storage::StorageError> where A: sc_storage::blocking::BlockingAtomicStorage + sc_storage::blocking::BlockingStorage<sc_storage::conformance::Item> + sc_storage::blocking::BlockingStorageQuery<sc_storage::conformance::Item>, F: core::ops::function::Fn() -> A
+pub fn sc_storage::blocking::conformance::transaction_commits<S>(&S) -> core::result::Result<(), sc_storage::StorageError> where S: sc_storage::blocking::BlockingAtomicStorage + sc_storage::blocking::BlockingStorage<sc_storage::conformance::Item>
+pub fn sc_storage::blocking::conformance::transaction_query_matches_plain_query<S>(&S) -> core::result::Result<(), sc_storage::StorageError> where S: sc_storage::blocking::BlockingAtomicStorage + sc_storage::blocking::BlockingStorageQuery<sc_storage::conformance::Item>
+pub fn sc_storage::blocking::conformance::transaction_retries_conflict<S: sc_storage::blocking::BlockingAtomicStorage>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::transaction_rolls_back<S>(&S) -> core::result::Result<(), sc_storage::StorageError> where S: sc_storage::blocking::BlockingAtomicStorage + sc_storage::blocking::BlockingStorage<sc_storage::conformance::Item>
+pub struct sc_storage::blocking::BlockingTransaction<'t>
+impl<'t> sc_storage::blocking::BlockingTransaction<'t>
+pub fn sc_storage::blocking::BlockingTransaction<'t>::count<T: sc_storage::StorageRow>(&mut self, &sc_storage::Filter) -> core::result::Result<u64, sc_storage::StorageError>
+pub fn sc_storage::blocking::BlockingTransaction<'t>::finish<R>(self, core::result::Result<R, sc_storage::StorageError>) -> core::result::Result<R, sc_storage::StorageError>
+pub fn sc_storage::blocking::BlockingTransaction<'t>::insert<T: sc_storage::StorageRow>(&mut self, &T) -> core::result::Result<(), sc_storage::StorageError>
+pub fn sc_storage::blocking::BlockingTransaction<'t>::new(&'t mut dyn sc_storage::blocking::BlockingTransactionDriver, sc_storage::TransactionMode) -> Self
+pub fn sc_storage::blocking::BlockingTransaction<'t>::read<T: sc_storage::StorageRow>(&mut self, &[sc_storage::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::StorageError>
+pub fn sc_storage::blocking::BlockingTransaction<'t>::read_where<T: sc_storage::StorageRow>(&mut self, &sc_storage::Filter, &sc_storage::Order, core::num::nonzero::NonZeroU32) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub fn sc_storage::blocking::BlockingTransaction<'t>::write<T: sc_storage::StorageRow>(&mut self, &T) -> core::result::Result<(), sc_storage::StorageError>
+pub trait sc_storage::blocking::BlockingAtomicStorage: core::marker::Send + core::marker::Sync
+pub fn sc_storage::blocking::BlockingAtomicStorage::transaction<R, F>(&self, sc_storage::TransactionSpec, F) -> core::result::Result<R, sc_storage::StorageError> where F: core::ops::function::FnMut(&mut sc_storage::blocking::BlockingTransaction<'_>) -> core::result::Result<R, sc_storage::StorageError>
+impl sc_storage::blocking::BlockingAtomicStorage for sc_storage::blocking::conformance::BlockingMemoryStorage
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::transaction<R, F>(&self, sc_storage::TransactionSpec, F) -> core::result::Result<R, sc_storage::StorageError> where F: core::ops::function::FnMut(&mut sc_storage::blocking::BlockingTransaction<'_>) -> core::result::Result<R, sc_storage::StorageError>
+pub trait sc_storage::blocking::BlockingStorage<T: sc_storage::StorageRow>: core::marker::Send + core::marker::Sync
+pub fn sc_storage::blocking::BlockingStorage::read(&self, &[sc_storage::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::StorageError>
+pub fn sc_storage::blocking::BlockingStorage::read_all(&self) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub fn sc_storage::blocking::BlockingStorage::write(&self, &T) -> core::result::Result<(), sc_storage::StorageError>
+impl<T: sc_storage::StorageRow> sc_storage::blocking::BlockingStorage<T> for sc_storage::blocking::conformance::BlockingMemoryStorage
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::read(&self, &[sc_storage::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::read_all(&self) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::write(&self, &T) -> core::result::Result<(), sc_storage::StorageError>
+pub trait sc_storage::blocking::BlockingStorageQuery<T: sc_storage::StorageRow>: sc_storage::blocking::BlockingStorage<T>
+pub fn sc_storage::blocking::BlockingStorageQuery::count(&self, &sc_storage::Filter) -> core::result::Result<u64, sc_storage::StorageError>
+pub fn sc_storage::blocking::BlockingStorageQuery::delete(&self, &[sc_storage::StorageValue]) -> core::result::Result<bool, sc_storage::StorageError>
+pub fn sc_storage::blocking::BlockingStorageQuery::read_where(&self, &sc_storage::Filter, &sc_storage::Order, core::num::nonzero::NonZeroU32) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+impl<T: sc_storage::StorageRow> sc_storage::blocking::BlockingStorageQuery<T> for sc_storage::blocking::conformance::BlockingMemoryStorage
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::count(&self, &sc_storage::Filter) -> core::result::Result<u64, sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::delete(&self, &[sc_storage::StorageValue]) -> core::result::Result<bool, sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::read_where(&self, &sc_storage::Filter, &sc_storage::Order, core::num::nonzero::NonZeroU32) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub trait sc_storage::blocking::BlockingTransactionDriver: core::marker::Send
+pub fn sc_storage::blocking::BlockingTransactionDriver::count(&mut self, sc_storage::RowDescription, &sc_storage::Filter) -> core::result::Result<u64, sc_storage::StorageError>
+pub fn sc_storage::blocking::BlockingTransactionDriver::insert(&mut self, sc_storage::RowDescription, alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<(), sc_storage::StorageError>
+pub fn sc_storage::blocking::BlockingTransactionDriver::read(&mut self, sc_storage::RowDescription, &[sc_storage::StorageValue]) -> core::result::Result<core::option::Option<alloc::vec::Vec<sc_storage::StorageValue>>, sc_storage::StorageError>
+pub fn sc_storage::blocking::BlockingTransactionDriver::read_where(&mut self, sc_storage::RowDescription, &sc_storage::Filter, &sc_storage::Order, core::num::nonzero::NonZeroU32) -> core::result::Result<alloc::vec::Vec<alloc::vec::Vec<sc_storage::StorageValue>>, sc_storage::StorageError>
+pub fn sc_storage::blocking::BlockingTransactionDriver::transaction_aborted(&self, &sc_storage::StorageError) -> bool
+pub fn sc_storage::blocking::BlockingTransactionDriver::write(&mut self, sc_storage::RowDescription, alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<(), sc_storage::StorageError>
+pub mod sc_storage::conformance
+pub struct sc_storage::conformance::BlockingMemoryStorage
+impl sc_storage::blocking::conformance::BlockingMemoryStorage
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::fail_next_commit_with_conflict(&self)
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::hold_commit(&self) -> sc_storage::conformance::CommitGate
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::new() -> Self
+impl sc_storage::blocking::BlockingAtomicStorage for sc_storage::blocking::conformance::BlockingMemoryStorage
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::transaction<R, F>(&self, sc_storage::TransactionSpec, F) -> core::result::Result<R, sc_storage::StorageError> where F: core::ops::function::FnMut(&mut sc_storage::blocking::BlockingTransaction<'_>) -> core::result::Result<R, sc_storage::StorageError>
+impl<T: sc_storage::StorageRow> sc_storage::blocking::BlockingStorage<T> for sc_storage::blocking::conformance::BlockingMemoryStorage
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::read(&self, &[sc_storage::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::read_all(&self) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::write(&self, &T) -> core::result::Result<(), sc_storage::StorageError>
+impl<T: sc_storage::StorageRow> sc_storage::blocking::BlockingStorageQuery<T> for sc_storage::blocking::conformance::BlockingMemoryStorage
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::count(&self, &sc_storage::Filter) -> core::result::Result<u64, sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::delete(&self, &[sc_storage::StorageValue]) -> core::result::Result<bool, sc_storage::StorageError>
+pub fn sc_storage::blocking::conformance::BlockingMemoryStorage::read_where(&self, &sc_storage::Filter, &sc_storage::Order, core::num::nonzero::NonZeroU32) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub struct sc_storage::conformance::CommitGate
+impl sc_storage::conformance::CommitGate
+pub fn sc_storage::conformance::CommitGate::release(&self)
+pub fn sc_storage::conformance::CommitGate::wait_parked(&self)
+pub struct sc_storage::conformance::Item
+pub sc_storage::conformance::Item::id: i64
+pub sc_storage::conformance::Item::label: alloc::string::String
+pub sc_storage::conformance::Item::ratio: f64
+pub sc_storage::conformance::Item::score: core::option::Option<i64>
+impl sc_storage::StorageRow for sc_storage::conformance::Item
+pub const sc_storage::conformance::Item::COLUMNS: &'static [&'static str]
+pub const sc_storage::conformance::Item::KEY_COLUMNS: &'static [&'static str]
+pub const sc_storage::conformance::Item::TABLE: &'static str
+pub fn sc_storage::conformance::Item::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
+pub fn sc_storage::conformance::Item::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+pub struct sc_storage::conformance::MemoryStorage
+impl sc_storage::conformance::MemoryStorage
+pub fn sc_storage::conformance::MemoryStorage::fail_next_commit_with_conflict(&self)
+pub fn sc_storage::conformance::MemoryStorage::hold_commit(&self) -> sc_storage::conformance::CommitGate
+pub fn sc_storage::conformance::MemoryStorage::new() -> Self
+impl sc_storage::AtomicStorage for sc_storage::conformance::MemoryStorage
+pub async fn sc_storage::conformance::MemoryStorage::transaction<R, F>(&self, &sc_storage::TransactionSpec, F) -> core::result::Result<R, sc_storage::StorageError> where R: core::marker::Send, F: for<'a> core::ops::function::FnMut(&'a mut sc_storage::Transaction<'_>) -> sc_storage::TransactionFuture<'a, R> + core::marker::Send
+impl<T: sc_storage::StorageRow> sc_storage::Storage<T> for sc_storage::conformance::MemoryStorage
+pub async fn sc_storage::conformance::MemoryStorage::read(&self, &[sc_storage::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::StorageError>
+pub async fn sc_storage::conformance::MemoryStorage::read_all(&self) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub async fn sc_storage::conformance::MemoryStorage::write(&self, &T) -> core::result::Result<(), sc_storage::StorageError>
+impl<T: sc_storage::StorageRow> sc_storage::StorageQuery<T> for sc_storage::conformance::MemoryStorage
+pub async fn sc_storage::conformance::MemoryStorage::count(&self, &sc_storage::Filter) -> core::result::Result<u64, sc_storage::StorageError>
+pub async fn sc_storage::conformance::MemoryStorage::delete(&self, &[sc_storage::StorageValue]) -> core::result::Result<bool, sc_storage::StorageError>
+pub async fn sc_storage::conformance::MemoryStorage::read_where(&self, &sc_storage::Filter, &sc_storage::Order, core::num::nonzero::NonZeroU32) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub struct sc_storage::conformance::NullableWrite
+pub sc_storage::conformance::NullableWrite::payload: alloc::string::String
+impl sc_storage::StorageRow for sc_storage::conformance::NullableWrite
+pub const sc_storage::conformance::NullableWrite::COLUMNS: &'static [&'static str]
+pub const sc_storage::conformance::NullableWrite::KEY_COLUMNS: &'static [&'static str]
+pub const sc_storage::conformance::NullableWrite::TABLE: &'static str
+pub fn sc_storage::conformance::NullableWrite::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
+pub fn sc_storage::conformance::NullableWrite::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+pub struct sc_storage::conformance::Pair
+pub sc_storage::conformance::Pair::payload: alloc::vec::Vec<u8>
+pub sc_storage::conformance::Pair::sequence: i64
+pub sc_storage::conformance::Pair::tenant: alloc::string::String
+impl sc_storage::StorageRow for sc_storage::conformance::Pair
+pub const sc_storage::conformance::Pair::COLUMNS: &'static [&'static str]
+pub const sc_storage::conformance::Pair::KEY_COLUMNS: &'static [&'static str]
+pub const sc_storage::conformance::Pair::TABLE: &'static str
+pub fn sc_storage::conformance::Pair::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
+pub fn sc_storage::conformance::Pair::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+pub const sc_storage::conformance::MYSQL_CREATE_STATEMENTS: &[&str]
+pub const sc_storage::conformance::POSTGRES_CREATE_STATEMENTS: &[&str]
+pub fn sc_storage::conformance::assert_constraint_failure(&sc_storage::StorageError, &str)
+pub async fn sc_storage::conformance::conflicts_exhaust_the_retry_bound<S: sc_storage::AtomicStorage>(&S, usize)
+pub async fn sc_storage::conformance::constraint_failure_is_typed<S>(&S, &str) -> core::result::Result<(), sc_storage::StorageError> where S: sc_storage::AtomicStorage + sc_storage::Storage<sc_storage::conformance::Item>
+pub async fn sc_storage::conformance::count_each_filter<S: sc_storage::StorageQuery<sc_storage::conformance::Item>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::deadline_failure_is_typed<F, T, P, H, E>(F, P, H, E, &str, bool) where F: core::future::future::Future<Output = core::result::Result<T, sc_storage::StorageError>>, P: core::future::future::Future<Output = ()>, H: core::future::future::Future<Output = ()>, E: core::future::future::Future<Output = ()>
+pub async fn sc_storage::conformance::delete_keeps_row_sharing_first_key<S: sc_storage::StorageQuery<sc_storage::conformance::Pair>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::delete_true_then_false<S: sc_storage::StorageQuery<sc_storage::conformance::Item>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::equal_order_column_ascending_key<S: sc_storage::StorageQuery<sc_storage::conformance::Pair>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::is_null_and_is_not_null<S: sc_storage::StorageQuery<sc_storage::conformance::Item>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::missing_schema_is_schema_mismatch<S, C, T>(&S, &C, &T) -> core::result::Result<(), sc_storage::StorageError> where C: sc_storage::StorageRow + core::fmt::Debug, T: sc_storage::StorageRow + core::fmt::Debug, S: sc_storage::StorageQuery<C> + sc_storage::StorageQuery<T>
+pub async fn sc_storage::conformance::not_null_violation_is_constraint<S: sc_storage::Storage<sc_storage::conformance::Item>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::null_order_column_place<S: sc_storage::StorageQuery<sc_storage::conformance::Item>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::nullable_key_insert_refuses_duplicate<S: sc_storage::Storage<sc_storage::conformance::NullableWrite> + sc_storage::AtomicStorage>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::nullable_key_write_replaces<S: sc_storage::Storage<sc_storage::conformance::NullableWrite>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::read_only_transaction_refuses_mutations<S>(&S) -> core::result::Result<(), sc_storage::StorageError> where S: sc_storage::AtomicStorage + sc_storage::Storage<sc_storage::conformance::Item>
+pub async fn sc_storage::conformance::read_where_each_operator<S: sc_storage::StorageQuery<sc_storage::conformance::Item>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::read_where_one_condition_descending_limit<S: sc_storage::StorageQuery<sc_storage::conformance::Item>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::read_where_two_conditions<S: sc_storage::StorageQuery<sc_storage::conformance::Item>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::run_async_suite<A, F>(F) -> core::result::Result<(), sc_storage::StorageError> where A: sc_storage::AtomicStorage + sc_storage::Storage<sc_storage::conformance::Item> + sc_storage::Storage<sc_storage::conformance::Pair> + sc_storage::StorageQuery<sc_storage::conformance::Item> + sc_storage::StorageQuery<sc_storage::conformance::Pair>, F: core::ops::function::Fn() -> A
+pub fn sc_storage::conformance::run_blocking_suite<A, F>(F) -> core::result::Result<(), sc_storage::StorageError> where A: sc_storage::blocking::BlockingAtomicStorage + sc_storage::blocking::BlockingStorage<sc_storage::conformance::Item> + sc_storage::blocking::BlockingStorageQuery<sc_storage::conformance::Item>, F: core::ops::function::Fn() -> A
+pub async fn sc_storage::conformance::serialized_transaction_times_out_behind_first<S, T, A, R, I, L>(&S, &T, A, R, I, L) -> core::result::Result<(), sc_storage::StorageError> where S: sc_storage::AtomicStorage + sc_storage::Storage<sc_storage::conformance::Item>, T: sc_storage::AtomicStorage + sc_storage::Storage<sc_storage::conformance::Item>, A: core::ops::function::FnOnce() + core::marker::Send + 'static, R: core::future::future::Future<Output = ()> + core::marker::Send + 'static, I: core::future::future::Future<Output = ()>, L: core::ops::function::FnOnce()
+pub async fn sc_storage::conformance::server_transactions_prevent_write_skew<S, W, E>(&S, W) -> core::result::Result<(), sc_storage::StorageError> where S: sc_storage::AtomicStorage + sc_storage::Storage<sc_storage::conformance::Item>, W: core::ops::function::Fn() -> E + core::marker::Send + core::marker::Sync + 'static, E: core::future::future::Future<Output = ()> + core::marker::Send + 'static
+pub async fn sc_storage::conformance::server_transactions_retry_with_fresh_producers<S, W, E>(&S, W) -> core::result::Result<(), sc_storage::StorageError> where S: sc_storage::AtomicStorage + sc_storage::Storage<sc_storage::conformance::Item>, W: core::ops::function::Fn() -> E + core::marker::Send + core::marker::Sync + 'static, E: core::future::future::Future<Output = ()> + core::marker::Send + 'static
+pub async fn sc_storage::conformance::text_byte_order<S: sc_storage::StorageQuery<sc_storage::conformance::Item>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::text_with_quote_round_trips<S: sc_storage::Storage<sc_storage::conformance::Item>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::transaction_commits_two_row_types<S>(&S) -> core::result::Result<(), sc_storage::StorageError> where S: sc_storage::AtomicStorage + sc_storage::Storage<sc_storage::conformance::Item> + sc_storage::Storage<sc_storage::conformance::Pair>
+pub async fn sc_storage::conformance::transaction_handle_crud_and_queries<S>(&S) -> core::result::Result<(), sc_storage::StorageError> where S: sc_storage::AtomicStorage + sc_storage::Storage<sc_storage::conformance::Item> + sc_storage::Storage<sc_storage::conformance::Pair>
+pub async fn sc_storage::conformance::transaction_ignored_statement_error<S>(&S, bool) -> core::result::Result<(), sc_storage::StorageError> where S: sc_storage::AtomicStorage + sc_storage::Storage<sc_storage::conformance::Item>
+pub async fn sc_storage::conformance::transaction_read_where_honors_large_limit<S>(&S) -> core::result::Result<(), sc_storage::StorageError> where S: sc_storage::AtomicStorage + sc_storage::StorageQuery<sc_storage::conformance::Item>
+pub async fn sc_storage::conformance::transaction_retries_conflict<S: sc_storage::AtomicStorage>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::transaction_rolls_back_producer_error<S>(&S) -> core::result::Result<(), sc_storage::StorageError> where S: sc_storage::AtomicStorage + sc_storage::Storage<sc_storage::conformance::Item> + sc_storage::Storage<sc_storage::conformance::Pair>
+pub async fn sc_storage::conformance::transaction_value_error_and_borrowed_producer<S: sc_storage::AtomicStorage>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::two_column_key_write_read_replace_read_all<S: sc_storage::Storage<sc_storage::conformance::Pair>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::unknown_column_is_refused<S: sc_storage::StorageQuery<sc_storage::conformance::Item>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+pub async fn sc_storage::conformance::write_read_replace_read_all<S: sc_storage::Storage<sc_storage::conformance::Item>>(&S) -> core::result::Result<(), sc_storage::StorageError>
+#[non_exhaustive] pub enum sc_storage::FilterOperator
+pub sc_storage::FilterOperator::Eq
+pub sc_storage::FilterOperator::Ge
+pub sc_storage::FilterOperator::Gt
+pub sc_storage::FilterOperator::In
+pub sc_storage::FilterOperator::IsNotNull
+pub sc_storage::FilterOperator::IsNull
+pub sc_storage::FilterOperator::Le
+pub sc_storage::FilterOperator::Lt
+#[non_exhaustive] pub enum sc_storage::StorageErrorKind
+pub sc_storage::StorageErrorKind::Closed
+pub sc_storage::StorageErrorKind::Conflict
+pub sc_storage::StorageErrorKind::Constraint
+pub sc_storage::StorageErrorKind::Other
+pub sc_storage::StorageErrorKind::RolledBack
+pub sc_storage::StorageErrorKind::SchemaMismatch
+pub sc_storage::StorageErrorKind::Timeout
+pub sc_storage::StorageErrorKind::Unavailable
+#[non_exhaustive] pub enum sc_storage::StorageValue
+pub sc_storage::StorageValue::Blob(alloc::vec::Vec<u8>)
+pub sc_storage::StorageValue::Integer(i64)
+pub sc_storage::StorageValue::Null
+pub sc_storage::StorageValue::Real(f64)
+pub sc_storage::StorageValue::Text(alloc::string::String)
+impl sc_storage::StorageValue
+pub fn sc_storage::StorageValue::validate(&self) -> core::result::Result<(), sc_storage::StorageError>
+pub enum sc_storage::TransactionMode
+pub sc_storage::TransactionMode::ReadOnly
+pub sc_storage::TransactionMode::ReadWrite
+pub struct sc_storage::Condition
+impl sc_storage::Condition
+pub fn sc_storage::Condition::column(&self) -> &str
+pub fn sc_storage::Condition::is_not_null<T: sc_storage::StorageRow>(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, sc_storage::StorageError>
+pub fn sc_storage::Condition::is_null<T: sc_storage::StorageRow>(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, sc_storage::StorageError>
+pub fn sc_storage::Condition::new<T: sc_storage::StorageRow>(impl core::convert::Into<alloc::string::String>, sc_storage::FilterOperator, alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
+pub const fn sc_storage::Condition::operator(&self) -> sc_storage::FilterOperator
+pub fn sc_storage::Condition::values(&self) -> &[sc_storage::StorageValue]
+pub struct sc_storage::Filter
+impl sc_storage::Filter
+pub fn sc_storage::Filter::conditions(&self) -> &[sc_storage::Condition]
+pub fn sc_storage::Filter::new(alloc::vec::Vec<sc_storage::Condition>) -> core::result::Result<Self, sc_storage::StorageError>
+pub fn sc_storage::Filter::validate<T: sc_storage::StorageRow>(&self) -> core::result::Result<(), sc_storage::StorageError>
+pub struct sc_storage::Order
+impl sc_storage::Order
+pub fn sc_storage::Order::column(&self) -> &str
+pub const fn sc_storage::Order::is_descending(&self) -> bool
+pub fn sc_storage::Order::new<T: sc_storage::StorageRow>(impl core::convert::Into<alloc::string::String>, bool) -> core::result::Result<Self, sc_storage::StorageError>
+pub fn sc_storage::Order::validate<T: sc_storage::StorageRow>(&self) -> core::result::Result<(), sc_storage::StorageError>
+pub struct sc_storage::RowDescription
+pub sc_storage::RowDescription::columns: &'static [&'static str]
+pub sc_storage::RowDescription::key_columns: &'static [&'static str]
+pub sc_storage::RowDescription::table: &'static str
+impl sc_storage::RowDescription
+pub fn sc_storage::RowDescription::of<T: sc_storage::StorageRow>() -> Self
+pub struct sc_storage::StorageError
+impl sc_storage::StorageError
+pub const fn sc_storage::StorageError::code(&self) -> &'static str
+pub const fn sc_storage::StorageError::kind(&self) -> sc_storage::StorageErrorKind
+pub fn sc_storage::StorageError::new(sc_storage::StorageErrorKind, &'static str, impl core::convert::Into<alloc::string::String>, bool, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn sc_storage::StorageError::recovery(&self) -> &str
+pub const fn sc_storage::StorageError::retryable(&self) -> bool
+pub fn sc_storage::StorageError::with_source(self, impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> Self
+impl core::error::Error for sc_storage::StorageError
+pub fn sc_storage::StorageError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for sc_storage::StorageError
+pub fn sc_storage::StorageError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct sc_storage::Transaction<'t>
+impl<'t> sc_storage::Transaction<'t>
+pub async fn sc_storage::Transaction<'t>::count<T: sc_storage::StorageRow>(&mut self, &sc_storage::Filter) -> core::result::Result<u64, sc_storage::StorageError>
+pub fn sc_storage::Transaction<'t>::finish<R>(self, core::result::Result<R, sc_storage::StorageError>) -> core::result::Result<R, sc_storage::StorageError>
+pub async fn sc_storage::Transaction<'t>::insert<T: sc_storage::StorageRow>(&mut self, &T) -> core::result::Result<(), sc_storage::StorageError>
+pub fn sc_storage::Transaction<'t>::new(&'t mut dyn sc_storage::TransactionDriver, sc_storage::TransactionMode) -> Self
+pub async fn sc_storage::Transaction<'t>::read<T: sc_storage::StorageRow>(&mut self, &[sc_storage::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::StorageError>
+pub async fn sc_storage::Transaction<'t>::read_where<T: sc_storage::StorageRow>(&mut self, &sc_storage::Filter, &sc_storage::Order, core::num::nonzero::NonZeroU32) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub async fn sc_storage::Transaction<'t>::write<T: sc_storage::StorageRow>(&mut self, &T) -> core::result::Result<(), sc_storage::StorageError>
+#[non_exhaustive] pub struct sc_storage::TransactionSpec
+impl sc_storage::TransactionSpec
+pub const fn sc_storage::TransactionSpec::mode(&self) -> sc_storage::TransactionMode
+pub fn sc_storage::TransactionSpec::name(&self) -> &str
+pub fn sc_storage::TransactionSpec::new(impl core::convert::Into<alloc::string::String>, sc_storage::TransactionMode) -> Self
+pub trait sc_storage::AtomicStorage: core::marker::Send + core::marker::Sync
+pub fn sc_storage::AtomicStorage::transaction<R, F>(&self, &sc_storage::TransactionSpec, F) -> impl core::future::future::Future<Output = core::result::Result<R, sc_storage::StorageError>> + core::marker::Send where R: core::marker::Send, F: for<'a> core::ops::function::FnMut(&'a mut sc_storage::Transaction<'_>) -> sc_storage::TransactionFuture<'a, R> + core::marker::Send
+impl sc_storage::AtomicStorage for sc_storage::conformance::MemoryStorage
+pub async fn sc_storage::conformance::MemoryStorage::transaction<R, F>(&self, &sc_storage::TransactionSpec, F) -> core::result::Result<R, sc_storage::StorageError> where R: core::marker::Send, F: for<'a> core::ops::function::FnMut(&'a mut sc_storage::Transaction<'_>) -> sc_storage::TransactionFuture<'a, R> + core::marker::Send
+pub trait sc_storage::Storage<T: sc_storage::StorageRow>: core::marker::Send + core::marker::Sync
+pub fn sc_storage::Storage::read(&self, &[sc_storage::StorageValue]) -> impl core::future::future::Future<Output = core::result::Result<core::option::Option<T>, sc_storage::StorageError>> + core::marker::Send
+pub fn sc_storage::Storage::read_all(&self) -> impl core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>> + core::marker::Send
+pub fn sc_storage::Storage::write(&self, &T) -> impl core::future::future::Future<Output = core::result::Result<(), sc_storage::StorageError>> + core::marker::Send
+impl<T: sc_storage::StorageRow> sc_storage::Storage<T> for sc_storage::conformance::MemoryStorage
+pub async fn sc_storage::conformance::MemoryStorage::read(&self, &[sc_storage::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::StorageError>
+pub async fn sc_storage::conformance::MemoryStorage::read_all(&self) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub async fn sc_storage::conformance::MemoryStorage::write(&self, &T) -> core::result::Result<(), sc_storage::StorageError>
+pub trait sc_storage::StorageQuery<T: sc_storage::StorageRow>: sc_storage::Storage<T>
+pub fn sc_storage::StorageQuery::count(&self, &sc_storage::Filter) -> impl core::future::future::Future<Output = core::result::Result<u64, sc_storage::StorageError>> + core::marker::Send
+pub fn sc_storage::StorageQuery::delete(&self, &[sc_storage::StorageValue]) -> impl core::future::future::Future<Output = core::result::Result<bool, sc_storage::StorageError>> + core::marker::Send
+pub fn sc_storage::StorageQuery::read_where(&self, &sc_storage::Filter, &sc_storage::Order, core::num::nonzero::NonZeroU32) -> impl core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>> + core::marker::Send
+impl<T: sc_storage::StorageRow> sc_storage::StorageQuery<T> for sc_storage::conformance::MemoryStorage
+pub async fn sc_storage::conformance::MemoryStorage::count(&self, &sc_storage::Filter) -> core::result::Result<u64, sc_storage::StorageError>
+pub async fn sc_storage::conformance::MemoryStorage::delete(&self, &[sc_storage::StorageValue]) -> core::result::Result<bool, sc_storage::StorageError>
+pub async fn sc_storage::conformance::MemoryStorage::read_where(&self, &sc_storage::Filter, &sc_storage::Order, core::num::nonzero::NonZeroU32) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub trait sc_storage::StorageRow: core::marker::Sized + core::marker::Send + core::marker::Sync + 'static
+pub const sc_storage::StorageRow::COLUMNS: &'static [&'static str]
+pub const sc_storage::StorageRow::KEY_COLUMNS: &'static [&'static str]
+pub const sc_storage::StorageRow::TABLE: &'static str
+pub fn sc_storage::StorageRow::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
+pub fn sc_storage::StorageRow::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+impl sc_storage::StorageRow for sc_storage::conformance::Item
+pub const sc_storage::conformance::Item::COLUMNS: &'static [&'static str]
+pub const sc_storage::conformance::Item::KEY_COLUMNS: &'static [&'static str]
+pub const sc_storage::conformance::Item::TABLE: &'static str
+pub fn sc_storage::conformance::Item::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
+pub fn sc_storage::conformance::Item::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+impl sc_storage::StorageRow for sc_storage::conformance::NullableWrite
+pub const sc_storage::conformance::NullableWrite::COLUMNS: &'static [&'static str]
+pub const sc_storage::conformance::NullableWrite::KEY_COLUMNS: &'static [&'static str]
+pub const sc_storage::conformance::NullableWrite::TABLE: &'static str
+pub fn sc_storage::conformance::NullableWrite::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
+pub fn sc_storage::conformance::NullableWrite::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+impl sc_storage::StorageRow for sc_storage::conformance::Pair
+pub const sc_storage::conformance::Pair::COLUMNS: &'static [&'static str]
+pub const sc_storage::conformance::Pair::KEY_COLUMNS: &'static [&'static str]
+pub const sc_storage::conformance::Pair::TABLE: &'static str
+pub fn sc_storage::conformance::Pair::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
+pub fn sc_storage::conformance::Pair::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+pub trait sc_storage::TransactionDriver: core::marker::Send
+pub fn sc_storage::TransactionDriver::count<'a>(&'a mut self, sc_storage::RowDescription, &'a sc_storage::Filter) -> sc_storage::TransactionFuture<'a, u64>
+pub fn sc_storage::TransactionDriver::insert<'a>(&'a mut self, sc_storage::RowDescription, alloc::vec::Vec<sc_storage::StorageValue>) -> sc_storage::TransactionFuture<'a, ()>
+pub fn sc_storage::TransactionDriver::read<'a>(&'a mut self, sc_storage::RowDescription, &'a [sc_storage::StorageValue]) -> sc_storage::TransactionFuture<'a, core::option::Option<alloc::vec::Vec<sc_storage::StorageValue>>>
+pub fn sc_storage::TransactionDriver::read_where<'a>(&'a mut self, sc_storage::RowDescription, &'a sc_storage::Filter, &'a sc_storage::Order, core::num::nonzero::NonZeroU32) -> sc_storage::TransactionFuture<'a, alloc::vec::Vec<alloc::vec::Vec<sc_storage::StorageValue>>>
+pub fn sc_storage::TransactionDriver::transaction_aborted(&self, &sc_storage::StorageError) -> bool
+pub fn sc_storage::TransactionDriver::write<'a>(&'a mut self, sc_storage::RowDescription, alloc::vec::Vec<sc_storage::StorageValue>) -> sc_storage::TransactionFuture<'a, ()>
+pub fn sc_storage::key_values<T: sc_storage::StorageRow>(&T) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+pub fn sc_storage::validate_key<T: sc_storage::StorageRow>(&[sc_storage::StorageValue]) -> core::result::Result<(), sc_storage::StorageError>
+pub fn sc_storage::validate_row_type<T: sc_storage::StorageRow>() -> core::result::Result<(), sc_storage::StorageError>
+pub type sc_storage::TransactionFuture<'a, R> = core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<R, sc_storage::StorageError>> + core::marker::Send + 'a)>>
