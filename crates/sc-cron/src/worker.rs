@@ -1009,34 +1009,6 @@ where
         }
     }
 
-    async fn restore_refused_next(
-        &mut self,
-        schedule: &Schedule,
-        expected: DateTime<Utc>,
-        previous: DateTime<Utc>,
-    ) {
-        let (id, generation) = (schedule.id, schedule.generation);
-        let change = crate::storage::Change::RestoreNext(
-            Timestamp::from_datetime(expected),
-            Timestamp::from_datetime(previous),
-        );
-        self.stop_requested();
-        let result = self
-            .store_call(move |store, context| async move {
-                crate::async_store::change(&store, id, generation, change, context).await
-            })
-            .await;
-        if let Err(error) = result {
-            crate::worker::log(
-                &self.coord.logger,
-                events::SCHEDULE_NEXT_FAILED,
-                Some(schedule),
-                serde_json::json!({"error": error.to_string()}),
-                None,
-            );
-        }
-    }
-
     /// Stores the next run time; fencing or uncertain persistence refuses launch.
     async fn persist_next(&mut self, schedule: &Schedule, next: DateTime<Utc>) -> bool {
         let (id, generation) = (schedule.id, schedule.generation);
