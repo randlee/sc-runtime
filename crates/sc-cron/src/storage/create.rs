@@ -138,6 +138,7 @@ macro_rules! admit_attempt {
         Ok(Admission::Written(Box::new(row)))
     }};
 }
+#[cfg(feature = "blocking")]
 pub(crate) use admit_attempt;
 
 #[derive(Clone)]

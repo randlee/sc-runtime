@@ -8,6 +8,8 @@ pub(crate) mod scan;
 pub(crate) mod schema;
 
 pub use adapter::CronStorage;
-pub(crate) use fence::{Change, prepare_change};
+pub(crate) use fence::Change;
+#[cfg(feature = "blocking")]
+pub(crate) use fence::prepare_change;
 pub use row::CronRow;
 pub use schema::SQLITE_SCHEMA;
