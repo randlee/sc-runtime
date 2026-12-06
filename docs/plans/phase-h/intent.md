@@ -51,7 +51,8 @@ Each item below needs Rand to open it before any work starts.
 4. Every wave is frozen at its end and gets hexide-review on every crate it touched, plus quality-mgr. hexide-review runs `--aggressive` on every wave except the final wave, which runs `--conservative`. The `reduce` input for `--aggressive` is sc-cron, sc-invoke, monty-invoke and sc-storage with their budgets as targets.
 5. hexide-bd-architect triages every finding from each wave's QA and hexide-review against this intent, and stops work the intent does not need. Triaged findings become the next wave.
 6. A wave is not closed until its hexide-review report and the architect's triage of all its findings exist. The next wave does not start before that.
-7. A crate over budget is redesigned toward the general solution. A limit raise goes to Rand with its value and the options considered.
+7. Loops only remove complexity (Rand, 6 Dec: "The only thing loops should do is REMOVE complexity"). A review, fix, triage or redesign round must not add net production lines, public items or dependencies. A finding that would add any of these is rejected at triage, or goes to Rand if a record requires it.
+8. A crate over budget is redesigned toward the general solution. A limit raise goes to Rand with its value and the options considered.
 
 ## Anchors
 
