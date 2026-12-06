@@ -770,7 +770,6 @@ impl PoolInner {
             Ordering::AcqRel,
             Ordering::Acquire,
         );
-        #[cfg(test)]
         if _changed.is_ok() {
             self.metrics.quarantined.fetch_add(1, Ordering::Relaxed);
             self.metrics
@@ -831,9 +830,9 @@ impl PoolInner {
                 "reader worker replacement failed"
             );
         }
-        self.metrics.pool_size.fetch_add(1, Ordering::Relaxed);
-        #[cfg(test)]
         if replacement.is_ok() {
+            self.metrics.pool_size.fetch_add(1, Ordering::Relaxed);
+            #[cfg(test)]
             self.emit_lifecycle_event(WorkerLifecycleEvent::RetiredReplaced);
         }
     }
@@ -1569,6 +1568,67 @@ mod tests {
             .quarantine_if_still_active(reservation.id, request_id);
         assert!(reservation.state.quarantined.load(Ordering::Acquire));
         (request, release_tx, exit_rx)
+    }
+
+    #[tokio::test]
+    async fn public_gauges_follow_quarantine_and_actual_replacement_outcomes() {
+        // Unix permits renaming a database while native handles stay open;
+        // Windows retains the success case without relying on that operation.
+        #[cfg(unix)]
+        let outcomes: &[bool] = &[true, false];
+        #[cfg(not(unix))]
+        let outcomes: &[bool] = &[true];
+        for &replacement_succeeds in outcomes {
+            let directory = tempfile::tempdir().unwrap();
+            let path = directory.path().join("reader.sqlite");
+            let moved = directory.path().join("held.sqlite");
+            let db = crate::SharedDb::new(
+                &path,
+                Arc::new(crate::observability::NullSqliteObservability),
+                crate::SharedReadPoolConfig {
+                    pool: test_config(1, 1, Duration::ZERO, 1),
+                },
+            )
+            .unwrap();
+            require_worker_completion(&db.read_pool);
+            let (request, release, exited) = hold_quarantined_reader(&db.read_pool).await;
+            let snapshot = db.reader_lane_metrics();
+            let held = snapshot.lane("shared").unwrap();
+            assert_eq!(held.quarantined, 1);
+            assert_eq!(held.current_quarantined_workers, 1);
+            assert_eq!(held.pool_size, 1, "the native reader is still held");
+            if !replacement_succeeds {
+                // Existing connections keep the inode. A replacement opens
+                // the now-absent original path read-only and must fail.
+                std::fs::rename(&path, &moved).unwrap();
+            }
+            release.send(()).unwrap();
+            async_signal(request).await.unwrap();
+            // This witness follows retire_and_replace, including the real
+            // replacement connection attempt and every metric update.
+            signal(&exited, "quarantined reader did not finish retirement");
+            let snapshot = db.reader_lane_metrics();
+            let retired = snapshot.lane("shared").unwrap();
+            assert_eq!(retired.quarantined, 1);
+            assert_eq!(retired.current_quarantined_workers, 0);
+            assert_eq!(retired.retired_replaced_workers, 1);
+            assert_eq!(retired.pool_size, usize::from(replacement_succeeds));
+            assert_eq!(db.read_pool.inner.worker_count(), retired.pool_size);
+            if replacement_succeeds {
+                let value = signaled_read(&db.read_pool, |connection, _| {
+                    Ok::<_, crate::ReadLaneError>(
+                        connection
+                            .query_row("SELECT 42", [], |row| row.get::<_, i64>(0))
+                            .unwrap(),
+                    )
+                })
+                .await
+                .unwrap();
+                assert_eq!(value, 42);
+            } else {
+                std::fs::rename(&moved, &path).unwrap();
+            }
+        }
     }
 
     #[tokio::test]
