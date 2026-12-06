@@ -418,6 +418,18 @@ def check_index(report_dir: Path) -> None:
         raise CampaignError(f"{path} is stale; regenerate with --index-only")
 
 
+def compose_version_supported(raw: str) -> bool:
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(.*)", raw)
+    if not match:
+        return False
+    number = tuple(map(int, match.groups()[:3]))
+    return number >= (1, 9, 0) and (
+        number > (1, 9, 0)
+        or not match.group(4)
+        or match.group(4).startswith(("+", ".post"))
+    )
+
+
 def check_compose_floor() -> tuple[str, str]:
     """Check the CLI and the python3 wheel used by the actual harness."""
     versions = []
@@ -438,17 +450,7 @@ def check_compose_floor() -> tuple[str, str]:
                 f"Cannot check sc-compose with {command[0]}: {error}"
             ) from error
         raw = result.stdout.strip().removeprefix("sc-compose ")
-        match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(.*)", raw)
-        if (
-            result.returncode
-            or not match
-            or tuple(map(int, match.groups()[:3])) < (1, 9, 0)
-            or (
-                tuple(map(int, match.groups()[:3])) == (1, 9, 0)
-                and match.group(4)
-                and not match.group(4).startswith(("+", ".post"))
-            )
-        ):
+        if result.returncode or not compose_version_supported(raw):
             raise CampaignError(
                 f"sc-compose CLI and Python wheel must be >=1.9.0; {command[0]} reported {raw!r}"
             )
@@ -511,6 +513,7 @@ def package_campaign(
     host: str,
     git_revision: str,
     rustc_version: str,
+    python_sc_compose_version: str | None = None,
     when: datetime | None = None,
     baselines: dict | None = None,
 ) -> dict:
@@ -549,6 +552,7 @@ def package_campaign(
         "cargo_profile": harness.get("cargo_profile"),
         "sc_compose_cli_version": harness.get("sc_compose_cli_version"),
         "python_sc_compose": harness.get("python_sc_compose"),
+        "python_sc_compose_version": python_sc_compose_version,
         "cases": cases,
         "examples": examples,
     }
@@ -642,6 +646,7 @@ def run_campaign() -> dict:
     try:
         rustc_version = run_bench(command, rustc_version)
         harness = load_json(harness_json_path())
+        _, wheel_version = check_compose_floor()
         payload = package_campaign(
             report_dir=REPORT_DIR,
             harness=harness,
@@ -649,6 +654,7 @@ def run_campaign() -> dict:
             host=host_label(),
             git_revision=git_sha(),
             rustc_version=rustc_version,
+            python_sc_compose_version=wheel_version,
         )
     except (
         CampaignError,

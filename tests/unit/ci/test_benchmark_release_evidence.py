@@ -72,6 +72,8 @@ class ReleaseEvidenceTests(unittest.TestCase):
             campaign_id="20261028T230213Z-rand-m5",
             git_sha=self.source,
             report_html="20261028T230213Z-rand-m5.html",
+            sc_compose_cli_version="sc-compose 1.9.0",
+            python_sc_compose_version="1.9.0",
         )
         self.json_path = self.report_dir / (
             self.payload["campaign_id"] + ".campaign.json"
@@ -197,6 +199,7 @@ except module.EvidenceError as error:
                 host="rand-m5",
                 git_revision=self.source,
                 rustc_version=self.payload["rustc"],
+                python_sc_compose_version="1.9.0",
                 when=datetime(2026, 10, 29, 23, 2, 13, tzinfo=timezone.utc),
             )
         report = self.report_dir / produced["report_html"]
@@ -464,6 +467,21 @@ except module.EvidenceError as error:
         module.write_index(self.report_dir)
         self.commit("record failed attempt")
         self.rejects("same-second or newer applicable Monty attempt is incomplete")
+
+    def test_old_compose_cli_or_wheel_cannot_qualify(self):
+        for key, value in (
+            ("sc_compose_cli_version", "sc-compose 1.8.0"),
+            ("python_sc_compose_version", "1.7.0"),
+        ):
+            with self.subTest(key=key):
+                original = self.payload[key]
+                self.payload[key] = value
+                self.save()
+                self.commit(f"record old {key}")
+                self.rejects("tool metadata")
+                self.payload[key] = original
+                self.save()
+                self.commit(f"restore {key}")
 
     def test_interrupted_same_source_monty_attempt_keeps_pass(self):
         attempt = self.report_dir / "20261029T120000123456Z-rand-m5.attempt.json"

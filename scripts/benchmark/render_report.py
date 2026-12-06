@@ -115,6 +115,7 @@ def render_campaign_html(campaign: dict[str, Any]) -> str:
             "harness",
             "sc_compose_cli_version",
             "python_sc_compose",
+            "python_sc_compose_version",
         )
     )
     body = "\n".join(rows)

@@ -367,6 +367,12 @@ def verify_campaign(
         or not str(payload.get("rustc", "")).startswith(f"rustc {RUSTC_VERSION} ")
         or payload.get("python_sc_compose") is not True
         or not str(payload.get("sc_compose_cli_version", "")).startswith("sc-compose ")
+        or not module.compose_version_supported(
+            str(payload.get("sc_compose_cli_version", "")).removeprefix("sc-compose ")
+        )
+        or not module.compose_version_supported(
+            str(payload.get("python_sc_compose_version", ""))
+        )
     ):
         raise EvidenceError("wrong host, profile, harness, or tool metadata")
     raw_cases = payload.get("cases")
