@@ -100,7 +100,12 @@ impl Drop for ChildDrop {
         if let Some(entered) = self.entered.take() {
             let _ = entered.send(());
         }
-        let _ = self.release.recv();
+        if matches!(
+            self.release.recv_timeout(common::FAILURE_GUARD),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+        ) {
+            panic!("child release was never sent");
+        }
     }
 }
 
