@@ -41,13 +41,15 @@ ssh atmbench@rand-m5
 ```
 
 On `atmbench@rand-m5`, the tree must be clean before you publish. Install the
-Rust 1.98.1 toolchain and have `sc-compose` on `PATH`. Python cases
-also need `import sc_compose`.
+Rust 1.98.1 toolchain and have `sc-compose` on `PATH`. The CLI and the
+Python wheel used by the benchmark must both be version 1.9.0 or newer.
 
 ```sh
 git status --short
 command -v sc-compose
 python3 -c "import sc_compose" || true
+sc-compose --version
+python3 -c "from importlib.metadata import version; print(version('sc-compose'))"
 rustup run 1.98.1 rustc --version
 hostname -s
 ```

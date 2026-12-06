@@ -18,6 +18,7 @@ import platform
 import html
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -416,6 +417,44 @@ def check_index(report_dir: Path) -> None:
         raise CampaignError(f"{path} is stale; regenerate with --index-only")
 
 
+def check_compose_floor() -> tuple[str, str]:
+    """Check the CLI and the python3 wheel used by the actual harness."""
+    versions = []
+    for command in (
+        ["sc-compose", "--version"],
+        [
+            "python3",
+            "-c",
+            "from importlib.metadata import version; print(version('sc-compose'))",
+        ],
+    ):
+        try:
+            result = subprocess.run(
+                command, capture_output=True, text=True, check=False
+            )
+        except OSError as error:
+            raise CampaignError(
+                f"Cannot check sc-compose with {command[0]}: {error}"
+            ) from error
+        raw = result.stdout.strip().removeprefix("sc-compose ")
+        match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(.*)", raw)
+        if (
+            result.returncode
+            or not match
+            or tuple(map(int, match.groups()[:3])) < (1, 9, 0)
+            or (
+                tuple(map(int, match.groups()[:3])) == (1, 9, 0)
+                and match.group(4)
+                and not match.group(4).startswith(("+", ".post"))
+            )
+        ):
+            raise CampaignError(
+                f"sc-compose CLI and Python wheel must be >=1.9.0; {command[0]} reported {raw!r}"
+            )
+        versions.append(raw)
+    return versions[0], versions[1]
+
+
 def prepare_bench() -> tuple[list[str], str]:
     if platform.node().split(".")[0] != "rand-m5" or getpass.getuser() != "atmbench":
         raise CampaignError(
@@ -425,6 +464,7 @@ def prepare_bench() -> tuple[list[str], str]:
         raise CampaignError(
             "Monty benchmark needs rustup and sc-compose on PATH. Install them as described in .claude/skills/benchmark-run/SKILL.md."
         )
+    check_compose_floor()
     cargo, version = monty_cargo()
     command = [
         *cargo,

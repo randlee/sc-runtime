@@ -31,11 +31,12 @@ branch as documented by [actions/cache](https://github.com/actions/cache).
 
 A separate exact-version cache installs the pinned `sc-compose` release binary
 from [randlee/sc-compose](https://github.com/randlee/sc-compose) GitHub
-Releases (default `compose-version` `1.7.0` on `rust-build-cache`), with
+Releases (default `compose-version` `1.9.0` on `rust-build-cache`, with a
+minimum of `1.9.0`), with
 `checksums.txt` verification, into a runner-temporary tool root. CI does not run
 `cargo install sc-compose`: that path recompiles the crate against the current
 crates.io index, so an unrelated upstream release (for example a newer
-`sc-composer`) can break a pin that still targets `sc-compose` 1.7.0. Release
+`sc-composer`) can break a pinned `sc-compose` release. Release
 binaries are immutable at publish time; bump `compose-version` only when this
 repository deliberately moves generation to a newer CLI. Generated applications
 and downstream templates may install another `sc-compose` release locally via

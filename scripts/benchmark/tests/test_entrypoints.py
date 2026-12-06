@@ -23,6 +23,31 @@ def load(name, path):
 
 
 class BenchmarkEntrypoints(unittest.TestCase):
+    def test_monty_requires_minimum_cli_and_wheel_versions(self):
+        module = load(
+            "monty_version_floor", ROOT / "scripts/benchmark/monty/campaign.py"
+        )
+        for cli, wheel, accepted in (
+            ("1.9.0", "1.9.0", True),
+            ("2.0.0", "1.10.1", True),
+            ("1.8.9", "1.9.0", False),
+            ("1.9.0", "1.7.0", False),
+            ("1.9.0rc1", "1.9.0", False),
+        ):
+            results = [
+                subprocess.CompletedProcess([], 0, f"sc-compose {cli}\n", ""),
+                subprocess.CompletedProcess([], 0, f"{wheel}\n", ""),
+            ]
+            with (
+                self.subTest(cli=cli, wheel=wheel),
+                patch.object(module.subprocess, "run", side_effect=results),
+            ):
+                if accepted:
+                    self.assertEqual(module.check_compose_floor(), (cli, wheel))
+                else:
+                    with self.assertRaisesRegex(module.CampaignError, ">=1.9.0"):
+                        module.check_compose_floor()
+
     def test_help_names_scripts_and_documentation(self):
         for args, expected in (
             ([], ("monty/campaign.py", "sqlite/run.py")),
