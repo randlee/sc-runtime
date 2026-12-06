@@ -1,11 +1,11 @@
 //! SQLite widget store backed by the application's shared database.
 
-use std::sync::Arc;
+use std::{num::NonZeroU32, sync::Arc};
 #[cfg(test)]
 use std::path::PathBuf;
 use schema::{EngineStore, RowRecord, StoreTarget, TableName, check_read_limit, check_write_limit};
 use sc_runtime_db_sqlite::{SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent};
-use sc_storage::{AtomicStorage, Storage, StorageError, StorageErrorKind, StorageQuery, StorageRow, StorageValue, TransactionMode, TransactionSpec};
+use sc_storage::{AtomicStorage, Filter, Order, Storage, StorageError, StorageErrorKind, StorageQuery, StorageRow, StorageValue, TransactionMode, TransactionSpec};
 
 #[doc(inline)]
 pub use schema::{OpenConfig, StoreCode, StoreError, WidgetId, WidgetRow};
@@ -15,10 +15,7 @@ const WIDGETS_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS widgets (id TEXT PRIMAR
 /// Applies the application's tables and any enabled component tables.
 pub fn apply_schema(database: &SharedDb, component_tables: &[&str]) -> Result<(), StorageError> {
     database.apply_schema(WIDGETS_SCHEMA)?;
-    for table in component_tables {
-        database.apply_schema(table)?;
-    }
-    Ok(())
+    component_tables.iter().try_for_each(|table| database.apply_schema(table))
 }
 
 #[derive(Debug, Clone)]
@@ -54,6 +51,9 @@ impl StorageRow for WidgetData {
 }
 fn map_error(fallback: StoreCode, error: StorageError) -> StoreError {
     let code = match error.kind() {
+        StorageErrorKind::RolledBack => std::error::Error::source(&error)
+            .and_then(|source| source.downcast_ref::<StorageError>())
+            .map_or(fallback, |source| map_error(fallback, source.clone()).code),
         StorageErrorKind::Constraint | StorageErrorKind::Conflict => StoreCode::Conflict,
         StorageErrorKind::Timeout | StorageErrorKind::Unavailable | StorageErrorKind::Closed => StoreCode::Unavailable,
         _ => fallback,
@@ -78,15 +78,26 @@ impl EngineStore for Store {
 /// Opens the application SQLite database and applies its widget schema.
 pub async fn open(config: &OpenConfig) -> Result<Store, StoreError> { Store::connect(config).await }
 /// Inserts a widget with a new identifier.
-pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, StoreError> { store.insert_widget(name).await }
+pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, StoreError> {
+    let row = WidgetData { id: uuid::Uuid::new_v4().simple().to_string(), name: name.to_owned() };
+    let spec = TransactionSpec::new("insert-widget", TransactionMode::ReadWrite);
+    store.db.transaction(&spec, |tx| { let row = row.clone(); Box::pin(async move { tx.insert(&row).await }) }).await.map_err(|e| map_error(StoreCode::Query, e))?;
+    Ok(WidgetRow { id: WidgetId::from_column(row.id), name: row.name })
+}
 /// Reads a widget by identifier.
-pub async fn get_widget(store: &Store, id: impl AsRef<str>) -> Result<Option<WidgetRow>, StoreError> { store.get_widget(id).await }
+pub async fn get_widget(store: &Store, id: impl AsRef<str>) -> Result<Option<WidgetRow>, StoreError> {
+    let row = <SharedDb as Storage<WidgetData>>::read(&store.db, &[StorageValue::Text(id.as_ref().to_owned())]).await.map_err(|e| map_error(StoreCode::Query, e))?;
+    Ok(row.map(|row| WidgetRow { id: WidgetId::from_column(row.id), name: row.name }))
+}
 /// Deletes a widget by identifier.
 pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
     <SharedDb as StorageQuery<WidgetData>>::delete(&store.db, &[StorageValue::Text(id.to_owned())]).await.map_err(|e| map_error(StoreCode::Query, e))
 }
 /// Checks that the widget table can be queried.
-pub async fn probe(store: &Store) -> Result<(), StoreError> { store.probe().await }
+pub async fn probe(store: &Store) -> Result<(), StoreError> {
+    let filter = Filter::new(Vec::new()).map_err(|e| map_error(StoreCode::Query, e))?;
+    <SharedDb as StorageQuery<WidgetData>>::count(&store.db, &filter).await.map(|_| ()).map_err(|e| map_error(StoreCode::Query, e))
+}
 
 impl Store {
     /// Shares the application database with the scheduler.
@@ -95,7 +106,6 @@ impl Store {
         let StoreTarget::SqlitePath(path) = &config.target else {
             return Err(StoreError::new(StoreCode::Connection, "sqlite OpenConfig must be a filesystem path, not a database URL"));
         };
-        let path = path.clone();
         let database_path = path.clone();
         let db = tokio::task::spawn_blocking(move || {
             let db = SharedDb::new(database_path, Arc::new(LogSqlite), SharedReadPoolConfig::default())?;
@@ -103,22 +113,17 @@ impl Store {
             Ok::<_, StorageError>(db)
         }).await.map_err(|e| StoreError::new(StoreCode::Connection, e.to_string()))?
           .map_err(|e| map_error(StoreCode::Connection, e))?;
-        #[cfg(not(test))]
-        let _ = path;
-        Ok(Self { db, #[cfg(test)] path })
-    }
-    async fn insert_widget(&self, name: &str) -> Result<WidgetRow, StoreError> {
-        let row = WidgetData { id: uuid::Uuid::new_v4().simple().to_string(), name: name.to_owned() };
-        let spec = TransactionSpec::new("insert-widget", TransactionMode::ReadWrite);
-        self.db.transaction(&spec, |tx| { let row = row.clone(); Box::pin(async move { tx.insert(&row).await }) }).await.map_err(|e| map_error(StoreCode::Query, e))?;
-        Ok(WidgetRow { id: WidgetId::from_column(row.id), name: row.name })
-    }
-    async fn get_widget(&self, id: impl AsRef<str>) -> Result<Option<WidgetRow>, StoreError> {
-        let row = <SharedDb as Storage<WidgetData>>::read(&self.db, &[StorageValue::Text(id.as_ref().to_owned())]).await.map_err(|e| map_error(StoreCode::Query, e))?;
-        Ok(row.map(|row| WidgetRow { id: WidgetId::from_column(row.id), name: row.name }))
+        Ok(Self { db, #[cfg(test)] path: path.clone() })
     }
     async fn read_widget_rows(&self) -> Result<Vec<RowRecord>, StoreError> {
-        let rows = <SharedDb as Storage<WidgetData>>::read_all(&self.db).await.map_err(|e| map_error(StoreCode::Query, e))?;
+        let rows = StorageQuery::<WidgetData>::read_where(
+            &self.db,
+            &Filter::new(Vec::new()).expect("empty filter"),
+            &Order::new::<WidgetData>("id", false).expect("widget id column"),
+            NonZeroU32::new(schema::MAX_PAIRING_ROWS as u32 + 1).expect("pairing limit"),
+        )
+        .await
+        .map_err(|e| map_error(StoreCode::Query, e))?;
         check_read_limit(&TableName::widgets(), rows.len())?;
         rows.into_iter().map(|row| schema::widget_record_from_columns(row.id, row.name)).collect()
     }
@@ -130,10 +135,6 @@ impl Store {
         }).collect::<Result<Vec<_>, StoreError>>()?;
         let spec = TransactionSpec::new("write-widget-rows", TransactionMode::ReadWrite);
         self.db.transaction(&spec, |tx| { let values = values.clone(); Box::pin(async move { for row in &values { tx.write(row).await?; } Ok(()) }) }).await.map_err(|e| map_error(StoreCode::Query, e))
-    }
-    async fn probe(&self) -> Result<(), StoreError> {
-        let filter = sc_storage::Filter::new(Vec::new()).map_err(|e| map_error(StoreCode::Query, e))?;
-        <SharedDb as StorageQuery<WidgetData>>::count(&self.db, &filter).await.map(|_| ()).map_err(|e| map_error(StoreCode::Query, e))
     }
     #[cfg(test)]
     async fn count_widgets(&self) -> Result<i64, StoreError> {
@@ -214,12 +215,11 @@ mod tests {
             let second_start = std::sync::Arc::clone(&barrier);
             let first_insert = async {
                 first_start.wait().await;
-                store.insert_widget(&format!("widget-first-{round}")).await
+                insert_widget(&store, &format!("widget-first-{round}")).await
             };
             let second_insert = async {
                 second_start.wait().await;
-                second
-                    .insert_widget(&format!("widget-second-{round}"))
+                insert_widget(&second, &format!("widget-second-{round}"))
                     .await
             };
             let (first, second) = tokio::join!(first_insert, second_insert);
@@ -250,8 +250,7 @@ mod tests {
             serde_json::from_slice(&rows[0].payload).expect("json object");
         assert_eq!(payload["id"], "abc");
         assert_eq!(payload["name"], "bolt");
-        let loaded = store
-            .get_widget(WidgetId::from_column("abc"))
+        let loaded = get_widget(&store, WidgetId::from_column("abc"))
             .await
             .expect("get");
         assert_eq!(loaded.expect("row").id.as_str(), "abc");
@@ -264,11 +263,41 @@ mod tests {
             .await
             .expect("case-distinct id");
         assert_eq!(store.count_widgets().await.expect("count"), 2);
-        let loaded = store
-            .get_widget(WidgetId::from_column("abc"))
+        let loaded = get_widget(&store, WidgetId::from_column("abc"))
             .await
             .expect("get");
         assert_eq!(loaded.expect("row").id.as_str(), "abc");
+    }
+
+    #[tokio::test]
+    async fn read_widget_rows_accepts_the_limit_and_rejects_one_more() {
+        let (_dir, store) = empty().await;
+        let mut connection = rusqlite::Connection::open(&store.path).expect("seed connection");
+        let transaction = connection.transaction().expect("seed transaction");
+        for id in 0..MAX_PAIRING_ROWS {
+            transaction
+                .execute(
+                    "INSERT INTO widgets (id, name) VALUES (?1, ?2)",
+                    rusqlite::params![format!("widget-{id:05}"), "bounded"],
+                )
+                .expect("seed row");
+        }
+        transaction.commit().expect("commit seed rows");
+
+        let rows = store.read_widget_rows().await.expect("exact limit");
+        assert_eq!(rows.len(), MAX_PAIRING_ROWS);
+
+        connection
+            .execute(
+                "INSERT INTO widgets (id, name) VALUES (?1, ?2)",
+                rusqlite::params!["widget-overflow", "bounded"],
+            )
+            .expect("seed overflow row");
+        let error = store
+            .read_widget_rows()
+            .await
+            .expect_err("limit plus one");
+        assert_eq!(error.code, StoreCode::Query);
     }
 
     #[tokio::test]
@@ -292,6 +321,31 @@ mod tests {
         assert!(!err.is_retryable());
         let rows = store.read_rows(&TableName::widgets()).await.expect("read");
         assert!(rows.is_empty());
+    }
+
+    #[test]
+    fn rolled_back_errors_keep_constraint_and_timeout_classification() {
+        for (cause_kind, expected) in [
+            (StorageErrorKind::Constraint, StoreCode::Conflict),
+            (StorageErrorKind::Timeout, StoreCode::Unavailable),
+        ] {
+            let cause = StorageError::new(
+                cause_kind,
+                "TEST.CAUSE",
+                "original operation failed",
+                false,
+                "inspect the operation",
+            );
+            let rolled_back = StorageError::new(
+                StorageErrorKind::RolledBack,
+                "TEST.ROLLBACK",
+                "transaction rolled back",
+                false,
+                "retry only after inspecting the cause",
+            )
+            .with_source(cause);
+            assert_eq!(map_error(StoreCode::Query, rolled_back).code, expected);
+        }
     }
 
     #[tokio::test]
