@@ -23,6 +23,26 @@ def load(name, path):
 
 
 class BenchmarkEntrypoints(unittest.TestCase):
+    def test_monty_interrupt_is_recorded(self):
+        module = load("monty_interrupted", ROOT / "scripts/benchmark/monty/campaign.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            reports = Path(tmp)
+            with (
+                patch.object(module, "REPORT_DIR", reports),
+                patch.object(module, "require_committed_reports"),
+                patch.object(
+                    module, "prepare_bench", return_value=(["unused"], "rustc")
+                ),
+                patch.object(module, "run_bench", side_effect=KeyboardInterrupt),
+                patch.object(module, "git_sha", return_value="a" * 40),
+                patch.object(module, "host_label", return_value="rand-m5"),
+            ):
+                with self.assertRaises(KeyboardInterrupt):
+                    module.run_campaign()
+            attempt = json.loads(next(reports.glob("*.attempt.json")).read_text())
+            self.assertTrue(attempt["interrupted"])
+            self.assertEqual(attempt["git_sha"], "a" * 40)
+
     def test_monty_requires_minimum_cli_and_wheel_versions(self):
         module = load(
             "monty_version_floor", ROOT / "scripts/benchmark/monty/campaign.py"
