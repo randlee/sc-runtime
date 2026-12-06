@@ -67,6 +67,7 @@ fn row(id: u64, ended: bool) -> Schedule {
         created_at: at,
         next_run_at: (!ended).then_some(at),
         last_run_at: None,
+        last_occurrence_at: None,
         last_outcome: None,
         ended_at: ended.then_some(at),
         stop_reason: None,
