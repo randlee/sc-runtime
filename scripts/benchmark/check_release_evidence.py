@@ -186,8 +186,10 @@ def version_only_change(root: Path, base: str, path: str) -> bool:
 
 
 NON_MATERIAL_BENCHMARK = {
-    "scripts/benchmark/benchmark.py",
+    # These removed legacy dispatchers never contributed to the measurement.
     "scripts/benchmark/justfile",
+    "scripts/benchmark/monty_compose_campaign.py",
+    "scripts/benchmark/benchmark.py",
     "scripts/benchmark/render_report.py",
     "scripts/benchmark/sqlite/render.py",
     "scripts/benchmark/check_release_evidence.py",

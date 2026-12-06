@@ -1,4 +1,8 @@
-"""Prevent a new measurement until previous benchmark evidence is committed."""
+"""Prevent a new measurement until previous benchmark evidence is committed.
+
+Remove this guard when the benchmark publication flow durably commits and
+pushes every measured run and rejects unpublished evidence on its own.
+"""
 
 import subprocess
 from pathlib import Path

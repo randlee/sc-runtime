@@ -199,6 +199,15 @@ def main() -> int:
             "passed": False,
             "error": f"campaign exited {result} without a complete report",
         }
+    # Probe revisions were verified before the runner started; preserve them
+    # even when an interrupted runner never writes its own campaign JSON.
+    report.setdefault(
+        "commits",
+        {
+            "sc-runtime": metadata["runtime"]["revision"],
+            "atm-core": metadata["reference"]["revision"],
+        },
+    )
     report["probes"] = metadata
     report["raw_samples"] = samples_path.name
     output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")

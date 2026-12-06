@@ -127,6 +127,12 @@ class BenchmarkEntrypoints(unittest.TestCase):
                 json.loads((reports / payload["raw_samples"]).read_text()),
             )
             self.assertEqual(payload["probes"], metadata)
+            self.assertEqual(
+                payload["commits"]["sc-runtime"], metadata["runtime"]["revision"]
+            )
+            self.assertEqual(
+                payload["commits"]["atm-core"], metadata["reference"]["revision"]
+            )
             self.assertTrue(next(reports.glob("*.html")).is_file())
             self.assertTrue((reports / "index.html").is_file())
 

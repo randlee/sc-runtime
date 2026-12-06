@@ -132,7 +132,7 @@ Workspace membership lists all nine crates explicitly so the qualified kit's
 literal manifest validator retains the seven public crates and the unpublished
 SQLite and sc-config-py crates.
 
-The benchmark release preflight invokes `scripts/benchmark/check_release_evidence.py` for committed Monty and SQLite reports. The release version must match the newest ancestral prerelease; an applicable ancestral prerelease tag must precede the measured and release commits; evidence must be committed after it. Material Rust, build and benchmark inputs must match, while publishing and workflow-only changes and lockstep version-only bumps do not invalidate evidence. When a later prerelease changes only those inputs, a report after an earlier ancestral prerelease may remain applicable.
+The benchmark release preflight invokes `scripts/benchmark/check_release_evidence.py` for committed Monty and SQLite reports. Use a merge commit when promoting a prerelease branch so its tag remains ancestral; squashing breaks that ancestry. The release version must match the newest ancestral prerelease; an applicable ancestral prerelease tag must precede the measured and release commits; evidence must be committed after it. Material Rust, build and benchmark inputs must match, while publishing and workflow-only changes and lockstep version-only bumps do not invalidate evidence. When a later prerelease changes only those inputs, a report after an earlier ancestral prerelease may remain applicable.
 
 A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
 source, submits JSON/HTML and the regenerated index under

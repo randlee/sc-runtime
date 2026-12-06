@@ -89,7 +89,7 @@ performance result and fails `benchmark-gate`.
 allowlist before they measure anything, unless
 `SC_BENCH_GATE_ALLOW_ANY_HOST=1`.
 
-A harness or environment error exits non-zero; an incomplete attempt is recorded under the Monty report directory. Review and publish that attempt before retrying.
+Setup errors before measurement exit non-zero without creating a report. Once the harness starts, failures record an incomplete attempt under the Monty report directory; review and publish it before retrying.
 
 ## 3. Review
 
@@ -152,7 +152,7 @@ proof. Existing release-candidate provenance requirements still apply.
 
 ## 5. Failure policy
 
-- Harness or environment error before measurement: no performance result. Publish the incomplete attempt record, fix the cause and rerun.
+- Setup error before measurement: no performance result or attempt record. Fix the cause and rerun.
 - Measured `FAIL`: publish it, then root-cause the regression on a product
   branch.
 - `INCOMPLETE`: publish it. The reason is in the campaign JSON. Run a new

@@ -273,6 +273,17 @@ except module.EvidenceError as error:
         ):
             evidence.verify_ancestral(self.root, require_sqlite=False)
 
+    def test_removed_legacy_dispatchers_are_not_material_inputs(self):
+        legacy = self.root / "scripts/benchmark/justfile"
+        legacy.write_text("# old dispatcher\n")
+        self.commit("old dispatcher present")
+        measured = self.git("rev-parse", "HEAD").strip()
+        self.git("rm", str(legacy.relative_to(self.root)))
+        self.commit("remove old dispatcher")
+        self.assertTrue(
+            evidence.source_equivalent(self.root, measured, set(), measured)
+        )
+
     def test_renderer_only_change_keeps_original_html_verifiable(self):
         renderer = self.root / "scripts/benchmark/render_report.py"
         renderer.write_text(
@@ -358,6 +369,30 @@ except module.EvidenceError as error:
         (reports / "index.html").write_text(renderer.index_html([name]))
         self.commit("SQLite evidence")
         dirs = {"site/reports/benchmark-monty", "site/reports/benchmark-sqlite"}
+        self.assertIn("status=PASS", evidence.verify_sqlite(self.root, tag, dirs))
+        # A later interrupted attempt from different source must not mask an
+        # applicable completed run; its source identity remains in the record.
+        source = self.root / "source.rs"
+        original_source = source.read_text()
+        source.write_text("different source\n")
+        self.commit("other measurement source")
+        other_sha = self.git("rev-parse", "HEAD").strip()
+        source.write_text(original_source)
+        self.commit("restore release source")
+        other_name = "20261206T123457123456Z.campaign.json"
+        other_samples = other_name.replace(".campaign.json", ".samples.jsonl")
+        interrupted = {
+            "passed": False,
+            "commits": {"sc-runtime": other_sha, "atm-core": module.REFERENCE_SHA},
+            "raw_samples": other_samples,
+        }
+        (reports / other_name).write_text(json.dumps(interrupted))
+        (reports / other_samples).write_text('{"incomplete": true}\n')
+        (reports / other_name.replace(".campaign.json", ".html")).write_text(
+            renderer.campaign_html(interrupted, other_name, other_samples)
+        )
+        (reports / "index.html").write_text(renderer.index_html([name, other_name]))
+        self.commit("record interrupted other-source attempt")
         self.assertIn("status=PASS", evidence.verify_sqlite(self.root, tag, dirs))
         payload["commits"]["atm-core"] = "b" * 40
         payload["probes"]["reference"]["revision"] = "b" * 40

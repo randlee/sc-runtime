@@ -76,7 +76,7 @@ The reference retains ATM envelope/projection/FTS work and a transaction `spawn_
 
 ## Evidence and reproduction
 
-[Campaign JSON](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/campaign.json), [raw samples](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/samples.jsonl), [preflight and hashes](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/preflight.json), [normal-feature Cargo metadata](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/runtime-metadata.json), [stderr](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/stderr.log). Exact manifests, locks, probe/workload sources, runner, lock refresh and build logs are retained beside those files.
+[Campaign JSON](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/campaign.json), [raw samples](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/samples.jsonl), [preflight and hashes](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/preflight.json), [stderr](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/stderr.log). The historical manifests, probe sources, runner, lock refresh and build logs remain beside those files. Matching locks and workload source are in `scripts/benchmark/sqlite/inputs/`; the large Cargo metadata captures remain available in Git history.
 
 The [historical HTML report](../../../site/reports/benchmark-sqlite/historical/index.html) and its archived runner, manifests, lockfiles and probes preserve the original evidence. The live sources are in `scripts/benchmark/sqlite/`.
 For a repeatable current run, use the build and `just` entry points below;
