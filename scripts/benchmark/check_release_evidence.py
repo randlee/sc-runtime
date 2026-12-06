@@ -10,15 +10,14 @@ from __future__ import annotations
 
 import argparse
 import ast
-import tomllib
-import importlib.util
 import importlib.machinery
-import html
+import importlib.util
 import json
 import math
 import re
 import subprocess
 import sys
+import tomllib
 from datetime import datetime
 from pathlib import Path
 

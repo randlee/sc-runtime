@@ -1,17 +1,16 @@
 """Release verification consumes committed campaigns without network or builds."""
 
 import copy
-import html
 import importlib.machinery
 import importlib.util
 import json
 import os
-import sys
-from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location(

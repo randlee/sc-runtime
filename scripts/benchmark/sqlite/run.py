@@ -9,10 +9,10 @@ atmbench@rand-m5 and takes at least about 13 minutes. It writes a JSON report.
 
 import argparse
 import getpass
-import platform
 import hashlib
 import json
 import os
+import platform
 import signal
 import subprocess
 import sys
@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts/benchmark"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evidence import require_committed_reports  # noqa: E402
+from evidence import require_committed_reports
 
 RUNNER = Path(__file__).resolve().parent / "paired.py"
 from paired import REFERENCE_SHA

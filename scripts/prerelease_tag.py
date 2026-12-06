@@ -30,8 +30,8 @@ import re
 import subprocess
 import sys
 import tomllib
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Callable, Sequence
 
 MANIFEST = Path("release/publish-artifacts.toml")
 WORKSPACE_TOML = Path("Cargo.toml")
@@ -187,11 +187,11 @@ def apply_patch_bump(root: Path, old: str, new: str) -> list[Path]:
     for manifest in manifests:
         text = manifest.read_text(encoding="utf-8")
         # Only local path dependencies at the old workspace version are changed.
-        pattern = rf"(?m)^(?=[^\n]*\bpath\s*=)(?=[^\n]*\bversion\s*=)[^\n]+$"
+        pattern = r"(?m)^(?=[^\n]*\bpath\s*=)(?=[^\n]*\bversion\s*=)[^\n]+$"
 
         def update_line(match: re.Match[str]) -> str:
             return re.sub(
-                rf'(version\s*=\s*")(=?)' + old_re + r'(")',
+                r'(version\s*=\s*")(=?)' + old_re + r'(")',
                 rf"\g<1>\g<2>{new}\g<3>",
                 match.group(),
             )
@@ -223,7 +223,7 @@ def apply_patch_bump(root: Path, old: str, new: str) -> list[Path]:
 def registry_published_default(root: Path) -> RegistryCheck:
     """Check declared crates and Python distributions; fail closed on lookup errors."""
     sys.path.insert(0, str(root / ".github" / "scripts"))
-    from release_manifest import (  # noqa: PLC0415
+    from release_manifest import (
         check_version_publication,
         load_manifest,
         registry_version_state,

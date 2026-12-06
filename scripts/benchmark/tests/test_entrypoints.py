@@ -1,8 +1,8 @@
 """Deterministic tests for benchmark entry points and evidence safeguards."""
 
-import importlib.util
 import contextlib
 import hashlib
+import importlib.util
 import io
 import json
 import subprocess
