@@ -375,6 +375,7 @@ All Proposed, version 0.1.0, created 2026-12-06, owner arch-ai. One obligation p
 **REQ-STO-0104: Groups of reads and writes can run atomically.**
 - MUST: `Transactional::transaction` MUST commit every write in the closure when it returns `Ok` and none when it returns `Err`.
 - MUST: the transaction handle MUST implement `Writer<T>` for every row type, including `delete`.
+- MUST: an adapter MUST rerun the closure when the transaction ends in a write conflict.
 - Accept: a closure that inserts two rows then returns `Err` leaves neither row.
 
 **REQ-STO-0105: Sync and async are separate features with the same traits.**
@@ -431,7 +432,8 @@ All Proposed, version 0.1.0, created 2026-12-06, owner arch-ai. One obligation p
 | NFR-CRON-0001 no database client | Retire | REQ-CRON-0101 |
 | NFR-CRON-0002 env isolation and redaction | Retire | REQ-INV-0004 (isolation), REQ-CRON-0110 (no env in logs) |
 | REQ-CRNC-0001, REQ-CRNC-0002, NFR-CRNC-0001 (sc-cron-commands) | Retire | the crate is removed; commands are sc-cron methods |
-| REQ-STO-* (12 current) | Amend | onto REQ-STO-0101..0106; superseded ones retired in the same change |
+| REQ-STO-0001, 0003, 0005, 0012 | Retire | REQ-STO-0101..0105 (0003's conflict rerun moves into 0104) |
+| REQ-STO-0002 (row describes its table), 0004 (errors, `retryable()`), 0006 (conformance suite) | Keep | |
 | PRD-CRON-1..6 | Keep | PRD-CRON-2 now reads `Writer<CronRow>`; PRD-CRON-6 is the `input` JSON |
 | PRD-MONTY-2, -3 | Amend | monty-invoke depends on Monty; JSON at the invoke edge |
 | PRD-MONTY-5 | Amend | compiled form cached in memory by SHA-256 (REQ-MINV-0002), no table |
@@ -439,7 +441,7 @@ All Proposed, version 0.1.0, created 2026-12-06, owner arch-ai. One obligation p
 | ADR-RUN-0014 optional schedule row limit | Retire | not needed by any caller |
 | ADR-RUN-0016, ADR-RUN-0018, ADR-RUN-0019 | Retire | ADR-RUN-0025 |
 | ADR-RUN-0023 one storage contract | Amend | ADR-RUN-0026 |
-| ADR-RUN-0024 public API | Amend | new crate rows (sc-invoke, monty-invoke) and storage rows |
+| ADR-RUN-0024 public API | Amend | new crate rows (sc-invoke, monty-invoke) and storage rows; note added when ADR-RUN-0024 lands (draft on `records/adr-run-0024-api-develop`) |
 
 ## 7. Size and footprint
 

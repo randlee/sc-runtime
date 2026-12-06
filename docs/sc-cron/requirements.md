@@ -1,6 +1,6 @@
 # sc-cron Requirements
 
-**Status:** Active as of 2026-10-28. The contract is [architecture.md](architecture.md), [ADR-RUN-0013](../architecture.md), and [ADR-RUN-0016](../architecture.md). Sprints `b-3` through `b-17` implement these items.
+**Status:** Phase-h (2026-12-06): REQ-CRON-0101..0112 define the thin scheduler over sc-invoke (ADR-RUN-0025). REQ-CRON-0001 and 0005 remain active; the other earlier records are retired and kept for history.
 
 ## REQ-CRON-0001: sc-cron is a workspace member layered on sc-runtime
 

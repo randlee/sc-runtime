@@ -1,6 +1,6 @@
 # sc-storage Requirements
 
-**Status:** Proposed on 2026-12-05 for the phase-g reset (bead run-m9jg): the minimal set that traces to the PRD. Decision: ADR-RUN-0023 in `docs/architecture.md`. Record numbers REQ-STO-0007 to REQ-STO-0011 are not used.
+**Status:** Phase-h (2026-12-06): REQ-STO-0101..0106 define the Reader/Writer/Transactional contract (ADR-RUN-0026). REQ-STO-0002, 0004 and 0006 remain active; 0001, 0003, 0005 and 0012 are retired. Record numbers REQ-STO-0007 to REQ-STO-0011 are not used.
 
 ## REQ-STO-0001: Storage<T> reads and writes rows
 
@@ -266,6 +266,7 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 
 - `Transactional::transaction` MUST commit every write in the closure when it returns `Ok` and none when it returns `Err`.
 - The transaction handle MUST implement `Writer<T>` for every row type, including `delete`.
+- An adapter MUST rerun the closure when the transaction ends in a write conflict.
 
 ### Rationale
 
