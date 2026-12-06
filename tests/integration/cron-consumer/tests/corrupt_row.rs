@@ -78,3 +78,39 @@ async fn corrupt_sqlite_row_is_reported_and_skipped_without_hiding_good_rows() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].spec.name.as_str(), "good");
 }
+
+#[tokio::test]
+async fn stored_python_paths_obey_the_same_validation_as_new_targets() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("cron.db");
+    let sql = rusqlite::Connection::open(&path).unwrap();
+    sql.execute_batch(SQLITE_SCHEMA).unwrap();
+    let db = SharedDb::new(&path, Arc::new(Observer), SharedReadPoolConfig::default()).unwrap();
+    let store = CronStorage::new(db, ScheduleLimits::default());
+    let at: Timestamp = "2026-10-19T00:00:00Z".parse().unwrap();
+    let row = store
+        .create(
+            &NewSchedule {
+                spec: ScheduleSpec::new(
+                    "python",
+                    "* * * * *",
+                    Duration::from_secs(1),
+                    serde_json::json!({}),
+                )
+                .unwrap(),
+                jitter: Duration::ZERO,
+                next_run_at: at,
+            },
+            at,
+        )
+        .await
+        .unwrap();
+    for module in ["-bad.py", "invalid\0module.py"] {
+        assert!(sc_cron::HookTarget::python(module).is_err());
+        sql.execute("UPDATE sc_cron_schedule SET hook_kind='python', hook_module=?1, hook_source='' WHERE name='python'", [module]).unwrap();
+        assert!(
+            matches!(store.get(row.id).await, Err(CronError::Store(error)) if error.kind() == StoreErrorKind::Corrupt)
+        );
+        assert!(store.list_active().await.unwrap().is_empty());
+    }
+}
