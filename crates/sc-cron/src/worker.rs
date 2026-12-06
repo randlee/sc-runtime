@@ -663,6 +663,12 @@ where
             // Its last occurrence has run; only the ending write is missing.
             return None;
         }
+        if crate::scheduler::run_due::consumed_last_occurrence(&schedule) {
+            if !crate::scheduler::run_due::last_outcome_refused(&schedule) {
+                self.end_exhausted(&schedule, None).await;
+            }
+            return None;
+        }
         let next = if let Some(next) = schedule.next_run_at {
             Some(next.as_datetime())
         } else {

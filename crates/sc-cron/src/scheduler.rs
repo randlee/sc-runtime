@@ -30,7 +30,7 @@ use sc_command::observability::SharedCanonicalLog;
 use sc_observability_types::Level;
 
 mod consumer;
-mod run_due;
+pub(crate) mod run_due;
 
 /// What the worker does with occurrences that came due while it could not run them.
 ///

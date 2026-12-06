@@ -212,7 +212,7 @@ fn recording_events(
 
 /// The stored next run is an occurrence already recorded, and the expression
 /// has nothing after that record.
-pub(super) fn consumed_last_occurrence(row: &Schedule) -> bool {
+pub(crate) fn consumed_last_occurrence(row: &Schedule) -> bool {
     match (row.next_run_at, row.last_occurrence_at) {
         (Some(next), Some(last)) if next == last => row
             .spec
@@ -225,7 +225,7 @@ pub(super) fn consumed_last_occurrence(row: &Schedule) -> bool {
 
 /// A stop-check disable records [`RunOutcome::Refused`]. Re-enabling that row
 /// must not run the occurrence again and must not end it.
-pub(super) fn last_outcome_refused(row: &Schedule) -> bool {
+pub(crate) fn last_outcome_refused(row: &Schedule) -> bool {
     matches!(row.last_outcome, Some(RunOutcome::Refused(_)))
 }
 

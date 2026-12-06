@@ -187,3 +187,74 @@ async fn reload_does_not_replay_a_final_occurrence_after_an_uncertain_end() {
         .await
         .expect("worker reconciliation hang guard");
 }
+
+#[tokio::test]
+async fn fresh_worker_never_replays_a_recorded_final_occurrence() {
+    tokio::time::timeout(ManualClock::HANG_GUARD, async {
+        for (outcome, expected_stops) in [
+            (RunOutcome::Ok, 1),
+            (RunOutcome::Refused("disabled".into()), 0),
+        ] {
+            let clock = Arc::new(ManualClock::new("2026-10-19T00:01:00Z".parse().unwrap()));
+            let memory = sc_storage::conformance::MemoryStorage::new();
+            let inner = Arc::new(CronStorage::new(memory, ScheduleLimits::default()));
+            let due: Timestamp = "2026-10-19T00:01:00Z".parse().unwrap();
+            let schedule = inner
+                .create(
+                    &NewSchedule {
+                        spec: ScheduleSpec::new(
+                            "final",
+                            "0 1 0 19 10 * 2026",
+                            Duration::from_secs(20),
+                            serde_json::json!({}),
+                        )
+                        .unwrap(),
+                        jitter: Duration::ZERO,
+                        next_run_at: due,
+                    },
+                    due,
+                )
+                .await
+                .unwrap();
+            if let RunOutcome::Refused(reason) = &outcome {
+                assert!(
+                    inner
+                        .change(
+                            schedule.id,
+                            schedule.generation,
+                            crate::storage::Change::Disable(due, Some(due), reason.clone()),
+                            None
+                        )
+                        .await
+                        .unwrap()
+                );
+                assert!(inner.set_enabled(&schedule.spec.name, true).await.unwrap());
+            } else {
+                assert!(
+                    inner
+                        .record_run(schedule.id, schedule.generation, due, due, &outcome)
+                        .await
+                        .unwrap()
+                );
+            }
+            let store = Arc::new(UncertainEnd {
+                inner,
+                stops: AtomicUsize::new(0),
+                reads: AtomicUsize::new(0),
+            });
+            let job = Arc::new(CountJob(AtomicUsize::new(0)));
+            let (mut fresh, _shutdown) =
+                worker(Arc::clone(&store), Arc::clone(&clock), Arc::clone(&job));
+            fresh.reload().await;
+            assert!(
+                fresh.slots.is_empty(),
+                "recorded final occurrence must not be reloaded"
+            );
+            fresh.launch_due(clock.now()).await;
+            assert_eq!(job.0.load(Ordering::SeqCst), 0);
+            assert_eq!(store.stops.load(Ordering::SeqCst), expected_stops);
+        }
+    })
+    .await
+    .expect("fresh worker hang guard");
+}
