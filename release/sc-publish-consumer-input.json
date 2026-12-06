@@ -202,7 +202,7 @@
   ],
   "prerelease": {
     "tag_prefix": "prerelease/v",
-    "tag_script": ".github/scripts/prerelease_tag.py",
+    "tag_script": "scripts/prerelease_tag.py",
     "install_root": "~/.sc-runtime/prereleases",
     "binaries": [],
     "protected_branches": [

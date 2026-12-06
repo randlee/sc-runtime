@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select, commit and tag one immutable GitHub prerelease for sc-publish consumers.
+"""Select, commit and tag one immutable GitHub prerelease for sc-runtime.
 
 This is the consumer-owned `[prerelease].tag_script` required by the sc-publish
 prerelease skill. It never takes a version argument. Policy:
@@ -34,23 +34,9 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 MANIFEST = Path("release/publish-artifacts.toml")
-
-
-def workspace_toml(root: Path) -> Path:
-    manifest = tomllib.loads((root / MANIFEST).read_text(encoding="utf-8"))
-    path = Path(manifest["project"]["workspace_toml"])
-    if path.is_absolute() or ".." in path.parts:
-        raise TagError("MANIFEST_INVALID", "workspace_toml must be repository-relative")
-    return path
-
-
-def python_projects(root: Path) -> tuple[Path, ...]:
-    manifest = tomllib.loads((root / MANIFEST).read_text(encoding="utf-8"))
-    return tuple(
-        Path(package["manifest"]) for package in manifest.get("python_packages", [])
-    )
-
-
+WORKSPACE_TOML = Path("Cargo.toml")
+PYPROJECTS = (Path("crates/sc-config-py/pyproject.toml"),)
+CARGO_LOCK = Path("Cargo.lock")
 SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 MAX_PATCH_STEPS = 100
 
@@ -93,7 +79,7 @@ def parse_version(value: str) -> tuple[int, int, int]:
 
 
 def workspace_version(root: Path) -> str:
-    data = tomllib.loads((root / workspace_toml(root)).read_text(encoding="utf-8"))
+    data = tomllib.loads((root / WORKSPACE_TOML).read_text(encoding="utf-8"))
     version = data.get("workspace", {}).get("package", {}).get("version")
     if not isinstance(version, str):
         raise TagError(
@@ -191,65 +177,17 @@ def replace_exactly(path: Path, pattern: str, replacement: str, expected: int) -
 
 
 def apply_patch_bump(root: Path, old: str, new: str) -> list[Path]:
-    """Prepare and apply a lockstep workspace patch bump, failing before writes."""
+    """Rewrite every lockstep version site from `old` to `new` and return the files."""
     old_re = re.escape(old)
-    workspace_path = workspace_toml(root)
-    lock_path = workspace_path.parent / "Cargo.lock"
-    changes: dict[Path, str] = {}
-    workspace_text = (root / workspace_path).read_text(encoding="utf-8")
-    workspace = tomllib.loads(workspace_text)
-    members = workspace.get("workspace", {}).get("members", [])
-    manifests = sorted(
-        {
-            manifest
-            for member in members
-            for manifest in (root / workspace_path.parent).glob(f"{member}/Cargo.toml")
-        }
+    replace_exactly(
+        root / WORKSPACE_TOML, rf'^version = "{old_re}"$', f'version = "{new}"', 1
     )
-    if (root / workspace_path) not in manifests and workspace.get("package"):
-        manifests.append(root / workspace_path)
-    section = re.search(
-        r"(?ms)^\[workspace\.package\]\s*$(.*?)(?=^\[|\Z)", workspace_text
-    )
-    if section is None:
-        raise TagError("LOCKSTEP_EDIT", "workspace package section missing")
-    updated_section, count = re.subn(
-        rf'(?m)^version = "{old_re}"$', f'version = "{new}"', section.group(), count=1
-    )
-    if count != 1:
-        raise TagError("LOCKSTEP_EDIT", "workspace version does not match")
-    changes[workspace_path] = (
-        workspace_text[: section.start()]
-        + updated_section
-        + workspace_text[section.end() :]
-    )
-    local_names = set()
+    manifests = sorted((root / "crates").glob("*/Cargo.toml"))
+    changed_manifests = []
     for manifest in manifests:
-        relative = manifest.relative_to(root)
-        text = changes.get(relative, manifest.read_text(encoding="utf-8"))
-        package = tomllib.loads(text).get("package", {})
-        version = package.get("version")
-        if isinstance(package.get("name"), str) and (
-            version == old or version == {"workspace": True}
-        ):
-            local_names.add(package["name"])
-        if version == old:
-            section = re.search(r"(?ms)^\[package\]\s*$(.*?)(?=^\[|\Z)", text)
-            if section is None:
-                raise TagError("LOCKSTEP_EDIT", f"{relative}: package section missing")
-            updated, count = re.subn(
-                rf'(?m)^version = "{old_re}"$',
-                f'version = "{new}"',
-                section.group(),
-                count=1,
-            )
-            if count != 1:
-                raise TagError(
-                    "LOCKSTEP_EDIT", f"{relative}: cannot update package version"
-                )
-            text = text[: section.start()] + updated + text[section.end() :]
-        original = changes.get(relative, manifest.read_text(encoding="utf-8"))
-        pattern = r"(?m)^(?=[^\n]*\bpath\s*=)(?=[^\n]*\bversion\s*=)[^\n]+$"
+        text = manifest.read_text(encoding="utf-8")
+        # Only local path dependencies at the old workspace version are changed.
+        pattern = rf"(?m)^(?=[^\n]*\bpath\s*=)(?=[^\n]*\bversion\s*=)[^\n]+$"
 
         def update_line(match: re.Match[str]) -> str:
             return re.sub(
@@ -258,54 +196,28 @@ def apply_patch_bump(root: Path, old: str, new: str) -> list[Path]:
                 match.group(),
             )
 
-        text = re.sub(pattern, update_line, text)
-        if text != original or relative in changes:
-            changes[relative] = text
-    # The workspace root may declare path dependencies even without a root package.
-    root_text = changes[workspace_path]
-    changes[workspace_path] = re.sub(
-        r"(?m)^(?=[^\n]*\bpath\s*=)(?=[^\n]*\bversion\s*=)[^\n]+$",
-        lambda match: re.sub(
-            rf'(version\s*=\s*")(=?)' + old_re + r'(")',
-            rf"\g<1>\g<2>{new}\g<3>",
-            match.group(),
-        ),
-        root_text,
-    )
-    for path in dict.fromkeys(python_projects(root)):
-        text = (root / path).read_text(encoding="utf-8")
-        updated, count = re.subn(
-            rf'(?m)^version = "{old_re}"$', f'version = "{new}"', text
+        updated = re.sub(pattern, update_line, text)
+        if updated != text:
+            manifest.write_text(updated, encoding="utf-8")
+            changed_manifests.append(manifest.relative_to(root))
+    for pyproject in PYPROJECTS:
+        replace_exactly(
+            root / pyproject, rf'^version = "{old_re}"$', f'version = "{new}"', 1
         )
-        if count != 1:
-            raise TagError(
-                "LOCKSTEP_EDIT", f"{path}: expected one version site, found {count}"
-            )
-        changes[path] = updated
-    lock = (root / lock_path).read_text(encoding="utf-8")
+    lock = (root / CARGO_LOCK).read_text(encoding="utf-8")
     blocks = lock.split("\n[[package]]\n")
     changed = 0
     for index, block in enumerate(blocks):
-        name = re.search(r'(?m)^name = "([^"]+)"$', block)
         if (
-            name
-            and name.group(1) in local_names
-            and f'version = "{old}"' in block.split("\n")
+            f'version = "{old}"' in block.split("\n")
             and "\nsource = " not in f"\n{block}"
         ):
             blocks[index] = block.replace(f'version = "{old}"', f'version = "{new}"', 1)
             changed += 1
     if changed == 0:
-        raise TagError(
-            "LOCKSTEP_EDIT", f"{lock_path}: no matching workspace packages at {old}"
-        )
-    lock = "\n[[package]]\n".join(blocks)
-    for name in local_names:
-        lock = lock.replace(f'"{name} {old}"', f'"{name} {new}"')
-    changes[lock_path] = lock
-    for path, contents in changes.items():
-        (root / path).write_text(contents, encoding="utf-8")
-    return list(changes)
+        raise TagError("LOCKSTEP_EDIT", f"{CARGO_LOCK}: no workspace package at {old}")
+    (root / CARGO_LOCK).write_text("\n[[package]]\n".join(blocks), encoding="utf-8")
+    return [WORKSPACE_TOML, *changed_manifests, *PYPROJECTS, CARGO_LOCK]
 
 
 def registry_published_default(root: Path) -> RegistryCheck:
@@ -346,12 +258,12 @@ def plan_lines(
     else:
         lines.append(
             f"would PATCH-BUMP {base} -> {chosen} (patch only; major and minor stay) in Cargo.toml, "
-            "local dependency manifests, declared Python pyproject files and Cargo.lock, commit it on this branch, then tag "
+            "local dependency manifests, the Python pyproject.toml and Cargo.lock, commit it on this branch, then tag "
             f"{prefix}{chosen}"
         )
         lines.append(
-            f"note: promoting this prerelease requires the release history to include "
-            f"the {chosen} bump commit and its prerelease tag"
+            f"note: release version must match prerelease version {chosen}; "
+            "promote the bump normally with its tag ancestry"
         )
     if not remote_checked:
         lines.append(
