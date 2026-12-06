@@ -9,8 +9,8 @@ untouched. The shared invoker is pinned to real revision-3 implementation
 
 ## Size and design
 
-After `cargo fmt`, sc-lint 0.8.9 counts **536 production lines** across all four
-own `src/**/*.rs` files: 180 shared interface/codec lines and 356 scheduler
+After `cargo fmt`, sc-lint 0.8.9 counts **532 production lines** across all four
+own `src/**/*.rs` files: 180 shared interface/codec lines and 352 scheduler
 lines. Both test-only files count zero production; there are no exclusions.
 This tests the canonical **async-only 900-line crate budget**. Async-only is
 now the chosen design, not an omitted sync implementation. No packing or
@@ -90,6 +90,14 @@ Twelve deterministic grouped tests cover:
 Clock tests use observed-time/deadline witnesses and cancellation/commit gates,
 not sleeps, scheduler turns or load. The 1,800-second timer is a failure-only
 hang guard. Native SQLite/process I/O uses real clock behavior.
+
+## Error boundary
+
+REQ-CRON-0108 handles the actual `Result<Output, InvokeError>` returned by an
+invoker. Cron does not catch a custom Rust invoker or app callback panic and
+manufacture an invocation error. Such panics are bugs outside that result
+contract. `Panicked` belongs to MontyInvoker's interpreter boundary under
+REQ-MINV-0001; sc-cron has no Monty dependency or generic translation into it.
 
 ## Remaining scope and concrete ambiguity
 

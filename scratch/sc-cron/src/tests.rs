@@ -101,9 +101,6 @@ impl Invoker for TestInvoker {
         if job.spec == serde_json::json!("release") {
             self.finish.cancelled().await;
         }
-        if job.spec == serde_json::json!("panic") {
-            panic!("controlled invoker panic");
-        }
         if job.spec == serde_json::json!("fail") {
             return Err(invoke_error(ErrorKind::Exited { code: Some(3) }, "failed"));
         }
@@ -422,7 +419,7 @@ async fn guard(future: impl std::future::Future<Output = ()>) {
 }
 
 #[tokio::test]
-async fn manual_trigger_blocks_scheduled_overlap_and_panics_are_results() {
+async fn manual_trigger_blocks_scheduled_overlap() {
     guard(async {
         let mut r = rig();
         let c = memory(&r);
@@ -444,21 +441,6 @@ async fn manual_trigger_blocks_scheduled_overlap_and_panics_are_results() {
         assert!(r.results.recv().await.unwrap().1.is_ok());
         cancel.cancel();
         runner.await.unwrap();
-        let id = c.add(new("panics", "panic")).await.unwrap();
-        assert!(matches!(
-            c.trigger(&id).await,
-            Err(CronError::Invoke(InvokeError {
-                kind: ErrorKind::Panicked,
-                ..
-            }))
-        ));
-        assert!(matches!(
-            r.results.recv().await.unwrap().1,
-            Err(InvokeError {
-                kind: ErrorKind::Panicked,
-                ..
-            })
-        ));
     })
     .await;
 }

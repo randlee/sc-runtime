@@ -1,8 +1,7 @@
 use super::*;
-use futures_util::FutureExt;
 use sc_invoke::{ErrorKind, Invokers};
 use sc_storage::{AtomicStorage, Filter, StorageQuery, TransactionMode, TransactionSpec};
-use std::{collections::HashMap, num::NonZeroU64, panic::AssertUnwindSafe, time::Instant};
+use std::{collections::HashMap, num::NonZeroU64, time::Instant};
 use tokio::{sync::Notify, task::JoinSet};
 use tokio_util::sync::CancellationToken;
 
@@ -174,10 +173,7 @@ impl<S: StorageQuery<Schedule> + AtomicStorage + 'static> Cron<S> {
                 .ok_or_else(|| invoke_error(ErrorKind::UnknownKind, "Unregistered job kind"))?;
             invoker.invoke(&row.job, &row.input, &env, cancel).await
         };
-        let result = AssertUnwindSafe(future)
-            .catch_unwind()
-            .await
-            .unwrap_or_else(|_| Err(invoke_error(ErrorKind::Panicked, "Invoker panicked")));
+        let result = future.await;
         let when = self.clock.now();
         let error = result.as_ref().err().cloned();
         let written = self
