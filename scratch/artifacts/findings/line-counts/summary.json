@@ -1,0 +1,456 @@
+{
+  "crate_totals": [
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "prod": 4815,
+      "prod_test": 9036,
+      "test": 4221,
+      "total": 9568
+    },
+    {
+      "crate": "sc-storage",
+      "prod": 303,
+      "prod_test": 303,
+      "test": 0,
+      "total": 341
+    }
+  ],
+  "elapsed_ms": 5,
+  "files": [
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/async_impl/mod.rs",
+      "prod": 50,
+      "prod_test": 54,
+      "test": 4,
+      "total": 59
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/async_impl/query_tests.rs",
+      "prod": 0,
+      "prod_test": 225,
+      "test": 225,
+      "total": 229
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/async_impl/tests.rs",
+      "prod": 0,
+      "prod_test": 187,
+      "test": 187,
+      "total": 191
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/async_impl/transaction/tests/edges.rs",
+      "prod": 0,
+      "prod_test": 173,
+      "test": 173,
+      "total": 180
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/async_impl/transaction/tests/rollback.rs",
+      "prod": 0,
+      "prod_test": 232,
+      "test": 232,
+      "total": 241
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/async_impl/transaction/tests/terminal.rs",
+      "prod": 0,
+      "prod_test": 109,
+      "test": 109,
+      "total": 113
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/async_impl/transaction/tests.rs",
+      "prod": 0,
+      "prod_test": 384,
+      "test": 384,
+      "total": 396
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/async_impl/transaction.rs",
+      "prod": 269,
+      "prod_test": 273,
+      "test": 4,
+      "total": 281
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/batch.rs",
+      "prod": 18,
+      "prod_test": 18,
+      "test": 0,
+      "total": 19
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/blocking_impl/mod.rs",
+      "prod": 136,
+      "prod_test": 136,
+      "test": 0,
+      "total": 139
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/constants.rs",
+      "prod": 6,
+      "prod_test": 6,
+      "test": 0,
+      "total": 9
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/copied/blocking_timing.rs",
+      "prod": 1,
+      "prod_test": 1,
+      "test": 0,
+      "total": 1
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/copied/native_target.rs",
+      "prod": 10,
+      "prod_test": 17,
+      "test": 7,
+      "total": 18
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/copied/observability.rs",
+      "prod": 28,
+      "prod_test": 37,
+      "test": 9,
+      "total": 40
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/copied/reader_async_submit.rs",
+      "prod": 13,
+      "prod_test": 13,
+      "test": 0,
+      "total": 13
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/copied/reader_blocking_submit.rs",
+      "prod": 18,
+      "prod_test": 18,
+      "test": 0,
+      "total": 18
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/copied/reader_config.rs",
+      "prod": 41,
+      "prod_test": 41,
+      "test": 0,
+      "total": 46
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/copied/reader_metrics.rs",
+      "prod": 139,
+      "prod_test": 139,
+      "test": 0,
+      "total": 150
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/copied/reader_metrics_access.rs",
+      "prod": 5,
+      "prod_test": 5,
+      "test": 0,
+      "total": 5
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/copied/reader_pool.rs",
+      "prod": 164,
+      "prod_test": 189,
+      "test": 25,
+      "total": 198
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/copied/shared_db.rs",
+      "prod": 38,
+      "prod_test": 38,
+      "test": 0,
+      "total": 48
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/copied/shared_db_support.rs",
+      "prod": 1,
+      "prod_test": 1,
+      "test": 0,
+      "total": 2
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/copied/writer_batch.rs",
+      "prod": 59,
+      "prod_test": 59,
+      "test": 0,
+      "total": 64
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/copied/writer_mod.rs",
+      "prod": 103,
+      "prod_test": 110,
+      "test": 7,
+      "total": 120
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/error.rs",
+      "prod": 138,
+      "prod_test": 331,
+      "test": 193,
+      "total": 365
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/lib.rs",
+      "prod": 36,
+      "prod_test": 40,
+      "test": 4,
+      "total": 44
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/observability.rs",
+      "prod": 38,
+      "prod_test": 92,
+      "test": 54,
+      "total": 100
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/read_lane_error.rs",
+      "prod": 74,
+      "prod_test": 74,
+      "test": 0,
+      "total": 80
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/reader_metrics_access.rs",
+      "prod": 17,
+      "prod_test": 62,
+      "test": 45,
+      "total": 65
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/reader_pool.rs",
+      "prod": 813,
+      "prod_test": 2045,
+      "test": 1232,
+      "total": 2197
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/reply.rs",
+      "prod": 54,
+      "prod_test": 54,
+      "test": 0,
+      "total": 55
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/revision3/async.rs",
+      "prod": 254,
+      "prod_test": 254,
+      "test": 0,
+      "total": 254
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/revision3/mod.rs",
+      "prod": 290,
+      "prod_test": 290,
+      "test": 0,
+      "total": 292
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/revision3/raw_guard.rs",
+      "prod": 31,
+      "prod_test": 31,
+      "test": 0,
+      "total": 32
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/revision3/sync.rs",
+      "prod": 202,
+      "prod_test": 202,
+      "test": 0,
+      "total": 202
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/shared_db.rs",
+      "prod": 125,
+      "prod_test": 198,
+      "test": 73,
+      "total": 238
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/shared_db_reader_lanes.rs",
+      "prod": 115,
+      "prod_test": 115,
+      "test": 0,
+      "total": 140
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/shared_db_support.rs",
+      "prod": 76,
+      "prod_test": 84,
+      "test": 8,
+      "total": 91
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/test_rows.rs",
+      "prod": 0,
+      "prod_test": 91,
+      "test": 91,
+      "total": 95
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/test_util.rs",
+      "prod": 12,
+      "prod_test": 16,
+      "test": 4,
+      "total": 20
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/transaction/bridge.rs",
+      "prod": 181,
+      "prod_test": 350,
+      "test": 169,
+      "total": 359
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/transaction.rs",
+      "prod": 204,
+      "prod_test": 323,
+      "test": 119,
+      "total": 333
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/writer/batch.rs",
+      "prod": 196,
+      "prod_test": 196,
+      "test": 0,
+      "total": 208
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/writer/mod.rs",
+      "prod": 302,
+      "prod_test": 844,
+      "test": 542,
+      "total": 915
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/writer/ops.rs",
+      "prod": 494,
+      "prod_test": 513,
+      "test": 19,
+      "total": 528
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/writer/shutdown_support.rs",
+      "prod": 64,
+      "prod_test": 68,
+      "test": 4,
+      "total": 76
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "path": "sc-runtime-db-sqlite/src/writer/tests/path.rs",
+      "prod": 0,
+      "prod_test": 298,
+      "test": 298,
+      "total": 299
+    },
+    {
+      "crate": "sc-storage",
+      "path": "sc-storage/src/async/mod.rs",
+      "prod": 35,
+      "prod_test": 35,
+      "test": 0,
+      "total": 35
+    },
+    {
+      "crate": "sc-storage",
+      "path": "sc-storage/src/error.rs",
+      "prod": 84,
+      "prod_test": 84,
+      "test": 0,
+      "total": 109
+    },
+    {
+      "crate": "sc-storage",
+      "path": "sc-storage/src/lib.rs",
+      "prod": 26,
+      "prod_test": 26,
+      "test": 0,
+      "total": 27
+    },
+    {
+      "crate": "sc-storage",
+      "path": "sc-storage/src/query.rs",
+      "prod": 110,
+      "prod_test": 110,
+      "test": 0,
+      "total": 110
+    },
+    {
+      "crate": "sc-storage",
+      "path": "sc-storage/src/sync/mod.rs",
+      "prod": 27,
+      "prod_test": 27,
+      "test": 0,
+      "total": 27
+    },
+    {
+      "crate": "sc-storage",
+      "path": "sc-storage/src/value.rs",
+      "prod": 21,
+      "prod_test": 21,
+      "test": 0,
+      "total": 33
+    }
+  ],
+  "findings": [],
+  "limits": {
+    "exclusions": {},
+    "max_production_lines": 1000,
+    "max_scoped_code_lines": null,
+    "max_total_lines": null,
+    "summary": "prod<=1000"
+  },
+  "status": "pass",
+  "summary": "source file size limits satisfied",
+  "tool": "sc-lint-line-counts"
+}

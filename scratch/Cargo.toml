@@ -1,0 +1,3 @@
+[workspace]
+members = ["sc-storage", "sc-runtime-db-sqlite"]
+resolver = "3"

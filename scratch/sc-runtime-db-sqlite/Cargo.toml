@@ -1,0 +1,29 @@
+[package]
+name = "sc-runtime-db-sqlite"
+version = "0.0.0"
+edition = "2024"
+publish = false
+autotests = false
+[features]
+default = ["async"]
+async = ["sc-storage/async", "h-storage/async", "tokio/time", "tokio/macros"]
+sync = ["sc-storage/blocking", "h-storage/sync"]
+test-util = []
+[dependencies]
+sc-storage = { path = "../../crates/sc-storage", default-features = false }
+h-storage = { package = "sc-storage", path = "../sc-storage", default-features = false }
+tokio = { version = "1", features = ["sync", "rt", "time"] }
+rusqlite = { version = "0.43", default-features = false, features = ["bundled", "hooks", "cache"] }
+tracing = "0.1"
+sc-lint-attributes = "0.8.9"
+async-trait = "0.1.89"
+futures = "0.3.31"
+[dev-dependencies]
+hexide-testing = { path = "../../crates/hexide-testing", features = ["tokio"] }
+sc-storage = { path = "../../crates/sc-storage", default-features = false, features = ["conformance", "blocking"] }
+rusqlite = { version = "0.43", default-features = false, features = ["functions"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "test-util"] }
+tempfile = "3"
+[[test]]
+name = "revision3"
+path = "tests/revision3.rs"

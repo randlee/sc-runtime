@@ -1,0 +1,16 @@
+    Updating crates.io index
+     Locking 6 packages to latest Rust 1.98.1 compatible versions
+   Compiling syn v3.0.10
+   Compiling sc-lint-directives v0.8.9
+   Compiling sc-lint-attributes v0.8.9
+    Checking phase-h-record-probe v0.0.0 (/tmp/phase-h-storage-record-probe)
+warning: ignoring -C extra-filename flag due to -o flag
+
+error: DIRECTIVE.SITE_ALLOW.UNKNOWN_ELEMENT: unknown site directive element; recovery: remove unsupported elements from the attribute
+ --> src/lib.rs:1:37
+  |
+1 | #[sc_lint_attributes::sc_lint(record("REQ-STO-0106"))]
+  |                                     ^
+
+warning: `phase-h-record-probe` (lib) generated 1 warning
+error: could not compile `phase-h-record-probe` (lib) due to 1 previous error; 1 warning emitted

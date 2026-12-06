@@ -1,0 +1,16 @@
+    Updating crates.io index
+     Locking 18 packages to latest Rust 1.98.1 compatible versions
+    Checking sc-storage v0.0.0 (/Users/randlee/github/sc-runtime-worktrees/scratch-sc-storage/scratch/sc-storage)
+    Checking phase-h-exclusive-probe v0.0.0 (/tmp/phase-h-storage-exclusive-probe)
+error[E0499]: cannot borrow `*tx` as mutable more than once at a time
+  --> src/lib.rs:12:16
+   |
+11 |     let first=tx.insert(&Row);
+   |               -- first mutable borrow occurs here
+12 |     let second=tx.insert(&Row);
+   |                ^^ second mutable borrow occurs here
+13 |     let _=futures::future::join(first,second).await;
+   |                                 ----- first borrow later used here
+
+For more information about this error, try `rustc --explain E0499`.
+error: could not compile `phase-h-exclusive-probe` (lib) due to 1 previous error
