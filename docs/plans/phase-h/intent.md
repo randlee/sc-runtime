@@ -1,0 +1,55 @@
+# Intent - sc-runtime phase-h
+
+Written 6 Dec 2026 by arch-ai from Rand's rulings of 6 Dec and the phase-h PRD (`sc-cron-split-prd.md`). Pending Rand's approval.
+
+## What this phase is for
+
+sc-runtime is a scaffolding toolkit: reusable crates that follow Hexide patterns, which apps compose. It is not a final application. Every crate must be a general solution, not one shaped by a single caller.
+
+Phase-g shipped working storage and cron, but they are over-built. sc-cron and sc-cron-commands hold 11,490 production lines for a feature whose optimal size is about 2,000. Process, Python and Monty each carry their own run, failure and environment handling, and the storage traits exist twice, once for async and once for blocking. Phase-h makes these areas small, modular and general, and removes the duplication.
+
+The line budget is the expected optimal size of each design, not a growth cap. An implementation over budget has the wrong design (specific where it should be general), and the fix is to redesign it, not to raise the limit.
+
+## Goal
+
+1. **One general way to run a hook.** Any app runs a process, Python or Monty hook through one `Invoker` trait. Each hook takes a JSON input and an explicit environment, and returns JSON lines the app parses as actions. Cron is one caller; `atm task`-style hooks are the next.
+2. **A thin cron.** A schedule table, a due-time loop and six commands, running jobs through whatever invokers the app registers.
+3. **One storage contract.** `Reader`, `Writer` and `Transactional`, written once for async and once for sync in separate folders. The same contract serves rusqlite and sqlx, and is broad enough to replace beads-cache's own storage. Raw SQL is an extension.
+4. **Less code.** These crates go from 16,094 to about 6,800 production lines, with no capability Rand asked for removed.
+5. **Performance at least atm-core's.** SQLite writes at least 46,000/s and at least atm-core's median. Hook latency is published for monty-invoke, Python and bash.
+
+## Deliverables
+
+| # | Deliverable | Records | Done when |
+|---|---|---|---|
+| H1 | **sc-invoke:** `Invoker` trait, registry, process and Python invokers, JSON-in and JSON-lines-out, explicit environment, timeout and cancel that kill the process tree. | REQ-INV-0001..0009 | Process and Python hooks run through `&dyn Invoker`; process-tree cleanup is proven with controlled tests. |
+| H2 | **monty-invoke:** a Monty invoker with compile-once caching and host functions the app registers. | REQ-MINV-0001..0005 | A Monty hook runs through the same trait; a repeated source compiles once. |
+| H3 | **Thin sc-cron:** table, loop, six commands, `CronApp` for environment and results, optional logging. | REQ-CRON-0101..0112 | The generated daemon runs a process and a Monty schedule end to end; sc-cron-commands is deleted. |
+| H4 | **Storage contract:** `Reader`/`Writer`/`Transactional` in `async/` and `sync/`, conformance suite on SQLite and sqlx, raw-SQL extension on SQLite. | REQ-STO-0101..0106, REQ-DBSQ-0101 | Both adapters pass one conformance suite; the old ten traits are gone. |
+| H5 | **Record attributes:** public storage items name their record with `#[sc_lint(record(...))]`. | REQ-STO-0106 | sc-lint reports zero public storage items without a record. Needs the directive in sc-lint first. |
+| H6 | **Benchmarks:** the SQLite write campaign and the hook latency campaign on the release source. | NFR-RUN-0101 | Reports are in `site/reports/` at the release prerelease tag. |
+| H7 | **Size gate:** per-crate budgets enforced in CI. | NFR-RUN-0102 | A pull request over budget fails. |
+
+**Order:** H4 first (cron and every future consumer build on it), then H1, then H2 and H3 in parallel, then H6. H5 and H7 run alongside.
+
+## Out of scope
+
+Each item below needs Rand to open it before any work starts.
+- Overlap policies other than skip (queue, cancel-and-restart).
+- Run history beyond the last run, and storing hook output.
+- Command admission and authorization of process specs.
+- A Python wheel for raw SQL.
+- Migrating 0.5 cron rows; there is no 0.5 compatibility.
+- Changes to sc-config, transports, the command pattern or the daemon beyond wiring the new crates.
+- **No new records** beyond the PRD's. A review finding that assumes a requirement "should" exist is not a reason to add one.
+
+## How the phase runs
+
+1. Records are in the repo (PRD section 5), checked by judge-jev.
+2. A size sketch per crate sets the budgets; Rand freezes them before code.
+3. Waves on hexide-bd. Each wave is frozen at its end, then reviewed by hexide-review on every crate it touched plus quality-mgr. hexide-bd-architect triages every finding against this intent and stops work the intent does not need. Findings become the next wave.
+4. A crate over budget is redesigned toward the general solution. A limit raise goes to Rand with its value and the options considered.
+
+## Anchors
+
+To be captured from Rand's approval of this document.
