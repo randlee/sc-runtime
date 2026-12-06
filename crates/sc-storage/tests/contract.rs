@@ -1,6 +1,8 @@
 //! Public consumer and validation tests; no fixture here claims to be a DB adapter.
+#[cfg(feature = "blocking")]
+use sc_storage::StorageError;
 use sc_storage::{
-    Condition, Filter, FilterOperator as Op, Order, StorageError, StorageErrorKind, StorageRow,
+    Condition, Filter, FilterOperator as Op, Order, StorageErrorKind, StorageRow,
     StorageValue as V, validate_key, validate_row_type,
 };
 use std::error::Error;

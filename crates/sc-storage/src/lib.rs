@@ -11,7 +11,10 @@ mod value;
 
 pub use error::{StorageError, StorageErrorKind};
 pub use query::{Condition, Filter, FilterOperator, Order};
-#[cfg(any(test, feature = "conformance"))]
+#[cfg(any(
+    test,
+    all(feature = "conformance", any(feature = "async", feature = "blocking"))
+))]
 pub(crate) use row::key_values;
 pub use row::{StorageRow, validate_key, validate_row_type};
 pub use transaction::{RowDescription, TransactionMode, TransactionSpec};

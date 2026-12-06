@@ -45,6 +45,7 @@ pub fn validate_row_type<T: StorageRow>() -> Result<(), StorageError> {
     Ok(())
 }
 
+#[cfg(any(test, feature = "async", feature = "blocking"))]
 pub(crate) fn encode_values<T: StorageRow>(row: &T) -> Result<Vec<StorageValue>, StorageError> {
     validate_row_type::<T>()?;
     let values = row.encode()?;
@@ -77,7 +78,10 @@ pub fn validate_key<T: StorageRow>(key: &[StorageValue]) -> Result<(), StorageEr
 ///
 /// # Errors
 /// Returns a description/encoding error or `STO.INVALID_VALUE` for invalid values.
-#[cfg(any(test, feature = "conformance"))]
+#[cfg(any(
+    test,
+    all(feature = "conformance", any(feature = "async", feature = "blocking"))
+))]
 pub(crate) fn key_values<T: StorageRow>(row: &T) -> Result<Vec<StorageValue>, StorageError> {
     let values = encode_values(row)?;
     T::KEY_COLUMNS
