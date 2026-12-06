@@ -4675,7 +4675,7 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 **MUST statements:**
 
 - The SQLite write benchmark MUST reach at least 46,000 writes/s with zero errors, and at least atm-core's median on the same host, on the release source.
-- The cron benchmark MUST start due process and Monty hooks with a median due-to-start latency no higher than atm-core's on the same host and hook.
+- The hook benchmark MUST run the same hook as a monty-invoke job, a Python job and a bash job through sc-cron, and publish the median and p99 call latency of each in `site/reports/`.
 
 ### Rationale
 

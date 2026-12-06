@@ -396,7 +396,7 @@ All Proposed, version 0.1.0, created 2026-12-06, owner arch-ai. One obligation p
 
 **NFR-RUN-0101: Performance meets or exceeds atm-core.**
 - MUST: the SQLite write benchmark MUST reach at least 46,000 writes/s with zero errors, and at least atm-core's median on the same host, on the release source.
-- MUST: the cron benchmark MUST start due process and Monty hooks with a median due-to-start latency no higher than atm-core's on the same host and hook.
+- MUST: the hook benchmark MUST run the same hook as a monty-invoke job, a Python job and a bash job through sc-cron, and publish the median and p99 call latency of each in `site/reports/`.
 - Accept: the campaign reports in `site/reports/` show both comparisons at the release tag.
 
 **NFR-RUN-0102: Each crate stays within its approved size.**
@@ -462,4 +462,4 @@ What was simplified in this revision: the cron stop check is gone (hooks emit li
 ## 8. Open items
 
 1. **sc-lint `record` directive.** `sc-lint-attributes` 0.8.9 has only boundary directives. REQ-STO-0106 needs a `record("<ID>")` directive added in sc-lint first. Who takes it?
-2. **Cron benchmark metric.** NFR-RUN-0101 proposes median due-to-start latency against atm-core. Confirm the metric, or name the one atm-core measures.
+2. **Hook benchmark threshold.** NFR-RUN-0101 now compares monty-invoke with Python and bash (Rand, 6 Dec). Is there a pass threshold (for example monty-invoke median below Python's), or is it report-only?
