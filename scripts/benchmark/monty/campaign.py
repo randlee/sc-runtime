@@ -19,6 +19,7 @@ import html
 import json
 import os
 import re
+import signal
 import shutil
 import subprocess
 import sys
@@ -633,6 +634,11 @@ def run_campaign() -> dict:
         raise CampaignError(str(exc)) from exc
     command, rustc_version = prepare_bench()
     harness = None
+
+    def interrupted(_signum, _frame):
+        raise KeyboardInterrupt
+
+    previous_term = signal.signal(signal.SIGTERM, interrupted)
     try:
         rustc_version = run_bench(command, rustc_version)
         harness = load_json(harness_json_path())
@@ -661,6 +667,8 @@ def run_campaign() -> dict:
             "git_sha": git_sha(),
             "error": str(exc),
         }
+        if isinstance(exc, KeyboardInterrupt):
+            attempt["interrupted"] = True
         if harness is not None:
             attempt["harness"] = harness
         (REPORT_DIR / f"{attempt_id}.attempt.json").write_text(
@@ -678,6 +686,8 @@ def run_campaign() -> dict:
             file=sys.stderr,
         )
         raise
+    finally:
+        signal.signal(signal.SIGTERM, previous_term)
     print(
         "Review, commit, and push all JSON, HTML and the index under site/reports/benchmark-monty/ before another campaign."
     )

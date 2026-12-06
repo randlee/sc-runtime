@@ -465,6 +465,23 @@ except module.EvidenceError as error:
         self.commit("record failed attempt")
         self.rejects("same-second or newer applicable Monty attempt is incomplete")
 
+    def test_interrupted_same_source_monty_attempt_keeps_pass(self):
+        attempt = self.report_dir / "20261029T120000123456Z-rand-m5.attempt.json"
+        attempt.write_text(
+            json.dumps(
+                {"git_sha": self.source, "status": "INCOMPLETE", "interrupted": True}
+            )
+        )
+        script = self.root / "scripts/benchmark/monty/campaign.py"
+        spec = importlib.util.spec_from_file_location(
+            "fixture_interrupted_attempt", script
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.write_index(self.report_dir)
+        self.commit("record interrupted attempt")
+        self.assertEqual(len(self.verify()), 1)
+
     def test_changed_source_and_baseline_invalidate_evidence(self):
         for relative in ("source.rs", "scripts/benchmark/monty/baselines.json"):
             with self.subTest(path=relative):

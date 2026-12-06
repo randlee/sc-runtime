@@ -504,6 +504,8 @@ def verify(
                 if attempt_path.name[:15] < path.name[:15]:
                     continue
                 attempt = module.load_json(attempt_path)
+                if attempt.get("interrupted") is True:
+                    continue
                 if source_equivalent(
                     root, attempt.get("git_sha"), directories, tag_commit, "monty"
                 ):
