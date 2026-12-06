@@ -56,6 +56,7 @@ pub(crate) fn new_row(
         created_at: created_at.to_string(),
         next_run_at: Some(schedule.next_run_at.to_string()),
         last_run_at: None,
+        last_occurrence_at: None,
         last_outcome: None,
         ended_at: None,
         stop_reason: None,

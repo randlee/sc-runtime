@@ -22,10 +22,10 @@ pub enum Request {
     Get(ScheduleId),
     List,
     Query(ScheduleQuery),
-    Record(ScheduleId, Generation, Timestamp, RunOutcome),
+    Record(ScheduleId, Generation, Timestamp, Timestamp, RunOutcome),
     Next(ScheduleId, Generation, Timestamp),
     Stop(ScheduleId, Generation, Timestamp, String),
-    Disable(ScheduleId, Generation, Timestamp, String),
+    Disable(ScheduleId, Generation, Timestamp, Option<Timestamp>, String),
     Flags(Vec<(ScheduleName, bool)>),
     Replace(NewSchedule, bool, Timestamp, Vec<(ScheduleName, bool)>),
 }
@@ -51,9 +51,14 @@ impl sealed::Sealed for CronStorage {
                 Request::Get(id) => boxed(self.get_scoped(id, context.as_ref()).await),
                 Request::List => boxed(self.list_active_scoped(context.as_ref()).await),
                 Request::Query(query) => boxed(self.query_scoped(&query, context.as_ref()).await),
-                Request::Record(id, generation, at, outcome) => boxed(
-                    self.change(id, generation, Change::Record(at, outcome), context)
-                        .await,
+                Request::Record(id, generation, at, occurrence, outcome) => boxed(
+                    self.change(
+                        id,
+                        generation,
+                        Change::Record(at, occurrence, outcome),
+                        context,
+                    )
+                    .await,
                 ),
                 Request::Next(id, generation, at) => {
                     boxed(self.change(id, generation, Change::Next(at), context).await)
@@ -62,9 +67,14 @@ impl sealed::Sealed for CronStorage {
                     self.change(id, generation, Change::Stop(at, reason), context)
                         .await,
                 ),
-                Request::Disable(id, generation, at, reason) => boxed(
-                    self.change(id, generation, Change::Disable(at, reason), context)
-                        .await,
+                Request::Disable(id, generation, at, occurrence, reason) => boxed(
+                    self.change(
+                        id,
+                        generation,
+                        Change::Disable(at, occurrence, reason),
+                        context,
+                    )
+                    .await,
                 ),
                 Request::Flags(flags) => boxed(self.set_enabled_many_scoped(&flags, context).await),
                 Request::Replace(row, enabled, at, flags) => boxed(
@@ -122,14 +132,16 @@ fn sync_execute(store: &crate::BlockingCronStorage, request: Request) -> Result<
         Request::Get(id) => boxed(store.get(id)),
         Request::List => boxed(store.list_active()),
         Request::Query(query) => boxed(store.query(&query)),
-        Request::Record(id, generation, at, outcome) => {
-            boxed(store.record_run(id, generation, at, &outcome))
+        Request::Record(id, generation, at, occurrence, outcome) => {
+            boxed(store.record_run(id, generation, at, occurrence, &outcome))
         }
         Request::Next(id, generation, at) => boxed(store.set_next(id, generation, at)),
         Request::Stop(id, generation, at, reason) => boxed(store.stop(id, generation, at, &reason)),
-        Request::Disable(id, generation, at, reason) => {
-            boxed(store.disable(id, generation, at, &reason))
-        }
+        Request::Disable(id, generation, at, occurrence, reason) => boxed(store.change(
+            id,
+            generation,
+            crate::storage::Change::Disable(at, occurrence, reason),
+        )),
         Request::Flags(flags) => boxed(store.set_enabled_many(&flags)),
         Request::Replace(row, enabled, at, flags) => {
             boxed(store.replace_and_set_enabled(&row, enabled, at, &flags))
@@ -199,7 +211,9 @@ pub(crate) async fn change(
     context: Option<StoreOperationContext>,
 ) -> Result<bool, CronError> {
     let request = match change {
-        crate::storage::Change::Record(at, outcome) => Request::Record(id, generation, at, outcome),
+        crate::storage::Change::Record(at, occurrence, outcome) => {
+            Request::Record(id, generation, at, occurrence, outcome)
+        }
         crate::storage::Change::Next(at) => Request::Next(id, generation, at),
         crate::storage::Change::RestoreNext(..) => {
             return Err(crate::StoreError::new(
@@ -209,7 +223,9 @@ pub(crate) async fn change(
             .into());
         }
         crate::storage::Change::Stop(at, reason) => Request::Stop(id, generation, at, reason),
-        crate::storage::Change::Disable(at, reason) => Request::Disable(id, generation, at, reason),
+        crate::storage::Change::Disable(at, occurrence, reason) => {
+            Request::Disable(id, generation, at, occurrence, reason)
+        }
     };
     execute(Arc::clone(store), request, context).await
 }

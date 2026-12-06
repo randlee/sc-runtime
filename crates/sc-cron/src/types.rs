@@ -467,6 +467,8 @@ pub struct Schedule {
     pub next_run_at: Option<Timestamp>,
     /// When the last recorded run finished.
     pub last_run_at: Option<Timestamp>,
+    /// Scheduled occurrence consumed by the last recorded run.
+    pub last_occurrence_at: Option<Timestamp>,
     /// The last recorded run's result.
     pub last_outcome: Option<RunOutcome>,
     /// When it ended; `None` while active.
@@ -509,7 +511,7 @@ impl Schedule {
     /// let at: Timestamp = "2026-10-26T10:01:00Z".parse()?;
     /// let row = Schedule {
     ///     id: ScheduleId::new(1), generation: Generation::FIRST, spec, jitter: Duration::ZERO,
-    ///     created_at: at, next_run_at: None, last_run_at: None, last_outcome: None,
+    ///     created_at: at, next_run_at: None, last_run_at: None, last_occurrence_at: None, last_outcome: None,
     ///     ended_at: None, stop_reason: None, enabled: true,
     /// };
     /// // The runs after 10:01 are 10:05 and 11:00: a 55-minute gap.

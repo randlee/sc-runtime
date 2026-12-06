@@ -7,16 +7,17 @@ use crate::{CronError, Generation, RunOutcome, ScheduleId, StoreOperationContext
 
 #[derive(Clone)]
 pub(crate) enum Change {
-    Record(Timestamp, RunOutcome),
+    Record(Timestamp, Timestamp, RunOutcome),
     Next(Timestamp),
     RestoreNext(Timestamp, Timestamp),
     Stop(Timestamp, String),
-    Disable(Timestamp, String),
+    Disable(Timestamp, Option<Timestamp>, String),
 }
 
 pub(crate) fn apply_change(row: &mut CronRow, change: &Change) -> bool {
     match change {
-        Change::Record(at, outcome) => {
+        Change::Record(at, occurrence, outcome) => {
+            row.last_occurrence_at = Some(occurrence.to_string());
             row.last_run_at = Some(at.to_string());
             row.last_outcome = Some(outcome.to_string());
         }
@@ -34,7 +35,10 @@ pub(crate) fn apply_change(row: &mut CronRow, change: &Change) -> bool {
             row.stop_reason = Some(reason.clone());
             row.next_run_at = None;
         }
-        Change::Disable(at, reason) => {
+        Change::Disable(at, occurrence, reason) => {
+            if let Some(occurrence) = occurrence {
+                row.last_occurrence_at = Some(occurrence.to_string());
+            }
             row.enabled = 0;
             row.last_run_at = Some(at.to_string());
             row.last_outcome = Some(RunOutcome::Refused(reason.clone()).to_string());
@@ -111,10 +115,16 @@ impl CronStorage {
         id: ScheduleId,
         generation: Generation,
         at: Timestamp,
+        occurrence: Timestamp,
         outcome: &RunOutcome,
     ) -> Result<bool, CronError> {
-        self.change(id, generation, Change::Record(at, outcome.clone()), None)
-            .await
+        self.change(
+            id,
+            generation,
+            Change::Record(at, occurrence, outcome.clone()),
+            None,
+        )
+        .await
     }
 
     /// Updates the next occurrence of an enabled active generation.
@@ -141,7 +151,12 @@ impl CronStorage {
         at: Timestamp,
         reason: &str,
     ) -> Result<bool, CronError> {
-        self.change(id, generation, Change::Disable(at, reason.to_owned()), None)
-            .await
+        self.change(
+            id,
+            generation,
+            Change::Disable(at, None, reason.to_owned()),
+            None,
+        )
+        .await
     }
 }

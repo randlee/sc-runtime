@@ -284,10 +284,10 @@ impl StoreUnderTest {
         match self {
             Self::CronStorage(store, _) => {
                 store
-                    .record_run(id, generation, at(), &RunOutcome::Ok)
+                    .record_run(id, generation, at(), at(), &RunOutcome::Ok)
                     .await
             }
-            Self::Blocking(store) => store.record_run(id, generation, at(), &RunOutcome::Ok),
+            Self::Blocking(store) => store.record_run(id, generation, at(), at(), &RunOutcome::Ok),
         }
     }
 
@@ -501,6 +501,7 @@ async fn assert_failed_producer_rolls_back(store: &CronStorage, memory: &MemoryS
         created_at: at().to_string(),
         next_run_at: Some(at().to_string()),
         last_run_at: None,
+        last_occurrence_at: None,
         last_outcome: None,
         ended_at: None,
         stop_reason: None,
@@ -551,6 +552,7 @@ async fn assert_oversized_row_is_rejected(store: &CronStorage, memory: &MemorySt
         created_at: at().to_string(),
         next_run_at: Some(at().to_string()),
         last_run_at: None,
+        last_occurrence_at: None,
         last_outcome: None,
         ended_at: None,
         stop_reason: None,

@@ -305,6 +305,7 @@ mod tests {
             created_at: "2026-01-01T00:00:00Z".into(),
             next_run_at: None,
             last_run_at: None,
+            last_occurrence_at: None,
             last_outcome: None,
             ended_at: None,
             stop_reason: None,
@@ -771,7 +772,7 @@ mod tests {
                         .change(
                             original.id,
                             original.generation,
-                            Change::Record(at, crate::RunOutcome::Ok),
+                            Change::Record(at, at, crate::RunOutcome::Ok),
                             Some(context),
                         )
                         .await
@@ -802,7 +803,7 @@ mod tests {
                         .change(
                             original.id,
                             original.generation,
-                            Change::Disable(at, "disable".into()),
+                            Change::Disable(at, None, "disable".into()),
                             Some(context),
                         )
                         .await

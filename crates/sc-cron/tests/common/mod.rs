@@ -448,7 +448,7 @@ impl RecordingStore {
         at: Timestamp,
         outcome: &RunOutcome,
     ) -> Result<bool, CronError> {
-        self.inner.record_run(id, generation, at, outcome)
+        self.inner.record_run(id, generation, at, at, outcome)
     }
 
     pub(crate) fn set_next(

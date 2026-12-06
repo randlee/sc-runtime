@@ -201,6 +201,10 @@ pub(crate) fn schedule_from_row(row: CronRow) -> Result<Schedule, CronError> {
         created_at: stamp("created_at", &row.created_at)?,
         next_run_at: optional_stamp("next_run_at", row.next_run_at.as_deref())?,
         last_run_at: optional_stamp("last_run_at", row.last_run_at.as_deref())?,
+        last_occurrence_at: optional_stamp(
+            "last_occurrence_at",
+            row.last_occurrence_at.as_deref(),
+        )?,
         last_outcome,
         ended_at: optional_stamp("ended_at", row.ended_at.as_deref())?,
         stop_reason: row.stop_reason,

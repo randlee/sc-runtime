@@ -257,6 +257,12 @@ hard physical completion bound.
 ## Consumer-owned storage
 
 Applications provide storage adapters to `CronStorage` or `BlockingCronStorage`.
+The `CronRow` schema and `Schedule` expose `last_occurrence_at`, the scheduled
+occurrence consumed by the last recorded outcome. `ScheduleStore::record_run`
+and `CronStorage::record_run` take that occurrence separately from completion
+time and persist both with the outcome. Use the current `SQLITE_SCHEMA` when
+creating the schedule table.
+
 Applications may instead implement `CronOperations` or supply a `CronExecutor`
 at the command projection seam, taking ownership of its lifecycle and errors.
 

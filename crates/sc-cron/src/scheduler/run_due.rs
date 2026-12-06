@@ -89,7 +89,7 @@ where
         Report::Delete(_) => "stop",
         Report::Ran(_) => "record_run",
     };
-    let result = persist_report(core, id, generation, at, report, next).await;
+    let result = persist_report(core, id, generation, at, row.next_run_at, report, next).await;
     for event in recording_events(
         logger.service_name().clone(),
         row,
@@ -110,6 +110,7 @@ async fn persist_report<C: Clock, J: JitterSource>(
     id: crate::ScheduleId,
     generation: crate::Generation,
     at: Timestamp,
+    occurrence: Option<Timestamp>,
     report: Report,
     next: Option<DateTime<Utc>>,
 ) -> Result<Finish, CronError> {
@@ -121,9 +122,14 @@ async fn persist_report<C: Clock, J: JitterSource>(
         }
     };
     match report {
-        Report::Disable(reason) => due_change(&core, id, generation, Change::Disable(at, reason))
-            .await
-            .map(write),
+        Report::Disable(reason) => due_change(
+            &core,
+            id,
+            generation,
+            Change::Disable(at, occurrence, reason),
+        )
+        .await
+        .map(write),
         Report::Delete(reason) => {
             core.signal_reload();
             due_change(&core, id, generation, Change::Stop(at, reason))
@@ -131,7 +137,17 @@ async fn persist_report<C: Clock, J: JitterSource>(
                 .map(write)
         }
         Report::Ran(outcome) => {
-            if !due_change(&core, id, generation, Change::Record(at, outcome)).await? {
+            let occurrence = occurrence.ok_or_else(|| {
+                crate::StoreError::new(crate::StoreErrorKind::Other, "missing_run_occurrence")
+            })?;
+            if !due_change(
+                &core,
+                id,
+                generation,
+                Change::Record(at, occurrence, outcome),
+            )
+            .await?
+            {
                 return Ok(Finish::Fenced);
             }
             let change = match next {
@@ -197,8 +213,8 @@ fn recording_events(
 /// The stored next run is an occurrence already recorded, and the expression
 /// has nothing after that record.
 pub(super) fn consumed_last_occurrence(row: &Schedule) -> bool {
-    match (row.next_run_at, row.last_run_at) {
-        (Some(next), Some(last)) if next.as_datetime() <= last.as_datetime() => row
+    match (row.next_run_at, row.last_occurrence_at) {
+        (Some(next), Some(last)) if next == last => row
             .spec
             .expr
             .next_run(row.jitter, last.as_datetime())

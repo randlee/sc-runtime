@@ -165,8 +165,8 @@ pub(crate) const RUN_TASK_RECOVERY: &str = "Retry the run; if it persists, inspe
 #[cfg(feature = "async")]
 pub(crate) const DEFAULT_QUERY_LIMIT: u32 = 100;
 
-/// Complete first-release schema. Unreleased development schemas are not migrated.
-pub const SCHEMA_VERSION: i64 = 1;
+/// Schema version for the current schedule table.
+pub const SCHEMA_VERSION: i64 = 2;
 
 /// Longest stored Python module path, in bytes.
 pub(crate) const MAX_MODULE_LEN: usize = 1024;

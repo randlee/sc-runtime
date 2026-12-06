@@ -360,7 +360,7 @@ async fn a_late_but_not_missed_tick_runs_under_skip() {
 #[tokio::test]
 async fn tick_while_in_flight_is_skipped() {
     let fixture = Fixture::new();
-    fixture.start(spec("held", "0 * * * * *", 300));
+    let schedule = fixture.start(spec("held", "0 * * * * *", 300));
     fixture.job.then(Behavior::Hold(RunOutcome::Ok));
     let worker = fixture.worker().await;
     fixture.step(60).await;
@@ -372,6 +372,10 @@ async fn tick_while_in_flight_is_skipped() {
     shutdown(worker).await;
     assert_eq!(fixture.job.runs(), 1);
     assert_eq!(fixture.job.stop_checks(), 1);
+    assert_eq!(
+        fixture.row(&schedule).last_occurrence_at,
+        Some(ts("2026-10-19T00:01:00Z"))
+    );
 }
 
 #[tokio::test]
@@ -430,6 +434,7 @@ async fn timed_out_run_is_recorded_saw_its_deadline_and_does_not_delay_the_next_
     let row = fixture.row(&schedule);
     assert_eq!(row.last_outcome, Some(RunOutcome::Ok));
     assert_eq!(row.last_run_at, Some(ts("2026-10-19T00:02:00Z")));
+    assert_eq!(row.last_occurrence_at, Some(ts("2026-10-19T00:02:00Z")));
 }
 
 #[tokio::test]

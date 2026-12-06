@@ -162,7 +162,7 @@ pub fn sc_cron::BlockingCronStorage::get(&self, sc_cron::ScheduleId) -> core::re
 pub fn sc_cron::BlockingCronStorage::limits(&self) -> sc_cron::ScheduleLimits
 pub fn sc_cron::BlockingCronStorage::list_active(&self) -> core::result::Result<alloc::vec::Vec<sc_cron::Schedule>, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::query(&self, &sc_cron::ScheduleQuery) -> core::result::Result<sc_cron::SchedulePage, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::record_run(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &sc_cron::RunOutcome) -> core::result::Result<bool, sc_cron::CronError>
+pub fn sc_cron::BlockingCronStorage::record_run(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, sc_cron::Timestamp, &sc_cron::RunOutcome) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::replace_and_set_enabled(&self, &sc_cron::NewSchedule, bool, sc_cron::Timestamp, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<core::option::Option<sc_cron::Schedule>, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::set_enabled(&self, &sc_cron::ScheduleName, bool) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::set_enabled_many(&self, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<bool, sc_cron::CronError>
@@ -195,6 +195,7 @@ pub sc_cron::CronRow::hook_module: alloc::string::String
 pub sc_cron::CronRow::hook_source: alloc::string::String
 pub sc_cron::CronRow::id: i64
 pub sc_cron::CronRow::jitter_ms: i64
+pub sc_cron::CronRow::last_occurrence_at: core::option::Option<alloc::string::String>
 pub sc_cron::CronRow::last_outcome: core::option::Option<alloc::string::String>
 pub sc_cron::CronRow::last_run_at: core::option::Option<alloc::string::String>
 pub sc_cron::CronRow::name: alloc::string::String
@@ -216,7 +217,7 @@ pub async fn sc_cron::CronStorage::create(&self, &sc_cron::NewSchedule, sc_cron:
 pub async fn sc_cron::CronStorage::replace_and_set_enabled(&self, &sc_cron::NewSchedule, bool, sc_cron::Timestamp, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<core::option::Option<sc_cron::Schedule>, sc_cron::CronError>
 impl sc_cron::CronStorage
 pub async fn sc_cron::CronStorage::disable(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &str) -> core::result::Result<bool, sc_cron::CronError>
-pub async fn sc_cron::CronStorage::record_run(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &sc_cron::RunOutcome) -> core::result::Result<bool, sc_cron::CronError>
+pub async fn sc_cron::CronStorage::record_run(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, sc_cron::Timestamp, &sc_cron::RunOutcome) -> core::result::Result<bool, sc_cron::CronError>
 pub async fn sc_cron::CronStorage::set_next(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp) -> core::result::Result<bool, sc_cron::CronError>
 pub async fn sc_cron::CronStorage::stop(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &str) -> core::result::Result<bool, sc_cron::CronError>
 impl sc_cron::CronStorage
@@ -406,6 +407,7 @@ pub sc_cron::Schedule::ended_at: core::option::Option<sc_cron::Timestamp>
 pub sc_cron::Schedule::generation: sc_cron::Generation
 pub sc_cron::Schedule::id: sc_cron::ScheduleId
 pub sc_cron::Schedule::jitter: core::time::Duration
+pub sc_cron::Schedule::last_occurrence_at: core::option::Option<sc_cron::Timestamp>
 pub sc_cron::Schedule::last_outcome: core::option::Option<sc_cron::RunOutcome>
 pub sc_cron::Schedule::last_run_at: core::option::Option<sc_cron::Timestamp>
 pub sc_cron::Schedule::next_run_at: core::option::Option<sc_cron::Timestamp>
@@ -657,7 +659,7 @@ pub fn sc_cron::ScheduleStore::get(&self, sc_cron::ScheduleId) -> core::result::
 pub fn sc_cron::ScheduleStore::limits(&self) -> sc_cron::ScheduleLimits
 pub fn sc_cron::ScheduleStore::list_active(&self) -> core::result::Result<alloc::vec::Vec<sc_cron::Schedule>, sc_cron::CronError>
 pub fn sc_cron::ScheduleStore::query(&self, &sc_cron::ScheduleQuery) -> core::result::Result<sc_cron::SchedulePage, sc_cron::CronError>
-pub fn sc_cron::ScheduleStore::record_run(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &sc_cron::RunOutcome) -> core::result::Result<bool, sc_cron::CronError>
+pub fn sc_cron::ScheduleStore::record_run(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, sc_cron::Timestamp, &sc_cron::RunOutcome) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::ScheduleStore::replace_and_set_enabled(&self, &sc_cron::NewSchedule, bool, sc_cron::Timestamp, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<core::option::Option<sc_cron::Schedule>, sc_cron::CronError>
 pub fn sc_cron::ScheduleStore::set_enabled(&self, &sc_cron::ScheduleName, bool) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::ScheduleStore::set_enabled_many(&self, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<bool, sc_cron::CronError>
@@ -671,7 +673,7 @@ pub fn sc_cron::BlockingCronStorage::get(&self, sc_cron::ScheduleId) -> core::re
 pub fn sc_cron::BlockingCronStorage::limits(&self) -> sc_cron::ScheduleLimits
 pub fn sc_cron::BlockingCronStorage::list_active(&self) -> core::result::Result<alloc::vec::Vec<sc_cron::Schedule>, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::query(&self, &sc_cron::ScheduleQuery) -> core::result::Result<sc_cron::SchedulePage, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::record_run(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &sc_cron::RunOutcome) -> core::result::Result<bool, sc_cron::CronError>
+pub fn sc_cron::BlockingCronStorage::record_run(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, sc_cron::Timestamp, &sc_cron::RunOutcome) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::replace_and_set_enabled(&self, &sc_cron::NewSchedule, bool, sc_cron::Timestamp, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<core::option::Option<sc_cron::Schedule>, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::set_enabled(&self, &sc_cron::ScheduleName, bool) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::set_enabled_many(&self, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<bool, sc_cron::CronError>

@@ -733,6 +733,12 @@ where
                 index += 1;
                 continue;
             }
+            if let Some(slot) = self.slots.get_mut(index)
+                && slot.run.is_none()
+                && !(missed && self.policy == MissedTickPolicy::Skip)
+            {
+                slot.schedule.next_run_at = Some(Timestamp::from_datetime(due));
+            }
             self.launch_selected(index, missed, run_correlation(&schedule, Some(due)))
                 .await;
             let Some(slot) = self.slots.get(index) else {
@@ -923,18 +929,24 @@ where
         let (id, generation) = (schedule.id, schedule.generation);
         let at = self.now_stamp();
         let recorded = outcome.clone();
-        let result = self
-            .store_call(move |store, context| async move {
+        let result = if let Some(occurrence) = schedule.next_run_at {
+            self.store_call(move |store, context| async move {
                 crate::async_store::change(
                     &store,
                     id,
                     generation,
-                    crate::storage::Change::Record(at, outcome),
+                    crate::storage::Change::Record(at, occurrence, outcome),
                     context,
                 )
                 .await
             })
-            .await;
+            .await
+        } else {
+            Err(
+                crate::StoreError::new(crate::StoreErrorKind::Other, "missing_run_occurrence")
+                    .into(),
+            )
+        };
         let fenced = matches!(result, Ok(false));
         emit(
             &self.coord.logger,
@@ -1052,13 +1064,14 @@ where
         let (id, generation) = (schedule.id, schedule.generation);
         let at = self.now_stamp();
         let owned = reason.to_owned();
+        let occurrence = schedule.next_run_at;
         match self
             .store_call(move |store, context| async move {
                 crate::async_store::change(
                     &store,
                     id,
                     generation,
-                    crate::storage::Change::Disable(at, owned),
+                    crate::storage::Change::Disable(at, occurrence, owned),
                     context,
                 )
                 .await

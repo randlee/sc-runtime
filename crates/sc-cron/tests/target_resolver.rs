@@ -204,3 +204,90 @@ mod python {
         );
     }
 }
+
+/// A late penultimate completion must not consume the final occurrence.
+#[tokio::test]
+async fn late_completion_does_not_skip_the_final_occurrence() {
+    use async_trait::async_trait;
+    use sc_cron::{Job, StopDecision};
+    use serde_json::Value;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{Duration, Instant};
+    use tokio::sync::Notify;
+
+    struct ControlledJob {
+        calls: AtomicUsize,
+        started: Notify,
+        release: Notify,
+    }
+    #[async_trait]
+    impl Job for ControlledJob {
+        async fn should_stop(&self, _: &Value) -> StopDecision {
+            StopDecision::Continue
+        }
+        async fn run(&self, _: &Value, _: Instant) -> RunOutcome {
+            if self.calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                self.started.notify_one();
+                self.release.notified().await;
+            }
+            RunOutcome::Ok
+        }
+    }
+    let fixture = Fixture::new();
+    let schedule = fixture.start(
+        ScheduleSpec::new(
+            "finite-two",
+            "0 0 1,2 20 10 * 2026",
+            Duration::from_secs(7200),
+            serde_json::json!({}),
+        )
+        .expect("finite expression"),
+    );
+    let job = Arc::new(ControlledJob {
+        calls: AtomicUsize::new(0),
+        started: Notify::new(),
+        release: Notify::new(),
+    });
+    fixture.clock.advance(chrono::Duration::hours(25));
+    let first = fixture.scheduler.run_due(job.clone());
+    tokio::pin!(first);
+    tokio::time::timeout(common::FAILURE_GUARD, async {
+        tokio::select! {
+            _ = &mut first => panic!("first run completed before release"),
+            () = job.started.notified() => {}
+        }
+    })
+    .await
+    .expect("first run started");
+    fixture.clock.advance(chrono::Duration::hours(1));
+    job.release.notify_one();
+    assert_eq!(first.await.expect("first run").len(), 1);
+    let after_first = fixture.row(&schedule);
+    assert_eq!(
+        after_first.last_occurrence_at,
+        Some(ts("2026-10-20T01:00:00Z"))
+    );
+    assert_eq!(after_first.next_run_at, Some(ts("2026-10-20T02:00:00Z")));
+    assert_eq!(
+        fixture
+            .scheduler
+            .run_due(job.clone())
+            .await
+            .expect("final run")
+            .len(),
+        1
+    );
+    assert_eq!(job.calls.load(Ordering::SeqCst), 2);
+    let ended = fixture.row(&schedule);
+    assert_eq!(ended.last_occurrence_at, Some(ts("2026-10-20T02:00:00Z")));
+    assert!(!ended.is_active());
+    assert!(
+        fixture
+            .scheduler
+            .run_due(job.clone())
+            .await
+            .expect("no replay")
+            .is_empty()
+    );
+    assert_eq!(job.calls.load(Ordering::SeqCst), 2);
+}

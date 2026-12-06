@@ -286,7 +286,7 @@ impl BlockingCronStorage {
         })?;
         admission_result(result, &schedule.spec.name)
     }
-    fn change(
+    pub(crate) fn change(
         &self,
         id: ScheduleId,
         generation: Generation,
@@ -400,9 +400,14 @@ impl ScheduleStore for BlockingCronStorage {
         id: ScheduleId,
         generation: Generation,
         at: Timestamp,
+        occurrence: Timestamp,
         outcome: &RunOutcome,
     ) -> Result<bool, CronError> {
-        self.change(id, generation, Change::Record(at, outcome.clone()))
+        self.change(
+            id,
+            generation,
+            Change::Record(at, occurrence, outcome.clone()),
+        )
     }
     fn set_next(
         &self,
@@ -428,7 +433,7 @@ impl ScheduleStore for BlockingCronStorage {
         at: Timestamp,
         reason: &str,
     ) -> Result<bool, CronError> {
-        self.change(id, generation, Change::Disable(at, reason.to_owned()))
+        self.change(id, generation, Change::Disable(at, None, reason.to_owned()))
     }
     fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<bool, CronError> {
         self.set_enabled_many(&[(name.clone(), enabled)])

@@ -103,7 +103,7 @@ pub trait ScheduleStore: Send + Sync {
     /// corrupt row.
     fn list_active(&self) -> Result<Vec<Schedule>, CronError>;
 
-    /// Records a finished run's time and outcome.
+    /// Records a finished run's time, consumed occurrence, and outcome atomically.
     ///
     /// Returns `Ok(false)` without writing when `(id, generation)` is not
     /// the active schedule: the run is fenced.
@@ -116,6 +116,7 @@ pub trait ScheduleStore: Send + Sync {
         id: ScheduleId,
         generation: Generation,
         at: Timestamp,
+        occurrence: Timestamp,
         outcome: &RunOutcome,
     ) -> Result<bool, CronError>;
 
@@ -247,6 +248,7 @@ mod tests {
             _id: ScheduleId,
             _generation: Generation,
             _at: Timestamp,
+            _occurrence: Timestamp,
             _outcome: &RunOutcome,
         ) -> Result<bool, CronError> {
             unimplemented!("limits default")

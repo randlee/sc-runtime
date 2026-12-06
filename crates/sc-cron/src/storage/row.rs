@@ -24,6 +24,8 @@ pub struct CronRow {
     pub next_run_at: Option<String>,
     /// Stored `last_run_at` column.
     pub last_run_at: Option<String>,
+    /// Stored `last_occurrence_at` column.
+    pub last_occurrence_at: Option<String>,
     /// Stored `last_outcome` column.
     pub last_outcome: Option<String>,
     /// Stored `ended_at` column.
@@ -64,6 +66,7 @@ impl StorageRow for CronRow {
         "created_at",
         "next_run_at",
         "last_run_at",
+        "last_occurrence_at",
         "last_outcome",
         "ended_at",
         "stop_reason",
@@ -89,6 +92,9 @@ impl StorageRow for CronRow {
                 .clone()
                 .map_or(StorageValue::Null, StorageValue::Text),
             self.last_run_at
+                .clone()
+                .map_or(StorageValue::Null, StorageValue::Text),
+            self.last_occurrence_at
                 .clone()
                 .map_or(StorageValue::Null, StorageValue::Text),
             self.last_outcome
@@ -121,6 +127,7 @@ impl StorageRow for CronRow {
             created_at: text(values.next())?,
             next_run_at: optional_text(values.next())?,
             last_run_at: optional_text(values.next())?,
+            last_occurrence_at: optional_text(values.next())?,
             last_outcome: optional_text(values.next())?,
             ended_at: optional_text(values.next())?,
             stop_reason: optional_text(values.next())?,
@@ -183,6 +190,7 @@ mod tests {
             created_at: "created".into(),
             next_run_at: Some("next".into()),
             last_run_at: None,
+            last_occurrence_at: None,
             last_outcome: None,
             ended_at: None,
             stop_reason: None,
@@ -194,6 +202,14 @@ mod tests {
         };
         let encoded = row.encode().expect("encode");
         assert_eq!(encoded.len(), CronRow::COLUMNS.len());
+        let mut missing_occurrence = encoded.clone();
+        missing_occurrence.remove(
+            CronRow::COLUMNS
+                .iter()
+                .position(|name| *name == "last_occurrence_at")
+                .expect("occurrence column"),
+        );
+        assert!(CronRow::decode(missing_occurrence).is_err());
         assert_eq!(CronRow::decode(encoded).expect("decode"), row);
         assert!(CronRow::decode(vec![StorageValue::Integer(1)]).is_err());
         let mut sensitive = row;

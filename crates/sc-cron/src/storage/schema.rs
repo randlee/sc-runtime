@@ -23,6 +23,7 @@ macro_rules! schedule_schema {
     created_at   TEXT    NOT NULL,
     next_run_at  TEXT,
     last_run_at  TEXT,
+    last_occurrence_at TEXT,
     last_outcome TEXT,
     ended_at     TEXT,
     stop_reason  TEXT,

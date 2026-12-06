@@ -119,7 +119,11 @@ impl TransactionDriver for Driver {
             }
             self.writes
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            if values[11] != StorageValue::Null {
+            let ended = CronRow::COLUMNS
+                .iter()
+                .position(|name| *name == "ended_at")
+                .expect("ended column");
+            if values[ended] != StorageValue::Null {
                 self.stop_attempts
                     .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             }
