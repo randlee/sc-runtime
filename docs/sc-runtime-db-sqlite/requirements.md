@@ -203,14 +203,14 @@ Plan item 7 preserves the copied writer’s performance.
 
 **MUST statements:**
 
-- `sc-runtime-db-sqlite` MUST implement `SqlReader::query`, taking SQL text and positional parameters, on its `Tx`.
-- `sc-runtime-db-sqlite` MUST implement `SqlWriter::execute`, taking SQL text and positional parameters, on its `Tx`.
-- Raw statements made through a `Tx` MUST commit or roll back with the typed writes made through the same `Tx`.
+- On its `Tx` handle, `sc-runtime-db-sqlite` MUST implement `SqlReader::query` with SQL text and positional parameters as inputs.
+- On its `Tx` handle, `sc-runtime-db-sqlite` MUST implement `SqlWriter::execute` with SQL text and positional parameters as inputs.
+- A single transaction outcome MUST apply to both the raw SQL statements and the typed writes performed through the same `Tx`.
 
 **MUST NOT statements:**
 
 - `SqlReader::query` MUST NOT interpolate parameters into the SQL text.
-- `SqlWriter::execute` MUST NOT interpolate parameters into the SQL text.
+- In `SqlWriter::execute`, parameter values MUST NOT be interpolated into the SQL statement text.
 
 ### Rationale
 

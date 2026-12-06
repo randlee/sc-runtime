@@ -101,11 +101,12 @@ The caller acts on the lines directly; hooks never call a CLI or HTTP. Capture i
 
 **MUST statements:**
 
-- `ProcessInvoker` MUST start the child with the daemon's environment cleared and every variable in `env` set.
+- Before starting the child, `ProcessInvoker` MUST clear the environment inherited from the daemon by the child.
+- `ProcessInvoker` MUST set every variable in `env` in the child's environment.
 
 **MUST NOT statements:**
 
-- `ProcessInvoker` MUST NOT give the child a daemon environment variable absent from `env`.
+- `ProcessInvoker` MUST NOT pass a daemon environment variable to the child if that variable is absent from `env`.
 
 ### Rationale
 
@@ -160,7 +161,7 @@ Arguments reach the child as given, with no shell expansion.
 **MUST statements:**
 
 - When the child exits with a non-zero code, `invoke` MUST return `Exited { code }`.
-- When the child exits with a non-zero code, the error message MUST contain the standard error text, subject to the message byte limit.
+- For a nonzero process exit, the error message MUST use the child's standard error text, within the 4,096-byte message limit.
 - When a signal terminates the child, `invoke` MUST return `Exited { code: None }`.
 - Each error message MUST be at most 4,096 bytes.
 - Each error message MUST be valid UTF-8.
@@ -192,12 +193,21 @@ A failed run is a normal result with an error kind and message (phase-h PRD sect
 
 **MUST statements:**
 
-- `ProcessInvoker` MUST start each child in a new process group (Unix) or job object (Windows) that contains the child and every process it starts.
-- Timeout and cancel MUST use one termination path: kill the group or job object, then wait at most 5 seconds for the child to be reaped.
-- When `timeout` elapses, `invoke` MUST run the termination path and return `TimedOut`.
-- When `cancel` fires, `invoke` MUST run the termination path and return `Cancelled`.
-- When the kill fails or the child is not reaped within the wait, the returned error's message MUST say so.
-- If the `invoke` future is dropped before the child exits, the group or job object MUST be killed.
+- On Unix, `ProcessInvoker` MUST start each child in a new process group.
+- On Unix, the new process group MUST contain the child and every process it starts.
+- On Windows, `ProcessInvoker` MUST start each child in a new job object.
+- On Windows, the new job object MUST contain the child and every process it starts.
+- Timeout and cancellation MUST use the same termination path.
+- The termination path MUST kill the process group on Unix.
+- The termination path MUST kill the job object on Windows.
+- After the kill step, the termination path MUST wait no more than 5 seconds for the child to be reaped.
+- When `timeout` elapses, `invoke` MUST run the termination path.
+- After that termination path, `invoke` MUST return `TimedOut`.
+- When `cancel` fires, `invoke` MUST run the termination path.
+- After that termination path, `invoke` MUST return `Cancelled`.
+- When killing the group or job object fails, the returned error message MUST say that the kill failed.
+- If the child is not reaped within the 5-second wait, the returned error message MUST say that the child was not reaped within the wait.
+- If the caller drops the `invoke` future before the child exits, the child's Unix process group or Windows job object MUST be killed.
 
 ### Rationale
 

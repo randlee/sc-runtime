@@ -225,11 +225,11 @@ Plan item 4a needs a filtered, ordered, limited read through the storage query t
 
 - `Writer<T>` MUST extend `Reader<T>`.
 - `Writer<T>` MUST provide `insert` returning the inserted row's key.
-- When `T::GENERATED_KEY` is true, `insert` MUST return the one integer key value the database assigned.
-- When `T::GENERATED_KEY` is false, `insert` MUST return the row's own `KEY_COLUMNS` values.
+- If `T::GENERATED_KEY` is true, `insert` MUST return the one integer key assigned by the database.
+- If `T::GENERATED_KEY` is false, `insert` MUST return the values of `KEY_COLUMNS` from the inserted row.
 - `Writer<T>` MUST provide `upsert`.
 - `Writer<T>` MUST provide `delete`.
-- `Writer<T>` MUST provide `delete_where` taking a `Filter`.
+- `Writer<T>` MUST provide `delete_where` with a `Filter` argument.
 
 ### Rationale
 
@@ -254,7 +254,7 @@ Editors read and change rows through one trait, and an insert returns the row's 
 
 **MUST statements:**
 
-- `Filter` MUST support equality filtering with `eq`.
+- `Filter` MUST provide equality filtering through the `eq` operator.
 - `Filter` MUST support the `ne` filter operator.
 - `Filter` MUST support the `lt` filter operator.
 - `Filter` MUST support the `le` filter operator.
@@ -270,8 +270,8 @@ Editors read and change rows through one trait, and an insert returns the row's 
 - `Query` MUST support a limit.
 - `Query` MUST support an offset.
 - `select` MUST take a `Query`.
-- `count` MUST take a `Filter`.
-- `delete_where` MUST take a `Filter`.
+- The `count` method MUST accept a `Filter` argument.
+- The `delete_where` method MUST accept a `Filter` argument.
 
 ### Rationale
 
@@ -295,13 +295,21 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 
 **MUST statements:**
 
-- `Transactional::transaction` MUST pass the closure an exclusive `&mut` handle implementing `Tx`.
-- `Tx` MUST provide `get`, `select`, `count`, `insert`, `upsert`, `delete` and `delete_where` for every row type.
+- `Transactional::transaction` MUST pass the closure a `&mut` reference to a transaction handle implementing `Tx`.
+- For every row type, `Tx` MUST provide `get`.
+- For every row type, `Tx` MUST provide `select`.
+- For every row type, `Tx` MUST provide `count`.
+- For every row type, `Tx` MUST provide `insert`.
+- `Tx` MUST let the closure insert or replace a row using `upsert`, for every row type.
+- For every row type, `Tx` MUST provide `delete`.
+- For every row type, `Tx` MUST provide `delete_where`.
 - When a transaction closure returns `Ok`, `Transactional::transaction` MUST commit all writes made in that closure.
 - If the closure returns `Err`, `Transactional::transaction` MUST commit none of the writes in the closure.
-- When the transaction ends in a write conflict, an adapter MUST roll back and call the closure again.
-- An adapter MUST document its attempt limit.
-- When the attempt limit is reached, `transaction` MUST return the conflict error, with `retryable()` true.
+- After a write conflict, the adapter MUST roll back the transaction.
+- The storage adapter MUST rerun the closure after rolling back a write conflict if another attempt is allowed.
+- The storage adapter MUST document its transaction attempt limit.
+- If a write conflict occurs on the last allowed transaction attempt, `Transactional::transaction` MUST return the conflict error.
+- If a write conflict occurs on the last allowed transaction attempt, the returned conflict error MUST have `retryable()` true.
 
 ### Rationale
 
@@ -327,8 +335,10 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 
 **MUST statements:**
 
-- The `async` feature MUST expose the traits with `async fn`, and the `sync` feature the same traits without `async`.
-- Feature-specific code MUST live in `src/async/` and `src/sync/`.
+- The `async` feature MUST expose the storage traits with methods declared as `async fn`.
+- The `sync` feature MUST expose the storage traits provided by the `async` feature, with those methods declared without `async`.
+- Source code specific to the `async` feature MUST live in `src/async/`.
+- Source code specific to the `sync` feature MUST live in `src/sync/`.
 
 ### Rationale
 
@@ -357,7 +367,7 @@ Sync and async are feature flags, like reqwest's `blocking`, with flagged code i
 - Each public trait in sc-storage MUST carry a `#[sc_lint(record("<ID>"))]` attribute naming the record that requires the trait.
 - Each public struct in sc-storage MUST carry a `#[sc_lint(record("<ID>"))]` attribute naming the record that requires the struct.
 - Each public method in sc-storage MUST carry a `#[sc_lint(record("<ID>"))]` attribute naming the record that requires the method.
-- An item declared in both `src/async/` and `src/sync/` MUST carry the attribute on each declaration.
+- When the same item has declarations in both `src/async/` and `src/sync/`, each declaration MUST carry `#[sc_lint(record("<ID>"))]`.
 
 ### Rationale
 

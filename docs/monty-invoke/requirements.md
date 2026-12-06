@@ -17,13 +17,16 @@
 - `MontyInvoker` MUST implement `sc_invoke::Invoker`.
 - The kind of `MontyInvoker` MUST be `monty`.
 - `MontyInvoker` MUST bind the invocation's `input` as the script's `input`.
-- `MontyInvoker` MUST take the value of the script's final expression as the script's result.
-- When the result is a list of dictionaries, `MontyInvoker` MUST return its elements as `Output`, in order.
+- The result that `MontyInvoker` uses MUST be the value of the script’s final expression.
+- For a result that is a list of dictionaries, `MontyInvoker` MUST return those elements as `Output` in list order.
 - When the result is not a list, `MontyInvoker` MUST return `BadOutput { item: 0 }`.
-- When a list element is not a dictionary, `MontyInvoker` MUST return `BadOutput` with `item` set to that element's 1-based position.
+- For a result list containing an element that is not a dictionary, `MontyInvoker` MUST return `BadOutput`.
+- For a result element that is not a dictionary, the `BadOutput` error MUST carry that element’s 1-based position in `item`.
 - When the JSON encoding of the result exceeds `sc_invoke::MAX_OUTPUT_BYTES`, `MontyInvoker` MUST return `BadOutput { item: 0 }`.
-- When the script raises an exception, `MontyInvoker` MUST return `Panicked` with the exception text as the message.
-- When the Monty runtime panics during the call, `MontyInvoker` MUST return `Panicked` with a message that starts with `runtime panic:`.
+- If the script raises an exception, `MontyInvoker` MUST return `Panicked`.
+- For a script exception, the `Panicked` message MUST be the exception text.
+- If the Monty runtime panics during a call, `MontyInvoker` MUST return `Panicked`.
+- For a Monty runtime panic during a call, the `Panicked` message MUST start with `runtime panic:`.
 
 ### Rationale
 
@@ -51,13 +54,13 @@ Monty jobs run through the same interface as process and Python jobs, with the s
 **MUST statements:**
 
 - Each `MontyInvoker` MUST compile a given source text at most once.
-- `MontyInvoker` MUST key its compiled bytecode by the SHA-256 of the source text.
-- For later calls with the same source text, the same `MontyInvoker` MUST reuse the compiled bytecode.
-- Each call MUST run on a new heap.
+- `MontyInvoker` MUST use the SHA-256 of the source text as the key for its compiled bytecode.
+- When the same `MontyInvoker` receives source it already compiled, it MUST reuse the compiled bytecode.
+- `MontyInvoker` MUST execute every call with a new heap.
 
 **MUST NOT statements:**
 
-- `MontyInvoker` MUST NOT share its compiled bytecode cache with another `MontyInvoker`.
+- An instance of `MontyInvoker` MUST NOT share its compiled bytecode cache with another instance.
 
 ### Rationale
 
@@ -82,9 +85,11 @@ Monty hooks are the fast path; recompiling on every call wastes it. The cache be
 
 **MUST statements:**
 
-- A script MUST be able to call a function registered with `with_host_fn` by name with one JSON argument.
-- `MontyInvoker` MUST pass the host function a `HostCtx` holding the invocation's `env`, its deadline and its cancel token.
-- When a script calls a function whose name has no registration, the invocation MUST fail with `InvalidSpec` naming that function.
+- A Monty script MUST be able to call a host function registered with `with_host_fn` by supplying its registered name and one JSON argument.
+- `MontyInvoker` MUST pass the invocation environment in `HostCtx` to the host function.
+- `MontyInvoker` MUST pass the invocation deadline in `HostCtx` to the host function.
+- `MontyInvoker` MUST pass the invocation cancellation token in `HostCtx` to the host function.
+- For a script call to a host function with no registered name, `MontyInvoker` MUST return `InvalidSpec` with the function name.
 
 ### Rationale
 
@@ -110,9 +115,10 @@ Host functions the app registers give fast calls to other binaries and are denie
 
 **MUST statements:**
 
-- `MontyInvoker` MUST set the time limit in Monty's `ResourceLimits` for each call to the job's `timeout`.
+- For each call, `MontyInvoker` MUST set the time limit in Monty's `ResourceLimits` to the job's `timeout`.
 - When that time limit is exceeded, `MontyInvoker` MUST return `TimedOut`.
-- When `cancel` has fired, `MontyInvoker` MUST stop the run at its next host function call and return `Cancelled`.
+- When the cancellation token fires, `MontyInvoker` MUST stop the job at the next host function call.
+- When the run stops at the next host function call after `cancel` fires, `MontyInvoker` MUST return `Cancelled`.
 
 ### Rationale
 

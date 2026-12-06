@@ -3421,6 +3421,8 @@ Task hooks need invocation without depending on a scheduler. The current cron cr
 
 Option (c): a general `sc-invoke` crate and a `monty-invoke` crate, a thin `sc-cron`, and no 0.5 compatibility. This amends the sc-cron rows of ADR-RUN-0024 and supersedes ADR-RUN-0016, ADR-RUN-0018 and ADR-RUN-0019.
 
+Rand's async-only amendment (2026-12-06): sc-invoke, monty-invoke and sc-cron are async only; only sc-storage keeps `sync` and `async` features (ADR-RUN-0026). No realistic caller needs a sync invoker. A sync CLI that runs a Monty script uses upstream's `monty` binary (crate `monty-runtime`, `monty file.py` or `monty -c`) through `ProcessInvoker`, so no sync monty-invoke is needed.
+
 ### Rationale
 
 No 0.5 consumer needs compatibility, and task hooks need invocation without cron.
@@ -3428,10 +3430,6 @@ No 0.5 consumer needs compatibility, and task hooks need invocation without cron
 ### Consequences
 
 Task hooks can invoke jobs independently of cron. The generated daemon needs migration to the new interfaces. Existing 0.5 cron rows are not migrated.
-
-### Note: async only (2026-12-06, Rand)
-
-sc-invoke, monty-invoke and sc-cron are async only; only sc-storage keeps `sync` and `async` features (ADR-RUN-0026). No realistic caller needs a sync invoker. A sync CLI that runs a Monty script uses upstream's `monty` binary (crate `monty-runtime`, `monty file.py` or `monty -c`) through `ProcessInvoker`, so no sync monty-invoke is needed.
 
 ### Alternatives Considered
 

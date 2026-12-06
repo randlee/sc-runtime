@@ -4714,11 +4714,11 @@ Performance must meet or exceed atm-core for SQLite; the SQLite floor stays 46,0
 
 **MUST statements:**
 
-- Continuous integration MUST fail when a crate's production-line count from sc-lint exceeds that crate's frozen budget in section 7 of [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md).
+- Continuous integration MUST fail if sc-lint counts more production lines for a crate than its frozen budget in [Phase H PRD section 7](plans/phase-h/sc-cron-split-prd.md#7-size-and-footprint).
 
 **MUST NOT statements:**
 
-- A crate budget change MUST NOT merge in the same pull request as the code the budget measures.
+- A per-crate budget change MUST NOT merge in the same pull request as code scored against that budget.
 - A production-line count exclusion change MUST NOT merge in the same pull request as the code the exclusion measures.
 
 ### Rationale

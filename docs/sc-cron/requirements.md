@@ -473,11 +473,12 @@ Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disabl
 **MUST statements:**
 
 - Each schedule row MUST store `next_due_at`, the schedule's next due time.
-- `add` MUST set `next_due_at` to the first due time after the time of the add.
-- When `set_enabled(id, true)` enables a disabled schedule, it MUST set `next_due_at` to the first due time after the time of the call.
-- When the clock reaches `next_due_at` of an enabled schedule with no run in progress, `run` MUST start one run of that schedule.
-- When `run` starts a run, it MUST write `next_due_at` as the first due time after the current time before the run completes.
-- When the clock reaches `next_due_at` of a schedule whose previous run is still in progress, `run` MUST write `next_due_at` as the first due time after the current time without starting a run.
+- `add` MUST initialize `next_due_at` to the first occurrence strictly after the add time.
+- When `set_enabled(id, true)` enables a disabled schedule, it MUST set `next_due_at` to the first occurrence strictly after the call time.
+- `run` MUST start one run when an enabled schedule reaches `next_due_at` with no run in progress.
+- For a run that the scheduler loop starts, `run` MUST store the first due time after the current time in `next_due_at` before the invocation completes.
+- When the clock reaches `next_due_at` while the preceding run of that schedule remains in progress, `run` MUST set `next_due_at` to the first due time after the current time.
+- When the clock reaches `next_due_at` while the preceding run of that schedule remains in progress, `run` MUST skip starting a run.
 
 **MUST NOT statements:**
 
@@ -508,7 +509,7 @@ One persisted watermark drives normal, skipped and missed occurrences, and gives
 
 **MUST statements:**
 
-- When `run` starts or the clock jumps forward and an enabled schedule's stored `next_due_at` is in the past, `run` MUST invoke that schedule exactly once for all its missed due times.
+- If an enabled schedule's stored `next_due_at` is past when the scheduler starts or the clock jumps forward, `run` MUST invoke the schedule once for all missed due times.
 
 ### Rationale
 
@@ -533,9 +534,9 @@ After a restart, a schedule that missed one or more times runs once (phase-h PRD
 
 **MUST statements:**
 
-- `trigger` MUST run the schedule through the run operation of REQ-CRON-0108.
-- When the run succeeds, `trigger` MUST return its `Output`.
-- When the run fails, `trigger` MUST return `CronError::Invoke` with the run error.
+- `trigger` MUST execute the selected schedule using the run operation specified by REQ-CRON-0108.
+- If the invocation succeeds, `trigger` MUST return the invocation's `Output`.
+- If the invocation fails, `trigger` MUST wrap the invocation error in `CronError::Invoke`.
 
 **MUST NOT statements:**
 
@@ -563,18 +564,19 @@ An operator can run a schedule on demand without moving its schedule. Triggered 
 
 **MUST statements:**
 
-- Scheduled runs and `trigger` MUST use one run operation.
-- The run operation MUST obtain the environment (REQ-CRON-0109) and invoke the job when that succeeds.
+- The scheduler MUST use a single run operation for both due runs and manually triggered runs.
+- The run operation MUST obtain the environment specified in REQ-CRON-0109.
+- After obtaining the environment successfully, the run operation MUST invoke the job.
 - When the run completes, the run operation MUST write `last_run_at` as the completion time.
 - After each failed run, the run operation MUST set the schedule row's `last_error` to the run error.
 - After each successful run, the run operation MUST set the schedule row's `last_error` to none.
 - After writing `last_run_at` and `last_error`, the run operation MUST call `CronApp::on_result` with the run's `Result<Output, InvokeError>`.
 - When writing `last_run_at` or `last_error` fails, the run operation MUST still call `CronApp::on_result` with the run's result.
-- When writing `last_run_at` or `last_error` fails, `trigger` MUST return `CronError::Storage`.
+- `trigger` MUST return `CronError::Storage` if writing either run-state field fails.
 
 **MUST NOT statements:**
 
-- The `sc-cron` crate MUST NOT persist hook output lines.
+- sc-cron MUST NOT persist the output lines returned by a hook.
 
 ### Rationale
 
@@ -629,7 +631,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 
 **MUST statements:**
 
-- When a log receiver is supplied at `LogLevel::All`, sc-cron MUST emit one event per run.
+- With a log receiver supplied and `LogLevel::All` selected, sc-cron MUST emit exactly one log event per run.
 - Each event emitted at `LogLevel::All` MUST contain the schedule id.
 - Each event emitted at `LogLevel::All` MUST contain the outcome kind.
 - Each event emitted at `LogLevel::All` MUST contain the run duration.
@@ -639,7 +641,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 **MUST NOT statements:**
 
 - sc-cron MUST NOT include environment values in log events.
-- sc-cron MUST NOT include hook output lines in log events.
+- The run log MUST NOT contain output lines returned by the hook.
 
 ### Rationale
 
