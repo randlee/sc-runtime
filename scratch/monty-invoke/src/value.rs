@@ -26,7 +26,7 @@ pub(crate) fn into_monty(value: &Value) -> MontyObject {
     }
 }
 pub(crate) fn into_json(value: ObjectRef<'_>) -> Result<Value, InvokeError> {
-    let invalid = || super::error(ErrorKind::BadOutput { line: 1 }, "Monty value is not JSON");
+    let invalid = || super::error(ErrorKind::BadOutput { item: 0 }, "Monty value is not JSON");
     match value.type_name() {
         "NoneType" => Ok(Value::Null),
         "bool" => Ok(Value::Bool(value.as_bool().ok_or_else(invalid)?)),

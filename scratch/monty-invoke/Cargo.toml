@@ -4,14 +4,9 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
-[features]
-default = ["async"]
-async = ["sc-invoke/async", "dep:async-trait"]
-sync = ["sc-invoke/sync"]
-
 [dependencies]
-sc-invoke = { git = "https://github.com/randlee/sc-runtime.git", rev = "0b4bfad9bcc70ef5ae829b79f7279b3b66fe2557", package = "sc-invoke", default-features = false }
-async-trait = { version = "0.1.89", optional = true }
+sc-invoke = { git = "https://github.com/randlee/sc-runtime.git", rev = "a392b6b1c1857f807882f30edf9dd966bfb00f40", package = "sc-invoke" }
+async-trait = "0.1.89"
 monty = "=1.6.0"
 monty-types = "=1.6.0"
 serde_json = "1.0.154"

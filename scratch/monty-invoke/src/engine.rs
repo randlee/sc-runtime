@@ -1,4 +1,4 @@
-use crate::{MontyInvoker, compiled, error, value};
+use crate::{HostCtx, State, error, source, value};
 use monty::{FunctionCall, RunProgress};
 use monty_types::{
     ExcType, MontyException, MontyObject, OsFunctionCall, PrintWriter, ResourceTracker,
@@ -9,25 +9,16 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
-impl MontyInvoker {
-    pub(crate) fn execute(
+impl State {
+    pub(crate) fn execute_at(
         &self,
         job: &Job,
         input: &Value,
         env: &Env,
         cancel: &CancellationToken,
+        started: Instant,
     ) -> Result<Output, InvokeError> {
-        match catch_unwind(AssertUnwindSafe(|| self.run(job, input, env, cancel))) {
-            Ok(result) => result,
-            Err(payload) => {
-                let message = payload
-                    .downcast_ref::<&str>()
-                    .copied()
-                    .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
-                    .unwrap_or("Monty or host panicked");
-                Err(error(ErrorKind::Panicked, message))
-            }
-        }
+        protected(|| self.run(job, input, env, cancel, started))
     }
     fn run(
         &self,
@@ -35,6 +26,7 @@ impl MontyInvoker {
         input: &Value,
         env: &Env,
         cancel: &CancellationToken,
+        started: Instant,
     ) -> Result<Output, InvokeError> {
         if job.kind.as_str() != "monty" {
             return Err(error(ErrorKind::UnknownKind, job.kind.as_str()));
@@ -45,21 +37,19 @@ impl MontyInvoker {
                 "timeout must be 1 ms through 24 hours",
             ));
         }
-        let deadline = Instant::now() + job.timeout;
+        let deadline = started + job.timeout;
         checkpoint(cancel, deadline)?;
-        let program = compiled(self.source(&job.spec)?)?;
+        let program = self.compiled(source(&job.spec)?)?;
         checkpoint(cancel, deadline)?;
         let remaining = deadline.saturating_duration_since(Instant::now());
         let mut limits = self.limits.clone();
-        limits.max_feed_duration = Some(
-            limits
-                .max_feed_duration
-                .map_or(remaining, |old| old.min(remaining)),
-        );
+        limits.max_feed_duration = Some(job.timeout);
+        let mut tracker = ResourceTracker::new(limits);
+        tracker.set_max_feed_duration(remaining);
         let progress = program
             .start(
                 vec![value::into_monty(input)],
-                ResourceTracker::new(limits),
+                tracker,
                 PrintWriter::Disabled,
             )
             .map_err(exception)?;
@@ -86,9 +76,16 @@ impl MontyInvoker {
                 ));
             }
             progress = match progress {
-                RunProgress::FunctionCall(call) => {
-                    let reply = self.host(&call)?;
+                RunProgress::FunctionCall(mut call) => {
+                    let ctx = HostCtx {
+                        env,
+                        deadline,
+                        cancel,
+                    };
+                    let reply = self.host(&call, &ctx)?;
                     checkpoint(cancel, deadline)?;
+                    call.tracker_mut()
+                        .set_max_feed_duration(deadline.saturating_duration_since(Instant::now()));
                     call.resume(value::into_monty(&reply), PrintWriter::Disabled)
                         .map_err(exception)?
                 }
@@ -119,7 +116,7 @@ impl MontyInvoker {
             };
         }
     }
-    fn host(&self, call: &FunctionCall) -> Result<Value, InvokeError> {
+    fn host(&self, call: &FunctionCall, ctx: &HostCtx<'_>) -> Result<Value, InvokeError> {
         let handler = self.hosts.get(&call.function_name).ok_or_else(|| {
             error(
                 ErrorKind::InvalidSpec,
@@ -132,9 +129,10 @@ impl MontyInvoker {
                 "host functions take one positional JSON value",
             ));
         }
-        handler(value::into_json(
-            call.args.arg(0).expect("checked argument"),
-        )?)
+        handler(
+            ctx,
+            value::into_json(call.args.arg(0).expect("checked argument"))?,
+        )
     }
 }
 fn checkpoint(cancel: &CancellationToken, deadline: Instant) -> Result<(), InvokeError> {
@@ -173,25 +171,57 @@ fn environment(call: &OsFunctionCall, env: &Env) -> Result<MontyObject, InvokeEr
     }
 }
 fn output(result: MontyObject) -> Result<Output, InvokeError> {
-    let Value::Array(values) = value::into_json(result.as_ref())? else {
-        return Err(error(
-            ErrorKind::BadOutput { line: 1 },
-            "Monty result must be a list of objects",
-        ));
-    };
-    for (index, value) in values.iter().enumerate() {
-        if !value.is_object() {
-            return Err(error(
-                ErrorKind::BadOutput { line: index + 1 },
-                "Monty output entry must be an object",
-            ));
+    let invalid = |item, message| error(ErrorKind::BadOutput { item }, message);
+    let reference = result.as_ref();
+    if reference.type_name() != "list" {
+        return Err(invalid(0, "Monty result must be a list of objects"));
+    }
+    let mut values = Vec::new();
+    for (index, item) in reference
+        .items()
+        .expect("list items")
+        .into_iter()
+        .enumerate()
+    {
+        if item.type_name() != "dict" {
+            return Err(invalid(index + 1, "Monty output entry must be an object"));
         }
+        values.push(value::into_json(item)?);
+    }
+    let bytes = serde_json::to_vec(&values).map_err(|_| invalid(0, "Monty output is not JSON"))?;
+    if bytes.len() > sc_invoke::MAX_OUTPUT_BYTES {
+        return Err(invalid(0, "Monty output exceeds MAX_OUTPUT_BYTES"));
     }
     Ok(values)
+}
+fn protected(f: impl FnOnce() -> Result<Output, InvokeError>) -> Result<Output, InvokeError> {
+    match catch_unwind(AssertUnwindSafe(f)) {
+        Ok(result) => result,
+        Err(payload) => {
+            let message = payload
+                .downcast_ref::<&str>()
+                .copied()
+                .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+                .unwrap_or("Monty runtime panicked");
+            Err(error(
+                ErrorKind::Panicked,
+                format!("runtime panic: {message}"),
+            ))
+        }
+    }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn runtime_panic_boundary_has_required_prefix() {
+        let error = protected(|| panic!("private runtime boundary probe")).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Panicked);
+        assert_eq!(
+            error.message,
+            "runtime panic: private runtime boundary probe"
+        );
+    }
     #[test]
     fn timeout_and_cancel_checkpoints_are_controlled_inputs() {
         let token = CancellationToken::new();
