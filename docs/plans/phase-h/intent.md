@@ -1,6 +1,6 @@
 # Intent - sc-runtime phase-h
 
-Written 6 Dec 2026 by arch-ai from Rand's rulings of 6 Dec and the phase-h PRD (`sc-cron-split-prd.md`). Pending Rand's approval.
+Written 6 Dec 2026 by arch-ai from Rand's rulings of 6 Dec and the phase-h PRD (`sc-cron-split-prd.md`). Approved by Rand on 6 Dec 2026 ("Intent approved").
 
 ## What this phase is for
 
