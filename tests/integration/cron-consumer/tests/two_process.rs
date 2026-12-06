@@ -226,11 +226,12 @@ fn parent() {
     let path = root.path().join("cron.db");
     let mine = scheduler(&path);
     let store = mine.store().clone();
-    let mut peer = Peer::spawn(&path);
-
     // Process A starts the schedule: generation 1.
     let first = mine.start(spec()).expect("start");
     assert_eq!(first.generation.get(), 1);
+
+    // Complete the write before the peer opens and validates the schema.
+    let mut peer = Peer::spawn(&path);
 
     // Process B cannot start the name while A holds it active.
     assert_eq!(peer.ask("start"), "error ALREADY_ACTIVE");
