@@ -4684,7 +4684,8 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 - The hook benchmark MUST run the same hook through sc-cron as a monty-invoke job.
 - The hook benchmark MUST run that same hook through sc-cron as a Python job.
 - The hook benchmark MUST run that same hook through sc-cron as a bash job.
-- The three hook jobs MUST read the same input and produce the same output.
+- The three hook jobs MUST read the same input.
+- The three hook jobs MUST produce the same output.
 - The hook benchmark MUST report cold latency, the first call on a new invoker, separately from warm latency, later calls with the same source.
 - The hook benchmark MUST publish each job's median call latency in `site/reports/`.
 - The hook benchmark MUST publish each job's 99th percentile call latency in `site/reports/`.

@@ -71,7 +71,12 @@ The application creates and updates its tables from one management point, so sc-
 **MUST statements:**
 
 - Each fallible public sc-cron method MUST return `CronError` as its error type.
-- `CronError` MUST have exactly the variants `InvalidCron(String)`, `Invoke(sc_invoke::InvokeError)`, `NotFound(ScheduleId)`, `Storage(sc_storage::StorageError)` and `LimitReached { limit: u64 }`.
+- `CronError` MUST have the variant `InvalidCron(String)`.
+- `CronError` MUST have the variant `Invoke(sc_invoke::InvokeError)`.
+- `CronError` MUST have the variant `NotFound(ScheduleId)`.
+- `CronError` MUST have the variant `Storage(sc_storage::StorageError)`.
+- `CronError` MUST have the variant `LimitReached { limit: u64 }`.
+- `CronError` MUST have no variant other than these five.
 - `CronError` MUST implement `From<sc_storage::StorageError>` producing the `Storage` variant.
 - `CronError` MUST implement `From<sc_invoke::InvokeError>` producing the `Invoke` variant.
 
@@ -316,7 +321,8 @@ Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disabl
 - `add` MUST initialize `next_due_at` to the first occurrence strictly after the add time.
 - When `set_enabled(id, true)` enables a disabled schedule, it MUST set `next_due_at` to the first occurrence strictly after the call time.
 - `run` MUST start one run when an enabled schedule reaches `next_due_at` with no run in progress.
-- For a run that the scheduler loop starts, `run` MUST store the first due time after the current time in `next_due_at` before the invocation completes.
+- When the scheduler loop starts a run, `run` MUST store the first due time after the current time in `next_due_at`.
+- `run` MUST complete that store of `next_due_at` before the invocation completes.
 - When the clock reaches `next_due_at` while the preceding run of that schedule remains in progress, `run` MUST set `next_due_at` to the first due time after the current time.
 - When the clock reaches `next_due_at` while the preceding run of that schedule remains in progress, `run` MUST skip starting a run.
 
@@ -349,7 +355,8 @@ One persisted watermark drives normal, skipped and missed occurrences, and gives
 
 **MUST statements:**
 
-- If an enabled schedule's stored `next_due_at` is past when the scheduler starts or the clock jumps forward, `run` MUST invoke the schedule once for all missed due times.
+- When the scheduler starts and an enabled schedule's `next_due_at` has passed, `run` MUST invoke that schedule once for all of its missed due times.
+- When the clock jumps forward past an enabled schedule's `next_due_at`, `run` MUST invoke that schedule once for all of its missed due times.
 
 ### Rationale
 
@@ -441,13 +448,13 @@ Cron does not store hook output; it passes it to the app, which parses the lines
 
 **MUST statements:**
 
-- Before each run, sc-cron MUST call `CronApp::env` for that schedule.
+- sc-cron MUST call `CronApp::env` for a schedule before each run of that schedule.
 - When `CronApp::env` succeeds, sc-cron MUST pass the returned environment to `invoke`.
 - When `CronApp::env` fails, sc-cron MUST record the error as the run's result.
 
 **MUST NOT statements:**
 
-- When `CronApp::env` fails, sc-cron MUST NOT start the job.
+- When `CronApp::env` returns an error, sc-cron MUST NOT invoke the schedule's job.
 
 ### Rationale
 
@@ -471,7 +478,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 
 **MUST statements:**
 
-- With a log receiver supplied and `LogLevel::All` selected, sc-cron MUST emit exactly one log event per run.
+- At `LogLevel::All` with a log receiver supplied, sc-cron MUST emit exactly one log event for each run.
 - Each event emitted at `LogLevel::All` MUST contain the schedule id.
 - Each event emitted at `LogLevel::All` MUST contain the outcome kind.
 - Each event emitted at `LogLevel::All` MUST contain the run duration.

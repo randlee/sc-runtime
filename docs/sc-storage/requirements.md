@@ -308,7 +308,8 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 
 **MUST statements:**
 
-- `Transactional::transaction` MUST pass the closure a `&mut` reference to a transaction handle implementing `Tx`.
+- `Transactional::transaction` MUST pass the closure a `&mut` reference to its transaction handle.
+- The transaction handle passed to the closure MUST implement `Tx`.
 - For every row type, `Tx` MUST provide `get`.
 - For every row type, `Tx` MUST provide `select`.
 - For every row type, `Tx` MUST provide `count`.
@@ -319,7 +320,7 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 - When a transaction closure returns `Ok`, `Transactional::transaction` MUST commit all writes made in that closure.
 - If the closure returns `Err`, `Transactional::transaction` MUST commit none of the writes in the closure.
 - After a write conflict, the adapter MUST roll back the transaction.
-- The storage adapter MUST rerun the closure after rolling back a write conflict if another attempt is allowed.
+- When another attempt is allowed after it rolls back a write conflict, the storage adapter MUST rerun the closure.
 - The storage adapter MUST document its transaction attempt limit.
 - If a write conflict occurs on the last allowed transaction attempt, `Transactional::transaction` MUST return the conflict error.
 - If a write conflict occurs on the last allowed transaction attempt, the returned conflict error MUST have `retryable()` true.
@@ -349,7 +350,8 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 **MUST statements:**
 
 - The `async` feature MUST expose the storage traits with methods declared as `async fn`.
-- The `sync` feature MUST expose the storage traits provided by the `async` feature, with those methods declared without `async`.
+- The `sync` feature MUST expose the same storage traits as the `async` feature.
+- In the `sync` feature, the storage trait methods MUST be declared without `async`.
 - Source code specific to the `async` feature MUST live in `src/async/`.
 - Source code specific to the `sync` feature MUST live in `src/sync/`.
 

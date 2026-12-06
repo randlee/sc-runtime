@@ -70,12 +70,16 @@ A caller looks up the one invoker for a job's kind; a second registration for th
 
 - `ProcessInvoker` MUST write `input` to the child's standard input as one JSON document.
 - After writing that document, `ProcessInvoker` MUST close the child's standard input.
-- On exit code 0, `invoke` MUST return the JSON objects parsed from the non-empty standard output lines in their original order.
-- When an output line that must be parsed is not a JSON object, `invoke` MUST return `BadOutput` with `item` set to its 1-based line number.
+- On exit code 0, `invoke` MUST return one JSON object for each non-empty standard output line.
+- On exit code 0, `invoke` MUST return those JSON objects in the order of their lines.
+- When an output line that must be parsed is not a JSON object, `invoke` MUST return `BadOutput`.
+- In the `BadOutput` for a line that is not a JSON object, `item` MUST be the 1-based number of that line.
 - `ProcessInvoker` MUST keep at most `MAX_OUTPUT_BYTES` (65,536 bytes) of standard output.
 - `ProcessInvoker` MUST keep at most `MAX_OUTPUT_BYTES` of standard error.
-- `ProcessInvoker` MUST keep reading both streams past that limit until the child exits, discarding the excess.
-- When standard output exceeds `MAX_OUTPUT_BYTES`, `invoke` MUST return `BadOutput` with `item` set to the 1-based number of the first line not kept in full.
+- After a stream reaches `MAX_OUTPUT_BYTES`, `ProcessInvoker` MUST keep reading that stream until the child exits.
+- `ProcessInvoker` MUST discard the bytes it reads from a stream past `MAX_OUTPUT_BYTES`.
+- When standard output exceeds `MAX_OUTPUT_BYTES`, `invoke` MUST return `BadOutput`.
+- In the `BadOutput` for standard output over `MAX_OUTPUT_BYTES`, `item` MUST be the 1-based number of the first line not kept in full.
 
 ### Rationale
 
@@ -161,7 +165,7 @@ Arguments reach the child as given, with no shell expansion.
 **MUST statements:**
 
 - When the child exits with a non-zero code, `invoke` MUST return `Exited { code }`.
-- For a nonzero process exit, the error message MUST use the child's standard error text, within the 4,096-byte message limit.
+- When the child exits with a non-zero code, the error message MUST use the child's standard error text.
 - When a signal terminates the child, `invoke` MUST return `Exited { code: None }`.
 - Each error message MUST be at most 4,096 bytes.
 - Each error message MUST be valid UTF-8.
@@ -194,9 +198,11 @@ A failed run is a normal result with an error kind and message (phase-h PRD sect
 **MUST statements:**
 
 - On Unix, `ProcessInvoker` MUST start each child in a new process group.
-- On Unix, the new process group MUST contain the child and every process it starts.
+- On Unix, the new process group MUST contain the child.
+- On Unix, the new process group MUST contain every process the child starts.
 - On Windows, `ProcessInvoker` MUST start each child in a new job object.
-- On Windows, the new job object MUST contain the child and every process it starts.
+- On Windows, the new job object MUST contain the child.
+- On Windows, the new job object MUST contain every process the child starts.
 - Timeout and cancellation MUST use the same termination path.
 - The termination path MUST kill the process group on Unix.
 - The termination path MUST kill the job object on Windows.

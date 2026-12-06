@@ -1,7 +1,7 @@
 {
   "metadata": {
     "repository": "urn:raptor:repo:sc-runtime",
-    "generated": "2026-12-06T22:56:16.639104+00:00",
+    "generated": "2026-12-06T23:04:38.037448+00:00",
     "files": 32,
     "records": 96
   },
@@ -664,7 +664,11 @@
           },
           {
             "modal": "Must",
-            "text": "The three hook jobs MUST read the same input and produce the same output."
+            "text": "The three hook jobs MUST read the same input."
+          },
+          {
+            "modal": "Must",
+            "text": "The three hook jobs MUST produce the same output."
           },
           {
             "modal": "Must",
@@ -2205,7 +2209,27 @@
           },
           {
             "modal": "Must",
-            "text": "`CronError` MUST have exactly the variants `InvalidCron(String)`, `Invoke(sc_invoke::InvokeError)`, `NotFound(ScheduleId)`, `Storage(sc_storage::StorageError)` and `LimitReached { limit: u64 }`."
+            "text": "`CronError` MUST have the variant `InvalidCron(String)`."
+          },
+          {
+            "modal": "Must",
+            "text": "`CronError` MUST have the variant `Invoke(sc_invoke::InvokeError)`."
+          },
+          {
+            "modal": "Must",
+            "text": "`CronError` MUST have the variant `NotFound(ScheduleId)`."
+          },
+          {
+            "modal": "Must",
+            "text": "`CronError` MUST have the variant `Storage(sc_storage::StorageError)`."
+          },
+          {
+            "modal": "Must",
+            "text": "`CronError` MUST have the variant `LimitReached { limit: u64 }`."
+          },
+          {
+            "modal": "Must",
+            "text": "`CronError` MUST have no variant other than these five."
           },
           {
             "modal": "Must",
@@ -2793,7 +2817,11 @@
           },
           {
             "modal": "Must",
-            "text": "For a run that the scheduler loop starts, `run` MUST store the first due time after the current time in `next_due_at` before the invocation completes."
+            "text": "When the scheduler loop starts a run, `run` MUST store the first due time after the current time in `next_due_at`."
+          },
+          {
+            "modal": "Must",
+            "text": "`run` MUST complete that store of `next_due_at` before the invocation completes."
           },
           {
             "modal": "Must",
@@ -2874,7 +2902,11 @@
         "statements": [
           {
             "modal": "Must",
-            "text": "If an enabled schedule's stored `next_due_at` is past when the scheduler starts or the clock jumps forward, `run` MUST invoke the schedule once for all missed due times."
+            "text": "When the scheduler starts and an enabled schedule's `next_due_at` has passed, `run` MUST invoke that schedule once for all of its missed due times."
+          },
+          {
+            "modal": "Must",
+            "text": "When the clock jumps forward past an enabled schedule's `next_due_at`, `run` MUST invoke that schedule once for all of its missed due times."
           }
         ]
       },
@@ -3101,7 +3133,7 @@
         "statements": [
           {
             "modal": "Must",
-            "text": "Before each run, sc-cron MUST call `CronApp::env` for that schedule."
+            "text": "sc-cron MUST call `CronApp::env` for a schedule before each run of that schedule."
           },
           {
             "modal": "Must",
@@ -3113,7 +3145,7 @@
           },
           {
             "modal": "MustNot",
-            "text": "When `CronApp::env` fails, sc-cron MUST NOT start the job."
+            "text": "When `CronApp::env` returns an error, sc-cron MUST NOT invoke the schedule's job."
           }
         ]
       },
@@ -3170,7 +3202,7 @@
         "statements": [
           {
             "modal": "Must",
-            "text": "With a log receiver supplied and `LogLevel::All` selected, sc-cron MUST emit exactly one log event per run."
+            "text": "At `LogLevel::All` with a log receiver supplied, sc-cron MUST emit exactly one log event for each run."
           },
           {
             "modal": "Must",
@@ -3539,11 +3571,19 @@
           },
           {
             "modal": "Must",
-            "text": "On exit code 0, `invoke` MUST return the JSON objects parsed from the non-empty standard output lines in their original order."
+            "text": "On exit code 0, `invoke` MUST return one JSON object for each non-empty standard output line."
           },
           {
             "modal": "Must",
-            "text": "When an output line that must be parsed is not a JSON object, `invoke` MUST return `BadOutput` with `item` set to its 1-based line number."
+            "text": "On exit code 0, `invoke` MUST return those JSON objects in the order of their lines."
+          },
+          {
+            "modal": "Must",
+            "text": "When an output line that must be parsed is not a JSON object, `invoke` MUST return `BadOutput`."
+          },
+          {
+            "modal": "Must",
+            "text": "In the `BadOutput` for a line that is not a JSON object, `item` MUST be the 1-based number of that line."
           },
           {
             "modal": "Must",
@@ -3555,11 +3595,19 @@
           },
           {
             "modal": "Must",
-            "text": "`ProcessInvoker` MUST keep reading both streams past that limit until the child exits, discarding the excess."
+            "text": "After a stream reaches `MAX_OUTPUT_BYTES`, `ProcessInvoker` MUST keep reading that stream until the child exits."
           },
           {
             "modal": "Must",
-            "text": "When standard output exceeds `MAX_OUTPUT_BYTES`, `invoke` MUST return `BadOutput` with `item` set to the 1-based number of the first line not kept in full."
+            "text": "`ProcessInvoker` MUST discard the bytes it reads from a stream past `MAX_OUTPUT_BYTES`."
+          },
+          {
+            "modal": "Must",
+            "text": "When standard output exceeds `MAX_OUTPUT_BYTES`, `invoke` MUST return `BadOutput`."
+          },
+          {
+            "modal": "Must",
+            "text": "In the `BadOutput` for standard output over `MAX_OUTPUT_BYTES`, `item` MUST be the 1-based number of the first line not kept in full."
           }
         ]
       },
@@ -3762,7 +3810,7 @@
           },
           {
             "modal": "Must",
-            "text": "For a nonzero process exit, the error message MUST use the child's standard error text, within the 4,096-byte message limit."
+            "text": "When the child exits with a non-zero code, the error message MUST use the child's standard error text."
           },
           {
             "modal": "Must",
@@ -3843,7 +3891,11 @@
           },
           {
             "modal": "Must",
-            "text": "On Unix, the new process group MUST contain the child and every process it starts."
+            "text": "On Unix, the new process group MUST contain the child."
+          },
+          {
+            "modal": "Must",
+            "text": "On Unix, the new process group MUST contain every process the child starts."
           },
           {
             "modal": "Must",
@@ -3851,7 +3903,11 @@
           },
           {
             "modal": "Must",
-            "text": "On Windows, the new job object MUST contain the child and every process it starts."
+            "text": "On Windows, the new job object MUST contain the child."
+          },
+          {
+            "modal": "Must",
+            "text": "On Windows, the new job object MUST contain every process the child starts."
           },
           {
             "modal": "Must",
@@ -5828,7 +5884,11 @@
         "statements": [
           {
             "modal": "Must",
-            "text": "`Transactional::transaction` MUST pass the closure a `&mut` reference to a transaction handle implementing `Tx`."
+            "text": "`Transactional::transaction` MUST pass the closure a `&mut` reference to its transaction handle."
+          },
+          {
+            "modal": "Must",
+            "text": "The transaction handle passed to the closure MUST implement `Tx`."
           },
           {
             "modal": "Must",
@@ -5872,7 +5932,7 @@
           },
           {
             "modal": "Must",
-            "text": "The storage adapter MUST rerun the closure after rolling back a write conflict if another attempt is allowed."
+            "text": "When another attempt is allowed after it rolls back a write conflict, the storage adapter MUST rerun the closure."
           },
           {
             "modal": "Must",
@@ -5953,7 +6013,11 @@
           },
           {
             "modal": "Must",
-            "text": "The `sync` feature MUST expose the storage traits provided by the `async` feature, with those methods declared without `async`."
+            "text": "The `sync` feature MUST expose the same storage traits as the `async` feature."
+          },
+          {
+            "modal": "Must",
+            "text": "In the `sync` feature, the storage trait methods MUST be declared without `async`."
           },
           {
             "modal": "Must",
@@ -6099,7 +6163,7 @@
         "problem_statement": ""
       },
       "decision": {
-        "text": "1. `sc-cron` is an optional workspace crate, ported from beads-cache `crates/sc-cron`. It depends on no other workspace crate. No other workspace crate depends on it. The generated daemon names it as an optional dependency only: feature `cron` enables it and feature `monty` implies `cron` plus `sc-cron/monty`; neither is a default feature. Comments and schema descriptions may name the crate without adding another manifest edge. `sc-runtime` does not start it.\n2. A normal schedule string is five fields in UTC: minute, hour, day of month, month, day of week. `@yearly`, `@monthly`, `@weekly`, `@daily`, and `@hourly` stay valid. A six-field string, seconds first, stays valid so a spec already written that way still parses. A five-field string is minute-first and is not read as seconds.\n3. Configuration is one SQLite table in its own database file. That path is not the application `store-sqlite` file. A row holds the name, the cron string, the timeout, a JSON payload, the hook target, and the canonical Python/Monty hook-environment document from [ADR-RUN-0016](architecture.md). The crate creates that table. It does not own the rest of the database. Schedule writes do not go through `SqliteWriter`. Sprint b-17 defines the first published schema at `SCHEMA_VERSION = 1`; it has no compatibility obligation or migration ladder for unreleased development cuts. Amended 2026-10-28.\n4. The hook target is a Rust function, a Python module, or application-supplied in-process Monty source under feature `monty`. Monty source is embedding-chosen text, not a cache file, and does not use `monty-pool`, `monty-fs`, or `monty-runtime`. The hook names are `cron.tick` and `cron.stop`. Python and Monty receive the `sc-cron.hook.v1` JSON object with required `protocol`, `event`, `schedule`, `payload`, and `deadline` members; it has no beads, bd-cache, or ATM field. One Monty REPL is retained per schedule name and is not dropped or replaced until the feed inside it returns. The worker gates stop then tick: a `disable` or `delete` answer skips `cron_tick`, and a `continue` answer plus a queued replace, external delete, external disable, or shutdown skips `cron_tick` and writes no outcome. `monty_feeds_outstanding` counts feeds whose outcome write has not finished. Shutdown drains every in-flight join at once and does not abort a Monty join. When that count is above zero at the handle deadline, in-flight Rust or Python joins are aborted and recorded `TimedOut`; the worker task is aborted only when the count is zero. `run_due` publishes a per-name in-flight mark before it spawns a Monty feed. Monty timeout for VM execution is `max_feed_duration`, observed only at interpreter checkpoints, with `max_memory` unset.\n\n   Monty hosts are application-owned registrations in an immutable `MontyHostRegistry` installed with `Scheduler::with_monty_hosts`. The empty registry registers no application call. `MontyHostHandler: Send + Sync` accepts a `MontyHostCall` containing its name, positional/keyword JSON arguments, schedule name, hook phase, and row deadline and returns `Result<serde_json::Value, CronError>`; matching closures are supported. Registration rejects invalid identifiers, duplicate names, and reserved `__hook`, `cron_stop`, and `cron_tick` bindings with `InvalidSpec`. Source can invoke registered functions but cannot install or replace handlers. An unregistered name fails with `HOST_UNDEFINED`. Bridge argument conversion and supplied CLI adapter shape rejection fail with `HOST_DENIED`; a custom handler's returned error, including `CronError::InvalidSpec`, records `HOST_CALL_FAILED` after configured-value redaction. Private typed dispatch preserves supplied-adapter errors without parsing custom error prose. The host checks the row deadline before and after a synchronous handler, but cannot preempt arbitrary application code.\n\n   Phase B supplies opt-in `sc_compose_run(subcommand, args)` and `atm_run(subcommand, args)` adapters through this same registry. `ScComposeHostConfig` and `AtmHostConfig` select non-empty executable paths (defaults `sc-compose` and `atm`) and working directories (default the daemon directory captured at configuration). Each adapter accepts one command/subcommand string and an optional list of string arguments, with no keyword arguments. It forwards the non-empty command/subcommand followed by those ordered arguments directly as argv, never through a shell. Every command/subcommand is supported; flags including `--root` are forwarded unchanged. Neither adapter forces render arguments or temp-root staging. Scripts choose arguments, not the configured executable or working directory. Both adapters launch an owned asynchronous task using the shared `process::supervise_with_correlation` implementation, with row deadline, process-group termination, and `MAX_HOOK_OUTPUT_BYTES` per stream. The `drive_feed` blocking thread receives the result through a Tokio oneshot `blocking_recv`; it does not drive the runtime. The supervisor waits for child exit and pipe completion together until the row deadline, including when a descendant retains the pipes after the leader exits. Cleanup uses the shared `CHILD_REAP_TIMEOUT` and `CHILD_KILL_FAILED` events. A completed child returns `{stdout, stderr, exit_code}`, including nonzero exits; script code decides how that result affects its hook. A deadline expiration records `TimedOut`; spawn, decoding, and capture-limit failures record stable host errors. The adapters receive the resolved environment snapshot from ADR-RUN-0016. Neither CLI is required when its adapter is unused. `render_template` is not a product requirement; an internal helper may remain an implementation convenience without becoming a mandatory registered host function.\n\n   MVP accepts application-supplied Monty source without signatures, a separate script-approval mechanism, or a consumer option enabling such a mechanism. Capability registration and environment policy are enforced independently. In-process Monty and custom Rust handlers retain stack-overflow, allocator-abort, panic, and non-cooperative deadline risks; they are not an isolation boundary for hostile code.\n\n   `ResourceTracker` pauses VM feed-time accounting during host suspension; the row deadline applies to CLI supervision and is checked around custom synchronous handlers. Monty feeds retain their REPL until returning, and the tick does not start CPython. `Getenv` and `GetEnviron` use the ADR-RUN-0016 snapshot; every other OS call remains denied. Executable basenames resolve through daemon launch `PATH`/Windows `PATHEXT` before child environment clearing; relative executable paths with components resolve against the daemon current directory captured when adapter configuration is built. The child uses the independently configured working directory.\n5. A cache-sync adaptor lives in the consumer repo. It exposes the sync methods. A schedule row points at one of those methods, in Rust or in Python. `sc-cron` only fires the row. The consumer may wrap start, stop, and list in a richer HTTP, MCP, or CLI API. This crate does not ship that API.\n6. `CronError` is the crate's one error enum. Its variants are `BadExpression`, `InvalidSpec`, `AlreadyActive`, `NotFound`, `HookFailed`, `Store`, and `Fenced`, with codes `BAD_EXPRESSION`, `INVALID_SPEC`, `ALREADY_ACTIVE`, `NOT_FOUND`, `HOOK_FAILED`, `STORE_FAILED`, and `FENCED`. `BadExpression`'s recovery text names the five-field form.\n7. beads-cache remains a SQLite-only consumer. Its scheduled hook syncs through beads to Dolt. Postgres and the copy or host-plus-aggregate adaptors are other consumers' hooks, not part of this crate. After this crate is published, beads-cache depends on it from crates.io instead of carrying its own copy. That dependency change is beads-cache's work.",
+        "text": "1. `sc-cron` is an optional workspace crate, ported from beads-cache `crates/sc-cron`. It depends on no other workspace crate. No other workspace crate depends on it. The generated daemon names it as an optional dependency only: feature `cron` enables it and feature `monty` implies `cron` plus `sc-cron/monty`; neither is a default feature. Comments and schema descriptions may name the crate without adding another manifest edge. `sc-runtime` does not start it.\n2. Replaced in phase-h: the schedule grammar is [REQ-CRON-0102](sc-cron/requirements.md).\n3. Replaced in phase-h: a schedule is one row in the app's database, [REQ-CRON-0101](sc-cron/requirements.md), with its next due time in [REQ-CRON-0105](sc-cron/requirements.md).\n4. Replaced in phase-h: hooks run through invokers, [ADR-RUN-0025](architecture.md), [REQ-INV-0005](sc-invoke/requirements.md) and [REQ-MINV-0001](monty-invoke/requirements.md).\n5. A cache-sync adaptor lives in the consumer repo. It exposes the sync methods. A schedule row points at one of those methods, in Rust or in Python. `sc-cron` only fires the row. The consumer may wrap start, stop, and list in a richer HTTP, MCP, or CLI API. This crate does not ship that API.\n6. Replaced in phase-h: the error enum is [REQ-CRON-0005](sc-cron/requirements.md).\n7. beads-cache remains a SQLite-only consumer. Its scheduled hook syncs through beads to Dolt. Postgres and the copy or host-plus-aggregate adaptors are other consumers' hooks, not part of this crate. After this crate is published, beads-cache depends on it from crates.io instead of carrying its own copy. That dependency change is beads-cache's work.",
         "chosen_approach": "",
         "key_principles": []
       },
@@ -6215,7 +6279,7 @@
         "problem_statement": ""
       },
       "decision": {
-        "text": "1. `HookEnvironment` is one schedule-level contract for Python and Monty.\n   Existing constructors default to empty. It contains ordered absolute\n   `.env` sources and a name-keyed map whose operation is exactly one of\n   `Set(String)`, `Reference(String)`, or `Clear`. A non-empty environment on\n   a Rust target is invalid; trusted in-process Rust jobs keep the existing\n   `Job` trait and may use the application/daemon environment directly.\n2. `HookEnvironmentHost` is daemon scope. It names daemon-process variables\n   that may be inherited, authorizes exact `.env` files or canonical roots,\n   and holds an embedder-provided reference resolver. Every default is empty.\n   The library never infers or captures an invoking caller's environment. The\n   generated composition accepts a prebuilt host policy so an application can\n   attach its resolver; config parsing never overwrites the trait object.\n   Generated configuration exposes all three administrator lists:\n   `allow_process`, `allow_dotenv_files`, and `allow_dotenv_roots`, each empty\n   by default.\n3. One immutable snapshot is resolved before `cron.stop` and shared with\n   `cron.tick`: daemon allowlisted values first, `.env` files in declared\n   order second, and schedule operations last. Set and a resolved reference\n   replace prior values; clear removes a value. Missing daemon values and\n   missing optional files are absent. Required-file, path-policy, parse, and\n   reference failures fail closed before hook source runs. A reference request\n   includes schedule identity, variable name, opaque reference, and the row\n   deadline so the application can authorize per-schedule access. Resolution\n   is deadline-bounded; expiration records `TimedOut`.\n4. Python starts from an empty child environment and receives exactly that\n   snapshot. Ambient inheritance remains possible only through an explicit\n   direct-call `ChildEnv::Inherit`. Monty resumes only `Getenv` and\n   `GetEnviron` against the same snapshot; missing or cleared names behave as\n   absent and every other OS call remains denied. Source initialization is\n   resumable only for environment reads so top-level `os.getenv` works while\n   top-level registered host calls remain denied. Both sc_compose_run and\n   atm_run children receive the snapshot and never inherit the daemon environment.\n5. `.env` sources are full absolute paths, read at execution, capped, parsed\n   as data rather than shell, and authorized after canonicalization so a\n   symlink cannot escape an allowed file/root policy. Interpolation, command\n   substitution, duplicate keys, and NUL are invalid. Authorization precedes\n   missing-file classification; a missing optional file is accepted only when\n   its expected canonical path is covered by an exact-file or canonical-root\n   policy. Reference strings are opaque, persisted plaintext non-secret\n   locators; the default resolver resolves none.\n6. Explicit `Set` values are intentionally persisted as plaintext SQLite\n   data. Values resolved from the daemon, a reference, or a file are never\n   persisted. Every hook/provider-controlled detail or stop reason has each\n   distinct non-empty resolved value replaced with `[REDACTED_ENV]` before its\n   byte cap and before fixed codes/recovery, diagnostics, traces, outcomes,\n   events, or persisted reasons are assembled. Stable codes, recovery text,\n   metadata, and the canonical environment configuration write are never\n   substituted; deliberate `Set` values remain plaintext schedule data. This\n   covers Python output, Monty exception/return text, and both CLI adapters' stdout/stderr. Raw\n   `HookOutput` remains available to a trusted direct PythonHook caller, but\n   its `Debug` omits output content. Reference strings and provider error prose\n   are never emitted.\n7. sc-cron has not shipped a binary or package schema. Sprint b-17 therefore\n   defines one first-release schema at `SCHEMA_VERSION = 1`. It validates\n   the version and required usable columns/defaults/constraints/indexes;\n   byte-for-byte SQL equality and exact column ordering are not gates.\n   Incompatible development files are rejected without mutation with recreate\n   guidance; there is no unreleased migration ladder to implement.\n8. Environment names and values are UTF-8 and NUL-free. ASCII case-fold name\n   collisions are rejected on every platform. An allowlisted non-Unicode\n   daemon value fails closed rather than becoming absent. Runtime lookup and\n   enumeration preserve spelling on Unix; Windows runtime keys are uppercased\n   for both Python and Monty and lookup is case-insensitive, while persisted\n   configuration retains original spelling. `MAX_ENV_NAME_BYTES` is 256,\n   `MAX_ENV_DOTENV_SOURCES` is 16, every intermediate/final map is capped at\n   `MAX_ENV_ENTRIES` (128), every stored/resolved value at 16 KiB, and the\n   encoded block at 32,000 UTF-8 bytes. Python and both CLI adapter basenames are\n   resolved to absolute programs from daemon launch policy before the child's\n   `PATH` is cleared; relative program paths with components are absolutized\n   against the captured daemon current directory. Secret-bearing `ChildEnv`,\n   `ChildSpec`, and `PythonHook` debug output is value-free just like the\n   environment model itself. The\n   canonical JSON ordering and required first-release SQLite structure are\n   tested as persistence behavior.",
+        "text": "Superseded by [ADR-RUN-0025](architecture.md). The environment obligations are the records: [REQ-INV-0004](sc-invoke/requirements.md) (the child's environment is the env passed in), [REQ-CRON-0109](sc-cron/requirements.md) (each run gets the environment the app builds) and [REQ-MINV-0003](monty-invoke/requirements.md) (host functions receive the call context).",
         "chosen_approach": "",
         "key_principles": []
       },
@@ -6431,7 +6495,7 @@
         "problem_statement": ""
       },
       "decision": {
-        "text": "`Reader`, `Writer: Reader` and `Transactional` in `async/` and `sync/`; richer queries via raw SQL on the SQLite transaction handle. This amends ADR-RUN-0023 and the sc-storage rows of ADR-RUN-0024.\n\nRevision 3 of the phase-h PRD fixes the shape:\n\n1. `Transactional::transaction` lends the closure an exclusive `&mut Tx` with the `Writer` operations for any row type. The closure is `FnMut`, so the adapter can roll back and rerun it on a write conflict, up to a documented attempt limit. This keeps the baseline `AtomicStorage` producer semantics.\n2. One `Filter` serves `select` (inside a `Query` with order, limit and offset), `count` and `delete_where`. Ordering and paging apply to reads only.\n3. Keys are caller-owned, or one database-assigned integer column (`StorageRow::GENERATED_KEY`).\n4. Raw SQL (`SqlReader`, `SqlWriter`) is implemented on the SQLite `Tx`, so raw and typed writes share one transaction.",
+        "text": "`Reader`, `Writer: Reader` and `Transactional` in `async/` and `sync/`; richer queries via raw SQL on the SQLite transaction handle. This amends ADR-RUN-0023 and the sc-storage rows of ADR-RUN-0024.\n\nRevision 3 of the phase-h PRD fixes the shape; the obligations are the records: readers [REQ-STO-0101](sc-storage/requirements.md), writers and the two key shapes [REQ-STO-0102](sc-storage/requirements.md), one filter with reads-only order and paging [REQ-STO-0103](sc-storage/requirements.md), the exclusive rerunnable transaction [REQ-STO-0104](sc-storage/requirements.md), the sync and async folders [REQ-STO-0105](sc-storage/requirements.md), and raw SQL on the SQLite transaction [REQ-DBSQ-0101](sc-runtime-db-sqlite/requirements.md).",
         "chosen_approach": "",
         "key_principles": []
       },
@@ -9446,7 +9510,7 @@
       },
       {
         "file": "docs/architecture.md",
-        "line": 2797,
+        "line": 2789,
         "column": 3,
         "rule": "UNKNOWN_LABEL",
         "id": "ADR-RUN-0015",
@@ -9470,12 +9534,12 @@
         "message": "Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].",
         "remedy": "Remove the label or use an allowed label.",
         "source": "**Source:** Owner, 2026-10-27. Sprint plan: [sprint-b-11-benchmark-monty-reports.md](plans/phase-b/sprint-b-11-benchmark-monty-reports.md).",
-        "fix": "rename `Source` on line 2797 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2797",
+        "fix": "rename `Source` on line 2789 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2789",
         "edit": null
       },
       {
         "file": "docs/architecture.md",
-        "line": 2798,
+        "line": 2790,
         "column": 1,
         "rule": "MISSING_FIELD",
         "id": "ADR-RUN-0015",
@@ -9487,12 +9551,12 @@
         "message": "header field 'Version' of ADR-RUN-0015 is missing; expected a version in N.N.N format.",
         "remedy": "Add the required field.",
         "source": "",
-        "fix": "write `**Version:** <value>` after line 2797, where <value> is a version in N.N.N format",
+        "fix": "write `**Version:** <value>` after line 2789, where <value> is a version in N.N.N format",
         "edit": null
       },
       {
         "file": "docs/architecture.md",
-        "line": 2811,
+        "line": 2803,
         "column": 1,
         "rule": "MISSING_FIELD",
         "id": "ADR-RUN-0015",
@@ -9504,12 +9568,12 @@
         "message": "section 'Rationale' of ADR-RUN-0015 is missing; expected a `### Rationale` section with its content.",
         "remedy": "Add the required field.",
         "source": "### Consequences",
-        "fix": "add `### Rationale` before line 2811 and write at least one list item under it",
+        "fix": "add `### Rationale` before line 2803 and write at least one list item under it",
         "edit": null
       },
       {
         "file": "docs/architecture.md",
-        "line": 2954,
+        "line": 2873,
         "column": 3,
         "rule": "UNKNOWN_LABEL",
         "id": "ADR-RUN-0306",
@@ -9533,12 +9597,12 @@
         "message": "Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].",
         "remedy": "Remove the label or use an allowed label.",
         "source": "**Source:** Owner, 2026-10-25, recorded as [REQ-RUN-0331](requirements.md).",
-        "fix": "rename `Source` on line 2954 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2954",
+        "fix": "rename `Source` on line 2873 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2873",
         "edit": null
       },
       {
         "file": "docs/architecture.md",
-        "line": 2955,
+        "line": 2874,
         "column": 1,
         "rule": "MISSING_FIELD",
         "id": "ADR-RUN-0306",
@@ -9550,12 +9614,12 @@
         "message": "header field 'Version' of ADR-RUN-0306 is missing; expected a version in N.N.N format.",
         "remedy": "Add the required field.",
         "source": "",
-        "fix": "write `**Version:** <value>` after line 2954, where <value> is a version in N.N.N format",
+        "fix": "write `**Version:** <value>` after line 2873, where <value> is a version in N.N.N format",
         "edit": null
       },
       {
         "file": "docs/architecture.md",
-        "line": 2956,
+        "line": 2875,
         "column": 1,
         "rule": "MISSING_FIELD",
         "id": "ADR-RUN-0306",
@@ -9567,12 +9631,12 @@
         "message": "section 'Context' of ADR-RUN-0306 is missing; expected a `### Context` section with its content.",
         "remedy": "Add the required field.",
         "source": "### Decision",
-        "fix": "add `### Context` before line 2956 and write at least one list item under it",
+        "fix": "add `### Context` before line 2875 and write at least one list item under it",
         "edit": null
       },
       {
         "file": "docs/architecture.md",
-        "line": 2966,
+        "line": 2885,
         "column": 1,
         "rule": "MISSING_FIELD",
         "id": "ADR-RUN-0306",
@@ -9584,12 +9648,12 @@
         "message": "section 'Rationale' of ADR-RUN-0306 is missing; expected a `### Rationale` section with its content.",
         "remedy": "Add the required field.",
         "source": "",
-        "fix": "add `### Rationale` before line 2966 and write at least one list item under it",
+        "fix": "add `### Rationale` before line 2885 and write at least one list item under it",
         "edit": null
       },
       {
         "file": "docs/architecture.md",
-        "line": 2966,
+        "line": 2885,
         "column": 1,
         "rule": "MISSING_FIELD",
         "id": "ADR-RUN-0306",
@@ -9601,12 +9665,12 @@
         "message": "section 'Consequences' of ADR-RUN-0306 is missing; expected a `### Consequences` section with its content.",
         "remedy": "Add the required field.",
         "source": "",
-        "fix": "add `### Consequences` before line 2966 and write at least one list item under it",
+        "fix": "add `### Consequences` before line 2885 and write at least one list item under it",
         "edit": null
       },
       {
         "file": "docs/architecture.md",
-        "line": 3194,
+        "line": 3113,
         "column": 3,
         "rule": "UNKNOWN_LABEL",
         "id": "ADR-RUN-0022",
@@ -9630,12 +9694,12 @@
         "message": "Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].",
         "remedy": "Remove the label or use an allowed label.",
         "source": "**Source:** Owner, 2026-11-29. The pattern and its rules are those of the",
-        "fix": "rename `Source` on line 3194 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 3194",
+        "fix": "rename `Source` on line 3113 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 3113",
         "edit": null
       },
       {
         "file": "docs/architecture.md",
-        "line": 3195,
+        "line": 3114,
         "column": 1,
         "rule": "MISSING_FIELD",
         "id": "ADR-RUN-0022",
@@ -9647,12 +9711,12 @@
         "message": "header field 'Version' of ADR-RUN-0022 is missing; expected a version in N.N.N format.",
         "remedy": "Add the required field.",
         "source": "Hexide guideline (`randlee/hexide`, `README.md` at commit `d21b2a7`). That",
-        "fix": "write `**Version:** <value>` after line 3194, where <value> is a version in N.N.N format",
+        "fix": "write `**Version:** <value>` after line 3113, where <value> is a version in N.N.N format",
         "edit": null
       },
       {
         "file": "docs/architecture.md",
-        "line": 3244,
+        "line": 3163,
         "column": 1,
         "rule": "MISSING_FIELD",
         "id": "ADR-RUN-0022",
@@ -9664,12 +9728,12 @@
         "message": "section 'Rationale' of ADR-RUN-0022 is missing; expected a `### Rationale` section with its content.",
         "remedy": "Add the required field.",
         "source": "### Consequences",
-        "fix": "add `### Rationale` before line 3244 and write at least one list item under it",
+        "fix": "add `### Rationale` before line 3163 and write at least one list item under it",
         "edit": null
       },
       {
         "file": "docs/architecture.md",
-        "line": 3253,
+        "line": 3172,
         "column": 5,
         "rule": "UNKNOWN_SECTION",
         "id": "ADR-RUN-0022",
@@ -9690,7 +9754,7 @@
         "message": "Found 'Enforced by'; expected ['Related Documents', 'Context', 'Decision', 'Rationale', 'Consequences', 'Alternatives Considered', 'Implementation', 'Impact Analysis'].",
         "remedy": "Remove the section or use an allowed section.",
         "source": "### Enforced by",
-        "fix": "rename `Enforced by` on line 3253 to one of `Related Documents`, `Context`, `Decision`, `Rationale`, `Consequences`, `Alternatives Considered`, `Implementation`, `Impact Analysis`, or delete line 3253",
+        "fix": "rename `Enforced by` on line 3172 to one of `Related Documents`, `Context`, `Decision`, `Rationale`, `Consequences`, `Alternatives Considered`, `Implementation`, `Impact Analysis`, or delete line 3172",
         "edit": null
       },
       {
@@ -14156,9 +14220,9 @@
               2502,
               2643,
               2679,
-              2798,
-              2955,
-              3195
+              2790,
+              2874,
+              3114
             ],
             "docs/requirements.md": [
               193,
@@ -14267,7 +14331,7 @@
           "files": {
             "docs/architecture.md": [
               305,
-              2966
+              2885
             ],
             "docs/sc-cron-commands/architecture.md": [
               53
@@ -14284,7 +14348,7 @@
           "files": {
             "docs/architecture.md": [
               236,
-              2956
+              2875
             ],
             "docs/sc-cron-commands/architecture.md": [
               53
@@ -14338,9 +14402,9 @@
               2557,
               2659,
               2696,
-              2811,
-              2966,
-              3244
+              2803,
+              2885,
+              3163
             ],
             "docs/requirements.md": [
               2602,
@@ -14854,9 +14918,9 @@
               2500,
               2642,
               2678,
-              2797,
-              2954,
-              3194
+              2789,
+              2873,
+              3113
             ]
           },
           "remedy": "Remove the label or use an allowed label."
@@ -15051,7 +15115,7 @@
           "count": 1,
           "files": {
             "docs/architecture.md": [
-              3253
+              3172
             ]
           },
           "remedy": "Remove the section or use an allowed section."
