@@ -26,6 +26,7 @@ line the prerelease skill parses.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -121,7 +122,7 @@ def check_branch(root: Path, protected: Sequence[str]) -> str:
             "PROTECTED_BRANCH",
             f"{branch!r} is protected ({', '.join(protected)}); use a feature branch",
         )
-    if run_git(["status", "--porcelain", "--untracked-files=no"], root).strip():
+    if run_git(["status", "--porcelain", "--untracked-files=normal"], root).strip():
         raise TagError("DIRTY_TREE", "tracked files have uncommitted changes")
     return branch
 
@@ -288,7 +289,19 @@ def main(
         action="store_true",
         help="print the plan; local-only, no network, no mutation",
     )
+    parser.add_argument(
+        "--authorized",
+        action="store_true",
+        help="confirm explicit operator authorization to create and push the prerelease",
+    )
     args = parser.parse_args(argv)
+    if not args.dry_run and not (
+        args.authorized or os.environ.get("SC_PRERELEASE_AUTHORIZED") == "1"
+    ):
+        raise TagError(
+            "AUTHORIZATION_REQUIRED",
+            "explicit operator authorization required; use --authorized or set SC_PRERELEASE_AUTHORIZED=1 for the sc-publish wrapper",
+        )
     root = (root or Path.cwd()).resolve()
 
     config = prerelease_config(root)
@@ -321,10 +334,12 @@ def main(
             ],
             root,
         )
-    run_git(["push", "origin", f"HEAD:refs/heads/{branch}"], root)
     commit = run_git(["rev-parse", "HEAD"], root).strip()
     run_git(["tag", "-a", tag, "-m", f"Prerelease {chosen}", commit], root)
-    run_git(["push", "origin", f"refs/tags/{tag}"], root)
+    run_git(
+        ["push", "--atomic", "origin", f"HEAD:refs/heads/{branch}", f"refs/tags/{tag}"],
+        root,
+    )
     print(f"created and pushed {tag} from {commit}")
     return 0
 

@@ -114,6 +114,4 @@ review branch. A subsequent campaign refuses to start while either benchmark's
 report directory contains uncommitted evidence or evidence commits not pushed
 to the branch upstream. Push the source branch with `git push -u` before the
 first campaign. A file on disk or staged in
-Git is not published until its evidence commit is pushed. The existing release
-preflight's benchmark tag check does not independently validate SQLite reports;
-review the exact measured revision and evidence before release.
+Git is not published until its evidence commit is pushed. Release preflight validates both benchmark reports against the ancestral prerelease tag and their material inputs. Review the measured revision and evidence independently before release.

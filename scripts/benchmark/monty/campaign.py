@@ -596,7 +596,15 @@ def run_campaign() -> dict:
             git_revision=git_sha(),
             rustc_version=rustc_version,
         )
-    except CampaignError as exc:
+    except (
+        CampaignError,
+        ReportError,
+        OSError,
+        subprocess.SubprocessError,
+        ValueError,
+        TypeError,
+        KeyboardInterrupt,
+    ) as exc:
         REPORT_DIR.mkdir(parents=True, exist_ok=True)
         attempt_id = utc_now().strftime("%Y%m%dT%H%M%S%fZ") + "-" + host_label()
         attempt = {

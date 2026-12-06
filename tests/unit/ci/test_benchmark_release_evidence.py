@@ -1,6 +1,8 @@
 """Release verification consumes committed campaigns without network or builds."""
 
 import copy
+import html
+import importlib.machinery
 import importlib.util
 import json
 import os
@@ -48,6 +50,7 @@ class ReleaseEvidenceTests(unittest.TestCase):
         (self.root / "source.rs").write_text("source\n")
         self.commit("source")
         self.source = self.git("rev-parse", "HEAD").strip()
+        self.git("tag", "prerelease/v0.5.0")
         self.report_dir = self.root / "site/reports/benchmark-monty"
         self.report_dir.mkdir(parents=True)
         original = (
@@ -90,7 +93,7 @@ spec = importlib.util.spec_from_file_location('evidence_child', sys.argv[1])
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 try:
-    print(json.dumps({'result': module.verify(Path(sys.argv[2]))}))
+    print(json.dumps({'result': module.verify(Path(sys.argv[2]), 'prerelease/v0.5.0', require_sqlite=False)}))
 except module.EvidenceError as error:
     print(json.dumps({'error': str(error)}))
 """
@@ -202,7 +205,7 @@ except module.EvidenceError as error:
         self.commit("actual producer and publish evidence")
         self.assertIn(produced["campaign_id"], self.verify()[0])
 
-    def test_squash_history_with_identical_source_is_accepted(self):
+    def test_unrelated_squash_history_without_tag_ancestry_is_rejected(self):
         self.git("checkout", "--orphan", "squashed")
         self.commit("squash source and evidence")
         unrelated = subprocess.run(
@@ -213,7 +216,131 @@ except module.EvidenceError as error:
             timeout=30,
         )
         self.assertNotEqual(unrelated.returncode, 0)
+        self.rejects("prerelease tag is not an ancestor")
+
+    def test_publishing_only_changes_do_not_invalidate_tagged_measurement(self):
+        workflow = self.root / ".github/workflows/release.yml"
+        workflow.parent.mkdir(parents=True)
+        workflow.write_text("name: publish\n")
+        script = self.root / "scripts/publish.py"
+        script.write_text("print('publish')\n")
+        self.commit("change publishing workflow only")
         self.assertEqual(len(self.verify()), 1)
+
+    def test_report_existing_at_tag_is_rejected(self):
+        self.git("tag", "-f", "prerelease/v0.5.0")
+        self.rejects("differs from measured source")
+
+    def test_sqlite_full_evidence_and_raw_tampering(self):
+        relative = Path(
+            "docs/benchmarks/phase-g/sqlite-copy-results/20261206T001158Z-rand-m5/measured-campaign.py.txt"
+        )
+        archived = self.root / relative
+        archived.parent.mkdir(parents=True)
+        shutil.copyfile(ROOT / relative, archived)
+        # Archived runner is a benchmark input, so it must exist at the tag.
+        self.commit("add benchmark runner")
+        self.git("tag", "-f", "prerelease/v0.5.0")
+        tag = self.git("rev-parse", "HEAD").strip()
+        loader = importlib.machinery.SourceFileLoader(
+            "sqlite_test_policy", str(archived)
+        )
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        module = importlib.util.module_from_spec(spec)
+        loader.exec_module(module)
+        reports = self.root / "site/reports/benchmark-sqlite"
+        reports.mkdir(parents=True)
+        name = "20261206T123456123456Z.campaign.json"
+        sample_name = name.replace(".campaign.json", ".samples.jsonl")
+        cases, raw = {}, []
+        for case in module.CASES:
+            runs = {side: [] for side in module.SIDES}
+            for side in module.SIDES:
+                for rep in range(10):
+                    sample = {
+                        "admitted": 100,
+                        "completed": 100,
+                        "rows_found": 100,
+                        "errors": 0,
+                        "seconds": 20.0,
+                        "interval_count": 10,
+                        "interval_rates": [100000.0] * 10,
+                        "side": side,
+                        "case": case,
+                        "repetition": rep,
+                        "execution_index": rep * 2
+                        + (
+                            module.SIDES.index(side)
+                            if rep % 2 == 0
+                            else 1 - module.SIDES.index(side)
+                        ),
+                    }
+                    runs[side].append(sample)
+                    raw.append(
+                        {**sample, "observed_at_utc": "2026-12-06T12:34:56+00:00"}
+                    )
+            cases[case] = module.verdict(case, runs)
+        payload = {
+            "host": "rand-m5",
+            "account": "atmbench",
+            "controlled_host": True,
+            "rustc": "rustc 1.98.1 (fixture)",
+            "commits": {"sc-runtime": tag, "atm-core": "b" * 40},
+            "probes": {
+                "runtime": {"revision": tag, "sha256": "a" * 64},
+                "reference": {"revision": "b" * 40, "sha256": "c" * 64},
+            },
+            "cases": cases,
+            "passed": True,
+            "raw_samples": sample_name,
+        }
+        (reports / name).write_text(json.dumps(payload, indent=2) + "\n")
+        raw.sort(
+            key=lambda row: (module.CASES.index(row["case"]), row["execution_index"])
+        )
+        (reports / sample_name).write_text(
+            "".join(json.dumps(row) + "\n" for row in raw)
+        )
+        page = name.replace(".campaign.json", ".html")
+        (reports / page).write_text(
+            '<!doctype html><html lang="en"><meta charset="utf-8"><title>SQLite benchmark</title><h1>SQLite benchmark</h1><p>Full campaign JSON: <a href="'
+            + name
+            + '">'
+            + name
+            + '</a>; <a href="'
+            + sample_name
+            + '">raw samples</a>.</p><pre>'
+            + html.escape(json.dumps(payload, indent=2, ensure_ascii=False))
+            + "</pre></html>\n"
+        )
+        (reports / "index.html").write_text(
+            '<!doctype html><html lang="en"><meta charset="utf-8"><title>SQLite benchmark history</title><h1>SQLite benchmark history</h1><ul><li><a href="'
+            + page
+            + '">'
+            + name
+            + "</a></li></ul></html>\n"
+        )
+        self.commit("SQLite evidence")
+        dirs = {"site/reports/benchmark-monty", "site/reports/benchmark-sqlite"}
+        self.assertIn("status=PASS", evidence.verify_sqlite(self.root, tag, dirs))
+        raw[0]["completed"] = 99
+        (reports / sample_name).write_text(
+            "".join(json.dumps(row) + "\n" for row in raw)
+        )
+        self.commit("tamper raw sample")
+        with self.assertRaises(evidence.EvidenceError):
+            evidence.verify_sqlite(self.root, tag, dirs)
+
+    def test_newer_incomplete_attempt_blocks_release(self):
+        attempt = self.report_dir / "20261029T230213000000Z-rand-m5.attempt.json"
+        attempt.write_text(json.dumps({"git_sha": self.source, "status": "INCOMPLETE"}))
+        script = self.root / "scripts/benchmark/monty/campaign.py"
+        spec = importlib.util.spec_from_file_location("fixture_attempt", script)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.write_index(self.report_dir)
+        self.commit("record failed attempt")
+        self.rejects("newer applicable Monty attempt is incomplete")
 
     def test_changed_source_and_baseline_invalidate_evidence(self):
         for relative in ("source.rs", "scripts/benchmark/monty/baselines.json"):
@@ -229,7 +356,7 @@ except module.EvidenceError as error:
 
     def test_unknown_source_and_bad_metadata_are_rejected(self):
         for key, value, error in (
-            ("git_sha", "f" * 40, "git evidence check failed: fetch"),
+            ("git_sha", "f" * 40, "git evidence check failed: rev-parse"),
             ("host", "Mac", "wrong host"),
             ("cargo_profile", "debug", "wrong host"),
             ("rustc", "rustc 1.95.0", "wrong host"),
@@ -374,6 +501,7 @@ except module.EvidenceError as error:
             spec["max_ms_per_run"] = 100
         baseline_path.write_text(json.dumps(baseline))
         self.commit("measurement source with ratified test ceilings")
+        self.git("tag", "-f", "prerelease/v0.5.0")
         self.source = self.git("rev-parse", "HEAD").strip()
         self.report_dir.mkdir(parents=True)
         self.payload["git_sha"] = self.source
@@ -417,6 +545,7 @@ except module.EvidenceError as error:
         original = copy.deepcopy(self.payload)
         (self.root / "source.rs").write_text("new source\n")
         self.commit("new source")
+        self.git("tag", "-f", "prerelease/v0.5.0")
         self.source = self.git("rev-parse", "HEAD").strip()
         self.payload.update(
             campaign_id="20261029T230213Z-rand-m5",

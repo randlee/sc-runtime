@@ -132,9 +132,7 @@ Workspace membership lists all nine crates explicitly so the qualified kit's
 literal manifest validator retains the seven public crates and the unpublished
 SQLite and sc-config-py crates.
 
-The benchmark release preflight check fails only when the tag
-`benchmark-v<version>` is missing on origin (owner ruling, 0.4.0). It does not
-run `scripts/benchmark/check_release_evidence.py`.
+The benchmark release preflight invokes `scripts/benchmark/check_release_evidence.py --tag prerelease/v<version>` for committed Monty and SQLite reports. The prerelease tag must precede the measured and release commits; evidence must be committed after it. Material Rust, build and benchmark inputs must match, while publishing and workflow-only changes do not invalidate evidence.
 
 A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
 source, submits JSON/HTML and the regenerated index under
@@ -145,16 +143,7 @@ SSH access to the benchmark host. Follow
 [benchmark-run](../../.claude/skills/benchmark-run/SKILL.md) for production,
 review, and publication of every measured campaign, including failures.
 
-The evidence script, run outside preflight, checks committed evidence: canonical index and report metadata,
-controlled host, release profile, five complete cases, current baseline
-semantics, and exact measured-source equivalence. Only new benchmark
-JSON/HTML and updated benchmark indexes may differ from the measured source;
-any other tracked change requires another campaign. Squash merges preserve
-validity when that source content remains identical. The measured commit must
-exist locally or be fetchable from origin by its exact SHA. The public QA
-report records independent review and the build used; no new approval-file
-schema, signing gate, or tag namespace is introduced. The existing
-release-candidate workflow/tag policy remains in force.
+The preflight evidence script checks committed canonical reports and raw data, controlled host and toolchain, complete cases, baselines, prerelease-tag ancestry and material input equivalence. Non-material publishing or workflow changes can follow measurement. The public QA report records independent review and the measured build; the verifier checks evidence consistency, not its authorship.
 
 The initial release measures the workspace build, without requiring an
 installed prerelease archive or already-published SDK. Registry-only consumer
@@ -245,3 +234,14 @@ version), [#222](https://github.com/randlee/sc-publish/pull/222) (the release ta
 is created after the builds, only at the built commit) and
 [#224](https://github.com/randlee/sc-publish/pull/224) (publish-list check). It
 has 106 installer destinations.
+
+## Prerelease authorization
+
+The prerelease helper publishes only after written operator authorization. In
+addition, this repository's tag script requires explicit authorization even
+when called directly. After obtaining that authorization, set
+`SC_PRERELEASE_AUTHORIZED=1` in the environment that invokes the sc-publish
+`/prerelease --publish` flow; the wrapper's own `--authorized` check still
+applies. A direct script invocation can instead pass `--authorized`. Dry
+runs need neither. The branch and tag are pushed atomically; a failed push
+may leave a local tag for inspection, but cannot partially push the branch.

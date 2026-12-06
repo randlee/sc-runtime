@@ -2,7 +2,10 @@
 
 import importlib.util
 import shutil
+import subprocess
 import tempfile
+import os
+from unittest.mock import patch
 import unittest
 from pathlib import Path
 
@@ -15,6 +18,64 @@ spec.loader.exec_module(tag)
 
 
 class PrereleaseTag(unittest.TestCase):
+    def test_direct_invocation_requires_authorization_before_network(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(tag.TagError, "AUTHORIZATION_REQUIRED"):
+                tag.main([], root=ROOT)
+
+    def test_dirty_untracked_files_refused_and_authorized_push_is_atomic(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            work, remote = root / "work", root / "remote.git"
+            work.mkdir()
+            subprocess.run(["git", "init", "-q", str(work)], check=True)
+            subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True)
+
+            def git(*args):
+                return subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(work),
+                        "-c",
+                        "user.name=Test",
+                        "-c",
+                        "user.email=test@example.test",
+                        *args,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout
+
+            (work / "release").mkdir()
+            (work / "Cargo.toml").write_text('[workspace.package]\nversion = "0.5.0"\n')
+            (work / "release/publish-artifacts.toml").write_text(
+                '[prerelease]\ntag_prefix = "prerelease/v"\nprotected_branches = ["develop", "main"]\n'
+            )
+            git("add", ".")
+            git("commit", "-m", "source")
+            git("remote", "add", "origin", str(remote))
+            untracked = work / "untracked.rs"
+            untracked.write_text("code")
+            with self.assertRaisesRegex(tag.TagError, "DIRTY_TREE"):
+                tag.check_branch(work, ["develop", "main"])
+            untracked.unlink()
+            self.assertEqual(
+                tag.main(
+                    ["--authorized"],
+                    root=work,
+                    registry_published=lambda _: False,
+                    remote_tag_lister=lambda _: set(),
+                ),
+                0,
+            )
+            remote_refs = subprocess.check_output(
+                ["git", "--git-dir", str(remote), "show-ref"], text=True
+            )
+            self.assertIn("refs/tags/prerelease/v0.5.0", remote_refs)
+            self.assertIn("refs/heads/", remote_refs)
+
     def test_collision_selects_next_patch(self):
         self.assertEqual(
             tag.select_version(

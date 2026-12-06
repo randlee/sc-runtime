@@ -93,7 +93,7 @@ class BenchmarkEntrypoints(unittest.TestCase):
             (probes / "probes.json").write_text(json.dumps(metadata))
             runner = root / "runner.py"
             runner.write_text(
-                "import json,sys; from pathlib import Path; print('sample', flush=True); Path(sys.argv[sys.argv.index('--output')+1]).write_text(json.dumps({'passed':False})); sys.exit(1)\n"
+                "import json,sys; from pathlib import Path; print('{}', flush=True); Path(sys.argv[sys.argv.index('--output')+1]).write_text(json.dumps({'passed':False})); sys.exit(1)\n"
             )
             module = load("sqlite_run", ROOT / "scripts/benchmark/sqlite/run.py")
             argv = [
@@ -116,7 +116,10 @@ class BenchmarkEntrypoints(unittest.TestCase):
             reports = root / "site/reports/benchmark-sqlite"
             payload = json.loads(next(reports.glob("*.campaign.json")).read_text())
             self.assertFalse(payload["passed"])
-            self.assertEqual((reports / payload["raw_samples"]).read_text(), "sample\n")
+            self.assertIn(
+                "observed_at_utc",
+                json.loads((reports / payload["raw_samples"]).read_text()),
+            )
             self.assertEqual(payload["probes"], metadata)
             self.assertTrue(next(reports.glob("*.html")).is_file())
             self.assertTrue((reports / "index.html").is_file())

@@ -25,7 +25,7 @@ turns those into immutable `{campaign-id}.campaign.json` and `{campaign-id}.html
 files and regenerates `index.html` from every `*.campaign.json`. Default CI
 does not run this campaign.
 
-SQLite uses `scripts/benchmark/sqlite/build.py` and `scripts/benchmark/sqlite/run.py`; follow the build, controlled-host and evidence procedure in [the SQLite campaign documentation](../../../docs/benchmarks/phase-g/sqlite-copy.md). Use `just benchmark sqlite --help` for its arguments. The SQLite campaign currently uses the Phase G 46,000 writes/s criterion; it is not independently validated by the release tag check.
+SQLite uses `scripts/benchmark/sqlite/build.py` and `scripts/benchmark/sqlite/run.py`; follow the build, controlled-host and evidence procedure in [the SQLite campaign documentation](../../../docs/benchmarks/phase-g/sqlite-copy.md). Use `just benchmark sqlite --help` for its arguments. The SQLite campaign currently uses the Phase G 46,000 writes/s criterion.
 
 The steps below describe Monty. `just benchmark` lists both campaigns. Every measured run, including failures, must be reviewed, committed and pushed with its JSON and HTML under the matching `site/reports/benchmark-*` directory; SQLite also retains raw JSONL. A new campaign requires a branch with an upstream and refuses to start when either directory has uncommitted evidence or evidence commits not pushed to that upstream.
 
@@ -140,14 +140,9 @@ reviews the committed campaign and identifies the measured source revision in
 the public QA report; it may tag that build using the existing release policy.
 No new tag namespace or signing process is required.
 
-The optional release evidence verifier is `python3 scripts/benchmark/check_release_evidence.py`. The configured sc-publish preflight currently checks for the benchmark tag; it does not call this verifier or validate SQLite evidence.
+Release preflight runs `python3 scripts/benchmark/check_release_evidence.py --tag prerelease/v<version>` for both Monty and SQLite.
 It verifies committed reports, canonical index, host/profile/tool metadata, all
-five cases, current baselines, and exact source equivalence. After measurement,
-only additions of benchmark campaign JSON/HTML and updates to their indexes
-may differ. Source, dependency, toolchain, harness, baseline, or documentation
-changes require a new campaign. Squash merges with identical source remain
-valid; the measured commit must resolve locally or be fetchable by its exact
-SHA from origin. QA review supplies the independent assessment; this verifier
+five cases, current baselines, and exact source equivalence. The tag must be an ancestor of both the measured commit and the release HEAD; the campaign files must be committed after the tag. Material benchmark inputs (Rust and native source, Cargo manifests and locks, toolchain and Cargo configuration, crate inputs, benchmark harnesses and baselines) must match the tagged and measured trees at release HEAD. Publishing scripts, workflows, documentation and other non-material changes may differ. A squash that breaks tag ancestry is not eligible. QA review supplies the independent assessment; this verifier
 does not authenticate report authors or prove measurements were honestly made.
 
 For the first release, build the benchmark against the pinned workspace source.

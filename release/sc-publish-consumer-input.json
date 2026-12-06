@@ -191,8 +191,8 @@
     },
     {
       "id": "benchmark-pass",
-      "description": "Fail unless the benchmark tag benchmark-v<version> exists.",
-      "run": "V=$(sed -n 's/^version = \"\\(.*\\)\"/\\1/p' Cargo.toml | head -1); git ls-remote --exit-code --tags origin \"refs/tags/benchmark-v$V\" >/dev/null || { echo \"benchmark tag benchmark-v$V missing\" >&2; exit 1; }"
+      "description": "Verify committed Monty and SQLite evidence against the ancestral prerelease tag and material benchmark inputs.",
+      "run": "V=$(sed -n 's/^version = \"\\(.*\\)\"/\\1/p' Cargo.toml | head -1); python3 scripts/benchmark/check_release_evidence.py --tag \"prerelease/v$V\""
     },
     {
       "id": "publish-list",

@@ -8,7 +8,10 @@ independent quality-manager review remains required.
 
 from __future__ import annotations
 
+import argparse
 import importlib.util
+import importlib.machinery
+import html
 import json
 import math
 import re
@@ -51,7 +54,10 @@ def report_change(line: str, directories: set[str]) -> bool:
     if name == "index.html":
         return status in {"A", "M"}
     return status == "A" and bool(
-        re.fullmatch(r"\d{8}T\d{6}Z-[A-Za-z0-9._-]+\.(?:campaign\.json|html)", name)
+        re.fullmatch(
+            r"\d{8}T\d{6}(?:\d{6})?Z(?:-[A-Za-z0-9._-]+)?\.(?:campaign\.json|attempt\.json|samples\.jsonl|html)",
+            name,
+        )
     )
 
 
@@ -64,23 +70,77 @@ def positive_number(value: object) -> bool:
     )
 
 
-def source_equivalent(root: Path, sha: object, directories: set[str]) -> bool:
+def is_ancestor(root: Path, ancestor: str, descendant: str) -> bool:
+    result = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", ancestor, descendant],
+        cwd=root,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if result.returncode not in (0, 1):
+        raise EvidenceError(f"cannot check ancestry: {result.stderr.strip()}")
+    return result.returncode == 0
+
+
+def material_input(path: str) -> bool:
+    """Inputs that can change the benchmark binary, workload or interpretation."""
+    name = Path(path).name
+    if path.endswith((".rs", ".c", ".h", ".cc", ".cpp")):
+        return True
+    if name in {
+        "Cargo.toml",
+        "Cargo.lock",
+        "rust-toolchain",
+        "rust-toolchain.toml",
+    } or path.startswith(".cargo/"):
+        return True
+    if path.startswith("crates/") and not path.endswith((".md", ".rst")):
+        return True
+    if (
+        path.startswith("scripts/benchmark/")
+        and path
+        not in {
+            "scripts/benchmark/check_release_evidence.py",
+            "scripts/benchmark/evidence.py",
+        }
+        and not path.endswith(".md")
+    ):
+        return True
+    if path.startswith(
+        "docs/benchmarks/phase-g/sqlite-copy-results/"
+    ) and path.endswith((".py.txt", ".rs.txt", "-manifest.txt", "-lock.txt")):
+        return True
+    return False
+
+
+def source_equivalent(
+    root: Path, sha: object, directories: set[str], tag_commit: str
+) -> bool:
     if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise EvidenceError("invalid measured source SHA")
-    try:
-        resolved = git(root, "rev-parse", "--verify", f"{sha}^{{commit}}").strip()
-    except EvidenceError:
-        # Squash merges may leave the measured commit outside branch ancestry.
-        # Fetch only that immutable GitHub object; no benchmark host is contacted.
-        git(root, "fetch", "--no-tags", "origin", sha)
-        resolved = git(root, "rev-parse", "--verify", f"{sha}^{{commit}}").strip()
-    if resolved != sha:
-        raise EvidenceError("measured SHA is not a commit")
-    changes = git(
-        root, "diff", "--name-status", "--no-renames", sha, "HEAD"
-    ).splitlines()
-    if any(not report_change(line, directories) for line in changes):
+    resolved = git(root, "rev-parse", "--verify", f"{sha}^{{commit}}").strip()
+    if (
+        resolved != sha
+        or not is_ancestor(root, tag_commit, sha)
+        or not is_ancestor(root, sha, "HEAD")
+    ):
         return False
+    # Compare actual input trees: publishing workflows and documentation do not
+    # alter a benchmark, but source, build inputs, harnesses and baselines do.
+    for base in (tag_commit, sha):
+        changes = git(
+            root, "diff", "--name-status", "--no-renames", base, "HEAD"
+        ).splitlines()
+        for line in changes:
+            _, _, path = line.partition("\t")
+            if material_input(path):
+                return False
+            if any(
+                path.startswith(directory + "/") for directory in directories
+            ) and not report_change(line, directories):
+                return False
     return True
 
 
@@ -163,7 +223,20 @@ def verify_campaign(
         )
 
 
-def verify(root: Path = ROOT) -> list[str]:
+def verify(
+    root: Path = ROOT, tag: str | None = None, require_sqlite: bool = True
+) -> list[str]:
+    if not tag or not re.fullmatch(
+        r"prerelease/v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", tag
+    ):
+        raise EvidenceError(
+            "specify the ancestral prerelease tag, e.g. --tag prerelease/v0.5.0"
+        )
+    tag_commit = git(
+        root, "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}"
+    ).strip()
+    if not is_ancestor(root, tag_commit, "HEAD"):
+        raise EvidenceError("prerelease tag is not an ancestor of release HEAD")
     if git(root, "status", "--porcelain", "--untracked-files=no").strip():
         raise EvidenceError("tracked working tree/index must match committed HEAD")
     subsystems = sorted((root / "scripts/benchmark").glob("*/campaign.py"))
@@ -172,6 +245,8 @@ def verify(root: Path = ROOT) -> list[str]:
     directories = {
         f"site/reports/benchmark-{script.parent.name}" for script in subsystems
     }
+    if require_sqlite:
+        directories.add("site/reports/benchmark-sqlite")
     accepted = []
     for script in subsystems:
         if script.parent.name != "monty":
@@ -203,8 +278,35 @@ def verify(root: Path = ROOT) -> list[str]:
             raise EvidenceError(str(exc)) from exc
         for path in sorted(report_dir.glob("*.campaign.json"), reverse=True):
             payload = module.load_json(path)
-            if not source_equivalent(root, payload.get("git_sha"), directories):
+            if not source_equivalent(
+                root, payload.get("git_sha"), directories, tag_commit
+            ):
                 continue
+            tag_tree = set(
+                git(
+                    root,
+                    "ls-tree",
+                    "-r",
+                    "--name-only",
+                    tag_commit,
+                    "--",
+                    str(path.relative_to(root)),
+                ).splitlines()
+            )
+            if str(path.relative_to(root)) in tag_tree:
+                raise EvidenceError(
+                    "campaign must be committed after the prerelease tag"
+                )
+            for attempt_path in report_dir.glob("*.attempt.json"):
+                if attempt_path.name[:15] < path.name[:15]:
+                    continue
+                attempt = module.load_json(attempt_path)
+                if source_equivalent(
+                    root, attempt.get("git_sha"), directories, tag_commit
+                ):
+                    raise EvidenceError(
+                        f"a newer applicable Monty attempt is incomplete: {attempt_path.name}"
+                    )
             # Choose the newest applicable run BEFORE accepting its result.
             # Never hide a later failure by falling back to an older success.
             try:
@@ -228,12 +330,187 @@ def verify(root: Path = ROOT) -> list[str]:
             raise EvidenceError(
                 "no applicable reviewed-build evidence: release source differs from measured source"
             )
+    if require_sqlite:
+        accepted.append(verify_sqlite(root, tag_commit, directories))
     return accepted
 
 
+def verify_sqlite(root: Path, tag_commit: str, directories: set[str]) -> str:
+    report_dir = root / "site/reports/benchmark-sqlite"
+    if not report_dir.is_dir():
+        raise EvidenceError("committed SQLite benchmark reports are missing")
+    tracked = set(
+        git(root, "ls-files", "--", str(report_dir.relative_to(root))).splitlines()
+    )
+    for path in report_dir.iterdir():
+        if path.is_symlink() or (
+            path.is_file() and str(path.relative_to(root)) not in tracked
+        ):
+            raise EvidenceError(
+                "SQLite report evidence must be committed regular files"
+            )
+    archived = (
+        root
+        / "docs/benchmarks/phase-g/sqlite-copy-results/20261206T001158Z-rand-m5/measured-campaign.py.txt"
+    )
+    loader = importlib.machinery.SourceFileLoader(
+        "sqlite_campaign_policy", str(archived)
+    )
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    for path in sorted(report_dir.glob("*.campaign.json"), reverse=True):
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            sha = payload["commits"]["sc-runtime"]
+            if not source_equivalent(root, sha, directories, tag_commit):
+                continue
+            if str(path.relative_to(root)) in set(
+                git(
+                    root,
+                    "ls-tree",
+                    "-r",
+                    "--name-only",
+                    tag_commit,
+                    "--",
+                    str(path.relative_to(root)),
+                ).splitlines()
+            ):
+                raise EvidenceError(
+                    "SQLite campaign must be committed after the prerelease tag"
+                )
+            if (
+                payload.get("controlled_host") is not True
+                or payload.get("account") != "atmbench"
+                or str(payload.get("host", "")).split(".")[0] != "rand-m5"
+                or not str(payload.get("rustc", "")).startswith(
+                    f"rustc {RUSTC_VERSION} "
+                )
+            ):
+                raise EvidenceError("SQLite campaign has incorrect host or toolchain")
+            probes = payload["probes"]
+            if (
+                probes["runtime"]["revision"] != sha
+                or probes["reference"]["revision"] != payload["commits"]["atm-core"]
+            ):
+                raise EvidenceError(
+                    "SQLite probe source revisions do not match the campaign"
+                )
+            if any(
+                not re.fullmatch(r"[0-9a-f]{64}", probes[side]["sha256"])
+                for side in ("runtime", "reference")
+            ):
+                raise EvidenceError("SQLite probe binary hashes are invalid")
+            if not re.fullmatch(r"[0-9a-f]{40}", payload["commits"]["atm-core"]):
+                raise EvidenceError("SQLite reference source SHA is invalid")
+            if payload.get("passed") is not True or set(payload["cases"]) != set(
+                module.CASES
+            ):
+                raise EvidenceError("SQLite campaign is incomplete or failed")
+            expected_samples = []
+            for case in module.CASES:
+                recorded = payload["cases"][case]
+                if (
+                    module.verdict(case, recorded["runs"]) != recorded
+                    or not recorded["passed"]
+                ):
+                    raise EvidenceError(
+                        f"SQLite {case} results do not match the recorded samples"
+                    )
+                for side, rows in recorded["runs"].items():
+                    for repetition, sample in enumerate(rows):
+                        expected_side_index = (
+                            module.SIDES.index(side)
+                            if repetition % 2 == 0
+                            else 1 - module.SIDES.index(side)
+                        )
+                        if (
+                            sample.get("case") != case
+                            or sample.get("side") != side
+                            or sample.get("repetition") != repetition
+                            or sample.get("execution_index")
+                            != 2 * repetition + expected_side_index
+                            or sample.get("seconds", 0) < 20
+                        ):
+                            raise EvidenceError(
+                                "SQLite sample ordering or duration is invalid"
+                            )
+                    expected_samples.extend(rows)
+            raw_name = payload["raw_samples"]
+            if raw_name != path.name.replace(".campaign.json", ".samples.jsonl"):
+                raise EvidenceError(
+                    "SQLite sample filename does not match its campaign"
+                )
+            lines = (report_dir / raw_name).read_text(encoding="utf-8").splitlines()
+            observed = []
+            last_time = None
+            for line in lines:
+                sample = json.loads(line)
+                timestamp = datetime.fromisoformat(sample.pop("observed_at_utc"))
+                if timestamp.utcoffset() is None or (
+                    last_time is not None and timestamp < last_time
+                ):
+                    raise EvidenceError("SQLite sample timestamps are invalid")
+                last_time = timestamp
+                observed.append(sample)
+            expected_order = [
+                (case, index) for case in module.CASES for index in range(20)
+            ]
+            if [
+                (row.get("case"), row.get("execution_index")) for row in observed
+            ] != expected_order:
+                raise EvidenceError("SQLite raw sample order is invalid")
+            key = lambda row: (row["case"], row["side"], row["repetition"])
+            if sorted(observed, key=key) != sorted(expected_samples, key=key):
+                raise EvidenceError("SQLite raw samples differ from campaign JSON")
+            html_path = report_dir / path.name.replace(".campaign.json", ".html")
+            expected_html = (
+                '<!doctype html><html lang="en"><meta charset="utf-8"><title>SQLite benchmark</title><h1>SQLite benchmark</h1><p>Full campaign JSON: <a href="'
+                + path.name
+                + '">'
+                + path.name
+                + '</a>; <a href="'
+                + raw_name
+                + '">raw samples</a>.</p><pre>'
+                + html.escape(json.dumps(payload, indent=2, ensure_ascii=False))
+                + "</pre></html>\n"
+            )
+            if (
+                not html_path.is_file()
+                or html_path.read_text(encoding="utf-8") != expected_html
+            ):
+                raise EvidenceError("SQLite HTML report differs from campaign JSON")
+            links = []
+            for campaign in sorted(report_dir.glob("*.campaign.json"), reverse=True):
+                twin = campaign.name.replace(".campaign.json", ".html")
+                links.append(
+                    f'<li><a href="{html.escape(twin)}">{html.escape(campaign.name)}</a></li>'
+                )
+            expected_index = (
+                '<!doctype html><html lang="en"><meta charset="utf-8"><title>SQLite benchmark history</title><h1>SQLite benchmark history</h1><ul>'
+                + "".join(links)
+                + "</ul></html>\n"
+            )
+            if (report_dir / "index.html").read_text(
+                encoding="utf-8"
+            ) != expected_index:
+                raise EvidenceError("SQLite report index is stale")
+            return f"{path.relative_to(root)} source={sha} status=PASS"
+        except EvidenceError:
+            raise
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise EvidenceError(f"invalid SQLite campaign {path.name}: {exc}") from exc
+    raise EvidenceError("no applicable SQLite evidence for the prerelease source")
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--tag", required=True, help="ancestral prerelease tag used for measurement"
+    )
+    args = parser.parse_args()
     try:
-        for receipt in verify():
+        for receipt in verify(tag=args.tag):
             print(f"benchmark evidence verified: {receipt}")
         return 0
     except Exception as exc:

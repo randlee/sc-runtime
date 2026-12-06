@@ -143,17 +143,30 @@ def main() -> int:
         try:
             with process.stdout:
                 for index, line in enumerate(process.stdout, 1):
-                    samples.write(line)
+                    sample = json.loads(line)
+                    sample["observed_at_utc"] = datetime.now(timezone.utc).isoformat()
+                    samples.write(json.dumps(sample, allow_nan=False) + "\n")
                     samples.flush()
                     print(f"Recorded sample {index}", flush=True)
             result = process.wait()
+        except (ValueError, TypeError) as error:
+            print(f"Invalid SQLite sample: {error}", file=sys.stderr)
+            if process.poll() is None:
+                process.terminate()
+            process.wait()
+            result = 1
         except KeyboardInterrupt:
-            process.terminate()
+            if process.poll() is None:
+                process.terminate()
             process.wait()
             result = 130
-    if output.is_file():
-        report = json.loads(output.read_text())
-    else:
+    try:
+        report = json.loads(output.read_text()) if output.is_file() else None
+    except (OSError, ValueError) as error:
+        print(f"Invalid SQLite campaign output: {error}", file=sys.stderr)
+        report = None
+        result = 1
+    if report is None:
         report = {
             "passed": False,
             "error": f"campaign exited {result} without a complete report",
