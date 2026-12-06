@@ -16,12 +16,12 @@ use async_trait::async_trait;
 use sc_command::observability::{
     CanonicalLog, RecordingCanonicalLog, RejectingCanonicalLog, SharedCanonicalLog,
 };
-use sc_cron::{
-    Clock, Job, ManualClock, MissedTickPolicy, RunOutcome, Schedule, ScheduleSpec, Scheduler,
-    SeqJitter, StopDecision,
-};
 #[cfg(feature = "monty")]
-use sc_cron::{CronError, HookTarget};
+use sc_cron::CronError;
+use sc_cron::{
+    Clock, HookTarget, Job, ManualClock, MissedTickPolicy, RunOutcome, Schedule, ScheduleSpec,
+    Scheduler, SeqJitter, StopDecision,
+};
 use sc_observability_types::{Level, LogEvent, ServiceName, v2};
 use serde_json::{Value, json};
 
