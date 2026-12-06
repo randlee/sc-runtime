@@ -830,7 +830,8 @@ impl WorkerHandle {
     /// Rust and Python siblings are recorded `TimedOut`, and the Monty feed runs
     /// until it returns. The worker itself is never aborted: every running store
     /// operation and owned run must finish joining before this method returns.
-    /// Returns whether the worker finished before `deadline`.
+    /// Returns true when the worker task has finished without error by the
+    /// time shutdown observes it. Its completion time is not recorded.
     ///
     /// The deadline bounds cooperative work, not arbitrary native code or a
     /// synchronous store operation. A started blocking store call cannot be
@@ -853,9 +854,9 @@ impl WorkerHandle {
         let Some(mut task) = self.task.take() else {
             return true;
         };
-        if tokio::time::timeout_at(deadline, &mut task).await.is_ok() {
+        if let Ok(result) = tokio::time::timeout_at(deadline, &mut task).await {
             self.controller.join().await;
-            return true;
+            return result.is_ok();
         }
         let feed_count = self.feeds.load(Ordering::Acquire);
         let no_feeds = feed_count == 0;
@@ -920,6 +921,29 @@ mod shutdown_observability_tests {
     use crate::test_observability::{recorder, row};
     use sc_command::observability::{CanonicalLog, RejectingCanonicalLog};
     use sc_observability_types::{Level, LogEvent, ServiceName};
+
+    #[tokio::test(start_paused = true)]
+    async fn panicked_worker_shutdown_returns_false() {
+        let local = tokio::task::LocalSet::new();
+        let task = local.spawn_local(async { panic!("controlled worker panic") });
+        tokio::time::timeout(crate::ManualClock::HANG_GUARD, local)
+            .await
+            .unwrap();
+        assert!(task.is_finished());
+        let worker = WorkerHandle {
+            shutdown: None,
+            controller: Arc::new(crate::operation::Controller::new()),
+            cooperative: false,
+            task: Some(task),
+            feeds: Arc::new(AtomicUsize::new(0)),
+            logger: recorder(),
+        };
+        assert!(
+            !worker
+                .shutdown(tokio::time::Instant::now() + Duration::from_secs(1))
+                .await
+        );
+    }
 
     #[tokio::test(start_paused = true)]
     async fn completed_worker_shutdown_stays_successful_when_first_polled_after_deadline() {
