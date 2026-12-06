@@ -422,7 +422,13 @@ impl HookOutput {
             HookStatus::TimedOut => RunOutcome::TimedOut,
             HookStatus::Exited(status) if status.success() => RunOutcome::Ok,
             HookStatus::Exited(status) => {
-                let redacted = environment.redact(&self.stderr);
+                // A snapshot value can straddle the capture boundary, so no
+                // truncated prefix is safe to persist as a diagnostic.
+                let redacted = if self.stderr_truncated {
+                    String::new()
+                } else {
+                    environment.redact(&self.stderr)
+                };
                 let shown = stderr_in_message(&redacted);
                 let message = if shown.is_empty() {
                     format!("hook exited with {status}")
@@ -590,6 +596,51 @@ pub(crate) fn parse_reply_value(reply: &Value) -> Result<StopDecision, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn truncated_stderr_never_exposes_a_partial_snapshot_value() {
+        let secret = "capture-boundary-secret";
+        let snapshot = crate::environment::EnvironmentSnapshot::with_test_value("TOKEN", secret);
+        let root = tempfile::tempdir().unwrap();
+        let module = root.path().join("boundary.py");
+        std::fs::write(
+            &module,
+            format!(
+                "import sys\nsys.stderr.write(' ' * {} + '{}')\nsys.exit(7)\n",
+                MAX_HOOK_OUTPUT_BYTES - 7,
+                secret,
+            ),
+        )
+        .unwrap();
+        let clock = crate::ManualClock::new("2026-10-25T00:00:00Z".parse().unwrap());
+        let name = crate::ScheduleName::new("boundary").unwrap();
+        let payload = serde_json::json!({});
+        let call = HookCall {
+            event: HookEvent::Tick,
+            schedule: &name,
+            payload: &payload,
+            timeout: RunTimeout::new(crate::ManualClock::HANG_GUARD).unwrap(),
+            deadline: clock.monotonic_now() + crate::ManualClock::HANG_GUARD,
+        };
+        let output = tokio::time::timeout(
+            crate::ManualClock::HANG_GUARD,
+            PythonHook::new(&module).unwrap().invoke(&clock, &call),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(output.stderr_truncated);
+        assert!(
+            output.stderr.ends_with(&secret[..7]),
+            "direct caller retains raw captured output"
+        );
+        let outcome = output.run_outcome_redacted(&snapshot).to_string();
+        assert!(
+            !outcome.contains(&secret[..7]),
+            "partial snapshot value leaked: {outcome}"
+        );
+        assert!(outcome.contains("hook exited with"));
+    }
 
     #[tokio::test]
     async fn stop_decisions_redact_environment_values() {
