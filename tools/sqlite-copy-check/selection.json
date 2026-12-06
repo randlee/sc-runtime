@@ -1,5 +1,16 @@
 {
   "revision": "08db61f4f4e5057b1f6b77301a9a6766b2224a1d",
+  "upstream_files": [
+    "crates/atm-storage-rusqlite/src/observability.rs",
+    "crates/atm-storage-rusqlite/src/reader_pool.rs",
+    "crates/atm-storage-rusqlite/src/shared_db.rs",
+    "crates/atm-storage-rusqlite/src/shared_db_diagnostics.rs",
+    "crates/atm-storage-rusqlite/src/shared_db_reader_lanes.rs",
+    "crates/atm-storage-rusqlite/src/shared_db_support.rs",
+    "crates/atm-storage-rusqlite/src/writer/batch.rs",
+    "crates/atm-storage-rusqlite/src/writer/mod.rs",
+    "crates/atm-storage-rusqlite/src/writer/shutdown_support.rs"
+  ],
   "files": [
     {
       "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
@@ -88,7 +99,8 @@
         "enum:SqliteObservabilityOutcome",
         "method:SqliteObservability for NullSqliteObservability::emit",
         "method:SqliteObservabilityOutcome::as_str",
-        "struct:NullSqliteObservability"
+        "struct:NullSqliteObservability",
+        "trait:SqliteObservability"
       ]
     },
     {
@@ -193,7 +205,16 @@
       "decision": "needs Rand/upstream",
       "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
       "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
-      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged",
+      "replaced_items": [
+        "enum:WorkerStatus",
+        "method:WorkerStatus::load",
+        "method:WorkerStatus::compare_exchange",
+        "associated-const:RequestId::NONE",
+        "method:RequestId::activate",
+        "method:RequestId::clear",
+        "method:RequestId::is_active"
+      ]
     },
     {
       "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
@@ -464,6 +485,151 @@
         "method:SharedDb::checkpoint_wal"
       ],
       "reason": "No WAL-health surface or consumer named by ADR-RUN-0024; omit per 13:55 and Pyr 01M94912G50M85N44AJY8ZWV04. Writer final checkpoint remains owned code."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/observability.rs",
+      "items": [
+        "struct:PassiveSqliteObservability",
+        "method:SqliteObservability for PassiveSqliteObservability::emit"
+      ],
+      "reason": "No current Storage/template constructor consumes the passive default observer, and ADR-RUN-0024 does not name it. Production requires caller-injected SqliteObservability; omit under the 13:55 rule (not a silent no-op fallback). Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "items": [
+        "method:ReaderPool::submit_tool",
+        "method:ReaderPool::submit_tool_blocking"
+      ],
+      "reason": "Private tool-class submission API has no Storage/template consumer and is not named by ADR-RUN-0024. Generic shared submit methods are restored; omit unused tool entrypoints under 13:55. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "method:SharedDb::error",
+        "method:SharedDb::mailbox_reader",
+        "method:SharedDb::read",
+        "method:SharedDb::read_startup",
+        "method:SharedDb::read_tool",
+        "method:SharedDb::read_with_deadline",
+        "method:SharedDb::read_with_deadline_async",
+        "method:SharedDb::submit_acknowledgement",
+        "method:SharedDb::submit_acknowledgement_async",
+        "method:SharedDb::submit_committed_writer_op",
+        "method:SharedDb::submit_delete_message",
+        "method:SharedDb::submit_expired_search_for_test",
+        "method:SharedDb::submit_message_admission",
+        "method:SharedDb::submit_message_admission_async",
+        "method:SharedDb::submit_read_display_state_async",
+        "method:SharedDb::submit_search",
+        "method:SharedDb::submit_search_async",
+        "method:SharedDb::submit_template_message_admission_async",
+        "method:SharedDb::submit_upsert_message",
+        "method:SharedDb::submit_upsert_message_async",
+        "method:SharedDb::submit_upsert_message_with_provenance",
+        "method:SharedDb::submit_upsert_message_with_provenance_async",
+        "method:SharedDb::submit_upsert_messages_atomically",
+        "method:SharedDb::submit_writer_op",
+        "method:SharedDb::target_path",
+        "method:SharedDb::task_ledger_reader",
+        "method:SharedDb::with_connection",
+        "method:SharedDb::with_transaction"
+      ],
+      "reason": "Original methods belong to the ATM SharedDb composition (SearchReader, AsyncMailboxReader, AsyncTaskLedgerReader; message/admission/acknowledgement WriteOp variants). The Storage composition and mutable transaction command bridge are owned boundary glue. Original target_path is an accessor on the native test-only-memory target; the owned target wrapper additionally supports production memory (constructor/accessor permission). Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "fn:open_connection_for_target"
+      ],
+      "reason": "Native target constructor supports SharedDbTarget::InMemory only under cfg(test). The owned target wrapper supports production memory; its constructor supplies the real defensive configuration, DQS disabling and typed error boundary without changing the native enum cfg/visibility. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "fn:enable_write_ahead_log"
+      ],
+      "reason": "ATM-domain WAL refusal calls AtmError::mailbox_write and assumes native test-only memory. The owned target constructor retains actual WAL setup and refusal with typed StorageError, including production memory handling. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "fn:read_lane_storage_error"
+      ],
+      "reason": "Converts the ATM AtmError catalog into ReadLaneError::Storage carrying AtmErrorCode/message/cause. The catalog and that variant were retired by .49; the neutral typed StorageError/read boundary is owned glue. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "static:NEXT_IN_MEMORY_DB_ID",
+        "static:OPENED_CONNECTIONS",
+        "fn:opened_connection_count",
+        "fn:record_opened_connection",
+        "fn:reset_opened_connection_count"
+      ],
+      "reason": "Original cfg(test) connection-count probes/test IDs have no current consumer. Existing deterministic native worker/resource tests use real operation/exit signals; the owned production-memory constructor owns its ID namespace. Omit unused original test instrumentation under 13:55. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "fn:debug_assert_blocking_only"
+      ],
+      "reason": "No remaining caller after the ATM SharedDb synchronous methods are omitted. The owned transaction bridge runs on its real named native thread; do not retain an unused original guard or create a synthetic caller. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "fn:sqlite_thread_mode"
+      ],
+      "reason": "ATM ThreadMode (Root/Child) message-thread projection; no generic SQLite or Storage consumer. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "const:DB_MIGRATIONS",
+        "fn:admission_from_template_result",
+        "fn:admission_from_upsert_result",
+        "fn:deserialize_json",
+        "fn:ensure_mail_message_columns",
+        "fn:ensure_mail_message_states_nudge_columns",
+        "fn:ensure_mail_messages_message_id_compat",
+        "fn:ensure_schema",
+        "fn:ensure_team_roster_columns",
+        "fn:json_error",
+        "fn:serialize_json",
+        "fn:table_exists"
+      ],
+      "reason": "Private ATM schema/message helpers: DB_MIGRATIONS/mail_messages/team_roster migration and compatibility fields, admission result conversion, and serializers/errors used only by the omitted ATM message/template workflows. No current Storage/template caller; application schema and row encoding belong to the owner boundary. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db_reader_lanes.rs",
+      "items": [
+        "fn:open_read_connection_for_target",
+        "method:SharedDb::assemble",
+        "method:SharedDb::new",
+        "method:SharedDb::open_in_memory_for_test",
+        "method:SharedDb::open_in_memory_with_observability",
+        "method:SharedDb::open_in_memory_with_reader_lanes",
+        "method:SharedDb::open_with_observability",
+        "method:SharedDb::target",
+        "static:NEXT_IN_MEMORY_DB_ID",
+        "struct:SharedDb"
+      ],
+      "reason": "ATM SharedDb composition owns SearchReader, AsyncMailboxReader and AsyncTaskLedgerReader with their constructors/assembly and test-only IDs. The Storage boundary constructs its own SharedDb/target/transaction owners. open_read_connection_for_target is the owned production-memory target constructor: keep original native target cfg unchanged and build the host constructor in glue, as permitted. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db_support.rs",
+      "items": [
+        "fn:sqlite_error",
+        "fn:sqlite_open_error"
+      ],
+      "reason": "Native error policy maps to AtmError::mailbox_lock_timeout/mailbox_read/mailbox_write, including ATM code/cause. The retired catalog is replaced by the neutral typed StorageError policy; retain it in owned error glue. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db_support.rs",
+      "items": [
+        "fn:ensure_column"
+      ],
+      "reason": "Private schema migration helper is used only by omitted ATM mailbox/roster schema migrations; no Storage/template consumer. Application-owned schema is applied through the real boundary instead. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
     }
   ]
 }

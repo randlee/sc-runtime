@@ -14,6 +14,7 @@ use std::{
 #[serde(deny_unknown_fields)]
 struct Manifest {
     revision: String,
+    upstream_files: Vec<String>,
     files: Vec<Selection>,
     #[serde(default)]
     defect_fixes: Vec<DefectFix>,
@@ -71,6 +72,8 @@ fn check_omissions(repository: &str, manifest: &Manifest) -> Result<(), Box<dyn 
 struct DefectFix {
     #[serde(default)]
     qualification_group: Option<String>,
+    #[serde(default)]
+    replaced_items: Vec<String>,
     upstream: String,
     target: String,
     item: String,
@@ -161,6 +164,7 @@ fn inventory(source: &str) -> Result<BTreeMap<String, TokenStream>, Box<dyn Erro
             syn::Item::Enum(x) => Some(format!("enum:{}", x.ident)),
             syn::Item::Struct(x) => Some(format!("struct:{}", x.ident)),
             syn::Item::Type(x) => Some(format!("type:{}", x.ident)),
+            syn::Item::Trait(x) => Some(format!("trait:{}", x.ident)),
             syn::Item::Fn(x) => Some(format!("fn:{}", x.sig.ident)),
             syn::Item::Impl(block) => {
                 let owner = block.self_ty.to_token_stream().to_string();
@@ -169,16 +173,22 @@ fn inventory(source: &str) -> Result<BTreeMap<String, TokenStream>, Box<dyn Erro
                     None => owner,
                 };
                 for member in &block.items {
-                    if let syn::ImplItem::Fn(function) = member {
+                    let selector = match member {
+                        syn::ImplItem::Fn(x) => Some(format!("method:{owner}::{}", x.sig.ident)),
+                        syn::ImplItem::Const(x) => {
+                            Some(format!("associated-const:{owner}::{}", x.ident))
+                        }
+                        syn::ImplItem::Type(x) => {
+                            Some(format!("associated-type:{owner}::{}", x.ident))
+                        }
+                        _ => None,
+                    };
+                    if let Some(selector) = selector {
                         // Compare a method in its original impl context: attributes,
                         // generic bounds, trait and self type remain protected too.
                         let mut single = block.clone();
                         single.items = vec![member.clone()];
-                        insert(
-                            &mut items,
-                            format!("method:{owner}::{}", function.sig.ident),
-                            single.into_token_stream(),
-                        )?;
+                        insert(&mut items, selector, single.into_token_stream())?;
                     }
                 }
                 None
@@ -190,6 +200,80 @@ fn inventory(source: &str) -> Result<BTreeMap<String, TokenStream>, Box<dyn Erro
         }
     }
     Ok(items)
+}
+
+fn check_classifications(repository: &str, manifest: &Manifest) -> Result<(), Box<dyn Error>> {
+    let mut classes = BTreeMap::new();
+    let mut classify = |path, item, class| -> Result<(), Box<dyn Error>> {
+        if classes.insert((path, item), class).is_some() {
+            return Err(format!("upstream item classified twice: {path}:{item}").into());
+        }
+        Ok(())
+    };
+    for file in &manifest.files {
+        for item in &file.items {
+            classify(file.upstream.as_str(), item.as_str(), "copied")?;
+        }
+    }
+    for omission in &manifest.omissions {
+        for item in &omission.items {
+            classify(omission.upstream.as_str(), item.as_str(), "omitted")?;
+        }
+    }
+    for defect in &manifest.defect_fixes {
+        let class = if defect.qualification_group.is_some() {
+            "qualification-group"
+        } else {
+            "defect-fix"
+        };
+        classify(defect.upstream.as_str(), defect.item.as_str(), class)?;
+        if !defect.replaced_items.is_empty() && defect.qualification_group.is_none() {
+            return Err("replaced support items require a qualified coupled group".into());
+        }
+        let current = inventory(&fs::read_to_string(&defect.target)?)?;
+        for item in &defect.replaced_items {
+            if current.contains_key(item) {
+                return Err(format!("replaced item still exists: {item}").into());
+            }
+            classify(
+                defect.upstream.as_str(),
+                item.as_str(),
+                "qualification-group",
+            )?;
+        }
+    }
+    let paths: BTreeSet<_> = manifest.upstream_files.iter().map(String::as_str).collect();
+    if paths.is_empty() || paths.len() != manifest.upstream_files.len() {
+        return Err("named upstream files must be nonempty and unique".into());
+    }
+    if classes.keys().any(|(path, _)| !paths.contains(path)) {
+        return Err("classification names an undeclared upstream file".into());
+    }
+    for path in &paths {
+        let original = upstream_items(repository, &manifest.revision, path)?;
+        let missing: Vec<_> = original
+            .keys()
+            .filter(|item| !classes.contains_key(&(*path, item.as_str())))
+            .collect();
+        if !missing.is_empty() {
+            return Err(format!("unclassified upstream items in {path}: {missing:?}").into());
+        }
+        for (declared_path, item) in classes.keys() {
+            if declared_path == path && !original.contains_key(*item) {
+                return Err(format!("classification has no upstream item: {path}:{item}").into());
+            }
+        }
+    }
+    let mut counts = BTreeMap::new();
+    for class in classes.values() {
+        *counts.entry(class).or_insert(0usize) += 1;
+    }
+    println!(
+        "SQLite classifications: {counts:?}; total={}, files={}",
+        classes.len(),
+        paths.len()
+    );
+    Ok(())
 }
 
 fn run() -> Result<(), Box<dyn Error>> {
@@ -204,6 +288,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Err("selection must use the approved upstream revision and contain files".into());
     }
     check_omissions(&args[0], &manifest)?;
+    check_classifications(&args[0], &manifest)?;
     let copied_root = Path::new("crates/sc-runtime-db-sqlite/src/copied");
     let actual_files: BTreeSet<_> = fs::read_dir(copied_root)?
         .map(|entry| entry.map(|entry| entry.path()))
@@ -351,5 +436,16 @@ mod tests {
         let selected = map["method:Core < T >::run"].to_string();
         assert!(selected.contains("T : Send"));
         assert!(!selected.contains("other"));
+    }
+
+    #[test]
+    fn inventory_covers_contract_traits_and_associated_constants() {
+        let source = "pub trait Lane: Send { fn run(&self); } impl<T: Send> Core<T> { const NONE: usize = usize::MAX; }";
+        let map = inventory(source).unwrap();
+        assert_eq!(map.len(), 2);
+        assert!(map["trait:Lane"].to_string().contains("fn run"));
+        let constant = map["associated-const:Core < T >::NONE"].to_string();
+        assert!(constant.contains("T : Send"));
+        assert!(constant.contains("usize :: MAX"));
     }
 }

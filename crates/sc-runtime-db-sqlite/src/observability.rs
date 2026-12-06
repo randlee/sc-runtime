@@ -31,23 +31,6 @@ impl SqliteObservabilityEvent {
     }
 }
 
-pub trait SqliteObservability: Send + Sync {
-    fn emit(&self, event: SqliteObservabilityEvent) -> Result<(), StorageError>;
-
-    fn emit_or_warn(&self, event: SqliteObservabilityEvent) {
-        if let Err(error) = self.emit(event.clone()) {
-            tracing::warn!(
-                %error,
-                action = event.action,
-                outcome = event.outcome.as_str(),
-                event_message = %event.message,
-                error_code = ?event.error_code,
-                "sqlite subsystem observability emission failed"
-            );
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
