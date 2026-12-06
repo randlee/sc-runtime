@@ -2708,6 +2708,7 @@ Sprint `b-1` lands the crate, its boundary manifest, and the rewritten crate doc
 **Status:** Active  
 **Decision Date:** 2026-10-25  
 **Amended:** 2026-10-29. Point 3 records the pre-release schema baseline; point 4 and the consequences define the b-16 extensible host interface and b-17 hook environment; approved ANC-027 through ANC-042 govern this amendment.
+**Amended by:** ADR-RUN-0025/0026 (2026-12-06). sc-cron becomes storage-generic through `Writer` (phase-h PRD).
 **Source:** Owner, 2026-10-25. Port beads-cache `crates/sc-cron` as an optional drop-in. Configuration is one SQLite table. Schedules are cron strings. The hook is Rust or a Python module, as atm-core does with `atm-cron`. A richer scheduling API is the consumer's.
 
 ### Context
@@ -2750,7 +2751,7 @@ All production release crates (`sc-config`, `sc-transport`, `sc-command`, `sc-ru
 
 ## ADR-RUN-0014: Optional embedder-supplied schedule row limit
 
-**Status:** Active  
+**Status:** Retired (2026-12-06, not needed by any caller — phase-h PRD)  
 **Decision Date:** 2026-10-27  
 **Source:** Owner, 2026-10-27. Recorded in [decision-sync-scheduling-at-api.md](plans/phase-b/decision-sync-scheduling-at-api.md#owner-ruling-embedder-supplied-row-limit-2026-10-27).
 
@@ -2804,7 +2805,7 @@ Sprint `b-11` implements the skill, layout, `benchmark-gate`, and the `benchmark
 
 ## ADR-RUN-0016: Explicit Python and Monty hook environments
 
-**Status:** Active
+**Status:** Retired (2026-12-06, superseded by ADR-RUN-0025 — phase-h PRD)
 **Decision Date:** 2026-10-28
 **Source:** Owner, 2026-10-28. A daemon's ambient identity/team is not the
 invoking agent's context. Daemon-scope API keys may be exposed by name, while
@@ -3165,6 +3166,8 @@ no signing/approval gates, and no production dependency on sc-compose or ATM.
 
 ## ADR-RUN-0018: Cooperative cron operation and owned shutdown contract
 
+**Status:** Retired (2026-12-06, superseded by ADR-RUN-0025 — phase-h PRD)
+
 Phase C's default command intake completes this same pre-submission admission
 contract with finite per-Scheduler capacity (default64, validated finite
 pre-start override), immediate typed refusal rather than an unbounded wait
@@ -3175,7 +3178,7 @@ checklist section 7 motivate this operational bound. Existing row-limit and
 scheduled-job concurrency decisions are unchanged; custom operation/executor
 providers retain responsibility for their explicitly documented overload policy.
 
-**Status:** Approved Phase C target; implementation planned. REQ-CRON-0020/0021
+**Former status:** Approved Phase C target; implementation planned. REQ-CRON-0020/0021
 and [the Phase C contract](plans/phase-c/compatibility-contract.md) specify the
 public receiver facade, legacy-safe store admission, directly mutable real
 monotonic budgets, tracked public CRUD/query, restricted generation-fenced
@@ -3214,7 +3217,9 @@ explicit human decision, not a finding waiver or implementation PASS.
 
 ## ADR-RUN-0019: Optional standard cron command adapter and generated wiring
 
-**Status:** Approved Phase C target; implementation planned. The new optional
+**Status:** Retired (2026-12-06, superseded by ADR-RUN-0025 — phase-h PRD)
+
+**Former status:** Approved Phase C target; implementation planned. The new optional
 `sc-cron-commands` library provides common start/end/list JSON and canonical
 Envelope errors, with Rust/Python/Monty execution options. DTO-only defaults
 use serde/serde_json and defaults-off command; optional scheduler adds cron.
@@ -3326,6 +3331,7 @@ tool checks them.
 **Last Updated:** 2026-12-04  
 **Owner:** pyr  
 **Decision Date:** 2026-12-04  
+**Amended by:** ADR-RUN-0025/0026 (2026-12-06). ADR-RUN-0026 replaces the storage contract with `Reader`, `Writer` and `Transactional` (phase-h PRD).
 
 ### Context
 
@@ -3395,3 +3401,86 @@ Implement the SQLite adapter on the sqlx SQLite driver.
 **Why Rejected:**
 
 The PRD brings in the atm-core writer for SQLite (PRD-STO-3, PRD-STO-4).
+
+
+## ADR-RUN-0025: Invocation is a general crate; cron is a thin consumer
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-06  
+**Last Updated:** 2026-12-06  
+**Owner:** arch-ai  
+**Decision Date:** 2026-12-06  
+**Source:** [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md), revision 2, sections 2 and 5.
+
+### Context
+
+sc-cron and sc-cron-commands total 11,490 lines; process, Python and Monty each carry their own run, failure and environment handling, and Monty is wired into cron as a hook.
+
+### Decision
+
+Option (c): a general `sc-invoke` crate and a `monty-invoke` crate, a thin `sc-cron`, and no 0.5 compatibility. This amends the sc-cron rows of ADR-RUN-0024 and supersedes ADR-RUN-0016, ADR-RUN-0018 and ADR-RUN-0019.
+
+### Rationale
+
+No 0.5 consumer needs compatibility, and task hooks need invocation without cron.
+
+### Consequences
+
+The generated daemon migrates; existing 0.5 cron rows are not migrated.
+
+### Alternatives Considered
+
+#### Alternative 1: Keep sc-cron and simplify inside
+
+**Description:**
+
+Option (a): keep sc-cron and simplify inside it.
+
+**Why Rejected:**
+
+Task hooks need invocation without cron.
+
+#### Alternative 2: Split with adapters keeping 0.5 wire compatibility
+
+**Description:**
+
+Option (b): split the crate, with adapters keeping 0.5 wire compatibility.
+
+**Why Rejected:**
+
+No 0.5 consumer needs compatibility.
+
+### Related Documents
+
+- [REQ-INV-0001 to REQ-INV-0009](sc-invoke/requirements.md), [REQ-MINV-0001 to REQ-MINV-0005](monty-invoke/requirements.md), [REQ-CRON-0101 to REQ-CRON-0112](sc-cron/requirements.md).
+
+## ADR-RUN-0026: One Reader/Writer storage contract for rusqlite and sqlx
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-06  
+**Last Updated:** 2026-12-06  
+**Owner:** arch-ai  
+**Decision Date:** 2026-12-06  
+**Source:** [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md), revision 2, sections 2 and 5.
+
+### Context
+
+sc-storage has five async traits and five blocking twins; the transaction handle cannot delete, and insert returns no key.
+
+### Decision
+
+`Reader`, `Writer: Reader` and `Transactional` in `async/` and `sync/`; richer queries via extension traits or raw SQL. This amends ADR-RUN-0023 and the sc-storage rows of ADR-RUN-0024.
+
+### Rationale
+
+The same traits serve rusqlite and sqlx (phase-h PRD section 2, Storage traits).
+
+### Consequences
+
+atm-core and beads-cache adapt their calls when they migrate.
+
+### Related Documents
+
+- [REQ-STO-0101 to REQ-STO-0106](sc-storage/requirements.md), [REQ-DBSQ-0101](sc-runtime-db-sqlite/requirements.md).

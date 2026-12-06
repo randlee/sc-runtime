@@ -1,7 +1,7 @@
 # sc-runtime
 
 **Product Requirements Document**
-Version 2.1 · 2026-11-12 · Synaptic Canvas
+Version 2.2 · 2026-12-06 · Synaptic Canvas
 Supersedes version 1.1 (June 2026) in full. Version 2.0 (2026-11-11) is included unchanged except where the revision history in section 11 says otherwise.
 
 **Authority.** This document is the top of the sc-runtime document hierarchy. `docs/requirements.md`, `docs/architecture.md` and the per-crate documents implement it. Where one of them disagrees with this PRD, this PRD is right and the other document is fixed.
@@ -90,11 +90,11 @@ Most apps will sync the same data between one Postgres or MySQL database and man
 | Id | Requirement |
 |---|---|
 | PRD-CRON-1 | Cron is optional. |
-| PRD-CRON-2 | Cron's schedule table is a row struct stored through `Storage<CronRow>`. |
+| PRD-CRON-2 | Cron's schedule table is a row struct stored through `Writer<CronRow>`. *Amended 2026-12-06 (phase-h PRD, ADR-RUN-0026):* was `Storage<CronRow>`. |
 | PRD-CRON-3 | The table lives in one of the app's databases: "in the apps database … in the sqlite database by default." There is no separate cron database. |
 | PRD-CRON-4 | "Cron would require a database, so 'none' isn't really an option." |
 | PRD-CRON-5 | Cron follows the command pattern of section 3. "Cron would work that way." |
-| PRD-CRON-6 | *Restated.* An end user schedules cron with a Monty or Python script plus JSON data that is passed to the script. The consuming app can modify or append to that JSON before it is written, to add its own data. |
+| PRD-CRON-6 | *Restated.* An end user schedules cron with a Monty or Python script plus JSON data that is passed to the script. The consuming app can modify or append to that JSON before it is written, to add its own data. *Amended 2026-12-06 (phase-h PRD):* that JSON is the schedule's `input`. |
 
 ## 7. Monty
 
@@ -105,10 +105,10 @@ Monty is part of sc-runtime and is already implemented. Giving it a crate of its
 | Id | Requirement |
 |---|---|
 | PRD-MONTY-1 | There is one Monty implementation. "All of the business logic to support monty method calling should be implemented in sc-monty crate, potentially behind a MontyInvoke<Tin,Tout> trait." |
-| PRD-MONTY-2 | "I would think that sc-monty ONLY have pydantic/monty dependencies and that sc-cron would depend on monty." |
-| PRD-MONTY-3 | serde is "a cron concern, not a monty concern". |
+| PRD-MONTY-2 | "I would think that sc-monty ONLY have pydantic/monty dependencies and that sc-cron would depend on monty." *Amended 2026-12-06 (phase-h PRD, ADR-RUN-0025):* `monty-invoke` depends on Monty; sc-cron does not. |
+| PRD-MONTY-3 | serde is "a cron concern, not a monty concern". *Amended 2026-12-06 (phase-h PRD, ADR-RUN-0025):* JSON is exchanged at the invoke edge. |
 | PRD-MONTY-4 | Monty source can be changed at run time (PRD-CMD-10). |
-| PRD-MONTY-5 | *Restated.* sc-cron can save a compiled Monty binary, keyed by the SHA-256 of the Monty source through the sc-sha crate, in a table that belongs to sc-cron. The owner described this as designed on the fly and open to refinement. |
+| PRD-MONTY-5 | *Restated.* sc-cron can save a compiled Monty binary, keyed by the SHA-256 of the Monty source through the sc-sha crate, in a table that belongs to sc-cron. The owner described this as designed on the fly and open to refinement. *Amended 2026-12-06 (phase-h PRD):* the compiled form is cached in memory by SHA-256 (REQ-MINV-0002), with no table. |
 | PRD-MONTY-6 | Further Monty calling signatures can be defined on top of the one implementation (PRD-ENG-7). None beyond what cron and the command transform need is built now (PRD-ENG-6). |
 
 ## 8. Engineering rules
@@ -168,3 +168,4 @@ A record that counts "the four crates" or calls cron "the fifth public library" 
 |---|---|---|
 | 2.0 | 2026-11-11 | Rewritten from the owner's statements. Supersedes 1.1 in full. |
 | 2.1 | 2026-11-12 | Added PRD-CMD-9 to 12, PRD-STO-6 to 8, PRD-CRON-6, PRD-MONTY-1 to 6, PRD-ENG-7 to 9. Section 2 no longer reads as closed to later phases. Section 9 gains the transaction future, the deferred transform forms, the five older crate documents and later-phase architecture. Section 10 is new. PRD-STO-2 names where sqlx is used. The provenance rule admits requirements marked *restated*. No 2.0 requirement was removed or weakened. |
+| 2.2 | 2026-12-06 | Phase-h amendments from [the phase-h PRD](../plans/phase-h/sc-cron-split-prd.md) section 6: PRD-CRON-2 reads `Writer<CronRow>`; PRD-CRON-6's JSON is the schedule's `input`; PRD-MONTY-2, PRD-MONTY-3 and PRD-MONTY-5 amended for `monty-invoke`. |

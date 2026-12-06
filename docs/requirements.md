@@ -4659,3 +4659,61 @@ identity checks cover normal/build, renamed and target-specific dependencies,
 production Rust imports, and Cargo normal/build transitive trees for supported
 production features. Dev-only fixtures remain permitted. The Monty registry
 and optional adapters are documented in [the generated example](sc-cron/monty-generated-example.md).
+
+---
+
+## NFR-RUN-0101: Performance meets or exceeds atm-core
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The SQLite write benchmark MUST reach at least 46,000 writes/s with zero errors, and at least atm-core's median on the same host, on the release source.
+- The cron benchmark MUST start due process and Monty hooks with a median due-to-start latency no higher than atm-core's on the same host and hook.
+
+### Rationale
+
+Performance must meet or exceed atm-core for SQLite and cron; the SQLite floor stays 46,000 writes/s until a valid final-source run supports more (phase-h PRD section 2, Performance). The cron metric is open (phase-h PRD section 8, item 2).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The campaign reports in `site/reports/` show both comparisons at the release tag.
+
+---
+
+## NFR-RUN-0102: Each crate stays within its approved size
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- CI MUST fail when a crate's sc-lint production-line count exceeds its budget in section 7 of [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md).
+
+**MUST NOT statements:**
+
+- A change to a budget or a line-count exclusion MUST NOT merge in the same pull request as the code it measures.
+
+### Rationale
+
+Phase-h removes code overall; the budgets keep each crate at its approved size (phase-h PRD section 7).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A pull request one line over budget fails.
+- [ ] A pull request at exactly the budget passes.

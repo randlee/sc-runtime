@@ -33,9 +33,13 @@ sc-cron is an independent crate layered on sc-runtime (phase-g plan decision 5),
 
 ## REQ-CRON-0002: Normal crontab strings
 
+**Status:** Retired (2026-12-06, superseded by REQ-CRON-0102 — phase-h PRD)
+
 A schedule uses a normal crontab string of five fields: minute, hour, day of month, month, and day of week. `*/5 * * * *` means every fifth minute.
 
 ## REQ-CRON-0003: Rust, Python, or Monty hook
+
+**Status:** Retired (2026-12-06, superseded by REQ-INV-0001..0008, REQ-MINV-0001..0004 — phase-h PRD)
 
 sc-cron is a general-purpose scheduler for application-defined jobs. A schedule row names an in-process `Job`, a Python module, or `Monty { source }` under optional feature `monty`. Python and Monty receive the `sc-cron.hook.v1` object with `protocol`, `event`, `schedule`, `payload`, and `deadline`. It has no consumer-specific beads, bd-cache, or ATM field. The crate exposes no HTTP route, MCP tool, or binary. The consumer owns that API and configures schedule limits; sc-cron does not read sc-config.
 
@@ -49,7 +53,7 @@ The stop/tick ordering, generation fencing, retained REPL, interpreter-checkpoin
 
 ## REQ-CRON-0004: Schedule table created by the application
 
-**Status:** Proposed
+**Status:** Retired (2026-12-06, superseded by REQ-CRON-0101 — phase-h PRD)
 **Version:** 0.2.0
 **Created:** 2026-12-04
 **Last Updated:** 2026-12-05
@@ -123,6 +127,8 @@ Host-deadline paths record bare `RunOutcome::TimedOut` with no code token in the
 
 ## REQ-CRON-0019: Explicit Python and Monty hook environment
 
+**Status:** Retired (2026-12-06, superseded by REQ-INV-0004, REQ-CRON-0109 — phase-h PRD)
+
 Python and Monty schedule rows share one `HookEnvironment`; existing
 constructors default it to empty. A daemon-scoped `HookEnvironmentHost` names
 which daemon-process variables may be inherited, authorizes absolute `.env`
@@ -174,7 +180,7 @@ remain outside an untrusted-code boundary.
 
 ## NFR-CRON-0001: sc-cron links no database client
 
-**Status:** Proposed  
+**Status:** Retired (2026-12-06, superseded by REQ-CRON-0101 — phase-h PRD)  
 **Version:** 0.1.0  
 **Created:** 2026-12-04  
 **Last Updated:** 2026-12-04  
@@ -197,6 +203,8 @@ Cron keeps its rows in the application's database through the storage traits and
 - [ ] `cargo tree -p sc-cron -e normal` lists no database client crate.
 
 ## NFR-CRON-0002: Environment isolation and redaction
+
+**Status:** Retired (2026-12-06, superseded by REQ-INV-0004, REQ-CRON-0110 — phase-h PRD)
 
 Environment names use `[A-Za-z_][A-Za-z0-9_]*`. Construction, persistence,
 row decode, and execution enforce 256 bytes per name, 16 `.env` sources, 128 entries, 16 KiB per stored/resolved
@@ -280,7 +288,7 @@ command adapter is permitted by ADR-RUN-0019.
 
 ## REQ-CRON-0020: Schedule store on the storage traits, sync and async per feature
 
-**Status:** Proposed
+**Status:** Retired (2026-12-06, superseded by REQ-CRON-0101, REQ-STO-0105 — phase-h PRD)
 **Version:** 0.2.0
 **Created:** 2026-12-04
 **Last Updated:** 2026-12-05
@@ -309,7 +317,7 @@ Async and blocking cron stores use the application storage adapter (plan items 6
 
 ## REQ-CRON-0021: Bounded schedule queries
 
-**Status:** Proposed
+**Status:** Retired (2026-12-06, superseded by REQ-STO-0103 — phase-h PRD)
 **Version:** 0.2.0
 **Created:** 2026-12-04
 **Last Updated:** 2026-12-05
@@ -333,3 +341,325 @@ A caller reads matching schedules one bounded page at a time.
 **Acceptance Criteria:**
 
 - [ ] Query matching schedules across pages and assert the row limit, ascending ids and selected rows.
+
+## REQ-CRON-0101: A schedule is one row in the app's database
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- Each schedule MUST be one `Schedule` row stored through `sc_storage::Writer<Schedule>`.
+
+**MUST NOT statements:**
+
+- sc-cron MUST NOT depend on a database client crate.
+
+### Rationale
+
+Cron keeps its rows in the application's database through the storage traits and opens no database of its own (PRD-CRON-2, PRD-CRON-3).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A schedule written with `add` and read back with `list` has the same field values, against the SQLite adapter and an in-memory test adapter.
+
+## REQ-CRON-0102: add accepts atm-core's cron grammar and rejects anything else
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `add` MUST accept 6- or 7-field expressions (seconds first, optional year) and `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`.
+- `add` MUST return `InvalidCron` for any other expression, including 5-field ones, and write no row.
+
+### Rationale
+
+The cron grammar is the same as atm-core's: the `cron` crate, with no jitter (phase-h PRD section 2, Cron grammar).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `0 */5 * * * *` succeeds.
+- [ ] `*/5 * * * *` returns `InvalidCron` and `list` is unchanged.
+
+## REQ-CRON-0103: add rejects a job no registered invoker accepts
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `add` MUST return `Invoke(UnknownKind)` when no invoker is registered for the job's kind, and write no row.
+- `add` MUST return the invoker's `validate` error when validation fails, and write no row.
+
+### Rationale
+
+A schedule that cannot run is refused when it is added, not when it is due.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] With only `ProcessInvoker` registered, adding a `monty` job returns `UnknownKind`.
+
+## REQ-CRON-0104: Every schedule can be listed, removed, enabled and disabled
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `list` MUST return every schedule ordered by `name`.
+- `remove` MUST delete the schedule and return `NotFound` for an unknown id.
+- `set_enabled` MUST set `enabled` and return `NotFound` for an unknown id.
+
+### Rationale
+
+Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disable); these methods are the cron commands.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] After `set_enabled(id, false)`, `list` shows `enabled = false`.
+
+## REQ-CRON-0105: run invokes each enabled schedule when due, skipping overlaps
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `run` MUST invoke an enabled schedule at each time its expression makes it due.
+- `run` MUST skip a due time while the same schedule's previous run is still in progress.
+
+**MUST NOT statements:**
+
+- `run` MUST NOT invoke a disabled schedule.
+
+### Rationale
+
+Overlap has one rule: skip a due time while the previous run is still going (phase-h PRD section 2, Overlap).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] With a manual clock advanced 3 minutes, `0 * * * * *` runs 3 times.
+- [ ] With a run held open by the test, the next due time is skipped.
+- [ ] A disabled schedule runs 0 times.
+
+## REQ-CRON-0106: A schedule that missed due times runs once
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When `run` starts, or the clock jumps forward, and a schedule missed one or more due times, `run` MUST invoke it once, not once per missed time.
+
+### Rationale
+
+After a restart, a schedule that missed one or more times runs once (phase-h PRD section 2, Downtime).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A manual clock jumped 10 minutes yields 1 run of a `0 * * * * *` schedule.
+
+## REQ-CRON-0107: trigger runs a schedule now
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `trigger` MUST invoke the schedule's job, pass the result to `CronApp::on_result`, update `last_run_at` and `last_error`, and return the result.
+
+**MUST NOT statements:**
+
+- `trigger` MUST NOT change the schedule's next due time.
+
+### Rationale
+
+An operator can run a schedule on demand without moving its schedule.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `trigger` on an `echo {}` job returns `[{}]` and sets `last_run_at`.
+
+## REQ-CRON-0108: Each run's result goes to the app
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- After each run, sc-cron MUST call `CronApp::on_result` with the run's `Result<Output, InvokeError>`.
+- After each run, sc-cron MUST write `last_run_at` and `last_error` (none on success) to the schedule row.
+
+**MUST NOT statements:**
+
+- sc-cron MUST NOT store hook output lines.
+
+### Rationale
+
+Cron does not store hook output; it passes it to the app, which parses the lines as actions (phase-h PRD section 2, Cron output).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A failing job leaves `last_error.kind = Exited` and the app receives the same error.
+
+## REQ-CRON-0109: Each run gets the environment the app builds
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- Before each run, sc-cron MUST call `CronApp::env` for that schedule and pass the result to `invoke`.
+- When `CronApp::env` fails, sc-cron MUST record the error as the run's result and not start the job.
+
+### Rationale
+
+The app supplies a function that builds each run's environment (phase-h PRD section 2, Environment).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Two schedules receive different `env` maps from a test app and their children print them.
+
+## REQ-CRON-0110: Runs are logged unless the app turns logging down
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When a log receiver is supplied at `LogLevel::All`, sc-cron MUST emit one event per run with the schedule id, outcome kind and duration.
+- At `LogLevel::Errors`, sc-cron MUST emit events only for failed runs.
+- At `LogLevel::Off`, sc-cron MUST emit no events.
+
+**MUST NOT statements:**
+
+- sc-cron MUST NOT include environment values or hook output lines in log events.
+
+### Rationale
+
+Logging defaults to all; the app can set errors-only or off, and benchmarks run with off (phase-h PRD section 2, Cron output).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A recording receiver sees 2 events for 2 runs at `All`.
+- [ ] A recording receiver sees 1 event for one failure at `Errors`.
+- [ ] A recording receiver sees 0 events at `Off`.
+
+## REQ-CRON-0111: Shutdown cancels and joins
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When `run`'s cancel token fires, `run` MUST cancel every in-progress invoke, wait for each to finish, and then return.
+
+### Rationale
+
+Shutdown is cancel and join (phase-h PRD section 2, Shutdown).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] With two runs held open by the test, firing the token returns only after both report `Cancelled`.
+
+## REQ-CRON-0112: sc-cron never names Monty
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST NOT statements:**
+
+- sc-cron's dependencies MUST NOT include `monty`, `monty-types` or `monty-invoke` under any feature.
+
+### Rationale
+
+sc-cron and monty-invoke never depend on each other, and sc-cron never names Monty (phase-h PRD section 3).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo tree -p sc-cron --all-features -e normal,build,dev` lists none of them.

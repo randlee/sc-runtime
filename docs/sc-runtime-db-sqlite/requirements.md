@@ -190,3 +190,32 @@ Plan item 7 preserves the copied writer’s performance.
 **Acceptance Criteria:**
 
 - [ ] The write benchmark reports at least 46,000 writes per second, zero write errors and a write rate no lower than atm-core on the same host.
+
+## REQ-DBSQ-0101: Raw SQL is available on SQLite
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `sc-runtime-db-sqlite` MUST provide `SqlReader::query` and `SqlWriter::execute` taking SQL text and positional parameters.
+
+**MUST NOT statements:**
+
+- `SqlReader::query` and `SqlWriter::execute` MUST NOT interpolate parameters into the SQL text.
+
+### Rationale
+
+Queries the storage traits do not cover (JOIN, UNION, GROUP BY, triggers, FTS) go through a parameterized raw-SQL extension (phase-h PRD section 2, Raw SQL).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A JOIN with a `?` parameter returns the expected rows.
+- [ ] A parameter containing `'; DROP TABLE x; --` is stored as text.

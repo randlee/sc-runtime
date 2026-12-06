@@ -6,6 +6,8 @@ existing no-product-API rule. It is not an ATM implementation or dependency.
 
 ## REQ-CRNC-0001: One standard versioned cron command contract
 
+**Status:** Retired (2026-12-06, superseded by ADR-RUN-0025; the crate is removed and its commands are sc-cron methods — phase-h PRD)
+
 Provide `cron.start`, `cron.end` and `cron.list` through strict version-1 JSON
 DTOs and existing sc-command Envelope/OpError. CLI, REST and MCP projections
 use the same request, typed result and namespaced error codes. Start selects
@@ -24,6 +26,8 @@ exclude sensitive source/environment/payload unless a separate authorized
 application projection explicitly exposes them.
 
 ## REQ-CRNC-0002: Optional executor and actual opt-in UI wiring
+
+**Status:** Retired (2026-12-06, superseded by ADR-RUN-0025; the crate is removed and its commands are sc-cron methods — phase-h PRD)
 
 Default-surface object-safe CronExecutor accepts sole CronRequest and real
 deadline. Scheduler-feature StandardCronExecutor consumes native CronOperations
@@ -53,6 +57,8 @@ public APIs and documented selection, without manual framework-source edits.
 No consumer-product migration or automatic job start is implied.
 
 ## NFR-CRNC-0001: Minimal independent dependency graphs
+
+**Status:** Retired (2026-12-06, superseded by ADR-RUN-0025; the crate is removed and its commands are sc-cron methods — phase-h PRD)
 
 DTO-only defaults depend on serde/serde_json and defaults-off sc-command;
 exclude cron, SQLite, Tokio, Monty, clap, Axum, RMCP and command/server. The
