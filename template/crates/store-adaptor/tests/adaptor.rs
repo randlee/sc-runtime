@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use schema::{
     EngineMembership, EngineStore, Membership, OpenConfig, RowRecord, StoreCode, StoreError,
-    TableName, check_read_limit, check_write_limit,
+    MAX_PAIRING_ROWS, TableName, check_read_limit, check_write_limit,
 };
 use store_adaptor::{Rollup, TableFlags, aggregate_host, copy_rows, copy_shared_rows};
 
@@ -354,6 +354,35 @@ async fn copy_shared_rows_propagates_store_errors_without_a_partial_write() {
             .expect("dest")
             .is_empty()
     );
+}
+
+#[tokio::test]
+async fn copy_shared_rows_rejects_a_source_over_the_pairing_bound() {
+    let flags = TableFlags::from_membership(&Membership::empty(), "postgres").expect("flags");
+    let rows = (0..=MAX_PAIRING_ROWS)
+        .map(|index| {
+            let mut payload = String::from("{\"id\":\"w");
+            payload.push_str(&index.to_string());
+            payload.push_str("\"}");
+            row("widgets", &payload)
+        })
+        .collect();
+    let source = MemoryStore::with_rows(rows);
+    let remote = MemoryStore::with_rows(Vec::new());
+
+    let error = copy_shared_rows(
+        &source,
+        &remote,
+        &TableName::widgets(),
+        &flags,
+        &KeepRows,
+    )
+    .await
+    .expect_err("over-bound source");
+
+    assert_eq!(error.code, StoreCode::Query);
+    assert!(error.message.contains(&MAX_PAIRING_ROWS.to_string()));
+    assert_eq!(remote.write_count(), 0);
 }
 
 #[tokio::test]

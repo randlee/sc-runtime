@@ -46,3 +46,7 @@ tokio = { workspace = true, features = ["macros", "rt"] }
 {% if db == "sqlite" %}
 tempfile = "3"
 {% endif %}
+{% if db == "sqlite-postgres" or db == "sqlite-mysql" %}
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt"] }
+{% endif %}

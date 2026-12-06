@@ -61,20 +61,16 @@ impl Stores {
             .map_err(store_query)
     }
 
+    /// Copies the bounded shared widget table to the remote store.
+    ///
+    /// The application schedules this separately from widget creation. A sync
+    /// failure is returned to the scheduler and does not change a local write.
+    pub async fn sync_shared_widgets(&self) -> Result<(), OpError> {
+        sync_shared_rows(&self.sqlite, &self.remote, &self.flags).await
+    }
+
     async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
-        let row: WidgetRow = store_adaptor::insert_widget(&self.sqlite, name)
-            .await
-            .map_err(store_query)?;
-        store_adaptor::copy_shared_rows(
-            &self.sqlite,
-            &self.remote,
-            &schema::TableName::widgets(),
-            &self.flags,
-            &store_adaptor::CopyRollup,
-        )
-        .await
-        .map_err(store_query)?;
-        text_row(row)
+        insert_local_widget_row(&self.sqlite, name).await
     }
 
     async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
@@ -95,5 +91,98 @@ impl Stores {
         .await
         .map_err(store_query)?;
         Ok(if removed { Remove::Gone } else { Remove::Missing })
+    }
+}
+
+async fn insert_local_widget_row(
+    sqlite: &store_adaptor::SqliteStore,
+    name: &str,
+) -> Result<RowText, OpError> {
+    let row: WidgetRow = store_adaptor::insert_widget(sqlite, name)
+        .await
+        .map_err(store_query)?;
+    text_row(row)
+}
+
+async fn sync_shared_rows<S, D>(
+    sqlite: &S,
+    remote: &D,
+    flags: &store_adaptor::TableFlags,
+) -> Result<(), OpError>
+where
+    S: schema::EngineStore,
+    D: schema::EngineStore,
+{
+    store_adaptor::copy_shared_rows(
+        sqlite,
+        remote,
+        &schema::TableName::widgets(),
+        flags,
+        &store_adaptor::CopyRollup,
+    )
+    .await
+    .map_err(store_query)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use std::future::Future;
+
+    use schema::{EngineStore, OpenConfig, RowRecord, StoreCode, StoreError, TableName};
+
+    use super::{insert_local_widget_row, sync_shared_rows};
+
+    struct FailingRemote;
+
+    impl EngineStore for FailingRemote {
+        fn open(
+            _: &OpenConfig,
+        ) -> impl Future<Output = Result<Self, StoreError>> + Send {
+            async { Ok(Self) }
+        }
+
+        fn read_rows(
+            &self,
+            _: &TableName,
+        ) -> impl Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
+            async { Ok(Vec::new()) }
+        }
+
+        fn write_rows(
+            &self,
+            _: &TableName,
+            _: &[RowRecord],
+        ) -> impl Future<Output = Result<(), StoreError>> + Send {
+            async {
+                Err(StoreError::new(
+                    StoreCode::Unavailable,
+                    "controlled remote copy failure",
+                ))
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn local_create_succeeds_when_separate_sync_fails() {
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let sqlite = store_adaptor::open_sqlite(&OpenConfig::sqlite(
+            directory.path().join("widgets.db"),
+        ))
+        .await
+        .expect("open local store");
+        let created = insert_local_widget_row(&sqlite, "local widget")
+            .await
+            .expect("local create");
+        let flags = store_adaptor::layout_flags().expect("layout flags");
+        let error = sync_shared_rows(&sqlite, &FailingRemote, &flags)
+            .await
+            .expect_err("scheduled sync");
+
+        assert_eq!(error.code.as_str(), "STORE.UNAVAILABLE");
+        let stored = store_adaptor::get_widget(&sqlite, created.id.as_str())
+            .await
+            .expect("read local row");
+        assert!(stored.is_some());
     }
 }
