@@ -50,7 +50,7 @@ async fn registry_runs_two_objects_and_rejects_duplicates_and_invalid_kinds() {
     registry.register(Box::new(Echo("echo"))).unwrap();
     assert_eq!(
         registry
-            .register(Box::new(ProcessInvoker))
+            .register(Box::new(Echo("process")))
             .unwrap_err()
             .kind,
         ErrorKind::DuplicateKind
