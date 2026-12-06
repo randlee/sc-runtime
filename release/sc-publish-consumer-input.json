@@ -191,8 +191,8 @@
     },
     {
       "id": "benchmark-pass",
-      "description": "Verify committed Monty and SQLite evidence against the ancestral prerelease tag and material benchmark inputs.",
-      "run": "V=$(sed -n 's/^version = \"\\(.*\\)\"/\\1/p' Cargo.toml | head -1); python3 scripts/benchmark/check_release_evidence.py --tag \"prerelease/v$V\""
+      "description": "Verify committed Monty and SQLite evidence against an ancestral prerelease and material benchmark inputs.",
+      "run": "python3 scripts/benchmark/check_release_evidence.py"
     },
     {
       "id": "publish-list",
@@ -202,7 +202,7 @@
   ],
   "prerelease": {
     "tag_prefix": "prerelease/v",
-    "tag_script": "scripts/prerelease_tag.py",
+    "tag_script": ".github/scripts/prerelease_tag.py",
     "install_root": "~/.sc-runtime/prereleases",
     "binaries": [],
     "protected_branches": [
@@ -216,6 +216,6 @@
       "windows": "%LOCALAPPDATA%\\sc-runtime\\prerelease-selectors"
     },
     "post_install": "{python} -m pip install --force-reinstall {wheels}",
-    "verify": "{python} -m pip show sc-config-py"
+    "verify": "{python} -c \"import importlib.metadata as m, sys; v=m.version('sc-config-py'); print(v); sys.exit(v != '{version}')\""
   }
 }

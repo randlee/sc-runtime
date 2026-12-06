@@ -670,7 +670,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         spec.loader.exec_module(module)
         copies = module.install_inventory(ROOT)
         paths = [relative for _, relative in copies] + list(module.TEMPLATES.values())
-        self.assertEqual(len(paths), 108)
+        self.assertEqual(len(paths), 110)
         self.assertEqual(len(paths), len(set(paths)))
         for path in paths:
             self.assertFalse(
@@ -753,7 +753,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         )
         self.assertEqual(
             checks["benchmark-pass"],
-            'V=$(sed -n \'s/^version = "\\(.*\\)"/\\1/p\' Cargo.toml | head -1); python3 scripts/benchmark/check_release_evidence.py --tag "prerelease/v$V"',
+            "python3 scripts/benchmark/check_release_evidence.py",
         )
         preflight = consumer["preflight_checks"]
         self.assertLess(

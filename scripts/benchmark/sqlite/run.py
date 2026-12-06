@@ -8,8 +8,9 @@ atmbench@rand-m5 and takes at least about 13 minutes. It writes a JSON report.
 """
 
 import argparse
+import getpass
+import platform
 import hashlib
-import html
 import json
 import os
 import subprocess
@@ -19,12 +20,23 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts/benchmark"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evidence import require_committed_reports  # noqa: E402
 
-RUNNER = (
-    ROOT
-    / "docs/benchmarks/phase-g/sqlite-copy-results/20261206T001158Z-rand-m5/measured-campaign.py.txt"
-)
+RUNNER = Path(__file__).resolve().parent / "paired.py"
+from paired import REFERENCE_SHA
+from render import campaign_html, index_html
+
+
+def check_toolchain() -> None:
+    rustc = subprocess.run(
+        ["rustup", "run", "1.98.1", "rustc", "--version"],
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    if not rustc.stdout.startswith("rustc 1.98.1 "):
+        raise ValueError("wrong Rust toolchain")
 
 
 def main() -> int:
@@ -72,6 +84,12 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
+    if platform.node().split(".")[0] != "rand-m5" or getpass.getuser() != "atmbench":
+        print(
+            "SQLite benchmarks must run as atmbench on rand-m5; see docs/benchmarks/phase-g/sqlite-copy.md.",
+            file=sys.stderr,
+        )
+        return 2
     try:
         metadata = json.loads((args.probe_dir / "probes.json").read_text())
         for side, binary, source in (
@@ -94,6 +112,8 @@ def main() -> int:
             revision = subprocess.check_output(
                 ["git", "-C", str(source), "rev-parse", "HEAD"], text=True
             ).strip()
+            if side == "reference" and revision != REFERENCE_SHA:
+                raise ValueError(f"reference must be at {REFERENCE_SHA}")
             if (
                 metadata[side]["revision"] != revision
                 or metadata[side]["sha256"]
@@ -105,6 +125,14 @@ def main() -> int:
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         print(
             f"Invalid or stale SQLite probes: {error}. Rebuild with python3 scripts/benchmark/sqlite/build.py --reference-source {args.reference_source}; see docs/benchmarks/phase-g/sqlite-copy.md.",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        check_toolchain()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(
+            f"SQLite benchmark needs Rust 1.98.1: {error}. Install it with rustup toolchain install 1.98.1; see docs/benchmarks/phase-g/sqlite-copy.md.",
             file=sys.stderr,
         )
         return 2
@@ -174,29 +202,9 @@ def main() -> int:
     report["probes"] = metadata
     report["raw_samples"] = samples_path.name
     output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
-    summary = html.escape(json.dumps(report, indent=2, ensure_ascii=False))
-    report_path.write_text(
-        '<!doctype html><html lang="en"><meta charset="utf-8"><title>SQLite benchmark</title><h1>SQLite benchmark</h1><p>Full campaign JSON: <a href="'
-        + output.name
-        + '">'
-        + output.name
-        + '</a>; <a href="'
-        + samples_path.name
-        + '">raw samples</a>.</p><pre>'
-        + summary
-        + "</pre></html>\n"
-    )
-    links = []
-    for path in sorted(report_dir.glob("*.campaign.json"), reverse=True):
-        twin = path.name.replace(".campaign.json", ".html")
-        links.append(
-            f'<li><a href="{html.escape(twin)}">{html.escape(path.name)}</a></li>'
-        )
-    (report_dir / "index.html").write_text(
-        '<!doctype html><html lang="en"><meta charset="utf-8"><title>SQLite benchmark history</title><h1>SQLite benchmark history</h1><ul>'
-        + "".join(links)
-        + "</ul></html>\n"
-    )
+    report_path.write_text(campaign_html(report, output.name, samples_path.name))
+    names = [path.name for path in report_dir.glob("*.campaign.json")]
+    (report_dir / "index.html").write_text(index_html(names))
     print(
         f"Review and commit ALL campaign files under {report_dir}, including failures, then push them to the review branch."
     )

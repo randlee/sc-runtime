@@ -152,7 +152,7 @@ dd {{ overflow-wrap: anywhere; }}
 <section><h2>Code examples</h2>
 {examples}
 </section>
-<section><h2>Reproduce</h2><pre>just --justfile scripts/benchmark/justfile benchmark monty</pre>
+<section><h2>Reproduce</h2><pre>just benchmark monty</pre>
 <p>Run on the controlled host from the recorded source revision. Raw Rust harness JSON/HTML remain local diagnostics; this complete published HTML is rendered from the campaign JSON.</p></section>
 </body>
 </html>

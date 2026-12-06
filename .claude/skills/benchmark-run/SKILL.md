@@ -71,7 +71,7 @@ were not already on that host):
 just benchmark monty
 ```
 
-`benchmark-monty` is the same Monty campaign. The recipe runs release
+The recipe runs release
 `sc_compose_bench` with `SC_CRON_BENCH=1` on Rust 1.98.1, then writes the
 campaign under `site/reports/benchmark-monty/`. A campaign id looks like
 `20261027T180000Z-rand-m5`. The runner refuses to overwrite an existing
@@ -84,7 +84,7 @@ case is slower, the campaign status is `FAIL`. The result is still written.
 `execute_feed_with_compose_program` (not cfg(test) `execute_feed`). A skip is not a
 performance result and fails `benchmark-gate`.
 
-`just --justfile scripts/benchmark/justfile benchmark-gate` and
+`just benchmark monty --gate` and
 `scripts/benchmark/monty/campaign.py --gate` reject a host label outside the
 allowlist before they measure anything, unless
 `SC_BENCH_GATE_ALLOW_ANY_HOST=1`.
@@ -94,7 +94,7 @@ A harness or environment error exits non-zero; an incomplete attempt is recorded
 ## 3. Review
 
 ```sh
-just --justfile scripts/benchmark/justfile benchmark-monty-show
+just benchmark monty --show
 ```
 
 The command rebuilds `index.html` from the campaign JSON, prints the newest
@@ -118,12 +118,12 @@ refuses to run when the index already has other staged files. It does not
 commit.
 
 ```sh
-just --justfile scripts/benchmark/justfile benchmark-monty-publish
+just benchmark monty --publish
 git commit -m "evidence(benchmark-monty): <campaign-id> <host-label>"
 git push
 ```
 
-`just --justfile scripts/benchmark/justfile benchmark-monty-publish` regenerates the index and checks that the
+`just benchmark monty --publish` regenerates the index and checks that the
 checked-in `index.html` matches the campaign JSON. Do not amend or delete an
 older campaign to make a result look better. Changing a floor in
 `baselines.json` requires the new floor, the campaigns that justify it, and a
@@ -140,9 +140,9 @@ reviews the committed campaign and identifies the measured source revision in
 the public QA report; it may tag that build using the existing release policy.
 No new tag namespace or signing process is required.
 
-Release preflight runs `python3 scripts/benchmark/check_release_evidence.py --tag prerelease/v<version>` for both Monty and SQLite.
+Release preflight runs `python3 scripts/benchmark/check_release_evidence.py` for both Monty and SQLite.
 It verifies committed reports, canonical index, host/profile/tool metadata, all
-five cases, current baselines, and exact source equivalence. The tag must be an ancestor of both the measured commit and the release HEAD; the campaign files must be committed after the tag. Material benchmark inputs (Rust and native source, Cargo manifests and locks, toolchain and Cargo configuration, crate inputs, benchmark harnesses and baselines) must match the tagged and measured trees at release HEAD. Publishing scripts, workflows, documentation and other non-material changes may differ. A squash that breaks tag ancestry is not eligible. QA review supplies the independent assessment; this verifier
+five cases, current baselines, and material input equivalence. The tag must be an ancestor of both the measured commit and the release HEAD; the campaign files must be committed after the tag. Material benchmark inputs (Rust and native source, dependencies, toolchain and Cargo configuration, crate inputs, benchmark harnesses and baselines) must match the tagged and measured trees at release HEAD. Publishing scripts, workflows, documentation and other non-material changes may differ. A squash that breaks tag ancestry is not eligible. QA review supplies the independent assessment; this verifier
 does not authenticate report authors or prove measurements were honestly made.
 
 For the first release, build the benchmark against the pinned workspace source.
@@ -158,7 +158,7 @@ proof. Existing release-candidate provenance requirements still apply.
 - `INCOMPLETE`: publish it. The reason is in the campaign JSON. Run a new
   campaign after the harness or environment is fixed.
 - A stale `index.html` is unsafe to push. Stop and rerun
-  `just --justfile scripts/benchmark/justfile benchmark-monty-publish` so the index matches the JSON.
+  `just benchmark monty --publish` so the index matches the JSON.
 
 ## Extending
 

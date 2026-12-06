@@ -13,6 +13,8 @@ Harness JSON schema: ``sc-runtime/benchmark-monty-harness/v1``.
 from __future__ import annotations
 
 import argparse
+import getpass
+import platform
 import html
 import json
 import os
@@ -414,43 +416,48 @@ def check_index(report_dir: Path) -> None:
         raise CampaignError(f"{path} is stale; regenerate with --index-only")
 
 
-def run_bench() -> str:
+def prepare_bench() -> tuple[list[str], str]:
+    if platform.node().split(".")[0] != "rand-m5" or getpass.getuser() != "atmbench":
+        raise CampaignError(
+            "Authoritative benchmarks must run as atmbench on rand-m5; see .claude/skills/benchmark-run/SKILL.md."
+        )
     if shutil.which("rustup") is None or shutil.which("sc-compose") is None:
         raise CampaignError(
-            "Monty benchmark needs rustup and the sc-compose executable on PATH. "
-            "Install Rust 1.98.1 and sc-compose as described in "
-            ".claude/skills/benchmark-run/SKILL.md before running the campaign."
+            "Monty benchmark needs rustup and sc-compose on PATH. Install them as described in .claude/skills/benchmark-run/SKILL.md."
         )
-    cargo, rustc_version = monty_cargo()
+    cargo, version = monty_cargo()
+    command = [
+        *cargo,
+        "test",
+        "-p",
+        "sc-cron",
+        "--features",
+        "monty",
+        "--release",
+        "--test",
+        "sc_compose_bench",
+    ]
+    built = subprocess.run([*command, "--no-run"], cwd=ROOT, check=False)
+    if built.returncode:
+        raise CampaignError(
+            "Monty benchmark binary build failed; see .claude/skills/benchmark-run/SKILL.md."
+        )
+    return command, version
+
+
+def run_bench(command: list[str], rustc_version: str) -> str:
     env = os.environ.copy()
     env["SC_CRON_BENCH"] = "1"
     completed = subprocess.run(
-        [
-            *cargo,
-            "test",
-            "-p",
-            "sc-cron",
-            "--features",
-            "monty",
-            "--release",
-            "--test",
-            "sc_compose_bench",
-            "--",
-            "--ignored",
-            "--nocapture",
-        ],
-        cwd=ROOT,
-        env=env,
-        check=False,
+        [*command, "--", "--ignored", "--nocapture"], cwd=ROOT, env=env, check=False
     )
-    if completed.returncode != 0:
+    if completed.returncode:
         raise CampaignError(
             f"sc_compose_bench exited {completed.returncode} before a campaign was written"
         )
     if not harness_json_path().is_file() or not harness_html_path().is_file():
         raise CampaignError(
-            "benchmark finished without harness output under target/sc-compose-bench; "
-            "not publishing a campaign"
+            "benchmark finished without harness output under target/sc-compose-bench; not publishing a campaign"
         )
     return rustc_version
 
@@ -584,9 +591,10 @@ def run_campaign() -> dict:
         require_committed_reports()
     except RuntimeError as exc:
         raise CampaignError(str(exc)) from exc
+    command, rustc_version = prepare_bench()
     harness = None
     try:
-        rustc_version = run_bench()
+        rustc_version = run_bench(command, rustc_version)
         harness = load_json(harness_json_path())
         payload = package_campaign(
             report_dir=REPORT_DIR,

@@ -76,9 +76,9 @@ The reference retains ATM envelope/projection/FTS work and a transaction `spawn_
 
 ## Evidence and reproduction
 
-[Campaign JSON](sqlite-copy-results/20261206T001158Z-rand-m5/campaign.json), [raw samples](sqlite-copy-results/20261206T001158Z-rand-m5/samples.jsonl), [preflight and hashes](sqlite-copy-results/20261206T001158Z-rand-m5/preflight.json), [normal-feature Cargo metadata](sqlite-copy-results/20261206T001158Z-rand-m5/runtime-metadata.json), [stderr](sqlite-copy-results/20261206T001158Z-rand-m5/stderr.log). Exact manifests, locks, probe/workload sources, runner, lock refresh and build logs are retained beside those files.
+[Campaign JSON](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/campaign.json), [raw samples](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/samples.jsonl), [preflight and hashes](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/preflight.json), [normal-feature Cargo metadata](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/runtime-metadata.json), [stderr](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/stderr.log). Exact manifests, locks, probe/workload sources, runner, lock refresh and build logs are retained beside those files.
 
-The archived runner, manifests, lockfiles and probes are historical evidence.
+The [historical HTML report](../../../site/reports/benchmark-sqlite/historical/index.html) and its archived runner, manifests, lockfiles and probes preserve the original evidence. The live sources are in `scripts/benchmark/sqlite/`.
 For a repeatable current run, use the build and `just` entry points below;
 do not execute the historical runner directly. The recorded macOS build used
 Xcode's SDK 26.5 when the Command Line Tools SDK failed to link.

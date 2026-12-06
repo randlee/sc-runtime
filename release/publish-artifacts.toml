@@ -12,13 +12,13 @@ rust_toolchain = "1.98.1"
 
 [prerelease]
 tag_prefix = "prerelease/v"
-tag_script = "scripts/prerelease_tag.py"
+tag_script = ".github/scripts/prerelease_tag.py"
 install_root = "~/.sc-runtime/prereleases"
 binaries = []
 protected_branches = ["main", "develop", "integrate/phase-g2"]
 selector_dir = { darwin = "~/.local/bin", linux = "~/.local/bin", windows = "%LOCALAPPDATA%\\sc-runtime\\prerelease-selectors" }
 post_install = "{python} -m pip install --force-reinstall {wheels}"
-verify = "{python} -m pip show sc-config-py"
+verify = "{python} -c \"import importlib.metadata as m, sys; v=m.version('sc-config-py'); print(v); sys.exit(v != '{version}')\""
 
 [[release_targets]]
 target = "x86_64-unknown-linux-gnu"

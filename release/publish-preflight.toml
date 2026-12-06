@@ -14,8 +14,8 @@ description = "Verify prepublication release-generation source contracts."
 run = "bash scripts/check_release_contract_sources.sh"
 [[checks]]
 id = "benchmark-pass"
-description = "Verify committed Monty and SQLite evidence against the ancestral prerelease tag and material benchmark inputs."
-run = "V=$(sed -n 's/^version = \"\\(.*\\)\"/\\1/p' Cargo.toml | head -1); python3 scripts/benchmark/check_release_evidence.py --tag \"prerelease/v$V\""
+description = "Verify committed Monty and SQLite evidence against an ancestral prerelease and material benchmark inputs."
+run = "python3 scripts/benchmark/check_release_evidence.py"
 [[checks]]
 id = "publish-list"
 description = "The publish list matches the publishable crates and maturin projects."

@@ -48,6 +48,12 @@ class ReleaseEvidenceTests(unittest.TestCase):
         self.git("config", "user.name", "Evidence test")
         (self.root / ".gitignore").write_text("__pycache__/\n")
         (self.root / "source.rs").write_text("source\n")
+        (self.root / "Cargo.toml").write_text(
+            '[workspace.package]\nversion = "0.5.0"\n[workspace.dependencies]\nexternal = { version = "0.5.0" }\n'
+        )
+        (self.root / "Cargo.lock").write_text(
+            'version = 4\n\n[[package]]\nname = "local"\nversion = "0.5.0"\n\n[[package]]\nname = "external"\nversion = "0.5.0"\nsource = "registry+https://example.invalid"\n'
+        )
         self.commit("source")
         self.source = self.git("rev-parse", "HEAD").strip()
         self.git("tag", "prerelease/v0.5.0")
@@ -227,27 +233,73 @@ except module.EvidenceError as error:
         self.commit("change publishing workflow only")
         self.assertEqual(len(self.verify()), 1)
 
+    def test_lockstep_version_bump_is_non_material_but_external_dependency_is_not(self):
+        cargo = self.root / "Cargo.toml"
+        lock = self.root / "Cargo.lock"
+        cargo.write_text(
+            cargo.read_text().replace('version = "0.5.0"', 'version = "0.5.1"', 1)
+        )
+        lock.write_text(
+            lock.read_text().replace('version = "0.5.0"', 'version = "0.5.1"', 1)
+        )
+        self.commit("workspace patch version only")
+        self.assertEqual(len(self.verify()), 1)
+        cargo.write_text(
+            cargo.read_text().replace(
+                'external = { version = "0.5.0" }', 'external = { version = "0.5.1" }'
+            )
+        )
+        self.commit("change external dependency")
+        self.rejects("differs from measured source")
+
+    def test_older_ancestral_tag_remains_eligible_after_later_version_tag(self):
+        cargo = self.root / "Cargo.toml"
+        lock = self.root / "Cargo.lock"
+        cargo.write_text(
+            cargo.read_text().replace('version = "0.5.0"', 'version = "0.5.1"', 1)
+        )
+        lock.write_text(
+            lock.read_text().replace('version = "0.5.0"', 'version = "0.5.1"', 1)
+        )
+        self.commit("patch bump before new prerelease")
+        self.git("tag", "prerelease/v0.5.1")
+        result = evidence.verify_ancestral(self.root, require_sqlite=False)
+        self.assertIn("prerelease=prerelease/v0.5.0", result)
+
+    def test_release_version_must_match_latest_ancestral_prerelease(self):
+        self.git("tag", "prerelease/v0.5.1")
+        with self.assertRaisesRegex(
+            evidence.EvidenceError, "release version must match"
+        ):
+            evidence.verify_ancestral(self.root, require_sqlite=False)
+
+    def test_renderer_only_change_keeps_original_html_verifiable(self):
+        renderer = self.root / "scripts/benchmark/render_report.py"
+        renderer.write_text(
+            renderer.read_text().replace("Monty benchmark", "Monty report")
+        )
+        self.commit("presentation only")
+        self.assertEqual(len(self.verify()), 1)
+
     def test_report_existing_at_tag_is_rejected(self):
         self.git("tag", "-f", "prerelease/v0.5.0")
         self.rejects("differs from measured source")
 
     def test_sqlite_full_evidence_and_raw_tampering(self):
-        relative = Path(
-            "docs/benchmarks/phase-g/sqlite-copy-results/20261206T001158Z-rand-m5/measured-campaign.py.txt"
-        )
-        archived = self.root / relative
-        archived.parent.mkdir(parents=True)
-        shutil.copyfile(ROOT / relative, archived)
-        # Archived runner is a benchmark input, so it must exist at the tag.
-        self.commit("add benchmark runner")
-        self.git("tag", "-f", "prerelease/v0.5.0")
-        tag = self.git("rev-parse", "HEAD").strip()
+        archived = self.root / "scripts/benchmark/sqlite/paired.py"
+        tag = self.source
         loader = importlib.machinery.SourceFileLoader(
             "sqlite_test_policy", str(archived)
         )
         spec = importlib.util.spec_from_loader(loader.name, loader)
         module = importlib.util.module_from_spec(spec)
         loader.exec_module(module)
+        render_loader = importlib.machinery.SourceFileLoader(
+            "sqlite_test_render", str(archived.parent / "render.py")
+        )
+        render_spec = importlib.util.spec_from_loader(render_loader.name, render_loader)
+        renderer = importlib.util.module_from_spec(render_spec)
+        render_loader.exec_module(renderer)
         reports = self.root / "site/reports/benchmark-sqlite"
         reports.mkdir(parents=True)
         name = "20261206T123456123456Z.campaign.json"
@@ -285,10 +337,10 @@ except module.EvidenceError as error:
             "account": "atmbench",
             "controlled_host": True,
             "rustc": "rustc 1.98.1 (fixture)",
-            "commits": {"sc-runtime": tag, "atm-core": "b" * 40},
+            "commits": {"sc-runtime": tag, "atm-core": module.REFERENCE_SHA},
             "probes": {
                 "runtime": {"revision": tag, "sha256": "a" * 64},
-                "reference": {"revision": "b" * 40, "sha256": "c" * 64},
+                "reference": {"revision": module.REFERENCE_SHA, "sha256": "c" * 64},
             },
             "cases": cases,
             "passed": True,
@@ -302,27 +354,21 @@ except module.EvidenceError as error:
             "".join(json.dumps(row) + "\n" for row in raw)
         )
         page = name.replace(".campaign.json", ".html")
-        (reports / page).write_text(
-            '<!doctype html><html lang="en"><meta charset="utf-8"><title>SQLite benchmark</title><h1>SQLite benchmark</h1><p>Full campaign JSON: <a href="'
-            + name
-            + '">'
-            + name
-            + '</a>; <a href="'
-            + sample_name
-            + '">raw samples</a>.</p><pre>'
-            + html.escape(json.dumps(payload, indent=2, ensure_ascii=False))
-            + "</pre></html>\n"
-        )
-        (reports / "index.html").write_text(
-            '<!doctype html><html lang="en"><meta charset="utf-8"><title>SQLite benchmark history</title><h1>SQLite benchmark history</h1><ul><li><a href="'
-            + page
-            + '">'
-            + name
-            + "</a></li></ul></html>\n"
-        )
+        (reports / page).write_text(renderer.campaign_html(payload, name, sample_name))
+        (reports / "index.html").write_text(renderer.index_html([name]))
         self.commit("SQLite evidence")
         dirs = {"site/reports/benchmark-monty", "site/reports/benchmark-sqlite"}
         self.assertIn("status=PASS", evidence.verify_sqlite(self.root, tag, dirs))
+        payload["commits"]["atm-core"] = "b" * 40
+        payload["probes"]["reference"]["revision"] = "b" * 40
+        (reports / name).write_text(json.dumps(payload, indent=2) + "\n")
+        self.commit("substitute unapproved reference")
+        with self.assertRaisesRegex(evidence.EvidenceError, "pinned reference"):
+            evidence.verify_sqlite(self.root, tag, dirs)
+        payload["commits"]["atm-core"] = module.REFERENCE_SHA
+        payload["probes"]["reference"]["revision"] = module.REFERENCE_SHA
+        (reports / name).write_text(json.dumps(payload, indent=2) + "\n")
+        self.commit("restore reference")
         raw[0]["completed"] = 99
         (reports / sample_name).write_text(
             "".join(json.dumps(row) + "\n" for row in raw)
@@ -360,7 +406,7 @@ except module.EvidenceError as error:
             ("host", "Mac", "wrong host"),
             ("cargo_profile", "debug", "wrong host"),
             ("rustc", "rustc 1.95.0", "wrong host"),
-            ("schema", "unknown", "schema must be"),
+            ("schema", "unknown", "invalid campaign schema"),
             ("python_sc_compose", False, "wrong host"),
             ("utc", "tomorrow", "invalid campaign UTC"),
             ("status", "PASS", "campaign is not complete"),

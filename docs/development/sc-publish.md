@@ -132,7 +132,7 @@ Workspace membership lists all nine crates explicitly so the qualified kit's
 literal manifest validator retains the seven public crates and the unpublished
 SQLite and sc-config-py crates.
 
-The benchmark release preflight invokes `scripts/benchmark/check_release_evidence.py --tag prerelease/v<version>` for committed Monty and SQLite reports. The prerelease tag must precede the measured and release commits; evidence must be committed after it. Material Rust, build and benchmark inputs must match, while publishing and workflow-only changes do not invalidate evidence.
+The benchmark release preflight invokes `scripts/benchmark/check_release_evidence.py` for committed Monty and SQLite reports. The release version must match the newest ancestral prerelease; an applicable ancestral prerelease tag must precede the measured and release commits; evidence must be committed after it. Material Rust, build and benchmark inputs must match, while publishing and workflow-only changes and lockstep version-only bumps do not invalidate evidence. When a later prerelease changes only those inputs, a report after an earlier ancestral prerelease may remain applicable.
 
 A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
 source, submits JSON/HTML and the regenerated index under
@@ -235,13 +235,5 @@ is created after the builds, only at the built commit) and
 [#224](https://github.com/randlee/sc-publish/pull/224) (publish-list check). It
 has 106 installer destinations.
 
-## Prerelease authorization
 
-The prerelease helper publishes only after written operator authorization. In
-addition, this repository's tag script requires explicit authorization even
-when called directly. After obtaining that authorization, set
-`SC_PRERELEASE_AUTHORIZED=1` in the environment that invokes the sc-publish
-`/prerelease --publish` flow; the wrapper's own `--authorized` check still
-applies. A direct script invocation can instead pass `--authorized`. Dry
-runs need neither. The branch and tag are pushed atomically; a failed push
-may leave a local tag for inspection, but cannot partially push the branch.
+The sc-publish prerelease wrapper requires explicit operator authorization before it creates a tag. The consumer tagger pushes its branch and tag atomically.

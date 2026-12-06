@@ -109,6 +109,12 @@ class BenchmarkEntrypoints(unittest.TestCase):
                 patch.object(module, "ROOT", root),
                 patch.object(module, "RUNNER", runner),
                 patch.object(module, "require_committed_reports"),
+                patch.object(module, "check_toolchain"),
+                patch.object(module.platform, "node", return_value="rand-m5"),
+                patch.object(module.getpass, "getuser", return_value="atmbench"),
+                patch.object(
+                    module, "REFERENCE_SHA", metadata["reference"]["revision"]
+                ),
                 patch.object(sys, "argv", argv),
                 contextlib.redirect_stdout(io.StringIO()),
             ):
@@ -123,6 +129,65 @@ class BenchmarkEntrypoints(unittest.TestCase):
             self.assertEqual(payload["probes"], metadata)
             self.assertTrue(next(reports.glob("*.html")).is_file())
             self.assertTrue((reports / "index.html").is_file())
+
+    def test_monty_wrong_host_refuses_without_attempt_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            module = load(
+                "monty_wrong_host", ROOT / "scripts/benchmark/monty/campaign.py"
+            )
+            with (
+                patch.object(module, "REPORT_DIR", root),
+                patch.object(module, "require_committed_reports"),
+                patch.object(module.platform, "node", return_value="other-host"),
+            ):
+                with self.assertRaisesRegex(module.CampaignError, "rand-m5"):
+                    module.run_campaign()
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_monty_missing_tools_refuse_without_attempt_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            module = load(
+                "monty_missing_tools", ROOT / "scripts/benchmark/monty/campaign.py"
+            )
+            with (
+                patch.object(module, "REPORT_DIR", root),
+                patch.object(module, "require_committed_reports"),
+                patch.object(module.platform, "node", return_value="rand-m5"),
+                patch.object(module.getpass, "getuser", return_value="atmbench"),
+                patch.object(module.shutil, "which", return_value=None),
+            ):
+                with self.assertRaisesRegex(module.CampaignError, "Install"):
+                    module.run_campaign()
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_wrong_host_refuses_before_recording_a_sqlite_campaign(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            probes = root / "probes"
+            for side in ("runtime", "reference"):
+                binary = probes / f"{side}-harness/target/release/{side}-probe"
+                binary.parent.mkdir(parents=True)
+                binary.write_text("probe")
+                binary.chmod(0o755)
+            module = load("sqlite_wrong_host", ROOT / "scripts/benchmark/sqlite/run.py")
+            argv = [
+                "run.py",
+                "--probe-dir",
+                str(probes),
+                "--reference-source",
+                str(root),
+            ]
+            with (
+                patch.object(module, "ROOT", root),
+                patch.object(module.platform, "node", return_value="wrong-host"),
+                patch.object(sys, "argv", argv),
+                contextlib.redirect_stderr(io.StringIO()) as stderr,
+            ):
+                self.assertEqual(module.main(), 2)
+            self.assertIn("rand-m5", stderr.getvalue())
+            self.assertFalse((root / "site/reports/benchmark-sqlite").exists())
 
     def test_unpushed_evidence_blocks_until_pushed(self):
         module = load("evidence_push", ROOT / "scripts/benchmark/evidence.py")

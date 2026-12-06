@@ -15,7 +15,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-EVIDENCE = ROOT / "docs/benchmarks/phase-g/sqlite-copy-results/20261206T001158Z-rand-m5"
+INPUTS = Path(__file__).resolve().parent / "inputs"
+from paired import REFERENCE_SHA
 
 
 def main() -> int:
@@ -73,27 +74,31 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 2
+    reference_sha = subprocess.check_output(
+        ["git", "-C", str(reference), "rev-parse", "HEAD"], text=True
+    ).strip()
+    if reference_sha != REFERENCE_SHA:
+        print(
+            f"Reference must be at {REFERENCE_SHA}; got {reference_sha}. See docs/benchmarks/phase-g/sqlite-copy.md.",
+            file=sys.stderr,
+        )
+        return 2
     metadata = {}
-    for side, source, old in (
-        ("runtime", runtime, "/Users/atmbench/github/sc-phase-g2-copy-4b2a54b"),
-        ("reference", reference, "/Users/atmbench/github/sc-phase-g2-54-reference"),
-    ):
+    for side, source in (("runtime", runtime), ("reference", reference)):
         directory = out / (side + "-harness")
         (directory / "src/workload").mkdir(parents=True, exist_ok=True)
-        manifest = (EVIDENCE / (side + "-manifest.txt")).read_text()
-        lines = [
-            line
-            if not line.startswith('path = "/Users/atmbench/atm-evidence/')
-            else 'path = "src/storage_probe.rs"'
-            for line in manifest.splitlines()
-        ]
-        manifest = "\n".join(lines).replace(old, str(source)) + "\n\n[workspace]\n"
-        (directory / "Cargo.toml").write_text(manifest)
-        shutil.copyfile(EVIDENCE / (side + "-lock.txt"), directory / "Cargo.lock")
-        shutil.copyfile(
-            EVIDENCE / (side + "-probe.rs.txt"), directory / "src/storage_probe.rs"
+        manifest = (
+            (INPUTS / (side + "-manifest.toml"))
+            .read_text()
+            .replace("@SOURCE@", source.as_posix())
         )
-        shutil.copyfile(EVIDENCE / "workload.rs.txt", directory / "src/workload/mod.rs")
+        (directory / "Cargo.toml").write_text(manifest)
+        shutil.copyfile(INPUTS / (side + "-lock.toml"), directory / "Cargo.lock")
+        probe = (INPUTS / (side + "-probe.rs")).read_text(encoding="utf-8")
+        (directory / "src/storage_probe.rs").write_text(
+            probe.replace("@SOURCE@", source.as_posix()), encoding="utf-8"
+        )
+        shutil.copyfile(INPUTS / "workload.rs", directory / "src/workload/mod.rs")
         cmd = [
             "cargo",
             "+1.98.1",

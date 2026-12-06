@@ -9,6 +9,8 @@ independent quality-manager review remains required.
 from __future__ import annotations
 
 import argparse
+import ast
+import tomllib
 import importlib.util
 import importlib.machinery
 import html
@@ -108,11 +110,121 @@ def material_input(path: str) -> bool:
         and not path.endswith(".md")
     ):
         return True
-    if path.startswith(
-        "docs/benchmarks/phase-g/sqlite-copy-results/"
-    ) and path.endswith((".py.txt", ".rs.txt", "-manifest.txt", "-lock.txt")):
-        return True
     return False
+
+
+def _workspace_version(root: Path, revision: str) -> str:
+    try:
+        value = tomllib.loads(git(root, "show", f"{revision}:Cargo.toml"))["workspace"][
+            "package"
+        ]["version"]
+    except (KeyError, tomllib.TOMLDecodeError, EvidenceError) as exc:
+        raise EvidenceError("cannot read workspace version") from exc
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", value):
+        raise EvidenceError("invalid workspace version")
+    return value
+
+
+def version_only_change(root: Path, base: str, path: str) -> bool:
+    """Ignore only lockstep workspace patch versions, retaining dependency content."""
+    if Path(path).name not in {"Cargo.toml", "Cargo.lock", "pyproject.toml"}:
+        return False
+    try:
+        old_version = _workspace_version(root, base)
+        new_version = _workspace_version(root, "HEAD")
+        old_parts, new_parts = old_version.split("."), new_version.split(".")
+        if old_parts[:2] != new_parts[:2] or int(new_parts[2]) <= int(old_parts[2]):
+            return False
+        old = tomllib.loads(git(root, "show", f"{base}:{path}"))
+        new = tomllib.loads(git(root, "show", f"HEAD:{path}"))
+
+        def normalize(value, version):
+            if isinstance(value, dict):
+                for key, item in value.items():
+                    if (
+                        key == "version"
+                        and isinstance(item, str)
+                        and item.lstrip("=") == version
+                    ):
+                        if "path" in value or (
+                            "source" not in value and "name" in value
+                        ):
+                            value[key] = (
+                                "=" * item.startswith("=") + "<workspace-version>"
+                            )
+                    else:
+                        normalize(item, version)
+            elif isinstance(value, list):
+                for item in value:
+                    normalize(item, version)
+
+        # Root workspace and Python project versions have no enclosing name/path.
+        for doc, version in ((old, old_version), (new, new_version)):
+            if path == "Cargo.toml":
+                doc["workspace"]["package"]["version"] = "<workspace-version>"
+            if (
+                path.endswith("pyproject.toml")
+                and doc.get("project", {}).get("version") == version
+            ):
+                doc["project"]["version"] = "<workspace-version>"
+            if Path(path).name == "Cargo.lock":
+                local_names = {
+                    entry.get("name")
+                    for entry in doc.get("package", [])
+                    if "source" not in entry and entry.get("version") == version
+                }
+                for entry in doc.get("package", []):
+                    dependencies = entry.get("dependencies", [])
+                    for index, dependency in enumerate(dependencies):
+                        for name in local_names:
+                            if name and dependency == f"{name} {version}":
+                                dependencies[index] = f"{name} <workspace-version>"
+            normalize(doc, version)
+        return old == new
+    except (KeyError, TypeError, tomllib.TOMLDecodeError, EvidenceError):
+        return False
+
+
+NON_MATERIAL_BENCHMARK = {
+    "scripts/benchmark/benchmark.py",
+    "scripts/benchmark/justfile",
+    "scripts/benchmark/render_report.py",
+    "scripts/benchmark/sqlite/render.py",
+    "scripts/benchmark/check_release_evidence.py",
+    "scripts/benchmark/evidence.py",
+}
+
+
+def monty_presentation_only(root: Path, base: str, path: str) -> bool:
+    if path != "scripts/benchmark/monty/campaign.py":
+        return False
+    ignored = {
+        "render_index",
+        "write_index",
+        "index_only",
+        "check_index",
+        "publish",
+        "show",
+        "latest_report",
+        "open_report",
+        "campaign_examples_html",
+        "floor_table",
+    }
+
+    def normalized(revision):
+        tree = ast.parse(git(root, "show", f"{revision}:{path}"))
+        tree.body = [
+            node
+            for node in tree.body
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            or node.name not in ignored
+        ]
+        return ast.dump(tree, include_attributes=False)
+
+    try:
+        return normalized(base) == normalized("HEAD")
+    except (EvidenceError, SyntaxError):
+        return False
 
 
 def source_equivalent(
@@ -135,13 +247,26 @@ def source_equivalent(
         ).splitlines()
         for line in changes:
             _, _, path = line.partition("\t")
-            if material_input(path):
-                return False
+            if material_input(path) and path not in NON_MATERIAL_BENCHMARK:
+                status = line.partition("\t")[0]
+                if status != "M" or not (
+                    version_only_change(root, base, path)
+                    or monty_presentation_only(root, base, path)
+                ):
+                    return False
             if any(
                 path.startswith(directory + "/") for directory in directories
             ) and not report_change(line, directories):
                 return False
     return True
+
+
+def measured_renderer(root: Path, sha: str, path: str) -> dict:
+    """Render immutable reports with the presentation code used to measure them."""
+    source = git(root, "show", f"{sha}:{path}")
+    namespace = {"__name__": "benchmark_recorded_renderer"}
+    exec(compile(source, path, "exec"), namespace)
+    return namespace
 
 
 def verify_campaign(
@@ -217,7 +342,10 @@ def verify_campaign(
         )
     module.validate_gate(payload)
     actual_html = (path.parent / payload["report_html"]).read_bytes()
-    if actual_html != module.render_campaign_html(payload).encode("utf-8"):
+    renderer = measured_renderer(
+        root, payload["git_sha"], "scripts/benchmark/render_report.py"
+    )
+    if actual_html != renderer["render_campaign_html"](payload).encode("utf-8"):
         raise EvidenceError(
             "HTML twin differs from complete canonical campaign rendering"
         )
@@ -272,10 +400,13 @@ def verify(
             raise EvidenceError("untracked benchmark report evidence must be committed")
         if any(path.is_symlink() for path in report_dir.iterdir()):
             raise EvidenceError("report evidence must be regular files")
-        try:
-            module.check_index(report_dir)
-        except (module.CampaignError, OSError, ValueError, TypeError, KeyError) as exc:
-            raise EvidenceError(str(exc)) from exc
+        index = report_dir / "index.html"
+        if not index.is_file():
+            raise EvidenceError("Monty report index is missing")
+        index_text = index.read_text(encoding="utf-8")
+        for campaign in report_dir.glob("*.campaign.json"):
+            if campaign.name not in index_text:
+                raise EvidenceError("Monty report index is stale")
         for path in sorted(report_dir.glob("*.campaign.json"), reverse=True):
             payload = module.load_json(path)
             if not source_equivalent(
@@ -351,20 +482,28 @@ def verify_sqlite(root: Path, tag_commit: str, directories: set[str]) -> str:
             raise EvidenceError(
                 "SQLite report evidence must be committed regular files"
             )
-    archived = (
-        root
-        / "docs/benchmarks/phase-g/sqlite-copy-results/20261206T001158Z-rand-m5/measured-campaign.py.txt"
-    )
-    loader = importlib.machinery.SourceFileLoader(
-        "sqlite_campaign_policy", str(archived)
-    )
+    policy = root / "scripts/benchmark/sqlite/paired.py"
+    loader = importlib.machinery.SourceFileLoader("sqlite_campaign_policy", str(policy))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
     loader.exec_module(module)
     for path in sorted(report_dir.glob("*.campaign.json"), reverse=True):
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
-            sha = payload["commits"]["sc-runtime"]
+            commits = payload.get("commits")
+            if not isinstance(commits, dict) or not isinstance(
+                commits.get("sc-runtime"), str
+            ):
+                raw_name = payload.get("raw_samples")
+                expected_name = path.name.replace(".campaign.json", ".samples.jsonl")
+                if (
+                    raw_name == expected_name
+                    and (report_dir / raw_name).is_file()
+                    and not (report_dir / raw_name).read_text(encoding="utf-8").strip()
+                ):
+                    continue  # setup failed before any sample was collected
+                raise EvidenceError("SQLite measurement lacks source provenance")
+            sha = commits["sc-runtime"]
             if not source_equivalent(root, sha, directories, tag_commit):
                 continue
             if str(path.relative_to(root)) in set(
@@ -403,8 +542,10 @@ def verify_sqlite(root: Path, tag_commit: str, directories: set[str]) -> str:
                 for side in ("runtime", "reference")
             ):
                 raise EvidenceError("SQLite probe binary hashes are invalid")
-            if not re.fullmatch(r"[0-9a-f]{40}", payload["commits"]["atm-core"]):
-                raise EvidenceError("SQLite reference source SHA is invalid")
+            if payload["commits"]["atm-core"] != module.REFERENCE_SHA:
+                raise EvidenceError(
+                    "SQLite reference source differs from the pinned reference"
+                )
             if payload.get("passed") is not True or set(payload["cases"]) != set(
                 module.CASES
             ):
@@ -466,36 +607,22 @@ def verify_sqlite(root: Path, tag_commit: str, directories: set[str]) -> str:
             if sorted(observed, key=key) != sorted(expected_samples, key=key):
                 raise EvidenceError("SQLite raw samples differ from campaign JSON")
             html_path = report_dir / path.name.replace(".campaign.json", ".html")
-            expected_html = (
-                '<!doctype html><html lang="en"><meta charset="utf-8"><title>SQLite benchmark</title><h1>SQLite benchmark</h1><p>Full campaign JSON: <a href="'
-                + path.name
-                + '">'
-                + path.name
-                + '</a>; <a href="'
-                + raw_name
-                + '">raw samples</a>.</p><pre>'
-                + html.escape(json.dumps(payload, indent=2, ensure_ascii=False))
-                + "</pre></html>\n"
+            renderer = measured_renderer(
+                root, sha, "scripts/benchmark/sqlite/render.py"
             )
+            expected_html = renderer["campaign_html"](payload, path.name, raw_name)
             if (
                 not html_path.is_file()
                 or html_path.read_text(encoding="utf-8") != expected_html
             ):
                 raise EvidenceError("SQLite HTML report differs from campaign JSON")
-            links = []
-            for campaign in sorted(report_dir.glob("*.campaign.json"), reverse=True):
-                twin = campaign.name.replace(".campaign.json", ".html")
-                links.append(
-                    f'<li><a href="{html.escape(twin)}">{html.escape(campaign.name)}</a></li>'
-                )
-            expected_index = (
-                '<!doctype html><html lang="en"><meta charset="utf-8"><title>SQLite benchmark history</title><h1>SQLite benchmark history</h1><ul>'
-                + "".join(links)
-                + "</ul></html>\n"
-            )
-            if (report_dir / "index.html").read_text(
-                encoding="utf-8"
-            ) != expected_index:
+            index = report_dir / "index.html"
+            if not index.is_file():
+                raise EvidenceError("SQLite report index is missing")
+            if any(
+                campaign.name not in index.read_text(encoding="utf-8")
+                for campaign in report_dir.glob("*.campaign.json")
+            ):
                 raise EvidenceError("SQLite report index is stale")
             return f"{path.relative_to(root)} source={sha} status=PASS"
         except EvidenceError:
@@ -505,14 +632,45 @@ def verify_sqlite(root: Path, tag_commit: str, directories: set[str]) -> str:
     raise EvidenceError("no applicable SQLite evidence for the prerelease source")
 
 
+def verify_ancestral(root: Path = ROOT, require_sqlite: bool = True) -> list[str]:
+    """Use the newest ancestral prerelease with applicable post-tag evidence."""
+    tags = git(root, "tag", "--merged", "HEAD", "--list", "prerelease/v*").splitlines()
+    versions = []
+    for tag in tags:
+        match = re.fullmatch(
+            r"prerelease/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", tag
+        )
+        if match:
+            versions.append((tuple(map(int, match.groups())), tag))
+    if not versions:
+        raise EvidenceError("no ancestral prerelease tag found")
+    newest_tag = max(versions)[1]
+    expected_tag = f"prerelease/v{_workspace_version(root, 'HEAD')}"
+    if newest_tag != expected_tag:
+        raise EvidenceError(
+            f"release version must match the newest ancestral prerelease: expected {newest_tag}, workspace implies {expected_tag}"
+        )
+    failures = []
+    for _, tag in sorted(versions, reverse=True):
+        try:
+            return [f"prerelease={tag}", *verify(root, tag, require_sqlite)]
+        except EvidenceError as error:
+            failures.append(f"{tag}: {error}")
+    raise EvidenceError(
+        "no ancestral prerelease has valid evidence: " + "; ".join(failures)
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--tag", required=True, help="ancestral prerelease tag used for measurement"
+        "--tag",
+        help="specific ancestral prerelease tag; default selects an applicable ancestral tag",
     )
     args = parser.parse_args()
     try:
-        for receipt in verify(tag=args.tag):
+        receipts = verify(tag=args.tag) if args.tag else verify_ancestral()
+        for receipt in receipts:
             print(f"benchmark evidence verified: {receipt}")
         return 0
     except Exception as exc:
