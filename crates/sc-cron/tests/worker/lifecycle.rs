@@ -100,7 +100,7 @@ impl Drop for ChildDrop {
         if let Some(entered) = self.entered.take() {
             let _ = entered.send(());
         }
-        let _ = self.release.recv_timeout(WAIT);
+        let _ = self.release.recv();
     }
 }
 
