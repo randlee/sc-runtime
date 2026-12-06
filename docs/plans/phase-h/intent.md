@@ -47,7 +47,7 @@ Each item below needs Rand to open it before any work starts.
 
 1. Records are in the repo (PRD section 5), checked by judge-jev.
 2. A size sketch per crate sets the budgets; Rand freezes them before code.
-3. The phase runs on the /hexide-bd-lite process, in waves.
+3. The phase runs on the /hexide-bd-lite process (the `hexide-bd` skill from randlee/hexide-bd, installed in this repo under `.claude/skills/hexide-bd`), in waves.
 4. Every wave is frozen at its end and gets hexide-review on every crate it touched, plus quality-mgr. hexide-review runs `--aggressive` on every wave except the final wave, which runs `--conservative`. The `reduce` input for `--aggressive` is sc-cron, sc-invoke, monty-invoke and sc-storage with their budgets as targets.
 5. hexide-bd-architect triages every finding from each wave's QA and hexide-review against this intent, and stops work the intent does not need. Triaged findings become the next wave.
 6. A wave is not closed until its hexide-review report and the architect's triage of all its findings exist. The next wave does not start before that.
