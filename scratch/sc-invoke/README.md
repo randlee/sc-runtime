@@ -28,7 +28,7 @@ The public root items match the PRD. `InvokeError`'s capped construction helper 
 | REQ-INV-0008 | Actual Python JSON echo and exit 2 through the shared execution path; invalid Python spec rejected. |
 | REQ-INV-0009 | Complete normal/build/dev dependency tree contains no Monty package. |
 
-Four unit tests and nine integration tests pass. Strict all-feature/all-target Clippy passes. No sleeps, timing retry loops, load-based assertions or event-loop-order success proxies are used. Real process I/O uses real time and a failure-only 1,800-second hang guard.
+Four unit tests and nine integration tests pass. Strict all-feature/all-target Clippy and the x86_64-pc-windows-msvc cross-check pass. No sleeps, timing retry loops, load-based assertions or event-loop-order success proxies are used. Real process I/O uses real time and a failure-only 1,800-second hang guard.
 
 REQ-INV-0007's literal acceptance examples are not claimed: a fixed 1 ms timeout cannot also guarantee a spawned OS helper has printed readiness under arbitrary load, so the proof separates the timer selector from the same real termination path driven after readiness. Also killing/reaping the immediate child cannot synchronously reap an orphan grandchild PID; that belongs to the OS reaper. The controlled EOF proof demonstrates the blocked helper processes are no longer executing, and completed supervision waits for its own child. There is no timing poll that pretends to prove immediate orphan-PID removal. The MUST behavior is implemented; these acceptance-wording issues are reported for review.
 
@@ -37,6 +37,7 @@ REQ-INV-0007's literal acceptance examples are not claimed: a fixed 1 ms timeout
 ```sh
 CARGO_TARGET_DIR=/tmp/phase-h-sc-invoke-target CARGO_BUILD_JOBS=2 cargo test --manifest-path scratch/sc-invoke/Cargo.toml --all-features
 CARGO_TARGET_DIR=/tmp/phase-h-sc-invoke-target CARGO_BUILD_JOBS=2 cargo clippy --manifest-path scratch/sc-invoke/Cargo.toml --all-features --all-targets -- -D warnings
+CARGO_TARGET_DIR=/tmp/phase-h-sc-invoke-target CARGO_BUILD_JOBS=2 cargo check --manifest-path scratch/sc-invoke/Cargo.toml --target x86_64-pc-windows-msvc
 just setup
 PATH="$PWD/.sc-lint/venv/bin:$PATH" sc-lint lint line-counts --root scratch --config sc-lint.toml --json
 cargo tree --manifest-path scratch/sc-invoke/Cargo.toml --all-features -e normal,build,dev
