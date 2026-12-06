@@ -100,7 +100,7 @@ just benchmark sqlite --reference-source /path/to/atm-core
 
 The build script reconstructs both external harnesses from the archived source,
 manifest and lockfiles and builds the release binaries with `--locked` under
-`target/benchmark/sqlite/`. It records the source revisions and binary hashes;
+`target/benchmark/sqlite/`. It refreshes only the runtime workspace’s two local package version fields in the copied lockfile, preserving all registry pins. It records the source revisions and binary hashes;
 the runner rejects changed or missing binaries and dirty or changed checkouts.
 If dependencies or source versions no longer resolve with the archived locks,
 resolve and review that change before measuring; do not silently remove `--locked`.

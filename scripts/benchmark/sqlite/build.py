@@ -9,6 +9,8 @@ import argparse
 import hashlib
 import json
 import os
+import re
+import tomllib
 import shutil
 import subprocess
 import sys
@@ -17,6 +19,34 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 INPUTS = Path(__file__).resolve().parent / "inputs"
 from paired import REFERENCE_SHA
+
+
+def runtime_lock_for_version(lock: str, version: str) -> str:
+    """Refresh only the two local crate versions while preserving registry pins."""
+    names = {"sc-runtime-db-sqlite", "sc-storage"}
+    seen = set()
+    blocks = lock.split("\n[[package]]\n")
+    for index, block in enumerate(blocks):
+        name = re.search(r'(?m)^name = "([^"]+)"$', block)
+        if (
+            not name
+            or name.group(1) not in names
+            or re.search(r"(?m)^source = ", block)
+        ):
+            continue
+        updated, count = re.subn(
+            r'(?m)^version = "[0-9]+\.[0-9]+\.[0-9]+"$',
+            f'version = "{version}"',
+            block,
+            count=1,
+        )
+        if count != 1 or name.group(1) in seen:
+            raise ValueError(f"invalid local package lock entry: {name.group(1)}")
+        seen.add(name.group(1))
+        blocks[index] = updated
+    if seen != names:
+        raise ValueError("runtime lock is missing local crate entries")
+    return "\n[[package]]\n".join(blocks)
 
 
 def main() -> int:
@@ -93,7 +123,15 @@ def main() -> int:
             .replace("@SOURCE@", source.as_posix())
         )
         (directory / "Cargo.toml").write_text(manifest)
-        shutil.copyfile(INPUTS / (side + "-lock.toml"), directory / "Cargo.lock")
+        lock = (INPUTS / (side + "-lock.toml")).read_text(encoding="utf-8")
+        if side == "runtime":
+            workspace = tomllib.loads(
+                (runtime / "Cargo.toml").read_text(encoding="utf-8")
+            )
+            lock = runtime_lock_for_version(
+                lock, workspace["workspace"]["package"]["version"]
+            )
+        (directory / "Cargo.lock").write_text(lock, encoding="utf-8")
         probe = (INPUTS / (side + "-probe.rs")).read_text(encoding="utf-8")
         (directory / "src/storage_probe.rs").write_text(
             probe.replace("@SOURCE@", source.as_posix()), encoding="utf-8"

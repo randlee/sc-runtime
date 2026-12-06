@@ -130,6 +130,25 @@ class BenchmarkEntrypoints(unittest.TestCase):
             self.assertTrue(next(reports.glob("*.html")).is_file())
             self.assertTrue((reports / "index.html").is_file())
 
+    def test_sqlite_lock_refresh_only_changes_local_crates(self):
+        module = load("sqlite_build", ROOT / "scripts/benchmark/sqlite/build.py")
+        original = (
+            ROOT / "scripts/benchmark/sqlite/inputs/runtime-lock.toml"
+        ).read_text()
+        updated = module.runtime_lock_for_version(original, "0.5.1")
+        import tomllib
+
+        before, after = (tomllib.loads(text)["package"] for text in (original, updated))
+        for left, right in zip(before, after):
+            if (
+                left["name"] in {"sc-runtime-db-sqlite", "sc-storage"}
+                and "source" not in left
+            ):
+                self.assertEqual(right["version"], "0.5.1")
+                self.assertEqual({**left, "version": "0.5.1"}, right)
+            else:
+                self.assertEqual(left, right)
+
     def test_monty_wrong_host_refuses_without_attempt_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
