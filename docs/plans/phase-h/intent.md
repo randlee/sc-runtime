@@ -15,7 +15,7 @@ The line budget is the expected optimal size of each design, not a growth cap. A
 1. **One general way to run a hook.** Any app runs a process, Python or Monty hook through one `Invoker` trait. Each hook takes a JSON input and an explicit environment, and returns JSON lines the app parses as actions. Cron is one caller; `atm task`-style hooks are the next.
 2. **A thin cron.** A schedule table, a due-time loop and six commands, running jobs through whatever invokers the app registers.
 3. **One storage contract.** `Reader`, `Writer` and `Transactional`, written once for async and once for sync in separate folders. The same contract serves rusqlite and sqlx, and is broad enough to replace beads-cache's own storage. Raw SQL is an extension.
-4. **Less code.** These crates go from 16,094 to about 6,800 production lines, with no capability Rand asked for removed.
+4. **Less code by removing duplication.** Cron, invoke and Monty go from 11,490 production lines (sc-cron 10,779 + sc-cron-commands 711) to about 2,200 in three crates (sc-cron 900, sc-invoke 600, monty-invoke 700). The storage traits go from 682 to about 550. No capability Rand asked for is removed. The SQLite writer (3,922, an atm-core copy kept for performance) is unchanged and not counted here.
 5. **Performance at least atm-core's.** SQLite writes at least 46,000/s and at least atm-core's median. Hook latency is published for monty-invoke, Python and bash.
 
 ## Deliverables

@@ -445,7 +445,7 @@ All Proposed, version 0.1.0, created 2026-12-06, owner arch-ai. One obligation p
 
 ## 7. Size and footprint
 
-The change removes code overall. Budgets are estimates until a size sketch confirms them; Rand freezes them after the sketch.
+The reduction comes from removing duplicated and unneeded machinery. The SQLite writer is an atm-core copy kept for performance and is not part of the reduction. Budgets are estimates until a size sketch confirms them; Rand freezes them after the sketch.
 
 | Crate | Today | Budget | Main reduction |
 | --- | --- | --- | --- |
@@ -455,7 +455,8 @@ The change removes code overall. Budgets are estimates until a size sketch confi
 | monty-invoke | 0 | 700 | one Monty path replaces three files (1,126 lines) |
 | sc-storage | 682 | 550 | 10 traits become 3 per mode |
 | sc-runtime-db-sqlite | 3,922 | 3,922 + 150 | copy unchanged; raw-SQL extension added |
-| **Total** | **16,094** | **6,822** | **−9,272 (−58%)** |
+| **Cron, invoke, Monty** | **11,490** | **2,200** | **−9,290 (−81%)** |
+| **Storage traits** | **682** | **550** | **−132** |
 
 What was simplified in this revision: the cron stop check is gone (hooks emit lines; the app acts), one `CronApp` trait replaces separate env, output and admission seams, overlap has one rule, jitter and the compiled-script table are dropped, command admission is deferred, and the storage traits shrink from ten to three per mode.
 
