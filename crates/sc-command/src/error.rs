@@ -226,7 +226,7 @@ impl OpError {
         } else {
             format!("transport failure {code} at {endpoint}: {cause}")
         };
-        Self {
+        let error = Self {
             kind,
             code: ErrorCode::new_owned(code),
             message,
@@ -234,7 +234,14 @@ impl OpError {
                 "endpoint": endpoint,
                 "cause": cause,
             })),
-            remediation: remediation_from_action(suggested_action),
+            remediation: None,
+        };
+        match suggested_action
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+        {
+            Some(text) => error.with_suggestion(text),
+            None => error,
         }
     }
 }
@@ -303,15 +310,6 @@ impl<'de> Deserialize<'de> for OpError {
             details,
             remediation,
         })
-    }
-}
-
-fn remediation_from_action(suggested_action: Option<&str>) -> Option<Remediation> {
-    let text = suggested_action?.trim();
-    if text.is_empty() {
-        None
-    } else {
-        Some(Remediation::recoverable(text, std::iter::empty::<String>()))
     }
 }
 
