@@ -1103,16 +1103,19 @@ mod tests {
         async fn a_member_left_behind_by_an_exited_child_is_killed_with_the_group() {
             let tree = Tree::new().await;
             let (ready, life) = (tree.read("ready"), tree.read("life"));
-            let script = tree.dir.path().join("leaves.sh");
+            let script = tree.dir.path().join("leaves.py");
+            // Only the leader owns the writer after the fork. Its EOF orders
+            // readiness after leader exit, while the member still holds life,
+            // stdout and stderr until the supervisor kills the process group.
             fs::write(
                 &script,
-                "#!/bin/sh\ncd \"$1\"\nexec 3> life\n( echo up > ready; exec sleep 3600 ) &\nexit 0\n",
+                "import os,signal\nlife=os.open('life',os.O_WRONLY)\nr,w=os.pipe()\nif os.fork(): os._exit(0)\nos.close(w)\nassert os.read(r,1)==b''\nos.close(r)\nwith open('ready','w') as ready: ready.write('up')\nwhile True: signal.pause()\n",
             )
             .expect("script");
-            fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).expect("chmod");
+            let program = resolve_program(Path::new("python3")).expect("Python fixture");
             let spec = ChildSpec {
-                program: Path::new("/bin/sh"),
-                args: vec![script.into(), tree.dir.path().into()],
+                program: &program,
+                args: vec![script.into()],
                 cwd: tree.dir.path(),
                 input: b"",
                 env: child_env(),
@@ -1122,7 +1125,7 @@ mod tests {
                 let _ = expired.await;
             });
             let drive = async {
-                wait(ready, "the background member to start").await;
+                wait(ready, "the member to witness its leader exit").await;
                 expire.send(()).expect("supervisor is waiting");
                 wait(life, "the member to die with the group").await;
             };
