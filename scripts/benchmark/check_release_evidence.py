@@ -298,6 +298,8 @@ def verify(
                     "campaign must be committed after the prerelease tag"
                 )
             for attempt_path in report_dir.glob("*.attempt.json"):
+                # Campaign IDs have only second precision. A same-second attempt
+                # cannot be ordered reliably, so fail closed on that tie.
                 if attempt_path.name[:15] < path.name[:15]:
                     continue
                 attempt = module.load_json(attempt_path)
@@ -305,7 +307,7 @@ def verify(
                     root, attempt.get("git_sha"), directories, tag_commit
                 ):
                     raise EvidenceError(
-                        f"a newer applicable Monty attempt is incomplete: {attempt_path.name}"
+                        f"a same-second or newer applicable Monty attempt is incomplete: {attempt_path.name}"
                     )
             # Choose the newest applicable run BEFORE accepting its result.
             # Never hide a later failure by falling back to an older success.

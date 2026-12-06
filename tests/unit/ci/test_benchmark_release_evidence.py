@@ -331,8 +331,8 @@ except module.EvidenceError as error:
         with self.assertRaises(evidence.EvidenceError):
             evidence.verify_sqlite(self.root, tag, dirs)
 
-    def test_newer_incomplete_attempt_blocks_release(self):
-        attempt = self.report_dir / "20261029T230213000000Z-rand-m5.attempt.json"
+    def test_same_second_incomplete_attempt_blocks_release(self):
+        attempt = self.report_dir / "20261028T230213123456Z-rand-m5.attempt.json"
         attempt.write_text(json.dumps({"git_sha": self.source, "status": "INCOMPLETE"}))
         script = self.root / "scripts/benchmark/monty/campaign.py"
         spec = importlib.util.spec_from_file_location("fixture_attempt", script)
@@ -340,7 +340,7 @@ except module.EvidenceError as error:
         spec.loader.exec_module(module)
         module.write_index(self.report_dir)
         self.commit("record failed attempt")
-        self.rejects("newer applicable Monty attempt is incomplete")
+        self.rejects("same-second or newer applicable Monty attempt is incomplete")
 
     def test_changed_source_and_baseline_invalidate_evidence(self):
         for relative in ("source.rs", "scripts/benchmark/monty/baselines.json"):
