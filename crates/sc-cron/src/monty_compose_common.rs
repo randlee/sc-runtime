@@ -35,11 +35,3 @@ impl fmt::Display for ComposeHostError {
         }
     }
 }
-impl std::error::Error for ComposeHostError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Spawn { source, .. } | Self::Output { source, .. } => Some(source),
-            Self::TimedOut => None,
-        }
-    }
-}

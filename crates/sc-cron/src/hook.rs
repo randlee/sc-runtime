@@ -42,7 +42,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::clock::wall_after;
-use crate::process::{Capped, ChildEnv, ChildSpec, TempCwd, supervise_inner};
+use crate::process::{Capped, ChildEnv, ChildSpec, TempCwd, supervise_with_correlation};
 use crate::{Clock, CronError, Job, RunOutcome, RunTimeout, ScheduleName, StopDecision, Timestamp};
 
 /// The start of `stderr` copied into a stored failure message.
@@ -108,25 +108,10 @@ impl HookEvent {
 #[derive(Clone)]
 pub struct PythonHook {
     logger: sc_command::observability::SharedCanonicalLog,
-    correlation: crate::worker::RunCorrelation,
+    correlation: crate::RunCorrelation,
     program: PathBuf,
     module: PathBuf,
     env: ChildEnv,
-}
-
-/// True for a portable identifier: an ASCII letter or `_`, then ASCII
-/// letters, digits or `_`.
-///
-/// The one rule for a name a caller may use for a hook function or an
-/// environment variable, so every crate checks the same shape.
-///
-#[must_use]
-pub(crate) fn is_identifier(text: &str) -> bool {
-    let mut chars = text.chars();
-    chars
-        .next()
-        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
 impl std::fmt::Debug for PythonHook {
@@ -179,13 +164,10 @@ impl PythonHook {
             })?;
             cwd.join(module)
         };
+        let python = if cfg!(windows) { "python" } else { "python3" };
         Ok(Self {
-            program: crate::process::resolve_program(Path::new(if cfg!(windows) {
-                "python"
-            } else {
-                "python3"
-            }))
-            .unwrap_or_else(|_| PathBuf::from(if cfg!(windows) { "python" } else { "python3" })),
+            program: crate::process::resolve_program(Path::new(python))
+                .unwrap_or_else(|_| PathBuf::from(python)),
             logger,
             correlation: None,
             module,
@@ -196,7 +178,7 @@ impl PythonHook {
         })
     }
 
-    pub(crate) fn with_correlation(mut self, correlation: crate::worker::RunCorrelation) -> Self {
+    pub(crate) fn with_correlation(mut self, correlation: crate::RunCorrelation) -> Self {
         self.correlation = correlation;
         self
     }
@@ -270,12 +252,8 @@ impl PythonHook {
         }
         let left = call.deadline.saturating_duration_since(now);
         let deadline = Timestamp::from_datetime(wall_after(clock.now(), left));
-        self.run(
-            call,
-            deadline,
-            crate::clock::sleep_until_monotonic(clock, now + budget),
-        )
-        .await
+        self.run(call, deadline, clock.sleep_until_monotonic(now + budget))
+            .await
     }
 
     /// Runs the hook, killing it when `expiry` completes.
@@ -295,14 +273,16 @@ impl PythonHook {
             input: input.as_bytes(),
             env: self.env.clone(),
         };
-        let captured = supervise_inner(
+        let captured = supervise_with_correlation(
             &spec,
             MAX_HOOK_OUTPUT_BYTES,
             expiry,
             Arc::clone(&self.logger),
             self.correlation.clone(),
+            false,
         )
         .await
+        .map(|(captured, _)| captured)
         .map_err(|error| {
             CronError::HookFailed(format!(
                 "{} {} {}: {error}",
@@ -401,38 +381,26 @@ impl HookOutput {
     /// The outcome of a stop check that did not decide, as above.
     #[cfg(test)]
     pub(crate) fn stop_decision(&self) -> Result<StopDecision, RunOutcome> {
-        self.stop_decision_redacted(&crate::environment::EnvironmentSnapshot::default())
+        self.stop_decision_with_redacted_errors(&crate::environment::EnvironmentSnapshot::default())
     }
 
-    fn stop_decision_redacted(
+    /// Redacts errors; successful disable/delete reasons remain raw until delivery.
+    fn stop_decision_with_redacted_errors(
         &self,
         environment: &crate::environment::EnvironmentSnapshot,
     ) -> Result<StopDecision, RunOutcome> {
-        if self.status == HookStatus::TimedOut {
-            return Err(RunOutcome::TimedOut);
+        let outcome = self.run_outcome_redacted(environment);
+        if outcome != RunOutcome::Ok {
+            return Err(outcome.with_stop_check());
         }
-        if let Some(failure) = self.failure_redacted(environment) {
-            return Err(RunOutcome::Failed {
-                code: None,
-                message: failure,
-                recovery: None,
+        parse_reply(self).map_err(|why| {
+            let why = environment.redact(&why);
+            RunOutcome::Failed {
+                code: Some(CODE_HOST_REPLY),
+                message: format!("stop check: {why}"),
+                recovery: Some(STOP_REPLY_RECOVERY),
             }
-            .with_stop_check());
-        }
-        parse_reply(self)
-            .map(|decision| match decision {
-                StopDecision::Continue => StopDecision::Continue,
-                StopDecision::Disable(reason) => StopDecision::Disable(environment.redact(&reason)),
-                StopDecision::Delete(reason) => StopDecision::Delete(environment.redact(&reason)),
-            })
-            .map_err(|why| {
-                let why = environment.redact(&why);
-                RunOutcome::Failed {
-                    code: Some(CODE_HOST_REPLY),
-                    message: format!("stop check: {why}"),
-                    recovery: Some(STOP_REPLY_RECOVERY),
-                }
-            })
+        })
     }
 
     /// The outcome of this output of a `cron.tick` hook (REQ-CRON-0013, REQ-CRON-0018).
@@ -450,34 +418,29 @@ impl HookOutput {
         &self,
         environment: &crate::environment::EnvironmentSnapshot,
     ) -> RunOutcome {
-        if self.status == HookStatus::TimedOut {
-            return RunOutcome::TimedOut;
-        }
-        self.failure_redacted(environment)
-            .map_or(RunOutcome::Ok, |message| RunOutcome::Failed {
-                code: None,
-                message,
-                recovery: None,
-            })
-    }
-
-    /// Describes how the hook failed, or `None` if it exited 0.
-    fn failure_redacted(
-        &self,
-        environment: &crate::environment::EnvironmentSnapshot,
-    ) -> Option<String> {
         match &self.status {
-            HookStatus::Exited(status) if status.success() => None,
+            HookStatus::TimedOut => RunOutcome::TimedOut,
+            HookStatus::Exited(status) if status.success() => RunOutcome::Ok,
             HookStatus::Exited(status) => {
-                let redacted = environment.redact(&self.stderr);
+                // A snapshot value can straddle the capture boundary, so no
+                // truncated prefix is safe to persist as a diagnostic.
+                let redacted = if self.stderr_truncated {
+                    String::new()
+                } else {
+                    environment.redact(&self.stderr)
+                };
                 let shown = stderr_in_message(&redacted);
-                Some(if shown.is_empty() {
+                let message = if shown.is_empty() {
                     format!("hook exited with {status}")
                 } else {
                     format!("hook exited with {status}: {shown}")
-                })
+                };
+                RunOutcome::Failed {
+                    code: None,
+                    message,
+                    recovery: None,
+                }
             }
-            HookStatus::TimedOut => Some("hook was killed at its timeout".to_owned()),
         }
     }
 }
@@ -538,10 +501,10 @@ pub(crate) async fn stop_step<C: Clock + ?Sized>(
     environment: &crate::environment::EnvironmentSnapshot,
 ) -> Step {
     match hook.invoke(clock, call).await {
-        Ok(output) => match output.stop_decision_redacted(environment) {
+        Ok(output) => match output.stop_decision_with_redacted_errors(environment) {
             Ok(StopDecision::Continue) => Step::Run,
-            Ok(StopDecision::Disable(reason)) => Step::Disable(reason),
-            Ok(StopDecision::Delete(reason)) => Step::Delete(reason),
+            Ok(StopDecision::Disable(reason)) => Step::Disable(environment.redact(&reason)),
+            Ok(StopDecision::Delete(reason)) => Step::Delete(environment.redact(&reason)),
             Err(outcome) => Step::Skip(outcome),
         },
         Err(_) => Step::Skip(RunOutcome::Failed {
@@ -635,6 +598,88 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    async fn truncated_stderr_never_exposes_a_partial_snapshot_value() {
+        let secret = "capture-boundary-secret";
+        let snapshot = crate::environment::EnvironmentSnapshot::with_test_value("TOKEN", secret);
+        let root = tempfile::tempdir().unwrap();
+        let module = root.path().join("boundary.py");
+        std::fs::write(
+            &module,
+            format!(
+                "import sys\nsys.stderr.write(' ' * {} + '{}')\nsys.exit(7)\n",
+                MAX_HOOK_OUTPUT_BYTES - 7,
+                secret,
+            ),
+        )
+        .unwrap();
+        let clock = crate::ManualClock::new("2026-10-25T00:00:00Z".parse().unwrap());
+        let name = crate::ScheduleName::new("boundary").unwrap();
+        let payload = serde_json::json!({});
+        let call = HookCall {
+            event: HookEvent::Tick,
+            schedule: &name,
+            payload: &payload,
+            timeout: RunTimeout::new(crate::ManualClock::HANG_GUARD).unwrap(),
+            deadline: clock.monotonic_now() + crate::ManualClock::HANG_GUARD,
+        };
+        let output = tokio::time::timeout(
+            crate::ManualClock::HANG_GUARD,
+            PythonHook::new(&module).unwrap().invoke(&clock, &call),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(output.stderr_truncated);
+        assert!(
+            output.stderr.ends_with(&secret[..7]),
+            "direct caller retains raw captured output"
+        );
+        let outcome = output.run_outcome_redacted(&snapshot).to_string();
+        assert!(
+            !outcome.contains(&secret[..7]),
+            "partial snapshot value leaked: {outcome}"
+        );
+        assert!(outcome.contains("hook exited with"));
+    }
+
+    #[tokio::test]
+    async fn stop_decisions_redact_environment_values() {
+        let snapshot =
+            crate::environment::EnvironmentSnapshot::with_test_value("TOKEN", "private-value");
+        let root = tempfile::tempdir().unwrap();
+        let clock = crate::ManualClock::new("2026-10-25T00:00:00Z".parse().unwrap());
+        let name = crate::ScheduleName::new("redaction").unwrap();
+        let payload = serde_json::json!({});
+        for action in ["disable", "delete"] {
+            let path = root.path().join(format!("{action}.py"));
+            std::fs::write(&path, format!("import json\nprint(json.dumps({{'action':'{action}','reason':'reason private-value'}}))\n")).unwrap();
+            let hook = PythonHook::new(&path).unwrap();
+            let call = HookCall {
+                event: HookEvent::Stop,
+                schedule: &name,
+                payload: &payload,
+                timeout: RunTimeout::new(crate::ManualClock::HANG_GUARD).unwrap(),
+                deadline: clock.monotonic_now() + crate::ManualClock::HANG_GUARD,
+            };
+            let decision = tokio::time::timeout(
+                crate::ManualClock::HANG_GUARD,
+                stop_step(&hook, &clock, &call, &snapshot),
+            )
+            .await
+            .unwrap();
+            let expected = "reason [REDACTED_ENV]".to_owned();
+            assert_eq!(
+                decision,
+                if action == "disable" {
+                    Step::Disable(expected)
+                } else {
+                    Step::Delete(expected)
+                }
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn kill_budget_wait_is_driven_by_the_manual_clock() {
         let root = tempfile::tempdir().unwrap();
         let module = root.path().join("wait.py");
@@ -666,23 +711,23 @@ mod tests {
 
     #[test]
     fn identifier_examples() {
-        assert!(is_identifier("_hook2"));
-        assert!(!is_identifier("2hook"));
-        assert!(!is_identifier(""));
-        assert!(!is_identifier("a-b"));
+        assert!(crate::environment::is_identifier("_hook2"));
+        assert!(!crate::environment::is_identifier("2hook"));
+        assert!(!crate::environment::is_identifier(""));
+        assert!(!crate::environment::is_identifier("a-b"));
     }
 
-    #[test]
-    fn resolved_python_hook_retains_the_run_correlation_and_exact_logger() {
+    #[tokio::test]
+    async fn resolved_python_hook_retains_the_run_correlation_and_exact_logger() {
         let logger: sc_command::observability::SharedCanonicalLog =
             Arc::new(sc_command::observability::RecordingCanonicalLog::new(
                 sc_observability_types::ServiceName::new("python-context").unwrap(),
             ));
         let scheduler = crate::Scheduler::new_with_logger(
-            Arc::new(
-                crate::SqliteScheduleStore::open_in_memory(crate::ScheduleLimits::default())
-                    .unwrap(),
-            ),
+            Arc::new(crate::CronStorage::new(
+                crate::test_adapter::TestAdapter::default(),
+                crate::ScheduleLimits::default(),
+            )),
             Arc::new(crate::SystemClock),
             Arc::new(crate::SystemJitter),
             logger.clone(),
@@ -695,9 +740,9 @@ mod tests {
         )
         .unwrap();
         spec.hook = crate::HookTarget::python("context-hook.py").unwrap();
-        let row = scheduler.start(spec).unwrap();
+        let row = scheduler.start_async(spec).await.unwrap();
         let correlation =
-            crate::worker::run_correlation(&row, row.next_run_at.map(|at| at.as_datetime()));
+            crate::correlation::run_correlation(&row, row.next_run_at.map(|at| at.as_datetime()));
         struct Idle;
         #[async_trait::async_trait]
         impl crate::Job for Idle {

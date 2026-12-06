@@ -121,6 +121,7 @@ impl CronExpr {
     }
 
     /// Refuses an expression with no occurrence after `now`.
+    #[cfg(feature = "async")]
     pub(crate) fn require_future(&self, now: DateTime<Utc>) -> Result<(), CronError> {
         if self.occurrences_after(&now).next().is_none() {
             return Err(CronError::BadExpression(

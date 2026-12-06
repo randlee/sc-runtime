@@ -1,5 +1,4 @@
-#[path = "support/mod.rs"]
-mod support;
+use super::support;
 
 use serde_json::json;
 use support::{TempDir, load_value, snapshot, write_file};

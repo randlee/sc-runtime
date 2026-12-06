@@ -80,7 +80,7 @@ pub enum TransportError {
     MissingTcpPort {
         /// Informational copy of [`CODE_MISSING_TCP_PORT`]. Prefer [`TransportError::code`].
         code: &'static str,
-        /// How to supply the missing port.
+        /// Why the default endpoint cannot be resolved.
         detail: &'static str,
     },
     /// No per-user base directory was available.
@@ -325,7 +325,7 @@ impl TransportError {
     pub(crate) fn missing_tcp_port() -> Self {
         Self::MissingTcpPort {
             code: CODE_MISSING_TCP_PORT,
-            detail: MISSING_TCP_PORT_DETAIL,
+            detail: crate::constants::MISSING_TCP_PORT_DETAIL,
         }
     }
 
@@ -487,7 +487,7 @@ mod tests {
             (
                 TransportError::missing_tcp_port(),
                 "",
-                MISSING_TCP_PORT_DETAIL,
+                crate::constants::MISSING_TCP_PORT_DETAIL,
             ),
             (
                 TransportError::instance_root("missing root"),

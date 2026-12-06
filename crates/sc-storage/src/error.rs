@@ -1,5 +1,6 @@
 use std::error::Error;
 use std::fmt;
+use std::sync::Arc;
 
 /// Error classification shared by database engines.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -11,8 +12,13 @@ pub enum StorageErrorKind {
     Timeout,
     /// The storage owner has shut down.
     Closed,
-    /// A transaction must be repeated after a serialization failure.
+    /// No worker or owner can take the request now; inspect `retryable` before retrying.
+    Unavailable,
+    /// A transaction must be repeated after a serialization failure; the
+    /// failed attempt has been rolled back.
     Conflict,
+    /// The transaction was rolled back; the source is the original failure.
+    RolledBack,
     /// A schema registration was refused.
     SchemaMismatch,
     /// A failure outside the other classifications.
@@ -20,14 +26,14 @@ pub enum StorageErrorKind {
 }
 
 /// Typed storage failure, retaining the original engine source when present.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct StorageError {
     kind: StorageErrorKind,
     code: &'static str,
     message: String,
     retryable: bool,
     recovery: String,
-    source: Option<Box<dyn Error + Send + Sync>>,
+    source: Option<Arc<dyn Error + Send + Sync>>,
 }
 
 impl StorageError {
@@ -52,7 +58,7 @@ impl StorageError {
     /// Retains the original engine error without replacing its classification.
     #[must_use]
     pub fn with_source(mut self, source: impl Error + Send + Sync + 'static) -> Self {
-        self.source = Some(Box::new(source));
+        self.source = Some(Arc::new(source));
         self
     }
 

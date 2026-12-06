@@ -133,6 +133,23 @@ jobs:
           target: workspace
           toolchains: 1.98.1
 
+      - name: Checkout pinned SQLite upstream
+        if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
+        uses: actions/checkout@v4
+        with:
+          repository: randlee/atm-core
+          ref: 08db61f4f4e5057b1f6b77301a9a6766b2224a1d
+          path: .sc/sqlite-upstream
+          persist-credentials: false
+
+      - name: Check copied SQLite item tokens
+        if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
+        run: |
+          # Keep the upstream checkout outside the source tree scanned by lint.
+          mv -f .sc/sqlite-upstream "$RUNNER_TEMP/sqlite-upstream"
+          cargo +1.98.1 test --locked --manifest-path tools/sqlite-copy-check/Cargo.toml
+          cargo +1.98.1 run --locked --manifest-path tools/sqlite-copy-check/Cargo.toml -- "$RUNNER_TEMP/sqlite-upstream" tools/sqlite-copy-check/selection.json
+
       - name: Install cargo-deny
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
         uses: taiki-e/install-action@v2

@@ -5,5 +5,5 @@ edition = "2024"
 publish = false
 [workspace]
 [dependencies]
-sc-cron = { path = "../../../../crates/sc-cron", default-features = false }
+sc-cron = { path = "../../../../crates/sc-cron", default-features = false, features = ["async", "blocking"] }
 tokio = { version = "1", features = ["macros", "rt", "time"] }

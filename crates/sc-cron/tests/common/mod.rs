@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Shared support for the enabled-flag, stop-hook and Python-hook tests.
 //!
 //! Time is a `ManualClock`, so a test moves time and never waits on it. A
@@ -18,6 +20,7 @@
 )]
 
 pub(crate) mod child_env;
+mod transaction_proxy;
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,9 +30,9 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sc_cron::{
-    CronError, Generation, HookTarget, Job, ManualClock, NewSchedule, RunOutcome, Schedule,
-    ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec, ScheduleStore, Scheduler, SeqJitter,
-    SqliteScheduleStore, StopDecision, StoreError, StoreErrorKind, Timestamp, WorkerHandle,
+    BlockingCronStorage, CronError, Generation, HookTarget, Job, ManualClock, NewSchedule,
+    RunOutcome, Schedule, ScheduleId, ScheduleLimits, ScheduleName, ScheduleSpec, ScheduleStore,
+    Scheduler, SeqJitter, StopDecision, Timestamp, WorkerHandle,
 };
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -90,94 +93,279 @@ pub(crate) enum Write {
 /// A store that logs every run-state write after it completes, counts its
 /// `list_active` calls, and can fail one `stop` or `disable` call on demand.
 pub(crate) struct RecordingStore {
-    inner: SqliteScheduleStore,
+    inner: Arc<BlockingCronStorage>,
+    _reader: Arc<BlockingCronStorage>,
+    memory: sc_storage::blocking::conformance::BlockingMemoryStorage,
+    controls: Arc<RecordingControls>,
+}
+
+type WriteHook = dyn Fn(&sc_cron::CronRow, Option<&sc_cron::CronRow>) -> Result<(), sc_storage::StorageError>
+    + Send
+    + Sync;
+type TransactionHook = dyn Fn(&str) -> Result<(), sc_storage::StorageError> + Send + Sync;
+
+struct RecordingControls {
+    store: Mutex<std::sync::Weak<BlockingCronStorage>>,
+    write_hook: Mutex<Option<Arc<WriteHook>>>,
+    transaction_hook: Mutex<Option<Arc<TransactionHook>>>,
     writes: watch::Sender<Vec<Write>>,
+    unchanged: watch::Sender<Vec<i64>>,
     lists: watch::Sender<usize>,
+    list_gate: Mutex<Option<std::sync::mpsc::Receiver<()>>>,
     failures: watch::Sender<usize>,
     fail_stop: AtomicBool,
     fail_disable: AtomicBool,
     fail_every_stop: AtomicBool,
 }
 
+impl RecordingControls {
+    fn before_write(
+        &self,
+        row: &sc_cron::CronRow,
+        previous: Option<&sc_cron::CronRow>,
+    ) -> Result<(), sc_storage::StorageError> {
+        if let Some(hook) = self.write_hook.lock().expect("write hook").clone() {
+            hook(row, previous)?;
+        }
+        let Some(old) = previous else {
+            return Ok(());
+        };
+        if old.generation != row.generation {
+            return Ok(());
+        }
+        let stop = old.ended_at != row.ended_at;
+        let disable = old.enabled != row.enabled
+            && row.enabled == 0
+            && (old.last_outcome != row.last_outcome || old.last_run_at != row.last_run_at);
+        let fail = (stop
+            && (self.fail_stop.swap(false, Ordering::SeqCst)
+                || self.fail_every_stop.load(Ordering::SeqCst)))
+            || (disable && self.fail_disable.swap(false, Ordering::SeqCst));
+        if fail {
+            self.failures.send_modify(|count| *count += 1);
+            return Err(sc_storage::StorageError::new(
+                sc_storage::StorageErrorKind::Other,
+                "TEST.PLANTED",
+                "planted store failure",
+                false,
+                "Retry after the controlled failure.",
+            ));
+        }
+        Ok(())
+    }
+
+    fn committed(
+        &self,
+        name: &str,
+        writes: &[(sc_cron::CronRow, Option<sc_cron::CronRow>)],
+        reads: &[i64],
+    ) {
+        if name == "cron fenced update" && writes.is_empty() {
+            self.unchanged
+                .send_modify(|seen| seen.extend_from_slice(reads));
+        }
+        for (row, previous) in writes {
+            let Some(old) = previous else {
+                continue;
+            };
+            if old.generation != row.generation {
+                continue;
+            }
+            let id = ScheduleId::new(u64::try_from(row.id).expect("positive id"));
+            let write = if old.ended_at != row.ended_at {
+                Some(Write::Stop {
+                    id,
+                    reason: row.stop_reason.clone().expect("stopped row reason"),
+                    changed: true,
+                })
+            } else if old.enabled != row.enabled
+                && row.enabled == 0
+                && (old.last_outcome != row.last_outcome || old.last_run_at != row.last_run_at)
+            {
+                Some(Write::Disable {
+                    id,
+                    reason: row
+                        .last_outcome
+                        .as_deref()
+                        .and_then(|value| value.strip_prefix("refused: "))
+                        .expect("disabled row refusal")
+                        .to_owned(),
+                    changed: true,
+                })
+            } else if old.last_run_at != row.last_run_at || old.last_outcome != row.last_outcome {
+                Some(Write::Run {
+                    id,
+                    outcome: self
+                        .store
+                        .lock()
+                        .expect("store")
+                        .upgrade()
+                        .expect("live store")
+                        .get(id)
+                        .expect("read recorded row")
+                        .expect("recorded row")
+                        .last_outcome
+                        .expect("recorded outcome"),
+                    changed: true,
+                })
+            } else if old.next_run_at != row.next_run_at {
+                Some(Write::Next { id, changed: true })
+            } else {
+                None
+            };
+            if let Some(write) = write {
+                self.writes.send_modify(|events| events.push(write));
+            }
+        }
+    }
+    fn after_transaction(&self, name: &str) {
+        if name == "cron list active" {
+            let gate = self.list_gate.lock().expect("gate").take();
+            self.lists.send_modify(|count| *count += 1);
+            if let Some(gate) = gate {
+                gate.recv_timeout(FAILURE_GUARD).expect("list gate");
+            }
+        }
+    }
+}
+
 impl RecordingStore {
     pub(crate) fn new() -> Self {
-        Self {
-            inner: SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store"),
+        let controls = Arc::new(RecordingControls {
+            store: Mutex::new(std::sync::Weak::new()),
+            write_hook: Mutex::new(None),
+            transaction_hook: Mutex::new(None),
             writes: watch::Sender::new(Vec::new()),
+            unchanged: watch::Sender::new(Vec::new()),
             lists: watch::Sender::new(0),
+            list_gate: Mutex::new(None),
             failures: watch::Sender::new(0),
             fail_stop: AtomicBool::new(false),
             fail_disable: AtomicBool::new(false),
             fail_every_stop: AtomicBool::new(false),
+        });
+        let before = Arc::clone(&controls);
+        let before_transaction = Arc::clone(&controls);
+        let committed = Arc::clone(&controls);
+        let after = Arc::clone(&controls);
+        let memory = sc_storage::blocking::conformance::BlockingMemoryStorage::new();
+        let reader = Arc::new(BlockingCronStorage::new(
+            memory.clone(),
+            ScheduleLimits::default(),
+        ));
+        *controls.store.lock().expect("store") = Arc::downgrade(&reader);
+        let storage = transaction_proxy::ControlledStorage {
+            inner: memory.clone(),
+            serial: Arc::new(Mutex::new(())),
+            before_write: Arc::new(move |row, previous| before.before_write(row, previous)),
+            before_transaction: Arc::new(move |name| {
+                if let Some(hook) = before_transaction
+                    .transaction_hook
+                    .lock()
+                    .expect("transaction hook")
+                    .clone()
+                {
+                    hook(name)?;
+                }
+                Ok(())
+            }),
+            committed: Arc::new(move |name, writes, reads| {
+                committed.committed(name, writes, reads)
+            }),
+            after_transaction: Arc::new(move |name| after.after_transaction(name)),
+        };
+        let inner = Arc::new(BlockingCronStorage::new(storage, ScheduleLimits::default()));
+        Self {
+            inner,
+            _reader: reader,
+            memory,
+            controls,
         }
+    }
+
+    pub(crate) fn install_hooks(&self, transaction: Arc<TransactionHook>, write: Arc<WriteHook>) {
+        *self
+            .controls
+            .transaction_hook
+            .lock()
+            .expect("transaction hook") = Some(transaction);
+        *self.controls.write_hook.lock().expect("write hook") = Some(write);
+    }
+
+    pub(crate) fn memory(&self) -> sc_storage::blocking::conformance::BlockingMemoryStorage {
+        self.memory.clone()
+    }
+
+    pub(crate) fn scheduler_store(&self) -> Arc<BlockingCronStorage> {
+        Arc::clone(&self.inner)
     }
 
     /// Makes the next `stop` call fail with a store error, once.
     pub(crate) fn fail_next_stop(&self) {
-        self.fail_stop.store(true, Ordering::SeqCst);
+        self.controls.fail_stop.store(true, Ordering::SeqCst);
     }
 
     /// Makes every `stop` call fail with a store error until turned off.
     pub(crate) fn fail_every_stop(&self, on: bool) {
-        self.fail_every_stop.store(on, Ordering::SeqCst);
+        self.controls.fail_every_stop.store(on, Ordering::SeqCst);
     }
 
     /// How many planted failures the store has returned.
     pub(crate) fn failure_count(&self) -> usize {
-        *self.failures.borrow()
+        *self.controls.failures.borrow()
     }
 
     /// Makes the next `disable` call fail with a store error, once.
     pub(crate) fn fail_next_disable(&self) {
-        self.fail_disable.store(true, Ordering::SeqCst);
+        self.controls.fail_disable.store(true, Ordering::SeqCst);
     }
 
     /// How many `list_active` calls the store has answered.
     pub(crate) fn lists(&self) -> usize {
-        *self.lists.borrow()
+        *self.controls.lists.borrow()
+    }
+
+    pub(crate) fn gate_next_list(&self) -> std::sync::mpsc::Sender<()> {
+        let (open, gate) = std::sync::mpsc::channel();
+        *self.controls.list_gate.lock().expect("gate") = Some(gate);
+        open
+    }
+
+    pub(crate) async fn wait_listing(&self, count: usize) {
+        wait_on(&self.controls.lists, "list_active entered", |value| {
+            *value >= count
+        })
+        .await;
     }
 
     pub(crate) async fn wait_failures(&self, count: usize) {
         wait_on(
-            &self.failures,
+            &self.controls.failures,
             &format!("{count} planted failures"),
             |seen| *seen >= count,
         )
         .await;
     }
 
-    /// Returns a planted failure if `flag` is set, clearing it.
-    fn planted(&self, flag: &AtomicBool, what: &str) -> Result<(), CronError> {
-        if flag.swap(false, Ordering::SeqCst) {
-            self.failures.send_modify(|seen| *seen += 1);
-            return Err(CronError::Store(StoreError::new(
-                StoreErrorKind::Other,
-                format!("planted {what} failure"),
-            )));
-        }
-        Ok(())
-    }
-
-    fn log(&self, write: Write) {
-        self.writes.send_modify(|writes| writes.push(write));
-    }
-
     pub(crate) fn writes(&self) -> Vec<Write> {
-        self.writes.borrow().clone()
+        self.controls.writes.borrow().clone()
     }
 
     /// Subscribe to completed writes; the caller owns its wait and failure guard.
     pub(crate) fn subscribe_writes(&self) -> watch::Receiver<Vec<Write>> {
-        self.writes.subscribe()
+        self.controls.writes.subscribe()
     }
 
     pub(crate) async fn wait_write(&self, what: &str, condition: impl Fn(&Write) -> bool) {
-        wait_on(&self.writes, what, |writes| writes.iter().any(&condition)).await;
+        wait_on(&self.controls.writes, what, |writes| {
+            writes.iter().any(&condition)
+        })
+        .await;
     }
 
     /// Waits until `condition` holds for the whole write log.
     pub(crate) async fn wait_writes(&self, what: &str, condition: impl FnMut(&Vec<Write>) -> bool) {
-        wait_on(&self.writes, what, condition).await;
+        wait_on(&self.controls.writes, what, condition).await;
     }
 
     pub(crate) async fn wait_recorded(&self, schedule: &Schedule, outcome: RunOutcome) {
@@ -202,6 +390,14 @@ impl RecordingStore {
         .await;
     }
 
+    pub(crate) async fn wait_any_stop(&self, schedule: &Schedule) {
+        let id = schedule.id;
+        self.wait_write("schedule stopped", |write| {
+            matches!(write, Write::Stop { id: stopped, changed: true, .. } if *stopped == id)
+        })
+        .await;
+    }
+
     pub(crate) async fn wait_disabled(&self, schedule: &Schedule, reason: &str) {
         let id = schedule.id;
         self.wait_write("schedule disabled", |write| {
@@ -211,95 +407,85 @@ impl RecordingStore {
         .await;
     }
 
-    pub(crate) async fn wait_next_refused(&self, schedule: &Schedule) {
-        let id = schedule.id;
-        self.wait_write(
-            "set_next refused",
-            |write| matches!(write, Write::Next { id: refused, changed: false } if *refused == id),
-        )
+    pub(crate) async fn wait_unchanged_after(&self, id: ScheduleId, after: usize) {
+        let id = i64::try_from(id.get()).expect("schedule id");
+        wait_on(&self.controls.unchanged, "fenced transaction", |seen| {
+            seen[after..].contains(&id)
+        })
         .await;
+    }
+
+    pub(crate) fn unchanged_transactions(&self) -> Vec<i64> {
+        self.controls.unchanged.borrow().clone()
     }
 }
 
-impl ScheduleStore for RecordingStore {
-    fn limits(&self) -> ScheduleLimits {
+impl RecordingStore {
+    pub(crate) fn limits(&self) -> ScheduleLimits {
         self.inner.limits()
     }
 
-    fn create(&self, schedule: &NewSchedule, created_at: Timestamp) -> Result<Schedule, CronError> {
+    pub(crate) fn create(
+        &self,
+        schedule: &NewSchedule,
+        created_at: Timestamp,
+    ) -> Result<Schedule, CronError> {
         self.inner.create(schedule, created_at)
     }
 
-    fn get(&self, id: ScheduleId) -> Result<Option<Schedule>, CronError> {
+    pub(crate) fn get(&self, id: ScheduleId) -> Result<Option<Schedule>, CronError> {
         self.inner.get(id)
     }
 
-    fn list_active(&self) -> Result<Vec<Schedule>, CronError> {
-        let rows = self.inner.list_active();
-        self.lists.send_modify(|lists| *lists += 1);
-        rows
+    pub(crate) fn list_active(&self) -> Result<Vec<Schedule>, CronError> {
+        self.inner.list_active()
     }
 
-    fn record_run(
+    pub(crate) fn record_run(
         &self,
         id: ScheduleId,
         generation: Generation,
         at: Timestamp,
         outcome: &RunOutcome,
     ) -> Result<bool, CronError> {
-        let changed = self.inner.record_run(id, generation, at, outcome)?;
-        self.log(Write::Run {
-            id,
-            outcome: outcome.clone(),
-            changed,
-        });
-        Ok(changed)
+        self.inner.record_run(id, generation, at, at, outcome)
     }
 
-    fn set_next(
+    pub(crate) fn set_next(
         &self,
         id: ScheduleId,
         generation: Generation,
-        next_run_at: Timestamp,
+        at: Timestamp,
     ) -> Result<bool, CronError> {
-        let changed = self.inner.set_next(id, generation, next_run_at)?;
-        self.log(Write::Next { id, changed });
-        Ok(changed)
+        self.inner.set_next(id, generation, at)
     }
 
-    fn stop(
+    pub(crate) fn stop(
         &self,
         id: ScheduleId,
         generation: Generation,
         at: Timestamp,
         reason: &str,
     ) -> Result<bool, CronError> {
-        self.planted(&self.fail_stop, "stop")?;
-        if self.fail_every_stop.load(Ordering::SeqCst) {
-            self.failures.send_modify(|seen| *seen += 1);
-            return Err(CronError::Store(StoreError::new(
-                StoreErrorKind::Other,
-                "planted persistent stop failure",
-            )));
-        }
-        let changed = self.inner.stop(id, generation, at, reason)?;
-        self.log(Write::Stop {
-            id,
-            reason: reason.to_owned(),
-            changed,
-        });
-        Ok(changed)
+        self.inner.stop(id, generation, at, reason)
     }
 
-    fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<bool, CronError> {
+    pub(crate) fn set_enabled(
+        &self,
+        name: &ScheduleName,
+        enabled: bool,
+    ) -> Result<bool, CronError> {
         self.inner.set_enabled(name, enabled)
     }
 
-    fn set_enabled_many(&self, flags: &[(ScheduleName, bool)]) -> Result<bool, CronError> {
+    pub(crate) fn set_enabled_many(
+        &self,
+        flags: &[(ScheduleName, bool)],
+    ) -> Result<bool, CronError> {
         self.inner.set_enabled_many(flags)
     }
 
-    fn replace_and_set_enabled(
+    pub(crate) fn replace_and_set_enabled(
         &self,
         schedule: &NewSchedule,
         enabled: bool,
@@ -310,21 +496,14 @@ impl ScheduleStore for RecordingStore {
             .replace_and_set_enabled(schedule, enabled, created_at, flags)
     }
 
-    fn disable(
+    pub(crate) fn disable(
         &self,
         id: ScheduleId,
         generation: Generation,
         at: Timestamp,
         reason: &str,
     ) -> Result<bool, CronError> {
-        self.planted(&self.fail_disable, "disable")?;
-        let changed = self.inner.disable(id, generation, at, reason)?;
-        self.log(Write::Disable {
-            id,
-            reason: reason.to_owned(),
-            changed,
-        });
-        Ok(changed)
+        self.inner.disable(id, generation, at, reason)
     }
 }
 
@@ -403,7 +582,7 @@ impl Job for ScriptedJob {
     }
 }
 
-pub(crate) type TestScheduler = Scheduler<RecordingStore, ManualClock, SeqJitter>;
+pub(crate) type TestScheduler = Scheduler<BlockingCronStorage, ManualClock, SeqJitter>;
 
 /// A scheduler on a manual clock over a recording in-memory store.
 pub(crate) struct Fixture {
@@ -427,7 +606,7 @@ impl Fixture {
         let store = Arc::new(RecordingStore::new());
         let clock = Arc::new(ManualClock::new(at("2026-10-19T00:00:00Z")));
         let scheduler = configure(Scheduler::new(
-            store.clone(),
+            store.scheduler_store(),
             clock.clone(),
             Arc::new(SeqJitter::default()),
         ));
@@ -522,15 +701,15 @@ mod stub {
     /// `<event>.exit`, where `<event>` is `stop` or `tick`:
     ///
     /// - mode `hang`: signal `ready` (a named pipe, if the test made one)
-    ///   and sleep for an hour;
+    ///   and wait until terminated;
     /// - mode `fork`: open the named pipe `life` for writing on fd 3 and start
-    ///   a background process that inherits it, signals `ready` and sleeps. The
+    ///   a background process that inherits it, signals `ready` and waits. The
     ///   signal comes last and nothing forks after it, so every process of the
     ///   hook exists when the test hears it, and `life` reaches end of file
     ///   exactly when all of them are dead;
     /// - mode `flood`: write 200000 bytes to stdout and to stderr;
     /// - otherwise print `<event>.out` and exit with `<event>.exit` (default 0).
-    const SCRIPT: &str = r#"import json, os, sys, time, pathlib
+    const SCRIPT: &str = r#"import json, os, sys, threading, pathlib
 root = pathlib.Path(@PATH@)
 n = 1
 while (root / "calls" / str(n)).is_dir():
@@ -565,7 +744,7 @@ mode_path = root / f"{event}.mode"
 mode = mode_path.read_text().strip() if mode_path.exists() else ""
 if mode == "hang":
     signal()
-    time.sleep(3600)
+    threading.Event().wait()
     raise SystemExit(0)
 if mode == "fork":
     life = open(root / "life", "w")
@@ -573,7 +752,7 @@ if mode == "fork":
     pid = os.fork()
     if pid == 0:
         signal()
-        time.sleep(3600)
+        threading.Event().wait()
         os._exit(0)
     os.waitpid(pid, 0)
     raise SystemExit(0)

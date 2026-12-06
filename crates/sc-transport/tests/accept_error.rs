@@ -1,7 +1,6 @@
 #![cfg(all(feature = "server", unix))]
 
-#[path = "common/hang_guard.rs"]
-mod hang_guard;
+use hexide_testing::HANG_GUARD;
 
 struct Readable(tokio::sync::Notify);
 impl std::task::Wake for Readable {
@@ -43,7 +42,7 @@ async fn accept_error_recovers_when_descriptor_capacity_returns() {
             .kill_on_drop(true)
             .spawn()
             .unwrap();
-        let result = tokio::time::timeout(hang_guard::HANG_GUARD, child.wait()).await;
+        let result = tokio::time::timeout(HANG_GUARD, child.wait()).await;
         if result.is_err() {
             // kill() also waits: runtime teardown cannot leave the child behind.
             child.kill().await.expect("kill and reap hung accept child");

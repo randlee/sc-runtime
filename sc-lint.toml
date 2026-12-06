@@ -43,6 +43,16 @@ command = ["cargo", "clippy", "-p", "sc-config", "--all-features", "--all-target
 name = "clippy-sc-cron"
 command = ["bash", "-lc", "rustup run 1.98.1 cargo clippy -p sc-cron --all-targets --features monty -- -D warnings -D clippy::await_holding_lock"]
 
+# Check consumers without dev-target feature unification (the dev-self edge
+# enables blocking for tests and can hide unused blocking-only imports).
+[[tool.sc-lint.lint]]
+name = "clippy-sc-cron-default-lib"
+command = ["cargo", "clippy", "-p", "sc-cron", "--lib", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
+
+[[tool.sc-lint.lint]]
+name = "clippy-sc-cron-async-lib"
+command = ["cargo", "clippy", "-p", "sc-cron", "--lib", "--no-default-features", "--features", "async", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
+
 [[tool.sc-lint.lint]]
 name = "sc-portability"
 command = ["sc-lint", "lint", "sc-portability", "--root", ".", "--config", "sc-lint.toml"]
@@ -83,13 +93,26 @@ command = ["cargo", "xwin", "clippy", "--workspace", "--exclude", "sc-runtime-db
 # Fast boundary-only pass while leaf crates land (a-2..a-4).
 gates = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts"]
 # Full maintainer gate once the workspace exists (a-5+).
-full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "fmt", "clippy", "clippy-sc-config-all-features", "clippy-sc-cron", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check", "xwin-clippy"]
+full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "fmt", "clippy", "clippy-sc-config-all-features", "clippy-sc-cron", "clippy-sc-cron-default-lib", "clippy-sc-cron-async-lib", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check", "xwin-clippy"]
 
 # Cargo removes the versionless checkout-only cron dev-self edge at packaging.
 # sc-lint 0.8.6 requires a version on that edge. The mandatory observability
 # guard checks every other cron path version and the exact self-test exception.
 [tool.sc-lint.analyzers.boundary.exclude_paths_by_rule]
-"SCB-MANIFEST-002" = ["crates/sc-cron/Cargo.toml"]
+"SCB-MANIFEST-002" = [
+    "crates/sc-cron/Cargo.toml",
+    # X3: hexide-testing is publish=false and only a dev-dependency; Cargo
+    # removes these local-only test edges when packaging publishable crates.
+    # scripts/check_observability_dependencies.py checks the exact helper dev
+    # entry and every other path version in each excluded manifest.
+    # Approved by the arch-ai ruling 5 Dec 2026 12:48 (phase-g2 runbook,
+    # rulings 12:48), tracked by run-e0mn.166.
+    "crates/sc-config/Cargo.toml",
+    "crates/sc-runtime/Cargo.toml",
+    "crates/sc-runtime-db-sqlite/Cargo.toml",
+    "crates/sc-storage/Cargo.toml",
+    "crates/sc-transport/Cargo.toml",
+]
 
 [tool.sc-lint.analyzers.portability]
 exclude_rules = []
@@ -114,7 +137,13 @@ paths = ["crates/*/src/**/*.rs", "template/**/*.rs"]
 "crates/sc-cron-commands/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-runtime/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-runtime-db-sqlite/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-runtime-db-sqlite/src/test_util.rs" = "test-only: compiled only through dev-dependency feature test-util"
 "crates/sc-transport/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-storage/src/conformance.rs" = "test-only: compiled only through dev-dependency feature conformance"
+"crates/sc-storage/src/async_impl/conformance.rs" = "test-only: compiled only through dev-dependency feature conformance"
+"crates/sc-storage/src/async_impl/conformance/concurrency.rs" = "test-only: compiled only through dev-dependency feature conformance"
+"crates/sc-storage/src/async_impl/conformance/transaction.rs" = "test-only: compiled only through dev-dependency feature conformance"
+"crates/sc-storage/src/blocking/conformance.rs" = "test-only: compiled only through dev-dependency feature conformance"
 
 # Shared package-identity boundary check and negative fixtures for both libraries.
 [[tool.sc-lint.test]]
@@ -146,6 +175,10 @@ name = "sc-transport-default"
 command = ["cargo", "test", "-p", "sc-transport"]
 
 [[tool.sc-lint.test]]
+name = "sc-transport-test-hooks"
+command = ["cargo", "test", "-p", "sc-transport", "--features", "test-hooks"]
+
+[[tool.sc-lint.test]]
 name = "sc-command-default"
 command = ["cargo", "test", "-p", "sc-command"]
 
@@ -156,6 +189,10 @@ command = ["cargo", "test", "-p", "sc-runtime"]
 [[tool.sc-lint.test]]
 name = "sc-transport-server"
 command = ["cargo", "test", "-p", "sc-transport", "--features", "server"]
+
+[[tool.sc-lint.test]]
+name = "sc-transport-server-test-hooks"
+command = ["cargo", "test", "-p", "sc-transport", "--features", "server,test-hooks"]
 
 [[tool.sc-lint.test]]
 name = "sc-command-server"
@@ -192,3 +229,19 @@ command = ["cargo", "test", "-p", "sc-storage", "--no-default-features", "--feat
 [[tool.sc-lint.test]]
 name = "sc-storage-both"
 command = ["cargo", "test", "-p", "sc-storage", "--features", "async,blocking"]
+
+[[tool.sc-lint.test]]
+name = "sc-storage-conformance-async"
+command = ["cargo", "test", "-p", "sc-storage", "--features", "conformance"]
+
+[[tool.sc-lint.test]]
+name = "sc-storage-conformance-blocking"
+command = ["cargo", "test", "-p", "sc-storage", "--no-default-features", "--features", "blocking,conformance"]
+
+[[tool.sc-lint.test]]
+name = "sc-runtime-db-sqlite-blocking"
+command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--no-default-features", "--features", "blocking"]
+
+[[tool.sc-lint.test]]
+name = "sc-runtime-db-sqlite-both"
+command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--features", "async,blocking"]

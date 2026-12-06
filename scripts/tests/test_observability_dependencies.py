@@ -17,6 +17,71 @@ CHECK = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CHECK)
 
 
+class TestingManifestTests(unittest.TestCase):
+    def manifest(self):
+        return {
+            "package": {"name": "sc-storage"},
+            "dev-dependencies": {"hexide-testing": {"path": "../hexide-testing"}},
+        }
+
+    def test_current_excluded_manifests_have_only_the_approved_exception(self):
+        import tomllib
+
+        config = tomllib.loads((CHECK.ROOT / "sc-lint.toml").read_text())
+        excluded = config["tool"]["sc-lint"]["analyzers"]["boundary"][
+            "exclude_paths_by_rule"
+        ]["SCB-MANIFEST-002"]
+        version = tomllib.loads((CHECK.ROOT / "Cargo.toml").read_text())["workspace"][
+            "package"
+        ]["version"]
+        for path in excluded:
+            if path != "crates/sc-cron/Cargo.toml":
+                with self.subTest(path=path):
+                    CHECK.check_testing_manifest(
+                        tomllib.loads((CHECK.ROOT / path).read_text()), version
+                    )
+
+    def test_exclusion_does_not_allow_another_unversioned_or_misaligned_path(self):
+        for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
+            for version in (None, "0.3.0"):
+                manifest = self.manifest()
+                edge = {"path": "../sc-config"}
+                if version is not None:
+                    edge["version"] = version
+                manifest.setdefault(kind, {})["sc-config"] = edge
+                with (
+                    self.subTest(kind=kind, version=version),
+                    self.assertRaises(ValueError),
+                ):
+                    CHECK.check_testing_manifest(manifest, "0.5.0")
+
+    def test_helper_cannot_be_aliased_normal_or_target_specific(self):
+        for edge in (
+            {"package": "hexide-testing", "version": "0.5.0"},
+            {"path": "../hexide-testing", "version": "0.5.0"},
+        ):
+            for target in (False, True):
+                manifest = self.manifest()
+                table = (
+                    manifest.setdefault("target", {}).setdefault("cfg(unix)", {})
+                    if target
+                    else manifest
+                )
+                table["dependencies"] = {"alias": edge}
+                with (
+                    self.subTest(edge=edge, target=target),
+                    self.assertRaises(ValueError),
+                ):
+                    CHECK.check_testing_manifest(manifest, "0.5.0")
+
+    def test_helper_dev_edge_cannot_gain_version_or_features(self):
+        for addition in ({"version": "0.1.0"}, {"features": ["tokio"]}):
+            manifest = self.manifest()
+            manifest["dev-dependencies"]["hexide-testing"].update(addition)
+            with self.subTest(addition=addition), self.assertRaises(ValueError):
+                CHECK.check_testing_manifest(manifest, "0.5.0")
+
+
 def graph(owner, package, transitive=False, kind=None):
     def edge(package_id):
         return {
@@ -51,6 +116,10 @@ class ObservabilityDependencies(unittest.TestCase):
                 (fixture / "Cargo.toml")
                 .read_text()
                 .replace('"../../.."', json.dumps(str(CHECK.ROOT / "crates/sc-cron")))
+                .replace(
+                    '"../../../../sc-storage"',
+                    json.dumps(str(CHECK.ROOT / "crates/sc-storage")),
+                )
             )
             (root / "Cargo.toml").write_text(manifest)
             metadata = CHECK.run_metadata(
@@ -126,7 +195,7 @@ class ObservabilityDependencies(unittest.TestCase):
     def test_cron_contract_edge_is_exact(self):
         import copy
 
-        edge = {"version": "0.4.0", "path": "../sc-command", "default-features": False}
+        edge = {"version": "0.5.0", "path": "../sc-command", "default-features": False}
         good = {"dependencies": {"sc-command": edge}}
         CHECK.check_cron_manifest(good)
         variants = [
@@ -151,7 +220,7 @@ class ObservabilityDependencies(unittest.TestCase):
                 CHECK.check_cron_manifest(variant)
 
     def test_cron_dev_command_follows_affected_package_version(self):
-        edge = {"version": "0.4.0", "path": "../sc-command", "default-features": False}
+        edge = {"version": "0.5.0", "path": "../sc-command", "default-features": False}
         good = {
             "dependencies": {"sc-command": edge},
             "dev-dependencies": {"sc-command": {**edge, "features": ["test-util"]}},
@@ -167,16 +236,19 @@ class ObservabilityDependencies(unittest.TestCase):
         good = {
             "dependencies": {
                 "sc-command": {
-                    "version": "0.4.0",
+                    "version": "0.5.0",
                     "path": "../sc-command",
                     "default-features": False,
                 }
             },
-            "dev-dependencies": {"sc-cron": {"path": ".", "features": ["test-utils"]}},
+            "dev-dependencies": {
+                "sc-cron": {"path": ".", "features": ["test-utils", "blocking"]}
+            },
         }
         CHECK.check_cron_manifest(good)
         for spec in (
             {"path": "."},
+            {"path": ".", "features": ["test-utils"]},
             {"path": ".", "features": ["test-utils", "monty"]},
             {"path": ".", "features": ["test-utils"], "version": "0.1.0"},
             {"path": ".", "features": ["test-utils"], "version": "0.1.1"},

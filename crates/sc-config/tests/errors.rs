@@ -1,5 +1,4 @@
-#[path = "support/mod.rs"]
-mod support;
+use super::support;
 
 use std::path::Path;
 

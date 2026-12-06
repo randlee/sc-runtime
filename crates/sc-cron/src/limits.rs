@@ -5,7 +5,7 @@
 //! the validated types ([`ScheduleName`](crate::ScheduleName),
 //! [`CronExpr`](crate::CronExpr), [`RunTimeout`](crate::RunTimeout)) and by
 //! the payload check that both [`Scheduler::start`](crate::Scheduler::start)
-//! and [`SqliteScheduleStore`](crate::SqliteScheduleStore) apply, and again
+//! and [`CronStorage`](crate::CronStorage) apply, and again
 //! by table CHECKs.
 //!
 //! Row count is not capped unless the embedder passes [`ScheduleLimits`]
@@ -65,7 +65,7 @@ impl ScheduleLimits {
 }
 
 /// Encodes `payload` as compact JSON, refusing it above [`MAX_PAYLOAD_BYTES`].
-pub fn encode_payload(payload: &serde_json::Value) -> Result<String, crate::CronError> {
+pub(crate) fn encode_payload(payload: &serde_json::Value) -> Result<String, crate::CronError> {
     let encoded = payload.to_string();
     if encoded.len() > MAX_PAYLOAD_BYTES {
         return Err(crate::CronError::InvalidSpec(format!(

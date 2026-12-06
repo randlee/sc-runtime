@@ -23,8 +23,6 @@ use serde::Deserialize;
 /// Generated application name. cargo-generate fills this from `--name`.
 pub const APP_NAME: &str = "{{project-name}}";
 
-include!("open/{{db}}.rs");
-
 /// Resolves the instance root from configuration or the transport default.
 ///
 /// This does not invent an endpoint or a TCP port.
@@ -47,3 +45,5 @@ pub fn instance_root(config: &AppConfig, app: &AppName) -> Result<PathBuf, Trans
 pub fn map_store_open(err: service::StoreOpenError) -> sc_runtime::RuntimeError {
     sc_runtime::RuntimeError::stores_failed(err.code, err.cause, err.recovery, Some(err.detail))
 }
+
+include!("open/{{ db | replace: "postgres", "remote" | replace: "mysql", "remote" }}/{{db}}.rs");

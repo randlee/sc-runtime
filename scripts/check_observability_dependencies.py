@@ -23,6 +23,7 @@ OWNERS = (
     "sc-transport",
     "sc-command",
     "sc-runtime",
+    "sc-runtime-db-sqlite",
     "sc-cron",
     "sc-cron-commands",
 )
@@ -74,7 +75,7 @@ def check_command_manifest(manifest):
 
 def check_cron_manifest(manifest):
     """Enforce the single, defaults-off temporary command edge."""
-    expected = {"version": "0.4.0", "path": "../sc-command", "default-features": False}
+    expected = {"version": "0.5.0", "path": "../sc-command", "default-features": False}
     deps = manifest.get("dependencies", {})
     if deps.get("sc-command") != expected:
         raise ValueError(
@@ -104,13 +105,13 @@ def check_cron_manifest(manifest):
                 if (
                     global_dev
                     and alias == "sc-cron"
-                    and spec == {"path": ".", "features": ["test-utils"]}
+                    and spec == {"path": ".", "features": ["test-utils", "blocking"]}
                 ):
                     continue
                 raise ValueError(
-                    "cron workspace self edge must be exactly checkout-only dev test-utils"
+                    "cron workspace self edge must be exactly checkout-only dev test-utils and blocking"
                 )
-            expected_version = "0.4.0"
+            expected_version = "0.5.0"
             if spec.get("version") != expected_version:
                 raise ValueError(
                     f"cron path dependency {alias} must match frozen package version {expected_version}"
@@ -129,6 +130,57 @@ def check_cron_manifest(manifest):
             for entry in entries
         ):
             raise ValueError(f"cron feature {feature} activates sc-command")
+
+
+def check_testing_manifest(manifest, version):
+    """Replace broad manifest exclusions with one exact checkout-only dev edge."""
+    owner = manifest["package"]["name"]
+    expected = {"path": "../hexide-testing"}
+    if owner == "sc-runtime-db-sqlite":
+        expected["features"] = ["tokio"]
+    if manifest.get("dev-dependencies", {}).get("hexide-testing") != expected:
+        raise ValueError(f"{owner}: expected the exact hexide-testing dev edge")
+
+    def check(table, global_table=False):
+        for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
+            for alias, spec in table.get(kind, {}).items():
+                if not isinstance(spec, dict):
+                    continue
+                # Cargo omits a versionless checkout self edge from published metadata.
+                if (
+                    owner == "sc-runtime-db-sqlite"
+                    and global_table
+                    and kind == "dev-dependencies"
+                    and alias == owner
+                    and spec
+                    == {
+                        "path": ".",
+                        "default-features": False,
+                        "features": ["test-util"],
+                    }
+                ):
+                    continue
+                helper = (
+                    alias == "hexide-testing"
+                    or spec.get("package") == "hexide-testing"
+                    or spec.get("path") == "../hexide-testing"
+                )
+                if helper:
+                    if not (
+                        global_table
+                        and kind == "dev-dependencies"
+                        and alias == "hexide-testing"
+                        and spec == expected
+                    ):
+                        raise ValueError(f"{owner}: extra hexide-testing edge")
+                elif "path" in spec and spec.get("version") != version:
+                    raise ValueError(
+                        f"{owner}: path dependency {alias} must use {version}"
+                    )
+
+    check(manifest, True)
+    for table in manifest.get("target", {}).values():
+        check(table)
 
 
 def run_metadata(command, cwd, context, timeout=_owned.FAILURE_GUARD):
@@ -234,11 +286,21 @@ def main():
         tomllib.loads((ROOT / "crates/sc-command/Cargo.toml").read_text())
     )
     check_cron_manifest(tomllib.loads((ROOT / "crates/sc-cron/Cargo.toml").read_text()))
+    config = tomllib.loads((ROOT / "sc-lint.toml").read_text())
+    excluded = config["tool"]["sc-lint"]["analyzers"]["boundary"][
+        "exclude_paths_by_rule"
+    ]["SCB-MANIFEST-002"]
+    version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"][
+        "version"
+    ]
+    for path in excluded:
+        if path != "crates/sc-cron/Cargo.toml":
+            check_testing_manifest(tomllib.loads((ROOT / path).read_text()), version)
     metadata = resolved_metadata()
     for owner in OWNERS:
         check_graph(metadata, owner)
     check_isolated_features()
-    print("observability normal/build dependency boundary: PASS (seven SDKs)")
+    print("observability normal/build dependency boundary: PASS (eight SDKs)")
 
 
 if __name__ == "__main__":

@@ -268,6 +268,7 @@ impl HookTarget {
     }
 
     /// The stored kind, module text and source text.
+    #[cfg(feature = "async")]
     pub(crate) fn stored(&self) -> (&'static str, &str, &str) {
         match self {
             Self::Rust => ("rust", "", ""),
@@ -277,27 +278,22 @@ impl HookTarget {
     }
 
     /// Reads a stored kind, module text and source text.
+    #[cfg(feature = "async")]
     pub(crate) fn from_stored(kind: &str, module: &str, source: &str) -> Result<Self, String> {
-        match HookKind::parse(kind)? {
-            HookKind::Rust if module.is_empty() && source.is_empty() => Ok(Self::Rust),
-            HookKind::Rust => Err("rust hook has module or source text".to_owned()),
-            HookKind::Python if module.is_empty() => {
-                Err("python hook has an empty module".to_owned())
-            }
-            HookKind::Python if !source.is_empty() => Err("python hook has source text".to_owned()),
-            HookKind::Python if module.len() > MAX_MODULE_LEN => {
-                Err(format!("module path is longer than {MAX_MODULE_LEN} bytes"))
-            }
-            HookKind::Python => Ok(Self::Python {
-                module: PathBuf::from(module),
-            }),
-            HookKind::Monty if !module.is_empty() => Err("monty hook has a module path".to_owned()),
-            HookKind::Monty => {
+        match kind {
+            "rust" if module.is_empty() && source.is_empty() => Ok(Self::Rust),
+            "rust" => Err("rust hook has module or source text".to_owned()),
+            "python" if module.is_empty() => Err("python hook has an empty module".to_owned()),
+            "python" if !source.is_empty() => Err("python hook has source text".to_owned()),
+            "python" => Self::python(module).map_err(|error| error.to_string()),
+            "monty" if !module.is_empty() => Err("monty hook has a module path".to_owned()),
+            "monty" => {
                 check_monty_source_len(source)?;
                 Ok(Self::Monty {
                     source: source.to_owned(),
                 })
             }
+            other => Err(format!("unknown hook kind {other:?}")),
         }
     }
 }
@@ -312,30 +308,12 @@ fn check_monty_source_len(source: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Stored hook kind. The database column stays text; this is the only parser.
-enum HookKind {
-    Rust,
-    Python,
-    Monty,
-}
-
-impl HookKind {
-    fn parse(kind: &str) -> Result<Self, String> {
-        match kind {
-            "rust" => Ok(Self::Rust),
-            "python" => Ok(Self::Python),
-            "monty" => Ok(Self::Monty),
-            other => Err(format!("unknown hook kind {other:?}")),
-        }
-    }
-}
-
 /// What a caller asks the scheduler to run.
 ///
 /// `payload` is opaque to the scheduler and handed to the [`Job`](crate::Job)
 /// on every stop check and run. Its compact JSON encoding is limited to
 /// [`MAX_PAYLOAD_BYTES`](crate::MAX_PAYLOAD_BYTES), checked by
-/// [`ScheduleSpec::new`], by [`Scheduler::start`](crate::Scheduler::start)
+/// [`ScheduleSpec::new`], by `Scheduler::start`
 /// and by the store, with one rule. `hook` says whether the row calls that
 /// job or a Python file.
 #[derive(Clone, PartialEq)]
@@ -489,6 +467,8 @@ pub struct Schedule {
     pub next_run_at: Option<Timestamp>,
     /// When the last recorded run finished.
     pub last_run_at: Option<Timestamp>,
+    /// Scheduled occurrence consumed by the last recorded run.
+    pub last_occurrence_at: Option<Timestamp>,
     /// The last recorded run's result.
     pub last_outcome: Option<RunOutcome>,
     /// When it ended; `None` while active.
@@ -531,7 +511,7 @@ impl Schedule {
     /// let at: Timestamp = "2026-10-26T10:01:00Z".parse()?;
     /// let row = Schedule {
     ///     id: ScheduleId::new(1), generation: Generation::FIRST, spec, jitter: Duration::ZERO,
-    ///     created_at: at, next_run_at: None, last_run_at: None, last_outcome: None,
+    ///     created_at: at, next_run_at: None, last_run_at: None, last_occurrence_at: None, last_outcome: None,
     ///     ended_at: None, stop_reason: None, enabled: true,
     /// };
     /// // The runs after 10:01 are 10:05 and 11:00: a 55-minute gap.
@@ -574,26 +554,9 @@ pub enum RunOutcome {
 }
 
 impl RunOutcome {
-    /// The text stored in `last_outcome`. [`Display`] uses the same text.
+    /// Inverse of the stored [`Display`] representation.
     #[must_use]
-    pub(crate) fn to_stored(&self) -> String {
-        match self {
-            Self::Ok => "ok".to_owned(),
-            Self::Refused(message) => format!("refused: {message}"),
-            Self::Failed {
-                code,
-                message,
-                recovery,
-            } => format!(
-                "failed: {}",
-                crate::run_failure::detail(*code, message, *recovery)
-            ),
-            Self::TimedOut => "timed_out".to_owned(),
-        }
-    }
-
-    /// Inverse of [`RunOutcome::to_stored`].
-    #[must_use]
+    #[cfg(feature = "async")]
     pub(crate) fn from_stored(text: &str) -> Option<Self> {
         match text {
             "ok" => Some(Self::Ok),
@@ -611,7 +574,20 @@ impl RunOutcome {
 
 impl fmt::Display for RunOutcome {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.to_stored())
+        match self {
+            Self::Ok => f.write_str("ok"),
+            Self::Refused(message) => write!(f, "refused: {message}"),
+            Self::Failed {
+                code,
+                message,
+                recovery,
+            } => write!(
+                f,
+                "failed: {}",
+                crate::run_failure::detail(*code, message, *recovery)
+            ),
+            Self::TimedOut => f.write_str("timed_out"),
+        }
     }
 }
 
@@ -626,7 +602,7 @@ pub enum StopDecision {
     /// Run this tick.
     Continue,
     /// Keep the schedule but stop firing it, with this reason; it can be
-    /// enabled again with [`Scheduler::set_enabled`](crate::Scheduler::set_enabled).
+    /// enabled again with `Scheduler::set_enabled`.
     /// The reason is kept as the schedule's last outcome, [`RunOutcome::Refused`].
     Disable(String),
     /// End the schedule with this reason (ADR-CRON-0007). Its row is kept as

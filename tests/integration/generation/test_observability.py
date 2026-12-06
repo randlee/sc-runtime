@@ -582,6 +582,8 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "sc-transport",
                 "sc-command",
                 "sc-runtime",
+                "sc-storage",
+                "sc-runtime-db-sqlite",
                 "sc-cron",
                 "sc-observability",
                 "sc-observability-types",
@@ -591,7 +593,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             for item in packages:
                 self.assertTrue((item["source"] or "").startswith("registry+"), item)
                 expected_version = (
-                    "1.5.0" if item["name"].startswith("sc-observability") else "0.4.0"
+                    "1.5.0" if item["name"].startswith("sc-observability") else "0.5.0"
                 )
                 self.assertEqual(item["version"], expected_version)
             for feature in ("cron", "monty"):
@@ -616,10 +618,23 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         rendered = tomllib.loads((ROOT / "release/publish-artifacts.toml").read_text())[
             "crates"
         ]
-        # A held crate (sc-storage, held for 0.5.0) is absent from the inventory:
-        # release.yml publishes every crate the manifest lists.
         expected = {crate["package"]: True for crate in declared}
-        self.assertNotIn("sc-storage", expected)
+        self.assertEqual(
+            [
+                crate["package"]
+                for crate in sorted(declared, key=lambda item: item["publish_order"])
+            ],
+            [
+                "sc-config",
+                "sc-transport",
+                "sc-command",
+                "sc-runtime",
+                "sc-storage",
+                "sc-runtime-db-sqlite",
+                "sc-cron",
+                "sc-cron-commands",
+            ],
+        )
         for crates in (declared, rendered):
             self.assertEqual(len(crates), len(expected))
             self.assertEqual(
@@ -655,7 +670,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         spec.loader.exec_module(module)
         copies = module.install_inventory(ROOT)
         paths = [relative for _, relative in copies] + list(module.TEMPLATES.values())
-        self.assertEqual(len(paths), 106)
+        self.assertEqual(len(paths), 108)
         self.assertEqual(len(paths), len(set(paths)))
         for path in paths:
             self.assertFalse(
@@ -682,10 +697,12 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "sc-transport",
             "sc-command",
             "sc-runtime",
+            "sc-storage",
+            "sc-runtime-db-sqlite",
             "sc-cron",
             "sc-cron-commands",
         ):
-            self.assertEqual(dependencies[name]["version"], "0.4.0")
+            self.assertEqual(dependencies[name]["version"], "0.5.0")
             self.assertNotIn("path", dependencies[name])
         for name in ("sc-observability", "sc-observability-types"):
             self.assertEqual(dependencies[name]["version"], "=1.5.0")
@@ -711,7 +728,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(
             [c["publish_order"] for c in crates], list(range(1, len(crates) + 1))
         )
-        self.assertNotIn("sc-storage", [c["package"] for c in consumer["crates"]])
+        self.assertEqual(len(crates), 8)
         checks = {c["id"]: c["run"] for c in consumer["preflight_checks"]}
         self.assertEqual(
             checks["observability-registry-only"],
@@ -762,9 +779,9 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "tests.integration.generation.test_observability.GeneratedObservabilityIntegration.test_release_mode_uses_registry"
         )
         guide = (ROOT / "docs/development/sc-publish.md").read_text()
-        self.assertIn("after all seven publications", guide)
+        self.assertIn("after all eight Rust crate publications", guide)
         self.assertLess(
-            guide.index("after all seven publications"), guide.index(command)
+            guide.index("after all eight Rust crate publications"), guide.index(command)
         )
         plan = (
             ROOT

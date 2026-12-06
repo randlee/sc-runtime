@@ -10,10 +10,8 @@ use serde::Deserialize;
 
 /// `cron` object in the application configuration file.
 #[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CronConfig {
-    /// Relative schedule database path below the instance root; no parent traversal.
-    #[serde(default = "default_database_path")]
-    pub database_path: std::path::PathBuf,
     /// Maximum schedule rows, enabled and disabled.
     ///
     /// [`None`] is JSON `null` and means unlimited. `Some(0)` is also
@@ -26,10 +24,6 @@ pub struct CronConfig {
     pub environment: CronEnvironmentConfig,
 }
 
-fn default_database_path() -> std::path::PathBuf {
-    "cron.db".into()
-}
-
 fn default_max_schedule_rows() -> Option<u64> {
     Some(10)
 }
@@ -37,7 +31,6 @@ fn default_max_schedule_rows() -> Option<u64> {
 impl Default for CronConfig {
     fn default() -> Self {
         Self {
-            database_path: default_database_path(),
             max_schedule_rows: default_max_schedule_rows(),
             environment: CronEnvironmentConfig::default(),
         }
@@ -134,55 +127,23 @@ impl CronConfig {
 #[cfg(feature = "cron")]
 pub fn open(
     config: &CronConfig,
-    instance_root: &std::path::Path,
+    database: sc_runtime_db_sqlite::SharedDb,
     logger: sc_command::observability::SharedCanonicalLog,
     hook_environment: sc_cron::HookEnvironmentHost,
     #[cfg(feature = "monty")] monty_hosts: sc_cron::MontyHostRegistry,
-) -> Result<
-    sc_cron::Scheduler<sc_cron::SqliteScheduleStore, sc_cron::SystemClock, sc_cron::SystemJitter>,
-    sc_cron::CronError,
-> {
-    // Validate before creating the instance directory or opening any database.
-    let configured = &config.database_path;
-    if configured.as_os_str().is_empty()
-        || configured
-            .components()
-            .any(|component| !matches!(component, std::path::Component::Normal(_)))
-        || configured.to_string_lossy().contains(['\\', ':'])
-    {
-        return Err(sc_cron::CronError::InvalidSpec(
-            "cron.database_path must be a relative path without parent traversal".to_owned(),
-        ));
-    }
-    std::fs::create_dir_all(instance_root).map_err(|error| {
-        sc_cron::CronError::Store(
-            sc_cron::StoreError::new(
-                sc_cron::StoreErrorKind::Unavailable,
-                "failed to prepare cron instance root",
-            )
-            .with_source(error),
-        )
+) -> Result<sc_cron::Scheduler<sc_cron::CronStorage, sc_cron::SystemClock, sc_cron::SystemJitter>, sc_cron::CronError> {
+    service::apply_sqlite_schema(&database, &[sc_cron::SQLITE_SCHEMA]).map_err(|error| {
+        sc_cron::CronError::Store(sc_cron::StoreError::new(
+            sc_cron::StoreErrorKind::Other, "failed to apply cron schema",
+        ).with_source(error))
     })?;
-    let database_path = instance_root.join(configured);
-    let mut component_path = instance_root.to_path_buf();
-    for component in configured.components() {
-        component_path.push(component.as_os_str());
-        if std::fs::symlink_metadata(&component_path)
-            .is_ok_and(|metadata| metadata.file_type().is_symlink())
-        {
-            return Err(sc_cron::CronError::InvalidSpec(
-                "cron.database_path must not traverse symlinks".to_owned(),
-            ));
-        }
-    }
     let limits = sc_cron::ScheduleLimits::with_max_schedule_rows(config.row_limit());
-    let scheduler = sc_cron::Scheduler::open_with_logger(
-        database_path,
-        limits,
-        std::sync::Arc::new(sc_cron::SystemClock),
-        logger,
-    )?
-    .with_hook_environment(hook_environment);
+    let store = sc_cron::CronStorage::new(database, limits);
+    let jitter = sc_cron::SystemJitter::with_logger(std::sync::Arc::clone(&logger));
+    let scheduler = sc_cron::Scheduler::new_with_logger(
+        std::sync::Arc::new(store), std::sync::Arc::new(sc_cron::SystemClock),
+        std::sync::Arc::new(jitter), logger,
+    ).with_hook_environment(hook_environment);
     #[cfg(feature = "monty")]
     let scheduler = scheduler.with_monty_hosts(monty_hosts);
     Ok(scheduler)
@@ -214,113 +175,38 @@ impl sc_cron::Job for ApplicationJob {
 mod tests {
     use super::CronConfig;
 
-    #[cfg(feature = "cron")]
     #[test]
-    fn absolute_and_parent_database_paths_are_rejected_before_side_effects() {
-        use std::sync::Arc;
-        let root = tempfile::tempdir().expect("root");
-        let outside = root.path().join("outside.db");
-        for database_path in [
-            outside.clone(),
-            "../outside.db".into(),
-            "nested/../../outside.db".into(),
-            "C:\\outside.db".into(),
-        ] {
-            let instance = root.path().join("absent-instance");
-            let config = CronConfig {
-                database_path,
-                ..CronConfig::default()
-            };
-            let result = super::open(
-                &config,
-                &instance,
-                Arc::new(sc_command::observability::NoopCanonicalLog::new(
-                    sc_observability_types::ServiceName::new("path-proof").expect("service"),
-                )),
-                config.hook_environment_host().expect("policy"),
-                #[cfg(feature = "monty")]
-                sc_cron::MontyHostRegistry::new(),
-            );
-            assert!(matches!(result, Err(sc_cron::CronError::InvalidSpec(_))));
-            assert!(
-                !instance.exists(),
-                "invalid path must not create the instance root"
-            );
-            assert!(
-                !outside.exists(),
-                "invalid path must not create an outside database"
-            );
-        }
-    }
-
-    #[cfg(all(feature = "cron", unix))]
-    #[test]
-    fn database_symlink_cannot_escape_the_instance_root() {
-        let root = tempfile::tempdir().expect("root");
-        let outside = tempfile::tempdir().expect("outside");
-        std::os::unix::fs::symlink(outside.path(), root.path().join("redirect")).expect("symlink");
-        let config = CronConfig {
-            database_path: "redirect/escaped.db".into(),
-            ..CronConfig::default()
-        };
-        let result = super::open(
-            &config,
-            root.path(),
-            std::sync::Arc::new(sc_command::observability::NoopCanonicalLog::new(
-                sc_observability_types::ServiceName::new("symlink-proof").expect("service"),
-            )),
-            config.hook_environment_host().expect("policy"),
-            #[cfg(feature = "monty")]
-            sc_cron::MontyHostRegistry::new(),
-        );
-        assert!(matches!(result, Err(sc_cron::CronError::InvalidSpec(_))));
-        assert!(!outside.path().join("escaped.db").exists());
+    fn separate_cron_database_configuration_is_rejected() {
+        assert!(serde_json::from_str::<CronConfig>(r#"{"database_path":"cron.db"}"#).is_err());
     }
 
     #[cfg(feature = "cron")]
-    #[test]
-    fn configured_database_and_row_limits_reach_store() {
+    #[tokio::test]
+    async fn configured_database_and_row_limits_reach_store() {
         use std::sync::Arc;
         use std::time::Duration;
-
-        for (value, capped) in [
-            (serde_json::json!(null), false),
-            (serde_json::json!(0), false),
-            (serde_json::json!(1), true),
-        ] {
+        for (value, capped) in [(serde_json::json!(null), false), (serde_json::json!(0), false), (serde_json::json!(1), true)] {
             let root = tempfile::tempdir().expect("instance root");
-            let config: CronConfig = serde_json::from_value(serde_json::json!({
-                "database_path": "configured.db", "max_schedule_rows": value,
-            }))
-            .expect("config");
-            let scheduler = super::open(
-                &config,
-                root.path(),
-                Arc::new(sc_command::observability::NoopCanonicalLog::new(
-                    sc_observability_types::ServiceName::new("limit-proof").expect("service"),
-                )),
+            let path = root.path().join("application.db");
+            let db = super::test_database::open(&path);
+            let config: CronConfig = serde_json::from_value(serde_json::json!({"max_schedule_rows": value})).expect("config");
+            let scheduler = super::open(&config, db.clone(), Arc::new(sc_command::observability::NoopCanonicalLog::new(
+                sc_observability_types::ServiceName::new("limit-proof").expect("service"))),
                 config.hook_environment_host().expect("policy"),
-                #[cfg(feature = "monty")]
-                sc_cron::MontyHostRegistry::new(),
-            )
-            .expect("open");
-            assert!(root.path().join("configured.db").is_file());
-            let spec = |name| {
-                sc_cron::ScheduleSpec::new(
-                    name,
-                    "* * * * *",
-                    Duration::from_secs(1),
-                    serde_json::json!({}),
-                )
-                .expect("spec")
-            };
-            scheduler.start(spec("first")).expect("first row");
-            let second = scheduler.start(spec("second"));
-            if capped {
-                assert!(matches!(second, Err(sc_cron::CronError::InvalidSpec(_))));
-            } else {
-                second.expect("unlimited row");
-            }
+                #[cfg(feature = "monty")] sc_cron::MontyHostRegistry::new(),
+            ).expect("open");
+            assert!(path.is_file());
+            let spec = |name| sc_cron::ScheduleSpec::new(name, "* * * * *", Duration::from_secs(1), serde_json::json!({})).expect("spec");
+            scheduler.start_async(spec("first")).await.expect("first row");
+            let second = scheduler.start_async(spec("second")).await;
+            if capped { assert!(matches!(second, Err(sc_cron::CronError::InvalidSpec(_)))); }
+            else { second.expect("unlimited row"); }
+            let restarted = super::open(&config, db, Arc::new(sc_command::observability::NoopCanonicalLog::new(
+                sc_observability_types::ServiceName::new("restart-proof").expect("service"))),
+                config.hook_environment_host().expect("policy"),
+                #[cfg(feature = "monty")] sc_cron::MontyHostRegistry::new(),
+            ).expect("reopen using same database");
+            assert!(!restarted.store().list_active().await.expect("persisted schedules").is_empty());
         }
     }
 
@@ -367,7 +253,6 @@ mod environment_tests {
     use super::*;
     use sc_cron::{
         EnvironmentReferenceError, EnvironmentReferenceRequest, EnvironmentReferenceResolver,
-        ScheduleStore,
     };
     use std::sync::{
         Arc,
@@ -411,26 +296,14 @@ mod environment_tests {
         let resolver = Arc::new(RecordingResolver(AtomicUsize::new(0)));
         let host = host.with_reference_resolver(resolver.clone());
         assert!(host.has_reference_resolver());
-        let nonce = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("time")
-            .as_nanos();
-        let path =
-            std::env::temp_dir().join(format!("cron-policy-{}-{nonce}.db", std::process::id()));
+        let root = tempfile::tempdir().expect("application database");
+        let database = super::test_database::open(&root.path().join("application.db"));
         let logger = Arc::new(sc_command::observability::NoopCanonicalLog::new(
             sc_observability_types::ServiceName::new("cron-policy-test").expect("service"),
         ));
-        let mut config = config;
-        config.database_path = path.file_name().expect("file name").into();
-        let scheduler = open(
-            &config,
-            &std::env::temp_dir(),
-            logger,
-            host,
-            #[cfg(feature = "monty")]
-            sc_cron::MontyHostRegistry::new(),
-        )
-        .expect("open");
+        let scheduler = open(&config, database, logger, host,
+            #[cfg(feature = "monty")] sc_cron::MontyHostRegistry::new(),
+        ).expect("open");
         let now = sc_cron::Timestamp::from_datetime(sc_cron::Clock::now(&sc_cron::SystemClock));
         let spec = sc_cron::ScheduleSpec::with_hook(
             "resolver-preserved",
@@ -456,6 +329,7 @@ mod environment_tests {
                 },
                 now,
             )
+            .await
             .expect("due row");
         let runs = scheduler.run_due(Arc::new(Idle)).await.expect("run due");
         assert!(matches!(
@@ -467,7 +341,6 @@ mod environment_tests {
         ));
         assert_eq!(resolver.0.load(Ordering::SeqCst), 1);
         drop(scheduler);
-        std::fs::remove_file(path).expect("remove test database");
     }
 
     #[test]
@@ -490,5 +363,22 @@ mod environment_tests {
             )
             .is_err()
         );
+    }
+}
+
+#[cfg(all(test, feature = "cron"))]
+mod test_database {
+    use std::sync::{Arc, Mutex};
+    use sc_runtime_db_sqlite::{SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent};
+    #[derive(Default)]
+    struct Observer(Mutex<Vec<SqliteObservabilityEvent>>);
+    impl SqliteObservability for Observer {
+        fn emit(&self, event: SqliteObservabilityEvent) -> Result<(), sc_storage::StorageError> {
+            self.0.lock().expect("observer").push(event);
+            Ok(())
+        }
+    }
+    pub(super) fn open(path: &std::path::Path) -> SharedDb {
+        SharedDb::new(path, Arc::new(Observer::default()), SharedReadPoolConfig::default()).expect("database")
     }
 }

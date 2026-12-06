@@ -14,8 +14,8 @@ independent, and CLI clients can keep defaults off.
 
 ```toml
 [dependencies]
-sc-cron-commands = { version = "0.4.0", default-features = false, features = ["scheduler"] }
-sc-cron = { version = "0.4.0", default-features = false }
+sc-cron-commands = { version = "0.5.0", default-features = false, features = ["scheduler"] }
+sc-cron = { version = "0.5.0", default-features = false }
 ```
 
 ## Selected default path
@@ -28,8 +28,8 @@ Selecting commands does not enable MCP. C4 supplies and verifies the actual
 selected application root binding after consuming these libraries; this
 crate's adapter alone does not install a runnable daemon or migrate a consumer.
 
-The application root opens `SqliteScheduleStore` with its configured
-`ScheduleLimits`, builds `Scheduler` with its clock/jitter, and configures
+The application root creates `CronStorage` over its application-owned storage
+with its configured `ScheduleLimits`, builds `Scheduler` with its clock/jitter, and configures
 finite command capacity before starting work. It explicitly starts
 `spawn_worker_cooperative(Arc<dyn Job>)`; that application `Job` dispatches
 Rust payloads. It retains the single worker handle for physical join, clones

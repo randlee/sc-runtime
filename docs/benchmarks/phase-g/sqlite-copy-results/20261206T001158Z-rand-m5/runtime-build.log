@@ -1,0 +1,46 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling libc v0.2.191
+   Compiling cc v1.13.0
+   Compiling vcpkg v0.2.15
+   Compiling pkg-config v0.3.34
+   Compiling bitflags v2.13.2
+   Compiling libsqlite3-sys v0.40.0
+   Compiling once_cell v1.21.4
+   Compiling syn v3.0.10
+   Compiling autocfg v1.5.1
+   Compiling foldhash v0.2.0
+   Compiling hashbrown v0.17.2
+   Compiling num-traits v0.2.19
+   Compiling syn v2.0.119
+   Compiling getrandom v0.4.3
+   Compiling serde_core v1.0.229
+   Compiling zmij v1.0.23
+   Compiling rustix v1.1.6
+   Compiling pin-project-lite v0.2.19
+   Compiling sc-lint-directives v0.8.9
+   Compiling tokio-macros v2.7.2
+   Compiling hashlink v0.12.2
+   Compiling errno v0.3.15
+   Compiling tracing-core v0.1.36
+   Compiling fallible-iterator v0.3.0
+   Compiling tracing-attributes v0.1.31
+   Compiling cfg-if v1.0.5
+   Compiling serde_json v1.0.154
+   Compiling core-foundation-sys v0.8.7
+   Compiling smallvec v1.16.6
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling iana-time-zone v0.1.65
+   Compiling tracing v0.1.44
+   Compiling tokio v1.54.1
+   Compiling sc-lint-attributes v0.8.9
+   Compiling sc-storage v0.5.0 (/Users/atmbench/github/sc-phase-g2-copy-4b2a54b/crates/sc-storage)
+   Compiling memchr v2.8.3
+   Compiling itoa v1.0.19
+   Compiling fastrand v2.5.0
+   Compiling tempfile v3.27.0
+   Compiling chrono v0.4.45
+   Compiling rusqlite v0.43.0
+   Compiling sc-runtime-db-sqlite v0.5.0 (/Users/atmbench/github/sc-phase-g2-copy-4b2a54b/crates/sc-runtime-db-sqlite)
+   Compiling phase-g-runtime-probe v0.0.0 (/Users/atmbench/atm-evidence/phase-g2-copy-4b2a54b/runtime-harness)
+    Finished `release` profile [optimized] target(s) in 14.00s

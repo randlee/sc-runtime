@@ -15,6 +15,7 @@ pub struct RunFailureParts<'a> {
 }
 
 impl RunOutcome {
+    #[cfg(feature = "async")]
     pub(crate) fn with_stop_check(mut self) -> Self {
         if let Self::Failed { message, .. } = &mut self {
             message.insert_str(0, "stop check: ");
@@ -66,6 +67,7 @@ pub(crate) fn detail(code: Option<&str>, message: &str, recovery: Option<&str>) 
     text
 }
 
+#[cfg(feature = "async")]
 pub(crate) const ENV_FAILURES: [(&str, &str); 6] = [
     (
         "ENV_PROCESS_INVALID",
@@ -94,6 +96,7 @@ pub(crate) const ENV_FAILURES: [(&str, &str); 6] = [
 ];
 
 // These spellings remain readable even if the current build disables Monty.
+#[cfg(feature = "async")]
 const STORED_CODES: &[&str] = &[
     CODE_BAD_EXPRESSION,
     CODE_INVALID_SPEC,
@@ -121,6 +124,7 @@ const STORED_CODES: &[&str] = &[
     CODE_JOB_JOIN,
     CODE_COMPOSE_NOT_FOUND,
 ];
+#[cfg(feature = "async")]
 const STORED_RECOVERIES: &[&str] = &[
     STOP_REPLY_RECOVERY,
     DENY_RECOVERY,
@@ -141,6 +145,7 @@ const STORED_RECOVERIES: &[&str] = &[
 ];
 
 /// Decode once at the storage boundary; unknown historical details stay opaque.
+#[cfg(feature = "async")]
 pub(crate) fn from_stored(text: &str) -> RunOutcome {
     let (prefix, body) = text
         .strip_prefix("stop check: ")
@@ -182,7 +187,7 @@ pub(crate) fn from_stored(text: &str) -> RunOutcome {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "async"))]
 mod tests {
     use super::*;
 
@@ -244,7 +249,6 @@ mod tests {
             stop.as_str(),
         ] {
             let outcome = RunOutcome::from_stored(text).expect("stored failure");
-            assert_eq!(outcome.to_stored(), text);
             assert_eq!(outcome.to_string(), text);
         }
     }
@@ -282,7 +286,7 @@ mod tests {
                 recovery: None,
             },
         ] {
-            let text = outcome.to_stored();
+            let text = outcome.to_string();
             assert_eq!(RunOutcome::from_stored(&text), Some(outcome));
         }
     }
@@ -294,7 +298,7 @@ mod tests {
             message: "stop check: own detail".into(),
             recovery: Some("own hint"),
         };
-        let text = outcome.to_stored();
+        let text = outcome.to_string();
         assert_eq!(text, "failed: APP_CUSTOM: stop check: own detail; own hint");
         let decoded = RunOutcome::from_stored(&text).expect("historical failure");
         assert_eq!(
@@ -305,7 +309,7 @@ mod tests {
                 recovery: None
             }
         );
-        assert_eq!(decoded.to_stored(), text);
+        assert_eq!(decoded.to_string(), text);
     }
 
     #[test]
@@ -313,7 +317,7 @@ mod tests {
         let outcome =
             crate::worker::failed_outcome(CODE_JOB_JOIN, "stop check: boom", JOB_JOIN_RECOVERY);
         assert_eq!(
-            outcome.to_stored(),
+            outcome.to_string(),
             "failed: JOB_JOIN_FAILED: stop check: boom; fix the job panic and retry"
         );
         assert_eq!(outcome.failure_parts().unwrap().message, "stop check: boom");
@@ -322,7 +326,7 @@ mod tests {
             message: "stop check: boom".into(),
             recovery: None,
         };
-        assert_eq!(monty.to_stored(), "failed: HOST_RAISED: stop check: boom");
+        assert_eq!(monty.to_string(), "failed: HOST_RAISED: stop check: boom");
         assert_eq!(monty.failure_parts().unwrap().message, "stop check: boom");
     }
 }

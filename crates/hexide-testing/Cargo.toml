@@ -1,0 +1,26 @@
+[package]
+name = "hexide-testing"
+# Own version: this crate moves to the hexide repository after its first publish.
+version = "0.1.0"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Test tools for patterns the Hexide architecture documents, starting with its deterministic-tests guideline: one hang guard, virtual time, guarded waits, declared child environments."
+keywords = ["testing", "deterministic", "flaky", "hexide"]
+categories = ["development-tools::testing"]
+# Flipped at the first publish (owner's call); then the crate moves to the hexide repository.
+publish = false
+
+[features]
+default = []
+# Hang-guarded await for async tests on tokio's own clock.
+tokio = ["dep:tokio"]
+
+[dependencies]
+tokio = { version = "1", default-features = false, features = ["time"], optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "test-util", "time"] }

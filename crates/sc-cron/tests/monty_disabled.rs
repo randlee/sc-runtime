@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! A Monty row with the `monty` feature off: it stores, and launch records
 //! `HookFailed` without starting an interpreter.
 

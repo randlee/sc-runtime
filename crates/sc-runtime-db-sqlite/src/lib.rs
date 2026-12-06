@@ -1,25 +1,39 @@
-//! Rusqlite write actor: one connection, one thread, reply after commit.
-//!
-//! This crate does not implement a trait shared with sqlx. Template
-//! `store-sqlite` does not depend on it.
-
-#![doc = include_str!("../README.md")]
-
+//! SQLite substrate copied from atm-core at 08db61f4.
+#![cfg(any(feature = "async", feature = "blocking"))]
 mod batch;
-mod conn;
 mod constants;
 mod error;
+mod observability;
+mod read_lane_error;
+mod reader_pool;
+mod shared_db;
+mod shared_db_reader_lanes;
+mod shared_db_support;
+#[cfg(any(test, feature = "test-util"))]
+mod test_util;
 mod writer;
+pub use observability::{
+    SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
+};
+pub(crate) use read_lane_error::ReadLaneError;
+pub use reader_pool::{
+    ReaderLaneMetricsSnapshot, ReaderLanesMetricsSnapshot, SharedReadPoolConfig,
+};
+mod reader_metrics_access;
+pub(crate) use rusqlite::types::Value as SqlValue;
+pub use shared_db_reader_lanes::SharedDb;
+#[cfg(not(feature = "test-util"))]
+const SQLITE_WRITER_REPLY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+#[cfg(feature = "test-util")]
+use test_util::HANG_GUARD as SQLITE_WRITER_REPLY_TIMEOUT;
+const SERVER_REQUEST_BUDGET: std::time::Duration = std::time::Duration::from_secs(3);
 
-#[doc(inline)]
-pub use conn::WriterConn;
-pub(crate) use constants::{BATCH_TIME_BUDGET, CHANNEL_CAPACITY, SHUTDOWN_JOIN, WRITE_DEADLINE};
-#[doc(inline)]
-pub use error::SqliteWriterError;
-#[doc(inline)]
-pub use rusqlite::types::Value as SqlValue;
-#[doc(inline)]
-pub use writer::SqliteWriter;
+#[cfg(feature = "async")]
+mod async_impl;
+#[cfg(all(test, feature = "async"))]
+mod test_rows;
 
-#[cfg(test)]
-mod tests;
+#[cfg(feature = "blocking")]
+mod blocking_impl;
+mod reply;
+mod transaction;

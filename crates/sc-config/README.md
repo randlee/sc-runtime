@@ -34,14 +34,14 @@ fn main() -> Result<(), sc_config::ConfigError> {
 }
 ```
 
-`Loader` takes an explicit directory and environment so tests do not change
-the process. `AppName::env_prefix` builds the environment prefix: ASCII
+`Layers` takes explicit file paths and environment pairs so callers do not
+change the process. `AppName::env_prefix` builds the environment prefix: ASCII
 letters are upper-cased, and both `-` and `_` become `_`, then `__`.
 `my-app` and `my_app` both yield `MY_APP__`.
 
 ## Layers
 
-`Loader` is a preset on one layered engine. `Layers` holds an ordered list of
+`load` is a preset on one layered engine. `Layers` holds an ordered list of
 `LayerSource`s, lowest first. It merges their JSON values with the same rule
 as `local.json` over `default.json` (objects merge key by key, everything else
 is replaced) and deserialises the result into your type once.
@@ -50,7 +50,7 @@ is replaced) and deserialises the result into your type once.
   `.optional()`; `.accepts([["a"], ["b", "c"]])` rejects keys outside those
   key paths with `ConfigError::UnknownKey`.
 - `EnvSource::new(prefix, environment)` applies variables whose names start
-  with the literal `prefix`, using the `__` naming of `Loader`; `.alias(var,
+  with the literal `prefix`, using the `__` naming of `load`; `.alias(var,
   ["key", "path"])` maps one exact variable name to a key path.
 - `ValueSource::new(source, value)` contributes a value you built, for
   defaults or parsed command-line flags. `sc-config` does not parse flags.
@@ -65,7 +65,7 @@ The default build reads JSON. Enable `yaml` for `.yaml` and `.yml`, or `toml`
 for `.toml`; extensions on explicit `FileSource` paths ignore ASCII case.
 Unknown extensions and paths without extensions still use JSON. A disabled
 format returns `CFG.UNSUPPORTED_FORMAT` even for an absent optional file.
-`load` and `Loader` always read `default.json` and `local.json`.
+`load` always reads `default.json` and `local.json`.
 
 YAML accepts one document using the YAML 1.2 core schema: `yes`, `no`, `on`,
 `off`, and dates are strings. It permits at most 64 aliases and nesting depth

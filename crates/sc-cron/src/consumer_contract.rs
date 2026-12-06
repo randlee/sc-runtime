@@ -54,6 +54,19 @@ impl StoreOperationContext {
         Ok(())
     }
 
+    pub(crate) fn admit_write(&self) -> Result<(), CronError> {
+        self.check()?;
+        if self
+            .state
+            .admit_commit(self.cleanup, self.external_deadline())
+        {
+            Ok(())
+        } else {
+            self.check()?;
+            Err(crate::error::deadline_exceeded())
+        }
+    }
+
     /// Derives a child retaining the same shared cancellation state.
     #[must_use]
     pub fn with_deadline(&self, deadline: Instant) -> Self {
@@ -114,21 +127,8 @@ pub fn operation_context_probe(deadline: Instant) -> StoreOperationContext {
 
 pub(crate) fn unavailable(reason: crate::error::StoreErrorReason) -> CronError {
     StoreError::for_reason(StoreErrorKind::Unavailable, reason)
-        .with_transaction_outcome(TransactionOutcome {
-            admission: CommitAdmission::NotAttempted,
-            persistence: PersistenceOutcome::NoMutationAttempted,
-            completed_after_cutoff: false,
-        })
+        .with_transaction_outcome(TransactionOutcome::NOT_ATTEMPTED)
         .into()
-}
-
-/// Cooperative store capability; legacy providers remain caller-owned.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum StoreOperationSupport {
-    /// Legacy methods provide no shared cancellation or commit admission.
-    Legacy,
-    /// Provider propagates the live context and owns physical completion.
-    Cooperative,
 }
 
 /// Absolute ordinary and terminal-cleanup cutoffs, checked by [`Self::new`].
@@ -178,7 +178,8 @@ impl ShutdownBudget {
 }
 
 /// Final transaction hook admission decision.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum CommitAdmission {
     /// No final commit decision was attempted.
     NotAttempted,
@@ -189,7 +190,8 @@ pub enum CommitAdmission {
 }
 
 /// Observed physical transaction persistence, independently of admission.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum PersistenceOutcome {
     /// No mutation was attempted.
     NoMutationAttempted,
@@ -212,6 +214,14 @@ pub struct TransactionOutcome {
     pub completed_after_cutoff: bool,
 }
 
+impl TransactionOutcome {
+    pub(crate) const NOT_ATTEMPTED: Self = Self {
+        admission: CommitAdmission::NotAttempted,
+        persistence: PersistenceOutcome::NoMutationAttempted,
+        completed_after_cutoff: false,
+    };
+}
+
 /// Completed worker shutdown and terminal cleanup observations.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ShutdownReport {
@@ -224,7 +234,7 @@ pub struct ShutdownReport {
 }
 
 /// Lifecycle state visible independently of the physical join owner.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum ShutdownStatus {
     /// Worker accepts ordinary work.
     Running,
@@ -359,6 +369,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn transaction_outcome_wire_names_are_stable() {
+        use super::{CommitAdmission as A, PersistenceOutcome as P};
+        for (value, expected) in [
+            (A::NotAttempted, "not_attempted"),
+            (A::Vetoed, "vetoed"),
+            (A::Admitted, "admitted"),
+        ] {
+            assert_eq!(serde_json::to_value(value).unwrap(), expected);
+        }
+        for (value, expected) in [
+            (P::NoMutationAttempted, "no_mutation_attempted"),
+            (P::Committed, "committed"),
+            (P::RolledBack, "rolled_back"),
+            (P::Indeterminate, "indeterminate"),
+        ] {
+            assert_eq!(serde_json::to_value(value).unwrap(), expected);
+        }
+    }
+
+    #[test]
     fn end_schedule_new_rejects_empty_nul_and_oversize_reason() {
         let name = ScheduleName::new("end-me").unwrap();
         for reason in [
@@ -416,47 +446,5 @@ mod tests {
         assert!(matches!(context.check(), Err(CronError::Store(error))
             if error.kind() == StoreErrorKind::DeadlineExceeded
                 && error.context() == "operation_deadline_exceeded"));
-    }
-
-    #[test]
-    fn rusqlite_hooks_and_interrupt_are_available() {
-        let mut connection = rusqlite::Connection::open_in_memory().expect("database");
-        let _interrupt = connection.get_interrupt_handle();
-        connection
-            .busy_handler(Some(|_| false))
-            .expect("busy handler");
-        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let progress_stop = Arc::clone(&stop);
-        connection
-            .progress_handler(
-                1,
-                Some(move || progress_stop.load(std::sync::atomic::Ordering::Acquire)),
-            )
-            .expect("install progress handler");
-        let veto = Arc::clone(&stop);
-        connection
-            .commit_hook(Some(move || {
-                veto.load(std::sync::atomic::Ordering::Acquire)
-            }))
-            .expect("install commit hook");
-        connection
-            .execute_batch("CREATE TABLE probe (id INTEGER)")
-            .expect("initial commit");
-        stop.store(true, std::sync::atomic::Ordering::Release);
-        connection
-            .progress_handler(0, None::<fn() -> bool>)
-            .expect("remove progress handler");
-        assert!(matches!(
-            connection.execute("INSERT INTO probe VALUES (1)", []),
-            Err(rusqlite::Error::SqliteFailure(error, _))
-                if error.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_COMMITHOOK
-        ));
-        connection
-            .commit_hook(None::<fn() -> bool>)
-            .expect("remove commit hook");
-        let count: i64 = connection
-            .query_row("SELECT COUNT(*) FROM probe", [], |row| row.get(0))
-            .expect("readback");
-        assert_eq!(count, 0);
     }
 }

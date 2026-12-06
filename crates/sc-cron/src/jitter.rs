@@ -6,13 +6,15 @@
 //! upper bound is half the expression's period, capped at 30 minutes, so a
 //! jittered run never drifts into the following occurrence.
 
+#[cfg(feature = "async")]
 use crate::constants::MAX_JITTER;
 
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
-
+#[cfg(feature = "async")]
 use crate::CronExpr;
+#[cfg(feature = "async")]
+use chrono::{DateTime, Utc};
 
 /// Source of the random offset drawn when a schedule starts.
 ///
@@ -35,9 +37,9 @@ pub struct SystemJitter {
 }
 
 /// Legacy value constructor, retaining the fixed `sc-cron` Noop identity.
-#[allow(
+#[expect(
     non_upper_case_globals,
-    reason = "preserves existing unit-value constructor calls"
+    reason = "published 0.4.0 unit-value constructor SystemJitter; removal is a breaking change for the owner to schedule"
 )]
 pub const SystemJitter: SystemJitter = SystemJitter { logger: None };
 
@@ -65,14 +67,7 @@ impl SystemJitter {
     }
 
     fn unavailable(&self, error: &getrandom::Error) {
-        let default;
-        let logger = match &self.logger {
-            Some(logger) => logger,
-            None => {
-                default = crate::noop_logger();
-                &default
-            }
-        };
+        let logger = self.logger.clone().unwrap_or_else(crate::noop_logger);
         let event = crate::component_event(
             logger.service_name().clone(),
             "cron.jitter",
@@ -80,16 +75,11 @@ impl SystemJitter {
             sc_observability_types::Level::Warn,
             "failed",
             Some("JITTER_SOURCE_UNAVAILABLE"),
-            serde_json::json!({"error": error.to_string()})
-                .as_object()
-                .cloned()
-                .unwrap_or_default(),
+            serde_json::json!({"error": error.to_string()}),
         );
-        crate::worker::emit(logger, event, None);
+        crate::events::emit(&logger, event, None);
     }
-}
 
-impl SystemJitter {
     fn sample(
         &self,
         max: Duration,
@@ -193,6 +183,7 @@ mod seq {
 
 /// The jitter bound for `expr` as of `now`: half the gap between its next
 /// two occurrences, capped at [`MAX_JITTER`]; zero with fewer than two.
+#[cfg(feature = "async")]
 pub(crate) fn bound(expr: &CronExpr, now: DateTime<Utc>) -> Duration {
     let mut occurrences = expr.occurrences_after(&now);
     match (occurrences.next(), occurrences.next()) {
@@ -206,13 +197,14 @@ pub(crate) fn bound(expr: &CronExpr, now: DateTime<Utc>) -> Duration {
 
 /// Draws a jitter for `expr` from `source`: clamped to the bound and
 /// truncated to whole milliseconds, so it round-trips through a store.
+#[cfg(feature = "async")]
 pub(crate) fn draw(expr: &CronExpr, now: DateTime<Utc>, source: &dyn JitterSource) -> Duration {
     let max = bound(expr, now);
     let drawn = source.jitter(max).min(max);
     Duration::from_millis(u64::try_from(drawn.as_millis()).unwrap_or(0))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "async"))]
 mod tests {
     use super::*;
     use crate::test_observability::{recorder, row};

@@ -108,9 +108,9 @@ migration version strategy.
 
 Pre-publication consumer preflight runs static release source contracts and
 its active dependency guard. It cannot execute the registry-only generated
-proof before all seven public workspace crates are published. The qualified
+proof before all eight Rust crate publications are complete. The qualified
 kit has no consumer command hook after the crate-publication stage. The later `run-h0h`
-release owner must run the explicit proof after all seven publications and
+release owner must run the explicit proof after all eight Rust crate publications and
 before accepting the same-source release/tag evidence:
 
 ```sh
@@ -229,12 +229,13 @@ no published 0.4.0 crate depends on it. It is not listed as `publish=false`
 because the pinned kit's `list-publish-plan` emits every listed crate. The six
 original packages publish in order (sc-config, sc-transport, sc-command,
 sc-runtime, sc-cron, sc-cron-commands) and verify registry visibility. The
-SQLite helper also remains unpublished. The `publish-list` preflight
+SQLite helper also remained unpublished in 0.4.0. The `publish-list` preflight
 check (the kit's opt-in `check_publish_plan.py`) fails when the manifest publish
 list differs from the publishable crates and maturin projects.
-Lifting the hold for 0.5.0 means removing the Cargo flag, adding sc-storage to
-the consumer input as the first publication and re-running the installer. The
-Phase C handoff above records the earlier six-package release.
+The 0.5.0 prep lifts that hold and makes `sc-storage` and
+`sc-runtime-db-sqlite` publishable in positions 5 and 6, before `sc-cron` and
+`sc-cron-commands`. The Phase C handoff above records the earlier six-package
+release.
 
 ## 0.4.0 kit revision
 

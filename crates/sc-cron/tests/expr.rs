@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Expression and spec validation: everything is refused before anything is
 //! stored; five-field crontab expressions are read with crontab's meaning
 //! (REQ-CRON-0001, REQ-CRON-0015).
@@ -14,18 +16,24 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use sc_cron::{
-    CronError, CronExpr, MAX_EXPR_LEN, MAX_NAME_LEN, MAX_PAYLOAD_BYTES, MAX_TIMEOUT, ManualClock,
-    ScheduleLimits, ScheduleSpec, ScheduleStore, Scheduler, SeqJitter, SqliteScheduleStore,
+    BlockingCronStorage, CronError, CronExpr, MAX_EXPR_LEN, MAX_NAME_LEN, MAX_PAYLOAD_BYTES,
+    MAX_TIMEOUT, ManualClock, ScheduleLimits, ScheduleSpec, ScheduleStore, Scheduler, SeqJitter,
 };
 
 struct Fixture {
-    store: Arc<SqliteScheduleStore>,
-    scheduler: Scheduler<SqliteScheduleStore, ManualClock, SeqJitter>,
+    store: Arc<BlockingCronStorage>,
+    scheduler: Scheduler<BlockingCronStorage, ManualClock, SeqJitter>,
+}
+
+fn store() -> Arc<BlockingCronStorage> {
+    Arc::new(BlockingCronStorage::new(
+        sc_storage::blocking::conformance::BlockingMemoryStorage::new(),
+        ScheduleLimits::default(),
+    ))
 }
 
 fn fixture() -> Fixture {
-    let store =
-        Arc::new(SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store"));
+    let store = store();
     let clock = Arc::new(ManualClock::new(
         "2026-10-19T00:00:00Z".parse().expect("timestamp"),
     ));
@@ -111,8 +119,7 @@ fn still_refuses_four_fields_and_a_bad_five_field_expression() {
 
 /// The first run `start` stores for `expr` when the clock reads `now`.
 fn first_run(expr: &str, now: &str) -> String {
-    let store =
-        Arc::new(SqliteScheduleStore::open_in_memory(ScheduleLimits::default()).expect("store"));
+    let store = store();
     let clock = Arc::new(ManualClock::new(now.parse().expect("timestamp")));
     let scheduler = Scheduler::new(store, clock, Arc::new(SeqJitter::default()));
     let schedule = scheduler.start(spec(expr).expect("spec")).expect("start");

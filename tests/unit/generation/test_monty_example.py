@@ -21,6 +21,8 @@ INTERNAL = {
     "sc-runtime",
     "sc-cron",
     "sc-cron-commands",
+    "sc-runtime-db-sqlite",
+    "sc-storage",
 }
 
 
@@ -58,7 +60,7 @@ class MontyExampleTests(unittest.TestCase):
                 {name for name in dependencies if name in INTERNAL}, INTERNAL
             )
             for name in INTERNAL:
-                self.assertEqual(dependencies[name]["version"], "0.4.0")
+                self.assertEqual(dependencies[name]["version"], "0.5.0")
             for name in ("sc-observability", "sc-observability-types"):
                 self.assertEqual(dependencies[name]["version"], "=1.5.0")
         with tempfile.TemporaryDirectory(

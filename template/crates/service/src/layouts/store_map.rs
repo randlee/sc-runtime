@@ -3,6 +3,8 @@
 // Store layouts include this file. The no-database layout does not. The
 // comment is `//` because this file is included after `common.rs`.
 
+pub use schema::redact_url_credentials;
+
 fn store_code_name(code: schema::StoreCode) -> &'static str {
     match code {
         schema::StoreCode::Connection => "STORE.CONNECTION",

@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Embedder schedule row limit (ADR-RUN-0014).
 //!
 //! The clock is manual. Nothing waits on a timer.
@@ -12,9 +14,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use sc_cron::{
-    CronError, ManualClock, ScheduleLimits, ScheduleSpec, ScheduleStore, Scheduler, SeqJitter,
-    SqliteScheduleStore,
+    BlockingCronStorage, CronError, ManualClock, ScheduleLimits, ScheduleSpec, ScheduleStore,
+    Scheduler, SeqJitter,
 };
+use sc_storage::blocking::conformance::BlockingMemoryStorage;
 
 fn limits(rows: usize) -> ScheduleLimits {
     ScheduleLimits {
@@ -23,18 +26,16 @@ fn limits(rows: usize) -> ScheduleLimits {
 }
 
 fn open(
-    path: &std::path::Path,
+    memory: BlockingMemoryStorage,
     rows: ScheduleLimits,
-) -> Scheduler<SqliteScheduleStore, ManualClock, SeqJitter> {
-    Scheduler::open(
-        path,
-        rows,
+) -> Scheduler<BlockingCronStorage, ManualClock, SeqJitter> {
+    Scheduler::new(
+        Arc::new(BlockingCronStorage::new(memory, rows)),
         Arc::new(ManualClock::new(
             "2026-10-19T00:00:00Z".parse().expect("timestamp"),
         )),
         Arc::new(SeqJitter::default()),
     )
-    .expect("open")
 }
 
 fn spec(name: &str) -> ScheduleSpec {
@@ -56,9 +57,7 @@ fn invalid_spec(error: CronError) -> String {
 
 #[test]
 fn at_the_limit_a_new_name_is_invalid_and_replace_is_not() {
-    let root = tempfile::tempdir().expect("tempdir");
-    let path = root.path().join("cron.db");
-    let scheduler = open(&path, limits(1));
+    let scheduler = open(BlockingMemoryStorage::new(), limits(1));
     assert_eq!(scheduler.limits(), limits(1));
     assert_eq!(scheduler.store().limits(), limits(1));
 
@@ -98,8 +97,7 @@ fn at_the_limit_a_new_name_is_invalid_and_replace_is_not() {
 
 #[test]
 fn delete_frees_a_slot_for_a_new_name() {
-    let root = tempfile::tempdir().expect("tempdir");
-    let scheduler = open(&root.path().join("cron.db"), limits(1));
+    let scheduler = open(BlockingMemoryStorage::new(), limits(1));
     let first = scheduler.start(spec("alpha")).expect("first");
     scheduler
         .stop(first.id, first.generation, "deleted")
@@ -111,9 +109,7 @@ fn delete_frees_a_slot_for_a_new_name() {
 
 #[test]
 fn restarting_an_ended_name_claims_a_slot() {
-    let root = tempfile::tempdir().expect("tempdir");
-    let path = root.path().join("cron.db");
-    let scheduler = open(&path, limits(1));
+    let scheduler = open(BlockingMemoryStorage::new(), limits(1));
     let first = scheduler.start(spec("alpha")).expect("first");
     scheduler
         .stop(first.id, first.generation, "deleted")
@@ -130,8 +126,7 @@ fn restarting_an_ended_name_claims_a_slot() {
 
 #[test]
 fn unlimited_accepts_more_rows_than_the_template_default() {
-    let root = tempfile::tempdir().expect("tempdir");
-    let scheduler = open(&root.path().join("cron.db"), ScheduleLimits::default());
+    let scheduler = open(BlockingMemoryStorage::new(), ScheduleLimits::default());
     assert!(scheduler.limits().max_schedule_rows.is_none());
     for index in 0..12 {
         scheduler
@@ -140,7 +135,7 @@ fn unlimited_accepts_more_rows_than_the_template_default() {
     }
     assert_eq!(scheduler.store().list_active().expect("list").len(), 12);
 
-    let capped = open(&root.path().join("capped.db"), limits(10));
+    let capped = open(BlockingMemoryStorage::new(), limits(10));
     for index in 0..10 {
         capped.start(spec(&format!("c{index}"))).expect("under ten");
     }
@@ -151,15 +146,14 @@ fn unlimited_accepts_more_rows_than_the_template_default() {
 
 #[test]
 fn lowering_the_limit_keeps_existing_rows() {
-    let root = tempfile::tempdir().expect("tempdir");
-    let path = root.path().join("cron.db");
+    let memory = BlockingMemoryStorage::new();
     {
-        let scheduler = open(&path, ScheduleLimits::default());
+        let scheduler = open(memory.clone(), ScheduleLimits::default());
         scheduler.start(spec("alpha")).expect("alpha");
         scheduler.start(spec("beta")).expect("beta");
         scheduler.start(spec("gamma")).expect("gamma");
     }
-    let scheduler = open(&path, limits(1));
+    let scheduler = open(memory, limits(1));
     assert_eq!(scheduler.store().list_active().expect("kept").len(), 3);
     let detail = invalid_spec(scheduler.start(spec("delta")).expect_err("new name"));
     assert!(detail.contains("schedule row limit is 1"), "{detail}");

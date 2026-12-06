@@ -1,3 +1,5 @@
+#![cfg(all(feature = "async", feature = "blocking"))]
+
 //! Dropping `Scheduler::run_due_with`'s future aborts the runs it started
 //! (as a stopped worker's are), so a caller stopped by a signal leaves no
 //! run detached (RBP-F016).
@@ -62,10 +64,14 @@ async fn dropping_run_due_with_aborts_the_runs_it_started() {
         dropped_signal: Arc::clone(&dropped_signal),
     });
     let run = fixture.scheduler.run_due(job);
-    tokio::select! {
-        _ = run => panic!("the hanging run never ends by itself"),
-        () = started.notified() => {}
-    }
+    tokio::time::timeout(common::FAILURE_GUARD, async {
+        tokio::select! {
+            _ = run => panic!("the hanging run never ends by itself"),
+            () = started.notified() => {}
+        }
+    })
+    .await
+    .expect("run_due never reached the controlled job");
     // `run` is dropped here: its runs must be aborted.
     tokio::time::timeout(common::FAILURE_GUARD, dropped_signal.notified())
         .await
