@@ -36,7 +36,7 @@ async fn due_change<C: Clock, J: JitterSource>(
     generation: crate::Generation,
     change: Change,
 ) -> Result<bool, CronError> {
-    let cooperative = core.store.cooperative();
+    let cooperative = true;
     crate::async_store::scoped_call(
         Arc::clone(&core.store),
         Arc::clone(&core.controller),
@@ -52,7 +52,7 @@ async fn due_change<C: Clock, J: JitterSource>(
 async fn due_list<C: Clock, J: JitterSource>(
     core: &Core<C, J>,
 ) -> Result<Vec<Schedule>, CronError> {
-    let cooperative = core.store.cooperative();
+    let cooperative = true;
     crate::async_store::scoped_call(
         Arc::clone(&core.store),
         Arc::clone(&core.controller),
@@ -480,10 +480,7 @@ where
                 serde_json::json!({"error": error.to_string()}),
                 None,
             );
-            let allowed = !crate::async_store::persistence_requires_reconciliation(
-                core.store.cooperative(),
-                &error,
-            );
+            let allowed = !crate::async_store::persistence_requires_reconciliation(true, &error);
             let written = matches!(&error, CronError::Store(error) if error.transaction_outcome().is_some_and(|outcome| outcome.persistence == crate::PersistenceOutcome::Committed));
             (allowed, written)
         }
@@ -1108,10 +1105,8 @@ mod scoped_store_tests {
     struct IndeterminateNext {
         inner: Arc<CronStorage>,
     }
+    impl crate::async_store::sealed::Sealed for IndeterminateNext {}
     impl AsyncStore for IndeterminateNext {
-        fn cooperative(&self) -> bool {
-            true
-        }
         fn limits(&self) -> ScheduleLimits {
             self.inner.limits()
         }
@@ -1151,6 +1146,7 @@ mod scoped_store_tests {
         entered: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
         release: std::sync::Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
     }
+    impl crate::async_store::sealed::Sealed for HeldList {}
 
     struct HeldNext {
         inner: sc_storage::conformance::MemoryStorage,
@@ -1324,9 +1320,6 @@ mod scoped_store_tests {
         );
     }
     impl AsyncStore for HeldList {
-        fn cooperative(&self) -> bool {
-            true
-        }
         fn limits(&self) -> ScheduleLimits {
             self.inner.limits()
         }

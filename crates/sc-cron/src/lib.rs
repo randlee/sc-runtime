@@ -1,7 +1,7 @@
 //! A storage-backed cron scheduler with generation fencing.
 //!
 //! `sc-cron` runs a caller's [`Job`] on cron schedules kept in a
-//! [`ScheduleStore`]. It was extracted from an earlier in-house scheduler
+//! application storage. It was extracted from an earlier in-house scheduler
 //! and carries no consumer-specific type (REQ-CRON-0011): a
 //! schedule's input is an opaque JSON payload and every
 //! failure is a [`CronError`] with a stable [`code`](CronError::code).
@@ -41,10 +41,8 @@
 //!
 //! # Runtime requirements
 //!
-//! - [`Scheduler::start`] and [`Scheduler::stop`] remain synchronous for
-//!   [`ScheduleStore`] implementations. Application-supplied [`AsyncStore`]
-//!   adapters use [`Scheduler::start_async`] and [`Scheduler::stop_async`].
-//!   Legacy stores run on tokio's blocking pool through those async methods.
+//! - [`Scheduler::start`] and [`Scheduler::stop`] are synchronous with
+//!   [`BlockingCronStorage`]. [`CronStorage`] uses the async methods.
 //! - Run timeouts are cooperative (see [`Job`]); use a multi-thread tokio
 //!   runtime so a misbehaving job cannot stall the worker.
 //! - Stop the worker by awaiting [`WorkerHandle::shutdown`]; dropping the
@@ -124,7 +122,6 @@ pub use consumer_contract::operation_context_probe;
 pub use consumer_contract::{
     CronOperationFuture, CronOperations, EndSchedule, EndedSchedule, SchedulePage, ScheduleQuery,
     ScheduleSelection, ShutdownBudget, ShutdownReport, ShutdownStatus, StoreOperationContext,
-    StoreOperationSupport,
 };
 mod environment;
 mod error;

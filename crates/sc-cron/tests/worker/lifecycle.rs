@@ -42,14 +42,10 @@ async fn shutdown_timeout_joins_active_store_before_releasing_real_logger() {
         timed_out,
     });
     let lifetime = Arc::downgrade(&log);
-    let inner = BlockingCronStorage::new(
-        sc_storage::blocking::conformance::BlockingMemoryStorage::new(),
-        ScheduleLimits::default(),
-    );
-    let store = Arc::new(RecordingStore::from_inner(inner));
+    let store = Arc::new(RecordingStore::new());
     let clock = Arc::new(ManualClock::new(at("2026-10-19T00:00:00Z")));
     let scheduler = Scheduler::new_with_logger(
-        store.clone(),
+        store.scheduler_store(),
         clock,
         Arc::new(SeqJitter::default()),
         log.clone(),
@@ -143,7 +139,7 @@ async fn shutdown_timeout_joins_cancelled_child_before_releasing_logger() {
     let store = Arc::new(RecordingStore::new());
     let clock = Arc::new(ManualClock::new(at("2026-10-19T00:00:00Z")));
     let scheduler = Scheduler::new_with_logger(
-        store,
+        store.scheduler_store(),
         clock.clone(),
         Arc::new(SeqJitter::default()),
         log.clone(),
@@ -199,7 +195,7 @@ async fn shutdown_deadline_aborts_a_hung_run_and_records_nothing() {
         timed_out,
     });
     fixture.scheduler = Scheduler::new_with_logger(
-        fixture.store.clone(),
+        fixture.store.scheduler_store(),
         fixture.clock.clone(),
         fixture.jitter.clone(),
         log,

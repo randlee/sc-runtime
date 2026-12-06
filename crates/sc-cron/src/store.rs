@@ -28,22 +28,12 @@ use crate::{
 
 /// Durable storage for schedules and their run state.
 ///
-/// An open extension point: any crate may implement it. The bundled
-/// [`CronStorage`](crate::CronStorage) instead uses the asynchronous storage
-/// port. This trait is not sealed, so adding a required method is a breaking
-/// change for every implementor and bumps sc-cron's version; a new method
-/// either gets a default body that keeps the contract, or ships in a breaking
-/// release.
+/// The blocking store interface. Scheduler stores use the bundled adapters.
 pub trait ScheduleStore: Send + Sync {
-    /// Reports support for live operation scopes; legacy providers opt in explicitly.
-    fn operation_support(&self) -> crate::StoreOperationSupport {
-        crate::StoreOperationSupport::Legacy
-    }
-
     /// Executes work under a provider-owned cooperative scope.
     ///
     /// # Errors
-    /// The legacy default refuses before invoking the closure.
+    /// The default refuses before invoking the closure.
     fn with_operation_context<T>(
         &self,
         _context: &crate::StoreOperationContext,
@@ -57,10 +47,10 @@ pub trait ScheduleStore: Send + Sync {
         ))
     }
 
-    /// Queries a bounded ascending-id page without fabricating legacy history.
+    /// Queries a bounded ascending-id page.
     ///
     /// # Errors
-    /// The legacy default reports unsupported without querying storage.
+    /// The default reports unsupported without querying storage.
     fn query(&self, _query: &crate::ScheduleQuery) -> Result<crate::SchedulePage, CronError> {
         Err(crate::consumer_contract::unavailable(
             crate::error::StoreErrorReason::QueryUnsupported,

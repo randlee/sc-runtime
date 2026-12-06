@@ -31,7 +31,7 @@ fn secs(interval: Duration) -> i64 {
 /// A second scheduler over the fixture's store and clock: another process.
 fn elsewhere(fixture: &Fixture) -> TestScheduler {
     Scheduler::new(
-        Arc::clone(&fixture.store),
+        fixture.store.scheduler_store(),
         Arc::clone(&fixture.clock),
         Arc::new(SeqJitter::default()),
     )
@@ -112,11 +112,7 @@ async fn a_restart_made_elsewhere_is_noticed_within_the_poll() {
     fixture.store.wait_recorded(&second, RunOutcome::Ok).await;
     shutdown(worker).await;
     assert!(
-        !fixture
-            .store
-            .writes()
-            .iter()
-            .any(|write| matches!(write, common::Write::Next { changed: false, .. })),
+        fixture.store.unchanged_transactions().is_empty(),
         "no write was fenced: the poll replaced the old slot before its tick"
     );
 }

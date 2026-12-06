@@ -3,7 +3,7 @@
 A storage-backed cron scheduler for tokio, with generation fencing, per-schedule
 jitter and missed-tick handling.
 
-`sc-cron` runs a caller's `Job` on cron schedules kept in a `ScheduleStore`.
+`sc-cron` runs a caller's `Job` on cron schedules kept in application storage.
 It was extracted from an earlier in-house scheduler and carries no
 consumer-specific type: a schedule's input is an opaque JSON payload, and every
 failure is a `CronError` with a stable `code()`. Its temporary workspace edge is defaults-off `sc-command` for the nominal
@@ -103,10 +103,8 @@ where A: sc_storage::Storage<CronRow> + sc_storage::AtomicStorage + Send + std::
 
 Runtime notes:
 
-- `Scheduler::start` and `Scheduler::stop` remain synchronous for legacy
-  `ScheduleStore` implementations. Use `start_async` and `stop_async` with
-  application supplied `AsyncStore` adapters; legacy stores run on tokio's
-  blocking pool through those async methods.
+- `Scheduler::start` and `Scheduler::stop` are synchronous with
+  `BlockingCronStorage`. `CronStorage` supports the asynchronous methods.
 - Run timeouts are cooperative: a job should finish by the `deadline` it is
   handed. Use a multi-thread tokio runtime so a misbehaving job cannot stall
   the worker.
@@ -172,8 +170,7 @@ MSRV: Rust 1.98.1 (edition 2024), including the `monty` feature. License: MIT.
 
 ## Cooperative consumers and physical ownership
 
-Use `Scheduler::spawn_worker_cooperative` with a store declaring
-`StoreOperationSupport::Cooperative`. Obtain its independently cloneable
+Use `Scheduler::spawn_worker_cooperative` with a bundled cron store. Obtain its independently cloneable
 `WorkerStopControl` before moving the single `WorkerHandle` into the physical
 join owner. Its `operation_context()` is the shared scope for
 `start_with_context`, `stop_with_context`, `query_with_context`, or the native
@@ -257,59 +254,11 @@ physical ownership even after a cutoff. Neither SQLite native commit/fsync nor
 arbitrary Rust jobs, native code, or synchronous custom Monty hosts receive a
 hard physical completion bound.
 
-## Consumer-owned schedule schema
+## Consumer-owned storage
 
-The complete runnable example is
-[`ApplicationStore`](../../tests/integration/cron-consumer/src/lib.rs), exercised
-by [`application_schema.rs`](../../tests/integration/cron-consumer/tests/application_schema.rs).
-Run it from the repository root:
-
-```sh
-cargo test --manifest-path tests/integration/cron-consumer/Cargo.toml --test application_schema
-```
-
-The example implements the public `ScheduleStore` port. It keeps the bundled
-schedule database unchanged and persists an extra `tenant` field, keyed by
-schedule id and generation, in its own application database:
-
-```sql
-CREATE TABLE application_schedule (
-    schedule_id TEXT PRIMARY KEY,
-    generation INTEGER NOT NULL,
-    tenant TEXT NOT NULL
-);
-```
-
-`ApplicationStore::create` forwards the schedule write and persists the tenant.
-Its `query` forwards bounded current-row queries; `stop` forwards the existing
-generation fence. `tenant(id, generation)` reads the application field without
-adding application data to core `Schedule` or command DTOs. Tests schedule,
-query, end, restart, reject a stale generation, and reopen both databases to
-verify persistence.
-
-This example deliberately inherits the **legacy caller-owned lifecycle**.
-Its two databases are not one atomic transaction; the consumer owns reconciliation
-if its application write fails after the schedule write. Cooperative admission
-rejects this provider before invoking work. Its synchronous store methods run on
-the scheduler's blocking pool.
-The example does not claim the bundled cooperative shutdown contract.
-
-A forwarding cooperative provider must forward both `operation_support` and
-`with_operation_context`, preserve bounded query/fencing, and propagate the same
-live scope through **all** application persistence. For example, forwarding only
-the bundled operations while performing an unscoped metadata write would be an
-incorrect cooperative promise. Provider-specific cancellation/admission mechanisms
-are supported; SQLite hooks are not a requirement for a different store. The
-bundled row schema is an invariant of `CronStorage`, while a consumer-owned
-schema remains an open extension point.
-
-Applications may instead implement `CronOperations` or provide their own
-`CronExecutor` at the command projection seam. That transfers finite intake,
-physical joins, cancellation/deadline policy, generation conflicts, persistence
-accuracy, target authorization, and error mapping to the application. Budget
-values alone do not make arbitrary custom code cooperative. Direct legacy store
-and scheduler calls remain caller-owned; await legacy `WorkerHandle::shutdown`
-fully to join its worker, and independently join any direct legacy store tasks.
+Applications provide storage adapters to `CronStorage` or `BlockingCronStorage`.
+Applications may instead implement `CronOperations` or supply a `CronExecutor`
+at the command projection seam, taking ownership of its lifecycle and errors.
 
 The isolated consumer's default and `--features monty` execution tests use only
 `sc-cron` as their SDK, including `sc_cron::observability` for the exact nominal

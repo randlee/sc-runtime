@@ -1,4 +1,4 @@
-//! Internal async dispatch for application stores and the bundled port.
+//! Internal async dispatch for the bundled storage adapters.
 #[cfg(feature = "blocking")]
 use crate::ScheduleStore;
 use crate::{
@@ -29,9 +29,32 @@ pub enum Request {
     Flags(Vec<(ScheduleName, bool)>),
     Replace(NewSchedule, bool, Timestamp, Vec<(ScheduleName, bool)>),
 }
+pub(crate) mod sealed {
+    pub trait Sealed {}
+}
+
+impl sealed::Sealed for CronStorage {}
+#[cfg(feature = "blocking")]
+impl sealed::Sealed for crate::BlockingCronStorage {}
+
 /// Async schedule-store port used by the scheduler.
-pub trait AsyncStore: Send + Sync {
-    fn cooperative(&self) -> bool;
+///
+/// The implementations are the bundled storage adapters. Applications supply
+/// storage through `sc-storage` rather than implementing this scheduler port.
+///
+/// ```compile_fail
+/// use std::sync::Arc;
+/// use sc_cron::{AsyncStore, ScheduleLimits, StoreOperationContext};
+/// use sc_cron::store::{Reply, Request};
+/// struct External;
+/// impl AsyncStore for External {
+///     fn limits(&self) -> ScheduleLimits { ScheduleLimits::default() }
+///     fn execute(self: Arc<Self>, _: Request, _: Option<StoreOperationContext>) -> Reply {
+///         Box::pin(std::future::pending())
+///     }
+/// }
+/// ```
+pub trait AsyncStore: sealed::Sealed + Send + Sync {
     fn limits(&self) -> crate::ScheduleLimits;
     fn attach_logger(&self, _logger: sc_command::observability::SharedCanonicalLog) {}
     fn execute(self: Arc<Self>, request: Request, context: Option<StoreOperationContext>) -> Reply;
@@ -40,7 +63,7 @@ fn boxed<T: Send + 'static>(result: Result<T, CronError>) -> Result<Value, CronE
     result.map(|x| Box::new(x) as Value)
 }
 #[cfg(feature = "blocking")]
-fn sync_execute<S: ScheduleStore>(store: &S, request: Request) -> Result<Value, CronError> {
+fn sync_execute(store: &crate::BlockingCronStorage, request: Request) -> Result<Value, CronError> {
     match request {
         Request::Create(row, at) => boxed(store.create(&row, at)),
         Request::Get(id) => boxed(store.get(id)),
@@ -61,12 +84,9 @@ fn sync_execute<S: ScheduleStore>(store: &S, request: Request) -> Result<Value, 
     }
 }
 #[cfg(feature = "blocking")]
-impl<S: ScheduleStore + 'static> AsyncStore for S {
+impl AsyncStore for crate::BlockingCronStorage {
     fn limits(&self) -> crate::ScheduleLimits {
         ScheduleStore::limits(self)
-    }
-    fn cooperative(&self) -> bool {
-        self.operation_support() == crate::StoreOperationSupport::Cooperative
     }
     fn execute(self: Arc<Self>, request: Request, context: Option<StoreOperationContext>) -> Reply {
         Box::pin(async move {
@@ -94,9 +114,6 @@ impl AsyncStore for CronStorage {
     }
     fn attach_logger(&self, logger: sc_command::observability::SharedCanonicalLog) {
         CronStorage::attach_logger(self, logger);
-    }
-    fn cooperative(&self) -> bool {
-        true
     }
     fn execute(self: Arc<Self>, request: Request, context: Option<StoreOperationContext>) -> Reply {
         Box::pin(async move {

@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common::{Fixture, ScriptedJob, StopScript, name, shutdown, ts};
-use sc_cron::{CronError, DEFAULT_RELOAD_POLL, RunOutcome, Schedule, ScheduleStore, StopDecision};
+use sc_cron::{CronError, DEFAULT_RELOAD_POLL, RunOutcome, Schedule, StopDecision};
 
 fn rust(job: &Arc<ScriptedJob>) -> Arc<dyn sc_cron::Job> {
     let job: Arc<ScriptedJob> = Arc::clone(job);
@@ -184,8 +184,12 @@ async fn a_disable_made_elsewhere_stops_the_next_tick() {
             .set_enabled(&schedule.spec.name, false)
             .expect("disable")
     );
+    let before = fixture.store.unchanged_transactions().len();
     fixture.step(60).await;
-    fixture.store.wait_next_refused(&schedule).await;
+    fixture
+        .store
+        .wait_unchanged_after(schedule.id, before)
+        .await;
     fixture.step(120).await;
     shutdown(worker).await;
     assert_eq!(job.runs(), 0);

@@ -7,7 +7,7 @@
 //! tokio task that ticks every active schedule. `start` and `stop` signal it
 //! to reload, so a new schedule ticks without a restart.
 //!
-//! Scheduler operations are async; legacy synchronous stores run on tokio's
+//! Scheduler operations are async; the synchronous store runs on tokio's
 //! blocking pool so a busy provider does not block an executor thread.
 
 use std::sync::Arc;
@@ -610,7 +610,7 @@ where
     C: Clock + 'static,
     J: JitterSource + 'static,
 {
-    /// Stores a new schedule synchronously, preserving the legacy store API.
+    /// Stores a new schedule synchronously.
     pub fn start(&self, spec: ScheduleSpec) -> Result<Schedule, CronError> {
         let (schedule, now) = self.core.new_schedule(spec)?;
         let created = self
@@ -620,7 +620,7 @@ where
         Ok(created)
     }
 
-    /// Ends a schedule synchronously, preserving the legacy store API.
+    /// Ends a schedule synchronously.
     pub fn stop(
         &self,
         id: ScheduleId,
@@ -752,7 +752,7 @@ where
 impl<S: crate::async_store::AsyncStore + 'static, C: Clock + 'static, J: JitterSource + 'static>
     Scheduler<S, C, J>
 {
-    /// Constructs a scheduler from an application-supplied store.
+    /// Constructs a scheduler from a cron storage adapter.
     #[must_use]
     pub fn new(store: Arc<S>, clock: Arc<C>, jitter: Arc<J>) -> Self {
         Self::new_with_logger(store, clock, jitter, crate::noop_logger())
@@ -835,7 +835,7 @@ impl WorkerHandle {
     /// The deadline bounds cooperative work, not arbitrary native code or a
     /// synchronous store operation. A started blocking store call cannot be
     /// preempted by Tokio; shutdown awaits its actual completion. SQLite lock
-    /// waits use the configured busy timeout. Custom stores and native jobs must
+    /// waits use the configured busy timeout. Storage adapters and native jobs must
     /// cooperate. Await shutdown to completion before consuming logger shutdown;
     /// dropping this future cannot finish an asynchronous join.
     pub async fn shutdown(mut self, deadline: tokio::time::Instant) -> bool {

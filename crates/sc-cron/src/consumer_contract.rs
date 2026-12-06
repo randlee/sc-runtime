@@ -131,15 +131,6 @@ pub(crate) fn unavailable(reason: crate::error::StoreErrorReason) -> CronError {
         .into()
 }
 
-/// Cooperative store capability; legacy providers remain caller-owned.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum StoreOperationSupport {
-    /// Legacy methods provide no shared cancellation or commit admission.
-    Legacy,
-    /// Provider propagates the live context and owns physical completion.
-    Cooperative,
-}
-
 /// Absolute ordinary and terminal-cleanup cutoffs, checked by [`Self::new`].
 ///
 /// Consumers cannot bypass the ordering check with literal construction:

@@ -81,11 +81,6 @@ impl<S: Send + Sync + 'static, C: Clock + 'static, J: JitterSource + 'static> Sc
         F: FnOnce(crate::StoreOperationContext) -> Fut + Send + 'static,
         Fut: std::future::Future<Output = Result<T, CronError>> + Send + 'static,
     {
-        if !self.core.store.cooperative() {
-            return Err(crate::consumer_contract::unavailable(
-                crate::error::StoreErrorReason::ContextUnsupported,
-            ));
-        }
         let context = context.bind(Arc::clone(&self.core.controller));
         context.check()?;
         let guard =
@@ -98,13 +93,8 @@ impl<S: Send + Sync + 'static, C: Clock + 'static, J: JitterSource + 'static> Sc
     /// Starts a worker using the store's declared cooperative operation contract.
     ///
     /// # Errors
-    /// Refuses legacy stores before spawning tasks or loading rows.
+    /// Returns an error when stopping, outside a runtime, or already running.
     pub fn spawn_worker_cooperative(&self, job: Arc<dyn Job>) -> Result<WorkerHandle, CronError> {
-        if !self.core.store.cooperative() {
-            return Err(crate::consumer_contract::unavailable(
-                crate::error::StoreErrorReason::ContextUnsupported,
-            ));
-        }
         if self.core.controller.stopping() {
             return Err(crate::consumer_contract::unavailable(
                 crate::error::StoreErrorReason::Stopping,

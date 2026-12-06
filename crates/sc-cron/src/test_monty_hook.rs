@@ -13,9 +13,7 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use common::{Fixture, Write, idle_job, shutdown};
-use sc_cron::{
-    Clock, HookTarget, Job, RunOutcome, Schedule, ScheduleSpec, ScheduleStore, StopDecision,
-};
+use sc_cron::{Clock, HookTarget, Job, RunOutcome, Schedule, ScheduleSpec, StopDecision};
 use serde_json::{Value, json};
 
 const FAST: &str = r#"

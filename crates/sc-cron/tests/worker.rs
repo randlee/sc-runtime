@@ -24,11 +24,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use common::{RecordingStore, Write, at, ts, wait_on};
+use common::{RecordingStore, at, ts, wait_on};
 use sc_cron::{
     BlockingCronStorage, Clock, CronError, Generation, Job, ManualClock, MissedTickPolicy,
-    NewSchedule, RunOutcome, RunTimeout, Schedule, ScheduleLimits, ScheduleSpec, ScheduleStore,
-    Scheduler, SeqJitter, StopDecision, Timestamp, WorkerHandle,
+    NewSchedule, RunOutcome, RunTimeout, Schedule, ScheduleSpec, Scheduler, SeqJitter,
+    StopDecision, Timestamp, WorkerHandle,
 };
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -163,7 +163,7 @@ impl Job for TestJob {
     }
 }
 
-type TestScheduler = Scheduler<RecordingStore, ManualClock, SeqJitter>;
+type TestScheduler = Scheduler<BlockingCronStorage, ManualClock, SeqJitter>;
 
 struct Fixture {
     store: Arc<RecordingStore>,
@@ -192,7 +192,7 @@ impl Fixture {
         let store = Arc::new(RecordingStore::new());
         let clock = Arc::new(ManualClock::new(at("2026-10-19T00:00:00Z")));
         let jitter = Arc::new(SeqJitter::default());
-        let scheduler = Scheduler::new(store.clone(), clock.clone(), jitter.clone())
+        let scheduler = Scheduler::new(store.scheduler_store(), clock.clone(), jitter.clone())
             .with_missed_tick_policy(policy);
         Self {
             store,
@@ -467,19 +467,10 @@ async fn a_run_from_an_older_generation_cannot_record() {
     assert_eq!(restarted.id, first.id);
     assert_eq!(Some(restarted.generation), first.generation.next());
 
+    let before = fixture.store.unchanged_transactions().len();
     fixture.job.release();
-    let id = first.id;
-    fixture
-        .store
-        .wait_write("fenced record", |write| {
-            *write
-                == Write::Run {
-                    id,
-                    outcome: RunOutcome::Ok,
-                    changed: false,
-                }
-        })
-        .await;
+    // The released job is the only source of a fenced write at this point.
+    fixture.store.wait_unchanged_after(first.id, before).await;
     let row = fixture.row(&first);
     assert_eq!(row.generation, restarted.generation);
     assert_eq!(row.last_outcome, None);
@@ -829,7 +820,7 @@ async fn shutdown_deadline_with_a_busy_monty_feed_times_out_the_abortable_run() 
         timed_out,
     });
     let scheduler = Scheduler::new_with_logger(
-        store.clone(),
+        store.scheduler_store(),
         clock.clone(),
         Arc::new(SeqJitter::default()),
         recorder.clone(),

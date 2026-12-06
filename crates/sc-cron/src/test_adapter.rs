@@ -51,6 +51,70 @@ use std::sync::Arc;
 mod tests {
     use super::*;
 
+    #[cfg(feature = "blocking")]
+    type ListGate = Option<(std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>)>;
+
+    #[cfg(feature = "blocking")]
+    #[derive(Clone, Default)]
+    struct BlockingProbe {
+        inner: sc_storage::blocking::conformance::BlockingMemoryStorage,
+        creates: Arc<std::sync::atomic::AtomicUsize>,
+        list_gate: Arc<std::sync::Mutex<ListGate>>,
+    }
+
+    #[cfg(feature = "blocking")]
+    impl sc_storage::blocking::BlockingStorage<CronRow> for BlockingProbe {
+        fn read(&self, key: &[StorageValue]) -> Result<Option<CronRow>, StorageError> {
+            self.inner.read(key)
+        }
+        fn read_all(&self) -> Result<Vec<CronRow>, StorageError> {
+            self.inner.read_all()
+        }
+        fn write(&self, row: &CronRow) -> Result<(), StorageError> {
+            self.inner.write(row)
+        }
+    }
+
+    #[cfg(feature = "blocking")]
+    impl sc_storage::blocking::BlockingStorageQuery<CronRow> for BlockingProbe {
+        fn read_where(
+            &self,
+            filter: &sc_storage::Filter,
+            order: &sc_storage::Order,
+            limit: std::num::NonZeroU32,
+        ) -> Result<Vec<CronRow>, StorageError> {
+            self.inner.read_where(filter, order, limit)
+        }
+        fn count(&self, filter: &sc_storage::Filter) -> Result<u64, StorageError> {
+            <sc_storage::blocking::conformance::BlockingMemoryStorage as sc_storage::blocking::BlockingStorageQuery<CronRow>>::count(&self.inner, filter)
+        }
+        fn delete(&self, key: &[StorageValue]) -> Result<bool, StorageError> {
+            <sc_storage::blocking::conformance::BlockingMemoryStorage as sc_storage::blocking::BlockingStorageQuery<CronRow>>::delete(&self.inner, key)
+        }
+    }
+
+    #[cfg(feature = "blocking")]
+    impl sc_storage::blocking::BlockingAtomicStorage for BlockingProbe {
+        fn transaction<R, F>(&self, spec: TransactionSpec, producer: F) -> Result<R, StorageError>
+        where
+            F: FnMut(&mut sc_storage::blocking::BlockingTransaction<'_>) -> Result<R, StorageError>,
+        {
+            if spec.name() == "cron create" {
+                self.creates
+                    .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
+            if spec.name() == "cron list active"
+                && let Some((entered, release)) = self.list_gate.lock().unwrap().take()
+            {
+                entered.send(()).unwrap();
+                release
+                    .recv_timeout(crate::ManualClock::HANG_GUARD)
+                    .unwrap();
+            }
+            self.inner.transaction(spec, producer)
+        }
+    }
+
     struct HeldJob {
         entered: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
         dropped: Arc<std::sync::atomic::AtomicBool>,
@@ -163,10 +227,8 @@ mod tests {
         inner: Arc<crate::CronStorage>,
         release: tokio::sync::watch::Sender<bool>,
     }
+    impl crate::async_store::sealed::Sealed for BeforeSubmission {}
     impl crate::async_store::AsyncStore for BeforeSubmission {
-        fn cooperative(&self) -> bool {
-            true
-        }
         fn limits(&self) -> crate::ScheduleLimits {
             self.inner.limits()
         }
@@ -1677,100 +1739,14 @@ mod tests {
         assert_eq!(store.list_active().await.unwrap().len(), 1);
     }
 
+    #[cfg(feature = "blocking")]
     #[test]
     fn queued_closures_keep_permits_and_recheck_scope_before_first_physical_store_call() {
         let _hang_guard = HangGuard::new(
             "queued_closures_keep_permits_and_recheck_scope_before_first_physical_store_call",
         );
-        struct QueuedStore(std::sync::atomic::AtomicUsize);
-        impl crate::ScheduleStore for QueuedStore {
-            fn operation_support(&self) -> crate::StoreOperationSupport {
-                crate::StoreOperationSupport::Cooperative
-            }
-            fn with_operation_context<T>(
-                &self,
-                context: &crate::StoreOperationContext,
-                operation: impl FnOnce(&Self) -> Result<T, crate::CronError>,
-            ) -> Result<T, crate::CronError> {
-                context.check()?;
-                operation(self)
-            }
-            fn create(
-                &self,
-                _: &crate::NewSchedule,
-                _: crate::Timestamp,
-            ) -> Result<crate::Schedule, crate::CronError> {
-                self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                Err(crate::CronError::InvalidSpec("unexpected create".into()))
-            }
-            fn get(
-                &self,
-                _: crate::ScheduleId,
-            ) -> Result<Option<crate::Schedule>, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn list_active(&self) -> Result<Vec<crate::Schedule>, crate::CronError> {
-                Ok(vec![])
-            }
-            fn record_run(
-                &self,
-                _: crate::ScheduleId,
-                _: crate::Generation,
-                _: crate::Timestamp,
-                _: &crate::RunOutcome,
-            ) -> Result<bool, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn set_next(
-                &self,
-                _: crate::ScheduleId,
-                _: crate::Generation,
-                _: crate::Timestamp,
-            ) -> Result<bool, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn stop(
-                &self,
-                _: crate::ScheduleId,
-                _: crate::Generation,
-                _: crate::Timestamp,
-                _: &str,
-            ) -> Result<bool, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn set_enabled(
-                &self,
-                _: &crate::ScheduleName,
-                _: bool,
-            ) -> Result<bool, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn disable(
-                &self,
-                _: crate::ScheduleId,
-                _: crate::Generation,
-                _: crate::Timestamp,
-                _: &str,
-            ) -> Result<bool, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn set_enabled_many(
-                &self,
-                _: &[(crate::ScheduleName, bool)],
-            ) -> Result<bool, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn replace_and_set_enabled(
-                &self,
-                _: &crate::NewSchedule,
-                _: bool,
-                _: crate::Timestamp,
-                _: &[(crate::ScheduleName, bool)],
-            ) -> Result<Option<crate::Schedule>, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-        }
         use crate::ScheduleStore;
+        let probe = BlockingProbe::default();
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .max_blocking_threads(1)
@@ -1778,7 +1754,7 @@ mod tests {
             .build()
             .unwrap();
         runtime.block_on(async {
-            let scheduler = Arc::new(crate::Scheduler::new(Arc::new(QueuedStore(std::sync::atomic::AtomicUsize::new(0))), Arc::new(crate::SystemClock), Arc::new(crate::SystemJitter)).with_command_capacity(1).unwrap());
+            let scheduler = Arc::new(crate::Scheduler::new(Arc::new(crate::BlockingCronStorage::new(probe.clone(), crate::ScheduleLimits::default())), Arc::new(crate::SystemClock), Arc::new(crate::SystemJitter)).with_command_capacity(1).unwrap());
             let worker = scheduler.spawn_worker_cooperative(Arc::new(Noop)).unwrap();
             let control = worker.stop_control();
             let context = control.operation_context();
@@ -1797,10 +1773,11 @@ mod tests {
             worker.join_owned().await.unwrap();
             assert_eq!(context.state.counts(), (0, 0));
             assert!(scheduler.store().list_active().unwrap().is_empty());
-            assert_eq!(scheduler.store().0.load(std::sync::atomic::Ordering::SeqCst), 0, "cancelled scope never called create");
+            assert_eq!(probe.creates.load(std::sync::atomic::Ordering::SeqCst), 0, "cancelled scope never called create");
         });
     }
 
+    #[cfg(feature = "blocking")]
     #[test]
     fn physical_permit_survives_shutdown_of_its_async_runtime() {
         let _hang_guard = HangGuard::new("physical_permit_survives_shutdown_of_its_async_runtime");
@@ -1810,87 +1787,6 @@ mod tests {
                 if let Some(send) = self.0.take() {
                     let _ = send.send(());
                 }
-            }
-        }
-        struct BlockingStore {
-            entered: std::sync::mpsc::Sender<()>,
-            wait: std::sync::Mutex<std::sync::mpsc::Receiver<()>>,
-        }
-        impl crate::ScheduleStore for BlockingStore {
-            fn create(
-                &self,
-                _: &crate::NewSchedule,
-                _: crate::Timestamp,
-            ) -> Result<crate::Schedule, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn get(
-                &self,
-                _: crate::ScheduleId,
-            ) -> Result<Option<crate::Schedule>, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn list_active(&self) -> Result<Vec<crate::Schedule>, crate::CronError> {
-                self.entered.send(()).unwrap();
-                let _ = self.wait.lock().unwrap().recv();
-                Ok(vec![])
-            }
-            fn record_run(
-                &self,
-                _: crate::ScheduleId,
-                _: crate::Generation,
-                _: crate::Timestamp,
-                _: &crate::RunOutcome,
-            ) -> Result<bool, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn set_next(
-                &self,
-                _: crate::ScheduleId,
-                _: crate::Generation,
-                _: crate::Timestamp,
-            ) -> Result<bool, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn stop(
-                &self,
-                _: crate::ScheduleId,
-                _: crate::Generation,
-                _: crate::Timestamp,
-                _: &str,
-            ) -> Result<bool, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn set_enabled(
-                &self,
-                _: &crate::ScheduleName,
-                _: bool,
-            ) -> Result<bool, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn disable(
-                &self,
-                _: crate::ScheduleId,
-                _: crate::Generation,
-                _: crate::Timestamp,
-                _: &str,
-            ) -> Result<bool, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn set_enabled_many(
-                &self,
-                _: &[(crate::ScheduleName, bool)],
-            ) -> Result<bool, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
-            }
-            fn replace_and_set_enabled(
-                &self,
-                _: &crate::NewSchedule,
-                _: bool,
-                _: crate::Timestamp,
-                _: &[(crate::ScheduleName, bool)],
-            ) -> Result<Option<crate::Schedule>, crate::CronError> {
-                Err(crate::CronError::InvalidSpec("unused".into()))
             }
         }
         let (stopped, worker_stopped) = std::sync::mpsc::channel();
@@ -1908,10 +1804,12 @@ mod tests {
         let (release, wait) = std::sync::mpsc::channel();
         let mut release = Release(Some(release));
         let owner = controller.clone();
-        let store = Arc::new(BlockingStore {
-            entered,
-            wait: std::sync::Mutex::new(wait),
-        });
+        let probe = BlockingProbe::default();
+        *probe.list_gate.lock().unwrap() = Some((entered, wait));
+        let store = Arc::new(crate::BlockingCronStorage::new(
+            probe,
+            crate::ScheduleLimits::default(),
+        ));
         let _task = runtime.spawn(async move {
             owner
                 .run(guard, async move {

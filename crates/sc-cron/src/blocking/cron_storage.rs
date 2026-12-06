@@ -301,9 +301,6 @@ impl BlockingCronStorage {
     }
 }
 impl ScheduleStore for BlockingCronStorage {
-    fn operation_support(&self) -> crate::StoreOperationSupport {
-        crate::StoreOperationSupport::Cooperative
-    }
     fn with_operation_context<T>(
         &self,
         context: &StoreOperationContext,
