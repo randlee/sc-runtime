@@ -1,6 +1,6 @@
 # sc-cron Requirements
 
-Phase-h (2026-12-06, PRD revision 3): REQ-CRON-0101..0112 define the thin, async-only scheduler over sc-invoke (ADR-RUN-0025); the schedule row limit is ADR-RUN-0014. REQ-CRON-0001 and 0005 remain active; the other earlier records are retired and kept for history.
+Phase-h (2026-12-06, PRD revision 3): REQ-CRON-0101..0112 define the thin, async-only scheduler over sc-invoke (ADR-RUN-0025); the schedule row limit is ADR-RUN-0014. REQ-CRON-0001 and 0005 remain active; the other earlier records are superseded; superseded records that did not parse were deleted (Rand, 6 Dec 2026 14:40).
 
 ## REQ-CRON-0001: sc-cron is a workspace member layered on sc-runtime
 
@@ -30,41 +30,6 @@ sc-cron is an independent crate layered on sc-runtime (phase-g plan decision 5),
 
 - [ ] The workspace manifest lists `sc-cron` in its `members` array.
 - [ ] The `sc-runtime` crate's `Cargo.toml` has no `sc-cron` dependency entry.
-
-## REQ-CRON-0002: Normal crontab strings
-
-**Status:** Superseded  
-**Superseded By:** REQ-CRON-0102  
-**Version:** 0.1.0  
-**Created:** 2026-10-25  
-**Last Updated:** 2026-12-06  
-**Owner:** sc-runtime maintainers  
-
-Superseded on 2026-12-06 by the phase-h PRD.
-
-A schedule uses a normal crontab string of five fields: minute, hour, day of month, month, and day of week. `*/5 * * * *` means every fifth minute.
-
-## REQ-CRON-0003: Rust, Python, or Monty hook
-
-**Status:** Superseded  
-**Superseded By:** REQ-INV-0001  
-<!-- also superseded by REQ-INV-0002, REQ-INV-0003, REQ-INV-0004, REQ-INV-0005, REQ-INV-0006, REQ-INV-0007, REQ-INV-0008, REQ-MINV-0001, REQ-MINV-0002, REQ-MINV-0003, REQ-MINV-0004 -->
-**Version:** 0.1.0  
-**Created:** 2026-10-25  
-**Last Updated:** 2026-12-06  
-**Owner:** sc-runtime maintainers  
-
-Superseded on 2026-12-06 by the phase-h PRD.
-
-sc-cron is a general-purpose scheduler for application-defined jobs. A schedule row names an in-process `Job`, a Python module, or `Monty { source }` under optional feature `monty`. Python and Monty receive the `sc-cron.hook.v1` object with `protocol`, `event`, `schedule`, `payload`, and `deadline`. It has no consumer-specific beads, bd-cache, or ATM field. The crate exposes no HTTP route, MCP tool, or binary. The consumer owns that API and configures schedule limits; sc-cron does not read sc-config.
-
-Monty hosts are application-owned registrations in an immutable `MontyHostRegistry` installed with `Scheduler::with_monty_hosts`. The empty registry registers no application call. `MontyHostHandler: Send + Sync` accepts a `MontyHostCall` containing its validated `MontyHostName`, positional/keyword JSON arguments, schedule name, hook phase, and row deadline and returns `Result<serde_json::Value, CronError>`; matching closures are supported. `MontyHostName::new` validates the identifier and `as_str()` borrows it; registry keys use the same type while registration still accepts strings. Registration rejects invalid identifiers, duplicate names, and reserved `__hook`, `cron_stop`, and `cron_tick` bindings with `InvalidSpec`. Source can invoke registered functions but cannot install or replace handlers. An unregistered name fails with `HOST_UNDEFINED`. Bridge argument conversion and supplied CLI adapter shape rejection fail with `HOST_DENIED`; a custom handler's returned error, including `CronError::InvalidSpec`, records `HOST_CALL_FAILED` after configured-value redaction. Private typed dispatch preserves supplied-adapter errors without parsing custom error prose. The host checks the row deadline before and after a synchronous handler, but cannot preempt arbitrary application code.
-
-Phase B supplies opt-in `sc_compose_run(subcommand, args)` and `atm_run(subcommand, args)` adapters through this same registry. `ScComposeHostConfig` and `AtmHostConfig` select non-empty executable paths (defaults `sc-compose` and `atm`) and working directories (default the daemon directory captured at configuration). Each adapter accepts one command/subcommand string and an optional list of string arguments, with no keyword arguments. It forwards the non-empty command/subcommand followed by those ordered arguments directly as argv, never through a shell. Every command/subcommand is supported; flags including `--root` are forwarded unchanged. Neither adapter forces render arguments or temp-root staging. Scripts choose arguments, not the configured executable or working directory. Both adapters launch an owned asynchronous task using the shared `process::supervise_with_correlation` implementation, with row deadline, process-group termination, and `MAX_HOOK_OUTPUT_BYTES` per stream. The `drive_feed` blocking thread receives the result through a Tokio oneshot `blocking_recv`; it does not drive the runtime. The supervisor waits for child exit and pipe completion together until the row deadline, including when a descendant retains the pipes after the leader exits. Cleanup uses the shared `CHILD_REAP_TIMEOUT` and `CHILD_KILL_FAILED` events. A completed child returns `{stdout, stderr, exit_code}`, including nonzero exits; script code decides how that result affects its hook. A deadline expiration records `TimedOut`; spawn, decoding, and capture-limit failures record stable host errors. The adapters receive the resolved environment snapshot from ADR-RUN-0016. Neither CLI is required when its adapter is unused. `render_template` is not a product requirement; an internal helper may remain an implementation convenience without becoming a mandatory registered host function.
-
-MVP accepts application-supplied Monty source without signatures, a separate script-approval mechanism, or a consumer option enabling such a mechanism. Capability registration and environment policy are enforced independently. In-process Monty and custom Rust handlers retain stack-overflow, allocator-abort, panic, and non-cooperative deadline risks; they are not an isolation boundary for hostile code.
-
-The stop/tick ordering, generation fencing, retained REPL, interpreter-checkpoint VM limits, and joined shutdown behavior remain as specified by ADR-RUN-0013. Host calls use the production `drive_feed` resume loop; the cfg(test) helper is not a separate production path.
 
 ## REQ-CRON-0004: Schedule table created by the application
 
@@ -121,67 +86,6 @@ sc-cron keeps one error enum (phase-h PRD section 6 keeps REQ-CRON-0005). PRD re
 - [ ] The `CronError` declaration lists exactly the five variants above.
 - [ ] Every public method of `Cron` that can fail returns `Result<_, CronError>`.
 
-## REQ-CRON-0019: Explicit Python and Monty hook environment
-
-**Status:** Superseded  
-**Superseded By:** REQ-INV-0004  
-<!-- also superseded by REQ-CRON-0109 -->
-**Version:** 0.1.0  
-**Created:** 2026-10-28  
-**Last Updated:** 2026-12-06  
-**Owner:** sc-runtime maintainers  
-
-Superseded on 2026-12-06 by the phase-h PRD.
-
-Python and Monty schedule rows share one `HookEnvironment`; existing
-constructors default it to empty. A daemon-scoped `HookEnvironmentHost` names
-which daemon-process variables may be inherited, authorizes absolute `.env`
-files or canonical roots, and supplies an optional reference resolver. The
-generated administrator config exposes empty-by-default `allow_process`,
-`allow_dotenv_files`, and `allow_dotenv_roots` arrays. Every
-host default is empty. The crate never infers or captures an invoking caller's
-environment. The generated daemon passes a prebuilt host policy into scheduler
-composition so an application-provided resolver is preserved.
-
-Reference resolution receives the schedule name, variable name, opaque
-reference, and row deadline. The provider returns only `Denied`, `Unavailable`,
-missing, or a value; sc-cron emits no provider prose. Resolution is bounded by
-the row deadline, and expiration is `RunOutcome::TimedOut` before hook source
-runs.
-
-The schedule environment contains ordered absolute `.env` sources followed
-by name-keyed `Set`, `Reference`, or `Clear` operations. One immutable map is
-resolved before `cron.stop` and reused for `cron.tick`: allowlisted daemon
-values, then files in declaration order, then schedule operations. Explicit
-set values are canonical plaintext schedule data. Daemon, file, and reference
-values are never persisted. A non-empty environment on a Rust row is invalid;
-trusted Rust jobs keep their existing `Job` interface.
-
-Reference locators are non-secret plaintext registry metadata; only their
-resolved values remain external. Every intermediate/final map has at most 128
-entries, every stored/resolved value is at most 16 KiB, and the encoded final
-block is at most 32,000 UTF-8 bytes. Per-source oversize failures and aggregate
-`ENV_SNAPSHOT_LIMIT` failures are value-free.
-
-Python starts with exactly the resolved map rather than the daemon's complete
-environment. Monty source initialization and hook feeds answer `Getenv` and
-`GetEnviron` from the same map with ordinary absent/default behavior; every
-other OS call remains denied. Both sc_compose_run and atm_run children receive that map
-and do not inherit the daemon environment. sc-cron never mutates the daemon
-process environment. Full semantics, limits, file authorization, and the
-release-v1 schema baseline are [ADR-RUN-0016](../architecture.md).
-
-Every hook/provider-controlled failure detail or stop reason has each distinct
-non-empty resolved value replaced with `[REDACTED_ENV]` before byte capping and
-before fixed codes/recovery, outcomes, events, traces, or persisted reasons are
-assembled. Stable text, metadata, and the canonical environment configuration
-write are exempt; deliberate set values remain plaintext schedule data. Python
-output, Monty exception/return text, and both CLI adapters' stdout/stderr are included. Trusted
-direct callers may read raw public `HookOutput` fields, but `HookOutput` debug
-formatting omits their contents. This exact-value replacement mitigates
-accidental propagation; trusted hooks can transform or exfiltrate values and
-remain outside an untrusted-code boundary.
-
 ## NFR-CRON-0001: sc-cron links no database client
 
 **Status:** Deprecated  
@@ -209,96 +113,12 @@ Cron keeps its rows in the application's database through the storage traits and
 
 - [ ] `cargo tree -p sc-cron -e normal` lists no database client crate.
 
-## NFR-CRON-0002: Environment isolation and redaction
-
-**Status:** Deprecated  
-<!-- superseded by REQ-INV-0004, REQ-CRON-0110 (phase-h PRD) -->
-**Version:** 0.1.0  
-**Created:** 2026-10-28  
-**Last Updated:** 2026-12-06  
-**Owner:** sc-runtime maintainers  
-
-Superseded on 2026-12-06 by the phase-h PRD.
-
-Environment names use `[A-Za-z_][A-Za-z0-9_]*`. Construction, persistence,
-row decode, and execution enforce 256 bytes per name, 16 `.env` sources, 128 entries, 16 KiB per stored/resolved
-value, 4 KiB per reference locator/path, a 32,000-byte encoded final block, a
-256 KiB canonical document, and a 1 MiB dotenv file. Names,
-paths, values, and references are UTF-8 and NUL-free; ASCII case-fold name
-collisions are rejected on every platform. An allowlisted non-Unicode daemon
-value fails as `ENV_PROCESS_INVALID`. `.env` files are bounded UTF-8 data
-files: no interpolation, command substitution, duplicate names, or NUL.
-Canonical path authorization follows symlinks before checking an exact
-file/root policy; authorization precedes missing classification. Lookup and
-enumeration preserve spelling on Unix; Windows runtime keys are uppercased for
-both Python and Monty and lookup is case-insensitive, while stored config keeps
-the original spelling. Python, sc-compose, and ATM executables are resolved before
-child `PATH` is cleared: basenames use daemon launch `PATH`/Windows `PATHEXT`,
-absolute paths are retained, and relative paths with components use the
-daemon current directory captured when hook/host configuration is built.
-
-Set values, resolved values, file contents, and reference strings are never
-copied from those sources into configuration `Debug`, scheduled errors,
-recovery text, `RunOutcome`, tracing, canonical events, or persisted stop
-reasons. Stable metadata that happens to equal a short value is not rewritten.
-`ChildEnv`, `ChildSpec`, and `PythonHook` use value-free custom `Debug` just
-like the environment model. Direct `HookOutput` field access is the sole
-trusted raw-output exception. Tests make Python,
-Monty, both CLI adapter, and resolver paths echo canaries and prove redaction, positive
-delivery, and absence of a non-allowlisted daemon secret. Resolution performs
-file I/O off the async hot path, holds no store connection or synchronous lock
-across await, and calls no `std::env::set_var` or `std::env::remove_var`.
-
-The implemented registry builder uses `register(name, handler)`,
-`with_sc_compose(ScComposeHostConfig)`, and `with_atm(AtmHostConfig)`, each
-returning `Result<MontyHostRegistry, CronError>`. The generated development
-example and custom closure setup are in [monty-generated-example.md](monty-generated-example.md).
-The b-16 child environment is explicitly empty; the resolved-snapshot text
-above is the b-17 successor contract.
-
-
-### Shared hook environment implementation (B17)
-
-`sc-cron::HookEnvironment` is the validated, canonical schedule policy;
-`HookEnvironmentHost` is separately injected daemon authorization. Names use
-portable ASCII identifiers and reject ASCII case collisions. Administrator
-process-name, exact dotenv-file, and dotenv-root allowlists default empty.
-Absolute normalized file paths are authorized after canonicalization, including
-nearest-existing-ancestor resolution for missing suffixes. Bounded regular-file
-reads run on the blocking pool. The dotenv parser never evaluates shell or
-reads ambient values. Application-owned `EnvironmentReferenceResolver` receives
-schedule, variable, opaque locator, and row deadline; missing, denied, unavailable
-and invalid provider results use fixed value-free `ENV_REFERENCE` diagnostics.
-
-One occurrence resolves daemon → ordered files → Set/Reference/Clear into an
-immutable snapshot before stop, then reuses it for tick, Monty initialization,
-and both opt-in CLI adapters. Python starts with `ChildEnv::Only`; direct trusted
-callers can explicitly choose Inherit. Monty permits only environment OS reads,
-including top-level reads, and denies registered application host calls during
-initialization. Retained module globals initialize once per generation;
-function-time getenv uses the current occurrence. Executables resolve before
-child PATH clearing, independently of configured child working directories.
-Windows snapshot names are uppercase and getenv lookup ignores case. Rust jobs
-retain their application process environment and reject nonempty schedule policy.
-
-Explicit Set values and opaque reference metadata are intentional plaintext
-configuration. Resolved process/file/reference values never persist in registry
-writes. Runtime details and reasons redact distinct nonempty snapshot values,
-longest first, before caps and fixed diagnostic/recovery assembly. Debug exposes
-names/kinds/counts only; trusted raw HookOutput fields remain accessible.
-Exact replacement mitigates accidental disclosure and does not isolate hostile
-source. The complete first-release SQLite schema is version 1 with canonical
-`hook_environment` default `{"dotenv":[],"variables":{}}`; semantic schema checks
-reject incompatible unreleased development tables without migrating/overwriting.
-The library remains general purpose, with open application host registrations,
-no signing/approval gates, and no production dependency on sc-compose or ATM.
-
 ## Phase C approved target contract (planned, not implemented)
 
 The following additive requirements describe the approved next release; they
 do not claim current implementation or alter Phase B provenance. The existing
 core remains free of product HTTP/MCP/CLI APIs. A separate optional standard
-command adapter is permitted by ADR-RUN-0019.
+command adapter was permitted by a Phase C decision that phase-h removes (ADR-RUN-0025).
 
 ## REQ-CRON-0020: Schedule store on the storage traits, sync and async per feature
 

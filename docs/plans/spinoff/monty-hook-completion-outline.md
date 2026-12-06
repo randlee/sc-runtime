@@ -6,7 +6,7 @@
 
 > Historical discovery snapshot: Track B Monty is now on `develop` at merge
 > `240e445`. For binding host behavior use the landed b-10/b-11 documents,
-> ADR-RUN-0013 section 4, and REQ-CRON-0003; this outline is not authority.
+> ADR-RUN-0013 section 4, and ADR-RUN-0025; this outline is not authority.
 > The hardened disposition is already represented by b-13 through b-18.
 > Historical candidate ids below must not be dispatched as additional work.
 
@@ -42,7 +42,7 @@ allowlist does not satisfy the owner requirement that `sc-cron` be reusable by
 applications with their own Monty host calls. Resolve this inside existing
 sprint b-16 rather than adding another sprint:
 
-- Amend **ADR-RUN-0013 point 4**, **REQ-CRON-0003**, and
+- Amend **ADR-RUN-0013 point 4**, **ADR-RUN-0025**, and
   `docs/sc-cron/architecture.md` in lockstep around an embedder-owned registry
   of validated Monty host names and synchronous handlers.
 - Default to no registered application calls. Deny names that the embedding
@@ -66,7 +66,7 @@ This does not create a new b-13-style host sprint. b-16 already owns the Monty
 product surface and is widened to close the general-library interface before
 the environment work in b-17 consumes it.
 
-**Authority files:** `docs/architecture.md` (ADR-RUN-0013), `docs/sc-cron/requirements.md` (REQ-CRON-0003), `docs/plans/phase-b/sprint-b-10-sc-cron-monty-host-bridge.md` non-goals vs current product.
+**Authority files:** `docs/architecture.md` (ADR-RUN-0013), `docs/architecture.md` (ADR-RUN-0025), `docs/plans/phase-b/sprint-b-10-sc-cron-monty-host-bridge.md` non-goals vs current product.
 
 ### 2. Operational error surfaces — owned by b-15
 
@@ -139,7 +139,7 @@ shared Python/Monty environment boundary before release:
   rather than extended to v5.
 
 Binding authority is [ADR-RUN-0016](../../architecture.md),
-[REQ-CRON-0019](../../sc-cron/requirements.md), and
+[REQ-INV-0004](../../sc-invoke/requirements.md), and
 [sprint b-17](../phase-b/sprint-b-17-sc-cron-hook-environment.md).
 
 ## Reconciled ownership — not a sprint generator

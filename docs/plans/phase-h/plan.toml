@@ -19,7 +19,7 @@ anchors = "docs/plans/phase-h/anchors.json"
 # Beads (bd prefix run). Decisions are phase children (decisions.md).
 [beads]
 waves = ["run-qg3t", "run-3f8d", "run-49h5", "run-faw6"]
-decisions = ["run-phase-h.1", "run-phase-h.2", "run-phase-h.3", "run-phase-h.8"]
+decisions = ["run-phase-h.1", "run-phase-h.2", "run-phase-h.3", "run-phase-h.8"]  # all closed: .1 .2 .8 by Rand 14:40, .3 by Rand 14:49
 landing = ["run-phase-h.4", "run-phase-h.5", "run-phase-h.6", "run-phase-h.7"]
 plan_review = "run-phase-h.9"
 
@@ -29,34 +29,44 @@ f = "runl"
 n = "runt"
 h = "runs"
 
-# reduce = intent "How the phase runs" step 4. Targets are the PRD section 7
-# estimates and are UNFROZEN: Rand freezes them in decision bead run-phase-h.1.
+# reduce = intent "How the phase runs" step 4. Targets are the sc-lint per-crate limits
+# Rand set on 6 Dec 2026 14:40: expected optimal size (rev-3 scratch measurement)
+# + 10-20% headroom (15% used), rounded up to the nearest 10 (decision run-phase-h.1, closed).
 # Each entry renders as "<crate>:<target>" for the wave-end formula.
 [[reduce]]
 crate = "sc-cron"
-target = 900
-frozen = false
+optimal = 532
+target = 620
+frozen = true
 
 [[reduce]]
 crate = "sc-invoke"
-target = 600
-frozen = false
+optimal = 543
+target = 630
+frozen = true
 
 [[reduce]]
 crate = "monty-invoke"
-target = 700
-frozen = false
+optimal = 414
+target = 480
+frozen = true
 
 [[reduce]]
 crate = "sc-storage"
-target = 550
-frozen = false
+optimal = 303
+target = 350
+frozen = true
 
-# Not a reduce crate (atm-core copy kept for performance); its adapter budget is
-# decision bead run-phase-h.2 (+875 measured vs +150 estimate).
+# Not a reduce crate (atm-core copy kept for performance): 3940 baseline + ~121 raw SQL,
+# headroom on the delta only (decision run-phase-h.2, closed).
 [budget.sc-runtime-db-sqlite]
-target = "3922 + 150"
-frozen = false
+target = 4080
+frozen = true
+
+# Deleted in wave 1 (limit 0; sc-lint takes no zero budget, so the entry is removed).
+[budget.removed]
+crates = ["sc-cron (old)", "sc-cron-commands"]
+target = 0
 
 # Wave 0: scratch draft PRs into integrate/phase-h (base f7712de). Sources for C17.
 [wave0]

@@ -93,6 +93,7 @@ each waits until a project asks for it.
 ## REQ-RUN-0001: Repository layout: one workspace and its library crates
 
 **Status:** Active  
+**Version:** 0.1.0  
 
 ### Requirement Statement
 
@@ -109,12 +110,13 @@ The workspace members MUST be exactly these crates. Amended 2026-10-25 ([ADR-RUN
 | `crates/sc-runtime` | `sc-runtime` | daemon assembly: `Daemon::builder()`, `daemon.lock`, `DaemonFixture` |
 | `crates/sc-runtime-db-sqlite` | `sc-runtime-db-sqlite` | rusqlite write actor; one connection, one thread |
 | `crates/sc-cron` | `sc-cron` | SQLite-backed cron; the app registers the job |
-| `crates/sc-cron-commands` (Phase C target) | `sc-cron-commands` | optional standard cron DTOs and scheduler adapter; ADR-RUN-0019 |
+| `crates/sc-cron-commands` (Phase C target) | `sc-cron-commands` | optional standard cron DTOs and scheduler adapter; removed in phase-h (ADR-RUN-0025) |
 | `crates/sc-config-py` | `sc-config-py` | Python binding of `sc-config`, shipped only as the `sc-config` wheel; [REQ-CFGPY-0001](sc-config-py/requirements.md) |
 
 Phase C amendment: the new adapter member is planned, not yet implemented.
 Its default DTO graph and optional scheduler edge are defined by
-REQ-RUN-0332 and NFR-CRNC-0001; no reverse core command/runtime edge is allowed.
+REQ-RUN-0332; no reverse core command/runtime edge is allowed. Phase-h removes the
+adapter member (ADR-RUN-0025).
 
 The repository root MUST also contain these directories and files, none of
 which is a workspace member:
@@ -3863,7 +3865,7 @@ workflow bypass or publication authority follows from these declarations.
 
 ## NFR-RUN-0001: A CLI never links server-side dependencies
 
-**Phase C planned amendment, owned by c-1:** the closed generated-CLI allowlist
+Phase C planned amendment, owned by c-1: the closed generated-CLI allowlist
 below additionally permits defaults-only sc-cron-commands DTOs when standard
 cron commands are explicitly selected, directly or through api-types. This is
 the sole shared CronRequest identity, not a copied wire DTO. The exception
@@ -3871,10 +3873,11 @@ introduces no scheduler/server/SQLite/Tokio/Monty dependency through the adapter
 edge and changes
 none of the existing forbidden normal edges. C-3's isolated CLI graph proof
 and c-4's registry repetition verify the amended rule; default-off generation
-is unchanged. REQ-CRNC-0002/NFR-CRNC-0001 and ADR-RUN-0019 govern that narrow
-optional adapter edge.
+is unchanged. Phase-h removes that narrow optional adapter edge with the
+sc-cron-commands crate (ADR-RUN-0025).
 
 **Status:** Active  
+**Version:** 0.1.0  
 
 ### Requirement Statement
 
@@ -3920,7 +3923,7 @@ may contain `axum`, `rmcp`, and `sqlx` because cargo unifies the `server`
 feature. Splitting `sc-transport` and `sc-command` into client and server
 crates is rejected for v0.1. a-5 does not run that command. The measurement
 is the sprint a-1 evidence record in `docs/architecture.md`.  
-**OPEN:** the recipe or command by which a generated project builds and
+Open question: the recipe or command by which a generated project builds and
 releases its `cli` binary (so that it is built with `-p`) is not decided. The
 public recipes of the sc-lint 0.8.4 install do not include a build recipe.
 
@@ -4511,6 +4514,7 @@ into four different lists of banned constructs.
 ## NFR-RUN-0010: Daemon-process tests run on an isolated machine; no test daemon
 
 **Status:** Active  
+**Version:** 0.1.0  
 
 ### Requirement Statement
 
@@ -4591,11 +4595,11 @@ undecided ([REQ-TRN-0002](sc-transport/requirements.md)).
    v0.1 of this repository (decided by the owner). In v0.1 the isolated
    machine for this repository's own tests is the CI runner.
 
-**OPEN:** the standard wording of what `just test` runs is not decided: only
+Open question: the standard wording of what `just test` runs is not decided: only
 host-safe tests, or also the daemon-process tests by executing them inside an
 isolated machine when one can be started. It belongs to the standard SC
 `just` system (sc-lint) and applies to every repository, not only this one.  
-**OPEN:** beyond the binding Phase B generated SIGINT/SIGTERM scheme above,
+Open question: beyond the binding Phase B generated SIGINT/SIGTERM scheme above,
 how other tests of obligation 2 are selected and detect an isolated machine
 (a runner marker, cargo test filter, `#[ignore]`, or separate `just` recipe)
 is not decided. If that broader answer adds a `just` recipe, the closed

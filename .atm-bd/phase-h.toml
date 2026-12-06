@@ -23,7 +23,7 @@ stop = "atm cron end --phase h"
 [plugin]
 profile = "hexide_bd:PhaseProfile"
 root = "run-phase-h"
-reduce = ["sc-cron:900","sc-invoke:600","monty-invoke:700","sc-storage:550"]
+reduce = ["sc-cron:620","sc-invoke:630","monty-invoke:480","sc-storage:350"]
 scope = []
 hexide_root = ""
 consumers = []

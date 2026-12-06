@@ -155,7 +155,7 @@ schemes such as `keychain://` remain opaque and require an embedder resolver.
 The generated `cron::open` accepts the completed `HookEnvironmentHost`, so
 application resolver injection is not lost during final composition.
 See [ADR-RUN-0016](../architecture.md) and
-[REQ-CRON-0019](requirements.md).
+[REQ-INV-0004](../sc-invoke/requirements.md).
 
 Monty source defines `cron_stop(hook)` and `cron_tick(hook)`. One REPL is retained per schedule name while no feed is active, so module state survives ticks. The worker always calls stop before tick; `disable` or `delete` skips tick, and an external replacement, disable, delete, or shutdown after a continuing stop check skips tick and drops the REPL. A REPL is never dropped or replaced before its feed returns. Monty feed time uses `ResourceLimits::max_feed_duration`; it is observed at interpreter checkpoints, has no memory limit, and is not aborted by worker shutdown. This is trusted in-process code: stack-overflow and allocator-abort risks are accepted just as they are for a Rust `Job`.
 
@@ -347,8 +347,8 @@ no signing/approval gates, and no production dependency on sc-compose or ATM.
 
 ## Phase C target extension (planned)
 
-ADR-RUN-0018 adds cooperative owned operation/shutdown and bounded query;
-ADR-RUN-0019 permits a separate optional command adapter while preserving this
+Phase C added cooperative owned operation/shutdown and bounded query, and
+permitted a separate optional command adapter (both removed by ADR-RUN-0025) while preserving this
 core's no-product-API boundary. The exact planned callable and budget contract
 is [compatibility-contract.md](../plans/phase-c/compatibility-contract.md).
 REQ-CRON-0020/0021 preserve the existing schema, three hook targets,
@@ -381,7 +381,7 @@ cleanup. Initial 0.1.1 release observations remain historical. Rusqlite remains
 ### Application-owned context control (C1 QA1 correction)
 
 The existing WorkerStopControl type supplies the worker-independent factory
-and explicit application-completion acknowledgement frozen by ADR-RUN-0019
+and explicit application-completion acknowledgement frozen by the Phase C command-adapter decision
 and compatibility-contract.md. C1 owns the real ordinary-feature scope and
 notification construction; C5 owns its concrete framework-worker and native
 operation integration. No duplicate protocol, scheduler registry or dummy

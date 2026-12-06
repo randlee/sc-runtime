@@ -365,5 +365,5 @@ must justify any finding sent to the Phase D team.
 | SNA-MONTY-2 | ADR-RUN-0021; REQ-CRON-0001 | Transform and cron calling paths must not duplicate Monty implementation (PRD-MONTY-1). |
 | SNA-MONTY-3 | REQ-CRON-0001; NFR-CRON-0001 | Blanket workspace-dependency bans must not prevent cron using sc-monty; serialization remains a cron concern. |
 | SNA-MONTY-4 | ADR-RUN-0020; ADR-RUN-0021; REQ-CRON-0020; REQ-CRON-0021 | Later calling forms remain possible; transaction retry never authorizes replay of uncertain cron mutations. |
-| SNA-MONTY-5 | ADR-RUN-0021; REQ-CRON-0003 | Do not turn a schedule generation or transform binding into a permanent prohibition on replacing source. |
+| SNA-MONTY-5 | ADR-RUN-0021; ADR-RUN-0025 | Do not turn a schedule generation or transform binding into a permanent prohibition on replacing source. |
 | SNA-MONTY-6 | ADR-RUN-0021; REQ-CRON-0001 | Do not claim the type checker is integrated before its Rust interface is verified; no Phase D work follows from this draft. |

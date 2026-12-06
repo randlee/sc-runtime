@@ -21,8 +21,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -34,6 +34,22 @@
           "at": "2026-12-06T22:10:09+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint",
+              "faithful",
+              "self_contained",
+              "observable"
+            ]
+          }
         }
       ]
     },
@@ -55,8 +71,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -68,6 +84,22 @@
           "at": "2026-12-06T22:10:09+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "faithful",
+              "self_contained",
+              "single_constraint",
+              "observable"
+            ]
+          }
         }
       ]
     },
@@ -89,8 +121,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -102,6 +134,21 @@
           "at": "2026-12-06T22:10:09+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint",
+              "faithful",
+              "self_contained"
+            ]
+          }
         }
       ]
     },
@@ -123,8 +170,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -136,6 +183,22 @@
           "at": "2026-12-06T22:10:09+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint",
+              "faithful",
+              "self_contained",
+              "not phrased as a testable requirement"
+            ]
+          }
         }
       ]
     },
@@ -157,8 +220,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -170,6 +233,20 @@
           "at": "2026-12-06T22:10:09+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint",
+              "faithful"
+            ]
+          }
         }
       ]
     },
@@ -191,8 +268,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -204,6 +281,19 @@
           "at": "2026-12-06T22:10:09+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "needs_work",
+            "failing": [
+              "not phrased as a testable requirement"
+            ]
+          }
         }
       ]
     },
@@ -225,8 +315,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -238,6 +328,20 @@
           "at": "2026-12-06T22:10:09+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "faithful",
+              "not phrased as a testable requirement"
+            ]
+          }
         }
       ]
     },
@@ -259,8 +363,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -272,6 +376,19 @@
           "at": "2026-12-06T22:10:09+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "needs_work",
+            "failing": [
+              "faithful"
+            ]
+          }
         }
       ]
     },
@@ -293,8 +410,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -306,6 +423,20 @@
           "at": "2026-12-06T22:10:09+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint",
+              "faithful"
+            ]
+          }
         }
       ]
     },
@@ -327,8 +458,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -340,6 +471,19 @@
           "at": "2026-12-06T22:10:09+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "needs_work",
+            "failing": [
+              "not phrased as a testable requirement"
+            ]
+          }
         }
       ]
     },
@@ -361,8 +505,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -374,6 +518,19 @@
           "at": "2026-12-06T22:10:09+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "faithful"
+            ]
+          }
         }
       ]
     },
@@ -395,8 +552,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -408,6 +565,19 @@
           "at": "2026-12-06T22:10:09+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint"
+            ]
+          }
         }
       ]
     },
@@ -429,8 +599,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -442,6 +612,22 @@
           "at": "2026-12-06T22:10:10+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint",
+              "faithful",
+              "self_contained",
+              "not phrased as a testable requirement"
+            ]
+          }
         }
       ]
     },
@@ -463,8 +649,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -476,6 +662,21 @@
           "at": "2026-12-06T22:10:10+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint",
+              "self_contained",
+              "not phrased as a testable requirement"
+            ]
+          }
         }
       ]
     },
@@ -497,8 +698,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 2,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -510,6 +711,23 @@
           "at": "2026-12-06T22:10:10+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "faithful",
+              "single_constraint",
+              "observable",
+              "self_contained",
+              "not phrased as a testable requirement"
+            ]
+          }
         }
       ]
     }

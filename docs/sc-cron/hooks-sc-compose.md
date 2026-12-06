@@ -3,7 +3,7 @@
 This note defines the Phase B application-extension examples. sc-cron is a
 general-purpose scheduler; neither CLI is a required dependency or privileged
 class of job. Binding authority is [ADR-RUN-0013](../architecture.md),
-[REQ-CRON-0003](requirements.md), and approved ANC-027 through ANC-042.
+[ADR-RUN-0025](../architecture.md), and approved ANC-027 through ANC-042.
 
 ## Host registration
 

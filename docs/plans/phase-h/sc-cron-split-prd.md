@@ -362,16 +362,12 @@ Acceptance tests use controlled inputs only: no sleeps, timing races or load.
 | Record | Action | Becomes |
 | --- | --- | --- |
 | REQ-CRON-0001 cron layered on sc-runtime | Keep | |
-| REQ-CRON-0002 crontab strings | Retire | REQ-CRON-0102 |
-| REQ-CRON-0003 Rust, Python or Monty hook | Retire | REQ-INV-0001..0008, REQ-MINV-0001..0004 |
 | REQ-CRON-0004 schedule table created by the app | Retire | REQ-CRON-0101 |
 | REQ-CRON-0005 one error enum | Keep | |
-| REQ-CRON-0019 explicit hook environment | Retire | REQ-INV-0004, REQ-CRON-0109 |
 | REQ-CRON-0020 store on the storage traits, sync and async | Retire | REQ-CRON-0101 (cron is async only) |
 | REQ-CRON-0021 bounded schedule queries | Retire | `list` is bounded by the row limit (ADR-RUN-0014) |
 | NFR-CRON-0001 no database client | Retire | REQ-CRON-0101 |
-| NFR-CRON-0002 env isolation and redaction | Retire | REQ-INV-0004 (isolation), REQ-CRON-0110 (no env in logs) |
-| REQ-CRNC-0001, REQ-CRNC-0002, NFR-CRNC-0001 (sc-cron-commands) | Retire | the crate is removed; commands are sc-cron methods |
+| The three sc-cron-commands records | Deleted (Rand, 6 Dec 14:40: superseded and did not parse) | the crate is removed; commands are sc-cron methods |
 | REQ-STO-0001, 0003, 0005, 0012 | Retire | REQ-STO-0101..0105 (0003's conflict rerun moves into 0104) |
 | REQ-STO-0002 (row describes its table), 0004 (errors, `retryable()`), 0006 (conformance suite) | Keep | |
 | PRD-CRON-1..6 | Keep | PRD-CRON-2 now reads `Writer<CronRow>`; PRD-CRON-6 is the `input` JSON, enriched by the app's add command |
@@ -379,7 +375,8 @@ Acceptance tests use controlled inputs only: no sleeps, timing races or load.
 | PRD-MONTY-5 | Amend | bytecode cached in memory per invoker by SHA-256 (REQ-MINV-0002), no table |
 | ADR-RUN-0013 sc-cron is the SQLite cron crate | Amend | storage-generic through `Writer` |
 | ADR-RUN-0014 optional schedule row limit | Keep, amended | `Cron::with_max_schedules`; count in the insert's transaction; `LimitReached` |
-| ADR-RUN-0016, ADR-RUN-0018, ADR-RUN-0019 | Retire | ADR-RUN-0025 |
+| ADR-RUN-0016 | Retire | ADR-RUN-0025 |
+| Six superseded records that did not parse (crontab strings, hook kinds, hook environment, env isolation, cooperative operation, command adapter) | Deleted (Rand, 6 Dec 14:40: "delete superceeded records that do not parse") | REQ-CRON-0102, REQ-INV-0001..0008, REQ-MINV-0001..0004, REQ-INV-0004, REQ-CRON-0109, REQ-CRON-0110, ADR-RUN-0025 |
 | ADR-RUN-0023 one storage contract | Amend | ADR-RUN-0026 |
 | ADR-RUN-0024 public API | Amend | new crate rows (sc-invoke, monty-invoke) and storage rows; note added when ADR-RUN-0024 lands (draft on `records/adr-run-0024-api-develop`) |
 
@@ -387,19 +384,21 @@ Acceptance tests use controlled inputs only: no sleeps, timing races or load.
 
 The reduction comes from removing duplicated and unneeded machinery. The SQLite writer is an atm-core copy kept for performance and is not part of the reduction. Sketch counts are sc-lint production lines on the draft PRs into `integrate/phase-h`, zero exclusions. The sketches are partial (README and some records omitted, generated daemon wiring and the sqlx adapter not counted), so the numbers are not certified. Budgets stay estimates until Rand freezes them; a frozen budget is marked "(frozen)" in the Estimate column, and NFR-RUN-0102 gates only those.
 
+**Frozen limits (Rand, 6 Dec 2026 14:40):** each crate's sc-lint limit is its expected optimal size, the rev-3 scratch measurement, plus 10-20% headroom (15% used), rounded up to the nearest 10. sc-cron 532 → 620 (frozen); sc-invoke 543 → 630 (frozen); monty-invoke 414 → 480 (frozen); sc-storage traits 303 → 350 (frozen); sc-runtime-db-sqlite 3,940 baseline + ~121 raw SQL → 4,080 (frozen; headroom on the delta only); sc-cron-commands 0 (removed). The Estimate column below carries them for NFR-RUN-0102.
+
 | Crate | Today | Estimate | Sketch | Sketch notes |
 | --- | --- | --- | --- | --- |
-| sc-cron | 10,779 | 900 | 491 (#305) | async only, real SQLite; no persisted `next_due_at` yet (H13) |
-| sc-cron-commands | 711 | 0 | — | crate removed |
-| sc-invoke | 0 | 600 | 591 (#303) | built sync and async; sync to be dropped |
-| monty-invoke | 0 | 700 | 380 (#304) | built sync and async; sync to be dropped |
-| sc-storage | 682 | 550 | not sketched | 10 traits become `Reader`, `Writer`, `Tx`, `Transactional` per mode |
-| sc-runtime-db-sqlite | 3,922 | 3,922 + 150 | not sketched | copy unchanged; raw SQL on `Tx` added |
-| **Cron, invoke, Monty** | **11,490** | **2,200** | **1,462** | **−9,290 (−81%) at estimate** |
-| **Storage traits** | **682** | **550** | — | **−132 at estimate** |
+| sc-cron | 10,779 | 620 (frozen) | 532 (#305 1dd4710) | async only, real SQLite, persisted `next_due_at`; still on the old storage traits |
+| sc-cron-commands | 711 | 0 (removed) | — | crate removed |
+| sc-invoke | 0 | 630 (frozen) | 543 (#303 23b65e0) | async only |
+| monty-invoke | 0 | 480 (frozen) | 414 (#304 b0ec454) | async only |
+| sc-storage | 682 | 350 (frozen) | 303 (#306 6857d94) | 10 traits become `Reader`, `Writer`, `Tx`, `Transactional` per mode |
+| sc-runtime-db-sqlite | 3,922 | 4,080 (frozen) | +875 (#306 6857d94) | 3,940 baseline; ~121 raw SQL; the rest of the sketch is an old/new trait bridge the plan removes |
+| **Cron, invoke, Monty** | **11,490** | **1,730** | **1,489** | **−9,760 (−85%) at the limits** |
+| **Storage traits** | **682** | **350** | **303** | **−332 at the limit** |
 
 ## 8. Open items
 
 1. **sc-lint `record` directive.** `sc-lint-attributes` 0.8.9 has only boundary directives. REQ-STO-0106 (H5) depends on a `record("<ID>")` directive added in sc-lint first. Who takes it?
 2. **Hook benchmark threshold.** NFR-RUN-0101 reports monty-invoke, Python and bash latency, warm and cold. It is report-only until a threshold is approved.
-3. **Budget freeze.** After the sketches are updated to this revision (sync dropped from #303/#304, `next_due_at` in #305), Rand freezes the budgets.
+3. **Budget freeze.** Resolved (Rand, 6 Dec 2026 14:40): limits are the rev-3 scratch measurement + 10-20% headroom (15%), rounded up to 10; see section 7.

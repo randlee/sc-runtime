@@ -242,7 +242,7 @@ Plan item 4a needs a filtered, ordered, limited read through the storage query t
 - If `T::GENERATED_KEY` is false, `insert` MUST return the values of `KEY_COLUMNS` from the inserted row.
 - `Writer<T>` MUST provide `upsert`.
 - `Writer<T>` MUST provide `delete`.
-- `Writer<T>` MUST provide `delete_where` with a `Filter` argument.
+- `Writer<T>` MUST provide `delete_where`.
 
 ### Rationale
 

@@ -6,21 +6,21 @@ Intent: `docs/plans/phase-h/intent.md`
 
 | ID | Status | Summary | Stated |
 | --- | --- | --- | --- |
-| ANC-001 | proposed | reusable Hexide crates | 2026-12-06 |
-| ANC-002 | proposed | general and small | 2026-12-06 |
-| ANC-003 | proposed | Monty general, cron string in a table | 2026-12-06 |
-| ANC-004 | proposed | cron commands and job kinds | 2026-12-06 |
-| ANC-005 | proposed | failure is message + status | 2026-12-06 |
-| ANC-006 | proposed | sync/async by feature | 2026-12-06 |
-| ANC-007 | proposed | separate env per invoke | 2026-12-06 |
-| ANC-008 | proposed | no daemon env inheritance | 2026-12-06 |
-| ANC-009 | proposed | at-least-once is fine | 2026-12-06 |
-| ANC-010 | proposed | enable/disable | 2026-12-06 |
-| ANC-011 | proposed | hooks return JSON lines | 2026-12-06 |
-| ANC-012 | proposed | logging default, can be off | 2026-12-06 |
-| ANC-013 | proposed | no sync invoker | 2026-12-06 |
-| ANC-014 | proposed | wave review and triage | 2026-12-06 |
-| ANC-015 | proposed | loops only remove | 2026-12-06 |
+| ANC-001 | locked | reusable Hexide crates | 2026-12-06 |
+| ANC-002 | locked | general and small | 2026-12-06 |
+| ANC-003 | locked | Monty general, cron string in a table | 2026-12-06 |
+| ANC-004 | locked | cron commands and job kinds | 2026-12-06 |
+| ANC-005 | locked | failure is message + status | 2026-12-06 |
+| ANC-006 | locked | sync/async by feature | 2026-12-06 |
+| ANC-007 | locked | separate env per invoke | 2026-12-06 |
+| ANC-008 | locked | no daemon env inheritance | 2026-12-06 |
+| ANC-009 | locked | at-least-once is fine | 2026-12-06 |
+| ANC-010 | locked | enable/disable | 2026-12-06 |
+| ANC-011 | locked | hooks return JSON lines | 2026-12-06 |
+| ANC-012 | locked | logging default, can be off | 2026-12-06 |
+| ANC-013 | locked | no sync invoker | 2026-12-06 |
+| ANC-014 | locked | wave review and triage | 2026-12-06 |
+| ANC-015 | locked | loops only remove | 2026-12-06 |
 
 ## ANC-001
 
@@ -28,7 +28,7 @@ Anchor: Each phase-h crate is a reusable library that follows Hexide patterns an
 
 > sc-runtime is scaffolding and re-usable crates following hexide patterns
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: reusable Hexide crates
 
@@ -40,7 +40,7 @@ Anchor: Each phase-h crate implements the general solution at its smallest size;
 
 > a 1200 line optimal feature isn't 5000 lines. The 5000 line version will not perform better, be more modular, extensible. It is worse in every metric. I want general solution (small) not specific solution.
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: general and small
 
@@ -52,7 +52,7 @@ Anchor: monty-invoke runs Monty for any caller through the general Invoker trait
 
 > Monty is the only thing I really want + a table to save the cron string. Monty should be a general solution though, not cron only.
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: Monty general, cron string in a table
 
@@ -64,7 +64,7 @@ Anchor: sc-cron provides add, list, remove and trigger, and schedules can launch
 
 > Sure, I need add,list,remove,trigger. Launch a process/python/monty
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: cron commands and job kinds
 
@@ -76,7 +76,7 @@ Anchor: A failed run is reported as an error message plus an exit status or erro
 
 > Failure, 'error message + exit status'. Is sufficient.
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: failure is message + status
 
@@ -88,7 +88,7 @@ Anchor: Where a crate offers both sync and async code, Cargo feature flags selec
 
 > sync/async should be feature flagged
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: sync/async by feature
 
@@ -100,7 +100,7 @@ Anchor: Each invocation receives its own environment map passed in explicitly by
 
 > Every invoker gets a separate env
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: separate env per invoke
 
@@ -112,7 +112,7 @@ Anchor: A hook's child process does not inherit the daemon's environment.
 
 > Daemon env is dangerous
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: no daemon env inheritance
 
@@ -124,7 +124,7 @@ Anchor: After a daemon crash a scheduled job may run twice; no exactly-once mach
 
 > Running 2× on crash OK
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: at-least-once is fine
 
@@ -136,7 +136,7 @@ Anchor: Every schedule can be enabled and disabled.
 
 > Every scheduled item has enable/disable.
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: enable/disable
 
@@ -148,7 +148,7 @@ Anchor: A hook returns JSON lines that the calling app parses as actions, so hoo
 
 > we really want to return jsonl[] from hook calls. in atm, the jsonl[] is parsed as input. this eliminates the hook invoking the atm-cli or posting to http.
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: hooks return JSON lines
 
@@ -160,7 +160,7 @@ Anchor: Run logging is on by default, the app can turn it off or limit it to err
 
 > logging should be defaut w/ ability for user to disable or only log on error if it impacts performance. i.e. no logging for benchmarks
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: logging default, can be off
 
@@ -172,7 +172,7 @@ Anchor: sc-invoke, monty-invoke and sc-cron have no sync API; a sync CLI that ru
 
 > i don't see a realistic 'sync' invoker unless we wanted a cli which invoked a monty script.
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: no sync invoker
 
@@ -184,7 +184,7 @@ Anchor: Every phase-h wave except the final one has a hexide-review --aggressive
 
 > We must have hexide-review --aggressive on all waves (excluding the final which is conservative). hexide-bd-architect triage of every wave qa + hex-review findings mandetory.
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: wave review and triage
 
@@ -196,7 +196,7 @@ Anchor: Each review, fix, triage or redesign round removes complexity and adds n
 
 > The only thing loops should do is REMOVE complexity
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: proposed. Version 1.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
 
 Summary: loops only remove
 
