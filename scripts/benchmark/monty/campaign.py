@@ -25,6 +25,7 @@ from pathlib import Path
 _BENCH = Path(__file__).resolve().parent.parent
 if str(_BENCH) not in sys.path:
     sys.path.insert(0, str(_BENCH))
+from evidence import require_committed_reports  # noqa: E402
 from check_gate import GateHostError, assert_gate_host  # noqa: E402
 from check_gate import host_label as gate_host_label  # noqa: E402
 from render_report import (  # noqa: E402
@@ -401,6 +402,12 @@ def check_index(report_dir: Path) -> None:
 
 
 def run_bench() -> str:
+    if shutil.which("rustup") is None or shutil.which("sc-compose") is None:
+        raise CampaignError(
+            "Monty benchmark needs rustup and the sc-compose executable on PATH. "
+            "Install Rust 1.98.1 and sc-compose as described in "
+            ".claude/skills/benchmark-run/SKILL.md before running the campaign."
+        )
     cargo, rustc_version = monty_cargo()
     env = os.environ.copy()
     env["SC_CRON_BENCH"] = "1"
@@ -560,9 +567,13 @@ def publish(report_dir: Path) -> None:
 
 
 def run_campaign() -> dict:
+    try:
+        require_committed_reports()
+    except RuntimeError as exc:
+        raise CampaignError(str(exc)) from exc
     rustc_version = run_bench()
     harness = load_json(harness_json_path())
-    return package_campaign(
+    payload = package_campaign(
         report_dir=REPORT_DIR,
         harness=harness,
         html_path=harness_html_path(),
@@ -570,6 +581,10 @@ def run_campaign() -> dict:
         git_revision=git_sha(),
         rustc_version=rustc_version,
     )
+    print(
+        "Review, commit, and push all JSON, HTML and the index under site/reports/benchmark-monty/ before another campaign."
+    )
+    return payload
 
 
 def self_check() -> None:
@@ -797,7 +812,10 @@ def validate_gate(payload: dict) -> None:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Documentation: .claude/skills/benchmark-run/SKILL.md; runner: scripts/benchmark/monty/campaign.py. The Rust 1.98.1 release benchmark binary is built automatically by cargo.",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--index-only", action="store_true", help="regenerate index.html and exit"

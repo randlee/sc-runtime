@@ -1,0 +1,138 @@
+"""Deterministic tests for benchmark entry points and evidence safeguards."""
+
+import importlib.util
+import contextlib
+import hashlib
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class BenchmarkEntrypoints(unittest.TestCase):
+    def test_help_names_scripts_and_documentation(self):
+        for args, expected in (
+            ([], ("monty/campaign.py", "sqlite/run.py")),
+            (["monty", "--help"], ("benchmark-run/SKILL.md", "monty/campaign.py")),
+            (["sqlite", "--help"], ("sqlite-copy.md", "sqlite/build.py")),
+        ):
+            run = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/benchmark/benchmark.py"), *args],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            for item in expected:
+                self.assertIn(item, run.stdout)
+
+    def test_missing_probes_direct_to_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts/benchmark/sqlite/run.py"),
+                    "--probe-dir",
+                    tmp,
+                ],
+                capture_output=True,
+                text=True,
+            )
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("scripts/benchmark/sqlite/build.py", run.stderr)
+        self.assertIn("sqlite-copy.md", run.stderr)
+
+    def test_failed_measured_campaign_keeps_json_samples_and_html(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for source in (root / "runtime", root / "reference"):
+                source.mkdir()
+                subprocess.run(["git", "init", "-q", str(source)], check=True)
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(source),
+                        "-c",
+                        "user.name=Test",
+                        "-c",
+                        "user.email=test@example.test",
+                        "commit",
+                        "--allow-empty",
+                        "-qm",
+                        "source",
+                    ],
+                    check=True,
+                )
+            probes = root / "probes"
+            metadata = {}
+            for side in ("runtime", "reference"):
+                binary = probes / f"{side}-harness/target/release/{side}-probe"
+                binary.parent.mkdir(parents=True)
+                binary.write_text("probe")
+                binary.chmod(0o755)
+                sha = subprocess.check_output(
+                    ["git", "-C", str(root / side), "rev-parse", "HEAD"], text=True
+                ).strip()
+                metadata[side] = {
+                    "revision": sha,
+                    "sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
+                }
+            (probes / "probes.json").write_text(json.dumps(metadata))
+            runner = root / "runner.py"
+            runner.write_text(
+                "import json,sys; from pathlib import Path; print('sample', flush=True); Path(sys.argv[sys.argv.index('--output')+1]).write_text(json.dumps({'passed':False})); sys.exit(1)\n"
+            )
+            module = load("sqlite_run", ROOT / "scripts/benchmark/sqlite/run.py")
+            argv = [
+                "run.py",
+                "--runtime-source",
+                str(root / "runtime"),
+                "--reference-source",
+                str(root / "reference"),
+                "--probe-dir",
+                str(probes),
+            ]
+            with (
+                patch.object(module, "ROOT", root),
+                patch.object(module, "RUNNER", runner),
+                patch.object(module, "require_committed_reports"),
+                patch.object(sys, "argv", argv),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(module.main(), 1)
+            reports = root / "site/reports/benchmark-sqlite"
+            payload = json.loads(next(reports.glob("*.campaign.json")).read_text())
+            self.assertFalse(payload["passed"])
+            self.assertEqual((reports / payload["raw_samples"]).read_text(), "sample\n")
+            self.assertEqual(payload["probes"], metadata)
+            self.assertTrue(next(reports.glob("*.html")).is_file())
+            self.assertTrue((reports / "index.html").is_file())
+
+    def test_uncommitted_reports_block_next_campaign(self):
+        module = load("evidence", ROOT / "scripts/benchmark/evidence.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            report = root / "site/reports/benchmark-sqlite/run.campaign.json"
+            report.parent.mkdir(parents=True)
+            report.write_text("{}")
+            with patch.object(module, "ROOT", root):
+                with self.assertRaisesRegex(RuntimeError, "uncommitted"):
+                    module.require_committed_reports()
+
+
+if __name__ == "__main__":
+    unittest.main()

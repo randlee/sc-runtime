@@ -84,3 +84,36 @@ export SDKROOT="$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26
 CARGO_BUILD_JOBS=4 cargo +1.98.1 build --release --locked --manifest-path <runtime-harness>/Cargo.toml
 python3 <measured-campaign.py.txt> --runtime <runtime-probe> --reference <reference-probe> --runtime-source <clean-source-at-4b2a54b> --reference-source <clean-atm-core-at-08db61f4> --output <campaign.json> > <samples.jsonl> 2> <stderr.log>
 ```
+
+## Running a new campaign
+
+`just benchmark sqlite --help` describes the runner
+[`scripts/benchmark/sqlite/run.py`](../../../scripts/benchmark/sqlite/run.py).
+Use clean, committed source checkouts on the quiet `atmbench@rand-m5` host.
+The comparison source for this campaign is atm-core at `08db61f4f4e5057b1f6b77301a9a6766b2224a1d`;
+check out that revision in your own atm-core worktree. Install Rust 1.98.1 and,
+on macOS, select the appropriate Xcode SDK as above. From the sc-runtime
+checkout whose revision is to be measured:
+
+```sh
+python3 scripts/benchmark/sqlite/build.py --reference-source /path/to/atm-core
+just benchmark sqlite --reference-source /path/to/atm-core
+```
+
+The build script reconstructs both external harnesses from the archived source,
+manifest and lockfiles and builds the release binaries with `--locked` under
+`target/benchmark/sqlite/`. It records the source revisions and binary hashes;
+the runner rejects changed or missing binaries and dirty or changed checkouts.
+If dependencies or source versions no longer resolve with the archived locks,
+resolve and review that change before measuring; do not silently remove `--locked`.
+Build and measure without unrelated workload on the controlled host. The
+campaign alternates 40 samples and takes at least about 13 minutes.
+
+Every completed or failed campaign writes JSON, raw sample JSONL, an HTML
+report and index under `site/reports/benchmark-sqlite/`. Review **all** results,
+including failures and partial runs, then commit and push those files to a
+review branch. A subsequent campaign refuses to start while either benchmark's
+report directory contains uncommitted evidence. A file on disk or staged in
+Git is not published until its evidence commit is pushed. The existing release
+preflight's benchmark tag check does not independently validate SQLite reports;
+review the exact measured revision and evidence before release.

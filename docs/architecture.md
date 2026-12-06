@@ -2795,6 +2795,8 @@ Monty and sc-cron performance campaigns produce HTML and JSON under `site/report
 
 ### Consequences
 
+**Implementation status:** the current `benchmark-pass` preflight checks only for a versioned tag; it does not invoke the evidence verifier described in decision 4. Run the verifier and review SQLite evidence separately until that gap is resolved.
+
 Sprint `b-11` implements the skill, layout, `benchmark-gate`, and the `benchmark-pass` entry in publish preflight. Operators coordinate access to the `atmbench` account; agents run the documented procedure.
 
 ### Related Documents

@@ -53,3 +53,7 @@ test-generation:
 
 new dest *args:
     {{python}} scripts/new_project.py {{dest}} {{args}}
+
+# Run Monty or SQLite benchmarks; `just benchmark` describes scripts and docs.
+benchmark *args:
+    {{python}} scripts/benchmark/benchmark.py {{args}}

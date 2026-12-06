@@ -14,15 +14,20 @@ this skill is how an operator produces the next campaign.
 
 | Campaign | Command | Published under |
 |----------|---------|-----------------|
-| Monty compose hooks | `just --justfile scripts/benchmark/justfile benchmark-monty` | `site/reports/benchmark-monty/` |
+| Monty compose hooks | `just benchmark monty` | `site/reports/benchmark-monty/` |
+| SQLite paired write/transaction | `just benchmark sqlite` | `site/reports/benchmark-sqlite/` |
 
-Underlying harness: `crates/sc-cron/tests/sc_compose_bench.rs`. Interpretation
+Monty harness: `crates/sc-cron/tests/sc_compose_bench.rs`. Interpretation
 notes: `docs/sc-cron/hooks-sc-compose.md`.
 
 The harness writes HTML and JSON under `target/sc-compose-bench/`. The publisher
 turns those into immutable `{campaign-id}.campaign.json` and `{campaign-id}.html`
 files and regenerates `index.html` from every `*.campaign.json`. Default CI
 does not run this campaign.
+
+SQLite uses `scripts/benchmark/sqlite/build.py` and `scripts/benchmark/sqlite/run.py`; follow the build, controlled-host and evidence procedure in [the SQLite campaign documentation](../../../docs/benchmarks/phase-g/sqlite-copy.md). Use `just benchmark sqlite --help` for its arguments. The SQLite campaign currently uses the Phase G 46,000 writes/s criterion; it is not independently validated by the release tag check.
+
+The steps below describe Monty. `just benchmark` lists both campaigns. Every measured run, including failures, must be reviewed, committed and pushed with its JSON and HTML under the matching `site/reports/benchmark-*` directory; SQLite also retains raw JSONL. A new campaign refuses to start when either directory has uncommitted evidence.
 
 ## 1. Preflight
 
@@ -63,7 +68,7 @@ Run the recipe on `atmbench@rand-m5` (the SSH session from preflight when you
 were not already on that host):
 
 ```sh
-just --justfile scripts/benchmark/justfile benchmark monty
+just benchmark monty
 ```
 
 `benchmark-monty` is the same Monty campaign. The recipe runs release
@@ -137,7 +142,7 @@ reviews the committed campaign and identifies the measured source revision in
 the public QA report; it may tag that build using the existing release policy.
 No new tag namespace or signing process is required.
 
-Release preflight runs `python3 scripts/benchmark/check_release_evidence.py`.
+The optional release evidence verifier is `python3 scripts/benchmark/check_release_evidence.py`. The configured sc-publish preflight currently checks for the benchmark tag; it does not call this verifier or validate SQLite evidence.
 It verifies committed reports, canonical index, host/profile/tool metadata, all
 five cases, current baselines, and exact source equivalence. After measurement,
 only additions of benchmark campaign JSON/HTML and updates to their indexes
