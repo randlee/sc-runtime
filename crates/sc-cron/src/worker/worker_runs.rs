@@ -424,7 +424,7 @@ where
             }
             FeedResult::Delete(reason) => {
                 drop(done.session);
-                if !self.end(&schedule, &reason, correlation.clone()).await {
+                if self.end(&schedule, &reason, correlation.clone()).await == EndResult::Retry {
                     self.rebuild_later();
                 }
                 drop(guard);

@@ -55,6 +55,8 @@ use crate::{
 };
 
 mod event_rows;
+#[cfg(test)]
+mod reconciliation_tests;
 mod store_calls;
 mod worker_runs;
 
@@ -190,6 +192,13 @@ impl ReloadRetry {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EndResult {
+    Answered,
+    Retry,
+    Reconcile,
+}
+
 pub(crate) struct WorkerParts<C> {
     pub(crate) store: Arc<dyn crate::async_store::AsyncStore>,
     pub(crate) clock: Arc<C>,
@@ -234,6 +243,9 @@ pub(crate) struct Worker<C> {
     /// rebuilt from the row would run it again: no slot is built for these,
     /// and the write is retried until the store answers.
     pending_ends: Vec<(Schedule, RunCorrelation)>,
+    /// Final occurrences whose ending write has no known terminal result.
+    /// Suppress them until a successful read shows the generation inactive.
+    uncertain_ends: Vec<(crate::ScheduleId, crate::Generation)>,
     /// The most the worker waits between reloads.
     reload_poll: chrono::Duration,
     /// When the next periodic reload is due; `None` until the first reload
@@ -372,6 +384,7 @@ where
             retry: ReloadRetry::default(),
             write_retry: ReloadRetry::default(),
             pending_ends: Vec::new(),
+            uncertain_ends: Vec::new(),
             reload_poll: chrono::Duration::from_std(parts.reload_poll)
                 .unwrap_or(chrono::Duration::MAX),
             poll_due: None,
@@ -497,32 +510,35 @@ where
     }
 
     fn is_pending_end(&self, schedule: &Schedule) -> bool {
-        self.pending_ends
-            .iter()
-            .any(|(ending, _)| ending.id == schedule.id && ending.generation == schedule.generation)
+        self.uncertain_ends
+            .contains(&(schedule.id, schedule.generation))
+            || self.pending_ends.iter().any(|(ending, _)| {
+                ending.id == schedule.id && ending.generation == schedule.generation
+            })
     }
 
-    /// Ends a schedule whose last occurrence has run. If the store fails, the
-    /// write is retried with backoff and the schedule gets no slot meanwhile,
-    /// so it can never run again.
+    /// Ends a consumed final occurrence. Retryable failures back off; an
+    /// uncertain write is reconciled by reads. Neither can rebuild a slot.
     async fn end_exhausted(&mut self, schedule: &Schedule, correlation: RunCorrelation) {
-        if self.end(schedule, EXHAUSTED, correlation.clone()).await {
-            return;
+        match self.end(schedule, EXHAUSTED, correlation.clone()).await {
+            EndResult::Answered => {}
+            EndResult::Reconcile => self.uncertain_ends.push((schedule.id, schedule.generation)),
+            EndResult::Retry => {
+                if !self.is_pending_end(schedule) {
+                    self.pending_ends.push((schedule.clone(), correlation));
+                }
+                self.write_retry.failed(self.clock.now());
+            }
         }
-        if !self.is_pending_end(schedule) {
-            self.pending_ends.push((schedule.clone(), correlation));
-        }
-        self.write_retry.failed(self.clock.now());
     }
 
-    /// Retries the ending writes that failed.
+    /// Retries only ending writes known to be safe to repeat.
     async fn retry_ends(&mut self) {
         for (schedule, correlation) in std::mem::take(&mut self.pending_ends) {
             if self.stop_requested() {
                 self.pending_ends.push((schedule, correlation));
-            } else if !self.end(&schedule, EXHAUSTED, correlation.clone()).await {
-                self.pending_ends.push((schedule, correlation));
-                self.write_retry.failed(self.clock.now());
+            } else {
+                self.end_exhausted(&schedule, correlation).await;
             }
         }
     }
@@ -570,6 +586,10 @@ where
     /// slot's in-flight run must reach `drain` and be recorded, not be
     /// cancelled by dropping its slot.
     async fn merge(&mut self, rows: Vec<Schedule>) {
+        self.uncertain_ends.retain(|&(id, generation)| {
+            rows.iter()
+                .any(|row| row.is_active() && row.id == id && row.generation == generation)
+        });
         let mut previous = std::mem::take(&mut self.slots);
         for schedule in rows.into_iter().filter(|schedule| schedule.is_active()) {
             if let Some(index) = previous.iter().position(|slot| {
@@ -832,7 +852,7 @@ where
         match result {
             Ok(Report::Delete(reason)) => {
                 self.slots.remove(index);
-                if !self.end(&schedule, &reason, correlation.clone()).await {
+                if self.end(&schedule, &reason, correlation.clone()).await == EndResult::Retry {
                     self.rebuild_later();
                 }
                 return true;
@@ -981,7 +1001,7 @@ where
         schedule: &Schedule,
         reason: &str,
         correlation: RunCorrelation,
-    ) -> bool {
+    ) -> EndResult {
         let (id, generation) = (schedule.id, schedule.generation);
         let at = self.now_stamp();
         let owned = reason.to_owned();
@@ -1016,11 +1036,15 @@ where
                     serde_json::json!({"error": error.to_string()}),
                     correlation.as_ref(),
                 );
-                return self.persistence_requires_reconciliation(&error);
+                return if self.persistence_requires_reconciliation(&error) {
+                    EndResult::Reconcile
+                } else {
+                    EndResult::Retry
+                };
             }
         }
         self.write_answered();
-        true
+        EndResult::Answered
     }
 
     /// Disables the schedule on its stop check's say-so; fenced like every write.
