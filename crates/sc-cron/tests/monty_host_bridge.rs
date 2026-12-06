@@ -225,13 +225,15 @@ async fn source_cannot_install_or_replace_a_handler() {
 }
 
 #[cfg(unix)]
-fn executable(body: &str) -> (tempfile::TempDir, std::path::PathBuf) {
-    use std::os::unix::fs::PermissionsExt;
+fn script(body: &str) -> (tempfile::TempDir, std::path::PathBuf) {
     let dir = tempfile::tempdir().expect("fixture");
     let path = dir.path().join("cli");
     std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).expect("write fixture");
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).expect("chmod");
     (dir, path)
+}
+#[cfg(unix)]
+fn script_arg(path: &std::path::Path) -> String {
+    serde_json::to_string(path.to_str().expect("UTF-8 fixture path")).expect("script literal")
 }
 #[cfg(unix)]
 fn compose(program: &std::path::Path) -> MontyHostRegistry {
@@ -242,32 +244,49 @@ fn compose(program: &std::path::Path) -> MontyHostRegistry {
 #[cfg(unix)]
 #[tokio::test]
 async fn compose_non_render_argv() {
-    let (_dir, program) = executable("printf '%s\\n' \"$@\"");
-    let source = "    result = sc_compose_run('extract', ['--root', '/unchanged path', '$(echo bad)', '--flag=x'])\n    if result['stdout'] != 'extract\\n--root\\n/unchanged path\\n$(echo bad)\\n--flag=x\\n':\n        raise RuntimeError(result['stdout'])";
-    assert_eq!(run(compose(&program), source, BUDGET).await, RunOutcome::Ok);
+    let (_dir, path) = script("printf '%s\\n' \"$@\"");
+    let source = format!(
+        "    result = sc_compose_run({}, ['extract', '--root', '/unchanged path', '$(echo bad)', '--flag=x'])\n    if result['stdout'] != 'extract\\n--root\\n/unchanged path\\n$(echo bad)\\n--flag=x\\n':\n        raise RuntimeError(result['stdout'])",
+        script_arg(&path)
+    );
+    assert_eq!(
+        run(compose(std::path::Path::new("/bin/sh")), &source, BUDGET).await,
+        RunOutcome::Ok
+    );
 }
 #[cfg(unix)]
 #[tokio::test]
 async fn atm_argv() {
-    let (_dir, program) = executable("printf '%s\\n' \"$@\"");
+    let (_dir, path) = script("printf '%s\\n' \"$@\"");
     let registry = MontyHostRegistry::new()
-        .with_atm(AtmHostConfig::new(program).expect("config"))
+        .with_atm(AtmHostConfig::new("/bin/sh").expect("config"))
         .expect("atm");
-    assert_eq!(run(registry, "    result = atm_run('agent', ['list'])\n    if result['stdout'] != 'agent\\nlist\\n':\n        raise RuntimeError('argv')", BUDGET).await, RunOutcome::Ok);
+    let source = format!(
+        "    result = atm_run({}, ['agent', 'list'])\n    if result['stdout'] != 'agent\\nlist\\n':\n        raise RuntimeError('argv')",
+        script_arg(&path)
+    );
+    assert_eq!(run(registry, &source, BUDGET).await, RunOutcome::Ok);
 }
 #[cfg(unix)]
 #[tokio::test]
 async fn cli_nonzero_result() {
-    let (_dir, program) = executable("printf 'out'; printf 'err' >&2; exit 7");
-    assert_eq!(run(compose(&program), "    result = sc_compose_run('any')\n    if result != {'stdout': 'out', 'stderr': 'err', 'exit_code': 7}:\n        raise RuntimeError('result')", BUDGET).await, RunOutcome::Ok);
+    let (_dir, path) = script("printf 'out'; printf 'err' >&2; exit 7");
+    let source = format!(
+        "    result = sc_compose_run({}, ['any'])\n    if result != {{'stdout': 'out', 'stderr': 'err', 'exit_code': 7}}:\n        raise RuntimeError('result')",
+        script_arg(&path)
+    );
+    assert_eq!(
+        run(compose(std::path::Path::new("/bin/sh")), &source, BUDGET).await,
+        RunOutcome::Ok
+    );
 }
 #[cfg(unix)]
 #[tokio::test]
 async fn cli_cwd_and_empty_environment() {
-    let (dir, program) = executable("printf '%s\\n' \"${HOME-absent}\"; pwd");
+    let (dir, path) = script("printf '%s\\n' \"${HOME-absent}\"; pwd");
     let registry = MontyHostRegistry::new()
         .with_sc_compose(
-            ScComposeHostConfig::new(&program)
+            ScComposeHostConfig::new("/bin/sh")
                 .expect("config")
                 .with_working_directory(dir.path())
                 .expect("cwd"),
@@ -275,7 +294,8 @@ async fn cli_cwd_and_empty_environment() {
         .expect("registry");
     let cwd = dir.path().canonicalize().expect("canonical cwd");
     let source = format!(
-        "    result = sc_compose_run('anything')\n    if result['stdout'] != {}:\n        raise RuntimeError(result['stdout'])",
+        "    result = sc_compose_run({}, ['anything'])\n    if result['stdout'] != {}:\n        raise RuntimeError(result['stdout'])",
+        script_arg(&path),
         serde_json::to_string(&format!("absent\n{}\n", cwd.display())).expect("literal")
     );
     assert_eq!(run(registry, &source, BUDGET).await, RunOutcome::Ok);
@@ -283,6 +303,8 @@ async fn cli_cwd_and_empty_environment() {
 #[cfg(unix)]
 #[tokio::test]
 async fn invalid_adapter_shape_is_denied_before_spawn() {
+    let root = tempfile::tempdir().expect("fixture root");
+    let missing = root.path().join("missing-cli");
     for invocation in [
         "sc_compose_run('')",
         "sc_compose_run(1)",
@@ -290,7 +312,7 @@ async fn invalid_adapter_shape_is_denied_before_spawn() {
         "sc_compose_run('x', args=[])",
         "sc_compose_run('x', [], 3)",
     ] {
-        let registry = compose(std::path::Path::new("/absent/b16-cli"));
+        let registry = compose(&missing);
         code(
             &run(registry, &format!("    {invocation}"), BUDGET).await,
             "HOST_DENIED",
@@ -300,13 +322,10 @@ async fn invalid_adapter_shape_is_denied_before_spawn() {
 #[cfg(unix)]
 #[tokio::test]
 async fn cli_spawn_failure() {
+    let root = tempfile::tempdir().expect("fixture root");
+    let missing = root.path().join("missing-cli");
     code(
-        &run(
-            compose(std::path::Path::new("/absent/b16-cli")),
-            "    sc_compose_run('anything')",
-            BUDGET,
-        )
-        .await,
+        &run(compose(&missing), "    sc_compose_run('anything')", BUDGET).await,
         "HOST_SPAWN",
     );
 }
@@ -316,9 +335,10 @@ async fn cli_output_cap() {
     for stream in ["", " >&2"] {
         let body =
             format!("i=0; while [ \"$i\" -lt 70000 ]; do printf x{stream}; i=$((i+1)); done");
-        let (_dir, program) = executable(&body);
+        let (_dir, path) = script(&body);
+        let source = format!("    sc_compose_run({}, ['anything'])", script_arg(&path));
         code(
-            &run(compose(&program), "    sc_compose_run('anything')", BUDGET).await,
+            &run(compose(std::path::Path::new("/bin/sh")), &source, BUDGET).await,
             "HOST_OUTPUT",
         );
     }
@@ -342,9 +362,8 @@ fn registry_order_is_irrelevant_and_handler_trait_is_object_safe() {
 #[cfg(unix)]
 #[tokio::test]
 async fn checked_generated_example_uses_both_opt_in_adapters() {
-    let (_dir, program) = executable("exit 0");
-    let registry = compose(&program)
-        .with_atm(AtmHostConfig::new(&program).expect("ATM config"))
+    let registry = compose(std::path::Path::new("/usr/bin/true"))
+        .with_atm(AtmHostConfig::new("/usr/bin/true").expect("ATM config"))
         .expect("both adapters");
     struct RecordingResolver;
     #[async_trait::async_trait]
