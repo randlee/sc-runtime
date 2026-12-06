@@ -127,8 +127,6 @@ where
 
 #[cfg(test)]
 mod tests {
-    use std::future::Future;
-
     use schema::{EngineStore, OpenConfig, RowRecord, StoreCode, StoreError, TableName};
 
     use super::{insert_local_widget_row, sync_shared_rows};
@@ -136,30 +134,23 @@ mod tests {
     struct FailingRemote;
 
     impl EngineStore for FailingRemote {
-        fn open(
-            _: &OpenConfig,
-        ) -> impl Future<Output = Result<Self, StoreError>> + Send {
-            async { Ok(Self) }
+        async fn open(_: &OpenConfig) -> Result<Self, StoreError> {
+            Ok(Self)
         }
 
-        fn read_rows(
-            &self,
-            _: &TableName,
-        ) -> impl Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
-            async { Ok(Vec::new()) }
+        async fn read_rows(&self, _: &TableName) -> Result<Vec<RowRecord>, StoreError> {
+            Ok(Vec::new())
         }
 
-        fn write_rows(
+        async fn write_rows(
             &self,
             _: &TableName,
             _: &[RowRecord],
-        ) -> impl Future<Output = Result<(), StoreError>> + Send {
-            async {
-                Err(StoreError::new(
-                    StoreCode::Unavailable,
-                    "controlled remote copy failure",
-                ))
-            }
+        ) -> Result<(), StoreError> {
+            Err(StoreError::new(
+                StoreCode::Unavailable,
+                "controlled remote copy failure",
+            ))
         }
     }
 
