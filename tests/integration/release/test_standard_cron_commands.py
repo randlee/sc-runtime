@@ -49,7 +49,7 @@ def consumer_schema_manifest(source, registry):
 
 
 def prepare_consumer_schema(app, registry):
-    # Execute C5's existing public application-schema example unchanged in this consumer.
+    # Execute the public blocking-storage consumer test unchanged in this consumer.
     source = ROOT / "tests/integration/cron-consumer"
     proof = app / ".c4-consumer-schema-proof"
     shutil.copytree(source / "src", proof / "src")
@@ -88,9 +88,6 @@ fn database() -> sc_runtime_db_sqlite::SharedDb {
 }
 fn schedule_store() -> sc_cron::CronStorage {
     sc_cron::CronStorage::new(database(), sc_cron::ScheduleLimits::default())
-}
-fn blocking_schedule_store() -> sc_cron::BlockingCronStorage {
-    sc_cron::BlockingCronStorage::new(database(), sc_cron::ScheduleLimits::default())
 }
 
 fn request(command: &str, body: Value) -> Value {
@@ -234,10 +231,10 @@ fn find_envelope(value: &Value) -> Option<&Value> {
     }
 }
 
-use sc_cron::{
-    CronError, Generation, NewSchedule, RunOutcome, Schedule, ScheduleId, ScheduleName,
-    SchedulePage, ScheduleQuery, ScheduleStore, Timestamp,
-};
+use sc_cron::ScheduleStore;
+use sc_storage::blocking::{BlockingAtomicStorage, BlockingStorage, BlockingStorageQuery, BlockingTransaction};
+use sc_storage::{Filter, Order, StorageError, StorageValue, TransactionSpec};
+use std::num::NonZeroU32;
 
 async fn mixed_fixture<S, C, J>(
     start: impl FnOnce(sc_runtime_db_sqlite::SharedDb) -> Result<daemon::composition::CronRuntime<S, C, J>, sc_cron::CronError>
@@ -391,8 +388,9 @@ enum GateMode {
     Query,
     AfterCreate,
 }
+#[derive(Clone)]
 struct GateStore {
-    store: sc_cron::BlockingCronStorage,
+    database: sc_runtime_db_sqlite::SharedDb,
     mode: GateMode,
     entered: std::sync::mpsc::Sender<()>,
     gate: Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>,
@@ -402,13 +400,16 @@ impl GateStore {
         let (entered, received) = std::sync::mpsc::channel();
         (
             Arc::new(Self {
-                store: blocking_schedule_store(),
+                database: database(),
                 mode,
                 entered,
                 gate: Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new())),
             }),
             received,
         )
+    }
+    fn scheduler_store(&self) -> Arc<sc_cron::BlockingCronStorage> {
+        Arc::new(sc_cron::BlockingCronStorage::new(self.clone(), sc_cron::ScheduleLimits::default()))
     }
     fn hold(&self) {
         self.entered.send(()).unwrap();
@@ -433,90 +434,37 @@ impl Drop for ReleaseGate {
     }
 }
 
-impl ScheduleStore for GateStore {
-    fn operation_support(&self) -> sc_cron::StoreOperationSupport {
-        self.store.operation_support()
+impl BlockingStorage<sc_cron::CronRow> for GateStore {
+    fn read(&self, key: &[StorageValue]) -> Result<Option<sc_cron::CronRow>, StorageError> {
+        self.database.read(key)
     }
-    fn with_operation_context<T>(
-        &self,
-        context: &sc_cron::StoreOperationContext,
-        operation: impl FnOnce(&Self) -> Result<T, CronError>,
-    ) -> Result<T, CronError> {
-        self.store
-            .with_operation_context(context, |scoped| operation(&Self {
-                store: scoped.clone(), mode: self.mode, entered: self.entered.clone(),
-                gate: Arc::clone(&self.gate),
-            }))
+    fn read_all(&self) -> Result<Vec<sc_cron::CronRow>, StorageError> {
+        self.database.read_all()
     }
-    fn query(&self, query: &ScheduleQuery) -> Result<SchedulePage, CronError> {
-        if matches!(self.mode, GateMode::Query) {
-            self.hold();
-        }
-        self.store.query(query)
+    fn write(&self, row: &sc_cron::CronRow) -> Result<(), StorageError> {
+        self.database.write(row)
     }
-    fn create(&self, schedule: &NewSchedule, at: Timestamp) -> Result<Schedule, CronError> {
-        let row = self.store.create(schedule, at)?;
-        if matches!(self.mode, GateMode::AfterCreate) {
-            self.hold();
-        }
-        Ok(row)
+}
+impl BlockingStorageQuery<sc_cron::CronRow> for GateStore {
+    fn read_where(&self, filter: &Filter, order: &Order, limit: NonZeroU32) -> Result<Vec<sc_cron::CronRow>, StorageError> {
+        self.database.read_where(filter, order, limit)
     }
-    fn get(&self, id: ScheduleId) -> Result<Option<Schedule>, CronError> {
-        self.store.get(id)
+    fn count(&self, filter: &Filter) -> Result<u64, StorageError> {
+        <sc_runtime_db_sqlite::SharedDb as BlockingStorageQuery<sc_cron::CronRow>>::count(&self.database, filter)
     }
-    fn list_active(&self) -> Result<Vec<Schedule>, CronError> {
-        self.store.list_active()
+    fn delete(&self, key: &[StorageValue]) -> Result<bool, StorageError> {
+        <sc_runtime_db_sqlite::SharedDb as BlockingStorageQuery<sc_cron::CronRow>>::delete(&self.database, key)
     }
-    fn record_run(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        outcome: &RunOutcome,
-    ) -> Result<bool, CronError> {
-        self.store.record_run(id, generation, at, outcome)
-    }
-    fn set_next(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        next: Timestamp,
-    ) -> Result<bool, CronError> {
-        self.store.set_next(id, generation, next)
-    }
-    fn stop(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        reason: &str,
-    ) -> Result<bool, CronError> {
-        self.store.stop(id, generation, at, reason)
-    }
-    fn set_enabled(&self, name: &ScheduleName, enabled: bool) -> Result<bool, CronError> {
-        self.store.set_enabled(name, enabled)
-    }
-    fn disable(
-        &self,
-        id: ScheduleId,
-        generation: Generation,
-        at: Timestamp,
-        reason: &str,
-    ) -> Result<bool, CronError> {
-        self.store.disable(id, generation, at, reason)
-    }
-    fn set_enabled_many(&self, flags: &[(ScheduleName, bool)]) -> Result<bool, CronError> {
-        self.store.set_enabled_many(flags)
-    }
-    fn replace_and_set_enabled(
-        &self,
-        schedule: &NewSchedule,
-        enabled: bool,
-        at: Timestamp,
-        flags: &[(ScheduleName, bool)],
-    ) -> Result<Option<Schedule>, CronError> {
-        self.store
-            .replace_and_set_enabled(schedule, enabled, at, flags)
+}
+impl BlockingAtomicStorage for GateStore {
+    fn transaction<R, F>(&self, spec: TransactionSpec, producer: F) -> Result<R, StorageError>
+    where F: FnMut(&mut BlockingTransaction<'_>) -> Result<R, StorageError> {
+        let query = matches!(self.mode, GateMode::Query) && spec.name() == "cron query";
+        let after_create = matches!(self.mode, GateMode::AfterCreate) && spec.name() == "cron create";
+        if query { self.hold(); }
+        let result = BlockingAtomicStorage::transaction(&self.database, spec, producer);
+        if after_create && result.is_ok() { self.hold(); }
+        result
     }
 }
 
@@ -570,7 +518,7 @@ async fn shared64_is_physical_across_mixed_uis_executors_and_dropped_waiters() {
     let root = tempfile::tempdir().unwrap();
     let (store, received) = GateStore::new(GateMode::Query);
     let scheduler = Scheduler::new(
-        Arc::clone(&store),
+        store.scheduler_store(),
         Arc::new(SystemClock),
         Arc::new(SystemJitter),
     );
@@ -670,7 +618,7 @@ async fn already_committed_mutation_remains_owned_and_never_claims_rollback() {
     let root = tempfile::tempdir().unwrap();
     let (store, received) = GateStore::new(GateMode::AfterCreate);
     let scheduler = Scheduler::new(
-        Arc::clone(&store),
+        store.scheduler_store(),
         Arc::new(SystemClock),
         Arc::new(SystemJitter),
     );
@@ -695,7 +643,7 @@ async fn already_committed_mutation_remains_owned_and_never_claims_rollback() {
     });
     await_entries(received, 1).await;
     assert_eq!(
-        store.store.list_active().unwrap().len(),
+        store.scheduler_store().list_active().unwrap().len(),
         1,
         "commit physically happened before cutoff"
     );
@@ -726,7 +674,7 @@ async fn already_committed_mutation_remains_owned_and_never_claims_rollback() {
     physical_join.await.unwrap();
     assert!(
         store
-            .store
+            .scheduler_store()
             .get(sc_cron::ScheduleId::new(1))
             .unwrap()
             .is_some()
@@ -758,7 +706,7 @@ async fn finite_override_validation_precedes_worker_startup() {
     }
     let (store, received) = GateStore::new(GateMode::Query);
     let scheduler = sc_cron::Scheduler::new(
-        Arc::clone(&store),
+        store.scheduler_store(),
         Arc::new(sc_cron::SystemClock),
         Arc::new(sc_cron::SystemJitter),
     );
@@ -1128,7 +1076,7 @@ class StandardCronCompositionTests(unittest.TestCase):
                 "--manifest-path",
                 str(proof / "Cargo.toml"),
                 "--test",
-                "application_schema",
+                "blocking_store",
             ],
             cwd=app,
             env=env,
