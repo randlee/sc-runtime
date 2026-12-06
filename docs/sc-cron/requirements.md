@@ -281,7 +281,7 @@ command adapter is permitted by ADR-RUN-0019.
 ## REQ-CRON-0020: Schedule store on the storage traits, sync and async per feature
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-04
 **Last Updated:** 2026-12-05
 **Owner:** pyr
@@ -295,6 +295,8 @@ command adapter is permitted by ADR-RUN-0019.
 - `CronStorage` MUST implement `AsyncStore`.
 - With the cargo feature `blocking` enabled, `BlockingCronStorage` MUST implement `ScheduleStore`.
 - `BlockingCronStorage` MUST take its adapter as `BlockingStorageQuery<CronRow> + BlockingAtomicStorage`.
+- Only `CronStorage` and `BlockingCronStorage` MUST implement `AsyncStore`; the trait MUST be sealed, so an application cannot implement it (Rand 2026-12-05 16:09).
+- sc-cron MUST NOT provide a path that runs the scheduler on an application-written store; every cron store reads and writes through `Storage<CronRow>` or the blocking storage traits.
 
 ### Rationale
 
@@ -306,6 +308,7 @@ Async and blocking cron stores use the application storage adapter (plan items 6
 
 - [ ] Each feature exports its store trait and corresponding implementation.
 - [ ] The blocking constructor requires the storage adapter bounds.
+- [ ] A crate outside sc-cron that implements `AsyncStore` fails to compile.
 
 ## REQ-CRON-0021: Bounded schedule queries
 
