@@ -53,12 +53,12 @@ class TestingManifestTests(unittest.TestCase):
                     self.subTest(kind=kind, version=version),
                     self.assertRaises(ValueError),
                 ):
-                    CHECK.check_testing_manifest(manifest, "0.4.0")
+                    CHECK.check_testing_manifest(manifest, "0.5.0")
 
     def test_helper_cannot_be_aliased_normal_or_target_specific(self):
         for edge in (
-            {"package": "hexide-testing", "version": "0.4.0"},
-            {"path": "../hexide-testing", "version": "0.4.0"},
+            {"package": "hexide-testing", "version": "0.5.0"},
+            {"path": "../hexide-testing", "version": "0.5.0"},
         ):
             for target in (False, True):
                 manifest = self.manifest()
@@ -72,14 +72,14 @@ class TestingManifestTests(unittest.TestCase):
                     self.subTest(edge=edge, target=target),
                     self.assertRaises(ValueError),
                 ):
-                    CHECK.check_testing_manifest(manifest, "0.4.0")
+                    CHECK.check_testing_manifest(manifest, "0.5.0")
 
     def test_helper_dev_edge_cannot_gain_version_or_features(self):
         for addition in ({"version": "0.1.0"}, {"features": ["tokio"]}):
             manifest = self.manifest()
             manifest["dev-dependencies"]["hexide-testing"].update(addition)
             with self.subTest(addition=addition), self.assertRaises(ValueError):
-                CHECK.check_testing_manifest(manifest, "0.4.0")
+                CHECK.check_testing_manifest(manifest, "0.5.0")
 
 
 def graph(owner, package, transitive=False, kind=None):
@@ -195,7 +195,7 @@ class ObservabilityDependencies(unittest.TestCase):
     def test_cron_contract_edge_is_exact(self):
         import copy
 
-        edge = {"version": "0.4.0", "path": "../sc-command", "default-features": False}
+        edge = {"version": "0.5.0", "path": "../sc-command", "default-features": False}
         good = {"dependencies": {"sc-command": edge}}
         CHECK.check_cron_manifest(good)
         variants = [
@@ -220,7 +220,7 @@ class ObservabilityDependencies(unittest.TestCase):
                 CHECK.check_cron_manifest(variant)
 
     def test_cron_dev_command_follows_affected_package_version(self):
-        edge = {"version": "0.4.0", "path": "../sc-command", "default-features": False}
+        edge = {"version": "0.5.0", "path": "../sc-command", "default-features": False}
         good = {
             "dependencies": {"sc-command": edge},
             "dev-dependencies": {"sc-command": {**edge, "features": ["test-util"]}},
@@ -236,7 +236,7 @@ class ObservabilityDependencies(unittest.TestCase):
         good = {
             "dependencies": {
                 "sc-command": {
-                    "version": "0.4.0",
+                    "version": "0.5.0",
                     "path": "../sc-command",
                     "default-features": False,
                 }

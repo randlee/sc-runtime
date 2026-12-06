@@ -651,7 +651,7 @@ dependencies = [
 
 [[package]]
 name = "sc-runtime-db-sqlite"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rusqlite",
  "sc-lint-attributes",
@@ -670,7 +670,7 @@ dependencies = [
 
 [[package]]
 name = "sc-storage"
-version = "0.4.0"
+version = "0.5.0"
 
 [[package]]
 name = "scopeguard"

@@ -151,7 +151,7 @@ def sample_metadata(package, *, protected_features=None):
             packages.append(
                 {
                     "name": name,
-                    "id": f"path+file://{protected['manifest'].parent}#0.4.0",
+                    "id": f"path+file://{protected['manifest'].parent}#0.5.0",
                     "manifest_path": str(protected["manifest"]),
                     "dependencies": [],
                     "features": protected_features.get(name, {}),

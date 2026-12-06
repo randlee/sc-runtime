@@ -9,7 +9,7 @@ repository.workspace = true
 rust-version.workspace = true
 description = "One rusqlite connection on one writer thread."
 readme = "README.md"
-publish = false
+publish = true
 
 [features]
 default = ["async"]
@@ -19,7 +19,7 @@ blocking = ["sc-storage/blocking"]
 test-util = []
 
 [dependencies]
-sc-storage = { version = "0.4.0", path = "../sc-storage", default-features = false }
+sc-storage = { version = "0.5.0", path = "../sc-storage", default-features = false }
 tokio = { version = "1", features = ["sync", "rt", "time"] }
 # 0.43 resolves libsqlite3-sys 0.40 (past the RUSTSEC-2026-0459 fix), which
 # sqlx 0.9.1 sqlite can link (`>=0.30.1, <0.41.0`). A rusqlite on libsqlite3-sys
@@ -33,9 +33,11 @@ sc-lint-attributes = "0.8.9"
 
 [dev-dependencies]
 hexide-testing = { path = "../hexide-testing", features = ["tokio"] }
-sc-storage = { version = "0.4.0", path = "../sc-storage", default-features = false, features = ["conformance", "blocking"] }
+sc-storage = { version = "0.5.0", path = "../sc-storage", default-features = false, features = ["conformance", "blocking"] }
 rusqlite = { version = "0.43", default-features = false, features = ["functions"] }
-sc-runtime-db-sqlite = { version = "0.4.0", path = ".", default-features = false, features = ["test-util"] }
+# Checkout-only self-reference makes plain tests enable fixture helpers.
+# Omitting the version keeps this dev edge out of the published manifest.
+sc-runtime-db-sqlite = { path = ".", default-features = false, features = ["test-util"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "test-util"] }
 tempfile = "3"
 

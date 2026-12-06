@@ -606,7 +606,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "sc-command"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "sc-observability-types",
  "schemars",
@@ -617,7 +617,7 @@ dependencies = [
 
 [[package]]
 name = "sc-cron"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -635,7 +635,7 @@ dependencies = [
 
 [[package]]
 name = "sc-cron-commands"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "sc-command",
  "schemars",
@@ -680,7 +680,7 @@ dependencies = [
 
 [[package]]
 name = "sc-storage"
-version = "0.4.0"
+version = "0.5.0"
 
 [[package]]
 name = "schemars"

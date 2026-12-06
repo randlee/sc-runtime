@@ -23,6 +23,7 @@ OWNERS = (
     "sc-transport",
     "sc-command",
     "sc-runtime",
+    "sc-runtime-db-sqlite",
     "sc-cron",
     "sc-cron-commands",
 )
@@ -74,7 +75,7 @@ def check_command_manifest(manifest):
 
 def check_cron_manifest(manifest):
     """Enforce the single, defaults-off temporary command edge."""
-    expected = {"version": "0.4.0", "path": "../sc-command", "default-features": False}
+    expected = {"version": "0.5.0", "path": "../sc-command", "default-features": False}
     deps = manifest.get("dependencies", {})
     if deps.get("sc-command") != expected:
         raise ValueError(
@@ -110,7 +111,7 @@ def check_cron_manifest(manifest):
                 raise ValueError(
                     "cron workspace self edge must be exactly checkout-only dev test-utils and blocking"
                 )
-            expected_version = "0.4.0"
+            expected_version = "0.5.0"
             if spec.get("version") != expected_version:
                 raise ValueError(
                     f"cron path dependency {alias} must match frozen package version {expected_version}"
@@ -144,6 +145,20 @@ def check_testing_manifest(manifest, version):
         for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
             for alias, spec in table.get(kind, {}).items():
                 if not isinstance(spec, dict):
+                    continue
+                # Cargo omits a versionless checkout self edge from published metadata.
+                if (
+                    owner == "sc-runtime-db-sqlite"
+                    and global_table
+                    and kind == "dev-dependencies"
+                    and alias == owner
+                    and spec
+                    == {
+                        "path": ".",
+                        "default-features": False,
+                        "features": ["test-util"],
+                    }
+                ):
                     continue
                 helper = (
                     alias == "hexide-testing"
@@ -285,7 +300,7 @@ def main():
     for owner in OWNERS:
         check_graph(metadata, owner)
     check_isolated_features()
-    print("observability normal/build dependency boundary: PASS (seven SDKs)")
+    print("observability normal/build dependency boundary: PASS (eight SDKs)")
 
 
 if __name__ == "__main__":

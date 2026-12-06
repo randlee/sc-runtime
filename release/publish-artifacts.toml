@@ -49,11 +49,27 @@ publish_order = 4
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
 [[crates]]
+artifact = "sc-storage"
+package = "sc-storage"
+cargo_toml = "crates/sc-storage/Cargo.toml"
+publish = true
+publish_order = 5
+wait_after_publish_seconds = 60
+verify_registry_visibility = true
+[[crates]]
+artifact = "sc-runtime-db-sqlite"
+package = "sc-runtime-db-sqlite"
+cargo_toml = "crates/sc-runtime-db-sqlite/Cargo.toml"
+publish = true
+publish_order = 6
+wait_after_publish_seconds = 60
+verify_registry_visibility = true
+[[crates]]
 artifact = "sc-cron"
 package = "sc-cron"
 cargo_toml = "crates/sc-cron/Cargo.toml"
 publish = true
-publish_order = 5
+publish_order = 7
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
 [[crates]]
@@ -61,7 +77,7 @@ artifact = "sc-cron-commands"
 package = "sc-cron-commands"
 cargo_toml = "crates/sc-cron-commands/Cargo.toml"
 publish = true
-publish_order = 6
+publish_order = 8
 wait_after_publish_seconds = 0
 verify_registry_visibility = true
 

@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "sc-config-py"
-version = "0.4.0"
+version = "0.5.0"
 requires-python = ">=3.11"
 description = "Layered configuration with typed errors as values, backed by sc-config"
 readme = "README.md"
