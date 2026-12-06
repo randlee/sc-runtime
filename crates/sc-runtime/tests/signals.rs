@@ -234,6 +234,59 @@ impl Drop for ChildGuard {
 }
 
 #[cfg(unix)]
+async fn drain_witness(sock: &std::path::Path) -> tokio::io::BufReader<tokio::net::UnixStream> {
+    // The idle keep-alive connection closes when axum observes graceful
+    // shutdown, while the slow request is still held by the parent.
+    let mut witness = tokio::net::UnixStream::connect(&sock)
+        .await
+        .expect("drain witness connection");
+    tokio::io::AsyncWriteExt::write_all(
+        &mut witness,
+        b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n",
+    )
+    .await
+    .expect("drain witness request");
+    let mut witness = tokio::io::BufReader::new(witness);
+    let mut length = None;
+    let mut status = false;
+    loop {
+        let mut line = String::new();
+        let count = tokio::time::timeout(
+            common::HANG_GUARD,
+            tokio::io::AsyncBufReadExt::read_line(&mut witness, &mut line),
+        )
+        .await
+        .expect("witness response guard")
+        .expect("witness response");
+        assert!(count > 0, "witness closed before response");
+        status |= line.starts_with("HTTP/1.1 200 ");
+        if line == "\r\n" {
+            break;
+        }
+        if let Some((name, value)) = line.split_once(':') {
+            assert!(
+                !name.eq_ignore_ascii_case("connection")
+                    || !value.trim().eq_ignore_ascii_case("close"),
+                "witness must remain open"
+            );
+            if name.eq_ignore_ascii_case("content-length") {
+                length = Some(value.trim().parse::<usize>().expect("content length"));
+            }
+        }
+    }
+    assert!(status, "witness health request failed");
+    let mut body = vec![0; length.expect("health content length")];
+    tokio::time::timeout(
+        common::HANG_GUARD,
+        tokio::io::AsyncReadExt::read_exact(&mut witness, &mut body),
+    )
+    .await
+    .expect("witness body guard")
+    .expect("health response body");
+    witness
+}
+
+#[cfg(unix)]
 async fn drive_signal(signal: &str) {
     if refuse_without_isolation() {
         return;
@@ -273,7 +326,17 @@ async fn drive_signal(signal: &str) {
         "request never reached the handler",
     )
     .await;
+    let mut witness = drain_witness(&sock).await;
     child.signal(signal);
+    let mut byte = [0_u8; 1];
+    let count = tokio::time::timeout(
+        common::HANG_GUARD,
+        tokio::io::AsyncReadExt::read(&mut witness, &mut byte),
+    )
+    .await
+    .expect("drain witness guard")
+    .expect("drain witness read");
+    assert_eq!(count, 0, "unexpected data on drain witness");
     tokio::io::AsyncWriteExt::write_all(&mut inflight, b"release\n")
         .await
         .expect("release");
