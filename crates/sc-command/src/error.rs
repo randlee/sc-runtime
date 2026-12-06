@@ -9,7 +9,7 @@ use crate::constants::OP_ERROR_KEYS;
 use std::fmt;
 
 use sc_observability_types::{ErrorCode, RecoverableSteps, Remediation};
-use serde::de;
+use serde::de::{self, MapAccess, Visitor, value::MapAccessDeserializer};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
@@ -267,12 +267,52 @@ struct OpErrorRef<'a> {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct OpErrorWire {
-    kind: ErrorKind,
-    code: ErrorCode,
-    message: String,
-    details: Value,
-    suggested_action: Value,
+pub(crate) struct OpErrorWire {
+    pub(crate) kind: ErrorKind,
+    pub(crate) code: ErrorCode,
+    pub(crate) message: String,
+    pub(crate) details: Value,
+    pub(crate) suggested_action: Value,
+}
+
+pub(crate) struct MapOnly<T>(pub(crate) T);
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for MapOnly<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct MapVisitor<T>(std::marker::PhantomData<T>);
+
+        impl<'de, T: Deserialize<'de>> Visitor<'de> for MapVisitor<T> {
+            type Value = MapOnly<T>;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a JSON object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+                T::deserialize(MapAccessDeserializer::new(map)).map(MapOnly)
+            }
+        }
+
+        deserializer.deserialize_map(MapVisitor(std::marker::PhantomData))
+    }
+}
+
+impl OpErrorWire {
+    pub(crate) fn into_op_error(self) -> Result<OpError, String> {
+        let remediation = remediation_from_wire(&self.suggested_action)?;
+        let details = if self.details.is_null() {
+            None
+        } else {
+            Some(self.details)
+        };
+        Ok(OpError {
+            kind: self.kind,
+            code: self.code,
+            message: self.message,
+            details,
+            remediation,
+        })
+    }
 }
 
 impl Serialize for OpError {
@@ -290,28 +330,9 @@ impl Serialize for OpError {
 
 impl<'de> Deserialize<'de> for OpError {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        if !value.is_object() {
-            return Err(de::Error::custom(discriminant(
-                "error must be a JSON object",
-            )));
-        }
-        let wire: OpErrorWire =
-            serde_json::from_value(value).map_err(|e| de::Error::custom(discriminant(e)))?;
-        let remediation =
-            remediation_from_wire(&wire.suggested_action).map_err(de::Error::custom)?;
-        let details = if wire.details.is_null() {
-            None
-        } else {
-            Some(wire.details)
-        };
-        Ok(OpError {
-            kind: wire.kind,
-            code: wire.code,
-            message: wire.message,
-            details,
-            remediation,
-        })
+        let wire = MapOnly::<OpErrorWire>::deserialize(deserializer)
+            .map_err(|error| de::Error::custom(discriminant(error)))?;
+        wire.0.into_op_error().map_err(de::Error::custom)
     }
 }
 

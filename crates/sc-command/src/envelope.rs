@@ -7,8 +7,9 @@ use serde_json::Value;
 use crate::ENVELOPE_VERSION;
 #[cfg(feature = "schema")]
 use crate::constants::ENVELOPE_KEYS;
-use crate::error::OpError;
+use crate::error::OpErrorWire;
 use crate::error::discriminant;
+use crate::error::{MapOnly, OpError};
 
 /// sc-ai-cli response envelope.
 ///
@@ -137,7 +138,16 @@ struct EnvelopeWire {
     version: String,
     ok: bool,
     data: Value,
-    error: Value,
+    #[serde(deserialize_with = "required_nullable")]
+    error: Option<MapOnly<OpErrorWire>>,
+}
+
+fn required_nullable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::deserialize(deserializer)
 }
 
 impl<T: Serialize> Serialize for Envelope<T> {
@@ -162,16 +172,11 @@ impl<T: Serialize> Serialize for Envelope<T> {
 
 impl<'de, T: DeserializeOwned> Deserialize<'de> for Envelope<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        if !value.is_object() {
-            return Err(de::Error::custom(discriminant(
-                "envelope must be a JSON object",
-            )));
-        }
-        let wire: EnvelopeWire =
-            serde_json::from_value(value).map_err(|e| de::Error::custom(discriminant(e)))?;
+        let wire = MapOnly::<EnvelopeWire>::deserialize(deserializer)
+            .map_err(|error| de::Error::custom(discriminant(error)))?;
+        let wire = wire.0;
         if wire.ok {
-            if !wire.error.is_null() {
+            if wire.error.is_some() {
                 return Err(de::Error::custom(discriminant(
                     "ok is true and error is not null",
                 )));
@@ -187,16 +192,12 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Envelope<T> {
                     "ok is false and data is not null",
                 )));
             }
-            if wire.error.is_null() {
-                return Err(de::Error::custom(discriminant(
-                    "ok is false and error is null",
-                )));
-            }
-            let error =
-                OpError::deserialize(wire.error).map_err(|e| de::Error::custom(discriminant(e)))?;
+            let error = wire
+                .error
+                .ok_or_else(|| de::Error::custom(discriminant("ok is false and error is null")))?;
             Ok(Self::Failure {
                 version: wire.version,
-                error,
+                error: error.0.into_op_error().map_err(de::Error::custom)?,
             })
         }
     }
