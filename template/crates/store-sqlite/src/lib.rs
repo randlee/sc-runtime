@@ -118,9 +118,10 @@ impl Store {
     async fn read_widget_rows(&self) -> Result<Vec<RowRecord>, StoreError> {
         let rows = StorageQuery::<WidgetData>::read_where(
             &self.db,
-            &Filter::new(Vec::new()).expect("empty filter"),
-            &Order::new::<WidgetData>("id", false).expect("widget id column"),
-            NonZeroU32::new(schema::MAX_PAIRING_ROWS as u32 + 1).expect("pairing limit"),
+            &Filter::new(Vec::new()).map_err(|e| map_error(StoreCode::Query, e))?,
+            &Order::new::<WidgetData>("id", false).map_err(|e| map_error(StoreCode::Query, e))?,
+            NonZeroU32::new(schema::MAX_PAIRING_ROWS as u32 + 1)
+                .ok_or_else(|| StoreError::new(StoreCode::Query, "pairing read limit must be nonzero"))?,
         )
         .await
         .map_err(|e| map_error(StoreCode::Query, e))?;
