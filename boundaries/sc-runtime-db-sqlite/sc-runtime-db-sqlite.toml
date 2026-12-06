@@ -4,8 +4,8 @@ owner_crate_path = "sc_runtime_db_sqlite"
 name = "sc-runtime-db-sqlite"
 
 [public]
-facade = "SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome"
-notes = "SQLite substrate copied from atm-core 08db61f4; the public facade is the shared database handle, reader configuration and observability seam. SharedDb provides apply_schema and the async Storage/StorageQuery/AtomicStorage implementations; blocking enables BlockingStorage/BlockingStorageQuery/BlockingAtomicStorage on the same native statement layer, without a caller runtime. Feature test-util only substitutes named hang-guard deadlines; it is enabled solely by this package dev-dependencies, never by a normal dependency."
+facade = "SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome, ReaderLaneMetricsSnapshot, ReaderLanesMetricsSnapshot"
+notes = "SQLite substrate copied from atm-core 08db61f4; the public facade is the shared database handle, reader configuration, observability seam and reader-lane metrics snapshots. SharedDb::reader_lane_metrics returns ReaderLanesMetricsSnapshot containing ReaderLaneMetricsSnapshot values. SharedDb provides apply_schema and the async Storage/StorageQuery/AtomicStorage implementations; blocking enables BlockingStorage/BlockingStorageQuery/BlockingAtomicStorage on the same native statement layer, without a caller runtime. Feature test-util only substitutes named hang-guard deadlines; it is enabled solely by this package dev-dependencies, never by a normal dependency."
 
 [implementation]
 type = "library"
