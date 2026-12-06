@@ -5,6 +5,8 @@ Monty: scripts/benchmark/monty/campaign.py
        Documentation: .claude/skills/benchmark-run/SKILL.md
 SQLite: scripts/benchmark/sqlite/run.py
         Documentation and probe build: docs/benchmarks/phase-g/sqlite-copy.md
+Use `just benchmark sqlite --build` to build the SQLite probes, or
+`just benchmark monty --remote` for the optional SSH producer.
 
 Use `just benchmark monty --help` or `just benchmark sqlite --help` for details.
 """
@@ -28,6 +30,15 @@ def main() -> int:
         parser.print_help()
         return 0
     script = {"monty": "monty/campaign.py", "sqlite": "sqlite/run.py"}[args.benchmark]
+    if rest and rest[0] == "--build" and args.benchmark == "sqlite":
+        script, rest = "sqlite/build.py", rest[1:]
+    elif rest and rest[0] == "--remote" and args.benchmark == "monty":
+        if rest[1:] in (["--help"], ["-h"]):
+            print(
+                "Run the existing Monty campaign over SSH using scripts/benchmark/run_remote_gate.py; see .claude/skills/benchmark-run/SKILL.md."
+            )
+            return 0
+        script, rest = "run_remote_gate.py", rest[1:]
     return subprocess.call(
         [sys.executable, str(ROOT / "scripts/benchmark" / script), *rest], cwd=ROOT
     )

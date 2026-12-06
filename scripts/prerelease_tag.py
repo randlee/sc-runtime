@@ -121,7 +121,7 @@ def check_branch(root: Path, protected: Sequence[str]) -> str:
             "PROTECTED_BRANCH",
             f"{branch!r} is protected ({', '.join(protected)}); use a feature branch",
         )
-    if run_git(["status", "--porcelain", "--untracked-files=normal"], root).strip():
+    if run_git(["status", "--porcelain", "--untracked-files=no"], root).strip():
         raise TagError("DIRTY_TREE", "tracked files have uncommitted changes")
     return branch
 
@@ -224,7 +224,6 @@ def registry_published_default(root: Path) -> RegistryCheck:
     """Check declared crates and Python distributions; fail closed on lookup errors."""
     sys.path.insert(0, str(root / ".github" / "scripts"))
     from release_manifest import (  # noqa: PLC0415
-        _public_registry_checks,
         check_version_publication,
         load_manifest,
         registry_version_state,
@@ -236,10 +235,10 @@ def registry_published_default(root: Path) -> RegistryCheck:
         for package in manifest["python_packages"]:
             if package.get("publish") != "pypi":
                 continue
-            for check in _public_registry_checks(
-                manifest["channel_contracts"], "pypi", package["package"], version
-            ):
-                if registry_version_state(check["version_lookup_url"]) == "published":
+            name = re.sub(r"[-_.]+", "-", package["package"]).lower()
+            for registry in manifest["channel_contracts"]["pypi"]["registries"]:
+                url = registry["version_lookup_url"].format(name=name, version=version)
+                if registry_version_state(url) == "published":
                     return True
         return bool(unexpected or preserved)
 

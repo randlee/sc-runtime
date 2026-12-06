@@ -227,14 +227,16 @@ The 0.5.0 prep lifts that hold and makes `sc-storage` and
 `sc-cron-commands`. The Phase C handoff above records the earlier six-package
 release.
 
-## 0.4.0 kit revision
+## Kit revision
 
-The pin is `b8cd818cf03c5c23da671b42d20cbdfbf0647185`, which includes
+The current pin is `280dd370c9bf24cc3e88c167618eb2d347ba3061`, with 108
+installer destinations. The earlier 0.4.0 pin was
+`b8cd818cf03c5c23da671b42d20cbdfbf0647185`, which included
 [sc-publish#221](https://github.com/randlee/sc-publish/pull/221) (dynamic Python
 version), [#222](https://github.com/randlee/sc-publish/pull/222) (the release tag
 is created after the builds, only at the built commit) and
 [#224](https://github.com/randlee/sc-publish/pull/224) (publish-list check). It
-has 106 installer destinations.
+had 106 installer destinations.
 
 
 The sc-publish prerelease wrapper requires explicit operator authorization before it creates a tag. The consumer tagger pushes its branch and tag atomically.

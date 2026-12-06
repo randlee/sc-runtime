@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the controlled 40-sample paired SQLite campaign.
 
-Build the release probes first: python3 scripts/benchmark/sqlite/build.py
+Build the release probes first: just benchmark sqlite --build
 --reference-source <atm-core-checkout>. The runner and build instructions are
 documented in docs/benchmarks/phase-g/sqlite-copy.md. The campaign must run on
 atmbench@rand-m5 and takes at least about 13 minutes. It writes a JSON report.
@@ -13,6 +13,7 @@ import platform
 import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -80,7 +81,7 @@ def main() -> int:
         print(
             "SQLite benchmark requires built release probes and the reference checkout.\nMissing: "
             + (", ".join(missing) if missing else "--reference-source")
-            + "\nBuild: python3 scripts/benchmark/sqlite/build.py --reference-source <atm-core-checkout>\nSee docs/benchmarks/phase-g/sqlite-copy.md.",
+            + "\nBuild: just benchmark sqlite --build --reference-source <atm-core-checkout>\nSee docs/benchmarks/phase-g/sqlite-copy.md.",
             file=sys.stderr,
         )
         return 2
@@ -124,7 +125,7 @@ def main() -> int:
                 )
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         print(
-            f"Invalid or stale SQLite probes: {error}. Rebuild with python3 scripts/benchmark/sqlite/build.py --reference-source {args.reference_source}; see docs/benchmarks/phase-g/sqlite-copy.md.",
+            f"Invalid or stale SQLite probes: {error}. Rebuild with just benchmark sqlite --build --reference-source {args.reference_source}; see docs/benchmarks/phase-g/sqlite-copy.md.",
             file=sys.stderr,
         )
         return 2
@@ -162,12 +163,17 @@ def main() -> int:
         str(output),
     ]
     print(f"SQLite campaign report: {output}", flush=True)
+
+    def interrupted(_signum, _frame):
+        raise KeyboardInterrupt
+
     # Stream samples into an append-only evidence file as well as the terminal.
     with samples_path.open("x", encoding="utf-8") as samples:
         process = subprocess.Popen(
             cmd, cwd=ROOT, stdout=subprocess.PIPE, text=True, bufsize=1
         )
         assert process.stdout is not None
+        previous_term = signal.signal(signal.SIGTERM, interrupted)
         try:
             with process.stdout:
                 for index, line in enumerate(process.stdout, 1):
@@ -188,6 +194,8 @@ def main() -> int:
                 process.terminate()
             process.wait()
             result = 130
+        finally:
+            signal.signal(signal.SIGTERM, previous_term)
     try:
         report = json.loads(output.read_text()) if output.is_file() else None
     except (OSError, ValueError) as error:
@@ -199,6 +207,8 @@ def main() -> int:
             "passed": False,
             "error": f"campaign exited {result} without a complete report",
         }
+        if result == 130:
+            report["interrupted"] = True
     # Probe revisions were verified before the runner started; preserve them
     # even when an interrupted runner never writes its own campaign JSON.
     report.setdefault(

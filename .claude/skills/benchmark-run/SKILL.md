@@ -52,11 +52,8 @@ rustup run 1.98.1 rustc --version
 hostname -s
 ```
 
-`hostname -s` on the controlled host is `rand-m5`. `SC_BENCH_HOST_LABEL`
-overrides the label recorded in the campaign. The publish gate allowlist is
-`rand-m5` plus every label in `scripts/benchmark/<subsystem>/baselines.json`
-(`allowed_hosts`). `SC_BENCH_GATE_ALLOW_ANY_HOST=1` bypasses that check for
-local development only. Do not set it for publish preflight.
+The controlled host is `atmbench@rand-m5`. The campaign requires that account
+and host; local labels or environment overrides do not bypass this requirement.
 
 Keep the host quiet. A campaign is a measurement of this checkout, this
 toolchain, and this machine. Do not run it on a shared developer session that
@@ -84,10 +81,8 @@ case is slower, the campaign status is `FAIL`. The result is still written.
 `execute_feed_with_compose_program` (not cfg(test) `execute_feed`). A skip is not a
 performance result and fails `benchmark-gate`.
 
-`just benchmark monty --gate` and
-`scripts/benchmark/monty/campaign.py --gate` reject a host label outside the
-allowlist before they measure anything, unless
-`SC_BENCH_GATE_ALLOW_ANY_HOST=1`.
+`just benchmark monty --gate` checks the controlled-host requirement before
+measuring.
 
 Setup errors before measurement exit non-zero without creating a report. Once the harness starts, failures record an incomplete attempt under the Monty report directory; review and publish it before retrying.
 
@@ -134,7 +129,7 @@ rationale in the same commit. Existing campaign JSON stays immutable.
 A developer runs a fresh campaign from a clean, pushed source revision on
 `atmbench@rand-m5`, then submits the JSON/HTML and regenerated index using the
 publication steps above. A workstation may invoke
-`python3 scripts/benchmark/run_remote_gate.py` over its existing SSH route;
+`just benchmark monty --remote` over its existing SSH route;
 GitHub-hosted workflows do not contact the controlled host. Quality manager
 reviews the committed campaign and identifies the measured source revision in
 the public QA report; it may tag that build using the existing release policy.
@@ -155,7 +150,7 @@ proof. Existing release-candidate provenance requirements still apply.
 - Setup error before measurement: no performance result or attempt record. Fix the cause and rerun.
 - Measured `FAIL`: publish it, then root-cause the regression on a product
   branch.
-- `INCOMPLETE`: publish it. The reason is in the campaign JSON. Run a new
+- `INCOMPLETE`: publish it. The reason is in the attempt JSON. Run a new
   campaign after the harness or environment is fixed.
 - A stale `index.html` is unsafe to push. Stop and rerun
   `just benchmark monty --publish` so the index matches the JSON.

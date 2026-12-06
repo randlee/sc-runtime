@@ -284,6 +284,40 @@ except module.EvidenceError as error:
             evidence.source_equivalent(self.root, measured, set(), measured)
         )
 
+    def test_subsystem_dependency_closure_scopes_material_source(self):
+        for name, dependency in (
+            ("sc-cron", "sc-command"),
+            ("sc-command", None),
+            ("sc-storage", None),
+            ("sc-runtime-db-sqlite", "sc-storage"),
+        ):
+            manifest = self.root / "crates" / name / "Cargo.toml"
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            manifest.write_text(
+                f'[package]\nname = "{name}"\nversion = "0.1.0"\n'
+                + (f'[dependencies]\n{dependency} = "*"\n' if dependency else "")
+            )
+        monty = evidence.workspace_closure(self.root, "monty")
+        sqlite = evidence.workspace_closure(self.root, "sqlite")
+        self.assertTrue(
+            evidence.material_input("crates/sc-command/src/lib.rs", "monty", monty)
+        )
+        self.assertFalse(
+            evidence.material_input("crates/sc-command/src/lib.rs", "sqlite", sqlite)
+        )
+        self.assertTrue(
+            evidence.material_input("crates/sc-storage/src/lib.rs", "sqlite", sqlite)
+        )
+        self.assertFalse(
+            evidence.material_input(
+                "scripts/benchmark/sqlite/paired.py", "monty", monty
+            )
+        )
+        self.assertTrue(evidence.material_input("Cargo.lock", "monty", monty))
+        self.assertTrue(
+            evidence.material_input("crates/sc-command/Cargo.toml", "sqlite", sqlite)
+        )
+
     def test_renderer_only_change_keeps_original_html_verifiable(self):
         renderer = self.root / "scripts/benchmark/render_report.py"
         renderer.write_text(
@@ -393,6 +427,14 @@ except module.EvidenceError as error:
         )
         (reports / "index.html").write_text(renderer.index_html([name, other_name]))
         self.commit("record interrupted other-source attempt")
+        self.assertIn("status=PASS", evidence.verify_sqlite(self.root, tag, dirs))
+        interrupted["commits"]["sc-runtime"] = tag
+        interrupted["interrupted"] = True
+        (reports / other_name).write_text(json.dumps(interrupted))
+        (reports / other_name.replace(".campaign.json", ".html")).write_text(
+            renderer.campaign_html(interrupted, other_name, other_samples)
+        )
+        self.commit("record interrupted same-source attempt")
         self.assertIn("status=PASS", evidence.verify_sqlite(self.root, tag, dirs))
         payload["commits"]["atm-core"] = "b" * 40
         payload["probes"]["reference"]["revision"] = "b" * 40

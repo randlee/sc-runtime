@@ -94,7 +94,7 @@ on macOS, select the appropriate Xcode SDK as above. From the sc-runtime
 checkout whose revision is to be measured:
 
 ```sh
-python3 scripts/benchmark/sqlite/build.py --reference-source /path/to/atm-core
+just benchmark sqlite --build --reference-source /path/to/atm-core
 just benchmark sqlite --reference-source /path/to/atm-core
 ```
 

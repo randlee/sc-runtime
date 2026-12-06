@@ -86,17 +86,77 @@ def is_ancestor(root: Path, ancestor: str, descendant: str) -> bool:
     return result.returncode == 0
 
 
-def material_input(path: str) -> bool:
+def workspace_closure(root: Path, subsystem: str) -> set[str] | None:
+    """Resolve all local dependency kinds conservatively from workspace manifests."""
+    manifests = list((root / "crates").glob("*/Cargo.toml"))
+    packages = {}
+    try:
+        workspace = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
+        workspace_deps = workspace.get("workspace", {}).get("dependencies", {})
+        for path in manifests:
+            data = tomllib.loads(path.read_text(encoding="utf-8"))
+            packages[data["package"]["name"]] = (
+                path.parent.relative_to(root).as_posix(),
+                data,
+            )
+        roots = (
+            {"sc-cron"}
+            if subsystem == "monty"
+            else {"sc-storage", "sc-runtime-db-sqlite"}
+        )
+        if not roots <= packages.keys():
+            return None
+        pending, seen = list(roots), set()
+        while pending:
+            name = pending.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            data = packages[name][1]
+            sections = [data, *data.get("target", {}).values()]
+            for section in sections:
+                for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
+                    for alias, spec in section.get(kind, {}).items():
+                        inherited = (
+                            workspace_deps.get(alias, {})
+                            if isinstance(spec, dict) and spec.get("workspace")
+                            else {}
+                        )
+                        dependency = (
+                            spec.get("package", alias)
+                            if isinstance(spec, dict)
+                            else alias
+                        )
+                        if dependency == alias and isinstance(inherited, dict):
+                            dependency = inherited.get("package", alias)
+                        if dependency in packages:
+                            pending.append(dependency)
+        return {packages[name][0] for name in seen}
+    except (OSError, KeyError, TypeError, tomllib.TOMLDecodeError):
+        return None
+
+
+def material_input(
+    path: str, subsystem: str | None = None, closure: set[str] | None = None
+) -> bool:
     """Inputs that can change the benchmark binary, workload or interpretation."""
     name = Path(path).name
-    if path.endswith((".rs", ".c", ".h", ".cc", ".cpp")):
-        return True
     if name in {
         "Cargo.toml",
         "Cargo.lock",
         "rust-toolchain",
         "rust-toolchain.toml",
     } or path.startswith(".cargo/"):
+        return True
+    if subsystem and path.startswith("scripts/benchmark/"):
+        other = "sqlite" if subsystem == "monty" else "monty"
+        if path.startswith(f"scripts/benchmark/{other}/"):
+            return False
+    if path.startswith("crates/") and closure is not None:
+        return any(
+            path.startswith(directory + "/") for directory in closure
+        ) and not path.endswith((".md", ".rst"))
+    if path.endswith((".rs", ".c", ".h", ".cc", ".cpp")):
         return True
     if path.startswith("crates/") and not path.endswith((".md", ".rst")):
         return True
@@ -230,7 +290,11 @@ def monty_presentation_only(root: Path, base: str, path: str) -> bool:
 
 
 def source_equivalent(
-    root: Path, sha: object, directories: set[str], tag_commit: str
+    root: Path,
+    sha: object,
+    directories: set[str],
+    tag_commit: str,
+    subsystem: str | None = None,
 ) -> bool:
     if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise EvidenceError("invalid measured source SHA")
@@ -243,13 +307,17 @@ def source_equivalent(
         return False
     # Compare actual input trees: publishing workflows and documentation do not
     # alter a benchmark, but source, build inputs, harnesses and baselines do.
+    closure = workspace_closure(root, subsystem) if subsystem else None
     for base in (tag_commit, sha):
         changes = git(
             root, "diff", "--name-status", "--no-renames", base, "HEAD"
         ).splitlines()
         for line in changes:
             _, _, path = line.partition("\t")
-            if material_input(path) and path not in NON_MATERIAL_BENCHMARK:
+            if (
+                material_input(path, subsystem, closure)
+                and path not in NON_MATERIAL_BENCHMARK
+            ):
                 status = line.partition("\t")[0]
                 if status != "M" or not (
                     version_only_change(root, base, path)
@@ -412,7 +480,7 @@ def verify(
         for path in sorted(report_dir.glob("*.campaign.json"), reverse=True):
             payload = module.load_json(path)
             if not source_equivalent(
-                root, payload.get("git_sha"), directories, tag_commit
+                root, payload.get("git_sha"), directories, tag_commit, "monty"
             ):
                 continue
             tag_tree = set(
@@ -437,7 +505,7 @@ def verify(
                     continue
                 attempt = module.load_json(attempt_path)
                 if source_equivalent(
-                    root, attempt.get("git_sha"), directories, tag_commit
+                    root, attempt.get("git_sha"), directories, tag_commit, "monty"
                 ):
                     raise EvidenceError(
                         f"a same-second or newer applicable Monty attempt is incomplete: {attempt_path.name}"
@@ -506,8 +574,10 @@ def verify_sqlite(root: Path, tag_commit: str, directories: set[str]) -> str:
                     continue  # setup failed before any sample was collected
                 raise EvidenceError("SQLite measurement lacks source provenance")
             sha = commits["sc-runtime"]
-            if not source_equivalent(root, sha, directories, tag_commit):
+            if not source_equivalent(root, sha, directories, tag_commit, "sqlite"):
                 continue
+            if payload.get("interrupted") is True and payload.get("passed") is False:
+                continue  # Retained for audit; it is not a completed measurement.
             if str(path.relative_to(root)) in set(
                 git(
                     root,
@@ -552,35 +622,6 @@ def verify_sqlite(root: Path, tag_commit: str, directories: set[str]) -> str:
                 module.CASES
             ):
                 raise EvidenceError("SQLite campaign is incomplete or failed")
-            expected_samples = []
-            for case in module.CASES:
-                recorded = payload["cases"][case]
-                if (
-                    module.verdict(case, recorded["runs"]) != recorded
-                    or not recorded["passed"]
-                ):
-                    raise EvidenceError(
-                        f"SQLite {case} results do not match the recorded samples"
-                    )
-                for side, rows in recorded["runs"].items():
-                    for repetition, sample in enumerate(rows):
-                        expected_side_index = (
-                            module.SIDES.index(side)
-                            if repetition % 2 == 0
-                            else 1 - module.SIDES.index(side)
-                        )
-                        if (
-                            sample.get("case") != case
-                            or sample.get("side") != side
-                            or sample.get("repetition") != repetition
-                            or sample.get("execution_index")
-                            != 2 * repetition + expected_side_index
-                            or sample.get("seconds", 0) < 20
-                        ):
-                            raise EvidenceError(
-                                "SQLite sample ordering or duration is invalid"
-                            )
-                    expected_samples.extend(rows)
             raw_name = payload["raw_samples"]
             if raw_name != path.name.replace(".campaign.json", ".samples.jsonl"):
                 raise EvidenceError(
@@ -605,9 +646,36 @@ def verify_sqlite(root: Path, tag_commit: str, directories: set[str]) -> str:
                 (row.get("case"), row.get("execution_index")) for row in observed
             ] != expected_order:
                 raise EvidenceError("SQLite raw sample order is invalid")
-            key = lambda row: (row["case"], row["side"], row["repetition"])
-            if sorted(observed, key=key) != sorted(expected_samples, key=key):
-                raise EvidenceError("SQLite raw samples differ from campaign JSON")
+            for case in module.CASES:
+                samples = {side: [] for side in module.SIDES}
+                for sample in (row for row in observed if row.get("case") == case):
+                    side = sample.get("side")
+                    repetition = sample.get("repetition")
+                    if (
+                        side not in samples
+                        or type(repetition) is not int
+                        or not 0 <= repetition < 10
+                    ):
+                        raise EvidenceError("SQLite sample identity is invalid")
+                    expected_side_index = (
+                        module.SIDES.index(side)
+                        if repetition % 2 == 0
+                        else 1 - module.SIDES.index(side)
+                    )
+                    if (
+                        sample.get("execution_index")
+                        != 2 * repetition + expected_side_index
+                        or sample.get("seconds", 0) < 20
+                    ):
+                        raise EvidenceError(
+                            "SQLite sample ordering or duration is invalid"
+                        )
+                    samples[side].append(sample)
+                recorded = payload["cases"][case]
+                if module.verdict(case, samples) != recorded or not recorded["passed"]:
+                    raise EvidenceError(
+                        f"SQLite {case} results do not match the recorded samples"
+                    )
             html_path = report_dir / path.name.replace(".campaign.json", ".html")
             renderer = measured_renderer(
                 root, sha, "scripts/benchmark/sqlite/render.py"

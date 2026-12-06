@@ -28,6 +28,11 @@ class BenchmarkEntrypoints(unittest.TestCase):
             ([], ("monty/campaign.py", "sqlite/run.py")),
             (["monty", "--help"], ("benchmark-run/SKILL.md", "monty/campaign.py")),
             (["sqlite", "--help"], ("sqlite-copy.md", "sqlite/build.py")),
+            (["sqlite", "--build", "--help"], ("sqlite-copy.md", "reference-source")),
+            (
+                ["monty", "--remote", "--help"],
+                ("run_remote_gate.py", "benchmark-run/SKILL.md"),
+            ),
         ):
             run = subprocess.run(
                 [sys.executable, str(ROOT / "scripts/benchmark/benchmark.py"), *args],
@@ -51,7 +56,7 @@ class BenchmarkEntrypoints(unittest.TestCase):
                 text=True,
             )
         self.assertEqual(run.returncode, 2)
-        self.assertIn("scripts/benchmark/sqlite/build.py", run.stderr)
+        self.assertIn("just benchmark sqlite --build", run.stderr)
         self.assertIn("sqlite-copy.md", run.stderr)
 
     def test_failed_measured_campaign_keeps_json_samples_and_html(self):

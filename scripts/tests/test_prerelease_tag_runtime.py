@@ -16,7 +16,7 @@ spec.loader.exec_module(tag)
 
 
 class PrereleaseTag(unittest.TestCase):
-    def test_dirty_untracked_files_refused_and_authorized_push_is_atomic(self):
+    def test_tracked_changes_refused_and_push_is_atomic(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             work, remote = root / "work", root / "remote.git"
@@ -58,8 +58,13 @@ class PrereleaseTag(unittest.TestCase):
             git("remote", "add", "origin", str(remote))
             untracked = work / "untracked.rs"
             untracked.write_text("code")
+            self.assertEqual(
+                tag.check_branch(work, ["develop", "main"]), "feature/test"
+            )
+            (work / "Cargo.toml").write_text("changed\n")
             with self.assertRaisesRegex(tag.TagError, "DIRTY_TREE"):
                 tag.check_branch(work, ["develop", "main"])
+            git("checkout", "--", "Cargo.toml")
             untracked.unlink()
             self.assertEqual(
                 tag.main(

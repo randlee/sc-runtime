@@ -47,7 +47,7 @@ def verdict(case, samples):
     )
     passed = intact and medians[SIDES[0]] >= medians[SIDES[1]]
     passed &= case != "write" or medians[SIDES[0]] >= 46_000
-    return {"passed": passed, "rates": rates, "medians": medians, "runs": samples}
+    return {"passed": passed, "rates": rates, "medians": medians}
 
 
 class ArithmeticTests(unittest.TestCase):
@@ -101,7 +101,7 @@ class ArithmeticTests(unittest.TestCase):
 class BenchmarkParser(argparse.ArgumentParser):
     def error(self, message):
         super().error(
-            f"{message}. Build probes with python3 scripts/benchmark/sqlite/build.py --reference-source <atm-core-checkout>; see docs/benchmarks/phase-g/sqlite-copy.md"
+            f"{message}. Build probes with just benchmark sqlite --build --reference-source <atm-core-checkout>; see docs/benchmarks/phase-g/sqlite-copy.md"
         )
 
 
