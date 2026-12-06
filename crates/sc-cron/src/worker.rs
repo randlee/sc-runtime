@@ -739,29 +739,58 @@ where
                 index += 1;
                 continue;
             }
-            if let Some(slot) = self.slots.get_mut(index)
-                && slot.run.is_none()
-                && !(missed && self.policy == MissedTickPolicy::Skip)
+            match self
+                .dispatch_selected(index, missed, due, next, &schedule)
+                .await
             {
-                slot.schedule.next_run_at = Some(Timestamp::from_datetime(due));
-            }
-            self.launch_selected(index, missed, run_correlation(&schedule, Some(due)))
-                .await;
-            let Some(slot) = self.slots.get(index) else {
-                return;
-            };
-            if slot.next.is_none() && slot.run.is_none() {
-                let slot = self.slots.remove(index);
-                self.end_exhausted(&slot.schedule, None).await;
-            } else {
-                index += 1;
+                Some(true) => index += 1,
+                Some(false) => {}
+                None => return,
             }
         }
     }
 
-    async fn launch_selected(&mut self, index: usize, missed: bool, correlation: RunCorrelation) {
+    async fn dispatch_selected(
+        &mut self,
+        index: usize,
+        missed: bool,
+        due: DateTime<Utc>,
+        next: Option<DateTime<Utc>>,
+        schedule: &Schedule,
+    ) -> Option<bool> {
+        if let Some(slot) = self.slots.get_mut(index)
+            && slot.run.is_none()
+            && !(missed && self.policy == MissedTickPolicy::Skip)
+        {
+            slot.schedule.next_run_at = Some(Timestamp::from_datetime(due));
+        }
+        if !self
+            .launch_selected(index, missed, run_correlation(schedule, Some(due)))
+            .await
+        {
+            if let Some(next) = next {
+                self.restore_refused_next(schedule, next, due).await;
+            }
+            return None;
+        }
+        let slot = self.slots.get(index)?;
+        if slot.next.is_none() && slot.run.is_none() {
+            let slot = self.slots.remove(index);
+            self.end_exhausted(&slot.schedule, None).await;
+            Some(false)
+        } else {
+            Some(true)
+        }
+    }
+
+    async fn launch_selected(
+        &mut self,
+        index: usize,
+        missed: bool,
+        correlation: RunCorrelation,
+    ) -> bool {
         let Some(slot) = self.slots.get(index) else {
-            return;
+            return false;
         };
         if slot.run.is_some() {
             crate::worker::log(
@@ -789,13 +818,17 @@ where
                     None,
                 );
             }
-            self.launch(index, correlation).await;
+            if self.stop_requested() {
+                return false;
+            }
+            return self.launch(index, correlation).await;
         }
+        true
     }
 
-    async fn launch(&mut self, index: usize, correlation: RunCorrelation) {
+    async fn launch(&mut self, index: usize, correlation: RunCorrelation) -> bool {
         if !self.controller.admit_launch() {
-            return;
+            return false;
         }
         #[cfg(feature = "monty")]
         if matches!(
@@ -803,18 +836,18 @@ where
             Some(HookTarget::Monty { .. })
         ) {
             self.launch_monty(index, correlation).await;
-            return;
+            return true;
         }
         let monotonic = self.clock.monotonic_now();
         let Some(slot) = self.slots.get_mut(index) else {
-            return;
+            return false;
         };
         let Some(deadline) = slot.schedule.deadline(monotonic) else {
             let schedule = slot.schedule.clone();
             self.controller.note_ordinary_completion();
             self.record(&schedule, deadline_overflow(), correlation)
                 .await;
-            return;
+            return true;
         };
         let handle = match resolve(
             &self.job,
@@ -846,6 +879,7 @@ where
             deadline,
             guard: None,
         });
+        true
     }
 
     /// Records a finished run. Returns whether the slot was removed.
@@ -972,6 +1006,34 @@ where
         );
         if fenced {
             self.reload_wanted = true;
+        }
+    }
+
+    async fn restore_refused_next(
+        &mut self,
+        schedule: &Schedule,
+        expected: DateTime<Utc>,
+        previous: DateTime<Utc>,
+    ) {
+        let (id, generation) = (schedule.id, schedule.generation);
+        let change = crate::storage::Change::RestoreNext(
+            Timestamp::from_datetime(expected),
+            Timestamp::from_datetime(previous),
+        );
+        self.stop_requested();
+        let result = self
+            .store_call(move |store, context| async move {
+                crate::async_store::change(&store, id, generation, change, context).await
+            })
+            .await;
+        if let Err(error) = result {
+            crate::worker::log(
+                &self.coord.logger,
+                events::SCHEDULE_NEXT_FAILED,
+                Some(schedule),
+                serde_json::json!({"error": error.to_string()}),
+                None,
+            );
         }
     }
 

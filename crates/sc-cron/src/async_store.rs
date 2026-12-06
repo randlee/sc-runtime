@@ -24,6 +24,7 @@ pub enum Request {
     Query(ScheduleQuery),
     Record(ScheduleId, Generation, Timestamp, Timestamp, RunOutcome),
     Next(ScheduleId, Generation, Timestamp),
+    RestoreNext(ScheduleId, Generation, Timestamp, Timestamp),
     Stop(ScheduleId, Generation, Timestamp, String),
     Disable(ScheduleId, Generation, Timestamp, Option<Timestamp>, String),
     Flags(Vec<(ScheduleName, bool)>),
@@ -63,6 +64,15 @@ impl sealed::Sealed for CronStorage {
                 Request::Next(id, generation, at) => {
                     boxed(self.change(id, generation, Change::Next(at), context).await)
                 }
+                Request::RestoreNext(id, generation, expected, previous) => boxed(
+                    self.change(
+                        id,
+                        generation,
+                        Change::RestoreNext(expected, previous),
+                        context,
+                    )
+                    .await,
+                ),
                 Request::Stop(id, generation, at, reason) => boxed(
                     self.change(id, generation, Change::Stop(at, reason), context)
                         .await,
@@ -136,6 +146,11 @@ fn sync_execute(store: &crate::BlockingCronStorage, request: Request) -> Result<
             boxed(store.record_run(id, generation, at, occurrence, &outcome))
         }
         Request::Next(id, generation, at) => boxed(store.set_next(id, generation, at)),
+        Request::RestoreNext(id, generation, expected, previous) => boxed(store.change(
+            id,
+            generation,
+            crate::storage::Change::RestoreNext(expected, previous),
+        )),
         Request::Stop(id, generation, at, reason) => boxed(store.stop(id, generation, at, &reason)),
         Request::Disable(id, generation, at, occurrence, reason) => boxed(store.change(
             id,
@@ -215,12 +230,8 @@ pub(crate) async fn change(
             Request::Record(id, generation, at, occurrence, outcome)
         }
         crate::storage::Change::Next(at) => Request::Next(id, generation, at),
-        crate::storage::Change::RestoreNext(..) => {
-            return Err(crate::StoreError::new(
-                crate::StoreErrorKind::Indeterminate,
-                "conditional_restore_unsupported",
-            )
-            .into());
+        crate::storage::Change::RestoreNext(expected, previous) => {
+            Request::RestoreNext(id, generation, expected, previous)
         }
         crate::storage::Change::Stop(at, reason) => Request::Stop(id, generation, at, reason),
         crate::storage::Change::Disable(at, occurrence, reason) => {
