@@ -17,9 +17,11 @@ use sc_command::observability::{
     CanonicalLog, RecordingCanonicalLog, RejectingCanonicalLog, SharedCanonicalLog,
 };
 use sc_cron::{
-    Clock, CronError, HookTarget, Job, ManualClock, MissedTickPolicy, RunOutcome, Schedule,
-    ScheduleSpec, Scheduler, SeqJitter, StopDecision,
+    Clock, Job, ManualClock, MissedTickPolicy, RunOutcome, Schedule, ScheduleSpec, Scheduler,
+    SeqJitter, StopDecision,
 };
+#[cfg(feature = "monty")]
+use sc_cron::{CronError, HookTarget};
 use sc_observability_types::{Level, LogEvent, ServiceName, v2};
 use serde_json::{Value, json};
 
@@ -397,21 +399,15 @@ async fn native_worker_and_due_terminal_table_copies_consumer_prose_without_pars
 }
 
 #[tokio::test]
-async fn resolution_and_worker_panic_emit_fixed_origins_before_normalized_terminal() {
-    for panic in [false, true] {
+async fn worker_panic_emits_fixed_origin_before_normalized_terminal() {
+    {
         let log = recorder();
         let fixture = Fixture::new(log.clone());
-        let mut target = spec("origin");
-        if !panic {
-            target.hook = HookTarget::Python {
-                module: "-invalid-path".into(),
-            };
-        }
-        let row = fixture.scheduler.start(target).unwrap();
+        let row = fixture.scheduler.start(spec("origin")).unwrap();
         let job: Arc<dyn Job> = Arc::new(TestJob {
             outcome: RunOutcome::Ok,
             stop: StopDecision::Continue,
-            panic,
+            panic: true,
         });
         let worker = fixture.worker(job).await;
         fixture.advance(60).await;
@@ -419,19 +415,11 @@ async fn resolution_and_worker_panic_emit_fixed_origins_before_normalized_termin
         common::shutdown(worker).await;
         let outcome = fixture.row(&row).last_outcome.unwrap();
         let parts = outcome.failure_parts().unwrap();
-        let (action, code, recovery) = if panic {
-            (
-                "job.join_failed",
-                "JOB_JOIN_FAILED",
-                "fix the job panic and retry",
-            )
-        } else {
-            (
-                "target.resolve_failed",
-                "TARGET_RESOLVE_FAILED",
-                "fix hook target configuration and retry",
-            )
-        };
+        let (action, code, recovery) = (
+            "job.join_failed",
+            "JOB_JOIN_FAILED",
+            "fix the job panic and retry",
+        );
         assert_eq!(parts.code, Some(code));
         assert_eq!(parts.recovery, Some(recovery));
         let origin = only(&log, action);

@@ -14,46 +14,10 @@
 
 mod common;
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use common::{Fixture, ScriptedJob, StopScript, shutdown, ts};
-use sc_cron::{HookTarget, RunOutcome, ScheduleSpec, StopDecision};
-
-/// A stored Python path that cannot be started: the run is recorded `Failed`
-/// and the row stays active and enabled.
-#[tokio::test]
-async fn an_unresolvable_row_is_recorded_failed_and_stays_active_and_enabled() {
-    let fixture = Fixture::new();
-    let mut spec = fixture.spec("unresolvable");
-    spec.hook = HookTarget::Python {
-        module: PathBuf::from("-not-a-path"),
-    };
-    let schedule = fixture.start(spec);
-    let parks = fixture.clock.parks();
-    let worker = fixture.scheduler.spawn_worker(Arc::new(ScriptedJob::new()));
-    fixture.clock.wait_parks_above(parks).await;
-    fixture.step(60).await;
-    let id = schedule.id;
-    fixture
-        .store
-        .wait_write("a failed resolve recorded", |write| {
-            matches!(write, common::Write::Run { id: ran, outcome: why @ RunOutcome::Failed { .. }, changed: true }
-                if *ran == id && why.to_string().strip_prefix("failed: ").expect("failed detail").starts_with("TARGET_RESOLVE_FAILED: "))
-        })
-        .await;
-    shutdown(worker).await;
-    let row = fixture.row(&schedule);
-    assert!(row.is_active() && row.enabled, "{row:?}");
-    assert!(
-        matches!(row.last_outcome, Some(RunOutcome::Failed { .. })),
-        "{row:?}"
-    );
-    assert_eq!(
-        row.last_outcome.as_ref().unwrap().to_string(),
-        "failed: TARGET_RESOLVE_FAILED: INVALID_SPEC: invalid schedule: module \"-not-a-path\" is not a path python3 can be given; fix hook target configuration and retry"
-    );
-}
+use sc_cron::{RunOutcome, ScheduleSpec, StopDecision};
 
 /// A Rust row runs the worker's job.
 #[tokio::test]

@@ -4,6 +4,157 @@ use crate::constants as events;
 use sc_command::observability::{RecordingCanonicalLog, SharedCanonicalLog};
 use sc_observability_types::{Level, ServiceName};
 
+#[tokio::test]
+async fn invalid_in_memory_python_target_emits_and_records_exact_failure() {
+    let recorder = Arc::new(RecordingCanonicalLog::new(
+        ServiceName::new("resolve").unwrap(),
+    ));
+    let store = Arc::new(crate::CronStorage::new(
+        crate::test_adapter::TestAdapter::default(),
+        crate::ScheduleLimits::default(),
+    ));
+    let clock = Arc::new(crate::ManualClock::new(
+        "2026-10-19T00:00:00Z".parse().unwrap(),
+    ));
+    let scheduler = crate::Scheduler::new_with_logger(
+        store.clone(),
+        clock.clone(),
+        Arc::new(crate::SeqJitter::default()),
+        recorder.clone(),
+    );
+    let row = scheduler
+        .start_async(
+            crate::ScheduleSpec::new(
+                "resolve",
+                "* * * * *",
+                std::time::Duration::from_secs(1),
+                serde_json::json!({}),
+            )
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    let mut invalid = row.clone();
+    invalid.spec.hook = crate::HookTarget::Python {
+        module: "-not-a-path".into(),
+    };
+    let coord = Arc::new(RunCoord::with_logger(recorder.clone()));
+    let (_sender, shutdown) = tokio::sync::oneshot::channel();
+    let mut worker = Worker::new(WorkerParts {
+        store: store.clone(),
+        clock,
+        job: Arc::new(Idle),
+        policy: MissedTickPolicy::Coalesce,
+        coord,
+        reload_poll: std::time::Duration::from_secs(30),
+        shutdown,
+        #[cfg(feature = "monty")]
+        hosts: Arc::new(crate::MontyHostRegistry::new()),
+        environment: Arc::new(crate::HookEnvironmentHost::new()),
+        controller: Arc::new(crate::operation::Controller::new()),
+        cooperative: false,
+    });
+    worker.slots.push(Slot {
+        schedule: invalid,
+        next: row.next_run_at.map(|at| at.as_datetime()),
+        run: None,
+        queued: Queued::None,
+        last_skipped: None,
+    });
+    recorder.clear();
+    let correlation =
+        crate::correlation::run_correlation(&row, row.next_run_at.map(|at| at.as_datetime()));
+    worker.launch_selected(0, false, correlation).await;
+    let (index, result, guard) =
+        tokio::time::timeout(crate::ManualClock::HANG_GUARD, finished(&mut worker.slots))
+            .await
+            .unwrap();
+    worker.on_finished(index, result, guard).await;
+    let stored = store.get(row.id).await.unwrap().unwrap();
+    assert!(stored.is_active() && stored.enabled);
+    let outcome = stored.last_outcome.unwrap();
+    assert_eq!(
+        outcome.to_string(),
+        "failed: TARGET_RESOLVE_FAILED: INVALID_SPEC: invalid schedule: module \"-not-a-path\" is not a path python3 can be given; fix hook target configuration and retry"
+    );
+    let parts = outcome.failure_parts().unwrap();
+    assert_eq!(parts.code, Some("TARGET_RESOLVE_FAILED"));
+    assert_eq!(
+        parts.recovery,
+        Some("fix hook target configuration and retry")
+    );
+    let events = recorder.events();
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| event.action.as_str() == "target.resolve_failed")
+            .count(),
+        1
+    );
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| event.action.as_str() == "run.finished")
+            .count(),
+        1
+    );
+    let origin = events
+        .iter()
+        .position(|event| event.action.as_str() == "target.resolve_failed")
+        .unwrap();
+    let terminal = events
+        .iter()
+        .position(|event| event.action.as_str() == "run.finished")
+        .unwrap();
+    assert!(origin < terminal);
+    assert_eq!(
+        events[origin].diagnostic.as_ref().unwrap().code.as_str(),
+        "TARGET_RESOLVE_FAILED"
+    );
+    assert_eq!(
+        events[terminal].diagnostic.as_ref().unwrap().code.as_str(),
+        "JOB_FAILED"
+    );
+    assert_eq!(events[origin].target.as_str(), "cron.worker");
+    assert_eq!(events[origin].level, Level::Warn);
+    assert_eq!(events[origin].outcome.as_ref().unwrap().as_str(), "failed");
+    for field in ["schedule", "target", "error"] {
+        assert!(events[origin].fields[field].is_string());
+    }
+    assert_eq!(events[terminal].level, Level::Error);
+    assert_eq!(
+        events[terminal].outcome.as_ref().unwrap().as_str(),
+        "failed"
+    );
+    assert_eq!(
+        events[terminal].fields["error"],
+        outcome.to_string().strip_prefix("failed: ").unwrap()
+    );
+    assert!(events[terminal].fields["schedule"].is_string());
+    for event in &events {
+        assert_eq!(event.service.as_str(), "resolve");
+        assert!(!event.fields.contains_key("code"));
+        assert!(event.trace.is_none() && event.state_transition.is_none());
+        assert!(
+            !event.fields.contains_key("correlation_id") && !event.fields.contains_key("run_id")
+        );
+        if matches!(
+            event.action.as_str(),
+            "target.resolve_failed" | "run.launched" | "run.finished"
+        ) {
+            assert!(event.correlation_id.is_some());
+        }
+        if let Some(diagnostic) = &event.diagnostic {
+            assert_eq!(diagnostic.timestamp, event.timestamp);
+        }
+        assert!(
+            !serde_json::to_string(&event.fields)
+                .unwrap()
+                .contains("must-not-be-logged")
+        );
+    }
+}
+
 #[test]
 fn fixed_origin_rows_use_exact_taxonomy_and_best_effort_envelope() {
     let recorder = Arc::new(RecordingCanonicalLog::new(
