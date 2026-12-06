@@ -1,6 +1,6 @@
 # sc-cron Requirements
 
-**Status:** Phase-h (2026-12-06, PRD revision 3): REQ-CRON-0101..0112 define the thin, async-only scheduler over sc-invoke (ADR-RUN-0025); the schedule row limit is ADR-RUN-0014. REQ-CRON-0001 and 0005 remain active; the other earlier records are retired and kept for history.
+Phase-h (2026-12-06, PRD revision 3): REQ-CRON-0101..0112 define the thin, async-only scheduler over sc-invoke (ADR-RUN-0025); the schedule row limit is ADR-RUN-0014. REQ-CRON-0001 and 0005 remain active; the other earlier records are retired and kept for history.
 
 ## REQ-CRON-0001: sc-cron is a workspace member layered on sc-runtime
 
@@ -33,13 +33,28 @@ sc-cron is an independent crate layered on sc-runtime (phase-g plan decision 5),
 
 ## REQ-CRON-0002: Normal crontab strings
 
-**Status:** Retired (2026-12-06, superseded by REQ-CRON-0102 — phase-h PRD)
+**Status:** Superseded  
+**Superseded By:** REQ-CRON-0102  
+**Version:** 0.1.0  
+**Created:** 2026-10-25  
+**Last Updated:** 2026-12-06  
+**Owner:** sc-runtime maintainers  
+
+Superseded on 2026-12-06 by the phase-h PRD.
 
 A schedule uses a normal crontab string of five fields: minute, hour, day of month, month, and day of week. `*/5 * * * *` means every fifth minute.
 
 ## REQ-CRON-0003: Rust, Python, or Monty hook
 
-**Status:** Retired (2026-12-06, superseded by REQ-INV-0001..0008, REQ-MINV-0001..0004 — phase-h PRD)
+**Status:** Superseded  
+**Superseded By:** REQ-INV-0001  
+<!-- also superseded by REQ-INV-0002, REQ-INV-0003, REQ-INV-0004, REQ-INV-0005, REQ-INV-0006, REQ-INV-0007, REQ-INV-0008, REQ-MINV-0001, REQ-MINV-0002, REQ-MINV-0003, REQ-MINV-0004 -->
+**Version:** 0.1.0  
+**Created:** 2026-10-25  
+**Last Updated:** 2026-12-06  
+**Owner:** sc-runtime maintainers  
+
+Superseded on 2026-12-06 by the phase-h PRD.
 
 sc-cron is a general-purpose scheduler for application-defined jobs. A schedule row names an in-process `Job`, a Python module, or `Monty { source }` under optional feature `monty`. Python and Monty receive the `sc-cron.hook.v1` object with `protocol`, `event`, `schedule`, `payload`, and `deadline`. It has no consumer-specific beads, bd-cache, or ATM field. The crate exposes no HTTP route, MCP tool, or binary. The consumer owns that API and configures schedule limits; sc-cron does not read sc-config.
 
@@ -53,11 +68,14 @@ The stop/tick ordering, generation fencing, retained REPL, interpreter-checkpoin
 
 ## REQ-CRON-0004: Schedule table created by the application
 
-**Status:** Retired (2026-12-06, superseded by REQ-CRON-0101 — phase-h PRD)
+**Status:** Superseded  
+**Superseded By:** REQ-CRON-0101  
 **Version:** 0.2.0
 **Created:** 2026-12-04
 **Last Updated:** 2026-12-05
 **Owner:** pyr
+
+Superseded on 2026-12-06 by the phase-h PRD.
 
 ### Requirement Statement
 
@@ -77,57 +95,43 @@ The application creates and updates its tables from one management point, so sc-
 
 ## REQ-CRON-0005: One error enum
 
-Phase C planned amendment: cooperative operation failures remain CronError::Store
-with non-exhaustive StoreErrorKind additions CapacityExhausted, Cancelled, DeadlineExceeded and
-Indeterminate, and optional typed TransactionOutcome accessor. No second error
-enum/channel or raw SQL/provider prose is added. DeadlineExceeded may carry
-confirmed committed-late evidence and must not trigger automatic retry;
-Indeterminate never asserts rollback/not-persisted. Existing legacy variants,
-stable top-level codes and row outcomes remain unchanged. REQ-CRON-0020 and
-ADR-RUN-0018 govern the exact admission/persistence report policy.
+**Status:** Proposed  
+**Version:** 0.2.0  
+**Created:** 2026-10-25  
+**Last Updated:** 2026-12-06  
+**Owner:** arch-ai  
 
-Fallible library entry points return `CronError`, including both
-`process::supervise` and `process::supervise_with_logger`, which return
-`Result<Captured, CronError>`. The variants are `BadExpression`, `InvalidSpec`, `AlreadyActive`, `NotFound`, `HookFailed`, `Store`, and `Fenced`, with codes `BAD_EXPRESSION`, `INVALID_SPEC`, `ALREADY_ACTIVE`, `NOT_FOUND`, `HOOK_FAILED`, `STORE_FAILED`, and `FENCED`.
+### Requirement Statement
 
-Application-implemented callback protocols retain their documented results.
-`EnvironmentReferenceResolver::resolve` returns the value-free
-`EnvironmentReferenceError::{Denied, Unavailable}` protocol; sc-cron maps
-those failures or a missing reference to fixed `ENV_REFERENCE` outcomes.
-Provider prose is never a second public library error channel.
+**MUST statements:**
 
-With feature `monty`, a feed may record `RunOutcome::Failed` or `RunOutcome::TimedOut` instead of returning `CronError`. The `Failed { code, message, recovery }` variant carries an optional static code, owned message and optional static recovery. [`RunOutcome::failure_parts`](../../crates/sc-cron/src/run_failure.rs) returns a borrowed [`RunFailureParts`](../../crates/sc-cron/src/run_failure.rs) view without parsing; its message omits a phase prefix. Display and stored text retain `CODE: message; recovery`. A leading `stop check: ` is a phase prefix before the code only for `HOST_REPLY` and `HOOK_FAILED`; every other code precedes the complete message. Storage decodes known static codes and exact fixed recovery suffixes; unknown historical codes and any decoded layout that would change bytes remain opaque message text, with no code or recovery field. Dynamic recovery text remains in the message. Stored bytes round-trip unchanged; arbitrary application code/recovery fields may decode as opaque text rather than retaining typed identity. Host-adapter errors remain internal and do not add a public CronError variant. The inventory matches [architecture.md](architecture.md):
+- Each fallible public sc-cron method MUST return `CronError` as its error type.
+- `CronError` MUST have exactly the variants `InvalidCron(String)`, `Invoke(sc_invoke::InvokeError)`, `NotFound(ScheduleId)`, `Storage(sc_storage::StorageError)` and `LimitReached { limit: u64 }`.
+- `CronError` MUST implement `From<sc_storage::StorageError>` producing the `Storage` variant.
+- `CronError` MUST implement `From<sc_invoke::InvokeError>` producing the `Invoke` variant.
 
-| Condition | Code | `RunOutcome` | Operator recovery |
-|---|---|---|---|
-| Bridge argument conversion or supplied CLI adapter shape rejected before execution | `HOST_DENIED` | `Failed` | Fix the call's JSON conversion or the supplied adapter's documented argument shape. |
-| Custom application handler returns an error, including `InvalidSpec` | `HOST_CALL_FAILED` | `Failed` | Fix the application handler; configured environment values are redacted from the recorded detail. |
-| CLI executable missing or not runnable | `HOST_SPAWN` | `Failed` | Fix the configured executable path or install the external CLI. |
-| CLI output is invalid UTF-8 or exceeds the per-stream cap | `HOST_OUTPUT` | `Failed` | Return bounded UTF-8 stdout and stderr. |
-| CLI exits nonzero | — | Script receives result | Inspect `exit_code` and bounded `stderr`; the adapter does not turn an application CLI result into an automatic hook failure. |
-| Undefined name | `HOST_UNDEFINED` | `Failed` | Fix hook source; that name is not defined. |
-| Monty `OsCall` other than `Getenv` or `GetEnviron` | `HOST_OS` | `Failed` — detail names the operation | Use the configured host registry and Getenv/GetEnviron; other OS operations remain denied. |
-| Allowlisted daemon variable is not Unicode or exceeds the value cap | `ENV_PROCESS_INVALID` | `Failed` — value-free detail | Restart the daemon with a bounded UTF-8 value or remove the name from the allowlist. |
-| `.env` path outside daemon policy | `ENV_FILE_DENIED` | `Failed` — value-free detail | Authorize the canonical file/root or remove the schedule source. |
-| Required `.env` file missing | `ENV_FILE_MISSING` | `Failed` — value-free detail | Restore the absolute file or mark the source optional. |
-| `.env` file invalid | `ENV_FILE_INVALID` | `Failed` — value-free detail | Fix the bounded data-file syntax. Shell expansion is not supported. |
-| Reference missing or resolver failed | `ENV_REFERENCE` | `Failed` — value-free detail | Configure the daemon resolver and restore the referenced value. |
-| Resolved entry-count or encoded-block limit exceeded | `ENV_SNAPSHOT_LIMIT` | `Failed` — value-free detail | Remove variables or reduce values before retrying. |
-| Monty raises during the feed | `HOST_RAISED` | `Failed` | The detail is the exception message. |
-| `cron_stop` return value is not a valid stop reply | `HOST_REPLY` | `Failed` — detail is `stop check: HOST_REPLY:` then the parse error | Fix hook source; return an object with string `"action"` (`continue`, `disable`, or `delete`) and a non-empty `"reason"` when disabling or deleting. |
-| Monty feed task join failed (cancelled blocking-pool task) | `FEED_TASK_FAILED` | `Failed` | Retry the run; if it persists, inspect blocking-pool capacity and hook source. |
-| Monty feed task panicked (worker join) | `FEED_JOIN_FAILED` | `Failed` | Fix the panic in the hook or host and retry the schedule. |
-| Monty due task panicked or was cancelled | `DUE_JOIN_FAILED` | `Failed` | Retry the schedule; if it persists, inspect the Monty due task and hook source. |
-| Monty due path used for a non-Monty hook | `MONTY_RESOLVE` | `Failed` | Run this row on its Rust or Python target, or set `HookTarget::Monty`. |
-| `cron_tick` returned a stop action (disable/delete) | `MONTY_TICK` | `Failed` | Return normally from `cron_tick`; disable and delete belong in `cron_stop`. |
-| After the CLI returns, host `Instant` exceeds the row budget |  | `TimedOut`, session dropped | Reduce CLI work or raise the row deadline; the VM clock was paused during the host call. |
-| Monty feed-time-limit while the VM is executing (not during the host suspend) |  | `TimedOut` | Interpreter checkpoints govern VM execution; host handlers use the row deadline. |
+### Rationale
 
-Host-deadline paths record bare `RunOutcome::TimedOut` with no code token in the stored outcome.
+sc-cron keeps one error enum (phase-h PRD section 6 keeps REQ-CRON-0005). PRD revision 3.1 locks its variants to the scratch sc-cron at 1dd4710 (draft PR #305) and PRD section 4; the earlier variants and run-outcome codes belonged to the scheduler that ADR-RUN-0025 removes.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The `CronError` declaration lists exactly the five variants above.
+- [ ] Every public method of `Cron` that can fail returns `Result<_, CronError>`.
 
 ## REQ-CRON-0019: Explicit Python and Monty hook environment
 
-**Status:** Retired (2026-12-06, superseded by REQ-INV-0004, REQ-CRON-0109 — phase-h PRD)
+**Status:** Superseded  
+**Superseded By:** REQ-INV-0004  
+<!-- also superseded by REQ-CRON-0109 -->
+**Version:** 0.1.0  
+**Created:** 2026-10-28  
+**Last Updated:** 2026-12-06  
+**Owner:** sc-runtime maintainers  
+
+Superseded on 2026-12-06 by the phase-h PRD.
 
 Python and Monty schedule rows share one `HookEnvironment`; existing
 constructors default it to empty. A daemon-scoped `HookEnvironmentHost` names
@@ -180,11 +184,14 @@ remain outside an untrusted-code boundary.
 
 ## NFR-CRON-0001: sc-cron links no database client
 
-**Status:** Retired (2026-12-06, superseded by REQ-CRON-0101 — phase-h PRD)  
+**Status:** Deprecated  
+<!-- superseded by REQ-CRON-0101 (phase-h PRD) -->
 **Version:** 0.1.0  
 **Created:** 2026-12-04  
 **Last Updated:** 2026-12-04  
 **Owner:** pyr  
+
+Superseded on 2026-12-06 by the phase-h PRD.
 
 ### Requirement Statement
 
@@ -204,7 +211,14 @@ Cron keeps its rows in the application's database through the storage traits and
 
 ## NFR-CRON-0002: Environment isolation and redaction
 
-**Status:** Retired (2026-12-06, superseded by REQ-INV-0004, REQ-CRON-0110 — phase-h PRD)
+**Status:** Deprecated  
+<!-- superseded by REQ-INV-0004, REQ-CRON-0110 (phase-h PRD) -->
+**Version:** 0.1.0  
+**Created:** 2026-10-28  
+**Last Updated:** 2026-12-06  
+**Owner:** sc-runtime maintainers  
+
+Superseded on 2026-12-06 by the phase-h PRD.
 
 Environment names use `[A-Za-z_][A-Za-z0-9_]*`. Construction, persistence,
 row decode, and execution enforce 256 bytes per name, 16 `.env` sources, 128 entries, 16 KiB per stored/resolved
@@ -288,11 +302,14 @@ command adapter is permitted by ADR-RUN-0019.
 
 ## REQ-CRON-0020: Schedule store on the storage traits, sync and async per feature
 
-**Status:** Retired (2026-12-06, superseded by REQ-CRON-0101; sc-cron is async only, ADR-RUN-0025 — phase-h PRD)
+**Status:** Superseded  
+**Superseded By:** REQ-CRON-0101  
 **Version:** 0.2.0
 **Created:** 2026-12-04
 **Last Updated:** 2026-12-05
 **Owner:** pyr
+
+Superseded on 2026-12-06 by the phase-h PRD: sc-cron is async only, ADR-RUN-0025.
 
 ### Requirement Statement
 
@@ -317,11 +334,14 @@ Async and blocking cron stores use the application storage adapter (plan items 6
 
 ## REQ-CRON-0021: Bounded schedule queries
 
-**Status:** Retired (2026-12-06, superseded by REQ-STO-0103; operator `list` is bounded by the row limit, ADR-RUN-0014 — phase-h PRD)
+**Status:** Superseded  
+**Superseded By:** REQ-STO-0103  
 **Version:** 0.2.0
 **Created:** 2026-12-04
 **Last Updated:** 2026-12-05
 **Owner:** pyr
+
+Superseded on 2026-12-06 by the phase-h PRD: operator `list` is bounded by the row limit, ADR-RUN-0014.
 
 
 ### Requirement Statement
@@ -645,7 +665,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 
 ### Rationale
 
-Logging defaults to all; the app can set errors-only or off, and benchmarks run with off (phase-h PRD section 2, Cron output). The log receiver is the app's `sc_command::SharedCanonicalLog`; this record is the one place the event content and levels are defined.
+Logging defaults to all; the app can set errors-only or off, and benchmarks run with off (phase-h PRD section 2, Cron output). The log receiver is the app's `sc_command::observability::SharedCanonicalLog`; this record is the one place the event content and levels are defined.
 
 ### Success Criteria
 

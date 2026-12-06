@@ -4,11 +4,15 @@
 
 ## REQ-STO-0001: Storage<T> reads and writes rows
 
-**Status:** Retired (2026-12-06, superseded by REQ-STO-0101, REQ-STO-0102 — phase-h PRD)
+**Status:** Superseded  
+**Superseded By:** REQ-STO-0101  
+<!-- also superseded by REQ-STO-0102 -->
 **Version:** 0.3.0
 **Created:** 2026-12-02
 **Last Updated:** 2026-12-05
 **Owner:** sc-runtime maintainers
+
+Superseded on 2026-12-06 by the phase-h PRD.
 
 ### Requirement Statement
 
@@ -54,11 +58,14 @@ PRD-STO-1 and plan item 2 require the base trait for reading and writing rows.
 
 ## REQ-STO-0003: Several row operations run as one atomic transaction
 
-**Status:** Retired (2026-12-06, superseded by REQ-STO-0104 — phase-h PRD)
+**Status:** Superseded  
+**Superseded By:** REQ-STO-0104  
 **Version:** 0.2.0
 **Created:** 2026-12-02
 **Last Updated:** 2026-12-05
 **Owner:** sc-runtime maintainers
+
+Superseded on 2026-12-06 by the phase-h PRD.
 
 ### Requirement Statement
 
@@ -108,11 +115,14 @@ Plan item 3 uses typed storage failures at the adapter boundary.
 
 ## REQ-STO-0005: Separate async and blocking storage features
 
-**Status:** Retired (2026-12-06, superseded by REQ-STO-0105 — phase-h PRD)
+**Status:** Superseded  
+**Superseded By:** REQ-STO-0105  
 **Version:** 0.3.0
 **Created:** 2026-12-02
 **Last Updated:** 2026-12-05
 **Owner:** sc-runtime maintainers
+
+Superseded on 2026-12-06 by the phase-h PRD.
 
 ### Requirement Statement
 
@@ -156,11 +166,14 @@ PRD-STO-2 requires interchangeable storage adapters.
 
 ## REQ-STO-0012: Filtered reads through StorageQuery<T>
 
-**Status:** Retired (2026-12-06, superseded by REQ-STO-0103 — phase-h PRD)
+**Status:** Superseded  
+**Superseded By:** REQ-STO-0103  
 **Version:** 0.3.0
 **Created:** 2026-12-02
 **Last Updated:** 2026-12-05
 **Owner:** sc-runtime maintainers
+
+Superseded on 2026-12-06 by the phase-h PRD.
 
 ### Requirement Statement
 

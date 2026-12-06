@@ -1,0 +1,105 @@
+# Phase-h plan (hexide-bd-planning, mode --lite). The plan itself lives in beads
+# under the phase epic; this file names the roles and inputs the tools read.
+phase = "h"
+epic = "run-phase-h"
+mode = "lite"
+team = "run"
+phase-lead = "run-lead"          # pyr (fable) is unavailable for phase-h
+architect = "apyr"               # wave triage assignee; wave teammate name hex-arch-<wave> is not on the run roster
+reviewer = "apyr"                # hexide-bd-reviewer assignee
+quality = "run-qa"               # qa-role member
+integration_branch = "integrate/phase-h"
+base = "develop"
+ceiling = "aggressive"           # every wave except the final; the final wave is conservative
+final_mode = "conservative"
+intent = "docs/plans/phase-h/intent.md"
+prd = "docs/plans/phase-h/sc-cron-split-prd.md"
+anchors = "docs/plans/phase-h/anchors.json"
+
+# Beads (bd prefix run). Decisions are phase children (decisions.md).
+[beads]
+waves = ["run-qg3t", "run-3f8d", "run-49h5", "run-faw6"]
+decisions = ["run-phase-h.1", "run-phase-h.2", "run-phase-h.3", "run-phase-h.8"]
+landing = ["run-phase-h.4", "run-phase-h.5", "run-phase-h.6", "run-phase-h.7"]
+plan_review = "run-phase-h.9"
+
+# Devs on the run roster (codex). Level f = runl (luna), n = runt (terra), h = runs (sol).
+[devs]
+f = "runl"
+n = "runt"
+h = "runs"
+
+# reduce = intent "How the phase runs" step 4. Targets are the PRD section 7
+# estimates and are UNFROZEN: Rand freezes them in decision bead run-phase-h.1.
+# Each entry renders as "<crate>:<target>" for the wave-end formula.
+[[reduce]]
+crate = "sc-cron"
+target = 900
+frozen = false
+
+[[reduce]]
+crate = "sc-invoke"
+target = 600
+frozen = false
+
+[[reduce]]
+crate = "monty-invoke"
+target = 700
+frozen = false
+
+[[reduce]]
+crate = "sc-storage"
+target = 550
+frozen = false
+
+# Not a reduce crate (atm-core copy kept for performance); its adapter budget is
+# decision bead run-phase-h.2 (+875 measured vs +150 estimate).
+[budget.sc-runtime-db-sqlite]
+target = "3922 + 150"
+frozen = false
+
+# Wave 0: scratch draft PRs into integrate/phase-h (base f7712de). Sources for C17.
+[wave0]
+"sc-invoke" = { pr = 303, branch = "scratch/sc-invoke", commit = "23b65e0b93ec13ccf683e285b052640a358c200f" }
+"monty-invoke" = { pr = 304, branch = "scratch/monty-invoke", commit = "b0ec4541da0b796ed4f9363e31fa0fe3685485ff" }
+"sc-cron" = { pr = 305, branch = "scratch/sc-cron", commit = "1dd4710041fc2eafa2dc30582b0d115fb93c4659" }
+"sc-storage" = { pr = 306, branch = "scratch/sc-storage", commit = "6857d945bd3a3fe01b2f4af7bbb5087b1ec56dd1" }
+
+# Intent order: H4 -> H1 -> H2/H3 -> H6; H5 and H7 alongside. Wave n+1 dev beads
+# are blocked by wave n's triage bead (intent step 6).
+[[waves]]
+n = 1
+mode = "aggressive"
+deliverables = ["H4", "H7"]
+branch = "scratch/phase-h-1"
+worktree = "/Users/randlee/github/sc-runtime-worktrees/scratch/phase-h-1"
+
+[[waves]]
+n = 2
+mode = "aggressive"
+deliverables = ["H1", "H5"]
+branch = "scratch/phase-h-2"
+worktree = "/Users/randlee/github/sc-runtime-worktrees/scratch/phase-h-2"
+
+[[waves]]
+n = 3
+mode = "aggressive"
+deliverables = ["H2", "H3"]
+branch = "scratch/phase-h-3"
+worktree = "/Users/randlee/github/sc-runtime-worktrees/scratch/phase-h-3"
+
+[[waves]]
+n = 4
+mode = "aggressive"
+deliverables = ["H6"]
+branch = "scratch/phase-h-4"
+worktree = "/Users/randlee/github/sc-runtime-worktrees/scratch/phase-h-4"
+
+# The final wave is fix-only (ADR-HXB-0001) and is poured by wave 4's triage.
+[[waves]]
+n = 5
+mode = "conservative"
+deliverables = []
+final = true
+branch = "scratch/phase-h-5"
+worktree = "/Users/randlee/github/sc-runtime-worktrees/scratch/phase-h-5"

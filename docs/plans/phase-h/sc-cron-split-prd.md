@@ -14,6 +14,8 @@ Revision 3 applies the Hexide design review (H01–H21) and the scratch sketches
 - H14/H15: one id conversion and one `Timestamp`; the schedule row limit (ADR-RUN-0014) is kept, enforced with a generic count.
 - H16–H21: logger boundary named; record-attribute coverage defined; hook benchmark report-only; public surface completed; measured sketch sizes; app-owned input enrichment.
 
+Revision 3.1 (Rand, 6 Dec 14:10: records lock the public items to what the scratch code implements) corrects section 4 against the scratch heads #303 23b65e0, #304 b0ec454, #305 1dd4710 and #306 6857d94: derives and conversions, the `sc_command::observability::SharedCanonicalLog` path, `Cron<S>: Clone`, the `Filter`/`Query` accessors adapters read, `StorageValue::validate`, `SqliteTx` and the `sync` raw-SQL traits. Where scratch departs from a ruling (sc-cron on the old storage traits; sc-storage and sc-runtime-db-sqlite refusing both features at once), the record stands and the dev bead names the delta.
+
 ## 1. Goal
 
 sc-runtime is a scaffolding toolkit of reusable crates following Hexide patterns, not a final application. Every crate here must be a general solution that any app (cron, `atm task` style hooks, future products) composes; no core runtime method calls the invoker.
@@ -80,7 +82,7 @@ Arrows point to dependencies.
  Transactional
 ```
 
-sc-cron and monty-invoke never depend on each other. sc-cron never names Monty. sc-cron's log receiver is `sc_command::SharedCanonicalLog` (`crates/sc-command/src/observability.rs`), over its existing temporary `sc-command` edge (ADR-RUN-0017).
+sc-cron and monty-invoke never depend on each other. sc-cron never names Monty. sc-cron's log receiver is `sc_command::observability::SharedCanonicalLog` (`crates/sc-command/src/observability.rs`), over its existing temporary `sc-command` edge (ADR-RUN-0017).
 
 ## 4. Public interfaces
 
@@ -89,10 +91,15 @@ Only these items are public. Everything else is private. sc-invoke, monty-invoke
 ### sc-invoke
 
 ```rust
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct JobKind(/* private String: lowercase [a-z0-9-], 1..=32 */);
 impl JobKind { pub fn new(name: &str) -> Result<Self, InvokeError>; pub fn as_str(&self) -> &str; }
+impl TryFrom<String> for JobKind { type Error = InvokeError; /* JobKind::new */ }
+impl From<JobKind> for String { /* ... */ }
 
-/// A job: its kind, the kind-specific spec, and a time limit (1 ms ..= 24 h).
+/// A job: its kind, the kind-specific spec, and a time limit (1 ms ..= 24 h, checked at invoke).
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Job { pub kind: JobKind, pub spec: serde_json::Value, pub timeout: std::time::Duration }
 
 /// The child's environment. The daemon's environment is not inherited.
@@ -104,7 +111,11 @@ pub type Output = Vec<serde_json::Value>;
 /// Per-stream capture limit; streams are drained past it.
 pub const MAX_OUTPUT_BYTES: usize = 64 * 1024;
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InvokeError { pub kind: ErrorKind, pub message: String } // message capped at 4 KiB, UTF-8 safe
+impl std::fmt::Display for InvokeError { /* "{kind:?}: {message}" */ }
+impl std::error::Error for InvokeError {}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ErrorKind {
     InvalidSpec, UnknownKind, DuplicateKind, SpawnFailed,
     Exited { code: Option<i32> },   // process: non-zero exit; None = killed by a signal
@@ -121,6 +132,7 @@ pub trait Invoker: Send + Sync {
                     cancel: tokio_util::sync::CancellationToken) -> Result<Output, InvokeError>;
 }
 
+#[derive(Default)]
 pub struct Invokers { /* private */ }
 impl Invokers {
     pub fn new() -> Self;
@@ -144,6 +156,7 @@ pub struct MontyInvoker { /* private: limits, this instance's bytecode cache, ho
 impl MontyInvoker {
     pub fn new(limits: monty_types::ResourceLimits) -> Self;
     /// Registers a function scripts may call by name; unregistered names are denied.
+    /// An empty, non-identifier, `input` or already registered name is `InvalidSpec`.
     pub fn with_host_fn(self, name: &str, f: HostFn) -> Result<Self, InvokeError>;
 }
 /// What a host function knows about the call that reached it.
@@ -160,23 +173,34 @@ impl sc_invoke::Invoker for MontyInvoker { /* bytecode per source SHA-256 on thi
 ```rust
 pub type Timestamp = chrono::DateTime<chrono::Utc>;
 
-pub struct CronExpr(/* private: cron::Schedule */);
+/// Serializes as its text; deserializing re-parses it.
+#[derive(Clone, Debug)]
+pub struct CronExpr(/* private: the text and its cron::Schedule */);
 impl CronExpr { pub fn parse(s: &str) -> Result<Self, CronError>; pub fn as_str(&self) -> &str; }
+impl serde::Serialize for CronExpr { /* ... */ }
+impl<'de> serde::Deserialize<'de> for CronExpr { /* CronExpr::parse */ }
 
 /// The one conversion for ids arriving from CLI, HTTP or MCP; an unknown id is NotFound at use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ScheduleId(/* private i64 */);
 impl ScheduleId { pub fn get(&self) -> i64; }
 impl From<i64> for ScheduleId { /* ... */ }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Schedule {
     pub id: ScheduleId, pub name: String, pub cron: CronExpr, pub job: sc_invoke::Job,
     pub input: serde_json::Value, pub enabled: bool, pub next_due_at: Timestamp,
     pub last_run_at: Option<Timestamp>, pub last_error: Option<sc_invoke::InvokeError>,
 }
+/// The schedule table: one row per schedule (REQ-CRON-0101); id is the generated key.
+impl sc_storage::StorageRow for Schedule { /* ... */ }
 pub struct NewSchedule { pub name: String, pub cron: String, pub job: sc_invoke::Job, pub input: serde_json::Value }
 
+#[derive(Debug)]
 pub enum CronError { InvalidCron(String), Invoke(sc_invoke::InvokeError), NotFound(ScheduleId),
-                     LimitReached { limit: u64 }, Storage(sc_storage::StorageError) }
+                     Storage(sc_storage::StorageError), LimitReached { limit: u64 } }
+impl From<sc_storage::StorageError> for CronError { /* Storage */ }
+impl From<sc_invoke::InvokeError> for CronError { /* Invoke */ }
 
 /// What the application supplies to cron.
 #[async_trait::async_trait]
@@ -187,12 +211,15 @@ pub trait CronApp: Send + Sync {
     async fn on_result(&self, schedule: &Schedule, result: &Result<sc_invoke::Output, sc_invoke::InvokeError>);
 }
 
+#[derive(Clone, Copy)]
 pub enum LogLevel { All, Errors, Off }
 
+/// Cloning shares the storage, invokers, app, clock, log and in-progress runs.
 pub struct Cron<S> { /* private */ }
-impl<S: sc_storage::Writer<Schedule> + sc_storage::Transactional> Cron<S> {
+impl<S> Clone for Cron<S> { /* ... */ }
+impl<S: sc_storage::Writer<Schedule> + sc_storage::Transactional + 'static> Cron<S> {
     pub fn new(storage: S, invokers: std::sync::Arc<sc_invoke::Invokers>, app: std::sync::Arc<dyn CronApp>) -> Self;
-    pub fn with_log(self, log: sc_command::SharedCanonicalLog, level: LogLevel) -> Self;
+    pub fn with_log(self, log: sc_command::observability::SharedCanonicalLog, level: LogLevel) -> Self;
     pub fn with_clock(self, clock: std::sync::Arc<dyn Clock>) -> Self;
     pub fn with_max_schedules(self, limit: std::num::NonZeroU64) -> Self;
     pub async fn add(&self, new: NewSchedule) -> Result<ScheduleId, CronError>;
@@ -203,7 +230,7 @@ impl<S: sc_storage::Writer<Schedule> + sc_storage::Transactional> Cron<S> {
     pub async fn run(&self, cancel: tokio_util::sync::CancellationToken) -> Result<(), CronError>;
 }
 
-/// Wall-clock time and waiting; the default is the system clock, tests use a manual clock (feature test-utils).
+/// Wall-clock time and waiting; the default is the system clock. An app or test supplies its own (scratch tests keep a private manual clock).
 #[async_trait::async_trait]
 pub trait Clock: Send + Sync { fn now(&self) -> Timestamp; async fn sleep_until(&self, t: Timestamp); }
 ```
@@ -220,15 +247,46 @@ pub trait StorageRow: Sized + Send + Sync + 'static {
     fn encode(&self) -> Result<Vec<StorageValue>, StorageError>;
     fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError>;
 }
-pub enum StorageValue { /* unchanged */ }
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum StorageValue { Null, Integer(i64), Real(f64), Text(String), Blob(Vec<u8>) }
+impl StorageValue {
+    /// STO.INVALID_VALUE for NaN, which SQLite would store as null.
+    pub fn validate(&self) -> Result<(), StorageError>;
+}
 pub struct StorageError { /* unchanged; retryable() (REQ-STO-0004) */ }
 
 /// eq, ne, lt, le, gt, ge, in, like, is_null, is_not_null; combined with AND.
-pub struct Filter { /* private */ }   // Filter::all().eq(col, v)..
+#[derive(Clone, Debug, Default)]
+pub struct Filter { /* private: (column, operator, values) terms */ }
+impl Filter {
+    pub fn all() -> Self;
+    pub fn eq(self, col: &str, v: StorageValue) -> Self;   // also ne, lt, le, gt, ge, like
+    pub fn r#in(self, col: &str, values: Vec<StorageValue>) -> Self;
+    pub fn is_null(self, col: &str) -> Self;                // also is_not_null
+    /// For adapters: (column, operator name, operands) in insertion order.
+    pub fn terms(&self) -> impl Iterator<Item = (&str, &str, &[StorageValue])>;
+    /// STO.COLUMN for a column not in T::COLUMNS; each operand passes StorageValue::validate.
+    pub fn validate<T: StorageRow>(&self) -> Result<(), StorageError>;
+}
+#[derive(Clone, Copy, Debug)]
 pub enum Dir { Asc, Desc }
 /// A Filter plus order, limit and offset. Reads only.
-pub struct Query { /* private */ }    // Query::new(filter).order(col, Dir).limit(n).offset(n)
+#[derive(Clone, Debug)]
+pub struct Query { /* private */ }
+impl Query {
+    pub fn new(filter: Filter) -> Self;
+    pub fn order(self, col: &str, dir: Dir) -> Self;
+    pub fn limit(self, count: u64) -> Self;
+    pub fn offset(self, count: u64) -> Self;
+    /// For adapters.
+    pub fn filter(&self) -> &Filter;
+    pub fn ordering(&self) -> &[(String, Dir)];
+    pub fn page(&self) -> (Option<u64>, u64);          // (limit, offset)
+    pub fn validate<T: StorageRow>(&self) -> Result<(), StorageError>;
+}
 
+// In the `async` feature every trait below is declared with #[async_trait::async_trait].
 pub trait Reader<T: StorageRow>: Send + Sync {
     async fn get(&self, key: &[StorageValue]) -> Result<Option<T>, StorageError>;
     async fn select(&self, query: &Query) -> Result<Vec<T>, StorageError>;
@@ -267,8 +325,19 @@ The `sync` feature has the same items without `async`; its closure is `FnMut(&mu
 ```rust
 /// Parameterized raw SQL for what the traits do not cover (JOIN, UNION, GROUP BY, triggers, FTS).
 /// Implemented for the SQLite `Tx`, so raw and typed operations share one transaction.
+/// `async` feature: #[async_trait::async_trait]; `sync` feature: the same methods without `async`.
 pub trait SqlReader { async fn query(&mut self, sql: &str, params: &[StorageValue]) -> Result<Vec<Vec<StorageValue>>, StorageError>; }
 pub trait SqlWriter: SqlReader { async fn execute(&mut self, sql: &str, params: &[StorageValue]) -> Result<u64, StorageError>; }
+
+/// The exclusive owned handle of one native SQLite transaction.
+pub struct SqliteTx { /* private */ }
+impl sc_storage::Tx for SqliteTx { /* ... */ }
+impl SqlReader for SqliteTx { /* ... */ }
+impl SqlWriter for SqliteTx { /* ... */ }
+// The existing SharedDb is the SQLite adapter.
+impl sc_storage::Transactional for SharedDb { type Tx = SqliteTx; /* documented attempt limit: 5 */ }
+impl<T: sc_storage::StorageRow> sc_storage::Reader<T> for SharedDb { /* ... */ }
+impl<T: sc_storage::StorageRow> sc_storage::Writer<T> for SharedDb { /* ... */ }
 ```
 
 ## 5. Records

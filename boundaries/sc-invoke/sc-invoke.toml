@@ -1,0 +1,47 @@
+boundary_id = "BOUNDARY-sc-invoke"
+owner_package = "sc-invoke"
+owner_crate_path = "sc_invoke"
+name = "sc-invoke"
+
+[public]
+facade = "JobKind, Job, Env, Output, MAX_OUTPUT_BYTES, InvokeError, ErrorKind, Invoker, Invokers, ProcessInvoker, PythonInvoker"
+notes = "Phase-h PRD section 4 (rev 3.1); ADR-RUN-0025. Async only. REQ-INV-0009: no monty, monty-types or monty-invoke dependency under any feature."
+
+[implementation]
+type = "library"
+module = "sc_invoke"
+visibility = "public"
+constructor = "public"
+
+[composition]
+roots = []
+
+[dependencies]
+allowed_dependents = ["monty-invoke", "sc-cron"]
+allowed_dependencies = [
+  "async-trait",
+  "process-wrap",
+  "serde",
+  "serde_json",
+  "tokio",
+  "tokio-util",
+]
+forbidden_edges = [
+  "sc-invoke -> monty",
+  "sc-invoke -> monty-types",
+  "sc-invoke -> monty-invoke",
+  "sc-invoke -> sc-cron",
+  "sc-invoke -> sc-storage",
+  "sc-invoke -> sc-runtime",
+]
+
+[references]
+scope = "outside_owner_crate"
+forbidden = []
+
+[testing]
+allowed_test_double_paths = []
+forbidden_test_bypasses = []
+
+[status]
+state = "planned"
