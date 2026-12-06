@@ -305,6 +305,85 @@ async fn python_resolved_target_carries_the_same_arc_through_run_target() {
 }
 #[cfg(feature = "monty")]
 #[tokio::test]
+async fn failed_feed_applies_the_queued_replacement_before_relaunch() {
+    let recorder = Arc::new(RecordingCanonicalLog::new(
+        ServiceName::new("feed-replace").unwrap(),
+    ));
+    let store = Arc::new(crate::CronStorage::new(
+        crate::test_adapter::TestAdapter::default(),
+        crate::ScheduleLimits::default(),
+    ));
+    let clock = Arc::new(crate::ManualClock::new(
+        "2026-10-19T00:00:00Z".parse().unwrap(),
+    ));
+    let scheduler = crate::Scheduler::new_with_logger(
+        store.clone(),
+        clock.clone(),
+        Arc::new(crate::SeqJitter::default()),
+        recorder.clone(),
+    );
+    let spec = crate::ScheduleSpec::new(
+        "feed-replace",
+        "* * * * *",
+        std::time::Duration::from_secs(1),
+        serde_json::json!({}),
+    )
+    .unwrap();
+    let old = scheduler.start_async(spec.clone()).await.unwrap();
+    assert!(
+        store
+            .stop(
+                old.id,
+                old.generation,
+                crate::Timestamp::from_datetime(clock.now()),
+                "replace"
+            )
+            .await
+            .unwrap()
+    );
+    let replacement = scheduler.start_async(spec).await.unwrap();
+    assert_eq!(old.id, replacement.id);
+    assert_ne!(old.generation, replacement.generation);
+    let coord = Arc::new(RunCoord::with_logger(recorder));
+    let (_shutdown_tx, shutdown) = tokio::sync::oneshot::channel();
+    let mut worker = Worker::new(WorkerParts {
+        store,
+        clock,
+        job: Arc::new(Idle),
+        policy: MissedTickPolicy::Coalesce,
+        coord: coord.clone(),
+        reload_poll: std::time::Duration::from_secs(30),
+        shutdown,
+        hosts: Arc::new(crate::MontyHostRegistry::new()),
+        environment: Arc::new(crate::HookEnvironmentHost::new()),
+        controller: Arc::new(crate::operation::Controller::new()),
+        cooperative: false,
+    });
+    worker.slots.push(Slot {
+        schedule: old,
+        next: None,
+        run: None,
+        queued: Queued::Replace(Box::new(replacement.clone())),
+        last_skipped: None,
+    });
+    let guard = MontyFeedGuard::enter(&coord);
+    let task: tokio::task::JoinHandle<crate::monty_run::FeedDone> =
+        tokio::spawn(async { panic!("controlled feed failure") });
+    worker
+        .on_finished(0, Finished::Monty(task.await), Some(guard))
+        .await;
+    assert_eq!(worker.slots.len(), 1);
+    assert_eq!(worker.slots[0].schedule.generation, replacement.generation);
+    assert!(matches!(worker.slots[0].queued, Queued::None));
+    assert_eq!(
+        worker.slots[0].next,
+        replacement.next_run_at.map(|at| at.as_datetime())
+    );
+    assert_eq!(coord.feeds.load(std::sync::atomic::Ordering::Acquire), 0);
+}
+
+#[cfg(feature = "monty")]
+#[tokio::test]
 async fn feed_join_panic_emits_origin_then_one_recorded_terminal_and_drops_guard() {
     let recorder = Arc::new(RecordingCanonicalLog::new(
         ServiceName::new("feed").unwrap(),

@@ -380,11 +380,15 @@ where
 
     #[cfg(feature = "monty")]
     async fn finish_failed_feed(&mut self, index: usize, correlation: RunCorrelation) {
+        if self
+            .slots
+            .get(index)
+            .is_some_and(|slot| !matches!(slot.queued, Queued::None))
+        {
+            self.settle_queued(index).await;
+            return;
+        }
         if !self.stop_requested()
-            && self
-                .slots
-                .get(index)
-                .is_some_and(|slot| matches!(slot.queued, Queued::None))
             && let Some(schedule) = self.slots.get(index).map(|slot| slot.schedule.clone())
         {
             self.finish_exhausted(index, &schedule, correlation).await;
