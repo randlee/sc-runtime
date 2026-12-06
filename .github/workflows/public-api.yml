@@ -1,0 +1,31 @@
+name: Public API
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  public-api:
+    name: ADR-RUN-0024 public surface
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly-2026-10-02
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-public-api@0.52.0
+      - name: Compare public API snapshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          for crate in sc-config sc-transport sc-command sc-runtime sc-storage sc-runtime-db-sqlite sc-cron sc-cron-commands; do
+            cargo +nightly-2026-10-02 public-api -p "$crate" --all-features -sss > "$RUNNER_TEMP/$crate.txt"
+            if ! diff -u "docs/api/$crate.txt" "$RUNNER_TEMP/$crate.txt"; then
+              echo "::error::ADR-RUN-0024 public API snapshot differs for $crate"
+              exit 1
+            fi
+          done

@@ -1,0 +1,155 @@
+pub mod sc_config
+#[non_exhaustive] pub enum sc_config::ConfigError
+pub sc_config::ConfigError::AmbiguousFile
+pub sc_config::ConfigError::AmbiguousFile::paths: alloc::vec::Vec<std::path::PathBuf>
+pub sc_config::ConfigError::Deserialize
+pub sc_config::ConfigError::Deserialize::files: alloc::vec::Vec<std::path::PathBuf>
+pub sc_config::ConfigError::Deserialize::message: alloc::string::String
+pub sc_config::ConfigError::Deserialize::variables: alloc::vec::Vec<alloc::string::String>
+pub sc_config::ConfigError::InvalidName
+pub sc_config::ConfigError::InvalidName::name: alloc::string::String
+pub sc_config::ConfigError::MissingDefault
+pub sc_config::ConfigError::MissingDefault::path: std::path::PathBuf
+pub sc_config::ConfigError::NonUnicode
+pub sc_config::ConfigError::NonUnicode::variable: std::ffi::os_str::OsString
+pub sc_config::ConfigError::Override
+pub sc_config::ConfigError::Override::variable: alloc::string::String
+pub sc_config::ConfigError::Parse
+pub sc_config::ConfigError::Parse::column: usize
+pub sc_config::ConfigError::Parse::line: usize
+pub sc_config::ConfigError::Parse::message: alloc::string::String
+pub sc_config::ConfigError::Parse::path: std::path::PathBuf
+pub sc_config::ConfigError::Read
+pub sc_config::ConfigError::Read::path: std::path::PathBuf
+pub sc_config::ConfigError::Read::source: core::io::error::Error
+pub sc_config::ConfigError::SourceFailed
+pub sc_config::ConfigError::SourceFailed::message: alloc::string::String
+pub sc_config::ConfigError::SourceFailed::origin: sc_config::Source
+pub sc_config::ConfigError::UnknownKey
+pub sc_config::ConfigError::UnknownKey::key: alloc::string::String
+pub sc_config::ConfigError::UnknownKey::path: std::path::PathBuf
+pub sc_config::ConfigError::UnsupportedFormat
+pub sc_config::ConfigError::UnsupportedFormat::extension: alloc::string::String
+pub sc_config::ConfigError::UnsupportedFormat::feature: &'static str
+pub sc_config::ConfigError::UnsupportedFormat::path: std::path::PathBuf
+impl sc_config::ConfigError
+pub fn sc_config::ConfigError::cause(&self) -> alloc::string::String
+pub fn sc_config::ConfigError::code(&self) -> &'static str
+pub fn sc_config::ConfigError::recovery(&self) -> &'static str
+impl core::error::Error for sc_config::ConfigError
+pub fn sc_config::ConfigError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for sc_config::ConfigError
+pub fn sc_config::ConfigError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub enum sc_config::Slot
+pub sc_config::Slot::Defaults
+pub sc_config::Slot::Env
+pub sc_config::Slot::Flags
+pub sc_config::Slot::Local
+pub sc_config::Slot::Project
+pub sc_config::Slot::System
+pub sc_config::Slot::User
+#[non_exhaustive] pub enum sc_config::SourceKind
+pub sc_config::SourceKind::Custom(alloc::string::String)
+pub sc_config::SourceKind::Default
+pub sc_config::SourceKind::Env
+pub sc_config::SourceKind::File
+pub sc_config::SourceKind::Flag
+impl core::fmt::Display for sc_config::SourceKind
+pub fn sc_config::SourceKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct sc_config::AppName(_)
+impl sc_config::AppName
+pub fn sc_config::AppName::as_str(&self) -> &str
+pub fn sc_config::AppName::env_prefix(&self) -> alloc::string::String
+pub fn sc_config::AppName::new(&str) -> core::result::Result<Self, sc_config::ConfigError>
+impl core::convert::AsRef<str> for sc_config::AppName
+pub fn sc_config::AppName::as_ref(&self) -> &str
+impl core::convert::TryFrom<&str> for sc_config::AppName
+pub type sc_config::AppName::Error = sc_config::ConfigError
+pub fn sc_config::AppName::try_from(&str) -> core::result::Result<Self, Self::Error>
+impl core::fmt::Display for sc_config::AppName
+pub fn sc_config::AppName::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct sc_config::EnvSource
+impl sc_config::EnvSource
+pub fn sc_config::EnvSource::alias<'a>(self, impl core::convert::Into<alloc::string::String>, impl core::convert::AsRef<[&'a str]>) -> Self
+pub fn sc_config::EnvSource::new(impl core::convert::Into<alloc::string::String>, alloc::vec::Vec<(std::ffi::os_str::OsString, std::ffi::os_str::OsString)>) -> Self
+impl sc_config::LayerSource for sc_config::EnvSource
+pub fn sc_config::EnvSource::load(&self, &serde_json::value::Value) -> core::result::Result<core::option::Option<sc_config::Layer>, sc_config::ConfigError>
+pub struct sc_config::FileSource
+impl sc_config::FileSource
+pub fn sc_config::FileSource::accepts<'a, P: core::convert::AsRef<[&'a str]>>(self, impl core::iter::traits::collect::IntoIterator<Item = P>) -> Self
+pub fn sc_config::FileSource::new(impl core::convert::Into<std::path::PathBuf>) -> Self
+pub fn sc_config::FileSource::optional(self) -> Self
+impl sc_config::LayerSource for sc_config::FileSource
+pub fn sc_config::FileSource::load(&self, &serde_json::value::Value) -> core::result::Result<core::option::Option<sc_config::Layer>, sc_config::ConfigError>
+pub struct sc_config::Layer
+impl sc_config::Layer
+pub fn sc_config::Layer::new(sc_config::Source, serde_json::value::Value) -> Self
+pub struct sc_config::Layers
+impl sc_config::Layers
+pub fn sc_config::Layers::load<T: serde_core::de::DeserializeOwned>(&self) -> core::result::Result<T, sc_config::ConfigError>
+pub fn sc_config::Layers::new() -> Self
+pub fn sc_config::Layers::push(self, impl sc_config::LayerSource + 'static) -> Self
+pub fn sc_config::Layers::resolve(&self) -> core::result::Result<sc_config::Resolved, sc_config::ConfigError>
+impl core::fmt::Debug for sc_config::Layers
+pub fn sc_config::Layers::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct sc_config::Loader
+impl sc_config::Loader
+pub fn sc_config::Loader::load<T: serde_core::de::DeserializeOwned>(&self) -> core::result::Result<T, sc_config::ConfigError>
+pub fn sc_config::Loader::new(sc_config::AppName, std::path::PathBuf, alloc::vec::Vec<(std::ffi::os_str::OsString, std::ffi::os_str::OsString)>) -> Self
+#[non_exhaustive] pub struct sc_config::Resolved
+pub sc_config::Resolved::value: serde_json::value::Value
+impl sc_config::Resolved
+pub fn sc_config::Resolved::deserialize<T: serde_core::de::DeserializeOwned>(self) -> core::result::Result<T, sc_config::ConfigError>
+pub fn sc_config::Resolved::rows(&self) -> alloc::vec::Vec<sc_config::ResolvedRow>
+#[non_exhaustive] pub struct sc_config::ResolvedRow
+pub sc_config::ResolvedRow::path: alloc::vec::Vec<alloc::string::String>
+pub sc_config::ResolvedRow::source: sc_config::Source
+pub sc_config::ResolvedRow::value: serde_json::value::Value
+#[non_exhaustive] pub struct sc_config::Source
+pub sc_config::Source::kind: sc_config::SourceKind
+pub sc_config::Source::name: alloc::string::String
+impl sc_config::Source
+pub fn sc_config::Source::custom(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn sc_config::Source::default(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn sc_config::Source::env(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn sc_config::Source::file(impl core::convert::AsRef<std::path::Path>) -> Self
+pub fn sc_config::Source::flag(impl core::convert::Into<alloc::string::String>) -> Self
+impl core::fmt::Display for sc_config::Source
+pub fn sc_config::Source::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct sc_config::StandardContext
+impl sc_config::StandardContext
+pub fn sc_config::StandardContext::new(sc_config::AppName, alloc::vec::Vec<sc_config::AppName>, alloc::vec::Vec<(std::ffi::os_str::OsString, std::ffi::os_str::OsString)>) -> Self
+pub fn sc_config::StandardContext::with_home(self, impl core::convert::Into<std::path::PathBuf>) -> Self
+pub fn sc_config::StandardContext::with_project_root(self, impl core::convert::Into<std::path::PathBuf>) -> Self
+pub fn sc_config::StandardContext::with_system_dir(self, impl core::convert::Into<std::path::PathBuf>) -> Self
+pub struct sc_config::StandardLayers
+impl sc_config::StandardLayers
+pub fn sc_config::StandardLayers::accepts<'a, P: core::convert::AsRef<[&'a str]>>(self, &sc_config::AppName, impl core::iter::traits::collect::IntoIterator<Item = P>) -> Self
+pub fn sc_config::StandardLayers::alias<'a>(self, impl core::convert::Into<alloc::string::String>, impl core::convert::AsRef<[&'a str]>) -> Self
+pub fn sc_config::StandardLayers::defaults(self, serde_json::value::Value) -> Self
+pub fn sc_config::StandardLayers::env<P: core::convert::Into<alloc::string::String>>(self, impl core::iter::traits::collect::IntoIterator<Item = P>) -> Self
+pub fn sc_config::StandardLayers::flags(self, serde_json::value::Value) -> Self
+pub fn sc_config::StandardLayers::insert(self, sc_config::Slot, impl sc_config::LayerSource + 'static) -> Self
+pub fn sc_config::StandardLayers::load<T: serde_core::de::DeserializeOwned>(self) -> core::result::Result<T, sc_config::ConfigError>
+pub fn sc_config::StandardLayers::local(self) -> Self
+pub fn sc_config::StandardLayers::new(sc_config::StandardContext) -> Self
+pub fn sc_config::StandardLayers::project(self) -> Self
+pub fn sc_config::StandardLayers::resolve(self) -> core::result::Result<sc_config::Resolved, sc_config::ConfigError>
+pub fn sc_config::StandardLayers::system(self) -> Self
+pub fn sc_config::StandardLayers::user(self) -> Self
+impl core::fmt::Debug for sc_config::StandardLayers
+pub fn sc_config::StandardLayers::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct sc_config::ValueSource
+impl sc_config::ValueSource
+pub fn sc_config::ValueSource::new(sc_config::Source, serde_json::value::Value) -> Self
+impl sc_config::LayerSource for sc_config::ValueSource
+pub fn sc_config::ValueSource::load(&self, &serde_json::value::Value) -> core::result::Result<core::option::Option<sc_config::Layer>, sc_config::ConfigError>
+pub trait sc_config::LayerSource
+pub fn sc_config::LayerSource::load(&self, &serde_json::value::Value) -> core::result::Result<core::option::Option<sc_config::Layer>, sc_config::ConfigError>
+impl sc_config::LayerSource for sc_config::EnvSource
+pub fn sc_config::EnvSource::load(&self, &serde_json::value::Value) -> core::result::Result<core::option::Option<sc_config::Layer>, sc_config::ConfigError>
+impl sc_config::LayerSource for sc_config::FileSource
+pub fn sc_config::FileSource::load(&self, &serde_json::value::Value) -> core::result::Result<core::option::Option<sc_config::Layer>, sc_config::ConfigError>
+impl sc_config::LayerSource for sc_config::ValueSource
+pub fn sc_config::ValueSource::load(&self, &serde_json::value::Value) -> core::result::Result<core::option::Option<sc_config::Layer>, sc_config::ConfigError>
+pub fn sc_config::load<T: serde_core::de::DeserializeOwned>(sc_config::AppName) -> core::result::Result<T, sc_config::ConfigError>
