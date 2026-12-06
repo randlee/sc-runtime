@@ -1,591 +1,463 @@
-# PRD: split sc-cron into sc-invoke, monty-invoke and sc-cron
+# PRD: general invoke, thin cron, one storage contract (phase-h)
 
-2026-12-06 · Rand Lee · Status: Draft, pending Rand's approval
+2026-12-06 · Rand Lee · Revision 2 (applies Rand's rulings of 6 Dec and apyr's review of 32 findings)
 
-## Problem and goal
+## 1. Goal
 
-sc-cron plus sc-cron-commands is 11,490 production lines (sc-lint at f7712de: 10,779 + 711) for a feature whose optimal size is about 1,800 across three crates. The bulk is specific machinery stacked on one simple job: store a cron string, run a process, Python or Monty job when it is due, and record the outcome.
+sc-runtime is a scaffolding toolkit of reusable crates following Hexide patterns, not a final application. Every crate here must be a general solution that any app (cron, `atm task` style hooks, future products) composes; no core runtime method calls the invoker.
 
-The goal is three small crates with general boundaries:
+This phase replaces three over-built areas with small general crates:
 
-- **sc-invoke** runs a job (process or Python) and returns an exit status and message. Any caller can use it.
-- **monty-invoke** runs a Monty script through the same interface. Any caller can use it, cron included.
-- **sc-cron** stores schedules, runs them when due through whichever invokers the application registers, and exposes add, list, remove and trigger.
+| Area | Today (sc-lint prod at f7712de) | Phase-h |
+| --- | --- | --- |
+| sc-cron + sc-cron-commands | 11,490 | sc-invoke + monty-invoke + sc-cron |
+| sc-storage traits (async + blocking twins) | 682 | one `Reader` / `Writer` / `Transactional` set, `sync/` and `async/` |
+| sc-runtime-db-sqlite | 3,922 (atm-core copy) | unchanged copy; adds a raw-SQL extension |
 
-The size limit here is the expected optimal size of the design, not a growth cap. An implementation that exceeds it is treated as a design defect and redesigned toward the general solution.
+Backward compatibility with 0.5 is not required. Compatibility with atm-core is "in principle": the general API must exist; atm-core and beads-cache adapt their calls when they migrate. beads-cache's storage is replaced entirely, so its query breadth (select, count, insert, update, delete, upsert, IN, LIKE, ORDER BY, LIMIT, plus some JOIN/UNION/GROUP BY/triggers) must be expressible: the common set through the traits, the rest through extensions.
 
-## Scope and non-goals
+## 2. Rulings applied
 
-The split keeps every capability Rand asked for and removes the machinery built around it.
+| Topic | Ruling |
+| --- | --- |
+| Compatibility | No 0.5 compatibility. atm-core compatible in principle. |
+| Invoker purpose | General hook runner for any app; cron is one caller. |
+| Hook input | One JSON value: stdin for process/Python, bound `input` for Monty (as atm-core does). |
+| Hook output | `Result<Vec<serde_json::Value>, InvokeError>`: one JSON object per stdout line (Monty: the returned list). The caller parses the lines as actions, so hooks never call a CLI or HTTP. |
+| Environment | A plain map passed into each invoke. The child gets only that map, never the daemon's environment. The app supplies a function that builds it (for example from SQLite settings per repo or folder). |
+| Secrets | Never logged; handled at app level (sc-observability's `RedactionPolicy`), not per feature. |
+| Panics and crashes | A hook panic or crash is a normal failed run with an error id and message. Running twice after a daemon crash is acceptable. |
+| Overlap | Skip a due time while the previous run is still going. Queue and cancel-restart are not built now. |
+| Downtime | After a restart, a schedule that missed one or more times runs once. |
+| Shutdown | Cancel and join. |
+| Enable/disable | Every schedule can be enabled and disabled. |
+| Cron grammar | Same as atm-core: the `cron` crate, 6 or 7 fields (seconds first, optional year) or `@hourly`..`@yearly`. No jitter. |
+| Cron output | Cron does not store hook output. It passes it to the app and logs it through sc-observability when a logger is supplied. Logging defaults to all; the app can set errors-only or off (benchmarks run with off). |
+| Sync/async | Feature flags, like reqwest's `blocking`. Flagged code lives in `sync/` and `async/` folders; shared logic is common where it costs no performance. |
+| Storage traits | `Reader` for read-only access, `Writer: Reader` for editors, `Transactional` for atomic groups. Richer queries are extension traits or sqlx macros in extension crates. The same traits serve rusqlite and sqlx. |
+| Records in code | Public storage items carry a `#[sc_lint(...)]` attribute naming their record. |
+| Raw SQL | A parameterized raw-SQL extension on the SQLite crate. A Python wheel for it is a future customer's choice, not this phase. |
+| Command admission | Authorizing process specs before storage is a future concern. |
+| Monty | High performance is required: compiled scripts cached by source hash, warm interpreter reuse, and host functions the app registers (denied by default) for fast calls to other binaries. |
+| Performance | Meet or exceed atm-core for SQLite and cron. The SQLite floor stays 46,000 writes/s until a valid final-source run supports more. |
+| Name | `monty-invoke` (free on crates.io). |
 
-**In scope:**
-
-- Schedules stored as a cron string plus a job, one row each.
-- Job kinds: process, Python (a process preset) and Monty.
-- Per-job environment and working directory, as part of process execution.
-- Timeout and cancel for every job, from `tokio::time::timeout` and `tokio_util::sync::CancellationToken`.
-- Process-group kill on timeout or cancel, so no child outlives its job.
-- Commands: add, list, remove, trigger.
-- Outcome recorded as exit status plus error message, and the last run time.
-- Async API by default; a blocking facade behind a `blocking` feature.
-
-**Non-goals (removed):**
-
-- The Python hook protocol (`cron.stop` / `cron.tick`, JSON on stdin).
-- Environment policy beyond a job's `env` map (dotenv files, resolved references, daemon-env passthrough rules).
-- Worker write reconciliation and slot-generation tracking.
-- The consumer-contract cancellation scopes.
-- The typed failure taxonomy and legacy failure-text decoder.
-- A second, separate blocking store implementation.
-- sc-cron-commands: versioned wire DTOs, swappable executor port and target authorization.
-- Run history beyond the last run (open decision 3).
-
-## Crate layout
+## 3. Crate layout
 
 Arrows point to dependencies.
 
 ```
                  Application (daemon)
-          registers invokers, runs Cron
-          /            |               \
-         v             | registers      v
-     sc-cron           |            monty-invoke
-  table, loop,         |          MontyInvoker (kind monty)
-  add/list/remove/     |                |         \
-  trigger              |                |          v
-   |      |      \     v                v        monty
-   v      v       -> sc-invoke <--------+     (interpreter)
-sc-command sc-storage   Invoker trait + registry
-CLI + MCP  AtomicStorage  process, Python
+     registers invokers, supplies env + output handling
+        /                  |                     \
+       v                   v                      v
+    sc-cron           sc-invoke <----------- monty-invoke --> monty
+  table, loop,       Invoker, registry,       Monty invoker,
+  6 commands         process + Python         cache, host fns
+   |       \             ^
+   |        +------------+
+   v
+ sc-storage  <-- sc-runtime-db-sqlite (rusqlite copy + raw SQL ext)
+ Reader/Writer/   <-- template sqlx adapter
+ Transactional
 ```
 
-sc-cron and monty-invoke have no edge between them. The application registers a ProcessInvoker and, when it includes Monty, a MontyInvoker; sc-cron runs every job through whatever is registered.
+sc-cron and monty-invoke never depend on each other. sc-cron never names Monty.
 
-## Public interfaces
+## 4. Public interfaces
 
-These are the only public items in the three crates; everything else is private. They replace the sc-cron and sc-cron-commands rows of ADR-RUN-0024, so the snapshot gate needs Rand's approval for this change.
+Only these items are public. Everything else is private. Each crate has `async` (default) and `sync` features; the `sync` items mirror the `async` ones without `async`.
 
 ### sc-invoke
 
 ```rust
-/// Extensible job kind: "process", "python", "monty", or an application's own.
-pub struct JobKind(/* private String */);
+pub struct JobKind(/* private String: lowercase [a-z0-9-], 1..=32 */);
 impl JobKind { pub fn new(name: &str) -> Result<Self, InvokeError>; pub fn as_str(&self) -> &str; }
 
-/// One job: its kind, the kind-specific spec, and a time limit.
+/// A job: its kind, the kind-specific spec, and a time limit (1 ms ..= 24 h).
 pub struct Job { pub kind: JobKind, pub spec: serde_json::Value, pub timeout: std::time::Duration }
 
-/// A finished run. exit_code 0 = success; message = result or error text, capped.
-pub struct Outcome { pub exit_code: i32, pub message: String }
+/// The child's whole environment. Nothing is inherited from the daemon.
+pub type Env = std::collections::BTreeMap<String, String>;
 
-/// Why a job did not finish.
-pub enum InvokeError { InvalidSpec(String), UnknownKind(JobKind), SpawnFailed(String), TimedOut, Cancelled }
+/// Hook output: one JSON object per stdout line (Monty: the returned list).
+pub type Output = Vec<serde_json::Value>;
 
-/// Runs one kind of job. Object-safe (async-trait) so a registry can hold several.
+pub struct InvokeError { pub kind: ErrorKind, pub message: String } // message capped at 4 KiB, UTF-8 safe
+pub enum ErrorKind {
+    InvalidSpec, UnknownKind, DuplicateKind, SpawnFailed,
+    Exited { code: Option<i32> },   // None = killed by a signal
+    BadOutput { line: usize },      // a stdout line that is not a JSON object
+    Panicked, TimedOut, Cancelled,
+}
+
 #[async_trait::async_trait]
 pub trait Invoker: Send + Sync {
     fn kind(&self) -> JobKind;
     fn validate(&self, spec: &serde_json::Value) -> Result<(), InvokeError>;
-    async fn invoke(&self, job: &Job, cancel: tokio_util::sync::CancellationToken)
-        -> Result<Outcome, InvokeError>;
+    async fn invoke(&self, job: &Job, input: &serde_json::Value, env: &Env,
+                    cancel: tokio_util::sync::CancellationToken) -> Result<Output, InvokeError>;
 }
 
-/// Invokers keyed by kind, filled by the application at startup.
 pub struct Invokers { /* private */ }
 impl Invokers {
     pub fn new() -> Self;
+    /// Fails with DuplicateKind and keeps the first registration.
     pub fn register(&mut self, invoker: Box<dyn Invoker>) -> Result<(), InvokeError>;
     pub fn get(&self, kind: &JobKind) -> Option<&dyn Invoker>;
 }
 
-/// Process jobs: spec = { argv: [String], cwd: Option<String>, env: {String: String} }.
+/// kind "process": spec = { argv: [String] (non-empty), cwd: Option<String> }.
 pub struct ProcessInvoker;
-/// Python jobs: spec = { script, args, cwd, env }; runs python3 through ProcessInvoker.
+/// kind "python": spec = { script, args, cwd, interpreter (default "python3") }; runs through ProcessInvoker.
 pub struct PythonInvoker;
 ```
 
 ### monty-invoke
 
 ```rust
-/// Monty jobs: spec = { source: String, inputs: serde_json::Value }.
-/// Success: exit_code 0, message = the script's result as JSON. Error: exit_code 1, message = the error.
-pub struct MontyInvoker { /* private: limits */ }
-impl MontyInvoker { pub fn new(limits: MontyLimits) -> Self; }
-impl sc_invoke::Invoker for MontyInvoker { /* kind = "monty" */ }
-pub use monty::MontyLimits; // the interpreter's own limits type, not a wrapper
+/// kind "monty": spec = { source: String }. `input` is bound as the script's `input`;
+/// the script returns a list of dicts, which becomes `Output`.
+pub struct MontyInvoker { /* private: limits, compiled cache, host functions */ }
+impl MontyInvoker {
+    pub fn new(limits: monty_types::ResourceLimits) -> Self;
+    /// Registers a function scripts may call by name; unregistered names are denied.
+    pub fn with_host_fn(self, name: &str, f: HostFn) -> Result<Self, InvokeError>;
+}
+pub type HostFn = std::sync::Arc<dyn Fn(serde_json::Value) -> Result<serde_json::Value, InvokeError> + Send + Sync>;
+impl sc_invoke::Invoker for MontyInvoker { /* compiled once per source SHA-256, reused across calls */ }
 ```
 
 ### sc-cron
 
 ```rust
-/// A parsed five-field crontab string.
-pub struct CronExpr(/* private */);
+pub struct CronExpr(/* private: cron::Schedule */);
 impl CronExpr { pub fn parse(s: &str) -> Result<Self, CronError>; pub fn as_str(&self) -> &str; }
 
-pub struct ScheduleId(/* private */);
+pub struct ScheduleId(/* private i64 */);
+impl ScheduleId { pub fn get(&self) -> i64; }
 
-/// One stored schedule; implements sc_storage::StorageRow.
 pub struct Schedule {
     pub id: ScheduleId, pub name: String, pub cron: CronExpr, pub job: sc_invoke::Job,
-    pub enabled: bool, pub last_run_at: Option<Timestamp>, pub last_outcome: Option<sc_invoke::Outcome>,
+    pub input: serde_json::Value, pub enabled: bool,
+    pub last_run_at: Option<Timestamp>, pub last_error: Option<sc_invoke::InvokeError>,
 }
-
-pub struct NewSchedule { pub name: String, pub cron: String, pub job: sc_invoke::Job }
+pub struct NewSchedule { pub name: String, pub cron: String, pub job: sc_invoke::Job, pub input: serde_json::Value }
 
 pub enum CronError { InvalidCron(String), Invoke(sc_invoke::InvokeError), NotFound(ScheduleId), Storage(sc_storage::StorageError) }
 
-/// The scheduler: storage + the application's invokers.
+/// What the application supplies to cron.
+#[async_trait::async_trait]
+pub trait CronApp: Send + Sync {
+    /// The environment for one run of one schedule.
+    fn env(&self, schedule: &Schedule) -> Result<sc_invoke::Env, sc_invoke::InvokeError>;
+    /// The run's result; the app parses the lines as actions.
+    async fn on_result(&self, schedule: &Schedule, result: &Result<sc_invoke::Output, sc_invoke::InvokeError>);
+}
+
+pub enum LogLevel { All, Errors, Off }
+
 pub struct Cron<S> { /* private */ }
-impl<S: sc_storage::AtomicStorage> Cron<S> {
-    pub fn new(storage: S, invokers: std::sync::Arc<sc_invoke::Invokers>) -> Self;
+impl<S: sc_storage::Writer<Schedule> + sc_storage::Transactional> Cron<S> {
+    pub fn new(storage: S, invokers: std::sync::Arc<sc_invoke::Invokers>, app: std::sync::Arc<dyn CronApp>) -> Self;
+    pub fn with_log(self, log: sc_command::SharedCanonicalLog, level: LogLevel) -> Self; // the app's sc-observability receiver
+    pub fn with_clock(self, clock: std::sync::Arc<dyn Clock>) -> Self;
     pub async fn add(&self, new: NewSchedule) -> Result<ScheduleId, CronError>;
     pub async fn list(&self) -> Result<Vec<Schedule>, CronError>;
     pub async fn remove(&self, id: &ScheduleId) -> Result<(), CronError>;
-    pub async fn trigger(&self, id: &ScheduleId) -> Result<sc_invoke::Outcome, CronError>;
-    /// Runs due schedules until cancel fires.
+    pub async fn set_enabled(&self, id: &ScheduleId, enabled: bool) -> Result<(), CronError>;
+    pub async fn trigger(&self, id: &ScheduleId) -> Result<sc_invoke::Output, CronError>;
     pub async fn run(&self, cancel: tokio_util::sync::CancellationToken) -> Result<(), CronError>;
 }
 
-#[cfg(feature = "blocking")]
-/// Blocking facade: the same five methods, delegating to Cron.
-pub struct BlockingCron<S> { /* private */ }
+/// Wall-clock time and waiting; the default is the system clock, tests use a manual clock (feature test-utils).
+#[async_trait::async_trait]
+pub trait Clock: Send + Sync { fn now(&self) -> Timestamp; async fn sleep_until(&self, t: Timestamp); }
 ```
 
-`Timestamp` is sc-cron's existing type (wraps `chrono::DateTime<Utc>`). `async-trait` and `cron` are existing dependencies; `tokio-util` (for `CancellationToken`) is the only new one.
+The six commands (add, list, remove, enable, disable, trigger) are these methods. sc-command maps their results and errors to `Envelope`/`OpError`; the generated app registers them on CLI, HTTP and MCP. The schema is the row's `StorageRow` table; the app creates it with the storage adapter, as for any table.
 
-## Commands
+### sc-storage
 
-Four commands, each defined once in sc-cron and projected to the CLI and MCP by sc-command (`Envelope<T>`, `OpError`, `IntoMcp`). There is no separate commands crate and no versioned DTO layer.
+```rust
+pub trait StorageRow: Sized + Send + Sync + 'static {   // unchanged
+    const TABLE: &'static str; const COLUMNS: &'static [&'static str]; const KEY_COLUMNS: &'static [&'static str];
+    fn encode(&self) -> Result<Vec<StorageValue>, StorageError>;
+    fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError>;
+}
 
-| Command | Input | Returns | Errors |
-| --- | --- | --- | --- |
-| add | name, cron string, job (kind, spec, timeout) | schedule id | invalid cron; unknown job kind; invalid spec |
-| list | none | all schedules, ordered by name | storage |
-| remove | schedule id | nothing | not found |
-| trigger | schedule id | outcome (exit code, message) | not found; invoke error |
+/// filter (eq, ne, lt, le, gt, ge, in, like, is_null, is_not_null; AND), order, limit, offset.
+pub struct Query { /* private */ }   // builder: Query::all().filter(..).order(..).limit(n).offset(n)
 
-`trigger` runs the job immediately and records its outcome like a scheduled run. It does not change the schedule's next due time.
+pub trait Reader<T: StorageRow>: Send + Sync {
+    async fn get(&self, key: &[StorageValue]) -> Result<Option<T>, StorageError>;
+    async fn select(&self, query: &Query) -> Result<Vec<T>, StorageError>;
+    async fn count(&self, query: &Query) -> Result<u64, StorageError>;
+}
+pub trait Writer<T: StorageRow>: Reader<T> {
+    /// Inserts a new row and returns its key (generated when the key column is auto).
+    async fn insert(&self, row: &T) -> Result<Vec<StorageValue>, StorageError>;
+    async fn upsert(&self, row: &T) -> Result<(), StorageError>;
+    async fn delete(&self, key: &[StorageValue]) -> Result<bool, StorageError>;
+    async fn delete_where(&self, query: &Query) -> Result<u64, StorageError>;
+}
+/// Runs a group of reads and writes atomically; the closure's handle implements Writer<T> for every row type.
+pub trait Transactional: Send + Sync {
+    async fn transaction<R>(&self, f: impl AsyncFnOnce(&mut Tx) -> Result<R, StorageError>) -> Result<R, StorageError>;
+}
+```
 
-## Records
+`Storage`, `StorageQuery`, `AtomicStorage`, `TransactionDriver`, `read_all` and the separate blocking traits are replaced by these three traits in `async/` and `sync/`.
 
-The records below use the repo's REQ format (MUST / MUST NOT, rationale, acceptance criteria), one obligation per statement, so judge-jev can score them. All are Proposed, version 0.1.0, created 2026-12-06. The sc-cron records supersede the current REQ-CRON-0001 onward.
+### sc-runtime-db-sqlite (addition)
+
+```rust
+/// Parameterized raw SQL for queries the traits do not cover (JOIN, UNION, GROUP BY, triggers, FTS).
+pub trait SqlReader { async fn query(&self, sql: &str, params: &[StorageValue]) -> Result<Vec<Vec<StorageValue>>, StorageError>; }
+pub trait SqlWriter: SqlReader { async fn execute(&self, sql: &str, params: &[StorageValue]) -> Result<u64, StorageError>; }
+```
+
+## 5. Records
+
+All Proposed, version 0.1.0, created 2026-12-06, owner arch-ai. One obligation per statement so judge-jev can score them. Acceptance tests use controlled inputs only: no sleeps, timing races or load.
 
 ### sc-invoke
 
-#### REQ-INV-0001: One object-safe Invoker trait runs every job kind
+**REQ-INV-0001: One Invoker trait runs every job kind.**
+- MUST: `sc-invoke` MUST define the object-safe `Invoker` trait with `kind`, `validate` and `invoke`.
+- Rationale: cron, task hooks and other callers run jobs through one interface.
+- Accept: an external test crate holds a `ProcessInvoker` and a test invoker in one `Invokers` and calls each through `&dyn Invoker`.
 
-**MUST statements:**
+**REQ-INV-0002: The registry holds one invoker per kind.**
+- MUST: `Invokers::register` MUST return `DuplicateKind` when the kind is already registered and keep the first registration.
+- MUST: `Invokers::get` MUST return `None` for an unregistered kind.
+- Accept: a second `process` registration fails and `get` still returns the first; `get("missing")` is `None`.
 
-- `sc-invoke` MUST define the `Invoker` trait with the methods `kind`, `validate` and `invoke`.
-- `Box<dyn Invoker>` MUST compile, so one registry can hold invokers of different kinds.
+**REQ-INV-0003: A hook receives one JSON input and returns JSON lines.**
+- MUST: `ProcessInvoker` MUST write `input` to the child's stdin as one JSON document and close stdin.
+- MUST: on exit code 0, `invoke` MUST return each non-empty stdout line parsed as a JSON object, in order.
+- MUST: a stdout line that is not a JSON object MUST return `BadOutput` with its 1-based line number.
+- Rationale: the caller acts on the lines directly; hooks never call a CLI or HTTP.
+- Accept: a script echoing two objects returns both; a line `oops` returns `BadOutput { line: 1 }`.
 
-**Rationale:** Cron, the CLI and other callers run jobs through one interface instead of one pipeline per kind.
+**REQ-INV-0004: The child's environment is exactly the env passed in.**
+- MUST: `ProcessInvoker` MUST start the child with only the variables in `env`.
+- MUST NOT: `ProcessInvoker` MUST NOT pass any variable from the daemon's environment that is absent from `env`.
+- Accept: with daemon variable `SECRET=x` set and `env = {A: "1"}`, a child running `env` prints only `A=1`.
 
-**Acceptance criteria:**
+**REQ-INV-0005: A process job runs its argv without a shell.**
+- MUST: `ProcessInvoker` MUST start `argv[0]` with `argv[1..]` as arguments and `cwd` as working directory when given.
+- MUST NOT: `ProcessInvoker` MUST NOT run the command through a shell.
+- Accept: the argument `$(echo hi)` reaches the child as that literal string.
 
-- [ ] A test stores a `ProcessInvoker` and a test invoker in one `Invokers` and calls each through `&dyn Invoker`.
+**REQ-INV-0006: A failed run is an error with an id and a message.**
+- MUST: a non-zero exit MUST return `Exited { code }` with stderr as the message; a signal MUST return `Exited { code: None }`.
+- MUST: a hook panic or interpreter crash MUST return `Panicked` with its message.
+- MUST: every `message` MUST be at most 4,096 bytes and valid UTF-8.
+- Accept: `exit 3` with stderr `bad` returns `Exited { code: Some(3) }` and `bad`; 10,000 bytes of stderr returns a 4,096-byte message.
 
-#### REQ-INV-0002: The registry rejects a duplicate kind
+**REQ-INV-0007: Timeout and cancel stop the whole process tree.**
+- MUST: when `timeout` elapses, `invoke` MUST kill the job's process group (Unix) or job object (Windows), reap the child and return `TimedOut`.
+- MUST: when `cancel` fires, `invoke` MUST do the same and return `Cancelled`.
+- MUST: if the `invoke` future is dropped, the child's process group MUST still be killed.
+- Accept: a helper that spawns a grandchild and then blocks on a pipe the test controls leaves no process after a cancel; driven by the test, not by elapsed time.
 
-**MUST statements:**
+**REQ-INV-0008: Python runs through the process path.**
+- MUST: `PythonInvoker` MUST run `interpreter script args...` through `ProcessInvoker`'s code path.
+- Accept: a Python job that exits 2 returns `Exited { code: Some(2) }`.
 
-- `Invokers::register` MUST return an error when an invoker of the same `JobKind` is already registered.
-- `Invokers::get` MUST return `None` for a kind that was never registered.
-
-**Rationale:** One kind maps to one invoker, so a job's behaviour never depends on registration order.
-
-**Acceptance criteria:**
-
-- [ ] Registering two invokers of kind `process` returns an error on the second call.
-- [ ] `get` for kind `missing` returns `None`.
-
-#### REQ-INV-0003: A process job runs its argv without a shell
-
-**MUST statements:**
-
-- `ProcessInvoker` MUST start `argv[0]` with `argv[1..]` as its arguments.
-- `ProcessInvoker` MUST set the child's working directory to the spec's `cwd` when it is present.
-- `ProcessInvoker` MUST set each variable in the spec's `env` map in the child's environment.
-
-**MUST NOT statements:**
-
-- `ProcessInvoker` MUST NOT run the command through a shell.
-
-**Rationale:** Environment handling belongs to process execution, and argv without a shell avoids quoting and injection bugs.
-
-**Acceptance criteria:**
-
-- [ ] A job with argv `["printenv", "X"]` and env `{X: "1"}` returns exit code 0 and message `1`.
-- [ ] A job whose argument is `$(echo hi)` receives that literal string.
-
-#### REQ-INV-0004: A stopped job leaves no child process running
-
-**MUST statements:**
-
-- When a job's timeout elapses, `ProcessInvoker` MUST kill the job's whole process group on Unix and its job object on Windows.
-- When the cancel token fires, `ProcessInvoker` MUST kill the job's whole process group on Unix and its job object on Windows.
-- `invoke` MUST return only after the child has been reaped.
-
-**Rationale:** A job that forks a worker must not outlive its time limit.
-
-**Acceptance criteria:**
-
-- [ ] A script that starts a background `sleep 60` and exits leaves no `sleep` process after a 1-second timeout.
-
-#### REQ-INV-0005: Timeout and cancel return typed errors
-
-**MUST statements:**
-
-- `invoke` MUST return `InvokeError::TimedOut` when the job's `timeout` elapses before the job finishes.
-- `invoke` MUST return `InvokeError::Cancelled` when the cancel token fires before the job finishes.
-- `sc-invoke` MUST implement timeout with `tokio::time::timeout` and cancel with `tokio_util::sync::CancellationToken`.
-
-**Rationale:** Imported crates already provide general timeout and cancel; no local scope framework is needed.
-
-**Acceptance criteria:**
-
-- [ ] A `sleep 5` job with a 100 ms timeout returns `TimedOut`, tested with tokio's paused clock.
-- [ ] Cancelling the token during a `sleep 5` job returns `Cancelled`.
-
-#### REQ-INV-0006: A finished run is an exit code and a message
-
-**MUST statements:**
-
-- `invoke` MUST return `Outcome { exit_code, message }` for every job that ran to completion.
-- For a process job, `exit_code` MUST be the child's exit code and `message` MUST be its stderr, or its stdout when stderr is empty.
-- `message` MUST be truncated to at most `MAX_MESSAGE_BYTES` (4,096 bytes, open decision 4).
-
-**Rationale:** Rand ruled that an error message plus an exit status is sufficient.
-
-**Acceptance criteria:**
-
-- [ ] `sh -c "echo bad >&2; exit 3"` returns exit code 3 and message `bad`.
-- [ ] A job printing 10,000 bytes returns a message of 4,096 bytes.
-
-#### REQ-INV-0007: Python is a preset over process execution
-
-**MUST statements:**
-
-- `PythonInvoker` MUST run `python3` with the spec's `script` followed by its `args`, through the same code path as `ProcessInvoker`.
-
-**MUST NOT statements:**
-
-- `sc-invoke` MUST NOT contain a second process supervisor for Python.
-
-**Rationale:** Python is a process; a second runner would duplicate the supervisor.
-
-**Acceptance criteria:**
-
-- [ ] A Python job that exits 2 returns exit code 2.
-
-#### REQ-INV-0008: sc-invoke has no Monty dependency
-
-**MUST NOT statements:**
-
-- The `Cargo.toml` of `sc-invoke` MUST NOT list `monty`, `monty-types` or `monty-invoke` as a dependency.
-
-**Rationale:** Builds that only run processes must not link the Monty interpreter.
-
-**Acceptance criteria:**
-
-- [ ] `cargo tree -p sc-invoke` shows no crate named `monty`.
+**REQ-INV-0009: sc-invoke does not link Monty.**
+- MUST NOT: `sc-invoke`'s normal, build and dev dependencies MUST NOT include the packages `monty`, `monty-types` or `monty-invoke` under any feature.
+- Accept: `cargo tree -p sc-invoke --all-features -e normal,build,dev` lists none of them.
 
 ### monty-invoke
 
-#### REQ-MINV-0001: MontyInvoker runs Monty jobs through the Invoker trait
+**REQ-MINV-0001: MontyInvoker runs Monty jobs through the Invoker trait.**
+- MUST: `MontyInvoker` MUST implement `sc_invoke::Invoker` with kind `monty`, bind `input` as the script's `input`, and return the script's list of dicts as `Output`.
+- MUST: a script error MUST return `Panicked` with the error text; a return value that is not a list of dicts MUST return `BadOutput`.
+- Accept: `return [{"n": input["a"] + 1}]` with input `{a: 1}` returns `[{"n": 2}]`.
 
-**MUST statements:**
+**REQ-MINV-0002: A script is compiled once per source.**
+- MUST: `MontyInvoker` MUST compile a given source text at most once per process, keyed by its SHA-256, and reuse the compiled form for later calls.
+- Rationale: Monty hooks are the fast path; recompiling on every call wastes it.
+- Accept: 100 calls with the same source perform 1 compile, counted by a test hook.
 
-- `monty-invoke` MUST provide `MontyInvoker`, which implements `sc_invoke::Invoker` with kind `monty`.
-- `MontyInvoker::invoke` MUST run the spec's `source` with the spec's `inputs` bound as the script's inputs.
+**REQ-MINV-0003: Scripts call only registered host functions.**
+- MUST: a script MUST be able to call a function registered with `with_host_fn` by name.
+- MUST: a call to an unregistered name MUST fail the run with `InvalidSpec` naming the function.
+- Accept: a registered `echo` returns its argument; calling `rm` fails with `InvalidSpec`.
 
-**Rationale:** Monty is a general capability any caller can use, not a cron hook.
+**REQ-MINV-0004: Monty jobs honour timeout and cancel.**
+- MUST: `MontyInvoker` MUST stop the interpreter at its next checkpoint after the timeout or cancel and return `TimedOut` or `Cancelled`.
+- Accept: an infinite-loop script returns `Cancelled` after the test fires the token.
 
-**Acceptance criteria:**
-
-- [ ] A Monty job whose source returns `inputs["a"] + 1` with inputs `{a: 1}` returns exit code 0 and message `2`.
-
-#### REQ-MINV-0002: A Monty result maps to an exit code and a message
-
-**MUST statements:**
-
-- When the script returns, `MontyInvoker` MUST return exit code 0 and the result serialized as JSON in `message`.
-- When the script raises an error, `MontyInvoker` MUST return exit code 1 and the error text in `message`.
-
-**Rationale:** Every job kind reports the same `Outcome`, so cron records all kinds the same way.
-
-**Acceptance criteria:**
-
-- [ ] A script that raises `ValueError("x")` returns exit code 1 and a message containing `x`.
-
-#### REQ-MINV-0003: Monty jobs honour timeout and cancel
-
-**MUST statements:**
-
-- `MontyInvoker` MUST return `InvokeError::TimedOut` when the job's `timeout` elapses before the script finishes.
-- `MontyInvoker` MUST return `InvokeError::Cancelled` when the cancel token fires before the script finishes.
-
-**Rationale:** A long-running script must stop like any other job.
-
-**Acceptance criteria:**
-
-- [ ] A script with an infinite loop and a 100 ms timeout returns `TimedOut`.
-
-#### REQ-MINV-0004: monty-invoke does not depend on sc-cron
-
-**MUST NOT statements:**
-
-- The `Cargo.toml` of `monty-invoke` MUST NOT list `sc-cron` as a dependency.
-
-**Rationale:** Monty and cron are siblings; the application connects them at startup.
-
-**Acceptance criteria:**
-
-- [ ] `cargo tree -p monty-invoke` shows no crate named `sc-cron`.
+**REQ-MINV-0005: monty-invoke does not depend on sc-cron.**
+- MUST NOT: `monty-invoke`'s dependencies MUST NOT include `sc-cron` under any feature.
+- Accept: `cargo tree -p monty-invoke --all-features` lists no `sc-cron`.
 
 ### sc-cron
 
-#### REQ-CRON-0101: A schedule is one row with a cron string and a job
-
-**MUST statements:**
-
-- Each schedule MUST be stored as one `Schedule` row holding `id`, `name`, `cron`, `job`, `enabled`, `last_run_at` and `last_outcome`.
-- `Schedule` MUST implement `sc_storage::StorageRow`.
-
-**Rationale:** One table holds everything cron needs.
-
-**Acceptance criteria:**
-
-- [ ] A schedule written with `add` and read back with `list` has the same field values.
-
-#### REQ-CRON-0102: add rejects an invalid cron string
-
-**MUST statements:**
-
-- `add` MUST accept a standard five-field crontab string (minute, hour, day of month, month, day of week).
-- `add` MUST return `CronError::InvalidCron` for any string that is not a valid five-field crontab.
-
-**Rationale:** A bad schedule fails when it is added, not when it is due.
-
-**Acceptance criteria:**
-
-- [ ] `add` with `*/5 * * * *` succeeds.
-- [ ] `add` with `61 * * * *` returns `InvalidCron`.
-
-#### REQ-CRON-0103: add rejects a job no registered invoker can run
-
-**MUST statements:**
-
-- `add` MUST return `CronError::Invoke(InvokeError::UnknownKind)` when no invoker is registered for the job's kind.
-- `add` MUST call the registered invoker's `validate` on the job's spec and return its error when it fails.
-
-**Rationale:** A build without Monty refuses Monty jobs up front instead of failing at run time.
-
-**Acceptance criteria:**
-
-- [ ] With only `ProcessInvoker` registered, `add` of a `monty` job returns `UnknownKind`.
-- [ ] `add` of a `process` job with an empty `argv` returns `InvalidSpec`.
-
-#### REQ-CRON-0104: list returns every schedule
-
-**MUST statements:**
-
-- `list` MUST return every stored schedule, ordered by `name`.
-
-**Rationale:** Operators see all schedules in a stable order.
-
-**Acceptance criteria:**
-
-- [ ] After adding schedules `b` and `a`, `list` returns `a` then `b`.
-
-#### REQ-CRON-0105: remove deletes one schedule
-
-**MUST statements:**
-
-- `remove` MUST delete the schedule with the given id.
-- `remove` MUST return `CronError::NotFound` when no schedule has that id.
-
-**Rationale:** Removing a missing schedule is reported, never silently ignored.
-
-**Acceptance criteria:**
-
-- [ ] After `remove`, `list` no longer contains the schedule.
-- [ ] A second `remove` of the same id returns `NotFound`.
-
-#### REQ-CRON-0106: trigger runs a schedule's job now
-
-**MUST statements:**
-
-- `trigger` MUST run the schedule's job through its registered invoker and return the `Outcome`.
-- `trigger` MUST record the run's `last_run_at` and `last_outcome` the same way a scheduled run does.
-
-**MUST NOT statements:**
-
-- `trigger` MUST NOT change when the schedule is next due.
-
-**Rationale:** Operators can run a job on demand without editing its schedule.
-
-**Acceptance criteria:**
-
-- [ ] `trigger` on an `echo ok` job returns exit code 0 and sets `last_run_at`.
-
-#### REQ-CRON-0107: run executes each due schedule once per due time
-
-**MUST statements:**
-
-- `run` MUST invoke each enabled schedule once for each time its cron string makes it due.
-- `run` MUST skip a due time while the same schedule's previous run is still in progress (open decision 2).
-- `run` MUST return when its cancel token fires, after cancelling the runs in progress.
-
-**MUST NOT statements:**
-
-- `run` MUST NOT invoke a schedule whose `enabled` is false.
-
-**Rationale:** The loop is the only scheduling logic; overlap is resolved by one simple rule.
-
-**Acceptance criteria:**
-
-- [ ] With a test clock (open decision 5), a `* * * * *` schedule runs 3 times in 3 simulated minutes.
-- [ ] A disabled schedule runs 0 times in 3 simulated minutes.
-
-#### REQ-CRON-0108: A run's result is written in one storage write
-
-**MUST statements:**
-
-- After each run, sc-cron MUST write `last_run_at` and `last_outcome` in a single `AtomicStorage` transaction.
-
-**MUST NOT statements:**
-
-- sc-cron MUST NOT re-read a schedule to reconcile an uncertain write.
-
-**Rationale:** One transaction makes the write atomic, so no reconciliation machinery is needed.
-
-**Acceptance criteria:**
-
-- [ ] A storage failure during the result write returns `CronError::Storage` and leaves the previous `last_run_at` unchanged.
-
-#### REQ-CRON-0109: sc-cron depends only on general crates
-
-**MUST statements:**
-
-- The `Cargo.toml` of `sc-cron` MUST list `sc-invoke`, `sc-storage` and `sc-command` as its only workspace dependencies.
-
-**MUST NOT statements:**
-
-- The `Cargo.toml` of `sc-cron` MUST NOT list `monty`, `monty-types` or `monty-invoke` as a dependency.
-
-**Rationale:** Cron uses whatever invokers the application registers and never names Monty.
-
-**Acceptance criteria:**
-
-- [ ] `cargo tree -p sc-cron` shows no crate named `monty`.
-
-#### REQ-CRON-0110: The blocking API is a facade behind a feature
-
-**MUST statements:**
-
-- `BlockingCron` MUST exist only when the `blocking` feature is enabled.
-- Each `BlockingCron` method MUST call the matching `Cron` method.
-
-**MUST NOT statements:**
-
-- sc-cron MUST NOT contain a second schedule-store implementation for blocking callers.
-
-**Rationale:** Sync and async share one implementation; the flag only adds the facade.
-
-**Acceptance criteria:**
-
-- [ ] `cargo build -p sc-cron --no-default-features --features async` compiles without `BlockingCron`.
-
-#### REQ-CRON-0111: The four commands are defined once for CLI and MCP
-
-**MUST statements:**
-
-- sc-cron MUST expose `add`, `list`, `remove` and `trigger` through sc-command so that each is available as a CLI command and as an MCP tool.
-
-**MUST NOT statements:**
-
-- The workspace MUST NOT contain a `sc-cron-commands` crate.
-
-**Rationale:** sc-command already projects one definition to both front ends.
-
-**Acceptance criteria:**
-
-- [ ] The CLI and the MCP tool list both show the four commands.
+**REQ-CRON-0101: A schedule is one row in the app's database.**
+- MUST: each schedule MUST be one `Schedule` row stored through `sc_storage::Writer<Schedule>`.
+- MUST NOT: sc-cron MUST NOT depend on a database client crate.
+- Accept: a schedule written with `add` and read back with `list` has the same field values, against the SQLite adapter and an in-memory test adapter.
+
+**REQ-CRON-0102: add accepts atm-core's cron grammar and rejects anything else.**
+- MUST: `add` MUST accept 6- or 7-field expressions (seconds first, optional year) and `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`.
+- MUST: `add` MUST return `InvalidCron` for any other expression, including 5-field ones, and write no row.
+- Accept: `0 */5 * * * *` succeeds; `*/5 * * * *` returns `InvalidCron` and `list` is unchanged.
+
+**REQ-CRON-0103: add rejects a job no registered invoker accepts.**
+- MUST: `add` MUST return `Invoke(UnknownKind)` when no invoker is registered for the job's kind, and write no row.
+- MUST: `add` MUST return the invoker's `validate` error when validation fails, and write no row.
+- Accept: with only `ProcessInvoker` registered, adding a `monty` job returns `UnknownKind`.
+
+**REQ-CRON-0104: Every schedule can be listed, removed, enabled and disabled.**
+- MUST: `list` MUST return every schedule ordered by `name`.
+- MUST: `remove` MUST delete the schedule and return `NotFound` for an unknown id.
+- MUST: `set_enabled` MUST set `enabled` and return `NotFound` for an unknown id.
+- Accept: after `set_enabled(id, false)`, `list` shows `enabled = false`.
+
+**REQ-CRON-0105: run invokes each enabled schedule when due, skipping overlaps.**
+- MUST: `run` MUST invoke an enabled schedule at each time its expression makes it due.
+- MUST: `run` MUST skip a due time while the same schedule's previous run is still in progress.
+- MUST NOT: `run` MUST NOT invoke a disabled schedule.
+- Accept: with a manual clock advanced 3 minutes, `0 * * * * *` runs 3 times; with a run held open by the test, the next due time is skipped; a disabled schedule runs 0 times.
+
+**REQ-CRON-0106: A schedule that missed due times runs once.**
+- MUST: when `run` starts, or the clock jumps forward, and a schedule missed one or more due times, `run` MUST invoke it once, not once per missed time.
+- Accept: a manual clock jumped 10 minutes yields 1 run of a `0 * * * * *` schedule.
+
+**REQ-CRON-0107: trigger runs a schedule now.**
+- MUST: `trigger` MUST invoke the schedule's job, pass the result to `CronApp::on_result`, update `last_run_at` and `last_error`, and return the result.
+- MUST NOT: `trigger` MUST NOT change the schedule's next due time.
+- Accept: `trigger` on an `echo {}` job returns `[{}]` and sets `last_run_at`.
+
+**REQ-CRON-0108: Each run's result goes to the app.**
+- MUST: after each run, sc-cron MUST call `CronApp::on_result` with the run's `Result<Output, InvokeError>`.
+- MUST: after each run, sc-cron MUST write `last_run_at` and `last_error` (none on success) to the schedule row.
+- MUST NOT: sc-cron MUST NOT store hook output lines.
+- Accept: a failing job leaves `last_error.kind = Exited` and the app receives the same error.
+
+**REQ-CRON-0109: Each run gets the environment the app builds.**
+- MUST: before each run, sc-cron MUST call `CronApp::env` for that schedule and pass the result to `invoke`.
+- MUST: when `CronApp::env` fails, sc-cron MUST record the error as the run's result and not start the job.
+- Accept: two schedules receive different `env` maps from a test app and their children print them.
+
+**REQ-CRON-0110: Runs are logged unless the app turns logging down.**
+- MUST: when a log receiver is supplied at `LogLevel::All`, sc-cron MUST emit one event per run with the schedule id, outcome kind and duration.
+- MUST: at `LogLevel::Errors`, sc-cron MUST emit events only for failed runs; at `Off`, none.
+- MUST NOT: sc-cron MUST NOT include environment values or hook output lines in log events.
+- Accept: a recording receiver sees 2 events for 2 runs at `All`, 1 for one failure at `Errors`, 0 at `Off`.
+
+**REQ-CRON-0111: Shutdown cancels and joins.**
+- MUST: when `run`'s cancel token fires, `run` MUST cancel every in-progress invoke, wait for each to finish, and then return.
+- Accept: with two runs held open by the test, firing the token returns only after both report `Cancelled`.
+
+**REQ-CRON-0112: sc-cron never names Monty.**
+- MUST NOT: sc-cron's dependencies MUST NOT include `monty`, `monty-types` or `monty-invoke` under any feature.
+- Accept: `cargo tree -p sc-cron --all-features -e normal,build,dev` lists none of them.
+
+### sc-storage
+
+**REQ-STO-0101: Readers can only read.**
+- MUST: `sc-storage` MUST define `Reader<T>` with `get`, `select` and `count`, and no method that changes data.
+- Accept: a read-only adapter implementing only `Reader<T>` compiles and passes the shared reader conformance suite.
+
+**REQ-STO-0102: Writers can read and change rows.**
+- MUST: `Writer<T>` MUST extend `Reader<T>` and add `insert` (returning the key), `upsert`, `delete` and `delete_where`.
+- Accept: the shared conformance suite inserts a row with an auto key and reads it back by the returned key.
+
+**REQ-STO-0103: Queries cover filtering, ordering and paging.**
+- MUST: `Query` MUST support the operators eq, ne, lt, le, gt, ge, in, like, is_null and is_not_null combined with AND, plus order, limit and offset.
+- Accept: the conformance suite checks each operator, a two-column order and limit/offset paging against SQLite and the sqlx adapter.
+
+**REQ-STO-0104: Groups of reads and writes can run atomically.**
+- MUST: `Transactional::transaction` MUST commit every write in the closure when it returns `Ok` and none when it returns `Err`.
+- MUST: the transaction handle MUST implement `Writer<T>` for every row type, including `delete`.
+- Accept: a closure that inserts two rows then returns `Err` leaves neither row.
+
+**REQ-STO-0105: Sync and async are separate features with the same traits.**
+- MUST: the `async` feature MUST expose the traits with `async fn`, and the `sync` feature the same traits without `async`.
+- MUST: feature-specific code MUST live in `src/async/` and `src/sync/`.
+- Accept: the crate builds with `--no-default-features --features sync`, with `--features async`, and with both.
+
+**REQ-STO-0106: Public storage items name their record.**
+- MUST: every public trait, struct and method in sc-storage MUST carry a `#[sc_lint(record("<ID>"))]` attribute naming the record that requires it.
+- Accept: sc-lint reports zero public sc-storage items without a record attribute. Depends on sc-lint adding the `record` directive.
+
+**REQ-DBSQ-0101: Raw SQL is available on SQLite.**
+- MUST: `sc-runtime-db-sqlite` MUST provide `SqlReader::query` and `SqlWriter::execute` taking SQL text and positional parameters.
+- MUST NOT: these methods MUST NOT interpolate parameters into the SQL text.
+- Accept: a JOIN with a `?` parameter returns the expected rows; a parameter containing `'; DROP TABLE x; --` is stored as text.
 
 ### Non-functional
 
-#### NFR-CRON-0001: Each crate stays within its approved size
+**NFR-RUN-0101: Performance meets or exceeds atm-core.**
+- MUST: the SQLite write benchmark MUST reach at least 46,000 writes/s with zero errors, and at least atm-core's median on the same host, on the release source.
+- MUST: the cron benchmark MUST start due process and Monty hooks with a median due-to-start latency no higher than atm-core's on the same host and hook.
+- Accept: the campaign reports in `site/reports/` show both comparisons at the release tag.
 
-**MUST statements:**
+**NFR-RUN-0102: Each crate stays within its approved size.**
+- MUST: CI MUST fail when a crate's sc-lint production-line count exceeds its budget in section 7.
+- MUST NOT: a change to a budget or a line-count exclusion MUST NOT merge in the same pull request as the code it measures.
+- Accept: a pull request one line over budget fails; one at exactly the budget passes.
 
-- CI MUST fail when the sc-lint production-line count of `sc-invoke`, `monty-invoke` or `sc-cron` exceeds its budget in the Size budgets section.
+### Decisions
 
-**MUST NOT statements:**
+**ADR-RUN-0025: Invocation is a general crate; cron is a thin consumer.**
+- Context: sc-cron and sc-cron-commands total 11,490 lines; process, Python and Monty each carry their own run, failure and environment handling, and Monty is wired into cron as a hook.
+- Options: (a) keep sc-cron and simplify inside; (b) split with adapters keeping 0.5 wire compatibility; (c) general sc-invoke + monty-invoke, thin sc-cron, no 0.5 compatibility.
+- Decision: (c). No 0.5 consumer needs compatibility, and task hooks need invocation without cron. Amends the sc-cron rows of ADR-RUN-0024; supersedes ADR-RUN-0016, ADR-RUN-0018 and ADR-RUN-0019.
+- Consequences: the generated daemon migrates; existing 0.5 cron rows are not migrated.
 
-- A change to a budget or a line-count exclusion MUST NOT merge in the same pull request as the code it measures.
+**ADR-RUN-0026: One Reader/Writer storage contract for rusqlite and sqlx.**
+- Context: sc-storage has five async traits and five blocking twins; the transaction handle cannot delete, and insert returns no key.
+- Decision: `Reader`, `Writer: Reader` and `Transactional` in `async/` and `sync/`; richer queries via extension traits or raw SQL. Amends ADR-RUN-0023 and the sc-storage rows of ADR-RUN-0024.
+- Consequences: atm-core and beads-cache adapt their calls when they migrate.
 
-**Rationale:** The budget is the expected optimal size; exceeding it signals a design defect.
+## 6. Existing records
 
-**Acceptance criteria:**
+| Record | Action | Becomes |
+| --- | --- | --- |
+| REQ-CRON-0001 cron layered on sc-runtime | Keep | |
+| REQ-CRON-0002 crontab strings | Retire | REQ-CRON-0102 |
+| REQ-CRON-0003 Rust, Python or Monty hook | Retire | REQ-INV-0001..0008, REQ-MINV-0001..0004 |
+| REQ-CRON-0004 schedule table created by the app | Retire | REQ-CRON-0101 |
+| REQ-CRON-0005 one error enum | Keep | |
+| REQ-CRON-0019 explicit hook environment | Retire | REQ-INV-0004, REQ-CRON-0109 |
+| REQ-CRON-0020 store on the storage traits, sync and async | Retire | REQ-CRON-0101, REQ-STO-0105 |
+| REQ-CRON-0021 bounded schedule queries | Retire | REQ-STO-0103 (limit/offset) |
+| NFR-CRON-0001 no database client | Retire | REQ-CRON-0101 |
+| NFR-CRON-0002 env isolation and redaction | Retire | REQ-INV-0004 (isolation), REQ-CRON-0110 (no env in logs) |
+| REQ-CRNC-0001, REQ-CRNC-0002, NFR-CRNC-0001 (sc-cron-commands) | Retire | the crate is removed; commands are sc-cron methods |
+| REQ-STO-* (12 current) | Amend | onto REQ-STO-0101..0106; superseded ones retired in the same change |
+| PRD-CRON-1..6 | Keep | PRD-CRON-2 now reads `Writer<CronRow>`; PRD-CRON-6 is the `input` JSON |
+| PRD-MONTY-2, -3 | Amend | monty-invoke depends on Monty; JSON at the invoke edge |
+| PRD-MONTY-5 | Amend | compiled form cached in memory by SHA-256 (REQ-MINV-0002), no table |
+| ADR-RUN-0013 sc-cron is the SQLite cron crate | Amend | storage-generic through `Writer` |
+| ADR-RUN-0014 optional schedule row limit | Retire | not needed by any caller |
+| ADR-RUN-0016, ADR-RUN-0018, ADR-RUN-0019 | Retire | ADR-RUN-0025 |
+| ADR-RUN-0023 one storage contract | Amend | ADR-RUN-0026 |
+| ADR-RUN-0024 public API | Amend | new crate rows (sc-invoke, monty-invoke) and storage rows |
 
-- [ ] A pull request that adds 50 lines over a crate's budget fails CI.
+## 7. Size and footprint
 
-### Decision
+The change removes code overall. Budgets are estimates until a size sketch confirms them; Rand freezes them after the sketch.
 
-#### ADR-RUN-0025: Split sc-cron into sc-invoke, monty-invoke and sc-cron
-
-**Context:** sc-cron and sc-cron-commands total 11,490 production lines. Process, Python and Monty each carry their own run, failure and environment handling, and Monty is wired into cron as a hook.
-
-**Decision:** Running a job moves to the general `sc-invoke` (process, Python) and `monty-invoke` (Monty) behind one `Invoker` trait. sc-cron keeps only the schedule table, the due-time loop and four commands, and runs jobs through invokers the application registers. This amends the sc-cron and sc-cron-commands rows of ADR-RUN-0024.
-
-**Consequences:** Any caller can run jobs without cron. Builds without Monty do not link the interpreter. The hook protocol, environment policy, reconciliation, failure taxonomy, consumer-contract scopes and sc-cron-commands are removed.
-
-## Size budgets
-
-Proposed budgets total 1,800 production lines, against 11,490 today. They are arch-ai's estimate of the optimal size; Rand sets the final numbers when he approves this PRD.
-
-| Crate | Today (sc-lint prod) | Proposed budget | What it holds |
+| Crate | Today | Budget | Main reduction |
 | --- | --- | --- | --- |
-| sc-invoke | 0 (new) | 600 | Invoker trait, registry, process supervisor, Python preset |
-| monty-invoke | 0 (new) | 400 | MontyInvoker over the Monty interpreter |
-| sc-cron | 10,779 | 800 | table, loop, four commands, blocking facade |
-| sc-cron-commands | 711 | 0 (removed) | — |
-| **Total** | **11,490** | **1,800** | |
+| sc-cron | 10,779 | 900 | hook protocol, env policy, reconciliation, failure taxonomy, consumer-contract scopes, duplicate stores, jitter removed |
+| sc-cron-commands | 711 | 0 | crate removed |
+| sc-invoke | 0 | 600 | reuses today's process supervisor (396 lines) |
+| monty-invoke | 0 | 700 | one Monty path replaces three files (1,126 lines) |
+| sc-storage | 682 | 550 | 10 traits become 3 per mode |
+| sc-runtime-db-sqlite | 3,922 | 3,922 + 150 | copy unchanged; raw-SQL extension added |
+| **Total** | **16,094** | **6,822** | **−9,272 (−58%)** |
 
-The today column is sc-lint at f7712de. Tests and constants are excluded from both columns, per the counting rule.
+What was simplified in this revision: the cron stop check is gone (hooks emit lines; the app acts), one `CronApp` trait replaces separate env, output and admission seams, overlap has one rule, jitter and the compiled-script table are dropped, command admission is deferred, and the storage traits shrink from ten to three per mode.
 
-## Removal map
+## 8. Open items
 
-Every area of today's sc-cron either moves to a new crate, shrinks into the thin sc-cron, or is removed. Line counts are rough per-file counts that include inline tests; sc-lint's production numbers are lower.
-
-| Today | Files | ~Lines | Becomes |
-| --- | --- | --- | --- |
-| Process supervisor | `process.rs` | 990 | moves to sc-invoke `ProcessInvoker` |
-| Monty integration | `monty_run.rs`, `monty_host.rs`, `monty_compose.rs`, `worker/worker_runs.rs` Monty feed | 1,570+ | rewritten as monty-invoke `MontyInvoker` |
-| Python hook protocol | `hook.rs` | 760 | removed; Python runs once via `PythonInvoker` |
-| Environment policy | `environment.rs`, `environment/resolve.rs` | 740 | removed; a job's `env` map in sc-invoke |
-| Failure taxonomy | `run_failure.rs` | 300 | removed; `Outcome { exit_code, message }` |
-| Consumer-contract scopes | `consumer_contract.rs` | 330 | removed; tokio timeout + `CancellationToken` |
-| Worker reconciliation and slots | `worker.rs`, `worker/worker_runs.rs` | 1,600 | removed; one transaction per result |
-| Blocking store | `blocking/cron_storage.rs` | 450 | removed; `BlockingCron` facade |
-| Async store | `storage/adapter.rs`, `storage/create.rs` | 950 | shrinks into sc-cron's table access |
-| Scheduler and due runs | `scheduler.rs`, `scheduler/run_due.rs` | 2,130 | shrinks into `Cron::run` |
-| Errors, operations, types | `error.rs`, `operation.rs`, `types.rs` | 1,480 | shrinks into `CronError`, `Schedule`, `NewSchedule` |
-| Clock abstraction | `clock.rs` | 280 | open decision 5: cron due times use wall-clock time, which tokio's paused clock does not move |
-| sc-cron-commands | whole crate | 711 | removed; commands via sc-command |
-
-The Monty host adapters `sc_compose_run` and `atm_run` (REQ-CRON-0003 today) are not carried over; open decision 1 asks whether they stay.
-
-## Open decisions
-
-Rand's calls, in the order they block the work:
-
-1. **Monty host functions.** Keep `sc_compose_run` and `atm_run` as functions a Monty script can call, as a registry option on `MontyInvoker`, or drop them?
-2. **Overlap rule.** When a schedule comes due while its previous run is still going: skip that due time (proposed), or queue it?
-3. **History.** Last run only (proposed), or a run-history table?
-4. **Message cap.** `MAX_MESSAGE_BYTES` = 4,096 (proposed), or another size?
-5. **Clock.** Cron due times follow wall-clock time. Keep a one-method `Clock` trait so tests can move time, or test the loop with real time at second resolution?
-6. **Names.** `monty-invoke` or `sc-monty-invoke`? Every other crate carries `sc-`.
-7. **Budgets.** Approve 600 / 400 / 800, or set others.
-8. **API approval.** This replaces the sc-cron rows of ADR-RUN-0024, so the public-surface snapshot changes; it needs Rand's approval as ADR-RUN-0025.
+1. **sc-lint `record` directive.** `sc-lint-attributes` 0.8.9 has only boundary directives. REQ-STO-0106 needs a `record("<ID>")` directive added in sc-lint first. Who takes it?
+2. **Cron benchmark metric.** NFR-RUN-0101 proposes median due-to-start latency against atm-core. Confirm the metric, or name the one atm-core measures.
