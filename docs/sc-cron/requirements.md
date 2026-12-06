@@ -354,7 +354,8 @@ A caller reads matching schedules one bounded page at a time.
 
 **MUST statements:**
 
-- Each schedule MUST be one `Schedule` row stored through `sc_storage::Writer<Schedule>`.
+- Each schedule MUST occupy one `Schedule` row.
+- The scheduler MUST store each `Schedule` row through `sc_storage::Writer<Schedule>`.
 
 **MUST NOT statements:**
 
@@ -382,8 +383,15 @@ Cron keeps its rows in the application's database through the storage traits and
 
 **MUST statements:**
 
-- `add` MUST accept 6- or 7-field expressions (seconds first, optional year) and `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`.
-- `add` MUST return `InvalidCron` for any other expression, including 5-field ones, and write no row.
+- `add` MUST accept a cron expression with six fields and seconds as the first field.
+- `add` MUST accept a cron expression with seven fields, seconds first and year last.
+- `add` MUST accept `@hourly`.
+- `add` MUST accept the alias `@daily`.
+- `add` MUST accept the alias `@weekly`.
+- `add` MUST accept the alias `@monthly`.
+- `add` MUST accept the alias `@yearly`.
+- When the cron expression does not use the required grammar, including any five-field expression, `add` MUST return `InvalidCron`.
+- When the cron expression does not use the required grammar, including any five-field expression, `add` MUST store no schedule row.
 
 ### Rationale
 
@@ -408,8 +416,10 @@ The cron grammar is the same as atm-core's: the `cron` crate, with no jitter (ph
 
 **MUST statements:**
 
-- `add` MUST return `Invoke(UnknownKind)` when no invoker is registered for the job's kind, and write no row.
-- `add` MUST return the invoker's `validate` error when validation fails, and write no row.
+- When no invoker is registered for the job's kind, `add` MUST return `Invoke(UnknownKind)`.
+- When no invoker is registered for the job's kind, `add` MUST write no row.
+- When invoker validation fails, `add` MUST return the invoker's `validate` error.
+- When invoker validation fails, `add` MUST write no row.
 
 ### Rationale
 
@@ -433,9 +443,12 @@ A schedule that cannot run is refused when it is added, not when it is due.
 
 **MUST statements:**
 
-- `list` MUST return every schedule ordered by `name`.
-- `remove` MUST delete the schedule and return `NotFound` for an unknown id.
-- `set_enabled` MUST set `enabled` and return `NotFound` for an unknown id.
+- `list` MUST return every schedule.
+- `list` MUST order the returned schedules by `name`.
+- `remove` MUST delete the schedule with the supplied id if it exists.
+- For an unknown id, `remove` MUST return `NotFound`.
+- `set_enabled` MUST set `enabled` on the schedule with the supplied id if it exists.
+- For an unknown id, `set_enabled` MUST return `NotFound`.
 
 ### Rationale
 
@@ -460,7 +473,7 @@ Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disabl
 **MUST statements:**
 
 - `run` MUST invoke an enabled schedule at each time its expression makes it due.
-- `run` MUST skip a due time while the same schedule's previous run is still in progress.
+- When the previous run of a schedule is still in progress, `run` MUST skip that schedule's next due occurrence.
 
 **MUST NOT statements:**
 
@@ -490,7 +503,7 @@ Overlap has one rule: skip a due time while the previous run is still going (pha
 
 **MUST statements:**
 
-- When `run` starts, or the clock jumps forward, and a schedule missed one or more due times, `run` MUST invoke it once, not once per missed time.
+- If a schedule has missed at least one due time when `run` starts or the clock jumps forward, `run` MUST invoke the schedule exactly once for those missed due times.
 
 ### Rationale
 
@@ -514,7 +527,11 @@ After a restart, a schedule that missed one or more times runs once (phase-h PRD
 
 **MUST statements:**
 
-- `trigger` MUST invoke the schedule's job, pass the result to `CronApp::on_result`, update `last_run_at` and `last_error`, and return the result.
+- `trigger` MUST invoke the schedule's job.
+- `trigger` MUST pass the invocation result to `CronApp::on_result`.
+- `trigger` MUST update `last_run_at`.
+- `trigger` MUST update `last_error`.
+- `trigger` MUST return the invocation result.
 
 **MUST NOT statements:**
 
@@ -543,11 +560,13 @@ An operator can run a schedule on demand without moving its schedule.
 **MUST statements:**
 
 - After each run, sc-cron MUST call `CronApp::on_result` with the run's `Result<Output, InvokeError>`.
-- After each run, sc-cron MUST write `last_run_at` and `last_error` (none on success) to the schedule row.
+- After each run, sc-cron MUST write `last_run_at` to the schedule row.
+- After each failed run, sc-cron MUST set the schedule row's `last_error` to the run error.
+- After each successful run, sc-cron MUST set the schedule row's `last_error` to none.
 
 **MUST NOT statements:**
 
-- sc-cron MUST NOT store hook output lines.
+- The `sc-cron` crate MUST NOT persist hook output lines.
 
 ### Rationale
 
@@ -571,8 +590,13 @@ Cron does not store hook output; it passes it to the app, which parses the lines
 
 **MUST statements:**
 
-- Before each run, sc-cron MUST call `CronApp::env` for that schedule and pass the result to `invoke`.
-- When `CronApp::env` fails, sc-cron MUST record the error as the run's result and not start the job.
+- Before each run, sc-cron MUST call `CronApp::env` for that schedule.
+- When `CronApp::env` succeeds, sc-cron MUST pass the returned environment to `invoke`.
+- When `CronApp::env` fails, sc-cron MUST record the error as the run's result.
+
+**MUST NOT statements:**
+
+- When `CronApp::env` fails, sc-cron MUST NOT start the job.
 
 ### Rationale
 
@@ -596,13 +620,17 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 
 **MUST statements:**
 
-- When a log receiver is supplied at `LogLevel::All`, sc-cron MUST emit one event per run with the schedule id, outcome kind and duration.
+- When a log receiver is supplied at `LogLevel::All`, sc-cron MUST emit one event per run.
+- Each event emitted at `LogLevel::All` MUST contain the schedule id.
+- Each event emitted at `LogLevel::All` MUST contain the outcome kind.
+- Each event emitted at `LogLevel::All` MUST contain the run duration.
 - At `LogLevel::Errors`, sc-cron MUST emit events only for failed runs.
 - At `LogLevel::Off`, sc-cron MUST emit no events.
 
 **MUST NOT statements:**
 
-- sc-cron MUST NOT include environment values or hook output lines in log events.
+- sc-cron MUST NOT include environment values in log events.
+- sc-cron MUST NOT include hook output lines in log events.
 
 ### Rationale
 
@@ -628,7 +656,9 @@ Logging defaults to all; the app can set errors-only or off, and benchmarks run 
 
 **MUST statements:**
 
-- When `run`'s cancel token fires, `run` MUST cancel every in-progress invoke, wait for each to finish, and then return.
+- When the token supplied to `run` requests cancellation, the scheduler loop MUST cancel each invocation still in progress.
+- After the token supplied to `run` requests cancellation, the scheduler loop MUST wait for each in-progress invocation to finish before returning.
+- After cancellation and completion of all in-progress invocations, `run` MUST return.
 
 ### Rationale
 
@@ -652,7 +682,9 @@ Shutdown is cancel and join (phase-h PRD section 2, Shutdown).
 
 **MUST NOT statements:**
 
-- sc-cron's dependencies MUST NOT include `monty`, `monty-types` or `monty-invoke` under any feature.
+- The `sc-cron` crate MUST NOT depend on the `monty` crate under any Cargo feature.
+- The `sc-cron` crate MUST NOT depend on the `monty-types` crate under any Cargo feature.
+- The `sc-cron` crate MUST NOT depend on the `monty-invoke` crate under any Cargo feature.
 
 ### Rationale
 

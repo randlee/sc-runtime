@@ -14,7 +14,10 @@
 
 **MUST statements:**
 
-- `sc-invoke` MUST define the object-safe `Invoker` trait with `kind`, `validate` and `invoke`.
+- `sc-invoke` MUST allow callers to use the `Invoker` trait through a dynamic trait object.
+- `Invoker` MUST provide `kind`.
+- `Invoker` MUST provide `validate`.
+- `Invoker` MUST provide `invoke`.
 
 ### Rationale
 
@@ -38,7 +41,8 @@ Cron, task hooks and other callers run jobs through one interface.
 
 **MUST statements:**
 
-- `Invokers::register` MUST return `DuplicateKind` when the kind is already registered and keep the first registration.
+- When a kind is already registered, `Invokers::register` MUST return `DuplicateKind`.
+- When a kind is already registered, `Invokers::register` MUST keep the first registration.
 - `Invokers::get` MUST return `None` for an unregistered kind.
 
 ### Rationale
@@ -64,9 +68,10 @@ A caller looks up the one invoker for a job's kind; a second registration for th
 
 **MUST statements:**
 
-- `ProcessInvoker` MUST write `input` to the child's stdin as one JSON document and close stdin.
-- On exit code 0, `invoke` MUST return each non-empty stdout line parsed as a JSON object, in order.
-- A stdout line that is not a JSON object MUST return `BadOutput` with its 1-based line number.
+- `ProcessInvoker` MUST write `input` to the child's standard input as one JSON document.
+- After writing that document, `ProcessInvoker` MUST close the child's standard input.
+- On exit code 0, `invoke` MUST return the JSON objects parsed from the non-empty standard output lines in their original order.
+- When an output line that must be parsed is not a JSON object, `invoke` MUST return `BadOutput` with its 1-based line number.
 
 ### Rationale
 
@@ -91,11 +96,11 @@ The caller acts on the lines directly; hooks never call a CLI or HTTP.
 
 **MUST statements:**
 
-- `ProcessInvoker` MUST start the child with only the variables in `env`.
+- `ProcessInvoker` MUST give the child exactly the environment variables specified in `env`.
 
 **MUST NOT statements:**
 
-- `ProcessInvoker` MUST NOT pass any variable from the daemon's environment that is absent from `env`.
+- `ProcessInvoker` MUST NOT give the child an inherited variable absent from `env`.
 
 ### Rationale
 
@@ -119,7 +124,9 @@ The child gets only the map the application builds, never the daemon's environme
 
 **MUST statements:**
 
-- `ProcessInvoker` MUST start `argv[0]` with `argv[1..]` as arguments and `cwd` as working directory when given.
+- `ProcessInvoker` MUST start the executable at `argv[0]`.
+- `ProcessInvoker` MUST pass `argv[1..]` as the arguments to that executable.
+- When `cwd` is given, `ProcessInvoker` MUST use it as the working directory.
 
 **MUST NOT statements:**
 
@@ -147,10 +154,12 @@ Arguments reach the child as given, with no shell expansion.
 
 **MUST statements:**
 
-- A non-zero exit MUST return `Exited { code }` with stderr as the message.
-- A signal MUST return `Exited { code: None }`.
-- A hook panic or interpreter crash MUST return `Panicked` with its message.
-- Every `message` MUST be at most 4,096 bytes and valid UTF-8.
+- When the child exits with a non-zero code, `invoke` MUST return `Exited { code }`.
+- When the child exits with a non-zero code, the error message MUST contain the standard error text, subject to the message byte limit.
+- When a signal terminates the child, `invoke` MUST return `Exited { code: None }`.
+- When a hook panics or its interpreter crashes, `invoke` MUST return `Panicked` with the panic or crash message.
+- Each error message MUST be at most 4,096 bytes.
+- Each error message MUST be valid UTF-8.
 
 ### Rationale
 
@@ -201,7 +210,8 @@ A stopped job leaves no process behind, including processes its child started.
 
 **MUST statements:**
 
-- `PythonInvoker` MUST run `interpreter script args...` through `ProcessInvoker`'s code path.
+- `PythonInvoker` MUST launch the configured interpreter with the script followed by its arguments.
+- `PythonInvoker` MUST launch that command through `ProcessInvoker`'s execution path.
 
 ### Rationale
 
@@ -225,7 +235,15 @@ Python jobs share the process job's run, failure and environment handling instea
 
 **MUST NOT statements:**
 
-- `sc-invoke`'s normal, build and dev dependencies MUST NOT include the packages `monty`, `monty-types` or `monty-invoke` under any feature.
+- The `sc-invoke` package MUST NOT depend on the `monty` package as a normal dependency under any feature.
+- The `sc-invoke` package MUST NOT depend on the `monty` package as a build dependency under any feature.
+- The `sc-invoke` package MUST NOT depend on the `monty` package as a dev dependency under any feature.
+- The `sc-invoke` package MUST NOT depend on the `monty-types` package as a normal dependency under any feature.
+- The `sc-invoke` package MUST NOT depend on the `monty-types` package as a build dependency under any feature.
+- The `sc-invoke` package MUST NOT depend on the `monty-types` package as a dev dependency under any feature.
+- The `sc-invoke` package MUST NOT depend on the `monty-invoke` package as a normal dependency under any feature.
+- The `sc-invoke` package MUST NOT depend on the `monty-invoke` package as a build dependency under any feature.
+- The `sc-invoke` package MUST NOT depend on the `monty-invoke` package as a dev dependency under any feature.
 
 ### Rationale
 

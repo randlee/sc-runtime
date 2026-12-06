@@ -192,7 +192,14 @@ Plan item 4a needs a filtered, ordered, limited read through the storage query t
 
 **MUST statements:**
 
-- `sc-storage` MUST define `Reader<T>` with `get`, `select` and `count`, and no method that changes data.
+- `sc-storage` MUST define `Reader<T>`.
+- `Reader<T>` MUST provide `get`.
+- `Reader<T>` MUST provide `select`.
+- `Reader<T>` MUST provide `count`.
+
+**MUST NOT statements:**
+
+- `Reader<T>` MUST NOT provide a method that changes data.
 
 ### Rationale
 
@@ -216,7 +223,11 @@ Plan item 4a needs a filtered, ordered, limited read through the storage query t
 
 **MUST statements:**
 
-- `Writer<T>` MUST extend `Reader<T>` and add `insert` (returning the key), `upsert`, `delete` and `delete_where`.
+- `Writer<T>` MUST extend `Reader<T>`.
+- `Writer<T>` MUST provide `insert` returning the inserted row's key.
+- `Writer<T>` MUST provide `upsert`.
+- `Writer<T>` MUST provide `delete`.
+- `Writer<T>` MUST provide `delete_where`.
 
 ### Rationale
 
@@ -240,7 +251,20 @@ Editors read and change rows through one trait, and an insert returns the row's 
 
 **MUST statements:**
 
-- `Query` MUST support the operators eq, ne, lt, le, gt, ge, in, like, is_null and is_not_null combined with AND, plus order, limit and offset.
+- `Query` MUST support equality filtering with `eq`.
+- `Query` MUST support the `ne` filter operator.
+- `Query` MUST support the `lt` filter operator.
+- `Query` MUST support the `le` filter operator.
+- `Query` MUST support the `gt` filter operator.
+- `Query` MUST support the `ge` filter operator.
+- `Query` MUST support the `in` filter operator.
+- `Query` MUST support the `like` filter operator.
+- `Query` MUST support the `is_null` filter operator.
+- `Query` MUST support the `is_not_null` filter operator.
+- `Query` MUST combine filters with AND.
+- `Query` MUST support ordering.
+- `Query` MUST support a limit.
+- `Query` MUST support an offset.
 
 ### Rationale
 
@@ -264,8 +288,10 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 
 **MUST statements:**
 
-- `Transactional::transaction` MUST commit every write in the closure when it returns `Ok` and none when it returns `Err`.
-- The transaction handle MUST implement `Writer<T>` for every row type, including `delete`.
+- When a transaction closure returns `Ok`, `Transactional::transaction` MUST commit all writes made in that closure.
+- If the closure returns `Err`, `Transactional::transaction` MUST commit none of the writes in the closure.
+- For every row type, the transaction handle MUST implement `Writer<T>`.
+- For every row type, the transaction handle MUST provide `delete` through `Writer<T>`.
 - An adapter MUST rerun the closure when the transaction ends in a write conflict.
 
 ### Rationale
@@ -317,7 +343,9 @@ Sync and async are feature flags, like reqwest's `blocking`, with flagged code i
 
 **MUST statements:**
 
-- Every public trait, struct and method in sc-storage MUST carry a `#[sc_lint(record("<ID>"))]` attribute naming the record that requires it.
+- Each public trait in sc-storage MUST carry a `#[sc_lint(record("<ID>"))]` attribute naming the record that requires the trait.
+- Each public struct in sc-storage MUST carry a `#[sc_lint(record("<ID>"))]` attribute naming the record that requires the struct.
+- Each public method in sc-storage MUST carry a `#[sc_lint(record("<ID>"))]` attribute naming the record that requires the method.
 
 ### Rationale
 

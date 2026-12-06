@@ -3411,11 +3411,10 @@ The PRD brings in the atm-core writer for SQLite (PRD-STO-3, PRD-STO-4).
 **Last Updated:** 2026-12-06  
 **Owner:** arch-ai  
 **Decision Date:** 2026-12-06  
-**Source:** [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md), revision 2, sections 2 and 5.
 
 ### Context
 
-sc-cron and sc-cron-commands total 11,490 lines; process, Python and Monty each carry their own run, failure and environment handling, and Monty is wired into cron as a hook.
+Task hooks need invocation without depending on a scheduler. The current cron crates total 11,490 lines, with separate run, failure and environment handling for process, Python and Monty and Monty wired through a cron hook. There are no 0.5 consumers requiring a compatibility layer.
 
 ### Decision
 
@@ -3427,7 +3426,7 @@ No 0.5 consumer needs compatibility, and task hooks need invocation without cron
 
 ### Consequences
 
-The generated daemon migrates; existing 0.5 cron rows are not migrated.
+Task hooks can invoke jobs independently of cron. The generated daemon needs migration to the new interfaces. Existing 0.5 cron rows are not migrated.
 
 ### Alternatives Considered
 
@@ -3453,6 +3452,7 @@ No 0.5 consumer needs compatibility.
 
 ### Related Documents
 
+- Source: [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md), revision 2, sections 2 and 5.
 - [REQ-INV-0001 to REQ-INV-0009](sc-invoke/requirements.md), [REQ-MINV-0001 to REQ-MINV-0005](monty-invoke/requirements.md), [REQ-CRON-0101 to REQ-CRON-0112](sc-cron/requirements.md).
 
 ## ADR-RUN-0026: One Reader/Writer storage contract for rusqlite and sqlx
@@ -3463,11 +3463,10 @@ No 0.5 consumer needs compatibility.
 **Last Updated:** 2026-12-06  
 **Owner:** arch-ai  
 **Decision Date:** 2026-12-06  
-**Source:** [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md), revision 2, sections 2 and 5.
 
 ### Context
 
-sc-storage has five async traits and five blocking twins; the transaction handle cannot delete, and insert returns no key.
+The existing storage contract does not express two required write operations: delete within a transaction and returning the inserted row key. It currently has five async traits and five blocking twins, and the replacement must serve rusqlite and sqlx.
 
 ### Decision
 
@@ -3479,8 +3478,21 @@ The same traits serve rusqlite and sqlx (phase-h PRD section 2, Storage traits).
 
 ### Consequences
 
-atm-core and beads-cache adapt their calls when they migrate.
+rusqlite and sqlx adapters can use the same storage contract. atm-core and beads-cache must adapt their calls when they migrate.
+
+### Alternatives Considered
+
+#### Alternative 1: Keep the existing storage traits
+
+**Description:**
+
+Keep the five async traits and their five blocking counterparts.
+
+**Why Rejected:**
+
+The existing transaction handle cannot delete and insert returns no key. The shared reader and writer contract is the choice recorded in the Phase H PRD.
 
 ### Related Documents
 
+- Source: [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md), revision 2, sections 2 and 5.
 - [REQ-STO-0101 to REQ-STO-0106](sc-storage/requirements.md), [REQ-DBSQ-0101](sc-runtime-db-sqlite/requirements.md).

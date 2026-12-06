@@ -14,9 +14,12 @@
 
 **MUST statements:**
 
-- `MontyInvoker` MUST implement `sc_invoke::Invoker` with kind `monty`, bind `input` as the script's `input`, and return the script's list of dicts as `Output`.
-- A script error MUST return `Panicked` with the error text.
-- A return value that is not a list of dicts MUST return `BadOutput`.
+- `MontyInvoker` MUST implement `sc_invoke::Invoker`.
+- The kind of `MontyInvoker` MUST be `monty`.
+- `MontyInvoker` MUST bind the invocation's `input` as the script's `input`.
+- `MontyInvoker` MUST return the script's list of dictionaries as `Output`.
+- If the script reports an error, `MontyInvoker` MUST return `Panicked` carrying the script error text.
+- When the script returns a value other than a list of dictionaries, `MontyInvoker` MUST return `BadOutput`.
 
 ### Rationale
 
@@ -40,7 +43,9 @@ Monty jobs run through the same interface as process and Python jobs, with the s
 
 **MUST statements:**
 
-- `MontyInvoker` MUST compile a given source text at most once per process, keyed by its SHA-256, and reuse the compiled form for later calls.
+- `MontyInvoker` MUST compile a given source text at most once per process.
+- `MontyInvoker` MUST key the compiled form by the SHA-256 of its source text.
+- For later calls with the same source text, `MontyInvoker` MUST reuse the compiled form.
 
 ### Rationale
 
@@ -65,7 +70,7 @@ Monty hooks are the fast path; recompiling on every call wastes it.
 **MUST statements:**
 
 - A script MUST be able to call a function registered with `with_host_fn` by name.
-- A call to an unregistered name MUST fail the run with `InvalidSpec` naming the function.
+- When a script calls a function whose name has no registration, the invocation MUST fail with `InvalidSpec` naming that function.
 
 ### Rationale
 
@@ -90,7 +95,9 @@ Host functions the app registers give fast calls to other binaries and are denie
 
 **MUST statements:**
 
-- `MontyInvoker` MUST stop the interpreter at its next checkpoint after the timeout or cancel and return `TimedOut` or `Cancelled`.
+- When the timeout elapses or cancellation is requested, `MontyInvoker` MUST stop the interpreter at its next checkpoint.
+- When stopped for timeout, `MontyInvoker` MUST return `TimedOut`.
+- When stopped for cancellation, `MontyInvoker` MUST return `Cancelled`.
 
 ### Rationale
 
@@ -114,7 +121,7 @@ A Monty job stops on the same signals as a process job.
 
 **MUST NOT statements:**
 
-- `monty-invoke`'s dependencies MUST NOT include `sc-cron` under any feature.
+- The `monty-invoke` crate MUST NOT depend on the `sc-cron` crate under any Cargo feature.
 
 ### Rationale
 

@@ -203,11 +203,13 @@ Plan item 7 preserves the copied writer’s performance.
 
 **MUST statements:**
 
-- `sc-runtime-db-sqlite` MUST provide `SqlReader::query` and `SqlWriter::execute` taking SQL text and positional parameters.
+- `sc-runtime-db-sqlite` MUST provide `SqlReader::query` taking SQL text and positional parameters.
+- `sc-runtime-db-sqlite` MUST provide `SqlWriter::execute` taking SQL text and positional parameters.
 
 **MUST NOT statements:**
 
-- `SqlReader::query` and `SqlWriter::execute` MUST NOT interpolate parameters into the SQL text.
+- `SqlReader::query` MUST NOT interpolate parameters into the SQL text.
+- `SqlWriter::execute` MUST NOT interpolate parameters into the SQL text.
 
 ### Rationale
 

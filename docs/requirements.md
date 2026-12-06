@@ -4674,8 +4674,14 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 
 **MUST statements:**
 
-- The SQLite write benchmark MUST reach at least 46,000 writes/s with zero errors, and at least atm-core's median on the same host, on the release source.
-- The hook benchmark MUST run the same hook as a monty-invoke job, a Python job and a bash job through sc-cron, and publish the median and p99 call latency of each in `site/reports/`.
+- On the release source, the SQLite write benchmark MUST reach at least 46,000 writes per second.
+- On the release source, the SQLite write benchmark MUST complete with zero errors.
+- On the release source, the SQLite write benchmark MUST reach at least the median write rate of atm-core on the same host.
+- The hook benchmark MUST run the same hook through sc-cron as a monty-invoke job.
+- The hook benchmark MUST run that same hook through sc-cron as a Python job.
+- The hook benchmark MUST run that same hook through sc-cron as a bash job.
+- The hook benchmark MUST publish each job's median call latency in `site/reports/`.
+- The hook benchmark MUST publish each job's 99th percentile call latency in `site/reports/`.
 
 ### Rationale
 
@@ -4701,11 +4707,12 @@ Performance must meet or exceed atm-core for SQLite and cron; the SQLite floor s
 
 **MUST statements:**
 
-- CI MUST fail when a crate's sc-lint production-line count exceeds its budget in section 7 of [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md).
+- Continuous integration MUST fail when a crate's production-line count from sc-lint exceeds that crate's budget in section 7 of [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md).
 
 **MUST NOT statements:**
 
-- A change to a budget or a line-count exclusion MUST NOT merge in the same pull request as the code it measures.
+- A crate budget change MUST NOT merge in the same pull request as the code the budget measures.
+- A production-line count exclusion change MUST NOT merge in the same pull request as the code the exclusion measures.
 
 ### Rationale
 
