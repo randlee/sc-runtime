@@ -5,35 +5,62 @@ use crate::{
 };
 use rusqlite::{Connection, params_from_iter};
 use sc_storage::{
-    Filter, FilterOperator, Order, RowDescription, StorageError, StorageErrorKind, StorageRow,
-    StorageValue, validate_key, validate_row_type,
+    Filter, FilterOperator, Order, StorageError, StorageErrorKind, StorageRow, StorageValue,
+    validate_key, validate_row_type,
 };
 
-fn row_type<T: StorageRow>() -> Result<RowDescription, StorageError> {
-    validate_row_type::<T>()?;
-    Ok(RowDescription::of::<T>())
+#[derive(Clone)]
+pub(crate) struct RowType {
+    table: &'static str,
+    columns: &'static [&'static str],
+    keys: &'static [&'static str],
 }
-fn predicate(keys: &[&str]) -> String {
-    keys.iter()
-        .map(|name| format!("{} COLLATE BINARY IS ?", quote(name)))
-        .collect::<Vec<_>>()
-        .join(" AND ")
+impl RowType {
+    fn from_description(row: sc_storage::RowDescription) -> Self {
+        Self {
+            table: row.table,
+            columns: row.columns,
+            keys: row.key_columns,
+        }
+    }
+
+    pub(crate) fn of<T: StorageRow>() -> Result<Self, StorageError> {
+        validate_row_type::<T>()?;
+        Ok(Self {
+            table: T::TABLE,
+            columns: T::COLUMNS,
+            keys: T::KEY_COLUMNS,
+        })
+    }
+    fn table(&self) -> String {
+        quote(self.table)
+    }
+    fn columns(&self) -> String {
+        names(self.columns)
+    }
+    fn predicate(&self) -> String {
+        self.keys
+            .iter()
+            .map(|name| format!("{} COLLATE BINARY IS ?", quote(name)))
+            .collect::<Vec<_>>()
+            .join(" AND ")
+    }
 }
 pub(crate) enum WriteOp {
     #[cfg(all(test, feature = "async"))]
     Panic,
     Insert {
-        row: RowDescription,
+        row: RowType,
         values: Vec<StorageValue>,
     },
     #[cfg(test)]
     Raw { sql: String, params: Vec<SqlValue> },
     Write {
-        row: RowDescription,
+        row: RowType,
         values: Vec<StorageValue>,
     },
     Delete {
-        row: RowDescription,
+        row: RowType,
         key: Vec<StorageValue>,
     },
 }
@@ -43,6 +70,7 @@ impl WriteOp {
         values: Vec<StorageValue>,
         insert: bool,
     ) -> Self {
+        let row = RowType::from_description(row);
         if insert {
             Self::Insert { row, values }
         } else {
@@ -51,7 +79,7 @@ impl WriteOp {
     }
 
     pub(crate) fn write<T: StorageRow>(value: &T) -> Result<Self, StorageError> {
-        let row = row_type::<T>()?;
+        let row = RowType::of::<T>()?;
         let values = value.encode()?;
         if values.len() != T::COLUMNS.len() {
             return Err(invalid_value("encoded value count differs from columns"));
@@ -62,7 +90,7 @@ impl WriteOp {
     pub(crate) fn delete<T: StorageRow>(key: &[StorageValue]) -> Result<Self, StorageError> {
         validate_key::<T>(key)?;
         Ok(Self::Delete {
-            row: row_type::<T>()?,
+            row: RowType::of::<T>()?,
             key: key.to_vec(),
         })
     }
@@ -78,7 +106,7 @@ impl WriteOp {
             Self::Raw { sql, params } => return crate::batch::execute_sql(connection, sql, params),
             Self::Write { row, values } => {
                 let key = row
-                    .key_columns
+                    .keys
                     .iter()
                     .map(|name| {
                         row.columns
@@ -105,12 +133,12 @@ impl WriteOp {
                     .collect::<Vec<_>>()
                     .join(",");
                 let identity = row
-                    .key_columns
+                    .keys
                     .iter()
                     .map(|key| {
                         format!(
                             "{}.{} COLLATE BINARY IS excluded.{} COLLATE BINARY",
-                            quote(row.table),
+                            row.table(),
                             quote(key),
                             quote(key)
                         )
@@ -120,9 +148,9 @@ impl WriteOp {
                 (
                     format!(
                         "INSERT INTO {} ({}) VALUES ({binds}) ON CONFLICT ({}) DO UPDATE SET {updates} WHERE {identity}",
-                        quote(row.table),
-                        names(row.columns),
-                        names(row.key_columns)
+                        row.table(),
+                        row.columns(),
+                        names(row.keys)
                     ),
                     values,
                 )
@@ -143,7 +171,7 @@ pub(crate) enum ReadKind {
     Count(Filter),
 }
 pub(crate) struct ReadOp {
-    row: RowDescription,
+    row: RowType,
     kind: ReadKind,
 }
 pub(crate) enum ReadOutput {
@@ -152,11 +180,14 @@ pub(crate) enum ReadOutput {
 }
 impl ReadOp {
     pub(crate) fn from_description(row: sc_storage::RowDescription, kind: ReadKind) -> Self {
-        Self { row, kind }
+        Self {
+            row: RowType::from_description(row),
+            kind,
+        }
     }
 
     pub(crate) fn new<T: StorageRow>(kind: ReadKind) -> Result<Self, StorageError> {
-        let row = row_type::<T>()?;
+        let row = RowType::of::<T>()?;
         match &kind {
             ReadKind::Key(key) => validate_key::<T>(key)?,
             ReadKind::Where(filter, order, _) => {
@@ -170,17 +201,14 @@ impl ReadOp {
     }
     pub(crate) fn execute(&self, connection: &Connection) -> Result<ReadOutput, StorageError> {
         let (suffix, values) = match &self.kind {
-            ReadKind::Key(key) => (
-                format!(" WHERE {}", predicate(self.row.key_columns)),
-                key.clone(),
-            ),
+            ReadKind::Key(key) => (format!(" WHERE {}", self.row.predicate()), key.clone()),
             ReadKind::All => (String::new(), vec![]),
             ReadKind::Where(filter, order, limit) => {
                 let (clause, values) = filter_sql(filter).map_err(writer_error)?;
                 let direction = if order.is_descending() { "DESC" } else { "ASC" };
                 let ties = self
                     .row
-                    .key_columns
+                    .keys
                     .iter()
                     .map(|k| format!("{} COLLATE BINARY ASC", quote(k)))
                     .collect::<Vec<_>>()
@@ -198,9 +226,9 @@ impl ReadOp {
         let columns = if matches!(self.kind, ReadKind::Count(_)) {
             "COUNT(*)".to_owned()
         } else {
-            names(self.row.columns)
+            self.row.columns()
         };
-        let sql = format!("SELECT {columns} FROM {}{suffix}", quote(self.row.table));
+        let sql = format!("SELECT {columns} FROM {}{suffix}", self.row.table());
         let values = native_values(&values).map_err(writer_error)?;
         let mut statement = connection.prepare(&sql).map_err(prepare_error)?;
         if matches!(self.kind, ReadKind::Count(_)) {
@@ -355,25 +383,21 @@ pub(crate) fn execute(
 
 fn delete(
     connection: &Connection,
-    row: &RowDescription,
+    row: &RowType,
     key: &[StorageValue],
 ) -> Result<u64, StorageError> {
     let params = native_values(key).map_err(writer_error)?;
     let changed = crate::batch::execute_sql(
         connection,
-        &format!(
-            "DELETE FROM {} WHERE {}",
-            quote(row.table),
-            predicate(row.key_columns)
-        ),
+        &format!("DELETE FROM {} WHERE {}", row.table(), row.predicate()),
         &params,
     )?;
     if changed == 0 {
         let remains = connection
             .prepare_cached(&format!(
                 "SELECT 1 FROM {} WHERE {}",
-                quote(row.table),
-                predicate(row.key_columns)
+                row.table(),
+                row.predicate()
             ))
             .and_then(|mut statement| statement.exists(params_from_iter(params)))
             .map_err(writer_error)?;
@@ -392,11 +416,11 @@ fn delete(
 
 fn insert(
     connection: &Connection,
-    row: &RowDescription,
+    row: &RowType,
     values: &[StorageValue],
 ) -> Result<u64, StorageError> {
     let key = row
-        .key_columns
+        .keys
         .iter()
         .map(|name| {
             row.columns
@@ -416,9 +440,9 @@ fn insert(
         let exists = connection
             .prepare_cached(&format!(
                 "SELECT {} FROM {} WHERE {}",
-                names(row.columns),
-                quote(row.table),
-                predicate(row.key_columns)
+                row.columns(),
+                row.table(),
+                row.predicate()
             ))
             .and_then(|mut statement| statement.exists(params_from_iter(key)))
             .map_err(writer_error)?;
@@ -436,8 +460,8 @@ fn insert(
         connection,
         &format!(
             "INSERT INTO {} ({}) VALUES ({})",
-            quote(row.table),
-            names(row.columns),
+            row.table(),
+            row.columns(),
             vec!["?"; row.columns.len()].join(",")
         ),
         &native_values(values).map_err(writer_error)?,

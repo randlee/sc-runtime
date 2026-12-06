@@ -87,25 +87,6 @@ impl ReplyTx {
     }
 }
 
-fn start_failed(
-    observability: &dyn SqliteObservability,
-    message: &str,
-    source: std::io::Error,
-) -> StorageError {
-    let error = crate::error::failure(
-        sc_storage::StorageErrorKind::Unavailable,
-        crate::constants::CODE_OPEN,
-        format!("{message}: {source}"),
-    )
-    .with_source(source);
-    fail_submit(
-        observability,
-        "writer_start",
-        SqliteObservabilityOutcome::Failed,
-        error,
-    )
-}
-
 pub(crate) struct SqliteWriter {
     sender: Option<tokio::sync::mpsc::Sender<WriterMessage>>,
     worker: Option<JoinHandle<()>>,
@@ -126,20 +107,16 @@ impl std::fmt::Debug for SqliteWriter {
 }
 
 impl SqliteWriter {
-    fn closed(&self, stage: &'static str) -> StorageError {
-        fail_submit(
-            self.observability.as_ref(),
-            stage,
-            SqliteObservabilityOutcome::Failed,
-            writer_channel_closed_error(),
-        )
-    }
     #[cfg(feature = "blocking")]
     pub(crate) fn submit(&self, op: WriteOp) -> Result<WriteOpResult, StorageError> {
-        let sender = self
-            .sender
-            .as_ref()
-            .ok_or_else(|| self.closed("writer_submit"))?;
+        let sender = self.sender.as_ref().ok_or_else(|| {
+            fail_submit(
+                self.observability.as_ref(),
+                "writer_submit",
+                SqliteObservabilityOutcome::Failed,
+                writer_channel_closed_error(),
+            )
+        })?;
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
         let deadline = Instant::now() + self.write_op_deadline;
         let timing = WriteTiming::new();
@@ -164,7 +141,12 @@ impl SqliteWriter {
                     thread::park_timeout(blocking_ingress::retry_interval());
                 }
                 Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {
-                    return Err(self.closed("writer_submit"));
+                    return Err(fail_submit(
+                        self.observability.as_ref(),
+                        "writer_submit",
+                        SqliteObservabilityOutcome::Failed,
+                        writer_channel_closed_error(),
+                    ));
                 }
             }
         }
@@ -172,7 +154,12 @@ impl SqliteWriter {
             .recv_timeout(self.write_op_deadline)
             .map_err(|error| match error {
                 RecvTimeoutError::Timeout => self.writer_reply_timeout(&timing, sender),
-                RecvTimeoutError::Disconnected => self.closed("writer_reply"),
+                RecvTimeoutError::Disconnected => fail_submit(
+                    self.observability.as_ref(),
+                    "writer_reply",
+                    SqliteObservabilityOutcome::Failed,
+                    writer_channel_closed_error(),
+                ),
             })?
     }
 
@@ -210,11 +197,19 @@ impl SqliteWriter {
     {
         let (sender, receiver) = tokio::sync::mpsc::channel(channel_capacity);
         let worker_runtime = build_runtime().map_err(|error| {
-            start_failed(
-                observability.as_ref(),
-                "failed to initialize sqlite writer timer",
-                error,
+            let error = crate::error::failure(
+                sc_storage::StorageErrorKind::Unavailable,
+                crate::constants::CODE_OPEN,
+                format!("failed to initialize sqlite writer timer: {error}"),
             )
+            .with_source(error);
+            observability.emit_or_warn(SqliteObservabilityEvent::new(
+                "writer_start",
+                SqliteObservabilityOutcome::Failed,
+                error.to_string(),
+                Some(error.code()),
+            ));
+            error
         })?;
         let worker_observability = Arc::clone(&observability);
         let worker = thread::Builder::new()
@@ -230,11 +225,19 @@ impl SqliteWriter {
                 )
             })
             .map_err(|error| {
-                start_failed(
-                    observability.as_ref(),
-                    "failed to start sqlite writer thread",
-                    error,
+                let error = crate::error::failure(
+                    sc_storage::StorageErrorKind::Unavailable,
+                    crate::constants::CODE_OPEN,
+                    format!("failed to start sqlite writer thread: {error}"),
                 )
+                .with_source(error);
+                observability.emit_or_warn(SqliteObservabilityEvent::new(
+                    "writer_start",
+                    SqliteObservabilityOutcome::Failed,
+                    error.to_string(),
+                    Some(error.code()),
+                ));
+                error
             })?;
         Ok(Self {
             sender: Some(sender),
@@ -249,10 +252,14 @@ impl SqliteWriter {
     /// the reply from the single synchronous SQLite writer thread.
     #[cfg(any(feature = "async", test))]
     pub(crate) async fn submit_async(&self, op: WriteOp) -> Result<WriteOpResult, StorageError> {
-        let sender = self
-            .sender
-            .as_ref()
-            .ok_or_else(|| self.closed("writer_submit"))?;
+        let sender = self.sender.as_ref().ok_or_else(|| {
+            fail_submit(
+                self.observability.as_ref(),
+                "writer_submit",
+                SqliteObservabilityOutcome::Failed,
+                writer_channel_closed_error(),
+            )
+        })?;
         let (reply_tx, reply_rx) = tokio::sync::oneshot::channel();
         let timing = WriteTiming::new();
         let message = WriterMessage::Submit {
@@ -270,11 +277,25 @@ impl SqliteWriter {
                     writer_queue_timeout_error(self.write_op_deadline),
                 )
             })?
-            .map_err(|_| self.closed("writer_submit"))?;
+            .map_err(|_| {
+                fail_submit(
+                    self.observability.as_ref(),
+                    "writer_submit",
+                    SqliteObservabilityOutcome::Failed,
+                    writer_channel_closed_error(),
+                )
+            })?;
         tokio::time::timeout(self.write_op_deadline, reply_rx)
             .await
             .map_err(|_| self.writer_reply_timeout(&timing, sender))?
-            .map_err(|_| self.closed("writer_reply"))?
+            .map_err(|_| {
+                fail_submit(
+                    self.observability.as_ref(),
+                    "writer_reply",
+                    SqliteObservabilityOutcome::Failed,
+                    writer_channel_closed_error(),
+                )
+            })?
     }
 
     fn writer_reply_timeout(
