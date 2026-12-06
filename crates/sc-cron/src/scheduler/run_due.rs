@@ -1105,11 +1105,7 @@ mod scoped_store_tests {
     struct IndeterminateNext {
         inner: Arc<CronStorage>,
     }
-    impl crate::async_store::sealed::Sealed for IndeterminateNext {}
-    impl AsyncStore for IndeterminateNext {
-        fn limits(&self) -> ScheduleLimits {
-            self.inner.limits()
-        }
+    impl crate::async_store::sealed::Sealed for IndeterminateNext {
         fn execute(
             self: Arc<Self>,
             request: crate::async_store::Request,
@@ -1126,6 +1122,11 @@ mod scoped_store_tests {
             } else {
                 Arc::clone(&self.inner).execute(request, context)
             }
+        }
+    }
+    impl AsyncStore for IndeterminateNext {
+        fn limits(&self) -> ScheduleLimits {
+            self.inner.limits()
         }
     }
     struct CountJob(Arc<AtomicUsize>);
@@ -1146,7 +1147,25 @@ mod scoped_store_tests {
         entered: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
         release: std::sync::Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
     }
-    impl crate::async_store::sealed::Sealed for HeldList {}
+    impl crate::async_store::sealed::Sealed for HeldList {
+        fn execute(
+            self: Arc<Self>,
+            request: crate::async_store::Request,
+            context: Option<crate::StoreOperationContext>,
+        ) -> crate::async_store::Reply {
+            let list = matches!(request, crate::async_store::Request::List);
+            Box::pin(async move {
+                let result = Arc::clone(&self.inner).execute(request, context).await;
+                if list {
+                    let entered = self.entered.lock().unwrap().take().unwrap();
+                    let release = self.release.lock().unwrap().take().unwrap();
+                    entered.send(()).unwrap();
+                    release.await.unwrap();
+                }
+                result
+            })
+        }
+    }
 
     struct HeldNext {
         inner: sc_storage::conformance::MemoryStorage,
@@ -1322,23 +1341,6 @@ mod scoped_store_tests {
     impl AsyncStore for HeldList {
         fn limits(&self) -> ScheduleLimits {
             self.inner.limits()
-        }
-        fn execute(
-            self: Arc<Self>,
-            request: crate::async_store::Request,
-            context: Option<crate::StoreOperationContext>,
-        ) -> crate::async_store::Reply {
-            let list = matches!(request, crate::async_store::Request::List);
-            Box::pin(async move {
-                let result = Arc::clone(&self.inner).execute(request, context).await;
-                if list {
-                    let entered = self.entered.lock().unwrap().take().unwrap();
-                    let release = self.release.lock().unwrap().take().unwrap();
-                    entered.send(()).unwrap();
-                    release.await.unwrap();
-                }
-                result
-            })
         }
     }
 

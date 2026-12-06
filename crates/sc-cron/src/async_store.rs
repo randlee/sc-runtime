@@ -12,9 +12,9 @@ use std::{any::Any, future::Future, pin::Pin, sync::Arc};
 /// `Create` returns `Schedule`, `Get` returns `Option<Schedule>`, `List`
 /// returns `Vec<Schedule>`, `Query` returns `SchedulePage`, and `Replace`
 /// returns `Option<Schedule>`. All other requests return `bool`.
-pub type Value = Box<dyn Any + Send>;
+pub(crate) type Value = Box<dyn Any + Send>;
 /// Asynchronous result of a store request.
-pub type Reply = Pin<Box<dyn Future<Output = Result<Value, CronError>> + Send>>;
+pub(crate) type Reply = Pin<Box<dyn Future<Output = Result<Value, CronError>> + Send>>;
 /// Operations accepted by an [`AsyncStore`]. Successful reply types are
 /// listed on [`Value`]; implementors must box the matching concrete type.
 pub enum Request {
@@ -30,91 +30,19 @@ pub enum Request {
     Replace(NewSchedule, bool, Timestamp, Vec<(ScheduleName, bool)>),
 }
 pub(crate) mod sealed {
-    pub trait Sealed {}
+    use super::{Reply, Request, StoreOperationContext};
+    use std::sync::Arc;
+
+    pub trait Sealed {
+        fn execute(
+            self: Arc<Self>,
+            request: Request,
+            context: Option<StoreOperationContext>,
+        ) -> Reply;
+    }
 }
 
-impl sealed::Sealed for CronStorage {}
-#[cfg(feature = "blocking")]
-impl sealed::Sealed for crate::BlockingCronStorage {}
-
-/// Async schedule-store port used by the scheduler.
-///
-/// The implementations are the bundled storage adapters. Applications supply
-/// storage through `sc-storage` rather than implementing this scheduler port.
-///
-/// ```compile_fail
-/// use std::sync::Arc;
-/// use sc_cron::{AsyncStore, ScheduleLimits, StoreOperationContext};
-/// use sc_cron::store::{Reply, Request};
-/// struct External;
-/// impl AsyncStore for External {
-///     fn limits(&self) -> ScheduleLimits { ScheduleLimits::default() }
-///     fn execute(self: Arc<Self>, _: Request, _: Option<StoreOperationContext>) -> Reply {
-///         Box::pin(std::future::pending())
-///     }
-/// }
-/// ```
-pub trait AsyncStore: sealed::Sealed + Send + Sync {
-    fn limits(&self) -> crate::ScheduleLimits;
-    fn attach_logger(&self, _logger: sc_command::observability::SharedCanonicalLog) {}
-    fn execute(self: Arc<Self>, request: Request, context: Option<StoreOperationContext>) -> Reply;
-}
-fn boxed<T: Send + 'static>(result: Result<T, CronError>) -> Result<Value, CronError> {
-    result.map(|x| Box::new(x) as Value)
-}
-#[cfg(feature = "blocking")]
-fn sync_execute(store: &crate::BlockingCronStorage, request: Request) -> Result<Value, CronError> {
-    match request {
-        Request::Create(row, at) => boxed(store.create(&row, at)),
-        Request::Get(id) => boxed(store.get(id)),
-        Request::List => boxed(store.list_active()),
-        Request::Query(query) => boxed(store.query(&query)),
-        Request::Record(id, generation, at, outcome) => {
-            boxed(store.record_run(id, generation, at, &outcome))
-        }
-        Request::Next(id, generation, at) => boxed(store.set_next(id, generation, at)),
-        Request::Stop(id, generation, at, reason) => boxed(store.stop(id, generation, at, &reason)),
-        Request::Disable(id, generation, at, reason) => {
-            boxed(store.disable(id, generation, at, &reason))
-        }
-        Request::Flags(flags) => boxed(store.set_enabled_many(&flags)),
-        Request::Replace(row, enabled, at, flags) => {
-            boxed(store.replace_and_set_enabled(&row, enabled, at, &flags))
-        }
-    }
-}
-#[cfg(feature = "blocking")]
-impl AsyncStore for crate::BlockingCronStorage {
-    fn limits(&self) -> crate::ScheduleLimits {
-        ScheduleStore::limits(self)
-    }
-    fn execute(self: Arc<Self>, request: Request, context: Option<StoreOperationContext>) -> Reply {
-        Box::pin(async move {
-            let physical = crate::operation::PHYSICAL.try_with(Arc::clone).ok();
-            tokio::task::spawn_blocking(move || {
-                let _physical = physical;
-                match context {
-                    Some(context) => {
-                        self.with_operation_context(&context, |store| sync_execute(store, request))
-                    }
-                    None => sync_execute(self.as_ref(), request),
-                }
-            })
-            .await
-            .map_err(|error| {
-                crate::StoreError::new(crate::StoreErrorKind::Other, "store_task_failed")
-                    .with_source(error)
-            })?
-        })
-    }
-}
-impl AsyncStore for CronStorage {
-    fn limits(&self) -> crate::ScheduleLimits {
-        CronStorage::limits(self)
-    }
-    fn attach_logger(&self, logger: sc_command::observability::SharedCanonicalLog) {
-        CronStorage::attach_logger(self, logger);
-    }
+impl sealed::Sealed for CronStorage {
     fn execute(self: Arc<Self>, request: Request, context: Option<StoreOperationContext>) -> Reply {
         Box::pin(async move {
             use crate::storage::Change;
@@ -145,6 +73,81 @@ impl AsyncStore for CronStorage {
                 ),
             }
         })
+    }
+}
+#[cfg(feature = "blocking")]
+impl sealed::Sealed for crate::BlockingCronStorage {
+    fn execute(self: Arc<Self>, request: Request, context: Option<StoreOperationContext>) -> Reply {
+        Box::pin(async move {
+            let physical = crate::operation::PHYSICAL.try_with(Arc::clone).ok();
+            tokio::task::spawn_blocking(move || {
+                let _physical = physical;
+                match context {
+                    Some(context) => {
+                        self.with_operation_context(&context, |store| sync_execute(store, request))
+                    }
+                    None => sync_execute(self.as_ref(), request),
+                }
+            })
+            .await
+            .map_err(|error| {
+                crate::StoreError::new(crate::StoreErrorKind::Other, "store_task_failed")
+                    .with_source(error)
+            })?
+        })
+    }
+}
+
+/// Async schedule-store port used by the scheduler.
+///
+/// The implementations are the bundled storage adapters. Applications supply
+/// storage through `sc-storage` rather than implementing this scheduler port.
+///
+/// ```compile_fail
+/// struct External;
+/// // The seal is private, so downstream crates cannot implement this port.
+/// impl sc_cron::async_store::sealed::Sealed for External {}
+/// ```
+pub trait AsyncStore: sealed::Sealed + Send + Sync {
+    fn limits(&self) -> crate::ScheduleLimits;
+    fn attach_logger(&self, _logger: sc_command::observability::SharedCanonicalLog) {}
+}
+fn boxed<T: Send + 'static>(result: Result<T, CronError>) -> Result<Value, CronError> {
+    result.map(|x| Box::new(x) as Value)
+}
+#[cfg(feature = "blocking")]
+fn sync_execute(store: &crate::BlockingCronStorage, request: Request) -> Result<Value, CronError> {
+    match request {
+        Request::Create(row, at) => boxed(store.create(&row, at)),
+        Request::Get(id) => boxed(store.get(id)),
+        Request::List => boxed(store.list_active()),
+        Request::Query(query) => boxed(store.query(&query)),
+        Request::Record(id, generation, at, outcome) => {
+            boxed(store.record_run(id, generation, at, &outcome))
+        }
+        Request::Next(id, generation, at) => boxed(store.set_next(id, generation, at)),
+        Request::Stop(id, generation, at, reason) => boxed(store.stop(id, generation, at, &reason)),
+        Request::Disable(id, generation, at, reason) => {
+            boxed(store.disable(id, generation, at, &reason))
+        }
+        Request::Flags(flags) => boxed(store.set_enabled_many(&flags)),
+        Request::Replace(row, enabled, at, flags) => {
+            boxed(store.replace_and_set_enabled(&row, enabled, at, &flags))
+        }
+    }
+}
+#[cfg(feature = "blocking")]
+impl AsyncStore for crate::BlockingCronStorage {
+    fn limits(&self) -> crate::ScheduleLimits {
+        ScheduleStore::limits(self)
+    }
+}
+impl AsyncStore for CronStorage {
+    fn limits(&self) -> crate::ScheduleLimits {
+        CronStorage::limits(self)
+    }
+    fn attach_logger(&self, logger: sc_command::observability::SharedCanonicalLog) {
+        CronStorage::attach_logger(self, logger);
     }
 }
 pub(crate) async fn execute<T: Send + 'static>(

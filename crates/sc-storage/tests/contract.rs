@@ -1,94 +1,15 @@
 //! Public consumer and validation tests; no fixture here claims to be a DB adapter.
 use sc_storage::{
     Condition, Filter, FilterOperator as Op, Order, StorageError, StorageErrorKind, StorageRow,
-    StorageValue as V, key_values, validate_key, validate_row_type,
+    StorageValue as V, validate_key, validate_row_type,
 };
 use std::error::Error;
 #[cfg(any(feature = "async", feature = "blocking"))]
 use std::num::NonZeroU32;
 
-#[derive(Debug, PartialEq)]
-pub struct Record<const LAYOUT: u8 = 0> {
-    tenant: String,
-    sequence: i64,
-    payload: Vec<u8>,
-}
-
-fn invalid_value() -> StorageError {
-    StorageError::new(
-        StorageErrorKind::Other,
-        "STO.INVALID_VALUE",
-        "invalid encoded row",
-        false,
-        "Supply the declared column values.",
-    )
-}
-
-impl<const LAYOUT: u8> StorageRow for Record<LAYOUT> {
-    const TABLE: &'static str = "consumer_events";
-    const COLUMNS: &'static [&'static str] = match LAYOUT {
-        2 => &["sequence", "sequence", "tenant"],
-        7 => &["sequence", "payload", "other"],
-        _ => &["sequence", "payload", "tenant"],
-    };
-    const KEY_COLUMNS: &'static [&'static str] = match LAYOUT {
-        1 => &[],
-        3 => &["missing"],
-        4 => &["tenant", "tenant"],
-        7 => &["other", "sequence"],
-        _ => &["tenant", "sequence"],
-    };
-    fn encode(&self) -> Result<Vec<V>, StorageError> {
-        let mut values = vec![
-            V::Integer(self.sequence),
-            V::Blob(self.payload.clone()),
-            V::Text(self.tenant.clone()),
-        ];
-        if LAYOUT == 5 {
-            values.pop();
-        }
-        if LAYOUT == 6 {
-            values[1] = V::Real(f64::NAN);
-        }
-        Ok(values)
-    }
-    fn decode(values: Vec<V>) -> Result<Self, StorageError> {
-        match <Vec<V> as TryInto<[V; 3]>>::try_into(values) {
-            Ok([V::Integer(sequence), V::Blob(payload), V::Text(tenant)]) => Ok(Self {
-                tenant,
-                sequence,
-                payload,
-            }),
-            _ => Err(invalid_value()),
-        }
-    }
-}
-
-fn record<const LAYOUT: u8>() -> Record<LAYOUT> {
-    Record {
-        tenant: "tenant-'é".into(),
-        sequence: i64::MAX,
-        payload: vec![0, 127, 255],
-    }
-}
-
-fn assert_error<T: std::fmt::Debug>(result: Result<T, StorageError>, code: &str) {
-    let error = result.unwrap_err();
-    assert_eq!(error.code(), code);
-    assert_eq!(error.kind(), StorageErrorKind::Other);
-    assert!(!error.retryable());
-    assert!(!error.recovery().is_empty());
-}
-
-#[test]
-fn composite_key_order_is_independent_of_column_order() {
-    let row = record::<0>();
-    assert_eq!(
-        key_values(&row).unwrap(),
-        vec![V::Text(row.tenant.clone()), V::Integer(i64::MAX)]
-    );
-    validate_key::<Record>(&[V::Text(row.tenant), V::Integer(row.sequence)]).unwrap();
-}
+#[path = "support/contract_row.rs"]
+mod support;
+use support::*;
 
 #[test]
 fn invalid_descriptions_are_rejected_with_the_recorded_error() {
@@ -115,13 +36,6 @@ fn key_arity_and_nan_are_checked_before_use() {
         "STO.INVALID_VALUE",
     );
     assert_error(validate_key::<Record<1>>(&[]), "STO.INVALID_ROW_TYPE");
-}
-
-#[test]
-fn malformed_encoding_cannot_silently_truncate_a_key() {
-    assert_error(key_values(&record::<5>()), "STO.INVALID_VALUE");
-    assert_error(key_values(&record::<6>()), "STO.INVALID_VALUE");
-    assert_error(key_values(&record::<1>()), "STO.INVALID_ROW_TYPE");
 }
 
 #[test]

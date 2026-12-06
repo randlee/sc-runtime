@@ -291,7 +291,6 @@ pub fn sc_storage::TransactionDriver::read<'a>(&'a mut self, sc_storage::RowDesc
 pub fn sc_storage::TransactionDriver::read_where<'a>(&'a mut self, sc_storage::RowDescription, &'a sc_storage::Filter, &'a sc_storage::Order, core::num::nonzero::NonZeroU32) -> sc_storage::TransactionFuture<'a, alloc::vec::Vec<alloc::vec::Vec<sc_storage::StorageValue>>>
 pub fn sc_storage::TransactionDriver::transaction_aborted(&self, &sc_storage::StorageError) -> bool
 pub fn sc_storage::TransactionDriver::write<'a>(&'a mut self, sc_storage::RowDescription, alloc::vec::Vec<sc_storage::StorageValue>) -> sc_storage::TransactionFuture<'a, ()>
-pub fn sc_storage::key_values<T: sc_storage::StorageRow>(&T) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
 pub fn sc_storage::validate_key<T: sc_storage::StorageRow>(&[sc_storage::StorageValue]) -> core::result::Result<(), sc_storage::StorageError>
 pub fn sc_storage::validate_row_type<T: sc_storage::StorageRow>() -> core::result::Result<(), sc_storage::StorageError>
 pub type sc_storage::TransactionFuture<'a, R> = core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<R, sc_storage::StorageError>> + core::marker::Send + 'a)>>

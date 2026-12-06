@@ -19,8 +19,6 @@
 //! otherwise. Both are required, with no default body: a default made of
 //! separate calls would not be one transaction.
 
-pub use crate::async_store::{Reply, Request, Value};
-
 use crate::{
     CronError, Generation, NewSchedule, RunOutcome, Schedule, ScheduleId, ScheduleLimits,
     ScheduleName, Timestamp,

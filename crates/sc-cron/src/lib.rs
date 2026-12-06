@@ -105,7 +105,7 @@ mod events;
 #[cfg(feature = "async")]
 pub(crate) use correlation::RunCorrelation;
 #[cfg(feature = "async")]
-pub mod consumer_contract;
+mod consumer_contract;
 #[cfg(feature = "async")]
 mod coord;
 #[cfg(feature = "async")]
@@ -157,7 +157,7 @@ mod scheduler;
 #[cfg(feature = "async")]
 mod storage;
 #[cfg(feature = "async")]
-pub mod store;
+mod store;
 #[cfg(feature = "async")]
 mod store_core;
 mod timestamp;
@@ -227,7 +227,7 @@ pub use jitter::{JitterSource, SystemJitter};
 #[doc(inline)]
 pub use job::Job;
 #[doc(inline)]
-pub use limits::{ScheduleLimits, encode_payload};
+pub use limits::ScheduleLimits;
 #[cfg(feature = "monty")]
 #[doc(inline)]
 pub use monty_host::{
@@ -283,3 +283,6 @@ mod test_observability;
 extern crate self as sc_cron;
 #[cfg(all(test, feature = "monty"))]
 mod test_monty_hook;
+
+#[cfg(all(test, feature = "async", feature = "blocking"))]
+mod test_blocking_cancel;

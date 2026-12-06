@@ -1,5 +1,4 @@
-#[path = "support/mod.rs"]
-mod support;
+use super::support;
 
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
@@ -55,7 +54,12 @@ fn helper(current_dir: &std::path::Path) -> Command {
         .kill_on_drop(true)
         .env_clear()
         .current_dir(current_dir)
-        .args(["--exact", "child_entry", "--nocapture", "--test-threads=1"])
+        .args([
+            "--exact",
+            "test_config::process::child_entry",
+            "--nocapture",
+            "--test-threads=1",
+        ])
         .env("SC_CONFIG_TEST_CHILD", "1");
     #[cfg(windows)]
     for name in ["SYSTEMROOT", "SystemRoot", "WINDIR"] {

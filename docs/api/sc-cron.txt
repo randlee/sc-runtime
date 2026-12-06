@@ -1,72 +1,4 @@
 pub mod sc_cron
-pub mod sc_cron::consumer_contract
-pub enum sc_cron::consumer_contract::CommitAdmission
-pub sc_cron::consumer_contract::CommitAdmission::Admitted
-pub sc_cron::consumer_contract::CommitAdmission::NotAttempted
-pub sc_cron::consumer_contract::CommitAdmission::Vetoed
-pub enum sc_cron::consumer_contract::PersistenceOutcome
-pub sc_cron::consumer_contract::PersistenceOutcome::Committed
-pub sc_cron::consumer_contract::PersistenceOutcome::Indeterminate
-pub sc_cron::consumer_contract::PersistenceOutcome::NoMutationAttempted
-pub sc_cron::consumer_contract::PersistenceOutcome::RolledBack
-pub enum sc_cron::consumer_contract::ScheduleSelection
-pub sc_cron::consumer_contract::ScheduleSelection::Active
-pub sc_cron::consumer_contract::ScheduleSelection::All
-pub sc_cron::consumer_contract::ScheduleSelection::Ended
-pub enum sc_cron::consumer_contract::ShutdownStatus
-pub sc_cron::consumer_contract::ShutdownStatus::CleaningUp
-pub sc_cron::consumer_contract::ShutdownStatus::DeadlineExceeded
-pub sc_cron::consumer_contract::ShutdownStatus::Draining
-pub sc_cron::consumer_contract::ShutdownStatus::Joined
-pub sc_cron::consumer_contract::ShutdownStatus::Running
-pub struct sc_cron::consumer_contract::EndSchedule
-pub sc_cron::consumer_contract::EndSchedule::generation: sc_cron::Generation
-pub sc_cron::consumer_contract::EndSchedule::name: sc_cron::ScheduleName
-pub sc_cron::consumer_contract::EndSchedule::reason: alloc::string::String
-impl sc_cron::consumer_contract::EndSchedule
-pub fn sc_cron::consumer_contract::EndSchedule::new(sc_cron::ScheduleName, sc_cron::Generation, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, sc_cron::CronError>
-pub struct sc_cron::consumer_contract::EndedSchedule
-pub sc_cron::consumer_contract::EndedSchedule::generation: sc_cron::Generation
-pub sc_cron::consumer_contract::EndedSchedule::id: sc_cron::ScheduleId
-pub struct sc_cron::consumer_contract::SchedulePage
-pub sc_cron::consumer_contract::SchedulePage::items: alloc::vec::Vec<sc_cron::Schedule>
-pub sc_cron::consumer_contract::SchedulePage::next_after_id: core::option::Option<sc_cron::ScheduleId>
-pub struct sc_cron::consumer_contract::ScheduleQuery
-pub sc_cron::consumer_contract::ScheduleQuery::after_id: core::option::Option<sc_cron::ScheduleId>
-pub sc_cron::consumer_contract::ScheduleQuery::limit: u32
-pub sc_cron::consumer_contract::ScheduleQuery::name: core::option::Option<sc_cron::ScheduleName>
-pub sc_cron::consumer_contract::ScheduleQuery::selection: sc_cron::consumer_contract::ScheduleSelection
-impl core::default::Default for sc_cron::consumer_contract::ScheduleQuery
-pub fn sc_cron::consumer_contract::ScheduleQuery::default() -> Self
-pub struct sc_cron::consumer_contract::ShutdownBudget
-impl sc_cron::consumer_contract::ShutdownBudget
-pub const fn sc_cron::consumer_contract::ShutdownBudget::cleanup(&self) -> std::time::Instant
-pub const fn sc_cron::consumer_contract::ShutdownBudget::grace(&self) -> std::time::Instant
-pub fn sc_cron::consumer_contract::ShutdownBudget::new(std::time::Instant, std::time::Instant) -> core::result::Result<Self, sc_cron::CronError>
-pub struct sc_cron::consumer_contract::ShutdownReport
-pub sc_cron::consumer_contract::ShutdownReport::cleanup: sc_cron::consumer_contract::TransactionOutcome
-pub sc_cron::consumer_contract::ShutdownReport::cleanup_exceeded: bool
-pub sc_cron::consumer_contract::ShutdownReport::grace_exceeded: bool
-pub struct sc_cron::consumer_contract::StoreOperationContext
-impl sc_cron::consumer_contract::StoreOperationContext
-pub fn sc_cron::consumer_contract::StoreOperationContext::check(&self) -> core::result::Result<(), sc_cron::CronError>
-pub fn sc_cron::consumer_contract::StoreOperationContext::deadline(&self) -> core::option::Option<std::time::Instant>
-pub fn sc_cron::consumer_contract::StoreOperationContext::stop_requested(&self) -> bool
-pub fn sc_cron::consumer_contract::StoreOperationContext::with_deadline(&self, std::time::Instant) -> Self
-pub struct sc_cron::consumer_contract::TransactionOutcome
-pub sc_cron::consumer_contract::TransactionOutcome::admission: sc_cron::consumer_contract::CommitAdmission
-pub sc_cron::consumer_contract::TransactionOutcome::completed_after_cutoff: bool
-pub sc_cron::consumer_contract::TransactionOutcome::persistence: sc_cron::consumer_contract::PersistenceOutcome
-pub trait sc_cron::consumer_contract::CronOperations: core::marker::Send + core::marker::Sync
-pub fn sc_cron::consumer_contract::CronOperations::end(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::consumer_contract::EndSchedule) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::consumer_contract::EndedSchedule>
-pub fn sc_cron::consumer_contract::CronOperations::query(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::consumer_contract::ScheduleQuery) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::consumer_contract::SchedulePage>
-pub fn sc_cron::consumer_contract::CronOperations::start(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::ScheduleSpec) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::Schedule>
-impl<S: core::marker::Send + core::marker::Sync + 'static, C: sc_cron::Clock + 'static, J: sc_cron::JitterSource + 'static> sc_cron::consumer_contract::CronOperations for sc_cron::Scheduler<S, C, J>
-pub fn sc_cron::Scheduler<S, C, J>::end(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::consumer_contract::EndSchedule) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::consumer_contract::EndedSchedule>
-pub fn sc_cron::Scheduler<S, C, J>::query(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::consumer_contract::ScheduleQuery) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::consumer_contract::SchedulePage>
-pub fn sc_cron::Scheduler<S, C, J>::start(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::ScheduleSpec) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::Schedule>
-pub fn sc_cron::consumer_contract::operation_context_probe(std::time::Instant) -> sc_cron::consumer_contract::StoreOperationContext
-pub type sc_cron::consumer_contract::CronOperationFuture<'a, T> = core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<T, sc_cron::CronError>> + core::marker::Send + 'a)>>
 pub mod sc_cron::observability
 pub use sc_cron::observability::CanonicalLog
 pub use sc_cron::observability::EventError
@@ -107,48 +39,6 @@ pub fn sc_cron::process::TempCwd::path(&self) -> &std::path::Path
 pub const sc_cron::process::REAP_AFTER_KILL: core::time::Duration
 pub async fn sc_cron::process::supervise(&sc_cron::process::ChildSpec<'_>, usize, impl core::future::future::Future<Output = ()>) -> core::result::Result<sc_cron::process::Captured, sc_cron::CronError>
 pub async fn sc_cron::process::supervise_with_logger<F: core::future::future::Future<Output = ()>>(&sc_cron::process::ChildSpec<'_>, usize, F, sc_command::observability::SharedCanonicalLog) -> core::result::Result<sc_cron::process::Captured, sc_cron::CronError>
-pub mod sc_cron::store
-pub enum sc_cron::store::Request
-pub sc_cron::store::Request::Create(sc_cron::NewSchedule, sc_cron::Timestamp)
-pub sc_cron::store::Request::Disable(sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, alloc::string::String)
-pub sc_cron::store::Request::Flags(alloc::vec::Vec<(sc_cron::ScheduleName, bool)>)
-pub sc_cron::store::Request::Get(sc_cron::ScheduleId)
-pub sc_cron::store::Request::List
-pub sc_cron::store::Request::Next(sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp)
-pub sc_cron::store::Request::Query(sc_cron::consumer_contract::ScheduleQuery)
-pub sc_cron::store::Request::Record(sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, sc_cron::RunOutcome)
-pub sc_cron::store::Request::Replace(sc_cron::NewSchedule, bool, sc_cron::Timestamp, alloc::vec::Vec<(sc_cron::ScheduleName, bool)>)
-pub sc_cron::store::Request::Stop(sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, alloc::string::String)
-pub trait sc_cron::store::ScheduleStore: core::marker::Send + core::marker::Sync
-pub fn sc_cron::store::ScheduleStore::create(&self, &sc_cron::NewSchedule, sc_cron::Timestamp) -> core::result::Result<sc_cron::Schedule, sc_cron::CronError>
-pub fn sc_cron::store::ScheduleStore::disable(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &str) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::store::ScheduleStore::get(&self, sc_cron::ScheduleId) -> core::result::Result<core::option::Option<sc_cron::Schedule>, sc_cron::CronError>
-pub fn sc_cron::store::ScheduleStore::limits(&self) -> sc_cron::ScheduleLimits
-pub fn sc_cron::store::ScheduleStore::list_active(&self) -> core::result::Result<alloc::vec::Vec<sc_cron::Schedule>, sc_cron::CronError>
-pub fn sc_cron::store::ScheduleStore::query(&self, &sc_cron::consumer_contract::ScheduleQuery) -> core::result::Result<sc_cron::consumer_contract::SchedulePage, sc_cron::CronError>
-pub fn sc_cron::store::ScheduleStore::record_run(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &sc_cron::RunOutcome) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::store::ScheduleStore::replace_and_set_enabled(&self, &sc_cron::NewSchedule, bool, sc_cron::Timestamp, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<core::option::Option<sc_cron::Schedule>, sc_cron::CronError>
-pub fn sc_cron::store::ScheduleStore::set_enabled(&self, &sc_cron::ScheduleName, bool) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::store::ScheduleStore::set_enabled_many(&self, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::store::ScheduleStore::set_next(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::store::ScheduleStore::stop(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &str) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::store::ScheduleStore::with_operation_context<T>(&self, &sc_cron::consumer_contract::StoreOperationContext, impl core::ops::function::FnOnce(&Self) -> core::result::Result<T, sc_cron::CronError>) -> core::result::Result<T, sc_cron::CronError> where Self: core::marker::Sized
-impl sc_cron::store::ScheduleStore for sc_cron::BlockingCronStorage
-pub fn sc_cron::BlockingCronStorage::create(&self, &sc_cron::NewSchedule, sc_cron::Timestamp) -> core::result::Result<sc_cron::Schedule, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::disable(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &str) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::get(&self, sc_cron::ScheduleId) -> core::result::Result<core::option::Option<sc_cron::Schedule>, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::limits(&self) -> sc_cron::ScheduleLimits
-pub fn sc_cron::BlockingCronStorage::list_active(&self) -> core::result::Result<alloc::vec::Vec<sc_cron::Schedule>, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::query(&self, &sc_cron::consumer_contract::ScheduleQuery) -> core::result::Result<sc_cron::consumer_contract::SchedulePage, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::record_run(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &sc_cron::RunOutcome) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::replace_and_set_enabled(&self, &sc_cron::NewSchedule, bool, sc_cron::Timestamp, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<core::option::Option<sc_cron::Schedule>, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::set_enabled(&self, &sc_cron::ScheduleName, bool) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::set_enabled_many(&self, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::set_next(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::stop(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &str) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::with_operation_context<T>(&self, &sc_cron::consumer_contract::StoreOperationContext, impl core::ops::function::FnOnce(&Self) -> core::result::Result<T, sc_cron::CronError>) -> core::result::Result<T, sc_cron::CronError>
-pub type sc_cron::store::Reply = core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_cron::store::Value, sc_cron::CronError>> + core::marker::Send)>>
-pub type sc_cron::store::Value = alloc::boxed::Box<(dyn core::any::Any + core::marker::Send)>
 pub enum sc_cron::CommitAdmission
 pub sc_cron::CommitAdmission::Admitted
 pub sc_cron::CommitAdmission::NotAttempted
@@ -264,22 +154,21 @@ impl sc_cron::BlockingCronStorage
 pub fn sc_cron::BlockingCronStorage::new<A>(A, sc_cron::ScheduleLimits) -> Self where A: sc_storage::blocking::BlockingStorageQuery<sc_cron::CronRow> + sc_storage::blocking::transaction::BlockingAtomicStorage + core::marker::Send + core::marker::Sync + 'static
 impl sc_cron::AsyncStore for sc_cron::BlockingCronStorage
 pub fn sc_cron::BlockingCronStorage::attach_logger(&self, sc_command::observability::SharedCanonicalLog)
-pub fn sc_cron::BlockingCronStorage::execute(alloc::rcs::arc::Arc<Self>, sc_cron::store::Request, core::option::Option<sc_cron::consumer_contract::StoreOperationContext>) -> sc_cron::store::Reply
 pub fn sc_cron::BlockingCronStorage::limits(&self) -> sc_cron::ScheduleLimits
-impl sc_cron::store::ScheduleStore for sc_cron::BlockingCronStorage
+impl sc_cron::ScheduleStore for sc_cron::BlockingCronStorage
 pub fn sc_cron::BlockingCronStorage::create(&self, &sc_cron::NewSchedule, sc_cron::Timestamp) -> core::result::Result<sc_cron::Schedule, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::disable(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &str) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::get(&self, sc_cron::ScheduleId) -> core::result::Result<core::option::Option<sc_cron::Schedule>, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::limits(&self) -> sc_cron::ScheduleLimits
 pub fn sc_cron::BlockingCronStorage::list_active(&self) -> core::result::Result<alloc::vec::Vec<sc_cron::Schedule>, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::query(&self, &sc_cron::consumer_contract::ScheduleQuery) -> core::result::Result<sc_cron::consumer_contract::SchedulePage, sc_cron::CronError>
+pub fn sc_cron::BlockingCronStorage::query(&self, &sc_cron::ScheduleQuery) -> core::result::Result<sc_cron::SchedulePage, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::record_run(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &sc_cron::RunOutcome) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::replace_and_set_enabled(&self, &sc_cron::NewSchedule, bool, sc_cron::Timestamp, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<core::option::Option<sc_cron::Schedule>, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::set_enabled(&self, &sc_cron::ScheduleName, bool) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::set_enabled_many(&self, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::set_next(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::stop(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &str) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::with_operation_context<T>(&self, &sc_cron::consumer_contract::StoreOperationContext, impl core::ops::function::FnOnce(&Self) -> core::result::Result<T, sc_cron::CronError>) -> core::result::Result<T, sc_cron::CronError>
+pub fn sc_cron::BlockingCronStorage::with_operation_context<T>(&self, &sc_cron::StoreOperationContext, impl core::ops::function::FnOnce(&Self) -> core::result::Result<T, sc_cron::CronError>) -> core::result::Result<T, sc_cron::CronError>
 pub struct sc_cron::CronExpr
 impl sc_cron::CronExpr
 pub fn sc_cron::CronExpr::as_str(&self) -> &str
@@ -337,7 +226,7 @@ pub fn sc_cron::CronStorage::limits(&self) -> sc_cron::ScheduleLimits
 pub fn sc_cron::CronStorage::new<A>(A, sc_cron::ScheduleLimits) -> Self where A: sc_storage::async_impl::Storage<sc_cron::CronRow> + sc_storage::async_impl::transaction::AtomicStorage + core::marker::Send + core::marker::Sync + 'static
 impl sc_cron::CronStorage
 pub async fn sc_cron::CronStorage::list_active(&self) -> core::result::Result<alloc::vec::Vec<sc_cron::Schedule>, sc_cron::CronError>
-pub async fn sc_cron::CronStorage::query(&self, &sc_cron::consumer_contract::ScheduleQuery) -> core::result::Result<sc_cron::consumer_contract::SchedulePage, sc_cron::CronError>
+pub async fn sc_cron::CronStorage::query(&self, &sc_cron::ScheduleQuery) -> core::result::Result<sc_cron::SchedulePage, sc_cron::CronError>
 impl sc_cron::CronStorage
 pub async fn sc_cron::CronStorage::set_enabled(&self, &sc_cron::ScheduleName, bool) -> core::result::Result<bool, sc_cron::CronError>
 pub async fn sc_cron::CronStorage::set_enabled_many(&self, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<bool, sc_cron::CronError>
@@ -345,7 +234,6 @@ impl core::fmt::Debug for sc_cron::CronStorage
 pub fn sc_cron::CronStorage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl sc_cron::AsyncStore for sc_cron::CronStorage
 pub fn sc_cron::CronStorage::attach_logger(&self, sc_command::observability::SharedCanonicalLog)
-pub fn sc_cron::CronStorage::execute(alloc::rcs::arc::Arc<Self>, sc_cron::store::Request, core::option::Option<sc_cron::consumer_contract::StoreOperationContext>) -> sc_cron::store::Reply
 pub fn sc_cron::CronStorage::limits(&self) -> sc_cron::ScheduleLimits
 pub struct sc_cron::DotenvSource
 impl sc_cron::DotenvSource
@@ -361,8 +249,8 @@ pub struct sc_cron::EndSchedule
 pub sc_cron::EndSchedule::generation: sc_cron::Generation
 pub sc_cron::EndSchedule::name: sc_cron::ScheduleName
 pub sc_cron::EndSchedule::reason: alloc::string::String
-impl sc_cron::consumer_contract::EndSchedule
-pub fn sc_cron::consumer_contract::EndSchedule::new(sc_cron::ScheduleName, sc_cron::Generation, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, sc_cron::CronError>
+impl sc_cron::EndSchedule
+pub fn sc_cron::EndSchedule::new(sc_cron::ScheduleName, sc_cron::Generation, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, sc_cron::CronError>
 pub struct sc_cron::EndedSchedule
 pub sc_cron::EndedSchedule::generation: sc_cron::Generation
 pub sc_cron::EndedSchedule::id: sc_cron::ScheduleId
@@ -555,9 +443,9 @@ pub struct sc_cron::ScheduleQuery
 pub sc_cron::ScheduleQuery::after_id: core::option::Option<sc_cron::ScheduleId>
 pub sc_cron::ScheduleQuery::limit: u32
 pub sc_cron::ScheduleQuery::name: core::option::Option<sc_cron::ScheduleName>
-pub sc_cron::ScheduleQuery::selection: sc_cron::consumer_contract::ScheduleSelection
-impl core::default::Default for sc_cron::consumer_contract::ScheduleQuery
-pub fn sc_cron::consumer_contract::ScheduleQuery::default() -> Self
+pub sc_cron::ScheduleQuery::selection: sc_cron::ScheduleSelection
+impl core::default::Default for sc_cron::ScheduleQuery
+pub fn sc_cron::ScheduleQuery::default() -> Self
 pub struct sc_cron::ScheduleSpec
 pub sc_cron::ScheduleSpec::environment: sc_cron::HookEnvironment
 pub sc_cron::ScheduleSpec::expr: sc_cron::CronExpr
@@ -589,27 +477,27 @@ impl<S, C, J> sc_cron::Scheduler<S, C, J> where C: sc_cron::Clock + 'static, J: 
 pub async fn sc_cron::Scheduler<S, C, J>::run_due(&self, alloc::rcs::arc::Arc<dyn sc_cron::Job>) -> core::result::Result<alloc::vec::Vec<sc_cron::DueRun>, sc_cron::CronError>
 impl<S, C, J> sc_cron::Scheduler<S, C, J> where C: sc_cron::Clock, J: sc_cron::JitterSource
 pub fn sc_cron::Scheduler<S, C, J>::share(&self) -> Self
-impl<S, C, J> sc_cron::Scheduler<S, C, J> where S: sc_cron::store::ScheduleStore, C: sc_cron::Clock + 'static, J: sc_cron::JitterSource + 'static
+impl<S, C, J> sc_cron::Scheduler<S, C, J> where S: sc_cron::ScheduleStore, C: sc_cron::Clock + 'static, J: sc_cron::JitterSource + 'static
 pub fn sc_cron::Scheduler<S, C, J>::replace_and_set_enabled(&self, sc_cron::ScheduleSpec, bool, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<sc_cron::Schedule, sc_cron::CronError>
 pub fn sc_cron::Scheduler<S, C, J>::set_enabled(&self, &sc_cron::ScheduleName, bool) -> core::result::Result<(), sc_cron::CronError>
 pub fn sc_cron::Scheduler<S, C, J>::set_enabled_many(&self, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<(), sc_cron::CronError>
 pub fn sc_cron::Scheduler<S, C, J>::start(&self, sc_cron::ScheduleSpec) -> core::result::Result<sc_cron::Schedule, sc_cron::CronError>
 pub fn sc_cron::Scheduler<S, C, J>::stop(&self, sc_cron::ScheduleId, sc_cron::Generation, &str) -> core::result::Result<(), sc_cron::CronError>
 impl<S: core::marker::Send + core::marker::Sync + 'static, C: sc_cron::Clock + 'static, J: sc_cron::JitterSource + 'static> sc_cron::Scheduler<S, C, J>
-pub async fn sc_cron::Scheduler<S, C, J>::query_with_context(&self, sc_cron::consumer_contract::ScheduleQuery, sc_cron::consumer_contract::StoreOperationContext) -> core::result::Result<sc_cron::consumer_contract::SchedulePage, sc_cron::CronError>
+pub async fn sc_cron::Scheduler<S, C, J>::query_with_context(&self, sc_cron::ScheduleQuery, sc_cron::StoreOperationContext) -> core::result::Result<sc_cron::SchedulePage, sc_cron::CronError>
 pub fn sc_cron::Scheduler<S, C, J>::spawn_worker_cooperative(&self, alloc::rcs::arc::Arc<dyn sc_cron::Job>) -> core::result::Result<sc_cron::WorkerHandle, sc_cron::CronError>
-pub async fn sc_cron::Scheduler<S, C, J>::start_with_context(&self, sc_cron::ScheduleSpec, sc_cron::consumer_contract::StoreOperationContext) -> core::result::Result<sc_cron::Schedule, sc_cron::CronError>
-pub async fn sc_cron::Scheduler<S, C, J>::stop_with_context(&self, sc_cron::ScheduleId, sc_cron::Generation, alloc::string::String, sc_cron::consumer_contract::StoreOperationContext) -> core::result::Result<sc_cron::Schedule, sc_cron::CronError>
+pub async fn sc_cron::Scheduler<S, C, J>::start_with_context(&self, sc_cron::ScheduleSpec, sc_cron::StoreOperationContext) -> core::result::Result<sc_cron::Schedule, sc_cron::CronError>
+pub async fn sc_cron::Scheduler<S, C, J>::stop_with_context(&self, sc_cron::ScheduleId, sc_cron::Generation, alloc::string::String, sc_cron::StoreOperationContext) -> core::result::Result<sc_cron::Schedule, sc_cron::CronError>
 pub fn sc_cron::Scheduler<S, C, J>::with_command_capacity(self, u32) -> core::result::Result<Self, sc_cron::CronError>
 impl<S: sc_cron::AsyncStore + 'static, C: sc_cron::Clock + 'static, J: sc_cron::JitterSource + 'static> sc_cron::Scheduler<S, C, J>
 pub fn sc_cron::Scheduler<S, C, J>::new(alloc::rcs::arc::Arc<S>, alloc::rcs::arc::Arc<C>, alloc::rcs::arc::Arc<J>) -> Self
 pub fn sc_cron::Scheduler<S, C, J>::new_with_logger(alloc::rcs::arc::Arc<S>, alloc::rcs::arc::Arc<C>, alloc::rcs::arc::Arc<J>, sc_command::observability::SharedCanonicalLog) -> Self
 impl<S, C: sc_cron::Clock, J: sc_cron::JitterSource> core::fmt::Debug for sc_cron::Scheduler<S, C, J>
 pub fn sc_cron::Scheduler<S, C, J>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<S: core::marker::Send + core::marker::Sync + 'static, C: sc_cron::Clock + 'static, J: sc_cron::JitterSource + 'static> sc_cron::consumer_contract::CronOperations for sc_cron::Scheduler<S, C, J>
-pub fn sc_cron::Scheduler<S, C, J>::end(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::consumer_contract::EndSchedule) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::consumer_contract::EndedSchedule>
-pub fn sc_cron::Scheduler<S, C, J>::query(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::consumer_contract::ScheduleQuery) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::consumer_contract::SchedulePage>
-pub fn sc_cron::Scheduler<S, C, J>::start(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::ScheduleSpec) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::Schedule>
+impl<S: core::marker::Send + core::marker::Sync + 'static, C: sc_cron::Clock + 'static, J: sc_cron::JitterSource + 'static> sc_cron::CronOperations for sc_cron::Scheduler<S, C, J>
+pub fn sc_cron::Scheduler<S, C, J>::end(&self, sc_cron::StoreOperationContext, sc_cron::EndSchedule) -> sc_cron::CronOperationFuture<'_, sc_cron::EndedSchedule>
+pub fn sc_cron::Scheduler<S, C, J>::query(&self, sc_cron::StoreOperationContext, sc_cron::ScheduleQuery) -> sc_cron::CronOperationFuture<'_, sc_cron::SchedulePage>
+pub fn sc_cron::Scheduler<S, C, J>::start(&self, sc_cron::StoreOperationContext, sc_cron::ScheduleSpec) -> sc_cron::CronOperationFuture<'_, sc_cron::Schedule>
 pub struct sc_cron::SeqJitter
 impl sc_cron::SeqJitter
 pub fn sc_cron::SeqJitter::calls(&self) -> alloc::vec::Vec<core::time::Duration>
@@ -618,12 +506,12 @@ pub fn sc_cron::SeqJitter::push(&self, core::time::Duration)
 impl sc_cron::JitterSource for sc_cron::SeqJitter
 pub fn sc_cron::SeqJitter::jitter(&self, core::time::Duration) -> core::time::Duration
 pub struct sc_cron::ShutdownBudget
-impl sc_cron::consumer_contract::ShutdownBudget
-pub const fn sc_cron::consumer_contract::ShutdownBudget::cleanup(&self) -> std::time::Instant
-pub const fn sc_cron::consumer_contract::ShutdownBudget::grace(&self) -> std::time::Instant
-pub fn sc_cron::consumer_contract::ShutdownBudget::new(std::time::Instant, std::time::Instant) -> core::result::Result<Self, sc_cron::CronError>
+impl sc_cron::ShutdownBudget
+pub const fn sc_cron::ShutdownBudget::cleanup(&self) -> std::time::Instant
+pub const fn sc_cron::ShutdownBudget::grace(&self) -> std::time::Instant
+pub fn sc_cron::ShutdownBudget::new(std::time::Instant, std::time::Instant) -> core::result::Result<Self, sc_cron::CronError>
 pub struct sc_cron::ShutdownReport
-pub sc_cron::ShutdownReport::cleanup: sc_cron::consumer_contract::TransactionOutcome
+pub sc_cron::ShutdownReport::cleanup: sc_cron::TransactionOutcome
 pub sc_cron::ShutdownReport::cleanup_exceeded: bool
 pub sc_cron::ShutdownReport::grace_exceeded: bool
 pub struct sc_cron::StoreError
@@ -632,9 +520,9 @@ pub fn sc_cron::StoreError::context(&self) -> &str
 pub const fn sc_cron::StoreError::kind(&self) -> sc_cron::StoreErrorKind
 pub fn sc_cron::StoreError::new(sc_cron::StoreErrorKind, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn sc_cron::StoreError::recovery(&self) -> &'static str
-pub const fn sc_cron::StoreError::transaction_outcome(&self) -> core::option::Option<&sc_cron::consumer_contract::TransactionOutcome>
+pub const fn sc_cron::StoreError::transaction_outcome(&self) -> core::option::Option<&sc_cron::TransactionOutcome>
 pub fn sc_cron::StoreError::with_source(self, impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> Self
-pub fn sc_cron::StoreError::with_transaction_outcome(self, sc_cron::consumer_contract::TransactionOutcome) -> Self
+pub fn sc_cron::StoreError::with_transaction_outcome(self, sc_cron::TransactionOutcome) -> Self
 impl core::convert::From<sc_cron::StoreError> for sc_cron::CronError
 pub fn sc_cron::CronError::from(sc_cron::StoreError) -> Self
 impl core::error::Error for sc_cron::StoreError
@@ -644,11 +532,11 @@ pub fn sc_cron::StoreError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::f
 impl core::fmt::Display for sc_cron::StoreError
 pub fn sc_cron::StoreError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct sc_cron::StoreOperationContext
-impl sc_cron::consumer_contract::StoreOperationContext
-pub fn sc_cron::consumer_contract::StoreOperationContext::check(&self) -> core::result::Result<(), sc_cron::CronError>
-pub fn sc_cron::consumer_contract::StoreOperationContext::deadline(&self) -> core::option::Option<std::time::Instant>
-pub fn sc_cron::consumer_contract::StoreOperationContext::stop_requested(&self) -> bool
-pub fn sc_cron::consumer_contract::StoreOperationContext::with_deadline(&self, std::time::Instant) -> Self
+impl sc_cron::StoreOperationContext
+pub fn sc_cron::StoreOperationContext::check(&self) -> core::result::Result<(), sc_cron::CronError>
+pub fn sc_cron::StoreOperationContext::deadline(&self) -> core::option::Option<std::time::Instant>
+pub fn sc_cron::StoreOperationContext::stop_requested(&self) -> bool
+pub fn sc_cron::StoreOperationContext::with_deadline(&self, std::time::Instant) -> Self
 pub struct sc_cron::SystemClock
 impl sc_cron::Clock for sc_cron::SystemClock
 pub fn sc_cron::SystemClock::monotonic_now(&self) -> std::time::Instant
@@ -674,15 +562,15 @@ impl core::str::traits::FromStr for sc_cron::Timestamp
 pub type sc_cron::Timestamp::Err = sc_cron::CronError
 pub fn sc_cron::Timestamp::from_str(&str) -> core::result::Result<Self, Self::Err>
 pub struct sc_cron::TransactionOutcome
-pub sc_cron::TransactionOutcome::admission: sc_cron::consumer_contract::CommitAdmission
+pub sc_cron::TransactionOutcome::admission: sc_cron::CommitAdmission
 pub sc_cron::TransactionOutcome::completed_after_cutoff: bool
-pub sc_cron::TransactionOutcome::persistence: sc_cron::consumer_contract::PersistenceOutcome
+pub sc_cron::TransactionOutcome::persistence: sc_cron::PersistenceOutcome
 pub struct sc_cron::WorkerHandle
 impl sc_cron::WorkerHandle
 pub fn sc_cron::WorkerHandle::is_finished(&self) -> bool
 pub async fn sc_cron::WorkerHandle::shutdown(self, tokio::time::instant::Instant) -> bool
 impl sc_cron::WorkerHandle
-pub async fn sc_cron::WorkerHandle::join_owned(self) -> core::result::Result<sc_cron::consumer_contract::ShutdownReport, sc_cron::CronError>
+pub async fn sc_cron::WorkerHandle::join_owned(self) -> core::result::Result<sc_cron::ShutdownReport, sc_cron::CronError>
 pub fn sc_cron::WorkerHandle::stop_control(&self) -> sc_cron::WorkerStopControl
 impl core::fmt::Debug for sc_cron::WorkerHandle
 pub fn sc_cron::WorkerHandle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -693,9 +581,9 @@ impl sc_cron::WorkerStopControl
 pub fn sc_cron::WorkerStopControl::cancel_now(&self)
 pub fn sc_cron::WorkerStopControl::finish_application_shutdown(&self) -> core::result::Result<(), sc_cron::CronError>
 pub fn sc_cron::WorkerStopControl::new() -> core::result::Result<Self, sc_cron::CronError>
-pub fn sc_cron::WorkerStopControl::operation_context(&self) -> sc_cron::consumer_contract::StoreOperationContext
-pub fn sc_cron::WorkerStopControl::request_stop(&self, sc_cron::consumer_contract::ShutdownBudget) -> core::result::Result<(), sc_cron::CronError>
-pub fn sc_cron::WorkerStopControl::subscribe_status(&self) -> tokio::sync::watch::Receiver<sc_cron::consumer_contract::ShutdownStatus>
+pub fn sc_cron::WorkerStopControl::operation_context(&self) -> sc_cron::StoreOperationContext
+pub fn sc_cron::WorkerStopControl::request_stop(&self, sc_cron::ShutdownBudget) -> core::result::Result<(), sc_cron::CronError>
+pub fn sc_cron::WorkerStopControl::subscribe_status(&self) -> tokio::sync::watch::Receiver<sc_cron::ShutdownStatus>
 pub const sc_cron::DEFAULT_RELOAD_POLL: core::time::Duration
 pub const sc_cron::MAX_ENV_DOCUMENT_BYTES: usize
 pub const sc_cron::MAX_ENV_DOTENV_SOURCES: usize
@@ -717,15 +605,12 @@ pub const sc_cron::SQLITE_SCHEMA: &str
 pub const sc_cron::SystemJitter: sc_cron::SystemJitter
 pub trait sc_cron::AsyncStore: sc_cron::async_store::sealed::Sealed + core::marker::Send + core::marker::Sync
 pub fn sc_cron::AsyncStore::attach_logger(&self, sc_command::observability::SharedCanonicalLog)
-pub fn sc_cron::AsyncStore::execute(alloc::rcs::arc::Arc<Self>, sc_cron::store::Request, core::option::Option<sc_cron::consumer_contract::StoreOperationContext>) -> sc_cron::store::Reply
 pub fn sc_cron::AsyncStore::limits(&self) -> sc_cron::ScheduleLimits
 impl sc_cron::AsyncStore for sc_cron::BlockingCronStorage
 pub fn sc_cron::BlockingCronStorage::attach_logger(&self, sc_command::observability::SharedCanonicalLog)
-pub fn sc_cron::BlockingCronStorage::execute(alloc::rcs::arc::Arc<Self>, sc_cron::store::Request, core::option::Option<sc_cron::consumer_contract::StoreOperationContext>) -> sc_cron::store::Reply
 pub fn sc_cron::BlockingCronStorage::limits(&self) -> sc_cron::ScheduleLimits
 impl sc_cron::AsyncStore for sc_cron::CronStorage
 pub fn sc_cron::CronStorage::attach_logger(&self, sc_command::observability::SharedCanonicalLog)
-pub fn sc_cron::CronStorage::execute(alloc::rcs::arc::Arc<Self>, sc_cron::store::Request, core::option::Option<sc_cron::consumer_contract::StoreOperationContext>) -> sc_cron::store::Reply
 pub fn sc_cron::CronStorage::limits(&self) -> sc_cron::ScheduleLimits
 pub trait sc_cron::Clock: core::marker::Send + core::marker::Sync
 pub fn sc_cron::Clock::monotonic_now(&self) -> std::time::Instant
@@ -743,13 +628,13 @@ pub fn sc_cron::SystemClock::now(&self) -> chrono::datetime::DateTime<chrono::of
 pub fn sc_cron::SystemClock::sleep_until<'life0, 'async_trait>(&'life0 self, chrono::datetime::DateTime<chrono::offset::utc::Utc>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = ()> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub fn sc_cron::SystemClock::sleep_until_monotonic<'life0, 'async_trait>(&'life0 self, std::time::Instant) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = ()> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub trait sc_cron::CronOperations: core::marker::Send + core::marker::Sync
-pub fn sc_cron::CronOperations::end(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::consumer_contract::EndSchedule) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::consumer_contract::EndedSchedule>
-pub fn sc_cron::CronOperations::query(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::consumer_contract::ScheduleQuery) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::consumer_contract::SchedulePage>
-pub fn sc_cron::CronOperations::start(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::ScheduleSpec) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::Schedule>
-impl<S: core::marker::Send + core::marker::Sync + 'static, C: sc_cron::Clock + 'static, J: sc_cron::JitterSource + 'static> sc_cron::consumer_contract::CronOperations for sc_cron::Scheduler<S, C, J>
-pub fn sc_cron::Scheduler<S, C, J>::end(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::consumer_contract::EndSchedule) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::consumer_contract::EndedSchedule>
-pub fn sc_cron::Scheduler<S, C, J>::query(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::consumer_contract::ScheduleQuery) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::consumer_contract::SchedulePage>
-pub fn sc_cron::Scheduler<S, C, J>::start(&self, sc_cron::consumer_contract::StoreOperationContext, sc_cron::ScheduleSpec) -> sc_cron::consumer_contract::CronOperationFuture<'_, sc_cron::Schedule>
+pub fn sc_cron::CronOperations::end(&self, sc_cron::StoreOperationContext, sc_cron::EndSchedule) -> sc_cron::CronOperationFuture<'_, sc_cron::EndedSchedule>
+pub fn sc_cron::CronOperations::query(&self, sc_cron::StoreOperationContext, sc_cron::ScheduleQuery) -> sc_cron::CronOperationFuture<'_, sc_cron::SchedulePage>
+pub fn sc_cron::CronOperations::start(&self, sc_cron::StoreOperationContext, sc_cron::ScheduleSpec) -> sc_cron::CronOperationFuture<'_, sc_cron::Schedule>
+impl<S: core::marker::Send + core::marker::Sync + 'static, C: sc_cron::Clock + 'static, J: sc_cron::JitterSource + 'static> sc_cron::CronOperations for sc_cron::Scheduler<S, C, J>
+pub fn sc_cron::Scheduler<S, C, J>::end(&self, sc_cron::StoreOperationContext, sc_cron::EndSchedule) -> sc_cron::CronOperationFuture<'_, sc_cron::EndedSchedule>
+pub fn sc_cron::Scheduler<S, C, J>::query(&self, sc_cron::StoreOperationContext, sc_cron::ScheduleQuery) -> sc_cron::CronOperationFuture<'_, sc_cron::SchedulePage>
+pub fn sc_cron::Scheduler<S, C, J>::start(&self, sc_cron::StoreOperationContext, sc_cron::ScheduleSpec) -> sc_cron::CronOperationFuture<'_, sc_cron::Schedule>
 pub trait sc_cron::EnvironmentReferenceResolver: core::marker::Send + core::marker::Sync
 pub fn sc_cron::EnvironmentReferenceResolver::resolve<'life0, 'life1, 'async_trait>(&'life0 self, sc_cron::EnvironmentReferenceRequest<'life1>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<alloc::string::String>, sc_cron::EnvironmentReferenceError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub trait sc_cron::JitterSource: core::marker::Send + core::marker::Sync
@@ -771,28 +656,27 @@ pub fn sc_cron::ScheduleStore::disable(&self, sc_cron::ScheduleId, sc_cron::Gene
 pub fn sc_cron::ScheduleStore::get(&self, sc_cron::ScheduleId) -> core::result::Result<core::option::Option<sc_cron::Schedule>, sc_cron::CronError>
 pub fn sc_cron::ScheduleStore::limits(&self) -> sc_cron::ScheduleLimits
 pub fn sc_cron::ScheduleStore::list_active(&self) -> core::result::Result<alloc::vec::Vec<sc_cron::Schedule>, sc_cron::CronError>
-pub fn sc_cron::ScheduleStore::query(&self, &sc_cron::consumer_contract::ScheduleQuery) -> core::result::Result<sc_cron::consumer_contract::SchedulePage, sc_cron::CronError>
+pub fn sc_cron::ScheduleStore::query(&self, &sc_cron::ScheduleQuery) -> core::result::Result<sc_cron::SchedulePage, sc_cron::CronError>
 pub fn sc_cron::ScheduleStore::record_run(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &sc_cron::RunOutcome) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::ScheduleStore::replace_and_set_enabled(&self, &sc_cron::NewSchedule, bool, sc_cron::Timestamp, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<core::option::Option<sc_cron::Schedule>, sc_cron::CronError>
 pub fn sc_cron::ScheduleStore::set_enabled(&self, &sc_cron::ScheduleName, bool) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::ScheduleStore::set_enabled_many(&self, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::ScheduleStore::set_next(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::ScheduleStore::stop(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &str) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::ScheduleStore::with_operation_context<T>(&self, &sc_cron::consumer_contract::StoreOperationContext, impl core::ops::function::FnOnce(&Self) -> core::result::Result<T, sc_cron::CronError>) -> core::result::Result<T, sc_cron::CronError> where Self: core::marker::Sized
-impl sc_cron::store::ScheduleStore for sc_cron::BlockingCronStorage
+pub fn sc_cron::ScheduleStore::with_operation_context<T>(&self, &sc_cron::StoreOperationContext, impl core::ops::function::FnOnce(&Self) -> core::result::Result<T, sc_cron::CronError>) -> core::result::Result<T, sc_cron::CronError> where Self: core::marker::Sized
+impl sc_cron::ScheduleStore for sc_cron::BlockingCronStorage
 pub fn sc_cron::BlockingCronStorage::create(&self, &sc_cron::NewSchedule, sc_cron::Timestamp) -> core::result::Result<sc_cron::Schedule, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::disable(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &str) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::get(&self, sc_cron::ScheduleId) -> core::result::Result<core::option::Option<sc_cron::Schedule>, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::limits(&self) -> sc_cron::ScheduleLimits
 pub fn sc_cron::BlockingCronStorage::list_active(&self) -> core::result::Result<alloc::vec::Vec<sc_cron::Schedule>, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::query(&self, &sc_cron::consumer_contract::ScheduleQuery) -> core::result::Result<sc_cron::consumer_contract::SchedulePage, sc_cron::CronError>
+pub fn sc_cron::BlockingCronStorage::query(&self, &sc_cron::ScheduleQuery) -> core::result::Result<sc_cron::SchedulePage, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::record_run(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &sc_cron::RunOutcome) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::replace_and_set_enabled(&self, &sc_cron::NewSchedule, bool, sc_cron::Timestamp, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<core::option::Option<sc_cron::Schedule>, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::set_enabled(&self, &sc_cron::ScheduleName, bool) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::set_enabled_many(&self, &[(sc_cron::ScheduleName, bool)]) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::set_next(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp) -> core::result::Result<bool, sc_cron::CronError>
 pub fn sc_cron::BlockingCronStorage::stop(&self, sc_cron::ScheduleId, sc_cron::Generation, sc_cron::Timestamp, &str) -> core::result::Result<bool, sc_cron::CronError>
-pub fn sc_cron::BlockingCronStorage::with_operation_context<T>(&self, &sc_cron::consumer_contract::StoreOperationContext, impl core::ops::function::FnOnce(&Self) -> core::result::Result<T, sc_cron::CronError>) -> core::result::Result<T, sc_cron::CronError>
-pub fn sc_cron::encode_payload(&serde_json::value::Value) -> core::result::Result<alloc::string::String, sc_cron::CronError>
-pub fn sc_cron::operation_context_probe(std::time::Instant) -> sc_cron::consumer_contract::StoreOperationContext
+pub fn sc_cron::BlockingCronStorage::with_operation_context<T>(&self, &sc_cron::StoreOperationContext, impl core::ops::function::FnOnce(&Self) -> core::result::Result<T, sc_cron::CronError>) -> core::result::Result<T, sc_cron::CronError>
+pub fn sc_cron::operation_context_probe(std::time::Instant) -> sc_cron::StoreOperationContext
 pub type sc_cron::CronOperationFuture<'a, T> = core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<T, sc_cron::CronError>> + core::marker::Send + 'a)>>

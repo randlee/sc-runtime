@@ -1,8 +1,10 @@
+#![cfg(test)]
 #![cfg(all(feature = "async", feature = "blocking"))]
 
+use crate::async_store::sealed::Sealed;
 use sc_cron::{
-    AsyncStore, BlockingCronStorage, CommitAdmission, CronError, CronStorage, NewSchedule,
-    PersistenceOutcome, ScheduleLimits, ScheduleSpec, ScheduleStore, Timestamp, WorkerStopControl,
+    BlockingCronStorage, CommitAdmission, CronError, CronStorage, NewSchedule, PersistenceOutcome,
+    ScheduleLimits, ScheduleSpec, ScheduleStore, Timestamp, WorkerStopControl,
 };
 use sc_storage::{blocking::conformance::BlockingMemoryStorage, conformance::MemoryStorage};
 use std::{sync::Arc, time::Duration};
@@ -218,7 +220,7 @@ async fn async_cancel_while_parked_reports_the_committed_row() {
     let task = tokio::spawn(async move {
         writer
             .execute(
-                sc_cron::store::Request::Create(schedule(), timestamp()),
+                crate::async_store::Request::Create(schedule(), timestamp()),
                 Some(context),
             )
             .await

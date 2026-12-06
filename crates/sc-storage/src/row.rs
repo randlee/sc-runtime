@@ -77,7 +77,8 @@ pub fn validate_key<T: StorageRow>(key: &[StorageValue]) -> Result<(), StorageEr
 ///
 /// # Errors
 /// Returns a description/encoding error or `STO.INVALID_VALUE` for invalid values.
-pub fn key_values<T: StorageRow>(row: &T) -> Result<Vec<StorageValue>, StorageError> {
+#[cfg(any(test, feature = "conformance"))]
+pub(crate) fn key_values<T: StorageRow>(row: &T) -> Result<Vec<StorageValue>, StorageError> {
     let values = encode_values(row)?;
     T::KEY_COLUMNS
         .iter()

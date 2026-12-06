@@ -92,10 +92,6 @@ pub fn sc_config::Layers::push(self, impl sc_config::LayerSource + 'static) -> S
 pub fn sc_config::Layers::resolve(&self) -> core::result::Result<sc_config::Resolved, sc_config::ConfigError>
 impl core::fmt::Debug for sc_config::Layers
 pub fn sc_config::Layers::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct sc_config::Loader
-impl sc_config::Loader
-pub fn sc_config::Loader::load<T: serde_core::de::DeserializeOwned>(&self) -> core::result::Result<T, sc_config::ConfigError>
-pub fn sc_config::Loader::new(sc_config::AppName, std::path::PathBuf, alloc::vec::Vec<(std::ffi::os_str::OsString, std::ffi::os_str::OsString)>) -> Self
 #[non_exhaustive] pub struct sc_config::Resolved
 pub sc_config::Resolved::value: serde_json::value::Value
 impl sc_config::Resolved

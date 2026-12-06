@@ -227,11 +227,7 @@ mod tests {
         inner: Arc<crate::CronStorage>,
         release: tokio::sync::watch::Sender<bool>,
     }
-    impl crate::async_store::sealed::Sealed for BeforeSubmission {}
-    impl crate::async_store::AsyncStore for BeforeSubmission {
-        fn limits(&self) -> crate::ScheduleLimits {
-            self.inner.limits()
-        }
+    impl crate::async_store::sealed::Sealed for BeforeSubmission {
         fn execute(
             self: Arc<Self>,
             request: crate::async_store::Request,
@@ -256,8 +252,14 @@ mod tests {
                         .await
                         .expect("gate owner");
                 }
-                crate::async_store::AsyncStore::execute(self.inner.clone(), request, context).await
+                crate::async_store::sealed::Sealed::execute(self.inner.clone(), request, context)
+                    .await
             })
+        }
+    }
+    impl crate::async_store::AsyncStore for BeforeSubmission {
+        fn limits(&self) -> crate::ScheduleLimits {
+            self.inner.limits()
         }
     }
 
@@ -1813,7 +1815,7 @@ mod tests {
         let _task = runtime.spawn(async move {
             owner
                 .run(guard, async move {
-                    crate::async_store::AsyncStore::execute(
+                    crate::async_store::sealed::Sealed::execute(
                         store,
                         crate::async_store::Request::List,
                         None,

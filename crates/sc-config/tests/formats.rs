@@ -1,5 +1,4 @@
-#[path = "support/mod.rs"]
-mod support;
+use super::support;
 
 use sc_config::{AppName, ConfigError, FileSource, Layers, StandardContext, StandardLayers};
 use serde_json::{Value, json};

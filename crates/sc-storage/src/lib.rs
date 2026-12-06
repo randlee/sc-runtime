@@ -11,7 +11,9 @@ mod value;
 
 pub use error::{StorageError, StorageErrorKind};
 pub use query::{Condition, Filter, FilterOperator, Order};
-pub use row::{StorageRow, key_values, validate_key, validate_row_type};
+#[cfg(any(test, feature = "conformance"))]
+pub(crate) use row::key_values;
+pub use row::{StorageRow, validate_key, validate_row_type};
 pub use transaction::{RowDescription, TransactionMode, TransactionSpec};
 pub use value::StorageValue;
 
@@ -27,3 +29,8 @@ pub use async_impl::{AtomicStorage, Transaction, TransactionDriver, TransactionF
 pub mod blocking;
 #[cfg(feature = "conformance")]
 pub mod conformance;
+
+#[cfg(test)]
+extern crate self as sc_storage;
+#[cfg(test)]
+mod test_contract;

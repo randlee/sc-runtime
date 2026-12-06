@@ -13,7 +13,14 @@ mod standard;
 pub use app_name::AppName;
 pub use error::ConfigError;
 pub use layers::{Layer, LayerSource, Layers, Resolved};
-pub use load::{Loader, load};
+#[cfg(test)]
+pub(crate) use load::Loader;
+pub use load::load;
+
+#[cfg(test)]
+extern crate self as sc_config;
+#[cfg(test)]
+mod test_config;
 pub use provenance::{ResolvedRow, Source, SourceKind};
 pub use sources::{EnvSource, FileSource, ValueSource};
 pub use standard::{Slot, StandardContext, StandardLayers};
