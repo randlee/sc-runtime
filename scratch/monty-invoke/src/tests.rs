@@ -194,6 +194,31 @@ async fn minv_0004_actual_invoker_infinite_computation_is_limited_by_resource_tr
         .await;
     assert_eq!(result.unwrap_err().kind, ErrorKind::TimedOut);
 }
+#[test]
+fn minv_0004_zero_turn_budget_forces_the_actual_vm_timeout_branch() {
+    const HANG_GUARD: Duration = Duration::from_secs(1800);
+    let invoker = MontyInvoker::new(ResourceLimits::default().max_turn_duration(Duration::ZERO));
+    let mut spin = job("while True:\n    pass");
+    spin.timeout = HANG_GUARD;
+    invoker.state.compiled("while True:\n    pass").unwrap();
+    let error = invoker
+        .state
+        .execute_at(
+            &spin,
+            &json!({}),
+            &Env::new(),
+            &CancellationToken::new(),
+            Instant::now(),
+        )
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::TimedOut);
+    assert!(
+        error.message.contains("turn time limit exceeded"),
+        "{}",
+        error.message
+    );
+    assert_ne!(error.message, "Monty invocation timed out");
+}
 #[tokio::test]
 async fn minv_0004_waiting_before_engine_entry_does_not_restart_deadline() {
     let invoker = MontyInvoker::new(ResourceLimits::default());

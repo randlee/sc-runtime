@@ -20,7 +20,7 @@ adapted from sc-cron at `f7712de`; no sc-cron code is linked.
 | REQ-MINV-0001 | Dynamic `Invoker` execution; input arithmetic and ordered list output; non-list `item: 0`; non-dictionary item position; exact 65,536-byte JSON cap and one-byte/escaped-output refusals; script exception text; private runtime-boundary panic with the `runtime panic:` prefix; capped UTF-8 messages. |
 | REQ-MINV-0002 | SHA-256 cache per configured instance; 100 same-source calls compile once, a second invoker compiles independently, failed source is cached, a global assigned by the first call is absent in the second call's fresh heap. |
 | REQ-MINV-0003 | Registered echo receives one JSON value and `HostCtx`; env and exact call-start-plus-timeout deadline are checked through two host resumes; unknown `rm` is refused and named. |
-| REQ-MINV-0004 | The adapter captures call start before cloning/spawn waiting. Monty `ResourceLimits` receives the job timeout; the remaining original deadline is applied after preparation and before host resumes. An actual infinite-loop invocation at 1 ms returns `TimedOut`; a real host-calling loop fires its context's cancel token and returns `Cancelled`. A controlled old start proves waiting does not restart the deadline. |
+| REQ-MINV-0004 | The adapter captures call start before cloning/spawn waiting. Monty `ResourceLimits` receives the job timeout; the remaining original deadline is applied after preparation and before host resumes. An actual infinite-loop invocation at 1 ms returns `TimedOut`; a direct, precompiled infinite-loop engine call with a zero turn budget requires the `turn time limit exceeded` VM exception, while a real host-calling loop fires its context's cancel token and returns `Cancelled`. A controlled old start proves waiting does not restart the deadline. |
 | REQ-MINV-0005 | Actual all-feature normal/build/dev dependency-tree inspection shows no sc-cron. |
 
 The deadline is computed once from the call start. Compile work, blocking-pool
@@ -33,7 +33,12 @@ no public test feature or seam.
 Tests use explicit input states and host callbacks, with no sleeps, timing
 races, elapsed-time assertions or load-dependent success thresholds. The one
 1 ms real-interpreter timeout is the canonical REQ-MINV-0004 acceptance case;
-it asserts only the typed result, never how long the call took.
+it asserts only the typed result, never how long the call took. Because that
+public call can expire while waiting for its blocking worker, a separate direct
+engine test precompiles the infinite loop, gives the call a 1,800-second
+failure-only guard, sets Monty's turn budget to zero, and requires the specific
+`turn time limit exceeded` exception. That proves the real VM timeout path,
+independently of queue/precheck expiry, without elapsed assertions.
 
 ## Deliberate record scope
 
@@ -55,10 +60,10 @@ REQ-MINV-0002's compile-once requirement.
 The real sc-invoke dependency is Git-pinned to
 `a392b6b1c1857f807882f30edf9dd966bfb00f40`; Cargo metadata verifies that source,
 with no local path dependency. Final formatted sc-lint 0.8.9 counts are
-**414 production lines**, **306 test lines**, across five source files.
+**414 production lines**, **331 test lines**, across five source files.
 That is 286 production lines below the 700-line budget.
 
-- `cargo test --manifest-path scratch/Cargo.toml --all-features`: 14 passed.
+- `cargo test --manifest-path scratch/Cargo.toml --all-features`: 15 passed.
 - `cargo clippy --manifest-path scratch/Cargo.toml --locked --all-targets --all-features -- -D warnings`: passed.
 - `cargo fmt --manifest-path scratch/Cargo.toml -- --check`: passed.
 - `cargo tree --manifest-path scratch/Cargo.toml --locked --all-features -e normal,build,dev`:
