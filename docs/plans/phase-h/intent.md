@@ -14,8 +14,8 @@ The line budget is the expected optimal size of each design, not a growth cap. A
 
 1. **One general way to run a hook.** Any app runs a process, Python or Monty hook through one `Invoker` trait. Each hook takes a JSON input and an explicit environment, and returns JSON lines the app parses as actions. Cron is one caller; `atm task`-style hooks are the next.
 2. **A thin cron.** A schedule table, a due-time loop and six commands, running jobs through whatever invokers the app registers.
-3. **One storage contract.** `Reader`, `Writer` and `Transactional`, written once for async and once for sync in separate folders. The same contract serves rusqlite and sqlx, and is broad enough to replace beads-cache's own storage. Raw SQL is an extension.
-4. **Less code by removing duplication.** Cron, invoke and Monty go from 11,490 production lines (sc-cron 10,779 + sc-cron-commands 711) to about 2,200 in three crates (sc-cron 900, sc-invoke 600, monty-invoke 700). The storage traits go from 682 to about 550. No capability Rand asked for is removed. The SQLite writer (3,922, an atm-core copy kept for performance) is unchanged and not counted here.
+3. **One storage contract.** `Reader`, `Writer` and `Transactional`, written once for async and once for sync in separate folders. Storage is the only sync code: sc-invoke, monty-invoke and sc-cron are async only (a sync CLI that runs a Monty script uses upstream's `monty` binary through the process invoker). The same contract serves rusqlite and sqlx, and is broad enough to replace beads-cache's own storage. Raw SQL is an extension.
+4. **Less code by removing duplication.** Cron, invoke and Monty go from 11,490 production lines (sc-cron 10,779 + sc-cron-commands 711) to about 2,200 in three crates (sc-cron 900, sc-invoke 600, monty-invoke 700). The storage traits go from 682 to about 550. Scratch sketches on 6 Dec measured sc-invoke 543, monty-invoke 414, sc-cron 532 and the storage traits 303 production lines; they are partial and do not certify the budgets. No capability Rand asked for is removed. The SQLite writer (3,922, an atm-core copy kept for performance) is unchanged and not counted here.
 5. **Performance at least atm-core's.** SQLite writes at least 46,000/s and at least atm-core's median. Hook latency is published for monty-invoke, Python and bash.
 
 ## Deliverables
@@ -23,7 +23,7 @@ The line budget is the expected optimal size of each design, not a growth cap. A
 | # | Deliverable | Records | Done when |
 |---|---|---|---|
 | H1 | **sc-invoke:** `Invoker` trait, registry, process and Python invokers, JSON-in and JSON-lines-out, explicit environment, timeout and cancel that kill the process tree. | REQ-INV-0001..0009 | Process and Python hooks run through `&dyn Invoker`; process-tree cleanup is proven with controlled tests. |
-| H2 | **monty-invoke:** a Monty invoker with compile-once caching and host functions the app registers. | REQ-MINV-0001..0005 | A Monty hook runs through the same trait; a repeated source compiles once. |
+| H2 | **monty-invoke:** a Monty invoker that caches compiled scripts per invoker, runs each call on a fresh heap, and calls host functions the app registers. | REQ-MINV-0001..0005 | A Monty hook runs through the same trait; a repeated source compiles once. |
 | H3 | **Thin sc-cron:** table, loop, six commands, `CronApp` for environment and results, optional logging. | REQ-CRON-0101..0112 | The generated daemon runs a process and a Monty schedule end to end; sc-cron-commands is deleted. |
 | H4 | **Storage contract:** `Reader`/`Writer`/`Transactional` in `async/` and `sync/`, conformance suite on SQLite and sqlx, raw-SQL extension on SQLite. | REQ-STO-0101..0106, REQ-DBSQ-0101 | Both adapters pass one conformance suite; the old ten traits are gone. |
 | H5 | **Record attributes:** public storage items name their record with `#[sc_lint(record(...))]`. | REQ-STO-0106 | sc-lint reports zero public storage items without a record. Needs the directive in sc-lint first. |
@@ -47,8 +47,11 @@ Each item below needs Rand to open it before any work starts.
 
 1. Records are in the repo (PRD section 5), checked by judge-jev.
 2. A size sketch per crate sets the budgets; Rand freezes them before code.
-3. Waves on hexide-bd. Each wave is frozen at its end, then reviewed by hexide-review on every crate it touched plus quality-mgr. hexide-bd-architect triages every finding against this intent and stops work the intent does not need. Findings become the next wave.
-4. A crate over budget is redesigned toward the general solution. A limit raise goes to Rand with its value and the options considered.
+3. The phase runs on the /hexide-bd-lite process, in waves.
+4. Every wave is frozen at its end and gets hexide-review on every crate it touched, plus quality-mgr. hexide-review runs `--aggressive` on every wave except the final wave, which runs `--conservative`. The `reduce` input for `--aggressive` is sc-cron, sc-invoke, monty-invoke and sc-storage with their budgets as targets.
+5. hexide-bd-architect triages every finding from each wave's QA and hexide-review against this intent, and stops work the intent does not need. Triaged findings become the next wave.
+6. A wave is not closed until its hexide-review report and the architect's triage of all its findings exist. The next wave does not start before that.
+7. A crate over budget is redesigned toward the general solution. A limit raise goes to Rand with its value and the options considered.
 
 ## Anchors
 
