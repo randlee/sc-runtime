@@ -145,8 +145,10 @@ jobs:
       - name: Check copied SQLite item tokens
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
         run: |
+          # Keep the upstream checkout outside the source tree scanned by lint.
+          mv -f .sc/sqlite-upstream "$RUNNER_TEMP/sqlite-upstream"
           cargo +1.98.1 test --locked --manifest-path tools/sqlite-copy-check/Cargo.toml
-          cargo +1.98.1 run --locked --manifest-path tools/sqlite-copy-check/Cargo.toml -- .sc/sqlite-upstream tools/sqlite-copy-check/selection.json
+          cargo +1.98.1 run --locked --manifest-path tools/sqlite-copy-check/Cargo.toml -- "$RUNNER_TEMP/sqlite-upstream" tools/sqlite-copy-check/selection.json
 
       - name: Install cargo-deny
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
