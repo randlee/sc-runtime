@@ -1,0 +1,3 @@
+[workspace]
+members = ["monty-invoke"]
+resolver = "3"
