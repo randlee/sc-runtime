@@ -1,0 +1,6 @@
+[tool.sc-lint]
+minimum_version = "0.8.9"
+
+[line_counts]
+max_production_lines = 1000
+paths = ["sc-invoke/src/**/*.rs"]
