@@ -214,7 +214,7 @@ Plan item 4a needs a filtered, ordered, limited read through the storage query t
 ## REQ-STO-0102: Writers can read and change rows
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -225,24 +225,27 @@ Plan item 4a needs a filtered, ordered, limited read through the storage query t
 
 - `Writer<T>` MUST extend `Reader<T>`.
 - `Writer<T>` MUST provide `insert` returning the inserted row's key.
+- When `T::GENERATED_KEY` is true, `insert` MUST return the one integer key value the database assigned.
+- When `T::GENERATED_KEY` is false, `insert` MUST return the row's own `KEY_COLUMNS` values.
 - `Writer<T>` MUST provide `upsert`.
 - `Writer<T>` MUST provide `delete`.
-- `Writer<T>` MUST provide `delete_where`.
+- `Writer<T>` MUST provide `delete_where` taking a `Filter`.
 
 ### Rationale
 
-Editors read and change rows through one trait, and an insert returns the row's key (ADR-RUN-0026).
+Editors read and change rows through one trait, and an insert returns the row's key (ADR-RUN-0026). Two key shapes are supported: caller-owned keys (one or more columns) and one database-assigned integer column.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] The shared conformance suite inserts a row with an auto key and reads it back by the returned key.
+- [ ] The shared conformance suite inserts a row with a generated key and reads it back by the returned key.
+- [ ] The shared conformance suite inserts a row with a two-column caller-owned key and gets those two values back.
 
 ## REQ-STO-0103: Queries cover filtering, ordering and paging
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -251,24 +254,28 @@ Editors read and change rows through one trait, and an insert returns the row's 
 
 **MUST statements:**
 
-- `Query` MUST support equality filtering with `eq`.
-- `Query` MUST support the `ne` filter operator.
-- `Query` MUST support the `lt` filter operator.
-- `Query` MUST support the `le` filter operator.
-- `Query` MUST support the `gt` filter operator.
-- `Query` MUST support the `ge` filter operator.
-- `Query` MUST support the `in` filter operator.
-- `Query` MUST support the `like` filter operator.
-- `Query` MUST support the `is_null` filter operator.
-- `Query` MUST support the `is_not_null` filter operator.
-- `Query` MUST combine filters with AND.
+- `Filter` MUST support equality filtering with `eq`.
+- `Filter` MUST support the `ne` filter operator.
+- `Filter` MUST support the `lt` filter operator.
+- `Filter` MUST support the `le` filter operator.
+- `Filter` MUST support the `gt` filter operator.
+- `Filter` MUST support the `ge` filter operator.
+- `Filter` MUST support the `in` filter operator.
+- `Filter` MUST support the `like` filter operator.
+- `Filter` MUST support the `is_null` filter operator.
+- `Filter` MUST support the `is_not_null` filter operator.
+- `Filter` MUST combine its conditions with AND.
+- `Query` MUST hold one `Filter`.
 - `Query` MUST support ordering.
 - `Query` MUST support a limit.
 - `Query` MUST support an offset.
+- `select` MUST take a `Query`.
+- `count` MUST take a `Filter`.
+- `delete_where` MUST take a `Filter`.
 
 ### Rationale
 
-beads-cache's common query set must be expressible through the traits (phase-h PRD section 1).
+beads-cache's common query set must be expressible through the traits (phase-h PRD section 1). One predicate serves reads, counts and deletes; ordering and paging apply to reads only, so no engine needs ordered or limited deletes. Anything else is raw SQL (REQ-DBSQ-0101).
 
 ### Success Criteria
 
@@ -279,7 +286,7 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 ## REQ-STO-0104: Groups of reads and writes can run atomically
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -288,21 +295,25 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 
 **MUST statements:**
 
+- `Transactional::transaction` MUST pass the closure an exclusive `&mut` handle implementing `Tx`.
+- `Tx` MUST provide `get`, `select`, `count`, `insert`, `upsert`, `delete` and `delete_where` for every row type.
 - When a transaction closure returns `Ok`, `Transactional::transaction` MUST commit all writes made in that closure.
 - If the closure returns `Err`, `Transactional::transaction` MUST commit none of the writes in the closure.
-- For every row type, the transaction handle MUST implement `Writer<T>`.
-- For every row type, the transaction handle MUST provide `delete` through `Writer<T>`.
-- An adapter MUST rerun the closure when the transaction ends in a write conflict.
+- When the transaction ends in a write conflict, an adapter MUST roll back and call the closure again.
+- An adapter MUST document its attempt limit.
+- When the attempt limit is reached, `transaction` MUST return the conflict error, with `retryable()` true.
 
 ### Rationale
 
-`Transactional` runs atomic groups; today's transaction handle cannot delete (ADR-RUN-0026).
+`Transactional` runs atomic groups; today's transaction handle cannot delete (ADR-RUN-0026). An exclusive handle needs no per-transaction synchronization. Because the closure may run more than once, it must have no effects outside the handle.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A closure that inserts two rows then returns `Err` leaves neither row.
+- [ ] A closure that deletes a row through the handle and returns `Ok` removes it.
+- [ ] A test adapter that reports one write conflict runs the closure twice and commits once.
 
 ## REQ-STO-0105: Sync and async are separate features with the same traits
 
@@ -321,7 +332,7 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 
 ### Rationale
 
-Sync and async are feature flags, like reqwest's `blocking`, with flagged code in `sync/` and `async/` folders (phase-h PRD section 2, Sync/async).
+Sync and async are feature flags, like reqwest's `blocking`, with flagged code in `sync/` and `async/` folders (phase-h PRD section 2, Sync/async). Storage is the only phase-h crate with a sync mode; invoke, Monty and cron are async only (ADR-RUN-0025).
 
 ### Success Criteria
 
@@ -334,7 +345,7 @@ Sync and async are feature flags, like reqwest's `blocking`, with flagged code i
 ## REQ-STO-0106: Public storage items name their record
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -346,10 +357,11 @@ Sync and async are feature flags, like reqwest's `blocking`, with flagged code i
 - Each public trait in sc-storage MUST carry a `#[sc_lint(record("<ID>"))]` attribute naming the record that requires the trait.
 - Each public struct in sc-storage MUST carry a `#[sc_lint(record("<ID>"))]` attribute naming the record that requires the struct.
 - Each public method in sc-storage MUST carry a `#[sc_lint(record("<ID>"))]` attribute naming the record that requires the method.
+- An item declared in both `src/async/` and `src/sync/` MUST carry the attribute on each declaration.
 
 ### Rationale
 
-Public storage items carry a `#[sc_lint(...)]` attribute naming their record (phase-h PRD section 2, Records in code). Depends on sc-lint adding the `record` directive (phase-h PRD section 8, item 1).
+Public storage items carry a `#[sc_lint(...)]` attribute naming their record (phase-h PRD section 2, Records in code). Coverage is declarations only: a re-export is covered by the item it re-exports, and the crate has no macro-generated public items. Depends on sc-lint adding the `record` directive (phase-h PRD section 8, item 1).
 
 ### Success Criteria
 

@@ -194,7 +194,7 @@ Plan item 7 preserves the copied writer’s performance.
 ## REQ-DBSQ-0101: Raw SQL is available on SQLite
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -203,8 +203,9 @@ Plan item 7 preserves the copied writer’s performance.
 
 **MUST statements:**
 
-- `sc-runtime-db-sqlite` MUST provide `SqlReader::query` taking SQL text and positional parameters.
-- `sc-runtime-db-sqlite` MUST provide `SqlWriter::execute` taking SQL text and positional parameters.
+- `sc-runtime-db-sqlite` MUST implement `SqlReader::query`, taking SQL text and positional parameters, on its `Tx`.
+- `sc-runtime-db-sqlite` MUST implement `SqlWriter::execute`, taking SQL text and positional parameters, on its `Tx`.
+- Raw statements made through a `Tx` MUST commit or roll back with the typed writes made through the same `Tx`.
 
 **MUST NOT statements:**
 
@@ -213,7 +214,7 @@ Plan item 7 preserves the copied writer’s performance.
 
 ### Rationale
 
-Queries the storage traits do not cover (JOIN, UNION, GROUP BY, triggers, FTS) go through a parameterized raw-SQL extension (phase-h PRD section 2, Raw SQL).
+Queries the storage traits do not cover (JOIN, UNION, GROUP BY, triggers, FTS) go through a parameterized raw-SQL extension (phase-h PRD section 2, Raw SQL). Binding it to the transaction handle lets raw deletes and compound reads share a transaction with typed writes, as beads-cache does, without a second transaction framework.
 
 ### Success Criteria
 
@@ -221,3 +222,4 @@ Queries the storage traits do not cover (JOIN, UNION, GROUP BY, triggers, FTS) g
 
 - [ ] A JOIN with a `?` parameter returns the expected rows.
 - [ ] A parameter containing `'; DROP TABLE x; --` is stored as text.
+- [ ] A closure that makes a typed insert and a raw `DELETE` and then returns `Err` leaves both undone.

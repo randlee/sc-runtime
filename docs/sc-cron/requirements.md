@@ -1,6 +1,6 @@
 # sc-cron Requirements
 
-**Status:** Phase-h (2026-12-06): REQ-CRON-0101..0112 define the thin scheduler over sc-invoke (ADR-RUN-0025). REQ-CRON-0001 and 0005 remain active; the other earlier records are retired and kept for history.
+**Status:** Phase-h (2026-12-06, PRD revision 3): REQ-CRON-0101..0112 define the thin, async-only scheduler over sc-invoke (ADR-RUN-0025); the schedule row limit is ADR-RUN-0014. REQ-CRON-0001 and 0005 remain active; the other earlier records are retired and kept for history.
 
 ## REQ-CRON-0001: sc-cron is a workspace member layered on sc-runtime
 
@@ -288,7 +288,7 @@ command adapter is permitted by ADR-RUN-0019.
 
 ## REQ-CRON-0020: Schedule store on the storage traits, sync and async per feature
 
-**Status:** Retired (2026-12-06, superseded by REQ-CRON-0101, REQ-STO-0105 — phase-h PRD)
+**Status:** Retired (2026-12-06, superseded by REQ-CRON-0101; sc-cron is async only, ADR-RUN-0025 — phase-h PRD)
 **Version:** 0.2.0
 **Created:** 2026-12-04
 **Last Updated:** 2026-12-05
@@ -317,7 +317,7 @@ Async and blocking cron stores use the application storage adapter (plan items 6
 
 ## REQ-CRON-0021: Bounded schedule queries
 
-**Status:** Retired (2026-12-06, superseded by REQ-STO-0103 — phase-h PRD)
+**Status:** Retired (2026-12-06, superseded by REQ-STO-0103; operator `list` is bounded by the row limit, ADR-RUN-0014 — phase-h PRD)
 **Version:** 0.2.0
 **Created:** 2026-12-04
 **Last Updated:** 2026-12-05
@@ -452,7 +452,7 @@ A schedule that cannot run is refused when it is added, not when it is due.
 
 ### Rationale
 
-Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disable); these methods are the cron commands.
+Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disable); these methods are the cron commands. `list` is unpaged because the schedule row limit bounds it (ADR-RUN-0014).
 
 ### Success Criteria
 
@@ -463,7 +463,7 @@ Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disabl
 ## REQ-CRON-0105: run invokes each enabled schedule when due, skipping overlaps
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -472,8 +472,12 @@ Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disabl
 
 **MUST statements:**
 
-- `run` MUST invoke an enabled schedule at each time its expression makes it due.
-- When the previous run of a schedule is still in progress, `run` MUST skip that schedule's next due occurrence.
+- Each schedule row MUST store `next_due_at`, the schedule's next due time.
+- `add` MUST set `next_due_at` to the first due time after the time of the add.
+- When `set_enabled(id, true)` enables a disabled schedule, it MUST set `next_due_at` to the first due time after the time of the call.
+- When the clock reaches `next_due_at` of an enabled schedule with no run in progress, `run` MUST start one run of that schedule.
+- When `run` starts a run, it MUST write `next_due_at` as the first due time after the current time before the run completes.
+- When the clock reaches `next_due_at` of a schedule whose previous run is still in progress, `run` MUST write `next_due_at` as the first due time after the current time without starting a run.
 
 **MUST NOT statements:**
 
@@ -481,20 +485,21 @@ Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disabl
 
 ### Rationale
 
-Overlap has one rule: skip a due time while the previous run is still going (phase-h PRD section 2, Overlap).
+One persisted watermark drives normal, skipped and missed occurrences, and gives new and re-enabled schedules an explicit starting point. Overlap has one rule: skip a due time while the previous run is still going (phase-h PRD section 2, Overlap). One `run` loop owns a schedule table; two loops on one table may duplicate runs, which is acceptable (phase-h PRD section 2, Panics and crashes).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] With a manual clock advanced 3 minutes, `0 * * * * *` runs 3 times.
-- [ ] With a run held open by the test, the next due time is skipped.
+- [ ] With a manual clock advanced one minute at a time for 3 minutes, `0 * * * * *` runs 3 times.
+- [ ] With a run held open by the test, the next due time is skipped and `next_due_at` moves past it.
+- [ ] A schedule added at 12:00:30 has `next_due_at` 12:01:00.
 - [ ] A disabled schedule runs 0 times.
 
 ## REQ-CRON-0106: A schedule that missed due times runs once
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -503,22 +508,23 @@ Overlap has one rule: skip a due time while the previous run is still going (pha
 
 **MUST statements:**
 
-- If a schedule has missed at least one due time when `run` starts or the clock jumps forward, `run` MUST invoke the schedule exactly once for those missed due times.
+- When `run` starts or the clock jumps forward and an enabled schedule's stored `next_due_at` is in the past, `run` MUST invoke that schedule exactly once for all its missed due times.
 
 ### Rationale
 
-After a restart, a schedule that missed one or more times runs once (phase-h PRD section 2, Downtime).
+After a restart, a schedule that missed one or more times runs once (phase-h PRD section 2, Downtime). Because `next_due_at` is persisted and REQ-CRON-0105 advances it past the current time on each run, this holds for a schedule that never ran before the restart too.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A manual clock jumped 10 minutes yields 1 run of a `0 * * * * *` schedule.
+- [ ] A schedule added, never run, and read by a new `run` 10 minutes after its first due time runs once.
 
 ## REQ-CRON-0107: trigger runs a schedule now
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -527,19 +533,17 @@ After a restart, a schedule that missed one or more times runs once (phase-h PRD
 
 **MUST statements:**
 
-- `trigger` MUST invoke the schedule's job.
-- `trigger` MUST pass the invocation result to `CronApp::on_result`.
-- `trigger` MUST update `last_run_at`.
-- `trigger` MUST update `last_error`.
-- `trigger` MUST return the invocation result.
+- `trigger` MUST run the schedule through the run operation of REQ-CRON-0108.
+- When the run succeeds, `trigger` MUST return its `Output`.
+- When the run fails, `trigger` MUST return `CronError::Invoke` with the run error.
 
 **MUST NOT statements:**
 
-- `trigger` MUST NOT change the schedule's next due time.
+- `trigger` MUST NOT change the schedule's `next_due_at`.
 
 ### Rationale
 
-An operator can run a schedule on demand without moving its schedule.
+An operator can run a schedule on demand without moving its schedule. Triggered and scheduled runs share one run operation, so their effects cannot drift apart.
 
 ### Success Criteria
 
@@ -547,10 +551,10 @@ An operator can run a schedule on demand without moving its schedule.
 
 - [ ] `trigger` on an `echo {}` job returns `[{}]` and sets `last_run_at`.
 
-## REQ-CRON-0108: Each run's result goes to the app
+## REQ-CRON-0108: One run operation records each result and gives it to the app
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -559,10 +563,14 @@ An operator can run a schedule on demand without moving its schedule.
 
 **MUST statements:**
 
-- After each run, sc-cron MUST call `CronApp::on_result` with the run's `Result<Output, InvokeError>`.
-- After each run, sc-cron MUST write `last_run_at` to the schedule row.
-- After each failed run, sc-cron MUST set the schedule row's `last_error` to the run error.
-- After each successful run, sc-cron MUST set the schedule row's `last_error` to none.
+- Scheduled runs and `trigger` MUST use one run operation.
+- The run operation MUST obtain the environment (REQ-CRON-0109) and invoke the job when that succeeds.
+- When the run completes, the run operation MUST write `last_run_at` as the completion time.
+- After each failed run, the run operation MUST set the schedule row's `last_error` to the run error.
+- After each successful run, the run operation MUST set the schedule row's `last_error` to none.
+- After writing `last_run_at` and `last_error`, the run operation MUST call `CronApp::on_result` with the run's `Result<Output, InvokeError>`.
+- When writing `last_run_at` or `last_error` fails, the run operation MUST still call `CronApp::on_result` with the run's result.
+- When writing `last_run_at` or `last_error` fails, `trigger` MUST return `CronError::Storage`.
 
 **MUST NOT statements:**
 
@@ -570,13 +578,14 @@ An operator can run a schedule on demand without moving its schedule.
 
 ### Rationale
 
-Cron does not store hook output; it passes it to the app, which parses the lines as actions (phase-h PRD section 2, Cron output).
+Cron does not store hook output; it passes it to the app, which parses the lines as actions (phase-h PRD section 2, Cron output). Completion (`last_run_at`, `last_error`) is recorded separately from the occurrence (`next_due_at`, REQ-CRON-0105), which the run operation does not touch.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A failing job leaves `last_error.kind = Exited` and the app receives the same error.
+- [ ] With a test adapter that fails the result write, `trigger` returns `CronError::Storage` and the app still receives the run result.
 
 ## REQ-CRON-0109: Each run gets the environment the app builds
 
@@ -634,7 +643,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 
 ### Rationale
 
-Logging defaults to all; the app can set errors-only or off, and benchmarks run with off (phase-h PRD section 2, Cron output).
+Logging defaults to all; the app can set errors-only or off, and benchmarks run with off (phase-h PRD section 2, Cron output). The log receiver is the app's `sc_command::SharedCanonicalLog`; this record is the one place the event content and levels are defined.
 
 ### Success Criteria
 

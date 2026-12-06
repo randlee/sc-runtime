@@ -1,11 +1,11 @@
 # monty-invoke Requirements
 
-**Status:** Proposed on 2026-12-06 for phase-h. Source: [the phase-h PRD](../plans/phase-h/sc-cron-split-prd.md) section 5. Decision: ADR-RUN-0025 in `docs/architecture.md`.
+**Status:** Proposed on 2026-12-06 for phase-h. Source: [the phase-h PRD](../plans/phase-h/sc-cron-split-prd.md) section 4. Decision: ADR-RUN-0025 in `docs/architecture.md`. monty-invoke is async only (ADR-RUN-0025).
 
 ## REQ-MINV-0001: MontyInvoker runs Monty jobs through the Invoker trait
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -17,24 +17,31 @@
 - `MontyInvoker` MUST implement `sc_invoke::Invoker`.
 - The kind of `MontyInvoker` MUST be `monty`.
 - `MontyInvoker` MUST bind the invocation's `input` as the script's `input`.
-- `MontyInvoker` MUST return the script's list of dictionaries as `Output`.
-- If the script reports an error, `MontyInvoker` MUST return `Panicked` carrying the script error text.
-- When the script returns a value other than a list of dictionaries, `MontyInvoker` MUST return `BadOutput`.
+- `MontyInvoker` MUST take the value of the script's final expression as the script's result.
+- When the result is a list of dictionaries, `MontyInvoker` MUST return its elements as `Output`, in order.
+- When the result is not a list, `MontyInvoker` MUST return `BadOutput { item: 0 }`.
+- When a list element is not a dictionary, `MontyInvoker` MUST return `BadOutput` with `item` set to that element's 1-based position.
+- When the JSON encoding of the result exceeds `sc_invoke::MAX_OUTPUT_BYTES`, `MontyInvoker` MUST return `BadOutput { item: 0 }`.
+- When the script raises an exception, `MontyInvoker` MUST return `Panicked` with the exception text as the message.
+- When the Monty runtime panics during the call, `MontyInvoker` MUST return `Panicked` with a message that starts with `runtime panic:`.
 
 ### Rationale
 
-Monty jobs run through the same interface as process and Python jobs, with the same JSON input and output (phase-h PRD section 2, Hook input and Hook output).
+Monty jobs run through the same interface as process and Python jobs, with the same JSON input and output and the same output limit (phase-h PRD section 2, Hook input and Hook output). `Panicked` is Monty only; the message prefix separates a runtime panic from a script exception.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] `return [{"n": input["a"] + 1}]` with input `{a: 1}` returns `[{"n": 2}]`.
+- [ ] `[{"n": input["a"] + 1}]` with input `{a: 1}` returns `[{"n": 2}]`.
+- [ ] A script whose final expression is `5` returns `BadOutput { item: 0 }`.
+- [ ] A script whose final expression is `[{}, 3]` returns `BadOutput { item: 2 }`.
+- [ ] `raise ValueError("x")` returns `Panicked` with a message containing `x`.
 
-## REQ-MINV-0002: A script is compiled once per source
+## REQ-MINV-0002: Each invoker compiles a source once and runs each call on a fresh heap
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -43,24 +50,30 @@ Monty jobs run through the same interface as process and Python jobs, with the s
 
 **MUST statements:**
 
-- `MontyInvoker` MUST compile a given source text at most once per process.
-- `MontyInvoker` MUST key the compiled form by the SHA-256 of its source text.
-- For later calls with the same source text, `MontyInvoker` MUST reuse the compiled form.
+- Each `MontyInvoker` MUST compile a given source text at most once.
+- `MontyInvoker` MUST key its compiled bytecode by the SHA-256 of the source text.
+- For later calls with the same source text, the same `MontyInvoker` MUST reuse the compiled bytecode.
+- Each call MUST run on a new heap.
+
+**MUST NOT statements:**
+
+- `MontyInvoker` MUST NOT share its compiled bytecode cache with another `MontyInvoker`.
 
 ### Rationale
 
-Monty hooks are the fast path; recompiling on every call wastes it.
+Monty hooks are the fast path; recompiling on every call wastes it. The cache belongs to the configured invoker, so its limits and host functions always match the code that runs. A fresh heap per call keeps calls independent and does not depend on upstream warm-call APIs.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] 100 calls with the same source perform 1 compile, counted by a test hook.
+- [ ] A unit test in the crate makes two calls with the same source on one invoker and observes one compile.
+- [ ] A script that sets a global on its first call does not see it on the second call.
 
-## REQ-MINV-0003: Scripts call only registered host functions
+## REQ-MINV-0003: Scripts call only registered host functions, which receive the call context
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -69,24 +82,26 @@ Monty hooks are the fast path; recompiling on every call wastes it.
 
 **MUST statements:**
 
-- A script MUST be able to call a function registered with `with_host_fn` by name.
+- A script MUST be able to call a function registered with `with_host_fn` by name with one JSON argument.
+- `MontyInvoker` MUST pass the host function a `HostCtx` holding the invocation's `env`, its deadline and its cancel token.
 - When a script calls a function whose name has no registration, the invocation MUST fail with `InvalidSpec` naming that function.
 
 ### Rationale
 
-Host functions the app registers give fast calls to other binaries and are denied by default (phase-h PRD section 2, Monty).
+Host functions the app registers give fast calls to other binaries and are denied by default (phase-h PRD section 2, Monty). Host functions are synchronous: one that blocks or starts a process must honour `deadline` and `cancel` itself, because monty-invoke cannot preempt it.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A registered `echo` returns its argument.
+- [ ] A registered host function sees the invocation's `env` and a deadline equal to the call start plus the job's timeout.
 - [ ] Calling `rm` fails with `InvalidSpec`.
 
 ## REQ-MINV-0004: Monty jobs honour timeout and cancel
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -95,19 +110,20 @@ Host functions the app registers give fast calls to other binaries and are denie
 
 **MUST statements:**
 
-- When the timeout elapses or cancellation is requested, `MontyInvoker` MUST stop the interpreter at its next checkpoint.
-- When stopped for timeout, `MontyInvoker` MUST return `TimedOut`.
-- When stopped for cancellation, `MontyInvoker` MUST return `Cancelled`.
+- `MontyInvoker` MUST set the time limit in Monty's `ResourceLimits` for each call to the job's `timeout`.
+- When that time limit is exceeded, `MontyInvoker` MUST return `TimedOut`.
+- When `cancel` has fired, `MontyInvoker` MUST stop the run at its next host function call and return `Cancelled`.
 
 ### Rationale
 
-A Monty job stops on the same signals as a process job.
+A Monty job stops on the same signals as a process job. Monty cannot interrupt pure computation from outside, so the time limit bounds it and cancel takes effect at the next host call.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] An infinite-loop script returns `Cancelled` after the test fires the token.
+- [ ] An infinite-loop script with a 1 ms timeout returns `TimedOut`.
+- [ ] A script that calls a host function in a loop, where the host function fires the token, returns `Cancelled`.
 
 ## REQ-MINV-0005: monty-invoke does not depend on sc-cron
 

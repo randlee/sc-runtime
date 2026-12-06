@@ -4665,7 +4665,7 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 ## NFR-RUN-0101: Performance meets or exceeds atm-core
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -4680,25 +4680,32 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 - The hook benchmark MUST run the same hook through sc-cron as a monty-invoke job.
 - The hook benchmark MUST run that same hook through sc-cron as a Python job.
 - The hook benchmark MUST run that same hook through sc-cron as a bash job.
+- The three hook jobs MUST read the same input and produce the same output.
+- The hook benchmark MUST report cold latency, the first call on a new invoker, separately from warm latency, later calls with the same source.
 - The hook benchmark MUST publish each job's median call latency in `site/reports/`.
 - The hook benchmark MUST publish each job's 99th percentile call latency in `site/reports/`.
 
+**MUST NOT statements:**
+
+- The hook benchmark MUST NOT fail a build or release until a pass threshold is approved.
+
 ### Rationale
 
-Performance must meet or exceed atm-core for SQLite and cron; the SQLite floor stays 46,000 writes/s until a valid final-source run supports more (phase-h PRD section 2, Performance). The cron metric is open (phase-h PRD section 8, item 2).
+Performance must meet or exceed atm-core for SQLite; the SQLite floor stays 46,000 writes/s until a valid final-source run supports more (phase-h PRD section 2, Performance). The hook benchmark is a comparable report; its threshold is open (phase-h PRD section 8, item 2).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] The campaign reports in `site/reports/` show both comparisons at the release tag.
+- [ ] The SQLite campaign report in `site/reports/` shows the floor and the atm-core comparison at the release tag.
+- [ ] The hook report in `site/reports/` shows cold and warm median and 99th percentile latency for each of the three jobs at the release tag.
 
 ---
 
 ## NFR-RUN-0102: Each crate stays within its approved size
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -4707,7 +4714,7 @@ Performance must meet or exceed atm-core for SQLite and cron; the SQLite floor s
 
 **MUST statements:**
 
-- Continuous integration MUST fail when a crate's production-line count from sc-lint exceeds that crate's budget in section 7 of [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md).
+- Continuous integration MUST fail when a crate's production-line count from sc-lint exceeds that crate's frozen budget in section 7 of [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md).
 
 **MUST NOT statements:**
 

@@ -2751,8 +2751,9 @@ All production release crates (`sc-config`, `sc-transport`, `sc-command`, `sc-ru
 
 ## ADR-RUN-0014: Optional embedder-supplied schedule row limit
 
-**Status:** Retired (2026-12-06, not needed by any caller — phase-h PRD)  
+**Status:** Active  
 **Decision Date:** 2026-10-27  
+**Amended:** 2026-12-06 (phase-h PRD revision 3). Kept for the thin sc-cron of ADR-RUN-0025: the limit is set with `Cron::with_max_schedules(NonZeroU64)`; `add` counts rows with `Tx::count` in the insert's transaction (ADR-RUN-0026) and returns `CronError::LimitReached { limit }` at the limit, writing no row. This replaces point 1's parameter name and point 3's error; points 2, 4 and the v1 part of 5 stand. sc-cron has no `replace`, so point 2's replace clause no longer applies.  
 **Source:** Owner, 2026-10-27. Recorded in [decision-sync-scheduling-at-api.md](plans/phase-b/decision-sync-scheduling-at-api.md#owner-ruling-embedder-supplied-row-limit-2026-10-27).
 
 ### Context
@@ -3406,7 +3407,7 @@ The PRD brings in the atm-core writer for SQLite (PRD-STO-3, PRD-STO-4).
 ## ADR-RUN-0025: Invocation is a general crate; cron is a thin consumer
 
 **Status:** Proposed  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Created:** 2026-12-06  
 **Last Updated:** 2026-12-06  
 **Owner:** arch-ai  
@@ -3427,6 +3428,10 @@ No 0.5 consumer needs compatibility, and task hooks need invocation without cron
 ### Consequences
 
 Task hooks can invoke jobs independently of cron. The generated daemon needs migration to the new interfaces. Existing 0.5 cron rows are not migrated.
+
+### Note: async only (2026-12-06, Rand)
+
+sc-invoke, monty-invoke and sc-cron are async only; only sc-storage keeps `sync` and `async` features (ADR-RUN-0026). No realistic caller needs a sync invoker. A sync CLI that runs a Monty script uses upstream's `monty` binary (crate `monty-runtime`, `monty file.py` or `monty -c`) through `ProcessInvoker`, so no sync monty-invoke is needed.
 
 ### Alternatives Considered
 
@@ -3452,13 +3457,13 @@ No 0.5 consumer needs compatibility.
 
 ### Related Documents
 
-- Source: [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md), revision 2, sections 2 and 5.
+- Source: [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md), revision 3, sections 2 and 4.
 - [REQ-INV-0001 to REQ-INV-0009](sc-invoke/requirements.md), [REQ-MINV-0001 to REQ-MINV-0005](monty-invoke/requirements.md), [REQ-CRON-0101 to REQ-CRON-0112](sc-cron/requirements.md).
 
 ## ADR-RUN-0026: One Reader/Writer storage contract for rusqlite and sqlx
 
 **Status:** Proposed  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Created:** 2026-12-06  
 **Last Updated:** 2026-12-06  
 **Owner:** arch-ai  
@@ -3470,7 +3475,14 @@ The existing storage contract does not express two required write operations: de
 
 ### Decision
 
-`Reader`, `Writer: Reader` and `Transactional` in `async/` and `sync/`; richer queries via extension traits or raw SQL. This amends ADR-RUN-0023 and the sc-storage rows of ADR-RUN-0024.
+`Reader`, `Writer: Reader` and `Transactional` in `async/` and `sync/`; richer queries via raw SQL on the SQLite transaction handle. This amends ADR-RUN-0023 and the sc-storage rows of ADR-RUN-0024.
+
+Revision 3 of the phase-h PRD fixes the shape:
+
+1. `Transactional::transaction` lends the closure an exclusive `&mut Tx` with the `Writer` operations for any row type. The closure is `FnMut`, so the adapter can roll back and rerun it on a write conflict, up to a documented attempt limit. This keeps the baseline `AtomicStorage` producer semantics.
+2. One `Filter` serves `select` (inside a `Query` with order, limit and offset), `count` and `delete_where`. Ordering and paging apply to reads only.
+3. Keys are caller-owned, or one database-assigned integer column (`StorageRow::GENERATED_KEY`).
+4. Raw SQL (`SqlReader`, `SqlWriter`) is implemented on the SQLite `Tx`, so raw and typed writes share one transaction.
 
 ### Rationale
 
@@ -3492,7 +3504,27 @@ Keep the five async traits and their five blocking counterparts.
 
 The existing transaction handle cannot delete and insert returns no key. The shared reader and writer contract is the choice recorded in the Phase H PRD.
 
+#### Alternative 2: A shared transaction handle that implements `Writer<T>`
+
+**Description:**
+
+The closure receives `&Tx`, and `Tx` implements `Writer<T>` with `&self` receivers like a store.
+
+**Why Rejected:**
+
+A shared handle needs per-transaction locking or wrapper dispatch in every adapter. The exclusive handle owns the transaction's state directly; the cost is that `Tx` repeats the `Writer` operations as its own trait.
+
+#### Alternative 3: A one-shot `AsyncFnOnce` closure
+
+**Description:**
+
+The closure runs once and the adapter never reruns it.
+
+**Why Rejected:**
+
+A write conflict could not be retried inside the adapter, so every caller would need its own retry loop.
+
 ### Related Documents
 
-- Source: [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md), revision 2, sections 2 and 5.
+- Source: [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md), revision 3, sections 2 and 4.
 - [REQ-STO-0101 to REQ-STO-0106](sc-storage/requirements.md), [REQ-DBSQ-0101](sc-runtime-db-sqlite/requirements.md).
