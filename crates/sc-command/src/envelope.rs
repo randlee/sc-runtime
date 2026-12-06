@@ -8,7 +8,7 @@ use crate::ENVELOPE_VERSION;
 #[cfg(feature = "schema")]
 use crate::constants::ENVELOPE_KEYS;
 use crate::error::OpError;
-use crate::exact::discriminant;
+use crate::error::discriminant;
 
 /// sc-ai-cli response envelope.
 ///

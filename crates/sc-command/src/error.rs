@@ -13,7 +13,9 @@ use serde::de;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
-use crate::exact::discriminant;
+pub(crate) fn discriminant(message: impl fmt::Display) -> String {
+    format!("{}: {message}", crate::DISCRIMINANT_CODE)
+}
 
 /// Coarse class of an [`OpError`]. The HTTP status is a pure function of this
 /// class.
