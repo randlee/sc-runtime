@@ -197,7 +197,7 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Envelope<T> {
                 .ok_or_else(|| de::Error::custom(discriminant("ok is false and error is null")))?;
             Ok(Self::Failure {
                 version: wire.version,
-                error: error.0.into_op_error().map_err(de::Error::custom)?,
+                error: OpError::from_wire(error.0).map_err(de::Error::custom)?,
             })
         }
     }

@@ -130,6 +130,18 @@ impl OpError {
         }
     }
 
+    pub(crate) fn from_wire(wire: OpErrorWire) -> Result<Self, String> {
+        let remediation = remediation_from_wire(&wire.suggested_action)?;
+        let details = (!wire.details.is_null()).then_some(wire.details);
+        Ok(Self {
+            kind: wire.kind,
+            code: wire.code,
+            message: wire.message,
+            details,
+            remediation,
+        })
+    }
+
     /// Builds an error from a stable code string, with no details and no remediation.
     ///
     /// `code` is stored as [`ErrorCode`]. A caller that must not depend on
@@ -297,24 +309,6 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for MapOnly<T> {
     }
 }
 
-impl OpErrorWire {
-    pub(crate) fn into_op_error(self) -> Result<OpError, String> {
-        let remediation = remediation_from_wire(&self.suggested_action)?;
-        let details = if self.details.is_null() {
-            None
-        } else {
-            Some(self.details)
-        };
-        Ok(OpError {
-            kind: self.kind,
-            code: self.code,
-            message: self.message,
-            details,
-            remediation,
-        })
-    }
-}
-
 impl Serialize for OpError {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         OpErrorRef {
@@ -332,7 +326,7 @@ impl<'de> Deserialize<'de> for OpError {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let wire = MapOnly::<OpErrorWire>::deserialize(deserializer)
             .map_err(|error| de::Error::custom(discriminant(error)))?;
-        wire.0.into_op_error().map_err(de::Error::custom)
+        Self::from_wire(wire.0).map_err(de::Error::custom)
     }
 }
 
