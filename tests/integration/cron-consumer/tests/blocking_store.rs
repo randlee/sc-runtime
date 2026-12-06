@@ -65,6 +65,7 @@ fn synchronous_adapter_enforces_limits_fences_pages_and_rolls_back() {
                 first.id,
                 Generation::new(first.generation.get() + 1).unwrap(),
                 at,
+                at,
                 &RunOutcome::Ok
             )
             .unwrap()
