@@ -121,6 +121,45 @@ class BenchmarkEntrypoints(unittest.TestCase):
             self.assertTrue(next(reports.glob("*.html")).is_file())
             self.assertTrue((reports / "index.html").is_file())
 
+    def test_unpushed_evidence_blocks_until_pushed(self):
+        module = load("evidence_push", ROOT / "scripts/benchmark/evidence.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            remote, work = root / "remote.git", root / "work"
+            subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True)
+            subprocess.run(["git", "init", "-q", str(work)], check=True)
+
+            def git(*args):
+                return subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(work),
+                        "-c",
+                        "user.name=Test",
+                        "-c",
+                        "user.email=test@example.test",
+                        *args,
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+
+            git("commit", "--allow-empty", "-m", "source")
+            git("remote", "add", "origin", str(remote))
+            git("push", "-u", "origin", "HEAD")
+            report = work / "site/reports/benchmark-sqlite/run.campaign.json"
+            report.parent.mkdir(parents=True)
+            report.write_text("{}")
+            git("add", str(report.relative_to(work)))
+            git("commit", "-m", "evidence")
+            with patch.object(module, "ROOT", work):
+                with self.assertRaisesRegex(RuntimeError, "not been pushed"):
+                    module.require_committed_reports()
+                git("push")
+                module.require_committed_reports()
+
     def test_uncommitted_reports_block_next_campaign(self):
         module = load("evidence", ROOT / "scripts/benchmark/evidence.py")
         with tempfile.TemporaryDirectory() as tmp:

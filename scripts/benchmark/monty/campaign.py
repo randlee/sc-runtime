@@ -285,7 +285,9 @@ def campaign_examples_html(campaigns: list[dict]) -> str:
     return "\n".join(blocks)
 
 
-def render_index(campaigns: list[dict], baselines: dict) -> str:
+def render_index(
+    campaigns: list[dict], baselines: dict, attempts: list[str] | None = None
+) -> str:
     rows: list[str] = []
     if not campaigns:
         rows.append(
@@ -309,6 +311,15 @@ def render_index(campaigns: list[dict], baselines: dict) -> str:
     body = "\n".join(rows)
     floors = floor_table(baselines)
     examples = campaign_examples_html(campaigns)
+    attempt_links = "".join(
+        f'<li><a href="{html.escape(name)}">{html.escape(name)}</a></li>'
+        for name in (attempts or [])
+    )
+    attempt_section = (
+        f"  <h2>Incomplete attempts</h2><ul>{attempt_links}</ul>\n"
+        if attempt_links
+        else ""
+    )
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -343,7 +354,7 @@ def render_index(campaigns: list[dict], baselines: dict) -> str:
 {body}
     </tbody>
   </table>
-  <h2>Baseline floors</h2>
+{attempt_section}  <h2>Baseline floors</h2>
   <p class="muted">From <code>scripts/benchmark/monty/baselines.json</code>. <code>none</code> means the case is measured and does not fail the campaign.</p>
   <table>
     <thead><tr><th>Case</th><th>max_ms_per_run</th></tr></thead>
@@ -383,7 +394,8 @@ def write_index(report_dir: Path) -> str:
     campaigns = load_campaigns(report_dir)
     for campaign in campaigns:
         assert_examples(campaign, label=str(campaign.get("campaign_id", "campaign")))
-    text = render_index(campaigns, load_baselines())
+    attempts = sorted(path.name for path in report_dir.glob("*.attempt.json"))
+    text = render_index(campaigns, load_baselines(), attempts)
     path = report_dir / "index.html"
     path.write_text(text, encoding="utf-8")
     return text
@@ -394,7 +406,8 @@ def check_index(report_dir: Path) -> None:
     campaigns = load_campaigns(report_dir)
     for campaign in campaigns:
         assert_examples(campaign, label=str(campaign.get("campaign_id", "campaign")))
-    expected = render_index(campaigns, baselines)
+    attempts = sorted(path.name for path in report_dir.glob("*.attempt.json"))
+    expected = render_index(campaigns, baselines, attempts)
     path = report_dir / "index.html"
     actual = path.read_text(encoding="utf-8") if path.is_file() else ""
     if actual != expected:
@@ -571,16 +584,44 @@ def run_campaign() -> dict:
         require_committed_reports()
     except RuntimeError as exc:
         raise CampaignError(str(exc)) from exc
-    rustc_version = run_bench()
-    harness = load_json(harness_json_path())
-    payload = package_campaign(
-        report_dir=REPORT_DIR,
-        harness=harness,
-        html_path=harness_html_path(),
-        host=host_label(),
-        git_revision=git_sha(),
-        rustc_version=rustc_version,
-    )
+    harness = None
+    try:
+        rustc_version = run_bench()
+        harness = load_json(harness_json_path())
+        payload = package_campaign(
+            report_dir=REPORT_DIR,
+            harness=harness,
+            html_path=harness_html_path(),
+            host=host_label(),
+            git_revision=git_sha(),
+            rustc_version=rustc_version,
+        )
+    except CampaignError as exc:
+        REPORT_DIR.mkdir(parents=True, exist_ok=True)
+        attempt_id = utc_now().strftime("%Y%m%dT%H%M%S%fZ") + "-" + host_label()
+        attempt = {
+            "id": attempt_id,
+            "status": "INCOMPLETE",
+            "git_sha": git_sha(),
+            "error": str(exc),
+        }
+        if harness is not None:
+            attempt["harness"] = harness
+        (REPORT_DIR / f"{attempt_id}.attempt.json").write_text(
+            json.dumps(attempt, indent=2) + "\n", encoding="utf-8"
+        )
+        (REPORT_DIR / f"{attempt_id}.attempt.html").write_text(
+            '<!doctype html><html lang="en"><meta charset="utf-8"><title>Incomplete Monty benchmark</title><h1>Incomplete Monty benchmark</h1><pre>'
+            + html.escape(json.dumps(attempt, indent=2))
+            + "</pre></html>\n",
+            encoding="utf-8",
+        )
+        write_index(REPORT_DIR)
+        print(
+            "Incomplete attempt recorded; review, commit and push site/reports/benchmark-monty/.",
+            file=sys.stderr,
+        )
+        raise
     print(
         "Review, commit, and push all JSON, HTML and the index under site/reports/benchmark-monty/ before another campaign."
     )

@@ -142,10 +142,10 @@ def main() -> int:
         assert process.stdout is not None
         try:
             with process.stdout:
-                for line in process.stdout:
+                for index, line in enumerate(process.stdout, 1):
                     samples.write(line)
                     samples.flush()
-                    print(line, end="", flush=True)
+                    print(f"Recorded sample {index}", flush=True)
             result = process.wait()
         except KeyboardInterrupt:
             process.terminate()

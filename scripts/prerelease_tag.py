@@ -6,7 +6,7 @@ prerelease skill. It never takes a version argument. Policy:
 
 * The workspace version (`Cargo.toml` `[workspace.package]`) is used as-is only
   when it has never been published: no `prerelease/vX.Y.Z` or production
-  `vX.Y.Z` tag exists locally or on `origin`, and no declared crate is
+  `vX.Y.Z` tag exists locally or on `origin`, and no declared crate or Python package is
   published at that version on its registry.
 * Otherwise the PATCH number alone is incremented until a never-used version is
   found. Minor and major numbers are never changed, so a chosen production
@@ -221,12 +221,26 @@ def apply_patch_bump(root: Path, old: str, new: str) -> list[Path]:
 
 
 def registry_published_default(root: Path) -> RegistryCheck:
-    """Network lookup of every declared crate at a version; used by real runs only."""
+    """Check declared crates and Python distributions; fail closed on lookup errors."""
     sys.path.insert(0, str(root / ".github" / "scripts"))
-    from release_manifest import check_version_publication  # noqa: PLC0415
+    from release_manifest import (  # noqa: PLC0415
+        _public_registry_checks,
+        check_version_publication,
+        load_manifest,
+        registry_version_state,
+    )
 
     def published(version: str) -> bool:
         unexpected, preserved = check_version_publication(root / MANIFEST, version, "")
+        manifest = load_manifest(root / MANIFEST, with_channel_contracts=True)
+        for package in manifest["python_packages"]:
+            if package.get("publish") != "pypi":
+                continue
+            for check in _public_registry_checks(
+                manifest["channel_contracts"], "pypi", package["package"], version
+            ):
+                if registry_version_state(check["version_lookup_url"]) == "published":
+                    return True
         return bool(unexpected or preserved)
 
     return published

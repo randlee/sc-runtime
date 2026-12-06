@@ -29,3 +29,29 @@ def require_committed_reports() -> None:
             "Previous benchmark evidence is uncommitted. Review and commit all JSON, HTML, raw samples and indexes in site/reports/benchmark-*; push the evidence branch before another campaign.\n"
             + result.stdout
         )
+    unpushed = subprocess.run(
+        [
+            "git",
+            "log",
+            "--format=%h %s",
+            "@{upstream}..HEAD",
+            "--",
+            "site/reports/benchmark-monty",
+            "site/reports/benchmark-sqlite",
+        ],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if unpushed.returncode:
+        raise RuntimeError(
+            "Benchmark evidence publication requires a branch with a pushed upstream; "
+            "push the source branch with git push -u before measuring. "
+            + unpushed.stderr.strip()
+        )
+    if unpushed.stdout.strip():
+        raise RuntimeError(
+            "Previous benchmark evidence commits have not been pushed. Push them before another campaign:\n"
+            + unpushed.stdout
+        )

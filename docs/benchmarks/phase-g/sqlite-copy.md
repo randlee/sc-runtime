@@ -78,12 +78,10 @@ The reference retains ATM envelope/projection/FTS work and a transaction `spawn_
 
 [Campaign JSON](sqlite-copy-results/20261206T001158Z-rand-m5/campaign.json), [raw samples](sqlite-copy-results/20261206T001158Z-rand-m5/samples.jsonl), [preflight and hashes](sqlite-copy-results/20261206T001158Z-rand-m5/preflight.json), [normal-feature Cargo metadata](sqlite-copy-results/20261206T001158Z-rand-m5/runtime-metadata.json), [stderr](sqlite-copy-results/20261206T001158Z-rand-m5/stderr.log). Exact manifests, locks, probe/workload sources, runner, lock refresh and build logs are retained beside those files.
 
-```sh
-export DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer
-export SDKROOT="$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk"
-CARGO_BUILD_JOBS=4 cargo +1.98.1 build --release --locked --manifest-path <runtime-harness>/Cargo.toml
-python3 <measured-campaign.py.txt> --runtime <runtime-probe> --reference <reference-probe> --runtime-source <clean-source-at-4b2a54b> --reference-source <clean-atm-core-at-08db61f4> --output <campaign.json> > <samples.jsonl> 2> <stderr.log>
-```
+The archived runner, manifests, lockfiles and probes are historical evidence.
+For a repeatable current run, use the build and `just` entry points below;
+do not execute the historical runner directly. The recorded macOS build used
+Xcode's SDK 26.5 when the Command Line Tools SDK failed to link.
 
 ## Running a new campaign
 
@@ -113,7 +111,9 @@ Every completed or failed campaign writes JSON, raw sample JSONL, an HTML
 report and index under `site/reports/benchmark-sqlite/`. Review **all** results,
 including failures and partial runs, then commit and push those files to a
 review branch. A subsequent campaign refuses to start while either benchmark's
-report directory contains uncommitted evidence. A file on disk or staged in
+report directory contains uncommitted evidence or evidence commits not pushed
+to the branch upstream. Push the source branch with `git push -u` before the
+first campaign. A file on disk or staged in
 Git is not published until its evidence commit is pushed. The existing release
 preflight's benchmark tag check does not independently validate SQLite reports;
 review the exact measured revision and evidence before release.

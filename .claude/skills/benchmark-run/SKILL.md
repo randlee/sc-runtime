@@ -27,7 +27,7 @@ does not run this campaign.
 
 SQLite uses `scripts/benchmark/sqlite/build.py` and `scripts/benchmark/sqlite/run.py`; follow the build, controlled-host and evidence procedure in [the SQLite campaign documentation](../../../docs/benchmarks/phase-g/sqlite-copy.md). Use `just benchmark sqlite --help` for its arguments. The SQLite campaign currently uses the Phase G 46,000 writes/s criterion; it is not independently validated by the release tag check.
 
-The steps below describe Monty. `just benchmark` lists both campaigns. Every measured run, including failures, must be reviewed, committed and pushed with its JSON and HTML under the matching `site/reports/benchmark-*` directory; SQLite also retains raw JSONL. A new campaign refuses to start when either directory has uncommitted evidence.
+The steps below describe Monty. `just benchmark` lists both campaigns. Every measured run, including failures, must be reviewed, committed and pushed with its JSON and HTML under the matching `site/reports/benchmark-*` directory; SQLite also retains raw JSONL. A new campaign requires a branch with an upstream and refuses to start when either directory has uncommitted evidence or evidence commits not pushed to that upstream.
 
 ## 1. Preflight
 
@@ -89,9 +89,7 @@ performance result and fails `benchmark-gate`.
 allowlist before they measure anything, unless
 `SC_BENCH_GATE_ALLOW_ANY_HOST=1`.
 
-A harness or environment error before measurement (missing toolchain, missing
-`sc-compose`, test failure before harness output exists) exits non-zero and writes
-no campaign. Fix the cause and run again.
+A harness or environment error exits non-zero; an incomplete attempt is recorded under the Monty report directory. Review and publish that attempt before retrying.
 
 ## 3. Review
 
@@ -159,8 +157,7 @@ proof. Existing release-candidate provenance requirements still apply.
 
 ## 5. Failure policy
 
-- Harness or environment error before measurement: not a campaign. Fix it and
-  rerun. Do not publish a partial tree.
+- Harness or environment error before measurement: no performance result. Publish the incomplete attempt record, fix the cause and rerun.
 - Measured `FAIL`: publish it, then root-cause the regression on a product
   branch.
 - `INCOMPLETE`: publish it. The reason is in the campaign JSON. Run a new
