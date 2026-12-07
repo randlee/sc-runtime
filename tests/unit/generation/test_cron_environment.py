@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 import runpy
 import tempfile
-import tomllib
 import unittest
 from contextlib import redirect_stderr
 from unittest.mock import patch
@@ -95,36 +94,11 @@ class CronEnvironmentTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(jsonschema.ValidationError):
                 validator.validate({"cron": {"database_path": path}})
 
-    def test_prebuilt_typed_policy_keeps_resolver_and_separately_wires_files_roots(
-        self,
-    ):
-        source = (ROOT / "template/crates/daemon/src/cron.rs").read_text()
-        for token in (
-            "pub fn hook_environment_host",
-            ".allow_process(",
-            ".allow_dotenv_file(",
-            ".allow_dotenv_root(",
-            "environment: sc_cron::HookEnvironmentHost",
-            ".with_hook_environment(hook_environment)",
-            "prebuilt_policy_retains_application_reference_resolver_through_open",
-            "config.row_limit()",
-        ):
-            self.assertIn(token, source)
-        open_source = source.split("pub fn open(", 1)[1].split("#[cfg(test)]", 1)[0]
-        self.assertNotIn("hook_environment_host()", open_source)
+    def test_old_cron_wiring_is_removed_until_wave_three(self):
+        self.assertFalse((ROOT / "template/crates/daemon/src/cron.rs").exists())
         manifest = (ROOT / "template/crates/daemon/Cargo.toml").read_text()
-        cron_feature = manifest.split("cron = [", 1)[1].split("]", 1)[0]
-        self.assertEqual(
-            set(tomllib.loads("cron = [" + cron_feature + "]")["cron"]),
-            {"dep:sc-cron", "dep:async-trait"},
-        )
-        monty_feature = manifest.split("monty = [", 1)[1].split("]", 1)[0]
-        self.assertEqual(
-            set(tomllib.loads("monty = [" + monty_feature + "]")["monty"]),
-            {"cron", "sc-cron/monty", "sc-cron-commands?/monty"},
-        )
-        # Optional forwarding must not activate command support for cron-only users.
-        self.assertNotIn('"sc-cron-commands/monty"', monty_feature)
+        self.assertNotIn("sc-cron", manifest)
+        self.assertNotIn("cron-commands", manifest)
 
     def test_checked_example_receives_identity_team_clear_reference_dotenv_without_render_helper(
         self,

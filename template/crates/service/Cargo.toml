@@ -11,12 +11,11 @@ rust-version.workspace = true
 
 [features]
 {% if db == "none" %}
-default = [{% if cron_commands %}"cron-commands"{% endif %}]
+default = []
 {% else %}
-default = ["general-db"{% if cron_commands %}, "cron-commands"{% endif %}]
+default = ["general-db"]
 {% endif %}
 general-db = []
-cron-commands = ["dep:sc-cron-commands"]
 
 [dependencies]
 api-types = { path = "../api-types", version = "0.1.1" }
@@ -39,7 +38,6 @@ sc-runtime-db-sqlite.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 {% endif %}
 sc-command.workspace = true
-sc-cron-commands = { workspace = true, features = ["schema"], optional = true }
 serde_json.workspace = true
 
 [dev-dependencies]

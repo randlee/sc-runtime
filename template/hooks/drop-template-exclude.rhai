@@ -1,7 +1,4 @@
 // Parent-approved C1 declaration prerequisite; C3 owns later generator changes.
-if variable::get("cron_commands") && !variable::get("cron") {
-    throw "cron_commands requires cron=true";
-}
 if variable::get("cron") && variable::get("db") != "sqlite" && variable::get("db") != "sqlite-postgres" && variable::get("db") != "sqlite-mysql" {
     throw "cron is stored in the application's SQLite database";
 }

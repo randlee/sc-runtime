@@ -9,9 +9,9 @@ pub struct AppConfig {
     /// Endpoint fields passed through to the daemon builder.
     #[serde(flatten)]
     pub daemon: DaemonConfig,
-    /// Schedule row ceiling from sc-config. See [`cron::CronConfig`].
+    /// Reserved cron configuration for the scheduler integration.
     #[serde(default)]
-    pub cron: cron::CronConfig,
+    pub cron: serde_json::Value,
 }
 
 /// MySQL URL this layout opens.

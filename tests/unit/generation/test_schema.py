@@ -36,7 +36,7 @@ class SchemaTests(unittest.TestCase):
         )
         self.assertEqual(
             sorted(schema["properties"]),
-            ["cron", "cron_commands", "db", "licence", "mcp", "project_name"],
+            ["cron", "db", "licence", "mcp", "project_name"],
         )
         self.assertNotIn("x-v01-reserved", json.dumps(schema))
 

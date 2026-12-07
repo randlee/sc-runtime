@@ -49,11 +49,7 @@
         <input id="cron" type="checkbox" data-testid="cron" data-answer="cron" />
         <label for="cron">Cron scheduler</label>
       </div>
-      <div class="checkbox-row">
-        <input id="cron_commands" type="checkbox" data-testid="cron_commands" data-answer="cron_commands" />
-        <label for="cron_commands">Standard cron commands</label>
-      </div>
-      <p class="hint">Both default off. Standard commands require the cron scheduler; MCP remains an independent choice.</p>
+      <p class="hint">Cron defaults off; MCP remains an independent choice.</p>
     </div>
 
     <nav class="wizard-chrome" data-wizard-nav aria-label="Wizard navigation">
@@ -85,7 +81,6 @@
       var mcp = document.getElementById("mcp");
       if (mcp) mcp.checked = !!ANSWERS.mcp;
       document.getElementById("cron").checked = !!ANSWERS.cron;
-      document.getElementById("cron_commands").checked = !!ANSWERS.cron_commands;
     });
 
     window.collectCurrentPageData = function () {
@@ -93,7 +88,6 @@
       out.db = document.getElementById("db").value;
       out.mcp = checked("mcp");
       out.cron = checked("cron");
-      out.cron_commands = checked("cron_commands");
       return out;
     };
 

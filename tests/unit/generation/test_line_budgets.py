@@ -72,7 +72,6 @@ class GeneratedLineBudgets(unittest.TestCase):
             "mcp": mcp,
             "licence": "MIT",
             "cron": True,
-            "cron_commands": commands,
         }
         values = driver.write_values(answers)
         destination = base / f"rejected-{db}-{int(mcp)}-{int(commands)}"
@@ -110,7 +109,7 @@ class GeneratedLineBudgets(unittest.TestCase):
             base = Path(temporary)
             for db, budgets in BUDGETS.items():
                 for mcp in (False, True):
-                    for cron, commands in ((False, False), (True, False), (True, True)):
+                    for cron, commands in ((False, False), (True, False)):
                         # Cron is rejected for the no-database layout before a
                         # destination is created; test that contract separately.
                         if db == "none" and cron:
@@ -124,7 +123,6 @@ class GeneratedLineBudgets(unittest.TestCase):
                                 "mcp": mcp,
                                 "licence": "MIT",
                                 "cron": cron,
-                                "cron_commands": commands,
                             }
                             # The template stores cron in its application
                             # SQLite database. Remote-only and no-database

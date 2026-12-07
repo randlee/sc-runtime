@@ -143,8 +143,6 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "test",
                 "-p",
                 package,
-                "--features",
-                "monty" if monty else "cron",
                 *target,
                 name,
                 "--",
@@ -171,25 +169,8 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             app,
             package,
             ["--test", "observability"],
-            "production_http_and_cron_share_jsonl_and_release_handles",
+            "production_http_writes_jsonl_and_releases_handles",
         )
-        self.run_generated_test(
-            app,
-            package,
-            ["--test", "cron_environment"],
-            "generated_policy_resolver_and_custom_registry_preserve_python_monty_snapshots",
-            monty=True,
-        )
-
-    def test_schedule_limit_mapping(self):
-        app, package = self.generated_app()
-        for name in (
-            "zero_is_unlimited_and_the_default_is_ten",
-            "json_null_is_unlimited",
-            "configured_database_and_row_limits_reach_store",
-        ):
-            with self.subTest(name=name):
-                self.run_generated_test(app, package, ["--lib"], "cron::tests::" + name)
 
     def test_agent_error_inventory(self):
         app, package = self.generated_app()
@@ -211,18 +192,12 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             ["--bin", "widget-app-daemon"],
             "tests::runtime_failure_before_stores_releases_handles_without_waiting_for_worker",
         )
+
         self.run_generated_test(
             app,
             package,
             ["--bin", "widget-app-daemon"],
-            "tests::lock_loser_leaves_fresh_cron_database_absent_and_never_starts_worker",
-        )
-        self.run_generated_test(
-            app,
-            package,
-            ["--bin", "widget-app-daemon"],
-            "tests::cron_startup_failure_preserves_exact_code_cause_and_recovery",
-            ignored=True,
+            "tests::lock_loser_does_not_open_database",
         )
 
     def test_pr_fixture_matrix_one_entry_per_fixture(self):
@@ -372,7 +347,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 return Path(executables[0])
 
             binary = build_executable(
-                ["cargo", "build", "-p", "widget-app-daemon", "--features", "cron"],
+                ["cargo", "build", "-p", "widget-app-daemon"],
                 app,
                 "widget-app-daemon",
             )
@@ -511,14 +486,6 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     )
                     self.assertTrue(
                         any(
-                            event["target"] == "cron.scheduler"
-                            and event["action"] == "logger.attached"
-                            for event in events
-                        ),
-                        events,
-                    )
-                    self.assertTrue(
-                        any(
                             event["target"] == "http.server"
                             and event["action"].startswith("request.")
                             for event in events
@@ -584,7 +551,6 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "sc-runtime",
                 "sc-storage",
                 "sc-runtime-db-sqlite",
-                "sc-cron",
                 "sc-observability",
                 "sc-observability-types",
             }
@@ -596,15 +562,14 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     "1.5.0" if item["name"].startswith("sc-observability") else "0.5.0"
                 )
                 self.assertEqual(item["version"], expected_version)
-            for feature in ("cron", "monty"):
-                run_owned(
-                    ["cargo", "+1.98.1", "test", "-p", package, "--features", feature],
-                    cwd=app,
-                    env=dict(os.environ),
-                    check=True,
-                    timeout=900,
-                    stdin=subprocess.DEVNULL,
-                )
+            run_owned(
+                ["cargo", "+1.98.1", "test", "-p", package],
+                cwd=app,
+                env=dict(os.environ),
+                check=True,
+                timeout=900,
+                stdin=subprocess.DEVNULL,
+            )
 
     def test_pinned_publish_kit_inventory(self):
         pin = tomllib.loads((ROOT / "release/sc-publish-pin.toml").read_text())[
@@ -631,8 +596,6 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "sc-runtime",
                 "sc-storage",
                 "sc-runtime-db-sqlite",
-                "sc-cron",
-                "sc-cron-commands",
             ],
         )
         for crates in (declared, rendered):
@@ -699,8 +662,6 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "sc-runtime",
             "sc-storage",
             "sc-runtime-db-sqlite",
-            "sc-cron",
-            "sc-cron-commands",
         ):
             self.assertEqual(dependencies[name]["version"], "0.5.0")
             self.assertNotIn("path", dependencies[name])
@@ -728,7 +689,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(
             [c["publish_order"] for c in crates], list(range(1, len(crates) + 1))
         )
-        self.assertEqual(len(crates), 8)
+        self.assertEqual(len(crates), 6)
         checks = {c["id"]: c["run"] for c in consumer["preflight_checks"]}
         self.assertEqual(
             checks["observability-registry-only"],
