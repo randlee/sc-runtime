@@ -24,8 +24,8 @@
 //! does not return [`schema::StoreCode::Conflict`]. A watermark, or
 //! aggregation that can fail, is a third adaptor the consumer writes.
 //!
-//! The generated two-store layout depends on schema and its selected store
-//! crates. This crate contains no engine SQL.
+//! The crate depends on the schema crate. It does not depend on sqlx or on a
+//! `store-*` crate, and it contains no engine SQL.
 //!
 //! # Examples
 //!
@@ -119,10 +119,3 @@
 //! ```
 
 include!("shared.rs");
-{% if db == "sqlite-postgres" or db == "sqlite-mysql" %}
-#[path = "../../schema/tests/common/membership_toml.rs"]
-mod membership_toml;
-include!("membership.rs");
-include!("engine.rs");
-include!("layout_tests.rs");
-{% endif %}

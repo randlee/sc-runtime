@@ -1,4 +1,4 @@
-"""Package prefix for the generated adaptor package."""
+"""Package prefix and the single rendered adaptor directory."""
 
 import importlib.util
 import sys
@@ -72,45 +72,63 @@ class PrefixPackageTests(unittest.TestCase):
                 if role != "schema":
                     self.assertIn('package = "acme-schema"', text, role)
 
-    def test_two_store_adaptor_prefixes_its_selected_store_packages(self):
+    def test_two_store_render_is_one_adaptor_directory(self):
         hook = prefix()
+        template = ROOT / "template" / "crates" / "store-adaptor"
         for db in ("sqlite-postgres", "sqlite-mysql"):
-            with self.subTest(db=db), tempfile.TemporaryDirectory() as tmp:
-                dest = Path(tmp)
-                crates = dest / "crates"
-                for role in ("schema", "store-sqlite", "store-postgres", "store-mysql"):
-                    crate = crates / role
-                    (crate / "src").mkdir(parents=True)
-                    (crate / "src" / "lib.rs").write_text("\n", encoding="utf-8")
-                    (crate / "Cargo.toml").write_text(
-                        f'[package]\nname = "{role}"\nversion = "0.1.1"\n',
-                        encoding="utf-8",
+            with self.subTest(db=db):
+                with tempfile.TemporaryDirectory() as tmp:
+                    dest = Path(tmp)
+                    crate = dest / "crates" / "store-adaptor"
+                    (crate / "src" / "engines").mkdir(parents=True)
+                    for name in (
+                        "Cargo.toml",
+                        "Cargo.sqlite-postgres.toml",
+                        "Cargo.sqlite-mysql.toml",
+                        "src/lib.rs",
+                        "src/shared.rs",
+                        "src/membership.rs",
+                    ):
+                        source = template / name
+                        target = crate / name
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_text(
+                            source.read_text(encoding="utf-8"), encoding="utf-8"
+                        )
+                    for engine in ("sqlite-postgres.rs", "sqlite-mysql.rs"):
+                        source = template / "src" / "engines" / engine
+                        (crate / "src" / "engines" / engine).write_text(
+                            source.read_text(encoding="utf-8"),
+                            encoding="utf-8",
+                        )
+                    sidecar = dest / "crates" / f"store-adaptor-{db}" / "src"
+                    sidecar.mkdir(parents=True)
+                    (sidecar / "lib.rs").write_text("sidecar\n", encoding="utf-8")
+                    hook.prepare_adaptor(dest, db)
+                    hook.prefix_tree("acme", dest)
+                    packages = [
+                        path
+                        for path in (dest / "crates").iterdir()
+                        if path.is_dir() and (path / "Cargo.toml").is_file()
+                    ]
+                    self.assertEqual(
+                        [path.name for path in packages], ["store-adaptor"]
                     )
-                adaptor = crates / "store-adaptor"
-                (adaptor / "src").mkdir(parents=True)
-                (adaptor / "src" / "lib.rs").write_text("\n", encoding="utf-8")
-                remote = "postgres" if db == "sqlite-postgres" else "mysql"
-                (adaptor / "Cargo.toml").write_text(
-                    textwrap.dedent(
-                        f"""\
-                        [package]
-                        name = "store-adaptor"
-                        version = "0.1.1"
-
-                        [dependencies]
-                        schema = {{ path = "../schema", version = "0.1.1" }}
-                        store-sqlite = {{ path = "../store-sqlite", version = "0.1.1" }}
-                        store-{remote} = {{ path = "../store-{remote}", version = "0.1.1" }}
-                        """
-                    ),
-                    encoding="utf-8",
-                )
-                hook.prefix_tree("acme", dest)
-                manifest = (adaptor / "Cargo.toml").read_text(encoding="utf-8")
-                self.assertIn('name = "acme-store-adaptor"', manifest)
-                self.assertIn('package = "acme-schema"', manifest)
-                self.assertIn('package = "acme-store-sqlite"', manifest)
-                self.assertIn(f'package = "acme-store-{remote}"', manifest)
+                    rendered = crate / "src" / "lib.rs"
+                    self.assertEqual(
+                        rendered.read_text(encoding="utf-8"), hook._RENDERED_LIB
+                    )
+                    engine = (crate / "src" / "engine.rs").read_text(encoding="utf-8")
+                    engine_name = db.removeprefix("sqlite-")
+                    self.assertIn(f'REMOTE_ENGINE: &str = "{engine_name}"', engine)
+                    self.assertFalse((crate / "src" / "engines").exists())
+                    self.assertFalse((crate / "Cargo.sqlite-postgres.toml").exists())
+                    self.assertFalse((crate / "Cargo.sqlite-mysql.toml").exists())
+                    self.assertFalse((dest / "crates" / f"store-adaptor-{db}").exists())
+                    manifest = (crate / "Cargo.toml").read_text(encoding="utf-8")
+                    self.assertIn('name = "acme-store-adaptor"', manifest)
+                    self.assertIn("[lib]", manifest)
+                    self.assertIn('name = "store_adaptor"', manifest)
 
 
 class AdaptorSourceTests(unittest.TestCase):
@@ -129,38 +147,19 @@ class AdaptorSourceTests(unittest.TestCase):
         )
         self.assertEqual(shapes, functions)
 
-    def test_two_store_layout_uses_one_conditional_adaptor(self):
+    def test_two_store_ignores_do_not_keep_an_adaptor_sidecar(self):
         import tomllib
 
-        template = ROOT / "template"
         cargo = tomllib.loads(
-            (template / "cargo-generate.toml").read_text(encoding="utf-8")
-        )
-        adaptor = template / "crates" / "store-adaptor"
-        self.assertFalse(
-            (template / "crates" / "store-adaptor-sqlite-postgres").exists()
-        )
-        self.assertFalse((template / "crates" / "store-adaptor-sqlite-mysql").exists())
-        self.assertFalse((adaptor / "Cargo.sqlite-postgres.toml").exists())
-        self.assertFalse((adaptor / "Cargo.sqlite-mysql.toml").exists())
-        self.assertFalse((adaptor / "src" / "engines").exists())
-        self.assertIn(
-            '{% if db == "sqlite-postgres" %}', (adaptor / "Cargo.toml").read_text()
-        )
-        self.assertIn(
-            '{% elsif db == "sqlite-mysql" %}', (adaptor / "Cargo.toml").read_text()
-        )
-        engine = (adaptor / "src" / "engine.rs").read_text()
-        self.assertIn('{% if db == "sqlite-mysql" %}', engine)
-        self.assertIn('{% elsif db == "sqlite-postgres" %}', engine)
-        self.assertNotIn(
-            "prepare_adaptor", (template / "hooks" / "prefix_packages.py").read_text()
+            (ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8")
         )
         for key in ('db == "sqlite-postgres"', 'db == "sqlite-mysql"'):
             ignored = cargo["conditional"][key]["ignore"]
+            self.assertIn("crates/store-adaptor-sqlite-postgres", ignored)
+            self.assertIn("crates/store-adaptor-sqlite-mysql", ignored)
             self.assertNotIn("crates/store-adaptor", ignored)
-            self.assertNotIn("crates/store-adaptor/Cargo.sqlite-postgres.toml", ignored)
-            self.assertNotIn("crates/store-adaptor/Cargo.sqlite-mysql.toml", ignored)
+            self.assertNotIn("crates/store-adaptor/src", ignored)
+            self.assertNotIn("crates/store-adaptor/Cargo.toml", ignored)
 
     def test_workspace_check_covers_every_db_value(self):
         import json

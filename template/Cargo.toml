@@ -2,15 +2,10 @@
 resolver = "2"
 members = ["crates/*"]
 # cargo-generate replaces this file with workspace.template.toml, which has
-# no exclude. These crates stay out of the template workspace: their
-# manifests are cargo-generate templates, and service depends on unpublished
-# sc-* crates until the checkout patch runs.
-exclude = [
-    "crates/cli",
-    "crates/daemon",
-    "crates/service",
-    "crates/store-adaptor",
-]
+# no exclude. These crates stay out of the template workspace: daemon's
+# manifest is still a cargo-generate template, and service depends on the
+# unpublished sc-* crates until the checkout patch runs.
+exclude = ["crates/cli", "crates/daemon", "crates/service"]
 
 [workspace.package]
 # Fill in application authors and URLs when creating its repository.
