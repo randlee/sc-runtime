@@ -1,4 +1,4 @@
-#![cfg(any(feature = "async", feature = "blocking"))]
+#![cfg(any(feature = "async", feature = "sync"))]
 //! This integration crate can name only the adapter's public facade.
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
@@ -28,7 +28,7 @@ fn public_observer_and_constructors_are_usable_downstream() -> Result<(), Storag
 #[cfg(feature = "async")]
 mod storage {
     use super::*;
-    use sc_storage::{Storage, StorageRow, StorageValue};
+    use sc_storage::{Reader, StorageRow, StorageValue, Writer};
     #[derive(Debug, PartialEq)]
     struct Row(i64);
     impl StorageRow for Row {
@@ -60,8 +60,11 @@ mod storage {
             .execute_batch("CREATE TABLE external_row (id INTEGER PRIMARY KEY)")
             .expect("consumer schema");
         let db = SharedDb::new(&path, Arc::new(Observer), SharedReadPoolConfig::default())?;
-        db.write(&Row(7)).await?;
-        assert_eq!(Storage::<Row>::read_all(&db).await?, vec![Row(7)]);
+        db.upsert(&Row(7)).await?;
+        assert_eq!(
+            Reader::<Row>::select(&db, &sc_storage::Query::new(sc_storage::Filter::all())).await?,
+            vec![Row(7)]
+        );
         Ok(())
     }
 }

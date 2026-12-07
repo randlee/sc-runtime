@@ -1,4 +1,4 @@
-#![cfg(any(feature = "async", feature = "blocking"))]
+#![cfg(any(feature = "async", feature = "sync"))]
 //! Consumer-only error contract: no private adapter module is referenced.
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
@@ -32,7 +32,7 @@ fn opening_an_existing_directory_has_a_typed_open_error() {
 #[cfg(feature = "async")]
 mod operations {
     use super::*;
-    use sc_storage::{Condition, Filter, Order, Storage, StorageQuery, StorageRow, StorageValue};
+    use sc_storage::{Dir, Filter, Query, Reader, StorageRow, StorageValue, Writer};
     use std::future::Future;
     use std::task::{Context, Poll, Wake, Waker};
 
@@ -87,7 +87,7 @@ mod operations {
         connection.execute_batch("CREATE TABLE present_table(id INTEGER PRIMARY KEY); INSERT INTO present_table VALUES(1)").unwrap();
         drop(connection);
         let db = SharedDb::new(&path, Arc::new(Observer), SharedReadPoolConfig::default()).unwrap();
-        let error = native_result(db.write(&MissingColumn)).await.unwrap_err();
+        let error = native_result(db.upsert(&MissingColumn)).await.unwrap_err();
         assert!(
             error
                 .source()
@@ -96,50 +96,42 @@ mod operations {
                 .contains(" has no column named ")
         );
         assert_native(error, StorageErrorKind::SchemaMismatch);
-        let filter = Filter::new(vec![
-            Condition::is_not_null::<MissingColumn>("missing").unwrap(),
-        ])
-        .unwrap();
-        let order = Order::new::<MissingColumn>("id", false).unwrap();
+        let filter = Filter::all().is_not_null("missing");
         let key = [StorageValue::Integer(1)];
         assert_native(
-            native_result(<SharedDb as Storage<MissingColumn>>::read(&db, &key))
+            native_result(<SharedDb as Reader<MissingColumn>>::get(&db, &key))
                 .await
                 .unwrap_err(),
             StorageErrorKind::SchemaMismatch,
         );
         assert_native(
-            native_result(<SharedDb as Storage<MissingColumn>>::read_all(&db))
-                .await
-                .unwrap_err(),
-            StorageErrorKind::SchemaMismatch,
-        );
-        assert_native(
-            native_result(<SharedDb as StorageQuery<MissingColumn>>::read_where(
+            native_result(<SharedDb as Reader<MissingColumn>>::select(
                 &db,
-                &filter,
-                &order,
-                std::num::NonZeroU32::MIN,
+                &sc_storage::Query::new(sc_storage::Filter::all()),
             ))
             .await
             .unwrap_err(),
             StorageErrorKind::SchemaMismatch,
         );
         assert_native(
-            native_result(<SharedDb as StorageQuery<MissingColumn>>::count(
-                &db, &filter,
+            native_result(<SharedDb as Reader<MissingColumn>>::select(
+                &db,
+                &Query::new(filter.clone()).order("id", Dir::Asc).limit(1),
             ))
             .await
             .unwrap_err(),
             StorageErrorKind::SchemaMismatch,
         );
-        let condition = Condition::is_not_null::<MissingColumn>("id").unwrap();
-        let large = Filter::new(vec![condition; 1001]).unwrap();
-        let error = native_result(<SharedDb as StorageQuery<MissingColumn>>::count(
-            &db, &large,
-        ))
-        .await
-        .unwrap_err();
+        assert_native(
+            native_result(<SharedDb as Reader<MissingColumn>>::count(&db, &filter))
+                .await
+                .unwrap_err(),
+            StorageErrorKind::SchemaMismatch,
+        );
+        let large = (0..1001).fold(Filter::all(), |f, _| f.is_not_null("id"));
+        let error = native_result(<SharedDb as Reader<MissingColumn>>::count(&db, &large))
+            .await
+            .unwrap_err();
         assert!(
             error
                 .source()
@@ -183,21 +175,21 @@ mod operations {
             SharedReadPoolConfig::default(),
         )
         .unwrap();
-        let error = native_result(db.write(&Probe(1))).await.unwrap_err();
+        let error = native_result(db.upsert(&Probe(1))).await.unwrap_err();
         assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
         assert_eq!(error.code(), "DBSQ.SQLITE");
         assert!(!error.retryable());
         for error in [
-            native_result(<SharedDb as Storage<Probe>>::read_all(&db))
-                .await
-                .err()
-                .unwrap(),
-            native_result(<SharedDb as StorageQuery<Probe>>::count(
+            native_result(<SharedDb as Reader<Probe>>::select(
                 &db,
-                &Filter::new(vec![]).unwrap(),
+                &sc_storage::Query::new(sc_storage::Filter::all()),
             ))
             .await
-            .unwrap_err(),
+            .err()
+            .unwrap(),
+            native_result(<SharedDb as Reader<Probe>>::count(&db, &Filter::all()))
+                .await
+                .unwrap_err(),
         ] {
             assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
             assert_eq!(error.code(), "DBSQ.SQLITE");

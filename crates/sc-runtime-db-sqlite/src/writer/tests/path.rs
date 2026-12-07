@@ -193,20 +193,20 @@ async fn admitted_write_reply_expiry_is_not_safe_to_retry() {
 
 enum BatchReply {
     Async(tokio::sync::oneshot::Receiver<Result<u64, StorageError>>),
-    #[cfg(feature = "blocking")]
+    #[cfg(feature = "sync")]
     Sync(mpsc::Receiver<Result<u64, StorageError>>),
 }
 impl BatchReply {
     fn result(self) -> Result<u64, StorageError> {
         match self {
             Self::Async(mut reply) => reply.try_recv().expect("batch answered before returning"),
-            #[cfg(feature = "blocking")]
+            #[cfg(feature = "sync")]
             Self::Sync(reply) => reply.try_recv().expect("batch answered before returning"),
         }
     }
 }
 fn queued_case(op: WriteOp, synchronous: bool) -> (QueuedWrite, BatchReply) {
-    #[cfg(feature = "blocking")]
+    #[cfg(feature = "sync")]
     if synchronous {
         let (reply, received) = mpsc::sync_channel(1);
         return (
@@ -218,7 +218,7 @@ fn queued_case(op: WriteOp, synchronous: bool) -> (QueuedWrite, BatchReply) {
             BatchReply::Sync(received),
         );
     }
-    #[cfg(not(feature = "blocking"))]
+    #[cfg(not(feature = "sync"))]
     assert!(!synchronous);
     let (queued, reply) = queued(op);
     (queued, BatchReply::Async(reply))
@@ -292,7 +292,7 @@ fn trigger_rollback_case(synchronous: bool) {
 fn trigger_rollback_stops_async_batch_before_later_writes() {
     trigger_rollback_case(false);
 }
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 #[test]
 fn trigger_rollback_stops_sync_batch_before_later_writes() {
     trigger_rollback_case(true);

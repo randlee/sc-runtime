@@ -11,6 +11,7 @@ on:
       - "integrate/**"
       - "integration/*"
       - "wave/*"
+      - "scratch/**"
       - "sprint/*"
       - "fix/*"
       - "hotfix/*"
@@ -94,6 +95,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/store-mysql-test.log"
           cargo test -p store-mysql --manifest-path template/Cargo.toml 2>&1 | tee "$log"
+          cargo test -p sc-runtime-db-sqlx --no-default-features --features mysql 2>&1 | tee -a "$log"
           if grep -q 'skipping: MYSQL_DATABASE_URL' "$log"; then
             echo "live store-mysql tests skipped; REQUIRE_MYSQL=1 must run them" >&2
             exit 1

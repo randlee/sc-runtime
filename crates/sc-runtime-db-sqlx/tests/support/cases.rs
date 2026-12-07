@@ -1,0 +1,284 @@
+#[tokio::test]
+async fn shared_storage_conformance_on_live_database() {
+    let Some(first) = live_database().await else {
+        return;
+    };
+    let mut databases = vec![first];
+    for _ in 1..4 {
+        databases.push(Ephemeral::create().await.expect("live database"));
+    }
+    let mut stores = std::collections::VecDeque::new();
+    for db in &databases {
+        let pool = EnginePoolOptions::new()
+            .connect(&db.url())
+            .await
+            .expect("connect conformance database");
+        for statement in CREATE_STATEMENTS {
+            sqlx::query(sqlx::AssertSqlSafe(*statement))
+                .execute(&pool)
+                .await
+                .expect("create conformance table");
+        }
+        stores.push_back(EngineStore::new(pool));
+    }
+    let stores = std::sync::Mutex::new(stores);
+    let result = sc_storage::conformance::run_async_suite(|| {
+        stores.lock().unwrap().pop_front().expect("fresh store")
+    })
+    .await;
+    drop(stores);
+    for db in databases {
+        db.close().await;
+    }
+    result.expect("shared storage conformance");
+}
+
+#[tokio::test]
+async fn narrow_numeric_columns_and_generated_keys_round_trip() {
+    use sc_storage::{Reader, StorageError, StorageRow, StorageValue as V, Writer};
+    #[derive(Debug, PartialEq)]
+    struct Narrow {
+        id: i64,
+        small: i64,
+        ratio: f64,
+    }
+    impl StorageRow for Narrow {
+        const TABLE: &'static str = "narrow_numbers";
+        const COLUMNS: &'static [&'static str] = &["id", "small", "ratio"];
+        const KEY_COLUMNS: &'static [&'static str] = &["id"];
+        const GENERATED_KEY: bool = true;
+        fn encode(&self) -> Result<Vec<V>, StorageError> {
+            Ok(vec![
+                V::Integer(self.id),
+                V::Integer(self.small),
+                V::Real(self.ratio),
+            ])
+        }
+        fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+            match values.as_slice() {
+                [V::Integer(id), V::Integer(small), V::Real(ratio)] => Ok(Self {
+                    id: *id,
+                    small: *small,
+                    ratio: *ratio,
+                }),
+                _ => Err(StorageError::new(
+                    sc_storage::StorageErrorKind::Other,
+                    "TEST.ROW",
+                    "bad narrow row",
+                    false,
+                    "check values",
+                )),
+            }
+        }
+    }
+    let Some(db) = live_database().await else {
+        return;
+    };
+    let pool = EnginePoolOptions::new()
+        .connect(&db.url())
+        .await
+        .expect("connect");
+    sqlx::query(NARROW_SQL).execute(&pool).await.unwrap();
+    let store = EngineStore::new(pool);
+    let key = Writer::<Narrow>::insert(
+        &store,
+        &Narrow {
+            id: 0,
+            small: 7,
+            ratio: 1.5,
+        },
+    )
+    .await
+    .expect("insert");
+    assert!(matches!(key.as_slice(), [V::Integer(_)]));
+    let row = Reader::<Narrow>::get(&store, &key).await.unwrap().unwrap();
+    assert_eq!(row.small, 7);
+    assert_eq!(row.ratio, 1.5);
+    let explicit = Narrow {
+        id: 321,
+        small: 11,
+        ratio: 2.5,
+    };
+    Writer::<Narrow>::upsert(&store, &explicit).await.unwrap();
+    assert_eq!(
+        Reader::<Narrow>::get(&store, &[V::Integer(321)])
+            .await
+            .unwrap(),
+        Some(explicit)
+    );
+    drop(store);
+    db.close().await;
+}
+
+#[tokio::test]
+async fn failed_generated_key_insert_leaves_no_row() {
+    use sc_storage::conformance::Generated;
+    use sc_storage::{Filter, Reader, Writer};
+    let Some(db) = live_database().await else {
+        return;
+    };
+    let pool = EnginePoolOptions::new()
+        .connect(&db.url())
+        .await
+        .expect("connect");
+    sqlx::query(UNREADABLE_GENERATED_KEY_SQL)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let store = EngineStore::new(pool);
+    let row = Generated {
+        id: 0,
+        label: "unreadable key".into(),
+    };
+    assert!(Writer::<Generated>::insert(&store, &row).await.is_err());
+    assert_eq!(
+        Reader::<Generated>::count(&store, &Filter::all())
+            .await
+            .unwrap(),
+        0
+    );
+    drop(store);
+    db.close().await;
+}
+
+#[tokio::test]
+async fn upsert_encodes_once_without_decoding_its_input() {
+    use sc_storage::{Filter, Reader, StorageError, StorageRow, StorageValue as V, Writer};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering::SeqCst},
+    };
+    struct EncodeOnly(Arc<AtomicUsize>);
+    impl StorageRow for EncodeOnly {
+        const TABLE: &'static str = "encode_only";
+        const COLUMNS: &'static [&'static str] = &["id"];
+        const KEY_COLUMNS: &'static [&'static str] = &["id"];
+        fn encode(&self) -> Result<Vec<V>, StorageError> {
+            self.0.fetch_add(1, SeqCst);
+            Ok(vec![V::Integer(7)])
+        }
+        fn decode(_: Vec<V>) -> Result<Self, StorageError> {
+            Err(StorageError::invalid("upsert must not decode its input"))
+        }
+    }
+    let Some(db) = live_database().await else {
+        return;
+    };
+    let pool = EnginePoolOptions::new()
+        .connect(&db.url())
+        .await
+        .expect("connect");
+    sqlx::query("CREATE TABLE encode_only(id BIGINT PRIMARY KEY)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let store = EngineStore::new(pool);
+    let calls = Arc::new(AtomicUsize::new(0));
+    Writer::upsert(&store, &EncodeOnly(calls.clone()))
+        .await
+        .unwrap();
+    assert_eq!(calls.load(SeqCst), 1);
+    assert_eq!(
+        Reader::<EncodeOnly>::count(&store, &Filter::all())
+            .await
+            .unwrap(),
+        1
+    );
+    drop(store);
+    db.close().await;
+}
+
+#[tokio::test]
+async fn generated_null_placeholder_and_null_key_refusal() {
+    use sc_storage::{Reader, StorageError, StorageRow, StorageValue as V, Writer};
+    #[derive(Debug)]
+    struct GeneratedNull(Option<i64>);
+    impl StorageRow for GeneratedNull {
+        const TABLE: &'static str = "conformance_generated";
+        const COLUMNS: &'static [&'static str] = &["id", "label"];
+        const KEY_COLUMNS: &'static [&'static str] = &["id"];
+        const GENERATED_KEY: bool = true;
+        fn encode(&self) -> Result<Vec<V>, StorageError> {
+            Ok(vec![
+                self.0.map_or(V::Null, V::Integer),
+                V::Text("generated".into()),
+            ])
+        }
+        fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+            match values.as_slice() {
+                [V::Integer(id), V::Text(_)] => Ok(Self(Some(*id))),
+                _ => Err(StorageError::invalid("invalid generated row")),
+            }
+        }
+    }
+    #[derive(Debug)]
+    struct NullKey;
+    impl StorageRow for NullKey {
+        const TABLE: &'static str = "conformance_pairs";
+        const COLUMNS: &'static [&'static str] = &["tenant", "sequence", "payload"];
+        const KEY_COLUMNS: &'static [&'static str] = &["tenant", "sequence"];
+        fn encode(&self) -> Result<Vec<V>, StorageError> {
+            Ok(vec![V::Null, V::Integer(1), V::Blob(vec![])])
+        }
+        fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+            match values.as_slice() {
+                [V::Null, V::Integer(_), V::Blob(_)] => Ok(Self),
+                _ => Err(StorageError::invalid("invalid nullable key row")),
+            }
+        }
+    }
+    let Some(db) = live_database().await else {
+        return;
+    };
+    let pool = EnginePoolOptions::new()
+        .connect(&db.url())
+        .await
+        .expect("connect");
+    for statement in CREATE_STATEMENTS {
+        sqlx::query(sqlx::AssertSqlSafe(*statement))
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let store = EngineStore::new(pool);
+    let key = Writer::<GeneratedNull>::insert(&store, &GeneratedNull(None))
+        .await
+        .unwrap();
+    assert!(matches!(key.as_slice(), [V::Integer(_)]));
+    assert!(
+        Reader::<GeneratedNull>::get(&store, &key)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert_eq!(
+        Writer::<GeneratedNull>::upsert(&store, &GeneratedNull(None))
+            .await
+            .unwrap_err()
+            .code(),
+        "STO.INVALID"
+    );
+    assert_eq!(
+        Writer::<NullKey>::insert(&store, &NullKey)
+            .await
+            .unwrap_err()
+            .code(),
+        "STO.INVALID"
+    );
+    assert_eq!(
+        Writer::<NullKey>::upsert(&store, &NullKey)
+            .await
+            .unwrap_err()
+            .code(),
+        "STO.INVALID"
+    );
+    assert_eq!(
+        Reader::<NullKey>::get(&store, &[V::Null, V::Integer(1)])
+            .await
+            .unwrap_err()
+            .code(),
+        "STO.INVALID"
+    );
+    drop(store);
+    db.close().await;
+}

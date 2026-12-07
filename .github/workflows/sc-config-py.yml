@@ -11,6 +11,7 @@ on:
       - "integrate/**"
       - "integration/*"
       - "wave/*"
+      - "scratch/**"
       - "sprint/*"
       - "fix/*"
       - "hotfix/*"

@@ -125,12 +125,7 @@ class BuildReuseTests(unittest.TestCase):
             "lifecycle-signal",
         ):
             self.assertIn("run: just test " + selector, template)
-        for selector in (
-            "owned-process-windows",
-            "windows-hook-default",
-            "windows-hook-monty",
-            "windows-host-monty",
-        ):
+        for selector in ("owned-process-windows",):
             self.assertIn("run: just test " + selector, crates)
         self.assertIn("name: just lint and just test", crates)
         self.assertIn("template-${{ matrix.fixture }}-", template)

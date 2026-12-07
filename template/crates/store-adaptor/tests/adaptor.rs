@@ -3,10 +3,10 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use schema::{
-    EngineMembership, EngineStore, Membership, OpenConfig, RowRecord, StoreCode, StoreError,
-    MAX_PAIRING_ROWS, TableName, check_read_limit, check_write_limit,
+    EngineMembership, EngineStore, MAX_PAIRING_ROWS, Membership, OpenConfig, RowRecord, StoreCode,
+    StoreError, TableName, check_read_limit, check_write_limit,
 };
-use store_adaptor::{Rollup, TableFlags, aggregate_host, copy_rows, copy_shared_rows};
+use store_adaptor::{Rollup, TableFlags, copy_shared_rows};
 
 #[path = "../../schema/tests/common/mod.rs"]
 mod schema_membership;
@@ -69,11 +69,8 @@ impl MemoryStore {
 }
 
 impl EngineStore for MemoryStore {
-    fn open(
-        cfg: &OpenConfig,
-    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
-        let _ = cfg.target_text();
-        async move { Ok(Self::with_rows(Vec::new())) }
+    async fn open(_cfg: &OpenConfig) -> Result<Self, StoreError> {
+        Ok(Self::with_rows(Vec::new()))
     }
 
     fn read_rows(
@@ -248,15 +245,22 @@ fn empty_membership_names_nothing_one_sided() {
 }
 
 #[tokio::test]
-async fn copy_rows_moves_one_table_between_doubles() {
+async fn copy_shared_rows_moves_one_table_between_doubles() {
     let source = MemoryStore::with_rows(vec![
         row("widgets", r#"{"id":"w1","name":"bolt"}"#),
         row("local_notes", r#"{"note":"keep"}"#),
     ]);
     let dest = MemoryStore::with_rows(vec![row("remote_audit", r#"{"id":"a1"}"#)]);
-    copy_rows(&source, &dest, &TableName::new("widgets").expect("table"))
-        .await
-        .expect("copy");
+    let flags = TableFlags::from_membership(&Membership::empty(), "postgres").expect("flags");
+    copy_shared_rows(
+        &source,
+        &dest,
+        &TableName::new("widgets").expect("table"),
+        &flags,
+        &KeepRows,
+    )
+    .await
+    .expect("copy");
     let copied = dest
         .read_rows(&TableName::new("widgets").expect("table"))
         .await
@@ -304,8 +308,8 @@ async fn copy_shared_rows_refuses_one_sided_tables() {
             .await
             .expect_err(table);
         assert_eq!(err.code, StoreCode::NotFound);
-        assert!(!err.remediation().is_empty());
-        assert!(!err.is_retryable());
+        assert!(!err.code.remediation().is_empty());
+        assert!(!err.code.is_retryable());
     }
     assert_eq!(dest.write_count(), 1);
     assert!(
@@ -346,7 +350,7 @@ async fn copy_shared_rows_propagates_store_errors_without_a_partial_write() {
     .await
     .expect_err("write");
     assert_eq!(err.code, StoreCode::Unavailable);
-    assert!(err.is_retryable());
+    assert!(err.code.is_retryable());
     assert_eq!(dest.write_count(), 0);
     assert!(
         dest.read_rows(&TableName::new("widgets").expect("table"))
@@ -370,15 +374,9 @@ async fn copy_shared_rows_rejects_a_source_over_the_pairing_bound() {
     let source = MemoryStore::with_rows(rows);
     let remote = MemoryStore::with_rows(Vec::new());
 
-    let error = copy_shared_rows(
-        &source,
-        &remote,
-        &TableName::widgets(),
-        &flags,
-        &KeepRows,
-    )
-    .await
-    .expect_err("over-bound source");
+    let error = copy_shared_rows(&source, &remote, &TableName::widgets(), &flags, &KeepRows)
+        .await
+        .expect_err("over-bound source");
 
     assert_eq!(error.code, StoreCode::Query);
     assert!(error.message.contains(&MAX_PAIRING_ROWS.to_string()));
@@ -386,7 +384,7 @@ async fn copy_shared_rows_rejects_a_source_over_the_pairing_bound() {
 }
 
 #[tokio::test]
-async fn aggregate_host_writes_the_consumer_rollup() {
+async fn copy_shared_rows_writes_the_consumer_rollup() {
     let flags = TableFlags::from_membership(&template_membership(), "postgres").expect("flags");
     let host = MemoryStore::with_rows(vec![
         row("widgets", r#"{"id":"w1","name":"bolt"}"#),
@@ -394,7 +392,7 @@ async fn aggregate_host_writes_the_consumer_rollup() {
         row("local_notes", r#"{"note":"stay"}"#),
     ]);
     let remote = MemoryStore::with_rows(Vec::new());
-    aggregate_host(
+    copy_shared_rows(
         &host,
         &remote,
         &TableName::new("widgets").expect("table"),
@@ -424,13 +422,13 @@ async fn aggregate_host_writes_the_consumer_rollup() {
 }
 
 #[tokio::test]
-async fn aggregate_host_refuses_one_sided_tables_before_reading() {
+async fn rollup_refuses_one_sided_tables_before_reading() {
     let flags = TableFlags::from_membership(&template_membership(), "mysql").expect("flags");
     let host = MemoryStore::failing_read(StoreCode::Query, "should not be read");
     let remote = MemoryStore::failing_write(Vec::new(), StoreCode::Query, "should not be written");
     for table in ["local_notes", "remote_audit"] {
         let name = TableName::new(table).expect("table");
-        let err = aggregate_host(&host, &remote, &name, &flags, &CountRows)
+        let err = copy_shared_rows(&host, &remote, &name, &flags, &CountRows)
             .await
             .expect_err(table);
         assert_eq!(err.code, StoreCode::NotFound);
@@ -473,7 +471,7 @@ async fn move_paths_pass_one_sided_columns_to_rollup() {
     assert_eq!(copied.len(), 1);
 
     let remote = MemoryStore::with_rows(Vec::new());
-    aggregate_host(
+    copy_shared_rows(
         &host,
         &remote,
         &TableName::new("widgets").expect("table"),
@@ -498,7 +496,7 @@ async fn empty_host_still_writes_the_rollup() {
     let flags = TableFlags::from_membership(&Membership::empty(), "postgres").expect("flags");
     let host = MemoryStore::with_rows(Vec::new());
     let remote = MemoryStore::with_rows(Vec::new());
-    aggregate_host(
+    copy_shared_rows(
         &host,
         &remote,
         &TableName::new("widgets").expect("table"),

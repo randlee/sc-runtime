@@ -2,9 +2,8 @@
 
 Each library crate owns a TOML manifest under `boundaries/<crate>/`, enforced
 by `sc-lint lint sc-boundary` ([REQ-RUN-0005](../docs/requirements.md)).
-`[dependencies].allowed_dependents` is `sc-config-py` for `sc-config`, empty
-for `sc-config-py` and `sc-runtime`, and `sc-runtime` only for `sc-transport`
-and `sc-command`.
+Each manifest's `[dependencies].allowed_dependents` lists the permitted
+consumers of that crate.
 
 | Crate | Sprint that creates manifest |
 | --- | --- |
@@ -13,8 +12,9 @@ and `sc-command`.
 | `sc-command` | a-4 |
 | `sc-runtime` | a-5 |
 | `sc-runtime-db-sqlite` | b-1 |
-| `sc-cron` | b-3 |
-| `sc-cron-commands` | c-1 |
+| `sc-storage` | phase h |
+| `sc-runtime-db-sqlx` | phase h |
+| `sc-invoke` | phase h |
 
 Manifest format and forbidden edges are normative in `docs/requirements.md`
 (REQ-RUN-0005) and `docs/architecture.md`.
@@ -45,11 +45,3 @@ and `extra` while the manifest names only `facade_mismatch::present`.
 `sc-lint lint sc-boundary` on a copy of that tree exits 0. The shared test
 `tests/unit/boundaries/test_facade_matches_pub_use.py` (sc-lint test step
 `boundary-facades`) is the check that each manifest lists every export.
-
-Phase C adds `sc-cron-commands` with lean DTO-only defaults. Its independent
-`schema` feature enables only owner schema dependencies and command/schema;
-`scheduler` enables the native cron edge. Core/adapter manifests declare the
-canonical dev-only doubles in `crates/sc-cron-commands/tests/support/` and
-`tests/contracts/phase-c/`; these paths never enter production module graphs.
-Command and runtime retain forbidden outgoing cron/adapter edges, while the
-adapter is an allowed incoming dependent of command and optional cron.

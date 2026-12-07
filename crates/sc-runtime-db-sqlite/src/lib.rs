@@ -1,5 +1,5 @@
 //! SQLite substrate copied from atm-core at 08db61f4.
-#![cfg(any(feature = "async", feature = "blocking"))]
+#![cfg(any(feature = "async", feature = "sync"))]
 mod batch;
 mod constants;
 mod error;
@@ -28,12 +28,17 @@ const SQLITE_WRITER_REPLY_TIMEOUT: std::time::Duration = std::time::Duration::fr
 use test_util::HANG_GUARD as SQLITE_WRITER_REPLY_TIMEOUT;
 const SERVER_REQUEST_BUDGET: std::time::Duration = std::time::Duration::from_secs(3);
 
-#[cfg(feature = "async")]
-mod async_impl;
 #[cfg(all(test, feature = "async"))]
 mod test_rows;
 
-#[cfg(feature = "blocking")]
-mod blocking_impl;
 mod reply;
 mod transaction;
+
+mod ports;
+mod sql;
+#[cfg(feature = "async")]
+pub use ports::asynchronous::{SqlReader, SqlWriter, SqliteTx};
+#[cfg(feature = "sync")]
+pub use ports::sync;
+#[cfg(all(feature = "sync", not(feature = "async")))]
+pub use sync::{SqlReader, SqlWriter, SqliteTx};

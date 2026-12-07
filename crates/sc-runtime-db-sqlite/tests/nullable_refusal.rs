@@ -1,37 +1,44 @@
-#![cfg(any(feature = "async", feature = "blocking"))]
-use sc_runtime_db_sqlite::{
-    SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
-};
-use sc_storage::{StorageError, StorageErrorKind, StorageRow, StorageValue as V};
-use std::{path::Path, sync::Arc};
+#![cfg(any(feature = "async", feature = "sync"))]
+use sc_runtime_db_sqlite::{SharedDb, SqliteObservability, SqliteObservabilityEvent};
+use sc_storage::{StorageError, StorageRow, StorageValue as V};
+use std::sync::Arc;
 
-#[derive(Debug, Clone, PartialEq)]
-struct Nullable {
+#[derive(Debug, Clone)]
+struct Keyed {
+    key: V,
     n: i64,
-    value: String,
 }
-impl StorageRow for Nullable {
-    const TABLE: &'static str = "nullable_keys";
-    const COLUMNS: &'static [&'static str] = &["k", "n", "value"];
-    const KEY_COLUMNS: &'static [&'static str] = &["k", "n"];
+impl StorageRow for Keyed {
+    const TABLE: &'static str = "keyed";
+    const COLUMNS: &'static [&'static str] = &["k", "n"];
+    const KEY_COLUMNS: &'static [&'static str] = &["k"];
     fn encode(&self) -> Result<Vec<V>, StorageError> {
-        Ok(vec![
-            V::Null,
-            V::Integer(self.n),
-            V::Text(self.value.clone()),
-        ])
+        Ok(vec![self.key.clone(), V::Integer(self.n)])
     }
     fn decode(values: Vec<V>) -> Result<Self, StorageError> {
-        match <[V; 3]>::try_from(values) {
-            Ok([V::Null, V::Integer(n), V::Text(value)]) => Ok(Self { n, value }),
-            _ => Err(StorageError::new(
-                StorageErrorKind::Other,
-                "TEST.CODEC",
-                "invalid test row",
-                false,
-                "Supply the declared row fields.",
-            )),
+        match <[V; 2]>::try_from(values) {
+            Ok([key, V::Integer(n)]) => Ok(Self { key, n }),
+            _ => Err(StorageError::invalid("bad row")),
         }
+    }
+}
+#[derive(Debug)]
+struct Generated(V);
+impl StorageRow for Generated {
+    const TABLE: &'static str = "generated_keys";
+    const COLUMNS: &'static [&'static str] = &["id"];
+    const KEY_COLUMNS: &'static [&'static str] = &["id"];
+    const GENERATED_KEY: bool = true;
+    fn encode(&self) -> Result<Vec<V>, StorageError> {
+        Ok(vec![self.0.clone()])
+    }
+    fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+        Ok(Self(
+            values
+                .into_iter()
+                .next()
+                .ok_or_else(|| StorageError::invalid("missing id"))?,
+        ))
     }
 }
 struct Observer;
@@ -40,172 +47,96 @@ impl SqliteObservability for Observer {
         Ok(())
     }
 }
-fn fixture() -> (tempfile::TempDir, SharedDb, std::path::PathBuf) {
-    let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("nullable.sqlite");
-    let db = SharedDb::new(&path, Arc::new(Observer), SharedReadPoolConfig::default()).unwrap();
-    db.apply_schema("CREATE TABLE nullable_keys(k TEXT,n INTEGER CHECK(n>=0),value TEXT,UNIQUE(k,n)); CREATE TABLE audit(n INTEGER); CREATE TRIGGER refuse BEFORE DELETE ON nullable_keys WHEN old.n=1 BEGIN INSERT INTO audit VALUES(old.n); SELECT RAISE(IGNORE); END;").unwrap();
-    (directory, db, path)
+fn fixture() -> SharedDb {
+    let db = SharedDb::open_in_memory_with_observability(Arc::new(Observer)).unwrap();
+    db.apply_schema("CREATE TABLE keyed(k TEXT PRIMARY KEY, n INTEGER CHECK(n>=0)); CREATE TABLE generated_keys(id INTEGER PRIMARY KEY)")
+        .unwrap();
+    db
 }
-fn row(n: i64, value: &str) -> Nullable {
-    Nullable {
-        n,
-        value: value.into(),
-    }
+fn row(key: V, n: i64) -> Keyed {
+    Keyed { key, n }
 }
-fn assert_refused(path: &Path, result: Result<(), StorageError>) {
-    let connection = rusqlite::Connection::open(path).unwrap();
-    assert_eq!(
-        connection
-            .query_row(
-                "SELECT count(*) FROM nullable_keys WHERE k IS NULL AND n=1",
-                [],
-                |r| r.get::<_, i64>(0)
-            )
-            .unwrap(),
-        1,
-        "a refused replacement must not duplicate the full logical key"
-    );
-    assert_eq!(
-        connection
-            .query_row(
-                "SELECT value FROM nullable_keys WHERE k IS NULL AND n=1",
-                [],
-                |r| r.get::<_, String>(0)
-            )
-            .unwrap(),
-        "old"
-    );
-    assert_eq!(
-        connection
-            .query_row("SELECT count(*) FROM audit", [], |r| r.get::<_, i64>(0))
-            .unwrap(),
-        0,
-        "refused replacement must roll back trigger writes"
-    );
-    let error = result.unwrap_err();
-    assert_eq!(error.kind(), StorageErrorKind::Constraint);
-    assert_eq!(error.code(), "DBSQ.SQLITE");
-    assert!(!error.retryable());
-    assert!(std::error::Error::source(&error).is_none());
+fn native(error: &StorageError) -> &rusqlite::Error {
+    std::error::Error::source(error)
+        .expect("native failure source")
+        .downcast_ref::<rusqlite::Error>()
+        .expect("original SQLite error")
 }
-#[cfg(feature = "async")]
-#[tokio::test]
-async fn refused_nullable_replacement_keeps_one_row_and_rolls_back_trigger() {
-    use sc_storage::Storage;
-    let _guard = hexide_testing::HangGuard::new();
-    let (_directory, db, path) = fixture();
-    db.write(&row(1, "old")).await.unwrap();
-    db.write(&row(2, "keep")).await.unwrap();
-    let result = db.write(&row(1, "refused")).await;
-    assert_refused(&path, result);
-    db.write(&row(2, "new")).await.unwrap();
-    let mut rows = db.read_all().await.unwrap();
-    rows.sort_by_key(|r: &Nullable| r.n);
-    assert_eq!(rows, [row(1, "old"), row(2, "new")]);
-}
-#[cfg(feature = "blocking")]
-#[test]
-fn blocking_refused_nullable_replacement_keeps_one_row_and_rolls_back_trigger() {
-    use sc_storage::blocking::BlockingStorage;
-    let _guard = hexide_testing::HangGuard::new();
-    let (_directory, db, path) = fixture();
-    db.write(&row(1, "old")).unwrap();
-    db.write(&row(2, "keep")).unwrap();
-    let result = db.write(&row(1, "refused"));
-    assert_refused(&path, result);
-    db.write(&row(2, "new")).unwrap();
-    let mut rows = db.read_all().unwrap();
-    rows.sort_by_key(|r: &Nullable| r.n);
-    assert_eq!(rows, [row(1, "old"), row(2, "new")]);
+fn invalid(error: StorageError) {
+    assert_eq!(error.code(), "STO.INVALID");
 }
 
-fn assert_adapter_owned(error: StorageError) {
-    assert_eq!(error.kind(), StorageErrorKind::RolledBack);
-    let error = std::error::Error::source(&error)
-        .unwrap()
-        .downcast_ref::<StorageError>()
-        .unwrap();
-    assert_eq!(error.kind(), StorageErrorKind::Constraint);
-    assert_eq!(error.code(), "DBSQ.SQLITE");
-    assert!(!error.retryable());
-    assert!(
-        std::error::Error::source(error).is_none(),
-        "a successful nullable-key lookup did not produce a native SQLite failure"
-    );
-}
-fn native_source(error: &StorageError) -> &rusqlite::Error {
-    assert_eq!(error.kind(), StorageErrorKind::RolledBack);
-    let error = std::error::Error::source(error)
-        .unwrap()
-        .downcast_ref::<StorageError>()
-        .unwrap();
-    std::error::Error::source(error)
-        .expect("actual native failure source")
-        .downcast_ref::<rusqlite::Error>()
-        .expect("original rusqlite error")
-}
-#[cfg(feature = "async")]
-async fn insert(db: &SharedDb, value: Nullable) -> Result<(), StorageError> {
-    let spec = sc_storage::TransactionSpec::new(
-        "nullable provenance",
-        sc_storage::TransactionMode::ReadWrite,
-    );
-    sc_storage::AtomicStorage::transaction(db, &spec, |tx| {
-        let value = value.clone();
-        Box::pin(async move { tx.insert(&value).await })
-    })
-    .await
-}
 #[cfg(feature = "async")]
 #[tokio::test]
-async fn nullable_insert_refusal_is_adapter_owned_and_native_failures_retain_sources() {
-    use sc_storage::Storage;
-    let _guard = hexide_testing::HangGuard::new();
-    let (_directory, db, _path) = fixture();
-    db.write(&row(1, "old")).await.unwrap();
-    assert_adapter_owned(insert(&db, row(1, "duplicate")).await.unwrap_err());
+async fn async_null_keys_are_refused_and_native_insert_errors_keep_sources() {
+    use sc_storage::{Reader, Transactional, Tx, Writer};
+    let db = fixture();
     assert_eq!(
-        <SharedDb as Storage<Nullable>>::read_all(&db)
+        db.insert(&Generated(V::Null)).await.unwrap(),
+        vec![V::Integer(1)]
+    );
+    invalid(db.upsert(&Generated(V::Null)).await.unwrap_err());
+    invalid(
+        <SharedDb as Reader<Keyed>>::get(&db, &[V::Null])
             .await
-            .unwrap(),
-        [row(1, "old")]
+            .unwrap_err(),
     );
-    let check = insert(&db, row(-1, "native check")).await.unwrap_err();
+    invalid(
+        <SharedDb as Writer<Keyed>>::delete(&db, &[V::Null])
+            .await
+            .unwrap_err(),
+    );
+    invalid(db.upsert(&row(V::Null, 1)).await.unwrap_err());
+    let insert = |value: Keyed| {
+        Transactional::transaction(&db, move |tx| {
+            let value = value.clone();
+            Box::pin(async move { Tx::insert(tx, &value).await.map(|_| ()) })
+        })
+    };
+    invalid(insert(row(V::Null, 1)).await.unwrap_err());
+    insert(row(V::Text("duplicate".into()), 1)).await.unwrap();
+    let duplicate = insert(row(V::Text("duplicate".into()), 2))
+        .await
+        .unwrap_err();
     assert_eq!(
-        native_source(&check).sqlite_error().unwrap().extended_code,
+        native(&duplicate).sqlite_error().unwrap().extended_code,
+        rusqlite::ffi::SQLITE_CONSTRAINT_PRIMARYKEY
+    );
+    let check = insert(row(V::Text("key".into()), -1)).await.unwrap_err();
+    assert_eq!(
+        native(&check).sqlite_error().unwrap().extended_code,
         rusqlite::ffi::SQLITE_CONSTRAINT_CHECK
     );
-    db.apply_schema("DROP TABLE nullable_keys").unwrap();
-    let select = insert(&db, row(3, "native select")).await.unwrap_err();
-    assert!(native_source(&select).to_string().contains("no such table"));
+    db.apply_schema("DROP TABLE keyed").unwrap();
+    let missing = insert(row(V::Text("key".into()), 1)).await.unwrap_err();
+    assert!(native(&missing).to_string().contains("no such table"));
 }
-#[cfg(feature = "blocking")]
-fn blocking_insert(db: &SharedDb, value: &Nullable) -> Result<(), StorageError> {
-    let spec = sc_storage::TransactionSpec::new(
-        "nullable provenance",
-        sc_storage::TransactionMode::ReadWrite,
-    );
-    sc_storage::blocking::BlockingAtomicStorage::transaction(db, spec, |tx| tx.insert(value))
-}
-#[cfg(feature = "blocking")]
+
+#[cfg(feature = "sync")]
 #[test]
-fn blocking_nullable_insert_refusal_is_adapter_owned_and_native_failures_retain_sources() {
-    use sc_storage::blocking::BlockingStorage;
-    let _guard = hexide_testing::HangGuard::new();
-    let (_directory, db, _path) = fixture();
-    db.write(&row(1, "old")).unwrap();
-    assert_adapter_owned(blocking_insert(&db, &row(1, "duplicate")).unwrap_err());
+fn sync_null_keys_are_refused_and_native_insert_errors_keep_sources() {
+    use sc_storage::sync::{Reader, Transactional, Tx, Writer};
+    let db = fixture();
+    assert_eq!(db.insert(&Generated(V::Null)).unwrap(), vec![V::Integer(1)]);
+    invalid(db.upsert(&Generated(V::Null)).unwrap_err());
+    invalid(<SharedDb as Reader<Keyed>>::get(&db, &[V::Null]).unwrap_err());
+    invalid(<SharedDb as Writer<Keyed>>::delete(&db, &[V::Null]).unwrap_err());
+    invalid(db.upsert(&row(V::Null, 1)).unwrap_err());
+    let insert =
+        |value: Keyed| Transactional::transaction(&db, |tx| Tx::insert(tx, &value).map(|_| ()));
+    invalid(insert(row(V::Null, 1)).unwrap_err());
+    insert(row(V::Text("duplicate".into()), 1)).unwrap();
+    let duplicate = insert(row(V::Text("duplicate".into()), 2)).unwrap_err();
     assert_eq!(
-        <SharedDb as BlockingStorage<Nullable>>::read_all(&db).unwrap(),
-        [row(1, "old")]
+        native(&duplicate).sqlite_error().unwrap().extended_code,
+        rusqlite::ffi::SQLITE_CONSTRAINT_PRIMARYKEY
     );
-    let check = blocking_insert(&db, &row(-1, "native check")).unwrap_err();
+    let check = insert(row(V::Text("key".into()), -1)).unwrap_err();
     assert_eq!(
-        native_source(&check).sqlite_error().unwrap().extended_code,
+        native(&check).sqlite_error().unwrap().extended_code,
         rusqlite::ffi::SQLITE_CONSTRAINT_CHECK
     );
-    db.apply_schema("DROP TABLE nullable_keys").unwrap();
-    let select = blocking_insert(&db, &row(3, "native select")).unwrap_err();
-    assert!(native_source(&select).to_string().contains("no such table"));
+    db.apply_schema("DROP TABLE keyed").unwrap();
+    let missing = insert(row(V::Text("key".into()), 1)).unwrap_err();
+    assert!(native(&missing).to_string().contains("no such table"));
 }

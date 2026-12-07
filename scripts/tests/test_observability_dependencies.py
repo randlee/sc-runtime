@@ -5,9 +5,6 @@ from pathlib import Path
 import unittest
 from unittest import mock
 import subprocess
-import json
-import shutil
-import tempfile
 
 SPEC = importlib.util.spec_from_file_location(
     "observability_dependencies",
@@ -35,11 +32,10 @@ class TestingManifestTests(unittest.TestCase):
             "package"
         ]["version"]
         for path in excluded:
-            if path != "crates/sc-cron/Cargo.toml":
-                with self.subTest(path=path):
-                    CHECK.check_testing_manifest(
-                        tomllib.loads((CHECK.ROOT / path).read_text()), version
-                    )
+            with self.subTest(path=path):
+                CHECK.check_testing_manifest(
+                    tomllib.loads((CHECK.ROOT / path).read_text()), version
+                )
 
     def test_exclusion_does_not_allow_another_unversioned_or_misaligned_path(self):
         for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
@@ -107,43 +103,6 @@ def graph(owner, package, transitive=False, kind=None):
 
 
 class ObservabilityDependencies(unittest.TestCase):
-    def test_isolated_cron_logging_consumer(self):
-        fixture = CHECK.ROOT / "crates/sc-cron/tests/fixtures/logging_consumer"
-        with tempfile.TemporaryDirectory(prefix="cron-logging-consumer-") as directory:
-            root = Path(directory)
-            shutil.copytree(fixture / "tests", root / "tests")
-            manifest = (
-                (fixture / "Cargo.toml")
-                .read_text()
-                .replace('"../../.."', json.dumps(str(CHECK.ROOT / "crates/sc-cron")))
-                .replace(
-                    '"../../../../sc-storage"',
-                    json.dumps(str(CHECK.ROOT / "crates/sc-storage")),
-                )
-            )
-            (root / "Cargo.toml").write_text(manifest)
-            metadata = CHECK.run_metadata(
-                ["cargo", "metadata", "--offline", "--format-version", "1"],
-                root,
-                "isolated logging consumer",
-            )
-            CHECK.check_isolated_graph(metadata)
-            consumer = next(
-                p for p in metadata["packages"] if p["name"] == "cron-logging-consumer"
-            )
-            self.assertNotIn(
-                "sc-command", [d["name"] for d in consumer["dependencies"]]
-            )
-            result = CHECK._owned.run(
-                ["cargo", "test", "--offline"],
-                cwd=root,
-                timeout=None,
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
     def test_actual_workspace_normal_and_build_graph_for_all_libraries(self):
         metadata = CHECK.resolved_metadata()
         for owner in CHECK.OWNERS:
@@ -192,85 +151,6 @@ class ObservabilityDependencies(unittest.TestCase):
                     {"dependencies": {"sc-observability-types": spec}}
                 )
 
-    def test_cron_contract_edge_is_exact(self):
-        import copy
-
-        edge = {"version": "0.5.0", "path": "../sc-command", "default-features": False}
-        good = {"dependencies": {"sc-command": edge}}
-        CHECK.check_cron_manifest(good)
-        variants = [
-            {"dependencies": {"sc-command": {**edge, "version": "0.1.1"}}},
-            {"dependencies": {"sc-command": {**edge, "features": ["server"]}}},
-            {"dependencies": {"sc-command": {**edge, "default-features": True}}},
-            {"dependencies": {"alias": {**edge, "package": "sc-command"}}},
-            {
-                **copy.deepcopy(good),
-                "build-dependencies": {"alias": {"package": "sc-command"}},
-            },
-            {
-                **copy.deepcopy(good),
-                "target": {
-                    "cfg(unix)": {"dependencies": {"alias": {"package": "sc-command"}}}
-                },
-            },
-            {**copy.deepcopy(good), "features": {"bad": ["sc-command/server"]}},
-        ]
-        for variant in variants:
-            with self.subTest(variant=variant), self.assertRaises(ValueError):
-                CHECK.check_cron_manifest(variant)
-
-    def test_cron_dev_command_follows_affected_package_version(self):
-        edge = {"version": "0.5.0", "path": "../sc-command", "default-features": False}
-        good = {
-            "dependencies": {"sc-command": edge},
-            "dev-dependencies": {"sc-command": {**edge, "features": ["test-util"]}},
-        }
-        CHECK.check_cron_manifest(good)
-        good["dev-dependencies"]["sc-command"]["version"] = "0.1.1"
-        with self.assertRaisesRegex(ValueError, "frozen package version"):
-            CHECK.check_cron_manifest(good)
-
-    def test_only_checkout_dev_self_may_omit_path_version(self):
-        import copy
-
-        good = {
-            "dependencies": {
-                "sc-command": {
-                    "version": "0.5.0",
-                    "path": "../sc-command",
-                    "default-features": False,
-                }
-            },
-            "dev-dependencies": {
-                "sc-cron": {"path": ".", "features": ["test-utils", "blocking"]}
-            },
-        }
-        CHECK.check_cron_manifest(good)
-        for spec in (
-            {"path": "."},
-            {"path": ".", "features": ["test-utils"]},
-            {"path": ".", "features": ["test-utils", "monty"]},
-            {"path": ".", "features": ["test-utils"], "version": "0.1.0"},
-            {"path": ".", "features": ["test-utils"], "version": "0.1.1"},
-        ):
-            bad = copy.deepcopy(good)
-            bad["dev-dependencies"]["sc-cron"] = spec
-            with (
-                self.subTest(spec=spec),
-                self.assertRaisesRegex(ValueError, "workspace"),
-            ):
-                CHECK.check_cron_manifest(bad)
-        bad = copy.deepcopy(good)
-        bad["target"] = {
-            "cfg(unix)": {
-                "dev-dependencies": {
-                    "sc-cron": {"path": ".", "features": ["test-utils"]}
-                }
-            }
-        }
-        with self.assertRaisesRegex(ValueError, "workspace"):
-            CHECK.check_cron_manifest(bad)
-
     def test_mixed_edge_still_rejects_normal_reachability(self):
         metadata = graph("sc-runtime", "sc-observability")
         metadata["resolve"]["nodes"][0]["deps"][0]["dep_kinds"].append(
@@ -278,95 +158,6 @@ class ObservabilityDependencies(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "sc-observability"):
             CHECK.check_graph(metadata, "sc-runtime")
-
-    def test_isolated_cron_rejects_server_feature_and_server_packages(self):
-        metadata = graph("sc-cron", "sc-command")
-        CHECK.check_isolated_graph(metadata)
-        for feature in ("server", "test-util"):
-            metadata["resolve"]["nodes"][2]["features"] = [feature]
-            with (
-                self.subTest(feature=feature),
-                self.assertRaisesRegex(ValueError, "activates"),
-            ):
-                CHECK.check_isolated_graph(metadata)
-        for name in ("axum", "rmcp"):
-            with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
-                CHECK.check_isolated_graph(graph("sc-cron", name, transitive=True))
-
-    def test_adapter_is_enforced_by_main_owner_loop(self):
-        for kind in (None, "build", "dev"):
-            metadata = graph("sc-cron-commands", "sc-observability-otlp", True, kind)
-            for owner in CHECK.OWNERS:
-                if owner != "sc-cron-commands":
-                    metadata["packages"].append({"id": owner, "name": owner})
-                    metadata["resolve"]["nodes"].append({"id": owner, "deps": []})
-            with (
-                self.subTest(kind=kind),
-                mock.patch.object(CHECK, "resolved_metadata", return_value=metadata),
-                mock.patch.object(CHECK, "check_isolated_features"),
-                mock.patch("builtins.print"),
-            ):
-                if kind == "dev":
-                    CHECK.main()
-                else:
-                    with self.assertRaisesRegex(
-                        ValueError, "sc-cron-commands.*sc-observability-otlp"
-                    ):
-                        CHECK.main()
-
-    def test_isolated_adapter_preserves_optional_scheduler_and_lean_defaults(self):
-        owner = "sc-cron-commands"
-        for name in ("sc-cron", "rusqlite", "tokio", "monty"):
-            for features in ((), ("schema",)):
-                with (
-                    self.subTest(name=name, features=features),
-                    self.assertRaisesRegex(ValueError, name),
-                ):
-                    CHECK.check_isolated_graph(
-                        graph(owner, name, True), owner, features
-                    )
-            CHECK.check_isolated_graph(graph(owner, name, True), owner, ("scheduler",))
-        for features in ((), ("scheduler",), ("schema", "monty")):
-            for name in ("axum", "rmcp", "sc-runtime"):
-                with (
-                    self.subTest(name=name, features=features),
-                    self.assertRaisesRegex(ValueError, name),
-                ):
-                    CHECK.check_isolated_graph(
-                        graph(owner, name, True), owner, features
-                    )
-            metadata = graph(owner, "sc-command")
-            metadata["resolve"]["nodes"][2]["features"] = ["server"]
-            with self.assertRaisesRegex(ValueError, "activates command"):
-                CHECK.check_isolated_graph(metadata, owner, features)
-
-    def test_isolated_feature_runner_covers_adapter_configurations(self):
-        seen = []
-
-        def resolve(_command, root, _context):
-            import tomllib
-
-            manifest = tomllib.loads((root / "Cargo.toml").read_text())
-            owner, spec = next(iter(manifest["dependencies"].items()))
-            seen.append((owner, tuple(spec["features"])))
-            return graph(owner, "sc-command")
-
-        with mock.patch.object(CHECK, "run_metadata", side_effect=resolve):
-            CHECK.check_isolated_features()
-        adapter = {features for owner, features in seen if owner == "sc-cron-commands"}
-        self.assertEqual(
-            adapter,
-            {
-                (),
-                ("schema",),
-                ("scheduler",),
-                ("schema", "scheduler"),
-                ("monty",),
-                ("schema", "monty"),
-            },
-        )
-        self.assertIn(("sc-cron", ()), seen)
-        self.assertIn(("sc-cron", ("monty",)), seen)
 
     def test_metadata_timeout_uses_validated_tree_owner(self):
         with mock.patch.object(
@@ -378,23 +169,6 @@ class ObservabilityDependencies(unittest.TestCase):
                 CHECK.run_metadata(["cargo"], ".", "workspace", timeout=1)
             self.assertEqual(run.call_args.kwargs["timeout"], 1)
             self.assertEqual(run.call_args.kwargs["stdin"], subprocess.DEVNULL)
-
-    def test_default_and_monty_timeouts_report_probe(self):
-        for fail_on, label in ((1, "default"), (2, "Monty")):
-
-            def run(*args):
-                run.calls += 1
-                if run.calls == fail_on:
-                    raise RuntimeError(args[2] + ": timed out")
-                return graph("sc-cron", "sc-command")
-
-            run.calls = 0
-            with (
-                self.subTest(label=label),
-                mock.patch.object(CHECK, "run_metadata", side_effect=run),
-            ):
-                with self.assertRaisesRegex(RuntimeError, label + ".*timed out"):
-                    CHECK.check_isolated_features()
 
     def test_missing_root_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "expected one package identity"):

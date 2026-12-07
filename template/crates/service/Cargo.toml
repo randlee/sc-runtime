@@ -9,15 +9,6 @@ repository.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 
-[features]
-{% if db == "none" %}
-default = [{% if cron_commands %}"cron-commands"{% endif %}]
-{% else %}
-default = ["general-db"{% if cron_commands %}, "cron-commands"{% endif %}]
-{% endif %}
-general-db = []
-cron-commands = ["dep:sc-cron-commands"]
-
 [dependencies]
 api-types = { path = "../api-types", version = "0.1.1" }
 {% if db != "none" %}
@@ -35,11 +26,7 @@ store-adaptor = { path = "../store-adaptor", version = "0.1.1" }
 {% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
 sc-runtime-db-sqlite.workspace = true
 {% endif %}
-{% if db == "sqlite-postgres" or db == "sqlite-mysql" %}
-tokio = { workspace = true, features = ["sync"] }
-{% endif %}
 sc-command.workspace = true
-sc-cron-commands = { workspace = true, features = ["schema"], optional = true }
 serde_json.workspace = true
 
 [dev-dependencies]
@@ -48,8 +35,4 @@ tokio = { workspace = true, features = ["macros", "rt"] }
 {% endif %}
 {% if db == "sqlite" %}
 tempfile = "3"
-{% endif %}
-{% if db == "sqlite-postgres" or db == "sqlite-mysql" %}
-tempfile = "3"
-tokio = { workspace = true, features = ["macros", "rt"] }
 {% endif %}

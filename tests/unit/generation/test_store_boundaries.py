@@ -3,9 +3,6 @@
 import contextlib
 import importlib.util
 import io
-import json
-import runpy
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -65,40 +62,6 @@ class StoreBoundaryLayoutTests(unittest.TestCase):
         self.assertFalse((crates / "store-mysql").exists())
         self.checks.store_boundaries(crates)
 
-    def test_only_paired_generated_layouts_expose_scheduled_sync(self):
-        if shutil.which("cargo") is None:
-            self.skipTest("cargo is not installed")
-        driver = runpy.run_path(str(ROOT / "scripts" / "new_project.py"))
-        with tempfile.TemporaryDirectory(prefix="sync-layouts-") as temporary:
-            root = Path(temporary)
-            for db, fixture_name, layout, paired in (
-                ("none", "none.json", "none/none.rs", False),
-                ("sqlite", "sqlite-no-mcp.json", "sqlite/sqlite.rs", False),
-                (
-                    "sqlite-postgres",
-                    "sqlite-postgres.json",
-                    "sqlite-remote/sqlite-postgres.rs",
-                    True,
-                ),
-            ):
-                with self.subTest(db=db):
-                    fixture = json.loads(
-                        (ROOT / "wizard" / "fixtures" / fixture_name).read_text(
-                            encoding="utf-8"
-                        )
-                    )
-                    values = driver["write_values"](fixture)
-                    self.addCleanup(values.unlink, missing_ok=True)
-                    destination = root / db
-                    driver["cargo_generate"](
-                        ROOT, destination, fixture["project_name"], values
-                    )
-                    source = destination / "crates/service/src/layouts" / layout
-                    self.assertEqual(
-                        "sync_shared_widgets" in source.read_text(encoding="utf-8"),
-                        paired,
-                    )
-
     def test_lifetime_does_not_hide_comments_or_sql(self):
         source = self.root / "crates/store-postgres/src/lib.rs"
         source.parent.mkdir(parents=True)
@@ -135,17 +98,44 @@ class StoreBoundaryLayoutTests(unittest.TestCase):
         lib = store / "src" / "lib.rs"
         lib.parent.mkdir(parents=True)
         lib.write_text(
-            source.replace(
-                "schema::widget_from_payload(", "other::widget_from_payload("
-            ),
+            source.replace("async fn write_rows(", "async fn write_batch(", 1),
             encoding="utf-8",
         )
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
             self.checks.store_boundaries(crates)
         self.assertIn(
-            "store-mysql missing schema::widget_from_payload(", stderr.getvalue()
+            "store-mysql missing local write_rows implementation", stderr.getvalue()
         )
+
+    def test_shared_widget_guard_is_required(self):
+        crates = link_stores(self.root, ("store-sqlite",))
+        store = crates / "store-sqlite"
+        source = (store / "src" / "lib.rs").read_text(encoding="utf-8")
+        store.unlink()
+        lib = store / "src" / "lib.rs"
+        lib.parent.mkdir(parents=True)
+        lib.write_text(
+            source.replace("table.require_widgets()?;", "", 2),
+            encoding="utf-8",
+        )
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
+            self.checks.store_boundaries(crates)
+        self.assertIn("store-sqlite missing table.require_widgets()", stderr.getvalue())
+
+    def test_generic_store_operation_is_rejected_from_schema(self):
+        crates = link_stores(self.root, ("store-sqlite",))
+        schema = crates / "schema"
+        source = (schema / "src" / "lib.rs").read_text(encoding="utf-8")
+        schema.unlink()
+        lib = schema / "src" / "lib.rs"
+        lib.parent.mkdir(parents=True)
+        lib.write_text(source + "\npub async fn read_rows() {}\n", encoding="utf-8")
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
+            self.checks.store_boundaries(crates)
+        self.assertIn("schema still defines generic read_rows", stderr.getvalue())
 
     def test_duplicate_schema_helper_is_rejected(self):
         crates = link_stores(self.root, ("store-sqlite",))

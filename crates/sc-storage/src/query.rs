@@ -1,201 +1,152 @@
-use crate::{StorageError, StorageRow, StorageValue, validate_row_type};
-
-/// Operators of the initial bounded query contract.
+use crate::{StorageError, StorageRow, StorageValue};
+use sc_lint_attributes::sc_lint as sc_record;
+#[derive(Clone, Copy, Debug)]
+#[sc_record(record("REQ-STO-0103"))]
+pub enum Dir {
+    Asc,
+    Desc,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum FilterOperator {
-    /// Equal. A null operand matches nothing.
+#[sc_record(record("REQ-STO-0103"))]
+pub enum Op {
     Eq,
-    /// Less than.
+    Ne,
     Lt,
-    /// Less than or equal.
     Le,
-    /// Greater than.
     Gt,
-    /// Greater than or equal.
     Ge,
-    /// Member of the operand list; an empty list matches nothing.
     In,
-    /// The stored column is null; takes no operand.
+    Like,
     IsNull,
-    /// The stored column is not null; takes no operand.
     IsNotNull,
 }
-
-/// Checked condition with private representation.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Condition {
-    column: String,
-    operator: FilterOperator,
-    values: Vec<StorageValue>,
-}
-
-impl Condition {
-    /// Builds a condition for a row type. Comparisons take one value, In any
-    /// number, and IsNull/IsNotNull none.
-    ///
-    /// # Errors
-    /// Returns the recorded row/column/value or filter-size validation error.
-    pub fn new<T: StorageRow>(
-        column: impl Into<String>,
-        operator: FilterOperator,
-        values: Vec<StorageValue>,
-    ) -> Result<Self, StorageError> {
-        let condition = Self {
-            column: column.into(),
-            operator,
-            values,
-        };
-        condition.validate::<T>()?;
-        Ok(condition)
-    }
-
-    /// Builds a null test without a bound operand.
-    ///
-    /// # Errors
-    /// Returns the recorded row-description or unknown-column error.
-    pub fn is_null<T: StorageRow>(column: impl Into<String>) -> Result<Self, StorageError> {
-        Self::new::<T>(column, FilterOperator::IsNull, Vec::new())
-    }
-
-    /// Builds a non-null test without a bound operand.
-    ///
-    /// # Errors
-    /// Returns the recorded row-description or unknown-column error.
-    pub fn is_not_null<T: StorageRow>(column: impl Into<String>) -> Result<Self, StorageError> {
-        Self::new::<T>(column, FilterOperator::IsNotNull, Vec::new())
-    }
-
-    /// Column identifier, never SQL text.
-    #[must_use]
-    pub fn column(&self) -> &str {
-        &self.column
-    }
-    /// Comparison or null-test operator.
-    #[must_use]
-    pub const fn operator(&self) -> FilterOperator {
-        self.operator
-    }
-    /// Bound operands in their original order.
-    #[must_use]
-    pub fn values(&self) -> &[StorageValue] {
-        &self.values
-    }
-
-    fn validate<T: StorageRow>(&self) -> Result<(), StorageError> {
-        check_column::<T>(&self.column)?;
-        let valid = match self.operator {
-            FilterOperator::In => true,
-            FilterOperator::IsNull | FilterOperator::IsNotNull => self.values.is_empty(),
-            _ => self.values.len() == 1,
-        };
-        if !valid {
-            return Err(StorageError::invalid(
-                "STO.INVALID_VALUE",
-                "operator operand count is invalid",
-            ));
+macro_rules! value_filters {
+    ($($name:ident => $op:ident),*) => { $(
+        pub fn $name(self, col: &str, value: StorageValue) -> Self {
+            self.push(col, Op::$op, vec![value])
         }
-        check_size(self.values.len())?;
-        self.values.iter().try_for_each(StorageValue::validate)
-    }
+    )* };
 }
-
-/// AND of checked conditions. An empty filter selects every row.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Filter {
-    conditions: Vec<Condition>,
-}
-
+#[derive(Clone, Debug, Default)]
+#[sc_record(record("REQ-STO-0103"))]
+pub struct Filter(Vec<(String, Op, Vec<StorageValue>)>);
 impl Filter {
-    /// Builds a filter with at most 1,000 bound values in total.
-    ///
-    /// # Errors
-    /// Returns `STO.FILTER_TOO_LARGE` if the combined operands exceed that bound.
-    pub fn new(conditions: Vec<Condition>) -> Result<Self, StorageError> {
-        let filter = Self { conditions };
-        check_size(filter.conditions.iter().fold(0usize, |count, condition| {
-            count.saturating_add(condition.values.len())
-        }))?;
-        Ok(filter)
+    pub fn all() -> Self {
+        Self::default()
     }
-
-    /// Conditions of this AND filter.
-    #[must_use]
-    pub fn conditions(&self) -> &[Condition] {
-        &self.conditions
+    fn push(mut self, col: &str, op: Op, values: Vec<StorageValue>) -> Self {
+        self.0.push((col.into(), op, values));
+        self
     }
-
-    /// Rechecks column membership for the row type used in a storage call.
-    ///
-    /// # Errors
-    /// Returns the recorded row/column/value or filter-size validation error.
-    pub fn validate<T: StorageRow>(&self) -> Result<(), StorageError> {
-        validate_row_type::<T>()?;
-        self.conditions
+    value_filters!(eq => Eq, ne => Ne, lt => Lt, le => Le, gt => Gt, ge => Ge, like => Like);
+    pub fn r#in(self, col: &str, values: Vec<StorageValue>) -> Self {
+        self.push(col, Op::In, values)
+    }
+    pub fn is_null(self, col: &str) -> Self {
+        self.push(col, Op::IsNull, vec![])
+    }
+    pub fn is_not_null(self, col: &str) -> Self {
+        self.push(col, Op::IsNotNull, vec![])
+    }
+    pub fn terms(&self) -> impl Iterator<Item = (&str, Op, &[StorageValue])> {
+        self.0
             .iter()
-            .try_for_each(Condition::validate::<T>)
+            .map(|(c, o, v)| (c.as_str(), *o, v.as_slice()))
     }
-}
-
-/// One required order; ties use the row's ascending full key.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Order {
-    column: String,
-    descending: bool,
-}
-
-impl Order {
-    /// Builds a checked order; false is ascending, true descending.
-    ///
-    /// # Errors
-    /// Returns `STO.INVALID_ROW_TYPE` or `STO.UNKNOWN_COLUMN`.
-    pub fn new<T: StorageRow>(
-        column: impl Into<String>,
-        descending: bool,
-    ) -> Result<Self, StorageError> {
-        let order = Self {
-            column: column.into(),
-            descending,
-        };
-        order.validate::<T>()?;
-        Ok(order)
+    /// Builds the full primary-key predicate in declared key order.
+    pub fn key<T: StorageRow>(keys: &[StorageValue]) -> Result<Self, StorageError> {
+        T::check()?;
+        if keys.len() != T::KEY_COLUMNS.len() || keys.contains(&StorageValue::Null) {
+            return Err(StorageError::invalid("invalid key width or NULL part"));
+        }
+        keys.iter().try_for_each(StorageValue::validate)?;
+        Ok(T::KEY_COLUMNS
+            .iter()
+            .zip(keys)
+            .fold(Self::all(), |f, (c, v)| f.eq(c, v.clone())))
     }
-    /// Order-column identifier.
-    #[must_use]
-    pub fn column(&self) -> &str {
-        &self.column
-    }
-    /// Whether to reverse the primary order. Full-key ties still sort ascending.
-    #[must_use]
-    pub const fn is_descending(&self) -> bool {
-        self.descending
-    }
-    /// Rechecks order-column membership for the row type of a storage call.
-    ///
-    /// # Errors
-    /// Returns `STO.INVALID_ROW_TYPE` or `STO.UNKNOWN_COLUMN`.
     pub fn validate<T: StorageRow>(&self) -> Result<(), StorageError> {
-        check_column::<T>(&self.column)
+        T::check()?;
+        for (column, _, values) in &self.0 {
+            if !T::COLUMNS.contains(&column.as_str()) {
+                return Err(StorageError::invalid("unknown filter column"));
+            }
+            values.iter().try_for_each(StorageValue::validate)?;
+        }
+        Ok(())
+    }
+}
+#[derive(Clone, Debug)]
+#[sc_record(record("REQ-STO-0103"))]
+pub struct Query {
+    filter: Filter,
+    order: Vec<(String, Dir)>,
+    limit: Option<u64>,
+    offset: u64,
+}
+impl Query {
+    pub fn new(filter: Filter) -> Self {
+        Self {
+            filter,
+            order: vec![],
+            limit: None,
+            offset: 0,
+        }
+    }
+    pub fn order(mut self, col: &str, dir: Dir) -> Self {
+        self.order.push((col.into(), dir));
+        self
+    }
+    pub fn limit(mut self, count: u64) -> Self {
+        self.limit = Some(count);
+        self
+    }
+    pub fn offset(mut self, count: u64) -> Self {
+        self.offset = count;
+        self
+    }
+    pub fn filter(&self) -> &Filter {
+        &self.filter
+    }
+    pub fn ordering(&self) -> &[(String, Dir)] {
+        &self.order
+    }
+    pub fn page(&self) -> (Option<u64>, u64) {
+        (self.limit, self.offset)
+    }
+    pub fn validate<T: StorageRow>(&self) -> Result<(), StorageError> {
+        self.filter.validate::<T>()?;
+        if self
+            .order
+            .iter()
+            .any(|(c, _)| !T::COLUMNS.contains(&c.as_str()))
+        {
+            return Err(StorageError::invalid("unknown order column"));
+        }
+        Ok(())
     }
 }
 
-fn check_column<T: StorageRow>(column: &str) -> Result<(), StorageError> {
-    validate_row_type::<T>()?;
-    if !T::COLUMNS.contains(&column) {
-        return Err(StorageError::invalid(
-            "STO.UNKNOWN_COLUMN",
-            "column is absent from the row description",
-        ));
-    }
-    Ok(())
-}
+#[cfg(test)]
+mod null_key_tests {
+    use super::*;
+    use crate::conformance::Item;
 
-fn check_size(count: usize) -> Result<(), StorageError> {
-    if count > 1000 {
-        return Err(StorageError::invalid(
-            "STO.FILTER_TOO_LARGE",
-            "filter exceeds 1,000 column values",
-        ));
+    #[test]
+    fn null_key_is_refused_for_lookup() {
+        assert_eq!(
+            Filter::key::<Item>(&[StorageValue::Null])
+                .unwrap_err()
+                .code(),
+            "STO.INVALID"
+        );
     }
-    Ok(())
+
+    #[test]
+    fn null_key_is_refused_for_encoded_rows() {
+        assert_eq!(
+            Item::key_values(&[StorageValue::Null]).unwrap_err().code(),
+            "STO.INVALID"
+        );
+    }
 }

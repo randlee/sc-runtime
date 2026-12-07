@@ -267,7 +267,7 @@ class ConsumerProfileTests(unittest.TestCase):
                 step["command"], f"sc-lint lint {name} --root . --config sc-lint.toml"
             )
         listed = self.command(root, "just", "--list")
-        for recipe in ("setup", "lint", "test", "upgrade", "db-prepare"):
+        for recipe in ("setup", "lint", "test", "upgrade"):
             self.assertIn(recipe, listed)
         config = root / "sc-lint.toml"
         original = config.read_text()
@@ -360,8 +360,7 @@ class ConsumerProfileTests(unittest.TestCase):
         policy.write_text(before + "\n# Consumer-owned policy customization.\n")
         justfile = root / "Justfile"
         justfile.write_text(
-            justfile.read_text()
-            + "\nextra-db-prepare:\n    @echo SDK-owned preparation\n"
+            justfile.read_text() + "\nextra-sdk-check:\n    @echo SDK-owned check\n"
         )
         custom_config = config.read_text()
         self.assertIn(
@@ -393,9 +392,9 @@ class ConsumerProfileTests(unittest.TestCase):
             self.assertEqual(tuple(profiles["sdk"]), MEMBERS)
             self.assertIn("Consumer-owned policy customization", policy.read_text())
             listed = self.command(root, "just", "--list")
-            self.assertIn("extra-db-prepare", listed)
+            self.assertIn("extra-sdk-check", listed)
             self.assertIn(
-                "SDK-owned preparation", self.command(root, "just", "extra-db-prepare")
+                "SDK-owned check", self.command(root, "just", "extra-sdk-check")
             )
         self.assertTrue((root / "boundaries").is_dir())
         sdk_receipt = json.loads(

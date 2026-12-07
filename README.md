@@ -1,6 +1,6 @@
 # sc-runtime
 
-Eight MIT-licensed library crates and a `cargo-generate` template for a JSON CLI, an HTTP daemon, SQLite, and optional MCP.
+MIT-licensed SDK crates and a `cargo-generate` template for a JSON CLI, an HTTP daemon, SQLite, and optional MCP.
 
 ## Crates
 
@@ -12,10 +12,11 @@ Eight MIT-licensed library crates and a `cargo-generate` template for a JSON CLI
 | `sc-command` | Response envelope and REST/MCP conversions |
 | `sc-runtime` | Daemon assembly: instance lock, one router, graceful shutdown |
 | `sc-runtime-db-sqlite` | Shared SQLite database and storage adapters |
-| `sc-cron` | Persistent scheduling and job execution |
-| `sc-cron-commands` | Scheduler command integration |
+| `sc-runtime-db-sqlx` | PostgreSQL and MySQL adapters for `sc-storage` |
+| `sc-invoke` | Async invocation contracts and process execution (workspace member; not yet published) |
+| `sc-cron` | Persistent scheduling and job execution (planned phase-H rebuild; pending availability) |
 
-The workspace crate version is 0.5.0. Publish order is `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-cron`, then `sc-cron-commands`. The workspace `rust-version` is 1.98.1.
+The shared workspace package version is 0.5.0. The planned phase-H publish order is `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, then `sc-cron`. `sc-invoke` is currently unpublished, and `sc-cron` awaits its rebuild. The workspace `rust-version` is 1.98.1.
 
 ## Generate a project
 

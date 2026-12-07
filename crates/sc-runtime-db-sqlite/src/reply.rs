@@ -8,7 +8,7 @@ use std::sync::{
 pub(crate) enum Sender<T> {
     #[cfg(feature = "async")]
     Async(tokio::sync::oneshot::Sender<Result<T, StorageError>>),
-    #[cfg(feature = "blocking")]
+    #[cfg(feature = "sync")]
     Blocking(std::sync::mpsc::SyncSender<Result<T, StorageError>>),
 }
 pub(crate) struct ReplySlot<T> {
@@ -46,7 +46,7 @@ impl<T> ReplySlot<T> {
             Sender::Async(sender) => {
                 let _ = sender.send(result);
             }
-            #[cfg(feature = "blocking")]
+            #[cfg(feature = "sync")]
             Sender::Blocking(sender) => {
                 let _ = sender.send(result);
             }

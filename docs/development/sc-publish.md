@@ -137,8 +137,7 @@ only when the tag `benchmark-v<version>` exists on origin, a committed campaign
 under `site/reports/benchmark-monty/` names that tag's commit, and no `*.rs`,
 `*Cargo.toml`, `Cargo.lock`, `rust-toolchain*` or `scripts/benchmark` path
 differs between the tag and the release commit. A failed publish or a change
-outside those paths needs no new campaign. It does not run
-`scripts/benchmark/check_release_evidence.py`.
+outside those paths needs no new campaign.
 
 A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
 source, submits JSON/HTML and the regenerated index under

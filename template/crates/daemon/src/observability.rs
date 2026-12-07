@@ -91,7 +91,7 @@ impl Observability {
         Ok(Self { logger, shared })
     }
 
-    /// Handle for library injection (`Daemon::builder().logger(...)`, cron scheduler).
+    /// Handle for library injection (`Daemon::builder().logger(...)`).
     #[must_use]
     pub fn logger(&self) -> SharedCanonicalLog {
         Arc::clone(&self.shared)
@@ -114,31 +114,6 @@ fn observe(err: impl std::fmt::Display) -> ObservabilityStart {
     ObservabilityStart {
         cause: err.to_string(),
     }
-}
-
-/// Builds the canonical secondary cron-cleanup failure event.
-#[cfg(feature = "cron")]
-pub(crate) fn cleanup_error_event(service: &ServiceName, message: String) -> Option<LogEvent> {
-    use sc_observability_types::{
-        ActionName, Level, OBSERVATION_SCHEMA_VERSION, ProcessIdentity, TargetCategory, Timestamp,
-    };
-    Some(LogEvent {
-        version: (*OBSERVATION_SCHEMA_VERSION).clone(),
-        timestamp: Timestamp::now_utc(),
-        level: Level::Error,
-        service: service.clone(),
-        target: TargetCategory::new("cron.lifecycle").ok()?,
-        action: ActionName::new("cleanup.error").ok()?,
-        message: Some(message),
-        identity: ProcessIdentity::default(),
-        trace: None,
-        request_id: None,
-        correlation_id: None,
-        outcome: None,
-        diagnostic: None,
-        state_transition: None,
-        fields: Default::default(),
-    })
 }
 
 // Application-only orphan-rule bridge. Remove after actual upstream capability:

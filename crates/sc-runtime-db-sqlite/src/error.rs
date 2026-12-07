@@ -26,7 +26,7 @@ pub(crate) trait UpstreamValidation {
 }
 impl UpstreamValidation for StorageError {
     fn validation(message: impl Into<String>) -> Self {
-        invalid(message)
+        StorageError::invalid(message)
     }
 }
 
@@ -73,9 +73,6 @@ pub(crate) fn failure(kind: K, code: &'static str, message: impl Into<String>) -
     )
 }
 
-pub(crate) fn invalid(message: impl Into<String>) -> StorageError {
-    failure(K::Other, CODE_OPEN, message)
-}
 pub(crate) fn unavailable(message: impl Into<String>) -> StorageError {
     failure(K::Unavailable, CODE_SQLITE, message)
 }
@@ -151,6 +148,14 @@ pub(crate) fn prepare_error(error: rusqlite::Error) -> StorageError {
 
 pub(crate) fn commit_error(error: rusqlite::Error) -> StorageError {
     failure(sqlite_kind(&error), CODE_COMMIT, error.to_string()).with_source(error)
+}
+
+pub(crate) fn closed() -> StorageError {
+    crate::error::failure(
+        K::Closed,
+        crate::constants::CODE_CHANNEL_CLOSED,
+        "sqlite transaction channel closed",
+    )
 }
 
 #[cfg(test)]
@@ -343,14 +348,14 @@ mod tests {
                 "INSERT INTO \"scalar\"\" rows\" VALUES(1, CAST(x'80' AS TEXT), 1.25, x'00')",
             )
             .unwrap();
-        let operation = crate::writer::ops::ReadOp::new::<crate::test_rows::Scalar>(
-            crate::writer::ops::ReadKind::All,
+        let (sql, values) = crate::ports::select_sql::<crate::test_rows::Scalar>(
+            &sc_storage::Query::new(sc_storage::Filter::all()),
         )
         .unwrap();
+        let operation = crate::writer::ops::ReadOp::raw(sql, values);
         let error = operation
             .execute(&connection)
-            .err()
-            .expect("invalid UTF-8 is refused");
+            .expect_err("invalid UTF-8 is refused");
         assert_eq!(error.kind(), K::SchemaMismatch);
         assert_eq!(error.code(), CODE_SQLITE);
         assert!(!error.retryable());

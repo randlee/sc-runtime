@@ -11,7 +11,7 @@ pub(crate) fn execute_sql(
     params: &[SqlValue],
 ) -> Result<u64, StorageError> {
     let changed = connection
-        .prepare(sql)
+        .prepare_cached(sql)
         .map_err(prepare_error)?
         .execute(params_from_iter(params))
         .map_err(writer_error)?;

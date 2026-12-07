@@ -1,0 +1,132 @@
+"""Validate and render the existing paired SQLite benchmark results."""
+
+from __future__ import annotations
+
+import html
+import json
+import math
+import statistics
+from pathlib import Path
+
+REFERENCE = "08db61f4f4e5057b1f6b77301a9a6766b2224a1d"
+SIDES = ("sc-runtime", "atm-core")
+
+
+def validate(payload: dict, source: str) -> dict[str, dict[str, float]]:
+    if (
+        payload.get("git_sha") != source
+        or payload.get("commits", {}).get("sc-runtime") != source
+    ):
+        raise ValueError("SQLite campaign has wrong measured source")
+    if payload.get("commits", {}).get("atm-core") != REFERENCE:
+        raise ValueError("SQLite campaign has wrong reference source")
+    if (
+        payload.get("host", "").split(".")[0] != "rand-m5"
+        or payload.get("account") != "atmbench"
+        or payload.get("controlled_host") is not True
+    ):
+        raise ValueError("SQLite campaign was not run on the controlled host")
+    if payload.get("passed") is not True:
+        raise ValueError("SQLite campaign did not pass")
+    summary = {}
+    for case in ("write", "transaction"):
+        runs = payload["cases"][case]["runs"]
+        medians = {}
+        for side in SIDES:
+            samples = runs[side]
+            if not isinstance(samples, list) or len(samples) != 10:
+                raise ValueError(
+                    "SQLite campaign requires ten samples per side and case"
+                )
+            if sorted(sample.get("repetition") for sample in samples) != list(
+                range(10)
+            ):
+                raise ValueError("SQLite repetitions must be unique and complete")
+            rates = []
+            for sample in samples:
+                if sample.get("case") != case or sample.get("side") != side:
+                    raise ValueError("SQLite sample case or side mismatch")
+                repetition = sample["repetition"]
+                expected = 2 * repetition + (
+                    int(side == "atm-core")
+                    if repetition % 2 == 0
+                    else int(side == "sc-runtime")
+                )
+                if sample.get("execution_index") != expected:
+                    raise ValueError(
+                        "SQLite sample order is not paired and alternating"
+                    )
+                seconds = sample.get("seconds")
+                if (
+                    type(seconds) not in (int, float)
+                    or not math.isfinite(seconds)
+                    or seconds < 20
+                ):
+                    raise ValueError("SQLite sample duration is less than 20 seconds")
+                values = [
+                    sample[k] for k in ("admitted", "completed", "rows_found", "errors")
+                ]
+                if (
+                    any(type(v) is not int or v < 0 for v in values)
+                    or values[0] == 0
+                    or values[3] != 0
+                    or len(set(values[:3])) != 1
+                ):
+                    raise ValueError("SQLite errors or row accounting mismatch")
+                intervals = sample["interval_rates"]
+                if (
+                    type(sample["interval_count"]) is not int
+                    or sample["interval_count"] < 10
+                    or len(intervals) != sample["interval_count"]
+                    or any(
+                        type(n) not in (int, float) or not math.isfinite(n) or n < 0
+                        for n in intervals
+                    )
+                ):
+                    raise ValueError("invalid SQLite interval rates")
+                rates.append(statistics.median(intervals))
+            medians[side] = statistics.median(rates)
+            reported_rates = payload["cases"][case]["rates"][side]
+            reported_median = payload["cases"][case]["medians"][side]
+            if (
+                len(reported_rates) != len(rates)
+                or any(
+                    not math.isclose(a, b, rel_tol=1e-9)
+                    for a, b in zip(reported_rates, rates)
+                )
+                or not math.isclose(reported_median, medians[side], rel_tol=1e-9)
+            ):
+                raise ValueError("SQLite reported rates do not match raw samples")
+        if medians["sc-runtime"] < medians["atm-core"]:
+            raise ValueError(f"SQLite {case} rate below reference median")
+        if case == "write" and medians["sc-runtime"] < 46_000:
+            raise ValueError("SQLite write rate below 46000")
+        summary[case] = medians
+    return summary
+
+
+def render(payload: dict, summary: dict) -> str:
+    rows = "".join(
+        f"<tr><td>{case}</td><td>{values['sc-runtime']:.2f}</td><td>{values['atm-core']:.2f}</td></tr>"
+        for case, values in summary.items()
+    )
+    return (
+        '<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>SQLite benchmark</title>'
+        f"<h1>SQLite paired benchmark</h1><p>Source: {html.escape(payload['git_sha'])}; tag: {html.escape(payload['benchmark_tag'])}. "
+        + (
+            f"<strong>FAIL</strong>: {html.escape(payload['error'])}. "
+            if payload.get("status") == "FAIL"
+            else "Ten processes per side and case; zero errors and admitted = completed = persisted. "
+        )
+        + "Write floor: 46,000 rows/s and at least the reference median.</p>"
+        "<table><tr><th>Case</th><th>sc-runtime rows/s</th><th>atm-core rows/s</th></tr>"
+        + rows
+        + "</table></html>\n"
+    )
+
+
+def load(path: Path) -> dict:
+    result = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(result, dict):
+        raise ValueError("SQLite campaign must be a JSON object")
+    return result

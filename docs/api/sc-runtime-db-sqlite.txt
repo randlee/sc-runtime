@@ -1,4 +1,26 @@
 pub mod sc_runtime_db_sqlite
+pub mod sc_runtime_db_sqlite::sync
+pub struct sc_runtime_db_sqlite::sync::SqliteTx
+impl sc_runtime_db_sqlite::sync::SqlReader for sc_runtime_db_sqlite::sync::SqliteTx
+pub fn sc_runtime_db_sqlite::sync::SqliteTx::query(&mut self, &str, &[sc_storage::value::StorageValue]) -> core::result::Result<alloc::vec::Vec<alloc::vec::Vec<sc_storage::value::StorageValue>>, sc_storage::error::StorageError>
+impl sc_runtime_db_sqlite::sync::SqlWriter for sc_runtime_db_sqlite::sync::SqliteTx
+pub fn sc_runtime_db_sqlite::sync::SqliteTx::execute(&mut self, &str, &[sc_storage::value::StorageValue]) -> core::result::Result<u64, sc_storage::error::StorageError>
+impl sc_storage::sync::Tx for sc_runtime_db_sqlite::sync::SqliteTx
+pub fn sc_runtime_db_sqlite::sync::SqliteTx::count<T: sc_storage::StorageRow>(&mut self, &sc_storage::query::Filter) -> core::result::Result<u64, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::sync::SqliteTx::delete<T: sc_storage::StorageRow>(&mut self, &[sc_storage::value::StorageValue]) -> core::result::Result<bool, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::sync::SqliteTx::delete_where<T: sc_storage::StorageRow>(&mut self, &sc_storage::query::Filter) -> core::result::Result<u64, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::sync::SqliteTx::get<T: sc_storage::StorageRow>(&mut self, &[sc_storage::value::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::sync::SqliteTx::insert<T: sc_storage::StorageRow>(&mut self, &T) -> core::result::Result<alloc::vec::Vec<sc_storage::value::StorageValue>, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::sync::SqliteTx::select<T: sc_storage::StorageRow>(&mut self, &sc_storage::query::Query) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::sync::SqliteTx::upsert<T: sc_storage::StorageRow>(&mut self, &T) -> core::result::Result<(), sc_storage::error::StorageError>
+pub trait sc_runtime_db_sqlite::sync::SqlReader
+pub fn sc_runtime_db_sqlite::sync::SqlReader::query(&mut self, &str, &[sc_storage::value::StorageValue]) -> core::result::Result<alloc::vec::Vec<alloc::vec::Vec<sc_storage::value::StorageValue>>, sc_storage::error::StorageError>
+impl sc_runtime_db_sqlite::sync::SqlReader for sc_runtime_db_sqlite::sync::SqliteTx
+pub fn sc_runtime_db_sqlite::sync::SqliteTx::query(&mut self, &str, &[sc_storage::value::StorageValue]) -> core::result::Result<alloc::vec::Vec<alloc::vec::Vec<sc_storage::value::StorageValue>>, sc_storage::error::StorageError>
+pub trait sc_runtime_db_sqlite::sync::SqlWriter: sc_runtime_db_sqlite::sync::SqlReader
+pub fn sc_runtime_db_sqlite::sync::SqlWriter::execute(&mut self, &str, &[sc_storage::value::StorageValue]) -> core::result::Result<u64, sc_storage::error::StorageError>
+impl sc_runtime_db_sqlite::sync::SqlWriter for sc_runtime_db_sqlite::sync::SqliteTx
+pub fn sc_runtime_db_sqlite::sync::SqliteTx::execute(&mut self, &str, &[sc_storage::value::StorageValue]) -> core::result::Result<u64, sc_storage::error::StorageError>
 pub enum sc_runtime_db_sqlite::SqliteObservabilityOutcome
 pub sc_runtime_db_sqlite::SqliteObservabilityOutcome::Failed
 pub sc_runtime_db_sqlite::SqliteObservabilityOutcome::Timeout
@@ -35,26 +57,30 @@ impl sc_runtime_db_sqlite::SharedDb
 pub fn sc_runtime_db_sqlite::SharedDb::reader_lane_metrics(&self) -> sc_runtime_db_sqlite::ReaderLanesMetricsSnapshot
 impl core::fmt::Debug for sc_runtime_db_sqlite::SharedDb
 pub fn sc_runtime_db_sqlite::SharedDb::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl sc_storage::async_impl::transaction::AtomicStorage for sc_runtime_db_sqlite::SharedDb
-pub async fn sc_runtime_db_sqlite::SharedDb::transaction<R, F>(&self, &sc_storage::transaction::TransactionSpec, F) -> core::result::Result<R, sc_storage::error::StorageError> where R: core::marker::Send, F: for<'a> core::ops::function::FnMut(&'a mut sc_storage::async_impl::transaction::Transaction<'_>) -> sc_storage::async_impl::transaction::TransactionFuture<'a, R> + core::marker::Send
-impl sc_storage::blocking::transaction::BlockingAtomicStorage for sc_runtime_db_sqlite::SharedDb
-pub fn sc_runtime_db_sqlite::SharedDb::transaction<R, F>(&self, sc_storage::transaction::TransactionSpec, F) -> core::result::Result<R, sc_storage::error::StorageError> where F: core::ops::function::FnMut(&mut sc_storage::blocking::transaction::BlockingTransaction<'_>) -> core::result::Result<R, sc_storage::error::StorageError>
-impl<T: sc_storage::row::StorageRow> sc_storage::async_impl::Storage<T> for sc_runtime_db_sqlite::SharedDb
-pub async fn sc_runtime_db_sqlite::SharedDb::read(&self, &[sc_storage::value::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::error::StorageError>
-pub async fn sc_runtime_db_sqlite::SharedDb::read_all(&self) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::error::StorageError>
-pub async fn sc_runtime_db_sqlite::SharedDb::write(&self, &T) -> core::result::Result<(), sc_storage::error::StorageError>
-impl<T: sc_storage::row::StorageRow> sc_storage::async_impl::StorageQuery<T> for sc_runtime_db_sqlite::SharedDb
-pub async fn sc_runtime_db_sqlite::SharedDb::count(&self, &sc_storage::query::Filter) -> core::result::Result<u64, sc_storage::error::StorageError>
-pub async fn sc_runtime_db_sqlite::SharedDb::delete(&self, &[sc_storage::value::StorageValue]) -> core::result::Result<bool, sc_storage::error::StorageError>
-pub async fn sc_runtime_db_sqlite::SharedDb::read_where(&self, &sc_storage::query::Filter, &sc_storage::query::Order, core::num::nonzero::NonZeroU32) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::error::StorageError>
-impl<T: sc_storage::row::StorageRow> sc_storage::blocking::BlockingStorage<T> for sc_runtime_db_sqlite::SharedDb
-pub fn sc_runtime_db_sqlite::SharedDb::read(&self, &[sc_storage::value::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::error::StorageError>
-pub fn sc_runtime_db_sqlite::SharedDb::read_all(&self) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::error::StorageError>
-pub fn sc_runtime_db_sqlite::SharedDb::write(&self, &T) -> core::result::Result<(), sc_storage::error::StorageError>
-impl<T: sc_storage::row::StorageRow> sc_storage::blocking::BlockingStorageQuery<T> for sc_runtime_db_sqlite::SharedDb
+impl sc_storage::asynchronous::Transactional for sc_runtime_db_sqlite::SharedDb
+pub type sc_runtime_db_sqlite::SharedDb::Tx = sc_runtime_db_sqlite::SqliteTx
+pub fn sc_runtime_db_sqlite::SharedDb::transaction<'life0, 'async_trait, R, F>(&'life0 self, F) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<R, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where F: for<'t> core::ops::function::FnMut(&'t mut Self::Tx) -> futures_core::future::BoxFuture<'t, core::result::Result<R, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait, R: 'async_trait + core::marker::Send, Self: 'async_trait, 'life0: 'async_trait
+impl sc_storage::sync::Transactional for sc_runtime_db_sqlite::SharedDb
+pub type sc_runtime_db_sqlite::SharedDb::Tx = sc_runtime_db_sqlite::sync::SqliteTx
+pub fn sc_runtime_db_sqlite::SharedDb::transaction<R: core::marker::Send, F>(&self, F) -> core::result::Result<R, sc_storage::error::StorageError> where F: core::ops::function::FnMut(&mut Self::Tx) -> core::result::Result<R, sc_storage::error::StorageError> + core::marker::Send
+impl<T: sc_storage::StorageRow> sc_storage::asynchronous::Reader<T> for sc_runtime_db_sqlite::SharedDb
+pub fn sc_runtime_db_sqlite::SharedDb::count<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_storage::query::Filter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_runtime_db_sqlite::SharedDb::get<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 [sc_storage::value::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<T>, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_runtime_db_sqlite::SharedDb::select<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_storage::query::Query) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<T>, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+impl<T: sc_storage::StorageRow> sc_storage::asynchronous::Writer<T> for sc_runtime_db_sqlite::SharedDb
+pub fn sc_runtime_db_sqlite::SharedDb::delete<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 [sc_storage::value::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<bool, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_runtime_db_sqlite::SharedDb::delete_where<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_storage::query::Filter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_runtime_db_sqlite::SharedDb::insert<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 T) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<sc_storage::value::StorageValue>, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_runtime_db_sqlite::SharedDb::upsert<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 T) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+impl<T: sc_storage::StorageRow> sc_storage::sync::Reader<T> for sc_runtime_db_sqlite::SharedDb
 pub fn sc_runtime_db_sqlite::SharedDb::count(&self, &sc_storage::query::Filter) -> core::result::Result<u64, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::SharedDb::get(&self, &[sc_storage::value::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::SharedDb::select(&self, &sc_storage::query::Query) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::error::StorageError>
+impl<T: sc_storage::StorageRow> sc_storage::sync::Writer<T> for sc_runtime_db_sqlite::SharedDb
 pub fn sc_runtime_db_sqlite::SharedDb::delete(&self, &[sc_storage::value::StorageValue]) -> core::result::Result<bool, sc_storage::error::StorageError>
-pub fn sc_runtime_db_sqlite::SharedDb::read_where(&self, &sc_storage::query::Filter, &sc_storage::query::Order, core::num::nonzero::NonZeroU32) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::SharedDb::delete_where(&self, &sc_storage::query::Filter) -> core::result::Result<u64, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::SharedDb::insert(&self, &T) -> core::result::Result<alloc::vec::Vec<sc_storage::value::StorageValue>, sc_storage::error::StorageError>
+pub fn sc_runtime_db_sqlite::SharedDb::upsert(&self, &T) -> core::result::Result<(), sc_storage::error::StorageError>
 pub struct sc_runtime_db_sqlite::SharedReadPoolConfig
 impl core::default::Default for sc_runtime_db_sqlite::SharedReadPoolConfig
 pub fn sc_runtime_db_sqlite::SharedReadPoolConfig::default() -> Self
@@ -68,6 +94,27 @@ pub sc_runtime_db_sqlite::SqliteObservabilityEvent::queue_wait_ms: core::option:
 pub sc_runtime_db_sqlite::SqliteObservabilityEvent::run_time_ms: core::option::Option<u64>
 impl sc_runtime_db_sqlite::SqliteObservabilityEvent
 pub fn sc_runtime_db_sqlite::SqliteObservabilityEvent::new(&'static str, sc_runtime_db_sqlite::SqliteObservabilityOutcome, impl core::convert::Into<alloc::string::String>, core::option::Option<&'static str>) -> Self
+pub struct sc_runtime_db_sqlite::SqliteTx
+impl sc_runtime_db_sqlite::SqlReader for sc_runtime_db_sqlite::SqliteTx
+pub fn sc_runtime_db_sqlite::SqliteTx::query<'life0, 'life1, 'life2, 'async_trait>(&'life0 mut self, &'life1 str, &'life2 [sc_storage::value::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<alloc::vec::Vec<sc_storage::value::StorageValue>>, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+impl sc_runtime_db_sqlite::SqlWriter for sc_runtime_db_sqlite::SqliteTx
+pub fn sc_runtime_db_sqlite::SqliteTx::execute<'life0, 'life1, 'life2, 'async_trait>(&'life0 mut self, &'life1 str, &'life2 [sc_storage::value::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+impl sc_storage::asynchronous::Tx for sc_runtime_db_sqlite::SqliteTx
+pub fn sc_runtime_db_sqlite::SqliteTx::count<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 sc_storage::query::Filter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_runtime_db_sqlite::SqliteTx::delete<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 [sc_storage::value::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<bool, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_runtime_db_sqlite::SqliteTx::delete_where<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 sc_storage::query::Filter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_runtime_db_sqlite::SqliteTx::get<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 [sc_storage::value::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<T>, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_runtime_db_sqlite::SqliteTx::insert<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 T) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<sc_storage::value::StorageValue>, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_runtime_db_sqlite::SqliteTx::select<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 sc_storage::query::Query) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<T>, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_runtime_db_sqlite::SqliteTx::upsert<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 T) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub trait sc_runtime_db_sqlite::SqlReader
+pub fn sc_runtime_db_sqlite::SqlReader::query<'life0, 'life1, 'life2, 'async_trait>(&'life0 mut self, &'life1 str, &'life2 [sc_storage::value::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<alloc::vec::Vec<sc_storage::value::StorageValue>>, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+impl sc_runtime_db_sqlite::SqlReader for sc_runtime_db_sqlite::SqliteTx
+pub fn sc_runtime_db_sqlite::SqliteTx::query<'life0, 'life1, 'life2, 'async_trait>(&'life0 mut self, &'life1 str, &'life2 [sc_storage::value::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<alloc::vec::Vec<sc_storage::value::StorageValue>>, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub trait sc_runtime_db_sqlite::SqlWriter: sc_runtime_db_sqlite::SqlReader
+pub fn sc_runtime_db_sqlite::SqlWriter::execute<'life0, 'life1, 'life2, 'async_trait>(&'life0 mut self, &'life1 str, &'life2 [sc_storage::value::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+impl sc_runtime_db_sqlite::SqlWriter for sc_runtime_db_sqlite::SqliteTx
+pub fn sc_runtime_db_sqlite::SqliteTx::execute<'life0, 'life1, 'life2, 'async_trait>(&'life0 mut self, &'life1 str, &'life2 [sc_storage::value::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_storage::error::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
 pub trait sc_runtime_db_sqlite::SqliteObservability: core::marker::Send + core::marker::Sync
 pub fn sc_runtime_db_sqlite::SqliteObservability::emit(&self, sc_runtime_db_sqlite::SqliteObservabilityEvent) -> core::result::Result<(), sc_storage::error::StorageError>
 pub fn sc_runtime_db_sqlite::SqliteObservability::emit_or_warn(&self, sc_runtime_db_sqlite::SqliteObservabilityEvent)

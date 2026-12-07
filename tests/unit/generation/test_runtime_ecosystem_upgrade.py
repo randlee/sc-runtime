@@ -5,10 +5,8 @@ import argparse
 import importlib.util
 import io
 import json
-import os
 import re
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -219,6 +217,53 @@ class RuntimeIdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly one"):
             verify_identities(document, ["sc-runtime"])
 
+    def test_invoke_monty_and_cron_inherit_workspace_version_without_publishing(self):
+        for name in ("sc-invoke", "monty-invoke", "sc-cron"):
+            package = tomllib.loads(
+                (ROOT / "crates" / name / "Cargo.toml").read_text()
+            )["package"]
+            self.assertEqual(package["version"], {"workspace": True}, name)
+            self.assertIs(package["publish"], False, name)
+
+    def test_fresh_checkout_resolves_local_invoke_monty_and_cron(self):
+        driver = load_file("local_checkout_driver", ROOT / "scripts/new_project.py")
+        with tempfile.TemporaryDirectory(prefix="runtime-local-checkout-") as directory:
+            base = Path(directory)
+            values = base / "values.toml"
+            values.write_text(
+                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\n'
+            )
+            app = base / "app"
+            cargo_generate(ROOT, app, "local-checkout-probe", values)
+            driver.apply_checkout_patch(app, ROOT)
+            # Resolve the fresh consumer once to create its own lock, then
+            # require locked metadata to prove the actual package identities.
+            run_cargo(
+                ["cargo", "metadata", "--format-version", "1", "--all-features"],
+                cwd=app,
+                timeout=OWNED.FAILURE_GUARD,
+                check=True,
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+            )
+            document = metadata(app)
+            names = ("sc-invoke", "monty-invoke", "sc-cron")
+            identities = verify_identities(
+                document,
+                ["local-checkout-probe-daemon"],
+                {name: root_version() for name in names},
+            )
+            for name in names:
+                self.assertIsNone(identities[name][0][2], name)
+                package = next(
+                    item for item in document["packages"] if item["name"] == name
+                )
+                self.assertEqual(
+                    Path(package["manifest_path"]).resolve(),
+                    (ROOT / "crates" / name / "Cargo.toml").resolve(),
+                )
+
     def test_affected_versions_and_template_requirements_are_atomic(self):
         for name in [
             "sc-storage",
@@ -227,8 +272,6 @@ class RuntimeIdentityTests(unittest.TestCase):
             "sc-transport",
             "sc-command",
             "sc-runtime",
-            "sc-cron",
-            "sc-cron-commands",
         ]:
             manifest = tomllib.loads(
                 (ROOT / "crates" / name / "Cargo.toml").read_text()
@@ -244,8 +287,6 @@ class RuntimeIdentityTests(unittest.TestCase):
             "sc-runtime",
             "sc-storage",
             "sc-runtime-db-sqlite",
-            "sc-cron",
-            "sc-cron-commands",
         ]:
             for template in ["Cargo.toml", "workspace.template.toml"]:
                 spec = tomllib.loads((ROOT / "template" / template).read_text())
@@ -281,12 +322,9 @@ class RuntimeIdentityTests(unittest.TestCase):
         native = tomllib.loads(
             (ROOT / "crates/sc-runtime-db-sqlite/Cargo.toml").read_text()
         )
-        cron = tomllib.loads((ROOT / "crates/sc-cron/Cargo.toml").read_text())
         self.assertTrue(
             native["dependencies"]["rusqlite"]["version"].startswith("0.43")
         )
-        self.assertNotIn("rusqlite", cron["dependencies"])
-        self.assertEqual(cron["dependencies"]["sc-storage"]["version"], "0.5.0")
 
 
 class GenericProjectionTests(unittest.TestCase):
@@ -296,7 +334,7 @@ class GenericProjectionTests(unittest.TestCase):
             base = Path(directory)
             values = base / "values.toml"
             values.write_text(
-                '[values]\ndb="sqlite"\nmcp=true\ncron=true\ncron_commands=true\nlicence="MIT"\n'
+                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\n'
             )
             app = base / "app"
             cargo_generate(ROOT, app, "cron-projection-probe", values)
@@ -341,52 +379,6 @@ class GenericProjectionTests(unittest.TestCase):
             verify_identities(
                 metadata(app), ["sc-runtime", "cron-projection-probe-daemon"]
             )
-            support = app / "tests/support"
-            support.mkdir(parents=True)
-            shutil.copyfile(
-                ROOT / "tests/contracts/phase-c/executor_double.rs",
-                support / "executor_double.rs",
-            )
-            target = app / "crates/cli/tests/c3_cron_projections.rs"
-            shutil.copyfile(
-                ROOT / "tests/contracts/phase-c/projection_tests.rs", target
-            )
-            result = run_cargo(
-                [
-                    "cargo",
-                    "test",
-                    "-p",
-                    "cron-projection-probe-cli",
-                    "--test",
-                    "c3_cron_projections",
-                ],
-                cwd=app,
-                timeout=OWNED.FAILURE_GUARD,
-                capture_output=True,
-                text=True,
-                stdin=subprocess.DEVNULL,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("test result: ok.", result.stdout)
-            timeout_test = run_cargo(
-                [
-                    "cargo",
-                    "test",
-                    "-p",
-                    cli,
-                    "--lib",
-                    "uncertain_cron_mutations_reconcile_in_human_and_json_outputs",
-                ],
-                cwd=app,
-                timeout=OWNED.FAILURE_GUARD,
-                capture_output=True,
-                text=True,
-                stdin=subprocess.DEVNULL,
-            )
-            self.assertEqual(
-                timeout_test.returncode, 0, timeout_test.stdout + timeout_test.stderr
-            )
-            self.assertIn("test result: ok.", timeout_test.stdout)
             mcp_test = run_cargo(
                 ["cargo", "test", "-p", cli, "--test", "widget_mcp"],
                 cwd=app,
@@ -397,6 +389,32 @@ class GenericProjectionTests(unittest.TestCase):
             )
             self.assertEqual(mcp_test.returncode, 0, mcp_test.stdout + mcp_test.stderr)
             self.assertIn("test result: ok.", mcp_test.stdout)
+
+            cron_tests = run_cargo(
+                [
+                    "cargo",
+                    "test",
+                    "-p",
+                    "cron-projection-probe-daemon",
+                    "--lib",
+                    "cron::tests",
+                ],
+                cwd=app,
+                timeout=OWNED.FAILURE_GUARD,
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+            )
+            self.assertEqual(
+                cron_tests.returncode, 0, cron_tests.stdout + cron_tests.stderr
+            )
+            self.assertIn(
+                "default_generated_cron_runs_process_and_monty", cron_tests.stdout
+            )
+            self.assertIn(
+                "app_env_filters_process_environment_in_isolated_child",
+                cron_tests.stdout,
+            )
 
 
 if __name__ == "__main__":

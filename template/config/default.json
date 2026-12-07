@@ -18,10 +18,9 @@
   },
   "cron": {
     "max_schedule_rows": 10,
+    "log_level": "all",
     "environment": {
-      "allow_process": [],
-      "allow_dotenv_files": [],
-      "allow_dotenv_roots": []
+      "allow_process": ["PATH", "HOME"]
     }
   }
 }

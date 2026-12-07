@@ -65,20 +65,36 @@ publish_order = 6
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
 [[crates]]
-artifact = "sc-cron"
-package = "sc-cron"
-cargo_toml = "crates/sc-cron/Cargo.toml"
+artifact = "sc-runtime-db-sqlx"
+package = "sc-runtime-db-sqlx"
+cargo_toml = "crates/sc-runtime-db-sqlx/Cargo.toml"
 publish = true
 publish_order = 7
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
 [[crates]]
-artifact = "sc-cron-commands"
-package = "sc-cron-commands"
-cargo_toml = "crates/sc-cron-commands/Cargo.toml"
+artifact = "sc-invoke"
+package = "sc-invoke"
+cargo_toml = "crates/sc-invoke/Cargo.toml"
 publish = true
 publish_order = 8
-wait_after_publish_seconds = 0
+wait_after_publish_seconds = 60
+verify_registry_visibility = true
+[[crates]]
+artifact = "monty-invoke"
+package = "monty-invoke"
+cargo_toml = "crates/monty-invoke/Cargo.toml"
+publish = true
+publish_order = 9
+wait_after_publish_seconds = 60
+verify_registry_visibility = true
+[[crates]]
+artifact = "sc-cron"
+package = "sc-cron"
+cargo_toml = "crates/sc-cron/Cargo.toml"
+publish = true
+publish_order = 10
+wait_after_publish_seconds = 60
 verify_registry_visibility = true
 
 

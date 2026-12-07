@@ -19,14 +19,19 @@ sc-transport = { version = "0.5.0" }
 sc-command = { version = "0.5.0" }
 sc-runtime = { version = "0.5.0" }
 sc-storage = { version = "0.5.0" }
+sc-runtime-db-sqlx = { version = "0.5.0", default-features = false }
 sc-runtime-db-sqlite = { version = "0.5.0" }
+sc-invoke = { version = "0.5.0" }
+monty-invoke = { version = "0.5.0" }
 sc-cron = { version = "0.5.0" }
-sc-cron-commands = { version = "0.5.0", default-features = false }
+monty-types = "=1.6.0"
+async-trait = "0.1"
 sc-observability = { version = "=1.5.0" }
 sc-observability-types = { version = "=1.5.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio-util = { version = "0.7", features = ["rt"] }
 toml = "0.8"
 clap = { version = "4.5", features = ["derive"] }
 schemars = "1"

@@ -5,11 +5,12 @@ import json
 from pathlib import Path
 import runpy
 import tempfile
-import tomllib
 import unittest
 from contextlib import redirect_stderr
 from unittest.mock import patch
 import jsonschema
+
+from tests.integration.generation.generate_owned import cargo_generate, run_generation
 
 ROOT = Path(__file__).resolve().parents[3]
 # Discovery imports these suites as top-level modules. Resolve the sibling by
@@ -20,6 +21,50 @@ render_default = runpy.run_path(str(Path(__file__).with_name("test_cron_schema.p
 
 
 class CronEnvironmentTests(unittest.TestCase):
+    def test_mcp_service_constructor_accepts_stores_with_cron_enabled(self):
+        driver = runpy.run_path(str(ROOT / "scripts/new_project.py"))
+        with tempfile.TemporaryDirectory(prefix="cron-mcp-service-") as temporary:
+            base = Path(temporary)
+            values = base / "values.toml"
+            values.write_text(
+                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\n',
+                encoding="utf-8",
+            )
+            app = base / "app"
+            cargo_generate(ROOT, app, "cron-mcp-service", values)
+            driver["apply_checkout_patch"](app, ROOT)
+            for command in (
+                [
+                    "cargo",
+                    "test",
+                    "-p",
+                    "cron-mcp-service-daemon",
+                    "--lib",
+                    "mcp::tests::mcp_service_has_a_feature_stable_stores_constructor",
+                    "--all-features",
+                ],
+                [
+                    "cargo",
+                    "test",
+                    "-p",
+                    "cron-mcp-service-cli",
+                    "--test",
+                    "widget_mcp",
+                    "--all-features",
+                    "--features",
+                    "daemon/cron",
+                ],
+            ):
+                result = run_generation(
+                    command,
+                    cwd=app,
+                    timeout=900,
+                    check=False,
+                    text=True,
+                    capture_output=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_generation_rejects_cron_without_sqlite_before_creating_destination(self):
         driver = runpy.run_path(str(ROOT / "scripts/new_project.py"))
         with tempfile.TemporaryDirectory(prefix="cron-needs-sqlite-") as directory:
@@ -47,14 +92,10 @@ class CronEnvironmentTests(unittest.TestCase):
             )
             self.assertFalse(destination.exists())
 
-    def test_empty_administrator_defaults_and_absolute_authorization_schema(self):
+    def test_cron_defaults_limit_environment_and_log_level(self):
         schema = json.loads((ROOT / "template/config/cron.schema.json").read_text())
         validator = jsonschema.Draft202012Validator(schema)
-        empty = {
-            "allow_process": [],
-            "allow_dotenv_files": [],
-            "allow_dotenv_roots": [],
-        }
+        default_environment = {"allow_process": ["PATH", "HOME"]}
         for db in (
             "none",
             "sqlite",
@@ -65,16 +106,13 @@ class CronEnvironmentTests(unittest.TestCase):
         ):
             config = render_default(db)
             validator.validate(config)
-            self.assertEqual(config["cron"]["environment"], empty)
-        for field in ("allow_dotenv_files", "allow_dotenv_roots"):
-            validator.validate(
-                {"cron": {"environment": {field: ["/var/lib/app/agent.env"]}}}
-            )
-            validator.validate(
-                {"cron": {"environment": {field: [r"C:\app\agent.env"]}}}
-            )
-            with self.assertRaises(jsonschema.ValidationError):
-                validator.validate({"cron": {"environment": {field: ["relative.env"]}}})
+            self.assertEqual(config["cron"]["environment"], default_environment)
+            self.assertEqual(config["cron"]["log_level"], "all")
+            self.assertEqual(config["cron"]["max_schedule_rows"], 10)
+        for level in ("all", "errors", "off"):
+            validator.validate({"cron": {"log_level": level}})
+        with self.assertRaises(jsonschema.ValidationError):
+            validator.validate({"cron": {"log_level": "debug"}})
         with self.assertRaises(jsonschema.ValidationError):
             validator.validate(
                 {"cron": {"environment": {"allow_process": ["bad-name"]}}}
@@ -95,36 +133,19 @@ class CronEnvironmentTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(jsonschema.ValidationError):
                 validator.validate({"cron": {"database_path": path}})
 
-    def test_prebuilt_typed_policy_keeps_resolver_and_separately_wires_files_roots(
-        self,
-    ):
-        source = (ROOT / "template/crates/daemon/src/cron.rs").read_text()
-        for token in (
-            "pub fn hook_environment_host",
-            ".allow_process(",
-            ".allow_dotenv_file(",
-            ".allow_dotenv_root(",
-            "environment: sc_cron::HookEnvironmentHost",
-            ".with_hook_environment(hook_environment)",
-            "prebuilt_policy_retains_application_reference_resolver_through_open",
-            "config.row_limit()",
-        ):
-            self.assertIn(token, source)
-        open_source = source.split("pub fn open(", 1)[1].split("#[cfg(test)]", 1)[0]
-        self.assertNotIn("hook_environment_host()", open_source)
+    def test_cron_wiring_is_optional_until_enabled(self):
+        self.assertTrue((ROOT / "template/crates/daemon/src/cron.rs").exists())
         manifest = (ROOT / "template/crates/daemon/Cargo.toml").read_text()
-        cron_feature = manifest.split("cron = [", 1)[1].split("]", 1)[0]
-        self.assertEqual(
-            set(tomllib.loads("cron = [" + cron_feature + "]")["cron"]),
-            {"dep:sc-cron", "dep:async-trait"},
+        self.assertIn('cron = ["dep:sc-cron",', manifest)
+        self.assertIn("sc-cron = { workspace = true, optional = true }", manifest)
+        self.assertIn('"dep:tokio-util"', manifest)
+        self.assertIn(
+            'default = ["general-db"{% if cron %}, "cron"{% endif %}]', manifest
         )
-        monty_feature = manifest.split("monty = [", 1)[1].split("]", 1)[0]
-        self.assertEqual(
-            set(tomllib.loads("monty = [" + monty_feature + "]")["monty"]),
-            {"cron", "sc-cron/monty", "sc-cron-commands?/monty"},
-        )
-        # Optional forwarding must not activate command support for cron-only users.
-        self.assertNotIn('"sc-cron-commands/monty"', monty_feature)
+        source = (ROOT / "template/crates/daemon/src/cron.rs").read_text()
+        self.assertIn('"PATH".to_owned()', source)
+        self.assertIn('"HOME".to_owned()', source)
+        self.assertNotIn("std::env::vars()", source)
 
     def test_checked_example_receives_identity_team_clear_reference_dotenv_without_render_helper(
         self,

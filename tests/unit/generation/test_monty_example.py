@@ -1,11 +1,8 @@
 """Generated Monty feature and checkout/release inventory contracts."""
 
 import ast
-import hashlib
 import importlib.util
-import os
 import re
-import sys
 from pathlib import Path
 import shutil
 import tempfile
@@ -19,9 +16,8 @@ INTERNAL = {
     "sc-transport",
     "sc-command",
     "sc-runtime",
-    "sc-cron",
-    "sc-cron-commands",
     "sc-runtime-db-sqlite",
+    "sc-runtime-db-sqlx",
     "sc-storage",
 }
 
@@ -70,26 +66,15 @@ class MontyExampleTests(unittest.TestCase):
             for db in ("none", "sqlite"):
                 values = base / f"{db}.toml"
                 values.write_text(
-                    f'[values]\ndb="{db}"\nmcp=true\ncron=false\ncron_commands=false\nlicence="MIT"\n'
+                    f'[values]\ndb="{db}"\nmcp=true\ncron=false\nlicence="MIT"\n'
                 )
                 app = base / db
                 cargo_generate(ROOT, app, "default-off-probe", values)
                 manifest = tomllib.loads((app / "crates/daemon/Cargo.toml").read_text())
-                self.assertEqual(
-                    set(manifest["features"]["cron"]),
-                    {"dep:sc-cron", "dep:async-trait"},
-                )
-                self.assertEqual(
-                    set(manifest["features"]["monty"]),
-                    {"cron", "sc-cron/monty", "sc-cron-commands?/monty"},
-                )
                 self.assertNotIn("cron", manifest["features"]["default"])
-                self.assertNotIn("monty", manifest["features"]["default"])
-                self.assertNotIn("cron-commands", manifest["features"]["default"])
-                self.assertEqual(
-                    manifest["dependencies"]["sc-cron"],
-                    {"workspace": True, "optional": True},
-                )
+                self.assertNotIn("monty", manifest["features"])
+                for package in ("sc-cron", "sc-invoke", "monty-invoke"):
+                    self.assertIs(manifest["dependencies"][package]["optional"], True)
         for path in (ROOT / "template/crates").glob("*/Cargo.toml"):
             if path.parent.name != "daemon":
                 sections = re.findall(
@@ -121,7 +106,7 @@ class MontyExampleTests(unittest.TestCase):
             )
             values = base / "values.toml"
             values.write_text(
-                '[values]\ndb="none"\nmcp=false\ncron=false\ncron_commands=false\nlicence="MIT"\n'
+                '[values]\ndb="none"\nmcp=false\ncron=false\nlicence="MIT"\n'
             )
             app = base / "app"
             cargo_generate(source, app, "fresh-lock-probe", values)
@@ -149,12 +134,6 @@ class MontyExampleTests(unittest.TestCase):
             "deadline",
         ):
             self.assertIn(token, doc)
-        bench = (ROOT / "crates/sc-cron/tests/sc_compose_bench.rs").read_text()
-        production = bench.split("fn production_bridge_once()", 1)[1].split(
-            "async fn production_bridge_run", 1
-        )[0]
-        self.assertIn('sc_compose_run("render",', production)
-        self.assertNotIn("render_template(", production)
 
     def test_fresh_temp_render_and_checkout_release_patch_contract(self):
         if shutil.which("cargo") is None:
@@ -194,14 +173,18 @@ class MontyExampleTests(unittest.TestCase):
                     if isinstance(spec, dict)
                 )
             )
-            self.assertEqual(set(generation.patch_crate_names(ROOT)), INTERNAL)
+            members = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"][
+                "members"
+            ]
+            local = {
+                tomllib.loads((ROOT / member / "Cargo.toml").read_text())["package"][
+                    "name"
+                ]
+                for member in members
+            }
             generation.apply_checkout_patch(output, ROOT)
             checkout = tomllib.loads((output / "Cargo.toml").read_text())
-            self.assertEqual(set(checkout["patch"]["crates-io"]), INTERNAL)
-            self.assertEqual(
-                Path(checkout["patch"]["crates-io"]["sc-cron"]["path"]),
-                ROOT / "crates/sc-cron",
-            )
+            self.assertEqual(set(checkout["patch"]["crates-io"]), local)
             source = (output / "crates/daemon/src/observability.rs").read_text()
             self.assertIn("struct LoggerAdapter", source)
             self.assertIn("self.logger.try_log(event)", source)
@@ -214,6 +197,72 @@ class MontyExampleTests(unittest.TestCase):
             with patch.dict("os.environ", {"SC_RUNTIME_RELEASE": "0"}):
                 self.assertTrue(generation.release_mode(True))
                 self.assertFalse(generation.release_mode(False))
+
+    def test_checkout_patches_actual_workspace_members_without_prefix_or_path_assumptions(
+        self,
+    ):
+        generation = driver()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Cargo.toml").write_text(
+                '[workspace]\nmembers = ["members/*"]\nexclude = ["members/excluded"]\n'
+            )
+            for directory, name in [
+                ("runtime", "sc-runtime"),
+                ("engine", "monty-invoke"),
+                ("excluded", "sc-excluded"),
+            ]:
+                crate = root / "members" / directory
+                crate.mkdir(parents=True)
+                (crate / "Cargo.toml").write_text(
+                    f'[package]\nname = "{name}"\nversion = "0.5.0"\n'
+                )
+            (root / "template").mkdir()
+            (root / "template/Cargo.toml").write_text(
+                '[workspace.dependencies]\nsc-runtime = "0.5.0"\nmonty-invoke = "0.5.0"\nsc-stray = "0.5.0"\n'
+            )
+            # A similarly named directory outside the workspace is not local inventory.
+            stray = root / "crates/sc-stray"
+            stray.mkdir(parents=True)
+            (stray / "Cargo.toml").write_text(
+                '[package]\nname = "sc-stray"\nversion = "0.5.0"\n'
+            )
+            app = root / "app"
+            app.mkdir()
+            (app / "Cargo.toml").write_text("[workspace]\nmembers = []\n")
+            generation.apply_checkout_patch(app, root)
+            patches = tomllib.loads((app / "Cargo.toml").read_text())["patch"][
+                "crates-io"
+            ]
+            self.assertEqual(set(patches), {"sc-runtime", "monty-invoke"})
+            self.assertEqual(
+                Path(patches["monty-invoke"]["path"]),
+                (root / "members/engine").resolve(),
+            )
+
+    def test_checkout_patch_fills_existing_section_and_is_repeatable(self):
+        generation = driver()
+        with tempfile.TemporaryDirectory() as temporary:
+            app = Path(temporary)
+            manifest = app / "Cargo.toml"
+            manifest.write_text(
+                "[workspace]\nmembers = []\n\n[patch.crates-io]\n"
+                'external = { git = "https://example.test/external", rev = "abc" }\n'
+                "\n[profile.dev]\ndebug = 0\n"
+            )
+            generation.apply_checkout_patch(app, ROOT)
+            once = manifest.read_text()
+            generation.apply_checkout_patch(app, ROOT)
+            self.assertEqual(manifest.read_text(), once)
+            parsed = tomllib.loads(once)
+            self.assertEqual(parsed["profile"]["dev"]["debug"], 0)
+            patches = parsed["patch"]["crates-io"]
+            self.assertEqual(
+                patches["external"],
+                {"git": "https://example.test/external", "rev": "abc"},
+            )
+            for name in ("sc-invoke", "monty-invoke", "sc-cron"):
+                self.assertEqual(Path(patches[name]["path"]), ROOT / "crates" / name)
 
     def test_canonical_shim_needs_no_generation_mode(self):
         workflow = (ROOT / ".github/workflows/template.yml").read_text()

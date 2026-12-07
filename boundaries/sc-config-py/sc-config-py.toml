@@ -19,7 +19,7 @@ roots = []
 [dependencies]
 allowed_dependents = []
 allowed_dependencies = ["sc-config", "pyo3", "serde_json"]
-forbidden_edges = ["sc-config-py -> sc-cron-commands", "sc-config-py -> sc-command", "sc-config-py -> sc-transport", "sc-config-py -> sc-runtime", "sc-config-py -> sc-cron", "sc-config-py -> sc-runtime-db-sqlite"]
+forbidden_edges = ["sc-config-py -> sc-cron", "sc-config-py -> sc-command", "sc-config-py -> sc-transport", "sc-config-py -> sc-runtime", "sc-config-py -> sc-runtime-db-sqlite"]
 
 [references]
 scope = "outside_owner_crate"

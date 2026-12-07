@@ -35,7 +35,7 @@ mod atm_storage {
     pub(super) const SQLITE_WRITER_REPLY_TIMEOUT: std::time::Duration =
         crate::SQLITE_WRITER_REPLY_TIMEOUT;
 }
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 mod blocking_ingress {
     use super::Duration;
     include!("../copied/blocking_timing.rs");
@@ -66,7 +66,7 @@ impl SerialWriterQueue {
 }
 
 pub(crate) enum ReplyTx {
-    #[cfg(feature = "blocking")]
+    #[cfg(feature = "sync")]
     Sync(mpsc::SyncSender<Result<WriteOpResult, StorageError>>),
     #[cfg(any(feature = "async", test))]
     Async(tokio::sync::oneshot::Sender<Result<WriteOpResult, StorageError>>),
@@ -75,7 +75,7 @@ pub(crate) enum ReplyTx {
 impl ReplyTx {
     fn send(self, result: Result<WriteOpResult, StorageError>) {
         match self {
-            #[cfg(feature = "blocking")]
+            #[cfg(feature = "sync")]
             Self::Sync(sender) => {
                 let _ = sender.send(result);
             }
@@ -107,7 +107,7 @@ impl std::fmt::Debug for SqliteWriter {
 }
 
 impl SqliteWriter {
-    #[cfg(feature = "blocking")]
+    #[cfg(feature = "sync")]
     pub(crate) fn submit(&self, op: WriteOp) -> Result<WriteOpResult, StorageError> {
         let sender = self.sender.as_ref().ok_or_else(|| {
             fail_submit(

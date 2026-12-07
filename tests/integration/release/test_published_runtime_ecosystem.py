@@ -15,8 +15,8 @@ PUBLIC = {
     "sc-transport",
     "sc-command",
     "sc-runtime",
-    "sc-cron",
-    "sc-cron-commands",
+    "sc-storage",
+    "sc-runtime-db-sqlite",
 }
 CRATES_IO_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 ECOSYSTEM = {"rmcp", "utoipa", "utoipa-axum"}
@@ -125,7 +125,7 @@ class IdentityGuardTests(unittest.TestCase):
     def test_checkout_rejects_published_or_old_crates(self):
         metadata = self.metadata(None)
         check_daemon_closure(metadata, registry=False)
-        package = next(p for p in metadata["packages"] if p["name"] == "sc-cron")
+        package = next(p for p in metadata["packages"] if p["name"] == "sc-storage")
         package["version"] = "0.3.0"
         with self.assertRaises(AssertionError):
             check_daemon_closure(metadata, registry=False)
