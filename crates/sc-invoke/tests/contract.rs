@@ -514,3 +514,67 @@ async fn isolated_daemon_environment() {
     assert!(output[0].get("HOME").is_none());
     assert!(output[0].get("SC_INVOKE_ENV_FIXTURE").is_none());
 }
+
+// A bare argv[0] is found on the daemon's PATH even though the child's
+// environment is only the supplied Env; a bare name that is not on it fails
+// to spawn. The test re-runs itself with PATH set to a fixture directory so
+// the lookup sees only that directory.
+#[cfg(unix)]
+#[tokio::test]
+async fn bare_program_name_uses_daemon_path_with_empty_env() {
+    let Some(fixtures) = std::env::var_os("SC_INVOKE_PATH_FIXTURE") else {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let hook = dir.path().join("sc-invoke-fixture-hook");
+        std::fs::write(&hook, "#!/bin/sh\necho '{\"fixture\":1}'\n").unwrap();
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "bare_program_name_uses_daemon_path_with_empty_env",
+                "--nocapture",
+            ])
+            .env("SC_INVOKE_PATH_FIXTURE", dir.path())
+            .env("PATH", dir.path())
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    };
+    assert_eq!(std::env::var_os("PATH").unwrap(), fixtures);
+    let run = |name: &str| Job {
+        kind: JobKind::new("process").unwrap(),
+        spec: json!({"argv": [name]}),
+        timeout: Duration::from_secs(1800),
+    };
+    assert_eq!(
+        ProcessInvoker
+            .invoke(
+                &run("sc-invoke-fixture-hook"),
+                &json!(null),
+                &Env::new(),
+                CancellationToken::new()
+            )
+            .await
+            .unwrap(),
+        vec![json!({"fixture": 1})]
+    );
+    assert_eq!(
+        ProcessInvoker
+            .invoke(
+                &run("sc-invoke-missing-hook"),
+                &json!(null),
+                &Env::new(),
+                CancellationToken::new()
+            )
+            .await
+            .unwrap_err()
+            .kind,
+        ErrorKind::SpawnFailed
+    );
+}
