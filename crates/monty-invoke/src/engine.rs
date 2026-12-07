@@ -42,7 +42,11 @@ impl State {
         tracker.set_max_feed_duration(deadline.saturating_duration_since(Instant::now()));
         let progress = self.step(deadline, || {
             program.start(
-                vec![value::into_monty(input)],
+                self.hosts
+                    .keys()
+                    .map(|name| MontyObject::function(name.clone(), None))
+                    .chain([value::into_monty(input)])
+                    .collect(),
                 tracker,
                 PrintWriter::Disabled,
             )
@@ -80,10 +84,6 @@ impl State {
                     self.step(deadline, || {
                         call.resume(value::into_monty(&reply), PrintWriter::Disabled)
                     })?
-                }
-                RunProgress::NameLookup(lookup) if self.hosts.contains_key(&lookup.name) => {
-                    let function = MontyObject::function(lookup.name.clone(), None);
-                    self.step(deadline, || lookup.resume(function, PrintWriter::Disabled))?
                 }
                 RunProgress::NameLookup(lookup) => {
                     return Err(error(

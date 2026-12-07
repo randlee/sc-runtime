@@ -60,6 +60,7 @@ impl MontyInvoker {
             ));
         }
         state.hosts.insert(name.to_owned(), f);
+        state.cache = Mutex::default();
         Ok(self)
     }
 }
@@ -76,13 +77,10 @@ impl State {
                 #[cfg(test)]
                 self.compiles
                     .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                MontyRun::new(
-                    source.to_owned(),
-                    "hook.py",
-                    vec!["input".to_owned()],
-                    Default::default(),
-                )
-                .map_err(|error| error.to_string())
+                let mut names: Vec<_> = self.hosts.keys().cloned().collect();
+                names.push("input".to_owned());
+                MontyRun::new(source.to_owned(), "hook.py", names, Default::default())
+                    .map_err(|error| error.to_string())
             })
             .clone()
             .map_err(|message| error(ErrorKind::Panicked, message))

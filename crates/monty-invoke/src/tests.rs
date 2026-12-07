@@ -172,6 +172,32 @@ fn minv_0003_registered_hosts_unknown_names_and_os_denial() {
     );
 }
 #[test]
+fn minv_0003_builtin_host_names_reach_callbacks_after_validation() {
+    for name in ["len", "str", "list", "ValueError"] {
+        for validate_first in [false, true] {
+            let invoker = MontyInvoker::new(ResourceLimits::default());
+            let source = format!("[{{'result': {name}(input)}}]");
+            if validate_first {
+                invoker.validate(&json!({"source": source})).unwrap();
+            }
+            let invoker = invoker
+                .with_host_fn(
+                    name,
+                    Arc::new(|_, input| {
+                        assert_eq!(input, json!({"a": 1}));
+                        Ok(json!(99))
+                    }),
+                )
+                .unwrap();
+            assert_eq!(
+                call(&invoker, &source, json!({"a": 1})).unwrap(),
+                vec![json!({"result": 99})],
+                "{name}, validate_first={validate_first}"
+            );
+        }
+    }
+}
+#[test]
 fn minv_0003_host_context_preserves_exact_start_deadline_and_environment_across_resumes() {
     let started = Instant::now();
     let env = Env::from([("PUBLIC".into(), "value".into())]);
