@@ -11,9 +11,7 @@ totals = {
 }
 with open(sys.argv[1], "rb") as plan_file:
     plan = tomllib.load(plan_file)
-limits = {
-    item["crate"]: item["target"] for item in plan["reduce"]
-} | {
+limits = {item["crate"]: item["target"] for item in plan["reduce"]} | {
     "sc-runtime-db-sqlite": plan["budget"]["sc-runtime-db-sqlite"]["target"]
 }
 over = [
