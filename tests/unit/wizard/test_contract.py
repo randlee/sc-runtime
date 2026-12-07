@@ -277,17 +277,15 @@ class WizardContractTests(unittest.TestCase):
         self.assertNotIn("reserved_database", source)
         self.assertIn("def entry_answers", source)
         self.assertIn("--allow-commands", source)
-        postgres = (
-            ROOT / "template/crates/store-adaptor-sqlite-postgres/src/lib.rs"
-        ).read_text(encoding="utf-8")
-        mysql = (
-            ROOT / "template/crates/store-adaptor-sqlite-mysql/src/lib.rs"
-        ).read_text(encoding="utf-8")
-        shared = 'include!("../../store-adaptor/src/membership.rs");'
-        self.assertIn(shared, postgres)
-        self.assertIn(shared, mysql)
-        self.assertNotIn("fn membership_from_toml", postgres)
-        self.assertNotIn("fn membership_from_toml", mysql)
+        adaptor = (ROOT / "template/crates/store-adaptor/src/lib.rs").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('include!("membership.rs");', adaptor)
+        self.assertIn('include!("engine.rs");', adaptor)
+        self.assertIn(
+            '#[path = "../../schema/tests/common/membership_toml.rs"]', adaptor
+        )
+        self.assertNotIn("fn membership_from_toml", adaptor)
 
 
 if __name__ == "__main__":

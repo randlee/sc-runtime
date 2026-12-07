@@ -12,8 +12,15 @@ description = "Moves rows between a local SQLite store and one remote SQL engine
 
 [dependencies]
 schema = { path = "../schema", version = "0.1.1" }
+{% if db == "sqlite-postgres" %}
+store-sqlite = { path = "../store-sqlite", version = "0.1.1" }
+store-postgres = { path = "../store-postgres", version = "0.1.1" }
+{% elsif db == "sqlite-mysql" %}
+store-sqlite = { path = "../store-sqlite", version = "0.1.1" }
+store-mysql = { path = "../store-mysql", version = "0.1.1" }
+{% endif %}
+serde = { workspace = true }
+toml = { workspace = true }
 
 [dev-dependencies]
-serde = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt"] }
-toml = { workspace = true }
