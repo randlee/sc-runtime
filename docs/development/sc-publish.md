@@ -141,6 +141,8 @@ and review their reports and raw data. An ancestral prerelease tag must precede
 the measured source and reports. Material source, dependency, toolchain and
 benchmark changes invalidate evidence; publishing-only and documentation
 changes do not. Hosted preflight does not contact the benchmark host.
+Merge branches carrying benchmark evidence; do not squash or rebase them, since
+preflight requires the measured commit and prerelease tag to remain ancestors.
 
 The initial release measures the workspace build, without requiring an
 installed prerelease archive or already-published SDK. Registry-only consumer
