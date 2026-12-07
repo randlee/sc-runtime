@@ -608,9 +608,41 @@ mod tests {
         assert!(sql.contains("VARCHAR(255)"));
         assert!(sql.contains("utf8mb4_0900_bin"));
         assert!(sql.contains("MEDIUMTEXT"));
-        let manifest = include_str!("../Cargo.toml");
-        assert!(manifest.contains("mysql-rsa"));
-        assert!(manifest.contains("tls-rustls-ring-webpki"));
+        let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let output = std::process::Command::new("cargo")
+            .current_dir(&workspace)
+            .args([
+                "tree",
+                "--locked",
+                "--offline",
+                "--manifest-path",
+                "Cargo.toml",
+                "-p",
+                "store-mysql",
+                "-e",
+                "features",
+                "--format",
+                "{p} [{f}]",
+            ])
+            .output()
+            .expect("cargo tree is available for the generated workspace");
+        assert!(
+            output.status.success(),
+            "cargo tree failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let tree = String::from_utf8(output.stdout).expect("cargo tree output is UTF-8");
+        let sqlx = tree
+            .lines()
+            .filter(|line| line.contains("sqlx v0.9.0"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(!sqlx.is_empty(), "sqlx 0.9.0 is resolved:\n{tree}");
+        assert!(sqlx.contains("mysql-rsa"), "MySQL RSA is enabled:\n{sqlx}");
+        assert!(
+            sqlx.contains("tls-rustls-ring-webpki"),
+            "MySQL rustls support is enabled:\n{sqlx}"
+        );
     }
 
     #[test]
