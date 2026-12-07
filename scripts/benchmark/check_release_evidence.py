@@ -163,12 +163,30 @@ def verify_campaign(
         )
 
 
-def verify(root: Path = ROOT) -> list[str]:
+def verify(root: Path = ROOT, *, historical: bool = False) -> list[str]:
     if git(root, "status", "--porcelain", "--untracked-files=no").strip():
         raise EvidenceError("tracked working tree/index must match committed HEAD")
     subsystems = sorted((root / "scripts/benchmark").glob("*/campaign.py"))
+    subsystems = (
+        [s for s in subsystems if s.parent.name == "monty"]
+        if historical
+        else [s for s in subsystems if s.parent.name != "monty"]
+    )
+    if not historical:
+        if not any(s.parent.name == "hook" for s in subsystems):
+            raise EvidenceError("required hook benchmark is missing")
+        # The tag gate verifies both hook and SQLite report provenance and payloads.
+        spec = importlib.util.spec_from_file_location(
+            "benchmark_tag", root / "scripts/check_benchmark_tag.py"
+        )
+        tag_gate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tag_gate)
+        try:
+            return [tag_gate.check(root)]
+        except (tag_gate.GateError, OSError, ValueError, KeyError) as exc:
+            raise EvidenceError(str(exc)) from exc
     if not subsystems:
-        raise EvidenceError("no benchmark subsystems registered")
+        raise EvidenceError("historical Monty verifier is missing")
     directories = {
         f"site/reports/benchmark-{script.parent.name}" for script in subsystems
     }
@@ -233,7 +251,10 @@ def verify(root: Path = ROOT) -> list[str]:
 
 def main() -> int:
     try:
-        for receipt in verify():
+        historical = sys.argv[1:] == ["--historical-monty"]
+        if sys.argv[1:] and not historical:
+            raise EvidenceError("usage: check_release_evidence.py [--historical-monty]")
+        for receipt in verify(historical=historical):
             print(f"benchmark evidence verified: {receipt}")
         return 0
     except Exception as exc:

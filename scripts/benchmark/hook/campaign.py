@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Run the phase-h cron hook comparison and retain its JSON/HTML evidence."""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import socket
+import html
+import json
+import math
+from pathlib import Path
+import statistics
+import subprocess
+import sys
+import tomllib
+from datetime import datetime, timezone
+
+BENCH = Path(__file__).resolve().parent.parent
+ROOT = BENCH.parents[1]
+sys.path.insert(0, str(BENCH))
+from check_gate import GateHostError, assert_gate_host  # noqa: E402
+from source_state import require_clean_source  # noqa: E402
+
+REPORT_DIR = ROOT / "site/reports/benchmark-hook"
+MANIFEST = ROOT / "scripts/benchmark/hook/harness/Cargo.toml"
+CAMPAIGN_SCHEMA = "sc-runtime/benchmark-hook-campaign/v1"
+KINDS = {"monty", "python", "process"}
+SAMPLES = 50
+
+
+class CampaignError(Exception):
+    pass
+
+
+def load_json(path: Path) -> dict:
+    result = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(result, dict):
+        raise CampaignError(f"{path}: expected a JSON object")
+    return result
+
+
+def percentiles(samples: list[int]) -> tuple[float, float]:
+    ordered = sorted(samples)
+    return statistics.median(ordered) / 1_000_000, ordered[
+        math.ceil(len(ordered) * 0.99) - 1
+    ] / 1_000_000
+
+
+def validate_gate(payload: dict) -> None:
+    cases = payload.get("cases")
+    if (
+        payload.get("status") != "MEASURED"
+        or not isinstance(cases, list)
+        or len(cases) != len(KINDS)
+    ):
+        raise CampaignError("hook campaign must contain all measured cases")
+    if {case.get("kind") for case in cases if isinstance(case, dict)} != KINDS:
+        raise CampaignError(
+            "hook campaign must contain each of monty, python and process"
+        )
+    for case in cases:
+        if case.get("input") != {"n": 41} or case.get("output") != [{"n": 42}]:
+            raise CampaignError("hook input/output mismatch")
+        for state in ("cold", "warm"):
+            samples = case.get(f"{state}_ns")
+            if (
+                not isinstance(samples, list)
+                or len(samples) != SAMPLES
+                or any(type(n) is not int or n <= 0 for n in samples)
+            ):
+                raise CampaignError(f"invalid {state} samples for {case['kind']}")
+            median, p99 = percentiles(samples)
+            if (
+                case.get(f"{state}_median_ms") != median
+                or case.get(f"{state}_p99_ms") != p99
+            ):
+                raise CampaignError(f"invalid {state} summary for {case['kind']}")
+
+
+def render_campaign_html(campaign: dict) -> str:
+    rows = []
+    for c in campaign.get("cases", []):
+        rows.append(
+            "<tr>"
+            + "".join(
+                f"<td>{html.escape(str(c.get(k, '')))}</td>"
+                for k in (
+                    "kind",
+                    "cold_median_ms",
+                    "cold_p99_ms",
+                    "warm_median_ms",
+                    "warm_p99_ms",
+                )
+            )
+            + "</tr>"
+        )
+    return (
+        '<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>Hook benchmark</title>'
+        f"<h1>Hook benchmark {html.escape(str(campaign.get('campaign_id', '')))}</h1>"
+        f"<p>Source: {html.escape(str(campaign.get('git_sha', '')))}; tag: {html.escape(str(campaign.get('benchmark_tag', '')))}; status: {html.escape(str(campaign.get('status', '')))}. "
+        "50 cold and 50 warm calls per kind through sc-cron with logging Off; times in milliseconds. No latency threshold is applied.</p>"
+        "<table><tr><th>Kind</th><th>Cold median</th><th>Cold p99</th><th>Warm median</th><th>Warm p99</th></tr>"
+        + "".join(rows)
+        + f"</table><pre>{html.escape(str(campaign.get('error', '')))}</pre></html>\n"
+    )
+
+
+def render_index(report_dir: Path) -> str:
+    reports = sorted(report_dir.glob("*.campaign.json"), reverse=True)
+    links = "".join(
+        f'<li><a href="{html.escape(p.name.replace(".campaign.json", ".html"))}">{html.escape(p.name)}</a></li>'
+        for p in reports
+    )
+    return f'<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>Hook benchmarks</title><h1>Hook benchmarks</h1><ul>{links}</ul></html>\n'
+
+
+def check_index(report_dir: Path) -> None:
+    if (report_dir / "index.html").read_text(encoding="utf-8") != render_index(
+        report_dir
+    ):
+        raise CampaignError("hook report index is stale")
+
+
+def write_index(report_dir: Path) -> None:
+    (report_dir / "index.html").write_text(render_index(report_dir), encoding="utf-8")
+
+
+def command(*args: str) -> str:
+    return subprocess.run(
+        args, cwd=ROOT, check=True, text=True, capture_output=True
+    ).stdout.strip()
+
+
+def run_campaign() -> dict:
+    host = assert_gate_host(BENCH / "hook/baselines.json")
+    require_clean_source(ROOT)
+    sha = command("git", "rev-parse", "HEAD")
+    tag = (
+        "benchmark-v"
+        + tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"][
+            "version"
+        ]
+    )
+    rustc = command("rustup", "run", "1.98.1", "rustc", "--version")
+    now = datetime.now(timezone.utc)
+    ident = now.strftime("%Y%m%dT%H%M%SZ") + "-" + host
+    payload = {
+        "schema": CAMPAIGN_SCHEMA,
+        "campaign_id": ident,
+        "utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "host": host,
+        "account": getpass.getuser(),
+        "controlled_host": socket.gethostname().split(".")[0] == "rand-m5"
+        and getpass.getuser() == "atmbench",
+        "git_sha": sha,
+        "benchmark_tag": tag,
+        "rustc": rustc,
+        "cargo_profile": "release",
+        "harness": "scripts/benchmark/hook/harness",
+        "status": "FAIL",
+        "cases": [],
+    }
+    try:
+        result = subprocess.run(
+            [
+                "cargo",
+                "+1.98.1",
+                "run",
+                "--release",
+                "--locked",
+                "--manifest-path",
+                str(MANIFEST),
+            ],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if result.returncode:
+            raise CampaignError(
+                f"hook probe failed ({result.returncode}): {result.stderr}"
+            )
+        payload["cases"] = json.loads(result.stdout)["cases"]
+        for case in payload["cases"]:
+            for state in ("cold", "warm"):
+                case[f"{state}_median_ms"], case[f"{state}_p99_ms"] = percentiles(
+                    case[f"{state}_ns"]
+                )
+        payload["status"] = "MEASURED"
+        validate_gate(payload)
+    except (CampaignError, ValueError, KeyError, TypeError) as exc:
+        payload["status"] = "FAIL"
+        payload["error"] = str(exc)
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    path = REPORT_DIR / f"{ident}.campaign.json"
+    if path.exists():
+        raise CampaignError(f"refusing to overwrite {path}")
+    payload["report_html"] = f"{ident}.html"
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    (REPORT_DIR / payload["report_html"]).write_text(
+        render_campaign_html(payload), encoding="utf-8"
+    )
+    write_index(REPORT_DIR)
+    print(f"retained {path.relative_to(ROOT)}")
+    validate_gate(payload)
+    return payload
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--gate",
+        action="store_true",
+        help="run and require complete measurements; no latency threshold",
+    )
+    parser.add_argument(
+        "--publish", action="store_true", help="stage the retained hook reports"
+    )
+    parser.add_argument(
+        "--show", action="store_true", help="print the report index path"
+    )
+    args = parser.parse_args()
+    if args.publish:
+        check_index(REPORT_DIR)
+        subprocess.run(
+            ["git", "add", "--", str(REPORT_DIR.relative_to(ROOT))],
+            cwd=ROOT,
+            check=True,
+        )
+        print("staged hook reports; commit the evidence yourself")
+    elif args.show:
+        print(REPORT_DIR / "index.html")
+    else:
+        run_campaign()
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (
+        CampaignError,
+        GateHostError,
+        OSError,
+        subprocess.CalledProcessError,
+        ValueError,
+    ) as exc:
+        print(f"hook benchmark: {exc}", file=sys.stderr)
+        raise SystemExit(1)

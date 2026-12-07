@@ -101,16 +101,18 @@ def discover_subsystems() -> list[str]:
     for entry in sorted(BENCH.iterdir()):
         if not entry.is_dir():
             continue
-        if (entry / "campaign.py").is_file():
+        if entry.name != "monty" and (entry / "campaign.py").is_file():
             names.append(entry.name)
     return names
 
 
 def main() -> int:
     subsystems = discover_subsystems()
-    if not subsystems:
+    missing = {"hook", "sqlite"} - set(subsystems)
+    if missing:
         print(
-            "error: no scripts/benchmark/<subsystem>/campaign.py found", file=sys.stderr
+            f"error: required benchmark subsystems missing: {', '.join(sorted(missing))}",
+            file=sys.stderr,
         )
         return 1
     for name in subsystems:

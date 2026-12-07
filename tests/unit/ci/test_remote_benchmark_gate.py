@@ -144,7 +144,7 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
         owned = mock.Mock()
 
         def run(command, **kwargs):
-            if command[1:3] == ["-c", "import sc_compose"]:
+            if command[1:3] == ["-c", "import json"]:
                 return subprocess.CompletedProcess(command, 0)
             if command[:2] == ["git", "rev-parse"]:
                 return subprocess.CompletedProcess(command, 0, sha + "\n")
@@ -408,7 +408,7 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
             ):
                 BRIDGE.run_remote(SHA, Path("unused"), owned)
         self.assertEqual(owned.run.call_count, 1)
-        self.assertEqual(owned.run.call_args.args[0][1:], ["-c", "import sc_compose"])
+        self.assertEqual(owned.run.call_args.args[0][1:], ["-c", "import json"])
 
     def test_remote_interpreter_override_is_quoted_and_relative_paths_rejected(self):
         self.assertIn(
@@ -423,3 +423,124 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             BRIDGE.remote_command("relative/python3")
+
+
+class ActiveBenchmarkDiscoveryTests(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location(
+            "active_bench_gate", ROOT / "scripts/benchmark/check_gate.py"
+        )
+        self.gate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.gate)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.bench = Path(self.tmp.name)
+        self.patch = mock.patch.object(self.gate, "BENCH", self.bench)
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+
+    def add(self, name):
+        path = self.bench / name / "campaign.py"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("")
+
+    def test_missing_hook_does_not_fall_back_to_legacy_monty(self):
+        self.add("monty")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(self.gate.main(), 1)
+        self.assertEqual(self.gate.discover_subsystems(), [])
+
+    def test_missing_sqlite_does_not_pass_with_hook_alone(self):
+        self.add("hook")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(self.gate.main(), 1)
+
+    def test_hook_failure_fails_and_unrelated_subsystems_are_discovered(self):
+        self.add("monty")
+        self.add("hook")
+        self.add("sqlite")
+        self.add("other")
+        self.assertEqual(self.gate.discover_subsystems(), ["hook", "other", "sqlite"])
+        with (
+            mock.patch.object(self.gate, "assert_gate_host"),
+            mock.patch.object(
+                self.gate.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess([], 7),
+            ),
+        ):
+            self.assertEqual(self.gate.main(), 7)
+
+    def test_remote_transfer_retains_raw_sqlite_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            raw = (
+                source
+                / "docs/benchmarks/phase-h/sqlite-write-results/20260101T000000Z-rand-m5"
+            )
+            raw.mkdir(parents=True)
+            for name in (
+                "campaign.json",
+                "samples.jsonl",
+                "stderr.log",
+                "runtime-sha256.txt",
+            ):
+                (raw / name).write_text(name)
+            report = source / "site/reports/benchmark-sqlite"
+            report.mkdir(parents=True)
+            (report / "run.campaign.json").write_text(
+                json.dumps(
+                    {"git_sha": SHA, "report_html": "run.html", "status": "PASS"}
+                )
+            )
+            (report / "run.html").write_text("report")
+            output = io.StringIO()
+            with (
+                mock.patch.object(
+                    BRIDGE, "REMOTE_EVIDENCE_ROOT", Path(directory) / "retained"
+                ),
+                contextlib.redirect_stdout(output),
+            ):
+                self.assertEqual(BRIDGE.emit_reports(source, set(), SHA), 1)
+            destination = Path(directory) / "received"
+            self.assertEqual(
+                BRIDGE.save_reports(output.getvalue(), SHA, destination), {"PASS"}
+            )
+            self.assertEqual(
+                next(
+                    destination.glob(
+                        "run-*/docs/benchmarks/phase-h/sqlite-write-results/*/samples.jsonl"
+                    )
+                ).read_text(),
+                "samples.jsonl",
+            )
+
+    def test_failed_sqlite_campaign_raw_evidence_is_retained_without_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            raw = (
+                source
+                / "docs/benchmarks/phase-h/sqlite-write-results/20260101T000000Z-rand-m5"
+            )
+            raw.mkdir(parents=True)
+            (raw / "campaign.json").write_text('{"passed": false}')
+            (raw / "samples.jsonl").write_text("partial samples\n")
+            (raw / "stderr.log").write_text("measurement failed\n")
+            output = io.StringIO()
+            with (
+                mock.patch.object(
+                    BRIDGE, "REMOTE_EVIDENCE_ROOT", Path(directory) / "retained"
+                ),
+                contextlib.redirect_stdout(output),
+            ):
+                self.assertEqual(BRIDGE.emit_reports(source, set(), SHA), 0)
+            destination = Path(directory) / "received"
+            self.assertEqual(
+                BRIDGE.save_reports(output.getvalue(), SHA, destination), set()
+            )
+            path = next(
+                destination.glob(
+                    "run-*/docs/benchmarks/phase-h/sqlite-write-results/*/samples.jsonl"
+                )
+            )
+            self.assertEqual(path.read_text(), "partial samples\n")

@@ -53,3 +53,19 @@ test-generation:
 
 new dest *args:
     {{python}} scripts/new_project.py {{dest}} {{args}}
+
+# Run hook/sqlite via scripts/benchmark/<subsystem>/campaign.py; see .claude/skills/benchmark-run/SKILL.md.
+benchmark subsystem:
+    just --justfile scripts/benchmark/justfile benchmark {{quote(subsystem)}}
+
+# Show retained results; see .claude/skills/benchmark-run/SKILL.md.
+benchmark-show subsystem:
+    just --justfile scripts/benchmark/justfile benchmark-show {{quote(subsystem)}}
+
+# Stage retained reports; see .claude/skills/benchmark-run/SKILL.md.
+benchmark-publish subsystem:
+    just --justfile scripts/benchmark/justfile benchmark-publish {{quote(subsystem)}}
+
+# Run all required benchmark campaigns on the controlled host.
+benchmark-gate:
+    just --justfile scripts/benchmark/justfile benchmark-gate

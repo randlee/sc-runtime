@@ -27,7 +27,7 @@ class ReleaseEvidenceTests(unittest.TestCase):
         shutil.copytree(
             ROOT / "scripts/benchmark",
             self.root / "scripts/benchmark",
-            ignore=shutil.ignore_patterns("__pycache__"),
+            ignore=shutil.ignore_patterns("__pycache__", "target"),
         )
         self.env = {
             "PATH": os.environ.get("PATH", os.defpath),
@@ -90,7 +90,7 @@ spec = importlib.util.spec_from_file_location('evidence_child', sys.argv[1])
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 try:
-    print(json.dumps({'result': module.verify(Path(sys.argv[2]))}))
+    print(json.dumps({'result': module.verify(Path(sys.argv[2]), historical=True)}))
 except module.EvidenceError as error:
     print(json.dumps({'error': str(error)}))
 """
@@ -122,7 +122,10 @@ except module.EvidenceError as error:
             module.render_campaign_html(self.payload).encode("utf-8")
         )
         try:
-            module.write_index(self.report_dir)
+            text = module.render_index(
+                module.load_campaigns(self.report_dir), module.load_baselines()
+            )
+            (self.report_dir / "index.html").write_text(text)
         except module.CampaignError:
             pass  # Malformed fixtures must fail verification, not fixture setup.
 
@@ -159,48 +162,12 @@ except module.EvidenceError as error:
         self.assertIn(self.source, result[0])
         self.assertIn("MEASURED", result[0])
 
-    def test_actual_producer_publish_verifier_preserves_legacy_bytes(self):
-        from datetime import datetime, timezone
-
-        spec = importlib.util.spec_from_file_location(
-            "producer", self.root / "scripts/benchmark/monty/campaign.py"
+    def test_historical_verification_preserves_existing_report_bytes(self):
+        before = {p.name: p.read_bytes() for p in self.report_dir.iterdir()}
+        self.assertIn(self.source, self.verify()[0])
+        self.assertEqual(
+            before, {p.name: p.read_bytes() for p in self.report_dir.iterdir()}
         )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        for name in ("20261028T230213Z-Mac.campaign.json", "20261028T230213Z-Mac.html"):
-            shutil.copyfile(
-                ROOT / "site/reports/benchmark-monty" / name, self.report_dir / name
-            )
-        historical = {
-            p.name: p.read_bytes()
-            for p in self.report_dir.iterdir()
-            if p.name != "index.html"
-        }
-        harness = copy.deepcopy(self.payload)
-        harness["schema"] = module.HARNESS_SCHEMA
-        with tempfile.TemporaryDirectory() as directory:
-            raw = Path(directory) / "raw.html"
-            raw.write_text("<p>Campaign status: FAIL. All measurements failed.</p>")
-            produced = module.package_campaign(
-                report_dir=self.report_dir,
-                harness=harness,
-                html_path=raw,
-                host="rand-m5",
-                git_revision=self.source,
-                rustc_version=self.payload["rustc"],
-                when=datetime(2026, 10, 29, 23, 2, 13, tzinfo=timezone.utc),
-            )
-        report = self.report_dir / produced["report_html"]
-        before = report.read_bytes()
-        self.assertEqual(before, module.render_campaign_html(produced).encode("utf-8"))
-        self.assertNotIn(b"All measurements failed", before)
-        module.index_only(self.report_dir)
-        module.publish(self.report_dir)
-        self.assertEqual(report.read_bytes(), before)
-        for name, data in historical.items():
-            self.assertEqual((self.report_dir / name).read_bytes(), data)
-        self.commit("actual producer and publish evidence")
-        self.assertIn(produced["campaign_id"], self.verify()[0])
 
     def test_squash_history_with_identical_source_is_accepted(self):
         self.git("checkout", "--orphan", "squashed")
