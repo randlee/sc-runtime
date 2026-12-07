@@ -18,7 +18,7 @@ async fn begin(pool: &sqlx::PgPool) -> Result<sqlx::Transaction<'static, Postgre
     Ok(tx)
 }
 async fn text_columns<T: StorageRow>(c: &mut PgConnection) -> Result<Vec<String>, E> {
-    sqlx::query_scalar::<_, String>("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 AND data_type IN ('text', 'character varying', 'character')").bind(T::TABLE).fetch_all(c).await.map_err(driver)
+    sqlx::query_scalar::<_, String>("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 AND data_type IN ('text', 'character varying', 'character')").bind(T::TABLE).fetch_all(c).await.map(|names| names.into_iter().filter(|name| !T::KEY_COLUMNS.contains(&name.as_str())).collect()).map_err(driver)
 }
 fn ordered_column(name: &str, text_columns: &[String]) -> String {
     if text_columns.iter().any(|column| column == name) {
@@ -140,6 +140,51 @@ mod sql_text_tests {
         assert_eq!(
             query.build().sql(),
             "INSERT INTO \"widget\" (\"id\",\"label\") VALUES ($1,$2)"
+        );
+    }
+    struct TextKeyRow;
+
+    impl StorageRow for TextKeyRow {
+        const TABLE: &'static str = "sqlx_text_key_collation";
+        const COLUMNS: &'static [&'static str] = &["name", "label"];
+        const KEY_COLUMNS: &'static [&'static str] = &["name"];
+
+        fn encode(&self) -> Result<Vec<V>, E> {
+            Ok(Vec::new())
+        }
+
+        fn decode(_: Vec<V>) -> Result<Self, E> {
+            Ok(Self)
+        }
+    }
+
+    #[tokio::test]
+    async fn text_key_columns_keep_their_index_collation() {
+        let Ok(url) = std::env::var("POSTGRES_DATABASE_URL") else {
+            assert!(
+                std::env::var_os("REQUIRE_POSTGRES").is_none(),
+                "POSTGRES_DATABASE_URL required"
+            );
+            return;
+        };
+        let mut c = <PgConnection as sqlx::Connection>::connect(&url)
+            .await
+            .unwrap();
+        for sql in [
+            "DROP TABLE IF EXISTS sqlx_text_key_collation",
+            "CREATE TABLE sqlx_text_key_collation (name TEXT PRIMARY KEY, label TEXT)",
+        ] {
+            sqlx::query(sql).execute(&mut c).await.unwrap();
+        }
+        let text_columns = text_columns::<TextKeyRow>(&mut c).await.unwrap();
+        sqlx::query("DROP TABLE sqlx_text_key_collation")
+            .execute(&mut c)
+            .await
+            .unwrap();
+        assert_eq!(ordered_column("name", &text_columns), "\"name\"");
+        assert_eq!(
+            ordered_column("label", &text_columns),
+            "\"label\" COLLATE \"C\""
         );
     }
 }

@@ -63,7 +63,7 @@ async fn postgres_pool_deadline_is_retryable_when_every_connection_is_held() {
     let error = Reader::<PoolProbe>::get(&store, &[StorageValue::Integer(1)])
         .await
         .expect_err("exhausted pool must reach its configured deadline");
-    assert_eq!(error.kind(), StorageErrorKind::Unavailable);
+    assert_eq!(error.kind(), StorageErrorKind::Timeout);
     assert!(error.retryable());
 
     drop(held);
@@ -93,7 +93,7 @@ async fn mysql_pool_deadline_is_retryable_when_every_connection_is_held() {
     let error = Reader::<PoolProbe>::get(&store, &[StorageValue::Integer(1)])
         .await
         .expect_err("exhausted pool must reach its configured deadline");
-    assert_eq!(error.kind(), StorageErrorKind::Unavailable);
+    assert_eq!(error.kind(), StorageErrorKind::Timeout);
     assert!(error.retryable());
 
     drop(held);

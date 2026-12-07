@@ -9,18 +9,18 @@ pub(crate) fn driver(e: sqlx::Error, conflicts: &[&str]) -> E {
         || code
             .as_deref()
             .is_some_and(|code| matches!(code, "57P03" | "08S01" | "08004"));
-    let kind = if matches!(e, sqlx::Error::PoolClosed) {
-        K::Closed
-    } else if conflict {
-        K::Conflict
-    } else if e.as_database_error().is_some_and(|e| {
-        e.is_unique_violation() || e.is_foreign_key_violation() || e.is_check_violation()
-    }) {
-        K::Constraint
-    } else if unavailable {
-        K::Unavailable
-    } else {
-        K::Other
+    let kind = match e {
+        sqlx::Error::PoolClosed => K::Closed,
+        sqlx::Error::PoolTimedOut => K::Timeout,
+        _ if conflict => K::Conflict,
+        _ if e.as_database_error().is_some_and(|e| {
+            e.is_unique_violation() || e.is_foreign_key_violation() || e.is_check_violation()
+        }) =>
+        {
+            K::Constraint
+        }
+        _ if unavailable => K::Unavailable,
+        _ => K::Other,
     };
     E::new(
         kind,
@@ -36,7 +36,7 @@ mod tests {
     #[test]
     fn pool_timeout_is_retryable() {
         let error = super::driver(sqlx::Error::PoolTimedOut, &[]);
-        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Unavailable);
+        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Timeout);
         assert!(error.retryable());
     }
 
