@@ -188,9 +188,9 @@ A failed run is a normal result with an error kind and message (phase-h PRD sect
 ## REQ-INV-0007: Timeout and cancel stop the whole process tree
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-07
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -219,12 +219,14 @@ A failed run is a normal result with an error kind and message (phase-h PRD sect
 
 A stopped job leaves no process behind, including processes its child started. After a dropped future the group is killed but reaping is left to the runtime; only a completed `invoke` proves the child was reaped.
 
+Amended 2026-12-07 (owner ruling, option (a)): the grandchild's exit is shown by end of file on its inherited stdout and stderr; the child's absence is checked by its process id.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] A helper starts a grandchild, prints both process ids and then blocks on a pipe the test holds; after the printed ids arrive the test fires `cancel`, `invoke` returns `Cancelled`, and neither process id exists.
-- [ ] The same helper with a 1 ms timeout returns `TimedOut`, and neither process id exists.
+- [ ] A helper starts a grandchild that inherits the helper's stdout and stderr, prints both process ids and then blocks on a pipe the test holds; after the printed ids arrive the test fires `cancel`, `invoke` returns `Cancelled`, the grandchild's inherited stdout and stderr reach end of file, and the helper's process id no longer exists.
+- [ ] The same helper with a 1 ms timeout returns `TimedOut`, the grandchild's inherited stdout and stderr reach end of file, and the helper's process id no longer exists.
 
 ## REQ-INV-0008: Python runs through the process path
 

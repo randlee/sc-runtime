@@ -31,60 +31,68 @@ Plan item 1 copies the atm-core SQLite implementation into a workspace crate.
 ## REQ-DBSQ-0021: Public surface
 
 **Status:** Proposed
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-04
-**Last Updated:** 2026-12-05
+**Last Updated:** 2026-12-07
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- `sc-runtime-db-sqlite` MUST export only `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent` and `SqliteObservabilityOutcome`.
+- With the cargo feature `sync`, the set of crate-root exports of `sc-runtime-db-sqlite` MUST equal `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `SqliteTx`, `SqlReader`, `SqlWriter` and the module `sync`.
+- Without the cargo feature `sync`, the set of crate-root exports of `sc-runtime-db-sqlite` MUST equal `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `SqliteTx`, `SqlReader` and `SqlWriter`.
 
 ### Rationale
 
-The SQLite adapter exposes the copied handle, pool configuration and observer types without an additional public surface.
+The SQLite adapter exposes the copied handle, pool configuration and observer types, plus the transaction handle and raw-SQL traits of REQ-DBSQ-0101, without an additional public surface. The module `sync` holds the sync forms of those items (REQ-STO-0105).
+
+Amended 2026-12-07 (owner ruling, phase-h design, ADR-RUN-0026): admits `SqliteTx`, `SqlReader`, `SqlWriter` and the `sync` module.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] The crate-root exports contain only the five named types.
+- [ ] Without the cargo feature `sync`, the crate-root exports are exactly the eight named items.
+- [ ] With the cargo feature `sync`, the crate-root exports are exactly the eight named items and the module `sync`.
 
 ## REQ-DBSQ-0022: Storage traits on SQLite
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-04
-**Last Updated:** 2026-12-05
+**Last Updated:** 2026-12-07
 **Owner:** pyr
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- With the cargo feature `async`, `SharedDb` MUST implement `Storage<T>` for every type `T` that implements `StorageRow`.
-- With the cargo feature `async`, `SharedDb` MUST implement `StorageQuery<T>` for every type `T` that implements `StorageRow`.
-- With the cargo feature `async`, `SharedDb` MUST implement `AtomicStorage`.
-- With the cargo feature `blocking`, `SharedDb` MUST implement `BlockingStorage<T>` for every type `T` that implements `StorageRow`.
-- With the cargo feature `blocking`, `SharedDb` MUST implement `BlockingStorageQuery<T>` for every type `T` that implements `StorageRow`.
-- With the cargo feature `blocking`, `SharedDb` MUST implement `BlockingAtomicStorage`.
+- With the cargo feature `async`, `SharedDb` MUST implement `sc_storage::Reader<T>` for every type `T` that implements `StorageRow`.
+- With the cargo feature `async`, `SharedDb` MUST implement `sc_storage::Writer<T>` for every type `T` that implements `StorageRow`.
+- With the cargo feature `async`, `SharedDb` MUST implement `sc_storage::Transactional`.
+- With the cargo feature `async`, `SqliteTx` MUST implement `sc_storage::Tx`.
+- With the cargo feature `sync`, `SharedDb` MUST implement `sc_storage::sync::Reader<T>` for every type `T` that implements `StorageRow`.
+- With the cargo feature `sync`, `SharedDb` MUST implement `sc_storage::sync::Writer<T>` for every type `T` that implements `StorageRow`.
+- With the cargo feature `sync`, `SharedDb` MUST implement `sc_storage::sync::Transactional`.
+- With the cargo feature `sync`, `sc_runtime_db_sqlite::sync::SqliteTx` MUST implement `sc_storage::sync::Tx`.
 
 **MUST NOT statements:**
 
-- The blocking implementations of `SharedDb` MUST NOT call into an async runtime.
+- The `sc_storage::sync` trait implementations of `sc-runtime-db-sqlite` MUST NOT call into an async runtime.
 
 ### Rationale
 
-PRD-STO-1 and PRD-STO-6: SQLite implements the storage traits; each mode has its own cargo feature.
+PRD-STO-1 and PRD-STO-6: SQLite implements the storage traits; each mode has its own cargo feature. ADR-RUN-0026 replaces the earlier storage traits and their blocking counterparts with one `Reader`/`Writer`/`Tx`/`Transactional` contract in an async form and a sync form.
+
+Amended 2026-12-07 (owner ruling, ADR-RUN-0026): the `sc-storage` traits `Reader`, `Writer`, `Tx` and `Transactional` with the `async` and `sync` features replace `Storage`, `StorageQuery`, `AtomicStorage` and their blocking forms.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] Tests exercise the storage traits with `async` and `blocking` separately.
-- [ ] The blocking implementations contain no async runtime calls.
+- [ ] Tests exercise the storage traits with `async` and `sync` separately.
+- [ ] The sync implementations contain no async runtime calls.
 
 ## REQ-DBSQ-0023: SQLite core copied from atm-core
 

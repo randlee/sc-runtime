@@ -363,3 +363,12 @@
 
 <urn:judge-jev:phase-h:definition:93> a jj:Definition ; jj:term "CI" ; jj:text "Continuous integration, the repository checks that run on proposed pull requests." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:attachment:93:NFR-RUN-0102> .
 <urn:judge-jev:phase-h:attachment:93:NFR-RUN-0102> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
+
+<urn:judge-jev:phase-h:definition:req-run-0308-ccc> a jj:Definition ; jj:term "custom concurrency code" ; jj:text "A write actor, a queue, or any other thread, task or channel that a crate defines itself to order its own reads and writes." ; jj:source "docs/requirements.md#REQ-RUN-0308" ; jj:attachedTo <urn:judge-jev:phase-h:attachment:req-run-0308-ccc> .
+<urn:judge-jev:phase-h:attachment:req-run-0308-ccc> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0308> .
+
+<urn:judge-jev:phase-h:definition:req-run-0308-table> a jj:Definition ; jj:term "store-sqlite property table" ; jj:text "The Aspect and Requirement table in REQ-RUN-0308. Each row is one property the generated crates/store-sqlite crate has: Driver, Connections, Journal mode, Schema, Queries, Widget id, Public API and Callers." ; jj:source "docs/requirements.md#REQ-RUN-0308" ; jj:attachedTo <urn:judge-jev:phase-h:attachment:req-run-0308-table> .
+<urn:judge-jev:phase-h:attachment:req-run-0308-table> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0308> .
+
+<urn:judge-jev:phase-h:definition:req-run-0308-crate> a jj:Definition ; jj:term "crates/store-sqlite" ; jj:text "The SQLite store crate in a project rendered from the sc-runtime template; template code that the project owns." ; jj:source "docs/requirements.md#REQ-RUN-0308" ; jj:attachedTo <urn:judge-jev:phase-h:attachment:req-run-0308-crate> .
+<urn:judge-jev:phase-h:attachment:req-run-0308-crate> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0308> .

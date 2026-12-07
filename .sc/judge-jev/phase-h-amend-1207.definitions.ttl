@@ -1,0 +1,60 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:> .
+@prefix a: <urn:judge-jev:attachment:> .
+# Phase-h amendment 2026-12-07 (owner ruling): terms of REQ-DBSQ-0021 and REQ-DBSQ-0022.
+
+d:amend1207-SqliteTx a jj:Definition ; jj:term "`SqliteTx`" ; jj:text "The SQLite transaction handle of `sc-runtime-db-sqlite`; it implements `Tx`, `SqlReader` and `SqlWriter`." ; jj:source "docs/sc-runtime-db-sqlite/requirements.md#REQ-DBSQ-0101" ; jj:attachedTo a:amend1207-SqliteTx-0021, a:amend1207-SqliteTx-0022 .
+a:amend1207-SqliteTx-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
+a:amend1207-SqliteTx-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:amend1207-SqlReader a jj:Definition ; jj:term "`SqlReader`" ; jj:text "The `sc-runtime-db-sqlite` trait whose `query` method reads rows with SQL text and positional parameters." ; jj:source "docs/sc-runtime-db-sqlite/requirements.md#REQ-DBSQ-0101" ; jj:attachedTo a:amend1207-SqlReader-0021 .
+a:amend1207-SqlReader-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
+
+d:amend1207-SqlWriter a jj:Definition ; jj:term "`SqlWriter`" ; jj:text "The `sc-runtime-db-sqlite` trait whose `execute` method runs a write statement with SQL text and positional parameters." ; jj:source "docs/sc-runtime-db-sqlite/requirements.md#REQ-DBSQ-0101" ; jj:attachedTo a:amend1207-SqlWriter-0021 .
+a:amend1207-SqlWriter-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
+
+d:amend1207-crate-root a jj:Definition ; jj:term "crate root" ; jj:text "The top-level module of a Rust crate (`src/lib.rs`), whose `pub` items are the crate's root exports." ; jj:source "Rust reference" ; jj:attachedTo a:amend1207-crate-root-0021 .
+a:amend1207-crate-root-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
+
+d:amend1207-module-sync a jj:Definition ; jj:term "module `sync`" ; jj:text "The public `sync` module of `sc-runtime-db-sqlite`, holding the sync forms of `SqliteTx`, `SqlReader` and `SqlWriter`." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0105" ; jj:attachedTo a:amend1207-module-sync-0021 .
+a:amend1207-module-sync-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
+
+d:amend1207-feature-sync a jj:Definition ; jj:term "cargo feature `sync`" ; jj:text "The Cargo feature that compiles the storage traits and their implementations with synchronous methods." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0105" ; jj:attachedTo a:amend1207-feature-sync-0021, a:amend1207-feature-sync-0022 .
+a:amend1207-feature-sync-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
+a:amend1207-feature-sync-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:amend1207-feature-async a jj:Definition ; jj:term "cargo feature `async`" ; jj:text "The Cargo feature that compiles the storage traits and their implementations with `async fn` methods." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0105" ; jj:attachedTo a:amend1207-feature-async-0022 .
+a:amend1207-feature-async-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:amend1207-reader a jj:Definition ; jj:term "`sc_storage::Reader<T>`" ; jj:text "The async `sc-storage` trait that reads rows of type `T` through `get`, `select` and `count`." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0101" ; jj:attachedTo a:amend1207-reader-0022 .
+a:amend1207-reader-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:amend1207-writer a jj:Definition ; jj:term "`sc_storage::Writer<T>`" ; jj:text "The async `sc-storage` trait that reads and changes rows of type `T`." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0102" ; jj:attachedTo a:amend1207-writer-0022 .
+a:amend1207-writer-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:amend1207-transactional a jj:Definition ; jj:term "`sc_storage::Transactional`" ; jj:text "The async `sc-storage` trait whose `transaction` method runs a closure against one exclusive `Tx` handle as one transaction." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0104" ; jj:attachedTo a:amend1207-transactional-0022 .
+a:amend1207-transactional-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:amend1207-tx a jj:Definition ; jj:term "`sc_storage::Tx`" ; jj:text "The async `sc-storage` trait for the transaction handle that provides typed reads and writes within one transaction." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0104" ; jj:attachedTo a:amend1207-tx-0022 .
+a:amend1207-tx-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:amend1207-sreader a jj:Definition ; jj:term "`sc_storage::sync::Reader<T>`" ; jj:text "The sync form of `sc_storage::Reader<T>`: the same methods, declared without `async`." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0105" ; jj:attachedTo a:amend1207-sreader-0022 .
+a:amend1207-sreader-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:amend1207-swriter a jj:Definition ; jj:term "`sc_storage::sync::Writer<T>`" ; jj:text "The sync form of `sc_storage::Writer<T>`: the same methods, declared without `async`." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0105" ; jj:attachedTo a:amend1207-swriter-0022 .
+a:amend1207-swriter-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:amend1207-stransactional a jj:Definition ; jj:term "`sc_storage::sync::Transactional`" ; jj:text "The sync form of `sc_storage::Transactional`: the same methods, declared without `async`." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0105" ; jj:attachedTo a:amend1207-stransactional-0022 .
+a:amend1207-stransactional-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:amend1207-stx a jj:Definition ; jj:term "`sc_storage::sync::Tx`" ; jj:text "The sync form of `sc_storage::Tx`: the same methods, declared without `async`." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0105" ; jj:attachedTo a:amend1207-stx-0022 .
+a:amend1207-stx-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:amend1207-ssqlitetx a jj:Definition ; jj:term "`sc_runtime_db_sqlite::sync::SqliteTx`" ; jj:text "The sync form of `SqliteTx`, in the module `sync` of `sc-runtime-db-sqlite`." ; jj:source "docs/sc-runtime-db-sqlite/requirements.md#REQ-DBSQ-0101" ; jj:attachedTo a:amend1207-ssqlitetx-0022 .
+a:amend1207-ssqlitetx-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:amend1207-simpls a jj:Definition ; jj:term "`sc_storage::sync` trait implementations of `sc-runtime-db-sqlite`" ; jj:text "The implementations by `SharedDb` and the sync `SqliteTx` of the traits in `sc_storage::sync`." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0105" ; jj:attachedTo a:amend1207-simpls-0022 .
+a:amend1207-simpls-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
+
+d:amend1207-crate-root-exports a jj:Definition ; jj:term "crate-root exports" ; jj:text "The public items, including modules, that a Rust crate makes reachable directly under its crate root." ; jj:source "Rust reference" ; jj:attachedTo a:amend1207-crate-root-exports-0021 .
+a:amend1207-crate-root-exports-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
