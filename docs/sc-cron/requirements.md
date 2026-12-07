@@ -396,12 +396,12 @@ Cron logs the lines a hook returns instead of storing them (REQ-CRON-0108). Logg
 - [ ] A recording receiver sees 0 events at `Off`.
 - [ ] A daemon generated with its default configuration emits one cron run event for each run to its sc-observability log.
 
-## REQ-CRON-0111: Shutdown cancels and joins
+## REQ-CRON-0111: Shutdown cancels and joins within a bounded grace
 
 **Status:** Proposed
 **Version:** 0.1.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-07
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -409,18 +409,19 @@ Cron logs the lines a hook returns instead of storing them (REQ-CRON-0108). Logg
 **MUST statements:**
 
 - When the token supplied to `run` requests cancellation, the scheduler loop MUST cancel each invocation still in progress.
-- After the token supplied to `run` requests cancellation, the scheduler loop MUST wait for each in-progress invocation to finish before returning.
-- After cancellation and completion of all in-progress invocations, `run` MUST return.
+- After the token supplied to `run` requests cancellation, the scheduler loop MUST wait for in-progress invocations to finish for at most a fixed grace of 5 seconds.
+- `run` MUST return when every in-progress invocation has finished or the grace has elapsed, whichever is first. An invocation still unfinished at that point gets no result update, no `on_result` callback and no run-log entry.
 
 ### Rationale
 
-Shutdown is cancel and join (phase-h PRD section 2, Shutdown).
+Shutdown is cancel and join (phase-h PRD section 2, Shutdown). The join is bounded because a Monty invocation cannot be interrupted mid-turn, so an unbounded join could keep shutdown waiting forever (architect ruling on run-faw6.12, 2026-12-07, delegated authority 01M989K30TMXXK6RY9SEKNTGMV). Amended 2026-12-07.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] With two runs held open by the test, firing the token returns only after both report `Cancelled`.
+- [ ] With one invocation that ignores cancellation, `run` returns once the grace elapses on a paused clock, and that invocation has no result update.
 
 ## REQ-CRON-0112: sc-cron never names Monty
 
