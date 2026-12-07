@@ -193,7 +193,7 @@ Plan item 7 preserves the copied writer’s performance.
 
 ## REQ-DBSQ-0101: Raw SQL is available on SQLite
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06

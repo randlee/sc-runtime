@@ -90,8 +90,9 @@ d:req-cron-0020-sc-cron a jj:Definition ; jj:term "sc-cron" ; jj:text "The Rust 
 a:req-cron-0020-sc-cron-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0020> .
 
 d:req-cron-0020-cargo-feature a jj:Definition ; jj:term "cargo feature" ; jj:text "A named flag in a crate's Cargo.toml `[features]` table that turns compilation of code on or off; sc-cron has the features `async` (default) and `blocking`." ;
-    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0020-cargo-feature-1 .
+    jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0020-cargo-feature-1, a:req-cron-0020-cargo-feature-dbsx1 .
 a:req-cron-0020-cargo-feature-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0020> .
+a:req-cron-0020-cargo-feature-dbsx1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
 
 d:req-cron-0020-ScheduleStore a jj:Definition ; jj:term "ScheduleStore" ; jj:text "The public synchronous Rust trait, published by sc-cron in release 0.4.0, whose methods create, read, query and update cron schedules." ;
     jj:source "crates/sc-cron/src/store.rs" ; jj:attachedTo a:req-cron-0020-ScheduleStore-1 .
@@ -140,3 +141,48 @@ a:nfr-cron-0001-normal-dependency-tree-1 a jj:Attachment ; jj:record <urn:raptor
 d:req-cron-0020-blockingcronstorage a jj:Definition ; jj:term "BlockingCronStorage" ; jj:text "The bundled sync schedule store of sc-cron: a struct that implements ScheduleStore over an adapter implementing BlockingStorageQuery<CronRow> and BlockingAtomicStorage." ;
     jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0020-blockingcronstorage-1 .
 a:req-cron-0020-blockingcronstorage-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0020> .
+
+# REQ-DBSX-0001, REQ-DBSX-0002 (arch-ai ruling 01M97DKKYP; terms from their Definitions paragraphs)
+d:dbsx-sc-runtime-db-sqlx a jj:Definition ; jj:term "`sc-runtime-db-sqlx`" ; jj:text "The workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo a:dbsx-sc-runtime-db-sqlx-1, a:dbsx-sc-runtime-db-sqlx-2 .
+a:dbsx-sc-runtime-db-sqlx-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
+a:dbsx-sc-runtime-db-sqlx-2 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+d:dbsx-cargo-tree a jj:Definition ; jj:term "cargo tree" ; jj:text "The output of `cargo tree -p <crate> -e normal --prefix none` with the named features." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo a:dbsx-cargo-tree-1 .
+a:dbsx-cargo-tree-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
+d:dbsx-adapter a jj:Definition ; jj:term "adapter" ; jj:text "A type that implements `Reader<T>`, `Writer<T>` and `Transactional` for one database engine." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo a:dbsx-adapter-1 .
+a:dbsx-adapter-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
+d:dbsx-postgres-adapter a jj:Definition ; jj:term "Postgres adapter" ; jj:text "The adapter of `sc-runtime-db-sqlx` for Postgres." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo a:dbsx-postgres-adapter-1 .
+a:dbsx-postgres-adapter-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
+d:dbsx-mysql-adapter a jj:Definition ; jj:term "MySQL adapter" ; jj:text "The adapter of `sc-runtime-db-sqlx` for MySQL." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo a:dbsx-mysql-adapter-1 .
+a:dbsx-mysql-adapter-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
+d:dbsx-pool a jj:Definition ; jj:term "pool" ; jj:text "The `sqlx` connection pool of one database." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo a:dbsx-pool-2 .
+a:dbsx-pool-2 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+d:dbsx-operation a jj:Definition ; jj:term "operation" ; jj:text "A `Reader<T>` call, a `Writer<T>` call or a `Transactional::transaction` call." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo a:dbsx-operation-2 .
+a:dbsx-operation-2 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+d:dbsx-serializable a jj:Definition ; jj:term "serializable isolation level" ; jj:text "The SQL isolation level `SERIALIZABLE`." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo a:dbsx-serializable-2 .
+a:dbsx-serializable-2 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+d:dbsx-storageerror a jj:Definition ; jj:term "`StorageError`" ; jj:text "The error type of `sc-storage`." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo a:dbsx-storageerror-2 .
+a:dbsx-storageerror-2 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+d:dbsx-read-write-transaction a jj:Definition ; jj:term "read-write transaction" ; jj:text "A `Transactional::transaction` call." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo a:dbsx-read-write-transaction-2 .
+a:dbsx-read-write-transaction-2 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+d:dbsx-pool-deadline a jj:Definition ; jj:term "pool deadline" ; jj:text "The longest time an operation waits for a pool connection." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo a:dbsx-pool-deadline-2 .
+a:dbsx-pool-deadline-2 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+d:dbsx-feature-set a jj:Definition ; jj:term "feature set" ; jj:text "A set of cargo features enabled on the crate." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo a:dbsx-feature-set-1 .
+a:dbsx-feature-set-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
+d:dbsx-sqlx-sqlite a jj:Definition ; jj:term "`sqlx-sqlite`" ; jj:text "The sqlx crate that provides the SQLite driver." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo a:dbsx-sqlx-sqlite-1 .
+a:dbsx-sqlx-sqlite-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
+d:dbsx-libsqlite3-sys a jj:Definition ; jj:term "`libsqlite3-sys`" ; jj:text "The crate that binds the SQLite C library." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo a:dbsx-libsqlite3-sys-1 .
+a:dbsx-libsqlite3-sys-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .

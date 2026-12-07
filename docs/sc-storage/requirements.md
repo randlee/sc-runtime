@@ -80,7 +80,7 @@ PRD-STO-2 requires interchangeable storage adapters.
 
 ## REQ-STO-0101: Readers can only read
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
@@ -111,7 +111,7 @@ PRD-STO-2 requires interchangeable storage adapters.
 
 ## REQ-STO-0102: Writers can read and change rows
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
@@ -142,7 +142,7 @@ Editors read and change rows through one trait, and an insert returns the row's 
 
 ## REQ-STO-0103: Queries cover filtering, ordering and paging
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
@@ -183,7 +183,7 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 
 ## REQ-STO-0104: Groups of reads and writes can run atomically
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
@@ -224,7 +224,7 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 
 ## REQ-STO-0105: Sync and async are separate features with the same traits
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
@@ -254,7 +254,7 @@ Sync and async are feature flags, like reqwest's `blocking`, with flagged code i
 
 ## REQ-STO-0106: Public storage items name their record
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
