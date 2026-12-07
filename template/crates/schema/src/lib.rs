@@ -170,17 +170,6 @@ impl OpenConfig {
             target: StoreTarget::MysqlUrl(url.into()),
         }
     }
-
-    /// Path or URL text for diagnostics, with URL passwords redacted.
-    #[must_use]
-    pub fn target_text(&self) -> String {
-        match &self.target {
-            StoreTarget::SqlitePath(path) => path.display().to_string(),
-            StoreTarget::PostgresUrl(url) | StoreTarget::MysqlUrl(url) => {
-                redact_url_credentials(url)
-            }
-        }
-    }
 }
 
 /// Which store operation failed.
@@ -257,8 +246,8 @@ impl StoreCode {
 /// use schema::{StoreCode, StoreError};
 ///
 /// let err = StoreError::new(StoreCode::Unavailable, "sqlite pool acquire timed out");
-/// assert!(err.is_retryable());
-/// assert!(!err.remediation().is_empty());
+/// assert!(err.code.is_retryable());
+/// assert!(!err.code.remediation().is_empty());
 /// assert!(std::error::Error::source(&err).is_none());
 /// ```
 #[derive(Debug, PartialEq, Eq)]
@@ -277,18 +266,6 @@ impl StoreError {
             code,
             message: message.into(),
         }
-    }
-
-    /// Recovery text for [`StoreError::code`].
-    #[must_use]
-    pub fn remediation(&self) -> &'static str {
-        self.code.remediation()
-    }
-
-    /// Whether [`StoreError::code`] is retryable.
-    #[must_use]
-    pub fn is_retryable(&self) -> bool {
-        self.code.is_retryable()
     }
 }
 
@@ -722,7 +699,7 @@ mod target_debug_tests {
         let config = OpenConfig::postgres(url.clone());
 
         let debug = format!("{config:?}");
-        let diagnostic = config.target_text();
+        let diagnostic = format!("{:?}", config.target);
         assert!(!debug.contains(password), "{debug}");
         assert!(!diagnostic.contains(password), "{diagnostic}");
         assert!(debug.contains("operator:***@"), "{debug}");

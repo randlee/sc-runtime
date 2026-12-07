@@ -137,9 +137,10 @@ fn codec_error(e: impl std::fmt::Display) -> StorageError {
 #[async_trait::async_trait]
 pub trait CronApp: Send + Sync {
     fn env(&self, schedule: &Schedule) -> Result<Env, InvokeError>;
-    async fn on_result(&self, schedule: &Schedule, result: &Result<Output, InvokeError>);
+    async fn on_result(&self, _schedule: &Schedule, _result: &Result<Output, InvokeError>) {}
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum LogLevel {
     All,
     Errors,

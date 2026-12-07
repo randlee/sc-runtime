@@ -11,6 +11,23 @@ use std::{
 use tokio::sync::{Notify, mpsc};
 use tokio_util::sync::CancellationToken;
 
+#[test]
+fn log_levels_deserialize_from_lowercase_config() {
+    assert!(matches!(
+        serde_json::from_str::<LogLevel>("\"all\""),
+        Ok(LogLevel::All)
+    ));
+    assert!(matches!(
+        serde_json::from_str::<LogLevel>("\"errors\""),
+        Ok(LogLevel::Errors)
+    ));
+    assert!(matches!(
+        serde_json::from_str::<LogLevel>("\"off\""),
+        Ok(LogLevel::Off)
+    ));
+    assert!(serde_json::from_str::<LogLevel>("\"ALL\"").is_err());
+}
+
 struct ManualClock {
     seconds: AtomicI64,
     changed: Notify,

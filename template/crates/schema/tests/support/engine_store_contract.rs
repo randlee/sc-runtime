@@ -70,7 +70,7 @@ pub async fn run<S: EngineStore>(config: &OpenConfig) {
     assert_eq!(error.code, StoreCode::Query);
     assert!(error.to_string().starts_with("Query:"));
     assert!(std::error::Error::source(&error).is_none());
-    assert!(!error.is_retryable());
+    assert!(!error.code.is_retryable());
     assert_eq!(
         sorted_rows(
             store

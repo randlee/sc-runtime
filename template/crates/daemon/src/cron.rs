@@ -20,7 +20,7 @@ const SCHEDULES_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS sc_cron_schedules (id
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Config {
     max_schedule_rows: Option<u64>,
-    log_level: ConfigLogLevel,
+    log_level: LogLevel,
     environment: EnvironmentConfig,
 }
 
@@ -28,27 +28,8 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             max_schedule_rows: Some(10),
-            log_level: ConfigLogLevel::All,
+            log_level: LogLevel::All,
             environment: EnvironmentConfig::default(),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum ConfigLogLevel {
-    #[default]
-    All,
-    Errors,
-    Off,
-}
-
-impl From<ConfigLogLevel> for LogLevel {
-    fn from(value: ConfigLogLevel) -> Self {
-        match value {
-            ConfigLogLevel::All => Self::All,
-            ConfigLogLevel::Errors => Self::Errors,
-            ConfigLogLevel::Off => Self::Off,
         }
     }
 }
@@ -88,13 +69,6 @@ impl CronApp for App {
             })
             .collect()
     }
-
-    async fn on_result(
-        &self,
-        _schedule: &Schedule,
-        _result: &Result<sc_invoke::Output, InvokeError>,
-    ) {
-    }
 }
 
 /// Opens the schedule table on the application's SQLite database and builds the invoker registry.
@@ -131,7 +105,7 @@ pub(crate) fn open(
             allowed_environment: config.environment.allow_process,
         }),
     )
-    .with_log(logger, config.log_level.into());
+    .with_log(logger, config.log_level);
     if let Some(limit) = config.max_schedule_rows.and_then(std::num::NonZeroU64::new) {
         cron = cron.with_max_schedules(limit);
     }

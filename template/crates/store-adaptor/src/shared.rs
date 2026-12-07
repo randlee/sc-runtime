@@ -220,7 +220,7 @@ pub trait Rollup {
 /// assert!(flags.ensure_shared_table("widgets").is_ok());
 /// let err = flags.ensure_shared_table("local_notes").expect_err("sqlite only");
 /// assert_eq!(err.code, StoreCode::NotFound);
-/// assert!(!err.remediation().is_empty());
+/// assert!(!err.code.remediation().is_empty());
 /// ```
 pub async fn copy_shared_rows<S, D, U>(
     source: &S,

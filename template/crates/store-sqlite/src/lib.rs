@@ -341,6 +341,6 @@ mod tests {
         assert_eq!(err.code, StoreCode::Query);
         assert_eq!(err.message, cause.to_string());
         assert!(err.to_string().starts_with("Query:"));
-        assert!(!err.is_retryable());
+        assert!(!err.code.is_retryable());
     }
 }

@@ -70,9 +70,8 @@ impl MemoryStore {
 
 impl EngineStore for MemoryStore {
     fn open(
-        cfg: &OpenConfig,
+        _cfg: &OpenConfig,
     ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
-        let _ = cfg.target_text();
         async move { Ok(Self::with_rows(Vec::new())) }
     }
 
@@ -311,8 +310,8 @@ async fn copy_shared_rows_refuses_one_sided_tables() {
             .await
             .expect_err(table);
         assert_eq!(err.code, StoreCode::NotFound);
-        assert!(!err.remediation().is_empty());
-        assert!(!err.is_retryable());
+        assert!(!err.code.remediation().is_empty());
+        assert!(!err.code.is_retryable());
     }
     assert_eq!(dest.write_count(), 1);
     assert!(
@@ -353,7 +352,7 @@ async fn copy_shared_rows_propagates_store_errors_without_a_partial_write() {
     .await
     .expect_err("write");
     assert_eq!(err.code, StoreCode::Unavailable);
-    assert!(err.is_retryable());
+    assert!(err.code.is_retryable());
     assert_eq!(dest.write_count(), 0);
     assert!(
         dest.read_rows(&TableName::new("widgets").expect("table"))

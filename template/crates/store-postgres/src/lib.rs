@@ -576,7 +576,7 @@ mod tests {
         let name = "n".repeat(MAX_ROW_PAYLOAD_BYTES);
         let err = schema::widget_record_from_columns("id".to_owned(), name).expect_err("payload");
         assert_eq!(err.code, StoreCode::Query);
-        assert!(!err.is_retryable());
+        assert!(!err.code.is_retryable());
         assert!(err.message.contains("exceeds the limit"));
 
         let record = schema::widget_record_from_columns("abc".to_owned(), "bolt".to_owned())
@@ -608,7 +608,7 @@ mod tests {
             assert_eq!(err.code, StoreCode::Connection);
             assert!(err.to_string().starts_with("Connection:"));
             assert!(std::error::Error::source(&err).is_none());
-            assert!(!err.is_retryable());
+            assert!(!err.code.is_retryable());
         }
     }
 
@@ -622,7 +622,7 @@ mod tests {
             assert_eq!(err.code, StoreCode::Connection, "{url}");
             assert!(err.to_string().starts_with("Connection:"));
             assert!(std::error::Error::source(&err).is_none());
-            assert!(!err.is_retryable());
+            assert!(!err.code.is_retryable());
         }
     }
 
@@ -636,7 +636,7 @@ mod tests {
         assert_eq!(err.code, StoreCode::Connection);
         assert!(!err.message.contains("super-secret-password"));
         assert!(!err.to_string().contains("super-secret-password"));
-        assert!(!err.is_retryable());
+        assert!(!err.code.is_retryable());
     }
 
     #[tokio::test]
