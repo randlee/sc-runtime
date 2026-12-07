@@ -1,3 +1,4 @@
+#![cfg(any(feature = "async", feature = "sync"))]
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
