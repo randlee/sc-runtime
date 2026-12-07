@@ -20,6 +20,7 @@ db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "warn"
 ignore = [
     { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained (not a vulnerability); pulled in by cron 0.17, rmcp 3.9 and schemars 1.2.3 with no chrono-free release. Remove when issue #159 (replace chrono with jiff) lands" },
+    { id = "RUSTSEC-2023-0089", reason = "atomic-polyfill is unmaintained (not a vulnerability); pulled by heapless 0.7 through postcard and pinned monty 1.6.0. Remove when monty drops heapless 0.7." },
 ]
 
 [licenses]
@@ -39,6 +40,9 @@ allow = [
     # rusqlite's wasm target depends on sqlite-wasm-rs, which depends on
     # foldhash (Zlib). cargo-deny checks that target. Zlib is OSI-approved.
     "Zlib",
+    # webpki-roots ships Mozilla's root bundle under a permissive data license;
+    # SQLx pulls it in for TLS roots.
+    "CDLA-Permissive-2.0",
 ]
 confidence-threshold = 0.8
 
@@ -51,4 +55,7 @@ highlight = "all"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-allow-git = []
+# sc-lint's unreleased record directive (run-phase-h.10); remove when it is
+# released and the dependency moves to crates.io. Publishing sc-storage with
+# this git dependency remains owner-only.
+allow-git = ["https://github.com/randlee/sc-lint"]
