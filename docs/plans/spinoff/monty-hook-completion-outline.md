@@ -22,7 +22,6 @@ Take `HookTarget::Monty` from “works in lab + minimal production bridge” to 
 | Host bridge | [sprint-b-10](../phase-b/sprint-b-10-sc-cron-monty-host-bridge.md) | Landed implementation: hard-coded `render_template` and render-only `sc_compose_run`; b-16 must generalize this pre-release interface for application-owned host functions |
 | Benchmarks | [sprint-b-11](../phase-b/sprint-b-11-benchmark-monty-reports.md) | Campaign platform + `production_bridge` case (scheduler path, not lab `feed_start`) |
 | Row limit | [sprint-b-12](../phase-b/sprint-b-12-sc-cron-schedule-row-limit.md) | `ScheduleLimits` / template default |
-| Docs | `docs/sc-cron/hooks-sc-compose.md`, `docs/sc-cron/architecture.md` | Python + Monty compose patterns |
 
 **Reconciled integration facts:** b-10 proves host suspension and resume, but
 its fixed two-function registry is not the final general-library contract.
@@ -42,8 +41,7 @@ allowlist does not satisfy the owner requirement that `sc-cron` be reusable by
 applications with their own Monty host calls. Resolve this inside existing
 sprint b-16 rather than adding another sprint:
 
-- Amend **ADR-RUN-0025**, and
-  `docs/sc-cron/architecture.md` in lockstep around an embedder-owned registry
+- Amend **ADR-RUN-0025** around an embedder-owned registry
   of validated Monty host names and synchronous handlers.
 - Default to no registered application calls. Deny names that the embedding
   application did not register; hook source can invoke but cannot register or

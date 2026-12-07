@@ -16,7 +16,6 @@ Repo-level architecture and ADRs for `sc-runtime`, extracted from
 [sc-transport](sc-transport/architecture.md),
 [sc-command](sc-command/architecture.md),
 [sc-runtime](sc-runtime/architecture.md),
-[sc-cron](sc-cron/architecture.md),
 [sc-cron-commands](sc-cron-commands/architecture.md) (Phase C target).
 
 ADR entries follow the shared SC requirement and ADR templates.
