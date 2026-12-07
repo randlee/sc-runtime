@@ -18,7 +18,7 @@ roots = []
 [dependencies]
 allowed_dependents = []
 allowed_dependencies = ["sc-invoke", "sc-storage", "sc-command", "sc-observability-types", "async-trait", "chrono", "cron", "serde", "serde_json", "tokio", "tokio-util"]
-allowed_dev_dependencies = ["futures-util", "sc-storage", "sc-runtime-db-sqlite", "sc-command", "rusqlite", "tempfile"]
+allowed_dev_dependencies = ["futures-util", "sc-storage", "sc-runtime-db-sqlite", "sc-command", "rusqlite", "tempfile", "tokio"]
 forbidden_edges = []
 
 [references]
