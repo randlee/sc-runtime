@@ -30,6 +30,11 @@ fn ordered_column(name: &str, text_columns: &[String]) -> String {
         quote(name)
     }
 }
+// LIKE folds case through an explicit case-insensitive, accent-sensitive collation.
+const LIKE: &str = " LIKE ";
+fn like_column(name: &str, _: &[String]) -> String {
+    format!("{} COLLATE utf8mb4_0900_as_ci", quote(name))
+}
 value_codec!(MySql, sqlx::mysql::MySqlRow);
 query_ops!(MySql, MySqlConnection);
 const EMPTY_INSERT: &str = " () VALUES ()";
