@@ -38,18 +38,15 @@ impl State {
         checkpoint(cancel, deadline)?;
         let program = self.compiled(source(&job.spec)?)?;
         checkpoint(cancel, deadline)?;
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        let mut limits = self.limits.clone();
-        limits.max_feed_duration = Some(job.timeout);
-        let mut tracker = ResourceTracker::new(limits);
-        tracker.set_max_feed_duration(remaining);
-        let progress = program
-            .start(
+        let mut tracker = ResourceTracker::new(self.limits.clone());
+        tracker.set_max_feed_duration(deadline.saturating_duration_since(Instant::now()));
+        let progress = self.step(deadline, || {
+            program.start(
                 vec![value::into_monty(input)],
                 tracker,
                 PrintWriter::Disabled,
             )
-            .map_err(exception)?;
+        })?;
         self.drive(progress, env, cancel, deadline)
     }
     fn drive(
@@ -80,14 +77,13 @@ impl State {
                     checkpoint(cancel, deadline)?;
                     call.tracker_mut()
                         .set_max_feed_duration(deadline.saturating_duration_since(Instant::now()));
-                    call.resume(value::into_monty(&reply), PrintWriter::Disabled)
-                        .map_err(exception)?
+                    self.step(deadline, || {
+                        call.resume(value::into_monty(&reply), PrintWriter::Disabled)
+                    })?
                 }
                 RunProgress::NameLookup(lookup) if self.hosts.contains_key(&lookup.name) => {
                     let function = MontyObject::function(lookup.name.clone(), None);
-                    lookup
-                        .resume(function, PrintWriter::Disabled)
-                        .map_err(exception)?
+                    self.step(deadline, || lookup.resume(function, PrintWriter::Disabled))?
                 }
                 RunProgress::NameLookup(lookup) => {
                     return Err(error(
@@ -97,8 +93,7 @@ impl State {
                 }
                 RunProgress::OsCall(call) => {
                     let reply = environment(&call.function_call, env)?;
-                    call.resume(reply, PrintWriter::Disabled)
-                        .map_err(exception)?
+                    self.step(deadline, || call.resume(reply, PrintWriter::Disabled))?
                 }
                 RunProgress::ResolveFutures(_) => {
                     return Err(error(
@@ -109,6 +104,16 @@ impl State {
                 RunProgress::Complete(result) => return output(result),
             };
         }
+    }
+    fn step(
+        &self,
+        deadline: Instant,
+        run: impl FnOnce() -> Result<RunProgress, MontyException>,
+    ) -> Result<RunProgress, InvokeError> {
+        let deadline = self.limits.max_turn_duration.map_or(deadline, |limit| {
+            deadline.min(Instant::now().checked_add(limit).unwrap_or(deadline))
+        });
+        run().map_err(|error| exception(error, Instant::now(), deadline))
     }
     fn host(&self, call: &FunctionCall, ctx: &HostCtx<'_>) -> Result<Value, InvokeError> {
         let handler = self.hosts.get(&call.function_name).ok_or_else(|| {
@@ -138,8 +143,8 @@ fn checkpoint(cancel: &CancellationToken, deadline: Instant) -> Result<(), Invok
         Ok(())
     }
 }
-fn exception(exception: MontyException) -> InvokeError {
-    let kind = if exception.exc_type() == ExcType::TimeoutError {
+fn exception(exception: MontyException, now: Instant, deadline: Instant) -> InvokeError {
+    let kind = if exception.exc_type() == ExcType::TimeoutError && now >= deadline {
         ErrorKind::TimedOut
     } else {
         ErrorKind::Panicked
@@ -207,6 +212,26 @@ fn protected(f: impl FnOnce() -> Result<Output, InvokeError>) -> Result<Output, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn timeout_classification_uses_controlled_deadline_boundaries() {
+        let deadline = Instant::now();
+        for (now, expected) in [
+            (deadline - Duration::from_nanos(1), ErrorKind::Panicked),
+            (deadline, ErrorKind::TimedOut),
+            (deadline + Duration::from_nanos(1), ErrorKind::TimedOut),
+        ] {
+            let raised = MontyException::new(ExcType::TimeoutError, Some("script failure".into()));
+            let original = raised.to_string();
+            let error = exception(raised, now, deadline);
+            assert_eq!(error.kind, expected);
+            assert_eq!(error.message, original);
+        }
+        let raised = MontyException::new(ExcType::ValueError, Some("script failure".into()));
+        assert_eq!(
+            exception(raised, deadline, deadline).kind,
+            ErrorKind::Panicked
+        );
+    }
     #[test]
     fn runtime_panic_boundary_has_required_prefix() {
         let error = protected(|| panic!("private runtime boundary probe")).unwrap_err();

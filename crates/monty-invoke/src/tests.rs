@@ -69,6 +69,32 @@ fn minv_0001_input_final_expression_shape_and_script_exception() {
     assert!(!error.message.starts_with("runtime panic:"));
 }
 #[test]
+fn minv_0001_script_timeout_exception_is_a_panicked_run() {
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_host_fn("echo", Arc::new(|_, value| Ok(value)))
+        .unwrap();
+    for source in [
+        "raise TimeoutError('script failure')",
+        "echo(input)\nraise TimeoutError('script failure')",
+        "import os\nos.getenv('PUBLIC')\nraise TimeoutError('script failure')",
+    ] {
+        let mut schedule = job(source);
+        schedule.timeout = Duration::from_secs(3600);
+        let error = invoker
+            .state
+            .execute_at(
+                &schedule,
+                &json!({}),
+                &Env::new(),
+                &CancellationToken::new(),
+                Instant::now(),
+            )
+            .unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Panicked, "{source}");
+        assert!(error.message.ends_with("TimeoutError: script failure"));
+    }
+}
+#[test]
 fn minv_0001_json_encoding_limit_is_shared_with_sc_invoke() {
     let invoker = MontyInvoker::new(ResourceLimits::default());
     let empty_bytes = serde_json::to_vec(&json!([{"text": ""}])).unwrap().len();
