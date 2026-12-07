@@ -277,10 +277,7 @@ macro_rules! insert_ops {
             upsert: bool,
         ) -> Result<Vec<V>, E> {
             let vals = values(row)?;
-            let key = T::KEY_COLUMNS
-                .iter()
-                .map(|k| vals[T::COLUMNS.iter().position(|c| c == k).unwrap()].clone())
-                .collect();
+            let key = crate::common::key_values::<T>(&vals);
             let pairs = T::COLUMNS
                 .iter()
                 .zip(vals.iter())

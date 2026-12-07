@@ -52,11 +52,7 @@ async fn finish_insert(
 insert_ops!(MySql, MySqlConnection);
 async fn upsert<T: StorageRow>(c: &mut MySqlConnection, row: &T) -> Result<(), E> {
     let vals = values(row)?;
-    let keys = T::KEY_COLUMNS
-        .iter()
-        .map(|k| vals[T::COLUMNS.iter().position(|c| c == k).unwrap()].clone())
-        .collect::<Vec<_>>();
-    let key = key_filter::<T>(&keys)?;
+    let key = key_filter::<T>(&crate::common::key_values::<T>(&vals))?;
     let text_columns = text_columns::<T>(c).await?;
     let mut lookup = sqlx::QueryBuilder::<MySql>::new(format!("SELECT 1 FROM {}", quote(T::TABLE)));
     filter::<T>(&mut lookup, &key, &text_columns)?;

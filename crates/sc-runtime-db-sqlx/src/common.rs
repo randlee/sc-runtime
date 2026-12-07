@@ -30,6 +30,12 @@ pub(crate) fn values<T: StorageRow>(row: &T) -> Result<Vec<V>, E> {
     v.iter().try_for_each(V::validate)?;
     Ok(v)
 }
+pub(crate) fn key_values<T: StorageRow>(values: &[V]) -> Vec<V> {
+    T::KEY_COLUMNS
+        .iter()
+        .map(|key| values[T::COLUMNS.iter().position(|col| col == key).unwrap()].clone())
+        .collect()
+}
 pub(crate) fn key_filter<T: StorageRow>(keys: &[V]) -> Result<Filter, E> {
     row_type::<T>()?;
     if keys.len() != T::KEY_COLUMNS.len() {
