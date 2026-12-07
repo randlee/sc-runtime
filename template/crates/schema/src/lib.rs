@@ -74,8 +74,6 @@
 
 use std::path::PathBuf;
 
-use sc_storage::{Dir, Filter, Query, Reader, StorageValue, Tx};
-
 mod membership;
 
 pub use membership::{EngineMembership, Membership, MembershipError};
@@ -582,7 +580,7 @@ pub fn widget_record_from_columns(id: String, name: String) -> Result<RowRecord,
 ///
 /// # Errors
 /// Returns [`StoreCode::Query`] when the payload is invalid.
-fn widget_from_payload(payload: &[u8]) -> Result<WidgetRow, StoreError> {
+pub fn widget_from_payload(payload: &[u8]) -> Result<WidgetRow, StoreError> {
     serde_json::from_slice(payload)
         .map_err(|error| StoreError::new(StoreCode::Query, error.to_string()))
 }
@@ -632,108 +630,6 @@ pub fn check_read_limit(table: &TableName, rows: usize) -> Result<(), StoreError
         ));
     }
     Ok(())
-}
-
-/// Reads the bounded widget table from one storage adapter.
-pub async fn read_rows<S>(storage: &S, table: &TableName) -> Result<Vec<RowRecord>, StoreError>
-where
-    S: sc_storage::Reader<WidgetRow>,
-{
-    table.require_widgets()?;
-    let limit = u64::try_from(MAX_PAIRING_ROWS + 1).expect("pairing limit fits u64");
-    let rows = Reader::<WidgetRow>::select(
-        storage,
-        &Query::new(Filter::all()).order("id", Dir::Asc).limit(limit),
-    )
-    .await
-    .map_err(StoreError::from)?;
-    check_read_limit(table, rows.len())?;
-    rows.into_iter()
-        .map(|row| widget_record_from_columns(row.id.to_string(), row.name))
-        .collect()
-}
-
-/// Validates and transactionally upserts one bounded widget batch.
-pub async fn write_rows<S, F>(
-    storage: &S,
-    table: &TableName,
-    rows: &[RowRecord],
-    validate: F,
-) -> Result<(), StoreError>
-where
-    S: sc_storage::Writer<WidgetRow> + sc_storage::Transactional,
-    F: Fn(&WidgetRow) -> Result<(), StoreError>,
-{
-    table.require_widgets()?;
-    check_write_limit(rows)?;
-    let widgets = rows
-        .iter()
-        .map(|row| {
-            if row.table != TableName::widgets() {
-                return Err(StoreError::new(
-                    StoreCode::Query,
-                    "row table does not match the destination table",
-                ));
-            }
-            let widget = widget_from_payload(&row.payload)?;
-            validate(&widget)?;
-            Ok(widget)
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    storage
-        .transaction(|tx| {
-            let widgets = widgets.clone();
-            Box::pin(async move {
-                for widget in &widgets {
-                    tx.upsert(widget).await?;
-                }
-                Ok(())
-            })
-        })
-        .await
-        .map_err(StoreError::from)
-}
-
-/// Inserts one already-constructed widget row.
-pub async fn insert_widget<S>(storage: &S, row: &WidgetRow) -> Result<(), StoreError>
-where
-    S: sc_storage::Writer<WidgetRow>,
-{
-    sc_storage::Writer::<WidgetRow>::insert(storage, row)
-        .await
-        .map(|_| ())
-        .map_err(StoreError::from)
-}
-
-/// Reads one widget by its column-text identifier.
-pub async fn get_widget<S>(storage: &S, id: &str) -> Result<Option<WidgetRow>, StoreError>
-where
-    S: sc_storage::Reader<WidgetRow>,
-{
-    Reader::<WidgetRow>::get(storage, &[StorageValue::Text(id.to_owned())])
-        .await
-        .map_err(StoreError::from)
-}
-
-/// Deletes one widget by its column-text identifier.
-pub async fn delete_widget<S>(storage: &S, id: &str) -> Result<bool, StoreError>
-where
-    S: sc_storage::Writer<WidgetRow>,
-{
-    sc_storage::Writer::<WidgetRow>::delete(storage, &[StorageValue::Text(id.to_owned())])
-        .await
-        .map_err(StoreError::from)
-}
-
-/// Checks that one storage adapter can query the widget table.
-pub async fn probe<S>(storage: &S) -> Result<(), StoreError>
-where
-    S: sc_storage::Reader<WidgetRow>,
-{
-    Reader::<WidgetRow>::count(storage, &Filter::all())
-        .await
-        .map(|_| ())
-        .map_err(StoreError::from)
 }
 
 /// Shared store operations for a paired engine.
