@@ -76,6 +76,27 @@ The reference retains ATM envelope/projection/FTS work and a transaction `spawn_
 
 ## Evidence and reproduction
 
+### 2026-12-07 write-only recheck
+
+On `atmbench@rand-m5`, the existing paired runner measured integration commit
+`77170613a711064dbc2b0ba492280e43f22e364d` against the same atm-core reference
+(`08db61f4f4e5057b1f6b77301a9a6766b2224a1d`). Ten 20-second runs per side
+produced a median of **125,261 writes/s** for sc-runtime and **45,061 writes/s**
+for atm-core. The 99th percentile of the individual batch-throughput samples
+(nearest rank, 24,284 sc-runtime batches and 8,594 atm-core batches) was
+**135,640** and **51,662 writes/s**, respectively. Sc-runtime exceeded the
+46,000 writes/s floor. Both sides had zero errors and all admitted rows were
+persisted. The five-second process monitor observed no build overlap.
+
+The earlier 122,534 writes/s median measured `4b2a54b`, with two-job rustdoc
+overlap recorded above. The new result is about 2.2% higher; this comparison
+does not establish that the earlier measurement was incorrect. This write-only
+diagnostic is not the full post-prerelease release-preflight campaign.
+[Campaign JSON](sqlite-copy-results/20261207T024253Z-rand-m5/campaign.json),
+[raw samples](sqlite-copy-results/20261207T024253Z-rand-m5/samples.jsonl),
+[preflight](sqlite-copy-results/20261207T024253Z-rand-m5/preflight.txt),
+and [overlap log](sqlite-copy-results/20261207T024253Z-rand-m5/build-overlap.log).
+
 [Campaign JSON](sqlite-copy-results/20261206T001158Z-rand-m5/campaign.json), [raw samples](sqlite-copy-results/20261206T001158Z-rand-m5/samples.jsonl), [preflight and hashes](sqlite-copy-results/20261206T001158Z-rand-m5/preflight.json), [normal-feature Cargo metadata](sqlite-copy-results/20261206T001158Z-rand-m5/runtime-metadata.json), [stderr](sqlite-copy-results/20261206T001158Z-rand-m5/stderr.log). Exact manifests, locks, probe/workload sources, runner, lock refresh and build logs are retained beside those files.
 
 ```sh

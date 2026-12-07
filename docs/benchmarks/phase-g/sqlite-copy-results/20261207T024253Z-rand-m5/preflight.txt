@@ -1,0 +1,8 @@
+Mon Dec  7 02:42:53 UTC 2026
+rand-m5
+atmbench
+18:42  up 1 day, 23:01, 5 users, load averages: 3.82 3.06 3.05
+rustc 1.98.1 (48a229cea 2026-09-01)
+33ad301095a97e2dd2703b95f18ed46e41bcf9a162acd32a7ac579fc19a9ae99  /Users/atmbench/github/sc-phase-g2-write-7717061/docs/benchmarks/phase-g/sqlite-copy-results/20261206T001158Z-rand-m5/measured-campaign.py.txt
+0a5cb3e1aa6dad3a1cd106a0bc5c8467225a140c86f16c074e1caf640490e626  /Users/atmbench/atm-evidence/phase-g2-write-7717061/runtime-probe
+6c98846450ce09dbe0c00d3d572fc7e8870216d5684cd822861e2407e7c716c9  /Users/atmbench/atm-evidence/phase-g2-copy-4b2a54b/reference-probe
