@@ -89,30 +89,6 @@
       "wait_after_publish_seconds": 60,
       "verify_install": false,
       "verify_registry_visibility": true
-    },
-    {
-      "artifact": "sc-cron",
-      "package": "sc-cron",
-      "cargo_toml": "crates/sc-cron/Cargo.toml",
-      "required": true,
-      "publish": true,
-      "publish_order": 7,
-      "preflight_check": "locked",
-      "wait_after_publish_seconds": 60,
-      "verify_install": false,
-      "verify_registry_visibility": true
-    },
-    {
-      "artifact": "sc-cron-commands",
-      "package": "sc-cron-commands",
-      "cargo_toml": "crates/sc-cron-commands/Cargo.toml",
-      "required": true,
-      "publish": true,
-      "publish_order": 8,
-      "preflight_check": "locked",
-      "wait_after_publish_seconds": 0,
-      "verify_install": false,
-      "verify_registry_visibility": true
     }
   ],
   "release_binaries": [],

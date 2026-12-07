@@ -64,8 +64,6 @@ class PublishPreflightTests(unittest.TestCase):
                 "sc-runtime",
                 "sc-storage",
                 "sc-runtime-db-sqlite",
-                "sc-cron",
-                "sc-cron-commands",
             ],
         )
         for name in ("sc-storage", "sc-runtime-db-sqlite"):
@@ -73,7 +71,7 @@ class PublishPreflightTests(unittest.TestCase):
                 (ROOT / "crates" / name / "Cargo.toml").read_text()
             )
             self.assertIs(manifest["package"]["publish"], True)
-        for name in ("sc-runtime-db-sqlite", "sc-cron"):
+        for name in ("sc-runtime-db-sqlite",):
             manifest = tomllib.loads(
                 (ROOT / "crates" / name / "Cargo.toml").read_text()
             )
@@ -128,7 +126,9 @@ class PublishPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             cargo = (
-                (ROOT / "Cargo.toml").read_text().replace('    "crates/sc-cron",\n', "")
+                (ROOT / "Cargo.toml")
+                .read_text()
+                .replace('    "crates/sc-runtime-db-sqlite",\n', "")
             )
             (root / "Cargo.toml").write_text(cargo)
             for relative in [
@@ -144,6 +144,6 @@ class PublishPreflightTests(unittest.TestCase):
             result = self.validate(root)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(
-                "manifest references non-member crates: crates/sc-cron/Cargo.toml",
+                "manifest references non-member crates: crates/sc-runtime-db-sqlite/Cargo.toml",
                 result.stderr,
             )

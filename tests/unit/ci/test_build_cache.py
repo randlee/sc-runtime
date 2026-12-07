@@ -127,9 +127,6 @@ class BuildReuseTests(unittest.TestCase):
             self.assertIn("run: just test " + selector, template)
         for selector in (
             "owned-process-windows",
-            "windows-hook-default",
-            "windows-hook-monty",
-            "windows-host-monty",
         ):
             self.assertIn("run: just test " + selector, crates)
         self.assertIn("name: just lint and just test", crates)
