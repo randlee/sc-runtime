@@ -1,6 +1,6 @@
 # sc-runtime-db-sqlx Requirements
 
-**Status:** Proposed. Decision: [ADR-RUN-0023](../architecture.md). Nothing here binds until that record is Active.
+**Status:** Proposed. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
 
 <!-- run-gh3i draft: proposed records below -->
 
@@ -9,12 +9,12 @@
 **Status:** Proposed  
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-02  
+**Last Updated:** 2026-12-07  
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -e normal --prefix none` with the named features. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. The Postgres adapter is the adapter of `sc-runtime-db-sqlx` for Postgres. The MySQL adapter is the adapter of `sc-runtime-db-sqlx` for MySQL.
+Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -e normal --prefix none` with the named features. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. An adapter is a type that implements the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional` for one database engine. The Postgres adapter is `PostgresStore`, the adapter of `sc-runtime-db-sqlx` for Postgres. The MySQL adapter is `MySqlStore`, the adapter of `sc-runtime-db-sqlx` for MySQL.
 
 **MUST statements:**
 
@@ -31,7 +31,7 @@ Definitions: The cargo tree of a crate is the output of `cargo tree -p <crate> -
 
 ### Rationale
 
-Postgres and MySQL are where sqlx is used (PRD-STO-2). One crate with a feature per engine replaces two generated crates that repeat each other. An application that also uses SQLite links one SQLite client library.
+Postgres and MySQL are where sqlx is used (PRD-STO-2). One crate with a feature per engine replaces two generated crates that repeat each other. An application that also uses SQLite links one SQLite client library. Each engine feature also enables TLS through the sqlx TLS features; the connection URL selects it (for example `sslmode` on Postgres). Amended 2026-12-07: the adapter definition follows the phase-h contract of ADR-RUN-0026. ADR-RUN-0301 (one store crate per backend, legacy record format) is listed here rather than under Related Documents because it does not import.
 
 ### Success Criteria
 
@@ -47,41 +47,44 @@ Postgres and MySQL are where sqlx is used (PRD-STO-2). One crate with a feature 
 **Architecture Decisions:**
 
 - ADR-RUN-0023
-- ADR-RUN-0301
+- ADR-RUN-0026
 
 ## REQ-DBSX-0002: The sqlx adapter uses a connection pool
 
 **Status:** Proposed  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-02  
+**Last Updated:** 2026-12-07  
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-Definitions: The pool is the `sqlx` connection pool of one database. An operation is a `Storage<T>` call or an `AtomicStorage::transaction` call. A serialization failure is the engine's report that a transaction must be run again. The serializable isolation level is the SQL isolation level `SERIALIZABLE`. `StorageError` is the error type of `sc-storage`. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. A read-write transaction is an `AtomicStorage::transaction` call whose `TransactionSpec` has the mode read-write. The pool deadline is the longest time an operation waits for a pool connection.
+Definitions: The pool is the `sqlx` connection pool that the application creates and passes to `PostgresStore::new` or `MySqlStore::new`. An operation is a `Reader<T>` call, a `Writer<T>` call or a `Transactional::transaction` call. A transaction is a `Transactional::transaction` call. A serialization failure is the engine's report that a transaction must be run again. The serializable isolation level is the SQL isolation level `SERIALIZABLE`. `StorageError` is the error type of `sc-storage`. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An attempt is one run of the closure of a transaction. The pool deadline is the longest time an operation waits for a pool connection.
+
+Withdrawn (Amended 2026-12-07): "The pool deadline MUST have a finite default." Phase-h adapters use the pool the application owns, so the application sets the pool deadline. Read-write transactions: phase-h `Transactional` has no transaction mode, so every transaction runs at the serializable isolation level.
 
 **MUST statements:**
 
 - Every operation of `sc-runtime-db-sqlx` MUST run on a connection taken from the pool.
-- The pool deadline MUST have a finite default.
-- A read-write transaction of `sc-runtime-db-sqlx` MUST run at the serializable isolation level.
-- The number of retries after a serialization failure MUST have a finite default.
-- A transaction that fails for a serialization failure after its last retry MUST return a `StorageError` of the kind `Conflict`.
+- A transaction of `sc-runtime-db-sqlx` MUST run at the serializable isolation level.
+- A transaction that fails for a serialization failure after its last attempt MUST return a `StorageError` of the kind `Conflict`.
+- `sc-runtime-db-sqlx` MUST start another attempt of a transaction only after a `StorageError` of the kind `Conflict`.
+- A transaction of `sc-runtime-db-sqlx` MUST make at most five attempts.
 - An operation whose wait for a pool connection reaches the pool deadline MUST return a `StorageError`.
 - `retryable()` MUST be true on the `StorageError` of an operation that reached the pool deadline.
 
 ### Rationale
 
-Postgres and MySQL run concurrent writers in the server, so a pool is the direct design. Serializable isolation keeps a check-then-insert transaction correct under concurrent writers. A writer channel is added only if a campaign measures it faster.
+Postgres and MySQL run concurrent writers in the server, so a pool is the direct design, and sharing the application's pool avoids a second pool. Serializable isolation keeps a check-then-insert transaction correct under concurrent writers. The five-attempt limit is the one `sc-storage` shares with the SQLite adapter (`StorageError::retry`). A writer channel is added only if a campaign measures it faster.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] The sitr query in `.raptor/implements/REQ-DBSX-0002.toml` matches at least once.
-- [ ] A unit test holds every pool connection and asserts the deadline error and its retry flag.
-- [ ] A test reads the isolation level inside a read-write transaction on each engine.
+- [ ] A unit test maps a pool timeout to a `StorageError` and asserts its retry flag.
+- [ ] A test reads the isolation level inside a transaction on each engine.
+- [ ] A test makes every attempt of a transaction fail with a serialization failure and asserts five attempts and the kind `Conflict`.
 - [ ] The campaign of NFR-DBSX-0001 passes on the controlled host.
 
 ### Related Documents
@@ -89,16 +92,19 @@ Postgres and MySQL run concurrent writers in the server, so a pool is the direct
 **Architecture Decisions:**
 
 - ADR-RUN-0023
+- ADR-RUN-0026
 
-## REQ-DBSX-0003: Schema registration on Postgres and MySQL
+## REQ-DBSX-0003: Schema registration on Postgres and MySQL (withdrawn)
 
-**Status:** Proposed  
-**Version:** 0.1.0  
+**Status:** Deprecated  
+**Version:** 0.2.0  
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-02  
+**Last Updated:** 2026-12-07  
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
+
+Withdrawn (Amended 2026-12-07): phase-h dropped schema registration from the storage contract. ADR-RUN-0023 decision 5 leaves table creation and upgrade to the application's one management point, and `sc-storage` (ADR-RUN-0026) has no `register_schema`, `SchemaSpec`, `UpgradeStep` or advisory or named locks. `sc-runtime-db-sqlx` implements none of the statements below; they are kept as history and bind nothing.
 
 Definitions: A schema owner is a name that identifies one consumer's tables in a database. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. The target version is the schema version that a schema spec asks for. The stored version is the schema version that the database holds for a schema owner. An upgrade step is a value of the type `UpgradeStep`, which moves one schema owner from one schema version to the next. The registration lock of a schema owner is a lock that every registration of that schema owner takes before it runs a statement. A schema statement is a create statement or a statement of an upgrade step. MySQL commits each schema statement when it runs, so a MySQL transaction cannot undo one. `StorageError` is the error type of `sc-storage`. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An adapter is a type that implements `Storage<T>` and `AtomicStorage` for one database engine. The table lock is the one lock of a database that every schema driver takes before it creates the table `schema_versions`. The lock wait is the longest time that a registration waits for the table lock or for a registration lock.
 

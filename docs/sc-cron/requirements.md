@@ -76,7 +76,7 @@ command adapter was permitted by a Phase C decision that phase-h removes (ADR-RU
 **Status:** Proposed
 **Version:** 0.1.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-07
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -89,7 +89,7 @@ command adapter was permitted by a Phase C decision that phase-h removes (ADR-RU
 
 **MUST NOT statements:**
 
-- sc-cron MUST NOT depend on a database client crate.
+- sc-cron MUST NOT have a normal (non-dev) dependency on a database client crate. Dev-dependencies used only by its tests, such as the SQLite adapter for the acceptance criterion below, are permitted. Amended 2026-12-07.
 
 ### Rationale
 
@@ -193,9 +193,9 @@ Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disabl
 ## REQ-CRON-0105: run invokes each enabled schedule when due, skipping overlaps
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-07
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -214,10 +214,11 @@ Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disabl
 **MUST NOT statements:**
 
 - `run` MUST NOT invoke a disabled schedule.
+- `run` MUST NOT start a run for a schedule whose cron expression has no occurrence after the current time.
 
 ### Rationale
 
-One persisted watermark drives normal, skipped and missed occurrences, and gives new and re-enabled schedules an explicit starting point. Overlap has one rule: skip a due time while the previous run is still going (phase-h PRD section 2, Overlap). One `run` loop owns a schedule table; two loops on one table may duplicate runs, which is acceptable (phase-h PRD section 2, Panics and crashes).
+One persisted watermark drives normal, skipped and missed occurrences, and gives new and re-enabled schedules an explicit starting point. Overlap has one rule: skip a due time while the previous run is still going (phase-h PRD section 2, Overlap). One `run` loop owns a schedule table; two loops on one table may duplicate runs, which is acceptable (phase-h PRD section 2, Panics and crashes). Amended 2026-12-07: a valid expression with no future occurrence, such as a finite year already past, is still accepted by `add` (REQ-CRON-0102) but never started by `run`; `next_due_at` then holds the maximum representable timestamp (`Timestamp::MAX_UTC`) to mean no next occurrence. `trigger` (REQ-CRON-0107) is unaffected.
 
 ### Success Criteria
 
@@ -227,6 +228,7 @@ One persisted watermark drives normal, skipped and missed occurrences, and gives
 - [ ] With a run held open by the test, the next due time is skipped and `next_due_at` moves past it.
 - [ ] A schedule added at 12:00:30 has `next_due_at` 12:01:00.
 - [ ] A disabled schedule runs 0 times.
+- [ ] A schedule whose expression's last occurrence is in year 2020, added at a manual clock in 2023, is never started by `run`.
 
 ## REQ-CRON-0106: A schedule that missed due times runs once
 
@@ -355,7 +357,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 **Status:** Proposed
 **Version:** 0.2.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-07
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -370,6 +372,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 - At `LogLevel::Errors`, sc-cron MUST emit events only for failed runs.
 - Each event emitted at `LogLevel::Errors` MUST contain the run error.
 - At `LogLevel::Off`, sc-cron MUST emit no events.
+- At `LogLevel::All` and `LogLevel::Errors`, a scheduler failure that is not a run (a storage error while recording a run, a job task that fails to join) MUST be emitted as one error event containing the failure. Such an event is not a run event and is not counted against the one-event-per-run rule. Amended 2026-12-07 (architect ruling on run-faw6.9).
 - The generated daemon MUST pass its sc-observability canonical log to `Cron::with_log`.
 - When its configuration sets no `cron.log_level`, the generated daemon MUST select `LogLevel::All`.
 - When `cron.log_level` is `errors`, the generated daemon MUST select `LogLevel::Errors`.
@@ -394,12 +397,12 @@ Cron logs the lines a hook returns instead of storing them (REQ-CRON-0108). Logg
 - [ ] A recording receiver sees 0 events at `Off`.
 - [ ] A daemon generated with its default configuration emits one cron run event for each run to its sc-observability log.
 
-## REQ-CRON-0111: Shutdown cancels and joins
+## REQ-CRON-0111: Shutdown cancels and joins within a bounded grace
 
 **Status:** Proposed
 **Version:** 0.1.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-07
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -407,18 +410,19 @@ Cron logs the lines a hook returns instead of storing them (REQ-CRON-0108). Logg
 **MUST statements:**
 
 - When the token supplied to `run` requests cancellation, the scheduler loop MUST cancel each invocation still in progress.
-- After the token supplied to `run` requests cancellation, the scheduler loop MUST wait for each in-progress invocation to finish before returning.
-- After cancellation and completion of all in-progress invocations, `run` MUST return.
+- After the token supplied to `run` requests cancellation, the scheduler loop MUST wait for in-progress invocations to finish for at most a fixed grace of 5 seconds.
+- `run` MUST return when every in-progress invocation has finished or the grace has elapsed, whichever is first. An invocation still unfinished at that point gets no result update, no `on_result` callback and no run-log entry.
 
 ### Rationale
 
-Shutdown is cancel and join (phase-h PRD section 2, Shutdown).
+Shutdown is cancel and join (phase-h PRD section 2, Shutdown). The join is bounded because a Monty invocation cannot be interrupted mid-turn, so an unbounded join could keep shutdown waiting forever (architect ruling on run-faw6.12, 2026-12-07, delegated authority 01M989K30TMXXK6RY9SEKNTGMV). Amended 2026-12-07.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] With two runs held open by the test, firing the token returns only after both report `Cancelled`.
+- [ ] With one invocation that ignores cancellation, `run` returns once the grace elapses on a paused clock, and that invocation has no result update.
 
 ## REQ-CRON-0112: sc-cron never names Monty
 
