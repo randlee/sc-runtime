@@ -592,7 +592,9 @@ class SharedBenchmarkHelperTests(unittest.TestCase):
             ("other", "atmbench", False),
         ):
             with (
-                mock.patch.object(self.state.socket, "gethostname", return_value=hostname),
+                mock.patch.object(
+                    self.state.socket, "gethostname", return_value=hostname
+                ),
                 mock.patch.object(self.state.getpass, "getuser", return_value=user),
             ):
                 self.assertIs(self.state.on_controlled_host(), expected)

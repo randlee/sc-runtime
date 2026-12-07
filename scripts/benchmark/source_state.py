@@ -39,7 +39,10 @@ def benchmark_tag(root: Path) -> str:
 
 
 def on_controlled_host() -> bool:
-    return socket.gethostname().split(".")[0] == "rand-m5" and getpass.getuser() == "atmbench"
+    return (
+        socket.gethostname().split(".")[0] == "rand-m5"
+        and getpass.getuser() == "atmbench"
+    )
 
 
 def render_index(report_dir: Path, title: str) -> str:

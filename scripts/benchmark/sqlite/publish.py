@@ -11,6 +11,7 @@ from evidence import load, render, validate
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts/benchmark"))
 from source_state import benchmark_tag, render_index  # noqa: E402
+
 REPORTS = ROOT / "site/reports/benchmark-sqlite"
 
 

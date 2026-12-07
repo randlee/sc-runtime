@@ -113,7 +113,9 @@ def check_index(report_dir: Path) -> None:
 
 
 def write_index(report_dir: Path) -> None:
-    (report_dir / "index.html").write_text(render_index(report_dir, "Hook benchmarks"), encoding="utf-8")
+    (report_dir / "index.html").write_text(
+        render_index(report_dir, "Hook benchmarks"), encoding="utf-8"
+    )
 
 
 def command(*args: str) -> str:

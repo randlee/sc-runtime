@@ -230,7 +230,9 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.tag()
         self.reports()
         prefix = "docs/benchmarks/phase-h/sqlite-write-results"
-        raw = json.loads((self.root / prefix / "20260101T000000Z-rand-m5/campaign.json").read_text())
+        raw = json.loads(
+            (self.root / prefix / "20260101T000000Z-rand-m5/campaign.json").read_text()
+        )
         raw["passed"] = False
         failed = self.root / prefix / "20260102T000000Z-rand-m5/campaign.json"
         self.write(str(failed.relative_to(self.root)), json.dumps(raw))
@@ -239,11 +241,31 @@ class BenchmarkTagGateTests(unittest.TestCase):
             failed.with_name("samples.jsonl"),
         )
         subprocess.run(
-            ["python3", str(self.root / "scripts/benchmark/sqlite/publish.py"), str(failed)],
-            check=True, capture_output=True, text=True, timeout=60,
+            [
+                "python3",
+                str(self.root / "scripts/benchmark/sqlite/publish.py"),
+                str(failed),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=60,
         )
-        twin = json.loads((self.root / GATE.SQLITE_REPORTS / "20260102T000000Z-rand-m5.campaign.json").read_text())
-        self.assertEqual((twin["status"], twin["error"]), ("FAIL", "SQLite campaign did not pass"))
+        twin = json.loads(
+            (
+                self.root
+                / GATE.SQLITE_REPORTS
+                / "20260102T000000Z-rand-m5.campaign.json"
+            ).read_text()
+        )
+        self.assertEqual(
+            (twin["status"], twin["error"]), ("FAIL", "SQLite campaign did not pass")
+        )
+        page = (
+            self.root / GATE.SQLITE_REPORTS / "20260102T000000Z-rand-m5.html"
+        ).read_text()
+        self.assertIn("<strong>FAIL</strong>: SQLite campaign did not pass", page)
+        self.assertNotIn("zero errors", page)
         self.commit("failed campaign")
         self.refused("did not pass")
 

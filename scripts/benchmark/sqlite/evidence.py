@@ -113,8 +113,12 @@ def render(payload: dict, summary: dict) -> str:
     return (
         '<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>SQLite benchmark</title>'
         f"<h1>SQLite paired benchmark</h1><p>Source: {html.escape(payload['git_sha'])}; tag: {html.escape(payload['benchmark_tag'])}. "
-        "Ten processes per side and case; zero errors and admitted = completed = persisted. "
-        "Write floor: 46,000 rows/s and at least the reference median.</p>"
+        + (
+            f"<strong>FAIL</strong>: {html.escape(payload['error'])}. "
+            if payload.get("status") == "FAIL"
+            else "Ten processes per side and case; zero errors and admitted = completed = persisted. "
+        )
+        + "Write floor: 46,000 rows/s and at least the reference median.</p>"
         "<table><tr><th>Case</th><th>sc-runtime rows/s</th><th>atm-core rows/s</th></tr>"
         + rows
         + "</table></html>\n"
