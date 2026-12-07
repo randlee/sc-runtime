@@ -140,9 +140,14 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
+    mod contract {
+        include!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../schema/tests/support/engine_store_contract.rs"
+        ));
+    }
     use super::*;
     use schema::MAX_PAIRING_ROWS;
-    use schema::MAX_ROW_PAYLOAD_BYTES;
 
     fn db_url(dir: &std::path::Path) -> String {
         dir.join("widgets.db").to_string_lossy().into_owned()
@@ -154,6 +159,12 @@ mod tests {
             .await
             .expect("open");
         (dir, store)
+    }
+
+    #[tokio::test]
+    async fn engine_store_contract() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        contract::run::<Store>(&OpenConfig::sqlite(db_url(dir.path()))).await;
     }
 
     #[tokio::test]
@@ -220,46 +231,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn engine_store_round_trips_widget_rows() {
-        let (dir, _) = empty().await;
-        let store = <Store as EngineStore>::open(&OpenConfig::sqlite(db_url(dir.path())))
-            .await
-            .expect("trait open");
-        let written = RowRecord {
-            table: TableName::widgets(),
-            payload: br#"{"id":"abc","name":"bolt"}"#.to_vec(),
-        };
-        store
-            .write_rows(&TableName::widgets(), &[written])
-            .await
-            .expect("write");
-        let rows = store.read_rows(&TableName::widgets()).await.expect("read");
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].table, schema::WIDGETS_TABLE);
-        let payload: serde_json::Value =
-            serde_json::from_slice(&rows[0].payload).expect("json object");
-        assert_eq!(payload["id"], "abc");
-        assert_eq!(payload["name"], "bolt");
-        let loaded = get_widget(&store, WidgetId::from_column("abc"))
-            .await
-            .expect("get");
-        assert_eq!(loaded.expect("row").id.as_str(), "abc");
-        let upper = RowRecord {
-            table: TableName::widgets(),
-            payload: br#"{"id":"ABC","name":"nut"}"#.to_vec(),
-        };
-        store
-            .write_rows(&TableName::widgets(), &[upper])
-            .await
-            .expect("case-distinct id");
-        assert_eq!(store.count_widgets().await.expect("count"), 2);
-        let loaded = get_widget(&store, WidgetId::from_column("abc"))
-            .await
-            .expect("get");
-        assert_eq!(loaded.expect("row").id.as_str(), "abc");
-    }
-
-    #[tokio::test]
     async fn read_widget_rows_accepts_the_limit_and_rejects_one_more() {
         let (_dir, store) = empty().await;
         let mut connection = rusqlite::Connection::open(&store.path).expect("seed connection");
@@ -290,29 +261,6 @@ mod tests {
         assert_eq!(error.code, StoreCode::Query);
     }
 
-    #[tokio::test]
-    async fn failed_write_rolls_back() {
-        let (_dir, store) = empty().await;
-        let good = RowRecord {
-            table: TableName::widgets(),
-            payload: br#"{"id":"abc","name":"bolt"}"#.to_vec(),
-        };
-        let bad = RowRecord {
-            table: TableName::widgets(),
-            payload: b"not-json".to_vec(),
-        };
-        let err = store
-            .write_rows(&TableName::widgets(), &[good, bad])
-            .await
-            .expect_err("bad payload");
-        assert_eq!(err.code, StoreCode::Query);
-        assert!(err.to_string().starts_with("Query:"));
-        assert!(std::error::Error::source(&err).is_none());
-        assert!(!err.is_retryable());
-        let rows = store.read_rows(&TableName::widgets()).await.expect("read");
-        assert!(rows.is_empty());
-    }
-
     #[test]
     fn producer_errors_keep_constraint_and_timeout_classification() {
         for (cause_kind, expected) in [
@@ -328,75 +276,6 @@ mod tests {
             );
             assert_eq!(map_error(StoreCode::Query, cause).code, expected);
         }
-    }
-
-    #[tokio::test]
-    async fn second_write_replaces_rows() {
-        let (_dir, store) = empty().await;
-        let row = RowRecord {
-            table: TableName::widgets(),
-            payload: br#"{"id":"abc","name":"bolt"}"#.to_vec(),
-        };
-        store
-            .write_rows(&TableName::widgets(), std::slice::from_ref(&row))
-            .await
-            .expect("first");
-        let replaced = RowRecord {
-            table: TableName::widgets(),
-            payload: br#"{"id":"abc","name":"nut"}"#.to_vec(),
-        };
-        store
-            .write_rows(&TableName::widgets(), std::slice::from_ref(&replaced))
-            .await
-            .expect("replace");
-        let rows = store.read_rows(&TableName::widgets()).await.expect("read");
-        assert_eq!(rows.len(), 1);
-        let payload: serde_json::Value = serde_json::from_slice(&rows[0].payload).expect("json");
-        assert_eq!(payload["name"], "nut");
-    }
-
-    #[tokio::test]
-    async fn unknown_table_is_not_found() {
-        let (_dir, store) = empty().await;
-        let err = store
-            .read_rows(&TableName::new("missing").expect("table"))
-            .await
-            .expect_err("missing");
-        assert_eq!(err.code, StoreCode::NotFound);
-        let err = store
-            .write_rows(&TableName::new("missing").expect("table"), &[])
-            .await
-            .expect_err("missing write");
-        assert_eq!(err.code, StoreCode::NotFound);
-    }
-
-    #[tokio::test]
-    async fn oversized_batch_and_payload_are_rejected() {
-        let (_dir, store) = empty().await;
-        let too_many = vec![
-            RowRecord {
-                table: TableName::widgets(),
-                payload: br#"{"id":"abc","name":"bolt"}"#.to_vec(),
-            };
-            MAX_PAIRING_ROWS + 1
-        ];
-        let err = store
-            .write_rows(&TableName::widgets(), &too_many)
-            .await
-            .expect_err("batch");
-        assert_eq!(err.code, StoreCode::Query);
-        assert_eq!(store.count_widgets().await.expect("count"), 0);
-
-        let huge = RowRecord {
-            table: TableName::widgets(),
-            payload: vec![b'x'; MAX_ROW_PAYLOAD_BYTES + 1],
-        };
-        let err = store
-            .write_rows(&TableName::widgets(), &[huge])
-            .await
-            .expect_err("payload");
-        assert_eq!(err.code, StoreCode::Query);
-        assert_eq!(store.count_widgets().await.expect("count"), 0);
     }
 
     #[tokio::test]

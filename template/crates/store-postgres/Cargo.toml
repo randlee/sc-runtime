@@ -10,10 +10,10 @@ publish.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-futures-util = "0.3.31"
 sc-runtime-db-sqlx = { workspace = true, features = ["postgres"] }
 schema = { path = "../schema", version = "0.1.1" }
-serde_json.workspace = true
+sc-storage.workspace = true
+uuid = { version = "1", features = ["v4"] }
 # Direct pin. Engine features differ per store crate, and this sprint does not
 # edit the workspace manifest. Beads run-ze5 tracks a later workspace hoist.
 sqlx = { version = "0.9.0", default-features = false, features = [

@@ -292,6 +292,26 @@ impl StoreError {
     }
 }
 
+impl From<sc_storage::StorageError> for StoreError {
+    fn from(error: sc_storage::StorageError) -> Self {
+        map_storage_error(error)
+    }
+}
+
+fn map_storage_error(error: sc_storage::StorageError) -> StoreError {
+    use sc_storage::StorageErrorKind as Kind;
+
+    let code = match error.kind() {
+        Kind::Constraint => StoreCode::Conflict,
+        Kind::Conflict if error.retryable() => StoreCode::Unavailable,
+        Kind::Conflict => StoreCode::Conflict,
+        Kind::Timeout | Kind::Closed | Kind::Unavailable => StoreCode::Unavailable,
+        Kind::SchemaMismatch | Kind::Other => StoreCode::Query,
+        _ => StoreCode::Query,
+    };
+    StoreError::new(code, error.to_string())
+}
+
 impl std::fmt::Display for StoreError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(formatter, "{:?}: {}", self.code, self.message)
@@ -462,6 +482,32 @@ pub struct WidgetRow {
     pub id: WidgetId,
     /// Stored name.
     pub name: String,
+}
+
+impl sc_storage::StorageRow for WidgetRow {
+    const TABLE: &'static str = WIDGETS_TABLE;
+    const COLUMNS: &'static [&'static str] = &["id", "name"];
+    const KEY_COLUMNS: &'static [&'static str] = &["id"];
+
+    fn encode(&self) -> Result<Vec<sc_storage::StorageValue>, sc_storage::StorageError> {
+        Ok(vec![
+            sc_storage::StorageValue::Text(self.id.to_string()),
+            sc_storage::StorageValue::Text(self.name.clone()),
+        ])
+    }
+
+    fn decode(values: Vec<sc_storage::StorageValue>) -> Result<Self, sc_storage::StorageError> {
+        match values.as_slice() {
+            [
+                sc_storage::StorageValue::Text(id),
+                sc_storage::StorageValue::Text(name),
+            ] => Ok(Self {
+                id: WidgetId::from_column(id.clone()),
+                name: name.clone(),
+            }),
+            _ => Err(sc_storage::StorageError::invalid("widget row columns")),
+        }
+    }
 }
 
 /// Replaces URL passwords so a driver message cannot echo credentials.
