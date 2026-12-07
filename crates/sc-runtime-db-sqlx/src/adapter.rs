@@ -4,11 +4,7 @@ macro_rules! adapter_traits {
         #[async_trait::async_trait]
         impl Tx for $tx {
             async fn get<T: StorageRow>(&mut self, k: &[V]) -> Result<Option<T>, E> {
-                Ok(
-                    select::<T>(&mut self.tx, &Query::new(key_filter::<T>(k)?).limit(1))
-                        .await?
-                        .pop(),
-                )
+                get::<T>(&mut self.tx, k).await
             }
             async fn select<T: StorageRow>(&mut self, q: &Query) -> Result<Vec<T>, E> {
                 select(&mut self.tx, q).await
@@ -23,7 +19,7 @@ macro_rules! adapter_traits {
                 upsert(&mut self.tx, r).await
             }
             async fn delete<T: StorageRow>(&mut self, k: &[V]) -> Result<bool, E> {
-                Ok(delete::<T>(&mut self.tx, &key_filter::<T>(k)?).await? > 0)
+                delete_key::<T>(&mut self.tx, k).await
             }
             async fn delete_where<T: StorageRow>(&mut self, f: &Filter) -> Result<u64, E> {
                 delete::<T>(&mut self.tx, f).await
@@ -68,12 +64,7 @@ macro_rules! adapter_traits {
         #[async_trait::async_trait]
         impl<T: StorageRow> Reader<T> for $store {
             async fn get(&self, key: &[V]) -> Result<Option<T>, E> {
-                let mut connection = self.pool.acquire().await.map_err(driver)?;
-                Ok(
-                    select::<T>(&mut connection, &Query::new(key_filter::<T>(key)?).limit(1))
-                        .await?
-                        .pop(),
-                )
+                get::<T>(&mut *self.pool.acquire().await.map_err(driver)?, key).await
             }
             async fn select(&self, q: &Query) -> Result<Vec<T>, E> {
                 select(&mut *self.pool.acquire().await.map_err(driver)?, q).await
@@ -96,12 +87,7 @@ macro_rules! adapter_traits {
                 .await
             }
             async fn delete(&self, key: &[V]) -> Result<bool, E> {
-                Ok(delete::<T>(
-                    &mut *self.pool.acquire().await.map_err(driver)?,
-                    &key_filter::<T>(key)?,
-                )
-                .await?
-                    > 0)
+                delete_key::<T>(&mut *self.pool.acquire().await.map_err(driver)?, key).await
             }
             async fn delete_where(&self, f: &Filter) -> Result<u64, E> {
                 delete::<T>(&mut *self.pool.acquire().await.map_err(driver)?, f).await
@@ -231,6 +217,14 @@ macro_rules! query_ops {
                 }
             }
             Ok(())
+        }
+        async fn get<T: StorageRow>(c: &mut $connection, key: &[V]) -> Result<Option<T>, E> {
+            Ok(select::<T>(c, &Query::new(key_filter::<T>(key)?).limit(1))
+                .await?
+                .pop())
+        }
+        async fn delete_key<T: StorageRow>(c: &mut $connection, key: &[V]) -> Result<bool, E> {
+            Ok(delete::<T>(c, &key_filter::<T>(key)?).await? > 0)
         }
         async fn select<T: StorageRow>(c: &mut $connection, q: &Query) -> Result<Vec<T>, E> {
             q.validate::<T>()?;
