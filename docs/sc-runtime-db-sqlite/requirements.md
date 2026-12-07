@@ -190,3 +190,36 @@ Plan item 7 preserves the copied writer’s performance.
 **Acceptance Criteria:**
 
 - [ ] The write benchmark reports at least 46,000 writes per second, zero write errors and a write rate no lower than atm-core on the same host.
+
+## REQ-DBSQ-0101: Raw SQL is available on SQLite
+
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- On its `Tx` handle, `sc-runtime-db-sqlite` MUST implement `SqlReader::query` with SQL text and positional parameters as inputs.
+- On its `Tx` handle, `sc-runtime-db-sqlite` MUST implement `SqlWriter::execute` with SQL text and positional parameters as inputs.
+- A single transaction outcome MUST apply to both the raw SQL statements and the typed writes performed through the same `Tx`.
+
+**MUST NOT statements:**
+
+- `SqlReader::query` MUST NOT interpolate parameters into the SQL text.
+- In `SqlWriter::execute`, parameter values MUST NOT be interpolated into the SQL statement text.
+
+### Rationale
+
+Queries the storage traits do not cover (JOIN, UNION, GROUP BY, triggers, FTS) go through a parameterized raw-SQL extension (phase-h PRD section 2, Raw SQL). Binding it to the transaction handle lets raw deletes and compound reads share a transaction with typed writes, as beads-cache does, without a second transaction framework.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A JOIN with a `?` parameter returns the expected rows.
+- [ ] A parameter containing `'; DROP TABLE x; --` is stored as text.
+- [ ] A closure that makes a typed insert and a raw `DELETE` and then returns `Err` leaves both undone.

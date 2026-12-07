@@ -35,7 +35,6 @@ Legacy names `benchmark-monty*` call the same Monty campaign.
 | `crates/sc-cron/tests/sc_compose_bench.rs` | harness (ignored unless `SC_CRON_BENCH=1`) |
 | `target/sc-compose-bench/` | harness HTML and JSON that `campaign.py` packages |
 
-Hook interpretation: [`hooks-sc-compose.md`](hooks-sc-compose.md).
 
 ## Publish preflight
 
