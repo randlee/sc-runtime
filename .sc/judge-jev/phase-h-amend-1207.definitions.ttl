@@ -77,3 +77,17 @@ a:amend1207-bare-inv5-0005 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runti
 
 d:amend1207-dpath-inv5 a jj:Definition ; jj:term "daemon's `PATH`" ; jj:text "The `PATH` environment variable of the running daemon process, as distinct from the environment passed to a job." ; jj:source "crates/sc-invoke (commit 0d622e1, test bare_program_name_uses_daemon_path_with_empty_env)" ; jj:attachedTo a:amend1207-dpath-inv5-0005 .
 a:amend1207-dpath-inv5-0005 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0005> .
+
+# Phase-h amendment 2026-12-07 (owner ruling): terms of REQ-DBSX-0001 and REQ-DBSX-0002.
+d:amend1207-dbsx-pg a jj:Definition ; jj:term "Postgres adapter" ; jj:text "`PostgresStore`, the type of `sc-runtime-db-sqlx` that implements the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional` on Postgres; its code is compiled under the cargo feature `postgres`." ; jj:source "docs/sc-runtime-db-sqlx/requirements.md#REQ-DBSX-0001" ; jj:attachedTo a:amend1207-dbsx-pg-0001 .
+a:amend1207-dbsx-pg-0001 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
+
+d:amend1207-dbsx-my a jj:Definition ; jj:term "MySQL adapter" ; jj:text "`MySqlStore`, the type of `sc-runtime-db-sqlx` that implements the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional` on MySQL; its code is compiled under the cargo feature `mysql`." ; jj:source "docs/sc-runtime-db-sqlx/requirements.md#REQ-DBSX-0001" ; jj:attachedTo a:amend1207-dbsx-my-0001 .
+a:amend1207-dbsx-my-0001 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
+
+d:amend1207-dbsx-crate a jj:Definition ; jj:term "`sc-runtime-db-sqlx`" ; jj:text "The workspace crate that implements the `sc-storage` traits on Postgres and MySQL with the `sqlx` library, over a connection pool the application owns." ; jj:source "docs/architecture.md#ADR-RUN-0023" ; jj:attachedTo a:amend1207-dbsx-crate-0001, a:amend1207-dbsx-crate-0002 .
+a:amend1207-dbsx-crate-0001 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
+a:amend1207-dbsx-crate-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+
+d:amend1207-dbsx-tree a jj:Definition ; jj:term "cargo tree" ; jj:text "The output of `cargo tree -p <crate> -e normal --prefix none` with the named features." ; jj:source "docs/sc-runtime-db-sqlx/requirements.md#REQ-DBSX-0001" ; jj:attachedTo a:amend1207-dbsx-tree-0001 .
+a:amend1207-dbsx-tree-0001 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
