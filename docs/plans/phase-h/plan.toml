@@ -58,6 +58,12 @@ optimal = 303
 target = 350
 frozen = true
 
+[[reduce]]
+crate = "sc-runtime-db-sqlx"
+optimal = 400
+target = 460
+frozen = true
+
 # Not a reduce crate (atm-core copy kept for performance): 3940 baseline + ~121 raw SQL,
 # headroom on the delta only (decision run-phase-h.2, closed).
 [budget.sc-runtime-db-sqlite]
