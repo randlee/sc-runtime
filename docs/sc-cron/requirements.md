@@ -193,9 +193,9 @@ Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disabl
 ## REQ-CRON-0105: run invokes each enabled schedule when due, skipping overlaps
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-07
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -214,10 +214,11 @@ Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disabl
 **MUST NOT statements:**
 
 - `run` MUST NOT invoke a disabled schedule.
+- `run` MUST NOT start a run for a schedule whose cron expression has no occurrence after the current time.
 
 ### Rationale
 
-One persisted watermark drives normal, skipped and missed occurrences, and gives new and re-enabled schedules an explicit starting point. Overlap has one rule: skip a due time while the previous run is still going (phase-h PRD section 2, Overlap). One `run` loop owns a schedule table; two loops on one table may duplicate runs, which is acceptable (phase-h PRD section 2, Panics and crashes).
+One persisted watermark drives normal, skipped and missed occurrences, and gives new and re-enabled schedules an explicit starting point. Overlap has one rule: skip a due time while the previous run is still going (phase-h PRD section 2, Overlap). One `run` loop owns a schedule table; two loops on one table may duplicate runs, which is acceptable (phase-h PRD section 2, Panics and crashes). Amended 2026-12-07: a valid expression with no future occurrence, such as a finite year already past, is still accepted by `add` (REQ-CRON-0102) but never started by `run`; `next_due_at` then holds the maximum representable timestamp (`Timestamp::MAX_UTC`) to mean no next occurrence. `trigger` (REQ-CRON-0107) is unaffected.
 
 ### Success Criteria
 
@@ -227,6 +228,7 @@ One persisted watermark drives normal, skipped and missed occurrences, and gives
 - [ ] With a run held open by the test, the next due time is skipped and `next_due_at` moves past it.
 - [ ] A schedule added at 12:00:30 has `next_due_at` 12:01:00.
 - [ ] A disabled schedule runs 0 times.
+- [ ] A schedule whose expression's last occurrence is in year 2020, added at a manual clock in 2023, is never started by `run`.
 
 ## REQ-CRON-0106: A schedule that missed due times runs once
 
