@@ -754,3 +754,25 @@ async fn clone_builders_keep_configuration_local_and_share_storage() {
     })
     .await;
 }
+
+#[tokio::test(start_paused = true)]
+async fn shutdown_stops_waiting_for_a_job_that_ignores_cancel_after_the_grace() {
+    let mut r = rig();
+    let c = memory(&r);
+    c.add(new("ignores-cancel", "release")).await.unwrap();
+    let cancel = CancellationToken::new();
+    let runner = c.run(cancel.clone());
+    tokio::pin!(runner);
+    settled(runner.as_mut(), &mut r.waits, r.clock.now()).await;
+    r.clock.advance(60);
+    tokio::select! { _ = &mut runner => panic!("early return"), _ = r.started.recv() => {} }
+    cancel.cancel();
+    assert!(futures_util::poll!(&mut runner).is_pending());
+    tokio::time::advance(DRAIN_GRACE - Duration::from_millis(1)).await;
+    assert!(futures_util::poll!(&mut runner).is_pending());
+    tokio::time::advance(Duration::from_millis(1)).await;
+    runner.await.unwrap();
+    // The job never finished: its result was not reported and `finish` was never released.
+    assert!(r.results.try_recv().is_err());
+    assert!(!r.finish.is_cancelled());
+}

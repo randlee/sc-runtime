@@ -11,6 +11,7 @@ use std::{
 };
 use tokio::{sync::Notify, task::JoinSet};
 use tokio_util::sync::CancellationToken;
+const DRAIN_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
 pub type Timestamp = chrono::DateTime<chrono::Utc>;
 
 #[derive(Clone, Debug)]
@@ -407,7 +408,9 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
         let mut tasks = JoinSet::new();
         let result = self.run_loop(&cancel, &jobs_cancel, &mut tasks).await;
         jobs_cancel.cancel();
-        while tasks.join_next().await.is_some() {}
+        // Bounds only the scheduler's wait; a job that ignores cancellation keeps running.
+        let drain = async { while tasks.join_next().await.is_some() {} };
+        let _ = tokio::time::timeout(DRAIN_GRACE, drain).await;
         result
     }
     async fn advance_due(
