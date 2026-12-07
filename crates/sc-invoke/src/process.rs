@@ -259,8 +259,9 @@ mod tests {
         let (expire, expired) = tokio::sync::oneshot::channel();
         let task = tokio::spawn(async move {
             let env = crate::Env::new();
+            let python = crate::spec::resolve_program("python3").unwrap();
             let spec = ChildSpec {
-                program: Path::new("/usr/bin/python3"),
+                program: &python,
                 args: vec!["-c".into(), script.into()],
                 cwd: Path::new("/"),
                 input: b"null",

@@ -136,7 +136,7 @@ fn output(stdout: &[u8]) -> Result<Output, InvokeError> {
         })
         .collect()
 }
-fn resolve_program(program: &str) -> std::io::Result<PathBuf> {
+pub(crate) fn resolve_program(program: &str) -> std::io::Result<PathBuf> {
     let program = PathBuf::from(program);
     if program.is_absolute() {
         return Ok(program);
@@ -223,8 +223,9 @@ mod tests {
         let (armed, ready) = tokio::sync::oneshot::channel();
         let task = tokio::spawn(async move {
             let env = Env::new();
+            let python = resolve_program("python3").unwrap();
             let spec = ChildSpec {
-                program: std::path::Path::new("/usr/bin/python3"),
+                program: &python,
                 args: vec!["-c".into(), script.into()],
                 cwd: std::path::Path::new("/"),
                 input: b"null",
