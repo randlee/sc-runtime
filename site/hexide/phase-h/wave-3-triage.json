@@ -7,7 +7,227 @@
   "reviewer": "hexide-bd-reviewer 0.2.0",
   "triage_by": "pyr",
   "rule": "Each fix must be net <=0 on production lines, public items and dependency edges. Important findings get P1, minor ones P3.",
-  "qa_findings": "pending: QA is still reviewing at the frozen SHA",
+  "qa_findings": [
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f1",
+      "disposition": "owner decision",
+      "decision_bead": "run-faw6.13"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f2",
+      "disposition": "records",
+      "note": "Needs records PR #316, which Rand merges."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f3",
+      "disposition": "records",
+      "note": "pyr edits records PR #316. Ratification is Rand's."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f4",
+      "disposition": "records",
+      "note": "pyr edits records PR #316. Ratification is Rand's."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f5",
+      "disposition": "rejected",
+      "note": "The remedy is ceremony (a traceability matrix)."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f6",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.9"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f7",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.9"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f8",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.9"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f9",
+      "disposition": "rejected",
+      "note": "Covered by the REQ-INV-0005 amendment in #316."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f10",
+      "disposition": "records",
+      "note": "pyr edits records PR #316. Ratification is Rand's."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f11",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.11",
+      "note": "The run-failure error mapping is fixed. CronError Display/Error, codes and ErrorKind::as_str are rejected as new surface."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f12",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.9"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f13",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.11",
+      "note": "The run-failure error mapping is fixed. CronError Display/Error, codes and ErrorKind::as_str are rejected as new surface."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f14",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.7",
+      "note": "Hexide .33 takes the dead-arm and string round-trip part. Typed request structs are rejected."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f15",
+      "disposition": "owner decision",
+      "decision_bead": "run-faw6.15"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f16",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.10",
+      "note": "No new surface: the LRU, capacity API and source-size limit are rejected."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f17",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.9"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f18",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.10",
+      "note": "No new surface: the LRU, capacity API and source-size limit are rejected."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f19",
+      "disposition": "duplicate",
+      "note": "Same as Hexide run-49h5.5 (run-faw6.2). The new sc-invoke public item is rejected."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f20",
+      "disposition": "owner decision",
+      "decision_bead": "run-faw6.14"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f21",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.12"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f22",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.10",
+      "note": "No new surface: the LRU, capacity API and source-size limit are rejected."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f23",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.7",
+      "note": "Hexide .33 takes the dead-arm and string round-trip part. Typed request structs are rejected."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f24",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.9"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f25",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.11",
+      "note": "The run-failure error mapping is fixed. CronError Display/Error, codes and ErrorKind::as_str are rejected as new surface."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f26",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.11",
+      "note": "The run-failure error mapping is fixed. CronError Display/Error, codes and ErrorKind::as_str are rejected as new surface."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f27",
+      "disposition": "duplicate",
+      "note": "Same as Hexide run-49h5.5 (run-faw6.2). The new sc-invoke public item is rejected."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f28",
+      "disposition": "rejected",
+      "note": "Adds complexity and fixes no defect."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f29",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.7",
+      "note": "Hexide .33 takes the dead-arm and string round-trip part. Typed request structs are rejected."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f30",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.9"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f31",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.10",
+      "note": "No new surface: the LRU, capacity API and source-size limit are rejected."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f32",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.11",
+      "note": "The run-failure error mapping is fixed. CronError Display/Error, codes and ErrorKind::as_str are rejected as new surface."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f33",
+      "disposition": "rejected",
+      "note": "Comment-only, no defect."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f34",
+      "disposition": "rejected",
+      "note": "No defect."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f35",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.12"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f36",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.9"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f37",
+      "disposition": "rejected",
+      "note": "No record requires a global concurrency cap, and one adds surface."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f38",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.10",
+      "note": "No new surface: the LRU, capacity API and source-size limit are rejected."
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f39",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.12"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f40",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.9"
+    },
+    {
+      "finding": "run-49h5.wave_end-quality_wave_review-f41",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.11",
+      "note": "The run-failure error mapping is fixed. CronError Display/Error, codes and ErrorKind::as_str are rejected as new surface."
+    }
+  ],
   "findings": [
     {
       "finding": "run-49h5.2",
@@ -112,7 +332,8 @@
     {
       "finding": "run-49h5.22",
       "disposition": "accepted",
-      "fix_bead": "run-faw6.5"
+      "fix_bead": "run-faw6.5",
+      "status": "fixed and verified at 8e9e9a25"
     },
     {
       "finding": "run-49h5.23",
@@ -133,7 +354,8 @@
       "finding": "run-49h5.26",
       "disposition": "partly accepted",
       "fix_bead": "run-faw6.5",
-      "note": "Only the key-column collation part is taken. Caching the information_schema lookup adds about 10 lines, so it breaks the net <=0 rule."
+      "note": "Only the key-column collation part is taken. Caching the information_schema lookup adds about 10 lines, so it breaks the net <=0 rule.",
+      "status": "fixed and verified at 8e9e9a25"
     },
     {
       "finding": "run-49h5.27",
@@ -189,6 +411,15 @@
       "finding": "run-49h5.37",
       "disposition": "accepted",
       "fix_bead": "run-faw6.7"
+    }
+  ],
+  "qa_report": "QA FAIL at 7cedb753: 6 blocking, 14 important, 21 minor",
+  "verified": [
+    {
+      "fix": "run-faw6.5",
+      "commit": "8e9e9a25c67c5f60250b86d84508557ce15667b1",
+      "by": "pyr",
+      "evidence": "Live PG and MySQL tests pass, clippy is clean, sqlx production lines 553 -> 553."
     }
   ]
 }
