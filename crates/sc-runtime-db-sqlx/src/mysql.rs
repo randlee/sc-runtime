@@ -8,15 +8,8 @@ use sc_storage::{
 use sqlx::{MySql, MySqlConnection};
 use sqlx::{Row, ValueRef};
 
-// MySQL errors are classified by error number: 1213 is a deadlock.
-const CONFLICTS: &[&str] = &["1213"];
-fn error_code(e: &dyn sqlx::error::DatabaseError) -> Option<String> {
-    Some(
-        e.downcast_ref::<sqlx::mysql::MySqlDatabaseError>()
-            .number()
-            .to_string(),
-    )
-}
+// sqlx reports the SQLSTATE; MySQL deadlock 1213 arrives as 40001.
+const CONFLICTS: &[&str] = &["40001"];
 async fn begin(pool: &sqlx::MySqlPool) -> Result<sqlx::Transaction<'static, MySql>, E> {
     let mut connection = pool.acquire().await.map_err(driver)?;
     sqlx::query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
