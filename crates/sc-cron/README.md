@@ -5,7 +5,7 @@ registered invokers, and `CronApp` callbacks for per-run environments and result
 The library does not depend on a database client or a Monty implementation.
 
 `Cron::add`, `list`, `remove`, `set_enabled`, and `trigger` manage schedules;
-`run` waits for due occurrences and cancels and joins active jobs on shutdown.
+`run` waits for due occurrences; on shutdown it cancels active jobs and joins them for up to a 5-second grace.
 Expressions accept six or seven fields and the cron aliases; five-field crontab
 expressions are rejected. An expression with no remaining occurrence is accepted
 with `next_due_at = Timestamp::MAX_UTC`; scheduled execution never starts it,
