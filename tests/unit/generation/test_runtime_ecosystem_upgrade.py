@@ -217,6 +217,53 @@ class RuntimeIdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly one"):
             verify_identities(document, ["sc-runtime"])
 
+    def test_invoke_monty_and_cron_inherit_workspace_version_without_publishing(self):
+        for name in ("sc-invoke", "monty-invoke", "sc-cron"):
+            package = tomllib.loads(
+                (ROOT / "crates" / name / "Cargo.toml").read_text()
+            )["package"]
+            self.assertEqual(package["version"], {"workspace": True}, name)
+            self.assertIs(package["publish"], False, name)
+
+    def test_fresh_checkout_resolves_local_invoke_monty_and_cron(self):
+        driver = load_file("local_checkout_driver", ROOT / "scripts/new_project.py")
+        with tempfile.TemporaryDirectory(prefix="runtime-local-checkout-") as directory:
+            base = Path(directory)
+            values = base / "values.toml"
+            values.write_text(
+                '[values]\ndb="sqlite"\nmcp=true\ncron=true\ncron_commands=true\nlicence="MIT"\n'
+            )
+            app = base / "app"
+            cargo_generate(ROOT, app, "local-checkout-probe", values)
+            driver.apply_checkout_patch(app, ROOT)
+            # Resolve the fresh consumer once to create its own lock, then
+            # require locked metadata to prove the actual package identities.
+            run_cargo(
+                ["cargo", "metadata", "--format-version", "1", "--all-features"],
+                cwd=app,
+                timeout=OWNED.FAILURE_GUARD,
+                check=True,
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+            )
+            document = metadata(app)
+            names = ("sc-invoke", "monty-invoke", "sc-cron")
+            identities = verify_identities(
+                document,
+                ["local-checkout-probe-daemon"],
+                {name: root_version() for name in names},
+            )
+            for name in names:
+                self.assertIsNone(identities[name][0][2], name)
+                package = next(
+                    item for item in document["packages"] if item["name"] == name
+                )
+                self.assertEqual(
+                    Path(package["manifest_path"]).resolve(),
+                    (ROOT / "crates" / name / "Cargo.toml").resolve(),
+                )
+
     def test_affected_versions_and_template_requirements_are_atomic(self):
         for name in [
             "sc-storage",

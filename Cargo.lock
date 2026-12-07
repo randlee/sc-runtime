@@ -1604,7 +1604,7 @@ dependencies = [
 
 [[package]]
 name = "monty-invoke"
-version = "0.0.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "monty",
@@ -2562,7 +2562,7 @@ dependencies = [
 
 [[package]]
 name = "sc-cron"
-version = "0.0.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2583,7 +2583,7 @@ dependencies = [
 
 [[package]]
 name = "sc-invoke"
-version = "0.0.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "process-wrap",
