@@ -1,14 +1,15 @@
 [package]
 name = "monty-invoke"
 version.workspace = true
-edition = "2024"
+authors.workspace = true
+edition.workspace = true
 description = "Monty implementation of the sc-invoke Invoker interface."
 homepage.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 [dependencies]
-sc-invoke = { version = ">=0.5.0", path = "../sc-invoke" }
+sc-invoke = { version = "0.5.0", path = "../sc-invoke" }
 async-trait = "0.1.89"
 monty = "=1.6.0"
 monty-types = "=1.6.0"
