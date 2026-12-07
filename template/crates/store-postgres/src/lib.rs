@@ -7,9 +7,8 @@
 //! crate and not on the schema crate.
 //!
 //! [`EngineStore`] is the adaptor seam (`read_rows` and `write_rows`).
-//! [`insert_widget`] and [`get_widget`] are the application functions for this
-//! engine. They are not on the trait. A SQLite store writes its own functions
-//! and `service` points at those.
+//! The application operations live in the shared `schema` crate and accept
+//! this store's storage adapter.
 //!
 //! Postgres uses one pool of [`POOL_SIZE`] connections. Reads and writes share
 //! it. There is no write actor and no queue. TLS settings such as `sslmode`
@@ -28,8 +27,9 @@
 
 use std::time::Duration;
 
-use sc_storage::{Filter, Query, Reader, StorageValue, Transactional, Tx, Writer};
-use schema::{EngineStore, RowRecord, StoreTarget, TableName, check_write_limit};
+#[cfg(test)]
+use sc_storage::{Filter, Reader};
+use schema::{EngineStore, RowRecord, StoreTarget, TableName};
 #[cfg(test)]
 use sqlx::postgres::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -66,46 +66,11 @@ impl EngineStore for Store {
     }
 
     async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
-        table.require_widgets()?;
-        let limit = u64::try_from(schema::MAX_PAIRING_ROWS + 1).expect("pairing limit fits u64");
-        let widgets =
-            Reader::<WidgetRow>::select(&self.storage, &Query::new(Filter::all()).limit(limit))
-                .await
-                .map_err(StoreError::from)?;
-        schema::check_read_limit(&TableName::widgets(), widgets.len())?;
-        widgets
-            .into_iter()
-            .map(|widget| schema::widget_record_from_columns(widget.id.to_string(), widget.name))
-            .collect()
+        schema::read_rows(&self.storage, table).await
     }
 
     async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
-        table.require_widgets()?;
-        check_write_limit(rows)?;
-        let widgets = rows
-            .iter()
-            .map(|row| {
-                if row.table != TableName::widgets() {
-                    return Err(StoreError::new(
-                        StoreCode::Query,
-                        "row table does not match the destination table",
-                    ));
-                }
-                schema::widget_from_payload(&row.payload)
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        self.storage
-            .transaction(|tx| {
-                let widgets = widgets.clone();
-                Box::pin(async move {
-                    for widget in &widgets {
-                        tx.upsert(widget).await?;
-                    }
-                    Ok(())
-                })
-            })
-            .await
-            .map_err(StoreError::from)
+        schema::write_rows(&self.storage, table, rows, |_| Ok(())).await
     }
 }
 
@@ -124,7 +89,7 @@ impl EngineStore for Store {
 /// # async fn demo() -> Result<(), store_postgres::StoreError> {
 /// let store = open(&OpenConfig::postgres("postgres://localhost/widgets")).await?;
 /// let row = store_postgres::insert_widget(&store, "bolt").await?;
-/// let loaded = store_postgres::get_widget(&store, &row.id).await?;
+/// let loaded = schema::get_widget(store.storage(), &row.id).await?;
 /// assert!(loaded.is_some());
 /// # Ok(())
 /// # }
@@ -153,44 +118,14 @@ pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, Store
     store.insert_widget(name).await
 }
 
-/// Reads one widget by id.
-///
-/// `id` is a [`WidgetId`] or any other column text, including a value the
-/// application newtype already validated.
-///
-/// # Errors
-///
-/// Returns [`StoreCode::Query`] when the query fails, and
-/// [`StoreCode::Unavailable`] when the pool or engine is temporarily unavailable.
-pub async fn get_widget(
-    store: &Store,
-    id: impl AsRef<str>,
-) -> Result<Option<WidgetRow>, StoreError> {
-    store.get_widget(id).await
-}
-
-/// Deletes one widget by id and reports whether a row was removed.
-///
-/// # Errors
-///
-/// Returns a mapped store error when the delete statement fails.
+/// Deletes one widget by its column-text identifier.
 pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
-    Writer::<WidgetRow>::delete(&store.storage, &[StorageValue::Text(id.to_owned())])
-        .await
-        .map_err(StoreError::from)
-}
-
-/// Checks that the pool can run a statement.
-///
-/// # Errors
-///
-/// Returns [`StoreCode::Query`] when the probe statement fails, and
-/// [`StoreCode::Unavailable`] when the pool times out.
-pub async fn probe(store: &Store) -> Result<(), StoreError> {
-    Reader::<WidgetRow>::count(&store.storage, &Filter::all())
-        .await
-        .map(|_| ())
-        .map_err(StoreError::from)
+    sc_storage::Writer::<WidgetRow>::delete(
+        &store.storage,
+        &[sc_storage::StorageValue::Text(id.to_owned())],
+    )
+    .await
+    .map_err(StoreError::from)
 }
 
 impl Store {
@@ -220,7 +155,7 @@ impl Store {
     /// # async fn demo() -> Result<(), store_postgres::StoreError> {
     /// let store = open(&OpenConfig::postgres("postgres://localhost/widgets")).await?;
     /// let row = store_postgres::insert_widget(&store, "bolt").await?;
-    /// let loaded = store_postgres::get_widget(&store, &row.id).await?;
+    /// let loaded = schema::get_widget(store.storage(), &row.id).await?;
     /// assert!(loaded.is_some());
     /// # Ok(())
     /// # }
@@ -284,27 +219,10 @@ impl Store {
             id: WidgetId::from_column(uuid::Uuid::new_v4().to_string()),
             name: name.to_owned(),
         };
-        Writer::<WidgetRow>::insert(&self.storage, &row)
+        sc_storage::Writer::<WidgetRow>::insert(&self.storage, &row)
             .await
             .map_err(StoreError::from)?;
         Ok(row)
-    }
-
-    /// Reads one widget by id.
-    ///
-    /// `id` is a [`WidgetId`] or any other column text, including a value the
-    /// application newtype already validated.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`StoreCode::Query`] when the query fails, and
-    /// [`StoreCode::Unavailable`] when the pool times out, the pool is closed,
-    /// the driver reports an I/O failure, or Postgres returns SQLSTATE `40001`,
-    /// `40P01`, or `57P03`.
-    async fn get_widget(&self, id: impl AsRef<str>) -> Result<Option<WidgetRow>, StoreError> {
-        Reader::<WidgetRow>::get(&self.storage, &[StorageValue::Text(id.as_ref().to_owned())])
-            .await
-            .map_err(StoreError::from)
     }
 
     /// Counts widgets.
@@ -649,7 +567,9 @@ mod tests {
             .expect("open");
         let row = store.insert_widget("bolt").await.expect("insert");
         assert!(is_uuid(row.id.as_str()), "{}", row.id.as_str());
-        let loaded = store.get_widget(&row.id).await.expect("get");
+        let loaded = schema::get_widget(&store.storage, row.id.as_str())
+            .await
+            .expect("get");
         assert_eq!(loaded.expect("row").name, "bolt");
         drop(store);
         db.close().await;
@@ -671,13 +591,13 @@ mod tests {
                 .expect("delete")
         );
         assert!(
-            get_widget(&store, first.id.as_str())
+            schema::get_widget(&store.storage, first.id.as_str())
                 .await
                 .expect("get")
                 .is_none()
         );
         assert!(
-            get_widget(&store, second.id.as_str())
+            schema::get_widget(&store.storage, second.id.as_str())
                 .await
                 .expect("get")
                 .is_some()

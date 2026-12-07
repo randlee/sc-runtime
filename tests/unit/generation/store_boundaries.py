@@ -183,6 +183,32 @@ def rust_function(text: str, name: str) -> str:
     return text[starts[0] : _matching_brace(text, cursor)]
 
 
+def rust_generic_function(text: str, name: str) -> str:
+    """The `fn name<...>(...) { ... }` item, including its body."""
+    needle = f"fn {name}<"
+    starts: list[int] = []
+    index = 0
+    while True:
+        found = text.find(needle, index)
+        if found < 0:
+            break
+        if found == 0 or not (text[found - 1].isalnum() or text[found - 1] == "_"):
+            starts.append(found)
+        index = found + len(needle)
+    if len(starts) != 1:
+        fail(f"fn {name} is defined {len(starts)} times")
+    cursor = starts[0]
+    while cursor < len(text) and text[cursor] != "{":
+        skipped = _skip_token(text, cursor, sql=False)
+        if skipped is not None and skipped != cursor:
+            cursor = skipped
+            continue
+        cursor += 1
+    if cursor >= len(text) or text[cursor] != "{":
+        fail(f"fn {name} has no body")
+    return text[starts[0] : _matching_brace(text, cursor)]
+
+
 def canonical_rust(text: str) -> str:
     return re.sub(r"\s+", "", strip_comments(text, sql=False))
 
@@ -259,17 +285,17 @@ def scan_shared_functions(crates: Path) -> None:
     schema = strip_comments(schema_path.read_text(encoding="utf-8"), sql=False)
     for name in _SCHEMA_FUNCTIONS:
         rust_function(schema, name)
+    for name in ("read_rows", "write_rows"):
+        body = canonical_rust(rust_generic_function(schema, name))
+        if "table.require_widgets()?;" not in body:
+            fail(f"store-boundaries: schema::{name} missing table.require_widgets()")
     for name in sorted(present):
         path = crates / name / "src" / "lib.rs"
         code = strip_comments(path.read_text(encoding="utf-8"), sql=False)
         for helper in _STORE_HELPERS:
             if re.search(rf"\bfn\s+{helper}\s*\(", code):
                 fail(f"store-boundaries: {name} defines local {helper}")
-        for call in (
-            ".require_widgets()",
-            "schema::widget_record_from_columns(",
-            "schema::widget_from_payload(",
-        ):
+        for call in ("schema::read_rows(", "schema::write_rows("):
             if call not in code:
                 fail(f"store-boundaries: {name} missing {call}")
         if name != "store-sqlite" and "schema::redact_url_credentials(" not in code:

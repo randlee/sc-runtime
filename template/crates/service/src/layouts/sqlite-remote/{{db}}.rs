@@ -57,10 +57,10 @@ impl Stores {
     }
 
     async fn check_connectivity(&self) -> Result<(), OpError> {
-        store_adaptor::probe_sqlite(&self.sqlite)
+        schema::probe(&self.sqlite.database())
             .await
             .map_err(store_query)?;
-        store_adaptor::probe_{{ db | remove: "sqlite-" }}(&self.remote)
+        schema::probe(self.remote.storage())
             .await
             .map_err(store_query)
     }
@@ -82,7 +82,7 @@ impl Stores {
     }
 
     async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
-        match store_adaptor::get_widget(&self.sqlite, id)
+        match schema::get_widget(&self.sqlite.database(), id)
             .await
             .map_err(store_query)?
         {
@@ -196,7 +196,7 @@ mod tests {
             .expect_err("scheduled sync");
 
         assert_eq!(error.code.as_str(), "STORE.UNAVAILABLE");
-        let stored = store_adaptor::get_widget(&sqlite, created.id.as_str())
+        let stored = schema::get_widget(&sqlite.database(), created.id.as_str())
             .await
             .expect("read local row");
         assert!(stored.is_some());

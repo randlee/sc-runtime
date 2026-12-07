@@ -135,16 +135,32 @@ class StoreBoundaryLayoutTests(unittest.TestCase):
         lib = store / "src" / "lib.rs"
         lib.parent.mkdir(parents=True)
         lib.write_text(
-            source.replace(
-                "schema::widget_from_payload(", "other::widget_from_payload("
-            ),
+            source.replace("schema::write_rows(", "other::write_rows(", 1),
             encoding="utf-8",
         )
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
             self.checks.store_boundaries(crates)
         self.assertIn(
-            "store-mysql missing schema::widget_from_payload(", stderr.getvalue()
+            "store-mysql missing schema::write_rows(", stderr.getvalue()
+        )
+
+    def test_shared_widget_guard_is_required(self):
+        crates = link_stores(self.root, ("store-sqlite",))
+        schema = crates / "schema"
+        source = (schema / "src" / "lib.rs").read_text(encoding="utf-8")
+        schema.unlink()
+        lib = schema / "src" / "lib.rs"
+        lib.parent.mkdir(parents=True)
+        lib.write_text(
+            source.replace("table.require_widgets()?;", "table.require_widgets();", 1),
+            encoding="utf-8",
+        )
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
+            self.checks.store_boundaries(crates)
+        self.assertIn(
+            "schema::read_rows missing table.require_widgets()", stderr.getvalue()
         )
 
     def test_duplicate_schema_helper_is_rejected(self):

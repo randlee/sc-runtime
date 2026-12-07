@@ -33,7 +33,7 @@ impl Stores {
     }
 
     async fn check_connectivity(&self) -> Result<(), OpError> {
-        store_sqlite::probe(&self.sqlite).await.map_err(store_query)
+        schema::probe(&self.sqlite.database()).await.map_err(store_query)
     }
 
     async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
@@ -44,7 +44,7 @@ impl Stores {
     }
 
     async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
-        match store_sqlite::get_widget(&self.sqlite, id)
+        match schema::get_widget(&self.sqlite.database(), id)
             .await
             .map_err(store_query)?
         {
