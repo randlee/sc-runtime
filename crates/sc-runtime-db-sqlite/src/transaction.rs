@@ -149,7 +149,6 @@ pub(crate) fn execute(savepoint: &mut Savepoint<'_>, op: &WriteOp) -> Result<u64
     statement.commit().map_err(commit)?;
     Ok(count)
 }
-pub(crate) use crate::error::closed;
 
 /// A failed terminal rollback is not a retryable producer conflict.
 pub(crate) fn finish_result<T>(
@@ -232,10 +231,6 @@ mod tests {
         };
         let op = WriteOp::Write {
             row: row.clone(),
-            key: vec![
-                sc_storage::StorageValue::Text("A".into()),
-                sc_storage::StorageValue::Integer(1),
-            ],
             values: vec![
                 sc_storage::StorageValue::Integer(1),
                 sc_storage::StorageValue::Text("refused".into()),
@@ -259,10 +254,6 @@ mod tests {
         );
         let op = WriteOp::Write {
             row: row.clone(),
-            key: vec![
-                sc_storage::StorageValue::Text("b".into()),
-                sc_storage::StorageValue::Integer(1),
-            ],
             values: vec![
                 sc_storage::StorageValue::Integer(1),
                 sc_storage::StorageValue::Text("committed".into()),

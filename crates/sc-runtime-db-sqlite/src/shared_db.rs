@@ -109,7 +109,7 @@ fn enable_write_ahead_log(
                 sqlite_error(target, "failed to enable sqlite wal journal mode", error)
             })?;
         if !journal_mode.eq_ignore_ascii_case("wal") {
-            return Err(crate::error::invalid(format!(
+            return Err(sc_storage::StorageError::invalid(format!(
                 "SQLite declined WAL journal mode for {} (reported {journal_mode:?})",
                 target.display()
             )));

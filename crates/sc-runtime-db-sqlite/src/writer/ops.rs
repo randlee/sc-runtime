@@ -27,10 +27,10 @@ impl RowType {
     fn columns(&self) -> String {
         names(self.columns)
     }
-    fn predicate(&self) -> String {
+    pub(crate) fn predicate(&self) -> String {
         self.keys
             .iter()
-            .map(|name| format!("{} COLLATE BINARY IS ?", quote(name)))
+            .map(|name| format!("{} COLLATE BINARY = ?", quote(name)))
             .collect::<Vec<_>>()
             .join(" AND ")
     }
@@ -47,7 +47,6 @@ pub(crate) enum WriteOp {
     Write {
         row: RowType,
         values: Vec<StorageValue>,
-        key: Vec<StorageValue>,
     },
     Delete {
         row: RowType,
@@ -58,8 +57,8 @@ impl WriteOp {
     pub(crate) fn write<T: StorageRow>(value: &T) -> Result<Self, StorageError> {
         let values = value.values()?;
         let row = RowType::of::<T>();
-        let key = T::key_values(&values)?;
-        Ok(Self::Write { row, values, key })
+        T::key_values(&values)?;
+        Ok(Self::Write { row, values })
     }
     pub(crate) fn delete<T: StorageRow>(key: &[StorageValue]) -> Result<Self, StorageError> {
         Filter::key::<T>(key)?;
@@ -85,12 +84,7 @@ impl WriteOp {
                     &native_values(params).map_err(writer_error)?,
                 );
             }
-            Self::Write { row, values, key } => {
-                // SQLite unique constraints do not conflict on NULL. Keep the
-                // storage key's replacement semantics in that case as well.
-                if key.iter().any(|v| matches!(v, StorageValue::Null)) {
-                    delete(connection, row, key)?;
-                }
+            Self::Write { row, values } => {
                 let binds = vec!["?"; row.columns.len()].join(",");
                 let updates = row
                     .columns
@@ -203,7 +197,7 @@ pub(crate) fn written(changed: u64) -> Result<(), StorageError> {
     } else {
         Err(StorageError::new(
             StorageErrorKind::Constraint,
-            "DBSQ.SQLITE",
+            crate::constants::CODE_SQLITE,
             "row was not stored; its unique key conflicts under a different comparison",
             false,
             "Use a binary primary or unique key for the row's declared key columns.",

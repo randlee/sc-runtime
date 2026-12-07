@@ -1,7 +1,8 @@
-use super::{Begin, Completion, closed, serve};
+use super::{Begin, Completion, serve};
 #[cfg(feature = "sync")]
 use super::{Command, Driver};
 use crate::SharedDb;
+use crate::error::closed;
 #[cfg(feature = "sync")]
 use crate::reply::{ReplySlot, Sender};
 use sc_storage::{StorageError, StorageErrorKind};

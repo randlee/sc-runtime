@@ -63,7 +63,7 @@ impl SharedDb {
         let path = path.as_ref().to_path_buf();
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|error| {
-                crate::error::invalid(format!(
+                sc_storage::StorageError::invalid(format!(
                     "failed to create sqlite parent directory {}: {error}",
                     parent.display()
                 ))

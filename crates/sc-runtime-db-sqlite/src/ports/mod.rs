@@ -1,11 +1,11 @@
 //! Revision-3 ports on the existing owned native transaction driver.
 use crate::{
     transaction::Driver,
-    writer::ops::{ReadOp, WriteOp},
+    writer::ops::{ReadOp, RowType, WriteOp},
 };
-use sc_storage::{
-    Dir, Filter, Op, Query, StorageError as E, StorageErrorKind as K, StorageRow, StorageValue as V,
-};
+#[cfg(test)]
+use sc_storage::StorageErrorKind as K;
+use sc_storage::{Dir, Filter, Op, Query, StorageError as E, StorageRow, StorageValue as V};
 #[macro_use]
 mod body;
 use crate::sql::{names, quote};
@@ -15,15 +15,13 @@ pub(crate) mod asynchronous;
 #[cfg(feature = "sync")]
 #[path = "sync.rs"]
 pub mod sync;
-pub(crate) fn key_sql<T: StorageRow>(key: &[V]) -> Result<String, E> {
-    let filter = Filter::key::<T>(key)?;
+fn select_by_key_sql<T: StorageRow>(key: &[V]) -> Result<String, E> {
+    Filter::key::<T>(key)?;
     Ok(format!(
-        " WHERE {}",
-        filter
-            .terms()
-            .map(|(column, _, _)| format!("{} COLLATE BINARY IS ?", quote(column)))
-            .collect::<Vec<_>>()
-            .join(" AND ")
+        "SELECT {} FROM {} WHERE {}",
+        names(T::COLUMNS),
+        quote(T::TABLE),
+        RowType::of::<T>().predicate()
     ))
 }
 fn filter_sql<T: StorageRow>(filter: &Filter) -> Result<(String, Vec<V>), E> {
@@ -113,10 +111,12 @@ pub(crate) fn select_sql<T: StorageRow>(query: &Query) -> Result<(String, Vec<V>
     }
     Ok((sql, values))
 }
-type Insert = (String, Vec<V>, Option<Vec<V>>);
+type Insert = (String, Vec<V>);
 fn insert_sql<T: StorageRow>(row: &T) -> Result<Insert, E> {
     let values = row.values()?;
-    let key = nullable_key::<T>(&values)?;
+    if !T::GENERATED_KEY {
+        T::key_values(&values)?;
+    }
     let pairs: Vec<_> = T::COLUMNS
         .iter()
         .zip(values)
@@ -139,7 +139,6 @@ fn insert_sql<T: StorageRow>(row: &T) -> Result<Insert, E> {
     Ok((
         format!("{sql} RETURNING {}", names(T::KEY_COLUMNS)),
         pairs.into_iter().map(|(_, v)| v).collect(),
-        key,
     ))
 }
 fn count_row(rows: Vec<Vec<V>>) -> Result<u64, E> {
@@ -162,24 +161,6 @@ fn inserted<T: StorageRow>(mut rows: Vec<Vec<V>>) -> Result<Vec<V>, E> {
         return Err(E::invalid("generated key is not one integer"));
     }
     Ok(key)
-}
-
-// SQLite UNIQUE permits multiple NULLs; storage keys still identify one row.
-fn nullable_key<T: StorageRow>(values: &[V]) -> Result<Option<Vec<V>>, E> {
-    if T::GENERATED_KEY {
-        return Ok(None);
-    }
-    let key = T::key_values(values)?;
-    Ok(key.iter().any(|v| matches!(v, V::Null)).then_some(key))
-}
-fn duplicate_key() -> E {
-    E::new(
-        K::Constraint,
-        crate::constants::CODE_SQLITE,
-        "full storage key already exists",
-        false,
-        "Use upsert to replace the existing row, or choose another full key.",
-    )
 }
 
 #[cfg(test)]

@@ -35,7 +35,7 @@ retaining all remaining package versions.
 Only the workspace lock was regenerated during the integration merge.
 
 The typed adapter and its file/shared-memory row fixtures come from `07cdd62`.
-Its base read/write tests retain scalar, composite, nullable-key, invalid-value
+Its base read/write tests retain scalar, composite, NULL-key refusal, invalid-value
 and refused-write coverage. Wave 3 restores delete cases and count assertions with their live async callers. The wave-2 query port restores the source's bounded-query
 and text/null-order cases through `StorageQuery<T>` and checks rejection of
 query values reused for a row type that lacks their columns.
@@ -116,7 +116,7 @@ production/test diagnostics refer to the same deletion, rather than extra scope.
 | 14–15, 27 | Unread handle `writer_queue` / observer aliases and target accessor; writer still owns queue/observer. |
 | 16 | `ensure_column` schema helper. |
 | 17–19 | Blocking writer retry constant, synchronous reply variant/send arm and submit entry. Async submission stays. |
-| 20–24, 30 | Held delete/count variants, constructors, SQL branches and count decoder. Raw SQL becomes test-only. Null-key write replacement stays. |
+| 20–24, 30 | Held delete/count variants, constructors, SQL branches and count decoder. Raw SQL becomes test-only. NULL key parts are refused (run-3f8d.27). |
 | 25 | Uncalled cached-statement helper/imports; its empty unit seam was subsequently removed by .58. |
 | 28 | Unused test-only `open_with_observability` opener. |
 | 29 | Unused `signal_next_contention` setter, field and test-only branch. |
@@ -263,19 +263,4 @@ then inspect schema through a separate connection and prove a later migration
 and typed write/read work on the same handle. There is no new connection or
 implicit schema wrapper transaction.
 
-### Nullable replacement refusal (.172.20)
-
-The preparatory DELETE for a nullable-key replacement now calls the same native
-delete helper as the public delete operation. A zero-change trigger refusal
-that retains the full key returns before INSERT and rolls back its savepoint,
-preventing duplicate logical NULL keys and retained trigger side effects.
-File-backed async/blocking regressions preserve the original row and empty
-audit, check typed refusal, and retain ordinary nullable-key replacement.
-
-### Nullable insert refusal provenance (.172.43)
-
-An existing nullable full key is an adapter-owned Constraint refusal, without
-an invented native primary-key error. Genuine native SELECT and INSERT errors
-still retain their original SQLite sources. File-backed async/blocking tests
-check the source-free refusal and unchanged original row, then real CHECK and
-missing-table failures through the same atomic insert path.
+### NULL key parts (run-3f8d.27): Filter::key refuses a NULL key part in every adapter; the nullable replacement and insert paths are removed. Native CHECK and missing-table errors keep their SQLite source.

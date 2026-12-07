@@ -37,6 +37,9 @@ pub trait StorageRow: Sized + Send + Sync + 'static {
             return Err(StorageError::invalid("encoded row width"));
         }
         values.iter().try_for_each(StorageValue::validate)?;
+        if !Self::GENERATED_KEY {
+            Self::key_values(&values)?;
+        }
         Ok(values)
     }
     /// Extracts keys from an encoded row in the declared key order.
@@ -48,8 +51,9 @@ pub trait StorageRow: Sized + Send + Sync + 'static {
                     .iter()
                     .position(|col| col == key)
                     .and_then(|i| values.get(i))
+                    .filter(|value| !matches!(value, StorageValue::Null))
                     .cloned()
-                    .ok_or_else(|| StorageError::invalid("missing key value"))
+                    .ok_or_else(|| StorageError::invalid("missing or NULL key value"))
             })
             .collect()
     }

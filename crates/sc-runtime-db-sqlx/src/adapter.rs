@@ -277,7 +277,11 @@ macro_rules! insert_ops {
             vals: &[V],
             upsert: bool,
         ) -> Result<Vec<V>, E> {
-            let key = T::key_values(vals)?;
+            let key = if T::GENERATED_KEY && !upsert {
+                Vec::new()
+            } else {
+                T::key_values(vals)?
+            };
             let pairs = T::COLUMNS
                 .iter()
                 .zip(vals.iter())

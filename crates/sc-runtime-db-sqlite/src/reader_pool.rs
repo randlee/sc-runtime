@@ -329,7 +329,7 @@ impl ReaderPool {
         if config.max_quarantined > config.pool_size
             || config.tool_class_max_in_flight >= config.pool_size.get()
         {
-            return Err(crate::error::invalid(format!(
+            return Err(sc_storage::StorageError::invalid(format!(
                 "SQLite {lane} reader pool requires max_quarantined <= pool_size and tool_class_max_in_flight < pool_size"
             )));
         }

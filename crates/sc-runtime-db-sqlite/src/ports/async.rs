@@ -1,8 +1,8 @@
 use super::*;
 use crate::{SharedDb, transaction::Command};
 use crate::{
+    error::closed,
     reply::{ReplySlot, Sender},
-    transaction::closed,
 };
 use sc_storage::{Reader, Transactional, Tx, Writer};
 use std::sync::atomic::Ordering;

@@ -17,21 +17,6 @@ pub trait SqlWriter: SqlReader {
     $($async)? fn execute(&mut self, sql: &str, params: &[V]) -> Result<u64, E>;
 }
 impl SqliteTx {
-    $($async)? fn insert_encoded<T: StorageRow>(
-        &mut self,
-        sql: &str,
-        values: &[V],
-        key: Option<&[V]>,
-    ) -> Result<Vec<V>, E> {
-        if let Some(key) = key
-            && self.get::<T>(key)$($wait)*?.is_some()
-        {
-            return Err(duplicate_key());
-        }
-        inserted::<T>(self.raw_query(sql, values, false)$($wait)*?)
-    }
-
-
     $($async)? fn raw_query(&mut self, sql: &str, params: &[V], readonly: bool) -> Result<Vec<Vec<V>>, E> {
         let op = ReadOp::raw(sql.into(), {
             params.iter().try_for_each(V::validate)?;
@@ -73,14 +58,10 @@ impl SqlWriter for SqliteTx {
 $($attr)*
 impl Tx for SqliteTx {
     $($async)? fn get<T: StorageRow>(&mut self, key: &[V]) -> Result<Option<T>, E> {
-        let suffix = key_sql::<T>(key)?;
+        let sql = select_by_key_sql::<T>(key)?;
         let rows = self
             .raw_query(
-                &format!(
-                    "SELECT {} FROM {}{suffix}",
-                    names(T::COLUMNS),
-                    quote(T::TABLE)
-                ),
+                &sql,
                 key,
                 false,
             )
@@ -106,9 +87,8 @@ impl Tx for SqliteTx {
         )
     }
     $($async)? fn insert<T: StorageRow>(&mut self, row: &T) -> Result<Vec<V>, E> {
-        let (sql, values, key) = insert_sql(row)?;
-        self.insert_encoded::<T>(&sql, &values, key.as_deref())
-            $($wait)*
+        let (sql, values) = insert_sql(row)?;
+        inserted::<T>(self.raw_query(&sql, &values, false)$($wait)*?)
     }
     $($async)? fn upsert<T: StorageRow>(&mut self, row: &T) -> Result<(), E> {
         let op = WriteOp::write(row)?;
@@ -157,10 +137,9 @@ impl SharedDb {
         &self,
         sql: String,
         values: Vec<V>,
-        key: Option<Vec<V>>,
     ) -> Result<Vec<V>, E> {
         Transactional::transaction(self, move |tx| {
-            producer!((sql, values, key) { tx.insert_encoded::<T>(&sql, &values, key.as_deref())$($wait)* })
+            producer!((sql, values) { inserted::<T>(tx.raw_query(&sql, &values, false)$($wait)*?) })
         })
         $($wait)*
     }
@@ -175,13 +154,9 @@ impl SharedDb {
 $($attr)*
 impl<T: StorageRow> Reader<T> for SharedDb {
     $($async)? fn get(&self, key: &[V]) -> Result<Option<T>, E> {
-        let suffix = key_sql::<T>(key)?;
+        let sql = select_by_key_sql::<T>(key)?;
         self.$query(
-            format!(
-                "SELECT {} FROM {}{suffix}",
-                names(T::COLUMNS),
-                quote(T::TABLE)
-            ),
+            sql,
             key.to_vec(),
         )
         $($wait)*?
@@ -212,8 +187,8 @@ impl<T: StorageRow> Reader<T> for SharedDb {
 $($attr)*
 impl<T: StorageRow> Writer<T> for SharedDb {
     $($async)? fn insert(&self, row: &T) -> Result<Vec<V>, E> {
-        let (sql, values, key) = insert_sql(row)?;
-        self.$insert::<T>(sql, values, key)$($wait)*
+        let (sql, values) = insert_sql(row)?;
+        self.$insert::<T>(sql, values)$($wait)*
     }
     $($async)? fn upsert(&self, row: &T) -> Result<(), E> {
         self.writer.$submit(WriteOp::write(row)?)$($wait)*.map(|_| ())

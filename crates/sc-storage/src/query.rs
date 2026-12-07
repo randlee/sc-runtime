@@ -56,8 +56,8 @@ impl Filter {
     /// Builds the full primary-key predicate in declared key order.
     pub fn key<T: StorageRow>(keys: &[StorageValue]) -> Result<Self, StorageError> {
         T::check()?;
-        if keys.len() != T::KEY_COLUMNS.len() {
-            return Err(StorageError::invalid("key width"));
+        if keys.len() != T::KEY_COLUMNS.len() || keys.contains(&StorageValue::Null) {
+            return Err(StorageError::invalid("invalid key width or NULL part"));
         }
         keys.iter().try_for_each(StorageValue::validate)?;
         Ok(T::KEY_COLUMNS
@@ -124,5 +124,29 @@ impl Query {
             return Err(StorageError::invalid("unknown order column"));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod null_key_tests {
+    use super::*;
+    use crate::conformance::Item;
+
+    #[test]
+    fn null_key_is_refused_for_lookup() {
+        assert_eq!(
+            Filter::key::<Item>(&[StorageValue::Null])
+                .unwrap_err()
+                .code(),
+            "STO.INVALID"
+        );
+    }
+
+    #[test]
+    fn null_key_is_refused_for_encoded_rows() {
+        assert_eq!(
+            Item::key_values(&[StorageValue::Null]).unwrap_err().code(),
+            "STO.INVALID"
+        );
     }
 }
