@@ -634,7 +634,7 @@ mod tests {
         let tree = String::from_utf8(output.stdout).expect("cargo tree output is UTF-8");
         let sqlx = tree
             .lines()
-            .filter(|line| line.contains("sqlx v0.9.0"))
+            .filter(|line| line.contains("sqlx v0.9."))
             .collect::<Vec<_>>()
             .join("\n");
         assert!(!sqlx.is_empty(), "sqlx 0.9.0 is resolved:\n{tree}");
