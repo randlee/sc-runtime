@@ -248,27 +248,22 @@ mod tests {
         assert_eq!(store.count_widgets().await.expect("count"), 0);
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn concurrent_inserts_do_not_lock() {
-        let (dir, store) = empty().await;
-        let second = Store::open(&OpenConfig::sqlite(db_url(dir.path())))
-            .await
-            .expect("second connection pool");
-        for round in 0..50 {
-            let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(2));
-            let first_start = std::sync::Arc::clone(&barrier);
-            let second_start = std::sync::Arc::clone(&barrier);
-            let first_insert = async {
-                first_start.wait().await;
-                insert_widget(&store, &format!("widget-first-{round}")).await
-            };
-            let second_insert = async {
-                second_start.wait().await;
-                insert_widget(&second, &format!("widget-second-{round}")).await
-            };
-            let (first, second) = tokio::join!(first_insert, second_insert);
-            assert!(!first.expect("first insert").id.is_empty());
-            assert!(!second.expect("second insert").id.is_empty());
+        let (_dir, store) = empty().await;
+        let start = Arc::new(tokio::sync::Barrier::new(101));
+        let mut tasks = tokio::task::JoinSet::new();
+        for index in 0..100 {
+            let store = store.clone();
+            let start = Arc::clone(&start);
+            tasks.spawn(async move {
+                start.wait().await;
+                insert_widget(&store, &format!("widget-{index}")).await
+            });
+        }
+        start.wait().await;
+        while let Some(result) = tasks.join_next().await {
+            assert!(!result.expect("task").expect("insert").id.is_empty());
         }
         assert_eq!(store.count_widgets().await.expect("count"), 100);
     }
