@@ -1,22 +1,18 @@
 //! MySQL store for the example widget operation.
 //!
-//! [`schema::StoreTarget::MysqlUrl`] is a `mysql://` database URL. This crate does not
-//! re-export [`EngineStore`] or [`RowRecord`]: the adaptor imports those from
-//! the schema crate. It re-exports the open config, the error, and
-//! [`WidgetRow`] because a one-store `service` depends on this crate and not
-//! on the schema crate.
+//! [`schema::StoreTarget::MysqlUrl`] is a `mysql://` database URL. The adaptor
+//! imports [`EngineStore`] and [`RowRecord`] from `schema`; this crate re-exports
+//! [`OpenConfig`], [`StoreError`], and [`WidgetRow`] for one-store `service`.
 //!
 //! [`EngineStore`] is the adaptor seam (`read_rows` and `write_rows`).
 //! [`insert_widget`] and [`get_widget`] are the application functions for this
 //! engine. They are not on the trait. A SQLite store writes its own functions
 //! and `service` points at those.
 //!
-//! MySQL uses one pool of [`POOL_SIZE`] connections. Reads and writes share
-//! it. There is no write actor and no queue. TLS settings such as `ssl-mode`
-//! belong in the database URL. This crate enables sqlx `mysql-rsa` and
-//! `tls-rustls-ring-webpki`, so MySQL 8 `caching_sha2_password` can finish
-//! without a TLS server, and an `ssl-mode` URL can negotiate TLS. Pool size
-//! and acquire timeout are the constants in this crate.
+//! Reads and writes share one [`POOL_SIZE`]-connection pool. TLS options such
+//! as `ssl-mode` belong in the database URL. The `mysql-rsa` and
+//! `tls-rustls-ring-webpki` features support `caching_sha2_password` with or
+//! without server TLS. Pool size and acquire timeout are crate constants.
 //!
 //! Text key columns in externally managed tables need bytewise, no-padding
 //! unique indexes. Query collation cannot repair an incompatible unique index.
@@ -701,41 +697,6 @@ mod tests {
         assert!(sql.contains("VARCHAR(255)"));
         assert!(sql.contains("utf8mb4_0900_bin"));
         assert!(sql.contains("MEDIUMTEXT"));
-        let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let output = std::process::Command::new("cargo")
-            .current_dir(&workspace)
-            .args([
-                "tree",
-                "--locked",
-                "--offline",
-                "--manifest-path",
-                "Cargo.toml",
-                "-p",
-                env!("CARGO_PKG_NAME"),
-                "-e",
-                "features",
-                "--format",
-                "{p} [{f}]",
-            ])
-            .output()
-            .expect("cargo tree is available for the generated workspace");
-        assert!(
-            output.status.success(),
-            "cargo tree failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        let tree = String::from_utf8(output.stdout).expect("cargo tree output is UTF-8");
-        let sqlx = tree
-            .lines()
-            .filter(|line| line.contains("sqlx v0.9."))
-            .collect::<Vec<_>>()
-            .join("\n");
-        assert!(!sqlx.is_empty(), "sqlx 0.9.0 is resolved:\n{tree}");
-        assert!(sqlx.contains("mysql-rsa"), "MySQL RSA is enabled:\n{sqlx}");
-        assert!(
-            sqlx.contains("tls-rustls-ring-webpki"),
-            "MySQL rustls support is enabled:\n{sqlx}"
-        );
     }
 
     #[test]

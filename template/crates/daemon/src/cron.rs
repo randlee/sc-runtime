@@ -147,11 +147,6 @@ struct AddRequest {
     input: Value,
 }
 
-/// Dispatches one generated cron operation and returns the standard command envelope.
-pub(crate) async fn execute(cron: &Cron<SharedDb>, verb: &str, body: Value) -> Envelope<Value> {
-    Envelope::from(invoke(cron, verb, body).await)
-}
-
 pub(crate) async fn invoke(
     cron: &Cron<SharedDb>,
     verb: &str,
@@ -269,7 +264,7 @@ async fn http_dispatch(
     body: Result<Json<Value>, JsonRejection>,
 ) -> Envelope<Value> {
     match body {
-        Ok(Json(body)) => execute(&cron, verb, body).await,
+        Ok(Json(body)) => Envelope::from(invoke(&cron, verb, body).await),
         Err(_) => Envelope::failure(invalid_request()),
     }
 }

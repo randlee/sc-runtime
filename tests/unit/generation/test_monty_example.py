@@ -66,7 +66,7 @@ class MontyExampleTests(unittest.TestCase):
             for db in ("none", "sqlite"):
                 values = base / f"{db}.toml"
                 values.write_text(
-                    f'[values]\ndb="{db}"\nmcp=true\ncron=false\ncron_commands=false\nlicence="MIT"\n'
+                    f'[values]\ndb="{db}"\nmcp=true\ncron=false\nlicence="MIT"\n'
                 )
                 app = base / db
                 cargo_generate(ROOT, app, "default-off-probe", values)
@@ -106,7 +106,7 @@ class MontyExampleTests(unittest.TestCase):
             )
             values = base / "values.toml"
             values.write_text(
-                '[values]\ndb="none"\nmcp=false\ncron=false\ncron_commands=false\nlicence="MIT"\n'
+                '[values]\ndb="none"\nmcp=false\ncron=false\nlicence="MIT"\n'
             )
             app = base / "app"
             cargo_generate(source, app, "fresh-lock-probe", values)
@@ -182,7 +182,6 @@ class MontyExampleTests(unittest.TestCase):
                 ]
                 for member in members
             }
-            self.assertEqual(set(generation.patch_crate_names(ROOT)), local)
             generation.apply_checkout_patch(output, ROOT)
             checkout = tomllib.loads((output / "Cargo.toml").read_text())
             self.assertEqual(set(checkout["patch"]["crates-io"]), local)
@@ -227,9 +226,6 @@ class MontyExampleTests(unittest.TestCase):
             stray.mkdir(parents=True)
             (stray / "Cargo.toml").write_text(
                 '[package]\nname = "sc-stray"\nversion = "0.5.0"\n'
-            )
-            self.assertEqual(
-                set(generation.patch_crate_names(root)), {"sc-runtime", "monty-invoke"}
             )
             app = root / "app"
             app.mkdir()

@@ -10,6 +10,8 @@ from contextlib import redirect_stderr
 from unittest.mock import patch
 import jsonschema
 
+from tests.integration.generation.generate_owned import cargo_generate, run_generation
+
 ROOT = Path(__file__).resolve().parents[3]
 # Discovery imports these suites as top-level modules. Resolve the sibling by
 # file so an installed package named `tests` cannot shadow this checkout.
@@ -19,6 +21,50 @@ render_default = runpy.run_path(str(Path(__file__).with_name("test_cron_schema.p
 
 
 class CronEnvironmentTests(unittest.TestCase):
+    def test_mcp_service_constructor_accepts_stores_with_cron_enabled(self):
+        driver = runpy.run_path(str(ROOT / "scripts/new_project.py"))
+        with tempfile.TemporaryDirectory(prefix="cron-mcp-service-") as temporary:
+            base = Path(temporary)
+            values = base / "values.toml"
+            values.write_text(
+                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\n',
+                encoding="utf-8",
+            )
+            app = base / "app"
+            cargo_generate(ROOT, app, "cron-mcp-service", values)
+            driver["apply_checkout_patch"](app, ROOT)
+            for command in (
+                [
+                    "cargo",
+                    "test",
+                    "-p",
+                    "cron-mcp-service-daemon",
+                    "--lib",
+                    "mcp::tests::mcp_service_has_a_feature_stable_stores_constructor",
+                    "--all-features",
+                ],
+                [
+                    "cargo",
+                    "test",
+                    "-p",
+                    "cron-mcp-service-cli",
+                    "--test",
+                    "widget_mcp",
+                    "--all-features",
+                    "--features",
+                    "daemon/cron",
+                ],
+            ):
+                result = run_generation(
+                    command,
+                    cwd=app,
+                    timeout=900,
+                    check=False,
+                    text=True,
+                    capture_output=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_generation_rejects_cron_without_sqlite_before_creating_destination(self):
         driver = runpy.run_path(str(ROOT / "scripts/new_project.py"))
         with tempfile.TemporaryDirectory(prefix="cron-needs-sqlite-") as directory:

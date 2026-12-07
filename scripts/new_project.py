@@ -299,10 +299,6 @@ def checkout_crates(root: Path) -> dict[str, Path]:
     return crates
 
 
-def patch_crate_names(root: Path) -> list[str]:
-    return list(checkout_crates(root))
-
-
 def release_mode(explicit: bool) -> bool:
     if explicit:
         return True

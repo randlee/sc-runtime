@@ -65,7 +65,7 @@ BUDGETS = {
 
 
 class GeneratedLineBudgets(unittest.TestCase):
-    def assert_cron_generation_refused(self, driver, base, db, mcp, commands):
+    def assert_cron_generation_refused(self, driver, base, db, mcp):
         answers = {
             "project_name": "widget-app",
             "db": db,
@@ -74,7 +74,7 @@ class GeneratedLineBudgets(unittest.TestCase):
             "cron": True,
         }
         values = driver.write_values(answers)
-        destination = base / f"rejected-{db}-{int(mcp)}-{int(commands)}"
+        destination = base / f"rejected-{db}-{int(mcp)}"
         output = io.StringIO()
         try:
             with redirect_stdout(output), redirect_stderr(output):
@@ -109,13 +109,13 @@ class GeneratedLineBudgets(unittest.TestCase):
             base = Path(temporary)
             for db, budgets in BUDGETS.items():
                 for mcp in (False, True):
-                    for cron, commands in ((False, False), (True, False)):
+                    for cron in (False, True):
                         # Cron is rejected for the no-database layout before a
                         # destination is created; test that contract separately.
                         if db == "none" and cron:
                             continue
                         with self.subTest(
-                            db=db, mcp=mcp, cron=cron, cron_commands=commands
+                            db=db, mcp=mcp, cron=cron
                         ):
                             answers = {
                                 "project_name": "widget-app",
@@ -130,11 +130,11 @@ class GeneratedLineBudgets(unittest.TestCase):
                             # boundary; verify every supported argument shape.
                             if cron and not db.startswith("sqlite"):
                                 self.assert_cron_generation_refused(
-                                    driver, base, db, mcp, commands
+                                    driver, base, db, mcp
                                 )
                                 continue
                             values = driver.write_values(answers)
-                            dest = base / f"{db}-{int(mcp)}-{int(cron)}-{int(commands)}"
+                            dest = base / f"{db}-{int(mcp)}-{int(cron)}"
                             try:
                                 driver.cargo_generate(
                                     ROOT, dest, answers["project_name"], values

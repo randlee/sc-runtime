@@ -10,6 +10,7 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 # Store crates are derived from crates/store-* in build_cli. Do not list them
@@ -36,18 +37,9 @@ def fail(message: str) -> None:
 
 def manifest_package_name(crate: Path) -> str:
     """`[package] name` from a crate manifest."""
-    section = ""
-    for line in (crate / "Cargo.toml").read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if stripped.startswith("[") and stripped.endswith("]"):
-            section = stripped
-            continue
-        if section != "[package]":
-            continue
-        if stripped.startswith("name") and "=" in stripped:
-            return stripped.split("=", 1)[1].strip().strip('"')
-    fail(f"{crate / 'Cargo.toml'} has no package name")
-    return ""
+    return tomllib.loads((crate / "Cargo.toml").read_text(encoding="utf-8"))[
+        "package"
+    ]["name"]
 
 
 def cli_package() -> str:
@@ -81,20 +73,12 @@ def package_names(tree: str) -> list[str]:
 
 
 def workspace_dep_version(text: str, name: str) -> str | None:
-    in_section = False
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("[") and stripped.endswith("]"):
-            in_section = stripped == "[workspace.dependencies]"
-            continue
-        if not in_section or stripped.split("=", 1)[0].strip() != name:
-            continue
-        matched = re.search(r'version\s*=\s*"([^"]+)"', stripped) or re.search(
-            r'=\s*"([^"]+)"', stripped
-        )
-        if matched:
-            return matched.group(1)
-    return None
+    dependency = (
+        tomllib.loads(text).get("workspace", {}).get("dependencies", {}).get(name)
+    )
+    if isinstance(dependency, str):
+        return dependency
+    return dependency.get("version") if isinstance(dependency, dict) else None
 
 
 def server_only_names(crates: Path = Path("crates")) -> set[str]:

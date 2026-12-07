@@ -231,7 +231,7 @@ class RuntimeIdentityTests(unittest.TestCase):
             base = Path(directory)
             values = base / "values.toml"
             values.write_text(
-                '[values]\ndb="sqlite"\nmcp=true\ncron=true\ncron_commands=true\nlicence="MIT"\n'
+                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\n'
             )
             app = base / "app"
             cargo_generate(ROOT, app, "local-checkout-probe", values)
@@ -334,7 +334,7 @@ class GenericProjectionTests(unittest.TestCase):
             base = Path(directory)
             values = base / "values.toml"
             values.write_text(
-                '[values]\ndb="sqlite"\nmcp=true\ncron=true\ncron_commands=true\nlicence="MIT"\n'
+                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\n'
             )
             app = base / "app"
             cargo_generate(ROOT, app, "cron-projection-probe", values)

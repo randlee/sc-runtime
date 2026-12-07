@@ -19,12 +19,9 @@ pub use schema::{OpenConfig, StoreCode, StoreError, WidgetId, WidgetRow};
 const WIDGETS_SCHEMA: &str =
     "CREATE TABLE IF NOT EXISTS widgets (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL);";
 
-/// Applies the application's tables and any enabled component tables.
-pub fn apply_schema(database: &SharedDb, component_tables: &[&str]) -> Result<(), StorageError> {
-    database.apply_schema(WIDGETS_SCHEMA)?;
-    component_tables
-        .iter()
-        .try_for_each(|table| database.apply_schema(table))
+/// Applies the application's widget table.
+pub fn apply_schema(database: &SharedDb) -> Result<(), StorageError> {
+    database.apply_schema(WIDGETS_SCHEMA)
 }
 
 #[derive(Debug, Clone)]
@@ -119,7 +116,7 @@ impl Store {
                 Arc::new(LogSqlite),
                 SharedReadPoolConfig::default(),
             )?;
-            apply_schema(&db, &[])?;
+            apply_schema(&db)?;
             Ok::<_, StorageError>(db)
         })
         .await

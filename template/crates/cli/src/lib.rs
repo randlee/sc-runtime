@@ -81,7 +81,7 @@ pub enum Command {
     /// Cron schedule management. Present only when cron was selected at generation.
     #[cfg(feature = "cron")]
     Cron {
-        verb: String,
+        path: &'static str,
         body: Value,
         endpoint: Option<String>,
         json: bool,
@@ -310,7 +310,7 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
         },
         #[cfg(feature = "cron")]
         CliCommand::Cron { action } => {
-            let (verb, body) = match action {
+            let (path, body) = match action {
                 CronAction::Add {
                     name,
                     cron,
@@ -325,7 +325,7 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
                         .map_err(|_| ParseError::usage("--input-json must be a JSON value"))?;
                     let timeout = std::time::Duration::from_millis(timeout_ms);
                     (
-                        "add",
+                        api_types::CRON_ADD_PATH,
                         serde_json::json!({
                             "name": name,
                             "cron": cron,
@@ -341,14 +341,22 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
                         }),
                     )
                 }
-                CronAction::List => ("list", serde_json::json!({})),
-                CronAction::Remove { id } => ("remove", serde_json::json!({"id": id})),
-                CronAction::Enable { id } => ("enable", serde_json::json!({"id": id})),
-                CronAction::Disable { id } => ("disable", serde_json::json!({"id": id})),
-                CronAction::Trigger { id } => ("trigger", serde_json::json!({"id": id})),
+                CronAction::List => (api_types::CRON_LIST_PATH, serde_json::json!({})),
+                CronAction::Remove { id } => {
+                    (api_types::CRON_REMOVE_PATH, serde_json::json!({"id": id}))
+                }
+                CronAction::Enable { id } => {
+                    (api_types::CRON_ENABLE_PATH, serde_json::json!({"id": id}))
+                }
+                CronAction::Disable { id } => {
+                    (api_types::CRON_DISABLE_PATH, serde_json::json!({"id": id}))
+                }
+                CronAction::Trigger { id } => {
+                    (api_types::CRON_TRIGGER_PATH, serde_json::json!({"id": id}))
+                }
             };
             Command::Cron {
-                verb: verb.to_owned(),
+                path,
                 body,
                 endpoint,
                 json,
@@ -480,22 +488,11 @@ async fn execute_inner(
         ),
         #[cfg(feature = "cron")]
         Command::Cron {
-            verb,
+            path,
             body,
             endpoint,
             json,
-        } => {
-            let path = match verb.as_str() {
-                "add" => api_types::CRON_ADD_PATH,
-                "list" => api_types::CRON_LIST_PATH,
-                "remove" => api_types::CRON_REMOVE_PATH,
-                "enable" => api_types::CRON_ENABLE_PATH,
-                "disable" => api_types::CRON_DISABLE_PATH,
-                "trigger" => api_types::CRON_TRIGGER_PATH,
-                _ => return Ok(usage_result("unknown cron command")),
-            };
-            (endpoint, json, path, WidgetBody::Raw(body))
-        }
+        } => (endpoint, json, path, WidgetBody::Raw(body)),
     };
     match post(endpoint_flag.as_deref(), path, &body, json).await? {
         Reply::Value(value) => {
