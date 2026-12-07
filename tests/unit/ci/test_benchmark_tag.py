@@ -225,6 +225,18 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.reports("0" * 40)
         self.refused("no committed campaign")
 
+    def test_newer_failed_sqlite_campaign_for_the_commit_fails_the_gate(self):
+        self.tag()
+        self.reports()
+        name = f"{GATE.SQLITE_REPORTS}/20260101T000000Z-rand-m5.campaign.json"
+        failed = json.loads((self.root / name).read_text())
+        failed.update(status="FAIL", passed=False, error="SQLite campaign did not pass")
+        failed["report_html"] = "20260102T000000Z-rand-m5.html"
+        self.write(name.replace("20260101", "20260102"), json.dumps(failed))
+        self.write(f"{GATE.SQLITE_REPORTS}/20260102T000000Z-rand-m5.html", "failed")
+        self.commit("failed campaign")
+        self.refused("did not pass")
+
     def test_uncommitted_campaign_is_not_accepted(self):
         self.tag()
         self.write(

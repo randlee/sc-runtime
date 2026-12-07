@@ -31,7 +31,11 @@ def main() -> None:
     payload["report_html"] = f"{path.parent.name}.html"
     if not (path.parent / "samples.jsonl").is_file():
         raise ValueError("raw samples.jsonl is required")
-    summary = validate(payload, payload["git_sha"])
+    # ADR-RUN-0015 point 4: a failed campaign is published too; the gate judges the newest.
+    try:
+        summary = validate(payload, payload["git_sha"])
+    except ValueError as exc:
+        payload["status"], payload["error"], summary = "FAIL", str(exc), {}
     name = path.parent.name
     if not re.fullmatch(r"\d{8}T\d{6}Z-rand-m5", name):
         raise ValueError("campaign directory must identify the controlled host")
@@ -55,10 +59,11 @@ def main() -> None:
         render_index(REPORTS, "SQLite benchmarks"), encoding="utf-8"
     )
     documentation = ROOT / "docs/benchmarks/phase-h/sqlite-write.md"
-    documentation.write_text(
-        f"# Phase H SQLite write benchmark\n\nSource: `{payload['git_sha']}`. Reference: atm-core `{payload['commits']['atm-core']}`.\n\nWrite median: {summary['write']['sc-runtime']:.2f} rows/s; reference: {summary['write']['atm-core']:.2f} rows/s. Transaction median: {summary['transaction']['sc-runtime']:.2f} rows/s; reference: {summary['transaction']['atm-core']:.2f} rows/s.\n\nZero errors and admitted = completed = persisted for all samples. Raw campaign: [{name}/campaign.json](sqlite-write-results/{name}/campaign.json); [samples](sqlite-write-results/{name}/samples.jsonl).\n",
-        encoding="utf-8",
-    )
+    if summary:
+        documentation.write_text(
+            f"# Phase H SQLite write benchmark\n\nSource: `{payload['git_sha']}`. Reference: atm-core `{payload['commits']['atm-core']}`.\n\nWrite median: {summary['write']['sc-runtime']:.2f} rows/s; reference: {summary['write']['atm-core']:.2f} rows/s. Transaction median: {summary['transaction']['sc-runtime']:.2f} rows/s; reference: {summary['transaction']['atm-core']:.2f} rows/s.\n\nZero errors and admitted = completed = persisted for all samples. Raw campaign: [{name}/campaign.json](sqlite-write-results/{name}/campaign.json); [samples](sqlite-write-results/{name}/samples.jsonl).\n",
+            encoding="utf-8",
+        )
     print(
         f"retained {twin.relative_to(ROOT)} and its HTML twin; commit with the raw campaign and samples"
     )
