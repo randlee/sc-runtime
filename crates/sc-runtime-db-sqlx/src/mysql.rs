@@ -88,3 +88,64 @@ async fn upsert<T: StorageRow>(c: &mut MySqlConnection, row: &T) -> Result<(), E
     Ok(())
 }
 engine_store!(MySqlStore, MySqlTx, sqlx::MySqlPool, MySql, '`');
+
+#[cfg(test)]
+mod sql_text_tests {
+    use super::*;
+    use sqlx::Execute;
+
+    struct SqlRow {
+        id: i64,
+        label: String,
+    }
+
+    impl StorageRow for SqlRow {
+        const TABLE: &'static str = "widget";
+        const COLUMNS: &'static [&'static str] = &["id", "label"];
+        const KEY_COLUMNS: &'static [&'static str] = &["id"];
+
+        fn encode(&self) -> Result<Vec<V>, E> {
+            Ok(vec![V::Integer(self.id), V::Text(self.label.clone())])
+        }
+
+        fn decode(values: Vec<V>) -> Result<Self, E> {
+            match values.as_slice() {
+                [V::Integer(id), V::Text(label)] => Ok(Self {
+                    id: *id,
+                    label: label.clone(),
+                }),
+                _ => Err(E::new(
+                    sc_storage::StorageErrorKind::Other,
+                    "TEST.SQL_ROW",
+                    "invalid SQL test row",
+                    false,
+                    "fix the test input",
+                )),
+            }
+        }
+    }
+
+    #[test]
+    fn insert_sql_uses_mysql_placeholders_and_identifier_quotes() {
+        let row = SqlRow {
+            id: 7,
+            label: "seven".into(),
+        };
+        let values = row.encode().unwrap();
+        let mut query =
+            sqlx::QueryBuilder::<MySql>::new(format!("INSERT INTO {}", quote(SqlRow::TABLE)));
+        query.push(format!(" ({}) VALUES (", names(SqlRow::COLUMNS)));
+        for (index, value) in values.iter().enumerate() {
+            if index > 0 {
+                query.push(",");
+            }
+            bind(&mut query, value).unwrap();
+        }
+        query.push(")");
+
+        assert_eq!(
+            query.build().sql(),
+            "INSERT INTO `widget` (`id`,`label`) VALUES (?,?)"
+        );
+    }
+}
