@@ -165,44 +165,43 @@ def save_reports(output: str, sha: str, destination: Path) -> set[str]:
             if size > MAX_ARTIFACT_BYTES:
                 raise ValueError("benchmark artifacts exceed the 8 MiB transfer bound")
             files[path] = content
-        for path, content in files.items():
-            if path.name.endswith(".campaign.json"):
-                campaign = json.loads(content)
-                if (
-                    not isinstance(campaign, dict)
-                    or campaign.get("git_sha") != sha
-                    or not isinstance(campaign.get("report_html"), str)
-                    or path.parent / campaign["report_html"] not in files
-                ):
-                    raise ValueError(
-                        "benchmark campaign source or HTML pair is invalid"
-                    )
+        campaigns = {
+            path: json.loads(content)
+            for path, content in files.items()
+            if path.name.endswith(".campaign.json")
+        }
+        for path, campaign in campaigns.items():
+            if (
+                not isinstance(campaign, dict)
+                or campaign.get("git_sha") != sha
+                or not isinstance(campaign.get("report_html"), str)
+                or path.parent / campaign["report_html"] not in files
+            ):
+                raise ValueError("benchmark campaign source or HTML pair is invalid")
         destination.mkdir(parents=True, exist_ok=True)
         evidence = Path(tempfile.mkdtemp(prefix="run-", dir=destination))
         for path, content in files.items():
             (evidence / path).parent.mkdir(parents=True, exist_ok=True)
             (evidence / path).write_bytes(content)
         # Keep all bytes before validation/logging can reject a measured result.
-        for path, content in files.items():
-            if path.name.endswith(".campaign.json"):
-                campaign = json.loads(content)
-                status = campaign.get("status")
-                if not isinstance(status, str) or status not in {
-                    "PASS",
-                    "MEASURED",
-                    "FAIL",
-                    "INCOMPLETE",
-                    "SKIPPED",
-                }:
-                    raise ValueError(
-                        f"invalid benchmark campaign status in {evidence / path}"
-                    )
-                statuses.add(status)
-                print(
-                    f"benchmark-ssh: retained source={sha} status={status} "
-                    f"campaign={evidence / path}",
-                    flush=True,
+        for path, campaign in campaigns.items():
+            status = campaign.get("status")
+            if not isinstance(status, str) or status not in {
+                "PASS",
+                "MEASURED",
+                "FAIL",
+                "INCOMPLETE",
+                "SKIPPED",
+            }:
+                raise ValueError(
+                    f"invalid benchmark campaign status in {evidence / path}"
                 )
+            statuses.add(status)
+            print(
+                f"benchmark-ssh: retained source={sha} status={status} "
+                f"campaign={evidence / path}",
+                flush=True,
+            )
         print(f"benchmark-ssh: retained JSON/HTML evidence at {evidence}", flush=True)
     return statuses
 
