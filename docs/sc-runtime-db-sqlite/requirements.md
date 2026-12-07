@@ -177,7 +177,7 @@ PRD-ENG-8: callers handle typed storage failures.
 
 **MUST statements:**
 
-- In the write benchmark, `sc-runtime-db-sqlite` MUST achieve a write rate of at least 46,000 writes per second.
+- In the write and transaction benchmarks, `sc-runtime-db-sqlite` MUST achieve median rates of at least 140,000 and 24,000 row writes per second respectively, each at least the atm-core median on the same host.
 - The write benchmark of `sc-runtime-db-sqlite` MUST complete with zero write errors.
 - On the same host, the write rate of `sc-runtime-db-sqlite` MUST be at least the write rate of `atm-core` in the write benchmark.
 
@@ -189,7 +189,7 @@ Plan item 7 preserves the copied writer’s performance.
 
 **Acceptance Criteria:**
 
-- [ ] The write benchmark reports at least 46,000 writes per second, zero write errors and a write rate no lower than atm-core on the same host.
+- [ ] The write and transaction benchmarks report median rates of at least 140,000 and 24,000 row writes per second respectively, zero errors and each median no lower than atm-core on the same host.
 
 ## REQ-DBSQ-0101: Raw SQL is available on SQLite
 
