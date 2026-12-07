@@ -13,6 +13,7 @@ pub trait Writer<T: StorageRow>: Reader<T> {
     fn delete(&self, key: &[StorageValue]) -> Result<bool, StorageError>;
     fn delete_where(&self, filter: &Filter) -> Result<u64, StorageError>;
 }
+/// Exclusive handle for reads and writes within one open native transaction.
 #[sc_lint(record("REQ-STO-0104"))]
 pub trait Tx: Send {
     fn get<T: StorageRow>(&mut self, key: &[StorageValue]) -> Result<Option<T>, StorageError>;
@@ -23,6 +24,9 @@ pub trait Tx: Send {
     fn delete<T: StorageRow>(&mut self, key: &[StorageValue]) -> Result<bool, StorageError>;
     fn delete_where<T: StorageRow>(&mut self, filter: &Filter) -> Result<u64, StorageError>;
 }
+/// Commits on `Ok`; rolls back on `Err`. Conflicts replay the producer within the adapter's
+/// documented attempt bound, returning a retryable conflict at exhaustion. Keep all effects
+/// inside `tx`: the producer may run more than once, so external side effects are unsafe.
 #[sc_lint(record("REQ-STO-0104"))]
 pub trait Transactional: Send + Sync {
     type Tx: Tx;

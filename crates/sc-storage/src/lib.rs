@@ -1,4 +1,4 @@
-//! Phase-h revision 3 storage contract; async and sync storage ports.
+//! Async ports are at the crate root; sync ports always use `sync` when enabled.
 #![forbid(unsafe_code)]
 use sc_lint_attributes::sc_lint;
 mod error;
@@ -23,8 +23,6 @@ mod asynchronous;
 pub use asynchronous::{Reader, Transactional, Tx, Writer};
 #[cfg(feature = "sync")]
 pub mod sync;
-#[cfg(all(feature = "sync", not(feature = "async")))]
-pub use sync::{Reader, Transactional, Tx, Writer};
 
 #[cfg(any(test, feature = "conformance"))]
 pub mod conformance;

@@ -17,7 +17,7 @@ roots = []
 
 [dependencies]
 allowed_dependents = []
-allowed_dev_dependents = ["sc-config", "sc-runtime", "sc-transport", "sc-runtime-db-sqlite", "sc-storage"]
+allowed_dev_dependents = ["sc-config", "sc-runtime", "sc-transport", "sc-runtime-db-sqlite"]
 allowed_dependencies = []
 forbidden_edges = [
   "hexide-testing -> sc-storage",
