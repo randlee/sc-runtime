@@ -178,6 +178,8 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 
 Amended 2026-12-07 (owner ruling): `like` is ASCII case-insensitive (A-Z equals a-z) in every adapter, for example SQLite's native LIKE, PostgreSQL ILIKE, or MySQL with an explicit case-insensitive collation on the comparison. Non-ASCII case folding is not part of the contract. Keys, equality and ordering stay binary.
 
+The MySQL adapter uses the `utf8mb4_0900_as_ci` collation (`crates/sc-runtime-db-sqlx/src/mysql.rs:36`), which requires MySQL 8.0 or later.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
