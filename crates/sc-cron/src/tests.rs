@@ -687,7 +687,7 @@ async fn real_sqlite_limit_and_completion_survive_reopen() {
 }
 
 #[tokio::test]
-async fn invoke_owns_timeout_validation_after_add() {
+async fn add_rejects_unrunnable_timeouts_before_writing() {
     guard(async {
         let mut r = rig();
         let mut registry = Invokers::new();
@@ -703,15 +703,14 @@ async fn invoke_owns_timeout_validation_after_add() {
                 spec: serde_json::json!({"argv": ["unused-timeout-command"]}),
                 timeout,
             };
-            let id = cron.add(schedule).await.expect("timeout belongs to invoke");
-            let Err(CronError::Invoke(error)) = cron.trigger(&id).await else {
-                panic!("expected invoke-owned validation error");
+            let Err(CronError::Invoke(error)) = cron.add(schedule).await else {
+                panic!("expected add-time validation error");
             };
             assert_eq!(error.kind, ErrorKind::InvalidSpec);
-            assert_eq!(error.message, "timeout must be 1ms..=24h");
-            assert_eq!(r.results.recv().await.unwrap().1.unwrap_err(), error);
+            assert_eq!(error.message, "Timeout must be 1 ms through 24 h");
+            assert!(cron.list().await.unwrap().is_empty());
+            assert!(r.results.try_recv().is_err());
         }
-        assert_eq!(cron.list().await.unwrap().len(), 2);
     })
     .await;
 }

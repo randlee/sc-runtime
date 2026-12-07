@@ -228,6 +228,13 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             .get(&new.job.kind)
             .ok_or_else(|| invoke_error(ErrorKind::UnknownKind, "Unregistered job kind"))?;
         invoker.validate(&new.job.spec)?;
+        if !(std::time::Duration::from_millis(1)..=std::time::Duration::from_secs(86400))
+            .contains(&new.job.timeout)
+        {
+            return Err(
+                invoke_error(ErrorKind::InvalidSpec, "Timeout must be 1 ms through 24 h").into(),
+            );
+        }
         let next_due_at = due_after(&cron, self.clock.now());
         let limit = self.max_schedules;
         let template = Schedule {
