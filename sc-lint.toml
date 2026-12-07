@@ -84,6 +84,21 @@ gates = ["boundary", "production-tool-boundary", "observability-boundary", "line
 full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "crate-budgets", "fmt", "clippy", "clippy-sc-config-all-features", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check", "xwin-clippy"]
 
 [tool.sc-lint.analyzers.boundary.exclude_paths_by_rule]
+# Trait-impl self-loops through StorageRow::decode / UpstreamValidation (a
+# trait method returning or naming Self) are not architectural cycles;
+# sc-lint ignores the same shape for From/Clone but its ignored-trait list
+# is not consumer-configurable (sc-lint-boundary is_non_architectural_
+# trait_impl_self_loop). SCB-CYCLE-001 still guards real cycles. Ruling:
+# pyr for arch-ai 01M98YJJYX5SE13MC42JYWQSY7 (Rand 11:09 PT). Delete when
+# sc-lint lets consumers list ignored traits.
+"SCB-CYCLE-003" = [
+    "crates/sc-cron/src/lib.rs",
+    "crates/sc-runtime-db-sqlite/src/error.rs",
+    "crates/sc-runtime-db-sqlite/src/test_rows.rs",
+    "crates/sc-runtime-db-sqlx/src/mysql.rs",
+    "crates/sc-runtime-db-sqlx/src/postgres.rs",
+    "crates/sc-storage/src/conformance.rs",
+]
 "SCB-MANIFEST-002" = [
     # X3: hexide-testing is publish=false and only a dev-dependency; Cargo
     # removes these local-only test edges when packaging publishable crates.
