@@ -97,7 +97,7 @@ pub fn reader_rows() -> Vec<Item> {
         item(1, "alpha", Some(10)),
         item(2, "beta", Some(20)),
         item(3, "amber", None),
-        item(4, "beta", Some(20)),
+        item(4, "Beta", Some(20)),
     ]
 }
 pub(crate) fn item(id: i64, label: &str, score: Option<i64>) -> Item {

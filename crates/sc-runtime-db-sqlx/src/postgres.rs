@@ -27,6 +27,11 @@ fn ordered_column(name: &str, text_columns: &[String]) -> String {
         quote(name)
     }
 }
+// LIKE folds ASCII case only: ILIKE under the byte-order "C" collation.
+const LIKE: &str = " ILIKE ";
+fn like_column(name: &str, text_columns: &[String]) -> String {
+    ordered_column(name, text_columns)
+}
 value_codec!(Postgres, sqlx::postgres::PgRow);
 query_ops!(Postgres, PgConnection);
 const EMPTY_INSERT: &str = " DEFAULT VALUES";

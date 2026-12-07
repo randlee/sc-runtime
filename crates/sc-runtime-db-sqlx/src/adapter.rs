@@ -183,7 +183,11 @@ macro_rules! query_ops {
                     b.push("1=0");
                     continue;
                 }
-                b.push(ordered_column(col, text_columns));
+                b.push(if op == Op::Like {
+                    like_column(col, text_columns)
+                } else {
+                    ordered_column(col, text_columns)
+                });
                 let sym = match op {
                     Op::IsNull => " IS NULL",
                     Op::IsNotNull => " IS NOT NULL",
@@ -204,7 +208,7 @@ macro_rules! query_ops {
                     Op::Le => " <= ",
                     Op::Gt => " > ",
                     Op::Ge => " >= ",
-                    Op::Like => " LIKE ",
+                    Op::Like => LIKE,
                 };
                 b.push(sym);
                 if let Some(value) = vs.first() {
