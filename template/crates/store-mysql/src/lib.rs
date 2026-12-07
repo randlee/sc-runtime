@@ -618,7 +618,7 @@ mod tests {
                 "--manifest-path",
                 "Cargo.toml",
                 "-p",
-                "store-mysql",
+                env!("CARGO_PKG_NAME"),
                 "-e",
                 "features",
                 "--format",
