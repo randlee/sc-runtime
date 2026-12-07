@@ -193,7 +193,7 @@ pub struct Schedule {
     pub last_run_at: Option<Timestamp>, pub last_error: Option<sc_invoke::InvokeError>,
 }
 /// The schedule table: one row per schedule (REQ-CRON-0101); id is the generated key.
-impl sc_storage::StorageRow for Schedule { const TABLE: &'static str = "scratch_schedules"; /* ... */ }
+impl sc_storage::StorageRow for Schedule { const TABLE: &'static str = "sc_cron_schedules"; /* ... */ }
 pub struct NewSchedule { pub name: String, pub cron: String, pub job: sc_invoke::Job, pub input: serde_json::Value }
 
 #[derive(Debug)]

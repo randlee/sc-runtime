@@ -84,7 +84,7 @@ command adapter was permitted by a Phase C decision that phase-h removes (ADR-RU
 **MUST statements:**
 
 - Each schedule MUST occupy one `Schedule` row.
-- `Schedule::TABLE` MUST be `scratch_schedules`.
+- `Schedule::TABLE` MUST be `sc_cron_schedules`.
 - The scheduler MUST store each `Schedule` row through `sc_storage::Writer<Schedule>`.
 
 **MUST NOT statements:**
@@ -93,7 +93,7 @@ command adapter was permitted by a Phase C decision that phase-h removes (ADR-RU
 
 ### Rationale
 
-Cron keeps its rows in the application's database through the storage traits and opens no database of its own (PRD-CRON-2, PRD-CRON-3). The table name is the one scratch sc-cron uses at 1dd4710 (draft PR #305; arch-ai 2026-12-06).
+Cron keeps its rows in the application's database through the storage traits and opens no database of its own (PRD-CRON-2, PRD-CRON-3). The table name is `sc_cron_schedules` (arch-ai 2026-12-06); the scratch name `scratch_schedules` was a sketch artifact.
 
 ### Success Criteria
 
