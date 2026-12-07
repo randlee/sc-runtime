@@ -1,6 +1,6 @@
 ---
 name: hexide-bd-planning
-version: 0.1.1
+version: 0.1.2
 description: Plan a Hexide phase as anchors, records, modules and wave beads; iterate until mechanical checks pass. Use for a new phase, "plan phase", "hexide planning", "write the plan", or planning to start hexide-bd.
 requires:
   cli:
@@ -32,10 +32,10 @@ For a missing CLI or PATH entry, read `../../references/installation-and-trouble
 
 Names and phase fields: `references/naming.md`; record lookup: `references/records.md`.
 
-1. Create the phase epic in beads. Phase plan `docs/plans/phase-<x>/plan.toml` names `lead` (task assigner), `architect`, `integration_branch`, `base` (default `develop`), `reduce` crates and targets, and review `ceiling` (default `aggressive`).
+1. Create the phase epic in beads. Phase plan `docs/plans/phase-<x>/plan.toml` names `phase-lead` (task assigner), `architect`, `integration_branch`, `base` (default `develop`), `reduce` crates and targets, and review `ceiling` (default `aggressive`).
 2. Create the plan branch and worktree off the trunk.
 3. Create the integration branch and worktree off the trunk or the branch the user names.
-4. Use sc-compose to render `.atm-bd/phase-<x>.toml` from the profile’s `phase-<x>.toml.j2` template; never hand-edit the generated file.
+4. Use sc-compose to render `.atm-bd/phase-<x>.toml` from `../../references/phase.toml.j2`; never hand-edit the generated file.
 
 Wave-0 scratch build may start beside planning on integration; see `hexide-bd`.
 
@@ -60,7 +60,7 @@ Across rounds, planners write:
 
 - **a. Records**: requirements and decisions using the project's record template, in each module's record folder.
 - **b. Modules and responsibilities**: the named-layer record and each module's boundary file.
-- **c. Beads**: phase → waves → dev, review and finding beads; the phase also holds the post-mortem. Attribute deliverables to modules by label or assignee, not parent. Size waves by review cadence; parallel work follows rule 9 and the strategy table in `../../references/parallel-work.md`. Each record/work bead has a brief; record briefs require covering every source obligation. Include delivered types/traits/method signatures as code, record ids and anchors. The architect labels each planned performance bead `hot-path:<NFR-id>` (ADR-HXB-0002; Rand 16:22). Edges run from beads needing another module's item to beads writing it. See `references/naming.md` for the graph and `references/start-and-transition.md` for pouring waves.
+- **c. Beads**: phase → waves → dev, review and finding beads; the phase also holds the post-mortem. Attribute deliverables to modules by label or assignee, not parent. Cut beads and pour the mandatory wave review per `../../references/hexide-sprint-plan-guidelines.md`; wave size and parallel work follow `../../references/parallel-work.md`. Each record/work bead has a brief; record briefs require covering every source obligation. Include delivered types/traits/method signatures as code, record ids and anchors. The architect labels each planned performance bead `hot-path:<NFR-id>` (ADR-HXB-0002; Rand 16:22). Edges run from beads needing another module's item to beads writing it. Set `base_commit` to the full 40-hex SHA (`git rev-parse HEAD`); pour per `references/start-and-transition.md`.
 
 File decision-needed lines as phase decision beads; other modules continue.
 
