@@ -1,0 +1,24 @@
+[package]
+name = "sc-cron"
+version = "0.0.0"
+edition = "2024"
+publish = false
+[dependencies]
+sc-invoke = { git = "https://github.com/randlee/sc-runtime.git", rev = "a392b6b1c1857f807882f30edf9dd966bfb00f40" }
+sc-storage = { path = "../../crates/sc-storage", default-features = false, features = ["async"] }
+sc-command = { path = "../../crates/sc-command", default-features = false }
+sc-observability-types = "=1.5.0"
+async-trait = "0.1"
+chrono = { version = "0.4", features = ["serde"] }
+cron = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+[dev-dependencies]
+futures-util = "0.3"
+sc-storage = { path = "../../crates/sc-storage", default-features = false, features = ["async", "conformance"] }
+sc-runtime-db-sqlite = { path = "../../crates/sc-runtime-db-sqlite" }
+sc-command = { path = "../../crates/sc-command", default-features = false, features = ["test-util"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
+tempfile = "3"
