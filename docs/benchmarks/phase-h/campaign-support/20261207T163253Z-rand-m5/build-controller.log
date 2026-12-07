@@ -1,0 +1,19 @@
+SUPPORT /Users/atmbench/atm-evidence/phase-h-20261207T163253Z-48f8ed02
+BUILD sqlite ['cargo', '+1.98.1', 'build', '--release', '--locked', '--manifest-path', '/Users/atmbench/github/sc-phase-h-campaign-48f8ed02/scripts/benchmark/sqlite/runtime/Cargo.toml']
+BUILT sqlite {'kind': 'sqlite', 'argv': ['cargo', '+1.98.1', 'build', '--release', '--locked', '--manifest-path', '/Users/atmbench/github/sc-phase-h-campaign-48f8ed02/scripts/benchmark/sqlite/runtime/Cargo.toml'], 'start': '2026-12-07T16:33:32.910282+00:00', 'end': '2026-12-07T16:33:49.566001+00:00', 'binary': '/Users/atmbench/atm-evidence/phase-h-20261207T163253Z-48f8ed02/target/release/phase-h-runtime-probe', 'sha256': '21c1c138ad2cc1867e4c2fca92279dfda75e9af8ca1bac06a629f47a1bffc712', 'storage_features': {'sc-runtime-db-sqlite': ['async'], 'sc-storage': ['async']}}
+BUILD hook ['cargo', '+1.98.1', 'build', '--release', '--locked', '--manifest-path', '/Users/atmbench/github/sc-phase-h-campaign-48f8ed02/scripts/benchmark/hook/harness/Cargo.toml']
+ Downloading crates ...
+  Downloaded critical-section v1.2.0
+  Downloaded atomic-polyfill v1.0.3
+  Downloaded jiff-static v0.2.46
+  Downloaded windows-collections v0.3.2
+  Downloaded windows-numerics v0.3.1
+  Downloaded windows-threading v0.2.1
+  Downloaded spin v0.9.9
+  Downloaded windows-future v0.3.2
+  Downloaded portable-atomic-util v0.2.8
+  Downloaded zerocopy-derive v0.8.66
+  Downloaded portable-atomic v1.15.0
+  Downloaded windows v0.62.2
+BUILT hook {'kind': 'hook', 'argv': ['cargo', '+1.98.1', 'build', '--release', '--locked', '--manifest-path', '/Users/atmbench/github/sc-phase-h-campaign-48f8ed02/scripts/benchmark/hook/harness/Cargo.toml'], 'start': '2026-12-07T16:33:49.630056+00:00', 'end': '2026-12-07T16:34:45.580102+00:00', 'binary': '/Users/atmbench/atm-evidence/phase-h-20261207T163253Z-48f8ed02/target/release/phase-h-hook-probe', 'sha256': 'a5f93fa0a1a597f4119f5e5c627aac581225bde75e148c2ebb2de530d211efa7', 'storage_features': {'sc-runtime-db-sqlite': ['async'], 'sc-storage': ['async']}}
+BUILD_SETUP_COMPLETE /Users/atmbench/atm-evidence/phase-h-20261207T163253Z-48f8ed02
