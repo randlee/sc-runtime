@@ -94,10 +94,14 @@ class CronEnvironmentTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(jsonschema.ValidationError):
                 validator.validate({"cron": {"database_path": path}})
 
-    def test_old_cron_wiring_is_removed_until_wave_three(self):
+    def test_cron_wiring_is_optional_until_enabled(self):
         self.assertFalse((ROOT / "template/crates/daemon/src/cron.rs").exists())
         manifest = (ROOT / "template/crates/daemon/Cargo.toml").read_text()
-        self.assertNotIn("sc-cron", manifest)
+        self.assertIn('cron = ["dep:sc-cron",', manifest)
+        self.assertIn('sc-cron = { workspace = true, optional = true }', manifest)
+        self.assertIn(
+            'default = ["general-db"{% if cron %}, "cron"{% endif %}]', manifest
+        )
         self.assertNotIn("cron-commands", manifest)
 
     def test_checked_example_receives_identity_team_clear_reference_dotenv_without_render_helper(
