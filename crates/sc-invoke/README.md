@@ -4,13 +4,13 @@ Spec revision 3: `plan/phase-h` at `d29260a26d90b1899b842579b3e3aaac07907255`, P
 
 ## Design and size
 
-The private supervisor adapts `crates/sc-cron/src/process.rs` at the base: process-wrap group/job ownership, kill-on-drop, concurrent input/drain/wait, real-OS-clock bounded reaping, and interrupted-read retry. Cron logging/correlation, inherited-environment choices and TempCwd are removed. The crate is async only, with no mode feature flags or sync facade.
+The private supervisor adapts `crates/sc-cron/src/process.rs` at the base: process-wrap group/job ownership, kill-on-drop, concurrent input/drain/wait, runtime-clock bounded reaping, and interrupted-read retry. Cron logging/correlation, inherited-environment choices and TempCwd are removed. The crate is async only, with no mode feature flags or sync facade.
 
 Both streams retain at most `MAX_OUTPUT_BYTES = 65,536` bytes and continue draining excess. A successful process whose stdout overflowed returns `BadOutput { item }` for its first incomplete line. Nonzero/signal exits remain `Exited`, including Python exceptions/crashes; `ProcessInvoker` has no `Panicked` path. If a process both fails and overflows stdout, `Exited` takes precedence: this interprets the JSON parsing/overflow contract as applying to exit 0, preserving REQ-INV-0006's failed-exit result.
 
-Timeout and cancellation use the same supervisor termination branch. Kill/reap failures append concrete detail to the original `TimedOut`/`Cancelled` error rather than replacing its kind. Reaping uses a native-clock 5-second bound; dropping an unfinished future kills its group/job and leaves reaping to Tokio.
+Timeout and cancellation use the same supervisor termination branch. Kill/reap failures append concrete detail to the original `TimedOut`/`Cancelled` error rather than replacing its kind. Reaping uses a Tokio-clock 5-second bound; dropping an unfinished future kills its group/job and leaves reaping to Tokio.
 
-**sc-lint 0.8.9: 543 production lines against budget 630**, all four src files and the reused supervisor counted, no exclusions or subtraction. Breakdown: invoker 77, lib 82, process 212, spec 172. Unit tests are 104 separate lines in src; integration tests are outside src. The explicit-member scratch workspace exists because this sc-lint version discovers crates from workspace members (an empty `[workspace]` would count zero).
+Production size and budgets come from sc-lint using the repository `sc-lint.toml` configuration.
 
 The public root items match the PRD. `InvokeError`'s capped construction helper is private; Clone/serde/comparison implementations support registry/storage callers. There are no public async/sync namespaces. Because the PRD exposes error fields, a caller can construct oversized errors directly; this crate caps every error it constructs.
 
@@ -28,7 +28,7 @@ The public root items match the PRD. `InvokeError`'s capped construction helper 
 | REQ-INV-0008 | Actual Python JSON echo and exit 2 through the shared execution path; invalid Python spec rejected. |
 | REQ-INV-0009 | Complete normal/build/dev dependency tree contains no Monty package. |
 
-Four unit tests and nine integration tests pass. Strict all-feature/all-target Clippy and the x86_64-pc-windows-msvc cross-check pass. No sleeps, timing retry loops, load-based assertions or event-loop-order success proxies are used. Real process I/O uses real time and a failure-only 1,800-second hang guard.
+No sleeps, timing retry loops, load-based assertions or event-loop-order success proxies are used. Real process I/O uses real time and a failure-only 1,800-second hang guard.
 
 REQ-INV-0007 also has an unmet literal universality on Unix: a process group contains the child and descendants that retain the inherited group, but a descendant can deliberately call `setsid()` (or otherwise leave the group) and escape its kill. This is the existing limitation explicitly documented by the original `crates/sc-cron/src/process.rs` supervisor, not a new containment mechanism. This prototype guarantees killing the inherited Unix process group, or the Windows job object through process-wrap; it does not prove the record's literal "every process it starts" for escaping Unix descendants. The tests use descendants that retain their inherited group. No cgroup, sandbox, or extra containment scope has been added. The record needs a Unix process-group qualification; this gap is not claimed closed.
 
@@ -37,12 +37,10 @@ REQ-INV-0007's literal acceptance examples are not claimed: a fixed 1 ms timeout
 ## Reproduce
 
 ```sh
-CARGO_TARGET_DIR=/tmp/phase-h-sc-invoke-target CARGO_BUILD_JOBS=2 cargo test --manifest-path scratch/sc-invoke/Cargo.toml --all-features
-CARGO_TARGET_DIR=/tmp/phase-h-sc-invoke-target CARGO_BUILD_JOBS=2 cargo clippy --manifest-path scratch/sc-invoke/Cargo.toml --all-features --all-targets -- -D warnings
-CARGO_TARGET_DIR=/tmp/phase-h-sc-invoke-target CARGO_BUILD_JOBS=2 cargo check --manifest-path scratch/sc-invoke/Cargo.toml --target x86_64-pc-windows-msvc
-just setup
-PATH="$PWD/.sc-lint/venv/bin:$PATH" sc-lint lint line-counts --root scratch --config sc-lint.toml --json
-cargo tree --manifest-path scratch/sc-invoke/Cargo.toml --all-features -e normal,build,dev
+cargo test -p sc-invoke --all-features --locked
+cargo clippy -p sc-invoke --all-features --all-targets --locked -- -D warnings
+python3 .sc-lint/bootstrap.py lint --config sc-lint.toml line-counts
+cargo tree -p sc-invoke --all-features -e normal,build,dev
 ```
 
 Out of scope: generated app/cron migration (PRD H3), new storage traits (H4), release benchmarking (H6) and publishing. Windows job-object behavior is implemented through the reused process-wrap path; runtime execution on Windows remains unverified on this macOS host. No record implementation is replaced by a placeholder or a fabricated success result.

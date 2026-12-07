@@ -28,10 +28,9 @@ pub(crate) fn process(spec: &Value) -> Result<ProcessSpec, InvokeError> {
     validate(ProcessSpec::deserialize(spec).map_err(|e| invalid(e.to_string()))?)
 }
 fn validate(spec: ProcessSpec) -> Result<ProcessSpec, InvokeError> {
-    if spec.argv.is_empty()
-        || spec.argv[0].is_empty()
-        || (std::path::Path::new(&spec.argv[0]).is_relative()
-            && std::path::Path::new(&spec.argv[0]).components().count() > 1)
+    let first = std::path::Path::new(spec.argv.first().map_or("", String::as_str));
+    if first.as_os_str().is_empty()
+        || (first.is_relative() && first.components().count() > 1)
         || spec.argv.iter().any(|s| s.contains('\0'))
         || spec.cwd.as_ref().is_some_and(|s| s.contains('\0'))
     {
@@ -262,6 +261,8 @@ mod tests {
         start.send(()).unwrap();
         ready.await.unwrap();
         tokio::time::advance(Duration::from_millis(1)).await;
+        // Native reaping uses real time after the controlled 1 ms expiry.
+        tokio::time::resume();
         let captured = task.await.unwrap();
         assert!(matches!(captured.outcome, Err((ErrorKind::TimedOut, _))));
         assert_eq!(

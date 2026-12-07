@@ -1,5 +1,5 @@
 //! Adapted from crates/sc-cron/src/process.rs at f7712de: tree ownership,
-//! process-wrap containment, concurrent feed/drain/wait, and OS-bound reaping.
+//! process-wrap containment, concurrent feed/drain/wait, and bounded reaping.
 //! Cron logging, inherited environment, TempCwd, and public helpers are removed.
 use crate::ErrorKind;
 #[cfg(windows)]
@@ -113,69 +113,21 @@ fn spawn_tree(spec: &ChildSpec<'_>) -> io::Result<Tree> {
         reaped: false,
     })
 }
-struct ReapTimer {
-    cancel: Option<std::sync::mpsc::Sender<()>>,
-    thread: Option<std::thread::JoinHandle<()>>,
-}
-impl Drop for ReapTimer {
-    fn drop(&mut self) {
-        self.cancel.take();
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-    }
-}
 async fn reap_killed(tree: &mut Tree) -> io::Result<()> {
     let kill_error = tree.child.start_kill().err();
-    let (cancel, cancelled) = std::sync::mpsc::channel();
-    let (bound, bounded) = tokio::sync::oneshot::channel();
-    let thread = std::thread::Builder::new()
-        .name("sc-invoke-reap-bound".into())
-        .spawn(move || {
-            if matches!(
-                cancelled.recv_timeout(std::time::Duration::from_secs(5)),
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
-            ) {
-                let _ = bound.send(());
-            }
-        });
-    let thread = match thread {
-        Ok(thread) => thread,
-        Err(error) => {
-            return termination_result(
-                kill_error,
-                Err(io::Error::other(format!(
-                    "reap bound could not start: {error}"
-                ))),
-            );
-        }
-    };
-    let _timer = ReapTimer {
-        cancel: Some(cancel),
-        thread: Some(thread),
-    };
-    let reaped = reap_status(
-        async {
-            tree.child.wait().await?;
-            tree.reaped = true;
-            Ok(())
-        },
-        async {
-            let _ = bounded.await;
-        },
-    )
+    let reaped = reap_status(async {
+        tree.child.wait().await?;
+        tree.reaped = true;
+        Ok(())
+    })
     .await;
     termination_result(kill_error, reaped)
 }
-async fn reap_status(
-    wait: impl Future<Output = io::Result<()>>,
-    bound: impl Future<Output = ()>,
-) -> io::Result<()> {
-    tokio::select! {
-        biased;
-        status = wait => status.map_err(|error| io::Error::other(format!("reap failed: {error}"))),
-        () = bound => Err(io::Error::new(io::ErrorKind::TimedOut, "child not reaped within 5 seconds")),
-    }
+async fn reap_status(wait: impl Future<Output = io::Result<()>>) -> io::Result<()> {
+    tokio::time::timeout(std::time::Duration::from_secs(5), wait)
+        .await
+        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "child not reaped within 5 seconds"))?
+        .map_err(|error| io::Error::other(format!("reap failed: {error}")))
 }
 fn termination_result(kill: Option<io::Error>, reap: io::Result<()>) -> io::Result<()> {
     match (kill, reap) {
@@ -233,17 +185,27 @@ mod tests {
         assert!(capped.truncated);
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn kill_and_reap_errors_are_named() {
-        let error = reap_status(future::pending(), future::ready(()))
-            .await
-            .unwrap_err();
+        let reaped = reap_status(future::pending());
+        tokio::pin!(reaped);
+        std::future::poll_fn(|cx| {
+            assert!(reaped.as_mut().poll(cx).is_pending());
+            std::task::Poll::Ready(())
+        })
+        .await;
+        tokio::time::advance(std::time::Duration::from_secs(6)).await;
+        let error = reaped.await.unwrap_err();
         assert!(error.to_string().contains("not reaped within 5 seconds"));
         let error = termination_result(Some(io::Error::other("denied")), Err(error)).unwrap_err();
         assert!(error.to_string().contains("kill failed: denied"));
         assert!(error.to_string().contains("not reaped"));
         let error = termination_result(Some(io::Error::other("denied")), Ok(())).unwrap_err();
         assert!(error.to_string().contains("kill failed: denied"));
+        let error = reap_status(async { Err(io::Error::other("wait denied")) })
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("reap failed: wait denied"));
     }
 
     #[cfg(unix)]

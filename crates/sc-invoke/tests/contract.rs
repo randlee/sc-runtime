@@ -426,6 +426,8 @@ async fn timeout_kills_a_ready_parent_and_grandchild() {
     });
     let tree = running_tree(Duration::from_millis(1), CancellationToken::new()).await;
     tokio::time::advance(Duration::from_millis(1)).await;
+    // Native reaping uses real time after the controlled 1 ms expiry.
+    tokio::time::resume();
     busy.cancel();
     spinner.await.unwrap();
     assert_eq!(
