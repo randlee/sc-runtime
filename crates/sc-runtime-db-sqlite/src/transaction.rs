@@ -4,8 +4,6 @@ use crate::{
     reply::ReplySlot,
     writer::ops::{ReadOp, ReadOutput, WriteOp},
 };
-#[cfg(feature = "async")]
-use rusqlite::{Connection, TransactionBehavior};
 use rusqlite::{Savepoint, Transaction};
 use sc_storage::{StorageError, StorageErrorKind};
 use std::sync::{
@@ -151,23 +149,6 @@ pub(crate) fn execute(savepoint: &mut Savepoint<'_>, op: &WriteOp) -> Result<u64
     statement.commit().map_err(commit)?;
     Ok(count)
 }
-#[cfg(feature = "async")]
-pub(crate) fn read_only(connection: &Connection, begin: Begin) {
-    let mut transaction =
-        match Transaction::new_unchecked(connection, TransactionBehavior::Deferred) {
-            Ok(transaction) => transaction,
-            Err(error) => {
-                begin.ready.send(Err(sqlite(error)));
-                return;
-            }
-        };
-    let completion = serve(&mut transaction, begin);
-    let error = transaction.commit().err().map(commit);
-    if let Some(reply) = completion {
-        reply(error.as_ref());
-    }
-}
-
 pub(crate) fn closed() -> StorageError {
     crate::error::failure(
         StorageErrorKind::Closed,
@@ -274,20 +255,19 @@ mod tests {
         connection.execute_batch("CREATE TABLE composite(n INTEGER,value TEXT,tenant TEXT COLLATE NOCASE,PRIMARY KEY(tenant,n)); INSERT INTO composite VALUES(1,'preserve','a'); CREATE TABLE audit(tenant TEXT); CREATE TRIGGER attempted BEFORE INSERT ON composite BEGIN INSERT INTO audit VALUES(new.tenant); END").unwrap();
         let mut transaction = connection.transaction().unwrap();
         let mut unit = transaction.savepoint().unwrap();
-        let row = sc_storage::RowDescription {
+        let row = crate::writer::ops::RowType {
             table: "composite",
             columns: &["n", "value", "tenant"],
-            key_columns: &["tenant", "n"],
+            keys: &["tenant", "n"],
         };
-        let op = WriteOp::from_description(
-            row,
-            vec![
+        let op = WriteOp::Write {
+            row: row.clone(),
+            values: vec![
                 sc_storage::StorageValue::Integer(1),
                 sc_storage::StorageValue::Text("refused".into()),
                 sc_storage::StorageValue::Text("A".into()),
             ],
-            false,
-        );
+        };
         {
             let statement = unit.savepoint().unwrap();
             let error = crate::writer::ops::execute(&op, &statement).unwrap_err();
@@ -303,15 +283,14 @@ mod tests {
                 .unwrap(),
             0
         );
-        let op = WriteOp::from_description(
-            row,
-            vec![
+        let op = WriteOp::Write {
+            row: row.clone(),
+            values: vec![
                 sc_storage::StorageValue::Integer(1),
                 sc_storage::StorageValue::Text("committed".into()),
                 sc_storage::StorageValue::Text("b".into()),
             ],
-            false,
-        );
+        };
         execute(&mut unit, &op).unwrap();
         unit.commit().unwrap();
         transaction.commit().unwrap();

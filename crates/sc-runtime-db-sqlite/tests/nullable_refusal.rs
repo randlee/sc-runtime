@@ -1,4 +1,4 @@
-#![cfg(any(feature = "async", feature = "blocking"))]
+#![cfg(any(feature = "async", feature = "sync"))]
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
@@ -92,30 +92,35 @@ fn assert_refused(path: &Path, result: Result<(), StorageError>) {
 #[cfg(feature = "async")]
 #[tokio::test]
 async fn refused_nullable_replacement_keeps_one_row_and_rolls_back_trigger() {
-    use sc_storage::Storage;
+    use sc_storage::{Reader, Writer};
     let _guard = hexide_testing::HangGuard::new();
     let (_directory, db, path) = fixture();
-    db.write(&row(1, "old")).await.unwrap();
-    db.write(&row(2, "keep")).await.unwrap();
-    let result = db.write(&row(1, "refused")).await;
+    db.upsert(&row(1, "old")).await.unwrap();
+    db.upsert(&row(2, "keep")).await.unwrap();
+    let result = db.upsert(&row(1, "refused")).await;
     assert_refused(&path, result);
-    db.write(&row(2, "new")).await.unwrap();
-    let mut rows = db.read_all().await.unwrap();
+    db.upsert(&row(2, "new")).await.unwrap();
+    let mut rows = db
+        .select(&sc_storage::Query::new(sc_storage::Filter::all()))
+        .await
+        .unwrap();
     rows.sort_by_key(|r: &Nullable| r.n);
     assert_eq!(rows, [row(1, "old"), row(2, "new")]);
 }
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 #[test]
 fn blocking_refused_nullable_replacement_keeps_one_row_and_rolls_back_trigger() {
-    use sc_storage::blocking::BlockingStorage;
+    use sc_storage::sync::{Reader, Writer};
     let _guard = hexide_testing::HangGuard::new();
     let (_directory, db, path) = fixture();
-    db.write(&row(1, "old")).unwrap();
-    db.write(&row(2, "keep")).unwrap();
-    let result = db.write(&row(1, "refused"));
+    db.upsert(&row(1, "old")).unwrap();
+    db.upsert(&row(2, "keep")).unwrap();
+    let result = db.upsert(&row(1, "refused"));
     assert_refused(&path, result);
-    db.write(&row(2, "new")).unwrap();
-    let mut rows = db.read_all().unwrap();
+    db.upsert(&row(2, "new")).unwrap();
+    let mut rows = db
+        .select(&sc_storage::Query::new(sc_storage::Filter::all()))
+        .unwrap();
     rows.sort_by_key(|r: &Nullable| r.n);
     assert_eq!(rows, [row(1, "old"), row(2, "new")]);
 }
@@ -147,28 +152,27 @@ fn native_source(error: &StorageError) -> &rusqlite::Error {
 }
 #[cfg(feature = "async")]
 async fn insert(db: &SharedDb, value: Nullable) -> Result<(), StorageError> {
-    let spec = sc_storage::TransactionSpec::new(
-        "nullable provenance",
-        sc_storage::TransactionMode::ReadWrite,
-    );
-    sc_storage::AtomicStorage::transaction(db, &spec, |tx| {
+    sc_storage::Transactional::transaction(db, |tx| {
         let value = value.clone();
-        Box::pin(async move { tx.insert(&value).await })
+        Box::pin(async move { sc_storage::Tx::insert(tx, &value).await.map(|_| ()) })
     })
     .await
 }
 #[cfg(feature = "async")]
 #[tokio::test]
 async fn nullable_insert_refusal_is_adapter_owned_and_native_failures_retain_sources() {
-    use sc_storage::Storage;
+    use sc_storage::{Reader, Writer};
     let _guard = hexide_testing::HangGuard::new();
     let (_directory, db, _path) = fixture();
-    db.write(&row(1, "old")).await.unwrap();
+    db.upsert(&row(1, "old")).await.unwrap();
     assert_adapter_owned(insert(&db, row(1, "duplicate")).await.unwrap_err());
     assert_eq!(
-        <SharedDb as Storage<Nullable>>::read_all(&db)
-            .await
-            .unwrap(),
+        <SharedDb as Reader<Nullable>>::select(
+            &db,
+            &sc_storage::Query::new(sc_storage::Filter::all())
+        )
+        .await
+        .unwrap(),
         [row(1, "old")]
     );
     let check = insert(&db, row(-1, "native check")).await.unwrap_err();
@@ -180,24 +184,26 @@ async fn nullable_insert_refusal_is_adapter_owned_and_native_failures_retain_sou
     let select = insert(&db, row(3, "native select")).await.unwrap_err();
     assert!(native_source(&select).to_string().contains("no such table"));
 }
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 fn blocking_insert(db: &SharedDb, value: &Nullable) -> Result<(), StorageError> {
-    let spec = sc_storage::TransactionSpec::new(
-        "nullable provenance",
-        sc_storage::TransactionMode::ReadWrite,
-    );
-    sc_storage::blocking::BlockingAtomicStorage::transaction(db, spec, |tx| tx.insert(value))
+    sc_storage::sync::Transactional::transaction(db, |tx| {
+        sc_storage::sync::Tx::insert(tx, value).map(|_| ())
+    })
 }
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 #[test]
 fn blocking_nullable_insert_refusal_is_adapter_owned_and_native_failures_retain_sources() {
-    use sc_storage::blocking::BlockingStorage;
+    use sc_storage::sync::Writer;
     let _guard = hexide_testing::HangGuard::new();
     let (_directory, db, _path) = fixture();
-    db.write(&row(1, "old")).unwrap();
+    db.upsert(&row(1, "old")).unwrap();
     assert_adapter_owned(blocking_insert(&db, &row(1, "duplicate")).unwrap_err());
     assert_eq!(
-        <SharedDb as BlockingStorage<Nullable>>::read_all(&db).unwrap(),
+        <SharedDb as sc_storage::sync::Reader<Nullable>>::select(
+            &db,
+            &sc_storage::Query::new(sc_storage::Filter::all())
+        )
+        .unwrap(),
         [row(1, "old")]
     );
     let check = blocking_insert(&db, &row(-1, "native check")).unwrap_err();

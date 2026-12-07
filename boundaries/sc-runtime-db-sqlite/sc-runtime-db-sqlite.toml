@@ -4,8 +4,8 @@ owner_crate_path = "sc_runtime_db_sqlite"
 name = "sc-runtime-db-sqlite"
 
 [public]
-facade = "SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome, ReaderLaneMetricsSnapshot, ReaderLanesMetricsSnapshot"
-notes = "SQLite substrate copied from atm-core 08db61f4; the public facade is the shared database handle, reader configuration, observability seam and reader-lane metrics snapshots. SharedDb::reader_lane_metrics returns ReaderLanesMetricsSnapshot containing ReaderLaneMetricsSnapshot values. SharedDb provides apply_schema and the async Storage/StorageQuery/AtomicStorage implementations; blocking enables BlockingStorage/BlockingStorageQuery/BlockingAtomicStorage on the same native statement layer, without a caller runtime. Feature test-util only substitutes named hang-guard deadlines; it is enabled solely by this package dev-dependencies, never by a normal dependency."
+facade = "SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome, ReaderLaneMetricsSnapshot, ReaderLanesMetricsSnapshot, SqlReader, SqlWriter, SqliteTx, sync"
+notes = "Copied native SQLite core and metrics facade retained. Phase-h revision-3 Reader/Writer/Tx/Transactional implementations replace the legacy storage bridge. Root ports use async when enabled; sync ports are under sync and re-exported at root in sync-only builds. Raw SqlReader/SqlWriter share the owned SqliteTx with typed operations; user transaction control is refused. test-util remains dev-only."
 
 [implementation]
 type = "library"
@@ -20,7 +20,7 @@ roots = []
 allowed_dependents = []
 allowed_dev_dependencies = ["hexide-testing", "sc-runtime-db-sqlite"]
 allowed_dev_dependents = ["sc-runtime-db-sqlite"]
-allowed_dependencies = ["rusqlite", "sc-storage", "tokio", "tracing", "sc-lint-attributes"]
+allowed_dependencies = ["rusqlite", "sc-storage", "tokio", "tracing", "sc-lint-attributes", "async-trait", "futures"]
 # sc-storage is the normal workspace dependency; hexide-testing is dev-only.
 # No sqlx or sc-observability-types; the forbidden edge keeps sc-cron out.
 forbidden_edges = [
