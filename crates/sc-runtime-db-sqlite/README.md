@@ -29,7 +29,13 @@ Phase-h adaptation (`run-4gev`) copies the revision-3 port from
 statement descriptors; changes local feature glue from `blocking` to `sync`;
 keeps independent reads on the existing reader pool and ordinary upserts/deletes
 on the copied writer; installs the raw transaction-control authorizer in local
-`shared_db.rs`; and adapts `writer/ops.rs` to the new row/query contract. The
+`transaction/bridge.rs`; and adapts `writer/ops.rs` to the new row/query contract. The
 native transaction bridge retains confirmed rollback provenance and statement
 savepoints. Files in `src/copied/` are unchanged. The native conformance and
 regression tests use real temporary/shared-memory SQLite databases.
+
+Raw SQL refuses PRAGMA, ATTACH/DETACH and transaction/savepoint control in both
+query and execute. These commands can escape rollback or change native connection
+state. The owned transaction installs the authorizer at the mutable connection
+boundary, activates its policy only during raw prepare/use, and clears it before
+returning to the copied batch path on success, error or a recovered unwind.

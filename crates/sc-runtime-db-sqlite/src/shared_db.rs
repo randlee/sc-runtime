@@ -25,21 +25,6 @@ pub(crate) use crate::shared_db_support::{
 };
 
 impl SharedDb {
-    pub(crate) fn with_transaction<T>(
-        &self,
-        operation: impl FnOnce(&mut rusqlite::Transaction<'_>) -> Result<T, StorageError>,
-    ) -> Result<T, StorageError> {
-        self.writer_queue.with_connection(|connection| {
-            crate::revision3::raw_guard::install(connection).map_err(crate::error::writer_error)?;
-            let mut transaction = connection
-                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
-                .map_err(crate::error::writer_error)?;
-            let value = operation(&mut transaction)?;
-            transaction.commit().map_err(crate::error::commit_error)?;
-            Ok(value)
-        })
-    }
-
     /// Applies application-owned schema statements on the serial writer connection.
     ///
     /// # Errors

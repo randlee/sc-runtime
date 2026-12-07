@@ -342,3 +342,50 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod contention_test {
+    use super::*;
+    use std::future::Future;
+    use std::task::Poll;
+    #[tokio::test]
+    async fn transaction_waits_for_actual_native_contention_then_completes() {
+        let (_dir, path) = crate::test_rows::file();
+        let db = crate::test_rows::open(path).unwrap();
+        let queue = db.writer_queue.clone();
+        let (held, ready) = std::sync::mpsc::channel();
+        let (release, released) = std::sync::mpsc::channel();
+        let holder = std::thread::spawn(move || {
+            queue.with_connection(|_| {
+                held.send(()).unwrap();
+                hexide_testing::recv_guarded(&released, &"held native writer");
+            })
+        });
+        hexide_testing::recv_guarded(&ready, &"native lock held");
+        let (contended, witness) = std::sync::mpsc::channel();
+        db.writer_queue.signal_next_contention(contended);
+        let mut producer = Box::pin(Transactional::transaction(&db, |tx| {
+            Box::pin(async move {
+                tx.insert(&crate::test_rows::scalar(1, None)).await?;
+                Ok(())
+            })
+        }));
+        std::future::poll_fn(|cx| {
+            assert!(producer.as_mut().poll(cx).is_pending());
+            Poll::Ready(())
+        })
+        .await;
+        hexide_testing::recv_guarded(&witness, &"native writer contention");
+        release.send(()).unwrap();
+        holder.join().unwrap();
+        hexide_testing::await_guarded(producer, &"admitted transaction completion")
+            .await
+            .unwrap();
+        assert!(
+            Reader::<crate::test_rows::Scalar>::get(&db, &[V::Integer(1)])
+                .await
+                .unwrap()
+                .is_some()
+        );
+    }
+}

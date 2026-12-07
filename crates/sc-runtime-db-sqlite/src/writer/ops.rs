@@ -36,7 +36,6 @@ impl RowType {
             .join(" AND ")
     }
 }
-#[derive(Clone)]
 pub(crate) enum WriteOp {
     #[cfg(all(test, feature = "async"))]
     Panic,

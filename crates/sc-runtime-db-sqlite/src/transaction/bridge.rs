@@ -57,13 +57,15 @@ impl Bridge {
                 while let Some(begin) = receiver.blocking_recv() {
                     let mut begin = Some(begin);
                     let mut completion: Option<Completion> = None;
-                    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        database.with_transaction(|transaction| {
-                            completion = serve(transaction, begin.take().ok_or_else(closed)?);
-                            Ok(())
+                    let result = database.writer_queue.with_connection(|connection| {
+                        crate::revision3::raw_guard::scope(connection, |connection| {
+                            let mut transaction = connection
+                                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                                .map_err(crate::error::writer_error)?;
+                            completion = serve(&mut transaction, begin.take().ok_or_else(closed)?);
+                            transaction.commit().map_err(crate::error::commit_error)
                         })
-                    }))
-                    .unwrap_or_else(|_| Err(closed()));
+                    });
                     let error = result.err();
                     if let Some(begin) = begin {
                         begin.ready.send(Err(error.unwrap_or_else(closed)));
