@@ -596,7 +596,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "sc-runtime",
                 "sc-storage",
                 "sc-runtime-db-sqlite",
-                "sc-storage-sqlx",
+                "sc-runtime-db-sqlx",
             ],
         )
         for crates in (declared, rendered):

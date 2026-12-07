@@ -64,15 +64,15 @@ class PublishPreflightTests(unittest.TestCase):
                 "sc-runtime",
                 "sc-storage",
                 "sc-runtime-db-sqlite",
-                "sc-storage-sqlx",
+                "sc-runtime-db-sqlx",
             ],
         )
-        for name in ("sc-storage", "sc-runtime-db-sqlite", "sc-storage-sqlx"):
+        for name in ("sc-storage", "sc-runtime-db-sqlite", "sc-runtime-db-sqlx"):
             manifest = tomllib.loads(
                 (ROOT / "crates" / name / "Cargo.toml").read_text()
             )
             self.assertIs(manifest["package"]["publish"], True)
-        for name in ("sc-runtime-db-sqlite", "sc-storage-sqlx"):
+        for name in ("sc-runtime-db-sqlite", "sc-runtime-db-sqlx"):
             manifest = tomllib.loads(
                 (ROOT / "crates" / name / "Cargo.toml").read_text()
             )

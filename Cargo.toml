@@ -2,7 +2,7 @@
 resolver = "2"
 members = [
     "crates/sc-storage",
-    "crates/sc-storage-sqlx",
+    "crates/sc-runtime-db-sqlx",
     "crates/sc-config",
     "crates/sc-config-py",
     "crates/sc-transport",

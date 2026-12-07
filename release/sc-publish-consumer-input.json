@@ -91,9 +91,9 @@
       "verify_registry_visibility": true
     },
     {
-      "artifact": "sc-storage-sqlx",
-      "package": "sc-storage-sqlx",
-      "cargo_toml": "crates/sc-storage-sqlx/Cargo.toml",
+      "artifact": "sc-runtime-db-sqlx",
+      "package": "sc-runtime-db-sqlx",
+      "cargo_toml": "crates/sc-runtime-db-sqlx/Cargo.toml",
       "required": true,
       "publish": true,
       "publish_order": 7,
