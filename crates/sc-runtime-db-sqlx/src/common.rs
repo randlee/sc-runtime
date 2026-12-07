@@ -89,4 +89,22 @@ mod tests {
             assert!(error.retryable(), "{code}");
         }
     }
+
+    // PostgreSQL deadlock_detected (40P01) is retried like a serialization failure.
+    #[cfg(feature = "postgres")]
+    #[test]
+    fn postgres_deadlock_is_a_retryable_conflict() {
+        for code in ["40001", "40P01"] {
+            let error = super::driver(
+                sqlx::Error::from(CodedError(code)),
+                crate::postgres::CONFLICTS,
+            );
+            assert_eq!(
+                error.kind(),
+                sc_storage::StorageErrorKind::Conflict,
+                "{code}"
+            );
+            assert!(error.retryable(), "{code}");
+        }
+    }
 }

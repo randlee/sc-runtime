@@ -8,7 +8,7 @@ use sc_storage::{
 use sqlx::{PgConnection, Postgres};
 use sqlx::{Row, ValueRef};
 
-const CONFLICTS: &[&str] = &["40001", "40P01"];
+pub(crate) const CONFLICTS: &[&str] = &["40001", "40P01"];
 async fn begin(pool: &sqlx::PgPool) -> Result<sqlx::Transaction<'static, Postgres>, E> {
     let mut tx = pool.begin().await.map_err(driver)?;
     sqlx::query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
