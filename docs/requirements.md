@@ -22,7 +22,6 @@ Crate-level requirements live beside each crate's architecture:
 | `sc-command` | [requirements](sc-command/requirements.md) | [architecture](sc-command/architecture.md) |
 | `sc-runtime` | [requirements](sc-runtime/requirements.md) | [architecture](sc-runtime/architecture.md) |
 | `sc-cron` | [requirements](sc-cron/requirements.md) | - |
-| `sc-cron-commands` (Phase C planned) | [requirements](sc-cron-commands/requirements.md) | [architecture](sc-cron-commands/architecture.md) |
 
 ## Product purpose
 
@@ -4713,7 +4712,8 @@ Performance must meet or exceed atm-core for SQLite; the SQLite floor stays 46,0
 
 **MUST NOT statements:**
 
-- A per-crate budget change MUST NOT merge in the same pull request as code scored against that budget.
+- A pull request MUST NOT set a crate's budget to a value other than the frozen value recorded in its bead.
+- A per-crate budget change other than setting the frozen value recorded in a bead MUST NOT merge without the owner's approval.
 - A production-line count exclusion change MUST NOT merge in the same pull request as the code the exclusion measures.
 
 ### Rationale

@@ -25,6 +25,6 @@ profile = "hexide_bd:PhaseProfile"
 root = "run-phase-h"
 reduce = ["sc-cron:620","sc-invoke:630","monty-invoke:480","sc-storage:350"]
 scope = []
-hexide_root = ""
+hexide_root = "/Users/randlee/github/hexide"
 consumers = []
 retry_limit = "10 tries, 1 minute apart"

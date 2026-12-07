@@ -297,7 +297,6 @@ An operator can run a schedule on demand without moving its schedule. Triggered 
 
 - The scheduler MUST use a single run operation for both due runs and manually triggered runs.
 - The run operation MUST obtain the environment specified in REQ-CRON-0109.
-- After obtaining the environment successfully, the run operation MUST invoke the job.
 - When the run completes, the run operation MUST write `last_run_at` as the completion time.
 - After each failed run, the run operation MUST set the schedule row's `last_error` to the run error.
 - After each successful run, the run operation MUST set the schedule row's `last_error` to none.

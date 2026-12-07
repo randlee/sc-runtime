@@ -18,10 +18,11 @@ anchors = "docs/plans/phase-h/anchors.json"
 
 # Beads (bd prefix run). Decisions are phase children (decisions.md).
 [beads]
-waves = ["run-qg3t", "run-3f8d", "run-49h5", "run-faw6"]
+waves = ["run-qg3t", "run-3f8d", "run-49h5", "run-faw6", "run-phase-h.11"]  # wave 5: final, conservative, fix-only
 decisions = ["run-phase-h.1", "run-phase-h.2", "run-phase-h.3", "run-phase-h.8"]  # all closed: .1 .2 .8 by Rand 14:40, .3 by Rand 14:49
 landing = ["run-phase-h.4", "run-phase-h.5", "run-phase-h.6", "run-phase-h.7"]
 plan_review = "run-phase-h.9"
+sc_lint_release = "run-phase-h.10"  # owner task (publish = Rand); run-cytb and run-o4ow depend on it
 
 # Devs on the run roster (codex). Level f = runl (luna), n = runt (terra), h = runs (sol).
 [devs]
@@ -105,7 +106,8 @@ deliverables = ["H6"]
 branch = "scratch/phase-h-4"
 worktree = "/Users/randlee/github/sc-runtime-worktrees/scratch/phase-h-4"
 
-# The final wave is fix-only (ADR-HXB-0001) and is poured by wave 4's triage.
+# The final wave is fix-only (ADR-HXB-0001): root run-phase-h.11 with conservative review, QA and triage
+# attached now; its fix beads are poured by wave 4's triage. LandStack is blocked by it.
 [[waves]]
 n = 5
 mode = "conservative"

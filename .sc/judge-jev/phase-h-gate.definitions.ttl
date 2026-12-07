@@ -16,57 +16,60 @@
 <urn:judge-jev:phase-h:gate:def:10> a jj:Definition ; jj:term "Invoke" ; jj:text "The CronError variant that holds an invocation error." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
 <urn:judge-jev:phase-h:gate:def:11> a jj:Definition ; jj:term "three hook jobs" ; jj:text "The monty-invoke, Python and bash jobs of the hook benchmark, which run the same hook." ; jj:source "docs/requirements.md" .
 <urn:judge-jev:phase-h:gate:def:12> a jj:Definition ; jj:term "site/reports/" ; jj:text "The repository folder that holds the published benchmark reports." ; jj:source "docs/requirements.md" .
-<urn:judge-jev:phase-h:gate:def:13> a jj:Definition ; jj:term "production lines" ; jj:text "Non-test Rust source lines of a crate, as sc-lint line-counts counts them." ; jj:source "sc-lint.toml" .
-<urn:judge-jev:phase-h:gate:def:14> a jj:Definition ; jj:term "frozen budget" ; jj:text "A per-crate production-line limit that Rand froze in Phase H PRD section 7." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:15> a jj:Definition ; jj:term "per-crate budget" ; jj:text "The production-line limit set for one crate." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:16> a jj:Definition ; jj:term "cron expression" ; jj:text "The schedule text given to add: six or seven fields with seconds first and an optional year, or one of the aliases @hourly to @yearly." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:17> a jj:Definition ; jj:term "five-field expression" ; jj:text "A cron expression of five fields with minutes first, as in standard crontab." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:18> a jj:Definition ; jj:term "required grammar" ; jj:text "atm-core's cron grammar: six or seven fields with seconds first and an optional year, or the aliases @hourly to @yearly." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:19> a jj:Definition ; jj:term "schedule row" ; jj:text "The one storage row that holds a schedule." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:20> a jj:Definition ; jj:term "occurrence" ; jj:text "A time that the schedule's cron expression selects." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:21> a jj:Definition ; jj:term "add time" ; jj:text "The time at which add stores the schedule." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:22> a jj:Definition ; jj:term "call time" ; jj:text "The time at which the call is made." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:23> a jj:Definition ; jj:term "scheduler loop" ; jj:text "The run loop of sc-cron that starts due runs until its cancellation token fires." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:24> a jj:Definition ; jj:term "run in progress" ; jj:text "A run of the schedule that has started and not finished." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:25> a jj:Definition ; jj:term "set_enabled(id, true)" ; jj:text "The sc-cron call that enables the schedule with the given id." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:26> a jj:Definition ; jj:term "due time" ; jj:text "A time that the schedule's cron expression selects." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:27> a jj:Definition ; jj:term "clock" ; jj:text "The Clock from which sc-cron reads the current time; the system clock by default." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:28> a jj:Definition ; jj:term "missed due times" ; jj:text "Due times that passed while no scheduler loop was running or while the clock jumped forward." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:29> a jj:Definition ; jj:term "output lines" ; jj:text "The JSON objects a hook returns, one per line of its standard output." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:30> a jj:Definition ; jj:term "hook" ; jj:text "An application job that an invoker runs: a process, a Python script or a Monty script." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:31> a jj:Definition ; jj:term "job" ; jj:text "The work a schedule runs: a kind, a kind-specific spec and a time limit (sc_invoke::Job)." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:32> a jj:Definition ; jj:term "run's result" ; jj:text "The Result<Output, InvokeError> of one run, which the run operation records and gives to the app." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:33> a jj:Definition ; jj:term "generated daemon" ; jj:text "The daemon crate that sc-runtime's cargo-generate template renders for an application." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:34> a jj:Definition ; jj:term "sc-observability canonical log" ; jj:text "The application's canonical log built on sc-observability, passed to sc-cron as sc_command::observability::SharedCanonicalLog." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:35> a jj:Definition ; jj:term "Cron::with_log" ; jj:text "The sc-cron builder method that sets the log receiver and the LogLevel for run events." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:36> a jj:Definition ; jj:term "cron log level" ; jj:text "The LogLevel (All, Errors or Off) that the generated daemon passes to Cron::with_log." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:37> a jj:Definition ; jj:term "Errors" ; jj:text "The LogLevel that logs only failed runs." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:38> a jj:Definition ; jj:term "Off" ; jj:text "The LogLevel that logs no runs." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:39> a jj:Definition ; jj:term "run log" ; jj:text "The log events that sc-cron emits for runs to the app's log receiver." ; jj:source "docs/sc-cron/requirements.md" .
-<urn:judge-jev:phase-h:gate:def:40> a jj:Definition ; jj:term "monty" ; jj:text "The Monty interpreter crate." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:41> a jj:Definition ; jj:term "monty-types" ; jj:text "The crate of shared Monty types, such as ResourceLimits, that the Monty interpreter crate uses." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:42> a jj:Definition ; jj:term "item" ; jj:text "The BadOutput field that holds the 1-based number of the offending output line or list element; 0 means the whole value." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:43> a jj:Definition ; jj:term "daemon" ; jj:text "The long-running application process that calls the invoker." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:44> a jj:Definition ; jj:term "daemon environment variable" ; jj:text "A variable in the environment of the daemon process that calls the invoker." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:45> a jj:Definition ; jj:term "child" ; jj:text "The process that ProcessInvoker starts for one invocation." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:46> a jj:Definition ; jj:term "signal" ; jj:text "A Unix signal, such as SIGKILL, that the operating system delivers to a process." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:47> a jj:Definition ; jj:term "error message" ; jj:text "The message field of the InvokeError that a failed run returns." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:48> a jj:Definition ; jj:term "invoke future" ; jj:text "The future that a call to invoke returns; the run proceeds while it is polled." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:49> a jj:Definition ; jj:term "ProcessInvoker's execution path" ; jj:text "The code path that ProcessInvoker uses to start a command, feed its input, capture its output and stop it." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:50> a jj:Definition ; jj:term "configured interpreter" ; jj:text "The interpreter named in the python job spec; python3 when the spec names none." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:51> a jj:Definition ; jj:term "new heap" ; jj:text "A Monty heap created for one call, so no value from an earlier call is visible." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:52> a jj:Definition ; jj:term "host function call" ; jj:text "A call from a Monty script to a function that the app registered with with_host_fn." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:53> a jj:Definition ; jj:term "cancellation token" ; jj:text "The CancellationToken passed to invoke; the caller cancels the run through it." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:54> a jj:Definition ; jj:term "&mut" ; jj:text "A Rust exclusive (mutable) reference." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:55> a jj:Definition ; jj:term "storage adapter" ; jj:text "A crate that implements the sc-storage traits for one database engine, such as sc-runtime-db-sqlite." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:56> a jj:Definition ; jj:term "transaction attempt limit" ; jj:text "The number of times a storage adapter runs one transaction closure before it returns a write conflict." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:57> a jj:Definition ; jj:term "declaration" ; jj:text "The source text that introduces a public item, such as a trait, struct or method definition." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:58> a jj:Definition ; jj:term "public trait" ; jj:text "A trait declared pub that code outside the crate can name." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:59> a jj:Definition ; jj:term "public struct" ; jj:text "A struct declared pub that code outside the crate can name." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:60> a jj:Definition ; jj:term "public method" ; jj:text "A method declared pub that code outside the crate can call." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:61> a jj:Definition ; jj:term "record" ; jj:text "A requirement or decision record (REQ, NFR or ADR) with an id such as REQ-STO-0101." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
-<urn:judge-jev:phase-h:gate:def:62> a jj:Definition ; jj:term "src/async/" ; jj:text "The sc-storage source folder for code compiled only with the async feature." ; jj:source "docs/sc-storage/requirements.md" .
-<urn:judge-jev:phase-h:gate:def:63> a jj:Definition ; jj:term "src/sync/" ; jj:text "The sc-storage source folder for code compiled only with the sync feature." ; jj:source "docs/sc-storage/requirements.md" .
+<urn:judge-jev:phase-h:gate:def:13> a jj:Definition ; jj:term "bead" ; jj:text "A work item in the project's beads issue tracker; each phase-h dev bead records the frozen limit of the crate it edits." ; jj:source "docs/plans/phase-h/plan.toml" .
+<urn:judge-jev:phase-h:gate:def:14> a jj:Definition ; jj:term "frozen value" ; jj:text "The per-crate production-line limit frozen in Phase H PRD section 7 and recorded in the crate's dev bead." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:15> a jj:Definition ; jj:term "owner" ; jj:text "Rand Lee, the repository owner, who approves budget changes." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:16> a jj:Definition ; jj:term "production lines" ; jj:text "Non-test Rust source lines of a crate, as sc-lint line-counts counts them." ; jj:source "sc-lint.toml" .
+<urn:judge-jev:phase-h:gate:def:17> a jj:Definition ; jj:term "frozen budget" ; jj:text "A per-crate production-line limit that Rand froze in Phase H PRD section 7." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:18> a jj:Definition ; jj:term "per-crate budget" ; jj:text "The production-line limit set for one crate." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:19> a jj:Definition ; jj:term "cron expression" ; jj:text "The schedule text given to add: six or seven fields with seconds first and an optional year, or one of the aliases @hourly to @yearly." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:20> a jj:Definition ; jj:term "five-field expression" ; jj:text "A cron expression of five fields with minutes first, as in standard crontab." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:21> a jj:Definition ; jj:term "required grammar" ; jj:text "atm-core's cron grammar: six or seven fields with seconds first and an optional year, or the aliases @hourly to @yearly." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:22> a jj:Definition ; jj:term "schedule row" ; jj:text "The one storage row that holds a schedule." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:23> a jj:Definition ; jj:term "occurrence" ; jj:text "A time that the schedule's cron expression selects." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:24> a jj:Definition ; jj:term "add time" ; jj:text "The time at which add stores the schedule." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:25> a jj:Definition ; jj:term "call time" ; jj:text "The time at which the call is made." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:26> a jj:Definition ; jj:term "scheduler loop" ; jj:text "The run loop of sc-cron that starts due runs until its cancellation token fires." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:27> a jj:Definition ; jj:term "run in progress" ; jj:text "A run of the schedule that has started and not finished." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:28> a jj:Definition ; jj:term "set_enabled(id, true)" ; jj:text "The sc-cron call that enables the schedule with the given id." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:29> a jj:Definition ; jj:term "due time" ; jj:text "A time that the schedule's cron expression selects." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:30> a jj:Definition ; jj:term "clock" ; jj:text "The Clock from which sc-cron reads the current time; the system clock by default." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:31> a jj:Definition ; jj:term "missed due times" ; jj:text "Due times that passed while no scheduler loop was running or while the clock jumped forward." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:32> a jj:Definition ; jj:term "output lines" ; jj:text "The JSON objects a hook returns, one per line of its standard output." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:33> a jj:Definition ; jj:term "hook" ; jj:text "An application job that an invoker runs: a process, a Python script or a Monty script." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:34> a jj:Definition ; jj:term "job" ; jj:text "The work a schedule runs: a kind, a kind-specific spec and a time limit (sc_invoke::Job)." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:35> a jj:Definition ; jj:term "run's result" ; jj:text "The Result<Output, InvokeError> of one run, which the run operation records and gives to the app." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:36> a jj:Definition ; jj:term "generated daemon" ; jj:text "The daemon crate that sc-runtime's cargo-generate template renders for an application." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:37> a jj:Definition ; jj:term "sc-observability canonical log" ; jj:text "The application's canonical log built on sc-observability, passed to sc-cron as sc_command::observability::SharedCanonicalLog." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:38> a jj:Definition ; jj:term "Cron::with_log" ; jj:text "The sc-cron builder method that sets the log receiver and the LogLevel for run events." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:39> a jj:Definition ; jj:term "cron log level" ; jj:text "The LogLevel (All, Errors or Off) that the generated daemon passes to Cron::with_log." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:40> a jj:Definition ; jj:term "Errors" ; jj:text "The LogLevel that logs only failed runs." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:41> a jj:Definition ; jj:term "Off" ; jj:text "The LogLevel that logs no runs." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:42> a jj:Definition ; jj:term "run log" ; jj:text "The log events that sc-cron emits for runs to the app's log receiver." ; jj:source "docs/sc-cron/requirements.md" .
+<urn:judge-jev:phase-h:gate:def:43> a jj:Definition ; jj:term "monty" ; jj:text "The Monty interpreter crate." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:44> a jj:Definition ; jj:term "monty-types" ; jj:text "The crate of shared Monty types, such as ResourceLimits, that the Monty interpreter crate uses." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:45> a jj:Definition ; jj:term "item" ; jj:text "The BadOutput field that holds the 1-based number of the offending output line or list element; 0 means the whole value." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:46> a jj:Definition ; jj:term "daemon" ; jj:text "The long-running application process that calls the invoker." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:47> a jj:Definition ; jj:term "daemon environment variable" ; jj:text "A variable in the environment of the daemon process that calls the invoker." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:48> a jj:Definition ; jj:term "child" ; jj:text "The process that ProcessInvoker starts for one invocation." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:49> a jj:Definition ; jj:term "signal" ; jj:text "A Unix signal, such as SIGKILL, that the operating system delivers to a process." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:50> a jj:Definition ; jj:term "error message" ; jj:text "The message field of the InvokeError that a failed run returns." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:51> a jj:Definition ; jj:term "invoke future" ; jj:text "The future that a call to invoke returns; the run proceeds while it is polled." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:52> a jj:Definition ; jj:term "ProcessInvoker's execution path" ; jj:text "The code path that ProcessInvoker uses to start a command, feed its input, capture its output and stop it." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:53> a jj:Definition ; jj:term "configured interpreter" ; jj:text "The interpreter named in the python job spec; python3 when the spec names none." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:54> a jj:Definition ; jj:term "new heap" ; jj:text "A Monty heap created for one call, so no value from an earlier call is visible." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:55> a jj:Definition ; jj:term "host function call" ; jj:text "A call from a Monty script to a function that the app registered with with_host_fn." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:56> a jj:Definition ; jj:term "cancellation token" ; jj:text "The CancellationToken passed to invoke; the caller cancels the run through it." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:57> a jj:Definition ; jj:term "&mut" ; jj:text "A Rust exclusive (mutable) reference." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:58> a jj:Definition ; jj:term "storage adapter" ; jj:text "A crate that implements the sc-storage traits for one database engine, such as sc-runtime-db-sqlite." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:59> a jj:Definition ; jj:term "transaction attempt limit" ; jj:text "The number of times a storage adapter runs one transaction closure before it returns a write conflict." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:60> a jj:Definition ; jj:term "declaration" ; jj:text "The source text that introduces a public item, such as a trait, struct or method definition." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:61> a jj:Definition ; jj:term "public trait" ; jj:text "A trait declared pub that code outside the crate can name." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:62> a jj:Definition ; jj:term "public struct" ; jj:text "A struct declared pub that code outside the crate can name." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:63> a jj:Definition ; jj:term "public method" ; jj:text "A method declared pub that code outside the crate can call." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:64> a jj:Definition ; jj:term "record" ; jj:text "A requirement or decision record (REQ, NFR or ADR) with an id such as REQ-STO-0101." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
+<urn:judge-jev:phase-h:gate:def:65> a jj:Definition ; jj:term "src/async/" ; jj:text "The sc-storage source folder for code compiled only with the async feature." ; jj:source "docs/sc-storage/requirements.md" .
+<urn:judge-jev:phase-h:gate:def:66> a jj:Definition ; jj:term "src/sync/" ; jj:text "The sc-storage source folder for code compiled only with the sync feature." ; jj:source "docs/sc-storage/requirements.md" .
 
 <urn:judge-jev:attachment:phase-h-gate/0> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0005> .
 <urn:judge-jev:attachment:phase-h-gate/1> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0005> .
@@ -85,121 +88,125 @@
 <urn:judge-jev:attachment:phase-h-gate/14> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:87> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 <urn:judge-jev:attachment:phase-h-gate/15> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:83> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 <urn:judge-jev:attachment:phase-h-gate/16> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:85> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
-<urn:judge-jev:attachment:phase-h-gate/17> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:89> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
-<urn:judge-jev:attachment:phase-h-gate/18> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:13> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
-<urn:judge-jev:attachment:phase-h-gate/19> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:14> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
-<urn:judge-jev:attachment:phase-h-gate/20> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:15> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
-<urn:judge-jev:attachment:phase-h-gate/21> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:93> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
-<urn:judge-jev:attachment:phase-h-gate/22> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:92> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
-<urn:judge-jev:attachment:phase-h-gate/23> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cron-0020-database-client-crate> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0101> .
-<urn:judge-jev:attachment:phase-h-gate/24> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0101> .
-<urn:judge-jev:attachment:phase-h-gate/25> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:45> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0101> .
-<urn:judge-jev:attachment:phase-h-gate/26> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:16> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0102> .
-<urn:judge-jev:attachment:phase-h-gate/27> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:17> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0102> .
-<urn:judge-jev:attachment:phase-h-gate/28> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:18> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0102> .
-<urn:judge-jev:attachment:phase-h-gate/29> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:19> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0102> .
-<urn:judge-jev:attachment:phase-h-gate/30> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:39> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0102> .
-<urn:judge-jev:attachment:phase-h-gate/31> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:51> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0102> .
-<urn:judge-jev:attachment:phase-h-gate/32> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:39> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
-<urn:judge-jev:attachment:phase-h-gate/33> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:20> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
-<urn:judge-jev:attachment:phase-h-gate/34> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:21> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
-<urn:judge-jev:attachment:phase-h-gate/35> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:22> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
-<urn:judge-jev:attachment:phase-h-gate/36> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:23> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
-<urn:judge-jev:attachment:phase-h-gate/37> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:24> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
-<urn:judge-jev:attachment:phase-h-gate/38> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:25> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
-<urn:judge-jev:attachment:phase-h-gate/39> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
-<urn:judge-jev:attachment:phase-h-gate/40> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
-<urn:judge-jev:attachment:phase-h-gate/41> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:26> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
-<urn:judge-jev:attachment:phase-h-gate/42> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:27> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
-<urn:judge-jev:attachment:phase-h-gate/43> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:46> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
-<urn:judge-jev:attachment:phase-h-gate/44> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:23> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0106> .
-<urn:judge-jev:attachment:phase-h-gate/45> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0106> .
-<urn:judge-jev:attachment:phase-h-gate/46> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0106> .
-<urn:judge-jev:attachment:phase-h-gate/47> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:28> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0106> .
-<urn:judge-jev:attachment:phase-h-gate/48> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:27> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0106> .
-<urn:judge-jev:attachment:phase-h-gate/49> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:37> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0107> .
-<urn:judge-jev:attachment:phase-h-gate/50> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:43> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0107> .
-<urn:judge-jev:attachment:phase-h-gate/51> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:29> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0108> .
-<urn:judge-jev:attachment:phase-h-gate/52> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:30> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0108> .
-<urn:judge-jev:attachment:phase-h-gate/53> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0108> .
-<urn:judge-jev:attachment:phase-h-gate/54> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:31> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
-<urn:judge-jev:attachment:phase-h-gate/55> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:32> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
-<urn:judge-jev:attachment:phase-h-gate/56> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:2> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
-<urn:judge-jev:attachment:phase-h-gate/57> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:56> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
-<urn:judge-jev:attachment:phase-h-gate/58> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
-<urn:judge-jev:attachment:phase-h-gate/59> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
-<urn:judge-jev:attachment:phase-h-gate/60> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:33> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
-<urn:judge-jev:attachment:phase-h-gate/61> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:34> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
-<urn:judge-jev:attachment:phase-h-gate/62> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:35> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
-<urn:judge-jev:attachment:phase-h-gate/63> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:36> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
-<urn:judge-jev:attachment:phase-h-gate/64> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:37> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
-<urn:judge-jev:attachment:phase-h-gate/65> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:38> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
-<urn:judge-jev:attachment:phase-h-gate/66> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:39> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
-<urn:judge-jev:attachment:phase-h-gate/67> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:29> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
-<urn:judge-jev:attachment:phase-h-gate/68> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:30> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
-<urn:judge-jev:attachment:phase-h-gate/69> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:22> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
-<urn:judge-jev:attachment:phase-h-gate/70> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:60> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
-<urn:judge-jev:attachment:phase-h-gate/71> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:40> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0112> .
-<urn:judge-jev:attachment:phase-h-gate/72> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:41> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0112> .
-<urn:judge-jev:attachment:phase-h-gate/73> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:2> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0112> .
-<urn:judge-jev:attachment:phase-h-gate/74> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cron-0020-cargo-feature> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0112> .
-<urn:judge-jev:attachment:phase-h-gate/75> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:42> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0003> .
-<urn:judge-jev:attachment:phase-h-gate/76> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:14> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0003> .
-<urn:judge-jev:attachment:phase-h-gate/77> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:13> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0003> .
-<urn:judge-jev:attachment:phase-h-gate/78> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:23> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0003> .
-<urn:judge-jev:attachment:phase-h-gate/79> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:5> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0003> .
-<urn:judge-jev:attachment:phase-h-gate/80> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:16> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0003> .
-<urn:judge-jev:attachment:phase-h-gate/81> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:43> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0004> .
-<urn:judge-jev:attachment:phase-h-gate/82> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0004> .
-<urn:judge-jev:attachment:phase-h-gate/83> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:45> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0004> .
-<urn:judge-jev:attachment:phase-h-gate/84> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:14> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0004> .
-<urn:judge-jev:attachment:phase-h-gate/85> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:17> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0004> .
-<urn:judge-jev:attachment:phase-h-gate/86> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:46> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0006> .
-<urn:judge-jev:attachment:phase-h-gate/87> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:47> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0006> .
-<urn:judge-jev:attachment:phase-h-gate/88> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:45> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0006> .
-<urn:judge-jev:attachment:phase-h-gate/89> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:25> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0006> .
-<urn:judge-jev:attachment:phase-h-gate/90> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:13> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0006> .
-<urn:judge-jev:attachment:phase-h-gate/91> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:14> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0007> .
-<urn:judge-jev:attachment:phase-h-gate/92> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:45> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0007> .
-<urn:judge-jev:attachment:phase-h-gate/93> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:48> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0007> .
-<urn:judge-jev:attachment:phase-h-gate/94> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:13> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0007> .
-<urn:judge-jev:attachment:phase-h-gate/95> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:49> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0008> .
-<urn:judge-jev:attachment:phase-h-gate/96> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:50> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0008> .
-<urn:judge-jev:attachment:phase-h-gate/97> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:15> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0008> .
-<urn:judge-jev:attachment:phase-h-gate/98> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:14> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0008> .
-<urn:judge-jev:attachment:phase-h-gate/99> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:40> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0009> .
-<urn:judge-jev:attachment:phase-h-gate/100> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:41> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0009> .
-<urn:judge-jev:attachment:phase-h-gate/101> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:2> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0009> .
-<urn:judge-jev:attachment:phase-h-gate/102> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0009> .
-<urn:judge-jev:attachment:phase-h-gate/103> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:42> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0001> .
-<urn:judge-jev:attachment:phase-h-gate/104> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:37> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0001> .
-<urn:judge-jev:attachment:phase-h-gate/105> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:23> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0001> .
-<urn:judge-jev:attachment:phase-h-gate/106> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:31> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0001> .
-<urn:judge-jev:attachment:phase-h-gate/107> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:51> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0002> .
-<urn:judge-jev:attachment:phase-h-gate/108> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:31> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0002> .
-<urn:judge-jev:attachment:phase-h-gate/109> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:31> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0003> .
-<urn:judge-jev:attachment:phase-h-gate/110> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:7> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0003> .
-<urn:judge-jev:attachment:phase-h-gate/111> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:52> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0004> .
-<urn:judge-jev:attachment:phase-h-gate/112> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:53> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0004> .
-<urn:judge-jev:attachment:phase-h-gate/113> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:31> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0004> .
-<urn:judge-jev:attachment:phase-h-gate/114> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:54> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
-<urn:judge-jev:attachment:phase-h-gate/115> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:68> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
-<urn:judge-jev:attachment:phase-h-gate/116> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:55> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
-<urn:judge-jev:attachment:phase-h-gate/117> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:56> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
-<urn:judge-jev:attachment:phase-h-gate/118> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:75> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
-<urn:judge-jev:attachment:phase-h-gate/119> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:13> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
-<urn:judge-jev:attachment:phase-h-gate/120> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:72> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
-<urn:judge-jev:attachment:phase-h-gate/121> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:17> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
-<urn:judge-jev:attachment:phase-h-gate/122> a jj:Attachment ; jj:definition <urn:judge-jev:definition:jhxb-REQ-RUN-0333-1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0105> .
-<urn:judge-jev:attachment:phase-h-gate/123> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:18> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0105> .
-<urn:judge-jev:attachment:phase-h-gate/124> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:76> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0105> .
-<urn:judge-jev:attachment:phase-h-gate/125> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:77> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0105> .
-<urn:judge-jev:attachment:phase-h-gate/126> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:57> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
-<urn:judge-jev:attachment:phase-h-gate/127> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:58> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
-<urn:judge-jev:attachment:phase-h-gate/128> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:59> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
-<urn:judge-jev:attachment:phase-h-gate/129> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:60> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
-<urn:judge-jev:attachment:phase-h-gate/130> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:61> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
-<urn:judge-jev:attachment:phase-h-gate/131> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:62> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
-<urn:judge-jev:attachment:phase-h-gate/132> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:63> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
-<urn:judge-jev:attachment:phase-h-gate/133> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:79> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
-<urn:judge-jev:attachment:phase-h-gate/134> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:3> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
+<urn:judge-jev:attachment:phase-h-gate/17> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:13> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
+<urn:judge-jev:attachment:phase-h-gate/18> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:14> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
+<urn:judge-jev:attachment:phase-h-gate/19> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:15> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
+<urn:judge-jev:attachment:phase-h-gate/20> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:91> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
+<urn:judge-jev:attachment:phase-h-gate/21> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:89> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
+<urn:judge-jev:attachment:phase-h-gate/22> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:16> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
+<urn:judge-jev:attachment:phase-h-gate/23> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:17> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
+<urn:judge-jev:attachment:phase-h-gate/24> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:18> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
+<urn:judge-jev:attachment:phase-h-gate/25> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:93> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
+<urn:judge-jev:attachment:phase-h-gate/26> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:92> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0102> .
+<urn:judge-jev:attachment:phase-h-gate/27> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cron-0020-database-client-crate> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0101> .
+<urn:judge-jev:attachment:phase-h-gate/28> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0101> .
+<urn:judge-jev:attachment:phase-h-gate/29> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:45> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0101> .
+<urn:judge-jev:attachment:phase-h-gate/30> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:19> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0102> .
+<urn:judge-jev:attachment:phase-h-gate/31> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:20> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0102> .
+<urn:judge-jev:attachment:phase-h-gate/32> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:21> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0102> .
+<urn:judge-jev:attachment:phase-h-gate/33> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:22> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0102> .
+<urn:judge-jev:attachment:phase-h-gate/34> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:39> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0102> .
+<urn:judge-jev:attachment:phase-h-gate/35> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:51> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0102> .
+<urn:judge-jev:attachment:phase-h-gate/36> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:39> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
+<urn:judge-jev:attachment:phase-h-gate/37> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:23> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
+<urn:judge-jev:attachment:phase-h-gate/38> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:24> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
+<urn:judge-jev:attachment:phase-h-gate/39> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:25> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
+<urn:judge-jev:attachment:phase-h-gate/40> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:26> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
+<urn:judge-jev:attachment:phase-h-gate/41> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:27> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
+<urn:judge-jev:attachment:phase-h-gate/42> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:28> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
+<urn:judge-jev:attachment:phase-h-gate/43> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
+<urn:judge-jev:attachment:phase-h-gate/44> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
+<urn:judge-jev:attachment:phase-h-gate/45> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:29> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
+<urn:judge-jev:attachment:phase-h-gate/46> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:30> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
+<urn:judge-jev:attachment:phase-h-gate/47> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:46> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
+<urn:judge-jev:attachment:phase-h-gate/48> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:26> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0106> .
+<urn:judge-jev:attachment:phase-h-gate/49> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0106> .
+<urn:judge-jev:attachment:phase-h-gate/50> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0106> .
+<urn:judge-jev:attachment:phase-h-gate/51> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:31> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0106> .
+<urn:judge-jev:attachment:phase-h-gate/52> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:30> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0106> .
+<urn:judge-jev:attachment:phase-h-gate/53> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:37> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0107> .
+<urn:judge-jev:attachment:phase-h-gate/54> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:43> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0107> .
+<urn:judge-jev:attachment:phase-h-gate/55> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:32> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0108> .
+<urn:judge-jev:attachment:phase-h-gate/56> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:33> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0108> .
+<urn:judge-jev:attachment:phase-h-gate/57> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0108> .
+<urn:judge-jev:attachment:phase-h-gate/58> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:34> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
+<urn:judge-jev:attachment:phase-h-gate/59> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:35> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
+<urn:judge-jev:attachment:phase-h-gate/60> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:2> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
+<urn:judge-jev:attachment:phase-h-gate/61> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:56> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
+<urn:judge-jev:attachment:phase-h-gate/62> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
+<urn:judge-jev:attachment:phase-h-gate/63> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
+<urn:judge-jev:attachment:phase-h-gate/64> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:36> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
+<urn:judge-jev:attachment:phase-h-gate/65> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:37> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
+<urn:judge-jev:attachment:phase-h-gate/66> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:38> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
+<urn:judge-jev:attachment:phase-h-gate/67> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:39> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
+<urn:judge-jev:attachment:phase-h-gate/68> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:40> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
+<urn:judge-jev:attachment:phase-h-gate/69> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:41> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
+<urn:judge-jev:attachment:phase-h-gate/70> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:42> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
+<urn:judge-jev:attachment:phase-h-gate/71> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:32> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
+<urn:judge-jev:attachment:phase-h-gate/72> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:33> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
+<urn:judge-jev:attachment:phase-h-gate/73> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:22> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
+<urn:judge-jev:attachment:phase-h-gate/74> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:60> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .
+<urn:judge-jev:attachment:phase-h-gate/75> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:43> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0112> .
+<urn:judge-jev:attachment:phase-h-gate/76> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0112> .
+<urn:judge-jev:attachment:phase-h-gate/77> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:2> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0112> .
+<urn:judge-jev:attachment:phase-h-gate/78> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cron-0020-cargo-feature> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0112> .
+<urn:judge-jev:attachment:phase-h-gate/79> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:45> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0003> .
+<urn:judge-jev:attachment:phase-h-gate/80> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:14> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0003> .
+<urn:judge-jev:attachment:phase-h-gate/81> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:13> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0003> .
+<urn:judge-jev:attachment:phase-h-gate/82> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:23> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0003> .
+<urn:judge-jev:attachment:phase-h-gate/83> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:5> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0003> .
+<urn:judge-jev:attachment:phase-h-gate/84> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:16> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0003> .
+<urn:judge-jev:attachment:phase-h-gate/85> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:46> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0004> .
+<urn:judge-jev:attachment:phase-h-gate/86> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:47> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0004> .
+<urn:judge-jev:attachment:phase-h-gate/87> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:48> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0004> .
+<urn:judge-jev:attachment:phase-h-gate/88> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:14> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0004> .
+<urn:judge-jev:attachment:phase-h-gate/89> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:17> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0004> .
+<urn:judge-jev:attachment:phase-h-gate/90> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:49> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0006> .
+<urn:judge-jev:attachment:phase-h-gate/91> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:50> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0006> .
+<urn:judge-jev:attachment:phase-h-gate/92> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:48> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0006> .
+<urn:judge-jev:attachment:phase-h-gate/93> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:25> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0006> .
+<urn:judge-jev:attachment:phase-h-gate/94> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:13> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0006> .
+<urn:judge-jev:attachment:phase-h-gate/95> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:14> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0007> .
+<urn:judge-jev:attachment:phase-h-gate/96> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:48> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0007> .
+<urn:judge-jev:attachment:phase-h-gate/97> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:51> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0007> .
+<urn:judge-jev:attachment:phase-h-gate/98> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:13> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0007> .
+<urn:judge-jev:attachment:phase-h-gate/99> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:52> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0008> .
+<urn:judge-jev:attachment:phase-h-gate/100> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:53> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0008> .
+<urn:judge-jev:attachment:phase-h-gate/101> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:15> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0008> .
+<urn:judge-jev:attachment:phase-h-gate/102> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:14> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0008> .
+<urn:judge-jev:attachment:phase-h-gate/103> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:43> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0009> .
+<urn:judge-jev:attachment:phase-h-gate/104> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0009> .
+<urn:judge-jev:attachment:phase-h-gate/105> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:2> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0009> .
+<urn:judge-jev:attachment:phase-h-gate/106> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0009> .
+<urn:judge-jev:attachment:phase-h-gate/107> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:45> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0001> .
+<urn:judge-jev:attachment:phase-h-gate/108> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:37> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0001> .
+<urn:judge-jev:attachment:phase-h-gate/109> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:23> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0001> .
+<urn:judge-jev:attachment:phase-h-gate/110> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:31> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0001> .
+<urn:judge-jev:attachment:phase-h-gate/111> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:54> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0002> .
+<urn:judge-jev:attachment:phase-h-gate/112> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:31> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0002> .
+<urn:judge-jev:attachment:phase-h-gate/113> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:31> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0003> .
+<urn:judge-jev:attachment:phase-h-gate/114> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:7> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0003> .
+<urn:judge-jev:attachment:phase-h-gate/115> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:55> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0004> .
+<urn:judge-jev:attachment:phase-h-gate/116> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:56> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0004> .
+<urn:judge-jev:attachment:phase-h-gate/117> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:31> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0004> .
+<urn:judge-jev:attachment:phase-h-gate/118> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:57> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
+<urn:judge-jev:attachment:phase-h-gate/119> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:68> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
+<urn:judge-jev:attachment:phase-h-gate/120> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:58> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
+<urn:judge-jev:attachment:phase-h-gate/121> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:59> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
+<urn:judge-jev:attachment:phase-h-gate/122> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:75> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
+<urn:judge-jev:attachment:phase-h-gate/123> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:13> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
+<urn:judge-jev:attachment:phase-h-gate/124> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:72> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
+<urn:judge-jev:attachment:phase-h-gate/125> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:17> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
+<urn:judge-jev:attachment:phase-h-gate/126> a jj:Attachment ; jj:definition <urn:judge-jev:definition:jhxb-REQ-RUN-0333-1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0105> .
+<urn:judge-jev:attachment:phase-h-gate/127> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:18> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0105> .
+<urn:judge-jev:attachment:phase-h-gate/128> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:76> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0105> .
+<urn:judge-jev:attachment:phase-h-gate/129> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:77> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0105> .
+<urn:judge-jev:attachment:phase-h-gate/130> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:60> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
+<urn:judge-jev:attachment:phase-h-gate/131> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:61> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
+<urn:judge-jev:attachment:phase-h-gate/132> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:62> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
+<urn:judge-jev:attachment:phase-h-gate/133> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:63> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
+<urn:judge-jev:attachment:phase-h-gate/134> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:64> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
+<urn:judge-jev:attachment:phase-h-gate/135> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:65> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
+<urn:judge-jev:attachment:phase-h-gate/136> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:66> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
+<urn:judge-jev:attachment:phase-h-gate/137> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:79> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .
+<urn:judge-jev:attachment:phase-h-gate/138> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:3> ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0106> .

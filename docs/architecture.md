@@ -15,8 +15,7 @@ Repo-level architecture and ADRs for `sc-runtime`, extracted from
 [sc-config](sc-config/architecture.md),
 [sc-transport](sc-transport/architecture.md),
 [sc-command](sc-command/architecture.md),
-[sc-runtime](sc-runtime/architecture.md),
-[sc-cron-commands](sc-cron-commands/architecture.md) (Phase C target).
+[sc-runtime](sc-runtime/architecture.md).
 
 ADR entries follow the shared SC requirement and ADR templates.
 
@@ -3230,7 +3229,7 @@ Keep the five async traits and their five blocking counterparts.
 
 **Why Rejected:**
 
-The existing transaction handle cannot delete and insert returns no key. The shared reader and writer contract is the choice recorded in the Phase H PRD.
+The existing traits lack the two write operations named in the Context. The shared reader and writer contract is the choice recorded in the Phase H PRD.
 
 #### Alternative 2: A shared transaction handle that implements `Writer<T>`
 
