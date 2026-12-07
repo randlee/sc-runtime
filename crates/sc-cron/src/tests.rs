@@ -105,6 +105,12 @@ impl Invoker for TestInvoker {
         if job.spec == serde_json::json!("release") {
             self.finish.cancelled().await;
         }
+        if job.spec == serde_json::json!("long-error") {
+            return Err(invoke_error(
+                ErrorKind::Exited { code: Some(3) },
+                &format!("a{}", "é".repeat(4000)),
+            ));
+        }
         if job.spec == serde_json::json!("fail") {
             return Err(invoke_error(ErrorKind::Exited { code: Some(3) }, "failed"));
         }
@@ -668,6 +674,27 @@ async fn healthy_idle_loop_keeps_its_one_day_wake() {
         assert_eq!(target, now + chrono::Duration::days(1));
         cancel.cancel();
         runner.await.unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn stored_error_text_is_bounded_on_a_char_boundary() {
+    guard(async {
+        let mut r = rig();
+        let c = memory(&r);
+        let id = c.add(new("long", "long-error")).await.unwrap();
+        assert!(c.trigger(&id).await.is_err());
+        r.started.recv().await.unwrap();
+        let stored = c
+            .list()
+            .await
+            .unwrap()
+            .remove(0)
+            .last_error
+            .unwrap()
+            .message;
+        assert_eq!(stored, format!("a{}", "é".repeat(2047)));
     })
     .await;
 }

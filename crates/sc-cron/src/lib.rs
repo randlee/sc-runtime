@@ -332,7 +332,11 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
         };
         let result = future.await;
         let when = self.clock.now();
-        let error = result.as_ref().err().cloned();
+        let mut error = result.as_ref().err().cloned();
+        // App invokers set the message freely; keep the stored text within sc-invoke's bound.
+        if let Some(e) = &mut error {
+            e.message.truncate(e.message.floor_char_boundary(4096));
+        }
         let written = self
             .storage
             .transaction(|tx| {

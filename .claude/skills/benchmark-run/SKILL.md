@@ -36,9 +36,7 @@ qualified reference binary and clean source checkout; `SC_SQLITE_REFERENCE` and
 `SC_SQLITE_REFERENCE_SOURCE` may point to those existing artifacts. If a probe,
 toolchain, reference or release binary is unavailable, prepare it as described
 in [the historical SQLite procedure](../../../docs/benchmarks/phase-g/sqlite-copy.md)
-and rerun; never substitute a different workload or host. The root recipes are
-`just benchmark hook` and `just benchmark sqlite` where the root justfile imports
-the benchmark recipes.
+and rerun; never substitute a different workload or host.
 
 Hook results are retained as JSON and HTML in `site/reports/benchmark-hook/`.
 SQLite raw campaign JSON, sample JSONL and stderr are retained in
