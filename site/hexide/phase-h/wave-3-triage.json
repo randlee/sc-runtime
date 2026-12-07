@@ -1,0 +1,194 @@
+{
+  "phase": "h",
+  "wave": 3,
+  "frozen_head": "7cedb75",
+  "base": "ed6ad8c",
+  "review_mode": "aggressive",
+  "reviewer": "hexide-bd-reviewer 0.2.0",
+  "triage_by": "pyr",
+  "rule": "Each fix must be net <=0 on production lines, public items and dependency edges. Important findings get P1, minor ones P3.",
+  "qa_findings": "pending: QA is still reviewing at the frozen SHA",
+  "findings": [
+    {
+      "finding": "run-49h5.2",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.3"
+    },
+    {
+      "finding": "run-49h5.3",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.3"
+    },
+    {
+      "finding": "run-49h5.4",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.3"
+    },
+    {
+      "finding": "run-49h5.5",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.2"
+    },
+    {
+      "finding": "run-49h5.6",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.2"
+    },
+    {
+      "finding": "run-49h5.7",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.2"
+    },
+    {
+      "finding": "run-49h5.8",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.2"
+    },
+    {
+      "finding": "run-49h5.9",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.2"
+    },
+    {
+      "finding": "run-49h5.10",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.2"
+    },
+    {
+      "finding": "run-49h5.11",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.2"
+    },
+    {
+      "finding": "run-49h5.12",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.4"
+    },
+    {
+      "finding": "run-49h5.13",
+      "disposition": "rejected",
+      "note": "The fix needs a new sc-invoke public item."
+    },
+    {
+      "finding": "run-49h5.14",
+      "disposition": "rejected",
+      "note": "The fix needs a new sc-invoke public item."
+    },
+    {
+      "finding": "run-49h5.15",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.4"
+    },
+    {
+      "finding": "run-49h5.16",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.4"
+    },
+    {
+      "finding": "run-49h5.17",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.4"
+    },
+    {
+      "finding": "run-49h5.18",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.4"
+    },
+    {
+      "finding": "run-49h5.19",
+      "disposition": "rejected",
+      "note": "The fix adds configuration surface that no consumer uses."
+    },
+    {
+      "finding": "run-49h5.20",
+      "disposition": "rejected",
+      "note": "The fix adds configuration surface that no consumer uses."
+    },
+    {
+      "finding": "run-49h5.21",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.6"
+    },
+    {
+      "finding": "run-49h5.22",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.5"
+    },
+    {
+      "finding": "run-49h5.23",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.5"
+    },
+    {
+      "finding": "run-49h5.24",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.6"
+    },
+    {
+      "finding": "run-49h5.25",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.6"
+    },
+    {
+      "finding": "run-49h5.26",
+      "disposition": "partly accepted",
+      "fix_bead": "run-faw6.5",
+      "note": "Only the key-column collation part is taken. Caching the information_schema lookup adds about 10 lines, so it breaks the net <=0 rule."
+    },
+    {
+      "finding": "run-49h5.27",
+      "disposition": "needs owner ruling",
+      "decision_bead": "run-faw6.8"
+    },
+    {
+      "finding": "run-49h5.28",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.7"
+    },
+    {
+      "finding": "run-49h5.29",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.7"
+    },
+    {
+      "finding": "run-49h5.30",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.7"
+    },
+    {
+      "finding": "run-49h5.31",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.7"
+    },
+    {
+      "finding": "run-49h5.32",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.7"
+    },
+    {
+      "finding": "run-49h5.33",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.7"
+    },
+    {
+      "finding": "run-49h5.34",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.7"
+    },
+    {
+      "finding": "run-49h5.35",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.7"
+    },
+    {
+      "finding": "run-49h5.36",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.7"
+    },
+    {
+      "finding": "run-49h5.37",
+      "disposition": "accepted",
+      "fix_bead": "run-faw6.7"
+    }
+  ]
+}
