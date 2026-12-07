@@ -645,9 +645,9 @@ pub trait EngineStore: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreError`] with [`StoreCode::Connection`] when the database
-    /// cannot be opened, [`StoreCode::Unavailable`] when a pool acquire times
-    /// out, and [`StoreCode::Migration`] when migrations fail.
+    /// Preserves the storage producer's error classification. Invalid targets or
+    /// driver setup can return [`StoreCode::Connection`]; pool acquire timeouts
+    /// return [`StoreCode::Unavailable`], and migrations can return [`StoreCode::Migration`].
     fn open(cfg: &OpenConfig) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send
     where
         Self: Sized;

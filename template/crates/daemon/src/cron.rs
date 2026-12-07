@@ -225,11 +225,15 @@ fn map_error(error: CronError) -> OpError {
             "CRON.INVALID_CRON",
             "the cron expression is invalid",
         ),
-        CronError::Invoke(error) => OpError::from_code(
-            ErrorKind::InvalidInput,
-            "CRON.INVALID_JOB",
-            error.to_string(),
-        ),
+        CronError::Invoke(error) => {
+            let (kind, code) = match &error.kind {
+                InvokeErrorKind::InvalidSpec | InvokeErrorKind::UnknownKind => {
+                    (ErrorKind::InvalidInput, "CRON.INVALID_JOB")
+                }
+                _ => (ErrorKind::Internal, "CRON.JOB_FAILED"),
+            };
+            OpError::from_code(kind, code, error.to_string())
+        }
         CronError::NotFound(_) => OpError::from_code(
             ErrorKind::NotFound,
             "CRON.NOT_FOUND",
@@ -328,6 +332,169 @@ mod tests {
     use sc_storage::StorageError;
     use serde_json::{Value, json};
     use std::sync::{Arc, Mutex};
+
+    struct FailingInvoker(sc_invoke::ErrorKind);
+
+    #[async_trait::async_trait]
+    impl sc_invoke::Invoker for FailingInvoker {
+        fn kind(&self) -> sc_invoke::JobKind {
+            sc_invoke::JobKind::new("controlled").expect("fixed kind")
+        }
+        fn validate(&self, _: &Value) -> Result<(), sc_invoke::InvokeError> {
+            if self.0 == sc_invoke::ErrorKind::InvalidSpec {
+                Err(sc_invoke::InvokeError {
+                    kind: self.0.clone(),
+                    message: "original failure detail".into(),
+                })
+            } else {
+                Ok(())
+            }
+        }
+        async fn invoke(
+            &self,
+            _: &sc_invoke::Job,
+            _: &Value,
+            _: &sc_invoke::Env,
+            _: tokio_util::sync::CancellationToken,
+        ) -> Result<sc_invoke::Output, sc_invoke::InvokeError> {
+            Err(sc_invoke::InvokeError {
+                kind: self.0.clone(),
+                message: "original failure detail".into(),
+            })
+        }
+    }
+
+    async fn post_json(address: std::net::SocketAddr, path: &str, body: Value) -> (u16, Value) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut stream = tokio::net::TcpStream::connect(address)
+            .await
+            .expect("HTTP connect");
+        let body = body.to_string();
+        let request = format!(
+            "POST {path} HTTP/1.0\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        stream
+            .write_all(request.as_bytes())
+            .await
+            .expect("HTTP request");
+        let mut response = String::new();
+        stream
+            .read_to_string(&mut response)
+            .await
+            .expect("HTTP response");
+        let (headers, body) = response.split_once("\r\n\r\n").expect("HTTP headers");
+        let status = headers
+            .split_whitespace()
+            .nth(1)
+            .expect("HTTP status")
+            .parse()
+            .expect("numeric HTTP status");
+        (status, serde_json::from_str(body).expect("JSON envelope"))
+    }
+
+    #[tokio::test]
+    async fn http_errors_distinguish_invalid_jobs_from_failed_runs() {
+        let check = async {
+            use sc_invoke::{ErrorKind as Kind, Invokers};
+            let mut failures = Vec::new();
+            for kind in [
+                Kind::InvalidSpec,
+                Kind::UnknownKind,
+                Kind::Exited { code: Some(7) },
+                Kind::Exited { code: None },
+                Kind::TimedOut,
+                Kind::Cancelled,
+                Kind::Panicked,
+                Kind::SpawnFailed,
+                Kind::BadOutput { item: 3 },
+            ] {
+                let database = SharedDb::open_in_memory_with_observability(Arc::new(NullSqliteLog))
+                    .expect("database");
+                database
+                    .apply_schema(super::SCHEDULES_SCHEMA)
+                    .expect("schedule schema");
+                let mut invokers = Invokers::new();
+                invokers
+                    .register(Box::new(FailingInvoker(kind.clone())))
+                    .expect("controlled invoker");
+                let cron = sc_cron::Cron::new(
+                    database,
+                    Arc::new(invokers),
+                    Arc::new(super::App {
+                        allowed_environment: Vec::new(),
+                    }),
+                );
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+                    .await
+                    .expect("HTTP listener");
+                let address = listener.local_addr().expect("bound address");
+                let (router, _) = super::router(cron).split_for_parts();
+                let server = tokio::spawn(async move {
+                    axum::serve(listener, router).await.expect("HTTP server");
+                });
+                let validation = matches!(kind, Kind::InvalidSpec | Kind::UnknownKind);
+                let job_kind = if kind == Kind::UnknownKind {
+                    "missing"
+                } else {
+                    "controlled"
+                };
+                let body = json!({
+                    "name": "controlled",
+                    "cron": "0 * * * * *",
+                    "job": {
+                        "kind": job_kind,
+                        "spec": null,
+                        "timeout": {"secs": 1800, "nanos": 0}
+                    },
+                    "input": null
+                });
+                let (add_status, added) = post_json(address, api_types::CRON_ADD_PATH, body).await;
+                let (status, envelope) = if validation {
+                    (add_status, added)
+                } else {
+                    assert_eq!(add_status, 200);
+                    assert_eq!(added["ok"], true, "{added}");
+                    post_json(
+                        address,
+                        api_types::CRON_TRIGGER_PATH,
+                        json!({"id": added["data"]["id"]}),
+                    )
+                    .await
+                };
+                let expected_status = if validation { 400 } else { 500 };
+                let expected_kind = if validation {
+                    "invalid_input"
+                } else {
+                    "internal"
+                };
+                let expected_code = if validation {
+                    "CRON.INVALID_JOB"
+                } else {
+                    "CRON.JOB_FAILED"
+                };
+                let expected_message = if kind == Kind::UnknownKind {
+                    "UnknownKind: Unregistered job kind".into()
+                } else {
+                    format!("{kind:?}: original failure detail")
+                };
+                if status != expected_status
+                    || envelope["ok"] != false
+                    || envelope["error"]["kind"] != expected_kind
+                    || envelope["error"]["code"] != expected_code
+                    || envelope["error"]["message"] != expected_message
+                {
+                    failures.push(format!("{kind:?}: expected {expected_kind}/{expected_code}/{expected_message}, got {envelope}"));
+                }
+                server.abort();
+                assert!(server.await.expect_err("server aborted").is_cancelled());
+            }
+            assert!(failures.is_empty(), "{}", failures.join("\n"));
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(1800), check)
+            .await
+            .expect("failure-only guard: HTTP classification test hung");
+    }
 
     const ENV_TEST_CHILD: &str = "SC_CRON_ENV_TEST_CHILD";
 

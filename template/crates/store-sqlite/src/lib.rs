@@ -121,7 +121,7 @@ impl Store {
         })
         .await
         .map_err(|e| StoreError::new(StoreCode::Connection, e.to_string()))?
-        .map_err(|e| StoreError::new(StoreCode::Connection, e.to_string()))?;
+        .map_err(StoreError::from)?;
         Ok(Self {
             db,
             #[cfg(test)]
@@ -326,17 +326,21 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn open_failure_uses_connection_code() {
+    async fn open_failure_preserves_storage_classification() {
         let dir = tempfile::tempdir().expect("temp dir");
         let blocker = dir.path().join("not-a-directory");
         std::fs::write(&blocker, b"x").expect("blocker");
-        let err = open(&OpenConfig::sqlite(
-            blocker.join("widgets.db").to_string_lossy().into_owned(),
-        ))
-        .await
-        .expect_err("open");
-        assert_eq!(err.code, StoreCode::Connection);
-        assert!(err.to_string().starts_with("Connection:"));
+        let path = blocker.join("widgets.db");
+        let cause = SharedDb::new(&path, Arc::new(LogSqlite), SharedReadPoolConfig::default())
+            .expect_err("producer rejects blocked parent");
+        assert_eq!(cause.kind(), StorageErrorKind::Other);
+        assert_eq!(cause.code(), "STO.INVALID");
+        let err = open(&OpenConfig::sqlite(path.to_string_lossy().into_owned()))
+            .await
+            .expect_err("open");
+        assert_eq!(err.code, StoreCode::Query);
+        assert_eq!(err.message, cause.to_string());
+        assert!(err.to_string().starts_with("Query:"));
         assert!(!err.is_retryable());
     }
 }

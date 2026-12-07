@@ -137,7 +137,7 @@ class CronEnvironmentTests(unittest.TestCase):
         self.assertTrue((ROOT / "template/crates/daemon/src/cron.rs").exists())
         manifest = (ROOT / "template/crates/daemon/Cargo.toml").read_text()
         self.assertIn('cron = ["dep:sc-cron",', manifest)
-        self.assertIn('sc-cron = { workspace = true, optional = true }', manifest)
+        self.assertIn("sc-cron = { workspace = true, optional = true }", manifest)
         self.assertIn('"dep:tokio-util"', manifest)
         self.assertIn(
             'default = ["general-db"{% if cron %}, "cron"{% endif %}]', manifest
