@@ -555,3 +555,44 @@ class ActiveBenchmarkDiscoveryTests(unittest.TestCase):
                 )
             )
             self.assertEqual(path.read_text(), "partial samples\n")
+
+
+class SharedBenchmarkHelperTests(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location(
+            "benchmark_source_state", ROOT / "scripts/benchmark/source_state.py"
+        )
+        self.state = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.state)
+
+    def test_index_lists_campaigns_newest_first_and_escapes_names(self):
+        with tempfile.TemporaryDirectory() as directory:
+            reports = Path(directory)
+            for name in ("20260101T000000Z-rand-m5", "20260102T000000Z-a&b"):
+                (reports / f"{name}.campaign.json").write_text("{}")
+            (reports / "notes.txt").write_text("")
+            self.assertEqual(
+                self.state.render_index(reports, "SQLite benchmarks"),
+                '<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>SQLite benchmarks</title><h1>SQLite benchmarks</h1><ul>'
+                '<li><a href="20260102T000000Z-a&amp;b.html">20260102T000000Z-a&amp;b.campaign.json</a></li>'
+                '<li><a href="20260101T000000Z-rand-m5.html">20260101T000000Z-rand-m5.campaign.json</a></li>'
+                "</ul></html>\n",
+            )
+
+    def test_benchmark_tag_uses_workspace_package_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')
+            self.assertEqual(self.state.benchmark_tag(root), "benchmark-v1.2.3")
+
+    def test_controlled_host_requires_rand_m5_and_atmbench(self):
+        for hostname, user, expected in (
+            ("rand-m5.local", "atmbench", True),
+            ("rand-m5", "someone", False),
+            ("other", "atmbench", False),
+        ):
+            with (
+                mock.patch.object(self.state.socket, "gethostname", return_value=hostname),
+                mock.patch.object(self.state.getpass, "getuser", return_value=user),
+            ):
+                self.assertIs(self.state.on_controlled_host(), expected)

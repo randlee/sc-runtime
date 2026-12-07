@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import getpass
-import socket
 import html
 import json
 import math
@@ -13,13 +12,13 @@ from pathlib import Path
 import statistics
 import subprocess
 import sys
-import tomllib
 from datetime import datetime, timezone
 
 BENCH = Path(__file__).resolve().parent.parent
 ROOT = BENCH.parents[1]
 sys.path.insert(0, str(BENCH))
 from check_gate import GateHostError, assert_gate_host  # noqa: E402
+from source_state import benchmark_tag, on_controlled_host, render_index  # noqa: E402
 from source_state import require_clean_source  # noqa: E402
 
 REPORT_DIR = ROOT / "site/reports/benchmark-hook"
@@ -106,24 +105,15 @@ def render_campaign_html(campaign: dict) -> str:
     )
 
 
-def render_index(report_dir: Path) -> str:
-    reports = sorted(report_dir.glob("*.campaign.json"), reverse=True)
-    links = "".join(
-        f'<li><a href="{html.escape(p.name.replace(".campaign.json", ".html"))}">{html.escape(p.name)}</a></li>'
-        for p in reports
-    )
-    return f'<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>Hook benchmarks</title><h1>Hook benchmarks</h1><ul>{links}</ul></html>\n'
-
-
 def check_index(report_dir: Path) -> None:
     if (report_dir / "index.html").read_text(encoding="utf-8") != render_index(
-        report_dir
+        report_dir, "Hook benchmarks"
     ):
         raise CampaignError("hook report index is stale")
 
 
 def write_index(report_dir: Path) -> None:
-    (report_dir / "index.html").write_text(render_index(report_dir), encoding="utf-8")
+    (report_dir / "index.html").write_text(render_index(report_dir, "Hook benchmarks"), encoding="utf-8")
 
 
 def command(*args: str) -> str:
@@ -136,12 +126,7 @@ def run_campaign() -> dict:
     host = assert_gate_host()
     require_clean_source(ROOT)
     sha = command("git", "rev-parse", "HEAD")
-    tag = (
-        "benchmark-v"
-        + tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"][
-            "version"
-        ]
-    )
+    tag = benchmark_tag(ROOT)
     rustc = command("rustup", "run", "1.98.1", "rustc", "--version")
     now = datetime.now(timezone.utc)
     ident = now.strftime("%Y%m%dT%H%M%SZ") + "-" + host
@@ -151,8 +136,7 @@ def run_campaign() -> dict:
         "utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "host": host,
         "account": getpass.getuser(),
-        "controlled_host": socket.gethostname().split(".")[0] == "rand-m5"
-        and getpass.getuser() == "atmbench",
+        "controlled_host": on_controlled_host(),
         "git_sha": sha,
         "benchmark_tag": tag,
         "rustc": rustc,

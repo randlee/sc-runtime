@@ -4,11 +4,13 @@
 import argparse
 import json
 import re
-import tomllib
+import sys
 from pathlib import Path
 from evidence import load, render, validate
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "scripts/benchmark"))
+from source_state import benchmark_tag, render_index  # noqa: E402
 REPORTS = ROOT / "site/reports/benchmark-sqlite"
 
 
@@ -22,12 +24,7 @@ def main() -> None:
     path.relative_to((ROOT / "docs/benchmarks/phase-h/sqlite-write-results").resolve())
     payload = load(path)
     payload["git_sha"] = payload["commits"]["sc-runtime"]
-    payload["benchmark_tag"] = (
-        "benchmark-v"
-        + tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"][
-            "version"
-        ]
-    )
+    payload["benchmark_tag"] = benchmark_tag(ROOT)
     payload["raw_campaign"] = str(path.relative_to(ROOT))
     payload["raw_samples"] = str((path.parent / "samples.jsonl").relative_to(ROOT))
     payload["status"] = "PASS"
@@ -54,13 +51,8 @@ def main() -> None:
     else:
         twin.write_text(encoded, encoding="utf-8")
         html_path.write_text(html, encoding="utf-8")
-    links = "".join(
-        f'<li><a href="{p.name.replace(".campaign.json", ".html")}">{p.name}</a></li>'
-        for p in sorted(REPORTS.glob("*.campaign.json"), reverse=True)
-    )
     (REPORTS / "index.html").write_text(
-        f'<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>SQLite benchmarks</title><h1>SQLite benchmarks</h1><ul>{links}</ul></html>\n',
-        encoding="utf-8",
+        render_index(REPORTS, "SQLite benchmarks"), encoding="utf-8"
     )
     documentation = ROOT / "docs/benchmarks/phase-h/sqlite-write.md"
     documentation.write_text(

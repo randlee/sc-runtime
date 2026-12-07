@@ -4,17 +4,15 @@
 from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
-import getpass
 import hashlib
 import os
 from pathlib import Path
-import socket
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts/benchmark"))
-from source_state import require_clean_source  # noqa: E402
+from source_state import on_controlled_host, require_clean_source  # noqa: E402
 
 RUNNER = (
     ROOT
@@ -33,10 +31,7 @@ def git(path: Path, *args: str) -> str:
 
 
 def run_campaign() -> Path:
-    if (
-        socket.gethostname().split(".")[0] != "rand-m5"
-        or getpass.getuser() != "atmbench"
-    ):
+    if not on_controlled_host():
         raise ValueError("SQLite campaign must run as atmbench on rand-m5")
     require_clean_source(ROOT)
     reference = Path(
